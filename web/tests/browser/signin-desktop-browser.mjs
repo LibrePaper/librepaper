@@ -20,6 +20,7 @@ const providerSets = {
 };
 let shellMissing = false;
 let attemptFails = false;
+let openExpired = false;
 let server, tab;
 try {
   writeFileSync(entry, `
@@ -58,8 +59,9 @@ try {
       request.on("data", (chunk) => { raw += chunk; });
       request.on("end", () => {
         const body = raw ? JSON.parse(raw) : null;
-        requests.push({ method: request.method, path, body });
-        if (path === "/api/auth/desktop/attempt" && request.method === "POST") reply(attemptFails ? 403 : 204);
+        const client = request.headers["x-librepaper-client"];
+        requests.push({ method: request.method, path, body, ...(path === "/api/auth/desktop/attempt" ? { client } : {}) });
+        if (path === "/api/auth/desktop/attempt" && request.method === "POST") reply(attemptFails || client !== "shell" ? 403 : 204);
         else if (path === "/__lp/shell/sign-in" && request.method === "POST") {
           if (shellMissing) reply(404);
           else {
@@ -67,7 +69,7 @@ try {
             response.end(JSON.stringify({ challenge: "d".repeat(64) }));
           }
         }
-        else if (path === "/__lp/shell/sign-in/open" && request.method === "POST") reply(204);
+        else if (path === "/__lp/shell/sign-in/open" && request.method === "POST") reply(openExpired ? 409 : 204);
         else if (path === "/__lp/shell/sign-in/cancel" && request.method === "POST") reply(204);
         else if (path === "/__lp/shell/sign-in/finish" && request.method === "POST") {
           reply(body?.code === "a".repeat(64) ? 204 : body?.code === "b".repeat(64) ? 409 : body?.code === "e".repeat(64) ? 500 : 400);
@@ -107,7 +109,7 @@ try {
   await startWaiting();
   assert.deepEqual(requests, [
     { method: "POST", path: "/__lp/shell/sign-in", body: { provider: "github", next: "/docs" } },
-    { method: "POST", path: "/api/auth/desktop/attempt", body: { challenge: "d".repeat(64) } },
+    { method: "POST", path: "/api/auth/desktop/attempt", body: { challenge: "d".repeat(64) }, client: "shell" },
     { method: "POST", path: "/__lp/shell/sign-in/open", body: null },
   ], "the provider is started, registered with the server, then the browser opens, in that order");
   assert.equal(await hasLinks(), false, "no provider links remain while waiting");
@@ -171,14 +173,22 @@ try {
 
   // 10. The hand-off page shows the code and the app link, and no providers.
   const code = "c".repeat(64);
-  await tab.navigate(`${origin}/auth/desktop/done?providers=two&code=${code}`);
+  const attempt = "f".repeat(64);
+  await tab.navigate(`${origin}/auth/desktop/done?providers=two&code=${code}&attempt=${attempt}`);
   await until("hand-off", () => tab.evaluate(signedIn));
   assert.equal(await tab.evaluate("document.querySelector('#signin-handoff-code').readOnly"), true, "the code field is readonly");
   assert.equal(await tab.evaluate("document.querySelector('#signin-handoff-code').value"), code, "the code field shows the code");
-  assert.equal(await tab.evaluate("document.querySelector('a[href^=\"librepaper://\"]').getAttribute('href')"), `librepaper://signin?origin=${encodeURIComponent(origin)}&code=${code}`, "the app link carries the origin and code");
+  const appLink = await tab.evaluate("document.querySelector('a[href^=\"librepaper://\"]').getAttribute('href')");
+  assert.equal(appLink, `librepaper://signin?origin=${encodeURIComponent(origin)}&code=${code}&attempt=${attempt}`, "the app link carries the origin, code and attempt");
+  assert.ok(appLink.includes(`&attempt=${"f".repeat(64)}`), "the app link carries the attempt");
   assert.equal(await hasLinks(), false, "the hand-off page shows no provider links");
   await pause(500);
   assert.equal(await pathname(), "/auth/desktop/done", "the hand-off page stays put");
+
+  // The hand-off needs the attempt as well as the code: without it, the choices are shown.
+  await tab.navigate(`${origin}/auth/desktop/done?providers=two&code=${code}`);
+  await until("provider links", hasLinks);
+  assert.equal(await tab.evaluate(signedIn), false, "a code without an attempt shows no hand-off");
 
   // 11. A malformed code is not shown; the sign-in choices are.
   await tab.navigate(`${origin}/auth/desktop/done?providers=two&code=nothex`);
@@ -211,6 +221,15 @@ try {
   await pasteCode("e".repeat(64));
   await until("could not reach message", () => alertText().then((text) => text === "Could not reach the app. Try again."));
   assert.equal(await tab.evaluate("document.querySelector('#signin-finish-code').disabled"), false, "the paste input is enabled again");
+
+  // 15. Reopening an expired sign-in ends the wait and brings the providers back.
+  await startWaiting();
+  openExpired = true;
+  await tab.evaluate("[...document.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Open the browser again').click()");
+  await until("expired message", () => alertText().then((text) => text === "That sign-in has expired. Start again."));
+  await until("provider links back after expiry", hasLinks);
+  assert.equal(await waiting(), false, "the waiting state ends when the reopened sign-in has expired");
+  openExpired = false;
 } finally {
   await tab?.close();
   server?.close();
