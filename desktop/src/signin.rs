@@ -288,8 +288,8 @@ mod tests {
 
     #[test]
     fn other_links_are_not_sign_ins() {
-        let open = format!("librepaper://open?url=https%3A%2F%2Flibrepaper.example");
-        assert_eq!(parse_link(&open), None);
+        let open = "librepaper://open?url=https%3A%2F%2Flibrepaper.example";
+        assert_eq!(parse_link(open), None);
         let wrong_scheme =
             format!("https://signin?origin=https%3A%2F%2Flibrepaper.example&code={CODE}");
         assert_eq!(parse_link(&wrong_scheme), None);
