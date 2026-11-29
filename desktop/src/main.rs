@@ -1057,9 +1057,9 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
             return responder.respond(with_origin(res, &origin));
         };
         let next = signin::clean_next(&start.next);
-        let challenge = app
-            .state::<signin::SignIns>()
-            .begin(&origin, &label, &start.provider, &next);
+        let challenge =
+            app.state::<signin::SignIns>()
+                .begin(&origin, &label, &start.provider, &next);
         let body = serde_json::json!({ "challenge": challenge })
             .to_string()
             .into_bytes();

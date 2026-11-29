@@ -503,12 +503,7 @@ fn hand_off_code(answer: &Answer) -> String {
 /// The app's half: trade a code and a verifier for the session. `cookie` is
 /// the attempt cookie the window sends, or `None` for a link sent by someone
 /// else.
-async fn finish(
-    fixture: &Fixture,
-    code: &str,
-    verifier: &str,
-    cookie: Option<&str>,
-) -> Answer {
+async fn finish(fixture: &Fixture, code: &str, verifier: &str, cookie: Option<&str>) -> Answer {
     fixture
         .get(
             &format!("/auth/desktop/finish?code={code}&verifier={verifier}"),
@@ -771,7 +766,9 @@ async fn a_failed_finish_returns_the_person_to_the_page_they_were_headed_for() {
     let unknown = "0".repeat(64);
     let failed = fixture
         .get(
-            &format!("/auth/desktop/finish?code={unknown}&verifier={DESKTOP_VERIFIER}&next=%2Fdocs"),
+            &format!(
+                "/auth/desktop/finish?code={unknown}&verifier={DESKTOP_VERIFIER}&next=%2Fdocs"
+            ),
             None,
         )
         .await;
@@ -797,7 +794,13 @@ async fn finishing_with_an_unknown_code_sends_the_person_to_sign_in_again() {
     let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
         return;
     };
-    let answer = finish(&fixture, &"0".repeat(64), DESKTOP_VERIFIER, Some(&app_window())).await;
+    let answer = finish(
+        &fixture,
+        &"0".repeat(64),
+        DESKTOP_VERIFIER,
+        Some(&app_window()),
+    )
+    .await;
     assert_eq!(answer.status, 302, "{}", answer.body);
     assert_eq!(answer.header("location"), FAILED);
     assert!(answer.set_cookie(&session_cookie_name()).is_none());
