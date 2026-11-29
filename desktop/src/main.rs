@@ -686,14 +686,34 @@ fn page_origin(app: &AppHandle, label: &str) -> Option<String> {
     Some(window.url().ok()?.origin().ascii_serialization())
 }
 
+// The page polls the shell, so a refusal would repeat every few seconds. Each
+// distinct line is written once per run.
+static REFUSALS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn log_refusal(line: String) {
+    if let Ok(mut seen) = REFUSALS.lock() {
+        if seen.contains(&line) {
+            return;
+        }
+        seen.push(line.clone());
+    }
+    shell_log::write(&line);
+}
+
 fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: UriSchemeResponder) {
     let Some(origin) = serve_origin(app, &label) else {
+        log_refusal(format!(
+            "refused an lp-local request from window {label}: it has no page"
+        ));
         return responder.respond(forbidden());
     };
     // The offline page may ask for one route only: the server switch.
     let bundled = origin == app_origin();
     if !trusted(app, &origin) && !(bundled && request.uri().path() == "/shell/server") {
-        return responder.respond(forbidden());
+        log_refusal(format!(
+            "refused {origin}: it is not a trusted server; trusted servers are listed in desktop.json"
+        ));
+        return responder.respond(with_origin(forbidden(), &origin));
     }
 
     // Documents render in cross-origin frames inside the trusted page, so a
@@ -704,7 +724,17 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
         None => matches!(*request.method(), Method::GET | Method::HEAD),
     };
     if !allowed {
-        return responder.respond(forbidden());
+        let sent = request
+            .headers()
+            .get(header::ORIGIN)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("none");
+        log_refusal(format!(
+            "refused a {} {} request from {origin}: its Origin header was {sent}",
+            request.method(),
+            request.uri().path()
+        ));
+        return responder.respond(with_origin(forbidden(), &origin));
     }
 
     if request.method() == Method::OPTIONS {
@@ -1602,11 +1632,13 @@ fn check_server(app: &AppHandle, label: String, server: Url) {
     });
 }
 
-// Any HTTP answer counts: the server is there, whatever it says. Without one,
-// the error says why.
+// Any HTTP answer counts: the server is there, whatever it says, and a redirect
+// is an answer too, so redirects are not followed. Without one, the error says
+// why.
 async fn probe(server: &Url) -> Result<(), String> {
     let Ok(client) = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
     else {
         return Ok(());
