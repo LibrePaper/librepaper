@@ -496,8 +496,10 @@ fn hand_off_code(answer: &Answer) -> String {
     answer
         .header("location")
         .strip_prefix("/auth/desktop/done?code=")
+        .and_then(|rest| rest.split_once("&attempt="))
+        .filter(|(_, attempt)| *attempt == desktop_challenge())
+        .map(|(code, _)| code.to_string())
         .unwrap_or_else(|| panic!("not a hand-off: {}", answer.header("location")))
-        .to_string()
 }
 
 /// The app's half: trade a code and a verifier for the session. `cookie` is

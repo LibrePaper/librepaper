@@ -272,15 +272,18 @@ impl Server {
             return self.session_reply(&signed_who, next, https);
         };
         // The browser is not signed in. The desktop app holds the verifier and
-        // trades the code for the session itself, so the code is the only thing
-        // this page carries.
+        // trades the code for the session itself, so the code is the only secret
+        // this page carries. The challenge rides beside it, so the app can tell
+        // which of its attempts the code belongs to; it is a hash, not a secret.
         let Some(code) = self
             .desktop_handoffs
             .issue(&signed_who, challenge, &local_path(next))
         else {
             return plain(503, "could not finish the sign-in; try again");
         };
-        let mut response = redirect(&format!("/auth/desktop/done?code={code}"));
+        let mut response = redirect(&format!(
+            "/auth/desktop/done?code={code}&attempt={challenge}"
+        ));
         add_cookie(
             &mut response,
             &clear_cookie(&cookie_name(https, STATE_COOKIE), https),
