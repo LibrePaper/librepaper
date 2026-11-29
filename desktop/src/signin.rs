@@ -2,9 +2,9 @@
 // shell, which keeps a verifier for it and answers with the challenge derived
 // from that verifier. The page then asks the shell to open the server's login
 // page in the browser, carrying the challenge. The browser hands back a
-// one-time code through a librepaper://signin link, and the shell trades the
-// code and verifier for a session in the window that asked. The verifier never
-// leaves the shell until that last step.
+// one-time code through a librepaper://signin link that names the attempt's
+// challenge, and the shell trades the code and verifier for a session in the
+// window that asked. The verifier never leaves the shell until that last step.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -30,10 +30,9 @@ pub struct Pending {
 }
 
 impl SignIns {
-    // Registers a sign-in for the origin and returns its challenge. A sign-in
-    // that is already waiting for the origin and has not expired keeps its
-    // verifier and created time, so the browser can be opened again with the
-    // same challenge; its label, provider and next are updated.
+    // Registers a new sign-in attempt for the origin, replacing any waiting one,
+    // and returns its challenge. Every start gets a fresh verifier. Reopening the
+    // browser for the same attempt does not come here; it peeks instead.
     pub fn begin(&self, origin: &str, label: &str, provider: &str, next: &str) -> String {
         self.begin_at(origin, label, provider, next, Instant::now())
     }
@@ -46,20 +45,16 @@ impl SignIns {
         next: &str,
         now: Instant,
     ) -> String {
-        let mut waiting = self.0.lock().expect("sign-in lock");
-        let (verifier, created) = match waiting.get(origin).filter(|p| !expired(p, now)) {
-            Some(pending) => (pending.verifier.clone(), pending.created),
-            None => (new_verifier(), now),
-        };
+        let verifier = new_verifier();
         let challenge = challenge(&verifier);
-        waiting.insert(
+        self.0.lock().expect("sign-in lock").insert(
             origin.to_string(),
             Pending {
                 label: label.to_string(),
                 verifier,
                 provider: provider.to_string(),
                 next: next.to_string(),
-                created,
+                created: now,
             },
         );
         challenge
@@ -129,8 +124,17 @@ pub fn clean_next(next: &str) -> String {
 
 // A hand-off code: 32 random bytes as 64 lowercase hex characters.
 pub fn valid_code(code: &str) -> bool {
-    code.len() == 64
-        && code
+    lower_hex_64(code)
+}
+
+// An attempt's challenge, as the hand-off link names it. It has the same shape as a code.
+pub fn valid_attempt(attempt: &str) -> bool {
+    lower_hex_64(attempt)
+}
+
+fn lower_hex_64(text: &str) -> bool {
+    text.len() == 64
+        && text
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
@@ -168,20 +172,23 @@ pub fn finish_url(origin: &str, code: &str, verifier: &str, next: &str) -> Optio
     Some(url)
 }
 
-// Reads librepaper://signin?origin=<origin>&code=<code>. The origin comes back
-// normalised, so it matches the key the shell stored. Any other link gives None.
-pub fn parse_link(raw: &str) -> Option<(String, String)> {
+// Reads librepaper://signin?origin=<origin>&code=<code>&attempt=<attempt>. The
+// origin comes back normalised, so it matches the key the shell stored. The
+// attempt is the challenge of the sign-in the browser was opened for. Any other
+// link, or one missing a part or with a malformed part, gives None.
+pub fn parse_link(raw: &str) -> Option<(String, String, String)> {
     let link = Url::parse(raw).ok()?;
     if link.scheme() != "librepaper" || link.host_str() != Some("signin") {
         return None;
     }
     let origin = query(&link, "origin")?;
     let code = query(&link, "code")?;
+    let attempt = query(&link, "attempt")?;
     let origin = normalised_origin(&origin)?;
-    if !valid_code(&code) {
+    if !valid_code(&code) || !valid_attempt(&attempt) {
         return None;
     }
-    Some((origin, code))
+    Some((origin, code, attempt))
 }
 
 fn query(link: &Url, name: &str) -> Option<String> {
@@ -204,6 +211,7 @@ mod tests {
 
     const ORIGIN: &str = "https://librepaper.example";
     const CODE: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    const ATTEMPT: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 
     fn is_lower_hex(text: &str) -> bool {
         text.bytes()
@@ -307,28 +315,35 @@ mod tests {
     }
 
     #[test]
-    fn deep_link_gives_the_origin_and_code() {
-        let raw =
-            format!("librepaper://signin?origin=https%3A%2F%2Flibrepaper.example&code={CODE}");
+    fn deep_link_gives_the_origin_code_and_attempt() {
+        let raw = format!(
+            "librepaper://signin?origin=https%3A%2F%2Flibrepaper.example&code={CODE}&attempt={ATTEMPT}"
+        );
         assert_eq!(
             parse_link(&raw),
-            Some((ORIGIN.to_string(), CODE.to_string()))
+            Some((ORIGIN.to_string(), CODE.to_string(), ATTEMPT.to_string()))
         );
     }
 
     #[test]
     fn deep_link_keeps_a_port_and_drops_a_path() {
-        let raw = format!("librepaper://signin?origin=http%3A%2F%2Flocalhost%3A8080&code={CODE}");
+        let raw = format!(
+            "librepaper://signin?origin=http%3A%2F%2Flocalhost%3A8080&code={CODE}&attempt={ATTEMPT}"
+        );
         assert_eq!(
             parse_link(&raw),
-            Some(("http://localhost:8080".to_string(), CODE.to_string()))
+            Some((
+                "http://localhost:8080".to_string(),
+                CODE.to_string(),
+                ATTEMPT.to_string()
+            ))
         );
         let raw = format!(
-            "librepaper://signin?origin=https%3A%2F%2Flibrepaper.example%2Ffoo&code={CODE}"
+            "librepaper://signin?origin=https%3A%2F%2Flibrepaper.example%2Ffoo&code={CODE}&attempt={ATTEMPT}"
         );
         assert_eq!(
             parse_link(&raw),
-            Some((ORIGIN.to_string(), CODE.to_string()))
+            Some((ORIGIN.to_string(), CODE.to_string(), ATTEMPT.to_string()))
         );
     }
 
@@ -345,18 +360,42 @@ mod tests {
     }
 
     #[test]
-    fn deep_link_needs_a_web_origin_and_a_valid_code() {
-        let ftp = format!("librepaper://signin?origin=ftp%3A%2F%2Flibrepaper.example&code={CODE}");
+    fn deep_link_needs_a_web_origin_a_valid_code_and_a_valid_attempt() {
+        let ftp = format!(
+            "librepaper://signin?origin=ftp%3A%2F%2Flibrepaper.example&code={CODE}&attempt={ATTEMPT}"
+        );
         assert_eq!(parse_link(&ftp), None);
-        let missing = format!("librepaper://signin?code={CODE}");
+        let missing = format!("librepaper://signin?code={CODE}&attempt={ATTEMPT}");
         assert_eq!(parse_link(&missing), None);
-        let bad_code = "librepaper://signin?origin=https%3A%2F%2Flibrepaper.example&code=xyz";
-        assert_eq!(parse_link(bad_code), None);
+        let bad_code = format!(
+            "librepaper://signin?origin=https%3A%2F%2Flibrepaper.example&code=xyz&attempt={ATTEMPT}"
+        );
+        assert_eq!(parse_link(&bad_code), None);
         assert_eq!(parse_link("not a link"), None);
     }
 
     #[test]
-    fn a_reused_sign_in_keeps_its_verifier_and_updates_the_rest() {
+    fn a_link_without_an_attempt_is_not_a_sign_in() {
+        let raw =
+            format!("librepaper://signin?origin=https%3A%2F%2Flibrepaper.example&code={CODE}");
+        assert_eq!(parse_link(&raw), None);
+    }
+
+    #[test]
+    fn a_link_with_a_malformed_attempt_is_not_a_sign_in() {
+        let upper = ATTEMPT.to_uppercase();
+        let short = &ATTEMPT[1..];
+        let not_hex = format!("{}g", &ATTEMPT[1..]);
+        for attempt in [upper.as_str(), short, not_hex.as_str(), ""] {
+            let raw = format!(
+                "librepaper://signin?origin=https%3A%2F%2Flibrepaper.example&code={CODE}&attempt={attempt}"
+            );
+            assert_eq!(parse_link(&raw), None, "attempt {attempt:?}");
+        }
+    }
+
+    #[test]
+    fn a_new_start_makes_a_new_attempt() {
         let signins = SignIns::default();
         let start = Instant::now();
         let first = signins.begin_at(ORIGIN, "main", "github", "/a", start);
@@ -367,7 +406,7 @@ mod tests {
             "/b",
             start + Duration::from_secs(1),
         );
-        assert_eq!(first, second);
+        assert_ne!(first, second);
         let pending = signins.peek_at(ORIGIN, start).expect("a waiting sign-in");
         assert_eq!(challenge(&pending.verifier), second);
         assert_eq!(pending.label, "window-2");

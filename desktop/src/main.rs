@@ -481,12 +481,13 @@ fn handle_args(app: &AppHandle, target: Target, args: &[String]) {
     }
 }
 
-// Only librepaper://open?url=<URL> and librepaper://signin?origin=<O>&code=<C>
-// are accepted. Every other link is ignored. A sign-in link never goes through
-// the server prompt: it only completes a sign-in this shell started.
+// Only librepaper://open?url=<URL> and
+// librepaper://signin?origin=<O>&code=<C>&attempt=<A> are accepted. Every other
+// link is ignored. A sign-in link never goes through the server prompt: it only
+// completes a sign-in this shell started.
 fn deep_link(app: &AppHandle, target: Target, raw: &str) {
-    if let Some((origin, code)) = signin::parse_link(raw) {
-        finish_sign_in(app, &origin, &code);
+    if let Some((origin, code, attempt)) = signin::parse_link(raw) {
+        finish_sign_in(app, &origin, &code, &attempt);
         return;
     }
     let Ok(link) = Url::parse(raw) else {
@@ -503,8 +504,9 @@ fn deep_link(app: &AppHandle, target: Target, raw: &str) {
 // Takes the window a sign-in was started from to the finish page. If that window
 // is gone, the focused window or a new one takes it. The waiting sign-in is
 // removed only once the page has been handed over, so a failed navigation can
-// be retried from the app.
-fn finish_sign_in(app: &AppHandle, origin: &str, code: &str) {
+// be retried from the app. The link must name the waiting attempt by its
+// challenge; a link for an earlier attempt is ignored and nothing is removed.
+fn finish_sign_in(app: &AppHandle, origin: &str, code: &str, attempt: &str) {
     let signins = app.state::<signin::SignIns>();
     let Some(pending) = signins.peek(origin) else {
         shell_log::write(&format!(
@@ -512,6 +514,12 @@ fn finish_sign_in(app: &AppHandle, origin: &str, code: &str) {
         ));
         return;
     };
+    if signin::challenge(&pending.verifier) != attempt {
+        shell_log::write(&format!(
+            "ignored a sign-in link for an earlier attempt at {origin}"
+        ));
+        return;
+    }
     let Some(url) = signin::finish_url(origin, code, &pending.verifier, &pending.next) else {
         shell_log::write("could not build the sign-in finish address");
         return;
