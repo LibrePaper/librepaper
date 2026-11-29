@@ -25,7 +25,7 @@ use uuid::Uuid;
 use crate::server::origins::Origins;
 use librepaper_base::auth::{
     cookie_name, sign_session, Endpoints, GithubApp, Identity, OidcProvider, Policy,
-    DEVICE_TOKEN_MAX_AGE, SESSION_COOKIE, SESSION_MAX_AGE, STATE_COOKIE,
+    DESKTOP_ATTEMPT_COOKIE, DEVICE_TOKEN_MAX_AGE, SESSION_COOKIE, SESSION_MAX_AGE, STATE_COOKIE,
 };
 use librepaper_base::config::Configuration;
 use librepaper_base::digest::Digest;
@@ -466,9 +466,30 @@ async fn a_signed_out_visitor_sees_the_page_even_with_one_provider() {
 /// with its sign-in.
 const DESKTOP_VERIFIER: &str = "verifier-held-by-the-desktop-app";
 
-fn desktop_challenge() -> String {
-    Digest::of(DESKTOP_VERIFIER.as_bytes()).to_hex()
+fn challenge_of(verifier: &str) -> String {
+    Digest::of(verifier.as_bytes()).to_hex()
 }
+
+fn desktop_challenge() -> String {
+    challenge_of(DESKTOP_VERIFIER)
+}
+
+fn attempt_cookie_name() -> String {
+    cookie_name(true, DESKTOP_ATTEMPT_COOKIE)
+}
+
+/// The attempt cookie the app window holds for a challenge it posted.
+fn attempt_cookie(challenge: &str) -> String {
+    format!("{}={challenge}", attempt_cookie_name())
+}
+
+/// The cookie the app window itself holds for the desktop sign-in under test.
+fn app_window() -> String {
+    attempt_cookie(&desktop_challenge())
+}
+
+/// Where a finish that fails sends the person: with no `next`, back home.
+const FAILED: &str = "/auth/login?handoff_failed=1&next=%2F";
 
 /// The code a browser was given, read from the done page it was sent to.
 fn hand_off_code(answer: &Answer) -> String {
@@ -479,12 +500,19 @@ fn hand_off_code(answer: &Answer) -> String {
         .to_string()
 }
 
-/// The app's half: trade a code and a verifier for the session.
-async fn finish(fixture: &Fixture, code: &str, verifier: &str) -> Answer {
+/// The app's half: trade a code and a verifier for the session. `cookie` is
+/// the attempt cookie the window sends, or `None` for a link sent by someone
+/// else.
+async fn finish(
+    fixture: &Fixture,
+    code: &str,
+    verifier: &str,
+    cookie: Option<&str>,
+) -> Answer {
     fixture
         .get(
             &format!("/auth/desktop/finish?code={code}&verifier={verifier}"),
-            None,
+            cookie,
         )
         .await
 }
@@ -565,9 +593,13 @@ async fn a_desktop_sign_in_hands_the_session_to_the_app_once() {
         .await;
     assert_eq!(done.status, 200, "{}", done.body);
 
-    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER).await;
+    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&app_window())).await;
     assert_eq!(signed_in.status, 302, "{}", signed_in.body);
     assert_eq!(signed_in.header("location"), "/docs");
+    let cleared_attempt = signed_in
+        .set_cookie(&attempt_cookie_name())
+        .expect("the attempt cookie is cleared once the sign-in finishes");
+    assert!(cleared_attempt.contains("Max-Age=0"), "{cleared_attempt}");
     let session = signed_in
         .set_cookie(&session_cookie_name())
         .expect("the app is given the session cookie");
@@ -576,9 +608,9 @@ async fn a_desktop_sign_in_hands_the_session_to_the_app_once() {
     assert_eq!(me.json()["provider"], ID);
 
     // The code is spent.
-    let again = finish(&fixture, &code, DESKTOP_VERIFIER).await;
+    let again = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&app_window())).await;
     assert_eq!(again.status, 302, "{}", again.body);
-    assert_eq!(again.header("location"), "/auth/login?handoff_failed=1");
+    assert_eq!(again.header("location"), FAILED);
     assert!(again.set_cookie(&session_cookie_name()).is_none());
 }
 
@@ -595,21 +627,168 @@ async fn a_hand_off_issued_directly_finishes_into_its_session() {
         .issue(&who, &desktop_challenge(), "/docs")
         .expect("a hand-off is issued");
 
-    // A wrong verifier uses the code up, so the right one cannot follow it.
-    let wrong = finish(&fixture, &code, "a-guess").await;
-    assert_eq!(wrong.header("location"), "/auth/login?handoff_failed=1");
-    let after = finish(&fixture, &code, DESKTOP_VERIFIER).await;
-    assert_eq!(after.header("location"), "/auth/login?handoff_failed=1");
+    // A wrong verifier, with the cookie that matches it, uses the code up, so
+    // the right one cannot follow it.
+    let wrong = finish(
+        &fixture,
+        &code,
+        "a-guess",
+        Some(&attempt_cookie(&challenge_of("a-guess"))),
+    )
+    .await;
+    assert_eq!(wrong.header("location"), FAILED);
+    let after = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&app_window())).await;
+    assert_eq!(after.header("location"), FAILED);
 
     let code = fixture
         .server
         .desktop_handoffs
         .issue(&who, &desktop_challenge(), "/docs")
         .expect("a hand-off is issued");
-    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER).await;
+    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&app_window())).await;
     assert_eq!(signed_in.status, 302, "{}", signed_in.body);
     assert_eq!(signed_in.header("location"), "/docs");
     assert!(signed_in.set_cookie(&session_cookie_name()).is_some());
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_finish_without_the_attempt_cookie_leaves_the_hand_off_alone() {
+    let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
+        return;
+    };
+    let who = Identity::from_provider(ID, "subject-1", EMAIL, "Test Person", "");
+    let code = fixture
+        .server
+        .desktop_handoffs
+        .issue(&who, &desktop_challenge(), "/docs")
+        .expect("a hand-off is issued");
+
+    // A link someone else sent: the right code and verifier, no cookie.
+    let without = finish(&fixture, &code, DESKTOP_VERIFIER, None).await;
+    assert_eq!(without.status, 302, "{}", without.body);
+    assert_eq!(without.header("location"), FAILED);
+    assert!(without.set_cookie(&session_cookie_name()).is_none());
+    // Nothing was sent, so nothing is cleared either.
+    assert!(without.set_cookie(&attempt_cookie_name()).is_none());
+
+    // The store was untouched, so the app's own finish still succeeds.
+    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&app_window())).await;
+    assert_eq!(signed_in.header("location"), "/docs");
+    assert!(signed_in.set_cookie(&session_cookie_name()).is_some());
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_finish_with_another_challenges_attempt_cookie_leaves_the_hand_off_alone() {
+    let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
+        return;
+    };
+    let who = Identity::from_provider(ID, "subject-1", EMAIL, "Test Person", "");
+    let code = fixture
+        .server
+        .desktop_handoffs
+        .issue(&who, &desktop_challenge(), "/docs")
+        .expect("a hand-off is issued");
+
+    let other = attempt_cookie(&challenge_of("some-other-window"));
+    let refused = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&other)).await;
+    assert_eq!(refused.header("location"), FAILED);
+    assert!(refused.set_cookie(&session_cookie_name()).is_none());
+    assert!(refused.set_cookie(&attempt_cookie_name()).is_none());
+
+    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&app_window())).await;
+    assert_eq!(signed_in.header("location"), "/docs");
+    assert!(signed_in.set_cookie(&session_cookie_name()).is_some());
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn the_app_window_binds_its_challenge_with_a_same_origin_post() {
+    let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
+        return;
+    };
+    let path = "/api/auth/desktop/attempt";
+    let challenge = desktop_challenge();
+
+    // A cross-site POST is refused and sets nothing.
+    let cross_site = Answer::of(
+        fixture
+            .client
+            .post(format!("{}{path}", fixture.base))
+            .header("host", HOST)
+            .header("origin", "https://evil.example")
+            .header("sec-fetch-site", "cross-site")
+            .header("x-librepaper-client", "web")
+            .json(&json!({"challenge": challenge}))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(cross_site.status, 403, "{}", cross_site.body);
+    assert!(cross_site.set_cookie(&attempt_cookie_name()).is_none());
+
+    let bad = fixture
+        .post_json(path, None, &json!({"challenge": "not-a-challenge"}))
+        .await;
+    assert_eq!(bad.status, 400, "{}", bad.body);
+    assert!(bad.set_cookie(&attempt_cookie_name()).is_none());
+
+    // Only POST is served.
+    let get = fixture.get(path, None).await;
+    assert_eq!(get.status, 405, "{}", get.body);
+    assert_eq!(get.header("allow"), "POST");
+
+    let ok = fixture
+        .post_json(path, None, &json!({"challenge": challenge}))
+        .await;
+    assert_eq!(ok.status, 204, "{}", ok.body);
+    let set = ok
+        .set_cookie(&attempt_cookie_name())
+        .expect("the attempt cookie is set");
+    assert_eq!(value(&set), challenge);
+    assert_eq!(max_age(&set), 600);
+
+    // The cookie the window was given is the one that finishes its sign-in.
+    let who = Identity::from_provider(ID, "subject-1", EMAIL, "Test Person", "");
+    let code = fixture
+        .server
+        .desktop_handoffs
+        .issue(&who, &desktop_challenge(), "/docs")
+        .expect("a hand-off is issued");
+    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER, Some(pair(&set))).await;
+    assert_eq!(signed_in.header("location"), "/docs");
+    assert!(signed_in.set_cookie(&session_cookie_name()).is_some());
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_failed_finish_returns_the_person_to_the_page_they_were_headed_for() {
+    let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
+        return;
+    };
+    let unknown = "0".repeat(64);
+    let failed = fixture
+        .get(
+            &format!("/auth/desktop/finish?code={unknown}&verifier={DESKTOP_VERIFIER}&next=%2Fdocs"),
+            None,
+        )
+        .await;
+    assert_eq!(failed.status, 302, "{}", failed.body);
+    assert_eq!(
+        failed.header("location"),
+        "/auth/login?handoff_failed=1&next=%2Fdocs"
+    );
+
+    // A next that leaves the site is replaced by the front page.
+    let elsewhere = fixture
+        .get(
+            &format!("/auth/desktop/finish?code={unknown}&verifier={DESKTOP_VERIFIER}&next=%2F%2Fevil.example"),
+            None,
+        )
+        .await;
+    assert_eq!(elsewhere.header("location"), FAILED);
 }
 
 #[tokio::test]
@@ -618,9 +797,9 @@ async fn finishing_with_an_unknown_code_sends_the_person_to_sign_in_again() {
     let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
         return;
     };
-    let answer = finish(&fixture, &"0".repeat(64), DESKTOP_VERIFIER).await;
+    let answer = finish(&fixture, &"0".repeat(64), DESKTOP_VERIFIER, Some(&app_window())).await;
     assert_eq!(answer.status, 302, "{}", answer.body);
-    assert_eq!(answer.header("location"), "/auth/login?handoff_failed=1");
+    assert_eq!(answer.header("location"), FAILED);
     assert!(answer.set_cookie(&session_cookie_name()).is_none());
 }
 

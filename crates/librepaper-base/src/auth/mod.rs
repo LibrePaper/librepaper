@@ -44,6 +44,9 @@ pub const OIDC_ID_PREFIX: &str = "oidc-";
 
 pub const SESSION_COOKIE: &str = "librepaper_session";
 pub const STATE_COOKIE: &str = "librepaper_state";
+/// Holds the desktop challenge the app window set, so only that window's
+/// browser can finish a desktop sign-in.
+pub const DESKTOP_ATTEMPT_COOKIE: &str = "librepaper_desktop_attempt";
 /// Names the browser of an anonymous commenter. The server sets it only where
 /// the deployment lets anyone comment.
 pub const VISITOR_COOKIE: &str = "librepaper_visitor";
