@@ -1029,6 +1029,11 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
         return;
     }
 
+    // Every other route is for trusted servers. The offline page stops here.
+    if bundled {
+        return responder.respond(forbidden());
+    }
+
     // The page's provider sign-in. The browser opens the server's login page,
     // and the shell keeps the verifier until the hand-off comes back.
     if request.method() == Method::POST && request.uri().path() == "/shell/sign-in" {
@@ -1091,11 +1096,6 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
     if request.method() == Method::POST && request.uri().path() == "/shell/sign-in/cancel" {
         app.state::<signin::SignIns>().cancel(&origin);
         return responder.respond(with_origin(no_content(), &origin));
-    }
-
-    // Every other route is for trusted servers. The offline page stops here.
-    if bundled {
-        return responder.respond(forbidden());
     }
 
     let (parts, body) = request.into_parts();

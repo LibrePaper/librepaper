@@ -2767,6 +2767,7 @@
   "signin_backups_link": "自动本地备份",
   "signin_change_server": "更换服务器",
   "signin_code_invalid": "这个代码无效。",
+  "signin_code_private": "请只将此代码粘贴到这台电脑上的 LibrePaper 中。切勿告诉任何人：它可以登录你的账户。",
   "signin_continue": "使用 {label} 继续",
   "signin_continue_in_browser": "在浏览器中继续",
   "signin_could_not_reach_app": "无法连接到应用。请重试。",

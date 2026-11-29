@@ -50,7 +50,7 @@
   // The desktop app never does this: the person clicks, so the browser never opens by surprise.
   let continued = false;
   $effect(() => {
-    if (continued || inDesktop || handoffCode || signedOut || handoffFailed) return;
+    if (continued || inDesktop || location.pathname !== "/auth/login" || signedOut || handoffFailed) return;
     const providers = me.providers ?? [];
     if (providers.length !== 1) return;
     continued = true;
@@ -174,6 +174,7 @@
           <input id="signin-handoff-code" class="signin-code-input" type="text" readonly value={handoffCode} autocomplete="off" spellcheck="false" />
           <button class="signin-code-button" type="button" onclick={copyCode}>{copied ? m.tokenreveal_copied() : m.common_copy()}</button>
         </div>
+        <p class="signin-field-label">{m.signin_code_private()}</p>
       </div>
     {:else}
       {#if message}<p class="signin-message" role="alert">{message}</p>{/if}

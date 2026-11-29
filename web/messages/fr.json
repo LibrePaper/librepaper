@@ -2782,6 +2782,7 @@
   "signin_backups_link": "sauvegardes locales automatiques",
   "signin_change_server": "Changer de serveur",
   "signin_code_invalid": "Ce code n’est pas valide.",
+  "signin_code_private": "Ne collez ce code que dans LibrePaper sur cet ordinateur. Ne le donnez jamais à personne : il permet de se connecter à votre compte.",
   "signin_continue": "Continuer avec {label}",
   "signin_continue_in_browser": "Continuer dans votre navigateur",
   "signin_could_not_reach_app": "Impossible de joindre l’application. Réessayez.",

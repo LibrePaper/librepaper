@@ -2782,6 +2782,7 @@
   "signin_backups_link": "automatische lokale Backups",
   "signin_change_server": "Server wechseln",
   "signin_code_invalid": "Dieser Code ist ungültig.",
+  "signin_code_private": "Fügen Sie diesen Code nur in LibrePaper auf diesem Computer ein. Geben Sie ihn niemals weiter: Er meldet Sie bei Ihrem Konto an.",
   "signin_continue": "Weiter mit {label}",
   "signin_continue_in_browser": "Im Browser fortfahren",
   "signin_could_not_reach_app": "Die App ist nicht erreichbar. Versuchen Sie es erneut.",

@@ -2767,6 +2767,7 @@
   "signin_backups_link": "自動ローカルバックアップ",
   "signin_change_server": "サーバーを変更",
   "signin_code_invalid": "このコードは有効ではありません。",
+  "signin_code_private": "このコードは、このコンピューターの LibrePaper にのみ貼り付けてください。誰にも教えないでください。このコードであなたのアカウントにサインインできます。",
   "signin_continue": "{label}で続行",
   "signin_continue_in_browser": "ブラウザーで続行",
   "signin_could_not_reach_app": "アプリに接続できませんでした。もう一度お試しください。",
