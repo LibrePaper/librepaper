@@ -538,6 +538,21 @@
   "codecells_not_in_output": "No está en la salida",
   "codecells_code_hidden": "Código oculto en la salida",
   "codecells_not_run": "No ejecutado",
+  "codecells_lines": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} línea",
+        "countPlural=*": "{count} líneas"
+      }
+    }
+  ],
   "collaboration_clear_chat": "Borrar chat",
   "collaboration_highlight_hint": "Seleccione texto en la ventana de vista previa para resaltarlo.",
   "collaboration_highlights": "Resaltados",
@@ -612,6 +627,7 @@
   "commands_text_reset": "Restablecer tamaño del texto",
   "commands_text_smaller": "Texto más pequeño",
   "commands_visual_markup": "Marcado visual",
+  "commands_visual_show_source": "Mostrar u ocultar todo el código fuente plegado",
   "commentcard_agent": "Atender el comentario con el agente",
   "commentcard_attach": "Vincular a la selección",
   "commentcard_attach_title": "Hacer que el pasaje seleccionado sea el pasaje de este comentario",
@@ -2345,6 +2361,7 @@
   "reader_tracking_failed": "No se pudo activar el control de cambios: este documento no está conectado para su edición.",
   "reader_tracking_on": "Control de cambios",
   "reader_tracking_open": "El control de cambios está activo. Abrir el panel Cambios.",
+  "reader_unjoinable": "Este proyecto no pudo terminar de cargarse en este dispositivo. Recargue la página. Si eso no ayuda, copie los diagnósticos desde Configuración y envíelos a quien administre este servidor.",
   "readerb_backup_failing": "Las copias de seguridad están activadas pero fallan: {error}. Abra Configuración y luego Copias de seguridad.",
   "readerb_backup_lost_access": "Las copias de seguridad están activadas pero la aplicación de escritorio perdió el acceso a esta cuenta. Abra Configuración y luego Copias de seguridad para reconectar.",
   "readerb_agent_waiting": "El agente está esperando su permiso",

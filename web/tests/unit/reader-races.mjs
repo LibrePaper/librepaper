@@ -924,7 +924,8 @@ console.log("reader-races: continuous preview, render coalescing and navigation 
     slug: "example", fetcher: () => (++fetches === 1 ? first.promise : second.promise),
     openRoom: (_slug, options) => {
       rooms.push(options);
-      return { send: (message) => sent.push(message), sendLive: () => ({ ok: true }), close: () => {} };
+      // Like room.js, a socket send reports success as { ok: true }.
+      return { send: (message) => { sent.push(message); return { ok: true, via: "socket" }; }, sendLive: () => ({ ok: true }), close: () => {} };
     },
     collab: fake.module,
     getCanEdit: () => true,
@@ -936,6 +937,7 @@ console.log("reader-races: continuous preview, render coalescing and navigation 
   assert.equal(sent.length, 0, "nothing is sent while the socket is connecting");
   await rooms[0].onConnected(true);
   assert.equal(sent.length, 1, "the initial y-open is sent when the socket opens");
+  assert.equal(collaboration.syncStatus().opensSent, 1, "a normal open reports one open sent");
   assert.equal(fetches, 0, "the first open trusts the document the boot just fetched");
   rooms[0].onConnected(false);
   const stale = rooms[0].onConnected(true);
@@ -973,6 +975,60 @@ console.log("reader-races: continuous preview, render coalescing and navigation 
   collaboration.close();
   assert.equal(fetches, 1, "a local copy is re-checked on the first open");
   assert.equal(changed, 1, "a replaced document invalidates the local copy");
+  assert.equal(sent.filter((message) => message.type === "doc-open").length, 0);
+}
+
+// A record saved before can_moderate and can_see_sharing were kept has no
+// value for them. Those fields are unknown, so a matching server document
+// re-opens the local copy instead of reloading the page.
+{
+  const sent = [];
+  const changes = [];
+  const fake = fakeCollaboration();
+  let roomOptions;
+  const collaboration = createReaderCollaboration({
+    slug: "example",
+    fetcher: async () => ({
+      ok: true,
+      json: async () => ({ created_at: "first", role: "editor", can_edit: true, can_moderate: false, can_see_sharing: true }),
+    }),
+    openRoom: (_slug, options) => {
+      roomOptions = options;
+      return { send: (message) => sent.push(message), sendLive: () => ({ ok: true }), close: () => {} };
+    },
+    collab: fake.module,
+    getCanEdit: () => true,
+    onDocumentChanged: (reason) => changes.push(reason),
+  });
+  collaboration.start({ created_at: "first", role: "editor", can_edit: true, local_copy: true });
+  roomOptions.onConnected(false);
+  await roomOptions.onConnected(true);
+  collaboration.close();
+  assert.deepEqual(changes, [], "unknown saved flags do not count as a capability change");
+  assert.equal(sent.filter((message) => message.type === "doc-open").length, 1, "the local copy sends doc-open");
+}
+
+// A local copy whose saved role differs from the live role is a capability change.
+{
+  const sent = [];
+  const changes = [];
+  const fake = fakeCollaboration();
+  let roomOptions;
+  const collaboration = createReaderCollaboration({
+    slug: "example",
+    fetcher: async () => ({ ok: true, json: async () => ({ created_at: "first", role: "commenter", can_edit: false }) }),
+    openRoom: (_slug, options) => {
+      roomOptions = options;
+      return { send: (message) => sent.push(message), sendLive: () => ({ ok: true }), close: () => {} };
+    },
+    collab: fake.module,
+    getCanEdit: () => true,
+    onDocumentChanged: (reason) => changes.push(reason),
+  });
+  collaboration.start({ created_at: "first", role: "editor", can_edit: true, local_copy: true });
+  await roomOptions.onConnected(true);
+  collaboration.close();
+  assert.deepEqual(changes, ["capability"], "a changed role invalidates the local copy");
   assert.equal(sent.filter((message) => message.type === "doc-open").length, 0);
 }
 

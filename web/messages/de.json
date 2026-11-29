@@ -538,6 +538,21 @@
   "codecells_not_in_output": "Nicht in der Ausgabe",
   "codecells_code_hidden": "Code in der Ausgabe ausgeblendet",
   "codecells_not_run": "Nicht ausgeführt",
+  "codecells_lines": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Zeile",
+        "countPlural=*": "{count} Zeilen"
+      }
+    }
+  ],
   "collaboration_clear_chat": "Chat leeren",
   "collaboration_highlight_hint": "Wählen Sie Text im Vorschaufenster aus, um ihn hervorzuheben.",
   "collaboration_highlights": "Hervorhebungen",
@@ -612,6 +627,7 @@
   "commands_text_reset": "Textgröße zurücksetzen",
   "commands_text_smaller": "Kleinerer Text",
   "commands_visual_markup": "Visuelle Auszeichnung",
+  "commands_visual_show_source": "Gesamten eingeklappten Quelltext ein- oder ausblenden",
   "commentcard_agent": "Kommentar vom Agent bearbeiten lassen",
   "commentcard_attach": "An Auswahl anhängen",
   "commentcard_attach_title": "Die ausgewählte Passage zur Passage dieses Kommentars machen",
@@ -2345,6 +2361,7 @@
   "reader_tracking_failed": "Änderungen nachverfolgen konnte nicht aktiviert werden: Dieses Dokument ist nicht zum Bearbeiten verbunden.",
   "reader_tracking_on": "Änderungen werden nachverfolgt",
   "reader_tracking_open": "Nachverfolgung ist aktiv. Das Panel Änderungen öffnen.",
+  "reader_unjoinable": "Dieses Projekt konnte auf diesem Gerät nicht vollständig geladen werden. Laden Sie die Seite neu. Hilft das nicht, kopieren Sie die Diagnose aus den Einstellungen und senden Sie sie an die Person, die diesen Server betreut.",
   "readerb_backup_failing": "Backups sind aktiviert, schlagen aber fehl: {error}. Öffnen Sie Einstellungen > Backups.",
   "readerb_backup_lost_access": "Backups sind aktiviert, aber die Desktop-App hat den Zugriff auf dieses Konto verloren. Öffnen Sie Einstellungen > Backups, um die Verbindung wiederherzustellen.",
   "readerb_agent_waiting": "Der Agent wartet auf Ihre Berechtigung",

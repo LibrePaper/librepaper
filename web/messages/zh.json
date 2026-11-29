@@ -538,6 +538,21 @@
   "codecells_not_in_output": "不在输出中",
   "codecells_code_hidden": "代码已在输出中隐藏",
   "codecells_not_run": "未运行",
+  "codecells_lines": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} 行",
+        "countPlural=*": "{count} 行"
+      }
+    }
+  ],
   "collaboration_clear_chat": "清除聊天",
   "collaboration_highlight_hint": "在预览窗口中选择文本即可高亮。",
   "collaboration_highlights": "高亮",
@@ -612,6 +627,7 @@
   "commands_text_reset": "重置文字大小",
   "commands_text_smaller": "缩小文字",
   "commands_visual_markup": "可视化标记",
+  "commands_visual_show_source": "显示或隐藏所有折叠的源码",
   "commentcard_agent": "让智能体处理批注",
   "commentcard_attach": "关联到所选内容",
   "commentcard_attach_title": "将所选段落设为此批注的段落",
@@ -2330,6 +2346,7 @@
   "reader_tracking_failed": "无法开启修订：此文档未连接到编辑。",
   "reader_tracking_on": "正在记录修订",
   "reader_tracking_open": "修订记录已开启。打开“修改”面板。",
+  "reader_unjoinable": "此项目无法在此设备上完成加载。请重新加载页面。如果仍无法解决，请从设置中复制诊断信息，并发送给管理此服务器的人员。",
   "readerb_backup_failing": "备份已开启但失败：{error}。请前往 设置 > 备份。",
   "readerb_backup_lost_access": "备份已开启，但桌面应用失去了对此账户的访问权限。要重新连接，请前往 设置 > 备份。",
   "readerb_agent_waiting": "智能体正在等待你的授权",

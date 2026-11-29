@@ -538,6 +538,21 @@
   "codecells_not_in_output": "Não está na saída",
   "codecells_code_hidden": "Código oculto na saída",
   "codecells_not_run": "Não executado",
+  "codecells_lines": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} linha",
+        "countPlural=*": "{count} linhas"
+      }
+    }
+  ],
   "collaboration_clear_chat": "Limpar chat",
   "collaboration_highlight_hint": "Selecione texto na janela de pré-visualização para destacar.",
   "collaboration_highlights": "Destaques",
@@ -612,6 +627,7 @@
   "commands_text_reset": "Redefinir tamanho do texto",
   "commands_text_smaller": "Texto menor",
   "commands_visual_markup": "Marcação visual",
+  "commands_visual_show_source": "Mostrar ou ocultar todo o código-fonte recolhido",
   "commentcard_agent": "Tratar o comentário com o agente",
   "commentcard_attach": "Anexar à seleção",
   "commentcard_attach_title": "Usar o trecho selecionado como trecho deste comentário",
@@ -2345,6 +2361,7 @@
   "reader_tracking_failed": "Não foi possível ativar o controle de alterações: este documento não está conectado para edição.",
   "reader_tracking_on": "Controle de alterações",
   "reader_tracking_open": "O controle de alterações está ativo. Abrir o painel Alterações.",
+  "reader_unjoinable": "Este projeto não conseguiu terminar de carregar neste dispositivo. Recarregue a página. Se isso não resolver, copie os diagnósticos em Configurações e envie-os a quem administra este servidor.",
   "readerb_backup_failing": "Os backups estão ativados, mas estão falhando: {error}. Abra Configurações e depois Backups.",
   "readerb_backup_lost_access": "Os backups estão ativados, mas o aplicativo de desktop perdeu o acesso a esta conta. Abra Configurações e depois Backups para reconectar.",
   "readerb_agent_waiting": "O agente está aguardando sua permissão",

@@ -42,12 +42,11 @@ import { createGeneration } from "./generation.js";
 /** @typedef {typeof import("../collab.js")} CollaborationModule */
 /** @typedef {Parameters<NonNullable<Parameters<typeof import("../project-session.js").createProjectSession>[0]["onState"]>>[0]} CollaborationState */
 
-const capability = (document_) => JSON.stringify([
-  document_?.role ?? null,
-  document_?.can_edit ?? null,
-  document_?.can_moderate ?? null,
-  document_?.can_see_sharing ?? null,
-]);
+// Records saved before can_moderate and can_see_sharing were kept lack them;
+// a field the saved document does not have is unknown, so it cannot differ.
+const CAPABILITY_FIELDS = ["role", "can_edit", "can_moderate", "can_see_sharing"];
+const capabilityChanged = (saved, latest) => CAPABILITY_FIELDS.some((field) => saved?.[field] != null
+  && saved[field] !== latest?.[field]);
 
 /** @param {{
  * slug: string, key?: string, fetcher?: typeof fetch,
@@ -59,6 +58,7 @@ const capability = (document_) => JSON.stringify([
  * onPeers?: (count: number) => void, onState?: (state: CollaborationState) => void,
  * onSession?: (session: ReaderSession) => void,
  * onDocumentChanged?: (reason: string) => void,
+ * onUnjoinable?: (info: { empty: boolean }) => void,
  * onFiles?: (events: DirectoryEvents, session: ReaderSession, by?: string) => void,
  * onAwareness?: (session: ReaderSession) => void,
  * sourceSync?: boolean, standalone?: boolean, retryMs?: number, setTimer?: typeof setTimeout, clearTimer?: typeof clearTimeout,
@@ -82,6 +82,7 @@ export function createReaderCollaboration({
   onDocumentChanged = () => {},
   onFiles = () => {},
   onAwareness = () => {},
+  onUnjoinable = () => {},
   sourceSync = true,
   // A standalone session is the demo sandbox: no room, no storage.
   standalone = false,
@@ -99,6 +100,13 @@ export function createReaderCollaboration({
   // may have been replaced meanwhile), and any drop clears it: later opens
   // are genuine reconnects.
   let firstOpen = true;
+  // Diagnostics for the report: whether the open came from a saved local copy,
+  // what the reconnect document check is doing, and how many opens were sent.
+  let openedLocally = false;
+  let documentCheck = "none";
+  let documentCheckAt = null;
+  let documentCheckFailures = 0;
+  let opensSent = 0;
   const reconnects = createGeneration();
   // Which session is the current one. A session that has been replaced or
   // left can still have work in flight -- a persistence write completing, a
@@ -149,6 +157,7 @@ export function createReaderCollaboration({
       send,
       onPeers: (count) => { if (live()) onPeers(count); },
       onState: (state) => { if (live()) onState(state); },
+      onUnjoinable: (info) => { if (live()) onUnjoinable(info); },
       // Empty rather than "Anonymous": the session names them that itself,
       // and a literal here would make every unnamed reader the same person
       // as far as the colour is concerned.
@@ -172,13 +181,23 @@ export function createReaderCollaboration({
     // Reader/commenter sessions use this socket only for rendered
     // annotations. They receive the initial comment hello, but never send a
     // document open request or receive source state.
-    if (sourceSync) room?.send(active.open());
+    if (sourceSync) {
+      // Counted only when the socket took the open; with no room yet, nothing was sent.
+      if (room?.send(active.open())?.ok) opensSent += 1;
+    }
     return active;
+  }
+
+  /** @param {string} value */
+  function setDocumentCheck(value) {
+    documentCheck = value;
+    documentCheckAt = Date.now();
   }
 
   /** @param {string} reason */
   function changed(reason) {
     clearRetry();
+    setDocumentCheck(`changed:${reason}`);
     onDocumentChanged(reason);
   }
 
@@ -198,11 +217,13 @@ export function createReaderCollaboration({
     active?.disconnected();
     if (firstOpen) {
       firstOpen = false;
-      if (sourceSync) room?.send(active.open());
+      setDocumentCheck("skipped");
+      if (sourceSync && room?.send(active.open())?.ok) opensSent += 1;
       onConnected(true);
       return;
     }
     try {
+      setDocumentCheck("pending");
       const response = await fetcher(`/api/documents/${slug}`, { headers: keyHeaders(key) });
       if (disposed || stale() || session !== active) return;
       if (!response.ok) return changed("document");
@@ -221,11 +242,14 @@ export function createReaderCollaboration({
           && document_.created_at !== latest.created_at) {
         return changed("document");
       }
-      if (capability(latest) !== capability(document_)) return changed("capability");
-      if (sourceSync) room?.send(active.open());
+      if (capabilityChanged(document_, latest)) return changed("capability");
+      setDocumentCheck("ok");
+      if (sourceSync && room?.send(active.open())?.ok) opensSent += 1;
       onConnected(true);
     } catch (error) {
       if (disposed || stale() || session !== active) return;
+      documentCheckFailures += 1;
+      setDocumentCheck("failed");
       clearRetry();
       retryTimer = setTimer(() => {
         retryTimer = null;
@@ -239,6 +263,7 @@ export function createReaderCollaboration({
     if (disposed) return null;
     if (session) return session;
     document_ = nextDocument;
+    openedLocally = Boolean(nextDocument.local_copy);
     firstOpen = !nextDocument.local_copy;
     return join(nextDocument);
   }
@@ -286,7 +311,16 @@ export function createReaderCollaboration({
     /// Socket and acknowledgement facts for the diagnostics report.
     syncStatus() {
       const at = session?.lastAcknowledgedAt?.() ?? null;
-      return { ...room?.status?.(), lastAckAgoMs: at === null ? null : Date.now() - at };
+      return {
+        ...room?.status?.(),
+        lastAckAgoMs: at === null ? null : Date.now() - at,
+        openedLocally,
+        documentCheck,
+        documentCheckAgoMs: documentCheckAt === null ? null : Date.now() - documentCheckAt,
+        documentCheckFailures,
+        opensSent,
+        ...session?.joinTrace?.(),
+      };
     },
     sendLive(message) {
       return room?.sendLive?.(message) || { ok: false, error: new Error("room is closed") };

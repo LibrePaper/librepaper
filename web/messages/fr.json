@@ -538,6 +538,21 @@
   "codecells_not_in_output": "Absent de la sortie",
   "codecells_code_hidden": "Code masqué dans la sortie",
   "codecells_not_run": "Non exécuté",
+  "codecells_lines": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} ligne",
+        "countPlural=*": "{count} lignes"
+      }
+    }
+  ],
   "collaboration_clear_chat": "Effacer le clavardage",
   "collaboration_highlight_hint": "Sélectionnez du texte dans la fenêtre d’aperçu pour le surligner.",
   "collaboration_highlights": "Surlignages",
@@ -612,6 +627,7 @@
   "commands_text_reset": "Réinitialiser la taille du texte",
   "commands_text_smaller": "Texte plus petit",
   "commands_visual_markup": "Balisage visuel",
+  "commands_visual_show_source": "Afficher ou masquer toute la source repliée",
   "commentcard_agent": "Faire traiter par l’agent",
   "commentcard_attach": "Associer à la sélection",
   "commentcard_attach_title": "Faire du passage sélectionné le passage de ce commentaire",
@@ -2345,6 +2361,7 @@
   "reader_tracking_failed": "Le suivi des modifications n’a pas pu être activé : ce document n’est pas connecté pour être modifié.",
   "reader_tracking_on": "Suivi des modifications",
   "reader_tracking_open": "Le suivi est activé. Ouvrir le panneau Modifications.",
+  "reader_unjoinable": "Ce projet n’a pas pu finir de se charger sur cet appareil. Rechargez la page. Si cela ne suffit pas, copiez les diagnostics depuis Paramètres et envoyez-les à la personne qui gère ce serveur.",
   "readerb_backup_failing": "Les sauvegardes sont activées, mais échouent : {error}. Ouvrez Paramètres > Sauvegardes.",
   "readerb_backup_lost_access": "Les sauvegardes sont activées, mais l’application de bureau a perdu l’accès à ce compte. Ouvrez Paramètres > Sauvegardes pour vous reconnecter.",
   "readerb_agent_waiting": "L’agent attend votre autorisation",

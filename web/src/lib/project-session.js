@@ -176,12 +176,13 @@ export function uniquePresences(states, { localClient = null, localTab = "" } = 
  * send: (message: SessionMessage) => unknown,
  * onPeers?: (count: number) => void,
  * onState?: (state: SessionState) => void,
+ * onUnjoinable?: (info: { empty: boolean }) => void,
  * name?: string,
  * accountId?: string,
  * mayEdit?: boolean,
  * suggestOnly?: boolean,
  * standalone?: boolean,
- * persistence?: { open?: (doc: LoroDoc, events: PersistenceEvents) => { hydration?: unknown, flush?: () => Promise<unknown>, close?: () => void } | null },
+ * persistence?: { open?: (doc: LoroDoc, events: PersistenceEvents) => { hydration?: unknown, flush?: () => Promise<unknown>, close?: () => void, discard?: () => Promise<unknown>, takeDeferred?: () => Uint8Array[], hydrationFacts?: () => { found?: boolean, snapshotBytes?: number, rows?: number, pendingPeers?: number, discarded?: boolean } } | null },
  * fetchReference?: (reference: string) => Promise<Uint8Array>,
  * presenceId?: () => string,
  * presenceColour?: (seed: string, taken: string[]) => string,
@@ -195,6 +196,11 @@ export function createProjectSession({
   send,
   onPeers,
   onState,
+  // Told once when a join is terminally short: waiting cannot complete it.
+  // `empty` is true when this browser has applied nothing, so its offline
+  // copy has been discarded and a fresh start can succeed; false when local
+  // work exists and nothing destructive was done.
+  onUnjoinable = () => {},
   name,
   accountId = "",
   mayEdit = true,
@@ -304,6 +310,36 @@ export function createProjectSession({
   // bytes live in the CRDT itself and reconnect exports them from there.
   const unacknowledged = new Set();
   let lastAckAt = null;
+  // Where the last join got to, for the diagnostics report. Facts only.
+  const createdAt = Date.now();
+  let joinStage = "waiting";
+  let joinError = "";
+  let joinErrorAt = null;
+  let openSentAt = null;
+  let openVectorPeers = 0;
+  let stateFrames = 0;
+  let rowsFrames = 0;
+  // Frames received since the current connection's open was built.
+  let framesSinceOpen = 0;
+  // Opens sent by a fetchVerified restartBaseline, counted only when the socket took them.
+  let restartOpensSent = 0;
+  let lastFrameAt = null;
+  let lastStateShape = null;
+  let lastStateUpdates = 0;
+  let lastRowsShape = null;
+  let lastRowsUpdates = 0;
+  let hydration = "none";
+  let hydrationMs = null;
+  // The most peers left with changes that cannot apply yet, since the current connection's open.
+  let importPending = 0;
+  // importPending at the moment the join finished.
+  let pendingAfterJoin = 0;
+  // Whether a discarded offline copy was replayed after joining: "none", "applied" or "pending".
+  let deferredReplayed = "none";
+  // The most recent local persistence failure's message. Kept apart from hydration.
+  let persistenceError = "";
+  let shortCompare = null;
+  let shortMissingPeers = null;
   // The newest local state this browser needs the server to durably cover.
   // Remote imports never move this target. Keep an owned copy of each vector:
   // Loro's WASM wrappers are mutable resources, and a later import must not
@@ -382,7 +418,12 @@ export function createProjectSession({
       // now joining instead.
       if (!speaksForThisJoin(stale)) return undefined;
       if (error?.restartBaseline) {
-        send(openMessage());
+        // The base this join named is gone. Steps queued behind this fetch belong to the
+        // join being replaced: abandon them so they find themselves stale, rather than
+        // importing rows without their base and reporting the retry as unjoinable.
+        abandonQueuedJoins();
+        const sent = /** @type {{ ok?: boolean } | undefined} */ (send(openMessage()));
+        if (sent?.ok) restartOpensSent += 1;
         return undefined;
       }
       throw error;
@@ -395,6 +436,31 @@ export function createProjectSession({
       throw new Error(m.project_session_integrity());
     }
     return referenced;
+  }
+  // Records where a join step failed, then rethrows: the failure still reaches
+  // the caller. Only a step that still speaks for this join records it.
+  function trackStep(stale, step) {
+    return async () => {
+      try {
+        return await step();
+      } catch (error) {
+        if (speaksForThisJoin(stale)) {
+          joinStage = "failed";
+          joinError = error?.message || String(error);
+          joinErrorAt = Date.now();
+        }
+        throw error;
+      }
+    };
+  }
+  // How many peers an ImportStatus leaves with changes that cannot apply yet.
+  function pendingPeers(status) {
+    const pending = status?.pending;
+    if (!pending) return 0;
+    return pending instanceof Map ? pending.size : Object.keys(pending).length;
+  }
+  function noteImport(status) {
+    importPending = Math.max(importPending, pendingPeers(status));
   }
   function sequenceJoin(step) {
     const ran = joinGate.then(step, step);
@@ -451,7 +517,7 @@ export function createProjectSession({
     // A live update can arrive while the persistence adapter is still
     // restoring its local copy. Apply those only after the conservative local
     // target has been captured, so a peer's update cannot become this target.
-    for (const update of remoteDuringHydration.splice(0)) doc.import(decode(update));
+    for (const update of remoteDuringHydration.splice(0)) noteImport(doc.import(decode(update)));
   }
 
   function coveredByDurable() {
@@ -484,13 +550,24 @@ export function createProjectSession({
     localError,
     joined,
   });
-  const openMessage = () => ({
-    type: "doc-open",
-    vector: encode(doc.oplogVersion().encode()),
-    protocol: "librepaper.room.v3",
-    // This browser can fetch a large `doc-rows` payload by reference.
-    rowsRef: true,
-  });
+  const openMessage = () => {
+    const version = doc.oplogVersion();
+    openSentAt = Date.now();
+    // The open is built right before it is sent: the socket is up, and what
+    // follows is the server's answer, not a dropped connection.
+    joinStage = "opened";
+    framesSinceOpen = 0;
+    importPending = 0;
+    // Zero means the server is asked for everything.
+    openVectorPeers = version.toJSON().size;
+    return {
+      type: "doc-open",
+      vector: encode(version.encode()),
+      protocol: "librepaper.room.v3",
+      // This browser can fetch a large `doc-rows` payload by reference.
+      rowsRef: true,
+    };
+  };
   try {
     persister = persistence?.open?.(doc, {
       hydrated() {
@@ -512,7 +589,10 @@ export function createProjectSession({
       failed(error) {
         local = false;
         localPending = 0;
-        localError = error?.message || String(error || m.project_session_local_persistence_failed());
+        // A write failing after hydration is not a hydration failure.
+        if (hydration === "pending") hydration = "failed";
+        persistenceError = error?.message || String(error || m.project_session_local_persistence_failed());
+        localError = persistenceError;
         report();
       },
       // §6.3: nothing is persisted per batch and there is no replay cursor,
@@ -520,6 +600,17 @@ export function createProjectSession({
     }) || null;
   } catch (error) {
     localError = error?.message || String(error || m.project_session_local_persistence_failed());
+  }
+  if (persister?.hydration) {
+    hydration = "pending";
+    Promise.resolve(persister.hydration).then(() => {
+      // A failure the persistence reported first stays a failure.
+      if (hydration === "pending") hydration = "done";
+      hydrationMs = Date.now() - createdAt;
+    }, () => {
+      hydration = "failed";
+      hydrationMs = Date.now() - createdAt;
+    });
   }
   // Sessions without an asynchronous persistence adapter are hydrated at
   // construction. Mark that baseline before a socket can import remote data.
@@ -795,10 +886,33 @@ export function createProjectSession({
     }, pressureDelay);
   }
 
+  /// A join that ended short with no frame left to complete it. Nothing else
+  /// retries, so the editor would hang with the socket open. If this browser
+  /// has applied nothing, its offline copy is the poisoned thing and is
+  /// discarded so a fresh start can succeed; otherwise local work exists and
+  /// nothing destructive is done. Reported at most once per session.
+  let unjoinableReported = false;
+  function reportUnjoinable() {
+    if (unjoinableReported) return;
+    unjoinableReported = true;
+    const empty = doc.oplogVersion().toJSON().size === 0;
+    void (async () => {
+      if (empty) {
+        try {
+          await persister?.discard?.();
+        } catch {
+          // The callback still runs: a reload is the next attempt either way.
+        }
+      }
+      if (left) return;
+      onUnjoinable({ empty });
+    })();
+  }
+
   /// What both `doc-state` and `doc-rows` do after applying their import
   /// (§6.2 step 6): finish the join only when the local graph covers the
   /// advertised server head, then announce and catch up any local work.
-  function finishJoin(vector, durableVector) {
+  function finishJoin(vector, durableVector, terminal = false) {
     // `vector` is the head used for catch-up. Durable coverage is a separate
     // signal and may arrive out of order with this join's asynchronous work.
     mergeDurableCoverage(durableVector);
@@ -809,9 +923,44 @@ export function createProjectSession({
     // arrived yet. Stay unjoined until the local graph covers that advertised
     // head; rows calls finishJoin again once those operations are imported.
     if (coverage !== 0 && coverage !== 1) {
+      // Which peers the advertised head is ahead of, for the diagnostics.
+      const localVersion = doc.oplogVersion().toJSON();
+      let behind = 0;
+      for (const [peer, counter] of advertised.toJSON()) {
+        if (Number(counter) > Number(localVersion.get(peer) || 0)) behind += 1;
+      }
+      joinStage = "short";
+      shortCompare = String(coverage);
+      shortMissingPeers = behind;
       report();
+      // Only a short that no further frame can complete is reported. A
+      // `start` with a base or reference is followed by `doc-rows`, so its
+      // short is not terminal and waits for those rows.
+      if (terminal) reportUnjoinable();
       return false;
     }
+    // A copy that could not load on its own may apply now that the server's base is here.
+    const deferred = persister?.takeDeferred?.() || [];
+    if (deferred.length) {
+      // A replay that fails must not cost the join it follows.
+      try {
+        // Probe on a fork first: bytes that would leave changes pending stay out of the live doc.
+        const probe = doc.fork();
+        const status = probe.importBatch(deferred);
+        if (!status?.pending?.size) {
+          noteImport(doc.importBatch(deferred));
+          // Imported changes are not local Loro updates, so count them as unsaved by hand.
+          rememberLocalTarget();
+        }
+        deferredReplayed = status?.pending?.size ? "pending" : "applied";
+      } catch {
+        deferredReplayed = "failed";
+      }
+    }
+    pendingAfterJoin = importPending;
+    joinStage = "joined";
+    shortCompare = null;
+    shortMissingPeers = null;
     joined = true;
     if (mayEdit && !standalone) startHeartbeat();
     announcePresence();
@@ -845,6 +994,38 @@ export function createProjectSession({
     /// milliseconds, or null when it never has; and how much is still waiting.
     lastAcknowledgedAt() {
       return lastAckAt;
+    },
+
+    /// Where the last join got to, for the diagnostics report. Facts only, no document text.
+    joinTrace() {
+      const now = Date.now();
+      // Facts only. The adapter's hydration facts are absent for sessions without one.
+      const facts = persister?.hydrationFacts?.() || {};
+      return {
+        joinStage, joinError,
+        joinErrorAgoMs: joinErrorAt === null ? null : now - joinErrorAt,
+        openSentAgoMs: openSentAt === null ? null : now - openSentAt,
+        openVectorPeers,
+        stateFrames, rowsFrames, framesSinceOpen,
+        restartOpensSent,
+        lastStateShape, lastStateUpdates,
+        lastRowsShape, lastRowsUpdates,
+        lastFrameAgoMs: lastFrameAt === null ? null : now - lastFrameAt,
+        hydration, hydrationMs,
+        hydrationCaptured,
+        remoteQueued: remoteDuringHydration.length,
+        importPending, pendingAfterJoin, deferredReplayed,
+        local, localError, persistenceError,
+        shallow: doc.isShallow(),
+        localVectorPeers: doc.oplogVersion().toJSON().size,
+        sessionAgeMs: now - createdAt,
+        storedFound: facts.found ?? null,
+        storedSnapshotBytes: facts.snapshotBytes ?? null,
+        storedRows: facts.rows ?? null,
+        storedPendingPeers: facts.pendingPeers ?? null,
+        storedDiscarded: facts.discarded ?? null,
+        shortCompare, shortMissingPeers,
+      };
     },
     unacknowledgedCount() {
       return unacknowledged.size;
@@ -1211,15 +1392,21 @@ export function createProjectSession({
     /// `doc-rows` frame that lands mid-fetch waits for this to finish
     /// importing before it touches `doc` itself.
     start(state) {
+      stateFrames += 1;
+      framesSinceOpen += 1;
+      lastStateShape = state?.ref ? "ref" : state?.base ? "base" : "inline";
+      lastStateUpdates = state?.updates?.length || 0;
+      lastFrameAt = Date.now();
       // A reconnect starts a new source hydration window. Publish that
       // synchronously so the Reader sees the room as not yet joined.
       joined = false;
       report();
       const stale = connection.mark();
-      return sequenceJoin(async () => {
+      return sequenceJoin(trackStep(stale, async () => {
         // The frame may have waited behind another join step long enough for
         // its own socket to go.
         if (!speaksForThisJoin(stale)) return;
+        joinStage = "hydrating";
         // Disk recovery must win the race with the room handshake. Otherwise a
         // delayed import lands after catch-up and is never offered to the
         // server (hydration is intentionally not a local Loro update).
@@ -1245,18 +1432,29 @@ export function createProjectSession({
           // same-origin marker rule A turns on, and the link key a reader
           // arrived with. Without them a document too large to send inline was
           // refused, which is what the notebook examples were doing.
+          joinStage = "fetching";
           const referenced = await fetchVerified(state, stale);
-          if (!referenced) return;
-          doc.import(referenced);
+          if (!referenced) {
+            if (speaksForThisJoin(stale)) joinStage = "abandoned";
+            return;
+          }
+          joinStage = "importing";
+          noteImport(doc.import(referenced));
         } else if (state.base) {
-          doc.import(decode(state.base));
+          joinStage = "importing";
+          noteImport(doc.import(decode(state.base)));
         }
         // Two Loro updates concatenated are not one Loro update, so each row
         // is imported as its own entry in the batch rather than joined first.
-        if (state.updates?.length) doc.importBatch(state.updates.map(decode));
+        if (state.updates?.length) {
+          joinStage = "importing";
+          noteImport(doc.importBatch(state.updates.map(decode)));
+        }
         flushRemoteDuringHydration();
-        finishJoin(state.vector, state.durableVector);
-      });
+        // A base or reference means `doc-rows` follows, so only a state with
+        // neither can be terminally short.
+        finishJoin(state.vector, state.durableVector, !state.base && !state.ref);
+      }));
     },
 
     /// Rows the join's `doc-open` vector did not cover, sent after (or
@@ -1269,11 +1467,17 @@ export function createProjectSession({
     /// base, so the rows this frame carries are never caught up ahead of the
     /// base they build on.
     rows(frame) {
+      rowsFrames += 1;
+      framesSinceOpen += 1;
+      lastRowsShape = frame?.ref ? "ref" : "inline";
+      lastRowsUpdates = frame?.updates?.length || 0;
+      lastFrameAt = Date.now();
       joined = false;
       report();
       const stale = connection.mark();
-      return sequenceJoin(async () => {
+      return sequenceJoin(trackStep(stale, async () => {
         if (!speaksForThisJoin(stale)) return;
+        joinStage = "hydrating";
         await persister?.hydration;
         if (left) return;
         captureHydratedTarget();
@@ -1284,14 +1488,25 @@ export function createProjectSession({
         if (frame.ref) {
           // Same fetch, authority and checks as a referenced base, and in
           // the same order: it is sequenced behind that base's import.
+          joinStage = "fetching";
           const referenced = await fetchVerified(frame, stale);
-          if (!referenced) return;
+          if (!referenced) {
+            if (speaksForThisJoin(stale)) joinStage = "abandoned";
+            return;
+          }
           const batches = unpackRows(referenced);
-          if (batches.length) doc.importBatch(batches);
-        } else if (frame.updates?.length) doc.importBatch(frame.updates.map(decode));
+          if (batches.length) {
+            joinStage = "importing";
+            noteImport(doc.importBatch(batches));
+          }
+        } else if (frame.updates?.length) {
+          joinStage = "importing";
+          noteImport(doc.importBatch(frame.updates.map(decode)));
+        }
         flushRemoteDuringHydration();
-        finishJoin(frame.vector, frame.durableVector);
-      });
+        // `doc-rows` is the last frame of every join that reaches it.
+        finishJoin(frame.vector, frame.durableVector, true);
+      }));
     },
 
     /// The server refused a batch because its start vector was not covered
@@ -1372,6 +1587,7 @@ export function createProjectSession({
     /// CRDT state beyond the server's vector and sends it again.
     disconnected() {
       joined = false;
+      joinStage = "disconnected";
       announced = false;
       stopHeartbeat();
       // Whatever the old socket's join was still waiting on -- hydration, a

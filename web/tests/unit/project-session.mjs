@@ -1,4 +1,4 @@
-import { VersionVector } from "loro-crdt";
+import { LoroDoc, VersionVector } from "loro-crdt";
 import assert from "node:assert/strict";
 import { createProjectSession } from "../../src/lib/project-session.js";
 import { assertSameProject, projectIdentity, sameProject } from "../../src/lib/project-identity.js";
@@ -1193,4 +1193,247 @@ const gate = () => {
   }
 }
 
-console.log("project-session: persistence, identity, swap, directory changes, protocol join shapes, doc-gap, acknowledgement boundaries, pressure retry and join cancellation passed");
+// The join trace says where a join stopped: a fresh session has not joined,
+// an open is timed and sized, a short advertised head is named, and a
+// complete join clears the short facts.
+{
+  const traced = createProjectSession({ send: () => {}, onState: () => {}, presenceId: () => "trace-fresh" });
+  try {
+    const fresh = traced.joinTrace();
+    assert.equal(fresh.joinStage, "waiting");
+    assert.equal(fresh.stateFrames, 0);
+    assert.equal(fresh.openSentAgoMs, null);
+    traced.open();
+    assert.equal(typeof traced.joinTrace().openSentAgoMs, "number");
+    assert.equal(traced.joinTrace().openVectorPeers, 0, "an empty document asks for everything");
+    assert.equal(traced.joinTrace().joinStage, "opened", "building the open is not a dropped socket");
+    assert.equal(traced.joinTrace().framesSinceOpen, 0);
+    assert.equal(traced.joinTrace().shallow, false);
+    assert.equal(typeof traced.joinTrace().localVectorPeers, "number");
+    assert.equal(traced.joinTrace().storedFound, null, "no persistence adapter reports no stored facts");
+    assert.equal(traced.joinTrace().persistenceError, "");
+  } finally {
+    traced.leave();
+  }
+}
+{
+  const { base, row1, row2, head } = sourceLog();
+  const short = createProjectSession({ send: () => {}, onState: () => {}, presenceId: () => "trace-short" });
+  try {
+    await short.start({ protocol: "librepaper.room.v3", vector: encode(head.encode()), base: "", updates: [] });
+    const trace = short.joinTrace();
+    assert.equal(trace.joinStage, "short");
+    assert.equal(trace.stateFrames, 1);
+    assert.equal(trace.framesSinceOpen, 1, "a start frame counts toward the current connection");
+    assert.equal(trace.lastStateShape, "inline");
+    assert.equal(trace.shallow, false);
+    assert.ok(trace.shortMissingPeers >= 1, "the advertised head names a peer the local document lacks");
+  } finally {
+    short.leave();
+  }
+  const complete = createProjectSession({ send: () => {}, onState: () => {}, presenceId: () => "trace-joined" });
+  try {
+    await complete.start({
+      protocol: "librepaper.room.v3",
+      vector: encode(head.encode()),
+      base: encode(base),
+      updates: [encode(row1), encode(row2)],
+    });
+    const trace = complete.joinTrace();
+    assert.equal(trace.joinStage, "joined");
+    assert.equal(trace.shortCompare, null);
+    assert.equal(trace.shortMissingPeers, null);
+  } finally {
+    complete.leave();
+  }
+}
+
+// A join that ends short with no frame left to complete it is reported to
+// `onUnjoinable`, because nothing else retries it and the editor would hang
+// with the socket open. The report runs after the offline discard, so one
+// turn of the event loop is awaited before the calls are checked.
+const nextTurn = () => new Promise((resolve) => setTimeout(resolve, 0));
+const unjoinablePersistence = (discards) => ({
+  open: () => ({ hydration: Promise.resolve(), discard: async () => { discards.count += 1; } }),
+});
+{
+  // (a) `doc-rows` that does not cover the advertised head, on an empty
+  // document: nothing local can be lost, so the copy is discarded first.
+  const { head } = sourceLog();
+  const calls = [];
+  const discards = { count: 0 };
+  const empty = createProjectSession({
+    send: () => {},
+    onState: () => {},
+    presenceId: () => "unjoinable-empty",
+    onUnjoinable: (info) => calls.push(info),
+    persistence: unjoinablePersistence(discards),
+  });
+  try {
+    await empty.rows({ protocol: "librepaper.room.v3", vector: encode(head.encode()), updates: [] });
+    assert.equal(empty.joined, false);
+    await nextTurn();
+    assert.deepEqual(calls, [{ empty: true }], "a terminal short on an empty document is reported once");
+    assert.equal(discards.count, 1, "the empty offline copy is discarded before the report");
+  } finally {
+    empty.leave();
+  }
+}
+{
+  // (b) A `doc-state` carrying a base is followed by `doc-rows`, so its short
+  // is not terminal and nothing is reported or discarded yet.
+  const { base, head } = sourceLog();
+  const calls = [];
+  const discards = { count: 0 };
+  const waiting = createProjectSession({
+    send: () => {},
+    onState: () => {},
+    presenceId: () => "unjoinable-base",
+    onUnjoinable: (info) => calls.push(info),
+    persistence: unjoinablePersistence(discards),
+  });
+  try {
+    await waiting.start({ protocol: "librepaper.room.v3", vector: encode(head.encode()), base: encode(base), updates: [] });
+    assert.equal(waiting.joined, false);
+    await nextTurn();
+    assert.deepEqual(calls, [], "a base-only short waits for the rows that follow it");
+    assert.equal(discards.count, 0);
+  } finally {
+    waiting.leave();
+  }
+}
+{
+  // (c) A terminal short on a document with local edits: the report says so,
+  // and the local work is never discarded.
+  const { head } = sourceLog();
+  const calls = [];
+  const discards = { count: 0 };
+  const local = createProjectSession({
+    send: () => {},
+    onState: () => {},
+    presenceId: () => "unjoinable-local",
+    onUnjoinable: (info) => calls.push(info),
+    persistence: unjoinablePersistence(discards),
+  });
+  try {
+    local.addText("notes.md", "work made offline");
+    await local.rows({ protocol: "librepaper.room.v3", vector: encode(head.encode()), updates: [] });
+    assert.equal(local.joined, false);
+    await nextTurn();
+    assert.deepEqual(calls, [{ empty: false }], "a terminal short with local work is reported as not empty");
+    assert.equal(discards.count, 0, "local work is never discarded");
+  } finally {
+    local.leave();
+  }
+}
+
+{
+  // A write failure after hydration is reported as a persistence error, and
+  // leaves the hydration outcome as it was.
+  let captured = null;
+  const failing = createProjectSession({
+    send: () => {},
+    onState: () => {},
+    presenceId: () => "trace-write-failure",
+    persistence: {
+      open(_doc, events) {
+        captured = events;
+        return { hydration: Promise.resolve(), close() {} };
+      },
+    },
+  });
+  try {
+    await nextTurn();
+    assert.equal(failing.joinTrace().hydration, "done");
+    captured.failed(new Error("write"));
+    const trace = failing.joinTrace();
+    assert.equal(trace.hydration, "done", "a later write failure does not change hydration");
+    assert.equal(trace.persistenceError, "write");
+    assert.equal(trace.localError, "write");
+  } finally {
+    failing.leave();
+  }
+}
+
+// A referenced base that has gone (restartBaseline) abandons the join that
+// asked for it. A `doc-rows` queued behind that fetch must not declare the
+// retry unjoinable: it is answering a join that no longer exists.
+{
+  const { head } = sourceLog();
+  const sentRestart = [];
+  const calls = [];
+  const restarting = createProjectSession({
+    send: (message) => sentRestart.push(message),
+    onState: () => {},
+    presenceId: () => "restart-abandons-queue",
+    onUnjoinable: (info) => calls.push(info),
+    fetchReference: async () => {
+      const error = new Error("that baseline is gone");
+      error.restartBaseline = true;
+      throw error;
+    },
+  });
+  try {
+    const startPromise = restarting.start({
+      protocol: "librepaper.room.v3", vector: encode(head.encode()), ref: "x", digest: "d", updates: [],
+    });
+    const rowsPromise = restarting.rows({
+      protocol: "librepaper.room.v3", vector: encode(head.encode()), updates: [],
+    });
+    await Promise.all([startPromise, rowsPromise]);
+    await nextTurn();
+    assert.deepEqual(calls, [], "a queued rows step from the replaced join does not report unjoinable");
+    assert.equal(sentRestart.filter((message) => message.type === "doc-open").length, 1,
+      "the retry sends a fresh doc-open");
+  } finally {
+    restarting.leave();
+  }
+}
+
+// A copy that could not load on its own is replayed once the server's base is
+// in the document. Its changes reach the live doc and the catch-up sends them.
+{
+  const server = createProjectSession({ send: () => {}, onState: () => {}, presenceId: () => "replay-server" });
+  const serverText = server.addText("paper.md", "hello");
+  server.doc.commit();
+  const base = server.doc.export({ mode: "update" });
+  const serverVersion = server.doc.oplogVersion();
+  const fork = server.doc.fork();
+  fork.getMap("files").get(serverText).insert(5, " offline");
+  fork.commit();
+  const deferred = fork.export({ mode: "update", from: serverVersion });
+  server.leave();
+
+  const sentReplay = [];
+  const replayed = createProjectSession({
+    send: (message) => sentReplay.push(message),
+    onState: () => {},
+    presenceId: () => "replay-deferred",
+    persistence: {
+      open: () => ({ hydration: Promise.resolve(), takeDeferred: () => [deferred] }),
+    },
+  });
+  try {
+    await replayed.start({
+      protocol: "librepaper.room.v3",
+      vector: encode(serverVersion.encode()),
+      base: encode(base),
+      updates: [],
+    });
+    assert.equal(replayed.joined, true);
+    assert.equal(bodyOf(replayed), "hello offline");
+    assert.equal(replayed.joinTrace().deferredReplayed, "applied");
+    const catchUps = sentReplay.filter((message) => message.type === "doc-update");
+    assert.ok(catchUps.length >= 1, "catch-up sends the recovered offline edit");
+    // An empty Loro update is still bytes: apply the catch-up to the server's
+    // state and check the recovered edit is really in it.
+    const check = new LoroDoc();
+    check.import(base);
+    check.import(decode(catchUps.at(-1).update));
+    assert.equal(check.getMap("files").get(serverText).toString(), "hello offline");
+  } finally {
+    replayed.leave();
+  }
+}
+
+console.log("project-session: persistence, identity, swap, directory changes, protocol join shapes, doc-gap, acknowledgement boundaries, pressure retry, join cancellation, join trace and unjoinable joins passed");
