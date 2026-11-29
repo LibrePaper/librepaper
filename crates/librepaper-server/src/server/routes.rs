@@ -776,6 +776,7 @@ pub(super) async fn dispatch(
         || path == "/api/me"
         || path == "/api/auth/config"
         || path.starts_with("/api/auth/device")
+        || path == "/api/auth/desktop/attempt"
         || path == "/api/config"
     {
         // The terminal flow's POSTs are split off here: they are the only
