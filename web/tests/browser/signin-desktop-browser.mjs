@@ -19,6 +19,7 @@ const providerSets = {
   two: [{ id: "github", kind: "github", label: "GitHub" }, { id: "oidc-x", kind: "oidc", label: "Example SSO" }],
 };
 let shellMissing = false;
+let attemptFails = false;
 let server, tab;
 try {
   writeFileSync(entry, `
@@ -28,7 +29,7 @@ try {
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, init) => {
       const path = String(url);
-      if (path.includes('/__lp/')) return realFetch(url, init);
+      if (path.includes('/__lp/') || path === '/api/auth/desktop/attempt') return realFetch(url, init);
       if (path === '/api/me') return Response.json({ providers: window.__providers });
       return Response.json({});
     };
@@ -52,16 +53,24 @@ try {
       response.end('<!doctype html><p id="provider">provider</p>');
       return;
     }
-    if (path.startsWith("/__lp/shell/")) {
+    if (path.startsWith("/__lp/shell/") || path === "/api/auth/desktop/attempt") {
       let raw = "";
       request.on("data", (chunk) => { raw += chunk; });
       request.on("end", () => {
         const body = raw ? JSON.parse(raw) : null;
         requests.push({ method: request.method, path, body });
-        if (path === "/__lp/shell/sign-in" && request.method === "POST") reply(shellMissing ? 404 : 204);
+        if (path === "/api/auth/desktop/attempt" && request.method === "POST") reply(attemptFails ? 403 : 204);
+        else if (path === "/__lp/shell/sign-in" && request.method === "POST") {
+          if (shellMissing) reply(404);
+          else {
+            response.setHeader("content-type", "application/json");
+            response.end(JSON.stringify({ challenge: "d".repeat(64) }));
+          }
+        }
+        else if (path === "/__lp/shell/sign-in/open" && request.method === "POST") reply(204);
         else if (path === "/__lp/shell/sign-in/cancel" && request.method === "POST") reply(204);
         else if (path === "/__lp/shell/sign-in/finish" && request.method === "POST") {
-          reply(body?.code === "a".repeat(64) ? 204 : body?.code === "b".repeat(64) ? 409 : 400);
+          reply(body?.code === "a".repeat(64) ? 204 : body?.code === "b".repeat(64) ? 409 : body?.code === "e".repeat(64) ? 500 : 400);
         } else reply(404);
       });
       return;
@@ -96,7 +105,11 @@ try {
   // 1. The desktop app asks the shell to open the browser, then waits.
   requests.length = 0;
   await startWaiting();
-  assert.deepEqual(requests.filter((request) => request.path === "/__lp/shell/sign-in"), [{ method: "POST", path: "/__lp/shell/sign-in", body: { provider: "github", next: "/docs" } }], "the provider is handed to the shell");
+  assert.deepEqual(requests, [
+    { method: "POST", path: "/__lp/shell/sign-in", body: { provider: "github", next: "/docs" } },
+    { method: "POST", path: "/api/auth/desktop/attempt", body: { challenge: "d".repeat(64) } },
+    { method: "POST", path: "/__lp/shell/sign-in/open", body: null },
+  ], "the provider is started, registered with the server, then the browser opens, in that order");
   assert.equal(await hasLinks(), false, "no provider links remain while waiting");
 
   // 2. A pasted code is trimmed and lowercased before it is sent to the shell.
@@ -171,6 +184,33 @@ try {
   await tab.navigate(`${origin}/auth/desktop/done?providers=two&code=nothex`);
   await until("provider links", hasLinks);
   assert.equal(await tab.evaluate(signedIn), false, "a malformed code shows no hand-off");
+
+  // 12. When the server refuses the attempt, the browser never opens and the providers stay.
+  requests.length = 0;
+  attemptFails = true;
+  await tab.navigate(`${origin}/auth/login?app=1&providers=two&next=%2Fdocs`);
+  await until("provider links", hasLinks);
+  await clickGithub();
+  await until("could not reach message", () => alertText().then((text) => text === "Could not reach the app. Try again."));
+  assert.equal(await hasLinks(), true, "the provider links stay after a refused attempt");
+  await pause(300);
+  assert.equal(requests.filter((request) => request.path === "/__lp/shell/sign-in/open").length, 0, "the browser does not open after a refused attempt");
+  attemptFails = false;
+
+  // 13. In the waiting state, "Open the browser again" only reopens the browser.
+  await startWaiting();
+  requests.length = 0;
+  await tab.evaluate("[...document.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Open the browser again').click()");
+  await until("browser reopened", () => requests.some((request) => request.path === "/__lp/shell/sign-in/open"));
+  await pause(300);
+  assert.deepEqual(requests, [{ method: "POST", path: "/__lp/shell/sign-in/open", body: null }], "reopening sends only the open request");
+  assert.equal(await waiting(), true, "the waiting state stays after reopening");
+
+  // 14. A code the shell cannot finish shows the could-not-reach message, and the paste input is usable again.
+  requests.length = 0;
+  await pasteCode("e".repeat(64));
+  await until("could not reach message", () => alertText().then((text) => text === "Could not reach the app. Try again."));
+  assert.equal(await tab.evaluate("document.querySelector('#signin-finish-code').disabled"), false, "the paste input is enabled again");
 } finally {
   await tab?.close();
   server?.close();
