@@ -262,8 +262,12 @@ mod tests {
 
     #[test]
     fn deep_link_gives_the_origin_and_code() {
-        let raw = format!("librepaper://signin?origin=https%3A%2F%2Flibrepaper.example&code={CODE}");
-        assert_eq!(parse_link(&raw), Some((ORIGIN.to_string(), CODE.to_string())));
+        let raw =
+            format!("librepaper://signin?origin=https%3A%2F%2Flibrepaper.example&code={CODE}");
+        assert_eq!(
+            parse_link(&raw),
+            Some((ORIGIN.to_string(), CODE.to_string()))
+        );
     }
 
     #[test]
@@ -273,17 +277,24 @@ mod tests {
             parse_link(&raw),
             Some(("http://localhost:8080".to_string(), CODE.to_string()))
         );
-        let raw = format!("librepaper://signin?origin=https%3A%2F%2Flibrepaper.example%2Ffoo&code={CODE}");
-        assert_eq!(parse_link(&raw), Some((ORIGIN.to_string(), CODE.to_string())));
+        let raw = format!(
+            "librepaper://signin?origin=https%3A%2F%2Flibrepaper.example%2Ffoo&code={CODE}"
+        );
+        assert_eq!(
+            parse_link(&raw),
+            Some((ORIGIN.to_string(), CODE.to_string()))
+        );
     }
 
     #[test]
     fn other_links_are_not_sign_ins() {
         let open = format!("librepaper://open?url=https%3A%2F%2Flibrepaper.example");
         assert_eq!(parse_link(&open), None);
-        let wrong_scheme = format!("https://signin?origin=https%3A%2F%2Flibrepaper.example&code={CODE}");
+        let wrong_scheme =
+            format!("https://signin?origin=https%3A%2F%2Flibrepaper.example&code={CODE}");
         assert_eq!(parse_link(&wrong_scheme), None);
-        let wrong_host = format!("librepaper://other?origin=https%3A%2F%2Flibrepaper.example&code={CODE}");
+        let wrong_host =
+            format!("librepaper://other?origin=https%3A%2F%2Flibrepaper.example&code={CODE}");
         assert_eq!(parse_link(&wrong_host), None);
     }
 

@@ -538,7 +538,10 @@ async fn a_desktop_sign_in_hands_the_session_to_the_app_once() {
     };
     let started = start_at(
         &fixture,
-        &format!("/auth/login/{ID}?next=%2Fdocs&desktop={}", desktop_challenge()),
+        &format!(
+            "/auth/login/{ID}?next=%2Fdocs&desktop={}",
+            desktop_challenge()
+        ),
     )
     .await;
     let answer = callback(&fixture, &started, "code=the-code").await;
@@ -553,7 +556,9 @@ async fn a_desktop_sign_in_hands_the_session_to_the_app_once() {
         .expect("the state cookie is dropped");
     assert!(cleared.contains("Max-Age=0"), "{cleared}");
 
-    let done = fixture.get(&format!("/auth/desktop/done?code={code}"), None).await;
+    let done = fixture
+        .get(&format!("/auth/desktop/done?code={code}"), None)
+        .await;
     assert_eq!(done.status, 200, "{}", done.body);
 
     let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER).await;

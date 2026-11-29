@@ -504,7 +504,9 @@ fn deep_link(app: &AppHandle, target: Target, raw: &str) {
 // is gone, the focused window or a new one takes it.
 fn finish_sign_in(app: &AppHandle, origin: &str, code: &str) {
     let Some(pending) = app.state::<signin::SignIns>().take(origin) else {
-        shell_log::write(&format!("ignored a sign-in link for {origin}: no sign-in is waiting"));
+        shell_log::write(&format!(
+            "ignored a sign-in link for {origin}: no sign-in is waiting"
+        ));
         return;
     };
     let Some(url) = signin::finish_url(origin, code, &pending.verifier) else {
@@ -1048,15 +1050,26 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
         let next = signin::clean_next(&start.next);
         let signins = app.state::<signin::SignIns>();
         let verifier = signins.begin(&origin, &label);
-        let started = signin::start_url(&origin, &start.provider, &next, &signin::challenge(&verifier));
+        let started = signin::start_url(
+            &origin,
+            &start.provider,
+            &next,
+            &signin::challenge(&verifier),
+        );
         let opened = match started {
-            Some(url) => app.opener().open_url(url.as_str(), None::<&str>).map_err(|err| err.to_string()),
+            Some(url) => app
+                .opener()
+                .open_url(url.as_str(), None::<&str>)
+                .map_err(|err| err.to_string()),
             None => Err("the sign-in address could not be built".to_string()),
         };
         if let Err(err) = opened {
             signins.cancel(&origin);
             shell_log::write(&format!("could not start the sign-in: {err}"));
-            let res = json_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not open the browser.");
+            let res = json_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not open the browser.",
+            );
             return responder.respond(with_origin(res, &origin));
         }
         return responder.respond(with_origin(no_content(), &origin));
@@ -1077,7 +1090,10 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
             return responder.respond(with_origin(res, &origin));
         };
         let Some(url) = signin::finish_url(&origin, &finish.code, &pending.verifier) else {
-            let res = json_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not finish the sign-in.");
+            let res = json_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not finish the sign-in.",
+            );
             return responder.respond(with_origin(res, &origin));
         };
         let main = app.clone();

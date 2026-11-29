@@ -508,7 +508,10 @@ impl Server {
                     return Some(response);
                 }
                 let code = query.get("code").map(String::as_str).unwrap_or_default();
-                let verifier = query.get("verifier").map(String::as_str).unwrap_or_default();
+                let verifier = query
+                    .get("verifier")
+                    .map(String::as_str)
+                    .unwrap_or_default();
                 match self.desktop_handoffs.take(code, verifier) {
                     Some((who, next)) => Some(self.session_reply(&who, &next, https)),
                     None => Some(redirect("/auth/login?handoff_failed=1")),
