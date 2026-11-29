@@ -11,6 +11,7 @@ mod scrub;
 mod servers;
 mod service;
 mod shell_log;
+mod signin;
 mod theme;
 mod tray;
 mod updater;
@@ -137,6 +138,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(theme::Theme::load(app.handle()));
     app.manage(tray::CloseChoice::load(app.handle()));
     app.manage(download::Downloads::default());
+    app.manage(signin::SignIns::default());
     theme::watch_system(app.handle());
     #[cfg(target_os = "linux")]
     app.manage(drop::Dropped::default());
@@ -479,8 +481,14 @@ fn handle_args(app: &AppHandle, target: Target, args: &[String]) {
     }
 }
 
-// Only librepaper://open?url=<URL> is accepted. Every other link is ignored.
+// Only librepaper://open?url=<URL> and librepaper://signin?origin=<O>&code=<C>
+// are accepted. Every other link is ignored. A sign-in link never goes through
+// the server prompt: it only completes a sign-in this shell started.
 fn deep_link(app: &AppHandle, target: Target, raw: &str) {
+    if let Some((origin, code)) = signin::parse_link(raw) {
+        finish_sign_in(app, &origin, &code);
+        return;
+    }
     let Ok(link) = Url::parse(raw) else {
         return;
     };
@@ -489,6 +497,30 @@ fn deep_link(app: &AppHandle, target: Target, raw: &str) {
     }
     if let Some((_, url)) = link.query_pairs().find(|pair| pair.0 == "url") {
         open(app, target, &url);
+    }
+}
+
+// Takes the window a sign-in was started from to the finish page. If that window
+// is gone, the focused window or a new one takes it.
+fn finish_sign_in(app: &AppHandle, origin: &str, code: &str) {
+    let Some(pending) = app.state::<signin::SignIns>().take(origin) else {
+        shell_log::write(&format!("ignored a sign-in link for {origin}: no sign-in is waiting"));
+        return;
+    };
+    let Some(url) = signin::finish_url(origin, code, &pending.verifier) else {
+        shell_log::write("could not build the sign-in finish address");
+        return;
+    };
+    match app.get_webview_window(&pending.label) {
+        Some(window) => {
+            if let Err(err) = window.navigate(url) {
+                shell_log::write(&format!("navigation failed: {err}"));
+                return;
+            }
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        None => show(app, Target::Current, url),
     }
 }
 
@@ -997,6 +1029,70 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
         return;
     }
 
+    // The page's provider sign-in. The browser opens the server's login page,
+    // and the shell keeps the verifier until the hand-off comes back.
+    if request.method() == Method::POST && request.uri().path() == "/shell/sign-in" {
+        let start = serde_json::from_slice::<SignInStart>(request.body()).ok();
+        let Some(start) = start.filter(|start| signin::valid_provider(&start.provider)) else {
+            let res = json_error(
+                StatusCode::BAD_REQUEST,
+                "The sign-in needs a provider id and a next path.",
+            );
+            return responder.respond(with_origin(res, &origin));
+        };
+        let next = signin::clean_next(&start.next);
+        let signins = app.state::<signin::SignIns>();
+        let verifier = signins.begin(&origin, &label);
+        let started = signin::start_url(&origin, &start.provider, &next, &signin::challenge(&verifier));
+        let opened = match started {
+            Some(url) => app.opener().open_url(url.as_str(), None::<&str>).map_err(|err| err.to_string()),
+            None => Err("the sign-in address could not be built".to_string()),
+        };
+        if let Err(err) = opened {
+            signins.cancel(&origin);
+            shell_log::write(&format!("could not start the sign-in: {err}"));
+            let res = json_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not open the browser.");
+            return responder.respond(with_origin(res, &origin));
+        }
+        return responder.respond(with_origin(no_content(), &origin));
+    }
+    // The page's sign-in finished in the browser, which handed back a code.
+    // The requesting window is taken to the finish page.
+    if request.method() == Method::POST && request.uri().path() == "/shell/sign-in/finish" {
+        let finish = serde_json::from_slice::<SignInFinish>(request.body()).ok();
+        let Some(finish) = finish.filter(|finish| signin::valid_code(&finish.code)) else {
+            let res = json_error(
+                StatusCode::BAD_REQUEST,
+                "The sign-in code must be 64 lowercase hex characters.",
+            );
+            return responder.respond(with_origin(res, &origin));
+        };
+        let Some(pending) = app.state::<signin::SignIns>().take(&origin) else {
+            let res = json_error(StatusCode::CONFLICT, "No sign-in is waiting.");
+            return responder.respond(with_origin(res, &origin));
+        };
+        let Some(url) = signin::finish_url(&origin, &finish.code, &pending.verifier) else {
+            let res = json_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not finish the sign-in.");
+            return responder.respond(with_origin(res, &origin));
+        };
+        let main = app.clone();
+        if let Err(err) = app.run_on_main_thread(move || {
+            if let Some(window) = main.get_webview_window(&label) {
+                if let Err(err) = window.navigate(url) {
+                    shell_log::write(&format!("navigation failed: {err}"));
+                }
+            }
+        }) {
+            shell_log::write(&format!("navigation failed: {err}"));
+        }
+        return responder.respond(with_origin(no_content(), &origin));
+    }
+    // The page gave up on its sign-in, so the waiting one is dropped.
+    if request.method() == Method::POST && request.uri().path() == "/shell/sign-in/cancel" {
+        app.state::<signin::SignIns>().cancel(&origin);
+        return responder.respond(with_origin(no_content(), &origin));
+    }
+
     // Every other route is for trusted servers. The offline page stops here.
     if bundled {
         return responder.respond(forbidden());
@@ -1061,6 +1157,17 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
 #[derive(serde::Deserialize)]
 struct ServerChoice {
     url: String,
+}
+
+#[derive(serde::Deserialize)]
+struct SignInStart {
+    provider: String,
+    next: String,
+}
+
+#[derive(serde::Deserialize)]
+struct SignInFinish {
+    code: String,
 }
 
 // The body of `PUT renderers/<format>.<output>`: a whole command and the
