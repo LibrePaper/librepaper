@@ -1,9 +1,10 @@
-// Sign-in through the system browser. The page asks the shell to start a
-// sign-in, the shell keeps a verifier for it and opens the server's login page
-// in the browser. The browser hands back a one-time code through a
-// librepaper://signin link, and the shell trades the code and verifier for a
-// session in the window that asked. The verifier never leaves the shell until
-// that last step.
+// Sign-in through the system browser. The page registers a sign-in with the
+// shell, which keeps a verifier for it and answers with the challenge derived
+// from that verifier. The page then asks the shell to open the server's login
+// page in the browser, carrying the challenge. The browser hands back a
+// one-time code through a librepaper://signin link, and the shell trades the
+// code and verifier for a session in the window that asked. The verifier never
+// leaves the shell until that last step.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -19,46 +20,84 @@ const EXPIRY: Duration = Duration::from_secs(10 * 60);
 #[derive(Default)]
 pub struct SignIns(Mutex<HashMap<String, Pending>>);
 
+#[derive(Clone)]
 pub struct Pending {
     pub label: String,
     pub verifier: String,
+    pub provider: String,
+    pub next: String,
     created: Instant,
 }
 
 impl SignIns {
-    // Starts a sign-in for the origin and returns its verifier. A sign-in that
-    // is already waiting for the origin is replaced.
-    pub fn begin(&self, origin: &str, label: &str) -> String {
-        let verifier = new_verifier();
-        let pending = Pending {
-            label: label.to_string(),
-            verifier: verifier.clone(),
-            created: Instant::now(),
+    // Registers a sign-in for the origin and returns its challenge. A sign-in
+    // that is already waiting for the origin and has not expired keeps its
+    // verifier and created time, so the browser can be opened again with the
+    // same challenge; its label, provider and next are updated.
+    pub fn begin(&self, origin: &str, label: &str, provider: &str, next: &str) -> String {
+        self.begin_at(origin, label, provider, next, Instant::now())
+    }
+
+    fn begin_at(
+        &self,
+        origin: &str,
+        label: &str,
+        provider: &str,
+        next: &str,
+        now: Instant,
+    ) -> String {
+        let mut waiting = self.0.lock().expect("sign-in lock");
+        let (verifier, created) = match waiting.get(origin).filter(|p| !expired(p, now)) {
+            Some(pending) => (pending.verifier.clone(), pending.created),
+            None => (new_verifier(), now),
         };
-        self.0
-            .lock()
-            .expect("sign-in lock")
-            .insert(origin.to_string(), pending);
-        verifier
+        let challenge = challenge(&verifier);
+        waiting.insert(
+            origin.to_string(),
+            Pending {
+                label: label.to_string(),
+                verifier,
+                provider: provider.to_string(),
+                next: next.to_string(),
+                created,
+            },
+        );
+        challenge
     }
 
-    // Removes and returns the waiting sign-in for the origin, unless it has expired.
-    pub fn take(&self, origin: &str) -> Option<Pending> {
-        self.take_at(origin, Instant::now())
+    // Returns the waiting sign-in for the origin without removing it. An expired
+    // sign-in is dropped and gives None.
+    pub fn peek(&self, origin: &str) -> Option<Pending> {
+        self.peek_at(origin, Instant::now())
     }
 
-    fn take_at(&self, origin: &str, now: Instant) -> Option<Pending> {
-        let pending = self.0.lock().expect("sign-in lock").remove(origin)?;
-        if now.saturating_duration_since(pending.created) >= EXPIRY {
+    fn peek_at(&self, origin: &str, now: Instant) -> Option<Pending> {
+        let mut waiting = self.0.lock().expect("sign-in lock");
+        let pending = waiting.get(origin)?;
+        if expired(pending, now) {
+            waiting.remove(origin);
             return None;
         }
-        Some(pending)
+        Some(pending.clone())
     }
 
     // Drops the waiting sign-in for the origin, if there is one.
-    pub fn cancel(&self, origin: &str) {
+    pub fn remove(&self, origin: &str) {
         self.0.lock().expect("sign-in lock").remove(origin);
     }
+
+    // Drops the waiting sign-in for the origin, but only when the window that
+    // started it is the one asking.
+    pub fn cancel(&self, origin: &str, label: &str) {
+        let mut waiting = self.0.lock().expect("sign-in lock");
+        if waiting.get(origin).is_some_and(|p| p.label == label) {
+            waiting.remove(origin);
+        }
+    }
+}
+
+fn expired(pending: &Pending, now: Instant) -> bool {
+    now.saturating_duration_since(pending.created) >= EXPIRY
 }
 
 // 32 random bytes as 64 lowercase hex characters.
@@ -112,8 +151,9 @@ pub fn start_url(origin: &str, provider: &str, next: &str, challenge: &str) -> O
     Some(url)
 }
 
-// The page that trades the code and verifier for a session in the window.
-pub fn finish_url(origin: &str, code: &str, verifier: &str) -> Option<Url> {
+// The page that trades the code and verifier for a session in the window. The
+// next path travels with them so the server can send the person back to it.
+pub fn finish_url(origin: &str, code: &str, verifier: &str, next: &str) -> Option<Url> {
     if !valid_code(code) {
         return None;
     }
@@ -123,7 +163,8 @@ pub fn finish_url(origin: &str, code: &str, verifier: &str) -> Option<Url> {
     url.set_fragment(None);
     url.query_pairs_mut()
         .append_pair("code", code)
-        .append_pair("verifier", verifier);
+        .append_pair("verifier", verifier)
+        .append_pair("next", next);
     Some(url)
 }
 
@@ -249,15 +290,20 @@ mod tests {
     }
 
     #[test]
-    fn finish_url_carries_code_and_verifier() {
-        let url = finish_url(ORIGIN, CODE, "v3rifier").expect("a valid finish");
+    fn finish_url_carries_code_verifier_and_next() {
+        let url = finish_url(ORIGIN, CODE, "v3rifier", "/a b&c").expect("a valid finish");
         assert_eq!(url.path(), "/auth/desktop/finish");
         assert_eq!(url.query_pairs().find(|p| p.0 == "code").unwrap().1, CODE);
         assert_eq!(
             url.query_pairs().find(|p| p.0 == "verifier").unwrap().1,
             "v3rifier"
         );
-        assert!(finish_url(ORIGIN, "short", "v").is_none());
+        assert_eq!(
+            url.query_pairs().find(|p| p.0 == "next").unwrap().1,
+            "/a b&c"
+        );
+        assert!(url.as_str().contains("next=%2Fa+b%26c"));
+        assert!(finish_url(ORIGIN, "short", "v", "/").is_none());
     }
 
     #[test]
@@ -310,58 +356,85 @@ mod tests {
     }
 
     #[test]
-    fn a_begun_sign_in_is_taken_once() {
+    fn a_reused_sign_in_keeps_its_verifier_and_updates_the_rest() {
         let signins = SignIns::default();
-        let verifier = signins.begin(ORIGIN, "main");
-        let pending = signins.take(ORIGIN).expect("a waiting sign-in");
-        assert_eq!(pending.label, "main");
-        assert_eq!(pending.verifier, verifier);
-        assert!(signins.take(ORIGIN).is_none());
+        let start = Instant::now();
+        let first = signins.begin_at(ORIGIN, "main", "github", "/a", start);
+        let second = signins.begin_at(
+            ORIGIN,
+            "window-2",
+            "google",
+            "/b",
+            start + Duration::from_secs(1),
+        );
+        assert_eq!(first, second);
+        let pending = signins.peek_at(ORIGIN, start).expect("a waiting sign-in");
+        assert_eq!(challenge(&pending.verifier), second);
+        assert_eq!(pending.label, "window-2");
+        assert_eq!(pending.provider, "google");
+        assert_eq!(pending.next, "/b");
     }
 
     #[test]
-    fn a_new_start_replaces_the_old_one() {
+    fn a_new_sign_in_after_expiry_gets_a_new_verifier() {
         let signins = SignIns::default();
-        let _first = signins.begin(ORIGIN, "main");
-        let second = signins.begin(ORIGIN, "window-2");
-        let pending = signins.take(ORIGIN).expect("a waiting sign-in");
-        assert_eq!(pending.label, "window-2");
-        assert_eq!(pending.verifier, second);
+        let start = Instant::now();
+        let first = signins.begin_at(ORIGIN, "main", "github", "/", start);
+        let later = start + EXPIRY + Duration::from_secs(1);
+        let second = signins.begin_at(ORIGIN, "main", "github", "/", later);
+        assert_ne!(first, second);
     }
 
     #[test]
     fn origins_are_kept_apart() {
         let signins = SignIns::default();
-        signins.begin(ORIGIN, "main");
-        assert!(signins.take("https://other.example").is_none());
-        assert!(signins.take(ORIGIN).is_some());
+        signins.begin(ORIGIN, "main", "github", "/");
+        assert!(signins.peek("https://other.example").is_none());
+        assert!(signins.peek(ORIGIN).is_some());
     }
 
     #[test]
-    fn cancel_drops_the_waiting_sign_in() {
+    fn peek_does_not_remove_the_sign_in() {
         let signins = SignIns::default();
-        signins.begin(ORIGIN, "main");
-        signins.cancel(ORIGIN);
-        assert!(signins.take(ORIGIN).is_none());
+        let shown = signins.begin(ORIGIN, "main", "github", "/");
+        let first = signins.peek(ORIGIN).expect("a waiting sign-in");
+        let second = signins.peek(ORIGIN).expect("still waiting");
+        assert_eq!(first.label, "main");
+        assert_eq!(first.verifier, second.verifier);
+        assert_eq!(challenge(&first.verifier), shown);
+        signins.remove(ORIGIN);
+        assert!(signins.peek(ORIGIN).is_none());
+    }
+
+    #[test]
+    fn cancel_with_another_label_keeps_the_sign_in() {
+        let signins = SignIns::default();
+        signins.begin(ORIGIN, "main", "github", "/");
+        signins.cancel(ORIGIN, "other");
+        assert!(signins.peek(ORIGIN).is_some());
+        signins.cancel(ORIGIN, "main");
+        assert!(signins.peek(ORIGIN).is_none());
         // Cancelling with nothing waiting is harmless.
-        signins.cancel(ORIGIN);
+        signins.cancel(ORIGIN, "main");
     }
 
     #[test]
-    fn an_expired_sign_in_is_not_taken() {
+    fn an_expired_sign_in_is_not_peeked() {
         let signins = SignIns::default();
-        signins.begin(ORIGIN, "main");
-        let later = Instant::now() + EXPIRY + Duration::from_secs(1);
-        assert!(signins.take_at(ORIGIN, later).is_none());
-        // Expiry removes it, so a later take finds nothing either.
-        assert!(signins.take(ORIGIN).is_none());
+        let start = Instant::now();
+        signins.begin_at(ORIGIN, "main", "github", "/", start);
+        let later = start + EXPIRY + Duration::from_secs(1);
+        assert!(signins.peek_at(ORIGIN, later).is_none());
+        // Expiry removes it, so a later peek finds nothing either.
+        assert!(signins.peek(ORIGIN).is_none());
     }
 
     #[test]
-    fn a_fresh_sign_in_is_taken_inside_the_expiry() {
+    fn a_fresh_sign_in_is_peeked_inside_the_expiry() {
         let signins = SignIns::default();
-        signins.begin(ORIGIN, "main");
-        let soon = Instant::now() + Duration::from_secs(60);
-        assert!(signins.take_at(ORIGIN, soon).is_some());
+        let start = Instant::now();
+        signins.begin_at(ORIGIN, "main", "github", "/", start);
+        let soon = start + Duration::from_secs(60);
+        assert!(signins.peek_at(ORIGIN, soon).is_some());
     }
 }
