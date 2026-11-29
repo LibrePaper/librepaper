@@ -781,11 +781,17 @@ pub(super) async fn dispatch(
         // The terminal flow's POSTs are split off here: they are the only
         // sign-in routes with a body, and reading one consumes the request
         // that every other route below still needs whole.
-        if method == Method::POST && path.starts_with("/api/auth/device") {
+        // The desktop app's attempt is split off here too: it carries a
+        // challenge in its body, which handle_auth never sees.
+        let desktop_attempt = path == "/api/auth/desktop/attempt";
+        if method == Method::POST && (path.starts_with("/api/auth/device") || desktop_attempt) {
             let headers = request.headers().clone();
             let Ok(body) = to_bytes(request.into_body(), 1 << 14).await else {
                 return write_json(413, &json!({"error": "that is too much body for a code"}));
             };
+            if desktop_attempt {
+                return server.desktop_attempt(&headers, &arrival, &body);
+            }
             let source = librepaper_room::room::rate_key(&client_address(
                 peer,
                 &headers,

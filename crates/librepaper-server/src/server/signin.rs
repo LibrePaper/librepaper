@@ -3,7 +3,8 @@
 //! themselves.
 
 use super::*;
-use librepaper_base::auth::{valid_challenge, SignInError};
+use librepaper_base::auth::{valid_challenge, SignInError, DESKTOP_ATTEMPT_COOKIE};
+use librepaper_base::util::constant_time_eq;
 
 /// Keeps a browser's key from ever colliding with a handle, since neither a
 /// GitHub login nor an email address can contain a colon.
@@ -499,8 +500,11 @@ impl Server {
                 Some(self.sign_in_page(headers, "/"))
             }
             // The app's half of a desktop sign-in: the code from the browser and
-            // the verifier only the app holds. A code is redeemed once, whether
-            // or not the verifier was right.
+            // the verifier only the app holds. The app window set the attempt
+            // cookie through a same-origin POST before it opened the browser, so
+            // a link someone else sends carries no matching cookie and cannot
+            // sign this browser in. A code is redeemed once, whether or not the
+            // verifier was right.
             "/auth/desktop/finish" => {
                 if *method != Method::GET {
                     let mut response = plain(405, "method not allowed");
@@ -512,10 +516,39 @@ impl Server {
                     .get("verifier")
                     .map(String::as_str)
                     .unwrap_or_default();
-                match self.desktop_handoffs.take(code, verifier) {
-                    Some((who, next)) => Some(self.session_reply(&who, &next, https)),
-                    None => Some(redirect("/auth/login?handoff_failed=1")),
+                let return_to = local_path(&query.get("next").cloned().unwrap_or_default());
+                let failed = || {
+                    redirect(&format!(
+                        "/auth/login?handoff_failed=1&next={}",
+                        url_escape(&return_to)
+                    ))
+                };
+                // Nothing is taken from the store unless the attempt cookie
+                // matches the verifier, so a mismatched link leaves it alone.
+                let attempt = cookie(headers, &cookie_name(https, DESKTOP_ATTEMPT_COOKIE));
+                let presented = librepaper_base::digest::Digest::of(verifier.as_bytes()).to_hex();
+                let bound = attempt.is_some_and(|challenge| {
+                    constant_time_eq(challenge.as_bytes(), presented.as_bytes())
+                });
+                if !bound {
+                    return Some(failed());
                 }
+                let mut response = match self.desktop_handoffs.take(code, verifier) {
+                    Some((who, next)) => self.session_reply(&who, &next, https),
+                    None => failed(),
+                };
+                add_cookie(
+                    &mut response,
+                    &clear_cookie(&cookie_name(https, DESKTOP_ATTEMPT_COOKIE), https),
+                );
+                Some(response)
+            }
+            // The attempt POST takes a body, so routes.rs reads it and answers
+            // the POST itself. Anything else that reaches here is refused.
+            "/api/auth/desktop/attempt" => {
+                let mut response = plain(405, "method not allowed");
+                set(&mut response, "allow", "POST");
+                Some(response)
             }
             // GitHub's callback is the one that keeps the bare path, so no
             // OAuth app already registered against it has to be edited.
@@ -750,6 +783,41 @@ impl Server {
                 &format!("open this page in a browser to approve the code {code}"),
             ),
         }
+    }
+
+    /// The desktop app's POST that begins the browser half of a sign-in. The
+    /// challenge it stores is what the finish step checks the verifier
+    /// against, so the cookie is set only for the window that sent it.
+    pub(super) fn desktop_attempt(
+        &self,
+        headers: &HeaderMap,
+        arrival: &Arrival,
+        body: &[u8],
+    ) -> Reply {
+        if cross_site_refused(headers, arrival) {
+            return write_json(403, &cross_site_refusal());
+        }
+        let payload: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+        let challenge = payload
+            .get("challenge")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if !valid_challenge(challenge) {
+            return plain(400, "invalid desktop sign-in");
+        }
+        let https = arrival.is_https();
+        let mut response = Response::new(Body::empty());
+        *response.status_mut() = StatusCode::NO_CONTENT;
+        add_cookie(
+            &mut response,
+            &set_cookie(
+                &cookie_name(https, DESKTOP_ATTEMPT_COOKIE),
+                challenge,
+                600,
+                https,
+            ),
+        );
+        response
     }
 
     /// The three POSTs the terminal flow is made of. They are here rather than
