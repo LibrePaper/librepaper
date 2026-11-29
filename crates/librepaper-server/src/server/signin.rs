@@ -526,8 +526,10 @@ impl Server {
                         url_escape(&return_to)
                     ))
                 };
-                // Nothing is taken from the store unless the attempt cookie
-                // matches the verifier, so a mismatched link leaves it alone.
+                // The code is used up first, whatever follows, so a finish
+                // address that reaches a log is already spent. It then signs
+                // in only where the attempt cookie matches the verifier.
+                let taken = self.desktop_handoffs.take(code, verifier);
                 let attempt = cookie(headers, &cookie_name(https, DESKTOP_ATTEMPT_COOKIE));
                 let presented = librepaper_base::digest::Digest::of(verifier.as_bytes()).to_hex();
                 let bound = attempt.is_some_and(|challenge| {
@@ -536,7 +538,7 @@ impl Server {
                 if !bound {
                     return Some(failed());
                 }
-                let mut response = match self.desktop_handoffs.take(code, verifier) {
+                let mut response = match taken {
                     Some((who, next)) => self.session_reply(&who, &next, https),
                     None => failed(),
                 };

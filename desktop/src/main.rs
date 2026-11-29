@@ -1081,7 +1081,13 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
     // The page opens the system browser at the login page for the waiting
     // sign-in. Opening it again uses the same verifier and challenge.
     if request.method() == Method::POST && request.uri().path() == "/shell/sign-in/open" {
-        let Some(pending) = app.state::<signin::SignIns>().peek(&origin) else {
+        // Only the window that started the sign-in may reopen or finish it; a
+        // newer start from another window has taken its place.
+        let pending = app
+            .state::<signin::SignIns>()
+            .peek(&origin)
+            .filter(|pending| pending.label == label);
+        let Some(pending) = pending else {
             let res = json_error(StatusCode::CONFLICT, "No sign-in is waiting.");
             return responder.respond(with_origin(res, &origin));
         };
@@ -1120,7 +1126,11 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
             );
             return responder.respond(with_origin(res, &origin));
         };
-        let Some(pending) = app.state::<signin::SignIns>().peek(&origin) else {
+        let pending = app
+            .state::<signin::SignIns>()
+            .peek(&origin)
+            .filter(|pending| pending.label == label);
+        let Some(pending) = pending else {
             let res = json_error(StatusCode::CONFLICT, "No sign-in is waiting.");
             return responder.respond(with_origin(res, &origin));
         };

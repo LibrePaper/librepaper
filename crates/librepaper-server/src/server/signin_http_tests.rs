@@ -650,7 +650,7 @@ async fn a_hand_off_issued_directly_finishes_into_its_session() {
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
-async fn a_finish_without_the_attempt_cookie_leaves_the_hand_off_alone() {
+async fn a_finish_without_the_attempt_cookie_signs_nobody_in_and_spends_the_code() {
     let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
         return;
     };
@@ -669,15 +669,15 @@ async fn a_finish_without_the_attempt_cookie_leaves_the_hand_off_alone() {
     // Nothing was sent, so nothing is cleared either.
     assert!(without.set_cookie(&attempt_cookie_name()).is_none());
 
-    // The store was untouched, so the app's own finish still succeeds.
-    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&app_window())).await;
-    assert_eq!(signed_in.header("location"), "/docs");
-    assert!(signed_in.set_cookie(&session_cookie_name()).is_some());
+    // The code is spent, so the same address read from a log is worth nothing.
+    let replayed = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&app_window())).await;
+    assert_eq!(replayed.header("location"), FAILED);
+    assert!(replayed.set_cookie(&session_cookie_name()).is_none());
 }
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
-async fn a_finish_with_another_challenges_attempt_cookie_leaves_the_hand_off_alone() {
+async fn a_finish_with_another_challenges_attempt_cookie_signs_nobody_in_and_spends_the_code() {
     let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
         return;
     };
@@ -694,9 +694,9 @@ async fn a_finish_with_another_challenges_attempt_cookie_leaves_the_hand_off_alo
     assert!(refused.set_cookie(&session_cookie_name()).is_none());
     assert!(refused.set_cookie(&attempt_cookie_name()).is_none());
 
-    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&app_window())).await;
-    assert_eq!(signed_in.header("location"), "/docs");
-    assert!(signed_in.set_cookie(&session_cookie_name()).is_some());
+    let replayed = finish(&fixture, &code, DESKTOP_VERIFIER, Some(&app_window())).await;
+    assert_eq!(replayed.header("location"), FAILED);
+    assert!(replayed.set_cookie(&session_cookie_name()).is_none());
 }
 
 #[tokio::test]
