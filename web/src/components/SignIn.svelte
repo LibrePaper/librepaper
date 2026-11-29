@@ -4,7 +4,7 @@
   import Logo from "./Logo.svelte";
   import LegalNotice from "./LegalNotice.svelte";
   import SwitchServerDialog from "./SwitchServerDialog.svelte";
-  import { me as whoami } from "../lib/api.js";
+  import { me as whoami, SHELL_HEADERS } from "../lib/api.js";
   import { INSTALL_URL, desktop } from "../lib/desktop/client.js";
   import { BACKUPS_URL } from "../lib/site-links.js";
   import { m } from "../lib/paraglide/messages.js";
@@ -30,9 +30,12 @@
   // After the browser signs in, the server sends the window to /auth/desktop/done
   // with a one-time code. The code is only shown or used when it is well formed.
   const HEX64 = /^[0-9a-f]{64}$/;
+  // The attempt ties the code to this window's sign-in; without a well-formed one there is no hand-off.
   const codeParam = query.get("code") ?? "";
-  const handoffCode = location.pathname === "/auth/desktop/done" && HEX64.test(codeParam) ? codeParam : "";
-  const handoffHref = `librepaper://signin?origin=${encodeURIComponent(location.origin)}&code=${handoffCode}`;
+  const attemptParam = query.get("attempt") ?? "";
+  const handoffCode = location.pathname === "/auth/desktop/done" && HEX64.test(codeParam) && HEX64.test(attemptParam) ? codeParam : "";
+  const handoffAttempt = handoffCode ? attemptParam : "";
+  const handoffHref = `librepaper://signin?origin=${encodeURIComponent(location.origin)}&code=${handoffCode}&attempt=${handoffAttempt}`;
 
   // Only the desktop app can switch the server it opens, so only it offers the choice.
   const inDesktop = Boolean(desktop());
@@ -74,7 +77,7 @@
       busy = false;
       return;
     }
-    if (await openSystemBrowser()) {
+    if ((await openSystemBrowser()) === 204) {
       waiting = provider;
     } else {
       message = m.signin_could_not_reach_app();
@@ -104,7 +107,7 @@
     try {
       const response = await fetch("/api/auth/desktop/attempt", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { ...SHELL_HEADERS, "content-type": "application/json" },
         body: JSON.stringify({ challenge }),
       });
       return response.status === 204;
@@ -113,13 +116,14 @@
     }
   }
 
-  // Asks the shell to open the system browser for the pending sign-in. Only a 204 counts as success.
+  // Asks the shell to open the system browser for the pending sign-in. Returns the HTTP status
+  // (0 when the request failed). Only 204 counts as success; 409 means the pending sign-in has expired.
   async function openSystemBrowser() {
     try {
       const response = await fetch(`${desktop().base}shell/sign-in/open`, { method: "POST" });
-      return response.status === 204;
+      return response.status;
     } catch {
-      return false;
+      return 0;
     }
   }
 
@@ -127,8 +131,14 @@
   async function openBrowserAgain() {
     busy = true;
     message = "";
-    const opened = await openSystemBrowser();
-    if (!opened) message = m.signin_could_not_reach_app();
+    const status = await openSystemBrowser();
+    if (status === 409) {
+      waiting = null;
+      codeText = "";
+      message = m.signin_expired();
+    } else if (status !== 204) {
+      message = m.signin_could_not_reach_app();
+    }
     busy = false;
   }
 
