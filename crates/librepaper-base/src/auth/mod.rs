@@ -19,12 +19,14 @@ pub use crate::util::{now_unix, random_bytes};
 
 mod device;
 mod github;
+mod handoff;
 mod oidc;
 mod pkce;
 pub mod pseudonym;
 
 pub use device::*;
 pub use github::*;
+pub use handoff::*;
 pub use oidc::*;
 pub use pkce::*;
 

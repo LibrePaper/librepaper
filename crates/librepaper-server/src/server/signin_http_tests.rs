@@ -28,6 +28,7 @@ use librepaper_base::auth::{
     DEVICE_TOKEN_MAX_AGE, SESSION_COOKIE, SESSION_MAX_AGE, STATE_COOKIE,
 };
 use librepaper_base::config::Configuration;
+use librepaper_base::digest::Digest;
 use librepaper_base::util::now_unix;
 use librepaper_engine::log::Registry;
 use librepaper_engine::storage::blob::FsStore;
@@ -341,9 +342,12 @@ struct Started {
 }
 
 async fn start(fixture: &Fixture, id: &str) -> Started {
-    let answer = fixture
-        .get(&format!("/auth/login/{id}?next=%2Fdocs"), None)
-        .await;
+    start_at(fixture, &format!("/auth/login/{id}?next=%2Fdocs")).await
+}
+
+/// A sign-in begun at `path`, which may carry more query than the next path.
+async fn start_at(fixture: &Fixture, path: &str) -> Started {
+    let answer = fixture.get(path, None).await;
     assert_eq!(answer.status, 302, "{}", answer.body);
     let set_cookie = answer
         .set_cookie(&state_cookie_name())
@@ -422,15 +426,20 @@ async fn session_of(fixture: &Fixture, provider: &str, handle: &str) -> String {
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
-async fn a_deployment_with_one_oidc_provider_sends_the_door_straight_to_it() {
+async fn a_deployment_with_one_oidc_provider_still_shows_the_sign_in_page() {
     let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
         return;
     };
+    // The page continues to the lone provider by itself in a plain browser, so
+    // the door itself answers with the page rather than a redirect.
     let answer = fixture.get("/auth/login?next=%2Fdocs", None).await;
-    assert_eq!(answer.status, 302, "{}", answer.body);
-    assert_eq!(
-        answer.header("location"),
-        format!("/auth/login/{ID}?next=%2Fdocs")
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    assert!(
+        answer
+            .body
+            .contains(&format!("/auth/login/{ID}?next=%2Fdocs")),
+        "{}",
+        answer.body
     );
 }
 
@@ -451,6 +460,151 @@ async fn a_signed_out_visitor_sees_the_page_even_with_one_provider() {
         "{}",
         answer.body
     );
+}
+
+/// The verifier only the desktop app holds, and the challenge the app sends
+/// with its sign-in.
+const DESKTOP_VERIFIER: &str = "verifier-held-by-the-desktop-app";
+
+fn desktop_challenge() -> String {
+    Digest::of(DESKTOP_VERIFIER.as_bytes()).to_hex()
+}
+
+/// The code a browser was given, read from the done page it was sent to.
+fn hand_off_code(answer: &Answer) -> String {
+    answer
+        .header("location")
+        .strip_prefix("/auth/desktop/done?code=")
+        .unwrap_or_else(|| panic!("not a hand-off: {}", answer.header("location")))
+        .to_string()
+}
+
+/// The app's half: trade a code and a verifier for the session.
+async fn finish(fixture: &Fixture, code: &str, verifier: &str) -> Answer {
+    fixture
+        .get(
+            &format!("/auth/desktop/finish?code={code}&verifier={verifier}"),
+            None,
+        )
+        .await
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_desktop_sign_in_with_a_malformed_challenge_is_refused() {
+    let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
+        return;
+    };
+    let answer = fixture
+        .get(
+            &format!("/auth/login/{ID}?next=%2Fdocs&desktop=not-a-challenge"),
+            None,
+        )
+        .await;
+    assert_eq!(answer.status, 400, "{}", answer.body);
+    assert_eq!(answer.body, "invalid desktop sign-in");
+    assert!(answer.set_cookie(&state_cookie_name()).is_none());
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_desktop_sign_in_carries_its_challenge_in_the_state_cookie() {
+    let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
+        return;
+    };
+    let challenge = desktop_challenge();
+    let started = start_at(
+        &fixture,
+        &format!("/auth/login/{ID}?next=%2Fdocs&desktop={challenge}"),
+    )
+    .await;
+    let fields: Vec<&str> = started
+        .cookie
+        .split_once('=')
+        .unwrap()
+        .1
+        .split('|')
+        .collect();
+    assert_eq!(fields.len(), 5, "{}", started.cookie);
+    assert_eq!(fields[2], "%2Fdocs");
+    assert_eq!(fields[4], challenge);
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_desktop_sign_in_hands_the_session_to_the_app_once() {
+    let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
+        return;
+    };
+    let started = start_at(
+        &fixture,
+        &format!("/auth/login/{ID}?next=%2Fdocs&desktop={}", desktop_challenge()),
+    )
+    .await;
+    let answer = callback(&fixture, &started, "code=the-code").await;
+    assert_eq!(answer.status, 302, "{}", answer.body);
+    let code = hand_off_code(&answer);
+    assert_eq!(code.len(), 64);
+
+    // The browser is not signed in, and its state cookie is dropped.
+    assert!(answer.set_cookie(&session_cookie_name()).is_none());
+    let cleared = answer
+        .set_cookie(&state_cookie_name())
+        .expect("the state cookie is dropped");
+    assert!(cleared.contains("Max-Age=0"), "{cleared}");
+
+    let done = fixture.get(&format!("/auth/desktop/done?code={code}"), None).await;
+    assert_eq!(done.status, 200, "{}", done.body);
+
+    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER).await;
+    assert_eq!(signed_in.status, 302, "{}", signed_in.body);
+    assert_eq!(signed_in.header("location"), "/docs");
+    let session = signed_in
+        .set_cookie(&session_cookie_name())
+        .expect("the app is given the session cookie");
+    let me = fixture.get("/api/me", Some(pair(&session))).await;
+    assert_eq!(me.status, 200, "{}", me.body);
+    assert_eq!(me.json()["provider"], ID);
+
+    // The code is spent.
+    let again = finish(&fixture, &code, DESKTOP_VERIFIER).await;
+    assert_eq!(again.status, 302, "{}", again.body);
+    assert_eq!(again.header("location"), "/auth/login?handoff_failed=1");
+    assert!(again.set_cookie(&session_cookie_name()).is_none());
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_hand_off_issued_directly_finishes_into_its_session() {
+    let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
+        return;
+    };
+    let who = Identity::from_provider(ID, "subject-1", EMAIL, "Test Person", "");
+    let code = fixture
+        .server
+        .desktop_handoffs
+        .issue(&who, &desktop_challenge(), "/docs")
+        .expect("a hand-off is issued");
+
+    let wrong = finish(&fixture, &code, "a-guess").await;
+    assert_eq!(wrong.header("location"), "/auth/login?handoff_failed=1");
+
+    let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER).await;
+    assert_eq!(signed_in.status, 302, "{}", signed_in.body);
+    assert_eq!(signed_in.header("location"), "/docs");
+    assert!(signed_in.set_cookie(&session_cookie_name()).is_some());
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn finishing_with_an_unknown_code_sends_the_person_to_sign_in_again() {
+    let Some(fixture) = fixture(false, None, |idp| vec![provider(idp, "x", LABEL)]).await else {
+        return;
+    };
+    let answer = finish(&fixture, &"0".repeat(64), DESKTOP_VERIFIER).await;
+    assert_eq!(answer.status, 302, "{}", answer.body);
+    assert_eq!(answer.header("location"), "/auth/login?handoff_failed=1");
+    assert!(answer.set_cookie(&session_cookie_name()).is_none());
 }
 
 #[tokio::test]
