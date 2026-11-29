@@ -57,28 +57,79 @@
     location.replace(href(providers[0]));
   });
 
-  // Hands the person to the browser. Returns nothing: on any failure, or from an
-  // older app that has no such route, the provider sign-in runs in this window instead.
+  // Hands the person to the browser in three steps: the shell records the pending
+  // sign-in and returns its challenge, the server is told the challenge (so only this
+  // window can finish it), and then the shell opens the system browser. When the shell
+  // has no such route (an older app), the sign-in runs in this window instead.
   async function signInInBrowser(provider) {
     busy = true;
     message = "";
-    let started = false;
+    const challenge = await startShellSignIn(provider);
+    if (!challenge) {
+      location.href = href(provider);
+      return;
+    }
+    if (!(await registerAttempt(challenge))) {
+      message = m.signin_could_not_reach_app();
+      busy = false;
+      return;
+    }
+    if (await openSystemBrowser()) {
+      waiting = provider;
+    } else {
+      message = m.signin_could_not_reach_app();
+    }
+    busy = false;
+  }
+
+  // Desktop only: asks the shell to begin a sign-in for this provider. Returns the
+  // challenge, or "" when the shell is missing or did not answer with a valid one.
+  async function startShellSignIn(provider) {
     try {
       const response = await fetch(`${desktop().base}shell/sign-in`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ provider: provider.id, next }),
       });
-      started = response.status === 204;
+      if (response.status !== 200) return "";
+      const body = await response.json();
+      return HEX64.test(body?.challenge ?? "") ? body.challenge : "";
     } catch {
-      started = false;
+      return "";
     }
-    if (started) {
-      waiting = provider;
-      busy = false;
-    } else {
-      location.href = href(provider);
+  }
+
+  // Tells the server which challenge this window holds. Only a 204 counts as success.
+  async function registerAttempt(challenge) {
+    try {
+      const response = await fetch("/api/auth/desktop/attempt", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ challenge }),
+      });
+      return response.status === 204;
+    } catch {
+      return false;
     }
+  }
+
+  // Asks the shell to open the system browser for the pending sign-in. Only a 204 counts as success.
+  async function openSystemBrowser() {
+    try {
+      const response = await fetch(`${desktop().base}shell/sign-in/open`, { method: "POST" });
+      return response.status === 204;
+    } catch {
+      return false;
+    }
+  }
+
+  // The waiting state's "Open the browser again": same pending sign-in, so only the browser is reopened.
+  async function openBrowserAgain() {
+    busy = true;
+    message = "";
+    const opened = await openSystemBrowser();
+    if (!opened) message = m.signin_could_not_reach_app();
+    busy = false;
   }
 
   function onProvider(event, provider) {
@@ -183,7 +234,7 @@
           <p class="signin-handoff-title">{m.signin_continue_in_browser()}</p>
           <p class="signin-signed-out">{m.signin_finish_in_browser({ label: waiting.label })}</p>
           <div class="signin-waiting-actions">
-            <button class="signin-provider signin-provider-primary" type="button" disabled={busy} onclick={() => signInInBrowser(waiting)}>{m.signin_open_browser_again()}</button>
+            <button class="signin-provider signin-provider-primary" type="button" disabled={busy} onclick={openBrowserAgain}>{m.signin_open_browser_again()}</button>
             <button class="signin-text-button" type="button" disabled={busy} onclick={cancelSignIn}>{m.common_cancel()}</button>
           </div>
           <form class="signin-code-form" onsubmit={finishWithCode}>
