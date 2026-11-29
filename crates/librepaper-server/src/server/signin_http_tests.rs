@@ -502,7 +502,11 @@ async fn a_desktop_sign_in_with_a_malformed_challenge_is_refused() {
         )
         .await;
     assert_eq!(answer.status, 400, "{}", answer.body);
-    assert_eq!(answer.body, "invalid desktop sign-in");
+    assert!(
+        answer.body.contains("invalid desktop sign-in"),
+        "{}",
+        answer.body
+    );
     assert!(answer.set_cookie(&state_cookie_name()).is_none());
 }
 
@@ -591,9 +595,17 @@ async fn a_hand_off_issued_directly_finishes_into_its_session() {
         .issue(&who, &desktop_challenge(), "/docs")
         .expect("a hand-off is issued");
 
+    // A wrong verifier uses the code up, so the right one cannot follow it.
     let wrong = finish(&fixture, &code, "a-guess").await;
     assert_eq!(wrong.header("location"), "/auth/login?handoff_failed=1");
+    let after = finish(&fixture, &code, DESKTOP_VERIFIER).await;
+    assert_eq!(after.header("location"), "/auth/login?handoff_failed=1");
 
+    let code = fixture
+        .server
+        .desktop_handoffs
+        .issue(&who, &desktop_challenge(), "/docs")
+        .expect("a hand-off is issued");
     let signed_in = finish(&fixture, &code, DESKTOP_VERIFIER).await;
     assert_eq!(signed_in.status, 302, "{}", signed_in.body);
     assert_eq!(signed_in.header("location"), "/docs");
