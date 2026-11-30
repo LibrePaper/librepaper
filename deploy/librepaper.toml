@@ -20,9 +20,15 @@ docs = "https://docs.paper.example"
 # ORCID  https://paper.example/auth/callback/orcid
 # Other OIDC https://paper.example/auth/callback/oidc-<name>
 #
-# publishers: "*" admits any account of that provider. Otherwise list GitHub
-# logins, verified addresses or @domains (Google, Entra, OIDC), or ORCID iDs.
-# A provider without publishers lets nobody from it publish. commenters
+# publishers and commenters are this server's limits; project owners grant
+# roles inside them. publishers may write content here: create projects, and
+# use the editor and suggester roles that a share link or agent token grants.
+# Anyone else who signs in through an edit or suggest link becomes a
+# commenter, if commenters admits them, and otherwise a reader.
+#
+# Each list takes "*" for any account of that provider, or GitHub logins,
+# verified addresses or @domains (Google, Entra, OIDC), or ORCID iDs. A
+# provider without publishers lets nobody from it publish. commenters
 # default to "*".
 [auth.github]
 client_id = "replace"
