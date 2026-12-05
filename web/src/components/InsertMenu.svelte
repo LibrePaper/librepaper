@@ -8,6 +8,7 @@
   import Modal from "./Modal.svelte";
   import { rankEntries, entryLabel } from "../lib/bibliography.js";
   import { m } from "../lib/paraglide/messages.js";
+  import { FORMATS } from "../lib/starter.js";
   import { INSERT_ACTIONS, insertionAvailability, buildInsertion, gatherInsertEnvironments, gatherInsertTargets, insertEnvironmentFields } from "../lib/insert.js";
 
   /** @typedef {import("../lib/insert.js").InsertContext} InsertContext */
@@ -151,6 +152,8 @@
   }
   /** @param {string} id @param {InsertionDraft} options @param {InsertMenuContext} context @returns {InsertionResult} */
   function safeBuild(id, options, context) {
+    // An empty figure dialog is not an error yet; the empty preview and the disabled Insert button say what is missing.
+    if (id === "figure" && !options.src) { error = ""; return { text: "", notes: [], additionalEdits: [] }; }
     try { error = ""; return buildInsertion(id, options, context); }
     catch (cause) { const message = errorMessage(cause, m.insertmenu_insertion_invalid()); error = message; return { text: "", notes: [message], additionalEdits: [] }; }
   }
@@ -512,7 +515,7 @@
   <strong class="insert-key">{entry.key}</strong><span class="insert-who">{part.author}</span><span class="insert-year">{part.year}</span><span class="insert-title">{part.title}</span>
 {/snippet}
 
-<Modal bind:open={dialogOpen} title={dialog ? actionLabel(dialog) : m.common_insert()} description={captured?.format ? m.insertmenu_generated_for({ format: captured.format }) : null} onclose={closeDialog} wide resizable={dialog === "citation"}
+<Modal bind:open={dialogOpen} title={dialog ? actionLabel(dialog) : m.common_insert()} description={captured?.format ? m.insertmenu_generated_for({ format: FORMATS.find((entry) => entry.id === captured.format)?.name ?? captured.format }) : null} onclose={closeDialog} wide resizable={dialog === "citation"}
   confirm={{
     form: "insert-dialog",
     label: m.common_insert(),
@@ -562,7 +565,7 @@
     <label class="label">{m.insertmenu_locator()} <input class="input" bind:value={draft.locator} /></label>
   {:else if dialog === "figure"}
     <label class="label">{m.insertmenu_figure_image()} <select class="select" bind:value={draft.path}><option value="">{m.insertmenu_figure_choose()}</option>{#if draft.path && !selectedImage}<option value={draft.path}>{draft.path}</option>{/if}{#each (captured?.files || []) as file}{@const path = typeof file === "string" ? file : file.path}{#if /\.(png|jpe?g|gif|svg|pdf|webp)$/i.test(path || "")}<option value={path}>{path}</option>{/if}{/each}</select></label>
-    <label class="label">{demo ? m.insertmenu_upload_image_demo() : m.insertmenu_upload_image()} <input type="file" accept="image/*,.pdf" onchange={upload} disabled={demo} /></label>
+    <label class="label">{demo ? m.insertmenu_upload_image_demo() : m.insertmenu_upload_image()} <input type="file" class="input" accept="image/*,.pdf" onchange={upload} disabled={demo} /></label>
     {#if draft.path}<p class="panel-muted">{draft.path}</p>{/if}
     {#if draft.path && onpreview}
       {#await onpreview(draft.path) then url}{#if url}<img class="insert-image-preview" src={url} alt={m.insertmenu_figure_alt()} />{/if}{/await}
