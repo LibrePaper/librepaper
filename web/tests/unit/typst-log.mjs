@@ -124,3 +124,11 @@ test("a failed run with only warnings gets the warnings and the general error", 
   assert.equal(diagnostics[1].message, "The Typst command failed.");
   assert.equal(diagnostics[1].file, "");
 });
+
+test("a successful run keeps its warnings and drops error lines", () => {
+  const log = "error: wrapper hiccup\nwarning: unknown font family: x\n┌─ main.typ:2:3";
+  const diagnostics = parse(log, { paths: ["main.typ"], failed: false });
+  assert.equal(diagnostics.length, 1);
+  assert.equal(diagnostics[0].severity, "warning");
+  assert.equal(diagnostics[0].line, 2);
+});

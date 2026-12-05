@@ -74,7 +74,10 @@ export function parse(log, { paths = [], failed = true } = {}) {
     current.line = Number(at[2]);
     current.column = Number(at[3]);
   }
-  const diagnostics = blocks.map((block) => ({
+  // A run that succeeded made its output, so an `error:` line in it came
+  // from something that recovered -- a wrapper command, say -- and only its
+  // warnings are kept.
+  const diagnostics = blocks.filter((block) => failed || block.severity === "warning").map((block) => ({
     ...block,
     end_line: block.line,
     end_column: block.column,
