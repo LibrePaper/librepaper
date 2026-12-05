@@ -119,5 +119,8 @@ const last = () => calls.at(-1);
   assert.equal(out[1].file, "paper/main.md");
   assert.deepEqual(out[1].hints, [m.renderers_generated_typst_hint_noline()]);
   assert.equal(out[2], diagnostics[2]);
-  assert.deepEqual(generatedDiagnostics([{ severity: "error", message: "x", hints: [], file: "", line: 0 }], { generated, source: "main.md" })[0].hints, [m.renderers_generated_typst_hint_noline()]);
+  // Not placed by the compiler at all: moved to the document, with no hint.
+  const unplaced = generatedDiagnostics([{ severity: "error", message: "x", hints: [], file: "", line: 0 }], { generated, source: "main.md" })[0];
+  assert.equal(unplaced.file, "main.md");
+  assert.deepEqual(unplaced.hints, []);
 }

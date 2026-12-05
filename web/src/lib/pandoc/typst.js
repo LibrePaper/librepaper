@@ -119,12 +119,15 @@ export function pandocWarningDiagnostics(warnings, source) {
 export function generatedDiagnostics(diagnostics, { generated, source }) {
   return (diagnostics || []).map((d) => {
     if (d.file !== "" && d.file !== generated) return d;
+    // A diagnostic with no file and no line was not placed by the compiler at
+    // all, so nothing says it is in the generated file: it moves without a
+    // hint.
     const hint = d.line > 0
       ? m.renderers_generated_typst_hint({ line: d.line })
-      : m.renderers_generated_typst_hint_noline();
+      : d.file ? m.renderers_generated_typst_hint_noline() : null;
     return {
       ...d,
-      hints: [hint, ...(d.hints || [])],
+      hints: hint ? [hint, ...(d.hints || [])] : [...(d.hints || [])],
       file: source,
       line: 0,
       column: 0,
