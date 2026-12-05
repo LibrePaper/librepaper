@@ -116,11 +116,6 @@
   const visible = $derived(filtered.filter((comment) =>
     shownByStatus(comment, status, selected) || holding.includes(cardKey(comment))));
   const shown = $derived([...visible].sort((a, b) => place(a) - place(b) || a.seq - b.seq));
-  // A new comment is unresolved, so a draft begun while only the resolved
-  // ones are listed would vanish the moment it was sent.
-  $effect(() => {
-    if (composing && status === "resolved") status = "open";
-  });
 
   // The words of the draft, kept here rather than in the composer. The
   // composer's slot follows the cards around it, so a card that leaves the

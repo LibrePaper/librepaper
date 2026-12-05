@@ -1383,6 +1383,9 @@
     // The server determines the author when it acknowledges the submission.
     annotations.comment(pending, { motivation, body, color: motivation === "highlighting" ? highlightColor : undefined }, identity || doc.commenting_as || "Anonymous");
     pending = null;
+    // A new annotation is unresolved, so under the Resolved filter it would
+    // be made and then hidden, in the list and in the text alike.
+    if (commentStatus === "resolved") commentStatus = "open";
     return true;
   }
 
@@ -3703,11 +3706,14 @@
   }
   // The selected comment lasts only while the comment panel is open.
   $effect(() => { if (panel !== "collaboration") selectedAnnotation = ""; });
-  // A click outside a comment card or a mark clears the selection. Clicks in
-  // the frame do not reach this listener; the frame reports them as "unfocus".
+  // A click outside a comment card or a mark clears the selection. A mark in
+  // the source can be drawn only because its comment is selected (the status
+  // filter would hide it otherwise), so clearing the selection on the press
+  // would take the mark away before the click on it lands. Clicks in the frame
+  // do not reach this listener; the frame reports them as "unfocus".
   $effect(() => {
     const clear = (event) => {
-      if (selectedAnnotation && !(event.target instanceof Element && event.target.closest(".comment-card"))) {
+      if (selectedAnnotation && !(event.target instanceof Element && event.target.closest(".comment-card, .cm-comment-mark"))) {
         selectedAnnotation = "";
       }
     };
