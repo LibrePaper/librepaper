@@ -21,7 +21,7 @@ strong,b{font-weight:650}em,i{font-style:italic}
 code,samp{font:.875em var(--lp-mono);background:var(--lp-code-bg);color:var(--lp-code-ink);padding:.1em .3em;border:0;border-radius:3px}
 kbd{font:.8em var(--lp-mono);padding:.05em .4em;border:1px solid var(--lp-rule);border-bottom-width:2px;border-radius:4px;background:var(--lp-paper)}
 mark,.mark{background:var(--lp-mark);color:inherit;padding:0 .1em;border-radius:2px}
-.smallcaps,.ltx_font_smallcaps{font-variant:small-caps;letter-spacing:.03em}.underline{text-decoration:underline}
+.smallcaps,.ltx_font_smallcaps{font-variant:small-caps;letter-spacing:.03em}.underline,.ltx_underline,.ltx_framed_underline{text-decoration:underline}
 sub,sup{font-size:.75em;line-height:0}
 .footnote-ref{font:.7em var(--lp-sans)}.footnote-ref a,a.footnote-ref{color:var(--lp-accent);text-decoration:none}
 hr{border:0;border-top:1px solid var(--lp-rule);margin:2.5rem 0}
@@ -166,6 +166,8 @@ table.ltx_equation,table.ltx_equationgroup,.ltx_eqn_table{width:100%;border:0;ma
 .ltx_listingline{white-space:pre}
 .ltx_toclist{list-style:none;padding:0;font:.9rem var(--lp-sans)}.ltx_toclist .ltx_toclist{padding-left:1.1rem}.ltx_tocentry{margin:.15rem 0}.ltx_toclist a{color:var(--lp-ink);text-decoration:none}.ltx_toclist a:hover{color:var(--lp-accent)}
 .ltx_itemize,.ltx_enumerate,.ltx_description{padding-left:1.4rem}.ltx_item{margin:.25rem 0}
+/* LaTeXML writes each item as a tag span followed by a block paragraph; its own stylesheet, which the house style replaces, is what put the tag beside the text. Hang the tag in the margin like a list marker. */
+li.ltx_item{position:relative}li.ltx_item>.ltx_tag_item{position:absolute;right:100%;margin-right:.45em;color:var(--lp-muted);font-weight:inherit;white-space:nowrap}li.ltx_item>.ltx_para{margin:0}li.ltx_item>.ltx_para>.ltx_p{margin:0 0 .4rem}li.ltx_item>.ltx_para:last-child>.ltx_p:last-child{margin-bottom:0}.ltx_description .ltx_tag_item{margin:0;color:inherit;font-weight:inherit}dd.ltx_item>.ltx_para{margin:0}li.ltx_item>.ltx_para>:is(.ltx_itemize,.ltx_enumerate){margin:.25rem 0}
 .ltx_quote{margin:1.5rem 0;padding:.1rem 0 .1rem 1.1rem;border-left:3px solid var(--lp-rule);color:color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper))}
 .ltx_ref{text-decoration:none}.ltx_ERROR{color:var(--lp-caution)}
 .ltx_marginpar_left,.ltx_marginpar{font:.8rem/1.45 var(--lp-sans);color:var(--lp-muted)}
