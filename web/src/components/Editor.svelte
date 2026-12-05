@@ -1125,8 +1125,13 @@
       .filter((diagnostic) => diagnostic.line > 0 && diagnostic.line <= doc.lines)
       .map((diagnostic) => {
         const from = place(diagnostic.line, diagnostic.column);
+        // An end column of 0 means "to the end of the line": a compiler that
+        // names a line but no column (TeX, when its context was cut) gets the
+        // whole line underlined, not its first character.
         const to = diagnostic.end_line
-          ? Math.max(place(diagnostic.end_line, diagnostic.end_column), from + 1)
+          ? Math.max(diagnostic.end_column > 0
+            ? place(diagnostic.end_line, diagnostic.end_column)
+            : doc.line(Math.min(Math.max(diagnostic.end_line, 1), doc.lines)).to, from + 1)
           : from + 1;
         const hints = (diagnostic.hints || []).join("\n");
         return {

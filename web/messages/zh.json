@@ -1854,7 +1854,7 @@
   "latex_log_hint_environment_mismatch": "环境必须按打开时的相反顺序关闭。请检查此行之前是否缺少 \\end，或拼写有误。",
   "latex_log_hint_missing_dollar": "TeX 在这里发现了问题，但原因往往更早：可能是某个 $ 打开后没有关闭，或者在公式之外使用了只能用于数学模式的命令，例如 ^ 或 _。",
   "latex_log_hint_paragraph_ended": "此消息所指命令的某个参数，在空行结束段落时仍未结束。请检查是否缺少右花括号。",
-  "latex_log_hint_runaway": "前面打开的花括号从未关闭。请在此之前查找此消息所指的命令。",
+  "latex_log_hint_runaway": "前面开始的参数从未结束。请在此之前、此消息所指的命令处，检查是否缺少右花括号或 verbatim 环境的 \\end 之类的结束标记。",
   "latex_lualatex_unavailable": "LibrePaper 的浏览器编译器不包含 LuaTeX。请选择 pdfLaTeX 或 XeLaTeX，或删除 LuaLaTeX 指令。",
   "latex_mirror_absent_more": [
     {

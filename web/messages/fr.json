@@ -1869,7 +1869,7 @@
   "latex_log_hint_environment_mismatch": "Les environnements doivent se fermer dans l’ordre inverse de leur ouverture. Vérifiez qu’un \\end ne manque pas, ou qu’il n’est pas mal orthographié, avant cette ligne.",
   "latex_log_hint_missing_dollar": "TeX a remarqué le problème ici, mais la cause se trouve souvent plus tôt : un $ ouvert puis non refermé, ou une commande réservée au mode mathématique, comme ^ ou _, utilisée hors formule.",
   "latex_log_hint_paragraph_ended": "Un argument de la commande nommée par ce message était encore ouvert quand une ligne vide a terminé le paragraphe. Vérifiez qu’une accolade fermante ne manque pas.",
-  "latex_log_hint_runaway": "Une accolade ouverte plus tôt n’a jamais été refermée. Cherchez, avant ce point, la commande que ce message nomme.",
+  "latex_log_hint_runaway": "Un argument commencé plus tôt ne s’est jamais terminé. Regardez avant ce point, à la commande que ce message nomme, s’il manque une accolade fermante ou une marque de fin comme le \\end d’un environnement verbatim.",
   "latex_lualatex_unavailable": "Le compilateur du navigateur de LibrePaper n’inclut pas LuaTeX. Choisissez pdfLaTeX ou XeLaTeX, ou supprimez la directive LuaLaTeX.",
   "latex_mirror_absent_more": [
     {

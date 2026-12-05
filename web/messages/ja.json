@@ -1854,7 +1854,7 @@
   "latex_log_hint_environment_mismatch": "環境は、開いた順序と逆の順序で閉じる必要があります。この行より前に \\end が抜けていないか、綴りが誤っていないか確認してください。",
   "latex_log_hint_missing_dollar": "TeXはここでエラーに気づいていますが、原因はそれより前にあることが多いです。閉じられていない$、または^や_のような数式専用のコマンドを数式の外で使ったことが考えられます。",
   "latex_log_hint_paragraph_ended": "このメッセージが示すコマンドの引数が、空行で段落が終わった時点でまだ開いていました。閉じ波括弧が抜けていないか確認してください。",
-  "latex_log_hint_runaway": "前に開いた波括弧が閉じられていません。このメッセージが示すコマンドを、この箇所より前から探してください。",
+  "latex_log_hint_runaway": "前に始まった引数が終わっていません。このメッセージが示すコマンドについて、この箇所より前に閉じ波括弧や verbatim 環境の \\end のような終了の印が抜けていないか確認してください。",
   "latex_lualatex_unavailable": "LibrePaperのブラウザーコンパイラーにはLuaTeXが含まれていません。pdfLaTeXまたはXeLaTeXを選択するか、LuaLaTeXの指定を削除してください。",
   "latex_mirror_absent_more": [
     {

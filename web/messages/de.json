@@ -1869,7 +1869,7 @@
   "latex_log_hint_environment_mismatch": "Umgebungen müssen in der umgekehrten Reihenfolge geschlossen werden, in der sie geöffnet wurden. Prüfen Sie, ob vor dieser Zeile ein \\end fehlt oder falsch geschrieben ist.",
   "latex_log_hint_missing_dollar": "TeX hat den Fehler hier bemerkt, die Ursache liegt aber oft früher: ein $, das geöffnet und nicht wieder geschlossen wurde, oder ein Befehl, der nur im Formelmodus gilt, etwa ^ oder _, außerhalb einer Formel.",
   "latex_log_hint_paragraph_ended": "Ein Argument des Befehls, den diese Meldung nennt, war noch offen, als eine Leerzeile den Absatz beendete. Prüfen Sie, ob eine schließende Klammer fehlt.",
-  "latex_log_hint_runaway": "Eine früher geöffnete geschweifte Klammer wurde nie geschlossen. Suchen Sie vor dieser Stelle nach dem Befehl, den diese Meldung nennt.",
+  "latex_log_hint_runaway": "Ein früher begonnenes Argument wurde nie beendet. Prüfen Sie vor dieser Stelle beim Befehl, den diese Meldung nennt, ob eine schließende Klammer oder eine Endmarke wie das \\end einer verbatim-Umgebung fehlt.",
   "latex_lualatex_unavailable": "Der Browser-Compiler von LibrePaper enthält kein LuaTeX. Wählen Sie pdfLaTeX oder XeLaTeX oder entfernen Sie die LuaLaTeX-Direktive.",
   "latex_mirror_absent_more": [
     {

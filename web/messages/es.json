@@ -1869,7 +1869,7 @@
   "latex_log_hint_environment_mismatch": "Los entornos deben cerrarse en el orden inverso al de apertura. Revise si falta un \\end, o si está mal escrito, antes de esta línea.",
   "latex_log_hint_missing_dollar": "TeX notó el problema aquí, pero la causa suele estar antes: un $ abierto que no se cerró, o un comando solo válido en modo matemático, como ^ o _, usado fuera de una fórmula.",
   "latex_log_hint_paragraph_ended": "Un argumento del comando que nombra este mensaje seguía abierto cuando una línea en blanco terminó el párrafo. Revise si falta una llave de cierre.",
-  "latex_log_hint_runaway": "Una llave abierta antes nunca se cerró. Busque antes de este punto el comando que nombra este mensaje.",
+  "latex_log_hint_runaway": "Un argumento que empezó antes nunca terminó. Busque antes de este punto, en el comando que nombra este mensaje, una llave de cierre que falte o una marca de fin que falte, como el \\end de un entorno verbatim.",
   "latex_lualatex_unavailable": "El compilador del navegador de LibrePaper no incluye LuaTeX. Elija pdfLaTeX o XeLaTeX, o quite la directiva de LuaLaTeX.",
   "latex_mirror_absent_more": [
     {
