@@ -66,13 +66,15 @@
 
 <Modal bind:open={templateModalOpen} title={m.readerd_save_as_template()}
   onclose={() => { templateError = ""; templateName = ""; }}
-  confirm={{ label: savingTemplate ? m.common_saving() : m.common_save(), disabled: savingTemplate, onclick: saveTemplate }}>
+  confirm={{ form: "save-template", label: savingTemplate ? m.common_saving() : m.common_save(), disabled: savingTemplate }}>
   {#snippet children()}
-    <label class="label">
-      <span class="label-text">{m.readerd_template_name()}</span>
-      <!-- svelte-ignore a11y_autofocus -- the dialog exists to ask this one thing -->
-      <input class="input" autofocus bind:value={templateName} />
-    </label>
-    {#if templateError}<p class="lp-text-error text-sm">{templateError}</p>{/if}
+    <form id="save-template" onsubmit={(event) => { event.preventDefault(); void saveTemplate(); }}>
+      <label class="label">
+        <span class="label-text">{m.readerd_template_name()}</span>
+        <!-- svelte-ignore a11y_autofocus -- the dialog exists to ask this one thing -->
+        <input class="input" autofocus bind:value={templateName} />
+      </label>
+      {#if templateError}<p class="lp-text-error text-sm" role="alert">{templateError}</p>{/if}
+    </form>
   {/snippet}
 </Modal>
