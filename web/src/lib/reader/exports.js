@@ -94,10 +94,12 @@ export function exportAvailability(format, target, deps = {}) {
   return needs(noRenderer(format), pandocNeed);
 }
 
-// A render that produced nothing says why in plain words: the first thing
-// the compiler had to say, when it said anything.
+// A render that produced nothing says why in plain words: the first error
+// the compiler reported, or the first thing it had to say at all. A warning
+// printed before the error did not stop the render, so it is not the reason.
 function failure(result, target) {
-  const message = result?.diagnostics?.find((d) => d?.message)?.message || result?.failure?.message;
+  const said = (result?.diagnostics || []).filter((d) => d?.message);
+  const message = (said.find((d) => d.severity === "error") || said[0])?.message || result?.failure?.message;
   if (target === "pdf") return new Error(message ? m.exports_pdf_not_made_reason({ message }) : m.exports_pdf_not_made());
   if (target === "html") return new Error(message ? m.exports_html_not_made_reason({ message }) : m.exports_html_not_made());
   return new Error(message ? m.exports_docx_not_made_reason({ message }) : m.exports_docx_not_made());

@@ -176,13 +176,14 @@ function localOutput(format, buildPreferences, requestedFormat) {
   return chosen === "pdf" || chosen === "docx" ? chosen : "html";
 }
 
-// A command on this computer returns a log and nothing else about errors, so
-// the page reads the diagnostics out of it. Only LaTeX and Typst have a log
-// format worth reading; the others show the log itself.
+// A command on this computer returns a log and nothing else about errors or
+// warnings, so the page reads the diagnostics out of it. Only LaTeX and Typst
+// have a log format worth reading; the others show the log itself. Typst is
+// read on every run, so the warnings of a successful compile reach the page.
 function localDiagnostics(format, result, tree) {
   const paths = [...Object.keys(tree.texts || {}), ...Object.keys(tree.assets || {})];
   if (format === "latex") return parseLatexLog(result.log, { main: tree.main, paths });
-  if (format === "typst" && !result.ok) return parseTypstLog(result.log, { paths });
+  if (format === "typst") return parseTypstLog(result.log, { paths, failed: !result.ok });
   return [];
 }
 
