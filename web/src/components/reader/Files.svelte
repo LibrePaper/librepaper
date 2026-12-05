@@ -458,16 +458,16 @@
     <p>{dialog.entries.map((entry) => basename(entry.path)).join(", ")}</p>
     <p>{m.files_will_be_deleted({ count: deleting.length })}</p>
   {:else if dialog}
-    <label for="move-destination">{m.files_destination_folder()}</label>
-    <select id="move-destination" class="select" bind:value={destination}>
+    <label class="label"><span class="label-text">{m.files_destination_folder()}</span>
+    <select class="select" bind:value={destination}>
       <option value="">{m.files_top_level()}</option>
       {#each directories.filter((path) => !dialog.entries.some((entry) => entry.kind === "folder" && (entry.path === path || inside(path, entry.path)))) as path}
         <option value={path}>{path}</option>
       {/each}
-    </select>
+    </select></label>
     <p class="text-sm lp-text-secondary">{m.files_references_unchanged()}</p>
   {/if}
-  {#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
+  {#if refusal}<p class="lp-text-error text-sm" role="alert">{refusal}</p>{/if}
 </Modal>
 <Modal open={conflict !== null} onclose={() => resolveConflict(false)} title={m.files_name_in_use()}
   cancelLabel={m.common_skip()}
