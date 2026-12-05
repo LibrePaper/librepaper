@@ -2624,6 +2624,8 @@
   "renderers_local_failed": "Le rendu en {format} sur cet ordinateur a échoué.",
   "renderers_calepin_outputs_hidden": "Un bloc de code n’a pas de résultat de la dernière exécution, les résultats sont donc masqués. Appuyez sur Exécuter le code pour les afficher à nouveau.",
   "renderers_quarto_failed": "L’aperçu Quarto n’a pas pu être affiché.",
+  "renderers_generated_typst_hint": "Cette erreur se trouve à la ligne {line} du fichier Typst généré à partir de votre document pour le PDF. Elle vient en général de Typst brut dans le document, d’un chemin d’image ou de fichier, ou d’une option du document.",
+  "renderers_generated_typst_hint_noline": "Cette erreur se trouve dans le fichier Typst généré à partir de votre document pour le PDF. Elle vient en général de Typst brut dans le document, d’un chemin d’image ou de fichier, ou d’une option du document.",
   "renderersettings_aria": "Rendu de {name} dans",
   "renderersettings_description": "Les documents {name} sont produits dans ce navigateur, ou sur cet ordinateur lorsque « Exécuter le code » est activé.",
   "renderersettings_description_browser_only": "Les documents {name} sont produits dans ce navigateur. Ce serveur a désactivé la production sur cet ordinateur.",

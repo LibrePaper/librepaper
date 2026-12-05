@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { pandocPath, typstTree } from "../../src/lib/pandoc/typst.js";
+import { generatedDiagnostics, pandocPath, pandocWarningDiagnostics, typstTree } from "../../src/lib/pandoc/typst.js";
+import { m } from "../../src/lib/paraglide/messages.js";
 
 const calls = [];
 const run = async (options, files) => {
@@ -67,4 +68,56 @@ const last = () => calls.at(-1);
   assert.equal(out.main, "site/index.pandoc.typ");
   assert.equal(last().options.from, "html");
   assert.equal("bibliographystyle" in last().options.variables, false);
+}
+
+// Pandoc's warnings come back on the tree; none is placed on a line.
+{
+  const warnings = [{ type: "CiteprocWarning", verbosity: "WARNING", message: "citation nokey not found", pretty: "Citeproc: citation nokey not found" }];
+  const warned = async () => ({ output: new TextEncoder().encode("#set page()\n"), warnings, stderr: "" });
+  const out = await typstTree({ main: "main.md", texts: { "main.md": "x" }, assets: {} }, { from: "markdown", run: warned });
+  assert.deepEqual(out.pandocWarnings, warnings);
+  const none = await typstTree({ main: "main.md", texts: { "main.md": "x" }, assets: {} }, { from: "markdown", run });
+  assert.deepEqual(none.pandocWarnings, []);
+}
+
+// Pandoc warnings become warning diagnostics on the user's document, with no line.
+{
+  const warnings = [
+    { type: "DuplicateIdentifier", verbosity: "WARNING", contents: "intro", source: "main.md", line: 12, column: 1, pretty: "Duplicate identifier 'intro' at main.md line 12 column 1" },
+    { type: "CiteprocWarning", verbosity: "WARNING", message: "citation nokey not found", pretty: undefined },
+    { type: "SomethingElse", verbosity: "INFO" },
+    { type: "Bare", verbosity: "WARNING" },
+  ];
+  const out = pandocWarningDiagnostics(warnings, "paper/main.md");
+  assert.deepEqual(out, [
+    { severity: "warning", message: "Duplicate identifier 'intro' at main.md line 12 column 1", hints: [], file: "paper/main.md", line: 0, column: 0, end_line: 0, end_column: 0, source: "pandoc" },
+    { severity: "warning", message: "citation nokey not found", hints: [], file: "paper/main.md", line: 0, column: 0, end_line: 0, end_column: 0, source: "pandoc" },
+    { severity: "warning", message: "Bare", hints: [], file: "paper/main.md", line: 0, column: 0, end_line: 0, end_column: 0, source: "pandoc" },
+  ]);
+  assert.deepEqual(pandocWarningDiagnostics(undefined, "main.md"), []);
+}
+
+// Typst errors in the generated file move to the user's document; "" and the generated path both count.
+{
+  const generated = "paper/main.pandoc.typ";
+  const diagnostics = [
+    { severity: "error", message: "unknown variable: foo", hints: ["check spelling"], file: "", line: 7, column: 3, end_line: 7, end_column: 6 },
+    { severity: "error", message: "file not found", hints: [], file: generated, line: 0, column: 0, end_line: 0, end_column: 0 },
+    { severity: "error", message: "bad image", hints: [], file: "paper/chapter.typ", line: 4, column: 1, end_line: 4, end_column: 2 },
+  ];
+  const out = generatedDiagnostics(diagnostics, { generated, source: "paper/main.md" });
+  assert.deepEqual(out[0], {
+    severity: "error",
+    message: "unknown variable: foo",
+    hints: [m.renderers_generated_typst_hint({ line: 7 }), "check spelling"],
+    file: "paper/main.md",
+    line: 0,
+    column: 0,
+    end_line: 0,
+    end_column: 0,
+  });
+  assert.equal(out[1].file, "paper/main.md");
+  assert.deepEqual(out[1].hints, [m.renderers_generated_typst_hint_noline()]);
+  assert.equal(out[2], diagnostics[2]);
+  assert.deepEqual(generatedDiagnostics([{ severity: "error", message: "x", hints: [], file: "", line: 0 }], { generated, source: "main.md" })[0].hints, [m.renderers_generated_typst_hint_noline()]);
 }

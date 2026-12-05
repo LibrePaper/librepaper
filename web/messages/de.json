@@ -2624,6 +2624,8 @@
   "renderers_local_failed": "{format} konnte nicht auf diesem Computer gerendert werden.",
   "renderers_calepin_outputs_hidden": "Ein Codeblock hat keine Ausgabe vom letzten Lauf, daher sind die Ausgaben ausgeblendet. Drücken Sie Code ausführen, um sie wieder anzuzeigen.",
   "renderers_quarto_failed": "Die Quarto-Vorschau konnte nicht angezeigt werden.",
+  "renderers_generated_typst_hint": "Dieser Fehler steht in Zeile {line} der Typst-Datei, die aus Ihrem Dokument für das PDF erzeugt wurde. Er stammt meist aus rohem Typst im Dokument, einem Bild- oder Dateipfad oder einer Dokumentoption.",
+  "renderers_generated_typst_hint_noline": "Dieser Fehler steht in der Typst-Datei, die aus Ihrem Dokument für das PDF erzeugt wurde. Er stammt meist aus rohem Typst im Dokument, einem Bild- oder Dateipfad oder einer Dokumentoption.",
   "renderersettings_aria": "Ort der Darstellung von {name}",
   "renderersettings_description": "{name}-Dokumente werden in diesem Browser gerendert oder, solange „Code ausführen“ aktiviert ist, auf diesem Computer.",
   "renderersettings_description_browser_only": "{name}-Dokumente werden in diesem Browser gerendert. Dieser Server hat das Rendern auf diesem Computer deaktiviert.",
