@@ -1851,6 +1851,10 @@
   "latex_defined_in_project": "プロジェクト内で定義済み",
   "latex_failed_keeps_previous": "コンパイルできませんでした。前回のプレビューを表示しています",
   "latex_loading_compiler": "ブラウザーのコンパイラーを読み込み中",
+  "latex_log_hint_environment_mismatch": "環境は、開いた順序と逆の順序で閉じる必要があります。この行より前に \\end が抜けていないか、綴りが誤っていないか確認してください。",
+  "latex_log_hint_missing_dollar": "TeXはここでエラーに気づいていますが、原因はそれより前にあることが多いです。閉じられていない$、または^や_のような数式専用のコマンドを数式の外で使ったことが考えられます。",
+  "latex_log_hint_paragraph_ended": "このメッセージが示すコマンドの引数が、空行で段落が終わった時点でまだ開いていました。閉じ波括弧が抜けていないか確認してください。",
+  "latex_log_hint_runaway": "前に開いた波括弧が閉じられていません。このメッセージが示すコマンドを、この箇所より前から探してください。",
   "latex_lualatex_unavailable": "LibrePaperのブラウザーコンパイラーにはLuaTeXが含まれていません。pdfLaTeXまたはXeLaTeXを選択するか、LuaLaTeXの指定を削除してください。",
   "latex_mirror_absent_more": [
     {

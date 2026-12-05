@@ -1866,6 +1866,10 @@
   "latex_defined_in_project": "defined in project",
   "latex_failed_keeps_previous": "Compilation failed; previous preview shown",
   "latex_loading_compiler": "Loading browser compiler",
+  "latex_log_hint_environment_mismatch": "Environments must close in the reverse order they open. Check for a missing or misspelled \\end before this line.",
+  "latex_log_hint_missing_dollar": "TeX noticed this here, but the cause is often earlier: a $ that was opened and not closed, or a math-only command such as ^ or _ used outside math.",
+  "latex_log_hint_paragraph_ended": "An argument of the command this message names was still open when a blank line ended the paragraph. Check for a missing closing brace.",
+  "latex_log_hint_runaway": "A brace opened earlier was never closed. Look before this point for the command this message names.",
   "latex_lualatex_unavailable": "LibrePaper's browser compiler does not include LuaTeX. Choose pdfLaTeX or XeLaTeX, or remove the LuaLaTeX directive.",
   "latex_mirror_absent_more": [
     {

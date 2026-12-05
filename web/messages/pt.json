@@ -1866,6 +1866,10 @@
   "latex_defined_in_project": "definido no projeto",
   "latex_failed_keeps_previous": "Falha na compilação; mostrando a pré-visualização anterior",
   "latex_loading_compiler": "Carregando o compilador do navegador",
+  "latex_log_hint_environment_mismatch": "Os ambientes devem ser fechados na ordem inversa à de abertura. Verifique se falta um \\end, ou se ele está escrito errado, antes desta linha.",
+  "latex_log_hint_missing_dollar": "O TeX percebeu o problema aqui, mas a causa costuma estar antes: um $ aberto e não fechado, ou um comando exclusivo do modo matemático, como ^ ou _, usado fora de uma fórmula.",
+  "latex_log_hint_paragraph_ended": "Um argumento do comando que a mensagem nomeia ainda estava aberto quando uma linha em branco encerrou o parágrafo. Verifique se falta uma chave de fechamento.",
+  "latex_log_hint_runaway": "Uma chave aberta antes nunca foi fechada. Procure, antes deste ponto, o comando que a mensagem nomeia.",
   "latex_lualatex_unavailable": "O compilador de navegador do LibrePaper não inclui o LuaTeX. Escolha pdfLaTeX ou XeLaTeX, ou remova a diretiva LuaLaTeX.",
   "latex_mirror_absent_more": [
     {
