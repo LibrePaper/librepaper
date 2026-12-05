@@ -141,8 +141,7 @@ export function parse(log, { main = "main.tex", paths = [] } = {}) {
           severity: "warning",
           message: clean(line),
           hints: [],
-          file: current(open, main),
-          line: at ? Number(at[1]) : 0,
+          ...where(current(open, main), at ? Number(at[1]) : 0),
         }),
       );
     }
@@ -179,15 +178,15 @@ function error(lines, at, open, main, known) {
   // TeX's account of the symptom.
   const late = LATE.find((one) => one.match.test(message));
   if (late) hints.unshift(late.hint());
-  const where = line ? span(lines, at, marker, message) : null;
+  const file = current(open, main);
+  const columns = line && file !== OUTSIDE ? span(lines, at, marker, message) : null;
   return place({
     severity: "error",
     message,
     hints,
-    file: current(open, main),
-    line,
-    column: where?.column,
-    end_column: where?.end_column,
+    ...where(file, line),
+    column: columns?.column,
+    end_column: columns?.end_column,
   });
 }
 
@@ -238,6 +237,8 @@ function groupStart(read) {
   if (!read.endsWith("}")) return -1;
   let depth = 0;
   for (let i = read.length - 1; i >= 0; i--) {
+    // `\{` and `\}` are characters, not group delimiters.
+    if (escaped(read, i)) continue;
     if (read[i] === "}") depth++;
     else if (read[i] === "{" && --depth === 0) {
       const command = read.slice(0, i).match(ENDING_CONTROL);
@@ -245,6 +246,13 @@ function groupStart(read) {
     }
   }
   return -1;
+}
+
+/// The file and line of a diagnostic. Inside a file from outside the project
+/// the line is the package's, so the diagnostic has no place in the source and
+/// is left to the panel.
+function where(file, line) {
+  return file === OUTSIDE ? { file: "", line: 0 } : { file, line };
 }
 
 /// A control sequence: a backslash and letters, or a backslash and one other
@@ -277,6 +285,14 @@ function named(read, name) {
   return -1;
 }
 
+/// Whether the character at `i` is escaped: preceded by an odd number of
+/// backslashes, so `\{` is a brace character and `\\{` a line break and a group.
+function escaped(text, i) {
+  let count = 0;
+  for (let j = i - 1; j >= 0 && text[j] === "\\"; j--) count++;
+  return count % 2 === 1;
+}
+
 /// A diagnostic in `diagnostic.rs`'s shape. A column and an end column come
 /// from the `l.<n>` line when `span` can read them. Otherwise the span is the
 /// whole line: column 1, and an end that is the same line with column 0,
@@ -300,6 +316,7 @@ function place({ severity, message, hints, file, line, column, end_column }) {
 /// file -- which is what `diagnostic.rs` means by an empty `file`.
 function current(open, main) {
   for (let i = open.length - 1; i >= 0; i--) {
+    if (open[i] === OUTSIDE) return OUTSIDE;
     if (open[i] && open[i] !== main) return open[i];
     if (open[i] === main) return "";
   }
@@ -329,16 +346,31 @@ function track(line, open, known, main) {
 
 /// The path the tree knows, from the path TeX printed. TeX writes `./x.tex`
 /// for a file beside the document and drops the extension in some places, and
-/// an absolute path for anything out of the distribution -- which is not a
-/// file of the tree at all and is reported as `null`, so it neither names a
-/// diagnostic nor hides the file underneath it.
+/// an absolute path for anything out of the distribution. That one is
+/// `OUTSIDE`: an `l.<n>` read while it is open is a line of a package, not of
+/// the document, and claiming it would mark an unrelated line of the file
+/// underneath. Anything else the tree does not know -- prose in parentheses,
+/// usually -- is `null`, so it neither names a diagnostic nor hides the file
+/// underneath it.
 function normalise(raw, known, main) {
   const path = raw.replace(/^\.\//, "");
   if (path === main) return main;
   if (known.has(path)) return path;
   if (known.has(path + ".tex")) return path + ".tex";
+  if (/^(\/|[A-Za-z]:[\\/])/.test(path)) {
+    // A command given the document by its absolute path prints it that way.
+    const slashed = path.replace(/\\/g, "/");
+    for (const one of [main, ...known]) {
+      if (one && (slashed.endsWith(`/${one}`) || slashed.endsWith(`/${one}.tex`))) return one;
+    }
+    return OUTSIDE;
+  }
   return null;
 }
+
+/// The file TeX is in is not one of the project's: a package, a class, a font
+/// definition. See `normalise`.
+const OUTSIDE = Symbol("outside");
 
 /// TeX wraps its log at 79 columns with no continuation marker, which turns
 /// one message into two lines and hides a line number in the middle of a

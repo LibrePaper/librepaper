@@ -185,7 +185,8 @@ const CASES = [
     expect: [],
   },
   {
-    what: "a path outside the tree does not name a diagnostic",
+    what: "an error inside a file outside the tree has no place in the source",
+    // l.5 is a line of article.cls, not of main.tex.
     log: [
       "(./main.tex",
       "(/nix/store/abc-texlive/tex/latex/base/article.cls",
@@ -193,8 +194,27 @@ const CASES = [
       "l.5 \\nope",
     ].join("\n"),
     paths: ["main.tex"],
+    expect: [{ file: "", line: 0, column: 0 }],
+    only: ["file", "line", "column"],
+  },
+  {
+    what: "once the outside file closes, errors are placed in the document again",
+    log: [
+      "(./main.tex",
+      "(/nix/store/abc-texlive/tex/latex/base/article.cls)",
+      "! Undefined control sequence.",
+      "l.5 \\nope",
+    ].join("\n"),
+    paths: ["main.tex"],
     expect: [{ file: "", line: 5 }],
     only: ["file", "line"],
+  },
+  {
+    what: "escaped braces stay inside the underlined group",
+    log: ["(./main.tex", "! Undefined control sequence.", "l.3 x\\foo{a\\{b}", "  "].join("\n"),
+    paths: ["main.tex"],
+    expect: [{ line: 3, column: 2, end_column: 12 }],
+    only: ["line", "column", "end_column"],
   },
   {
     what: "a LaTeX error with the l. line 6 lines down is found, with no boilerplate hints",
