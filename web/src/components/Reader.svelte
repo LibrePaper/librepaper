@@ -3,6 +3,7 @@
   // One document: the source beside it, the page itself, and everything said
   // about it.
   import { aboutWholeDocument, anchorAll, flatten, placeSources, shownSelector } from "../lib/anchor.js";
+  import { shownByStatus } from "../lib/comment-status.js";
   import { ANCHORS_ORIGIN, attachByHand, composeEdits, deriveAttachment, restoreByFragments } from "../lib/anchors.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
@@ -628,24 +629,29 @@
   // frame rings its passage. It clears when the comment panel closes or the
   // reader clicks somewhere other than a comment card or a mark.
   let selectedAnnotation = $state("");
+  // The status filter of the comment pane, which the marks in the text follow:
+  // a comment is drawn only where the list would show it (`shownByStatus`).
+  let commentStatus = $state("open");
   function applySelection() {
     frameOverlays.selection(selectedAnnotation);
   }
   $effect(() => { void selectedAnnotation; applySelection(); });
 
   function applyHighlights() {
-    frameOverlays.annotations(comments);
+    frameOverlays.annotations(comments.filter((comment) => shownByStatus(comment, commentStatus, selectedAnnotation)));
   }
 
   // The comment marks in the source, from the same placement the preview uses:
   // `sourceStart` and `sourceEnd` are set by `anchorComments`, so this is sent
   // again after every re-anchor as well as when the comments or the selection
-  // change. Resolved comments are drawn too, as the preview draws them.
+  // change. The marks follow the pane's status filter, as the preview's do, so
+  // what is settled leaves the text along with the list.
   function pushCommentMarks() {
     if (!editor || !session) return;
     const list = [];
     const ids = new Map();
     for (const comment of comments) {
+      if (!shownByStatus(comment, commentStatus, selectedAnnotation)) continue;
       if (comment.sourceStart == null || comment.sourceEnd == null || !comment.sourcePath) continue;
       if (!ids.has(comment.sourcePath)) ids.set(comment.sourcePath, session.idOf(comment.sourcePath));
       const file = ids.get(comment.sourcePath);
@@ -672,9 +678,19 @@
   $effect(() => {
     void comments;
     void selectedAnnotation;
+    void commentStatus;
     void editor;
     void session;
     pushCommentMarks();
+  });
+  // The preview's washes follow the same filter. frameOverlays sends nothing
+  // when the payload is unchanged, so this is cheap to run on every change.
+  $effect(() => {
+    void comments;
+    void selectedAnnotation;
+    void commentStatus;
+    if (!frameReady || !commentsReady || docText === null) return;
+    applyHighlights();
   });
 
   // Source resolution determines whether the passage survived. Rendered
@@ -1367,6 +1383,9 @@
     // The server determines the author when it acknowledges the submission.
     annotations.comment(pending, { motivation, body, color: motivation === "highlighting" ? highlightColor : undefined }, identity || doc.commenting_as || "Anonymous");
     pending = null;
+    // A new annotation is unresolved, so under the Resolved filter it would
+    // be made and then hidden, in the list and in the text alike.
+    if (commentStatus === "resolved") commentStatus = "open";
     return true;
   }
 
@@ -3687,11 +3706,14 @@
   }
   // The selected comment lasts only while the comment panel is open.
   $effect(() => { if (panel !== "collaboration") selectedAnnotation = ""; });
-  // A click outside a comment card or a mark clears the selection. Clicks in
-  // the frame do not reach this listener; the frame reports them as "unfocus".
+  // A click outside a comment card or a mark clears the selection. A mark in
+  // the source can be drawn only because its comment is selected (the status
+  // filter would hide it otherwise), so clearing the selection on the press
+  // would take the mark away before the click on it lands. Clicks in the frame
+  // do not reach this listener; the frame reports them as "unfocus".
   $effect(() => {
     const clear = (event) => {
-      if (selectedAnnotation && !(event.target instanceof Element && event.target.closest(".comment-card"))) {
+      if (selectedAnnotation && !(event.target instanceof Element && event.target.closest(".comment-card, .cm-comment-mark"))) {
         selectedAnnotation = "";
       }
     };
@@ -5356,7 +5378,7 @@
     <Collaboration messages={chatState.messages} more={chatState.more} loadingOlder={chatState.loadingOlder}
       loadError={chatState.loadError} canClear={chatState.canClear} onloadolder={liveChat.loadOlder}
       onclear={askClearChat} {connected} canPost={mayChat} onsend={sendLiveChat}
-      {unreadChat} bind:tab={collaborationTab} {comments} {identity}
+      {unreadChat} bind:tab={collaborationTab} bind:commentStatus={commentStatus} {comments} {identity}
       commentingAs={doc.commenting_as || m.common_anonymous()} {canModerate}
       canComment={mayChat}
       onreveal={revealAnnotation} selected={selectedAnnotation} onresolve={resolve}
