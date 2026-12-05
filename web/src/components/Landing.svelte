@@ -1779,7 +1779,7 @@
         <!-- svelte-ignore a11y_autofocus -- the dialog exists to ask this one thing -->
         <input class="input" autofocus bind:this={renameInput} bind:value={renameTo} />
       </label>
-      {#if renameError}<p class="lp-text-error text-sm">{renameError}</p>{/if}
+      {#if renameError}<p class="lp-text-error text-sm" role="alert">{renameError}</p>{/if}
     </form>
   {/snippet}
 </Modal>
@@ -1798,7 +1798,7 @@
         <!-- svelte-ignore a11y_autofocus -- the dialog exists to ask this one thing -->
         <input class="input" autofocus bind:this={copyInput} bind:value={copyTo} />
       </label>
-      {#if copyError}<p class="lp-text-error text-sm">{copyError}</p>{/if}
+      {#if copyError}<p class="lp-text-error text-sm" role="alert">{copyError}</p>{/if}
     </form>
   {/snippet}
 </Modal>
@@ -1818,7 +1818,7 @@
         <span class="label-text">{m.common_colour()}</span>
         <TagSwatches value={tagShade} label={m.common_colour()} onchange={(key) => (tagShade = key)} />
       </div>
-      {#if tagError}<p class="lp-text-error text-sm">{tagError}</p>{/if}
+      {#if tagError}<p class="lp-text-error text-sm" role="alert">{tagError}</p>{/if}
     </form>
   {/snippet}
 </Modal>
