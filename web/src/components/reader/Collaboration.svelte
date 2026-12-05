@@ -14,6 +14,8 @@
     onreveal = undefined, onresolve = undefined, ondelete = undefined,
     ondeletemany = undefined, onreply = undefined, onedit = undefined, onagent = undefined, pending = undefined,
     unreadChat = false, selected = "", tab = $bindable("comments"),
+    // The comment filter, shared by both tabs so that they show the same status.
+    commentStatus = $bindable("open"),
     // The traversal, as `lib/reader/annotations.svelte.js` keeps it: the
     // catalogue's own counts, whether there is another page, and whether
     // the last request for one failed. The panel shows these rather than
@@ -54,12 +56,13 @@
     <Tabs.Content value="chat"><Chat {messages} {more} {loadingOlder} {loadError} {onloadolder} {connected} {canPost} {onsend} /></Tabs.Content>
     <Tabs.Content value="comments">
       <Comments {...common()} {comments} filter="comments" cardIdPrefix="collaboration-comment"
+        bind:status={commentStatus}
         {composing} {needsLogin} {signInHref} onsend={oncommentsend} oncancel={oncommentcancel}
         onwholedocument={oncommentdocument} />
     </Tabs.Content>
     <Tabs.Content value="highlights">
       <Comments {...common()} {comments} filter="highlights" title={m.collaboration_highlights()}
-        cardIdPrefix="collaboration-highlight"
+        cardIdPrefix="collaboration-highlight" bind:status={commentStatus}
         hint={m.collaboration_highlight_hint()} empty={m.collaboration_highlights_empty()} />
     </Tabs.Content>
   </PanelTabs>
