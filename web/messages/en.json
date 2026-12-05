@@ -2624,6 +2624,8 @@
   "renderers_local_failed": "Rendering {format} on this computer failed.",
   "renderers_calepin_outputs_hidden": "A code chunk has no output from the last run, so outputs are hidden. Press Run code to bring them back.",
   "renderers_quarto_failed": "The Quarto preview could not be drawn.",
+  "renderers_generated_typst_hint": "This refers to line {line} of the Typst file generated from your document for the PDF. The cause is usually raw Typst in the document, an image or file path, or a document option.",
+  "renderers_generated_typst_hint_noline": "This refers to the Typst file generated from your document for the PDF. The cause is usually raw Typst in the document, an image or file path, or a document option.",
   "renderersettings_aria": "{name} renders in",
   "renderersettings_description": "{name} documents render in this browser, or on this computer while Run code is on.",
   "renderersettings_description_browser_only": "{name} documents render in this browser. This server has turned off building on this computer.",

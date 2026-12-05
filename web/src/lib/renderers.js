@@ -1,7 +1,7 @@
 import { needsBibliography } from "./bibliography-engine.js";
 import { formatOf, previewFormatOf } from "./formats.js";
 import { textPage } from "./text-page.js";
-import { typstTree } from "./pandoc/typst.js";
+import { generatedDiagnostics, pandocWarningDiagnostics, typstTree } from "./pandoc/typst.js";
 import { expandOrgIncludes } from "./org-include.js";
 import { orgTreeReady } from "./source-trees.js";
 import { parse as parseLatexLog } from "./latex/log.js";
@@ -334,7 +334,11 @@ export async function render(tree, title, { manual = false, format: requestedFor
       pandocInput = draftTree(tree, drafted.markdown);
     }
     const typstSource = await typstTree(pandocInput, { from: "markdown" });
-    return renderTypst(typstSource, title, "pdf", capturedModules, capturedSettings);
+    // Pandoc's warnings go on the user's document; so do Typst errors that
+    // name the generated file, which the user never wrote.
+    const rendered = await renderTypst(typstSource, title, "pdf", capturedModules, capturedSettings);
+    const generated = generatedDiagnostics(rendered?.diagnostics || [], { generated: typstSource.main, source: tree.main });
+    return { ...rendered, diagnostics: [...pandocWarningDiagnostics(typstSource.pandocWarnings, tree.main), ...generated] };
   }
   if (format === "typst") return renderTypstDraft(tree, title, requestedFormat, capturedModules, capturedSettings);
   // The Org renderer does not follow #+INCLUDE, so the included text goes in first.

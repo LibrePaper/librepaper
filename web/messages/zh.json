@@ -2609,6 +2609,8 @@
   "renderers_local_failed": "在这台电脑上渲染 {format} 失败。",
   "renderers_calepin_outputs_hidden": "某个代码块没有上次运行的输出，因此输出已隐藏。按“运行代码”可重新显示。",
   "renderers_quarto_failed": "无法显示 Quarto 预览。",
+  "renderers_generated_typst_hint": "此消息涉及为 PDF 由您的文档生成的 Typst 文件第 {line} 行。原因通常是文档中的原始 Typst、图片或文件路径，或文档选项。",
+  "renderers_generated_typst_hint_noline": "此消息涉及为 PDF 由您的文档生成的 Typst 文件。原因通常是文档中的原始 Typst、图片或文件路径，或文档选项。",
   "renderersettings_aria": "{name} 的渲染位置",
   "renderersettings_description": "{name} 文档在此浏览器中渲染；开启“运行代码”后，则在这台电脑上渲染。",
   "renderersettings_description_browser_only": "{name} 文档在此浏览器中渲染。此服务器已关闭在这台电脑上渲染的功能。",

@@ -9,6 +9,7 @@ import { orgForPandoc } from "./org.js";
 import { orgTreeReady } from "../source-trees.js";
 import { expandOrgIncludes } from "../org-include.js";
 import { parseQuarto } from "../engines/quarto.js";
+import { m } from "../paraglide/messages.js";
 
 /// The folder a project path sits in, or "." for a path at the root.
 export function dirOf(path) {
@@ -52,6 +53,10 @@ function citationStyle(source, path) {
 /// `#bibliography(...)` call, and Typst formats them. For Org, Pandoc reads the
 /// text orgForPandoc returns, and the section numbering and equation numbering
 /// it asks for are added to the variables.
+///
+/// The returned tree also carries `pandocWarnings`, the warnings Pandoc printed
+/// while converting (an array, empty when there are none). They are not placed
+/// on a line: Pandoc's line numbers do not match the source reliably.
 export async function typstTree(tree, { from, run = pandoc }) {
   const typPath = pandocPath(tree, "typ");
   const variables = { "header-includes": "#set bibliography(title: none)" };
@@ -69,7 +74,7 @@ export async function typstTree(tree, { from, run = pandoc }) {
     Object.assign(variables, org.variables);
     if (org.headerIncludes) variables["header-includes"] += `\n${org.headerIncludes}`;
   }
-  const { output } = await run(
+  const { output, warnings } = await run(
     {
       from,
       to: "typst",
@@ -80,5 +85,54 @@ export async function typstTree(tree, { from, run = pandoc }) {
     },
     texts,
   );
-  return { ...tree, main: typPath, texts: { ...tree.texts, [typPath]: new TextDecoder().decode(output) } };
+  return {
+    ...tree,
+    main: typPath,
+    texts: { ...tree.texts, [typPath]: new TextDecoder().decode(output) },
+    pandocWarnings: Array.isArray(warnings) ? warnings : [],
+  };
+}
+
+/// Pandoc's warnings as diagnostics on the user's document `source`. Pandoc's
+/// line numbers are unreliable, so no diagnostic names a line. INFO entries are
+/// not problems and are skipped. The messages come from Pandoc, in English.
+export function pandocWarningDiagnostics(warnings, source) {
+  return (warnings || [])
+    .filter((w) => w && w.verbosity !== "INFO")
+    .map((w) => ({
+      severity: "warning",
+      message: w.pretty || w.message || w.type || "",
+      hints: [],
+      file: source,
+      line: 0,
+      column: 0,
+      end_line: 0,
+      end_column: 0,
+      source: "pandoc",
+    }));
+}
+
+/// Typst diagnostics that name the generated Typst file (`generated`, or the
+/// empty path that means the main file) are moved to the user's document
+/// `source`, with a hint that says where in the generated file the error is.
+/// Diagnostics naming any other file are returned unchanged.
+export function generatedDiagnostics(diagnostics, { generated, source }) {
+  return (diagnostics || []).map((d) => {
+    if (d.file !== "" && d.file !== generated) return d;
+    // A diagnostic with no file and no line was not placed by the compiler at
+    // all, so nothing says it is in the generated file: it moves without a
+    // hint.
+    const hint = d.line > 0
+      ? m.renderers_generated_typst_hint({ line: d.line })
+      : d.file ? m.renderers_generated_typst_hint_noline() : null;
+    return {
+      ...d,
+      hints: hint ? [hint, ...(d.hints || [])] : [...(d.hints || [])],
+      file: source,
+      line: 0,
+      column: 0,
+      end_line: 0,
+      end_column: 0,
+    };
+  });
 }

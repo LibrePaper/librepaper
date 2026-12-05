@@ -2609,6 +2609,8 @@
   "renderers_local_failed": "このコンピューターで{format}をレンダリングできませんでした。",
   "renderers_calepin_outputs_hidden": "コードチャンクに最後の実行による出力がないため、出力は非表示になっています。「コードを実行」を押すと再表示されます。",
   "renderers_quarto_failed": "Quarto のプレビューを表示できませんでした。",
+  "renderers_generated_typst_hint": "このメッセージは、PDF 用にお使いの文書から生成された Typst ファイルの {line} 行目に関するものです。原因は多くの場合、文書内の生の Typst、画像やファイルのパス、または文書のオプションです。",
+  "renderers_generated_typst_hint_noline": "このメッセージは、PDF 用にお使いの文書から生成された Typst ファイルに関するものです。原因は多くの場合、文書内の生の Typst、画像やファイルのパス、または文書のオプションです。",
   "renderersettings_aria": "{name}のレンダリング先",
   "renderersettings_description": "{name}ドキュメントは、このブラウザーで、または「コードを実行」がオンの間はこのコンピューターでレンダリングされます。",
   "renderersettings_description_browser_only": "{name}ドキュメントは、このブラウザーでレンダリングされます。このサーバーは、このコンピューターでのレンダリングをオフにしています。",
