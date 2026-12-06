@@ -56,7 +56,7 @@
   const shownSteps = $derived(live ? live.steps : steps);
   const hasBuild = $derived(Boolean(live) || shownSteps.length > 0 || Boolean(transcript) || Boolean(provenance));
   const TABS = $derived([
-    { id: "problems", label: m.diagnostics_tab_problems() },
+    { id: "problems", label: m.diagnostics_tab_issues() },
     ...(hasBuild ? [{ id: "progress", label: m.diagnostics_tab_progress() }, { id: "log", label: m.diagnostics_tab_log() }] : []),
   ]);
   let picked = $state(null);
@@ -209,7 +209,7 @@
         </div>
       </Tabs.Content>
       <Tabs.Content value="log">
-        <div class="diagnostics-body">
+        <div class="diagnostics-body diagnostics-log">
           {#if shownLog}
             {#if logEntries.length > 1}
               <select class="select mb-2" aria-label={m.diagnostics_log_pick()} value={shownLog.id}
@@ -219,11 +219,11 @@
             {/if}
             <div class="flex gap-2">
               <button type="button" class="btn btn-sm lp-control-tonal-brand"
-                      onclick={() => download(shownLog.name, shownLog.text)}>{m.diagnostics_download_log({ name: shownLog.name })}</button>
+                      onclick={() => download(shownLog.name, shownLog.text)}>{m.common_download()}</button>
               <button type="button" class="btn btn-sm lp-control-tonal"
                       onclick={() => navigator.clipboard?.writeText(shownLog.text)}>{m.common_copy()}</button>
             </div>
-            <pre class="lp-text-secondary text-xs whitespace-pre-wrap break-words mt-2 max-h-96 overflow-auto"
+            <pre class="log-text lp-text-secondary text-xs whitespace-pre-wrap break-words mt-2"
                  aria-label={m.diagnostics_compile_log()}>{shownLog.text}</pre>
           {:else}
             <p class="panel-muted">{m.diagnostics_no_log()}</p>
@@ -237,6 +237,10 @@
 <style>
   /* The pane does not scroll; this body does. */
   .diagnostics-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  /* The Log tab: the controls stay put and the transcript fills the rest of
+     the pane, scrolling on its own. */
+  .diagnostics-log { display: flex; flex-direction: column; overflow: hidden; }
+  .diagnostics-log .log-text { flex: 1 1 0; min-height: 0; margin-bottom: 0; overflow: auto; }
   .diagnostic-head :global(.icon-control) { box-sizing: border-box; width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; }
   .diagnostic-head :global(.icon-control svg) { width: 16px; height: 16px; }
   /* Phones: the location link, the actions and the disclosure summaries are
