@@ -17,13 +17,16 @@
 import { bytesOf, toArrayBuffer } from "../bytes.js";
 import { named } from "../latex/errors.js";
 import { m } from "../paraglide/messages.js";
+import { cellProgress } from "./cell-progress.js";
 import { isLegacy, outcome, rangeOf, sinceMet } from "./negotiate.js";
 
 /** @typedef {{ fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>, now: () => number, wait: (ms: number, signal?: AbortSignal) => Promise<void>, location: () => Location | null, replaceHash: (hash: string) => void }} DesktopDeps */
 /** @typedef {{ generation?: number, deadlineSeconds?: number, snapshot?: string, wanted?: string[], refreshCache?: boolean }} DesktopJob */
 /** @typedef {{ main: string, texts?: Record<string, string>, assets?: Record<string, Uint8Array | ArrayBuffer | string>, digests?: Record<string, string>, files?: Record<string, unknown> }} DesktopTree */
 /** @typedef {{ path: string, sha256: string, size: number }} ManifestFile */
-/** @typedef {{ signal?: AbortSignal, onProgress?: (progress: { done: number, total: number, scope?: string }) => void }} BuildCallbacks */
+/** @typedef {{ update: (change: { detail?: string }) => void, end: (status?: string, options?: { log?: string | null, logName?: string | null, reason?: string }) => void }} StepHandle */
+/** @typedef {{ begin: (step: { kind: string, label: string, detail?: string, reason?: string }) => StepHandle }} StepRecorder */
+/** @typedef {{ signal?: AbortSignal, onProgress?: (progress: { done: number, total: number, scope?: string }) => void, steps?: StepRecorder | null }} BuildCallbacks */
 /** @typedef {{ status: string, exit?: number, outputs?: Record<string, { size: number, sha256: string }>, error?: string }} DesktopJobStatus */
 
 /** Where to get the desktop app. Every place that asks for it links here. */
@@ -440,7 +443,7 @@ async function manifestOf(files) {
 
 // -------------------------------------------------------------- job polling
 
-async function pollJob(id, signal) {
+async function pollJob(id, signal, onStatus) {
   const start = deps.now();
   for (;;) {
     if (signal?.aborted) {
@@ -448,19 +451,20 @@ async function pollJob(id, signal) {
     }
     const response = await send("GET", `jobs/${id}`, { signal });
     const status = await response.json();
+    onStatus?.(status);
     if (status.status === "done" || status.status === "failed" || status.status === "canceled") return status;
     const waitMs = deps.now() - start > POLL_SLOW_AFTER_MS ? POLL_SLOW_MS : POLL_FAST_MS;
     await deps.wait(waitMs, signal);
   }
 }
 
-async function submitAndAwait(form, signal, since) {
+async function submitAndAwait(form, signal, since, onStatus) {
   // A Stop that landed while the form was being made must not start a job.
   if (signal?.aborted) throw named("Canceled", "Canceled");
   const submitted = await send("POST", "jobs", { formBody: form, since }).then((r) => r.json());
   let status;
   try {
-    status = await pollJob(submitted.id, signal);
+    status = await pollJob(submitted.id, signal, onStatus);
   } catch (error) {
     if (signal?.aborted) {
       await send("POST", `jobs/${submitted.id}/cancel`).catch(() => {});
@@ -515,13 +519,40 @@ const CALEPIN_SINCE = "3.3.0";
 // Quarto's cache refresh came in 3.3.0.
 const REFRESH_CACHE_SINCE = "3.3.0";
 
+const TOOL_NAMES = { latex: "LaTeX", typst: "Typst", quarto: "Quarto", markdown: "Markdown" };
+
+/** The last non-empty line of the output so far, short enough for a step. */
+function lastLine(text) {
+  const lines = text.split(/[\r\n]+/);
+  for (let index = lines.length - 1; index >= 0; index--) {
+    const line = lines[index].trim();
+    if (line) return line.length > 120 ? `${line.slice(0, 119)}…` : line;
+  }
+  return "";
+}
+
+/** @param {{ done: number, total: number, label: string, unit: string }} position */
+function cellText({ done, total, label, unit }) {
+  if (unit === "percent") {
+    return label ? m.desktop_step_percent_labeled({ percent: done, label }) : m.desktop_step_percent({ percent: done });
+  }
+  return label ? m.desktop_step_cell_labeled({ done, total, label }) : m.desktop_step_cell({ done, total });
+}
+
+/** @param {string} path */
+function stemOf(path) {
+  const name = path.split("/").pop() || path;
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(0, dot) : name;
+}
+
 /** Render one document with the command the desktop app holds for its
  * format and output. The page sends a job and never a command. Resolves with
  * the result file, the SyncTeX file when the tool wrote one, the files a
  * Calepin run stored when there are any, and the log.
  * @param {{ job?: DesktopJob, tree: DesktopTree, format: string, output: string, entrypoint?: string }} input
  * @param {BuildCallbacks} [callbacks] */
-export async function runRender({ job = {}, tree, format, output, entrypoint = "" }, { signal, onProgress } = {}) {
+export async function runRender({ job = {}, tree, format, output, entrypoint = "" }, { signal, onProgress, steps } = {}) {
   const files = collectTreeFiles(tree);
   const manifest = await manifestOf(files);
   // Stop pressed while the files were hashed: nothing has been sent yet.
@@ -538,7 +569,7 @@ export async function runRender({ job = {}, tree, format, output, entrypoint = "
     binding_id: HOSTED_BINDING,
     manifest,
     options: {
-      deadline_seconds: Number.isFinite(job.deadlineSeconds) ? Math.max(1, Math.floor(job.deadlineSeconds)) : 300,
+      deadline_seconds: Number.isFinite(job.deadlineSeconds) ? Math.max(1, Math.floor(job.deadlineSeconds)) : 1200,
       ...(job.refreshCache ? { refresh_cache: true } : {}),
     },
     // Figures the document references that are not project files: the app
@@ -547,19 +578,56 @@ export async function runRender({ job = {}, tree, format, output, entrypoint = "
   };
   const scope = `local ${format}`;
   onProgress?.({ done: 0, total: 1, scope });
-  const finished = await submitAndAwait(formOf(request, files), signal, format === "typst" ? CALEPIN_SINCE : job.refreshCache ? REFRESH_CACHE_SINCE : undefined);
-  const { id, status } = finished;
-  const artifact = await fetchVerifiedOutput(id, "artifact", status);
-  const synctex = await fetchVerifiedOutput(id, "synctex", status);
-  const results = await fetchVerifiedOutput(id, "results", status);
-  const log = await fetchVerifiedOutput(id, "log", status);
+  const command = steps?.begin({ kind: "command", label: m.desktop_step_running({ tool: TOOL_NAMES[format] || format }) });
+  /** @type {StepHandle | undefined} */
+  let cell;
+  let lastDetail = "";
+  let lastCell = "";
+  const onStatus = (status) => {
+    const tail = typeof status?.log_tail === "string" ? status.log_tail : "";
+    if (!tail) return;
+    const detail = lastLine(tail);
+    if (command && detail && detail !== lastDetail) {
+      lastDetail = detail;
+      command.update({ detail });
+    }
+    const position = steps ? cellProgress(tail, format) : null;
+    if (position) {
+      cell ??= steps?.begin({ kind: "cell", label: m.desktop_step_cell_label() });
+      const text = cellText(position);
+      if (text !== lastCell) {
+        lastCell = text;
+        cell?.update({ detail: text });
+      }
+    }
+  };
+  let finished;
+  let log = null;
+  let artifact, synctex, results;
+  try {
+    finished = await submitAndAwait(formOf(request, files), signal, format === "typst" ? CALEPIN_SINCE : job.refreshCache ? REFRESH_CACHE_SINCE : undefined, onStatus);
+    const { id, status } = finished;
+    artifact = await fetchVerifiedOutput(id, "artifact", status);
+    synctex = await fetchVerifiedOutput(id, "synctex", status);
+    results = await fetchVerifiedOutput(id, "results", status);
+    log = await fetchVerifiedOutput(id, "log", status);
+  } catch (error) {
+    cell?.end("failed");
+    command?.end("failed");
+    throw error;
+  }
+  const { status } = finished;
+  const logText = log ? new TextDecoder().decode(log) : "";
+  const succeeded = status.status === "done" && status.exit === 0 && artifact != null;
+  cell?.end(succeeded ? "done" : "failed");
+  command?.end(succeeded ? "done" : "failed", { log: logText, logName: `${stemOf(request.entrypoint)}.log` });
   onProgress?.({ done: 1, total: 1, scope });
   return {
-    ok: status.status === "done" && status.exit === 0 && artifact != null,
+    ok: succeeded,
     artifact,
     synctex,
     results,
-    log: log ? new TextDecoder().decode(log) : "",
+    log: logText,
     exit: status.exit,
     error: status.error,
     notices: Array.isArray(status.notices) ? status.notices : [],

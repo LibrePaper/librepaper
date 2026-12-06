@@ -3229,5 +3229,11 @@
   "preview_render_figure_not_found": "{name}はプロジェクトにも前回の実行にもありません。",
   "landing_nothing_shared_guest": "このサーバーでは、他の人が共有したプロジェクトで作業できます。届いたリンクを開いて始めてください。",
   "shareform_limited_role": "このサーバーでは、編集や提案ができるアカウントが限られています。それ以外の人がこのリンクを開くと、より低い権限になります。",
-  "reader_role_lowered": "このサーバーの設定により、あなたのアカウントにはこのリンクが示す権限より低い権限が付与されています。より多くの権限が必要な場合は、プロジェクトの所有者に問い合わせてください。"
+  "reader_role_lowered": "このサーバーの設定により、あなたのアカウントにはこのリンクが示す権限より低い権限が付与されています。より多くの権限が必要な場合は、プロジェクトの所有者に問い合わせてください。",
+  "desktop_step_running": "このコンピューターで {tool} を実行中",
+  "desktop_step_cell_label": "コードセル",
+  "desktop_step_cell": "セル {done} / {total}",
+  "desktop_step_cell_labeled": "セル {done} / {total}: {label}",
+  "desktop_step_percent": "{percent}% 完了",
+  "desktop_step_percent_labeled": "{percent}% 完了: {label}"
 }
