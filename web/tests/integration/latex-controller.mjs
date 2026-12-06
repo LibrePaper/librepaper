@@ -480,7 +480,11 @@ function nextProject() {
   await until(() => reportLateProgress !== undefined);
   firstWorker.texReplies = [{ status: 0, pdf: PDF, synctex: null, log: "", outputs: {} }];
   const queued = latex.compile(tree("main.tex", "after biber timeout"));
-  assert.equal((await expired).failure.kind, "timeout");
+  // Pass 1 had already produced a PDF, so the Biber timeout keeps it (#136).
+  const expiredResult = await expired;
+  assert.equal(expiredResult.ok, true, "a Biber timeout after a PDF keeps that PDF");
+  assert.equal(expiredResult.failure, null);
+  assert.ok(expiredResult.attempts.some((attempt) => attempt.stage === "browser-biber" && attempt.reason === "timeout"));
   assert.equal(firstWorker.dead, false, "the reusable TeX worker is not retired for a Biber timeout");
   assert.equal((await queued).ok, true, "the queued compile finishes after Biber times out");
   assert.equal(latex.status().progress, null, "the completed queued job has no stale progress");
@@ -532,7 +536,9 @@ function nextProject() {
   await untilMessage(firstWorker, (message) => message.cmd === "makeindex");
   const queued = latex.compile(tree("main.tex", "helper retry"));
   const expired = await blocked;
-  assert.equal(expired.failure.kind, "timeout");
+  // The pass before makeindex produced a PDF, so the timeout keeps it (#136).
+  assert.equal(expired.ok, true, "a makeindex timeout after a PDF keeps that PDF");
+  assert.ok(expired.attempts.some((attempt) => attempt.stage === "makeindex" && attempt.reason === "timeout"));
   assert.equal(firstWorker.dead, true, "the timed-out helper worker was retired");
   assert.equal((await queued).ok, true, "the queued compile progresses on a fresh worker");
 }
@@ -643,7 +649,9 @@ function nextProject() {
     });
 
     const timedOut = await expiring;
-    assert.equal(timedOut.failure.kind, "timeout", "stalled identity hashing consumes the compile deadline");
+    // The pass before the bibliography produced a PDF, so the timeout keeps it (#136).
+    assert.equal(timedOut.ok, true, "a bibliography timeout after a PDF keeps that PDF");
+    assert.ok(timedOut.attempts.some((attempt) => attempt.reason === "timeout"), "stalled identity hashing consumes the compile deadline");
     assert.match(timedOut.job.snapshot, /^[0-9a-f]{64}$/, "the completed source snapshot remains attached to the timeout result");
     assert.equal(await until(() => queuedIdentitySettled, 10_000), true, "the queue settles while the old identity remains held");
     assert.equal(queuedIdentityError, undefined, "the queued compile does not reject");
