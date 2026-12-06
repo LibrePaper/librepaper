@@ -1188,7 +1188,9 @@ async fn backup_listing_includes_shared_reader_without_granting_publishing_acces
         .server
         .handle_list(&headers, &context, None)
         .await;
-    assert_eq!(ordinary_listing.status(), 403);
+    // A signed-in account that may not own projects still lists what was
+    // shared with it (#128); owning stays refused elsewhere.
+    assert_eq!(ordinary_listing.status(), 200);
 
     let backup_listing = deployment
         .server
