@@ -2184,6 +2184,21 @@
   "outline_filter_open_todos": "TODO abertos",
   "outline_filter_tag": "Etiqueta: {tag}",
   "outline_no_headings": "Nenhum título neste arquivo.",
+  "outline_section_words": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{words} palavra nesta seção",
+        "countPlural=*": "{words} palavras nesta seção"
+      }
+    }
+  ],
   "panelboundary_failed": "Esta parte da página parou de funcionar. O restante do LibrePaper está bem.",
   "panels_git": "Git",
   "panels_shared": "Compartilhados comigo",

@@ -2184,6 +2184,21 @@
   "outline_filter_open_todos": "Open TODOs",
   "outline_filter_tag": "Tag: {tag}",
   "outline_no_headings": "No headings in this file.",
+  "outline_section_words": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{words} word in this section",
+        "countPlural=*": "{words} words in this section"
+      }
+    }
+  ],
   "panelboundary_failed": "This part of the page stopped working. The rest of LibrePaper is fine.",
   "panels_git": "Git",
   "panels_shared": "Shared with me",
