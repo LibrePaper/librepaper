@@ -20,7 +20,7 @@
 import { pandocAvailable } from "../pandoc/client.js";
 import { dirOf, pandocPath, typstTree } from "../pandoc/typst.js";
 import { orgLatexTree } from "../pandoc/latex.js";
-import { latexmlForWord } from "../pandoc/latexml.js";
+import { latexmlForWord, latexmlHtmlForPandoc } from "../pandoc/latexml.js";
 import { compilerAvailable } from "../renderers.js";
 import { LOCAL_OUTPUTS } from "../desktop/client.js";
 import { parseQuarto } from "../engines/quarto.js";
@@ -257,7 +257,7 @@ async function exportFilled({ target, format, tree, missing = [], placeholders =
       // LaTeXML's page describes layout, so it is read into Pandoc's JSON, tidied, and written from there.
       const { output: json } = await run(
         { from: "html", to: "json", "input-files": [htmlPath], "resource-path": resourcePath },
-        { ...tree.texts, ...tree.assets, [htmlPath]: html },
+        { ...tree.texts, ...tree.assets, [htmlPath]: latexmlHtmlForPandoc(html) },
       );
       const tidied = JSON.stringify(latexmlForWord(JSON.parse(new TextDecoder().decode(json))));
       const jsonPath = pandocPath(tree, "json");

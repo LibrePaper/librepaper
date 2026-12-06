@@ -3,7 +3,7 @@
 // Pandoc JSON fragments.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { latexmlForWord } from "../../src/lib/pandoc/latexml.js";
+import { latexmlForWord, latexmlHtmlForPandoc } from "../../src/lib/pandoc/latexml.js";
 
 const str = (c) => ({ t: "Str", c });
 const space = { t: "Space" };
@@ -101,7 +101,7 @@ test("display equation rows become math paragraphs with their numbers under the 
   assert.deepEqual(out.blocks, [{
     t: "Div",
     c: [["S2.E1", [], []], [
-      para(anchorOf("S2.E1.1"), { t: "Math", c: [{ t: "DisplayMath" }, "y = x"] }, space, str("(1)")),
+      para(anchorOf("S2.E1.1"), { t: "Math", c: [{ t: "DisplayMath" }, "y = x \\qquad (1)"] }),
       para({ t: "Math", c: [{ t: "DisplayMath" }, "z"] }),
     ]],
   }]);
@@ -126,7 +126,7 @@ test("an align group joins its cells into one display formula", () => {
   assert.deepEqual(latexmlForWord(doc([table])).blocks, [{
     t: "Div",
     c: [["S1.EGx1", [], []], [para(anchorOf("S1.E1"),
-      { t: "Math", c: [{ t: "DisplayMath" }, "a \\phantom{} = b + c"] }, space, str("(2)"))]],
+      { t: "Math", c: [{ t: "DisplayMath" }, "a \\phantom{} = b + c \\qquad (2)"] })]],
   }]);
 });
 
@@ -194,7 +194,7 @@ test("the title block moves into the metadata and the page title is dropped with
   assert.equal("title" in untitled.meta, false);
 });
 
-test("an author keeps the affiliation and the thanks note after the name", () => {
+test("an author keeps the affiliation, without its label, and the thanks note after the name", () => {
   const thanks = span("", ["ltx_note", "ltx_note_frontmatter", "ltx_role_thanks"], [
     mark(),
     span("", ["ltx_note_outer"], [span("", ["ltx_note_content"], [
@@ -224,7 +224,7 @@ test("an author keeps the affiliation and the thanks note after the name", () =>
   const out = latexmlForWord(doc([authors]));
   assert.deepEqual(out.meta.author, { t: "MetaList", c: [{ t: "MetaInlines", c: [
     str("Jane"), space, str("Doe"),
-    str(","), space, str("Affiliation: "), str("University"), space, str("of"), space, str("Somewhere"),
+    str(","), space, str("University"), space, str("of"), space, str("Somewhere"),
     { t: "Note", c: [para(str("Corresponding"), space, str("author."))] },
   ] }] });
 });
@@ -272,16 +272,20 @@ test("a table float becomes its table with the float's caption and id", () => {
   assert.deepEqual(latexmlForWord(doc([picture])).blocks, [picture]);
 });
 
-test("verbatim text becomes code, and typewriter text becomes inline code unless it holds more", () => {
-  const verbatim = div("", ["ltx_verbatim"], [plain({ t: "LineBreak" }, str("x"), space, str("<-"), { t: "LineBreak" }, str("mean(x)"))]);
-  const out = latexmlForWord(doc([verbatim, para(
+test("a LaTeXML verbatim block gets the <code> Pandoc needs for a code block", () => {
+  const html = '<p>a</p><pre class="ltx_verbatim ltx_font_typewriter" data-sourcepos="1">x &lt;- 1\nmean(x)</pre><pre>other</pre>';
+  assert.equal(latexmlHtmlForPandoc(html),
+    '<p>a</p><pre class="ltx_verbatim ltx_font_typewriter" data-sourcepos="1"><code>x &lt;- 1\nmean(x)</code></pre><pre>other</pre>');
+});
+
+test("typewriter text becomes inline code unless it holds more", () => {
+  const out = latexmlForWord(doc([para(
     str("Inline"), space,
     span("", ["ltx_text", "ltx_font_typewriter"], [str("code")]),
     space,
     span("", ["ltx_text", "ltx_font_typewriter"], [str("a"), { t: "Emph", c: [str("b")] }]),
   )]));
   assert.deepEqual(out.blocks, [
-    { t: "CodeBlock", c: [["", [], []], "\nx <-\nmean(x)"] },
     para(str("Inline"), space, { t: "Code", c: [["", [], []], "code"] }, space,
       span("", ["ltx_text", "ltx_font_typewriter"], [str("a"), { t: "Emph", c: [str("b")] }])),
   ]);

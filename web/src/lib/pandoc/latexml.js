@@ -8,6 +8,12 @@ const SPACE = { t: "Space" };
 const DEFAULT_ITEM = /\.i\d+$/;
 const SPACES = new Set(["Space", "SoftBreak"]);
 
+/// Pandoc reads a bare <pre> as text with line breaks and makes a code block
+/// only of <pre><code>, so each LaTeXML verbatim block gets its <code>.
+export function latexmlHtmlForPandoc(html) {
+  return html.replace(/(<pre\b[^>]*\bltx_verbatim\b[^>]*>)([\s\S]*?)<\/pre>/g, "$1<code>$2</code></pre>");
+}
+
 /// Rewrites a parsed Pandoc JSON document for Word. The input is not changed.
 export function latexmlForWord(doc) {
   const copy = structuredClone(doc);
@@ -44,7 +50,6 @@ function rewrite(node, found) {
     if (classes.includes("ltx_note")) return footnote(node);
     if (classes.includes("ltx_font_typewriter") && isPlain(node.c[1])) return { t: "Code", c: [["", [], []], plainText(node.c[1])] };
   }
-  if (node.t === "Div" && classes.includes("ltx_verbatim")) return { t: "CodeBlock", c: [["", [], []], plainText(node.c[1].flatMap(textOf))] };
   if (node.t === "BulletList" || node.t === "OrderedList") return list(node);
   if (node.t === "Table" && classes.includes("ltx_eqn_table")) return equations(node);
   if (node.t === "Figure" && classes.includes("ltx_table")) return tableFloat(node);
@@ -127,29 +132,32 @@ function footnote(node) {
 function author(creator) {
   const name = findAll(creator, (n) => n.t === "Span" && classesOf(n).includes("ltx_personname"))[0];
   const affiliations = findAll(creator, (n) => n.t === "Span" && classesOf(n).includes("ltx_role_affiliation"))
-    .flatMap((a) => [{ t: "Str", c: "," }, SPACE, ...trimInlines(unwrapNames(a.c[1]))]);
+    .flatMap((a) => [{ t: "Str", c: "," }, SPACE, ...trimInlines(withoutLabels(a.c[1]))]);
   const notes = findAll(creator, (n) => n.t === "Note");
   return [...trimInlines(name ? name.c[1] : []), ...affiliations, ...notes];
 }
 
-function unwrapNames(list) {
-  return list.flatMap((n) => (n.t === "Span" && classesOf(n).includes("ltx_contact_name") ? unwrapNames(n.c[1]) : [n]));
+// LaTeXML labels each contact ("Affiliation: "), which the Word file does not need.
+function withoutLabels(list) {
+  return list.filter((n) => !(n.t === "Span" && classesOf(n).includes("ltx_contact_name")));
 }
 
 // An equation table has a row per equation. Each row becomes a paragraph with
-// its math as one display formula and its number, under the table's id so
+// its math and number as one display formula, under the table's id so
 // references still land. An align group's cells join into one formula.
 function equations(node) {
   const [attr, , , head, bodies] = node.c;
   const rows = [...head[1], ...bodies.flatMap((b) => [...b[2], ...b[3]])];
   const paras = rows.map((row) => {
-    const cells = row.c[1];
+    const cells = row[1];
     const tex = findAll(cells, (n) => n.t === "Math").map((m) => m.c[1]);
     const tag = findAll(cells, (n) => n.t === "Span" && classesOf(n).includes("ltx_tag_equation"))[0];
     const inlines = [
-      ...(row.c[0][0] ? [anchor(row.c[0][0])] : []),
-      ...(tex.length ? [{ t: "Math", c: [{ t: "DisplayMath" }, tex.join(" ")] }] : []),
-      ...(tag ? [SPACE, ...tag.c[1]] : []),
+      ...(row[0][0] ? [anchor(row[0][0])] : []),
+      // Word sets display math in a paragraph of its own, so the number goes
+      // inside the formula to stay on its line.
+      ...(tex.length ? [{ t: "Math", c: [{ t: "DisplayMath" }, tex.join(" ") + (tag ? ` \\qquad ${plainText(tag.c[1])}` : "")] }]
+        : tag ? tag.c[1] : []),
     ];
     return { t: "Para", c: inlines };
   });
