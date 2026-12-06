@@ -346,6 +346,54 @@ function nextProject() {
   latex._testing.inject({ now: () => Date.now(), deadlineMs: latex.DEADLINE_MS });
 }
 
+// The step limit bounds one worker call; the deadline bounds the whole job.
+// These use real timers and the real clock with small limits.
+{
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const STEP = 300;
+  const rerun = { status: 0, pdf: PDF, synctex: null, log: "Rerun to get cross-references right.", outputs: {} };
+  const clean = { status: 0, pdf: PDF, synctex: null, log: "", outputs: {} };
+  const slow = (ms, reply, during) => async () => {
+    if (during) { await sleep(ms / 2); during(); await sleep(ms / 2); } else await sleep(ms);
+    return reply;
+  };
+  const run = async (name, limits, script) => {
+    latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch, ...limits });
+    latex.configure({ project: nextProject(), settings: { engine: "pdflatex", release: "r1" } });
+    latex._testing.retireWorker();
+    FakeWorker.nextTexReplies = script;
+    const result = await latex.compile(tree("main.tex", name));
+    latex._testing.retireWorker();
+    return result;
+  };
+
+  // (a) Three healthy passes together exceed the step limit but not the ceiling.
+  const a = await run("steps add up", { stepMs: STEP, deadlineMs: 10_000 }, [
+    slow(STEP * 0.6, rerun), slow(STEP * 0.6, rerun), slow(STEP * 0.6, clean),
+  ]);
+  assert.equal(a.ok, true, "passes that each fit in a step complete although their total exceeds it");
+
+  // (b) One pass longer than the step limit times out.
+  const b = await run("one slow step", { stepMs: STEP, deadlineMs: 10_000 }, [slow(STEP * 2, clean)]);
+  assert.equal(b.ok, false);
+  assert.equal(b.failure.kind, "timeout");
+
+  // (c) Progress from the worker extends the step.
+  const c = await run("progress extends", { stepMs: STEP, deadlineMs: 10_000 }, [
+    slow(STEP * 1.5, clean, () => worker().onmessage({ data: { cmd: "progress", done: 1, total: 2, scope: "tex" } })),
+  ]);
+  assert.equal(c.ok, true, "a progress message re-arms the step timer");
+
+  // (d) The job ceiling still applies when every step fits.
+  const d = await run("ceiling", { stepMs: 400, deadlineMs: 500 }, [
+    slow(300, rerun), slow(300, rerun), slow(300, clean),
+  ]);
+  assert.equal(d.ok, false);
+  assert.equal(d.failure.kind, "timeout");
+
+  latex._testing.inject({ stepMs: latex.STEP_MS, deadlineMs: latex.DEADLINE_MS });
+}
+
 // A hung release fetch cannot hold the queued job behind the same pending
 // cache promise after its deadline; each caller still gets an ordinary result.
 {

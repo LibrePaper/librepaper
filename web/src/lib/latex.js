@@ -41,10 +41,15 @@ import { m } from "./paraglide/messages.js";
 export const DEBOUNCE_MIN = 300;
 export const DEBOUNCE_MAX = 1500;
 
-/// The whole job's time budget and the bounded pass count SPEC "Browser
-/// compilation controller" asks for. Both are exceeded as a reported
-/// `failure.kind: "timeout"`.
-export const DEADLINE_MS = 240_000;
+/// Two time limits and the bounded pass count SPEC "Browser compilation
+/// controller" asks for. `STEP_MS` is the longest one step (a worker call such
+/// as `stage`, `tex`, a bibliography or makeindex run, or one awaited
+/// operation) may take without finishing or reporting progress; it catches a
+/// wedged worker. `DEADLINE_MS` is the ceiling for the whole job, so a long
+/// book that needs several healthy passes is not cut off by the step limit.
+/// Exceeding either is reported as `failure.kind: "timeout"`.
+export const STEP_MS = 240_000;
+export const DEADLINE_MS = 1_200_000;
 export const MAX_PASSES = 8;
 /// How long a compile waits for a cancelled compile's calls to finish before
 /// it gives up on the warm worker.
@@ -65,6 +70,7 @@ let resourcesOverride;
 let fetchImpl = (input, init) => fetch(input, init);
 let nowImpl = () => Date.now();
 let deadlineMs = DEADLINE_MS;
+let stepMs = STEP_MS;
 
 let release = null;
 let releasePromise = null;
@@ -239,7 +245,7 @@ function withinDeadline(promise, deadlineAt, what, onTimeout, signal) {
   // consume its eventual rejection even though the job stops waiting now.
   work.catch(() => {});
   if (signal?.aborted) return Promise.reject(supersededError());
-  const ms = remaining(deadlineAt);
+  const ms = Math.min(stepMs, remaining(deadlineAt));
   if (!ms) {
     onTimeout?.();
     return Promise.reject(timeoutError(what));
@@ -261,9 +267,9 @@ function withinDeadline(promise, deadlineAt, what, onTimeout, signal) {
 }
 
 function deadlineCall(target, cmd, payload, deadlineAt, token) {
-  const ms = remaining(deadlineAt);
+  const ms = Math.min(stepMs, remaining(deadlineAt));
   if (!ms) return Promise.reject(timeoutError(`worker ${cmd}`));
-  return call(target, cmd, payload, { timeoutMs: ms, token });
+  return call(target, cmd, payload, { timeoutMs: ms, token, deadlineAt });
 }
 
 async function makeJobWithinDeadline({ tree, generation, engine, release, deadlineAt, signal }) {
@@ -367,10 +373,12 @@ function attachHandlers(target) {
     const message = event.data;
     if (!message) return;
     if (message.cmd === "progress") {
+      rearmPendingCalls(target);
       statusStore.set({ progress: { done: message.done, total: message.total, scope: message.scope } });
       return;
     }
     if (message.cmd === "downloading") {
+      rearmPendingCalls(target);
       // The host's progress indicator reports
       // 'amsmath, 1.2 MB' instead of a stream of file names -- only present
       // once a release ships a bundle index; legacy per-file mode sends
@@ -410,26 +418,45 @@ function attachHandlers(target) {
   };
 }
 
-function call(target, cmd, payload, { timeoutMs = 0, token = null } = {}) {
+/// Arms (or re-arms) the timer of a pending call. The callback is defined
+/// once: it retires the worker if it is still the current one and rejects the
+/// call as a timeout.
+function armCallTimer(id, entry, target, cmd, ms) {
+  clearTimeout(entry.timer);
+  entry.timer = setTimeout(() => {
+    if (!pendingCalls.has(id)) return;
+    pendingCalls.delete(id);
+    const error = named("WorkerTimeout", `the compiler did not answer ${cmd} within its time budget`);
+    if (worker === target) retireWorker();
+    entry.reject(error);
+    settleOrphanWaiters();
+  }, ms);
+}
+
+/// A progress or download message proves the worker is alive, so every
+/// pending call gets a fresh step allowance, still bounded by its job's
+/// ceiling. Orphans and calls made without a deadline keep their timer.
+function rearmPendingCalls(target) {
+  if (worker !== target) return;
+  for (const [id, entry] of pendingCalls) {
+    if (entry.orphan || entry.deadlineAt === undefined) continue;
+    const ms = Math.min(stepMs, remaining(entry.deadlineAt));
+    if (ms > 0) armCallTimer(id, entry, target, entry.cmd, ms);
+  }
+}
+
+function call(target, cmd, payload, { timeoutMs = 0, token = null, deadlineAt } = {}) {
   if (token?.cancelled) return Promise.reject(supersededError());
   return new Promise((resolve, reject) => {
     const id = nextCallId++;
     // An engine that never answers -- a worker wedged inside a synchronous
     // fetch, a pass that loops -- would otherwise hold the queue for ever:
-    // the job's remaining budget bounds every call, and a call that outlives
-    // it retires the worker so the next compile starts from a clean engine.
-    // The timer stays armed when the call is orphaned by `cancel`.
-    const entry = { resolve, reject, timer: null, orphan: false };
-    if (timeoutMs > 0) {
-      entry.timer = setTimeout(() => {
-        if (!pendingCalls.has(id)) return;
-        pendingCalls.delete(id);
-        const error = named("WorkerTimeout", `the compiler did not answer ${cmd} within its time budget`);
-        if (worker === target) retireWorker();
-        reject(error);
-        settleOrphanWaiters();
-      }, timeoutMs);
-    }
+    // the step limit bounds every call (progress messages extend it, the
+    // job's ceiling caps it), and a call that outlives it retires the worker
+    // so the next compile starts from a clean engine. The timer stays armed
+    // when the call is orphaned by `cancel`.
+    const entry = { resolve, reject, timer: null, orphan: false, cmd, deadlineAt };
+    if (timeoutMs > 0) armCallTimer(id, entry, target, cmd, timeoutMs);
     pendingCalls.set(id, entry);
     try {
       target.postMessage({ id, cmd, ...payload });
@@ -1163,8 +1190,8 @@ export const resources = {
 /// Test-only injection. Not part of the public contract --
 /// `latex-controller.mjs` is the only caller.
 export const _testing = {
-  /** @param {{ worker?: any, biber?: any, bibliographyIdentity?: (input: any) => Promise<string>, snapshotDigest?: (tree: any) => Promise<string>, resources?: any, fetch?: typeof fetch, now?: () => number, deadlineMs?: number }} [options] */
-  inject({ worker: WorkerOverride, biber: browserBiberModule, bibliographyIdentity, snapshotDigest: snapshotDigestImpl, resources: resourcesModule, fetch: fetchOverride, now, deadlineMs: deadlineOverride } = {}) {
+  /** @param {{ worker?: any, biber?: any, bibliographyIdentity?: (input: any) => Promise<string>, snapshotDigest?: (tree: any) => Promise<string>, resources?: any, fetch?: typeof fetch, now?: () => number, deadlineMs?: number, stepMs?: number }} [options] */
+  inject({ worker: WorkerOverride, biber: browserBiberModule, bibliographyIdentity, snapshotDigest: snapshotDigestImpl, resources: resourcesModule, fetch: fetchOverride, now, deadlineMs: deadlineOverride, stepMs: stepOverride } = {}) {
     if (WorkerOverride !== undefined) WorkerClass = WorkerOverride;
     if (browserBiberModule !== undefined) biberOverride = browserBiberModule;
     if (bibliographyIdentity !== undefined) bibliographyIdentityOverride = bibliographyIdentity;
@@ -1180,6 +1207,7 @@ export const _testing = {
     }
     if (now !== undefined) nowImpl = now;
     if (deadlineOverride !== undefined) deadlineMs = deadlineOverride;
+    if (stepOverride !== undefined) stepMs = stepOverride;
   },
   /// Drops the worker, so a check that needs a fresh one can ask for it now
   /// that switching projects keeps the warm worker.
@@ -1198,6 +1226,7 @@ export const _testing = {
     fetchImpl = (input, init) => fetch(input, init);
     nowImpl = () => Date.now();
     deadlineMs = DEADLINE_MS;
+    stepMs = STEP_MS;
     lastPassMs = null;
     release = null;
     releasePromise = null;
