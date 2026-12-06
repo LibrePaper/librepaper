@@ -95,7 +95,7 @@ let orphanWaiters = [];
 // once per job that actually starts, which is also the only thing compared
 // to decide whether a result may become `status().lastResult`.
 let running = false;
-let queued = null; // { tree, manual, waiting: [], failing: [] }
+let queued = null; // { tree, manual, steps, waiting: [], failing: [] }
 let activeToken = null; // { cancelled: boolean } for the job currently running
 let activeCallbacks = null; // { waiting, failing } for that same job
 let jobGeneration = 0;
@@ -386,6 +386,7 @@ function attachHandlers(target) {
       if (message.bundle) {
         const scope = typeof message.size === "number" ? `${message.bundle}, ${formatBytes(message.size)}` : message.bundle;
         statusStore.set({ progress: { done: 0, total: 0, scope } });
+        activeRecorder?.download(scope);
       }
       return;
     }
@@ -675,7 +676,67 @@ async function handleBrowserFailure({ job, tree, engine, releaseId, attempts, st
 // --- The compile sequence (SPEC "Browser compilation controller" /
 // interfaces.md section 2.8) -------------------------------------------------
 
-async function runCompile({ tree, jobGeneration: generationAtStart, token, startedAt }) {
+// The recorder of the compile now running, so a `downloading` message from the
+// worker can reach it. Null between compiles and when the caller keeps no steps.
+let activeRecorder = null;
+
+const ENGINE_NAMES = { pdflatex: "pdfLaTeX", xelatex: "XeLaTeX", lualatex: "LuaLaTeX" };
+
+/// Wraps the caller's step recorder (which may be absent). Every step it opens
+/// is remembered so that `sweep` can close whatever a return path left running.
+function createRecorder(steps) {
+  const open = new Set();
+  let downloadEntry = null;
+  const begin = (spec) => {
+    if (!steps) return { replied: false, log: null, logName: null, update() {}, end() {} };
+    const handle = steps.begin(spec);
+    const entry = {
+      replied: false, log: null, logName: null,
+      update(detail) { handle.update({ detail }); },
+      end(status, options) { open.delete(entry); handle.end(status, options); },
+    };
+    open.add(entry);
+    return entry;
+  };
+  return {
+    begin,
+    download(detail) {
+      if (!steps) return;
+      if (downloadEntry && open.has(downloadEntry)) downloadEntry.update(detail);
+      else downloadEntry = begin({ kind: "download", label: m.latex_step_download(), detail });
+    },
+    endDownload() {
+      downloadEntry?.end("done");
+      downloadEntry = null;
+    },
+    /// Ends every step still running. A pass whose TeX run answered is done;
+    /// the rest end with `status`.
+    sweep(status, reason = undefined) {
+      for (const entry of [...open]) {
+        if (entry.replied) entry.end("done", { log: entry.log, logName: entry.logName });
+        else entry.end(status, reason ? { reason } : {});
+      }
+      downloadEntry = null;
+    },
+  };
+}
+
+async function runCompile({ steps, ...args }) {
+  const rec = createRecorder(steps);
+  activeRecorder = rec;
+  try {
+    const result = await runCompileSteps({ ...args, rec });
+    rec.sweep(result.ok ? "done" : result.failure?.kind === "timeout" ? "timeout" : "failed");
+    return result;
+  } catch (error) {
+    rec.sweep(error?.name === "Superseded" ? "skipped" : "failed");
+    throw error;
+  } finally {
+    if (activeRecorder === rec) activeRecorder = null;
+  }
+}
+
+async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, startedAt, rec }) {
   const deadlineAt = startedAt + deadlineMs;
   const checkpoint = () => {
     if (token.cancelled) throw supersededError();
@@ -769,8 +830,11 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
   statusStore.set({ phase: "loading", message: m.latex_loading_compiler(), backend: "browser", release: releaseId, engine, progress: null });
 
   let target;
+  const warmWorker = Boolean(worker) && configuredRelease === releaseEntry.id && !hasOrphans();
+  const engineStep = warmWorker ? null : rec.begin({ kind: "engine", label: m.latex_step_engine(), detail: ENGINE_NAMES[engine] || engine });
   try {
     target = await ensureWorker(releaseEntry, deadlineAt, token);
+    engineStep?.end("done");
   } catch (error) {
     checkpoint();
     return handleBrowserFailure({
@@ -790,8 +854,11 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
   statusStore.set({ phase: "compiling", message: m.latex_compiling(), backend: "browser", release: releaseId, engine });
 
   const generated = lastStaged && lastStaged.project === currentProject ? lastStaged.generated : {};
+  const stageStep = rec.begin({ kind: "stage", label: m.latex_step_stage() });
   try {
     await deadlineCall(target, "stage", { engine, tree, generated }, deadlineAt, token);
+    stageStep.end("done");
+    rec.endDownload();
   } catch (error) {
     checkpoint();
     return handleBrowserFailure({
@@ -826,10 +893,14 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
     passTimings.push(...(reported.passes || []));
   };
   const collected = () => (passTimings.length || Object.keys(startupTimings).length ? { startup: startupTimings, passes: passTimings } : null);
-  const partial = () => partialAfterTimeout({
-    job, attempts, startedAt, pdf: lastPdf, synctex: lastSynctex, log: finalLog, tree, engine, releaseId,
-    bibliographyProvenance, bibliographyTools, timings: collected(),
-  });
+  const partial = () => {
+    rec.sweep("timeout", m.latex_step_reason_stale_pdf());
+    return partialAfterTimeout({
+      job, attempts, startedAt, pdf: lastPdf, synctex: lastSynctex, log: finalLog, tree, engine, releaseId,
+      bibliographyProvenance, bibliographyTools, timings: collected(),
+    });
+  };
+  let passStep = null;
   for (;;) {
     checkpoint();
     if (nowImpl() > deadlineAt) {
@@ -852,8 +923,10 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
 
     const beforeGenerated = pickGenerated(outputs);
     let reply;
+    passStep = rec.begin({ kind: "pass", label: m.latex_step_pass({ count: passes }), detail: ENGINE_NAMES[engine] || engine });
     try {
       reply = await deadlineCall(target, "tex", { engine, main: tree.main }, deadlineAt, token);
+      rec.endDownload();
     } catch (error) {
       checkpoint();
       const timedOut = error?.name === "WorkerTimeout";
@@ -879,8 +952,12 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
     finalLog = reply.log || "";
     lastPdf = toBytes(reply.pdf);
     lastSynctex = toBytes(reply.synctex);
+    passStep.replied = true;
+    passStep.log = finalLog;
+    passStep.logName = `${stem}.log`;
 
     if (!(reply.status === 0 || reply.status === 1) || !lastPdf) {
+      passStep.end("failed", { log: finalLog, logName: `${stem}.log` });
       attempts.push({ stage: "browser", backend: "browser", ok: false, log: finalLog, reason: "tex" });
       const missingMessage = mirrorAbsentMessage(reply.mirrorAbsent, reply.mirrorSuggestions);
       checkpoint();
@@ -902,13 +979,16 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
 
     let indexChanged = false;
     if (inspected.makeindex) {
+      const indexStep = rec.begin({ kind: "index", label: m.latex_step_index(), detail: "makeindex" });
       try {
         const idx = await deadlineCall(target, "makeindex", { stem }, deadlineAt, token);
         checkpoint();
         const ind = toBytes(idx.ind);
         if (!(idx.status === 0 || idx.status === 1) || !ind) {
+          indexStep.end("failed", { log: idx.ilg || "", logName: `${stem}.ilg` });
           throw new Error(idx.ilg || "MakeIndex did not produce an index.");
         }
+        indexStep.end("done", { log: idx.ilg || "", logName: `${stem}.ilg` });
         const previous = toBytes(outputs[`${stem}.ind`]);
         indexChanged = !previous || previous.length !== ind.length || previous.some((byte, i) => byte !== ind[i]);
         outputs[`${stem}.ind`] = ind;
@@ -916,6 +996,7 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
         checkpoint();
       } catch (error) {
         checkpoint();
+        indexStep.end(error?.name === "WorkerTimeout" ? "timeout" : "failed");
         if (error?.name === "WorkerTimeout") {
           attempts.push({ stage: "makeindex", backend: "browser", ok: false, log: String(error.message), reason: "timeout" });
           if (lastPdf) return partial();
@@ -973,6 +1054,7 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
       } else if (useBiber) {
         const request = { job, stem, main: tree.main, bcf: controlBytes, files, identity };
         statusStore.set({ phase: "browser-biber", message: m.latex_updating_bibliography(), backend: "browser" });
+        const biberStep = rec.begin({ kind: "bibliography", label: m.latex_step_biber(), detail: "biber" });
         const biberAbort = new AbortController();
         const relayAbort = () => biberAbort.abort();
         token.abort.signal.addEventListener("abort", relayAbort, { once: true });
@@ -997,15 +1079,18 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
           if (token.cancelled || error?.name === "Superseded") throw supersededError();
           if (biberTimedOut || error?.name === "WorkerTimeout" || nowImpl() >= deadlineAt) {
             attempts.push({ stage: "browser-biber", backend: "browser", ok: false, log: String(error?.message || error), reason: "timeout" });
+            biberStep.end("timeout");
             if (lastPdf) return partial();
             return buildResult({ job, attempts, startedAt, ok: false, log: finalLog, failure: { kind: "timeout", message: m.latex_compile_timeout(), stage: "browser-biber" }, provenance: baseProvenance(engine, releaseId), timings: collected() });
           }
           if (token.cancelled || error?.name === "AbortError") throw supersededError();
           bibResult = { ok: false, error: String(error?.message || error), blg: String(error), tool: { backend: "browser" } };
+          biberStep.end("failed", { log: bibResult.blg, logName: `${stem}.blg` });
         } finally {
           token.abort.signal.removeEventListener("abort", relayAbort);
           if (!bibResult && !token.cancelled) biberAbort.abort();
         }
+        biberStep.end(bibResult.ok ? "done" : "failed", { log: bibResult.blg || "", logName: `${stem}.blg` });
         attempts.push({ stage: "browser-biber", backend: "browser", ok: bibResult.ok, log: bibResult.blg || "", tool: bibResult.tool?.version });
         if (!bibResult.ok) return buildResult({ job, attempts, startedAt, ok: false, log: finalLog, failure: { kind: "bibliography", message: bibResult.error || bibResult.blg || m.latex_biber_failed(), stage: "browser-biber" }, provenance: baseProvenance(engine, releaseId), timings: collected() });
         bibCache.set(identity, bibResult);
@@ -1013,10 +1098,12 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
         if (bibResult.tool?.version) bibliographyTools = { ...bibliographyTools, biber: bibResult.tool.version };
       } else {
         let reply2;
+        const bibtexStep = rec.begin({ kind: "bibliography", label: m.latex_step_bibtex(), detail: inspected.bibtex8 ? "bibtex8" : "bibtex" });
         try {
           reply2 = await deadlineCall(target, "bibtex", { stem, eight: inspected.bibtex8 }, deadlineAt, token);
         } catch (error) {
           checkpoint();
+          bibtexStep.end(error?.name === "WorkerTimeout" ? "timeout" : "failed");
           attempts.push({ stage: "browser", backend: "browser", ok: false, log: String(error?.message || error), reason: "bibliography" });
           if (error?.name === "WorkerTimeout" && lastPdf) return partial();
           return buildResult({
@@ -1031,6 +1118,7 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
           });
         }
         checkpoint();
+        bibtexStep.end(reply2.status === 0 || reply2.status === 1 ? "done" : "failed", { log: reply2.blg || "", logName: `${stem}.blg` });
         bibResult = {
           ok: reply2.status === 0 || reply2.status === 1,
           bbl: toBytes(reply2.bbl),
@@ -1073,8 +1161,20 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
     // Undefined-reference warnings alone are not progress. A typo should
     // retain its diagnostic without spending every pass budget forever.
     const explicitlyRequestsRerun = /Label\(s\) may have changed|Rerun to get cross-references right/i.test(finalLog);
+    const labelsChanged = logMod.rerun(finalLog) && generatedChanged;
     const needsRerun = (indexChanged || bibliographyChanged || explicitlyRequestsRerun
-      || (logMod.rerun(finalLog) && generatedChanged)) && passes < MAX_PASSES;
+      || labelsChanged) && passes < MAX_PASSES;
+    const again = needsRerun
+      ? (bibliographyChanged ? m.latex_step_reason_bibliography()
+        : indexChanged ? m.latex_step_reason_index()
+        : explicitlyRequestsRerun ? m.latex_step_reason_rerun()
+        : m.latex_step_reason_labels())
+      : "";
+    passStep.end("done", {
+      log: finalLog,
+      logName: needsRerun ? `${stem}-pass-${passes}.log` : `${stem}.log`,
+      ...(again ? { reason: again } : {}),
+    });
     if (!needsRerun) break;
   }
 
@@ -1109,7 +1209,7 @@ function settled(result) {
 
 function pump() {
   if (running || !queued) return;
-  const { tree, waiting, failing } = queued;
+  const { tree, waiting, failing, steps } = queued;
   queued = null;
   running = true;
   jobGeneration += 1;
@@ -1119,7 +1219,7 @@ function pump() {
   activeCallbacks = { waiting, failing };
   const startedAt = nowImpl();
 
-  runCompile({ tree, jobGeneration: mine, token, startedAt })
+  runCompile({ tree, jobGeneration: mine, token, startedAt, steps })
     .then((result) => {
       if (token.cancelled) return;
       lastPassMs = Math.max(0, nowImpl() - startedAt);
@@ -1159,14 +1259,17 @@ export function debounce() {
 /// Compiles a tree. `manual` marks a request the reader is starting
 /// immediately rather than after its debounce; the queue behaves the same
 /// either way; the reader is the one that decides when to call this.
-export function compile(tree, { manual = false } = {}) {
+/// `steps` is an optional build-steps recorder. When a newer call replaces a
+/// queued one, the job runs once and records into the newest call's recorder.
+/** @param {any} tree @param {{ manual?: boolean, steps?: any }} [options] */
+export function compile(tree, { manual = false, steps = null } = {}) {
   if (!currentProject) return Promise.reject(new Error("no LaTeX project configured"));
   return new Promise((resolve, reject) => {
     if (queued) {
       const stale = queued;
-      queued = { tree, manual: manual || stale.manual, waiting: [...stale.waiting, resolve], failing: [...stale.failing, reject] };
+      queued = { tree, manual: manual || stale.manual, steps: steps || stale.steps, waiting: [...stale.waiting, resolve], failing: [...stale.failing, reject] };
     } else {
-      queued = { tree, manual, waiting: [resolve], failing: [reject] };
+      queued = { tree, manual, steps, waiting: [resolve], failing: [reject] };
     }
     pump();
   });

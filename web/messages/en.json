@@ -1873,6 +1873,34 @@
   "latex_biber_failed": "Biber failed",
   "latex_compile_failed": "The document failed to compile.",
   "latex_compile_timeout": "The compile exceeded its time budget.",
+  "latex_step_engine": "Loading the LaTeX compiler",
+  "latex_step_engine_html": "Loading the HTML converter",
+  "latex_step_download": "Downloading TeX files",
+  "latex_step_stage": "Preparing the project files",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Pass {count}",
+        "countPlural=*": "Pass {count}"
+      }
+    }
+  ],
+  "latex_step_bibtex": "Running BibTeX",
+  "latex_step_biber": "Running Biber",
+  "latex_step_index": "Building the index",
+  "latex_step_convert": "Converting to HTML",
+  "latex_step_reason_bibliography": "The bibliography changed",
+  "latex_step_reason_index": "The index changed",
+  "latex_step_reason_rerun": "LaTeX asked for another pass",
+  "latex_step_reason_labels": "Labels or references changed",
+  "latex_step_reason_stale_pdf": "The PDF shown is from the previous pass.",
   "latex_timeout_partial_pdf": "The compile ran out of time, so this PDF is from an earlier pass. Cross-references, citations and the index may be out of date.",
   "latex_compiling": "Compiling in browser",
   "latex_defined_in_project": "defined in project",

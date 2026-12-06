@@ -1873,6 +1873,34 @@
   "latex_biber_failed": "Biber a échoué",
   "latex_compile_failed": "Le document n’a pas pu être compilé.",
   "latex_compile_timeout": "La compilation a dépassé le temps alloué.",
+  "latex_step_engine": "Chargement du compilateur LaTeX",
+  "latex_step_engine_html": "Chargement du convertisseur HTML",
+  "latex_step_download": "Téléchargement des fichiers TeX",
+  "latex_step_stage": "Préparation des fichiers du projet",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Passe {count}",
+        "countPlural=*": "Passe {count}"
+      }
+    }
+  ],
+  "latex_step_bibtex": "Exécution de BibTeX",
+  "latex_step_biber": "Exécution de Biber",
+  "latex_step_index": "Construction de l’index",
+  "latex_step_convert": "Conversion en HTML",
+  "latex_step_reason_bibliography": "La bibliographie a changé",
+  "latex_step_reason_index": "L’index a changé",
+  "latex_step_reason_rerun": "LaTeX a demandé une autre passe",
+  "latex_step_reason_labels": "Les étiquettes ou les références ont changé",
+  "latex_step_reason_stale_pdf": "Le PDF affiché provient de la passe précédente.",
   "latex_timeout_partial_pdf": "La compilation a manqué de temps ; ce PDF provient donc d'une passe précédente. Les renvois, les citations et l'index peuvent être périmés.",
   "latex_compiling": "Compilation dans le navigateur",
   "latex_defined_in_project": "défini dans le projet",

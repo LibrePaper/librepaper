@@ -1401,3 +1401,59 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
   assert.equal(kept.ok, true, JSON.stringify(kept.failure));
   ensure._testing.reset();
 }
+
+// ============================================================================
+// Build steps: a recorder passed to `compile` sees the engine, staging and every
+// pass, each pass with its own log, and a timeout ends the running step.
+// ============================================================================
+{
+  const { startBuild } = await import("../../src/lib/build-steps.js");
+  const { m } = await import("../../src/lib/paraglide/messages.js");
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const STEP = 300;
+  const rerunLog = "LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.";
+  const start = (limits, script) => {
+    latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch, ...limits });
+    latex.configure({ project: nextProject(), settings: { engine: "pdflatex", release: "r1" } });
+    latex._testing.retireWorker();
+    FakeWorker.nextTexReplies = script;
+  };
+
+  start({ stepMs: STEP, deadlineMs: 10_000 }, [
+    { status: 0, pdf: PDF, synctex: null, log: rerunLog, outputs: {} },
+    { status: 0, pdf: PDF, synctex: null, log: "second", outputs: {} },
+  ]);
+  const build = startBuild("latex");
+  const done = await latex.compile(tree("main.tex", "two passes"), { steps: build });
+  assert.equal(done.ok, true, JSON.stringify(done.failure));
+  const steps = build.list();
+  assert.deepEqual(steps.map((step) => step.kind), ["engine", "stage", "pass", "pass"]);
+  assert.ok(steps.every((step) => step.status === "done"));
+  const passes = steps.filter((step) => step.kind === "pass");
+  assert.deepEqual(passes.map((step) => step.label), [m.latex_step_pass({ count: 1 }), m.latex_step_pass({ count: 2 })]);
+  assert.equal(passes[0].reason, m.latex_step_reason_rerun(), "pass 1 says why another pass follows");
+  assert.equal(passes[1].reason, "", "the last pass has no follow-up reason");
+  assert.equal(passes[0].log, rerunLog);
+  assert.equal(passes[0].logName, "main-pass-1.log");
+  assert.equal(passes[1].log, "second");
+  assert.equal(passes[1].logName, "main.log");
+  build.finish();
+
+  // A compile with no recorder is unaffected.
+  start({ stepMs: STEP, deadlineMs: 10_000 }, [{ status: 0, pdf: PDF, synctex: null, log: "", outputs: {} }]);
+  assert.equal((await latex.compile(tree("main.tex", "no recorder"))).ok, true);
+
+  // A pass that outlives the step limit ends "timeout".
+  start({ stepMs: STEP, deadlineMs: 10_000 }, [async () => { await sleep(STEP * 2); return { status: 0, pdf: PDF, synctex: null, log: "", outputs: {} }; }]);
+  const slowBuild = startBuild("latex");
+  const timedOut = await latex.compile(tree("main.tex", "timeout"), { steps: slowBuild });
+  assert.equal(timedOut.failure?.kind, "timeout");
+  const slowSteps = slowBuild.list();
+  assert.equal(slowSteps.at(-1).kind, "pass");
+  assert.equal(slowSteps.at(-1).status, "timeout");
+  assert.ok(slowSteps.every((step) => step.status !== "running"), "nothing is left running");
+  slowBuild.finish();
+
+  latex._testing.retireWorker();
+  latex._testing.inject({ stepMs: latex.STEP_MS, deadlineMs: latex.DEADLINE_MS });
+}
