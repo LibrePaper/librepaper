@@ -364,27 +364,120 @@ pub fn bibliography(items: &[Item], existing: &BTreeMap<String, String>) -> Stri
         .join("\n")
 }
 
+/// Fields that Zotero's exporter writes by default but that must not reach a
+/// shared project: child notes (`annote`) and local attachment paths (`file`).
+const PRIVATE_FIELDS: &[&str] = &["annote", "file"];
+
 /// Gives Zotero's BibTeX entry the citation `key` and appends the two
-/// x-librepaper fields that tie it back to the Zotero item. All other fields
-/// are kept as Zotero wrote them.
+/// x-librepaper fields that tie it back to the Zotero item. Private fields are
+/// dropped; every other field is kept as Zotero wrote it.
 fn rekey(bibtex: &str, key: &str, zotero_item: &str) -> String {
     let text = bibtex.trim();
     let at = text.find('@').unwrap_or(0);
     let text = &text[at..];
     let open = text.find('{').unwrap_or(text.len());
     let entry_type = text[..open].trim();
-    let rest = text.get(open + 1..).unwrap_or("");
-    let comma = rest.find(',').unwrap_or(rest.len());
-    let fields = rest.get(comma + 1..).unwrap_or("").trim_end();
-    let fields = fields.strip_suffix('}').unwrap_or(fields).trim_end();
-    let fields = if fields.is_empty() || fields.ends_with(',') {
-        fields.to_owned()
-    } else {
-        format!("{fields},")
-    };
+    let body = text.get(open + 1..).unwrap_or("");
+    let comma = body.find(',').unwrap_or(body.len());
+    let fields = kept_fields(body.get(comma + 1..).unwrap_or(""));
+    let mut out = fields.join(",");
+    if !fields.is_empty() {
+        out.push(',');
+    }
     format!(
-        "{entry_type}{{{key},{fields}\n  x-librepaper-zotero-library = {{0}},\n  x-librepaper-zotero-item = {{{zotero_item}}}\n}}\n"
+        "{entry_type}{{{key},{out}\n\tx-librepaper-zotero-library = {{0}},\n\tx-librepaper-zotero-item = {{{zotero_item}}}\n}}\n"
     )
+}
+
+/// Splits the field list of a BibTeX entry (the text after the citation key)
+/// and returns the original text of every field not in `PRIVATE_FIELDS`. Each
+/// returned slice keeps its leading whitespace and indentation, but not the
+/// separating comma. Stops at the entry's closing brace.
+fn kept_fields(body: &str) -> Vec<&str> {
+    let bytes = body.as_bytes();
+    let mut kept = Vec::new();
+    let mut pos = 0;
+    loop {
+        let segment_start = pos;
+        let start = skip_space(bytes, pos);
+        if start >= bytes.len() || bytes[start] == b'}' {
+            break;
+        }
+        if bytes[start] == b',' {
+            pos = start + 1;
+            continue;
+        }
+        let Some(eq) = bytes[start..].iter().position(|&b| b == b'=').map(|i| start + i) else {
+            break;
+        };
+        let name = body[start..eq].trim();
+        if name.is_empty() || name.bytes().any(|b| matches!(b, b',' | b'{' | b'}' | b'"')) {
+            break;
+        }
+        let value_start = skip_space(bytes, eq + 1);
+        let value_end = field_value_end(bytes, value_start);
+        if !PRIVATE_FIELDS
+            .iter()
+            .any(|private| name.eq_ignore_ascii_case(private))
+        {
+            kept.push(&body[segment_start..value_end]);
+        }
+        pos = value_end;
+        let after = skip_space(bytes, pos);
+        if after < bytes.len() && bytes[after] == b',' {
+            pos = after + 1;
+        }
+    }
+    kept
+}
+
+fn skip_space(bytes: &[u8], mut i: usize) -> usize {
+    while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    i
+}
+
+/// Returns the index just past a field value that starts at `start`: a
+/// `{...}` group, a `"..."` string, or a bare token. Braces nest, and a
+/// backslash escapes the byte after it.
+fn field_value_end(bytes: &[u8], start: usize) -> usize {
+    let len = bytes.len();
+    if start >= len {
+        return len;
+    }
+    match bytes[start] {
+        b'{' | b'"' => {
+            let quoted = bytes[start] == b'"';
+            let mut depth = 0usize;
+            let mut i = start;
+            while i < len {
+                match bytes[i] {
+                    b'\\' => i += 1,
+                    b'{' => depth += 1,
+                    b'}' => depth = depth.saturating_sub(1),
+                    b'"' if quoted && depth == 0 && i > start => return i + 1,
+                    _ => {}
+                }
+                // A braced group ends where its nesting returns to zero.
+                if !quoted && depth == 0 && i > start {
+                    return i + 1;
+                }
+                i += 1;
+            }
+            len
+        }
+        _ => {
+            let mut end = start;
+            while end < len && bytes[end] != b',' && bytes[end] != b'}' {
+                end += 1;
+            }
+            while end > start && bytes[end - 1].is_ascii_whitespace() {
+                end -= 1;
+            }
+            end
+        }
+    }
 }
 
 #[cfg(test)]
@@ -519,7 +612,7 @@ mod tests {
         let bib = rekey(ZOTERO_INCOLLECTION, "Tho1989a", "ABC123");
         assert_eq!(
             bib,
-            "@incollection{Tho1989a,\n\taddress = {Lubbock},\n\ttitle = {The evolution of psychological pain},\n\tbooktitle = {Sociobiology and the social sciences},\n\tpublisher = {Texas Tech University Press},\n\tauthor = {Thornhill, Randy and Thornhill, Nancy W.},\n\teditor = {Bell, R. W. and Bell, N. J.},\n\tyear = {1989},\n\tpages = {73--99},\n  x-librepaper-zotero-library = {0},\n  x-librepaper-zotero-item = {ABC123}\n}\n"
+            "@incollection{Tho1989a,\n\taddress = {Lubbock},\n\ttitle = {The evolution of psychological pain},\n\tbooktitle = {Sociobiology and the social sciences},\n\tpublisher = {Texas Tech University Press},\n\tauthor = {Thornhill, Randy and Thornhill, Nancy W.},\n\teditor = {Bell, R. W. and Bell, N. J.},\n\tyear = {1989},\n\tpages = {73--99},\n\tx-librepaper-zotero-library = {0},\n\tx-librepaper-zotero-item = {ABC123}\n}\n"
         );
     }
 
@@ -528,7 +621,37 @@ mod tests {
         let bib = rekey("@book{old,\n\ttitle = {T},\n}\n", "new", "ABC");
         assert_eq!(
             bib,
-            "@book{new,\n\ttitle = {T},\n  x-librepaper-zotero-library = {0},\n  x-librepaper-zotero-item = {ABC}\n}\n"
+            "@book{new,\n\ttitle = {T},\n\tx-librepaper-zotero-library = {0},\n\tx-librepaper-zotero-item = {ABC}\n}\n"
+        );
+    }
+
+    const ZOTERO_WITH_PRIVATE_FIELDS: &str = "\n@book{smith_notes_2001,\n\tmonth = jan,\n\ttitle = {A {Deep} Dive},\n\tfile = {/home/alice/Zotero/storage/ABCD/paper.pdf},\n\tannote = {Line one with {nested {braces}} and an escaped \\} brace,\n\tcomma here, and more\n\tlines},\n\teditor = {Bell, R. W.},\n\tyear = {2001},\n}\n";
+
+    #[test]
+    fn rekey_drops_annote_and_file_and_keeps_the_rest_verbatim() {
+        let bib = rekey(ZOTERO_WITH_PRIVATE_FIELDS, "smi2001", "ABC");
+        assert_eq!(
+            bib,
+            "@book{smi2001,\n\tmonth = jan,\n\ttitle = {A {Deep} Dive},\n\teditor = {Bell, R. W.},\n\tyear = {2001},\n\tx-librepaper-zotero-library = {0},\n\tx-librepaper-zotero-item = {ABC}\n}\n"
+        );
+    }
+
+    #[test]
+    fn rekey_drops_private_fields_whatever_their_capitalisation() {
+        let input = "@article{k,\n\tFile = {/x.pdf},\n\tANNOTE = \"a \\\"quoted\\\" note, with {braces}\",\n\tjournal = {J}\n}\n";
+        let bib = rekey(input, "k", "ABC");
+        assert_eq!(
+            bib,
+            "@article{k,\n\tjournal = {J},\n\tx-librepaper-zotero-library = {0},\n\tx-librepaper-zotero-item = {ABC}\n}\n"
+        );
+    }
+
+    #[test]
+    fn rekey_drops_a_private_field_that_is_the_only_field() {
+        let bib = rekey("@misc{k,\n\tannote = {note}\n}\n", "k", "ABC");
+        assert_eq!(
+            bib,
+            "@misc{k,\n\tx-librepaper-zotero-library = {0},\n\tx-librepaper-zotero-item = {ABC}\n}\n"
         );
     }
 
@@ -546,7 +669,7 @@ mod tests {
         );
         assert!(
             bib.ends_with(
-                "  x-librepaper-zotero-library = {0},\n  x-librepaper-zotero-item = {ABC}\n}\n"
+                "\tx-librepaper-zotero-library = {0},\n\tx-librepaper-zotero-item = {ABC}\n}\n"
             ),
             "{bib}"
         );
