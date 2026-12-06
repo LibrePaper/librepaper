@@ -365,8 +365,10 @@ pub fn bibliography(items: &[Item], existing: &BTreeMap<String, String>) -> Stri
 }
 
 /// Fields that Zotero's exporter writes by default but that must not reach a
-/// shared project: child notes (`annote`) and local attachment paths (`file`).
-const PRIVATE_FIELDS: &[&str] = &["annote", "file"];
+/// shared project: child notes (`annote`), local attachment paths (`file`),
+/// whatever is left of the Extra field (`note`, which styles print) and the
+/// user's tags (`keywords`).
+const PRIVATE_FIELDS: &[&str] = &["annote", "file", "note", "keywords"];
 
 /// Gives Zotero's BibTeX entry the citation `key` and appends the two
 /// x-librepaper fields that tie it back to the Zotero item. Private fields are
@@ -648,6 +650,19 @@ mod tests {
         assert_eq!(
             bib,
             "@article{k,\n\tjournal = {J},\n\tx-librepaper-zotero-library = {0},\n\tx-librepaper-zotero-item = {ABC}\n}\n"
+        );
+    }
+
+    #[test]
+    fn rekey_drops_extra_note_and_tags() {
+        let bib = rekey(
+            "@book{k,\n\ttitle = {T},\n\tnote = {Read this before the seminar},\n\tkeywords = {to-read, _tablet},\n}\n",
+            "k",
+            "ABC",
+        );
+        assert_eq!(
+            bib,
+            "@book{k,\n\ttitle = {T},\n\tx-librepaper-zotero-library = {0},\n\tx-librepaper-zotero-item = {ABC}\n}\n"
         );
     }
 
