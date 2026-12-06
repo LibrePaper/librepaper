@@ -2639,6 +2639,27 @@
   "renderers_generated_typst_hint": "此消息涉及为 PDF 由您的文档生成的 Typst 文件第 {line} 行。原因通常是文档中的原始 Typst、图片或文件路径，或文档选项。",
   "renderers_generated_typst_hint_noline": "此消息涉及为 PDF 由您的文档生成的 Typst 文件。原因通常是文档中的原始 Typst、图片或文件路径，或文档选项。",
   "renderers_step_rendering": "正在渲染 {format}",
+  "renderers_step_typst": "正在编译 Typst",
+  "renderers_step_typst_packages": "已获取的包：{packages}",
+  "renderers_step_quarto": "正在准备 Quarto 文档",
+  "renderers_step_quarto_results": "使用运行代码已保存的结果。",
+  "pandoc_step_converting": "正在使用 Pandoc 转换",
+  "pandoc_step_to_typst": "转换为 Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} 条警告",
+        "countPlural=*": "{count} 条警告"
+      }
+    }
+  ],
   "renderersettings_aria": "{name} 的渲染位置",
   "renderersettings_description": "{name} 文档在此浏览器中渲染；开启“运行代码”后，则在这台电脑上渲染。",
   "renderersettings_description_browser_only": "{name} 文档在此浏览器中渲染。此服务器已关闭在这台电脑上渲染的功能。",

@@ -2654,6 +2654,27 @@
   "renderers_generated_typst_hint": "Este mensaje se refiere a la línea {line} del archivo Typst generado a partir de su documento para el PDF. La causa suele ser Typst sin procesar en el documento, una ruta de imagen o archivo, o una opción del documento.",
   "renderers_generated_typst_hint_noline": "Este mensaje se refiere al archivo Typst generado a partir de su documento para el PDF. La causa suele ser Typst sin procesar en el documento, una ruta de imagen o archivo, o una opción del documento.",
   "renderers_step_rendering": "Renderizando {format}",
+  "renderers_step_typst": "Compilando Typst",
+  "renderers_step_typst_packages": "Paquetes descargados: {packages}",
+  "renderers_step_quarto": "Preparando el documento de Quarto",
+  "renderers_step_quarto_results": "Usa los resultados guardados de Ejecutar código.",
+  "pandoc_step_converting": "Convirtiendo con Pandoc",
+  "pandoc_step_to_typst": "A Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} advertencia",
+        "countPlural=*": "{count} advertencias"
+      }
+    }
+  ],
   "renderersettings_aria": "{name} se compila en",
   "renderersettings_description": "Los documentos de {name} se compilan en este navegador, o en este equipo mientras «Ejecutar código» esté activado.",
   "renderersettings_description_browser_only": "Los documentos de {name} se compilan en este navegador. Este servidor ha desactivado la compilación en este equipo.",

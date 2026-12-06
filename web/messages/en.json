@@ -2654,6 +2654,27 @@
   "renderers_generated_typst_hint": "This refers to line {line} of the Typst file generated from your document for the PDF. The cause is usually raw Typst in the document, an image or file path, or a document option.",
   "renderers_generated_typst_hint_noline": "This refers to the Typst file generated from your document for the PDF. The cause is usually raw Typst in the document, an image or file path, or a document option.",
   "renderers_step_rendering": "Rendering {format}",
+  "renderers_step_typst": "Compiling Typst",
+  "renderers_step_typst_packages": "Fetched packages: {packages}",
+  "renderers_step_quarto": "Preparing the Quarto document",
+  "renderers_step_quarto_results": "Uses the stored results of Run code.",
+  "pandoc_step_converting": "Converting with Pandoc",
+  "pandoc_step_to_typst": "To Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} warning",
+        "countPlural=*": "{count} warnings"
+      }
+    }
+  ],
   "renderersettings_aria": "{name} renders in",
   "renderersettings_description": "{name} documents render in this browser, or on this computer while Run code is on.",
   "renderersettings_description_browser_only": "{name} documents render in this browser. This server has turned off building on this computer.",

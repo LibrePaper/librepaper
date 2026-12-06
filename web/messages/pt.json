@@ -2654,6 +2654,27 @@
   "renderers_generated_typst_hint": "Esta mensagem se refere à linha {line} do arquivo Typst gerado a partir do seu documento para o PDF. A causa geralmente é Typst bruto no documento, um caminho de imagem ou arquivo, ou uma opção do documento.",
   "renderers_generated_typst_hint_noline": "Esta mensagem se refere ao arquivo Typst gerado a partir do seu documento para o PDF. A causa geralmente é Typst bruto no documento, um caminho de imagem ou arquivo, ou uma opção do documento.",
   "renderers_step_rendering": "Renderizando {format}",
+  "renderers_step_typst": "Compilando o Typst",
+  "renderers_step_typst_packages": "Pacotes baixados: {packages}",
+  "renderers_step_quarto": "Preparando o documento Quarto",
+  "renderers_step_quarto_results": "Usa os resultados salvos de Executar código.",
+  "pandoc_step_converting": "Convertendo com o Pandoc",
+  "pandoc_step_to_typst": "Para Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} aviso",
+        "countPlural=*": "{count} avisos"
+      }
+    }
+  ],
   "renderersettings_aria": "{name} renderiza em",
   "renderersettings_description": "Os documentos {name} são renderizados neste navegador ou, com Executar código ativado, neste computador.",
   "renderersettings_description_browser_only": "Os documentos {name} são renderizados neste navegador. Este servidor desativou a renderização neste computador.",

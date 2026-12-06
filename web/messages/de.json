@@ -2654,6 +2654,27 @@
   "renderers_generated_typst_hint": "Diese Meldung betrifft Zeile {line} der Typst-Datei, die aus Ihrem Dokument für das PDF erzeugt wurde. Die Ursache ist meist rohes Typst im Dokument, ein Bild- oder Dateipfad oder eine Dokumentoption.",
   "renderers_generated_typst_hint_noline": "Diese Meldung betrifft die Typst-Datei, die aus Ihrem Dokument für das PDF erzeugt wurde. Die Ursache ist meist rohes Typst im Dokument, ein Bild- oder Dateipfad oder eine Dokumentoption.",
   "renderers_step_rendering": "{format} wird gerendert",
+  "renderers_step_typst": "Typst wird kompiliert",
+  "renderers_step_typst_packages": "Geladene Pakete: {packages}",
+  "renderers_step_quarto": "Quarto-Dokument wird vorbereitet",
+  "renderers_step_quarto_results": "Verwendet die gespeicherten Ergebnisse von Code ausführen.",
+  "pandoc_step_converting": "Konvertierung mit Pandoc",
+  "pandoc_step_to_typst": "Nach Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Warnung",
+        "countPlural=*": "{count} Warnungen"
+      }
+    }
+  ],
   "renderersettings_aria": "Ort der Darstellung von {name}",
   "renderersettings_description": "{name}-Dokumente werden in diesem Browser gerendert oder, solange „Code ausführen“ aktiviert ist, auf diesem Computer.",
   "renderersettings_description_browser_only": "{name}-Dokumente werden in diesem Browser gerendert. Dieser Server hat das Rendern auf diesem Computer deaktiviert.",

@@ -40,10 +40,15 @@ function draft(wasm, tree, forPandoc) {
   return { markdown: parsed.markdown ?? "", line_map: parsed.line_map ?? [], diagnostics };
 }
 
+// The packages this render fetched, when it fetched any.
+function fetchedNames(packages) {
+  return Array.isArray(packages) && packages.length ? { packages } : {};
+}
+
 async function render(wasm, tree, title, format) {
-  const { bytes, text, kind, ok, diagnostics } = await renderResolving(wasm, tree, title, fetched, { format });
-  if (ok && format === "html" && kind === "html") return { html: text, diagnostics };
-  if (ok && format === "pdf" && kind === "pdf") return { pdf: bytes.buffer, diagnostics };
+  const { bytes, text, kind, ok, diagnostics, packages } = await renderResolving(wasm, tree, title, fetched, { format });
+  if (ok && format === "html" && kind === "html") return { html: text, diagnostics, ...fetchedNames(packages) };
+  if (ok && format === "pdf" && kind === "pdf") return { pdf: bytes.buffer, diagnostics, ...fetchedNames(packages) };
   // Markdown and the other generic renderers do not carry a requested Typst
   // target. Preserve their native output kind instead of treating it as PDF.
   if (ok && !format && kind === "html") return { html: text, diagnostics };

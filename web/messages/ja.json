@@ -2639,6 +2639,27 @@
   "renderers_generated_typst_hint": "このメッセージは、PDF 用にお使いの文書から生成された Typst ファイルの {line} 行目に関するものです。原因は多くの場合、文書内の生の Typst、画像やファイルのパス、または文書のオプションです。",
   "renderers_generated_typst_hint_noline": "このメッセージは、PDF 用にお使いの文書から生成された Typst ファイルに関するものです。原因は多くの場合、文書内の生の Typst、画像やファイルのパス、または文書のオプションです。",
   "renderers_step_rendering": "{format} をレンダリング中",
+  "renderers_step_typst": "Typst をコンパイル中",
+  "renderers_step_typst_packages": "取得したパッケージ: {packages}",
+  "renderers_step_quarto": "Quarto 文書を準備中",
+  "renderers_step_quarto_results": "コードを実行の保存済みの結果を使います。",
+  "pandoc_step_converting": "Pandoc で変換中",
+  "pandoc_step_to_typst": "Typst へ",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} 件の警告",
+        "countPlural=*": "{count} 件の警告"
+      }
+    }
+  ],
   "renderersettings_aria": "{name}のレンダリング先",
   "renderersettings_description": "{name}ドキュメントは、このブラウザーで、または「コードを実行」がオンの間はこのコンピューターでレンダリングされます。",
   "renderersettings_description_browser_only": "{name}ドキュメントは、このブラウザーでレンダリングされます。このサーバーは、このコンピューターでのレンダリングをオフにしています。",

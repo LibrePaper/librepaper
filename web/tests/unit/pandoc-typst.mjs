@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { generatedDiagnostics, pandocPath, pandocWarningDiagnostics, typstTree } from "../../src/lib/pandoc/typst.js";
+import { startBuild } from "../../src/lib/build-steps.js";
 import { m } from "../../src/lib/paraglide/messages.js";
 
 const calls = [];
@@ -123,4 +124,32 @@ const last = () => calls.at(-1);
   const unplaced = generatedDiagnostics([{ severity: "error", message: "x", hints: [], file: "", line: 0 }], { generated, source: "main.md" })[0];
   assert.equal(unplaced.file, "main.md");
   assert.deepEqual(unplaced.hints, []);
+}
+
+// The conversion is a Pandoc step; its warnings are counted on that step.
+{
+  const warned = async () => ({
+    output: new TextEncoder().encode("x"),
+    warnings: [{ verbosity: "WARNING", message: "a" }, { verbosity: "INFO", message: "b" }, { verbosity: "WARNING", message: "c" }],
+    stderr: "",
+  });
+  const steps = startBuild("pdf");
+  await typstTree({ main: "a.md", texts: { "a.md": "hi" }, assets: {} }, { from: "markdown", run: warned, steps });
+  const [step, ...rest] = steps.list();
+  assert.equal(rest.length, 0);
+  assert.equal(step.kind, "pandoc");
+  assert.equal(step.status, "done");
+  assert.equal(step.reason, m.pandoc_step_warnings({ count: 2 }));
+  steps.finish();
+
+  const clean = startBuild("pdf");
+  await typstTree({ main: "a.md", texts: { "a.md": "hi" }, assets: {} }, { from: "markdown", run, steps: clean });
+  assert.equal(clean.list()[0].reason, "");
+  clean.finish();
+
+  const broken = startBuild("pdf");
+  await assert.rejects(typstTree({ main: "a.md", texts: {}, assets: {} }, { from: "markdown", run: async () => { throw new Error("boom"); }, steps: broken }));
+  assert.equal(broken.list()[0].status, "failed");
+  assert.equal(broken.list()[0].reason, "boom");
+  broken.finish();
 }

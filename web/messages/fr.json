@@ -2654,6 +2654,27 @@
   "renderers_generated_typst_hint": "Ce message concerne la ligne {line} du fichier Typst généré à partir de votre document pour le PDF. La cause est en général du Typst brut dans le document, un chemin d’image ou de fichier, ou une option du document.",
   "renderers_generated_typst_hint_noline": "Ce message concerne le fichier Typst généré à partir de votre document pour le PDF. La cause est en général du Typst brut dans le document, un chemin d’image ou de fichier, ou une option du document.",
   "renderers_step_rendering": "Rendu de {format}",
+  "renderers_step_typst": "Compilation de Typst",
+  "renderers_step_typst_packages": "Paquets récupérés : {packages}",
+  "renderers_step_quarto": "Préparation du document Quarto",
+  "renderers_step_quarto_results": "Utilise les résultats enregistrés de Exécuter le code.",
+  "pandoc_step_converting": "Conversion avec Pandoc",
+  "pandoc_step_to_typst": "Vers Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} avertissement",
+        "countPlural=*": "{count} avertissements"
+      }
+    }
+  ],
   "renderersettings_aria": "Rendu de {name} dans",
   "renderersettings_description": "Les documents {name} sont produits dans ce navigateur, ou sur cet ordinateur lorsque « Exécuter le code » est activé.",
   "renderersettings_description_browser_only": "Les documents {name} sont produits dans ce navigateur. Ce serveur a désactivé la production sur cet ordinateur.",
