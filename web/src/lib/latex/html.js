@@ -6,6 +6,25 @@ import { m } from "../paraglide/messages.js";
 
 const DEADLINE_MS = 240_000;
 
+/// Wraps a build-steps recorder (or nothing) so the steps it opened can all be
+/// ended at once when the job stops before they did.
+function trackSteps(steps) {
+  const open = new Set();
+  return {
+    begin(spec) {
+      if (!steps) return null;
+      const handle = steps.begin(spec);
+      open.add(handle);
+      return handle;
+    },
+    sweep(status) {
+      for (const handle of open) handle.end(status);
+      open.clear();
+    },
+    present: Boolean(steps),
+  };
+}
+
 /** @typedef {{url: string, sha256: string, size: number}} LatexAsset */
 /** @typedef {{worker: string, files?: string[]}} LatexEngineSpec */
 /** @typedef {{format: number, id: string, digest?: string, files: Record<string, LatexAsset>, bundles?: {index: string, sha256: string}, engines: {latexml?: LatexEngineSpec}}} LatexRelease */
@@ -193,7 +212,17 @@ export function createHtmlCompiler({
     };
   }
 
-  async function prepare(base, settings, current, captured) {
+  // The steps of the compile now running, for the engine's download reports.
+  let activeSteps = null;
+  let downloadStep = null;
+  const noteDownload = ({ bundle, size } = {}) => {
+    if (!activeSteps?.present || !bundle) return;
+    const detail = typeof size === "number" ? `${bundle}, ${(size / 1e6).toFixed(1)} MB` : bundle;
+    if (downloadStep) downloadStep.update({ detail });
+    else downloadStep = activeSteps.begin({ kind: "download", label: m.latex_step_download(), detail });
+  };
+
+  async function prepare(base, settings, current, captured, steps) {
     const resolved = captured || await configuration(base, settings);
     if (current !== epoch) throw superseded();
     const { releaseId, release } = resolved;
@@ -212,8 +241,10 @@ export function createHtmlCompiler({
       { ...release, digest: releaseId }, indexUrl.href, { sha256: bundleFile.sha256, size: bundleFile.size },
     ).then(async (response) => new Uint8Array(await response.arrayBuffer()));
     indexRequest.catch(() => {});
+    const engineStep = steps.begin({ kind: "engine", label: m.latex_step_engine_html(), detail: "LaTeXML" });
     const target = makeEngine({
       kind: "latexml",
+      onDownload: noteDownload,
       url: new URL(spec.worker, base).href,
       base,
       texliveUrl: new URL(".", indexUrl).href,
@@ -237,17 +268,24 @@ export function createHtmlCompiler({
     const loaded = await target.loadBundleIndex(index);
     if (current !== epoch) throw superseded();
     if (loaded?.result !== "ok") throw new Error(m.html_bundle_index_failed());
+    downloadStep?.end("done");
+    downloadStep = null;
+    engineStep?.end("done");
     engineKey = key;
     return target;
   }
 
-  async function run({ tree, options }, current) {
+  async function run(job, current) {
+    const { tree, options } = job;
     const started = Date.now();
     // A queued historical render carries the release identity resolved by
     // the caller. Its base is authoritative; consulting the live chooser
     // here could fetch a different release than the cache key names.
     const base = new URL(options.configuration?.base || options.base, globalThis.location?.href || "http://localhost/").href;
-    const target = await prepare(base.endsWith("/") ? base : `${base}/`, options.settings, current, options.configuration);
+    const steps = job.steps;
+    activeSteps = steps;
+    downloadStep = null;
+    const target = await prepare(base.endsWith("/") ? base : `${base}/`, options.settings, current, options.configuration, steps);
     if (current !== epoch) throw superseded();
     projectPath(tree.main);
     await target.flushCache();
@@ -259,6 +297,7 @@ export function createHtmlCompiler({
     }
     if (current !== epoch) throw superseded();
     target.setMainFile(tree.main);
+    const convertStep = steps.begin({ kind: "convert", label: m.latex_step_convert(), detail: "LaTeXML" });
     const result = await target.run("compilelatex");
     if (current !== epoch) throw superseded();
     // A WASM trap can leave Rust's thread-local state borrowed or incomplete.
@@ -278,6 +317,7 @@ export function createHtmlCompiler({
     }
     const seconds = (Date.now() - started) / 1000;
     if (ok) lastSeconds = seconds;
+    convertStep?.end(ok ? "done" : "failed", { log: String(result.log ?? ""), logName: "latexml.log" });
     return {
       html: ok ? withoutFooter(result.html) : null,
       sources: ok && Array.isArray(result.sources) ? result.sources : null,
@@ -301,6 +341,7 @@ export function createHtmlCompiler({
       queued = null;
       const current = epoch;
       let timer;
+      let timedOut = false;
       try {
         const result = await Promise.race([
           run(job, current),
@@ -309,6 +350,7 @@ export function createHtmlCompiler({
             timer = setTimeout(() => {
               epoch++;
               retire();
+              timedOut = true;
               reject(new Error(m.html_timeout()));
             }, deadline);
           }),
@@ -316,6 +358,7 @@ export function createHtmlCompiler({
         job.resolve(result);
       } catch (error) {
         retire();
+        job.steps.sweep(timedOut ? "timeout" : error?.name === "Superseded" ? "skipped" : "failed");
         job.reject(error);
       } finally {
         clearTimeout(timer);
@@ -338,6 +381,7 @@ export function createHtmlCompiler({
       if (queued) queued.reject(superseded());
       queued = {
         tree: snapshot,
+        steps: trackSteps(options.steps),
         options: {
           ...options,
           settings: { ...options.settings },

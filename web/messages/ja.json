@@ -1858,6 +1858,34 @@
   "latex_biber_failed": "Biberが失敗しました",
   "latex_compile_failed": "ドキュメントをコンパイルできませんでした。",
   "latex_compile_timeout": "コンパイルが制限時間を超えました。",
+  "latex_step_engine": "LaTeXコンパイラーを読み込み中",
+  "latex_step_engine_html": "HTMLコンバーターを読み込み中",
+  "latex_step_download": "TeXファイルをダウンロード中",
+  "latex_step_stage": "プロジェクトファイルを準備中",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count}回目のパス",
+        "countPlural=*": "{count}回目のパス"
+      }
+    }
+  ],
+  "latex_step_bibtex": "BibTeXを実行中",
+  "latex_step_biber": "Biberを実行中",
+  "latex_step_index": "索引を作成中",
+  "latex_step_convert": "HTMLに変換中",
+  "latex_step_reason_bibliography": "参考文献が変更されました",
+  "latex_step_reason_index": "索引が変更されました",
+  "latex_step_reason_rerun": "LaTeXが再度のパスを要求しました",
+  "latex_step_reason_labels": "ラベルまたは参照が変更されました",
+  "latex_step_reason_stale_pdf": "表示中のPDFは前回のパスのものです。",
   "latex_timeout_partial_pdf": "コンパイルが時間切れになったため、この PDF は以前のパスのものです。相互参照、引用、索引が最新でない可能性があります。",
   "latex_compiling": "ブラウザーでコンパイル中",
   "latex_defined_in_project": "プロジェクト内で定義済み",

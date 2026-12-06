@@ -1873,6 +1873,34 @@
   "latex_biber_failed": "Biber ist fehlgeschlagen",
   "latex_compile_failed": "Das Dokument konnte nicht kompiliert werden.",
   "latex_compile_timeout": "Die Kompilierung hat ihr Zeitbudget überschritten.",
+  "latex_step_engine": "LaTeX-Compiler wird geladen",
+  "latex_step_engine_html": "HTML-Konverter wird geladen",
+  "latex_step_download": "TeX-Dateien werden heruntergeladen",
+  "latex_step_stage": "Projektdateien werden vorbereitet",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Durchlauf {count}",
+        "countPlural=*": "Durchlauf {count}"
+      }
+    }
+  ],
+  "latex_step_bibtex": "BibTeX wird ausgeführt",
+  "latex_step_biber": "Biber wird ausgeführt",
+  "latex_step_index": "Index wird erstellt",
+  "latex_step_convert": "Wird in HTML umgewandelt",
+  "latex_step_reason_bibliography": "Das Literaturverzeichnis hat sich geändert",
+  "latex_step_reason_index": "Der Index hat sich geändert",
+  "latex_step_reason_rerun": "LaTeX hat einen weiteren Durchlauf angefordert",
+  "latex_step_reason_labels": "Labels oder Verweise haben sich geändert",
+  "latex_step_reason_stale_pdf": "Das angezeigte PDF stammt aus dem vorherigen Durchlauf.",
   "latex_timeout_partial_pdf": "Der Kompilierung ging die Zeit aus, daher stammt dieses PDF aus einem früheren Durchlauf. Querverweise, Zitate und das Register sind möglicherweise veraltet.",
   "latex_compiling": "Wird im Browser kompiliert",
   "latex_defined_in_project": "im Projekt definiert",

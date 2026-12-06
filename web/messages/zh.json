@@ -1858,6 +1858,34 @@
   "latex_biber_failed": "Biber 失败",
   "latex_compile_failed": "文档编译失败。",
   "latex_compile_timeout": "编译超出了时间限制。",
+  "latex_step_engine": "正在加载 LaTeX 编译器",
+  "latex_step_engine_html": "正在加载 HTML 转换器",
+  "latex_step_download": "正在下载 TeX 文件",
+  "latex_step_stage": "正在准备项目文件",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "第 {count} 轮",
+        "countPlural=*": "第 {count} 轮"
+      }
+    }
+  ],
+  "latex_step_bibtex": "正在运行 BibTeX",
+  "latex_step_biber": "正在运行 Biber",
+  "latex_step_index": "正在生成索引",
+  "latex_step_convert": "正在转换为 HTML",
+  "latex_step_reason_bibliography": "参考文献已更改",
+  "latex_step_reason_index": "索引已更改",
+  "latex_step_reason_rerun": "LaTeX 请求再编译一轮",
+  "latex_step_reason_labels": "标签或引用已更改",
+  "latex_step_reason_stale_pdf": "显示的 PDF 来自上一轮。",
   "latex_timeout_partial_pdf": "编译超时，因此此 PDF 来自之前的一轮编译。交叉引用、引文和索引可能已过时。",
   "latex_compiling": "正在浏览器中编译",
   "latex_defined_in_project": "已在项目中定义",

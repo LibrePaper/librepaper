@@ -1873,6 +1873,34 @@
   "latex_biber_failed": "Falha no Biber",
   "latex_compile_failed": "Falha ao compilar o documento.",
   "latex_compile_timeout": "A compilação excedeu o tempo limite.",
+  "latex_step_engine": "Carregando o compilador LaTeX",
+  "latex_step_engine_html": "Carregando o conversor para HTML",
+  "latex_step_download": "Baixando arquivos do TeX",
+  "latex_step_stage": "Preparando os arquivos do projeto",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Passagem {count}",
+        "countPlural=*": "Passagem {count}"
+      }
+    }
+  ],
+  "latex_step_bibtex": "Executando o BibTeX",
+  "latex_step_biber": "Executando o Biber",
+  "latex_step_index": "Gerando o índice",
+  "latex_step_convert": "Convertendo para HTML",
+  "latex_step_reason_bibliography": "A bibliografia mudou",
+  "latex_step_reason_index": "O índice mudou",
+  "latex_step_reason_rerun": "O LaTeX pediu outra passagem",
+  "latex_step_reason_labels": "Os rótulos ou as referências mudaram",
+  "latex_step_reason_stale_pdf": "O PDF exibido é da passagem anterior.",
   "latex_timeout_partial_pdf": "A compilação ficou sem tempo, por isso este PDF vem de uma passagem anterior. As referências cruzadas, as citações e o índice podem estar desatualizados.",
   "latex_compiling": "Compilando no navegador",
   "latex_defined_in_project": "definido no projeto",
