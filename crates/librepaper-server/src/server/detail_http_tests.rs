@@ -15,7 +15,7 @@ use crate::server::origins::Origins;
 use crate::server::RequestContext;
 use librepaper_base::auth::{Identity, PROVIDER_GITHUB};
 use librepaper_base::role::Role;
-use librepaper_engine::storage::postgres::NewAccount;
+use librepaper_engine::storage::postgres::{Authority, NewAccount};
 use librepaper_engine::storage::store::DocumentInput;
 
 use super::http_test_support::{deployment as http_deployment, Deployment};
@@ -240,6 +240,32 @@ async fn an_editor_who_owns_nothing_edits_lists_but_cannot_create() {
     deployment.server.editors = librepaper_base::auth::Policy::allowing("github", &["guest"]);
     deployment.server.suggesters = deployment.server.editors.clone();
     let guest = granted_identity(&deployment, "guest", Role::Editor).await;
+    // A second project of the owner's that is not shared with the guest.
+    let owner = owner_identity(&deployment);
+    deployment
+        .server
+        .documents
+        .store
+        .put_directory_as_actor(
+            DocumentInput {
+                slug: "detail-unshared".into(),
+                title: "Unshared".into(),
+                source_format: "markdown".into(),
+            },
+            vec![("paper.md".into(), PAPER.as_bytes().to_vec())],
+            Authority {
+                agent_label: String::new(),
+                account_id: Some(deployment.owner_id),
+                principal_key: "owner".into(),
+                session_generation: Some(owner.session_generation.parse().unwrap()),
+                link_hash: None,
+                policy_edit: true,
+                policy_comment: true,
+                automation: false,
+            },
+        )
+        .await
+        .unwrap();
 
     let body = detail(&deployment, guest.clone(), None).await;
     assert_eq!(body["role"], "editor", "{body}");
@@ -266,6 +292,38 @@ async fn an_editor_who_owns_nothing_edits_lists_but_cannot_create() {
         .handle_list(&headers, &context, None)
         .await;
     assert_eq!(response.status(), 200);
+    let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    let listing: Value = serde_json::from_slice(&bytes).unwrap();
+    let documents = listing["documents"].as_array().expect("documents array");
+    let shared = documents
+        .iter()
+        .find(|row| row["slug"] == deployment.slug.as_str())
+        .unwrap_or_else(|| panic!("the shared project is listed: {listing}"));
+    assert_eq!(shared["role"], "editor", "{listing}");
+    assert!(
+        documents.iter().all(|row| row["slug"] != "detail-unshared"),
+        "a project not shared with the guest stays out of the listing: {listing}"
+    );
+
+    let catalog = deployment.catalog.clone();
+    drop(deployment);
+    catalog.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn an_owner_dropped_from_the_owners_list_opens_below_owner() {
+    let Some(mut deployment) = deployment("detail-owner-demoted").await else {
+        return;
+    };
+    deployment.server.owners = librepaper_base::auth::Policy::allowing("github", &["someone"]);
+    deployment.server.editors = librepaper_base::auth::Policy::allowing("github", &["owner"]);
+    deployment.server.suggesters = deployment.server.editors.clone();
+
+    let body = detail(&deployment, owner_identity(&deployment), None).await;
+    assert_ne!(body["role"], "owner", "{body}");
 
     let catalog = deployment.catalog.clone();
     drop(deployment);
