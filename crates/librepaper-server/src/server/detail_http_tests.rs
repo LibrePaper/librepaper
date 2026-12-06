@@ -188,3 +188,104 @@ async fn a_reader_open_with_files_gets_no_list() {
     drop(deployment);
     catalog.close().await;
 }
+
+/// A signed-in account that is on none of the owner lists and holds `role`
+/// on the document by an account grant, which clamps the same way a link does.
+async fn granted_identity(deployment: &Deployment, handle: &str, role: Role) -> Identity {
+    let account = deployment
+        .catalog
+        .create_account(NewAccount {
+            kind: "registered".into(),
+            provider: Some("test".into()),
+            provider_subject: Some(format!("detail-{handle}")),
+            handle: handle.into(),
+            display_name: handle.into(),
+            email: None,
+        })
+        .await
+        .unwrap();
+    let entry = deployment
+        .server
+        .documents
+        .store
+        .get_result(&deployment.slug)
+        .await
+        .unwrap()
+        .unwrap();
+    deployment
+        .catalog
+        .set_grant(
+            Uuid::parse_str(&entry.storage_id).unwrap(),
+            account.id,
+            role,
+        )
+        .await
+        .unwrap();
+    Identity {
+        provider: PROVIDER_GITHUB.into(),
+        id: account.id.to_string(),
+        handle: handle.into(),
+        name: handle.into(),
+        picture: String::new(),
+        session_generation: account.session_generation.to_string(),
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn an_editor_who_owns_nothing_edits_lists_but_cannot_create() {
+    let Some(mut deployment) = deployment("detail-editor-not-owner").await else {
+        return;
+    };
+    deployment.server.editors = librepaper_base::auth::Policy::allowing("github", &["guest"]);
+    deployment.server.suggesters = deployment.server.editors.clone();
+    let guest = granted_identity(&deployment, "guest", Role::Editor).await;
+
+    let body = detail(&deployment, guest.clone(), None).await;
+    assert_eq!(body["role"], "editor", "{body}");
+    assert!(body.get("granted_role").is_none(), "{body}");
+
+    let arrival = Origins::loopback_only().resolve("127.0.0.1:8080").unwrap();
+    let headers = HeaderMap::new();
+    let response = deployment
+        .server
+        .publisher_authenticated(&headers, &arrival, Ok(guest.clone()))
+        .await
+        .unwrap_err();
+    assert_eq!(response.status(), 403);
+
+    let context = RequestContext {
+        arrival,
+        peer: "127.0.0.1:4321".parse().unwrap(),
+        authentication: Ok(guest),
+    };
+    let mut headers = HeaderMap::new();
+    headers.insert("x-librepaper-client", HeaderValue::from_static("test"));
+    let response = deployment
+        .server
+        .handle_list(&headers, &context, None)
+        .await;
+    assert_eq!(response.status(), 200);
+
+    let catalog = deployment.catalog.clone();
+    drop(deployment);
+    catalog.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_suggester_with_an_editor_grant_suggests_and_is_told_what_it_was_given() {
+    let Some(mut deployment) = deployment("detail-suggester-only").await else {
+        return;
+    };
+    deployment.server.suggesters = librepaper_base::auth::Policy::allowing("github", &["guest"]);
+    let guest = granted_identity(&deployment, "guest", Role::Editor).await;
+
+    let body = detail(&deployment, guest, None).await;
+    assert_eq!(body["role"], "suggester", "{body}");
+    assert_eq!(body["granted_role"], "editor", "{body}");
+
+    let catalog = deployment.catalog.clone();
+    drop(deployment);
+    catalog.close().await;
+}

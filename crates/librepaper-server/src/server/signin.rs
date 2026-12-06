@@ -664,7 +664,12 @@ impl Server {
                                 "can_comment": self.commenters.allows(&Identity::anonymous()),
                                 "comments_need_login": !self.commenters.public,
                                 "providers": self.providers(),
-                                "publishers": self.publishers.public_description(),
+                                "owners": self.owners.public_description(),
+                                "editors": self.editors.public_description(),
+                                "suggesters": self.suggesters.public_description(),
+                                // Older clients read the owners list as
+                                // "publishers".
+                                "publishers": self.owners.public_description(),
                                 "commenters": self.commenters.public_description(),
                                 "site": self.site.clone().unwrap_or_default(),
                                 "legal": {
@@ -698,14 +703,19 @@ impl Server {
                         "picture": id.picture_url(),
                         "can_publish": id.is_signed_in()
                             && self.provider_configured(&id)
-                            && self.publishers.allows(&id),
+                            && self.owners.allows(&id),
                         "can_comment": self.commenters.allows(&id),
                         "comments_need_login": !self.commenters.public,
                         // A wholly public deployment has no OAuth app at all,
                         // so there is nothing to sign in to and the page hides
                         // the button.
                         "providers": self.providers(),
-                        "publishers": self.publishers.public_description(),
+                        "owners": self.owners.public_description(),
+                        "editors": self.editors.public_description(),
+                        "suggesters": self.suggesters.public_description(),
+                        // Older clients read the owners list as
+                        // "publishers".
+                        "publishers": self.owners.public_description(),
                         "commenters": self.commenters.public_description(),
                         // Where signing out goes: the site in front of this
                         // deployment, or nothing at all, which the page reads

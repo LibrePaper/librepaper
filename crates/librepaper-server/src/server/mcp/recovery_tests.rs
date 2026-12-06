@@ -168,6 +168,8 @@ async fn deployment(slug: &str) -> Option<Deployment> {
         vec![0u8; 32],
         config,
         Policy::allowing("github", &["owner"]),
+        Policy::allowing("github", &["owner"]),
+        Policy::allowing("github", &["owner"]),
         Policy::allowing("github", &["commenter"]),
     );
     Some(Deployment {

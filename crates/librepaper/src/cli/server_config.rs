@@ -72,7 +72,9 @@ pub(crate) struct ResolvedConfig {
     pub(crate) oidc: Vec<OidcProvider>,
     pub(crate) session_lifetime: Option<std::time::Duration>,
     session_lifetime_text: Option<String>,
-    pub(crate) publishers: Policy,
+    pub(crate) owners: Policy,
+    pub(crate) editors: Policy,
+    pub(crate) suggesters: Policy,
     pub(crate) commenters: Policy,
     /// Which link roles may be held without signing in.
     pub(crate) anonymous: librepaper_base::role::AnonymousAccess,
@@ -127,7 +129,9 @@ impl fmt::Debug for ResolvedConfig {
                     .collect::<Vec<_>>(),
             )
             .field("session_lifetime", &self.session_lifetime)
-            .field("publishers", &self.publishers)
+            .field("owners", &self.owners)
+            .field("editors", &self.editors)
+            .field("suggesters", &self.suggesters)
             .field("commenters", &self.commenters)
             .field("anonymous", &self.anonymous)
             .field("agents", &self.agents)
@@ -229,6 +233,9 @@ struct Auth {
 struct OAuth {
     client_id: Option<Input<String>>,
     client_secret: Option<Input<String>>,
+    owners: Option<Input<Vec<String>>>,
+    editors: Option<Input<Vec<String>>>,
+    suggesters: Option<Input<Vec<String>>>,
     publishers: Option<Input<Vec<String>>>,
     commenters: Option<Input<Vec<String>>>,
 }
@@ -237,6 +244,9 @@ struct OAuth {
 struct Orcid {
     client_id: Option<Input<String>>,
     client_secret: Option<Input<String>>,
+    owners: Option<Input<Vec<String>>>,
+    editors: Option<Input<Vec<String>>>,
+    suggesters: Option<Input<Vec<String>>>,
     publishers: Option<Input<Vec<String>>>,
     commenters: Option<Input<Vec<String>>>,
 }
@@ -247,6 +257,9 @@ struct Entra {
     client_id: Option<Input<String>>,
     client_secret: Option<Input<String>>,
     label: Option<Input<String>>,
+    owners: Option<Input<Vec<String>>>,
+    editors: Option<Input<Vec<String>>>,
+    suggesters: Option<Input<Vec<String>>>,
     publishers: Option<Input<Vec<String>>>,
     commenters: Option<Input<Vec<String>>>,
 }
@@ -258,6 +271,9 @@ struct Custom {
     client_secret: Option<Input<String>>,
     label: Option<Input<String>>,
     scopes: Option<Input<String>>,
+    owners: Option<Input<Vec<String>>>,
+    editors: Option<Input<Vec<String>>>,
+    suggesters: Option<Input<Vec<String>>>,
     publishers: Option<Input<Vec<String>>>,
     commenters: Option<Input<Vec<String>>>,
 }
@@ -536,7 +552,18 @@ fn check_keys(v: &toml::Value) -> Result<(), String> {
                 table(
                     y,
                     &format!("auth.{p}."),
-                    &["client_id", "client_secret", "publishers", "commenters"],
+                    &[
+                        "client_id",
+                        "client_secret",
+                        "owners",
+                        "editors",
+                        "suggesters",
+                        "owners",
+                        "editors",
+                        "suggesters",
+                        "publishers",
+                        "commenters",
+                    ],
                 )?;
             }
         }
@@ -544,7 +571,18 @@ fn check_keys(v: &toml::Value) -> Result<(), String> {
             table(
                 y,
                 "auth.orcid.",
-                &["client_id", "client_secret", "publishers", "commenters"],
+                &[
+                        "client_id",
+                        "client_secret",
+                        "owners",
+                        "editors",
+                        "suggesters",
+                        "owners",
+                        "editors",
+                        "suggesters",
+                        "publishers",
+                        "commenters",
+                    ],
             )?;
         }
         if let Some(y) = x.get("entra") {
@@ -556,6 +594,9 @@ fn check_keys(v: &toml::Value) -> Result<(), String> {
                     "client_id",
                     "client_secret",
                     "label",
+                    "owners",
+                    "editors",
+                    "suggesters",
                     "publishers",
                     "commenters",
                 ],
@@ -572,6 +613,9 @@ fn check_keys(v: &toml::Value) -> Result<(), String> {
                         "client_secret",
                         "label",
                         "scopes",
+                        "owners",
+                        "editors",
+                        "suggesters",
                         "publishers",
                         "commenters",
                     ],
@@ -903,8 +947,13 @@ pub(crate) fn load_with_postgres_env(
         "auth.github",
         PROVIDER_GITHUB,
         github_client_id.is_some(),
-        raw.auth.github.publishers,
-        raw.auth.github.commenters,
+        ListInputs {
+            owners: raw.auth.github.owners,
+            editors: raw.auth.github.editors,
+            suggesters: raw.auth.github.suggesters,
+            publishers: raw.auth.github.publishers,
+            commenters: raw.auth.github.commenters,
+        },
         &mut r,
         &mut lists,
     )?;
@@ -947,7 +996,9 @@ pub(crate) fn load_with_postgres_env(
         oidc,
         session_lifetime,
         session_lifetime_text,
-        publishers: lists.publishers,
+        owners: lists.owners,
+        editors: lists.editors,
+        suggesters: lists.suggesters,
         commenters: Policy {
             public: anonymous_comments,
             ..lists.commenters
@@ -987,8 +1038,8 @@ type ResolvedAuth = (
 
 /// Resolves the OpenID Connect providers and the browser session lifetime.
 /// Providers come out in sign-in page order: Google, Entra, ORCID, then the
-/// custom entries sorted by slug. Each configured provider's publishers and
-/// commenters lists are added to `lists` as it is read.
+/// custom entries sorted by slug. Each configured provider's access
+/// lists are added to `lists` as it is read.
 fn resolve_auth(
     google: OAuth,
     entra: Entra,
@@ -1007,8 +1058,13 @@ fn resolve_auth(
         "auth.google",
         PROVIDER_GOOGLE,
         google_credentials.is_some(),
-        google.publishers,
-        google.commenters,
+        ListInputs {
+            owners: google.owners,
+            editors: google.editors,
+            suggesters: google.suggesters,
+            publishers: google.publishers,
+            commenters: google.commenters,
+        },
         r,
         lists,
     )?;
@@ -1027,8 +1083,13 @@ fn resolve_auth(
         "auth.entra",
         PROVIDER_ENTRA,
         entra_credentials.is_some(),
-        entra.publishers,
-        entra.commenters,
+        ListInputs {
+            owners: entra.owners,
+            editors: entra.editors,
+            suggesters: entra.suggesters,
+            publishers: entra.publishers,
+            commenters: entra.commenters,
+        },
         r,
         lists,
     )?;
@@ -1061,8 +1122,13 @@ fn resolve_auth(
         "auth.orcid",
         PROVIDER_ORCID,
         orcid_credentials.is_some(),
-        orcid.publishers,
-        orcid.commenters,
+        ListInputs {
+            owners: orcid.owners,
+            editors: orcid.editors,
+            suggesters: orcid.suggesters,
+            publishers: orcid.publishers,
+            commenters: orcid.commenters,
+        },
         r,
         lists,
     )?;
@@ -1111,8 +1177,13 @@ fn resolve_auth(
             &format!("auth.oidc.{slug}"),
             &provider.id,
             true,
-            entry.publishers,
-            entry.commenters,
+            ListInputs {
+                owners: entry.owners,
+                editors: entry.editors,
+                suggesters: entry.suggesters,
+                publishers: entry.publishers,
+                commenters: entry.commenters,
+            },
             r,
             lists,
         )?;
@@ -1139,29 +1210,61 @@ fn resolve_auth(
     Ok((providers, configured, session_lifetime))
 }
 
-/// The publishers and commenters policies gathered from the provider tables.
+/// The owners, editors, suggesters and commenters policies gathered from the
+/// provider tables.
 #[derive(Default)]
 struct Lists {
-    publishers: Policy,
+    owners: Policy,
+    editors: Policy,
+    suggesters: Policy,
     commenters: Policy,
 }
 
-/// Reads one provider table's publishers and commenters lists and adds them to
-/// `lists`. Publishers default to nobody and commenters to any account of the
-/// provider. A table without credentials offers no sign-in, so a list on it is
-/// a mistake and not something to carry silently. `table` is the TOML path and
+/// The access lists of one provider table as written. `publishers` is the
+/// former name of `owners`.
+struct ListInputs {
+    owners: Option<Input<Vec<String>>>,
+    editors: Option<Input<Vec<String>>>,
+    suggesters: Option<Input<Vec<String>>>,
+    publishers: Option<Input<Vec<String>>>,
+    commenters: Option<Input<Vec<String>>>,
+}
+
+/// Reads one provider table's access lists and adds them to `lists`. Owners
+/// (or the older `publishers`) default to nobody, editors to the table's
+/// owners, suggesters to the table's editors, and commenters to any account of
+/// the provider, so a table that only sets `publishers` behaves as it always
+/// did. A table without credentials offers no sign-in, so a list on it is a
+/// mistake and not something to carry silently. `table` is the TOML path and
 /// `provider` the id the sign-in produces, which is what entries are checked
 /// against.
 fn resolve_lists(
     table: &str,
     provider: &str,
     configured: bool,
-    publishers: Option<Input<Vec<String>>>,
-    commenters: Option<Input<Vec<String>>>,
+    inputs: ListInputs,
     r: &mut Resolver<'_>,
     lists: &mut Lists,
 ) -> Result<(), String> {
-    for (field, input) in [("publishers", &publishers), ("commenters", &commenters)] {
+    let ListInputs {
+        owners,
+        editors,
+        suggesters,
+        publishers,
+        commenters,
+    } = inputs;
+    if owners.is_some() && publishers.is_some() {
+        return Err(format!(
+            "{table}: set owners or publishers, not both; publishers is the former name of owners"
+        ));
+    }
+    for (field, input) in [
+        ("owners", &owners),
+        ("editors", &editors),
+        ("suggesters", &suggesters),
+        ("publishers", &publishers),
+        ("commenters", &commenters),
+    ] {
         if input.is_some() && !configured {
             return Err(format!(
                 "{table}.{field} is set but {table} has no client_id and client_secret"
@@ -1171,7 +1274,19 @@ fn resolve_lists(
     if !configured {
         return Ok(());
     }
-    let publishers = r.value(&format!("{table}.publishers"), publishers, Vec::new())?;
+    // Errors and the dump name the key the operator actually wrote.
+    let owners_field = if publishers.is_some() {
+        "publishers"
+    } else {
+        "owners"
+    };
+    let owners = r.value(
+        &format!("{table}.{owners_field}"),
+        owners.or(publishers),
+        Vec::new(),
+    )?;
+    let editors = r.value(&format!("{table}.editors"), editors, owners.clone())?;
+    let suggesters = r.value(&format!("{table}.suggesters"), suggesters, editors.clone())?;
     let commenters = r.value(
         &format!("{table}.commenters"),
         commenters,
@@ -1186,16 +1301,15 @@ fn resolve_lists(
             })
             .collect()
     };
-    let publishers = normalize("publishers", publishers)?;
+    let owners = normalize(owners_field, owners)?;
+    let editors = normalize("editors", editors)?;
+    let suggesters = normalize("suggesters", suggesters)?;
     let commenters = normalize("commenters", commenters)?;
-    lists.publishers = std::mem::take(&mut lists.publishers).with(
-        provider,
-        &publishers.iter().map(String::as_str).collect::<Vec<_>>(),
-    );
-    lists.commenters = std::mem::take(&mut lists.commenters).with(
-        provider,
-        &commenters.iter().map(String::as_str).collect::<Vec<_>>(),
-    );
+    let entries = |list: &[String]| list.iter().map(String::as_str).collect::<Vec<_>>();
+    lists.owners = std::mem::take(&mut lists.owners).with(provider, &entries(&owners));
+    lists.editors = std::mem::take(&mut lists.editors).with(provider, &entries(&editors));
+    lists.suggesters = std::mem::take(&mut lists.suggesters).with(provider, &entries(&suggesters));
+    lists.commenters = std::mem::take(&mut lists.commenters).with(provider, &entries(&commenters));
     Ok(())
 }
 
@@ -1940,9 +2054,14 @@ pub(crate) fn show_resolved(c: &ResolvedConfig) -> String {
 fn quote(value: &str) -> String {
     toml::Value::String(value.to_owned()).to_string()
 }
-/// The publishers and commenters lines of one provider's table.
+/// The owners, editors, suggesters and commenters lines of one provider's table.
 fn list_lines(out: &mut String, c: &ResolvedConfig, table: &str, provider: &str) {
-    for (field, policy) in [("publishers", &c.publishers), ("commenters", &c.commenters)] {
+    for (field, policy) in [
+        ("owners", &c.owners),
+        ("editors", &c.editors),
+        ("suggesters", &c.suggesters),
+        ("commenters", &c.commenters),
+    ] {
         if let Some(entries) = policy.providers.get(provider) {
             value(
                 out,
@@ -2368,7 +2487,7 @@ mod tests {
         let loaded = load(&p).unwrap();
         assert_eq!(loaded.address.port(), 9091);
         assert_eq!(
-            loaded.publishers,
+            loaded.owners,
             Policy::allowing("github", &["alice", "bob"])
         );
     }
@@ -2546,13 +2665,54 @@ client_secret = { file = "missing-oauth-secret" }
     }
 
     #[test]
+    fn publishers_alone_fills_owners_editors_and_suggesters() {
+        let loaded = load_text(&format!("{GITHUB_TABLE}publishers = [\"alice\"]\n")).unwrap();
+        let alice = Policy::allowing("github", &["alice"]);
+        assert_eq!(loaded.owners, alice);
+        assert_eq!(loaded.editors, alice);
+        assert_eq!(loaded.suggesters, alice);
+    }
+
+    #[test]
+    fn editors_default_to_owners_and_suggesters_to_editors() {
+        let loaded = load_text(&format!("{GITHUB_TABLE}owners = [\"alice\"]\n")).unwrap();
+        let alice = Policy::allowing("github", &["alice"]);
+        assert_eq!(loaded.owners, alice);
+        assert_eq!(loaded.editors, alice);
+        assert_eq!(loaded.suggesters, alice);
+        let loaded = load_text(&format!(
+            "{GITHUB_TABLE}owners = [\"alice\"]\neditors = [\"*\"]\n"
+        ))
+        .unwrap();
+        assert_eq!(loaded.owners, alice);
+        assert_eq!(loaded.editors, Policy::allowing("github", &["*"]));
+        assert_eq!(loaded.suggesters, Policy::allowing("github", &["*"]));
+        let loaded = load_text(&format!(
+            "{GITHUB_TABLE}owners = [\"alice\"]\nsuggesters = [\"bob\"]\n"
+        ))
+        .unwrap();
+        assert_eq!(loaded.editors, alice);
+        assert_eq!(loaded.suggesters, Policy::allowing("github", &["bob"]));
+    }
+
+    #[test]
+    fn publishers_and_owners_in_one_table_are_refused() {
+        let error = load_text(&format!(
+            "{GITHUB_TABLE}publishers = [\"alice\"]\nowners = [\"alice\"]\n"
+        ))
+        .unwrap_err();
+        assert!(error.starts_with("auth.github: "), "{error}");
+        assert!(error.contains("not both"), "{error}");
+    }
+
+    #[test]
     fn commenters_default_to_any_account_of_each_configured_provider() {
         let loaded = load_text(&format!("{GITHUB_TABLE}{GOOGLE_TABLE}")).unwrap();
         assert_eq!(
             loaded.commenters,
             Policy::allowing("github", &["*"]).with("google", &["*"])
         );
-        assert!(!loaded.publishers.is_configured());
+        assert!(!loaded.owners.is_configured());
         assert!(!loaded.commenters.public);
         assert!(show_resolved(&loaded).contains("commenters = [\"*\"]"));
     }
@@ -2564,7 +2724,7 @@ client_secret = { file = "missing-oauth-secret" }
         );
         let loaded = load_text(&text).unwrap();
         assert_eq!(
-            loaded.publishers,
+            loaded.owners,
             Policy::allowing("github", &["alice"])
                 .with("google", &["@example.org", "bob@example.org"])
                 .with("orcid", &["0000-0002-1694-233X"])
@@ -2601,7 +2761,7 @@ client_secret = { file = "missing-oauth-secret" }
         let body = format!("{CUSTOM_BODY}publishers = [\"@example.org\"]\n");
         let loaded = load_text(&custom_entry("keycloak", &body)).unwrap();
         assert_eq!(
-            loaded.publishers,
+            loaded.owners,
             Policy::allowing("oidc-keycloak", &["@example.org"])
         );
     }

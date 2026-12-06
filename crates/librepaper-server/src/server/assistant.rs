@@ -143,6 +143,7 @@ mod capability_tests {
         let ceiling = librepaper_base::role::Ceiling {
             comment: true,
             edit: true,
+            suggest: true,
         };
 
         assert_eq!(

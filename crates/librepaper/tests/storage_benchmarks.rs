@@ -2838,6 +2838,8 @@ async fn start_http_harness(
         key.clone(),
         config.clone(),
         librepaper::Policy::allowing("github", &[owner.handle.as_str()]),
+        librepaper::Policy::allowing("github", &[owner.handle.as_str()]),
+        librepaper::Policy::allowing("github", &[owner.handle.as_str()]),
         librepaper::Policy::default(),
     );
     server.install_writer(writer);
