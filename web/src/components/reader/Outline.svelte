@@ -47,7 +47,7 @@
   }
 </script>
 
-<nav class="outline panel-tabbed" aria-label={m.outline_document()}>
+<nav class="panel outline panel-tabbed" aria-label={m.outline_document()}>
   <PanelTabs id="outline" title={m.common_outline()}>
   {#if headings.length}
     {#if filterable}
