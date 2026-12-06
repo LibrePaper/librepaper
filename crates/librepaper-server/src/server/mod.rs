@@ -1335,6 +1335,12 @@ impl Server {
         }
     }
 
+    /// Whether this identity may still own projects here: signed in with a
+    /// provider that is configured, and admitted by the owners list.
+    pub fn may_own(&self, id: &Identity) -> bool {
+        id.is_signed_in() && self.provider_configured(id) && self.owners.allows(id)
+    }
+
     /// Which providers this deployment can actually sign somebody in with, in
     /// the order the page offers them: GitHub when its app is configured,
     /// then every OpenID Connect entry as configured.
@@ -1486,10 +1492,11 @@ impl Server {
         // must never yield the owner/editor rung.  Recompute the anonymous
         // role without the owner key so a real comment/read link still works.
         // Owner is a write-capable role.  If the deployment no longer has the
-        // identity provider or publisher policy needed for a write, retain
-        // ordinary read/comment access but remove the owner rung.  This also
-        // prevents an old owner cookie from mutating a legacy row.
-        if role == Role::Owner && !ceiling.edit {
+        // identity provider, or the owners list no longer admits this account
+        // (it may still be an editor), retain ordinary access but remove the
+        // owner rung.  This also prevents an old owner cookie from mutating a
+        // legacy row.
+        if role == Role::Owner && !self.may_own(&id) {
             role = entry.role_of("", &presented_link, ceiling, now);
         }
         // Only a live row supplies rate metadata or a `via` attribution. A
@@ -1600,7 +1607,7 @@ impl Server {
         let (caller, id) = self
             .signed_in_caller(headers, arrival, authentication)
             .await?;
-        if self.owners.allows(&id) {
+        if self.may_own(&id) {
             return Ok(caller);
         }
         Err(write_json(

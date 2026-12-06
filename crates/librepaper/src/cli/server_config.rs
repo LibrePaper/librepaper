@@ -2059,13 +2059,21 @@ fn list_lines(out: &mut String, c: &ResolvedConfig, table: &str, provider: &str)
         ("commenters", &c.commenters),
     ] {
         if let Some(entries) = policy.providers.get(provider) {
-            value(
-                out,
-                &c.sources,
-                &format!("{table}.{field}"),
-                field,
-                &array(entries),
-            );
+            // A value read from the former `publishers` key is recorded under
+            // that name, so look there when `owners` has no source.
+            let path = format!("{table}.{field}");
+            let legacy = format!("{table}.publishers");
+            let sources = if field == "owners"
+                && !c.sources.contains_key(&path)
+                && c.sources.contains_key(&legacy)
+            {
+                let mut aliased = c.sources.clone();
+                aliased.insert(path.clone(), c.sources[&legacy].clone());
+                std::borrow::Cow::Owned(aliased)
+            } else {
+                std::borrow::Cow::Borrowed(&c.sources)
+            };
+            value(out, &sources, &path, field, &array(entries));
         }
     }
 }

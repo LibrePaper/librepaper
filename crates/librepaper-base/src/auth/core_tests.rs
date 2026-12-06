@@ -513,3 +513,34 @@ fn agent_grants_accept_every_provider_id_and_refuse_others() {
         assert!(sign_agent_grant(&key, &grant).is_none(), "{provider:?}");
     }
 }
+
+#[test]
+fn policy_admits_every_account_only_when_every_provider_lists_star() {
+    assert!(Policy::anonymous().admits_every_account());
+    assert!(Policy::allowing("github", &["*"]).admits_every_account());
+    assert!(
+        Policy::allowing("github", &["*"])
+            .with("google", &["*"])
+            .admits_every_account()
+    );
+    assert!(
+        !Policy::allowing("github", &["*"])
+            .with("google", &[])
+            .admits_every_account()
+    );
+    assert!(!Policy::allowing("github", &["alice"]).admits_every_account());
+    assert!(!Policy::default().admits_every_account());
+}
+
+#[test]
+fn policy_admits_nobody_when_no_list_has_an_entry() {
+    assert!(Policy::default().admits_nobody());
+    assert!(Policy::allowing("github", &[]).admits_nobody());
+    assert!(!Policy::allowing("github", &["alice"]).admits_nobody());
+    assert!(
+        !Policy::allowing("github", &[])
+            .with("google", &["*"])
+            .admits_nobody()
+    );
+    assert!(!Policy::anonymous().admits_nobody());
+}

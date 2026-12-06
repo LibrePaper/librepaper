@@ -701,9 +701,7 @@ impl Server {
                         // from: the provider's URL, loaded by a page that
                         // sends no referrer, and told to nobody else.
                         "picture": id.picture_url(),
-                        "can_publish": id.is_signed_in()
-                            && self.provider_configured(&id)
-                            && self.owners.allows(&id),
+                        "can_publish": self.may_own(&id),
                         "can_comment": self.commenters.allows(&id),
                         "comments_need_login": !self.commenters.public,
                         // A wholly public deployment has no OAuth app at all,
