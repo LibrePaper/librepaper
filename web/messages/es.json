@@ -3265,5 +3265,11 @@
   "preview_render_figure_not_found": "{name} no está en el proyecto ni en la última ejecución.",
   "landing_nothing_shared_guest": "Este servidor le permite trabajar en los proyectos que otras personas comparten con usted. Abra un enlace que le hayan enviado para empezar.",
   "shareform_limited_role": "Este servidor solo permite editar o sugerir a algunas cuentas. Cualquier otra persona que abra este enlace recibe un rol inferior.",
-  "reader_role_lowered": "La configuración de este servidor da a su cuenta menos acceso del que ofrece este enlace. Pida al propietario del proyecto si necesita más."
+  "reader_role_lowered": "La configuración de este servidor da a su cuenta menos acceso del que ofrece este enlace. Pida al propietario del proyecto si necesita más.",
+  "desktop_step_running": "Ejecutando {tool} en este equipo",
+  "desktop_step_cell_label": "Celdas de código",
+  "desktop_step_cell": "Celda {done} de {total}",
+  "desktop_step_cell_labeled": "Celda {done} de {total}: {label}",
+  "desktop_step_percent": "{percent} % completado",
+  "desktop_step_percent_labeled": "{percent} % completado: {label}"
 }
