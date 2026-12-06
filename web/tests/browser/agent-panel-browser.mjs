@@ -58,7 +58,7 @@ const INSTALL = "npx skills add LibrePaper/librepaper --skill librepaper --globa
 window.calls = [];
 const expiryOf = (until) => (until === "never" ? "" : week());
 const answer = (created) => ({
-  slug: "paper", url: "/docs/paper", can_share: true, publishers: "anyone", commenters_policy: "anyone",
+  slug: "paper", url: "/docs/paper", can_share: true, publishers: "anyone", editors: "anyone", suggesters: "anyone", commenters_policy: "anyone",
   links: state.links, tokens: state.tokens, connectors: state.connectors, ...(created ? { created } : {}),
 });
 window.fetch = async (path, options) => {

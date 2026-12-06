@@ -380,6 +380,14 @@
   const sortTags = (list) => [...list].sort((a, b) => (b.builtin ? 1 : 0) - (a.builtin ? 1 : 0)
     || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 
+  // A guest is signed in without being allowed to own projects: the server lets
+  // them work in what others share. They have no projects, favorites, tags,
+  // templates or trash of their own, so the rail offers them only the two
+  // places that can hold anything.
+  const guest = $derived(Boolean(me.handle) && !me.can_publish);
+  const GUEST_PLACES = ["shared", "recent"];
+  const tabs = $derived(guest ? PROJECT_TABS.filter((tab) => GUEST_PLACES.includes(tab.id)) : PROJECT_TABS);
+
   const PLACE_NAMES = Object.fromEntries(PROJECT_TABS.map((tab) => [tab.id, tab.says]));
   // Favorites is a built-in tag and has its own place, so only the others are
   // listed as groupings in the rail and the menus.
@@ -395,7 +403,7 @@
         ? m.landing_no_projects_publish()
         : m.landing_no_projects(),
       recent: m.landing_nothing_opened(),
-      shared: m.landing_nothing_shared(),
+      shared: guest ? m.landing_nothing_shared_guest() : m.landing_nothing_shared(),
       favorites: m.landing_no_favorites(),
       trash: m.landing_trash_empty(),
       templates: m.landing_no_templates(),
@@ -1240,8 +1248,12 @@
         // Only a publisher's listing carries tags, so anybody else has no tag
         // to show and the address goes back to Projects.
         if (!who.can_publish && place === "tag") goTo("projects");
-        if (who.can_publish) {
-          if (newTab) void loadTemplates();
+        // A guest's list holds what was shared with them, and nothing else is
+        // theirs to show, so any other place in the address becomes Shared.
+        const guestHere = Boolean(who.handle) && !who.can_publish;
+        if (guestHere && !GUEST_PLACES.includes(place)) goTo("shared");
+        if (who.can_publish || guestHere) {
+          if (who.can_publish && newTab) void loadTemplates();
           await showList();
           if (place === "trash") await showTrash();
           if (place === "templates") await loadTemplates();
@@ -1254,7 +1266,7 @@
   // desktop app that is all day, so coming back to the page reads it again.
   let refreshing = false;
   async function refreshOnReturn() {
-    if (refreshing || !me.can_publish || !reachedServer || document.visibilityState !== "visible") return;
+    if (refreshing || !(me.can_publish || guest) || !reachedServer || document.visibilityState !== "visible") return;
     refreshing = true;
     try {
       await showList();
@@ -1310,9 +1322,9 @@
     {/snippet}
     {#snippet tools()}
       {#if narrow}
-        <CompactPanelMenu tabs={PROJECT_TABS} panel={place} open pressed={false} {me} onselect={goTo} onsettings={() => openSettings()}
+        <CompactPanelMenu tabs={tabs} panel={place} open pressed={false} {me} onselect={goTo} onsettings={() => openSettings()}
                           counts={trashed.length ? { trash: trashed.length } : {}}
-                          tags={userTags} activeTag={place === "tag" ? tagId : ""} ontag={goToTag} ontagaction={tagAction} />
+                          tags={guest ? [] : userTags} activeTag={place === "tag" ? tagId : ""} ontag={goToTag} ontagaction={tagAction} />
         {#if searching}
           <input class="input project-search" type="search" placeholder={m.landing_search_projects()}
                  aria-label={m.landing_search_aria()} bind:value={search} use:focusOnMount
@@ -1349,7 +1361,7 @@
          what the reader's own collapsed column is, so the width here and the
          width there are the same width. A phone has its places in the Menu. -->
     {#if !narrow}
-      <Sidebar tabs={PROJECT_TABS} panel={place} shown={{ comments: false }}
+      <Sidebar tabs={tabs} panel={place} shown={{ comments: false }}
                resizable={false} label={m.common_projects()} onselectpanel={goTo}
                badges={trashed.length ? { trash: { counts: [{ tone: "warnings", of: trashed.length }] } } : {}}>
         <!-- The tags of this account are one control under the places. A rail
@@ -1357,6 +1369,7 @@
              its menu, which scrolls, and the control shows when a tag is the
              place. -->
         {#snippet places()}
+          {#if !guest}
           <Menu onSelect={(chosen) => railTagChosen(chosen.value)}
                 positioning={{ placement: "right-start", gutter: 4, flip: true, fitViewport: true, overflowPadding: 8 }}>
             <MenuIconButton icon="tag" label={m.landing_tags()} pressed={place === "tag"} />
@@ -1381,6 +1394,7 @@
               {/if}
             </ExplorerMenu>
           </Menu>
+          {/if}
         {/snippet}
         {#snippet controls()}
           <IconButton icon="help" label={m.common_documentation()} href={DOCUMENTATION_URL} external />
@@ -1743,13 +1757,6 @@
             </ul>
           </section>
         {/if}
-      {/if}
-      <!-- The handle, not the name: this is about the allowlist, which is
-           written in handles, and it is shown only to the person it refuses. -->
-      {#if me.handle && !me.can_publish}
-        <aside class="card lp-tone-warning p-4">
-          {m.landing_may_not_publish({ handle: me.handle, publishers: me.publishers })}
-        </aside>
       {/if}
     </Stack>
   </Page>

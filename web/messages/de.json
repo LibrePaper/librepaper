@@ -1669,7 +1669,6 @@
   "landing_make_copy": "Duplizieren",
   "landing_make_tag": "Tag erstellen",
   "landing_manage_tags_description": "Eine Änderung an einem Tag gilt für jedes Projekt, das ihn trägt. Das Löschen eines Tags löscht kein Projekt.",
-  "landing_may_not_publish": "{handle} darf hier nicht veröffentlichen; diese Installation erlaubt {publishers}.",
   "landing_move_to_trash_aria": "{title} in den Papierkorb legen",
   "landing_new_from_template": "Neues Projekt aus Vorlage",
   "landing_new_project_from_aria": "Neues Projekt aus {title}",
@@ -3228,5 +3227,8 @@
   "common_scripts_stay_local": "Skripte und Daten bleiben auf Ihrem Computer. Quarto führt sie aus Ihrem Ausführungsordner aus.",
   "preview_render_run_directory_project_only": "{path} liegt in LibrePaper, aber Code liest Dateien aus Ihrem Ausführungsordner. Kopieren Sie sie in Ihren Ausführungsordner.",
   "preview_render_figure_in_run_directory": "{name} liegt in Ihrem Ausführungsordner. Führen Sie den Code aus, um es einzubinden.",
-  "preview_render_figure_not_found": "{name} ist weder im Projekt noch in der letzten Ausführung vorhanden."
+  "preview_render_figure_not_found": "{name} ist weder im Projekt noch in der letzten Ausführung vorhanden.",
+  "landing_nothing_shared_guest": "Dieser Server erlaubt Ihnen, an Projekten zu arbeiten, die andere mit Ihnen teilen. Öffnen Sie einen Link, den man Ihnen geschickt hat, um zu beginnen.",
+  "shareform_limited_role": "Dieser Server erlaubt nur einigen Konten, zu bearbeiten oder Vorschläge zu machen. Alle anderen, die diesen Link öffnen, erhalten eine niedrigere Rolle.",
+  "reader_role_lowered": "Die Einstellungen dieses Servers geben Ihrem Konto weniger Zugriff, als dieser Link bietet. Fragen Sie die Projekteigentümerin oder den Projekteigentümer, wenn Sie mehr brauchen."
 }

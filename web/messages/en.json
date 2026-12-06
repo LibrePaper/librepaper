@@ -1669,7 +1669,6 @@
   "landing_make_copy": "Make a copy",
   "landing_make_tag": "Make tag",
   "landing_manage_tags_description": "A change to a tag shows on every project that has it. Deleting a tag does not delete any project.",
-  "landing_may_not_publish": "{handle} may not publish here; this deployment allows {publishers}.",
   "landing_move_to_trash_aria": "Move {title} to the trash",
   "landing_new_from_template": "New project from template",
   "landing_new_project_from_aria": "New project from {title}",
@@ -3228,5 +3227,8 @@
   "common_scripts_stay_local": "Scripts and data stay on your computer. Quarto runs them from your Run directory.",
   "preview_render_run_directory_project_only": "{path} is in LibrePaper, but code reads files from your Run directory. Copy it there.",
   "preview_render_figure_in_run_directory": "{name} is in your Run directory. Run code to include it.",
-  "preview_render_figure_not_found": "{name} is not in the project or in the last run."
+  "preview_render_figure_not_found": "{name} is not in the project or in the last run.",
+  "landing_nothing_shared_guest": "This server lets you work on projects that others share with you. Open a link someone sent you to start.",
+  "shareform_limited_role": "This server lets only some accounts edit or suggest. Anyone else who opens this link gets a lower role.",
+  "reader_role_lowered": "This server's settings give your account less access than this link offers. Ask the project owner if you need more."
 }

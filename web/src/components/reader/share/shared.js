@@ -12,8 +12,23 @@ export const EXPIRIES = [["1d", m.shared_expiry_1d()], ["7d", m.shared_expiry_7d
 
 // `publishers` and `commenters_policy` describe who the deployment lets
 // through; "nobody" is the one description that rules a permission out.
-export const allows = (sharing, role) => role === "reader" || (role === "commenter"
-  ? sharing?.commenters_policy !== "nobody" : sharing?.publishers !== "nobody");
+// Editors and suggesters have lists of their own; a server that predates them
+// reports only `publishers`, which then stands for all three.
+export const allows = (sharing, role) => {
+  if (role === "reader") return true;
+  if (role === "commenter") return sharing?.commenters_policy !== "nobody";
+  const editors = sharing?.editors ?? sharing?.publishers;
+  return (role === "suggester" ? sharing?.suggesters ?? editors : editors) !== "nobody";
+};
+
+// Whether the server lets only an allowlist edit or suggest, so that a link of
+// this role gives anyone off the list a lower role than it names.
+export const limitedRole = (sharing, role) => {
+  if (role !== "editor" && role !== "suggester") return false;
+  const editors = sharing?.editors ?? sharing?.publishers;
+  const described = role === "suggester" ? sharing?.suggesters ?? editors : editors;
+  return typeof described === "string" && described.startsWith("an allowlist");
+};
 
 // Whether the deployment lets a link of this role work without a sign-in. The
 // server reports it per role as `anonymous`; anything missing counts as no.
