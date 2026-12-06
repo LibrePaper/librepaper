@@ -11,8 +11,6 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
-use crate::automation::doi::escape;
-
 fn null_string<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
 }
@@ -43,6 +41,9 @@ pub struct Client {
 pub struct Item {
     pub key: String,
     pub data: ItemData,
+    /// Zotero's own BibTeX export of this item (`include=bibtex`).
+    #[serde(default, deserialize_with = "null_string")]
+    pub bibtex: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -56,34 +57,6 @@ pub struct ItemData {
     pub creators: Vec<Creator>,
     #[serde(default, deserialize_with = "null_string")]
     pub date: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub bundle_title: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub publication_title: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub proceedings_title: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub book_title: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub volume: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub issue: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub pages: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub publisher: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub place: String,
-    #[serde(rename = "DOI", default, deserialize_with = "null_string")]
-    pub doi: String,
-    #[serde(rename = "ISBN", default, deserialize_with = "null_string")]
-    pub isbn: String,
-    #[serde(rename = "ISSN", default, deserialize_with = "null_string")]
-    pub issn: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub url: String,
-    #[serde(default, deserialize_with = "null_string")]
-    pub abstract_note: String,
     #[serde(default, deserialize_with = "null_string")]
     pub extra: String,
     #[serde(default, deserialize_with = "null_string")]
@@ -141,7 +114,12 @@ impl Client {
         {
             return Err(Error::Request("invalid Zotero item key".into()));
         }
-        let response = self.get(&format!("users/0/items/{key}"), &[]).await?;
+        let response = self
+            .get(
+                &format!("users/0/items/{key}"),
+                &[("include", "data,bibtex")],
+            )
+            .await?;
         if response.status() == StatusCode::NOT_FOUND {
             return Err(Error::Request(format!(
                 "Zotero has no item {key}; search again"
@@ -150,10 +128,15 @@ impl Client {
         if !response.status().is_success() {
             return Err(classify(response.status()));
         }
-        response
-            .json()
-            .await
-            .map_err(|error| Error::Request(format!("Zotero returned invalid item data: {error}")))
+        let item: Item = response.json().await.map_err(|error| {
+            Error::Request(format!("Zotero returned invalid item data: {error}"))
+        })?;
+        if item.bibtex.trim().is_empty() {
+            return Err(Error::Request(format!(
+                "Zotero did not return BibTeX for item {key}; update Zotero to version 7 or later"
+            )));
+        }
+        Ok(item)
     }
 
     pub async fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchResult>, Error> {
@@ -371,97 +354,37 @@ pub fn bibliography(items: &[Item], existing: &BTreeMap<String, String>) -> Stri
             }
             unreachable!()
         });
-        entries.push((key, bib_entry(&item)));
+        entries.push((key.clone(), rekey(&item.bibtex, &key, &item.key)));
     }
     entries.sort_by(|a, b| a.0.cmp(&b.0));
     entries
         .into_iter()
-        .map(|(key, body)| format!("@{}{{{},\n{}}}\n", bib_type(&body.0), key, body.1))
+        .map(|(_, entry)| entry)
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-fn bib_type(item_type: &str) -> &'static str {
-    match item_type {
-        "journalArticle" => "article",
-        "book" => "book",
-        "bookSection" => "incollection",
-        "conferencePaper" => "inproceedings",
-        "thesis" => "phdthesis",
-        "report" => "techreport",
-        "webpage" | "blogPost" | "forumPost" => "online",
-        _ => "misc",
-    }
-}
-
-/// Strips braces, then escapes TeX special characters. For prose fields.
-fn tex_text(value: &str) -> String {
-    escape(&value.replace(['{', '}'], ""))
-}
-
-/// Strips braces only. For fields whose values are identifiers or URLs, where
-/// escaping would corrupt the value (for example `_` or `%` in a URL).
-fn tex_raw(value: &str) -> String {
-    value.replace(['{', '}'], "")
-}
-
-fn bib_entry(item: &Item) -> (String, String) {
-    let data = &item.data;
-    let authors = creators(data)
-        .map(|creator| {
-            if !creator.name.is_empty() {
-                format!("{{{}}}", tex_text(&creator.name))
-            } else {
-                format!(
-                    "{}, {}",
-                    tex_text(&creator.last_name),
-                    tex_text(&creator.first_name)
-                )
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" and ");
-    let journal = if data.publication_title.is_empty() {
-        &data.bundle_title
+/// Gives Zotero's BibTeX entry the citation `key` and appends the two
+/// x-librepaper fields that tie it back to the Zotero item. All other fields
+/// are kept as Zotero wrote them.
+fn rekey(bibtex: &str, key: &str, zotero_item: &str) -> String {
+    let text = bibtex.trim();
+    let at = text.find('@').unwrap_or(0);
+    let text = &text[at..];
+    let open = text.find('{').unwrap_or(text.len());
+    let entry_type = text[..open].trim();
+    let rest = text.get(open + 1..).unwrap_or("");
+    let comma = rest.find(',').unwrap_or(rest.len());
+    let fields = rest.get(comma + 1..).unwrap_or("").trim_end();
+    let fields = fields.strip_suffix('}').unwrap_or(fields).trim_end();
+    let fields = if fields.is_empty() || fields.ends_with(',') {
+        fields.to_owned()
     } else {
-        &data.publication_title
+        format!("{fields},")
     };
-    let mut fields = Vec::new();
-    let mut add = |name: &str, value: String| {
-        if !value.is_empty() {
-            fields.push(format!("  {name} = {{{value}}}"));
-        }
-    };
-    add("author", authors);
-    add("title", tex_text(&data.title));
-    add(
-        "year",
-        issued_year(&data.date)
-            .map(|v| v.to_string())
-            .unwrap_or_default(),
-    );
-    add("journal", tex_text(journal));
-    add(
-        "booktitle",
-        tex_text(if data.proceedings_title.is_empty() {
-            &data.book_title
-        } else {
-            &data.proceedings_title
-        }),
-    );
-    add("volume", tex_text(&data.volume));
-    add("number", tex_text(&data.issue));
-    add("pages", tex_text(&data.pages));
-    add("publisher", tex_text(&data.publisher));
-    add("address", tex_text(&data.place));
-    add("doi", tex_raw(&data.doi));
-    add("isbn", tex_raw(&data.isbn));
-    add("issn", tex_raw(&data.issn));
-    add("url", tex_raw(&data.url));
-    add("abstract", tex_text(&data.abstract_note));
-    add("x-librepaper-zotero-library", "0".to_owned());
-    add("x-librepaper-zotero-item", tex_raw(&item.key));
-    (data.item_type.clone(), fields.join(",\n") + "\n")
+    format!(
+        "{entry_type}{{{key},{fields}\n  x-librepaper-zotero-library = {{0}},\n  x-librepaper-zotero-item = {{{zotero_item}}}\n}}\n"
+    )
 }
 
 #[cfg(test)]
@@ -553,51 +476,92 @@ mod tests {
     fn nullable_zotero_fields_are_empty_strings() {
         let item: Item = serde_json::from_str(r#"{"key":"ABC123","data":{"itemType":"webpage","title":"Page","date":null,"DOI":null,"creators":[{"creatorType":"author","name":null}]}}"#).unwrap();
         assert_eq!(item.data.date, "");
-        assert_eq!(item.data.doi, "");
         assert_eq!(item.data.creators[0].name, "");
         assert_eq!(base_key(&item.data), "PagND");
     }
 
+    const ZOTERO_INCOLLECTION: &str = "\n@incollection{thornhill_evolution_1989,\n\taddress = {Lubbock},\n\ttitle = {The evolution of psychological pain},\n\tbooktitle = {Sociobiology and the social sciences},\n\tpublisher = {Texas Tech University Press},\n\tauthor = {Thornhill, Randy and Thornhill, Nancy W.},\n\teditor = {Bell, R. W. and Bell, N. J.},\n\tyear = {1989},\n\tpages = {73--99}\n}\n";
+
+    fn zotero_item(key: &str, bibtex: &str) -> Item {
+        Item {
+            key: key.into(),
+            data: ItemData {
+                item_type: "incollection".into(),
+                title: "The evolution of psychological pain".into(),
+                citation_key: "thornhill_evolution_1989".into(),
+                ..Default::default()
+            },
+            bibtex: bibtex.into(),
+        }
+    }
+
     #[test]
-    fn publication_title_is_read_from_zotero_json() {
+    fn bibtex_is_read_from_zotero_json() {
         let item: Item = serde_json::from_str(
-            r#"{"key":"ABC","data":{"itemType":"journalArticle","title":"T","publicationTitle":"Nature"}}"#,
+            r#"{"key":"ABC","data":{"itemType":"book","title":"T"},"bibtex":"\n@book{x,\n\ttitle = {T}\n}\n"}"#,
         )
         .unwrap();
-        assert_eq!(item.data.publication_title, "Nature");
+        assert_eq!(item.bibtex, "\n@book{x,\n\ttitle = {T}\n}\n");
     }
 
     #[test]
-    fn journal_comes_from_publication_title() {
-        let item = Item {
-            key: "ABC".into(),
-            data: ItemData {
-                item_type: "journalArticle".into(),
-                title: "T".into(),
-                publication_title: "Nature".into(),
-                ..Default::default()
-            },
-        };
-        let bib = bibliography(&[item], &BTreeMap::new());
-        assert!(bib.contains("journal = {Nature}"), "{bib}");
+    fn missing_or_null_bibtex_is_empty() {
+        let item: Item =
+            serde_json::from_str(r#"{"key":"ABC","data":{"itemType":"book"},"bibtex":null}"#)
+                .unwrap();
+        assert_eq!(item.bibtex, "");
+        let item: Item = serde_json::from_str(r#"{"key":"ABC","data":{"itemType":"book"}}"#).unwrap();
+        assert_eq!(item.bibtex, "");
     }
 
     #[test]
-    fn prose_fields_are_escaped_but_urls_are_not() {
-        let item = Item {
-            key: "ABC".into(),
-            data: ItemData {
-                item_type: "journalArticle".into(),
-                title: "Research & Development 100%".into(),
-                url: "https://example.org/a_b%20c".into(),
-                ..Default::default()
-            },
-        };
+    fn rekey_keeps_zotero_fields_and_appends_librepaper_fields() {
+        let bib = rekey(ZOTERO_INCOLLECTION, "Tho1989a", "ABC123");
+        assert_eq!(
+            bib,
+            "@incollection{Tho1989a,\n\taddress = {Lubbock},\n\ttitle = {The evolution of psychological pain},\n\tbooktitle = {Sociobiology and the social sciences},\n\tpublisher = {Texas Tech University Press},\n\tauthor = {Thornhill, Randy and Thornhill, Nancy W.},\n\teditor = {Bell, R. W. and Bell, N. J.},\n\tyear = {1989},\n\tpages = {73--99},\n  x-librepaper-zotero-library = {0},\n  x-librepaper-zotero-item = {ABC123}\n}\n"
+        );
+    }
+
+    #[test]
+    fn rekey_handles_a_trailing_comma_on_the_last_field() {
+        let bib = rekey("@book{old,\n\ttitle = {T},\n}\n", "new", "ABC");
+        assert_eq!(
+            bib,
+            "@book{new,\n\ttitle = {T},\n  x-librepaper-zotero-library = {0},\n  x-librepaper-zotero-item = {ABC}\n}\n"
+        );
+    }
+
+    #[test]
+    fn bibliography_uses_zotero_bibtex_with_the_chosen_key() {
+        let item = zotero_item("ABC", ZOTERO_INCOLLECTION);
         let bib = bibliography(&[item], &BTreeMap::new());
         assert!(
-            bib.contains(r"title = {Research \& Development 100\%}"),
+            bib.starts_with("@incollection{thornhill_evolution_1989,\n"),
             "{bib}"
         );
-        assert!(bib.contains("url = {https://example.org/a_b%20c}"), "{bib}");
+        assert!(
+            bib.contains("\teditor = {Bell, R. W. and Bell, N. J.},\n"),
+            "{bib}"
+        );
+        assert!(
+            bib.ends_with(
+                "  x-librepaper-zotero-library = {0},\n  x-librepaper-zotero-item = {ABC}\n}\n"
+            ),
+            "{bib}"
+        );
+    }
+
+    #[test]
+    fn bibliography_keeps_existing_keys_and_suffixes_duplicates() {
+        let items = [
+            zotero_item("AAA", ZOTERO_INCOLLECTION),
+            zotero_item("BBB", ZOTERO_INCOLLECTION),
+        ];
+        let existing = BTreeMap::from([("BBB".to_owned(), "kept2000".to_owned())]);
+        let bib = bibliography(&items, &existing);
+        assert!(bib.contains("@incollection{kept2000,\n"), "{bib}");
+        assert!(bib.contains("@incollection{thornhill_evolution_1989,\n"), "{bib}");
+        assert!(bib.contains("x-librepaper-zotero-item = {BBB}"), "{bib}");
     }
 }
