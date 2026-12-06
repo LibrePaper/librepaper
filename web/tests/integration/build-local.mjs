@@ -62,7 +62,7 @@ assert.deepEqual([...new Uint8Array(await sent.find((file) => file.name === "fig
 // The render goes to the hosted workspace, and the deadline defaults.
 await client.runRender({ job: { snapshot: "s", generation: 1 }, tree, format: "latex", output: "pdf" });
 assert.equal(submitted.binding_id, "hosted");
-assert.deepEqual(submitted.options, { deadline_seconds: 300 });
+assert.deepEqual(submitted.options, { deadline_seconds: 1200 });
 
 // A failed job still returns its log, and says why it failed.
 client._testing.inject({ fetch: async (url, init = {}) => {

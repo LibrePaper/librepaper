@@ -215,6 +215,7 @@ export function createHtmlCompiler({
   // The steps of the compile now running, for the engine's download reports.
   let activeSteps = null;
   let downloadStep = null;
+  /** @param {{ bundle?: string, size?: number }} [report] */
   const noteDownload = ({ bundle, size } = {}) => {
     if (!activeSteps?.present || !bundle) return;
     const detail = typeof size === "number" ? `${bundle}, ${(size / 1e6).toFixed(1)} MB` : bundle;

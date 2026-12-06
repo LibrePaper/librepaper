@@ -721,6 +721,7 @@ function createRecorder(steps) {
   };
 }
 
+/** @param {{ tree: any, jobGeneration: number, token: any, startedAt: number, steps?: any }} job */
 async function runCompile({ steps, ...args }) {
   const rec = createRecorder(steps);
   activeRecorder = rec;
