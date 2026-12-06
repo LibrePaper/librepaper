@@ -1669,7 +1669,6 @@
   "landing_make_copy": "Faire une copie",
   "landing_make_tag": "Créer l’étiquette",
   "landing_manage_tags_description": "Une modification d’une étiquette apparaît sur chaque projet qui la porte. Supprimer une étiquette ne supprime aucun projet.",
-  "landing_may_not_publish": "{handle} ne peut pas publier ici; ce déploiement autorise {publishers}.",
   "landing_move_to_trash_aria": "Mettre {title} à la corbeille",
   "landing_new_from_template": "Nouveau projet à partir d’un modèle",
   "landing_new_project_from_aria": "Nouveau projet à partir de {title}",
@@ -3228,5 +3227,8 @@
   "common_scripts_stay_local": "Vos scripts et données restent sur votre ordinateur. Quarto les exécute depuis votre dossier d’exécution.",
   "preview_render_run_directory_project_only": "{path} se trouve dans LibrePaper, mais le code lit les fichiers de votre dossier d’exécution. Copiez-le dans votre dossier d’exécution.",
   "preview_render_figure_in_run_directory": "{name} se trouve dans votre dossier d’exécution. Exécutez le code pour l’inclure.",
-  "preview_render_figure_not_found": "{name} ne se trouve ni dans le projet ni dans la dernière exécution."
+  "preview_render_figure_not_found": "{name} ne se trouve ni dans le projet ni dans la dernière exécution.",
+  "landing_nothing_shared_guest": "Ce serveur vous permet de travailler sur les projets que d’autres partagent avec vous. Ouvrez un lien qu’on vous a envoyé pour commencer.",
+  "shareform_limited_role": "Ce serveur ne laisse que certains comptes modifier ou suggérer. Toute autre personne qui ouvre ce lien reçoit un rôle inférieur.",
+  "reader_role_lowered": "Les réglages de ce serveur donnent à votre compte moins d’accès que ce lien n’en offre. Demandez au propriétaire du projet si vous en avez besoin de plus."
 }

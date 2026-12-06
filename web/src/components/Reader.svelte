@@ -195,7 +195,7 @@
 
   /* ------------------------------------------------------------ the document */
 
-  /** @typedef {{title?: string; docs_origin?: string; document_id?: string; created_at?: string; role?: string; can_edit?: boolean; can_moderate?: boolean; can_see_sharing?: boolean; commenting_as?: string}} ReaderDocument */
+  /** @typedef {{title?: string; docs_origin?: string; document_id?: string; created_at?: string; role?: string; can_edit?: boolean; can_moderate?: boolean; can_see_sharing?: boolean; commenting_as?: string; granted_role?: string}} ReaderDocument */
   /** @typedef {{id?: string; name?: string; handle?: string; provider?: string; providers?: {id: string, kind: string, label: string}[]; comments_need_login?: boolean}} ReaderUser */
   /** @type {ReaderDocument} */
   let doc = $state({});
@@ -4746,6 +4746,9 @@
     // frame that can draw one. Set after `prepare`, which is what settles
     // the format and so which frame this document wants.
     void lifecycle.prepare(found);
+    // The server's settings can give an account less than its link offers. The
+    // sentence does not name roles: it only says why the access is smaller.
+    if (found.granted_role) say(m.reader_role_lowered(), { kind: "note", id: "reader:role-lowered" });
     if (!separate) {
       renderStatus.failed(NO_DOCS_ORIGIN);
       say(NO_DOCS_ORIGIN, { kind: "problem", id: "reader:no-docs-origin" });

@@ -1654,7 +1654,6 @@
   "landing_make_copy": "コピーを作成",
   "landing_make_tag": "タグを作成",
   "landing_manage_tags_description": "タグの変更は、そのタグが付いているすべてのプロジェクトに反映されます。タグを削除しても、プロジェクトは削除されません。",
-  "landing_may_not_publish": "{handle}はここで公開できません。このデプロイメントで許可されているのは{publishers}です。",
   "landing_move_to_trash_aria": "{title}をごみ箱に移動",
   "landing_new_from_template": "テンプレートから新規プロジェクト",
   "landing_new_project_from_aria": "{title}から新規プロジェクトを作成",
@@ -3213,5 +3212,8 @@
   "common_scripts_stay_local": "スクリプトとデータはお使いのコンピューターに残ります。Quartoは実行フォルダーからそれらを実行します。",
   "preview_render_run_directory_project_only": "{path}はLibrePaperにありますが、コードは実行フォルダーのファイルを読み込みます。実行フォルダーにコピーしてください。",
   "preview_render_figure_in_run_directory": "{name}は実行フォルダーにあります。コードを実行して含めてください。",
-  "preview_render_figure_not_found": "{name}はプロジェクトにも前回の実行にもありません。"
+  "preview_render_figure_not_found": "{name}はプロジェクトにも前回の実行にもありません。",
+  "landing_nothing_shared_guest": "このサーバーでは、他の人が共有したプロジェクトで作業できます。届いたリンクを開いて始めてください。",
+  "shareform_limited_role": "このサーバーでは、編集や提案ができるアカウントが限られています。それ以外の人がこのリンクを開くと、より低い権限になります。",
+  "reader_role_lowered": "このサーバーの設定により、あなたのアカウントにはこのリンクが示す権限より低い権限が付与されています。より多くの権限が必要な場合は、プロジェクトの所有者に問い合わせてください。"
 }

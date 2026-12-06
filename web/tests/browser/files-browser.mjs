@@ -249,7 +249,7 @@ window.sharingSetup = async () => {
   let linkNumber = 0;
   let snapshot = { slug: 'paper', can_share: true, url: '/docs/paper',
     owner: { name: 'Alice', provider: 'github' },
-    publishers: 'anyone', commenters_policy: 'anyone',
+    publishers: 'anyone', editors: 'anyone', suggesters: 'anyone', commenters_policy: 'anyone',
     links: [], tokens: [] };
   window.fetch = async (_url, options = {}) => {
     if (options.method !== 'POST') return new Response(JSON.stringify(snapshot));

@@ -1669,7 +1669,6 @@
   "landing_make_copy": "Hacer una copia",
   "landing_make_tag": "Crear etiqueta",
   "landing_manage_tags_description": "Un cambio en una etiqueta se refleja en todos los proyectos que la tienen. Eliminar una etiqueta no elimina ningún proyecto.",
-  "landing_may_not_publish": "{handle} no puede publicar aquí; este servidor permite publicar a {publishers}.",
   "landing_move_to_trash_aria": "Mover {title} a la papelera",
   "landing_new_from_template": "Nuevo proyecto desde plantilla",
   "landing_new_project_from_aria": "Nuevo proyecto desde {title}",
@@ -3228,5 +3227,8 @@
   "common_scripts_stay_local": "Los scripts y los datos se quedan en su equipo. Quarto los ejecuta desde su carpeta de ejecución.",
   "preview_render_run_directory_project_only": "{path} está en LibrePaper, pero el código lee los archivos de su carpeta de ejecución. Cópielo en su carpeta de ejecución.",
   "preview_render_figure_in_run_directory": "{name} está en su carpeta de ejecución. Ejecute el código para incluirlo.",
-  "preview_render_figure_not_found": "{name} no está en el proyecto ni en la última ejecución."
+  "preview_render_figure_not_found": "{name} no está en el proyecto ni en la última ejecución.",
+  "landing_nothing_shared_guest": "Este servidor le permite trabajar en los proyectos que otras personas comparten con usted. Abra un enlace que le hayan enviado para empezar.",
+  "shareform_limited_role": "Este servidor solo permite editar o sugerir a algunas cuentas. Cualquier otra persona que abra este enlace recibe un rol inferior.",
+  "reader_role_lowered": "La configuración de este servidor da a su cuenta menos acceso del que ofrece este enlace. Pida al propietario del proyecto si necesita más."
 }

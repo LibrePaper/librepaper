@@ -4,7 +4,7 @@
   import { EXPIRIES, ROLES } from "./shared.js";
 
   // The form for a new link or token.
-  let { kind, draft = $bindable(), busy = false, allowed = () => true, anonymousAllowed = () => false, onsubmit, oncancel } = $props();
+  let { kind, draft = $bindable(), busy = false, allowed = () => true, limited = () => false, anonymousAllowed = () => false, onsubmit, oncancel } = $props();
   let nameInput;
   let permission = $state();
   // A token starts on its permission; a link starts on its name.
@@ -62,6 +62,7 @@
       </select>
       {/if}
       {#if kind === "link"}<span class="share-note">{reach[draft.role]}</span>{/if}
+      {#if kind === "link" && limited(draft.role)}<span class="share-note">{m.shareform_limited_role()}</span>{/if}
     </label>
     {#if kind === "link"}
       <fieldset class="share-field share-choices" disabled={busy}>
