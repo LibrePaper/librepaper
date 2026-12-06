@@ -134,8 +134,12 @@ test-rust: pins $(SHELL_OUT)  ## Rust checks only: rustfmt, clippy, nextest
 # abandon the crates after it and a hung case is named rather than waited on.
 # It is not required: `cargo test` still runs everything, just more slowly and
 # only up to the first crate that fails.
+# Tests make temp files, and some fsync them. On a disk-backed /tmp the parallel
+# fsyncs queue behind each other and the suite takes about 7x longer, so the
+# temp dir goes to tmpfs when there is one. An explicit TMPDIR wins.
 test-nextest:
-	@if command -v cargo-nextest >/dev/null; then \
+	@if [ -z "$${TMPDIR:-}" ] && [ -d /dev/shm ] && [ -w /dev/shm ]; then export TMPDIR=/dev/shm; fi; \
+	if command -v cargo-nextest >/dev/null; then \
 		cargo nextest run --workspace; \
 	else \
 		echo "cargo-nextest not installed (cargo install cargo-nextest); using cargo test"; \
