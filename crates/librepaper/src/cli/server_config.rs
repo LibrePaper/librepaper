@@ -1305,7 +1305,9 @@ fn resolve_lists(
     let editors = normalize("editors", editors)?;
     let suggesters = normalize("suggesters", suggesters)?;
     let commenters = normalize("commenters", commenters)?;
-    let entries = |list: &[String]| list.iter().map(String::as_str).collect::<Vec<_>>();
+    fn entries(list: &[String]) -> Vec<&str> {
+        list.iter().map(String::as_str).collect()
+    }
     lists.owners = std::mem::take(&mut lists.owners).with(provider, &entries(&owners));
     lists.editors = std::mem::take(&mut lists.editors).with(provider, &entries(&editors));
     lists.suggesters = std::mem::take(&mut lists.suggesters).with(provider, &entries(&suggesters));

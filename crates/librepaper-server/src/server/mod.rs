@@ -1677,7 +1677,7 @@ impl Server {
             id: id.id.clone(),
             handle: id.handle.clone(),
             provider: id.provider.clone(),
-            session_generation: id.session_generation,
+            session_generation: id.session_generation.clone(),
             name: id.name.clone(),
         };
         Ok((caller, id))
