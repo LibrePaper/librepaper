@@ -81,26 +81,34 @@ docs = "https://docs.paper.example"
 # ORCID  https://paper.example/auth/callback/orcid
 # Other OIDC https://paper.example/auth/callback/oidc-<name>
 #
-# publishers and commenters are this server's limits; project owners grant
-# roles inside them. publishers may write content here: create projects, and
-# use the editor and suggester roles that a share link or agent token grants.
-# Anyone else who signs in through an edit or suggest link becomes a
-# commenter, if commenters admits them, and otherwise a reader.
+# owners may create projects: create, fork and upload them. Each other list caps
+# one share-link role. editors caps the editor role a project owner's link gives,
+# suggesters the suggester role, and commenters the comment role. A link drops to
+# the highest role its visitor is allowed: an edit link gives suggest to an
+# account in suggesters only, comment to one in commenters only, and read to
+# anyone else. Owners always have full rights on their own projects. An account
+# in editors or suggesters but not owners cannot create projects; it sees the
+# projects shared with it.
 #
 # Each list takes "*" for any account of that provider, or GitHub logins,
-# verified addresses or @domains (Google, Entra, OIDC), or ORCID iDs. A
-# provider without publishers lets nobody from it publish. commenters
-# default to "*".
+# verified addresses or @domains (Google, Entra, OIDC), or ORCID iDs.
+# Defaults: editors = owners, suggesters = editors, commenters = ["*"],
+# owners = nobody. publishers is the old name for owners and still works;
+# a table with both is refused at startup.
 [auth.github]
 client_id = "replace"
 client_secret = "replace"
-publishers = ["*"]
+owners = ["*"]
+editors = ["*"]
+suggesters = ["*"]
 commenters = ["*"]
 
 # [auth.google]
 # client_id = "replace"
 # client_secret = "replace"
-# publishers = ["*"]
+# owners = ["*"]
+# editors = ["*"]
+# suggesters = ["*"]
 # commenters = ["*"]
 
 # [auth.entra]
@@ -108,7 +116,9 @@ commenters = ["*"]
 # client_id = "replace"                             # Application (client) ID
 # client_secret = "replace"
 # label = "Microsoft"                               # the button text
-# publishers = ["*"]
+# owners = ["*"]
+# editors = ["*"]
+# suggesters = ["*"]
 # commenters = ["*"]
 
 # [auth.oidc.example]
@@ -116,13 +126,17 @@ commenters = ["*"]
 # client_id = "replace"
 # client_secret = "replace"
 # label = "Example SSO"                             # the button text
-# publishers = ["*"]
+# owners = ["*"]
+# editors = ["*"]
+# suggesters = ["*"]
 # commenters = ["*"]
 
 # [auth.orcid]
 # client_id = "APP-XXXXXXXXXXXXXXXX"                # the ORCID API client ID
 # client_secret = "replace"
-# publishers = ["0000-0002-1825-0097"]              # ORCID iDs, or "*"
+# owners = ["0000-0002-1825-0097"]              # ORCID iDs, or "*"
+# editors = ["*"]
+# suggesters = ["*"]
 # commenters = ["*"]
 
 # [auth]
@@ -200,18 +214,39 @@ cp librepaper.toml librepaper.toml.candidate
 
 LibrePaper has no passwords of its own. People sign in with GitHub, Google, Microsoft Entra ID, ORCID or any OpenID Connect provider, and the server never sees a password. Register LibrePaper once with each provider, and copy the client ID and client secret into that provider's table in `librepaper.toml`. Enable as many providers as you need. At least one is required.
 
-### Who may publish and comment
+### Who may own, edit and comment
 
-Each provider table sets `publishers` and `commenters`:
+Each provider table sets four lists. They take the same values, and each one caps a role:
 
-- `publishers` lists the accounts that may publish. A provider table without it lets nobody from that provider publish. Each entry is one of:
-  - `"*"`, any account of that provider.
-  - A GitHub login.
-  - A verified email address, or `"@example.org"` for a whole domain. This works for Google, Entra and custom OpenID Connect providers.
-  - An ORCID iD, such as `"0000-0002-1825-0097"`, for ORCID.
-- `commenters` takes the same values. It defaults to `["*"]`, any account of that provider.
-- `publishers` also decides who may get suggest or edit access through a link or an agent token. Other accounts get comment access.
-- An email or `@domain` entry admits whoever the provider verifies as owning that address. Trusting a provider with an address means trusting its administrators with it, so prefer `@domain` entries for domains the provider owns.
+- `owners` lists the accounts that may own projects: create, fork and upload them. A provider table without it lets nobody from that provider create a project. Owners always have full rights on their own projects.
+- `editors` lists the accounts that may use the editor role that a project owner's link gives. It defaults to `owners`.
+- `suggesters` lists the accounts that may use the suggester role. It defaults to `editors`.
+- `commenters` lists the accounts that may comment. It defaults to `["*"]`, any account of that provider.
+
+Each entry is one of:
+
+- `"*"`, any account of that provider.
+- A GitHub login.
+- A verified email address, or `"@example.org"` for a whole domain. This works for Google, Entra and custom OpenID Connect providers.
+- An ORCID iD, such as `"0000-0002-1825-0097"`, for ORCID.
+
+A share link's role drops to the highest role the person is allowed. An edit link gives suggest to someone in `suggesters` only, comment to someone in `commenters` only, and read to anyone else.
+
+An account in `editors` or `suggesters` but not `owners` cannot create projects. It sees the projects shared with it on its home page.
+
+An email or `@domain` entry admits whoever the provider verifies as owning that address. Trusting a provider with an address means trusting its administrators with it, so prefer `@domain` entries for domains the provider owns.
+
+`publishers` is the old name for `owners`. It still works, so an old config behaves as it did before. A table with both `publishers` and `owners` is refused at startup.
+
+To control who has accounts, while letting those people invite any GitHub user to edit their projects, write:
+
+```toml
+[auth.github]
+owners = ["alice"]
+editors = ["*"]
+```
+
+Only `alice` can create projects. Any GitHub user can then be given the editor role on one of them.
 
 A browser session lasts 30 days. To shorten it, set `session_lifetime` in `[auth]`, from `1h` to `30d`. Sessions do not renew on use. A CLI token never outlives the browser session that approved it.
 
