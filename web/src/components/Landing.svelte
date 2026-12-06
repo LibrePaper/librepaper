@@ -1624,7 +1624,7 @@
                         <Icon name="pencil" size="1rem" /><span class="menuitem-label">{m.common_rename()}</span>
                       </Menu.Item>
                     {/if}
-                    {#if !mine(doc) && place === "shared"}
+                    {#if !mine(doc) && place === "shared" && !guest}
                       <Menu.Item value="hide-shared" class="menuitem project-action-item" data-project-action="hide-shared" disabled={sharedVisibilityPending.has(doc.slug)}>
                         <Icon name="eye-off" size="1rem" /><span class="menuitem-label">{m.landing_remove_from_shared()}</span>
                       </Menu.Item>
@@ -1633,9 +1633,11 @@
                         <Icon name="eye" size="1rem" /><span class="menuitem-label">{m.landing_show_in_shared()}</span>
                       </Menu.Item>
                     {/if}
-                    <Menu.Item value="fork" class="menuitem project-action-item" data-project-action="fork" disabled={forking === doc.slug}>
-                      <Icon name="git-fork" size="1rem" /><span class="menuitem-label">{m.landing_fork()}</span>
-                    </Menu.Item>
+                    {#if me.can_publish}
+                      <Menu.Item value="fork" class="menuitem project-action-item" data-project-action="fork" disabled={forking === doc.slug}>
+                        <Icon name="git-fork" size="1rem" /><span class="menuitem-label">{m.landing_fork()}</span>
+                      </Menu.Item>
+                    {/if}
                     <Menu.Item value="favorite" class="menuitem project-action-item" data-project-action="favorite">
                       <Icon name="star" size="1rem" filled={hasTag(doc, "favorites")} />
                       <span class="menuitem-label">{hasTag(doc, "favorites") ? m.landing_favorite_remove() : m.landing_favorite_add()}</span>
@@ -1680,13 +1682,15 @@
                 {#if mine(doc)}
                   <IconButton icon="pencil" title={m.common_rename()} label={m.landing_rename_aria({ title: doc.title })} onclick={() => askRename(doc)} />
                 {/if}
-                {#if !mine(doc) && place === "shared"}
+                {#if !mine(doc) && place === "shared" && !guest}
                   <IconButton icon="eye-off" title={m.landing_remove_from_shared()} label={m.landing_remove_from_shared_aria({ title: doc.title })} disabled={sharedVisibilityPending.has(doc.slug)} onclick={() => setSharedVisibility(doc, true)} />
                 {:else if !mine(doc) && place === "projects" && doc.shared_hidden}
                   <IconButton icon="eye" title={m.landing_show_in_shared()} label={m.landing_show_in_shared_aria({ title: doc.title })} disabled={sharedVisibilityPending.has(doc.slug)} onclick={() => setSharedVisibility(doc, false)} />
                 {/if}
-                <IconButton icon="git-fork" title={m.landing_fork()} label={m.landing_fork_aria({ title: doc.title })}
-                            disabled={forking === doc.slug} onclick={() => askFork(doc)} />
+                {#if me.can_publish}
+                  <IconButton icon="git-fork" title={m.landing_fork()} label={m.landing_fork_aria({ title: doc.title })}
+                              disabled={forking === doc.slug} onclick={() => askFork(doc)} />
+                {/if}
                 {#if mine(doc)}
                   <IconButton icon="trash" colour="lp-text-muted lp-hover-error"
                               title={m.common_move_to_trash()} label={m.landing_move_to_trash_aria({ title: doc.title })} onclick={() => askDelete(doc)} />

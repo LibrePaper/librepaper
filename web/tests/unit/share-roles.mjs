@@ -32,3 +32,27 @@ test("only an allowlist limits an editor or suggester link", () => {
   assert.equal(limitedRole(sharing, "reader"), false);
   assert.equal(limitedRole(null, "editor"), false);
 });
+
+test("link_roles wins over the descriptions when the server sends it", () => {
+  const sharing = {
+    editors: "an allowlist of 2 entries",
+    suggesters: "nobody",
+    link_roles: {
+      editor: { available: true, limited: false },
+      suggester: { available: true, limited: false },
+    },
+  };
+  assert.equal(limitedRole(sharing, "editor"), false);
+  assert.equal(allows(sharing, "suggester"), true);
+  assert.equal(limitedRole(sharing, "suggester"), false);
+
+  const ruled = { editors: "anyone", link_roles: { editor: { available: false, limited: true } } };
+  assert.equal(allows(ruled, "editor"), false);
+  assert.equal(limitedRole(ruled, "editor"), true);
+});
+
+test("a role without link_roles entry keeps the description fallback", () => {
+  const sharing = { editors: "an allowlist of 2 entries", suggesters: "nobody", link_roles: { editor: { available: true, limited: true } } };
+  assert.equal(limitedRole(sharing, "suggester"), false);
+  assert.equal(allows(sharing, "suggester"), false);
+});
