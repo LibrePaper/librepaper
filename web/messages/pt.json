@@ -1861,6 +1861,7 @@
   "latex_biber_failed": "Falha no Biber",
   "latex_compile_failed": "Falha ao compilar o documento.",
   "latex_compile_timeout": "A compilação excedeu o tempo limite.",
+  "latex_timeout_partial_pdf": "A compilação ficou sem tempo, por isso este PDF vem de uma passagem anterior. As referências cruzadas, as citações e o índice podem estar desatualizados.",
   "latex_compiling": "Compilando no navegador",
   "latex_defined_in_project": "definido no projeto",
   "latex_failed_keeps_previous": "Falha na compilação; mostrando a pré-visualização anterior",

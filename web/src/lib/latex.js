@@ -579,6 +579,38 @@ function buildResult({ job, attempts, startedAt, ok, pdf = null, synctex = null,
   };
 }
 
+/// A timeout after an earlier `tex` pass already produced a PDF. That PDF is
+/// the document as of the last finished pass, so show it with a warning
+/// instead of throwing it away; only cross-references, citations and the index
+/// can be stale. The warning has no file and no line, the shape `log.js` gives
+/// a note that belongs to the whole document.
+function partialAfterTimeout({ job, attempts, startedAt, pdf, synctex, log, tree, engine, releaseId, bibliographyProvenance, bibliographyTools, timings }) {
+  const diagnostics = logMod.parse(log, { main: tree.main, paths: treePaths(tree) });
+  diagnostics.push({
+    severity: "warning",
+    message: m.latex_timeout_partial_pdf(),
+    hints: [],
+    file: "",
+    line: 0,
+    column: 0,
+    end_line: 0,
+    end_column: 0,
+  });
+  return buildResult({
+    timings,
+    job,
+    attempts,
+    startedAt,
+    ok: true,
+    pdf,
+    synctex,
+    log,
+    diagnostics,
+    failure: null,
+    provenance: { backend: "browser", bibliography: bibliographyProvenance, engine, release: releaseId, tools: bibliographyTools },
+  });
+}
+
 /// When the bundle index says a requested `.sty`/`.cls` is absent from the
 /// browser mirror, name it instead of the generic compile failure. The
 /// suggestion, when the worker found a close name, is for the first file only.
@@ -793,10 +825,15 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
     passTimings.push(...(reported.passes || []));
   };
   const collected = () => (passTimings.length || Object.keys(startupTimings).length ? { startup: startupTimings, passes: passTimings } : null);
+  const partial = () => partialAfterTimeout({
+    job, attempts, startedAt, pdf: lastPdf, synctex: lastSynctex, log: finalLog, tree, engine, releaseId,
+    bibliographyProvenance, bibliographyTools, timings: collected(),
+  });
   for (;;) {
     checkpoint();
     if (nowImpl() > deadlineAt) {
       attempts.push({ stage: "browser", backend: "browser", ok: false, log: finalLog, reason: "timeout" });
+      if (lastPdf) return partial();
       return handleBrowserFailure({
         timings: collected(),
         job,
@@ -820,6 +857,7 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
       checkpoint();
       const timedOut = error?.name === "WorkerTimeout";
       attempts.push({ stage: "browser", backend: "browser", ok: false, log: finalLog, reason: timedOut ? "timeout" : "tex" });
+      if (timedOut && lastPdf) return partial();
       return handleBrowserFailure({
         timings: collected(),
         job,
@@ -879,6 +917,7 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
         checkpoint();
         if (error?.name === "WorkerTimeout") {
           attempts.push({ stage: "makeindex", backend: "browser", ok: false, log: String(error.message), reason: "timeout" });
+          if (lastPdf) return partial();
           return handleBrowserFailure({ job, tree, engine, releaseId, attempts, startedAt, signal: token.abort.signal, kind: "timeout", message: String(error.message), timings: collected() });
         }
         attempts.push({ stage: "makeindex", backend: "browser", ok: false, log: String(error?.message || error), reason: "index" });
@@ -915,6 +954,7 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
         checkpoint();
         if (error?.name === "WorkerTimeout" || nowImpl() >= deadlineAt) {
           attempts.push({ stage: "browser-bibliography", backend: "browser", ok: false, log: String(error?.message || error), reason: "timeout" });
+          if (lastPdf) return partial();
           return buildResult({
             timings: collected(),
             job, attempts, startedAt, ok: false, log: finalLog,
@@ -955,6 +995,8 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
           checkpoint();
           if (token.cancelled || error?.name === "Superseded") throw supersededError();
           if (biberTimedOut || error?.name === "WorkerTimeout" || nowImpl() >= deadlineAt) {
+            attempts.push({ stage: "browser-biber", backend: "browser", ok: false, log: String(error?.message || error), reason: "timeout" });
+            if (lastPdf) return partial();
             return buildResult({ job, attempts, startedAt, ok: false, log: finalLog, failure: { kind: "timeout", message: m.latex_compile_timeout(), stage: "browser-biber" }, provenance: baseProvenance(engine, releaseId), timings: collected() });
           }
           if (token.cancelled || error?.name === "AbortError") throw supersededError();
@@ -975,6 +1017,7 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
         } catch (error) {
           checkpoint();
           attempts.push({ stage: "browser", backend: "browser", ok: false, log: String(error?.message || error), reason: "bibliography" });
+          if (error?.name === "WorkerTimeout" && lastPdf) return partial();
           return buildResult({
             timings: collected(),
             job,
@@ -1007,6 +1050,10 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
           await deadlineCall(target, "write", { path: `${stem}.bbl`, bytes: bibResult.bbl.buffer || bibResult.bbl }, deadlineAt, token);
         } catch (error) {
           checkpoint();
+          if (error?.name === "WorkerTimeout" && lastPdf) {
+            attempts.push({ stage: "write-bibliography", backend: "browser", ok: false, log: String(error.message), reason: "timeout" });
+            return partial();
+          }
           if (error?.name === "WorkerTimeout") return buildResult({ job, attempts, startedAt, ok: false, log: finalLog, failure: { kind: "timeout", message: error.message, stage: "write-bibliography" }, provenance: baseProvenance(engine, releaseId), timings: collected() });
           /* the next tex pass will simply see the same undefined citations */
         }

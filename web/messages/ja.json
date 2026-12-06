@@ -1846,6 +1846,7 @@
   "latex_biber_failed": "Biberが失敗しました",
   "latex_compile_failed": "ドキュメントをコンパイルできませんでした。",
   "latex_compile_timeout": "コンパイルが制限時間を超えました。",
+  "latex_timeout_partial_pdf": "コンパイルが時間切れになったため、この PDF は以前のパスのものです。相互参照、引用、索引が最新でない可能性があります。",
   "latex_compiling": "ブラウザーでコンパイル中",
   "latex_defined_in_project": "プロジェクト内で定義済み",
   "latex_failed_keeps_previous": "コンパイルできませんでした。前回のプレビューを表示しています",

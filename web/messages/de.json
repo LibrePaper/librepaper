@@ -1861,6 +1861,7 @@
   "latex_biber_failed": "Biber ist fehlgeschlagen",
   "latex_compile_failed": "Das Dokument konnte nicht kompiliert werden.",
   "latex_compile_timeout": "Die Kompilierung hat ihr Zeitbudget überschritten.",
+  "latex_timeout_partial_pdf": "Der Kompilierung ging die Zeit aus, daher stammt dieses PDF aus einem früheren Durchlauf. Querverweise, Zitate und das Register sind möglicherweise veraltet.",
   "latex_compiling": "Wird im Browser kompiliert",
   "latex_defined_in_project": "im Projekt definiert",
   "latex_failed_keeps_previous": "Kompilierung fehlgeschlagen; vorherige Vorschau wird angezeigt",

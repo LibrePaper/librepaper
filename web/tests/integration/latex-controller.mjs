@@ -335,8 +335,9 @@ function nextProject() {
   const deadlineWorker = await untilWorker(previousWorker);
   await untilMessage(deadlineWorker, (message) => message.cmd === "tex");
   const result = await compiling;
-  assert.equal(result.ok, false);
-  assert.equal(result.failure.kind, "timeout");
+  // Pass 1 produced a PDF, so the ceiling hands it back with a warning.
+  assert.equal(result.ok, true);
+  assert.equal(result.failure, null);
   assert.equal(
     deadlineWorker.messages.filter((m) => m.cmd === "tex").length,
     1,
@@ -388,8 +389,26 @@ function nextProject() {
   const d = await run("ceiling", { stepMs: 400, deadlineMs: 500 }, [
     slow(300, rerun), slow(300, rerun), slow(300, clean),
   ]);
-  assert.equal(d.ok, false);
-  assert.equal(d.failure.kind, "timeout");
+  assert.equal(d.ok, true, "pass 1 produced a PDF, so the ceiling keeps it");
+  assert.equal(d.failure, null);
+
+  // (e) Pass 1 yields a PDF and asks for a rerun; pass 2 exceeds the step
+  // limit. The earlier PDF comes back as a usable result with a warning.
+  const early = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x31]);
+  const e = await run("partial after timeout", { stepMs: STEP, deadlineMs: 10_000 }, [
+    async () => ({ status: 0, pdf: early, synctex: null, log: "Rerun to get cross-references right.", outputs: {} }),
+    slow(STEP * 2, clean),
+  ]);
+  assert.equal(e.ok, true);
+  assert.deepEqual(Array.from(e.pdf), Array.from(early), "the PDF is pass 1's");
+  assert.equal(e.failure, null);
+  assert.ok(e.diagnostics.some((one) => one.severity === "warning" && /ran out of time/.test(one.message)));
+  assert.ok(e.attempts.some((one) => one.reason === "timeout"), "the timeout stays in attempts");
+
+  // (f) A timeout during pass 1 has no PDF to keep and still fails.
+  const f = await run("timeout in pass one", { stepMs: STEP, deadlineMs: 10_000 }, [slow(STEP * 2, clean)]);
+  assert.equal(f.ok, false);
+  assert.equal(f.failure.kind, "timeout");
 
   latex._testing.inject({ stepMs: latex.STEP_MS, deadlineMs: latex.DEADLINE_MS });
 }

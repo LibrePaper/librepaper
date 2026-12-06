@@ -1846,6 +1846,7 @@
   "latex_biber_failed": "Biber 失败",
   "latex_compile_failed": "文档编译失败。",
   "latex_compile_timeout": "编译超出了时间限制。",
+  "latex_timeout_partial_pdf": "编译超时，因此此 PDF 来自之前的一轮编译。交叉引用、引文和索引可能已过时。",
   "latex_compiling": "正在浏览器中编译",
   "latex_defined_in_project": "已在项目中定义",
   "latex_failed_keeps_previous": "编译失败，仍显示上一次的预览",

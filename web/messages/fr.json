@@ -1861,6 +1861,7 @@
   "latex_biber_failed": "Biber a échoué",
   "latex_compile_failed": "Le document n’a pas pu être compilé.",
   "latex_compile_timeout": "La compilation a dépassé le temps alloué.",
+  "latex_timeout_partial_pdf": "La compilation a manqué de temps ; ce PDF provient donc d'une passe précédente. Les renvois, les citations et l'index peuvent être périmés.",
   "latex_compiling": "Compilation dans le navigateur",
   "latex_defined_in_project": "défini dans le projet",
   "latex_failed_keeps_previous": "La compilation a échoué : l’aperçu précédent reste affiché",

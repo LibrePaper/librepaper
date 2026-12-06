@@ -1861,6 +1861,7 @@
   "latex_biber_failed": "Biber failed",
   "latex_compile_failed": "The document failed to compile.",
   "latex_compile_timeout": "The compile exceeded its time budget.",
+  "latex_timeout_partial_pdf": "The compile ran out of time, so this PDF is from an earlier pass. Cross-references, citations and the index may be out of date.",
   "latex_compiling": "Compiling in browser",
   "latex_defined_in_project": "defined in project",
   "latex_failed_keeps_previous": "Compilation failed; previous preview shown",
