@@ -407,7 +407,11 @@ fn kept_fields(body: &str) -> Vec<&str> {
             pos = start + 1;
             continue;
         }
-        let Some(eq) = bytes[start..].iter().position(|&b| b == b'=').map(|i| start + i) else {
+        let Some(eq) = bytes[start..]
+            .iter()
+            .position(|&b| b == b'=')
+            .map(|i| start + i)
+        else {
             break;
         };
         let name = body[start..eq].trim();
@@ -603,7 +607,8 @@ mod tests {
             serde_json::from_str(r#"{"key":"ABC","data":{"itemType":"book"},"bibtex":null}"#)
                 .unwrap();
         assert_eq!(item.bibtex, "");
-        let item: Item = serde_json::from_str(r#"{"key":"ABC","data":{"itemType":"book"}}"#).unwrap();
+        let item: Item =
+            serde_json::from_str(r#"{"key":"ABC","data":{"itemType":"book"}}"#).unwrap();
         assert_eq!(item.bibtex, "");
     }
 
@@ -684,7 +689,10 @@ mod tests {
         let existing = BTreeMap::from([("BBB".to_owned(), "kept2000".to_owned())]);
         let bib = bibliography(&items, &existing);
         assert!(bib.contains("@incollection{kept2000,\n"), "{bib}");
-        assert!(bib.contains("@incollection{thornhill_evolution_1989,\n"), "{bib}");
+        assert!(
+            bib.contains("@incollection{thornhill_evolution_1989,\n"),
+            "{bib}"
+        );
         assert!(bib.contains("x-librepaper-zotero-item = {BBB}"), "{bib}");
     }
 }
