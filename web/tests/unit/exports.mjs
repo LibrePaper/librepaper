@@ -292,3 +292,36 @@ const mdTree = { main: "doc/main.md", texts: { "doc/main.md": "x" }, assets: { "
   assert.equal(unrunCells("quarto", { main: "a.qmd", texts: { "a.qmd": source } }), 2);
   assert.equal(unrunCells("latex", { main: "a.tex", texts: { "a.tex": source } }), 0);
 }
+
+// A LaTeX Word file is Pandoc's JSON of the page, tidied, then written to Word.
+{
+  const page = {
+    "pandoc-api-version": [1, 23, 1, 2],
+    meta: {},
+    blocks: [
+      { t: "Header", c: [1, ["t", ["ltx_title", "ltx_title_document"], []], [{ t: "Str", c: "Probe" }]] },
+      { t: "Para", c: [{ t: "Str", c: "Body" }] },
+    ],
+  };
+  const calls = [];
+  const run = async (options, files) => {
+    calls.push({ options, files });
+    const output = options.to === "json" ? new TextEncoder().encode(JSON.stringify(page)) : docxBytes;
+    return { output, warnings: [], stderr: "" };
+  };
+  const render = makeRender({ html: "<p>x</p>", diagnostics: [] });
+  const tree = { main: "doc/main.tex", texts: { "doc/main.tex": "x" }, assets: {} };
+  const file = await exportFile({ ...base, target: "docx", format: "latex", tree, render, run });
+  assert.equal(file.name, "paper.docx");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].options.from, "html");
+  assert.equal(calls[0].options.to, "json");
+  assert.deepEqual(calls[0].options["input-files"], ["doc/main.pandoc.html"]);
+  assert.equal(calls[1].options.from, "json");
+  assert.equal(calls[1].options.to, "docx");
+  assert.deepEqual(calls[1].options["input-files"], ["doc/main.pandoc.json"]);
+  assert.deepEqual(calls[1].options["resource-path"], ["doc"]);
+  const sent = JSON.parse(calls[1].files["doc/main.pandoc.json"]);
+  assert.deepEqual(sent.meta.title, { t: "MetaInlines", c: [{ t: "Str", c: "Probe" }] });
+  assert.deepEqual(sent.blocks, [{ t: "Para", c: [{ t: "Str", c: "Body" }] }]);
+}
