@@ -445,7 +445,8 @@ function rearmPendingCalls(target) {
   }
 }
 
-function call(target, cmd, payload, { timeoutMs = 0, token = null, deadlineAt } = {}) {
+/** @param {any} target @param {string} cmd @param {object} payload @param {{timeoutMs?: number, token?: any, deadlineAt?: number}} [options] */
+function call(target, cmd, payload, { timeoutMs = 0, token = null, deadlineAt = undefined } = {}) {
   if (token?.cancelled) return Promise.reject(supersededError());
   return new Promise((resolve, reject) => {
     const id = nextCallId++;
