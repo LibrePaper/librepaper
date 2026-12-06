@@ -20,7 +20,7 @@ docs = "https://docs.paper.example"
 # ORCID  https://paper.example/auth/callback/orcid
 # Other OIDC https://paper.example/auth/callback/oidc-<name>
 #
-# owners may create projects: create, fork and upload them. Each other list caps
+# owners may create, fork and upload projects of their own. Each other list caps
 # one share-link role. editors caps the editor role a project owner's link gives,
 # suggesters the suggester role, and commenters the comment role. A link drops to
 # the highest role its visitor is allowed: an edit link gives suggest to an
@@ -73,7 +73,7 @@ commenters = ["*"]
 # [auth.orcid]
 # client_id = "APP-XXXXXXXXXXXXXXXX"                # the ORCID API client ID
 # client_secret = "replace"
-# owners = ["0000-0002-1825-0097"]              # ORCID iDs, or "*"
+# owners = ["0000-0002-1825-0097"]                  # ORCID iDs, or "*"
 # editors = ["*"]
 # suggesters = ["*"]
 # commenters = ["*"]

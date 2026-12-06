@@ -81,7 +81,7 @@ docs = "https://docs.paper.example"
 # ORCID  https://paper.example/auth/callback/orcid
 # Other OIDC https://paper.example/auth/callback/oidc-<name>
 #
-# owners may create projects: create, fork and upload them. Each other list caps
+# owners may create, fork and upload projects of their own. Each other list caps
 # one share-link role. editors caps the editor role a project owner's link gives,
 # suggesters the suggester role, and commenters the comment role. A link drops to
 # the highest role its visitor is allowed: an edit link gives suggest to an
@@ -134,7 +134,7 @@ commenters = ["*"]
 # [auth.orcid]
 # client_id = "APP-XXXXXXXXXXXXXXXX"                # the ORCID API client ID
 # client_secret = "replace"
-# owners = ["0000-0002-1825-0097"]              # ORCID iDs, or "*"
+# owners = ["0000-0002-1825-0097"]                  # ORCID iDs, or "*"
 # editors = ["*"]
 # suggesters = ["*"]
 # commenters = ["*"]
@@ -218,7 +218,7 @@ LibrePaper has no passwords of its own. People sign in with GitHub, Google, Micr
 
 Each provider table sets four lists. They take the same values, and each one caps a role:
 
-- `owners` lists the accounts that may own projects: create, fork and upload them. A provider table without it lets nobody from that provider create a project. Owners always have full rights on their own projects.
+- `owners` lists the accounts that may create, fork and upload projects of their own. A provider table without it lets nobody from that provider create a project. Owners always have full rights on their own projects.
 - `editors` lists the accounts that may use the editor role that a project owner's link gives. It defaults to `owners`.
 - `suggesters` lists the accounts that may use the suggester role. It defaults to `editors`.
 - `commenters` lists the accounts that may comment. It defaults to `["*"]`, any account of that provider.
