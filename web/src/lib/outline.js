@@ -253,8 +253,86 @@ function extractMarkdown(source, starts) {
   return result;
 }
 
+// Commands whose braced argument is code to store, not text of the document.
+const LATEX_DEFINITION_COMMANDS = new Set([
+  "newcommand", "renewcommand", "providecommand", "def", "gdef", "edef", "xdef",
+  "DeclareRobustCommand", "NewDocumentCommand", "RenewDocumentCommand", "ProvideDocumentCommand",
+  "newenvironment", "renewenvironment",
+]);
+
+// The range of the first document environment, or null when there is none
+// (a chapter file pulled in with \input). Headings outside it are preamble.
+function latexDocumentRange(tree, source) {
+  let range = null;
+  tree.iterate({
+    enter(ref) {
+      if (range) return false;
+      if (ref.name !== "Environment") return;
+      const begin = ref.node.getChild("BeginEnv");
+      /** @type {{ from: number, to: number } | null} */
+      let envName = null;
+      // The cursor moves on, so keep the position rather than the cursor.
+      begin?.cursor().iterate((child) => { if (child.name === "EnvName" && !envName) envName = { from: child.from, to: child.to }; });
+      if (envName && source.slice(envName.from, envName.to) === "document") {
+        range = { from: ref.from, to: ref.to };
+        return false;
+      }
+    },
+  });
+  return range;
+}
+
+// A heading in a definition's body, such as \newcommand{\module}[2]{\subsection*{Module #1}},
+// is code to run later, not a heading of the document. Walk back over the
+// siblings before each enclosing group (its macro name and arguments), with a
+// short limit and stopping at a line break so earlier text is not searched.
+function inLatexDefinition(node, source) {
+  for (let group = node.parent; group; group = group.parent) {
+    if (group.name !== "Group") continue;
+    let steps = 0;
+    for (let prev = group.prevSibling; prev && steps < 8; prev = prev.prevSibling, steps++) {
+      if (prev.name === "Text" && /[\r\n]/u.test(source.slice(prev.from, prev.to))) break;
+      if (prev.name !== "Command") continue;
+      const match = /^\\([A-Za-z]+)\*?/u.exec(source.slice(prev.from, prev.to));
+      if (match && LATEX_DEFINITION_COMMANDS.has(match[1])) return true;
+    }
+  }
+  return false;
+}
+
+// Titles keep their LaTeX source, so turn the markup a reader would not see
+// into plain text. Math is left alone: its dashes and escapes are not prose.
+const LATEX_TITLE_UNWRAP = /\\(?:emph|textbf|textit|texttt|textsc|textsf|textrm|underline)\{([^{}]*)\}/gu;
+
+function latexProseTitle(text) {
+  let value = text
+    .replace(/\\([%&_#${}])/gu, "$1")
+    .replace(/``/gu, "“")
+    .replace(/''/gu, "”")
+    .replace(/`/gu, "‘")
+    .replace(/---/gu, "—")
+    .replace(/--/gu, "–")
+    .replace(/~|\\[ ,]/gu, " ");
+  // Repeat so that nested wrappers such as \emph{\textbf{X}} unwrap too.
+  let previous;
+  do {
+    previous = value;
+    value = value.replace(LATEX_TITLE_UNWRAP, "$1");
+  } while (value !== previous);
+  return value;
+}
+
+function latexTitleText(title) {
+  // split with a capture group puts the inline math at the odd indices.
+  return title
+    .split(/((?<!\\)\$[^$]*(?<!\\)\$)/u)
+    .map((part, i) => (i % 2 ? part : latexProseTitle(part)))
+    .join("");
+}
+
 function extractLatex(source, starts) {
   const tree = latexTree(source);
+  const body = latexDocumentRange(tree, source);
   const result = [];
   let skipUntil = 0;
   tree.iterate({
@@ -265,6 +343,9 @@ function extractLatex(source, starts) {
       const node = name.parent?.name === "Command" ? name.parent : name;
       const level = LATEX_LEVELS.get(source.slice(name.from + 1, name.to).replace(/\*$/u, "").toLowerCase());
       if (!level) return false;
+      // Preamble headings (before \begin{document}) are not in the document.
+      if (body && (ref.from < body.from || ref.from >= body.to)) return;
+      if (inLatexDefinition(node, source)) return;
       // An unfinished [short title] means the command is still being typed.
       const optional = name.nextSibling;
       if (optional && optional.name === "OptionalArgument" && optional.lastChild?.name !== "OptClose") return false;
@@ -283,7 +364,7 @@ function extractLatex(source, starts) {
         return false;
       });
       title += source.slice(cursor, end);
-      addHeading(result, starts, title, level, node.from);
+      addHeading(result, starts, latexTitleText(title), level, node.from);
       skipUntil = group.to;
       return false;
     },
