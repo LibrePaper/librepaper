@@ -29,6 +29,7 @@ import * as calepin from "./calepin-results.js";
 import * as localBridge from "./desktop/client.js";
 import { logMissesAFile, runDirectoryDiagnostics } from "./reader/run-directory.js";
 import { snapshotDigest } from "./projection-digest.js";
+import { startBuild } from "./build-steps.js";
 
 import { rendererRequest } from "./renderer-client.js";
 import { localBuildsAllowed } from "./host-switches.js";
@@ -214,7 +215,23 @@ async function localHtml(format, artifact) {
 /// An optional `signal` stops a render on this computer: one already aborted
 /// when the job would start throws an `AbortError` without starting it, and
 /// one that fires later cancels the job in flight.
-export async function render(tree, title, { manual = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, wanted = [], refreshCache = false } = {}) {
+///
+/// A render that builds something records its steps (see build-steps.js) and
+/// every result it returns carries them as `steps`. HTML and text have no
+/// build and record none.
+export async function render(tree, title, options = {}) {
+  const built = previewFormatOf(tree.main);
+  if (built === "html" || built === "text") return renderBuild(tree, title, options, null);
+  const steps = startBuild(built);
+  try {
+    const result = await renderBuild(tree, title, options, steps);
+    return result && typeof result === "object" ? { ...result, steps: steps.list() } : result;
+  } finally {
+    steps.finish();
+  }
+}
+
+async function renderBuild(tree, title, { manual = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, wanted = [], refreshCache = false } = {}, steps = null) {
   const source = tree.texts?.[tree.main] ?? "";
   const format = previewFormatOf(tree.main);
   // A format set to this computer renders there, through the command Settings
@@ -233,7 +250,7 @@ export async function render(tree, title, { manual = false, format: requestedFor
     const abort = new AbortController();
     signal?.addEventListener("abort", () => abort.abort(), { once: true });
     activeLocalAbort = abort;
-    const result = await localBridge.runRender({ job, tree, format, output, entrypoint: tree.main }, { signal: abort.signal });
+    const result = await localBridge.runRender({ job, tree, format, output, entrypoint: tree.main }, { signal: abort.signal, steps });
     // A Quarto run that could not find a file is told where its code looks.
     const missesAFile = format === "quarto" && !result.ok && logMissesAFile(result.log);
     const runDirectoryPath = missesAFile
@@ -292,13 +309,14 @@ export async function render(tree, title, { manual = false, format: requestedFor
           base: configuration?.latex?.base || latex.at(),
           settings,
           configuration: configuration?.latex,
+          steps,
         }),
         houseStyleCss(),
       ]);
       return result?.html ? { ...result, html: latexmlWithHouseStyle(result.html, css) } : result;
     }
     latex.ensureProject(project);
-    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree } = await latex.compile(tree, { manual });
+    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree } = await latex.compile(tree, { manual, steps });
     // Keep the output channels explicit. In particular, a failed LaTeX
     // compile has no HTML page; `undefined` would look like a page to callers
     // that use a null check and could replace a previously good preview.
@@ -329,33 +347,42 @@ export async function render(tree, title, { manual = false, format: requestedFor
   if ((format === "markdown" || format === "quarto") && buildPreferences?.output === "pdf") {
     let pandocInput = tree;
     if (format === "quarto") {
-      const drafted = await quartoDraft(tree, 1, capturedModules, capturedSettings).catch((error) => ({ error }));
+      const drafted = await quartoDraft(tree, 1, capturedModules, capturedSettings, steps).catch((error) => ({ error }));
       if (drafted.error) return quartoFailure(drafted.error, tree, title);
       pandocInput = draftTree(tree, drafted.markdown);
     }
-    const typstSource = await typstTree(pandocInput, { from: "markdown" });
+    const typstSource = await typstTree(pandocInput, { from: "markdown", steps });
     // Pandoc's warnings go on the user's document; so do Typst errors that
     // name the generated file, which the user never wrote.
-    const rendered = await renderTypst(typstSource, title, "pdf", capturedModules, capturedSettings);
+    const rendered = await renderTypst(typstSource, title, "pdf", capturedModules, capturedSettings, steps);
     const generated = generatedDiagnostics(rendered?.diagnostics || [], { generated: typstSource.main, source: tree.main });
     return { ...rendered, diagnostics: [...pandocWarningDiagnostics(typstSource.pandocWarnings, tree.main), ...generated] };
   }
-  if (format === "typst") return renderTypstDraft(tree, title, requestedFormat, capturedModules, capturedSettings);
+  if (format === "typst") return renderTypstDraft(tree, title, requestedFormat, capturedModules, capturedSettings, steps);
   // The Org renderer does not follow #+INCLUDE, so the included text goes in first.
   if (format === "org") await orgTreeReady(tree.texts?.[tree.main] ?? "");
   if (format === "quarto") {
     try {
-      return await renderQuarto(tree, title, capturedModules, capturedSettings, source);
+      return await renderQuarto(tree, title, capturedModules, capturedSettings, source, steps);
     } catch (error) {
       return quartoFailure(error, tree, title);
     }
   }
   const module = format === "markdown" && needsBibliography({ source }) ? "citations" : format;
   const renderable = format === "org" ? expandOrgIncludes(tree) : tree;
-  const page = housed(await request(module, "render", {
-    tree: renderTree(renderable, capturedSettings),
-    title,
-  }, capturedModules));
+  // The one step of a plain render: nothing below reports its own.
+  const converting = steps?.begin({ kind: "convert", label: m.renderers_step_rendering({ format: format === "org" ? "Org" : "Markdown" }) });
+  let page;
+  try {
+    page = housed(await request(module, "render", {
+      tree: renderTree(renderable, capturedSettings),
+      title,
+    }, capturedModules));
+  } catch (error) {
+    converting?.end("failed", { reason: error?.message || String(error) });
+    throw error;
+  }
+  converting?.end("done");
   // Plain Markdown through citations.wasm still renders the main file as it
   // is, so its positions are that file's lines too.
   return format === "markdown" ? withMainSource(page, tree.main) : page;
