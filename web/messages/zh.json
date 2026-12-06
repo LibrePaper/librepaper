@@ -968,8 +968,20 @@
   "diagnostics_group_errors": "错误",
   "diagnostics_group_notes": "注意",
   "diagnostics_group_warnings": "警告",
+  "diagnostics_log_pick": "要显示的日志",
+  "diagnostics_no_log": "暂无日志。",
   "diagnostics_no_problems": "没有警告或错误。",
+  "diagnostics_no_steps": "尚未记录任何构建步骤。",
   "diagnostics_section_label": "警告和错误",
+  "diagnostics_status_failed": "失败",
+  "diagnostics_status_running": "进行中",
+  "diagnostics_status_skipped": "已跳过",
+  "diagnostics_status_timeout": "超时",
+  "diagnostics_step_minutes": "{minutes} 分 {seconds} 秒",
+  "diagnostics_step_seconds": "{seconds} 秒",
+  "diagnostics_tab_log": "日志",
+  "diagnostics_tab_problems": "问题",
+  "diagnostics_tab_progress": "进度",
   "diagnosticspanel_build_log": "包含编译日志（含文档文本）",
   "diagnosticspanel_copied": "已复制。",
   "diagnosticspanel_copy": "复制诊断信息",
@@ -1846,6 +1858,35 @@
   "latex_biber_failed": "Biber 失败",
   "latex_compile_failed": "文档编译失败。",
   "latex_compile_timeout": "编译超出了时间限制。",
+  "latex_step_engine": "正在加载 LaTeX 编译器",
+  "latex_step_engine_html": "正在加载 HTML 转换器",
+  "latex_step_download": "正在下载 TeX 文件",
+  "latex_step_stage": "正在准备项目文件",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "第 {count} 轮",
+        "countPlural=*": "第 {count} 轮"
+      }
+    }
+  ],
+  "latex_step_bibtex": "正在运行 BibTeX",
+  "latex_step_biber": "正在运行 Biber",
+  "latex_step_index": "正在生成索引",
+  "latex_step_convert": "正在转换为 HTML",
+  "latex_step_reason_bibliography": "参考文献已更改",
+  "latex_step_reason_index": "索引已更改",
+  "latex_step_reason_rerun": "LaTeX 请求再编译一轮",
+  "latex_step_reason_labels": "标签或引用已更改",
+  "latex_step_reason_stale_pdf": "显示的 PDF 来自上一轮。",
+  "latex_timeout_partial_pdf": "编译超时，因此此 PDF 来自之前的一轮编译。交叉引用、引文和索引可能已过时。",
   "latex_compiling": "正在浏览器中编译",
   "latex_defined_in_project": "已在项目中定义",
   "latex_failed_keeps_previous": "编译失败，仍显示上一次的预览",
@@ -2625,6 +2666,28 @@
   "renderers_quarto_failed": "无法显示 Quarto 预览。",
   "renderers_generated_typst_hint": "此消息涉及为 PDF 由您的文档生成的 Typst 文件第 {line} 行。原因通常是文档中的原始 Typst、图片或文件路径，或文档选项。",
   "renderers_generated_typst_hint_noline": "此消息涉及为 PDF 由您的文档生成的 Typst 文件。原因通常是文档中的原始 Typst、图片或文件路径，或文档选项。",
+  "renderers_step_rendering": "正在渲染 {format}",
+  "renderers_step_typst": "正在编译 Typst",
+  "renderers_step_typst_packages": "已获取的包：{packages}",
+  "renderers_step_quarto": "正在准备 Quarto 文档",
+  "renderers_step_quarto_results": "使用运行代码已保存的结果。",
+  "pandoc_step_converting": "正在使用 Pandoc 转换",
+  "pandoc_step_to_typst": "转换为 Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} 条警告",
+        "countPlural=*": "{count} 条警告"
+      }
+    }
+  ],
   "renderersettings_aria": "{name} 的渲染位置",
   "renderersettings_description": "{name} 文档在此浏览器中渲染；开启“运行代码”后，则在这台电脑上渲染。",
   "renderersettings_description_browser_only": "{name} 文档在此浏览器中渲染。此服务器已关闭在这台电脑上渲染的功能。",
@@ -3215,5 +3278,11 @@
   "preview_render_figure_not_found": "{name} 不在项目中，也不在上次运行中。",
   "landing_nothing_shared_guest": "此服务器允许你在他人分享给你的项目中工作。打开别人发给你的链接即可开始。",
   "shareform_limited_role": "此服务器只允许部分账号编辑或提出建议。其他人打开此链接时将获得较低的角色。",
-  "reader_role_lowered": "此服务器的设置给予你的账号的权限低于此链接所提供的。如需更多权限，请联系项目所有者。"
+  "reader_role_lowered": "此服务器的设置给予你的账号的权限低于此链接所提供的。如需更多权限，请联系项目所有者。",
+  "desktop_step_running": "正在此电脑上运行 {tool}",
+  "desktop_step_cell_label": "代码单元格",
+  "desktop_step_cell": "第 {done} 个单元格，共 {total} 个",
+  "desktop_step_cell_labeled": "第 {done} 个单元格，共 {total} 个：{label}",
+  "desktop_step_percent": "已完成 {percent}%",
+  "desktop_step_percent_labeled": "已完成 {percent}%：{label}"
 }

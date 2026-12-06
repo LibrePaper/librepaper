@@ -57,7 +57,19 @@ function citationStyle(source, path) {
 /// The returned tree also carries `pandocWarnings`, the warnings Pandoc printed
 /// while converting (an array, empty when there are none). They are not placed
 /// on a line: Pandoc's line numbers do not match the source reliably.
-export async function typstTree(tree, { from, run = pandoc }) {
+/// `steps` is the build recorder (see build-steps.js), or null.
+/** @param {any} tree @param {{ from: string, run?: Function, steps?: any }} options */
+export async function typstTree(tree, { from, run = pandoc, steps = null }) {
+  const step = steps?.begin({ kind: "pandoc", label: m.pandoc_step_converting(), detail: m.pandoc_step_to_typst() });
+  try {
+    return await convertToTypst(tree, from, run, step);
+  } catch (error) {
+    step?.end("failed", { reason: error?.message || String(error) });
+    throw error;
+  }
+}
+
+async function convertToTypst(tree, from, run, step) {
   const typPath = pandocPath(tree, "typ");
   const variables = { "header-includes": "#set bibliography(title: none)" };
   let texts = { ...tree.texts, ...tree.assets };
@@ -85,11 +97,14 @@ export async function typstTree(tree, { from, run = pandoc }) {
     },
     texts,
   );
+  const pandocWarnings = Array.isArray(warnings) ? warnings : [];
+  const problems = pandocWarnings.filter((w) => w && w.verbosity !== "INFO").length;
+  step?.end("done", problems ? { reason: m.pandoc_step_warnings({ count: problems }) } : {});
   return {
     ...tree,
     main: typPath,
     texts: { ...tree.texts, [typPath]: new TextDecoder().decode(output) },
-    pandocWarnings: Array.isArray(warnings) ? warnings : [],
+    pandocWarnings,
   };
 }
 

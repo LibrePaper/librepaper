@@ -10,6 +10,8 @@ export function createRenderStatus() {
     // The tool's full output for the last render that produced one, whatever
     // the format; LaTeX keeps its richer `lastLatexResult` alongside it.
     lastLog: "",
+    // The steps of the last build (see build-steps.js), for every format.
+    lastSteps: [],
     docxArtifact: null,
   });
 
@@ -34,6 +36,7 @@ export function createRenderStatus() {
     },
     recordLatex(result) { state.lastLatexResult = result; },
     recordLog(log) { state.lastLog = log || ""; },
+    recordSteps(steps) { state.lastSteps = Array.isArray(steps) ? steps : []; },
     recordDocx(value) { state.docxArtifact = value; },
     clearDocx() { state.docxArtifact = null; },
   };

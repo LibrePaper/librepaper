@@ -245,3 +245,24 @@ const footed = harness({ run: () => ({ ok: true, status: 0, html: `<div class="l
 assert.equal((await footed.compile(tree("x"), { base })).html, '<div class="ltx_page_main"><p>body</p></div>', "the LaTeXML page footer is removed from the preview");
 
 console.log("latex-html: warm resources, snapshots, queued edits, cancellation, deadlines, paths and failures passed");
+
+{
+  const { startBuild } = await import("../../src/lib/build-steps.js");
+  const stepped = harness({ run: () => ({ ok: true, status: 0, html: "<p>ok</p>", log: "latexml log" }) });
+  const build = startBuild("latex-html");
+  assert.equal((await stepped.compile(tree("steps"), { base, steps: build })).ok, true);
+  const listed = build.list();
+  assert.deepEqual(listed.map((step) => step.kind), ["engine", "convert"]);
+  assert.ok(listed.every((step) => step.status === "done"));
+  assert.equal(listed[1].log, "latexml log");
+  build.finish();
+
+  // A deadline ends the running step "timeout".
+  const hung = harness({ deadline: 20, run: () => new Promise(() => {}) });
+  const hungBuild = startBuild("latex-html");
+  await assert.rejects(hung.compile(tree("hung"), { base, steps: hungBuild }));
+  assert.equal(hungBuild.list().at(-1).kind, "convert");
+  assert.equal(hungBuild.list().at(-1).status, "timeout");
+  hungBuild.finish();
+  stepped.cancel();
+}

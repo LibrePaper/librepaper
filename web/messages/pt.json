@@ -968,8 +968,20 @@
   "diagnostics_group_errors": "Erros",
   "diagnostics_group_notes": "Notas",
   "diagnostics_group_warnings": "Avisos",
+  "diagnostics_log_pick": "Registro a exibir",
+  "diagnostics_no_log": "Ainda não há registro.",
   "diagnostics_no_problems": "Nenhum aviso ou erro.",
+  "diagnostics_no_steps": "Nenhuma etapa da compilação foi registrada ainda.",
   "diagnostics_section_label": "Avisos e erros",
+  "diagnostics_status_failed": "Falhou",
+  "diagnostics_status_running": "Em andamento",
+  "diagnostics_status_skipped": "Ignorado",
+  "diagnostics_status_timeout": "Tempo esgotado",
+  "diagnostics_step_minutes": "{minutes} min {seconds} s",
+  "diagnostics_step_seconds": "{seconds} s",
+  "diagnostics_tab_log": "Registro",
+  "diagnostics_tab_problems": "Problemas",
+  "diagnostics_tab_progress": "Progresso",
   "diagnosticspanel_build_log": "Incluir o log de compilação (contém texto do documento)",
   "diagnosticspanel_copied": "Copiado.",
   "diagnosticspanel_copy": "Copiar diagnósticos",
@@ -1861,6 +1873,35 @@
   "latex_biber_failed": "Falha no Biber",
   "latex_compile_failed": "Falha ao compilar o documento.",
   "latex_compile_timeout": "A compilação excedeu o tempo limite.",
+  "latex_step_engine": "Carregando o compilador LaTeX",
+  "latex_step_engine_html": "Carregando o conversor para HTML",
+  "latex_step_download": "Baixando arquivos do TeX",
+  "latex_step_stage": "Preparando os arquivos do projeto",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Passagem {count}",
+        "countPlural=*": "Passagem {count}"
+      }
+    }
+  ],
+  "latex_step_bibtex": "Executando o BibTeX",
+  "latex_step_biber": "Executando o Biber",
+  "latex_step_index": "Gerando o índice",
+  "latex_step_convert": "Convertendo para HTML",
+  "latex_step_reason_bibliography": "A bibliografia mudou",
+  "latex_step_reason_index": "O índice mudou",
+  "latex_step_reason_rerun": "O LaTeX pediu outra passagem",
+  "latex_step_reason_labels": "Os rótulos ou as referências mudaram",
+  "latex_step_reason_stale_pdf": "O PDF exibido é da passagem anterior.",
+  "latex_timeout_partial_pdf": "A compilação ficou sem tempo, por isso este PDF vem de uma passagem anterior. As referências cruzadas, as citações e o índice podem estar desatualizados.",
   "latex_compiling": "Compilando no navegador",
   "latex_defined_in_project": "definido no projeto",
   "latex_failed_keeps_previous": "Falha na compilação; mostrando a pré-visualização anterior",
@@ -2640,6 +2681,28 @@
   "renderers_quarto_failed": "Não foi possível mostrar a pré-visualização do Quarto.",
   "renderers_generated_typst_hint": "Esta mensagem se refere à linha {line} do arquivo Typst gerado a partir do seu documento para o PDF. A causa geralmente é Typst bruto no documento, um caminho de imagem ou arquivo, ou uma opção do documento.",
   "renderers_generated_typst_hint_noline": "Esta mensagem se refere ao arquivo Typst gerado a partir do seu documento para o PDF. A causa geralmente é Typst bruto no documento, um caminho de imagem ou arquivo, ou uma opção do documento.",
+  "renderers_step_rendering": "Renderizando {format}",
+  "renderers_step_typst": "Compilando o Typst",
+  "renderers_step_typst_packages": "Pacotes baixados: {packages}",
+  "renderers_step_quarto": "Preparando o documento Quarto",
+  "renderers_step_quarto_results": "Usa os resultados salvos de Executar código.",
+  "pandoc_step_converting": "Convertendo com o Pandoc",
+  "pandoc_step_to_typst": "Para Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} aviso",
+        "countPlural=*": "{count} avisos"
+      }
+    }
+  ],
   "renderersettings_aria": "{name} renderiza em",
   "renderersettings_description": "Os documentos {name} são renderizados neste navegador ou, com Executar código ativado, neste computador.",
   "renderersettings_description_browser_only": "Os documentos {name} são renderizados neste navegador. Este servidor desativou a renderização neste computador.",
@@ -3230,5 +3293,11 @@
   "preview_render_figure_not_found": "{name} não está no projeto nem na última execução.",
   "landing_nothing_shared_guest": "Este servidor permite que você trabalhe em projetos que outras pessoas compartilham com você. Abra um link que lhe enviaram para começar.",
   "shareform_limited_role": "Este servidor permite editar ou sugerir apenas a algumas contas. Qualquer outra pessoa que abrir este link recebe um papel inferior.",
-  "reader_role_lowered": "As configurações deste servidor dão à sua conta menos acesso do que este link oferece. Peça ao proprietário do projeto se precisar de mais."
+  "reader_role_lowered": "As configurações deste servidor dão à sua conta menos acesso do que este link oferece. Peça ao proprietário do projeto se precisar de mais.",
+  "desktop_step_running": "Executando {tool} neste computador",
+  "desktop_step_cell_label": "Células de código",
+  "desktop_step_cell": "Célula {done} de {total}",
+  "desktop_step_cell_labeled": "Célula {done} de {total}: {label}",
+  "desktop_step_percent": "{percent}% concluído",
+  "desktop_step_percent_labeled": "{percent}% concluído: {label}"
 }

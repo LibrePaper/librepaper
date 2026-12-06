@@ -152,6 +152,7 @@
   import Changes from "./reader/Changes.svelte";
   import Share from "./reader/Share.svelte";
   import Diagnostics from "./reader/Diagnostics.svelte";
+  import { liveBuild } from "../lib/build-steps.js";
   import PendingAnnotations from "./reader/PendingAnnotations.svelte";
   import SaveTemplateDialog from "./reader/SaveTemplateDialog.svelte";
   import DeleteCommentsDialog from "./reader/DeleteCommentsDialog.svelte";
@@ -4516,13 +4517,17 @@
       && !documentNeedsSignIn && !heldFile && !projection.state.unreadable && !projectEmpty && !previewCard
       && !failedBeforeRender && !painted.state.empty,
   ));
+  // The build in flight, and the step it is on, when a producer records them.
+  const runningStep = $derived([...($liveBuild?.steps ?? [])].reverse().find((step) => step.status === "running") ?? null);
   const waitStage = $derived(waitStageOf({
     pageDelivered: pdfOutput && painted.state.shown,
     latexPhase: sourceFormat === "latex" && !latexHtmlPreview ? latexPhase : "",
     latexScope: sourceFormat === "latex" && !latexHtmlPreview ? String(latexState.progress?.scope || "") : "",
     engineLoading: engineLoading && engineLoading === sourceFormat ? engineLoading : "",
     compiling,
+    step: runningStep,
   }));
+  const waitDetail = $derived(runningStep?.detail || "");
   const waitProgress = $derived(sourceFormat === "latex" && !latexHtmlPreview && latexState.progress?.total ? latexState.progress : null);
   // The block is held to reading speed as a whole: it does not appear for a
   // quick render and does not blink off between stages once it is up.
@@ -5428,6 +5433,8 @@
   {#snippet diagnosticsPanel()}
     <PanelBoundary name="the diagnostics panel">
     <Diagnostics {diagnostics}
+      steps={renderState.lastSteps}
+      live={$liveBuild}
       entry={previewPath}
       canOpen={(item) => Boolean(diagnosticFile(item))} onopen={openDiagnostic}
       provenance={renderState.lastLatexResult?.provenance || null}
@@ -5733,7 +5740,7 @@
     {/if}
   {/snippet}
   {#snippet waitingCover()}
-    <PreviewWaiting stage={waitStage} progress={waitProgress} />
+    <PreviewWaiting stage={waitStage} progress={waitProgress} detail={waitDetail} />
   {/snippet}
   {#snippet emptyCover()}
     <p class="lp-text-secondary text-sm">{m.readerd_document_empty()}</p>

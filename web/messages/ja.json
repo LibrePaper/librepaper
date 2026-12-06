@@ -968,8 +968,20 @@
   "diagnostics_group_errors": "エラー",
   "diagnostics_group_notes": "注",
   "diagnostics_group_warnings": "警告",
+  "diagnostics_log_pick": "表示するログ",
+  "diagnostics_no_log": "ログはまだありません。",
   "diagnostics_no_problems": "警告もエラーもありません。",
+  "diagnostics_no_steps": "ビルドのステップはまだ記録されていません。",
   "diagnostics_section_label": "警告とエラー",
+  "diagnostics_status_failed": "失敗",
+  "diagnostics_status_running": "実行中",
+  "diagnostics_status_skipped": "スキップ",
+  "diagnostics_status_timeout": "タイムアウト",
+  "diagnostics_step_minutes": "{minutes} 分 {seconds} 秒",
+  "diagnostics_step_seconds": "{seconds} 秒",
+  "diagnostics_tab_log": "ログ",
+  "diagnostics_tab_problems": "問題",
+  "diagnostics_tab_progress": "進行状況",
   "diagnosticspanel_build_log": "ビルドログを含める（ドキュメントのテキストを含みます）",
   "diagnosticspanel_copied": "コピーしました。",
   "diagnosticspanel_copy": "診断をコピー",
@@ -1846,6 +1858,35 @@
   "latex_biber_failed": "Biberが失敗しました",
   "latex_compile_failed": "ドキュメントをコンパイルできませんでした。",
   "latex_compile_timeout": "コンパイルが制限時間を超えました。",
+  "latex_step_engine": "LaTeXコンパイラーを読み込み中",
+  "latex_step_engine_html": "HTMLコンバーターを読み込み中",
+  "latex_step_download": "TeXファイルをダウンロード中",
+  "latex_step_stage": "プロジェクトファイルを準備中",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count}回目のパス",
+        "countPlural=*": "{count}回目のパス"
+      }
+    }
+  ],
+  "latex_step_bibtex": "BibTeXを実行中",
+  "latex_step_biber": "Biberを実行中",
+  "latex_step_index": "索引を作成中",
+  "latex_step_convert": "HTMLに変換中",
+  "latex_step_reason_bibliography": "参考文献が変更されました",
+  "latex_step_reason_index": "索引が変更されました",
+  "latex_step_reason_rerun": "LaTeXが再度のパスを要求しました",
+  "latex_step_reason_labels": "ラベルまたは参照が変更されました",
+  "latex_step_reason_stale_pdf": "表示中のPDFは前回のパスのものです。",
+  "latex_timeout_partial_pdf": "コンパイルが時間切れになったため、この PDF は以前のパスのものです。相互参照、引用、索引が最新でない可能性があります。",
   "latex_compiling": "ブラウザーでコンパイル中",
   "latex_defined_in_project": "プロジェクト内で定義済み",
   "latex_failed_keeps_previous": "コンパイルできませんでした。前回のプレビューを表示しています",
@@ -2625,6 +2666,28 @@
   "renderers_quarto_failed": "Quarto のプレビューを表示できませんでした。",
   "renderers_generated_typst_hint": "このメッセージは、PDF 用にお使いの文書から生成された Typst ファイルの {line} 行目に関するものです。原因は多くの場合、文書内の生の Typst、画像やファイルのパス、または文書のオプションです。",
   "renderers_generated_typst_hint_noline": "このメッセージは、PDF 用にお使いの文書から生成された Typst ファイルに関するものです。原因は多くの場合、文書内の生の Typst、画像やファイルのパス、または文書のオプションです。",
+  "renderers_step_rendering": "{format} をレンダリング中",
+  "renderers_step_typst": "Typst をコンパイル中",
+  "renderers_step_typst_packages": "取得したパッケージ: {packages}",
+  "renderers_step_quarto": "Quarto 文書を準備中",
+  "renderers_step_quarto_results": "コードを実行の保存済みの結果を使います。",
+  "pandoc_step_converting": "Pandoc で変換中",
+  "pandoc_step_to_typst": "Typst へ",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} 件の警告",
+        "countPlural=*": "{count} 件の警告"
+      }
+    }
+  ],
   "renderersettings_aria": "{name}のレンダリング先",
   "renderersettings_description": "{name}ドキュメントは、このブラウザーで、または「コードを実行」がオンの間はこのコンピューターでレンダリングされます。",
   "renderersettings_description_browser_only": "{name}ドキュメントは、このブラウザーでレンダリングされます。このサーバーは、このコンピューターでのレンダリングをオフにしています。",
@@ -3215,5 +3278,11 @@
   "preview_render_figure_not_found": "{name}はプロジェクトにも前回の実行にもありません。",
   "landing_nothing_shared_guest": "このサーバーでは、他の人が共有したプロジェクトで作業できます。届いたリンクを開いて始めてください。",
   "shareform_limited_role": "このサーバーでは、編集や提案ができるアカウントが限られています。それ以外の人がこのリンクを開くと、より低い権限になります。",
-  "reader_role_lowered": "このサーバーの設定により、あなたのアカウントにはこのリンクが示す権限より低い権限が付与されています。より多くの権限が必要な場合は、プロジェクトの所有者に問い合わせてください。"
+  "reader_role_lowered": "このサーバーの設定により、あなたのアカウントにはこのリンクが示す権限より低い権限が付与されています。より多くの権限が必要な場合は、プロジェクトの所有者に問い合わせてください。",
+  "desktop_step_running": "このコンピューターで {tool} を実行中",
+  "desktop_step_cell_label": "コードセル",
+  "desktop_step_cell": "セル {done} / {total}",
+  "desktop_step_cell_labeled": "セル {done} / {total}: {label}",
+  "desktop_step_percent": "{percent}% 完了",
+  "desktop_step_percent_labeled": "{percent}% 完了: {label}"
 }

@@ -133,6 +133,45 @@ impl Collected {
 
 type Shared = Arc<Mutex<Collected>>;
 
+/// A bounded window on a run's combined output (stdout and stderr in arrival
+/// order) that a caller can read while the child is still running. It keeps
+/// the last `cap` bytes.
+#[derive(Clone, Debug)]
+pub struct LiveOutput {
+    cap: usize,
+    bytes: Arc<Mutex<Vec<u8>>>,
+}
+
+impl LiveOutput {
+    pub fn new(cap: usize) -> Self {
+        LiveOutput {
+            cap,
+            bytes: Arc::default(),
+        }
+    }
+
+    /// The output so far, at most `cap` bytes from the end.
+    pub fn snapshot(&self) -> Vec<u8> {
+        let bytes = self
+            .bytes
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        bytes[bytes.len().saturating_sub(self.cap)..].to_vec()
+    }
+
+    fn push(&self, chunk: &[u8]) {
+        let mut bytes = self
+            .bytes
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        bytes.extend_from_slice(chunk);
+        if bytes.len() > self.cap.saturating_mul(2).max(self.cap + 8192) {
+            let extra = bytes.len() - self.cap;
+            bytes.drain(..extra);
+        }
+    }
+}
+
 fn lock(shared: &Shared) -> std::sync::MutexGuard<'_, Collected> {
     shared
         .lock()
@@ -145,13 +184,19 @@ fn collect<R: AsyncRead + Unpin + Send + 'static>(
     mut reader: R,
     keep: Keep,
     shared: Shared,
+    live: Option<LiveOutput>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut chunk = [0u8; 16 * 1024];
         loop {
             match reader.read(&mut chunk).await {
                 Ok(0) | Err(_) => return,
-                Ok(count) => lock(&shared).push(&chunk[..count], keep),
+                Ok(count) => {
+                    lock(&shared).push(&chunk[..count], keep);
+                    if let Some(live) = &live {
+                        live.push(&chunk[..count]);
+                    }
+                }
             }
         }
     })
@@ -160,7 +205,18 @@ fn collect<R: AsyncRead + Unpin + Send + 'static>(
 /// Runs `cmd` to an ending and returns what it wrote. `stdin` is fed to the
 /// child and then closed; without it the child reads an empty input. The
 /// caller's own standard streams are replaced.
-pub async fn supervise(mut cmd: Command, stdin: Option<Vec<u8>>, limits: Limits) -> Run {
+pub async fn supervise(cmd: Command, stdin: Option<Vec<u8>>, limits: Limits) -> Run {
+    supervise_live(cmd, stdin, limits, None).await
+}
+
+/// `supervise`, also copying the combined output into `live` as it arrives,
+/// so another task can show progress while the child runs.
+pub async fn supervise_live(
+    mut cmd: Command,
+    stdin: Option<Vec<u8>>,
+    limits: Limits,
+    live: Option<LiveOutput>,
+) -> Run {
     if limits.cancel.as_ref().is_some_and(|c| c.is_cancelled()) {
         return Run::without_output(Ending::Canceled);
     }
@@ -192,10 +248,10 @@ pub async fn supervise(mut cmd: Command, stdin: Option<Vec<u8>>, limits: Limits)
     let err: Shared = Shared::default();
     let mut readers = Vec::new();
     if let Some(pipe) = child.stdout.take() {
-        readers.push(collect(pipe, stdout_keep, out.clone()));
+        readers.push(collect(pipe, stdout_keep, out.clone(), live.clone()));
     }
     if let Some(pipe) = child.stderr.take() {
-        readers.push(collect(pipe, stderr_keep, err.clone()));
+        readers.push(collect(pipe, stderr_keep, err.clone(), live.clone()));
     }
 
     let timeout = async {

@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { waitStageOf } from "../../src/lib/reader/wait-stage.js";
 
 assert.equal(waitStageOf({}), "Preparing the preview");
+assert.equal(waitStageOf({ compiling: true, step: { label: "Pass 3" } }), "Pass 3");
+assert.equal(waitStageOf({ pageDelivered: true, step: { label: "Pass 3" } }), "Drawing the pages");
 assert.equal(waitStageOf({ latexPhase: "loading" }), "Loading the LaTeX engine");
 assert.equal(waitStageOf({ latexPhase: "loading", latexScope: "engine and format" }), "Loading the LaTeX engine");
 assert.equal(waitStageOf({ latexPhase: "loading", latexScope: "resources" }), "Fetching LaTeX packages");

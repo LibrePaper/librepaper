@@ -56,7 +56,7 @@ async function gunzip(response) {
 /// `fetched`. Resolves to whether anything arrived: a compile with nothing new
 /// to read would only say the same thing again.
 /** @param {{packages?: {url?: string, dir: string}[]}} needs @param {Map<string, Uint8Array>} fetched */
-export async function fetchNeeds(needs, fetched) {
+export async function fetchNeeds(needs, fetched, arrivals = null) {
   let arrived = false;
   for (const pkg of needs.packages || []) {
     if (!pkg.url || fetched.has(`${pkg.dir}/typst.toml`)) continue;
@@ -65,7 +65,10 @@ export async function fetchNeeds(needs, fetched) {
     for (const [name, body] of untar(await gunzip(response))) {
       fetched.set(`${pkg.dir}/${name}`, body);
     }
-    arrived ||= fetched.has(`${pkg.dir}/typst.toml`);
+    if (fetched.has(`${pkg.dir}/typst.toml`)) {
+      arrived = true;
+      arrivals?.add(pkg.dir);
+    }
   }
   return arrived;
 }
@@ -74,6 +77,8 @@ export async function fetchNeeds(needs, fetched) {
 /// has everything or nothing more can be found. The result is the last
 /// compile's, whichever way it went: a document that still needs a package
 /// the registry lacks is shown that error, as it would be by the binary.
+/// A result that needed packages fetched names them in `packages` (their
+/// directories, such as `preview/cetz/0.3.0`); one that needed none has no such field.
 export async function renderResolving(wasm, tree, title, fetched, options = {}) {
   const output = options.format;
   const compileExport = output === "html" ? "compile_html" : "compile";
@@ -83,6 +88,8 @@ export async function renderResolving(wasm, tree, title, fetched, options = {}) 
   if (compileExport === "compile_html" && typeof wasm.compile_html !== "function") {
     throw new Error("Typst HTML rendering is unavailable: this renderer module does not export compile_html");
   }
+  const arrivals = new Set();
+  const named = (result) => (arrivals.size && result && typeof result === "object" ? { ...result, packages: [...arrivals] } : result);
   for (let round = 0; ; round++) {
     handOverChanged(wasm, tree);
     for (const [path, bytes] of fetched) {
@@ -93,8 +100,8 @@ export async function renderResolving(wasm, tree, title, fetched, options = {}) 
     const result = call(wasm, compileExport, source, title);
     const needs = needsOf(wasm);
     const wanting = needs && needs.packages.length;
-    if (!wanting || round >= ROUNDS) return withSources(wasm, result, compileExport);
-    if (!(await fetchNeeds(needs, fetched))) return withSources(wasm, result, compileExport);
+    if (!wanting || round >= ROUNDS) return named(withSources(wasm, result, compileExport));
+    if (!(await fetchNeeds(needs, fetched, arrivals))) return named(withSources(wasm, result, compileExport));
   }
 }
 
