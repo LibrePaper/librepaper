@@ -278,6 +278,12 @@ test("a LaTeXML verbatim block gets the <code> Pandoc needs for a code block", (
     '<p>a</p><pre class="ltx_verbatim ltx_font_typewriter" data-sourcepos="1"><code>x &lt;- 1\nmean(x)</code></pre><pre>other</pre>');
 });
 
+test("a header cell spanning rows becomes an ordinary cell, so Pandoc keeps the span", () => {
+  const html = '<tr><th class="ltx_th" rowspan="2"><span>Model</span></th><th colspan="2">Estimate</th></tr><tr><th rowspan="1">A</th><th rowspan="12">B</th></tr>';
+  assert.equal(latexmlHtmlForPandoc(html),
+    '<tr><td class="ltx_th" rowspan="2"><span>Model</span></td><th colspan="2">Estimate</th></tr><tr><th rowspan="1">A</th><td rowspan="12">B</td></tr>');
+});
+
 test("typewriter text becomes inline code unless it holds more", () => {
   const out = latexmlForWord(doc([para(
     str("Inline"), space,

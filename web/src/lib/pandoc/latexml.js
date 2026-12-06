@@ -8,10 +8,15 @@ const SPACE = { t: "Space" };
 const DEFAULT_ITEM = /\.i\d+$/;
 const SPACES = new Set(["Space", "SoftBreak"]);
 
-/// Pandoc reads a bare <pre> as text with line breaks and makes a code block
-/// only of <pre><code>, so each LaTeXML verbatim block gets its <code>.
+/// Two fixes Pandoc needs before it reads the page. It reads a bare <pre> as
+/// text with line breaks and makes a code block only of <pre><code>, so each
+/// LaTeXML verbatim block gets its <code>. And it takes a first row of header
+/// cells as a header group of its own, cutting any \multirow that reaches into
+/// the body, so a header cell spanning rows becomes an ordinary cell.
 export function latexmlHtmlForPandoc(html) {
-  return html.replace(/(<pre\b[^>]*\bltx_verbatim\b[^>]*>)([\s\S]*?)<\/pre>/g, "$1<code>$2</code></pre>");
+  return html
+    .replace(/(<pre\b[^>]*\bltx_verbatim\b[^>]*>)([\s\S]*?)<\/pre>/g, "$1<code>$2</code></pre>")
+    .replace(/<th\b(?=[^>]*\browspan="0*(?:[2-9]|[1-9]\d+)")([^>]*)>([\s\S]*?)<\/th>/g, "<td$1>$2</td>");
 }
 
 /// Rewrites a parsed Pandoc JSON document for Word. The input is not changed.
