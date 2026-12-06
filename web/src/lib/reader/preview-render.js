@@ -229,7 +229,7 @@ export function createPreviewRenderer({
           coordinator.commit(ticket);
           if (held.latex) status.recordLatex(held.latex);
           else status.recordLog(held.log);
-          status.recordSteps(held.steps);
+          status.recordSteps?.(held.steps);
           status.clearDocx();
           show(held, { identity: early, capturedProjectDigest, capturedSource });
           return;
@@ -339,7 +339,7 @@ export function createPreviewRenderer({
       // or Typst run on this computer can show its whole log. Each render replaces the last one,
       // including with "" when this one produced none.
       else status.recordLog(rendered?.log || "");
-      status.recordSteps(rendered?.steps);
+      status.recordSteps?.(rendered?.steps);
       const { html, pdf, artifact, artifactKind, synctex, diagnostics: said, log, sources } = rendered;
       // Quarto and Typst figures can come from the author's Run directory, so
       // the editor's file warning is replaced by one that says which it is.

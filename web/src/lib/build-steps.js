@@ -10,8 +10,8 @@
 // `liveBuild` is a Svelte-compatible store holding `{ format, steps }` for the
 // build in flight, or null.
 
-/// @typedef {"running" | "done" | "failed" | "timeout" | "skipped"} StepStatus
-/// @typedef {{ id: number, kind: string, label: string, detail: string, reason: string, status: StepStatus, startedAt: number, endedAt: number | null, log: string | null, logName: string | null }} BuildStep
+/** @typedef {"running" | "done" | "failed" | "timeout" | "skipped"} StepStatus */
+/** @typedef {{ id: number, kind: string, label: string, detail: string, reason: string, status: StepStatus, startedAt: number, endedAt: number | null, log: string | null, logName: string | null }} BuildStep */
 
 let clock = () => Date.now();
 
@@ -56,6 +56,7 @@ export function startBuild(format) {
 
   return {
     begin({ kind, label, detail = "", reason = "" }) {
+      /** @type {BuildStep} */
       const step = {
         id: nextId++, kind, label, detail, reason,
         status: "running", startedAt: clock(), endedAt: null, log: null, logName: null,
@@ -68,7 +69,8 @@ export function startBuild(format) {
           step.detail = next ?? "";
           push();
         },
-        end(status = "done", { log = null, logName = null, reason: why } = {}) {
+        /** @param {StepStatus} [status] @param {{ log?: string | null, logName?: string | null, reason?: string }} [options] */
+        end(status = "done", { log = null, logName = null, reason: why = undefined } = {}) {
           if (step.status !== "running") return;
           step.status = status;
           step.endedAt = clock();

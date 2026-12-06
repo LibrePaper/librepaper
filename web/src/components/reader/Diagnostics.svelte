@@ -52,6 +52,7 @@
   // nothing on the result itself, and the last attempt is the one no
   // "Earlier attempts" entry covers. Falling back to it is why this panel
   // shows a transcript whenever the compiler wrote one at all.
+  const transcript = $derived(log || [...attempts].reverse().find((attempt) => attempt.log)?.log || "");
   const shownSteps = $derived(live ? live.steps : steps);
   const hasBuild = $derived(Boolean(live) || shownSteps.length > 0 || Boolean(transcript) || Boolean(provenance));
   const TABS = $derived([
@@ -89,7 +90,6 @@
     if (seconds < 60) return m.diagnostics_step_seconds({ seconds: format.format(seconds) });
     return m.diagnostics_step_minutes({ minutes: format.format(Math.floor(seconds / 60)), seconds: format.format(Math.floor(seconds % 60)) });
   }
-  const transcript = $derived(log || [...attempts].reverse().find((attempt) => attempt.log)?.log || "");
 
   /// The last 20 log lines: both backends' logs are preserved in full on the
   /// result, but a panel is not a terminal, and the tail is where a TeX or
