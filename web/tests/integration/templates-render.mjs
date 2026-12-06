@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -51,122 +51,140 @@ function validateHtml(html) {
   assert.match(html, new RegExp(escapedTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 }
 
-const failures = [];
-
 // Discover templates: web/src/templates/<id>/<format>/main.*
 const templatesRoot = new URL('../../src/templates', import.meta.url).pathname;
 const ids = (await readdir(templatesRoot, { withFileTypes: true }))
   .filter(e => e.isDirectory())
   .map(e => e.name);
 
+const jobs = [];
 for (const id of ids) {
   const templateRoot = join(templatesRoot, id);
   const formatDirs = (await readdir(templateRoot, { withFileTypes: true }))
     .filter(e => e.isDirectory() && e.name !== 'node_modules' && !e.name.startsWith('.'))
     .map(e => e.name);
-
   for (const format of formatDirs) {
-    const formatPath = join(templateRoot, format);
-    let tempDir;
-    try {
-      // Read all template files.
-      const files = await readTemplateFiles(formatPath);
-      assert.ok(files.length > 0, `no files in ${id}/${format}`);
-
-      // Fill placeholders with test values.
-      const filled = fillTemplate(files, format, { title: testTitle, author: testAuthor });
-
-      // Assert all placeholders were filled.
-      for (const { path, text } of filled) {
-        assert.ok(!text.includes('{{'), `unfilled placeholder in ${id}/${format}/${path}`);
-      }
-
-      // Create temp directory and write files.
-      tempDir = await mkdtemp(join(tmpdir(), `librepaper-template-${id}-${format}-`));
-      for (const { path, text } of filled) {
-        const filePath = join(tempDir, path);
-        const fileDir = filePath.slice(0, filePath.lastIndexOf('/'));
-        if (fileDir !== tempDir) {
-          await mkdir(fileDir, { recursive: true });
-        }
-        await writeFile(filePath, text);
-      }
-
-      // Render by format.
-      if (format === 'typst') {
-        if (spawnSync('typst', ['--version'], { stdio: 'ignore' }).error) {
-          console.log(`templates-render: ${id}/${format} skipped (typst not on PATH)`);
-        } else {
-          try {
-            // The browser engine has only the fonts Typst embeds, so system fonts
-            // are ignored here, and a warning (a missing font, a deprecated call)
-            // fails the template.
-            const { stderr } = await run('typst', ['compile', '--ignore-system-fonts', 'main.typ', 'out.pdf'], { cwd: tempDir });
-            assert.ok(!/warning:/.test(stderr), stderr);
-            const pdfData = await readFile(join(tempDir, 'out.pdf'));
-            assert.ok(pdfData.length > 0);
-          } catch (err) {
-            throw new Error((err.stderr || err.stdout || err.message).slice(-1500));
-          }
-        }
-      } else if (format === 'latex') {
-        if (spawnSync('latexmk', ['--version'], { stdio: 'ignore' }).error) {
-          console.log(`templates-render: ${id}/${format} skipped (latexmk not on PATH)`);
-        } else {
-          try {
-            await run('latexmk', ['-pdf', '-interaction=nonstopmode', '-halt-on-error', 'main.tex'], { cwd: tempDir });
-            const pdfData = await readFile(join(tempDir, 'main.pdf'));
-            assert.ok(pdfData.length > 0);
-          } catch (err) {
-            let output = err.stderr || err.stdout || '';
-            if (!output) {
-              try {
-                const logContent = await readFile(join(tempDir, 'main.log'), 'utf8');
-                output = logContent;
-              } catch { }
-            }
-            throw new Error(output.slice(-1500));
-          }
-        }
-      } else if (format === 'quarto') {
-        if (spawnSync('quarto', ['--version'], { stdio: 'ignore' }).error) {
-          console.log(`templates-render: ${id}/${format} skipped (quarto not on PATH)`);
-        } else {
-          try {
-            await run('quarto', ['render', 'main.qmd', '--to', 'html', '--no-execute'], { cwd: tempDir, maxBuffer: 2e6 });
-            const html = await readFile(join(tempDir, 'main.html'), 'utf8');
-            assert.ok(html.includes('A &amp; B'));
-          } catch (err) {
-            throw new Error((err.stderr || err.stdout || err.message).slice(-1500));
-          }
-        }
-      } else if (format === 'markdown') {
-        try {
-          const texts = {};
-          for (const { path, text } of filled) {
-            texts[path] = text;
-          }
-          const result = await renderMarkdown('main.md', texts);
-          assert.equal(result.ok, true);
-          assert.deepEqual(result.diagnostics, []);
-        } catch (err) {
-          throw err;
-        }
-      } else if (format === 'html') {
-        try {
-          const html = await readFile(join(tempDir, 'main.html'), 'utf8');
-          validateHtml(html);
-        } catch (err) {
-          throw err;
-        }
-      }
-    } catch (err) {
-      failures.push(`${id}/${format}: ${err.message}`);
-    } finally {
-      if (tempDir) await rm(tempDir, { recursive: true, force: true });
-    }
+    jobs.push({ id, format });
   }
 }
+
+// Render one template format. Resolves to a failure description, or null when it passed.
+async function renderOne(id, format) {
+  const formatPath = join(templatesRoot, id, format);
+  let tempDir;
+  try {
+    // Read all template files.
+    const files = await readTemplateFiles(formatPath);
+    assert.ok(files.length > 0, `no files in ${id}/${format}`);
+
+    // Fill placeholders with test values.
+    const filled = fillTemplate(files, format, { title: testTitle, author: testAuthor });
+
+    // Assert all placeholders were filled.
+    for (const { path, text } of filled) {
+      assert.ok(!text.includes('{{'), `unfilled placeholder in ${id}/${format}/${path}`);
+    }
+
+    // Create temp directory and write files.
+    tempDir = await mkdtemp(join(tmpdir(), `librepaper-template-${id}-${format}-`));
+    for (const { path, text } of filled) {
+      const filePath = join(tempDir, path);
+      const fileDir = filePath.slice(0, filePath.lastIndexOf('/'));
+      if (fileDir !== tempDir) {
+        await mkdir(fileDir, { recursive: true });
+      }
+      await writeFile(filePath, text);
+    }
+
+    // Render by format.
+    if (format === 'typst') {
+      if (spawnSync('typst', ['--version'], { stdio: 'ignore' }).error) {
+        console.log(`templates-render: ${id}/${format} skipped (typst not on PATH)`);
+      } else {
+        try {
+          // The browser engine has only the fonts Typst embeds, so system fonts
+          // are ignored here, and a warning (a missing font, a deprecated call)
+          // fails the template.
+          const { stderr } = await run('typst', ['compile', '--ignore-system-fonts', 'main.typ', 'out.pdf'], { cwd: tempDir });
+          assert.ok(!/warning:/.test(stderr), stderr);
+          const pdfData = await readFile(join(tempDir, 'out.pdf'));
+          assert.ok(pdfData.length > 0);
+        } catch (err) {
+          throw new Error((err.stderr || err.stdout || err.message).slice(-1500));
+        }
+      }
+    } else if (format === 'latex') {
+      if (spawnSync('latexmk', ['--version'], { stdio: 'ignore' }).error) {
+        console.log(`templates-render: ${id}/${format} skipped (latexmk not on PATH)`);
+      } else {
+        try {
+          await run('latexmk', ['-pdf', '-interaction=nonstopmode', '-halt-on-error', 'main.tex'], { cwd: tempDir });
+          const pdfData = await readFile(join(tempDir, 'main.pdf'));
+          assert.ok(pdfData.length > 0);
+        } catch (err) {
+          let output = err.stderr || err.stdout || '';
+          if (!output) {
+            try {
+              const logContent = await readFile(join(tempDir, 'main.log'), 'utf8');
+              output = logContent;
+            } catch { }
+          }
+          throw new Error(output.slice(-1500));
+        }
+      }
+    } else if (format === 'quarto') {
+      if (spawnSync('quarto', ['--version'], { stdio: 'ignore' }).error) {
+        console.log(`templates-render: ${id}/${format} skipped (quarto not on PATH)`);
+      } else {
+        try {
+          await run('quarto', ['render', 'main.qmd', '--to', 'html', '--no-execute'], { cwd: tempDir, maxBuffer: 2e6 });
+          const html = await readFile(join(tempDir, 'main.html'), 'utf8');
+          assert.ok(html.includes('A &amp; B'));
+        } catch (err) {
+          throw new Error((err.stderr || err.stdout || err.message).slice(-1500));
+        }
+      }
+    } else if (format === 'markdown') {
+      try {
+        const texts = {};
+        for (const { path, text } of filled) {
+          texts[path] = text;
+        }
+        const result = await renderMarkdown('main.md', texts);
+        assert.equal(result.ok, true);
+        assert.deepEqual(result.diagnostics, []);
+      } catch (err) {
+        throw err;
+      }
+    } else if (format === 'html') {
+      try {
+        const html = await readFile(join(tempDir, 'main.html'), 'utf8');
+        validateHtml(html);
+      } catch (err) {
+        throw err;
+      }
+    }
+    return null;
+  } catch (err) {
+    return `${id}/${format}: ${err.message}`;
+  } finally {
+    if (tempDir) await rm(tempDir, { recursive: true, force: true });
+  }
+}
+
+// Renders run concurrently because each spawns latexmk, quarto or typst, and run serially they took ~40 s.
+const concurrency = Math.max(2, Math.min(6, availableParallelism() - 1));
+const results = new Array(jobs.length);
+let nextJob = 0;
+await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, async () => {
+  while (nextJob < jobs.length) {
+    const index = nextJob++;
+    const { id, format } = jobs[index];
+    results[index] = await renderOne(id, format);
+  }
+}));
+// Job order, not completion order, so the report is the same on every run.
+const failures = results.filter(Boolean);
 
 // Report results.
 if (failures.length > 0) {
