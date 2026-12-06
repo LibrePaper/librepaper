@@ -568,8 +568,7 @@ impl Server {
         let now = librepaper_base::util::now_unix();
         // An editor link is open to every account when the owners or editors
         // list admits every account, so then no suggester limit applies either.
-        let editor_open =
-            self.owners.admits_every_account() || self.editors.admits_every_account();
+        let editor_open = self.owners.admits_every_account() || self.editors.admits_every_account();
         let mut links = Vec::new();
         let mut tokens = Vec::new();
         // An expired link admits nobody, so the panel is not shown it. An
