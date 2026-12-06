@@ -1290,7 +1290,7 @@ try {
   // the compile failed -- the parsed list cannot explain an Emergency stop.
   assert.match(diagnostics.logShown, /Emergency stop/);
   assert.equal(diagnostics.logWhole, true, "the panel showed a tail rather than the whole transcript");
-  assert.equal(diagnostics.download, "Download librepaper.log");
+  assert.equal(diagnostics.download, "Download");
   assert.equal(diagnostics.openByDefault, true, "a failed compile opens on Problems and keeps its transcript on the Log tab");
   assert.match(diagnostics.fromAttempt, /Emergency stop/, "a transcript carried by the attempt was not shown");
   assert.equal(diagnostics.copyFromAttempt, true, "the attempt's transcript was shown without a way to take it");
