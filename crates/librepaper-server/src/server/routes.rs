@@ -1230,6 +1230,8 @@ mod served_policy_tests {
             vec![0u8; 32],
             config,
             Policy::allowing("github", &["owner"]),
+            Policy::allowing("github", &["owner"]),
+            Policy::allowing("github", &["owner"]),
             Policy::default(),
         );
         let origins =
@@ -1468,7 +1470,7 @@ impl Server {
         if cross_site_refused(headers, arrival) {
             return write_json(403, &cross_site_refusal());
         }
-        let who = match self.publisher_in(headers, context).await {
+        let who = match self.signed_in_in(headers, context).await {
             Ok(who) => who,
             Err(response) => return response,
         };
@@ -1765,6 +1767,21 @@ impl Server {
             // rule G.
             "can_moderate": caps.moderate,
         });
+        // What this caller's grant or link would give without the
+        // deployment's limits, when that is more than they actually get, so
+        // the page can say why an editor link opens as a suggester. A link
+        // never raises past `Editor`, and an owner is not a granted rung.
+        if !who.automation && who.token.is_none() {
+            let unlimited = librepaper_base::role::Ceiling {
+                comment: true,
+                suggest: true,
+                edit: true,
+            };
+            let granted = entry.role_of(&who.id.id, &who.link, unlimited, now);
+            if granted > role && granted != Role::Owner {
+                body["granted_role"] = json!(granted.as_str());
+            }
+        }
         // Paths and source format are project metadata. They are useful to
         // editors and local source rendering, but have no place in a
         // reader's response, which sees only the projection (§2.2).

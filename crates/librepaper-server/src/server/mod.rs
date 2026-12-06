@@ -298,7 +298,12 @@ pub struct Server {
     /// The history behind the graphs page, open only when the admin origin
     /// is configured and its file could be opened.
     pub graphs: Option<Arc<graphs::Graphs>>,
-    pub publishers: Policy,
+    /// Who may own projects: create, fork, upload, trash and keep templates.
+    pub owners: Policy,
+    /// Who may use the editor role an owner's link or grant gives.
+    pub editors: Policy,
+    /// Who may use the suggester role.
+    pub suggesters: Policy,
     pub commenters: Policy,
     /// Which link roles an anonymous caller may hold, per the `[access]`
     /// switches. Everything is off until `serve` installs the operator's.
@@ -651,7 +656,9 @@ impl Viewer {
         Ok(librepaper_engine::storage::postgres::Authority {
             principal_key: self.principal_key(),
             policy_edit: ceiling.edit,
-            policy_comment: ceiling.comment,
+            // A suggester's writes are authorized at the commenter level in
+            // the engine, so a ceiling that suggests must also comment there.
+            policy_comment: ceiling.comment || ceiling.suggest,
             automation: self.automation,
             ..parse_credentials(&self.id.id, &self.id.session_generation, &self.link)?
         })
@@ -876,7 +883,9 @@ impl Server {
         app: GithubApp,
         key: Vec<u8>,
         config: Arc<Configuration>,
-        publishers: Policy,
+        owners: Policy,
+        editors: Policy,
+        suggesters: Policy,
         commenters: Policy,
     ) -> Server {
         // Rooms and durable document storage form one service boundary and
@@ -906,7 +915,9 @@ impl Server {
             admin_github_ids: Vec::new(),
             erase_inactive_after: 0,
             graphs: None,
-            publishers,
+            owners,
+            editors,
+            suggesters,
             commenters,
             anonymous: Default::default(),
             agents: true,
@@ -1291,22 +1302,25 @@ impl Server {
     }
 
     /// The most this deployment's switches will let a document give one
-    /// caller. The publishers lists govern editing, because an editor puts content
-    /// on the server; the commenters lists govern commenting. A link asks the same
-    /// question with an anonymous identity, since it names nobody, and that is
-    /// exactly what makes "a link cannot edit unless the deployment lets
-    /// anyone publish" fall out of the same switch a named caller is asked
-    /// against, rather than out of a rule of its own.
+    /// caller. The owners and editors lists govern editing, because an editor
+    /// puts content on the server; the suggesters lists add suggesting for
+    /// accounts that may not edit; the commenters lists govern commenting. A
+    /// link asks the same question with an anonymous identity, since it names
+    /// nobody, and that is exactly what makes "a link cannot edit unless the
+    /// deployment lets anyone edit" fall out of the same switch a named caller
+    /// is asked against, rather than out of a rule of its own.
     pub fn ceiling_for(&self, id: &Identity) -> Ceiling {
         // A policy's historical `public` spelling is still useful for the
         // commenter switch, but it must never turn an anonymous reader or a
-        // share link into a publisher.  Source and input writes always need a
+        // share link into an editor.  Source and input writes always need a
         // provider-backed identity, and a session from a provider that is no
         // longer configured is not an authorization bypass.
-        let edit = id.is_signed_in() && self.provider_configured(id) && self.publishers.allows(id);
+        let signed_in = id.is_signed_in() && self.provider_configured(id);
+        let edit = signed_in && (self.owners.allows(id) || self.editors.allows(id));
         Ceiling {
             comment: self.commenters.allows(id),
             edit,
+            suggest: edit || (signed_in && self.suggesters.allows(id)),
         }
     }
 
@@ -1319,6 +1333,12 @@ impl Server {
             PROVIDER_GITHUB => self.app.configured(),
             other => self.oidc(other).is_some(),
         }
+    }
+
+    /// Whether this identity may still own projects here: signed in with a
+    /// provider that is configured, and admitted by the owners list.
+    pub fn may_own(&self, id: &Identity) -> bool {
+        id.is_signed_in() && self.provider_configured(id) && self.owners.allows(id)
     }
 
     /// Which providers this deployment can actually sign somebody in with, in
@@ -1472,10 +1492,11 @@ impl Server {
         // must never yield the owner/editor rung.  Recompute the anonymous
         // role without the owner key so a real comment/read link still works.
         // Owner is a write-capable role.  If the deployment no longer has the
-        // identity provider or publisher policy needed for a write, retain
-        // ordinary read/comment access but remove the owner rung.  This also
-        // prevents an old owner cookie from mutating a legacy row.
-        if role == Role::Owner && !ceiling.edit {
+        // identity provider, or the owners list no longer admits this account
+        // (it may still be an editor), retain ordinary access but remove the
+        // owner rung.  This also prevents an old owner cookie from mutating a
+        // legacy row.
+        if role == Role::Owner && !self.may_own(&id) {
             role = entry.role_of("", &presented_link, ceiling, now);
         }
         // Only a live row supplies rate metadata or a `via` attribution. A
@@ -1576,11 +1597,33 @@ impl Server {
         .await
     }
 
-    /// Ordinary list requests reuse the authentication result already
-    /// resolved by the request middleware. Publishing mutations keep using
-    /// `publisher` so they can recheck credentials at the mutation boundary.
     #[allow(clippy::result_large_err)]
-    async fn publisher_in(
+    async fn publisher_authenticated(
+        &self,
+        headers: &HeaderMap,
+        arrival: &Arrival,
+        authentication: Result<Identity, AuthenticationFailure>,
+    ) -> Result<Caller, Reply> {
+        let (caller, id) = self
+            .signed_in_caller(headers, arrival, authentication)
+            .await?;
+        if self.may_own(&id) {
+            return Ok(caller);
+        }
+        Err(write_json(
+            403,
+            &json!({"error": format!("{} may not create projects here; this deployment allows {}", id.handle, self.owners.public_description())}),
+        ))
+    }
+
+    /// Any signed-in account of a configured provider, whether or not it may
+    /// own projects. Listing uses this, because a guest lists the projects a
+    /// link pinned to them. Ordinary list requests reuse the authentication
+    /// result already resolved by the request middleware, while publishing
+    /// mutations use `publisher` so they recheck credentials at the mutation
+    /// boundary.
+    #[allow(clippy::result_large_err)]
+    async fn signed_in_in(
         &self,
         headers: &HeaderMap,
         context: &RequestContext,
@@ -1591,17 +1634,20 @@ impl Server {
                 &json!({"error": "automation mode cannot publish, delete, or list documents"}),
             ));
         }
-        self.publisher_authenticated(headers, &context.arrival, context.authentication.clone())
+        self.signed_in_caller(headers, &context.arrival, context.authentication.clone())
             .await
+            .map(|(caller, _)| caller)
     }
 
+    /// Resolves the authentication result into a signed-in caller of a
+    /// configured provider, or the 401/503 reply that says why not.
     #[allow(clippy::result_large_err)]
-    async fn publisher_authenticated(
+    async fn signed_in_caller(
         &self,
         headers: &HeaderMap,
         arrival: &Arrival,
         authentication: Result<Identity, AuthenticationFailure>,
-    ) -> Result<Caller, Reply> {
+    ) -> Result<(Caller, Identity), Reply> {
         let id = match authentication {
             Ok(id) => id,
             Err(AuthenticationFailure::Invalid) => {
@@ -1622,16 +1668,6 @@ impl Server {
                 ));
             }
         };
-        if id.is_signed_in() && self.provider_configured(&id) && self.publishers.allows(&id) {
-            return Ok(Caller {
-                key: self.owner(headers, arrival, &id),
-                id: id.id,
-                handle: id.handle,
-                provider: id.provider,
-                session_generation: id.session_generation,
-                name: id.name,
-            });
-        }
         if !id.is_signed_in() || !self.provider_configured(&id) {
             let message = if self.auth_credential_supplied(headers, arrival) {
                 "authentication expired or was revoked"
@@ -1643,10 +1679,15 @@ impl Server {
                 .await;
             return Err(response);
         }
-        Err(write_json(
-            403,
-            &json!({"error": format!("{} may not publish here; this deployment allows {}", id.handle, self.publishers.public_description())}),
-        ))
+        let caller = Caller {
+            key: self.owner(headers, arrival, &id),
+            id: id.id.clone(),
+            handle: id.handle.clone(),
+            provider: id.provider.clone(),
+            session_generation: id.session_generation.clone(),
+            name: id.name.clone(),
+        };
+        Ok((caller, id))
     }
 
     /// A session cookie that no longer verifies -- signed by a key this
@@ -2283,7 +2324,8 @@ mod automation_authority_tests {
         assert!(
             !who.authority(Ceiling {
                 comment: true,
-                edit: false
+                edit: false,
+                suggest: false
             })
             .unwrap()
             .policy_edit
@@ -2361,6 +2403,7 @@ mod automation_authority_tests {
         Ceiling {
             comment: true,
             edit: true,
+            suggest: true,
         }
     }
 
@@ -2469,6 +2512,7 @@ mod automation_authority_tests {
         let open = Ceiling {
             comment: true,
             edit: false,
+            suggest: false,
         };
         assert!(entry.admits_anonymously("commenter-hash", now, switches(false, true)));
         assert_eq!(
@@ -2614,6 +2658,7 @@ mod automation_authority_tests {
         let read_only = Ceiling {
             comment: false,
             edit: false,
+            suggest: false,
         };
         assert_eq!(
             automation_role(&entry, "editor-hash", read_only, now),
@@ -2622,6 +2667,7 @@ mod automation_authority_tests {
         let comment_only = Ceiling {
             comment: true,
             edit: false,
+            suggest: false,
         };
         assert_eq!(
             automation_role(&entry, "editor-hash", comment_only, now),

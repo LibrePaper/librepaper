@@ -255,6 +255,8 @@ async fn deployment_mode_with_policy(
         vec![0u8; 32],
         config,
         Policy::allowing("github", &[account.handle.as_str()]),
+        Policy::allowing("github", &[account.handle.as_str()]),
+        Policy::allowing("github", &[account.handle.as_str()]),
         Policy::allowing("github", &["*"]),
     );
     server.origins = Origins::configure(READER, Some(DOCS)).unwrap();

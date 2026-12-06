@@ -177,6 +177,8 @@ async fn fixture(
         config,
         everyone(),
         everyone(),
+        everyone(),
+        everyone(),
     );
     server.origins = Origins::configure(READER, Some(DOCS)).unwrap();
     server.oidc = providers(&idp);

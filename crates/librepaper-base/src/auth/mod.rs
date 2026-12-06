@@ -418,6 +418,23 @@ impl Policy {
         })
     }
 
+    /// Whether every account of every provider is admitted: the policy is
+    /// public, or each configured provider lists "*".
+    pub fn admits_every_account(&self) -> bool {
+        self.public
+            || (!self.providers.is_empty()
+                && self
+                    .providers
+                    .values()
+                    .all(|entries| entries.iter().any(|entry| entry == "*")))
+    }
+
+    /// Whether no account at all is admitted: not public, and no provider
+    /// lists an entry.
+    pub fn admits_nobody(&self) -> bool {
+        !self.public && self.providers.values().all(|entries| entries.is_empty())
+    }
+
     /// Whether anyone at all is allowed: an unconfigured policy is neither
     /// public nor a non-empty list.
     pub fn is_configured(&self) -> bool {

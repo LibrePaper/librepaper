@@ -20,26 +20,34 @@ docs = "https://docs.paper.example"
 # ORCID  https://paper.example/auth/callback/orcid
 # Other OIDC https://paper.example/auth/callback/oidc-<name>
 #
-# publishers and commenters are this server's limits; project owners grant
-# roles inside them. publishers may write content here: create projects, and
-# use the editor and suggester roles that a share link or agent token grants.
-# Anyone else who signs in through an edit or suggest link becomes a
-# commenter, if commenters admits them, and otherwise a reader.
+# owners may create, fork and upload projects of their own. Each other list caps
+# one share-link role. editors caps the editor role a project owner's link gives,
+# suggesters the suggester role, and commenters the comment role. A link drops to
+# the highest role its visitor is allowed: an edit link gives suggest to an
+# account in suggesters only, comment to one in commenters only, and read to
+# anyone else. Owners always have full rights on their own projects. An account
+# in editors or suggesters but not owners cannot create projects; it sees the
+# projects shared with it.
 #
 # Each list takes "*" for any account of that provider, or GitHub logins,
-# verified addresses or @domains (Google, Entra, OIDC), or ORCID iDs. A
-# provider without publishers lets nobody from it publish. commenters
-# default to "*".
+# verified addresses or @domains (Google, Entra, OIDC), or ORCID iDs.
+# Defaults: editors = owners, suggesters = editors, commenters = ["*"],
+# owners = nobody. publishers is the old name for owners and still works;
+# a table with both is refused at startup.
 [auth.github]
 client_id = "replace"
 client_secret = "replace"
-publishers = ["*"]
+owners = ["*"]
+editors = ["*"]
+suggesters = ["*"]
 commenters = ["*"]
 
 # [auth.google]
 # client_id = "replace"
 # client_secret = "replace"
-# publishers = ["*"]
+# owners = ["*"]
+# editors = ["*"]
+# suggesters = ["*"]
 # commenters = ["*"]
 
 # [auth.entra]
@@ -47,7 +55,9 @@ commenters = ["*"]
 # client_id = "replace"                             # Application (client) ID
 # client_secret = "replace"
 # label = "Microsoft"                               # the button text
-# publishers = ["*"]
+# owners = ["*"]
+# editors = ["*"]
+# suggesters = ["*"]
 # commenters = ["*"]
 
 # [auth.oidc.example]
@@ -55,13 +65,17 @@ commenters = ["*"]
 # client_id = "replace"
 # client_secret = "replace"
 # label = "Example SSO"                             # the button text
-# publishers = ["*"]
+# owners = ["*"]
+# editors = ["*"]
+# suggesters = ["*"]
 # commenters = ["*"]
 
 # [auth.orcid]
 # client_id = "APP-XXXXXXXXXXXXXXXX"                # the ORCID API client ID
 # client_secret = "replace"
-# publishers = ["0000-0002-1825-0097"]              # ORCID iDs, or "*"
+# owners = ["0000-0002-1825-0097"]                  # ORCID iDs, or "*"
+# editors = ["*"]
+# suggesters = ["*"]
 # commenters = ["*"]
 
 # [auth]

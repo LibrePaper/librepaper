@@ -114,6 +114,8 @@ async fn deployment(slug: &str) -> Option<Deployment> {
         vec![0u8; 32],
         config,
         Policy::allowing("github", &["isolation-owner"]),
+        Policy::allowing("github", &["isolation-owner"]),
+        Policy::allowing("github", &["isolation-owner"]),
         Policy::allowing("github", &["*"]),
     );
     server.origins = Origins::configure(READER, Some(DOCS)).unwrap();
@@ -497,16 +499,19 @@ async fn shared_visibility_routes_enforce_account_and_access_boundaries() {
         picture: String::new(),
         session_generation: outsider.session_generation.to_string(),
     });
-    Arc::get_mut(&mut deployment.server).unwrap().publishers =
-        librepaper_base::auth::Policy::allowing(
-            "github",
-            &[
-                "isolation-owner",
-                "shared-viewer",
-                "shared-peer",
-                "shared-outsider",
-            ],
-        );
+    let owners = librepaper_base::auth::Policy::allowing(
+        "github",
+        &[
+            "isolation-owner",
+            "shared-viewer",
+            "shared-peer",
+            "shared-outsider",
+        ],
+    );
+    let server = Arc::get_mut(&mut deployment.server).unwrap();
+    server.owners = owners.clone();
+    server.editors = owners.clone();
+    server.suggesters = owners;
     let (base, _address, stop) = serve(deployment.server.clone()).await;
     let client = reqwest::Client::new();
     let endpoint = format!("{base}/api/documents/{}/shared", deployment.slug);

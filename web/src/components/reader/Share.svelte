@@ -5,7 +5,7 @@
   import Icon from "../Icon.svelte";
   import ShareRow from "./share/ShareRow.svelte";
   import ShareForm from "./share/ShareForm.svelte";
-  import { allows, anonymousAllowed, budgetOf } from "./share/shared.js";
+  import { allows, limitedRole, anonymousAllowed, budgetOf } from "./share/shared.js";
   import { createSharing } from "../../lib/sharing.svelte.js";
   import { m } from "../../lib/paraglide/messages.js";
 
@@ -20,6 +20,7 @@
   let confirming = $state(null);
 
   const allowed = (role) => allows(sharing.sharing, role);
+  const limited = (role) => limitedRole(sharing.sharing, role);
   const anonymous = (role) => anonymousAllowed(sharing.sharing, role);
   const links = $derived(sharing.sharing?.links ?? []);
 
@@ -88,7 +89,7 @@
       <div class="share-scroll">
         <!-- Inside the scroller, so a short panel still reaches the form's buttons. -->
         {#if creating}
-          <ShareForm kind="link" bind:draft busy={sharing.busy} {allowed} anonymousAllowed={anonymous} onsubmit={commit} oncancel={cancelForm} />
+          <ShareForm kind="link" bind:draft busy={sharing.busy} {allowed} {limited} anonymousAllowed={anonymous} onsubmit={commit} oncancel={cancelForm} />
         {/if}
         {#if links.length === 0}
           <p class="panel-meta">{m.share_no_links()}</p>
