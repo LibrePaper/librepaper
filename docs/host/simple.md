@@ -219,7 +219,7 @@ LibrePaper has no passwords of its own. People sign in with GitHub, Google, Micr
 Each provider table sets four lists. They take the same values, and each one caps a role:
 
 - `owners` lists the accounts that may create, fork and upload projects of their own. A provider table without it lets nobody from that provider create a project. Owners always have full rights on their own projects.
-- `editors` lists the accounts that may use the editor role that a project owner's link gives. It defaults to `owners`.
+- `editors` lists the accounts that may use the editor role that a project owner's link gives. It defaults to `owners`. Accounts in `owners` may use that role too, whatever `editors` says.
 - `suggesters` lists the accounts that may use the suggester role. It defaults to `editors`.
 - `commenters` lists the accounts that may comment. It defaults to `["*"]`, any account of that provider.
 
