@@ -52,6 +52,7 @@ function rewrite(node, found) {
   }
   if (node.t === "BulletList" || node.t === "OrderedList") return list(node);
   if (node.t === "Table" && classes.includes("ltx_eqn_table")) return equations(node);
+  if (node.t === "Table") return spanRows(node);
   if (node.t === "Figure" && classes.includes("ltx_table")) return tableFloat(node);
   if (node.t === "Header" && classes.includes("ltx_title_document")) {
     found.title = node.c[2];
@@ -162,6 +163,46 @@ function equations(node) {
     return { t: "Para", c: inlines };
   });
   return attr[0] ? { t: "Div", c: [[attr[0], [], []], paras] } : paras;
+}
+
+// Word ignores a cell's row span, so the cells under a spanning cell would shift
+// left. Each spanning cell becomes one row tall, and an empty cell stands in for
+// it in the rows below, within the same row group (head, each body, foot).
+function spanRows(table) {
+  const [attr, caption, colspecs, head, bodies, foot] = table.c;
+  return {
+    ...table,
+    c: [attr, caption, colspecs,
+      [head[0], fillRows(head[1])],
+      bodies.map((b) => [b[0], b[1], fillRows(b[2]), fillRows(b[3])]),
+      [foot[0], fillRows(foot[1])]],
+  };
+}
+
+function fillRows(rows) {
+  const owed = rows.map(() => []);
+  return rows.map((row, r) => {
+    const out = [];
+    let col = 0;
+    const place = (k) => {
+      const [f] = owed[r].splice(k, 1);
+      out.push([["", [], []], { t: "AlignDefault" }, 1, f.span, []]);
+      col += f.span;
+    };
+    const fillAt = () => {
+      for (let k = owed[r].findIndex((f) => f.col <= col); k >= 0; k = owed[r].findIndex((f) => f.col <= col)) place(k);
+    };
+    for (const cell of row[1]) {
+      fillAt();
+      const [cellAttr, align, rowSpan, colSpan, blocks] = cell;
+      for (let n = 1; n < rowSpan && r + n < rows.length; n += 1) owed[r + n].push({ col, span: colSpan });
+      out.push(rowSpan > 1 ? [cellAttr, align, 1, colSpan, blocks] : cell);
+      col += colSpan;
+    }
+    owed[r].sort((a, b) => a.col - b.col);
+    while (owed[r].length) place(0);
+    return [row[0], out];
+  });
 }
 
 // A table float is a Figure around one Table. The Table takes the caption,

@@ -303,3 +303,32 @@ test("the input is not mutated", () => {
   assert.notEqual(out, input);
   assert.equal("title" in out.meta, true);
 });
+
+test("the cells under a row span shift back into place with empty cells", () => {
+  const cellOf = (text, rowSpan = 1, colSpan = 1) => [["", [], []], { t: "AlignDefault" }, rowSpan, colSpan, [plain(str(text))]];
+  const filler = (colSpan) => [["", [], []], { t: "AlignDefault" }, 1, colSpan, []];
+  const bodyTable = (rows) => ({
+    t: "Table",
+    c: [["", ["ltx_tabular"], []], [null, []], [], [["", [], []], []], [[["", [], []], 0, [], rows]], [["", [], []], []]],
+  });
+  const bodyRows = (table) => latexmlForWord(doc([table])).blocks[0].c[4][0][3];
+  const row = (...cells) => [["", [], []], cells];
+
+  // A spanning cell in the first column: the next row starts with an empty cell.
+  assert.deepEqual(bodyRows(bodyTable([
+    row(cellOf("A", 2), cellOf("B", 1, 2)),
+    row(cellOf("C"), cellOf("D")),
+  ])), [
+    row(cellOf("A"), cellOf("B", 1, 2)),
+    row(filler(1), cellOf("C"), cellOf("D")),
+  ]);
+
+  // A spanning cell in the middle column: the empty cell sits between the two below.
+  assert.deepEqual(bodyRows(bodyTable([
+    row(cellOf("A"), cellOf("M", 2), cellOf("B")),
+    row(cellOf("C"), cellOf("D")),
+  ])), [
+    row(cellOf("A"), cellOf("M"), cellOf("B")),
+    row(cellOf("C"), filler(1), cellOf("D")),
+  ]);
+});
