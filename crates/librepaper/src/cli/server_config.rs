@@ -558,9 +558,6 @@ fn check_keys(v: &toml::Value) -> Result<(), String> {
                         "owners",
                         "editors",
                         "suggesters",
-                        "owners",
-                        "editors",
-                        "suggesters",
                         "publishers",
                         "commenters",
                     ],
@@ -572,17 +569,14 @@ fn check_keys(v: &toml::Value) -> Result<(), String> {
                 y,
                 "auth.orcid.",
                 &[
-                        "client_id",
-                        "client_secret",
-                        "owners",
-                        "editors",
-                        "suggesters",
-                        "owners",
-                        "editors",
-                        "suggesters",
-                        "publishers",
-                        "commenters",
-                    ],
+                    "client_id",
+                    "client_secret",
+                    "owners",
+                    "editors",
+                    "suggesters",
+                    "publishers",
+                    "commenters",
+                ],
             )?;
         }
         if let Some(y) = x.get("entra") {
@@ -2488,10 +2482,7 @@ mod tests {
         std::fs::write(&p, text).unwrap();
         let loaded = load(&p).unwrap();
         assert_eq!(loaded.address.port(), 9091);
-        assert_eq!(
-            loaded.owners,
-            Policy::allowing("github", &["alice", "bob"])
-        );
+        assert_eq!(loaded.owners, Policy::allowing("github", &["alice", "bob"]));
     }
     #[test]
     fn missing_and_wrong_type_refs_are_safe() {
