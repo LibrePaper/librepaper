@@ -181,8 +181,10 @@ export function sameReveal(before: EditorState, after: EditorState, language: La
 }
 
 // The lines drawn as plain source: every line a selection or a reveal range
-// touches, widened to the whole of any block that is drawn as more than one
-// line (an environment, list, callout, code block, figure, table, widget).
+// touches, widened to the whole of any styled construct that spans more than
+// one line (an environment, list, callout, code block, figure, table, widget, or
+// an inline construct such as \emph split over two lines). A run of blank lines
+// is one unit too, so a caret on any blank line reveals the whole run.
 // The document environment covers the whole body and never widens.
 export function revealedLines(state: EditorState, language: Language, parsed: Token[]): Set<number> {
   const doc = state.doc;
@@ -192,7 +194,7 @@ export function revealedLines(state: EditorState, language: Language, parsed: To
   const visit = (list: Token[]) => {
     for (const token of list) {
       const style = language.style(token);
-      if (style && (style.block || style.widget) && !(token.kind === 'container' && token.name === 'document')) {
+      if (style && !(token.kind === 'container' && token.name === 'document')) {
         const first = doc.lineAt(token.from).number;
         const end = token.to > token.from && doc.sliceString(token.to - 1, token.to) === '\n' ? token.to - 1 : token.to;
         const last = doc.lineAt(end).number;
@@ -202,6 +204,17 @@ export function revealedLines(state: EditorState, language: Language, parsed: To
     }
   };
   visit(bodyTokens(parsed));
+
+  // Each maximal run of two or more blank lines is one block.
+  let run = 0;
+  for (let n = 1; n <= doc.lines + 1; n++) {
+    if (n <= doc.lines && /^\s*$/.test(doc.line(n).text)) {
+      run++;
+      continue;
+    }
+    if (run >= 2) blocks.push([n - run, n - 1]);
+    run = 0;
+  }
 
   // Widening can bring in lines of other blocks, so repeat until nothing is added.
   let changed = blocks.length > 0;
