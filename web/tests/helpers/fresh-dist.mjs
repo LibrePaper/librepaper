@@ -7,10 +7,14 @@ import { fileURLToPath } from "node:url";
 const WEB = fileURLToPath(new URL("../../", import.meta.url));
 
 const OUTPUTS = ["dist/index.html", "dist/viewer.html", "dist/frame.js"];
-const INPUT_DIRS = ["src", "pages"];
+const INPUT_DIRS = ["src", "pages", "messages", "project.inlang"];
 const INPUT_FILES = ["vite.config.js", "vite.frame.config.js"];
 // The documentation site is built on its own and is not part of web/dist.
-const NOT_INPUTS = [join(WEB, "src", "site")];
+// Paraglide's output is generated from messages/ and project.inlang, which are
+// inputs above. `bun run check` and `check:types` regenerate it, so counting it
+// made a fresh build look stale in the middle of `make check`. The Makefile
+// leaves it out of the build's inputs for the same reason.
+const NOT_INPUTS = [join(WEB, "src", "site"), join(WEB, "src", "lib", "paraglide")];
 
 export function assertFreshDist(label) {
   const built = OUTPUTS.map((path) => join(WEB, path))
