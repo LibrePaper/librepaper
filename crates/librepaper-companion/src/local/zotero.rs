@@ -700,6 +700,7 @@ mod tests {
         let items = [
             zotero_item("AAA", ZOTERO_INCOLLECTION),
             zotero_item("BBB", ZOTERO_INCOLLECTION),
+            zotero_item("CCC", ZOTERO_INCOLLECTION),
         ];
         let existing = BTreeMap::from([("BBB".to_owned(), "kept2000".to_owned())]);
         let bib = bibliography(&items, &existing);
@@ -709,5 +710,86 @@ mod tests {
             "{bib}"
         );
         assert!(bib.contains("x-librepaper-zotero-item = {BBB}"), "{bib}");
+        // Items are ordered by Zotero key, so AAA takes the plain key and CCC,
+        // the second unclaimed item with that preferred key, takes suffix "a".
+        let entries: Vec<&str> = bib.split("\n@").collect();
+        let ccc = entries
+            .iter()
+            .find(|entry| entry.contains("x-librepaper-zotero-item = {CCC}"))
+            .unwrap_or_else(|| panic!("no entry for CCC: {bib}"));
+        assert!(
+            format!("@{ccc}").starts_with("@incollection{thornhill_evolution_1989a,\n"),
+            "{bib}"
+        );
+        let aaa = entries
+            .iter()
+            .find(|entry| entry.contains("x-librepaper-zotero-item = {AAA}"))
+            .unwrap_or_else(|| panic!("no entry for AAA: {bib}"));
+        assert!(
+            format!("@{aaa}").starts_with("@incollection{thornhill_evolution_1989,\n"),
+            "{bib}"
+        );
+    }
+
+    /// Minimal stand-in for Zotero's local API. Every request gets the same
+    /// item; `with_bibtex` controls whether `bibtex` is present when the
+    /// request asks for `include=data,bibtex`. Returns the `/api/` base URL.
+    async fn fake_zotero(with_bibtex: bool) -> Url {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                tokio::spawn(async move {
+                    let mut head = Vec::new();
+                    let mut buf = [0u8; 1024];
+                    while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+                        let read = socket.read(&mut buf).await.unwrap_or(0);
+                        if read == 0 {
+                            return;
+                        }
+                        head.extend_from_slice(&buf[..read]);
+                    }
+                    let request = String::from_utf8_lossy(&head);
+                    let line = request.lines().next().unwrap_or("");
+                    let wants_bibtex = line.contains("include=data,bibtex")
+                        || line.contains("include=data%2Cbibtex");
+                    let body = if with_bibtex && wants_bibtex {
+                        r#"{"key":"ABC123","data":{"itemType":"book","title":"T"},"bibtex":"\n@book{x,\n\ttitle = {T},\n}\n"}"#
+                    } else {
+                        r#"{"key":"ABC123","data":{"itemType":"book","title":"T"}}"#
+                    };
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = socket.write_all(response.as_bytes()).await;
+                    let _ = socket.shutdown().await;
+                });
+            }
+        });
+        Url::parse(&format!("http://{addr}/api/")).unwrap()
+    }
+
+    #[tokio::test]
+    async fn item_request_asks_for_bibtex_and_returns_it() {
+        let client = Client::new(fake_zotero(true).await);
+        let item = client.item("ABC123").await.unwrap();
+        assert_eq!(item.key, "ABC123");
+        assert!(!item.bibtex.trim().is_empty(), "{item:?}");
+        assert!(item.bibtex.contains("@book{x,"), "{}", item.bibtex);
+    }
+
+    #[tokio::test]
+    async fn item_without_bibtex_is_an_error() {
+        let client = Client::new(fake_zotero(false).await);
+        let error = client.item("ABC123").await.unwrap_err();
+        assert!(error.to_string().contains("BibTeX"), "{error}");
     }
 }
