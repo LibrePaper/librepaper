@@ -284,11 +284,7 @@
   import { paperVisual } from "../lib/paper/index.js";
   import { m } from "../lib/paraglide/messages.js";
   import { report } from "../lib/crash.js";
-  import { Menu } from "@skeletonlabs/skeleton-svelte";
-  import ExplorerMenu from "./ExplorerMenu.svelte";
-  import { retargetElementAttributes } from "./element-attributes.js";
-  import { APPLE, labelOf, menuKeys } from "../lib/commands.js";
-  import { SOURCE_MENU, clipboardReadable, rightClickCaret } from "../lib/source-menu.js";
+  import { clipboardReadable } from "../lib/clipboard-readable.js";
 
   // Whether what is typed here is recorded as a tracked change is not a prop
   // to follow. It starts from `tracking` and is flipped by `startTracking` and
@@ -298,7 +294,7 @@
   // `me` is who the tracked edits belong to, `{who, author}`. `selectedChange`
   // is the id of the change the reviewer is looking at.
   /** @type {{ me?: { who: string, author: string }, [key: string]: any }} */
-  let { session, format = "", file = "", keys = "default", editable = true, onshowinpreview = null,
+  let { session, format = "", file = "", keys = "default", editable = true,
     completion = true, brackets = true, latexAssist = true, proofing = "browser", dialect = "american", check = true,
     tracking = false, me = { who: "", author: "" }, selectedChange = null,
     // A suggester's typing is always tracked: tracking starts on and cannot be stopped.
@@ -1411,60 +1407,18 @@
   }
 
   // Whether the browser lets the editor read the clipboard. Paste is greyed
-  // while it does not: the probe runs when the editor starts and again when a
-  // source menu opens, and a read that is refused turns it off.
+  // while it does not: the probe runs when the editor starts, and a read that
+  // is refused turns it off.
   let pasteReadable = $state(true);
   // Set by Mod+Shift+V just before the browser's paste event, so that paste
   // inserts the text/plain it carries and not the converted HTML. Cleared by
   // that paste, or by the timer if no paste comes.
   let plainNext = false;
   let plainTimer = null;
-  // Read once: whether the pointer is a finger. Decides whether the source has
-  // a right-click menu at all, and cannot change without remounting the editor.
-  const coarsePointer = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   function probeClipboard() {
     return clipboardReadable(navigator).then((readable) => { pasteReadable = readable; });
   }
   probeClipboard();
-
-  // The source's right-click menu: each item's availability, asked when it opens.
-  let sourceMenuAvailable = $state({});
-  const sourceMenuKeys = $derived(menuKeys({ modalEditor: keys === "vim" || keys === "emacs", apple: APPLE }));
-
-  // Shown at once from what the editor knows, then again once the clipboard
-  // probe has answered, so Paste is never offered on a stale answer.
-  // Show in preview is offered exactly when the host hands the editor a way to show it.
-  const previewAvailable = () => ({ "show-in-preview": typeof onshowinpreview === "function" });
-  // The menu's groups without the items this editor cannot offer; an emptied group goes too.
-  const sourceMenu = $derived(SOURCE_MENU
-    .map((group) => group.filter((command) => command !== "show-in-preview" || typeof onshowinpreview === "function"))
-    .filter((group) => group.length));
-  async function openSourceMenu() {
-    sourceMenuAvailable = { ...editAvailability(), ...previewAvailable() };
-    await probeClipboard();
-    sourceMenuAvailable = { ...editAvailability(), ...previewAvailable() };
-  }
-
-  // Runs a source-menu item. Zag hands focus back to the trigger as the menu
-  // closes, so the command waits a tick and then the editor takes the focus
-  // itself. A refused clipboard read greys Paste (editCommand turns it off).
-  function runSourceMenu(command) {
-    if (command === "show-in-preview") {
-      setTimeout(() => onshowinpreview?.(), 0);
-      return;
-    }
-    setTimeout(() => { void editCommand(command).catch(() => {}); }, 0);
-  }
-
-  // Right-click and the keyboard's menu key open the same menu. The keyboard
-  // has no pointer, so the menu opens at the caret: a synthetic contextmenu
-  // event at the caret reaches the trigger the same way a right click does.
-  function openSourceMenuAtCaret() {
-    if (!view) return false;
-    const rect = view.coordsAtPos(view.state.selection.main.head) ?? view.dom.getBoundingClientRect();
-    view.contentDOM.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: rect.left, clientY: rect.bottom }));
-    return true;
-  }
 
   export function editAvailability() {
     if (!view) return {};
@@ -1870,8 +1824,6 @@
         landingFlash,
         // The bar over a selection, offering the annotating verbs.
         commentBar,
-        // A right click outside the selection moves the caret there, before the source menu opens.
-        rightClickCaret(),
         authorMarks,
         keymap.of([
           // Everyone tries Ctrl/Cmd-S in an editor.
@@ -1900,9 +1852,6 @@
           // still sends its paste event, and the paste handler below sees plainNext.
           { key: "Mod-Shift-v", run: () => { plainNext = true; clearTimeout(plainTimer); plainTimer = setTimeout(() => { plainNext = false; }, 500); return false; } },
           { key: "Mod-Alt-m", preventDefault: true, run: () => (void editCommand("comment"), true) },
-          // The source menu from the keyboard: the menu key and Shift+F10.
-          { key: "ContextMenu", preventDefault: true, run: openSourceMenuAtCaret },
-          { key: "Shift-F10", preventDefault: true, run: openSourceMenuAtCaret },
           // Source text size. The keyboard half of the pinch: lib/commands.js names
           // these bindings, and the size is the one lib/editor-zoom.js changes.
           { key: "Mod-=", preventDefault: true, run: () => (setSize(size() + 1), true) },
@@ -2550,31 +2499,7 @@
 
 </script>
 
-<!-- The source's right-click menu, the same one the file tree's menus are: a
-     right click, or the keyboard's menu key, opens it at the pointer or the caret. -->
-{#if coarsePointer}
-  <!-- On a touch screen a long press is the system's text selection, which a
-       context menu would take over, so the source has no menu there. -->
-  <div class="editorhost" bind:this={host}></div>
-{:else}
-<Menu onSelect={(chosen) => runSourceMenu(chosen.value)} onOpenChange={(event) => { if (event.open) void openSourceMenu(); }}>
-  <Menu.ContextTrigger>
-    {#snippet element(attributes)}
-      <div {...retargetElementAttributes(attributes)} class="editorhost" bind:this={host}></div>
-    {/snippet}
-  </Menu.ContextTrigger>
-  <ExplorerMenu>
-    {#each sourceMenu as group, index}
-      {#if index}<hr class="hr my-1" />{/if}
-      {#each group as command (command)}
-        <Menu.Item value={command} class="menuitem" disabled={!sourceMenuAvailable[command]} data-tip={command === "paste" && !pasteReadable ? m.editor_paste_blocked() : undefined} data-tip-place="right">
-          <span class="menuitem-label">{labelOf(command)}</span>{#if sourceMenuKeys[command]}<span class="menuitem-keys">{sourceMenuKeys[command]}</span>{/if}
-        </Menu.Item>
-      {/each}
-    {/each}
-  </ExplorerMenu>
-</Menu>
-{/if}
+<div class="editorhost" bind:this={host}></div>
 
 <!-- A pending change is painted by `.change-added`, `.change-removed` and
      `.change-selected` in `styles/librepaper.css`, beside the rest of the
