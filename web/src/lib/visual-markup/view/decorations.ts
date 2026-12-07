@@ -199,9 +199,10 @@ export function revealedLines(state: EditorState, language: Language, parsed: To
         const first = doc.lineAt(token.from).number;
         const end = token.to > token.from && doc.sliceString(token.to - 1, token.to) === '\n' ? token.to - 1 : token.to;
         const last = doc.lineAt(end).number;
-        const widens =
-          style.block || style.widget || !/\n[ \t]*\n/.test(doc.sliceString(token.from, token.to));
-        if (widens && last > first) blocks.push([first, last]);
+        // The span is checked first: most tokens sit on one line, and their text need not be sliced.
+        if (last > first && (style.block || style.widget || !/\n[ \t]*\n/.test(doc.sliceString(token.from, token.to)))) {
+          blocks.push([first, last]);
+        }
       }
       if (token.children) visit(token.children);
     }
