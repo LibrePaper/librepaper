@@ -162,7 +162,7 @@ table.ltx_equation,table.ltx_equationgroup,.ltx_eqn_table{width:100%;border:0;ma
 .ltx_proof>.ltx_para:last-child::after{content:"\220E";float:right;color:var(--lp-muted)}
 .ltx_note_type,.ltx_note_content>.ltx_note_mark{display:none}.ltx_note_outer{display:inline}.ltx_note_content{display:block;margin:.3rem 0 .5rem;padding-left:.7rem;border-left:1px solid var(--lp-rule);color:var(--lp-muted);font:normal .85em var(--lp-sans);text-indent:0}.ltx_note_mark{font:.7em var(--lp-sans);vertical-align:super}
 .ltx_bibliography{margin-top:2rem}.ltx_biblist{list-style:none;padding:0}.ltx_bibitem{margin:0 0 .5rem;padding-left:2em;text-indent:-2em;font-size:.92rem}.ltx_bibtag{margin-right:.5em}
-.references{margin-top:2rem}.references .reference,.csl-entry{margin:0 0 .5rem;padding-left:2em;text-indent:-2em;font-size:.92rem}
+.references{margin-top:2rem}.references .reference{margin:0 0 .5rem;padding-left:2em;text-indent:-2em;font-size:.92rem}.references .csl-entry{margin-bottom:.5rem;font-size:.92rem}
 .ltx_listing,.ltx_verbatim{background:var(--lp-code-bg);color:var(--lp-code-ink);border:1px solid var(--lp-rule);border-radius:8px;padding:.8rem 1rem;overflow-x:auto;font:.85rem/1.5 var(--lp-mono);margin:0 0 1em}
 .ltx_listingline{white-space:pre}
 .ltx_toclist{list-style:none;padding:0;font:.9rem var(--lp-sans)}.ltx_toclist .ltx_toclist{padding-left:1.1rem}.ltx_tocentry{margin:.15rem 0}.ltx_toclist a{color:var(--lp-ink);text-decoration:none}.ltx_toclist a:hover{color:var(--lp-accent)}
