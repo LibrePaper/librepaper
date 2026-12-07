@@ -1,6 +1,6 @@
 [package]
 name = "librepaper-desktop"
-version = "0.0.94"
+version = "0.0.95"
 edition = "2021"
 license = "MIT"
 publish = false
