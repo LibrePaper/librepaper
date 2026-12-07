@@ -2,8 +2,9 @@
 //!
 //! `argv[0]` is an absolute path or a program name looked up on the process
 //! PATH, which the service already replaced with the cached login-shell PATH
-//! when it started. On Windows the lookup honours `PATHEXT`. Nothing here
-//! installs anything or sends a path to the browser.
+//! when it started. On Windows the lookup honours `PATHEXT`. A bare `quarto`
+//! that is not on PATH falls back to the copy that Positron or RStudio bundle.
+//! Nothing here installs anything or sends a path to the browser.
 //!
 //! Results are cached under `<state home>/librepaper/local/tools.json` and
 //! reused until an explicit rescan, a changed PATH, or a cached program's
@@ -54,25 +55,90 @@ fn cache_path() -> PathBuf {
         .join("tools.json")
 }
 
+/// v4 because the fallback lookup changed, so an upgraded install that cached
+/// Quarto as missing looks again. Without the bump, tools.json keeps
+/// "quarto: not found" until a manual rescan.
 fn path_fingerprint(raw: &OsStr) -> String {
-    format!("path-v3:{:?}", raw)
+    format!("path-v4:{:?}", raw)
+}
+
+/// Directories where Positron and RStudio bundle Quarto. They do not put it on
+/// PATH, so a user whose only Quarto is theirs would otherwise see "Quarto: Not
+/// found" (issue #139). These come after PATH, so a Quarto the user installed
+/// always wins. Newer layouts come before older ones.
+fn bundled_quarto_dirs() -> Vec<PathBuf> {
+    #[cfg(target_os = "linux")]
+    let dirs = vec![
+        PathBuf::from("/usr/share/positron/resources/app/quarto/bin"),
+        PathBuf::from("/usr/lib/rstudio/resources/app/bin/quarto/bin"),
+        PathBuf::from("/usr/lib/rstudio/bin/quarto/bin"),
+    ];
+    #[cfg(target_os = "macos")]
+    let dirs = vec![
+        PathBuf::from("/Applications/Positron.app/Contents/Resources/app/quarto/bin"),
+        PathBuf::from("/Applications/RStudio.app/Contents/Resources/app/quarto/bin"),
+        PathBuf::from("/Applications/RStudio.app/Contents/MacOS/quarto/bin"),
+    ];
+    #[cfg(windows)]
+    let dirs = windows_quarto_dirs();
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+    let dirs: Vec<PathBuf> = Vec::new();
+    dirs
+}
+
+/// The Windows install locations of the bundled Quarto, built from the
+/// environment. A variable that is unset or empty drops its locations.
+#[cfg(windows)]
+fn windows_quarto_dirs() -> Vec<PathBuf> {
+    let under = |variable: &str, rest: &str| {
+        std::env::var_os(variable)
+            .filter(|base| !base.is_empty())
+            .map(|base| PathBuf::from(base).join(rest))
+    };
+    [
+        under(
+            "LOCALAPPDATA",
+            r"Programs\Positron\resources\app\quarto\bin",
+        ),
+        under("ProgramFiles", r"Positron\resources\app\quarto\bin"),
+        under("ProgramFiles", r"RStudio\resources\app\bin\quarto\bin"),
+        under("ProgramFiles", r"RStudio\bin\quarto\bin"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// The executable `argv0` names: an absolute path that is an executable file,
 /// or a bare program name found in one of the directories of `path`. A
 /// relative name with a separator in it resolves to nothing, because there is
-/// no directory it could be relative to.
-pub fn resolve_in(argv0: &str, path: &OsStr) -> Option<PathBuf> {
+/// no directory it could be relative to. A bare `quarto` that `path` does not
+/// hold falls back to the first of `fallback_dirs` that holds one.
+fn resolve_with(argv0: &str, path: &OsStr, fallback_dirs: &[PathBuf]) -> Option<PathBuf> {
     let has_separator = argv0.contains('/') || (cfg!(windows) && argv0.contains('\\'));
     if has_separator && !Path::new(argv0).is_absolute() {
         return None;
     }
-    which::which_in(
-        argv0,
-        Some(path),
-        std::env::current_dir().unwrap_or_default(),
-    )
-    .ok()
+    let cwd = std::env::current_dir().unwrap_or_default();
+    if let Ok(found) = which::which_in(argv0, Some(path), &cwd) {
+        return Some(found);
+    }
+    if argv0 != "quarto" || fallback_dirs.is_empty() {
+        return None;
+    }
+    let fallback = std::env::join_paths(fallback_dirs).ok()?;
+    which::which_in(argv0, Some(fallback), &cwd).ok()
+}
+
+/// The executable `argv0` names on the given PATH, or in the Quarto bundled
+/// with Positron or RStudio when `argv0` is `quarto` and PATH has none.
+pub fn resolve_in(argv0: &str, path: &OsStr) -> Option<PathBuf> {
+    let fallback = if argv0 == "quarto" {
+        bundled_quarto_dirs()
+    } else {
+        Vec::new()
+    };
+    resolve_with(argv0, path, &fallback)
 }
 
 /// The executable `argv0` names on the process PATH.
@@ -213,6 +279,55 @@ mod tests {
         std::fs::write(directory.path().join("notes"), "text").unwrap();
         let path = std::env::join_paths([directory.path()]).unwrap();
         assert_eq!(resolve_in("notes", &path), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn quarto_falls_back_to_its_bundled_copy_when_it_is_not_on_path() {
+        let bundled = tempfile::tempdir().unwrap();
+        let tool = executable(bundled.path(), "quarto");
+        let empty = tempfile::tempdir().unwrap();
+        let path = std::env::join_paths([empty.path()]).unwrap();
+        assert_eq!(
+            resolve_with("quarto", &path, &[bundled.path().to_path_buf()]),
+            Some(tool)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_quarto_on_path_wins_over_a_bundled_copy() {
+        let installed = tempfile::tempdir().unwrap();
+        let bundled = tempfile::tempdir().unwrap();
+        let tool = executable(installed.path(), "quarto");
+        executable(bundled.path(), "quarto");
+        let path = std::env::join_paths([installed.path()]).unwrap();
+        assert_eq!(
+            resolve_with("quarto", &path, &[bundled.path().to_path_buf()]),
+            Some(tool)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_quarto_falls_back_to_the_bundled_directories() {
+        let bundled = tempfile::tempdir().unwrap();
+        executable(bundled.path(), "mytool");
+        let empty = tempfile::tempdir().unwrap();
+        let path = std::env::join_paths([empty.path()]).unwrap();
+        assert_eq!(
+            resolve_with("mytool", &path, &[bundled.path().to_path_buf()]),
+            None
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn missing_bundled_directories_yield_nothing() {
+        let empty = tempfile::tempdir().unwrap();
+        let path = std::env::join_paths([empty.path()]).unwrap();
+        let missing = empty.path().join("no-such-dir");
+        assert_eq!(resolve_with("quarto", &path, &[missing]), None);
     }
 
     #[cfg(windows)]
