@@ -99,6 +99,8 @@ Published results count against the document owner's storage. To delete them, go
 
 ## Common hurdles
 
+**Quarto is not found.** **Settings → Tools** shows Quarto as Not found when the desktop app cannot run it. The app looks on PATH and in the copy that Positron or RStudio bundles. See [How the app finds your tools](../desktop-app.html#how-the-app-finds-your-tools) for the folders and for how to point the app at another Quarto. Press **Rescan** after installing.
+
 **Code only sees the Run directory.** Code cannot read the project's files, and LibrePaper says so when a run fails for that reason. An image that code reads, such as one loaded with `knitr::include_graphics()`, must be in the Run directory. Markdown can use a project image with `![](img/logo.png)`. When the same path is in both places, Markdown uses the project copy and code uses the Run directory copy, and LibrePaper tells you. Identical copies are not reported.
 
 **A file is not found.** Paths in code are relative to the top of the Run directory, not to the `.qmd`. Markdown paths are relative to the `.qmd`, as usual. Hidden files and folders, `_quarto.yml`, and folders Quarto generates (`*_files`, `*_cache`, `_freeze`, `_site`) are not linked into the project copy, so Markdown cannot use them.
