@@ -74,11 +74,7 @@ fn bundled_quarto_dirs() -> Vec<PathBuf> {
         PathBuf::from("/usr/lib/rstudio/bin/quarto/bin"),
     ];
     #[cfg(target_os = "macos")]
-    let dirs = vec![
-        PathBuf::from("/Applications/Positron.app/Contents/Resources/app/quarto/bin"),
-        PathBuf::from("/Applications/RStudio.app/Contents/Resources/app/quarto/bin"),
-        PathBuf::from("/Applications/RStudio.app/Contents/MacOS/quarto/bin"),
-    ];
+    let dirs = macos_quarto_dirs();
     #[cfg(windows)]
     let dirs = windows_quarto_dirs();
     #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
@@ -103,6 +99,30 @@ fn windows_quarto_dirs() -> Vec<PathBuf> {
         under("ProgramFiles", r"Positron\resources\app\quarto\bin"),
         under("ProgramFiles", r"RStudio\resources\app\bin\quarto\bin"),
         under("ProgramFiles", r"RStudio\bin\quarto\bin"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The macOS install locations of the bundled Quarto: the system Applications
+/// folder, then the per-user one that a drag into `~/Applications` (no admin
+/// rights) creates. A `HOME` that is unset or empty drops its locations.
+#[cfg(target_os = "macos")]
+fn macos_quarto_dirs() -> Vec<PathBuf> {
+    let system = |rest: &str| Some(PathBuf::from("/Applications").join(rest));
+    let user = |rest: &str| {
+        std::env::var_os("HOME")
+            .filter(|home| !home.is_empty())
+            .map(|home| PathBuf::from(home).join("Applications").join(rest))
+    };
+    [
+        system("Positron.app/Contents/Resources/app/quarto/bin"),
+        user("Positron.app/Contents/Resources/app/quarto/bin"),
+        system("RStudio.app/Contents/Resources/app/quarto/bin"),
+        user("RStudio.app/Contents/Resources/app/quarto/bin"),
+        system("RStudio.app/Contents/MacOS/quarto/bin"),
+        user("RStudio.app/Contents/MacOS/quarto/bin"),
     ]
     .into_iter()
     .flatten()
