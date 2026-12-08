@@ -54,10 +54,10 @@ Positron and RStudio ship Quarto inside their own folders and do not put it on P
 | OS | Folders |
 | --- | --- |
 | Linux | `/usr/share/positron/resources/app/quarto/bin`, `/usr/lib/rstudio/resources/app/bin/quarto/bin`, `/usr/lib/rstudio/bin/quarto/bin` |
-| macOS | `/Applications/Positron.app/Contents/Resources/app/quarto/bin`, `/Applications/RStudio.app/Contents/Resources/app/quarto/bin`, `/Applications/RStudio.app/Contents/MacOS/quarto/bin`, each also under `~/Applications` |
+| macOS | `/Applications/Positron.app/Contents/Resources/app/quarto/bin`, `/Applications/RStudio.app/Contents/Resources/app/quarto/bin`, `/Applications/RStudio.app/Contents/MacOS/quarto/bin`, each followed by the same folder under `~/Applications` |
 | Windows | `%LOCALAPPDATA%\Programs\Positron\resources\app\quarto\bin`, `%ProgramFiles%\Positron\resources\app\quarto\bin`, `%ProgramFiles%\RStudio\resources\app\bin\quarto\bin`, `%ProgramFiles%\RStudio\bin\quarto\bin` |
 
-If Quarto lives somewhere else, such as a Scoop install, a tarball in `/opt` or a Flatpak, put its `bin` folder on PATH. Or set the Quarto command in **Settings → Rendering** to the full path of the `quarto` program (`quarto.exe` on Windows). Changing a command asks you to confirm it in a dialog on this computer. Then press **Rescan**.
+If Quarto lives somewhere else, such as a Scoop install, a tarball in `/opt` or a Flatpak, put its `bin` folder on PATH. Or, in **Settings → Rendering**, replace `quarto` at the start of the Quarto **PDF command** and **HTML command** with the full path of the program (`quarto.exe` on Windows). Changing a command asks you to confirm it in a dialog on this computer. Then press **Rescan**.
 
 ## Other servers
 
