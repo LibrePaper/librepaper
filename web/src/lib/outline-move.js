@@ -1,0 +1,144 @@
+/*
+ * Planning moves of outline sections. Everything here is pure: it takes the
+ * source text and the headings from extractOutline and returns edits to apply.
+ * Offsets are UTF-16 string indices, as in outline.js and CodeMirror.
+ */
+
+const MOVABLE_FORMATS = new Set(["markdown", "md", "quarto", "qmd", "typst", "typ", "latex", "tex", "org"]);
+const LATEX_FORMATS = new Set(["latex", "tex"]);
+const TYPST_FORMATS = new Set(["typst", "typ"]);
+
+// Lines that close the document body for section moves: a section moved to the
+// end goes before these, not after them.
+const LATEX_END_COMMANDS = [
+  "\\end{document}",
+  "\\appendix",
+  "\\bibliography{",
+  "\\bibliographystyle{",
+  "\\printbibliography",
+  "\\begin{thebibliography}",
+];
+const TYPST_END_COMMANDS = ["#bibliography("];
+
+function formatKey(format) {
+  return String(format || "").toLowerCase();
+}
+
+function validIndex(headings, index) {
+  return Array.isArray(headings) && Number.isInteger(index) && index >= 0 && index < headings.length;
+}
+
+/** Whether sections of this format can be moved. */
+export function canMoveSections(format) {
+  return MOVABLE_FORMATS.has(formatKey(format));
+}
+
+// The start of the line holding `offset`. Handles \n, \r\n and \r, since the
+// line ends at either character.
+function lineStartOf(source, offset) {
+  let i = offset;
+  while (i > 0 && source[i - 1] !== "\n" && source[i - 1] !== "\r") i--;
+  return i;
+}
+
+// A heading preceded only by spaces or tabs moves with its whole line.
+function normalizeStart(source, offset) {
+  const start = lineStartOf(source, offset);
+  return /^[ \t]*$/u.test(source.slice(start, offset)) ? start : offset;
+}
+
+// The first line starting at or after `offset` that begins (after spaces and
+// tabs) with one of the format's closing commands, or the end of the source.
+function endBound(source, format, offset) {
+  const key = formatKey(format);
+  let commands;
+  if (LATEX_FORMATS.has(key)) commands = LATEX_END_COMMANDS;
+  else if (TYPST_FORMATS.has(key)) commands = TYPST_END_COMMANDS;
+  else return source.length;
+  for (let p = offset; p < source.length; p++) {
+    if (p > 0 && source[p - 1] !== "\n" && source[p - 1] !== "\r") continue;
+    let q = p;
+    while (source[q] === " " || source[q] === "\t") q++;
+    if (commands.some((command) => source.startsWith(command, q))) return p;
+  }
+  return source.length;
+}
+
+/** The range a section occupies: { from, to }, or null for a bad index. */
+export function sectionRange(source, format, headings, index) {
+  if (!validIndex(headings, index)) return null;
+  const heading = headings[index];
+  const from = normalizeStart(source, heading.from);
+  let to = endBound(source, format, heading.from);
+  for (let k = index + 1; k < headings.length; k++) {
+    if (headings[k].level <= heading.level) {
+      to = Math.min(to, normalizeStart(source, headings[k].from));
+      break;
+    }
+  }
+  return { from, to };
+}
+
+/**
+ * For keyboard moves: the target index for moving section `index` up or down
+ * past its sibling, or null. Targets follow planSectionMove: target j means
+ * "insert before heading j", and headings.length means the end bound.
+ */
+export function siblingTarget(headings, index, direction) {
+  if (!validIndex(headings, index)) return null;
+  const level = headings[index].level;
+  if (direction === "up") {
+    for (let j = index - 1; j >= 0; j--) {
+      if (headings[j].level <= level) return headings[j].level === level ? j : null;
+    }
+    return null;
+  }
+  if (direction === "down") {
+    let k = index + 1;
+    while (k < headings.length && headings[k].level > level) k++;
+    if (k >= headings.length || headings[k].level < level) return null;
+    for (let m = k + 1; m < headings.length; m++) {
+      if (headings[m].level <= level) return m;
+    }
+    return headings.length;
+  }
+  return null;
+}
+
+/**
+ * Plan moving section `index` so it starts before heading `target`
+ * (or at the end bound when target === headings.length).
+ * Returns { edits, from } or null when the move is invalid or a no-op.
+ * `edits` refer to the original source and are sorted by `from`; `from` is
+ * where the moved heading starts in the resulting text.
+ */
+export function planSectionMove(source, format, headings, index, target) {
+  if (!canMoveSections(format) || typeof source !== "string") return null;
+  if (!validIndex(headings, index)) return null;
+  if (!Number.isInteger(target) || target < 0 || target > headings.length) return null;
+  const range = sectionRange(source, format, headings, index);
+  if (!range) return null;
+  const { from, to } = range;
+  const at = target < headings.length
+    ? normalizeStart(source, headings[target].from)
+    : endBound(source, format, headings[headings.length - 1].from);
+  // Dropping on itself, inside its own subsections, or right where it is.
+  if (at >= from && at <= to) return null;
+
+  let text = source.slice(from, to);
+  if (!/[\r\n]$/u.test(text)) text += "\n";
+  let prefix = 0;
+  // Appending after a last line with no newline needs a line break first.
+  if (at === source.length && source.length > 0 && !/[\r\n]$/u.test(source)) {
+    text = `\n${text}`;
+    prefix = 1;
+  }
+
+  const edits = [
+    { from, to, insert: "" },
+    { from: at, to: at, insert: text },
+  ];
+  edits.sort((a, b) => a.from - b.from);
+  const movedFrom = (at < from ? at : at - (to - from)) + prefix;
+  return { edits, from: movedFrom };
+}
