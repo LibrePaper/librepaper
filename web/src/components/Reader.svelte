@@ -2080,6 +2080,12 @@
     gitConflictPath = "";
     if (compact) arrangement.showMobileView("sidebar");
   }
+  // A merge aborted or committed elsewhere leaves nothing to resolve here.
+  $effect(() => {
+    if (!gitConflictPath) return;
+    const conflicts = webConnection?.state?.status?.merging?.conflicts;
+    if (!Array.isArray(conflicts) || !conflicts.includes(gitConflictPath)) untrack(closeGitConflict);
+  });
   function endComparison() {
     if (comparison.kind === "history") historySource.close();
     const view = comparison.end();
