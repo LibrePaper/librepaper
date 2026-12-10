@@ -42,7 +42,7 @@ test("markdown: moving the second section before the first", () => {
   const headings = extractOutline(source, "markdown");
   const plan = planSectionMove(source, "markdown", headings, 2, 1);
   const result = apply(source, plan.edits);
-  assert.equal(result, "# Title\n\n## Beta\n\nbeta text\n## Alpha\n\nalpha text\n\n");
+  assert.equal(result, "# Title\n\n## Beta\n\nbeta text\n\n## Alpha\n\nalpha text\n\n");
   assert.ok(result.slice(plan.from).startsWith("## Beta"));
   assert.equal(plan.from, source.indexOf("## Alpha"));
 });
@@ -52,7 +52,7 @@ test("markdown: moving the first section to the end", () => {
   const headings = extractOutline(source, "markdown");
   const plan = planSectionMove(source, "markdown", headings, 1, headings.length);
   const result = apply(source, plan.edits);
-  assert.equal(result, "# Title\n\n## Beta\n\nbeta text\n## Alpha\n\nalpha text\n\n");
+  assert.equal(result, "# Title\n\n## Beta\n\nbeta text\n\n## Alpha\n\nalpha text\n\n");
   assert.ok(result.slice(plan.from).startsWith("## Alpha"));
 });
 
@@ -63,11 +63,11 @@ test("markdown: a section moves with its subsections", () => {
 
   const toEnd = planSectionMove(source, "markdown", headings, 0, headings.length);
   const result = apply(source, toEnd.edits);
-  assert.equal(result, "## B\n\nb\n## A\n\na\n\n### A1\n\na1\n\n");
+  assert.equal(result, "## B\n\nb\n\n## A\n\na\n\n### A1\n\na1\n\n");
   assert.ok(result.slice(toEnd.from).startsWith("## A\n\na\n\n### A1"));
 
   const before = move(source, "markdown", 0, 2).result;
-  assert.equal(before, "## B\n\nb\n## A\n\na\n\n### A1\n\na1\n\n");
+  assert.equal(before, "## B\n\nb\n\n## A\n\na\n\n### A1\n\na1\n\n");
 });
 
 test("markdown: dropping onto itself, its child or the heading after it is a no-op", () => {
@@ -81,18 +81,18 @@ test("markdown: dropping onto itself, its child or the heading after it is a no-
 test("markdown without a trailing newline keeps lines well formed", () => {
   const source = "# One\n\nfirst\n\n# Two\n\nsecond";
   const up = move(source, "markdown", 0, 1);
-  assert.equal(up.result, "# Two\n\nsecond\n# One\n\nfirst\n\n");
+  assert.equal(up.result, "# Two\n\nsecond\n\n# One\n\nfirst\n\n");
 
   // Moving the first section to the end adds the missing line break first.
   const down = move(source, "markdown", 2, 0);
-  assert.equal(down.result, "# Two\n\nsecond\n# One\n\nfirst\n\n");
+  assert.equal(down.result, "# Two\n\nsecond\n\n# One\n\nfirst\n\n");
 });
 
 test("markdown with CRLF line endings", () => {
   const source = "# One\r\nx\r\n# Two\r\ny\r\n";
   const headings = extractOutline(source, "markdown");
   const plan = planSectionMove(source, "markdown", headings, 1, 0);
-  assert.equal(apply(source, plan.edits), "# Two\r\ny\r\n# One\r\nx\r\n");
+  assert.equal(apply(source, plan.edits), "# Two\r\ny\r\n\r\n# One\r\nx\r\n");
   assert.equal(plan.from, 0);
 });
 
@@ -251,7 +251,7 @@ test("markdown: an indented heading moves with its line and plan.from points at 
   const headings = extractOutline(source, "markdown");
   assert.equal(source.slice(headings[2].from, headings[2].from + 3), "# B");
   const { result, plan } = move(source, "markdown", 1, 2);
-  assert.equal(result, "# Title\n\n  # B\nb\n# A\na\n\n");
+  assert.equal(result, "# Title\n\n  # B\nb\n\n# A\na\n\n");
   assert.equal(plan.from, result.indexOf("# B"));
   assert.ok(result.slice(plan.from).startsWith("# B"));
 });
@@ -340,4 +340,14 @@ test("latex: with two appendix sections, the first moves to the end of the appen
     "\\end{document}",
     "",
   ].join("\n"));
+});
+
+test("markdown: a moved paragraph does not join an underlined heading", () => {
+  const source = "Alpha\n=====\n\nalpha\n\nBeta\n====\n\nbeta\n";
+  const headings = extractOutline(source, "markdown");
+  assert.deepEqual(headings.map((h) => h.title), ["Alpha", "Beta"]);
+  const plan = planSectionMove(source, "markdown", headings, 1, 0);
+  const result = apply(source, plan.edits);
+  assert.equal(result, "Beta\n====\n\nbeta\n\nAlpha\n=====\n\nalpha\n\n");
+  assert.deepEqual(extractOutline(result, "markdown").map((h) => h.title), ["Beta", "Alpha"]);
 });

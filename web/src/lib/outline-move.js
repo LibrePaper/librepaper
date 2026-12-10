@@ -2,11 +2,18 @@
  * Planning moves of outline sections. Everything here is pure: it takes the
  * source text and the headings from extractOutline and returns edits to apply.
  * Offsets are UTF-16 string indices, as in outline.js and CodeMirror.
+ *
+ * Known limits, accepted as rare: the LaTeX end of the document is found by
+ * lines that start with \end{document} and the like, so one that shares a line
+ * with body text, or a command-shaped line inside verbatim, is misread. Two
+ * moves less than a second apart may undo together, since the shared undo
+ * manager merges nearby changes.
  */
 
 const MOVABLE_FORMATS = new Set(["markdown", "md", "quarto", "qmd", "typst", "typ", "latex", "tex", "org"]);
 const LATEX_FORMATS = new Set(["latex", "tex"]);
 const TYPST_FORMATS = new Set(["typst", "typ"]);
+const MARKDOWN_FORMATS = new Set(["markdown", "md", "quarto", "qmd"]);
 
 // Lines that close the document body for section moves: a section moved to the
 // end goes before these, not after them.
@@ -181,14 +188,20 @@ export function planSectionMove(source, format, headings, index, target) {
   // A LaTeX section stays on its side of \appendix.
   if (latex && (at > to ? appendixBetween(source, to, at) : appendixBetween(source, at, from))) return null;
 
+  // In Markdown a paragraph line right above an underlined (setext) heading
+  // becomes part of that heading, and a heading straight after a paragraph
+  // reads poorly, so a moved section has a blank line on both sides.
+  const markdown = MARKDOWN_FORMATS.has(formatKey(format));
+  const eol = /\r\n/u.test(source) ? "\r\n" : /\r(?!\n)/u.test(source) ? "\r" : "\n";
+  const blankEnd = /(?:\r\n|\n|\r(?!\n))[ \t]*(?:\r\n|\n|\r)$/u;
   let text = source.slice(from, to);
-  if (!/[\r\n]$/u.test(text)) text += "\n";
-  let prefix = 0;
+  if (!/[\r\n]$/u.test(text)) text += eol;
+  if (markdown && !blankEnd.test(text)) text += eol;
   // Appending after a last line with no newline needs a line break first.
-  if (at === source.length && source.length > 0 && !/[\r\n]$/u.test(source)) {
-    text = `\n${text}`;
-    prefix = 1;
-  }
+  let lead = at === source.length && source.length > 0 && !/[\r\n]$/u.test(source) ? eol : "";
+  if (markdown && at > 0 && !blankEnd.test(source.slice(Math.max(0, at - 256), at) + lead)) lead += eol;
+  text = lead + text;
+  const prefix = lead.length;
 
   const edits = [
     { from, to, insert: "" },
