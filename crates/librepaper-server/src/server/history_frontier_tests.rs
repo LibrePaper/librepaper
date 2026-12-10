@@ -178,6 +178,7 @@ async fn a_comments_own_frontier_reads_back_through_the_history_route() {
         "a live moment has no archive to request"
     );
 
+    drop(deployment._writer);
     deployment.catalog.close().await;
 }
 

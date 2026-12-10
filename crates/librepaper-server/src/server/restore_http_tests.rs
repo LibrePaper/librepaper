@@ -242,5 +242,6 @@ async fn a_restore_keeps_what_it_replaced() {
         "restoring when the head already holds the restore row's own tree adds no new superseded row"
     );
 
+    drop(deployment._writer);
     deployment.catalog.close().await;
 }

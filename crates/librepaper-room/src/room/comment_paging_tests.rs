@@ -55,6 +55,14 @@ struct Deployment {
     _objects: tempfile::TempDir,
 }
 
+async fn close_deployment(deployment: Deployment) {
+    let Deployment {
+        catalog, _writer, ..
+    } = deployment;
+    drop(_writer);
+    catalog.close().await;
+}
+
 async fn deployment(slug: &str) -> Option<Deployment> {
     let catalog = librepaper_engine::testing::catalog().await?;
     let writer = catalog.claim_writer().await.unwrap();
@@ -284,7 +292,7 @@ async fn every_comment_past_the_page_size_is_still_read_back() {
     assert!(!first.complete, "a page is a page, not the collection");
     assert!(first.next.is_some());
 
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// The boundary itself: a document of exactly one page must not cost a
@@ -314,7 +322,7 @@ async fn the_page_boundary_is_exact_in_both_directions() {
         ids_of(&comments).contains(&late.to_string()),
         "the row one past the page size is the one that used to disappear",
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -387,7 +395,7 @@ async fn resolve_reply_and_delete_reach_a_comment_past_the_page_size() {
         PAST_THE_PAGE - 1,
         "and the delete really removed it",
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// The reply read used to refuse above 5,000 rows across the requested
@@ -430,7 +438,7 @@ async fn a_document_past_the_aggregate_reply_ceiling_still_loads() {
              spill one thread's rows into another",
         );
     }
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// One thread alone can exceed a reply page, which is a different boundary
@@ -455,7 +463,7 @@ async fn one_thread_longer_than_a_reply_page_is_read_whole() {
         .map(|reply| reply.id.as_str())
         .collect();
     assert_eq!(unique.len(), count, "no reply is returned twice");
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// A comment id is not a capability. The by-id lookup that replaced the
@@ -511,7 +519,7 @@ async fn a_comment_id_from_another_document_is_not_reachable() {
             .is_some(),
         "though its own document still has it",
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// The retry mechanism §7.2 relies on, at the boundary: a create replayed
@@ -558,7 +566,7 @@ async fn a_retried_create_past_the_page_size_stays_one_comment() {
         "the retry wrote one row, not two",
     );
     assert!(ids_of(&comments).contains(&id.to_string()));
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// Comments created while the walk is in flight. The walk is not a snapshot
@@ -616,7 +624,7 @@ async fn a_concurrent_create_neither_duplicates_nor_drops_a_row() {
         .await
         .unwrap();
     assert!(ids_of(&after).contains(&arrived.to_string()));
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// A collection larger than the old 16 MiB whole-snapshot budget.
@@ -691,7 +699,7 @@ async fn a_collection_past_the_old_snapshot_budget_is_still_readable() {
     for id in &seeded {
         assert!(unique.contains(&id.to_string()));
     }
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// One stored row wider than a whole page's byte budget. Nothing ever
@@ -731,7 +739,7 @@ async fn a_row_wider_than_the_byte_budget_is_served_alone_rather_than_refused() 
     assert_eq!(second.comments.len(), 2, "the rows behind it are reachable");
     assert!(second.complete);
     assert!(!second.oversize);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// Ties on `created_at`. Every row seeded here shares one transaction
@@ -763,7 +771,7 @@ async fn tied_timestamps_traverse_exactly_once_at_every_page_size() {
         assert_eq!(unique.len(), seen.len(), "limit {limit} repeated a row");
         assert_eq!(unique.len(), written.len(), "limit {limit} lost a row");
     }
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// A thread of more than a thousand replies, walked on its own cursor.
@@ -821,7 +829,7 @@ async fn one_thread_past_a_thousand_replies_does_not_widen_its_page() {
     }
     let unique: HashSet<&String> = seen.iter().collect();
     assert_eq!(unique.len(), count, "every reply exactly once");
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// A page may carry ten previews for every comment. The storage lookup must
@@ -849,7 +857,7 @@ async fn many_short_reply_previews_stay_on_one_comment_page() {
         page.comments.iter().map(|c| c.replies.len()).sum::<usize>(),
         1_100
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// The sizing and fetch passes use one repeatable-read snapshot. A concurrent
@@ -897,7 +905,7 @@ async fn page_sizing_snapshot_does_not_substitute_rows() {
     assert!(!rows.iter().any(|row| row.id == replacement));
     assert!(rows.iter().find(|row| row.id == ids[0]).unwrap().body.len() < 1000000);
     tx.rollback().await.unwrap();
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// A cursor is a position, bound to the document and the thread it was
@@ -934,7 +942,7 @@ async fn a_cursor_is_refused_outside_what_it_was_issued_for() {
     let thread_cursor =
         comments::encode_cursor(room.document_id, Some(ids[0]), comments::Position::start());
     assert!(comments::decode_cursor(&thread_cursor, room.document_id, None).is_err());
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// Mutating a comment past the first page still works, and so does reading
@@ -969,7 +977,7 @@ async fn a_comment_beyond_the_first_page_is_readable_by_id() {
         .expect("the catalogue answers")
         .expect("a comment past the first page reads by id");
     assert_eq!(comment.id, beyond.to_string());
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// Boundedness, measured rather than asserted from the shape of the code.
@@ -1067,7 +1075,7 @@ async fn page_cost_does_not_grow_with_the_collection() {
         "{large_count} comments peaked at {large} bytes per page against \
          {small} at {small_count}: the page grows with the collection",
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// An agent's continuation across pages, and the version token it echoes
@@ -1175,7 +1183,7 @@ async fn an_agent_walks_threads_and_its_version_token_survives_paging() {
         after_reply.version(),
         "a reply to the thread moves the token",
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// An event reuses the enriched row, and the reply cursor in it continues the
@@ -1209,7 +1217,7 @@ async fn event_reply_cursors_continue_for_both_audiences() {
         }
     }
     assert_eq!(room.event_comment_read_count(), 1);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// A source-anchored comment on `room`, written through the real command so
@@ -1263,7 +1271,7 @@ async fn a_reader_page_never_decodes_the_document() {
         !room.log().is_warm().await,
         "a reader's page decoded the document"
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// Pins today's behaviour: an editor's page resolves anchors, which builds
@@ -1284,7 +1292,7 @@ async fn an_editor_page_with_an_anchored_comment_decodes() {
     assert_eq!(views.len(), 1);
     assert!(views[0].comment.attachment.is_some());
     assert!(room.log().is_warm().await);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// Document-level comments have nothing to place, so an editor's page of
@@ -1308,5 +1316,5 @@ async fn an_editor_page_of_document_level_comments_never_decodes() {
         !room.log().is_warm().await,
         "a document-level page decoded the document"
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }

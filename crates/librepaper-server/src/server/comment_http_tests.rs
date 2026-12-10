@@ -44,6 +44,14 @@ struct Deployment {
     _objects: tempfile::TempDir,
 }
 
+async fn close_deployment(deployment: Deployment) {
+    let Deployment {
+        catalog, _writer, ..
+    } = deployment;
+    drop(_writer);
+    catalog.close().await;
+}
+
 /// One document, one owner (editor rung) and one account granted only
 /// `commenter`, wired the way `admin serve` wires a real deployment
 /// (`server::serve::run`) rather than a hand-picked subset -- the point of
@@ -233,7 +241,7 @@ async fn an_empty_attribution_key_is_the_previous_agents_rejection_reproduced() 
         "this is storage::postgres::annotations::validate's author_key check, \
          the only call site that produces this exact message: {result}",
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -355,7 +363,7 @@ async fn a_commenter_who_cannot_edit_still_lands_a_comment_that_survives_and_rea
         librepaper_engine::storage::annotation::AnchorStatus::Exact,
         "the quoted passage is still found, just further down the file",
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -401,7 +409,7 @@ async fn a_whole_document_remark_from_a_commenter_lands_too() {
         "a whole-document remark from a commenter must land: {result}"
     );
     assert_eq!(result["type"], "comment");
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// The wire layer, past the page size.
@@ -601,7 +609,7 @@ async fn the_wire_sees_every_comment_past_the_first_page_and_can_resolve_one() {
     let payload: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(payload["state"]["total"], json!(page as i64 + 1));
     assert!(!payload["comments"].as_array().unwrap().is_empty());
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// A frame through `apply_from`, as the given viewer and attribution key.
@@ -888,7 +896,7 @@ async fn snapshot_comment_storage_errors_hide_database_context() {
         !body.contains("does not exist"),
         "leaked storage context: {body}"
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -969,7 +977,7 @@ async fn listing_publisher_uses_cached_authentication_and_keeps_its_gates() {
         .await
         .unwrap_err();
     assert_eq!(response.status(), 403);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1018,7 +1026,7 @@ async fn snapshot_exposes_the_shared_cli_project_snapshot_wire_fields() {
     assert_eq!(snapshot.sha, snapshot.tree.digest().to_hex());
     assert_eq!(snapshot.texts["paper.md"], PAPER);
     assert_eq!(payload["files"], payload["tree"]["files"]);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 fn multipart_upload(
@@ -1076,7 +1084,7 @@ async fn upload_parser_rejects_invalid_utf8_in_single_and_directory_files() {
         let payload: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(payload["error"], "paper.md is not valid UTF-8");
     }
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1153,7 +1161,7 @@ async fn a_titled_upload_with_no_files_creates_an_empty_project() {
         .unwrap()
         .unwrap();
     assert!(files.is_empty());
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1219,7 +1227,7 @@ async fn backup_listing_includes_shared_reader_without_granting_publishing_acces
         .handle_backup_projects(&headers, &anonymous_context, None)
         .await;
     assert_eq!(anonymous.status(), 401);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1257,7 +1265,7 @@ async fn a_link_with_a_comment_budget_is_refused_once_it_is_spent() {
     who.comment_budget = None;
     let (third, ok) = send(&deployment, &room, comment_body(), &who, &author).await;
     assert!(ok, "{third}");
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1291,7 +1299,7 @@ async fn a_retried_comment_is_answered_as_a_replay_after_the_budget_is_spent() {
     let (other, ok) = send(&deployment, &room, comment_body(), &who, &author).await;
     assert!(!ok, "{other}");
     assert_eq!(other["status"], 429);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1329,5 +1337,5 @@ async fn a_replayed_comment_leaves_the_remaining_allowance_alone() {
     let (third, ok) = send(&deployment, &room, comment_body(), &who, &author).await;
     assert!(!ok, "{third}");
     assert_eq!(third["status"], 429);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }

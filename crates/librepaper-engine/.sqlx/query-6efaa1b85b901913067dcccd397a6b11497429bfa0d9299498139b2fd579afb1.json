@@ -6,7 +6,13 @@
       {
         "ordinal": 0,
         "name": "vector",
-        "type_info": "Bytea"
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "document_updates",
+            "name": "vector"
+          }
+        }
       }
     ],
     "parameters": {
