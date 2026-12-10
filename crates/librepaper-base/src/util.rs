@@ -59,7 +59,7 @@ pub fn now_unix() -> i64 {
 
 /// `n` bytes from the operating system's random generator.
 pub fn random_bytes(n: usize) -> Vec<u8> {
-    use rand::RngCore;
+    use rand::Rng;
     let mut raw = vec![0u8; n];
     rand::rng().fill_bytes(&mut raw);
     raw
@@ -68,7 +68,7 @@ pub fn random_bytes(n: usize) -> Vec<u8> {
 /// `N` bytes from the operating system's random generator, with the length
 /// fixed in the type.
 pub fn random<const N: usize>() -> [u8; N] {
-    use rand::RngCore;
+    use rand::Rng;
     let mut raw = [0u8; N];
     rand::rng().fill_bytes(&mut raw);
     raw

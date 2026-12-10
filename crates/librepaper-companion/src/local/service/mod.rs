@@ -1498,7 +1498,7 @@ mod settings_tests {
 
         let nonce = [7u8; 32];
         let body = health(format!("?challenge={}", hex::encode(nonce))).await;
-        use hmac::Mac as _;
+        use hmac::{KeyInit as _, Mac as _};
         let mut mac =
             hmac::Hmac::<sha2::Sha256>::new_from_slice(credential(&inner).as_bytes()).unwrap();
         mac.update(&nonce);

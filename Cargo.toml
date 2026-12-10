@@ -112,11 +112,11 @@ toml = "0.8.2"
 # keeps the client portable across release targets.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "http2", "multipart", "form", "query"] }
 # Digests, SigV4, and the signature on every cookie.
-sha2 = "0.10"
-hmac = "0.12"
-base64 = "0.22"
+sha2 = "0.11"
+hmac = "0.13"
+base64 = "0.23"
 hex = "0.4"
-rand = "0.9"
+rand = "0.10"
 # The slug pattern, which the shell shares as a string, and the handful of
 # patterns that read documents for seeding.
 regex = "1"
@@ -138,7 +138,7 @@ agent-client-protocol = "2.2.0"
 rmcp = { version = "3.4.0", default-features = false, features = ["server", "transport-io"] }
 # The plist escape is written by hand; this decodes entities in the locate
 # corpus test only.
-html-escape = "0.2"
+html-escape = "0.3"
 # The collaboration substrate. This version and `loro-crdt` in
 # web/package.json are one pin: see tools/dev/loro-pin.test.mjs.
 loro = "1.16.0"
@@ -153,7 +153,7 @@ tokio-tungstenite = { version = "0.29", default-features = false, features = ["c
 # Keep the explicit provider handle for tokio-tungstenite's rustls client. The
 # other HTTP and database clients select the same AWS-LC implementation.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
-chacha20poly1305 = "0.10"
+chacha20poly1305 = "0.11"
 # Constant-time comparison for token digests and pairing challenges; what the
 # RustCrypto crates use themselves.
 subtle = "2"
@@ -167,7 +167,7 @@ ignore = "0.4"
 # Executable lookup on PATH, honouring the execute bit and PATHEXT.
 which = "8"
 # Platform base directories: XDG on Linux, the native folders elsewhere.
-etcetera = "0.8"
+etcetera = "0.11"
 # Typed IP networks for the trusted proxies.
 ipnet = "2"
 # GCRA rate limiting, keyed, with a fake clock for tests.
@@ -184,7 +184,7 @@ thiserror = "2"
 jsonschema = { version = "0.58", default-features = false }
 prometheus-client = "0.25"
 str_indices = "0.4"
-serde_jcs = "0.2"
+serde_jcs = "0.4"
 # PostgreSQL is the production catalogue. SQLx supplies the async pool and
 # compile-independent migrations; queries are exercised against PostgreSQL in
 # integration tests against the production database engine.

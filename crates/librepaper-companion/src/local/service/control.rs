@@ -7,7 +7,7 @@
 //! `BASE_PATH`, and never reaches machine management.
 
 use super::*;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit as _, Mac};
 use librepaper_base::site::SiteUrl;
 use librepaper_base::util::{token, Encoding};
 use serde::{Deserialize, Serialize};
