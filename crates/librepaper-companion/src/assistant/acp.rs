@@ -514,6 +514,17 @@ pub(super) fn bridge_environment(
     bridge
 }
 
+/// Resolve the agent program to its full path on `path`. On Windows, npm
+/// installs adapters as `.cmd` shims, and `Command::new` only appends `.exe`
+/// when it searches PATH, so a bare name fails to launch. An absolute path to
+/// the shim runs. A name that cannot be found is returned unchanged, so the
+/// launch error stays the same as before.
+fn resolve_program(program: &str, path: &std::ffi::OsStr, directory: &Path) -> String {
+    which::which_in(program, Some(path), directory)
+        .map(|resolved| resolved.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| program.to_string())
+}
+
 /// Whether the agent command starts pi-acp, the adapter that drops the
 /// client's MCP servers.
 fn is_pi_acp(command: &[String]) -> bool {
@@ -605,6 +616,7 @@ impl Agent {
             paths.extend(std::env::split_paths(&path));
         }
         let path = std::env::join_paths(paths).map_err(|error| error.to_string())?;
+        let program = resolve_program(program, &path, directory);
         let mut config = AcpAgentConfig::new(program).args(arguments.iter().cloned());
         config = config.env("PATH", path.to_string_lossy());
         let bridge = bridge_environment(environment, connection, state_home, grant_file);
@@ -955,6 +967,35 @@ mod tests {
         assert!(is_pi_acp(&["/some/path/pi-acp".into()]));
         assert!(is_pi_acp(&["npx".into(), "-y".into(), "pi-acp".into()]));
         assert!(!is_pi_acp(&["opencode".into(), "acp".into()]));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_program_on_the_path_resolves_to_its_full_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!(
+            "librepaper-resolve-program-{}-found",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("fake-agent");
+        std::fs::write(&file, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let resolved = resolve_program("fake-agent", dir.as_os_str(), &dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(resolved, file.to_string_lossy());
+    }
+
+    #[test]
+    fn a_program_that_is_not_found_is_left_unchanged() {
+        let dir = std::env::temp_dir().join(format!(
+            "librepaper-resolve-program-{}-missing",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let resolved = resolve_program("librepaper-no-such-agent-141", dir.as_os_str(), &dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(resolved, "librepaper-no-such-agent-141");
     }
 
     #[test]
