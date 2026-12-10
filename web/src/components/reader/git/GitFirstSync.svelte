@@ -5,6 +5,7 @@
   // either side: a file on one side only is added to the other.
   import { untrack } from "svelte";
   import { m } from "../../../lib/paraglide/messages.js";
+  import Icon from "../../Icon.svelte";
   import GitList from "./GitList.svelte";
 
   let { connection, link, check = null, local = false, finish = false } = $props();
@@ -69,13 +70,13 @@
     <div class="git-groups">
       {#each groups as group (group.id)}
         <details class="git-details">
-          <summary>{group.label}</summary>
+          <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{group.label}</summary>
           <GitList files={group.paths} />
         </details>
       {/each}
       {#if blocked.length}
         <details class="git-details">
-          <summary>{m.gitfirstsync_blocked({ count: blocked.length })}</summary>
+          <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitfirstsync_blocked({ count: blocked.length })}</summary>
           <ul class="git-blocked">
             {#each blocked as entry (entry.path)}
               <li><span data-tip-wait="long" data-tip={entry.reason}>{entry.path}</span></li>
@@ -110,7 +111,10 @@
   .git-select { width: 100%; max-width: 100%; margin-top: calc(var(--spacing) * 1); }
   .git-groups { margin-top: calc(var(--spacing) * 2); }
   .git-details { margin-top: calc(var(--spacing) * 1.5); }
-  .git-details summary { cursor: pointer; }
+  .git-details summary { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; }
+  .git-details summary::-webkit-details-marker { display: none; }
+  .git-chev { flex: none; display: inline-flex; transition: transform .15s; }
+  details[open] > summary .git-chev { transform: rotate(90deg); }
   .git-blocked { margin: calc(var(--spacing) * 1) 0 0; padding: 0; list-style: none; font-size: var(--panel-meta-size); overflow-wrap: anywhere; }
   .git-choices { margin: calc(var(--spacing) * 3) 0 0; padding: 0; border: 0; min-width: 0; }
   .git-choice { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 2); padding-block: calc(var(--spacing) * 1); cursor: pointer; }

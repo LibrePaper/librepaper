@@ -30,7 +30,7 @@
     {@render list()}
   {:else}
     <details class="git-steps">
-      <summary>{m.gitsteps_heading({ count: steps.length })}</summary>
+      <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitsteps_heading({ count: steps.length })}</summary>
       {@render list()}
     </details>
   {/if}
@@ -38,7 +38,10 @@
 
 <style>
   .git-steps { margin-top: calc(var(--spacing) * 3); }
-  .git-steps summary { cursor: pointer; color: var(--color-link); }
+  .git-steps summary { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; color: var(--color-link); }
+  .git-steps summary::-webkit-details-marker { display: none; }
+  .git-chev { flex: none; display: inline-flex; transition: transform .15s; }
+  details[open] > summary .git-chev { transform: rotate(90deg); }
   .git-step-list { margin: calc(var(--spacing) * 1.5) 0 0; padding: 0; list-style: none; font-size: var(--panel-meta-size); }
   .git-step-list li { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1.5); padding-block: calc(var(--spacing) * .5); }
   .git-step-mark { flex: none; padding-top: .15rem; }

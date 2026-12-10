@@ -73,6 +73,7 @@
           <li>
             <details class="git-entry">
               <summary>
+                <span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
                 <span class="git-entry-mark" class:git-ok={entry.ok} class:lp-text-error={!entry.ok}>
                   <Icon name={entry.ok ? "check" : "triangle-alert"} size={14} />
                 </span>
@@ -107,7 +108,10 @@
   .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-when { margin: calc(var(--spacing) * 1) 0 0; }
   .git-entries { margin: calc(var(--spacing) * 1) 0 0; padding: 0; list-style: none; }
-  .git-entry summary { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding-block: calc(var(--spacing) * 1.5); cursor: pointer; }
+  .git-entry summary { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding-block: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; }
+  .git-entry summary::-webkit-details-marker { display: none; }
+  .git-chev { flex: none; display: inline-flex; transition: transform .15s; }
+  details[open] > summary .git-chev { transform: rotate(90deg); }
   .git-entry-mark { flex: none; }
   .git-ok { color: var(--color-success-text); }
   .git-entry-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
