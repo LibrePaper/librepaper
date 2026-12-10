@@ -18,10 +18,15 @@
 // A commit in between makes no difference. Letters and BMP characters such as
 // "é" are not affected.
 //
-// cursorAt asks Loro first. Only when Loro answers undefined and the character
-// at `pos` is a surrogate pair does it ask again at pos + 1. Every other
-// answer is Loro's own. If a later Loro answers a cursor for the first unit,
-// the first call succeeds and the fallback is never reached, so it is harmless.
+// loro-crdt 1.20 moved the gap to the other half. On the same text it answers
+// at 4 ({offset: 4, side}) and answers undefined at 5, the SECOND unit of the
+// emoji, for every side.
+//
+// cursorAt asks Loro first. Only when Loro answers undefined and `pos` is one
+// half of a surrogate pair does it ask again at the other half: pos + 1 from
+// the first unit (1.16), pos - 1 from the second (1.20). Both resolve to the
+// emoji's own position, so the answers are the same on either version. Every
+// other answer is Loro's own.
 //
 // This module imports nothing: it is loaded in plain Node tests and workers.
 
@@ -35,8 +40,15 @@ export function cursorAt(text, pos, side, body) {
   const cursor = text.getCursor(pos, side);
   if (cursor !== undefined) return cursor;
   const s = body ?? text.toString();
-  const hi = s.charCodeAt(pos);
-  const lo = s.charCodeAt(pos + 1);
-  if (hi >= 0xd800 && hi <= 0xdbff && lo >= 0xdc00 && lo <= 0xdfff) return text.getCursor(pos + 1, side);
+  const high = (/** @type {number} */ i) => {
+    const c = s.charCodeAt(i);
+    return c >= 0xd800 && c <= 0xdbff;
+  };
+  const low = (/** @type {number} */ i) => {
+    const c = s.charCodeAt(i);
+    return c >= 0xdc00 && c <= 0xdfff;
+  };
+  if (high(pos) && low(pos + 1)) return text.getCursor(pos + 1, side);
+  if (pos > 0 && high(pos - 1) && low(pos)) return text.getCursor(pos - 1, side);
   return cursor;
 }

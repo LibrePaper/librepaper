@@ -1,6 +1,7 @@
-// cursorAt against a real LoroText, on the positions where loro-crdt 1.16.1
-// answers no cursor: the first UTF-16 unit of an astral character that began
-// an insertion of its own, which is what typing an emoji does.
+// cursorAt against a real LoroText, on the positions where loro-crdt answers
+// no cursor inside an astral character that began an insertion of its own,
+// which is what typing an emoji does: the first UTF-16 unit on 1.16, the
+// second on 1.20.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { LoroDoc } from "loro-crdt";
@@ -30,19 +31,20 @@ const posOf = (doc, cursor) => {
 
 const EXAMPLE = "café😀 ☕ naïve";
 
-test("Loro itself answers no cursor at the first unit of an astral character", () => {
+test("Loro itself answers no cursor at the second unit of an astral character", () => {
   const { text } = typed();
   assert.equal(text.toString(), EXAMPLE);
   // If this starts failing, Loro changed and the fallback in cursorAt can be reviewed.
-  assert.equal(text.getCursor(4, -1), undefined);
-  // The same text inserted in one piece does answer.
-  assert.ok(make(EXAMPLE).text.getCursor(4, -1));
+  assert.ok(text.getCursor(4, -1));
+  for (const side of [-1, 0, 1]) assert.equal(text.getCursor(5, side), undefined);
 });
 
 test("the measured table, through cursorAt", () => {
   const { doc, text } = typed();
-  for (const side of [-1, 0, 1]) {
-    assert.ok(cursorAt(text, 4, side), `a cursor at 4, side ${side}`);
+  for (const pos of [4, 5]) {
+    for (const side of [-1, 0, 1]) {
+      assert.ok(cursorAt(text, pos, side), `a cursor at ${pos}, side ${side}`);
+    }
   }
   assert.deepEqual(posOf(doc, cursorAt(text, 4, 1)), { offset: 4, side: 1 });
   assert.deepEqual(posOf(doc, cursorAt(text, 4, -1)), { offset: 4, side: -1 });
