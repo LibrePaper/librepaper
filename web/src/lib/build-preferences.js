@@ -82,6 +82,22 @@ export function writeLiveCompile(scope, format, value) {
   return on;
 }
 
+// Accessibility check: check each PDF preview against PDF/UA-1 and list the
+// failures. Off unless this person turns it on; it applies to every format.
+const accessibilityCheck = "accessibility-check";
+
+export function readAccessibilityCheck(scope) {
+  try {
+    return JSON.parse(storage()?.getItem(key(scope, accessibilityCheck)) || "null") === true;
+  } catch { return false; }
+}
+
+export function writeAccessibilityCheck(scope, value) {
+  const on = value === true;
+  try { storage()?.setItem(key(scope, accessibilityCheck), JSON.stringify(on)); } catch { /* private mode/quota */ }
+  return on;
+}
+
 // Share results: whether this person's local Quarto runs upload their output
 // for collaborators. On unless this person turns it off, per document.
 const sharingResults = (slug) => `share-results:${slug}`;
