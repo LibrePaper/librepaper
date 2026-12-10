@@ -39,6 +39,9 @@ assert.equal(detect("\\documentclass{article}\n\\directlua{tex.print(1)}\n\\begi
 assert.equal(detect("\\usepackage{fontspec}\n\\usepackage{luacode}\n"), "lualatex");
 // fontspec alone stays on XeLaTeX.
 assert.equal(detect("\\usepackage{fontspec}\n"), "xelatex");
+// luatex85 is a no-op outside LuaTeX (standalone loads it): no engine switch.
+assert.equal(detect("\\usepackage{luatex85}\n"), null);
+assert.equal(needsLuaTeX("\\usepackage{luatex85}\n"), false);
 
 // needsLuaTeX is the test detect uses, and the failure text uses it to say
 // why a build under another engine failed.

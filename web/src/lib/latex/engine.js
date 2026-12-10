@@ -93,7 +93,8 @@ const LUATEX_PACKAGES = new Set([
   "luacode",
   "luatextra",
   "luatexbase",
-  "luatex85",
+  // Not luatex85: it only adds pdfTeX aliases when run under LuaTeX and is a
+  // no-op elsewhere (standalone loads it), so it says nothing about the engine.
   "luaotfload",
   "lua-ul",
   "luamplib",
