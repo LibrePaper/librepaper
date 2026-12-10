@@ -20,6 +20,11 @@ assert.equal(library.entries[0].key, "doe2020");
 assert.equal(library.entries[0].path, "chapters/refs.bib");
 assert.deepEqual(library.diagnostics, []);
 assert.equal(call(bibliography, "bibliography", "[]").ok, false);
+// A duplicate key keeps the earlier entry and loses nothing, so it is a
+// warning, not an error.
+const twice = JSON.parse(call(bibliography, "bibliography", JSON.stringify({ main: "paper.md", format: "markdown", source: "", texts: { "refs.bib": `${bib}\n${bib}` } })).text);
+assert.equal(twice.entries.length, 1);
+assert.deepEqual(twice.diagnostics.map((item) => [item.severity, item.message.startsWith("duplicate bibliography key")]), [["warning", true]]);
 function render(body) {
   handOver(citations, { ...tree, texts: { ...tree.texts, [tree.main]: body } });
   const result = call(citations, "compile", body, "Paper");
