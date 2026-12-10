@@ -188,10 +188,12 @@ serde_jcs = "0.4"
 # PostgreSQL is the production catalogue. SQLx supplies the async pool and
 # compile-independent migrations; queries are exercised against PostgreSQL in
 # integration tests against the production database engine.
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "uuid", "time", "json", "migrate", "macros"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "uuid", "time", "json", "migrate", "macros"] }
 uuid = { version = "1", features = ["v7", "v8", "serde"] }
 # The operational history store, bundled so the static musl binary carries SQLite.
-rusqlite = { version = "0.32", features = ["bundled"] }
+# 0.43 is the newest release whose libsqlite3-sys (0.40) sqlx 0.9.1 accepts (<0.41);
+# sqlx-sqlite sits in the lockfile even though only postgres is enabled.
+rusqlite = { version = "0.43", features = ["bundled"] }
 # sqlx names its statement-logging level with log::LevelFilter. The engine
 # emits through tracing; the subscriber bridges log records as well.
 log = "0.4"

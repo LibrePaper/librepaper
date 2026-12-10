@@ -102,7 +102,7 @@ async fn key_creation_distinguishes_fresh_schema_accounts_and_persisted_peer_sta
 async fn an_uninitialized_schema_has_no_deployment_state() {
     let owner = owner_catalog().await;
     let schema = format!("fresh_state_{}", uuid::Uuid::new_v4().simple());
-    sqlx::query(&format!("CREATE SCHEMA \"{schema}\""))
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA \"{schema}\"")))
         .execute(owner.pool())
         .await
         .unwrap();
@@ -117,7 +117,7 @@ async fn an_uninitialized_schema_has_no_deployment_state() {
     let result = fresh.has_deployment_state().await;
     fresh.close().await;
 
-    sqlx::query(&format!("DROP SCHEMA \"{schema}\""))
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA \"{schema}\"")))
         .execute(owner.pool())
         .await
         .unwrap();
@@ -217,47 +217,47 @@ async fn restricted_runtime_role_can_validate_schema_but_cannot_create_tables() 
     let role = format!("librepaper_runtime_test_{}", uuid::Uuid::new_v4().simple());
     let restricted_schema = format!("runtime_test_{}", uuid::Uuid::new_v4().simple());
     let password = uuid::Uuid::new_v4().simple().to_string();
-    sqlx::query(&format!("CREATE SCHEMA \"{restricted_schema}\""))
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA \"{restricted_schema}\"")))
         .execute(owner.pool())
         .await
         .unwrap();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "CREATE ROLE \"{role}\" LOGIN PASSWORD '{password}'"
-    ))
+    )))
     .execute(owner.pool())
     .await
     .unwrap();
-    sqlx::query(&format!("GRANT USAGE ON SCHEMA public TO \"{role}\""))
+    sqlx::query(sqlx::AssertSqlSafe(format!("GRANT USAGE ON SCHEMA public TO \"{role}\"")))
         .execute(owner.pool())
         .await
         .unwrap();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "GRANT USAGE ON SCHEMA \"{restricted_schema}\" TO \"{role}\""
-    ))
+    )))
     .execute(owner.pool())
     .await
     .unwrap();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO \"{role}\""
-    ))
+    )))
     .execute(owner.pool())
     .await
     .unwrap();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "REVOKE INSERT, UPDATE, DELETE ON _sqlx_migrations FROM \"{role}\""
-    ))
+    )))
     .execute(owner.pool())
     .await
     .unwrap();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "REVOKE INSERT, DELETE ON deployment_writer FROM \"{role}\""
-    ))
+    )))
     .execute(owner.pool())
     .await
     .unwrap();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO \"{role}\""
-    ))
+    )))
     .execute(owner.pool())
     .await
     .unwrap();
@@ -284,9 +284,9 @@ async fn restricted_runtime_role_can_validate_schema_but_cannot_create_tables() 
             .await
             .map_err(|error| error.to_string())?;
             drop(writer);
-            let error = sqlx::query(&format!(
+            let error = sqlx::query(sqlx::AssertSqlSafe(format!(
                 "CREATE TABLE \"{restricted_schema}\".deployment_runtime_ddl_must_fail(id integer)"
-            ))
+            )))
             .execute(app.pool())
             .await
             .expect_err("the application role must not have DDL rights");
@@ -309,15 +309,15 @@ async fn restricted_runtime_role_can_validate_schema_but_cannot_create_tables() 
     .await;
 
     clear_user_state(&owner).await;
-    sqlx::query(&format!("DROP SCHEMA \"{restricted_schema}\""))
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA \"{restricted_schema}\"")))
         .execute(owner.pool())
         .await
         .unwrap();
-    sqlx::query(&format!("DROP OWNED BY \"{role}\""))
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP OWNED BY \"{role}\"")))
         .execute(owner.pool())
         .await
         .unwrap();
-    sqlx::query(&format!("DROP ROLE \"{role}\""))
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP ROLE \"{role}\"")))
         .execute(owner.pool())
         .await
         .unwrap();

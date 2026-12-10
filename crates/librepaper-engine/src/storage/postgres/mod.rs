@@ -233,7 +233,7 @@ impl PostgresCatalog {
                 .await?;
             if exists {
                 let has_rows: bool =
-                    sqlx::query_scalar(&format!("SELECT EXISTS (SELECT 1 FROM {table})"))
+                    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT EXISTS (SELECT 1 FROM {table})")))
                         .fetch_one(&self.pool)
                         .await?;
                 if has_rows {

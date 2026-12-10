@@ -37,7 +37,7 @@ const SCHEMA_TABLES: &str =
 /// against a database nothing else is using. Calling this from a harness
 /// does not change when a reset happens, only which tables it names.
 pub async fn reset(catalog: &PostgresCatalog) {
-    sqlx::query(&format!("TRUNCATE {SCHEMA_TABLES} CASCADE"))
+    sqlx::query(sqlx::AssertSqlSafe(format!("TRUNCATE {SCHEMA_TABLES} CASCADE")))
         .execute(catalog.pool())
         .await
         .expect("reset the test catalogue");
