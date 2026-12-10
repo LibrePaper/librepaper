@@ -99,9 +99,9 @@ impl Drop for Hold<'_> {
 /// is the app's own, under the state home. A local connection's repository is
 /// elsewhere, named only by the record.
 struct Connection {
-    key: String,
-    link: Link,
-    dir: PathBuf,
+    pub(super) key: String,
+    pub(super) link: Link,
+    pub(super) dir: PathBuf,
 }
 
 impl Connection {
@@ -113,13 +113,13 @@ impl Connection {
 
     /// The repository a local connection works in, from the record. A remote
     /// connection, or none, has no such root.
-    fn local_root(&self) -> Option<PathBuf> {
+    pub(super) fn local_root(&self) -> Option<PathBuf> {
         read_record(&self.dir).ok()?.root
     }
 
     /// The repository the connection works in: the person's own for a local
     /// connection, the app's clone for a remote one.
-    fn repo(&self) -> PathBuf {
+    pub(super) fn repo(&self) -> PathBuf {
         self.local_root()
             .unwrap_or_else(|| self.dir.join(REPOSITORY))
     }
@@ -799,7 +799,7 @@ fn refuse_if_connected(connection: &Connection) -> Result<(), Failure> {
 /// folder of a working tree on a branch. The repository keeps the state it has
 /// when it is linked to this project, and gets a new one otherwise. Nothing
 /// else in it is touched, and no identity is configured.
-async fn connect_local(
+pub(super) async fn connect_local(
     inner: &Inner,
     connection: &Connection,
     chosen: &Path,
@@ -911,7 +911,7 @@ async fn pull_remote(repo: &Path) -> Result<Value, Failure> {
 /// The branch to hand the sync crate. The app's own clone syncs whatever it
 /// has checked out. A repository of the person's own syncs the branch bound to
 /// it, so `None` makes the crate refuse a different checkout.
-fn sync_branch(root: &Path, local: bool) -> Result<Option<String>, Error> {
+pub(super) fn sync_branch(root: &Path, local: bool) -> Result<Option<String>, Error> {
     if local {
         Ok(None)
     } else {
@@ -949,7 +949,7 @@ async fn web_pull(inner: &Inner, connection: &Connection) -> Result<PullOutcome,
 /// sends only what is committed, so an edit would be skipped without a word.
 /// The person is told to commit it instead. A remote connection works in the
 /// app's own clone and is not checked.
-async fn refuse_uncommitted(connection: &Connection, repo: &Path) -> Result<(), Failure> {
+pub(super) async fn refuse_uncommitted(connection: &Connection, repo: &Path) -> Result<(), Failure> {
     if connection.local_root().is_none() {
         return Ok(());
     }
@@ -1376,7 +1376,7 @@ pub(super) async fn handle_login_complete(
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::local::service) mod tests {
     use super::*;
     use crate::local::git;
 
@@ -1385,7 +1385,7 @@ mod tests {
 
     /// Whether this machine has a Git the routes accept. The tests that run
     /// Git return at once without one.
-    async fn git_ready() -> bool {
+    pub(in crate::local::service) async fn git_ready() -> bool {
         matches!(git::locate().await, git::Found::Ready { .. })
     }
 
@@ -1419,7 +1419,7 @@ mod tests {
     }
 
     /// Plain Git for test setup, which must succeed. Answers stdout.
-    fn plain_git(dir: &Path, args: &[&str]) -> String {
+    pub(in crate::local::service) fn plain_git(dir: &Path, args: &[&str]) -> String {
         let output = plain_git_output(dir, args);
         assert!(
             output.status.success(),
@@ -1447,14 +1447,14 @@ mod tests {
         bare
     }
 
-    struct Fixture {
-        inner: Arc<Inner>,
-        scratch: tempfile::TempDir,
+    pub(in crate::local::service) struct Fixture {
+        pub(in crate::local::service) inner: Arc<Inner>,
+        pub(in crate::local::service) scratch: tempfile::TempDir,
         _state: tempfile::TempDir,
     }
 
     impl Fixture {
-        async fn new() -> Fixture {
+        pub(in crate::local::service) async fn new() -> Fixture {
             let state = tempfile::tempdir().unwrap();
             let inner = test_support::inner(state.path(), state.path()).await;
             Fixture {
@@ -1993,7 +1993,7 @@ mod tests {
 
     /// A repository of the person's own on `main`, with one commit and an
     /// identity, as a merge made in it needs.
-    fn local_repository(scratch: &Path) -> PathBuf {
+    pub(in crate::local::service) fn local_repository(scratch: &Path) -> PathBuf {
         let repo = scratch.join("mine");
         plain_git(scratch, &["init", "-b", "main", "mine"]);
         plain_git(&repo, &["config", "user.name", "Me"]);
@@ -2046,14 +2046,14 @@ mod tests {
 
     /// A project server that holds one named version and answers the reads
     /// and the source change that pull and push make.
-    struct Site {
-        url: String,
+    pub(in crate::local::service) struct Site {
+        pub(in crate::local::service) url: String,
         data: Arc<std::sync::Mutex<SiteData>>,
         task: tokio::task::JoinHandle<()>,
     }
 
     impl Site {
-        async fn start(files: &[(&str, &str)]) -> Site {
+        pub(in crate::local::service) async fn start(files: &[(&str, &str)]) -> Site {
             let tree: Tree = files
                 .iter()
                 .map(|(path, text)| (path.to_string(), text.to_string()))
@@ -2074,11 +2074,11 @@ mod tests {
             Site { url, data, task }
         }
 
-        fn project(&self) -> String {
+        pub(in crate::local::service) fn project(&self) -> String {
             format!("{}/docs/paper", self.url)
         }
 
-        fn posted(&self) -> usize {
+        pub(in crate::local::service) fn posted(&self) -> usize {
             self.data.lock().unwrap().posted
         }
     }
@@ -2189,7 +2189,7 @@ mod tests {
 
     impl Fixture {
         /// The connection to the project on `site`, signed in to it.
-        fn connection_on(&self, site: &Site) -> Connection {
+        pub(in crate::local::service) fn connection_on(&self, site: &Site) -> Connection {
             let link = parse_link(&site.project(), Some(&site.url)).unwrap();
             credentials::store_token_at(&self.inner.state_home, &site.url, "lp_token").unwrap();
             Connection::open(&self.inner, link)

@@ -376,24 +376,7 @@ pub async fn push(
     }
     // The commit a push from a commit reads. The pending push records this
     // one, not whatever HEAD is once the network has answered.
-    let mut source_commit = None;
-    let found = match &options.from_commit {
-        Some(commit) => {
-            let git = git.as_ref().ok_or_else(|| {
-                Error::Invalid(
-                    "a push from a commit needs a git repository, and this directory is a plain folder"
-                        .into(),
-                )
-            })?;
-            let commit = git.rev(commit).ok_or_else(|| {
-                Error::Invalid(format!("{commit} is not a commit in this repository"))
-            })?;
-            let found = scan_commit(git, &commit, &rules, &options.exclude)?;
-            source_commit = Some(commit);
-            found
-        }
-        None => scan(dir, &rules, git.as_ref(), &options.exclude)?,
-    };
+    let (found, source_commit) = scan_source(dir, &rules, git.as_ref(), options)?;
     let changes = compare(dir, &state.files, &found);
     if changes.is_empty() {
         return Ok(settled.unwrap_or(PushOutcome::Nothing));
@@ -405,27 +388,9 @@ pub async fn push(
 
     // A patch names the text it replaces, so the text the edits were made
     // against is read from the project, and must still be what was recorded.
-    let mut bases: BTreeMap<String, String> = BTreeMap::new();
-    let edited: Vec<&String> = changes
-        .changed
-        .iter()
-        .filter(|path| found.files[*path].kind == Kind::Text)
-        .collect();
-    if !edited.is_empty() {
-        let head = client.head(&slug).await?;
-        let mut moved = Vec::new();
-        for path in edited {
-            let recorded = &state.files[path];
-            match (head.files.get(path), head.texts.get(path)) {
-                (Some(now), Some(text)) if now.sha == recorded.sha => {
-                    bases.insert(path.clone(), text.clone());
-                }
-                _ => moved.push(path.clone()),
-            }
-        }
-        if !moved.is_empty() {
-            return Ok(PushOutcome::Refused { paths: moved });
-        }
+    let (bases, moved) = read_bases(client, &slug, &state, &found, &changes).await?;
+    if !moved.is_empty() {
+        return Ok(PushOutcome::Refused { paths: moved });
     }
 
     // An older server cannot parse the `rename` key and answers the body as
@@ -491,6 +456,150 @@ pub async fn push(
             outcome => return outcome,
         }
     }
+}
+
+/// Reads the files a push or its plan looks at: the working tree, or the
+/// commit `options.from_commit` names. Returns the scan and that commit.
+fn scan_source(
+    dir: &Path,
+    rules: &Rules,
+    git: Option<&Git>,
+    options: &PushOptions,
+) -> Result<(Scan, Option<String>), Error> {
+    match &options.from_commit {
+        Some(commit) => {
+            let git = git.ok_or_else(|| {
+                Error::Invalid(
+                    "a push from a commit needs a git repository, and this directory is a plain folder"
+                        .into(),
+                )
+            })?;
+            let commit = git.rev(commit).ok_or_else(|| {
+                Error::Invalid(format!("{commit} is not a commit in this repository"))
+            })?;
+            let found = scan_commit(git, &commit, rules, &options.exclude)?;
+            Ok((found, Some(commit)))
+        }
+        None => Ok((scan(dir, rules, git, &options.exclude)?, None)),
+    }
+}
+
+/// The text each edited file was last agreed on, read from the project, and
+/// the edited files whose project text is no longer what was recorded.
+async fn read_bases(
+    client: &Client,
+    slug: &str,
+    state: &State,
+    found: &Scan,
+    changes: &LocalChanges,
+) -> Result<(BTreeMap<String, String>, Vec<String>), Error> {
+    let mut bases: BTreeMap<String, String> = BTreeMap::new();
+    let mut moved = Vec::new();
+    let edited: Vec<&String> = changes
+        .changed
+        .iter()
+        .filter(|path| found.files[*path].kind == Kind::Text)
+        .collect();
+    if !edited.is_empty() {
+        let head = client.head(slug).await?;
+        for path in edited {
+            let recorded = &state.files[path];
+            match (head.files.get(path), head.texts.get(path)) {
+                (Some(now), Some(text)) if now.sha == recorded.sha => {
+                    bases.insert(path.clone(), text.clone());
+                }
+                _ => moved.push(path.clone()),
+            }
+        }
+    }
+    Ok((bases, moved))
+}
+
+/// One file a push would send.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlannedChange {
+    pub path: String,
+    /// `"added"`, `"modified"`, `"deleted"` or `"renamed"` (the path is the new one).
+    pub change: String,
+}
+
+/// The files `push` would send now, from the same inputs. Sends nothing and
+/// saves nothing: a push left pending is not settled, and the branch is
+/// checked but not bound.
+pub async fn plan(
+    client: &Client,
+    dir: &Path,
+    store: &dyn StateStore,
+    options: &PushOptions,
+) -> Result<Vec<PlannedChange>, Error> {
+    let mut state = store.load()?.ok_or(Error::NotLinked)?;
+    let git = store.repository().map(Git::at);
+    if git
+        .as_ref()
+        .is_some_and(|git| git.succeeds(&["rev-parse", "-q", "--verify", "MERGE_HEAD"]))
+    {
+        return Err(Error::Merging);
+    }
+    state.pin_branch(store.repository(), options.branch.as_deref())?;
+    let rules = client.rules().await?;
+    if let Some(git) = &git {
+        settle(git, &mut state);
+    }
+    let (found, _) = scan_source(dir, &rules, git.as_ref(), options)?;
+    let changes = compare(dir, &state.files, &found);
+    if changes.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !changes.added.is_empty() && found.files.len() > rules.max_files {
+        return Err(too_many(&rules, found.files.len()));
+    }
+    let slug = state.link.slug.clone();
+    let (bases, _) = read_bases(client, &slug, &state, &found, &changes).await?;
+    let renames = find_renames(&state.files, &found, &changes);
+    let mut planned = Vec::new();
+    let mut add = |path: &String, change: &str| {
+        planned.push(PlannedChange {
+            path: path.clone(),
+            change: change.to_string(),
+        });
+    };
+    for (_, to) in &renames {
+        add(to, "renamed");
+    }
+    for path in changes
+        .added
+        .iter()
+        .filter(|path| !renames.iter().any(|(_, to)| to == *path))
+    {
+        add(path, "added");
+    }
+    for path in &changes.changed {
+        let file = &found.files[path];
+        if !state.files.contains_key(path) {
+            continue;
+        }
+        if file.kind == Kind::Text {
+            // A text file with no patch to send is not part of the push. One
+            // the project moved is refused by the push, and listed here.
+            if let Some(base) = bases.get(path) {
+                if diff::patches(path, base, file.text.as_deref().unwrap_or_default()).is_empty() {
+                    continue;
+                }
+            }
+        }
+        add(path, "modified");
+    }
+    for path in changes
+        .deleted
+        .iter()
+        .filter(|path| !renames.iter().any(|(from, _)| from == *path))
+    {
+        if state.files.contains_key(path) {
+            add(path, "deleted");
+        }
+    }
+    planned.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(planned)
 }
 
 /// Whether a refusal is an older server's answer to a body it could not
@@ -1192,6 +1301,42 @@ mod tests {
             "{outcome:?}"
         );
         assert!(server.posted().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_plan_lists_what_a_push_would_send_and_sends_nothing() {
+        let server = Fake::start().await;
+        server.set_current(fake::files(&[("a.tex", "one\n"), ("gone.tex", "bye\n")]));
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let mut state = store.load().unwrap().unwrap();
+        state.files = BTreeMap::from([
+            ("a.tex".to_string(), record(Kind::Text, b"one\n")),
+            ("gone.tex".to_string(), record(Kind::Text, b"bye\n")),
+        ]);
+        store.save(&state).unwrap();
+        write(dir.path(), "a.tex", b"two\n");
+        write(dir.path(), "new.tex", b"fresh\n");
+        let client = server.client();
+
+        let planned = plan(&client, dir.path(), &store, &options(None))
+            .await
+            .unwrap();
+        let listed: Vec<(&str, &str)> = planned
+            .iter()
+            .map(|item| (item.path.as_str(), item.change.as_str()))
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                ("a.tex", "modified"),
+                ("gone.tex", "deleted"),
+                ("new.tex", "added")
+            ]
+        );
+        assert!(server.posted().is_empty());
+        assert_eq!(store.load().unwrap().unwrap(), state);
     }
 
     #[tokio::test]

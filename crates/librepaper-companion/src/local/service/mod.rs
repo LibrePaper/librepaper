@@ -59,6 +59,7 @@ pub(crate) fn normalized_server(raw: &str) -> Result<String, String> {
 }
 
 mod connection;
+mod connection_plan;
 mod git;
 mod jobs;
 mod run_dir;
@@ -763,6 +764,12 @@ async fn dispatch(
         }
         ["connections", "resolve"] if *method == Method::POST => {
             connection::handle_resolve(inner, headers, origin, request).await
+        }
+        ["connections", "check"] if *method == Method::POST => {
+            connection_plan::handle_check(inner, headers, origin, request).await
+        }
+        ["connections", "first-sync"] if *method == Method::POST => {
+            connection_plan::handle_first_sync(inner, headers, origin, request).await
         }
         ["connections", "disconnect"] if *method == Method::POST => {
             connection::handle_disconnect(inner, headers, origin, request).await
