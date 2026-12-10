@@ -5,7 +5,8 @@
   import { since } from "../../../lib/dates.js";
   import { m } from "../../../lib/paraglide/messages.js";
 
-  let { commits = [], total = 0, files = [], remoteWeb = "" } = $props();
+  // `sha` is off for the project's versions, which are named rather than numbered.
+  let { commits = [], total = 0, files = [], remoteWeb = "", sha = true } = $props();
 
   // The one-letter marks are git's own (A, M, D, R); the tooltip says the word.
   const MARK = { added: "A", modified: "M", deleted: "D", renamed: "R" };
@@ -23,7 +24,9 @@
   <ul class="git-items">
     {#each commits as commit (commit.commit)}
       <li>
-        {#if remoteWeb}
+        {#if !sha}
+          <!-- a version is known by its name -->
+        {:else if remoteWeb}
           <a class="git-sha" href="{remoteWeb}/commit/{commit.commit}" target="_blank" rel="noopener noreferrer">{commit.short}</a>
         {:else}
           <span class="git-sha">{commit.short}</span>

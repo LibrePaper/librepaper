@@ -6,15 +6,14 @@
   // computer that the person chose or a remote address. Pull from project, Push
   // to project and Sync with origin move changes one way each between the
   // project, the branch and origin. That state belongs to
-  // lib/reader/web-connection.svelte.js; this draws it, in the states of the
-  // Git panel: not connected, first sync, connected, conflict, interrupted and
-  // an app too old for the panel. The GitHub Action that keeps a repository in step is described in
-  // the docs.
+  // lib/reader/web-connection.svelte.js; this draws it.
   //
-  // Every state has the same shape: a heading row, the content of the state, the
-  // last activity when there is one, and one footer with the docs link (and
-  // Disconnect when a repository is connected).
+  // A connection that can be used has three tabs: Sync (or, while a merge is
+  // open, the conflicts), Activity and Repository. Every other state (the
+  // browser, not connected, the first sync, and a connection that cannot be
+  // used yet) is one view under a strip that only says Git.
   import { untrack } from "svelte";
+  import { Tabs } from "@skeletonlabs/skeleton-svelte";
   import { since } from "../../../lib/dates.js";
   import { locale } from "../../../lib/locale.js";
   import { m } from "../../../lib/paraglide/messages.js";
@@ -23,12 +22,13 @@
   import Icon from "../../Icon.svelte";
   import IconButton from "../../IconButton.svelte";
   import Modal from "../../Modal.svelte";
-  import GitActions from "./GitActions.svelte";
+  import PanelTabs from "../../PanelTabs.svelte";
+  import GitActivity from "./GitActivity.svelte";
   import GitConflicts from "./GitConflicts.svelte";
   import GitFirstSync from "./GitFirstSync.svelte";
+  import GitRepository from "./GitRepository.svelte";
   import GitSignInHelp from "./GitSignInHelp.svelte";
-  import GitStatus from "./GitStatus.svelte";
-  import GitSteps from "./GitSteps.svelte";
+  import GitSync from "./GitSync.svelte";
 
   let {
     web,
@@ -40,15 +40,16 @@
     connection = null,
     // Opens the history panel, from the project's last change.
     onhistory = null,
+    // Opens a conflicted file in the main area: `(path) => void`.
+    onconflict = null,
   } = $props();
 
   const view = $derived(web.state);
   const link = $derived(connection?.state);
   const status = $derived(link?.status ?? null);
   const busy = $derived(Boolean(link?.busy));
-  // A merge blocks both transfers only while a file waits for a choice. One
-  // whose files are settled but whose commit failed is retried by either.
-  const merging = $derived(Boolean(status?.merging?.conflicts?.length));
+  // A merge is open from its first conflict until it is committed.
+  const merging = $derived(Boolean(status?.merging));
 
   // A local repository is a folder on this computer; the status names its path.
   const local = $derived(Boolean(status?.local));
@@ -60,27 +61,26 @@
   const outdated = $derived(linked && status?.features !== 2);
   const firstSync = $derived(linked && status?.first_sync === true);
   const check = $derived(link?.check ?? null);
-  const ready = $derived(Boolean(open && desktop && linked && !missing && status?.signed_in && !outdated));
-  // After the last file of a first sync's merge the first sync is finished by
-  // a second call, which is offered in place of the choices.
-  const finishFirst = $derived(firstSync && !merging && !status?.merging && link?.last?.ok && ["merge", "resolve"].includes(link.last.action));
-  const branchLine = $derived([status?.branch, identity?.detail].filter(Boolean).join(" · "));
+  // A connection that can be used: the folder is there, the app is signed in
+  // and new enough.
+  const usable = $derived(linked && !missing && Boolean(status?.signed_in) && !outdated);
+  const ready = $derived(Boolean(open && desktop && usable));
+  // After the last file of a first sync's merge is committed the first sync is
+  // finished by a second call, which is offered in place of the choices.
+  const finishFirst = $derived(firstSync && !merging && link?.last?.ok && ["merge", "resolve", "commit"].includes(link.last.action));
+  // The first sync is one view; a merge it stopped on is settled in the tabs.
+  const choosing = $derived(usable && firstSync && !merging);
+  const tabbed = $derived(usable && !choosing);
 
   // The typed repository address or local path, and the problem with it.
   let address = $state("");
   let failure = $state("");
-  let disconnecting = $state(false);
   let unlinking = $state(false);
-  let alsoUnlink = $state(false);
   // What Connect last tried, for Unlink and connect here to try again.
-  let attempt = null;
+  let attempt = $state(null);
   // Relative times ("just now") are read again every half minute while the panel is open.
   let now = $state(Date.now());
-
-  // The copy button says so for a moment after it has copied the address.
-  let copied = $state(false);
-  let copiedTimer = 0;
-  $effect(() => () => clearTimeout(copiedTimer));
+  let tab = $state("sync");
 
   $effect(() => {
     if (!open) return;
@@ -113,12 +113,18 @@
     untrack(() => { void connection.check(); });
   });
 
+  // The activity log is read each time its tab opens.
+  $effect(() => {
+    if (!ready || !tabbed || tab !== "activity") return;
+    untrack(() => { void connection.loadActivity(); });
+  });
+
   const pushTitle = $derived(view.push?.at ? new Date(view.push.at).toLocaleString(locale()) : "");
 
   // The project's last change from a repository, which the server records as a
   // push. The sync crate writes it as "subject and N more" when several commits
   // came in together.
-  const activity = $derived.by(() => {
+  const received = $derived.by(() => {
     const push = view.push;
     if (!push) return null;
     const label = push.label ?? "";
@@ -132,17 +138,16 @@
     if (more) parts.push({ text: m.gitweb_activity_more_commits({ count: more }) });
     return { subject, label, parts };
   });
-  // The activity shows a problem reading the history instead of the change. A
-  // missing folder has no repository to describe, so it shows no activity.
-  const showActivity = $derived(Boolean((view.pushProblem || activity) && !(linked && missing)));
+  const showReceived = $derived(Boolean(view.pushProblem || received));
 
-  // The heading says whether the repository is connected and working.
-  const headingStatus = $derived.by(() => {
-    if (!linked) return null;
-    if (missing) return { icon: "triangle-alert", text: m.gitweb_status_missing(), tone: "lp-text-warning" };
-    if (!status.signed_in) return { icon: "triangle-alert", text: m.gitweb_status_sign_in(), tone: "lp-text-warning" };
-    return { icon: "check", text: m.remotesettings_status_connected(), tone: "git-ok" };
-  });
+  // Never the fragment: a share link's key would pass through the system's link handler.
+  const openLink = $derived(`librepaper://open?url=${encodeURIComponent(globalThis.location ? location.origin + location.pathname + location.search : "")}`);
+
+  const tabs = $derived([
+    { id: "sync", label: m.gitweb_tab_sync(), dot: merging ? m.gitweb_tab_merge_open() : undefined },
+    { id: "activity", label: m.gitweb_tab_activity() },
+    { id: "repository", label: m.gitweb_tab_repository() },
+  ]);
 
   // The latest transfer this session, in one sentence.
   const summary = $derived.by(() => {
@@ -209,19 +214,6 @@
     const path = await connection.choose();
     if (path) address = path;
   }
-
-  async function copyAddress() {
-    if (!identity) return;
-    try {
-      await navigator.clipboard.writeText(identity.full);
-    } catch {
-      // The browser refused the clipboard; the address is on screen to copy by hand.
-      return;
-    }
-    copied = true;
-    clearTimeout(copiedTimer);
-    copiedTimer = setTimeout(() => { copied = false; }, 1500);
-  }
 </script>
 
 {#snippet errorLine(text)}
@@ -270,167 +262,140 @@
                  onretry={() => connection.retry()} ondismiss={() => connection.dismiss()} />
 {/snippet}
 
-{#snippet identityBlock()}
-  <div class="git-identity">
-    <Icon name={identity.icon} size={18} />
-    <div class="git-identity-text">
-      <div class="git-name-row">
-        {#if status.remote_web || identity.href}
-          <a class="git-name" href={status.remote_web || identity.href} data-tip-wait="long" data-tip={identity.full} target="_blank" rel="noopener noreferrer">{identity.name}</a>
-        {:else}
-          <span class="git-name" data-tip-wait="long" data-tip={identity.full}>{identity.name}</span>
-        {/if}
-        <IconButton icon="copy" size="btn-icon-sm"
-                    label={copied ? m.tokenreveal_copied() : local ? m.gitweb_copy_path() : m.gitweb_copy_address()}
-                    onclick={copyAddress} />
-      </div>
-      <p class="panel-meta git-detail">
-        <Icon name="git-branch" size={12} />
-        <span class="git-detail-text" data-tip-wait="long" data-tip={branchLine}>{branchLine}</span>
+<!-- What a transfer left behind, under the Sync tab: the result, a problem, or an interrupted send. -->
+{#snippet notices()}
+  {#if summary}
+    <div class="git-summary-block">
+      <p class="panel-meta git-summary" class:lp-text-error={!summary.ok} role="status">
+        <span class="git-mark" class:git-ok={summary.ok}>
+          <Icon name={summary.ok ? "check" : "triangle-alert"} size={14} />
+        </span>
+        <span>{summary.text}</span>
       </p>
-      <p class="git-links">
-        {#if status.remote_web && !identity.href}
-          <a class="git-action" href={status.remote_web} target="_blank" rel="noopener noreferrer">{m.gitweb_open_host()}</a>
-        {/if}
-        {#if !outdated && !missing}
-          <button type="button" class="git-action" disabled={busy} onclick={() => connection.reveal()}>
-            <Icon name="folder-open" size={14} />{m.gitweb_reveal()}
-          </button>
-        {/if}
-      </p>
-    </div>
-  </div>
-{/snippet}
-
-{#snippet linkedBody()}
-  {@render identityBlock()}
-  {#if missing}
-    <p class="git-lead" role="alert">{m.gitweb_folder_gone()}</p>
-  {:else}
-    {#if !status.signed_in}
-      {@render signIn()}
-    {:else if outdated}
-      <p class="git-lead" role="alert">{m.desktopmismatch_feature_outdated()}</p>
-    {:else}
-      {#if merging}
-        <GitConflicts {connection} {link} {status} {local} />
-      {:else if firstSync}
-        <GitFirstSync {connection} {link} {check} {local} finish={Boolean(finishFirst || status.merging)} />
-      {:else}
-        {#if status.merging}
-          <p class="git-lead" role="status">{local ? m.gitweb_merge_wait_local() : m.gitweb_merge_wait_remote()}</p>
-        {/if}
-        <GitStatus {status} {check} {local} busy={link.busy} {now} onrefresh={() => connection.check()} />
-        <GitActions {connection} {link} {status} {check} {local} {merging} />
+      {#if summary.detail}
+        <details class="git-details">
+          <summary>{m.common_details()}</summary>
+          <p>{summary.detail}</p>
+        </details>
       {/if}
-    {/if}
-
-    {#if summary}
-      <div class="git-summary-block">
-        <p class="panel-meta git-summary" class:lp-text-error={!summary.ok} role="status">
-          <span class="git-mark" class:git-ok={summary.ok}>
-            <Icon name={summary.ok ? "check" : "triangle-alert"} size={14} />
-          </span>
-          <span>{summary.text}</span>
-        </p>
-        {#if summary.detail}
-          <details class="git-details">
-            <summary>{m.common_details()}</summary>
-            <p>{summary.detail}</p>
-          </details>
-        {/if}
+    </div>
+  {/if}
+  {#if link.problem && !(link.last && !link.last.ok)}{@render errorLine(link.problem)}{/if}
+  {#if link.interrupted}
+    <div class="git-box" role="alert">
+      <p>{link.interrupted}</p>
+      <p>{m.gitweb_interrupted_wait()}</p>
+      <div class="git-row">
+        <button type="button" class="btn btn-sm lp-control-brand" disabled={busy} onclick={() => connection.retryTransfer()}>
+          {link.busy === "retry" ? m.gitweb_retry_busy() : m.gitweb_retry_transfer()}
+        </button>
       </div>
-    {/if}
-    {#if link.problem && !(link.last && !link.last.ok)}{@render errorLine(link.problem)}{/if}
-    {#if link.interrupted}
-      <div class="git-box" role="alert">
-        <p>{link.interrupted}</p>
-        <p>{m.gitweb_interrupted_wait()}</p>
-        <div class="git-row">
-          <button type="button" class="btn btn-sm lp-control-brand" disabled={busy} onclick={() => connection.retryTransfer()}>
-            {link.busy === "retry" ? m.gitweb_retry_busy() : m.gitweb_retry_transfer()}
-          </button>
-        </div>
-      </div>
-    {/if}
-    <GitSteps steps={link.steps ?? []} />
-
-    {#if link.signInHelp}{@render signInHelp()}{/if}
+    </div>
   {/if}
 {/snippet}
 
-{#snippet activitySection()}
-  <section class="git-section" aria-labelledby="git-web-activity">
-    <div class="git-heading">
-      <h3 id="git-web-activity" class="panel-section-title">{m.gitweb_last_activity()}</h3>
-      {#if activity && onhistory}
-        <button type="button" class="git-action" onclick={onhistory}>{m.gitweb_view_history()}</button>
-      {/if}
-    </div>
-    {#if view.pushProblem}
-      <p class="panel-meta git-activity-meta">{m.gitweb_push_problem()}</p>
-    {:else}
-      <p class="git-activity-subject" data-tip-wait="long" data-tip={activity.label}>{activity.subject}</p>
-      <p class="panel-meta git-activity-meta">
-        {#each activity.parts as part, index (index)}{#if index > 0}{" · "}{/if}<span data-tip-wait="long" data-tip={part.title}>{part.text}</span>{/each}
-      </p>
-    {/if}
-  </section>
-{/snippet}
-
-{#snippet footer()}
-  <footer class="git-section git-foot">
+{#snippet docsLink()}
+  <footer class="git-foot">
     <a class="panel-meta" href={DOCS} target="_blank" rel="noopener noreferrer">{m.gitweb_git_documentation()}</a>
-    {#if linked}
-      <button type="button" class="git-action" disabled={busy} onclick={() => (disconnecting = true)}>
-        <Icon name="link-off" size={14} />
-        {link.busy === "disconnect" ? m.gitweb_disconnecting() : m.gitweb_disconnect()}
-      </button>
-    {/if}
   </footer>
 {/snippet}
 
-<div class="git-web">
-  <section aria-labelledby="git-web-repository">
-    <div class="git-heading">
-      <h3 id="git-web-repository" class="panel-section-title">{m.gitweb_repository_heading()}</h3>
-      {#if headingStatus}
-        <span class="git-status text-sm {headingStatus.tone}"><Icon name={headingStatus.icon} size={14} /><span>{headingStatus.text}</span></span>
-      {/if}
+<!-- The refresh button rides in the strip, on the Sync tab. -->
+{#snippet refresh()}
+  <IconButton icon="refresh-cw" tone="plain" size="btn-icon-sm"
+              label={link.busy === "check" ? m.gitstatus_checking() : m.gitstatus_refresh()}
+              disabled={busy} onclick={() => connection.check()} />
+{/snippet}
+
+<!-- Everything that is one view under a strip that only says Git. -->
+{#snippet single()}
+  {#if !desktop}
+    <p class="git-lead">{m.gitweb_open_desktop()}</p>
+    <div class="git-row">
+      <a class="btn btn-sm lp-control-brand" href={openLink}>{m.desktoponly_open_app()}</a>
     </div>
-    {#if !desktop}
-      <p class="git-lead">{m.gitweb_open_desktop()}</p>
-    {:else if connection}
-      {#if !link.loaded}
-        <p class="panel-muted" role="status">{m.common_loading()}</p>
-      {:else if status?.connected}
-        {@render linkedBody()}
-      {:else if status}
+    {#if showReceived}
+      <section class="git-section" aria-labelledby="git-web-activity">
+        <div class="git-heading">
+          <h3 id="git-web-activity" class="panel-section-title">{m.gitweb_last_activity()}</h3>
+          {#if received && onhistory}
+            <button type="button" class="git-action" onclick={onhistory}>{m.gitweb_view_history()}</button>
+          {/if}
+        </div>
+        {#if view.pushProblem}
+          <p class="panel-meta git-received-meta">{m.gitweb_push_problem()}</p>
+        {:else}
+          <p class="git-received-subject" data-tip-wait="long" data-tip={received.label}>{received.subject}</p>
+          <p class="panel-meta git-received-meta">
+            {#each received.parts as part, index (index)}{#if index > 0}{" · "}{/if}<span data-tip-wait="long" data-tip={part.title}>{part.text}</span>{/each}
+          </p>
+        {/if}
+      </section>
+    {/if}
+    {@render docsLink()}
+  {:else if connection}
+    {#if !link.loaded}
+      <p class="panel-muted" role="status">{m.common_loading()}</p>
+    {:else if !status?.connected}
+      {#if status}
         <p class="git-lead">{m.gitweb_connect_lead()}</p>
         {#if !status.signed_in}{@render signIn()}{/if}
         {@render connectForm()}
       {:else if failure || link.problem}
         {@render errorLine(failure || link.problem)}
       {/if}
-      {#if link.signInHelp && !linked}{@render signInHelp()}{/if}
+      {#if link.signInHelp}{@render signInHelp()}{/if}
+      {@render docsLink()}
+    {:else if !usable}
+      <GitRepository {connection} {link} {status} {identity} {local} {missing} {outdated} />
+    {:else if finishFirst}
+      <GitFirstSync {connection} {link} {check} {local} finish />
+      {@render notices()}
+      {@render docsLink()}
+    {:else}
+      <GitFirstSync {connection} {link} {check} {local} />
+      {@render notices()}
+      {@render docsLink()}
     {/if}
-  </section>
-
-  {#if showActivity}
-    {@render activitySection()}
   {/if}
+{/snippet}
 
-  {@render footer()}
-</div>
+{#snippet syncTab()}
+  <div class="git-body">
+    {#if merging}
+      <GitConflicts {connection} {link} {status} {local} {onconflict} />
+    {:else}
+      <GitSync {connection} {link} {status} {check} {local} {now} />
+    {/if}
+    {@render notices()}
+  </div>
+{/snippet}
 
-<Modal bind:open={disconnecting}
-       title={m.gitweb_disconnect_title()}
-       description={local ? m.gitweb_disconnect_local_body() : m.gitweb_disconnect_remote_body()}
-       confirm={{ label: m.gitweb_disconnect(), tone: "error", onclick: () => { disconnecting = false; connection?.disconnect({ unlink: local && alsoUnlink }); alsoUnlink = false; } }}>
-  {#if local}
-    <label class="git-check"><input type="checkbox" bind:checked={alsoUnlink} />{m.gitweb_disconnect_unlink()}</label>
-  {/if}
-</Modal>
+{#if tabbed}
+  <PanelTabs id="git" label={m.panels_git()} {tabs} value={tab} onchange={(id) => (tab = id)}
+             actions={tab === "sync" ? refresh : undefined}>
+    <Tabs.Content value="sync">{#if tab === "sync"}{@render syncTab()}{/if}</Tabs.Content>
+    <Tabs.Content value="activity">
+      {#if tab === "activity"}
+        <div class="git-body">
+          <GitActivity {status} entries={link.activity ?? []} {now} {onhistory} />
+        </div>
+      {/if}
+    </Tabs.Content>
+    <Tabs.Content value="repository">
+      {#if tab === "repository"}
+        <div class="git-body">
+          <GitRepository {connection} {link} {status} {identity} {local} {missing} {outdated} />
+          {@render docsLink()}
+        </div>
+      {/if}
+    </Tabs.Content>
+  </PanelTabs>
+{:else}
+  <PanelTabs id="git" title={m.panels_git()}>
+    <div class="git-body">{@render single()}</div>
+  </PanelTabs>
+{/if}
 
 <Modal bind:open={unlinking}
        title={m.gitweb_unlink_title()}
@@ -438,22 +403,14 @@
        confirm={{ label: m.gitweb_unlink_connect(), onclick: () => { unlinking = false; void unlinkAndConnect(); } }} />
 
 <style>
-  .git-web { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--spacing) * 5); }
+  /* The pane does not scroll; this body does. */
+  .git-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
   .git-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); }
-  .git-status { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); font-weight: 500; }
   .git-ok { color: var(--color-success-text); }
   .git-lead { margin: calc(var(--spacing) * 1.5) 0 0; overflow-wrap: anywhere; }
-  .git-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: calc(var(--spacing) * 3); margin-top: calc(var(--spacing) * 2); }
-  .git-identity-text { min-width: 0; }
-  .git-name-row { display: flex; align-items: center; gap: calc(var(--spacing) * 1); min-width: 0; }
-  .git-name { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .git-detail { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); min-width: 0; margin: calc(var(--spacing) * .5) 0 0; }
-  .git-detail-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--spacing) * 2); margin-top: calc(var(--spacing) * 2); }
   .git-field-row { display: flex; gap: calc(var(--spacing) * 2); align-items: center; }
   .git-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); margin-top: calc(var(--spacing) * 2); }
-  .git-links { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 1); margin: calc(var(--spacing) * .5) 0 0 calc(var(--spacing) * -1.5); }
-  .git-check { display: flex; align-items: center; gap: calc(var(--spacing) * 2); }
   .git-input { flex: 1 1 auto; min-width: 0; }
   .git-browse { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); flex: none; }
   .git-error { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1.5); margin: calc(var(--spacing) * 2) 0 0; font-size: var(--panel-meta-size); overflow-wrap: anywhere; }
@@ -468,17 +425,16 @@
   .git-box p:last-child { margin-bottom: 0; }
   .git-action { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-action:hover:not(:disabled) { background: var(--color-row-hover); }
-  .git-action:disabled { opacity: .5; cursor: default; }
-  .git-section { padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
-  .git-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); }
-  .git-activity-subject { margin: calc(var(--spacing) * 1.5) 0 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .git-activity-meta { margin: calc(var(--spacing) * 1) 0 0; overflow-wrap: anywhere; }
-  .git-web a { color: var(--color-link); }
+  .git-section { margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
+  .git-foot { margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
+  .git-received-subject { margin: calc(var(--spacing) * 1.5) 0 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-received-meta { margin: calc(var(--spacing) * 1) 0 0; overflow-wrap: anywhere; }
+  .git-body a:not(.btn) { color: var(--color-link); }
   /* Phones: the connect field keeps 16px so iOS does not zoom, and the text
      actions and buttons are finger-sized. */
   @media (max-width: 767px) {
     .git-input { font-size: 1rem; }
     .git-action { min-height: 2.75rem; }
-    .git-web .btn { min-height: 2.75rem; }
+    .git-body .btn { min-height: 2.75rem; }
   }
 </style>

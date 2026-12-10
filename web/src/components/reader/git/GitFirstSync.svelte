@@ -14,7 +14,8 @@
   const preview = $derived(first?.preview ?? null);
   const branches = $derived(local ? [] : (first?.branches ?? []));
 
-  let keep = $state("merge");
+  // No choice is made for the person: the button waits for one.
+  let keep = $state("");
   let branch = $state("");
   // The branch starts as the one that is checked out.
   $effect(() => {
@@ -32,9 +33,9 @@
   const blocked = $derived(preview?.blocked ?? []);
 
   const options = $derived([
-    { id: "merge", label: m.gitfirstsync_keep_merge(), help: m.gitfirstsync_keep_merge_help() },
-    { id: "repository", label: m.gitfirstsync_keep_repository(), help: m.gitfirstsync_keep_repository_help() },
-    { id: "project", label: m.gitfirstsync_keep_project(), help: m.gitfirstsync_keep_project_help() },
+    { id: "repository", label: m.gitfirstsync_keep_repository(), help: m.gitfirstsync_keep_repository_help({ count: preview?.different.length ?? 0 }) },
+    { id: "project", label: m.gitfirstsync_keep_project(), help: m.gitfirstsync_keep_project_help({ count: preview?.different.length ?? 0 }) },
+    { id: "merge", label: m.gitfirstsync_keep_merge(), help: m.gitfirstsync_keep_merge_help({ count: preview?.different.length ?? 0 }) },
   ]);
 </script>
 
@@ -95,7 +96,7 @@
     </fieldset>
 
     <div class="git-row">
-      <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || (branches.length > 0 && !branch)}
+      <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !keep || (branches.length > 0 && !branch)}
               onclick={() => connection.firstSync(keep, branches.length ? branch : undefined)}>
         {link.busy === "first-sync" ? m.gitfirstsync_busy() : m.gitfirstsync_confirm()}
       </button>

@@ -62,13 +62,24 @@ const connectionApi = {
     scene().connection = structuredClone(scene().afterLocal);
     return structuredClone(scene().connection);
   },
-  pullConnection: async () => { record("pullConnection"); return settle(scene().pullAnswer); },
-  pushConnection: async () => { record("pushConnection"); return settle(scene().pushAnswer); },
+  checkConnection: async () => {
+    record("checkConnection");
+    return structuredClone(scene().checkAnswer ?? { status: scene().connection, project: null, branch: null, origin: null, steps: [] });
+  },
+  activityConnection: async () => { record("activityConnection"); return { entries: structuredClone(scene().activity ?? []) }; },
+  commitConnection: async () => {
+    record("commitConnection");
+    scene().connection = { ...scene().connection, merging: null };
+    return structuredClone(scene().connection);
+  },
+  revealConnection: async () => { record("revealConnection"); return { ok: true }; },
+  pullProjectConnection: async () => { record("pullProjectConnection"); return settle(scene().pullAnswer); },
+  pushProjectConnection: async (project, message) => { record("pushProjectConnection", message); return settle(scene().pushAnswer); },
   retryConnection: async () => { record("retryConnection"); return settle(scene().retryAnswer); },
   resolveConnection: async (project, path, keep) => {
     record("resolveConnection", path, keep);
     const left = scene().connection.merging.conflicts.filter((entry) => entry !== path);
-    scene().connection = { ...scene().connection, merging: left.length ? { side: "repository", conflicts: left } : null };
+    scene().connection = { ...scene().connection, merging: { side: "repository", conflicts: left, ready: left.length === 0, hunks: scene().connection.merging.hunks } };
     return structuredClone(scene().connection);
   },
   loginConnection: async () => { record("loginConnection"); return { authorization_id: "auth-1", user_code: "ABCD-EFGH" }; },
@@ -138,6 +149,8 @@ const button = (label, where = base()) => [...where.querySelectorAll("button")].
 const press = async (label, where = base()) => { const node = button(label, where); check(node, "missing button " + label + ": " + text(where)); node.click(); await flush(); };
 const type = async (node, value) => { check(node, "missing field"); node.value = value; node.dispatchEvent(new Event("input", { bubbles: true })); await flush(); };
 const field = (label, where = base()) => [...where.querySelectorAll("label")].find((node) => node.textContent.trim().startsWith(label))?.control ?? null;
+const tab = async (label) => { const node = [...base().querySelectorAll('[role="tab"]')].find((one) => one.textContent.trim() === label); check(node, "missing tab " + label + ": " + text()); node.click(); await flush(); };
+const confirm = async () => { const node = base().querySelector(".git-preview .lp-control-brand"); check(node, "no preview to confirm: " + text()); node.click(); await flush(); };
 const calls = (name) => window.scene.calls.filter((call) => call[0] === name);
 const overflows = () => panel().scrollWidth > panel().clientWidth + 1;
 const widths = async (what) => {
@@ -153,6 +166,8 @@ window.gitPanelCheck = async () => {
   const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
   const push = (by, label, at) => ({ sha: "p1", seq: 7, at, by, label, why: "push" });
   const headings = () => [...panel().querySelectorAll("h3")].map((node) => node.textContent.trim()).join("|");
+  const waiting = { check: { project: { versions: [{ commit: "c1c1c1c1", short: "c1c1c1c", subject: "Reword intro", author: "Bob", when: minutesAgo(5) }], versions_total: 1, files: [{ path: "intro.tex", change: "modified" }] },
+                    branch: { files: [{ path: "main.tex", change: "modified" }], message: "Update main", author: "Ann" }, origin: null, steps: [] } };
   const alert = () => panel().querySelector('[role="alert"]')?.textContent.trim() ?? "";
 
   // In the browser the panel shows the last push and says where to connect a repository. It shows no commands.
@@ -162,11 +177,13 @@ window.gitPanelCheck = async () => {
   ] }] });
   await flush();
   check(panel().getAttribute("aria-label") === "Git", "the web panel is called Git too");
-  check(headings() === "Git repository|Last activity", "the browser shows the repository and the last activity: " + headings());
+  check(headings() === "Last activity", "the browser shows the last activity: " + headings());
   check(text().includes("Reword the greeting") && text().includes("Alice · 20 min ago"), "it names the last push and who sent it: " + text());
   check(calls("history").length === 1 && calls("history")[0][1] === "paper", "from the history");
   check(text().includes("To send and get changes with git, open this project in the LibrePaper desktop app.") && text().includes("Git documentation") && !text().includes("GitHub Action"), "the browser says where to connect, with a quiet docs link: " + text());
   check(!panel().querySelector("pre") && !button("Connect"), "the browser shows no commands and no connect form");
+  check([...panel().querySelectorAll("a")].some((node) => node.textContent.trim() === "Open in the desktop app" && node.href.startsWith("librepaper://open")), "the browser offers to open the project in the desktop app");
+  check(!panel().querySelector('[role="tab"]') || panel().querySelectorAll('[role="tab"]').length === 1, "the browser shows one strip title and no tabs");
   const docs = [...panel().querySelectorAll("a")].find((node) => node.getAttribute("href") === "https://librepaper.org/git.html");
   check(docs && docs.textContent.trim() === "Git documentation" && docs.target === "_blank" && docs.rel.includes("noopener"), "the footer links the Git documentation");
   check(!text().includes("GitHub Action") && !text().includes("Read the Git docs") && !button("Disconnect"), "the browser footer has no long sentence and no Disconnect: " + text());
@@ -184,7 +201,7 @@ window.gitPanelCheck = async () => {
   const connectedStatus = { connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null };
   await mountWeb({ connection: { connected: false, signed_in: true }, afterConnect: connectedStatus }, { desktop: true });
   await flush();
-  check(headings() === "Git repository", "the desktop app shows one section: " + headings());
+  check(headings() === "" && panel().querySelectorAll('[role="tab"]').length === 1, "the desktop app shows one view under a single strip: " + headings());
   check(text().includes("Link this project to a Git repository online or on this computer"), "and says what it does: " + text());
   check(text().includes("Git documentation") && !button("Disconnect") && !text().includes("Read the Git docs"), "the disconnected footer has the docs link and no Disconnect: " + text());
   check(!button("Browse…")?.disabled && button("Connect")?.disabled, "Connect is disabled while the field is empty");
@@ -204,8 +221,10 @@ window.gitPanelCheck = async () => {
   check(!alert() && !button("Connect").disabled, "editing the field clears the error, and Connect is enabled");
   await press("Connect");
   check(calls("connectRepository").length === 1 && calls("connectRepository")[0][1] === "https://github.com/you/paper.git", "the trimmed address is connected: " + JSON.stringify(calls("connectRepository")));
-  check(headings() === "Git repository" && text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "and the connected repository is shown by its name: " + text());
-  check(panel().querySelector(".git-name").getAttribute("data-tip") === "https://github.com/you/paper.git" && text().includes("main · github.com"), "with its address and branch: " + text());
+  check([...panel().querySelectorAll('[role="tab"]')].map((node) => node.textContent.trim()).join("|") === "Sync|Activity|Repository", "a connected project has the three tabs: " + text());
+  await tab("Repository");
+  check(text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "and the connected repository is shown by its name: " + text());
+  check(panel().querySelector(".git-name").getAttribute("data-tip") === "https://github.com/you/paper.git" && text().includes("main") && text().includes("To use another branch, disconnect and connect again."), "with its address and branch: " + text());
   const copy = panel().querySelector('[aria-label="Copy repository address"]');
   check(copy, "a copy button for the address");
   copy.click(); await flush();
@@ -241,8 +260,9 @@ window.gitPanelCheck = async () => {
   await press("Browse…");
   check(field("Repository URL, SSH, or local path").value === "/home/you/paper", "the chosen path is in the field before connecting");
   await press("Connect");
-  check(headings() === "Git repository" && text().includes("main · /home/you/paper") && panel().querySelector(".git-name")?.textContent === "paper" && field("Repository URL, SSH, or local path") === null, "a connected folder is shown by its name and path: " + text());
-  check(button("Pull from project") && button("Push to project") && button("Disconnect"), "with the same two buttons and Disconnect: " + text());
+  check(button("Pull from project") && button("Push to project") && !button("Sync with origin") && field("Repository URL, SSH, or local path") === null, "a connected folder offers the two buttons and no origin: " + text());
+  await tab("Repository");
+  check(text().includes("/home/you/paper") && panel().querySelector(".git-name")?.textContent === "paper" && text().includes("This branch must stay checked out.") && button("Disconnect"), "its Repository tab shows the name, the path and Disconnect: " + text());
   await widths("with a local repository");
 
   // A folder that is gone offers Disconnect only.
@@ -259,55 +279,75 @@ window.gitPanelCheck = async () => {
   await widths("with a local merge");
 
   // Connected and signed in: getting changes imports what came in, and sending changes sends the project's changes.
-  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, pullAnswer: { status: connectedStatus, pushed: { files: 2 } }, pushAnswer: { status: connectedStatus, pushed: "pushed" } }, { desktop: true });
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, activity: [{ action: "pull-project", ok: true, at: minutesAgo(3), summary: { merged: "merged" }, steps: [{ command: "git fetch origin", ok: true }] }],
+    pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true });
   await flush();
-  check(headings() === "Git repository", "a connected project shows its repository: " + headings());
+  check(panel().querySelectorAll('[role="tab"]').length === 3, "a connected project shows its tabs: " + text());
   check(button("Pull from project").getAttribute("data-tip") === "Like git fetch librepaper, then git merge librepaper/main" && button("Push to project").getAttribute("data-tip") === "Sends the branch's files to the project as one named version", "and each action says what it does");
   await widths("with a connected repository");
 
   await press("Pull from project");
-  check(calls("pullConnection").length === 1 && text().includes("Got 2 files from the repository"), "the pull says what came in: " + text());
+  check(calls("pullProjectConnection").length === 0 && base().querySelector(".git-preview") && text().includes("Versions (1)") && text().includes("Reword intro"), "Pull from project previews first, in the tab: " + text());
+  await confirm();
+  check(calls("pullProjectConnection").length === 1 && !base().querySelector(".git-preview") && text().includes("Nothing new in the project"), "confirming pulls and says so: " + text());
+
+  // Activity reads the log when it opens: the last synced commit and the recent transfers.
+  await tab("Activity");
+  check(calls("activityConnection").length >= 1 && text().includes("Recent activity") && text().includes("Last synced commit") && text().includes("Pull from project"), "the Activity tab lists the recent transfers: " + text());
+  base().querySelector(".git-entry summary").click(); await flush();
+  check(text().includes("git fetch origin"), "a transfer opens to its commands: " + text());
+  await tab("Sync");
 
   // An interrupted send stops the transfer. The panel offers one retry that runs the send alone.
   const interrupted = "an earlier push was interrupted before its outcome was known; run \`librepaper push\` to settle it first";
   await mountWeb({
-    connection: connectedStatus, afterConnect: connectedStatus,
+    connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check },
     pullAnswer: { fail: { status: 409, body: { reason: "pending", error: interrupted } } },
     retryAnswer: { status: connectedStatus, pushed: { files: 1 } },
-    pushAnswer: { status: connectedStatus, pushed: "pushed" },
+    pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] },
   }, { desktop: true });
   await flush();
   await press("Pull from project");
+  await confirm();
   check(text().includes(interrupted) && button("Retry interrupted transfer"), "an interrupted send offers a retry: " + text());
   await press("Retry interrupted transfer");
-  check(calls("retryConnection").length === 1 && calls("pullConnection").length === 1, "the retry runs the send alone: " + JSON.stringify(window.scene.calls));
+  check(calls("retryConnection").length === 1 && calls("pullProjectConnection").length === 1, "the retry runs the send alone: " + JSON.stringify(window.scene.calls));
   check(text().includes("Finished the interrupted transfer") && !button("Retry interrupted transfer"), "and says it finished: " + text());
   await press("Push to project");
-  check(calls("flush").length === 2 && calls("pushConnection").length === 1 && text().includes("Sent project changes to main"), "each transfer settles the editor first; a push, then sends and says so: " + text());
+  check(base().querySelector("#git-preview-message").value === "Update main", "the version name starts as the commit summary");
+  await confirm();
+  check(calls("flush").length === 2 && calls("pushProjectConnection").length === 1 && calls("pushProjectConnection")[0][1] === "Update main" && text().includes("to the project"), "each transfer settles the editor first; a push then sends and says so: " + text());
 
   // Disconnect asks first in a dialog; Cancel keeps the connection, and only its confirm disconnects.
+  await tab("Repository");
   await press("Disconnect");
   // Skeleton keeps a closed dialog in the page, hidden; only an open one counts.
   const dialog = () => document.querySelector('[role="dialog"]:not([hidden])');
   check(dialog() && dialog().textContent.includes("Disconnect Git repository?") && calls("disconnectConnection").length === 0, "Disconnect asks in a dialog first: " + (dialog()?.textContent ?? ""));
   await press("Cancel", dialog());
-  check(!dialog() && calls("disconnectConnection").length === 0 && button("Pull from project"), "Cancel keeps the connection");
+  check(!dialog() && calls("disconnectConnection").length === 0 && button("Disconnect"), "Cancel keeps the connection");
   await press("Disconnect");
   await press("Disconnect", dialog());
-  check(calls("disconnectConnection").length === 1 && headings() === "Git repository" && field("Repository URL, SSH, or local path") !== null, "the confirm disconnects and shows the connect form: " + headings());
+  check(calls("disconnectConnection").length === 1 && field("Repository URL, SSH, or local path") !== null, "the confirm disconnects and shows the connect form: " + text());
 
-  // Merging: the two files are settled one at a time, and Pull and Push wait until the merge is done.
-  const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"] } };
+  // Merging: the files are settled one at a time, then the merge is committed. Pull and Push wait until then.
+  const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };
   await mountWeb({ connection: merging }, { desktop: true });
   await flush();
-  check(text().includes("stopped on files changed on both sides."), "a merge says what to choose: " + text());
-  check(!button("Pull from project") && !button("Push to project"), "while merging, the transfers are replaced by the files to settle: " + text());
+  check(text().includes("Origin \u2192 main") && panel().querySelector(".unread"), "a merge names itself, with a dot on the Sync tab: " + text());
+  check(text().includes("2 conflicts") && text().includes("1 conflict") && !button("Pull from project") && !button("Push to project"), "while merging, the transfers are replaced by the files to settle: " + text());
+  check(button("Commit merge").disabled, "Commit merge waits until every file is settled");
+  const open = async (path) => { const row = [...panel().querySelectorAll("button[aria-expanded]")].find((node) => node.textContent.includes(path)); check(row, "no row for " + path); row.click(); await flush(); };
+  await open("intro.tex");
   await press("Keep origin's");
   check(calls("resolveConnection").length === 1 && calls("resolveConnection")[0][1] === "intro.tex" && calls("resolveConnection")[0][2] === "incoming", "Keep origin's keeps the incoming file: " + JSON.stringify(calls("resolveConnection")));
-  check(!text().includes("The merge is done."), "the merge is not done while a file is left");
+  check(button("Commit merge").disabled, "the merge is not ready while a file is left");
+  await open("chapters/outline.tex");
   await press("Keep the branch's");
   check(calls("resolveConnection").length === 2 && calls("resolveConnection")[1][1] === "chapters/outline.tex" && calls("resolveConnection")[1][2] === "current", "Keep the branch's keeps the branch's file: " + JSON.stringify(calls("resolveConnection")));
-  check(text().includes("The merge is done. Pull from project or send project changes again."), "after the last file the merge is done: " + text());
+  check(!button("Commit merge").disabled, "after the last file the merge can be committed: " + text());
+  await press("Commit merge");
+  check(calls("commitConnection").length === 1 && text().includes("The merge is done."), "Commit merge commits and says so: " + text());
 
   // Not signed in: the panel asks for the sign-in, which approves the code here.
   await mountWeb({ connection: { connected: true, features: 2, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
