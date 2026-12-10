@@ -864,7 +864,7 @@ mod tests {
         };
         // A sound file, closed so nothing is left in the WAL.
         drop(Store::open(&file).unwrap());
-        let (root, size): (usize, usize) = {
+        let (root, size): (i64, i64) = {
             let conn = rusqlite::Connection::open(&file).unwrap();
             let root = conn
                 .query_row(
@@ -882,6 +882,7 @@ mod tests {
         // Wreck the samples table's root page. The series table is untouched,
         // so the file still opens.
         let mut bytes = std::fs::read(&file).unwrap();
+        let (root, size) = (root as usize, size as usize);
         let start = (root - 1) * size;
         bytes[start..start + size].fill(0xa5);
         std::fs::write(&file, &bytes).unwrap();

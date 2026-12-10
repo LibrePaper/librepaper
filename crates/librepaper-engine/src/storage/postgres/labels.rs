@@ -112,9 +112,9 @@ impl PostgresCatalog {
             return Err(Error::Invalid("invalid label".into()));
         }
         if let Some(request_id) = input.request_id {
-            if let Some(existing) = sqlx::query_as::<_, LabelRecord>(&format!(
+            if let Some(existing) = sqlx::query_as::<_, LabelRecord>(sqlx::AssertSqlSafe(format!(
                 "{SELECT} WHERE l.document_id=$1 AND l.request_id=$2"
-            ))
+            )))
             .bind(input.document_id)
             .bind(request_id)
             .fetch_optional(&mut **tx)
@@ -168,9 +168,9 @@ impl PostgresCatalog {
         document_id: Uuid,
         request_id: Uuid,
     ) -> Result<Option<LabelRecord>> {
-        sqlx::query_as::<_, LabelRecord>(&format!(
+        sqlx::query_as::<_, LabelRecord>(sqlx::AssertSqlSafe(format!(
             "{SELECT} WHERE l.document_id=$1 AND l.request_id=$2"
-        ))
+        )))
         .bind(document_id)
         .bind(request_id)
         .fetch_optional(&self.pool)
@@ -179,12 +179,14 @@ impl PostgresCatalog {
     }
 
     pub async fn label(&self, document_id: Uuid, id: Uuid) -> Result<Option<LabelRecord>> {
-        sqlx::query_as::<_, LabelRecord>(&format!("{SELECT} WHERE l.document_id=$1 AND l.id=$2"))
-            .bind(document_id)
-            .bind(id)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(Error::from)
+        sqlx::query_as::<_, LabelRecord>(sqlx::AssertSqlSafe(format!(
+            "{SELECT} WHERE l.document_id=$1 AND l.id=$2"
+        )))
+        .bind(document_id)
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(Error::from)
     }
 
     /// One page of the timeline, newest first.
@@ -225,10 +227,10 @@ impl PostgresCatalog {
         } else {
             ""
         };
-        sqlx::query_as::<_, LabelRecord>(&format!(
+        sqlx::query_as::<_, LabelRecord>(sqlx::AssertSqlSafe(format!(
             "{SELECT} WHERE l.document_id=$1 AND l.sequence < COALESCE($2,9223372036854775807){named_only} \
              ORDER BY l.sequence DESC LIMIT $3"
-        ))
+        )))
         .bind(document_id)
         .bind(after)
         .bind(limit)
@@ -561,7 +563,7 @@ impl PostgresCatalog {
     /// One label by id alone, for the background worker: the startup scan
     /// returns ids, and the row itself says which document it belongs to.
     pub async fn label_by_id(&self, id: Uuid) -> Result<Option<LabelRecord>> {
-        sqlx::query_as::<_, LabelRecord>(&format!("{SELECT} WHERE l.id=$1"))
+        sqlx::query_as::<_, LabelRecord>(sqlx::AssertSqlSafe(format!("{SELECT} WHERE l.id=$1")))
             .bind(id)
             .fetch_optional(&self.pool)
             .await

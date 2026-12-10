@@ -103,10 +103,10 @@ impl PostgresCatalog {
         let mut tx = self.begin_metered().await?;
         if let Some(wait) = lock_wait {
             // `SET` takes no bind parameters; the value is a number we built.
-            sqlx::query(&format!(
+            sqlx::query(sqlx::AssertSqlSafe(format!(
                 "SET LOCAL lock_timeout = '{}ms'",
                 wait.as_millis()
-            ))
+            )))
             .execute(&mut *tx)
             .await?;
         }

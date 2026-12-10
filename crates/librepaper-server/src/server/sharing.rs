@@ -183,12 +183,11 @@ fn sealing_key(session_key: &[u8]) -> chacha20poly1305::Key {
 pub fn seal_link_key(session_key: &[u8], key: &str) -> Vec<u8> {
     use chacha20poly1305::aead::{Aead, KeyInit};
     let cipher = chacha20poly1305::XChaCha20Poly1305::new(&sealing_key(session_key));
-    let nonce = librepaper_base::util::random_bytes(24);
-    let Ok(sealed) = cipher.encrypt(chacha20poly1305::XNonce::from_slice(&nonce), key.as_bytes())
-    else {
+    let nonce = librepaper_base::util::random::<24>();
+    let Ok(sealed) = cipher.encrypt(&chacha20poly1305::XNonce::from(nonce), key.as_bytes()) else {
         return Vec::new();
     };
-    [nonce, sealed].concat()
+    [nonce.as_slice(), sealed.as_slice()].concat()
 }
 
 /// The key back, or nothing. Nothing is an ordinary answer: a link minted
@@ -203,7 +202,10 @@ pub fn open_link_key(session_key: &[u8], sealed: &[u8]) -> String {
     }
     let cipher = chacha20poly1305::XChaCha20Poly1305::new(&sealing_key(session_key));
     let (nonce, body) = sealed.split_at(24);
-    match cipher.decrypt(chacha20poly1305::XNonce::from_slice(nonce), body) {
+    let Ok(nonce) = chacha20poly1305::XNonce::try_from(nonce) else {
+        return String::new();
+    };
+    match cipher.decrypt(&nonce, body) {
         Ok(key) => String::from_utf8(key).unwrap_or_default(),
         Err(_) => String::new(),
     }

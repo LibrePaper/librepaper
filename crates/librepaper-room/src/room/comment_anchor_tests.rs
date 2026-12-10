@@ -40,6 +40,14 @@ struct Deployment {
     _objects: tempfile::TempDir,
 }
 
+async fn close_deployment(deployment: Deployment) {
+    let Deployment {
+        catalog, _writer, ..
+    } = deployment;
+    drop(_writer);
+    catalog.close().await;
+}
+
 async fn deployment(slug: &str) -> Option<Deployment> {
     let catalog = librepaper_engine::testing::catalog().await?;
     let writer = catalog.claim_writer().await.unwrap();
@@ -216,7 +224,7 @@ async fn a_quotation_becomes_a_range_the_browser_never_sent() {
         comment.presentation.rendered_exact,
         "interval covers the mean"
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -258,7 +266,7 @@ async fn a_remark_about_the_whole_document_needs_no_passage() {
         comment.original_anchor.as_ref().unwrap().target,
         CommentTarget::Document
     ));
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -288,7 +296,7 @@ async fn words_nowhere_in_the_document_are_refused_rather_than_placed() {
         }
         other => panic!("expected a conflict, got {other:?}"),
     }
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -356,7 +364,7 @@ async fn editing_the_document_moves_where_a_comment_points_and_not_what_it_is_ab
         start > started_at,
         "the passage moved down the file: {start} is not after {started_at}"
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -414,7 +422,7 @@ async fn a_passage_that_is_deleted_leaves_a_comment_that_says_so() {
     let records = records_of(&room, &file_id).await;
     assert_eq!(records.len(), 1);
     assert!(records[0].0.collapsed && !records[0].0.detached);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// Two people editing one document must see each other's comments as they
@@ -507,7 +515,7 @@ async fn a_comment_reaches_the_other_editor_and_the_public_channel_live() {
         frames_of(&public_frames, "doc-update").is_empty(),
         "a reader is never sent a source batch"
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// A change no single event describes -- here, a document nobody has
@@ -573,7 +581,7 @@ async fn a_snapshot_states_the_list_each_peer_may_see() {
     assert_eq!(readers.len(), 1);
     assert!(readers[0].get("comments").is_none());
     assert_eq!(readers[0]["state"]["total"], 1);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// The frames of one type, in the order they were queued.
@@ -674,7 +682,7 @@ async fn mcp_validates_a_comment_as_it_is_actually_served() {
         .code,
         "conflict",
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// The anchor records of one file, each with the status a reader would see.
@@ -825,7 +833,7 @@ async fn a_room_opening_converts_a_record_an_older_release_wrote() {
         (target.start_utf16 as usize, target.end_utf16 as usize),
     );
     assert_eq!(*status, anchors::Status::Exact);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -858,7 +866,7 @@ async fn a_comment_writes_its_anchor_record() {
     );
     assert_eq!(record.exact, target.exact);
     assert_eq!(*status, anchors::Status::Exact);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -901,7 +909,7 @@ async fn deleting_a_comment_deletes_its_record() {
         "the record went with its comment"
     );
     assert!(room.comment_by_id(&comment.id).await.unwrap().is_none());
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -946,7 +954,7 @@ async fn a_room_opening_backfills_old_comments() {
     assert_eq!(record.id, comment.id);
     assert!(!record.detached, "its passage is still there");
     assert_eq!(*status, anchors::Status::Exact);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1009,7 +1017,7 @@ async fn a_room_opening_detaches_a_backfilled_comment_whose_passage_is_gone() {
     );
     assert_eq!(record.exact, exact, "the quote is kept");
     assert_eq!(*status, anchors::Status::Deleted);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1056,7 +1064,7 @@ async fn a_whole_document_comment_has_no_record() {
         !has_record,
         "a remark about the whole document has no passage"
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1151,7 +1159,7 @@ async fn a_retried_passage_comment_answers_from_its_row_and_writes_no_second_rec
     let comments = room.all_comments().await.unwrap();
     assert_eq!(comments.len(), 1, "the retry added no second comment");
     assert_eq!(comments[0].id, comment.id);
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// The stable file id of `paper.md` in the room's head.
@@ -1237,7 +1245,7 @@ async fn a_source_selection_is_anchored_exactly_as_selected() {
         comment.presentation.rendered_exact,
         "*interval* covers the mean"
     );
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1292,7 +1300,7 @@ async fn a_source_selection_refuses_text_that_is_not_what_the_editor_saw() {
         }
         other => panic!("expected a conflict, got {other:?}"),
     }
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1322,7 +1330,7 @@ async fn a_source_selection_in_an_unknown_file_is_refused() {
         }
         other => panic!("expected a conflict, got {other:?}"),
     }
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -1353,5 +1361,5 @@ async fn a_whole_document_remark_cannot_name_a_source_range() {
         }
         other => panic!("expected a conflict, got {other:?}"),
     }
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }

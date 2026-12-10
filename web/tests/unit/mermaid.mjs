@@ -85,12 +85,12 @@ function element(tag, { cls = "", text = "", children = [] } = {}, ownerDocument
   const head = { children: [], appendChild(node) { this.children.push(node); return node; } };
   const window = {};
   const document = { head, createElement: (tag) => ({ tagName: tag }) };
-  const load = createMermaidLoader({ base: "/assets/mermaid-11.0.0/", document, window });
+  const load = createMermaidLoader({ base: "/assets/mermaid-12.0.0/", document, window });
   const first = load();
   assert.equal(load(), first, "the same promise while loading");
   assert.equal(head.children.length, 1, "asked for once");
   const [script] = head.children;
-  assert.equal(script.src, "/assets/mermaid-11.0.0/mermaid.min.js");
+  assert.equal(script.src, "/assets/mermaid-12.0.0/mermaid.min.js");
   const mermaid = { name: "fake" };
   window.mermaid = mermaid;
   script.onload();
@@ -229,7 +229,7 @@ function element(tag, { cls = "", text = "", children = [] } = {}, ownerDocument
   assert.equal(renderer.render(), false, "drawn in the background");
   await new Promise((done) => setTimeout(done, 0));
 
-  assert.deepEqual(init, [{ startOnLoad: false, securityLevel: "strict", theme: "dark" }]);
+  assert.deepEqual(init, [{ startOnLoad: false, securityLevel: "strict", theme: "dark", layout: "dagre", look: "classic" }]);
   assert.deepEqual(rendered, [{ id: "lp-mermaid-0", source: "graph TD\nA-->B" }], "only the valid one drawn");
   assert.equal(good.isConnected, false);
   assert.equal(doc.body.children[0].localName, "figure");

@@ -3,7 +3,7 @@
 //! Pure: nothing here reads the clock or the network. The caller passes the
 //! time, so tests can check the signature against AWS's published example.
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit as _, Mac};
 use sha2::{Digest, Sha256};
 
 type HmacSha256 = Hmac<Sha256>;

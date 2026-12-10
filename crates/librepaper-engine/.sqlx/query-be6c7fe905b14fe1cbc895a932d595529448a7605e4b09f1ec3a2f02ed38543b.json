@@ -6,7 +6,13 @@
       {
         "ordinal": 0,
         "name": "update_sequence",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "documents",
+            "name": "update_sequence"
+          }
+        }
       }
     ],
     "parameters": {

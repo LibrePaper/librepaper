@@ -106,17 +106,17 @@ serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 serde_yaml = "0.9"
 serde_path_to_error = "0.1.20"
-toml = "0.8.2"
+toml = "1.2"
 # GitHub and deployment HTTP. Match object_store's Reqwest generation so the
 # binary does not carry two HTTP/TLS client stacks. rustls rather than OpenSSL
 # keeps the client portable across release targets.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "http2", "multipart", "form", "query"] }
 # Digests, SigV4, and the signature on every cookie.
-sha2 = "0.10"
-hmac = "0.12"
-base64 = "0.22"
+sha2 = "0.11"
+hmac = "0.13"
+base64 = "0.23"
 hex = "0.4"
-rand = "0.9"
+rand = "0.10"
 # The slug pattern, which the shell shares as a string, and the handful of
 # patterns that read documents for seeding.
 regex = "1"
@@ -134,26 +134,26 @@ url = "2"
 percent-encoding = "2"
 # Official protocol implementations. LibrePaper owns policy around them, not
 # JSON-RPC framing, protocol negotiation, or request correlation.
-agent-client-protocol = "2.2.0"
-rmcp = { version = "3.4.0", default-features = false, features = ["server", "transport-io"] }
+agent-client-protocol = { version = "5.8.0", features = ["process"] }
+rmcp = { version = "3.13.0", default-features = false, features = ["server", "transport-io"] }
 # The plist escape is written by hand; this decodes entities in the locate
 # corpus test only.
-html-escape = "0.2"
+html-escape = "0.3"
 # The collaboration substrate. This version and `loro-crdt` in
 # web/package.json are one pin: see tools/dev/loro-pin.test.mjs.
-loro = "1.16.0"
+loro = "1.20.0"
 unicode-normalization = "0.1.25"
 # Source versions are deterministic tar streams stored as zstd blobs.
-zstd = "0.13"
+zstd = "0.14"
 tar = "0.4"
 # `sync` is a WebSocket client, and axum's socket type is the server half of
 # the same library. Its rustls transport has no provider of its own; tls.rs
 # installs the AWS-LC provider used by Reqwest and object_store as well.
-tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 # Keep the explicit provider handle for tokio-tungstenite's rustls client. The
 # other HTTP and database clients select the same AWS-LC implementation.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
-chacha20poly1305 = "0.10"
+chacha20poly1305 = "0.11"
 # Constant-time comparison for token digests and pairing challenges; what the
 # RustCrypto crates use themselves.
 subtle = "2"
@@ -167,7 +167,7 @@ ignore = "0.4"
 # Executable lookup on PATH, honouring the execute bit and PATHEXT.
 which = "8"
 # Platform base directories: XDG on Linux, the native folders elsewhere.
-etcetera = "0.8"
+etcetera = "0.11"
 # Typed IP networks for the trusted proxies.
 ipnet = "2"
 # GCRA rate limiting, keyed, with a fake clock for tests.
@@ -181,17 +181,19 @@ thiserror = "2"
 # JSON Schema implementation, metrics are encoded by the official client,
 # UTF-16 offsets are converted without re-encoding, and digests use RFC 8785
 # canonical JSON.
-jsonschema = { version = "0.58", default-features = false }
+jsonschema = { version = "0.65", default-features = false }
 prometheus-client = "0.25"
 str_indices = "0.4"
-serde_jcs = "0.2"
+serde_jcs = "0.4"
 # PostgreSQL is the production catalogue. SQLx supplies the async pool and
 # compile-independent migrations; queries are exercised against PostgreSQL in
 # integration tests against the production database engine.
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "uuid", "time", "json", "migrate", "macros"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "uuid", "time", "json", "migrate", "macros"] }
 uuid = { version = "1", features = ["v7", "v8", "serde"] }
 # The operational history store, bundled so the static musl binary carries SQLite.
-rusqlite = { version = "0.32", features = ["bundled"] }
+# 0.43 is the newest release whose libsqlite3-sys (0.40) sqlx 0.9.1 accepts (<0.41);
+# sqlx-sqlite sits in the lockfile even though only postgres is enabled.
+rusqlite = { version = "0.43", features = ["bundled"] }
 # sqlx names its statement-logging level with log::LevelFilter. The engine
 # emits through tracing; the subscriber bridges log records as well.
 log = "0.4"
@@ -203,7 +205,7 @@ tempfile = "3"
 # Moves a file the project no longer holds to the operating system trash.
 trash = "5"
 zeroize = "1"
-zip = { version = "2.4", default-features = false, features = ["deflate"] }
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 object_store = { version = "0.14", features = ["aws", "fs"] }
 # Native dialogs for the local service's approval and folder prompts, with no
 # external programs. macOS and Windows use the system toolkits through rfd.
@@ -212,4 +214,4 @@ rfd = "0.15"
 # and does not link GTK or libappindicator into static release binaries.
 ashpd = { version = "0.11", default-features = false, features = ["tokio"] }
 # Test-only: render markdown in the locate corpus test.
-comrak = "0.54.0"
+comrak = "1.4.0"

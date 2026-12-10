@@ -103,6 +103,14 @@ struct Bare {
     _objects: tempfile::TempDir,
 }
 
+async fn close_bare(bare: Bare) {
+    let Bare {
+        catalog, _writer, ..
+    } = bare;
+    drop(_writer);
+    catalog.close().await;
+}
+
 async fn bare(slug: &str) -> Option<Bare> {
     bare_with_config(slug, Configuration::default()).await
 }
@@ -289,7 +297,7 @@ async fn a_flush_over_the_threshold_compacts_without_waiting_for_a_restart() {
         head.uncompacted_count, 0,
         "every row the base covers was deleted with it"
     );
-    bare.catalog.close().await;
+    close_bare(bare).await;
 }
 
 /// The startup scan compacts a document nothing has opened.
@@ -341,7 +349,7 @@ async fn the_startup_scan_compacts_a_document_that_is_not_resident() {
         bare.base_within(Duration::from_secs(30)).await,
         "the startup scan found the document and then dropped it for not being resident"
     );
-    bare.catalog.close().await;
+    close_bare(bare).await;
 }
 
 /// The housekeeping sweep re-asks for a compaction nobody else will.
@@ -392,7 +400,7 @@ async fn housekeeping_re_asks_for_a_compaction_whose_ask_was_lost() {
         bare.base_within(Duration::from_secs(30)).await,
         "a document over the threshold that nobody edits again is never compacted"
     );
-    bare.catalog.close().await;
+    close_bare(bare).await;
 }
 
 /// The sweep retires a document once nothing holds its sequencer. Housekeeping
@@ -421,7 +429,7 @@ async fn housekeeping_retires_a_document_nobody_holds() {
         registry.all().await.is_empty(),
         "an idle sequencer nobody holds is retired by the sweep"
     );
-    bare.catalog.close().await;
+    close_bare(bare).await;
 }
 
 fn subscriber() -> librepaper_engine::storage::outgoing::Sender {
@@ -577,8 +585,7 @@ async fn a_dependent_update_is_refused_alone_accepted_together_and_survives_comp
     // deployment releases it before that second claim.
     drop(sequencer2);
     drop(registry2);
-    deployment.catalog.close().await;
-    drop(deployment);
+    close_bare(deployment).await;
 
     // -- the negative control ---------------------------------------------
     let Some(neg) = bare("recovery-14-1-negative").await else {
@@ -627,7 +634,7 @@ async fn a_dependent_update_is_refused_alone_accepted_together_and_survives_comp
         neg_outbox.text(),
     );
 
-    neg.catalog.close().await;
+    close_bare(neg).await;
 }
 
 // =========================================================================
@@ -713,7 +720,7 @@ async fn offline_work_is_absent_from_a_join_reply_until_sent_and_durable_once_it
     let fresh = reconstruct(&fresh_join.base, &fresh_join.batches);
     assert_eq!(fresh.get_text("t").to_string(), outbox.text());
 
-    deployment.catalog.close().await;
+    close_bare(deployment).await;
 }
 
 // =========================================================================
@@ -817,7 +824,7 @@ async fn a_tab_killed_mid_relay_reconciles_on_reopening_with_no_row_skipped() {
         "reconciliation converges with tab A"
     );
 
-    deployment.catalog.close().await;
+    close_bare(deployment).await;
 }
 
 // =========================================================================

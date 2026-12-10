@@ -872,8 +872,17 @@ impl std::io::Write for HashingFile {
 }
 fn hash_file(path: &Path) -> Result<String, BackupError> {
     let mut file = std::fs::File::open(path).map_err(|e| BackupError::Io(e.to_string()))?;
+    // sha2 0.11 no longer implements io::Write, so hash in a read loop.
     let mut hash = Sha256::new();
-    std::io::copy(&mut file, &mut hash).map_err(|e| BackupError::Io(e.to_string()))?;
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n =
+            std::io::Read::read(&mut file, &mut buf).map_err(|e| BackupError::Io(e.to_string()))?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buf[..n]);
+    }
     Ok(hex::encode(hash.finalize()))
 }
 fn safe_target(root: &Path, key: &str) -> Result<PathBuf, BackupError> {

@@ -1203,7 +1203,7 @@ async fn execute(peer: &AutomationPeer, config: &Config, lease: &Lease) -> Resul
                         // A successful turn hands over to the next piece of the
                         // request; anything else ends the task and drops the rest.
                         let outcome = match outcome {
-                            Ok(agent_client_protocol::schema::v1::StopReason::EndTurn) if !current.cancelling => {
+                            Ok(agent_client_protocol::v1::schema::StopReason::EndTurn) if !current.cancelling => {
                                 match current.segments.pop_front() {
                                     Some(next) => {
                                         let prompt = match state.task(&id) {
@@ -1228,7 +1228,7 @@ async fn execute(peer: &AutomationPeer, config: &Config, lease: &Lease) -> Resul
                                 if let Some(task) = state.task_mut(&id) { task.results = terminal_results.clone(); }
                                 finish(&mut state,&id,TaskStatus::Failed,&error);
                             }
-                            Ok(agent_client_protocol::schema::v1::StopReason::EndTurn) => {
+                            Ok(agent_client_protocol::v1::schema::StopReason::EndTurn) => {
                                 let results = journal.task_results(&id);
                                 let unresolved_count = results["unresolved"].as_u64().unwrap_or(0);
                                 let refused = results["refused"].as_u64().unwrap_or(0);
@@ -1261,11 +1261,11 @@ async fn execute(peer: &AutomationPeer, config: &Config, lease: &Lease) -> Resul
                                 finish(&mut state,&id,TaskStatus::Completed,detail);
                                 }
                             }
-                            Ok(agent_client_protocol::schema::v1::StopReason::Cancelled) => {
+                            Ok(agent_client_protocol::v1::schema::StopReason::Cancelled) => {
                                 if let Some(task) = state.task_mut(&id) { task.results = terminal_results.clone(); }
                                 finish(&mut state,&id,TaskStatus::Cancelled,"Task cancelled");
                             }
-                            Ok(agent_client_protocol::schema::v1::StopReason::Refusal) => {
+                            Ok(agent_client_protocol::v1::schema::StopReason::Refusal) => {
                                 if let Some(task) = state.task_mut(&id) { task.results = terminal_results.clone(); }
                                 finish(&mut state,&id,TaskStatus::Failed,"The agent declined this task. Inspect any document changes before retrying.");
                             }

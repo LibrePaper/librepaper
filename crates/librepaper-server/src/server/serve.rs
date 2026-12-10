@@ -819,7 +819,15 @@ pub async fn serve(options: ServeOptions) {
         tracing::warn!("background task {name} did not stop in time");
     }
     drop(instance);
-    closing_catalog.close().await;
+    // sqlx waits for every checked-out connection before a close returns. A
+    // background task that missed its stop deadline may still hold one (the
+    // writer lease among them), so do not let it hold the exit hostage.
+    if tokio::time::timeout(std::time::Duration::from_secs(5), closing_catalog.close())
+        .await
+        .is_err()
+    {
+        tracing::warn!("database pool did not close within 5s; exiting anyway");
+    }
     if let Err(err) = serve_result {
         die(err);
     }

@@ -62,7 +62,7 @@ pub(super) async fn usage_bytes(
     let Some(sql) = sql else {
         return Ok(0);
     };
-    let query = sqlx::query_scalar::<_, i64>(&sql);
+    let query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql));
     let query = match owner {
         Some(owner) => query.bind(owner),
         None => query,

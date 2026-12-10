@@ -196,7 +196,7 @@ fn token(key: &[u8], account: &librepaper::postgres::AccountRecord) -> String {
     // the session domain. This exercises cookie authentication without
     // exporting another internal auth API solely for this benchmark.
     use base64::Engine;
-    use hmac::Mac;
+    use hmac::{KeyInit, Mac};
     let payload = device
         .split_once("v2.")
         .expect("v2 fixture token")

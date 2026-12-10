@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use moka::future::Cache;
 use moka::Expiry;
-use rand::Rng;
+use rand::RngExt;
 use tokio::sync::Semaphore;
 
 use super::{normalized, now_unix, Identity, ProviderError};
