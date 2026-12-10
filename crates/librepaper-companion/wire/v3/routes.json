@@ -35,6 +35,8 @@
   "POST connections/conflict/save": "route",
   "POST connections/reveal": "route",
   "POST connections/retry": "route",
+  "POST connections/check": "route",
+  "POST connections/first-sync": "route",
   "POST connections/resolve": "route",
   "POST connections/disconnect": "route",
   "POST connections/login": "route",
