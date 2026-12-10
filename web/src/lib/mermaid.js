@@ -138,7 +138,9 @@ export function createDiagramRenderer({ document, window, load, cache, theme }) 
     if (!mermaid) return;
     const wanted = theme();
     if (initialized !== wanted) {
-      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: wanted });
+      // Mermaid 12 defaults to the ELK layout and the neo look; keep the dagre
+      // layout and classic look the diagrams were drawn with before.
+      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: wanted, layout: "dagre", look: "classic" });
       initialized = wanted;
     }
     // Sources tried in this call, so an invalid one is not tried again and again.

@@ -81,12 +81,15 @@
     "@skeletonlabs/skeleton-svelte": "^5.0.7",
     "@tailwindcss/vite": "^4.3.5",
     "harper.js": "2.13.0",
-    "katex": "^0.18.11",
+    "katex": "^0.19.1",
     "loro-crdt": "1.16.1",
-    "mermaid": "^11.17.2",
+    "mermaid": "^12.4.1",
     "pdfjs-dist": "5.4.149",
     "svelte": "^5.60.2",
     "tailwindcss": "^4.3.5",
     "tex2typst": "0.6.2"
+  },
+  "overrides": {
+    "katex": "^0.19.1"
   }
 }
