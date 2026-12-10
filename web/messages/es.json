@@ -2221,6 +2221,7 @@
   "outline_filter_no_match": "Ningún encabezado coincide con este filtro.",
   "outline_filter_open_todos": "TODO abiertos",
   "outline_filter_tag": "Etiqueta: {tag}",
+  "outline_move_hint": "Arrastre un encabezado para mover su sección. Con el teclado, pulse Alt+Up o Alt+Down.",
   "outline_no_headings": "No hay encabezados en este archivo.",
   "outline_section_words": [
     {

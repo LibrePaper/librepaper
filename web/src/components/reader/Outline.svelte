@@ -1,4 +1,5 @@
 <script>
+  import { tick } from "svelte";
   import { m } from "../../lib/paraglide/messages.js";
   import { locale } from "../../lib/locale.js";
   import PanelTabs from "../PanelTabs.svelte";
@@ -10,14 +11,23 @@
     outlineTags,
     tagFilter,
   } from "../../lib/outline-filter.js";
+  import { siblingTarget } from "../../lib/outline-move.js";
   // This panel deliberately stays small: heading extraction belongs to
   // `lib/outline.js` and section word counts to `lib/word-count.js`, while this
   // component only presents a navigable outline with those counts and reports
-  // the selected source location to Reader.
-  let { headings = [], activeFrom = null, counts = [], onselect } = $props();
+  // the selected source location to Reader. When the outline may move sections,
+  // it also reports each section move (by drag or Alt+Arrow) to Reader, which
+  // makes the edit and answers with where the moved heading now starts.
+  let { headings = [], activeFrom = null, counts = [], onselect, canMove = false, onmove } = $props();
 
   // The filter lives only as long as the panel: it is not remembered.
   let filter = $state(OUTLINE_FILTER_ALL);
+
+  // The heading being dragged, and the index a drop would move it before
+  // (headings.length for the end of the document).
+  let dragging = $state(null);
+  let dropTarget = $state(null);
+  let list = $state(null);
 
   // The current section is the last heading before the caret.
   const firstLevel = $derived(headings.reduce((level, heading) => Math.min(level, heading.level), headings[0]?.level ?? 1));
@@ -41,15 +51,77 @@
       : OUTLINE_FILTER_ALL,
   );
   const rows = $derived(filterOutline(headings, filterable ? activeFilter : OUTLINE_FILTER_ALL));
+  // Sections can move only when every heading is listed: a filtered outline
+  // would hide the sections a move has to go around.
+  const movable = $derived(canMove && !!onmove && (!filterable || activeFilter === OUTLINE_FILTER_ALL));
+
+  // A row inside the dragged section (the heading itself, or the headings
+  // after it up to the next heading of the same or higher level) is no target.
+  function isInDraggedSection(index) {
+    if (dragging == null || index < dragging) return false;
+    const level = headings[dragging].level;
+    let end = dragging + 1;
+    while (end < headings.length && headings[end].level > level) end++;
+    return index < end;
+  }
 
   function choose(heading) {
     onselect?.(heading);
+  }
+
+  function dragStart(event, row) {
+    dragging = row.index;
+    event.dataTransfer.effectAllowed = "move";
+    // Firefox starts no drag unless some data is set.
+    event.dataTransfer.setData("text/plain", row.heading.title);
+  }
+
+  function dragOver(event, target) {
+    if (!movable || dragging == null) return;
+    if (target < headings.length && isInDraggedSection(target)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    dropTarget = target;
+  }
+
+  function drop(event, target) {
+    event.preventDefault();
+    if (dragging == null) return;
+    move(dragging, target);
+  }
+
+  function dragEnd() {
+    dragging = null;
+    dropTarget = null;
+  }
+
+  function keyDown(event, index) {
+    if (!movable || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const direction = event.key === "ArrowUp" ? "up" : event.key === "ArrowDown" ? "down" : null;
+    if (!direction) return;
+    event.preventDefault();
+    const target = siblingTarget(headings, index, direction);
+    if (target != null) move(index, target);
+  }
+
+  // The heading keeps its focus after the move: focus goes to the row of the
+  // same heading at its new place, found by its offset in the file.
+  async function move(index, target) {
+    dragging = null;
+    dropTarget = null;
+    const from = await onmove(index, target);
+    if (from == null) return;
+    await tick();
+    list?.querySelector(`[data-from="${from}"]`)?.focus();
   }
 </script>
 
 <nav class="panel outline panel-tabbed" aria-label={m.outline_document()}>
   <PanelTabs id="outline" title={m.common_outline()}>
   {#if headings.length}
+    {#if movable}
+      <p id="outline-move-hint" class="sr-only">{m.outline_move_hint()}</p>
+    {/if}
     {#if filterable}
       <div class="outline-filter">
         <select class="select" aria-label={m.outline_filter_label()} bind:value={filter}>
@@ -62,17 +134,27 @@
       </div>
     {/if}
     {#if rows.length}
-      <div class="outline-list">
+      <div class="outline-list" bind:this={list}>
         {#each rows as row (row.heading.from)}
           {@const heading = row.heading}
           <button
             type="button"
             class="outline-heading"
             class:outline-heading-context={row.context}
+            class:outline-drop-before={movable && dropTarget === row.index}
             style="--outline-indent: {Math.max(0, heading.level - firstLevel)}"
             aria-current={activeHeading === heading.from ? "location" : undefined}
+            aria-keyshortcuts={movable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+            aria-describedby={movable ? "outline-move-hint" : undefined}
+            data-from={heading.from}
+            draggable={movable ? "true" : undefined}
             data-tip-wait="long" data-tip={heading.title}
             onclick={() => choose(heading)}
+            ondragstart={movable ? (event) => dragStart(event, row) : undefined}
+            ondragover={movable ? (event) => dragOver(event, row.index) : undefined}
+            ondrop={movable ? (event) => drop(event, row.index) : undefined}
+            ondragend={movable ? dragEnd : undefined}
+            onkeydown={movable ? (event) => keyDown(event, row.index) : undefined}
           >
             {#if heading.todo}<span class="outline-todo" class:outline-todo-done={heading.done}>{heading.todo}</span>{/if}
             {#if heading.priority}<span class="outline-priority">{`[#${heading.priority}]`}</span>{/if}
@@ -85,6 +167,15 @@
             {#if counts[row.index] != null}{@const words = counts[row.index].toLocaleString(locale())}<span class="outline-count" aria-hidden="true" data-tip={m.outline_section_words({ count: counts[row.index], words })}>{words}</span><span class="sr-only">{m.outline_section_words({ count: counts[row.index], words })}</span>{/if}
           </button>
         {/each}
+        {#if dragging != null}
+          <div
+            class="outline-drop-end"
+            class:outline-drop-active={dropTarget === headings.length}
+            role="presentation"
+            ondragover={(event) => dragOver(event, headings.length)}
+            ondrop={(event) => drop(event, headings.length)}
+          ></div>
+        {/if}
       </div>
     {:else}
       <p class="outline-empty">{m.outline_filter_no_match()}</p>
@@ -115,8 +206,12 @@
     text-align: left;
     overflow: hidden;
   }
+  .outline-heading[draggable="true"] { cursor: grab; }
   /* A heading shown only for the headings below it that match a filter. */
   .outline-heading-context { opacity: .55; }
+  .outline-drop-before { box-shadow: inset 0 2px 0 var(--color-focus); }
+  .outline-drop-end { min-height: calc(var(--spacing) * 8); border-radius: var(--radius-base); }
+  .outline-drop-end.outline-drop-active { box-shadow: inset 0 2px 0 var(--color-focus); }
   .outline-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .outline-count { flex: none; font-variant-numeric: tabular-nums; }
   /* Org TODO states use the colours of the source editor's TODO markup. */
