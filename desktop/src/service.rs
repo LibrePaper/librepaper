@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde::Deserialize;
 use sha2::Sha256;
 use tauri::http::{header, HeaderValue, Method, Response, StatusCode};
@@ -468,7 +468,7 @@ async fn relay(res: reqwest::Response) -> Result<Response<Vec<u8>>, String> {
 #[cfg(test)]
 mod tests {
     use super::{compatible, first_line, health_matches, Endpoint, RELAYED};
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     use sha2::Sha256;
     use std::time::{Duration, Instant};
     use tauri::http::HeaderName;
