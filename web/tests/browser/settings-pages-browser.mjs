@@ -144,13 +144,13 @@ try {
     }
     await b.resize(1280, 900);
   };
-  const everything = ["render-latex-preview", "render-latex-engine", "render-latex-where", "render-latex-files", "render-typst-preview", "render-typst-where", "render-markdown-preview", "render-markdown-where", "render-quarto-preview", "render-quarto-html", "render-quarto-pdf", "render-quarto-docx", "render-typst-pdf",
+  const everything = ["render-latex-preview", "render-latex-engine", "render-latex-where", "render-latex-files", "render-typst-preview", "render-typst-where", "render-markdown-preview", "render-markdown-where", "render-quarto-preview", "render-quarto-html", "render-quarto-pdf", "render-quarto-docx", "render-typst-pdf", "render-accessibility-check",
     "tools-programs", "tools-latexmk", "tools-typst", "tools-quarto", "tools-zotero",
     "tools-activity", "diagnostics-report",
     "remote-status", "remote-address", "storage-account", "account-erase"];
   // Every format is in the browser, so only Quarto, which has no browser engine, shows its commands.
-  const renderingRows = ["render-latex-preview", "render-latex-engine", "render-latex-where", "render-latex-files", "render-typst-preview", "render-typst-where", "render-markdown-preview", "render-markdown-where", "render-quarto-preview", "render-quarto-html", "render-quarto-pdf", "render-quarto-docx"];
-  const renderingSections = ["LaTeX", "Typst", "Markdown", "Quarto"];
+  const renderingRows = ["render-latex-preview", "render-latex-engine", "render-latex-where", "render-latex-files", "render-typst-preview", "render-typst-where", "render-markdown-preview", "render-markdown-where", "render-quarto-preview", "render-quarto-html", "render-quarto-pdf", "render-quarto-docx", "render-accessibility-check"];
+  const renderingSections = ["LaTeX", "Typst", "Markdown", "Quarto", "Accessibility"];
 
   // The navigation, in order, for a visitor on a Quarto document.
   await until("harness mounted", () => b.evaluate("typeof window.show === \"function\""), 10000);

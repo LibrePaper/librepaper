@@ -183,7 +183,7 @@ test("dry run stages the pinned mirrors, hashes both mirrors and skips SOPS, eve
     const output = execFileSync(process.execPath, ['tools/assets/mirror.mjs', 'publish'], { encoding: "utf8", env: { ...process.env,
       PATH: `${bin}:${process.env.PATH}`, MIRRORS_DRY_RUN: "1", ASSETS_DIR: paths.assets, ASSETS_LOCK: paths.lock, MIRROR: paths.latex,
       SOPS_CALLED: join(root, "sops-called") } });
-    assert.match(output, /Validated wasm: 8 files/);
+    assert.match(output, /Validated wasm: 9 files/);
     assert.match(output, /Validated fonts: 14 files/);
     assert.match(output, /Validated latex: 6 files/);
     await assert.rejects(readFile(join(root, "sops-called")));
@@ -196,7 +196,7 @@ test("MIRRORS_NO_LATEX leaves the LaTeX mirror out, and it need not exist", asyn
   try {
     const output = execFileSync(process.execPath, ['tools/assets/mirror.mjs', 'publish'], { encoding: "utf8", env: { ...process.env,
       MIRRORS_DRY_RUN: "1", MIRRORS_NO_LATEX: "1", ASSETS_DIR: paths.assets, ASSETS_LOCK: paths.lock, MIRROR: join(root, "no-such-mirror") } });
-    assert.match(output, /Validated wasm: 8 files/);
+    assert.match(output, /Validated wasm: 9 files/);
     assert.match(output, /Validated fonts: 14 files/);
     assert.doesNotMatch(output, /latex/);
   } finally { await rm(root, { recursive: true, force: true }); }

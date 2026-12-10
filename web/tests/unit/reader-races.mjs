@@ -295,6 +295,7 @@ const preview = (values = {}) => {
     snapshotDigest: values.snapshotDigest || (async (tree) => `test-render-digest:${JSON.stringify([tree?.main, tree?.texts])}`),
     diagnosticContext,
     parseSynctex: values.parseSynctex,
+    checkPdf: values.checkPdf,
     facts: () => facts,
     tree: () => harness.tree(),
     gather: values.gather || (async () => ({ held: { assets: {}, urls: {} }, missing: [] })),
@@ -356,6 +357,48 @@ const preview = (values = {}) => {
   assert.deepEqual(harness.published, [], "another tree's PDF is not shown");
   assert.deepEqual(harness.remembered, [], "nor kept");
   assert.equal(harness.repaints, 1, "a fresh render is requested");
+}
+
+// A PDF is checked for accessibility: each failure is an error on the render's
+// diagnostics, the PDF is still delivered, and an HTML result is never checked.
+{
+  const checked = [];
+  const harness = preview({
+    facts: { format: "latex", everPainted: true },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": "x" }, digests: {} }),
+    snapshotDigest: async () => "digest-pdf",
+    heading: async () => "",
+    checkPdf: async (bytes) => { checked.push([...bytes]); return [{ severity: "error", message: "Missing alt text" }]; },
+    renderers: {
+      formatOf: () => "latex", previewFormatOf: () => "latex", producesPdf: () => true,
+      render: async () => ({ pdf: Uint8Array.of(7, 8), diagnostics: [], ok: true }),
+      failurePage: async () => "<p>failure</p>",
+    },
+  });
+  await harness.paint();
+  assert.deepEqual(checked, [[7, 8]], "the PDF bytes are checked");
+  assert.deepEqual([...harness.published[0].bytes], [7, 8], "the PDF is still delivered");
+  const [report] = harness.diagnostics.at(-1).diagnostics;
+  assert.equal(harness.diagnostics.at(-1).diagnostics.length, 1);
+  assert.equal(report.severity, "error");
+  assert.equal(report.message, "Missing alt text");
+  assert.equal(report.file, "paper.tex", "a check result gets the document's file as its context");
+}
+{
+  let calls = 0;
+  const harness = preview({
+    facts: { format: "latex", latexOutput: "html" },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": "x" }, digests: {} }),
+    heading: async () => "",
+    checkPdf: async () => { calls++; return [{ severity: "error", message: "never" }]; },
+    renderers: {
+      formatOf: () => "latex", previewFormatOf: () => "latex", producesPdf: () => true,
+      render: async () => ({ html: "<p>page</p>", diagnostics: [] }),
+    },
+  });
+  await harness.paint();
+  assert.equal(calls, 0, "an HTML result is not checked");
+  assert.equal(harness.diagnostics.at(-1).diagnostics.length, 0);
 }
 
 // HTML is every format's default output, and a render does not ask whether

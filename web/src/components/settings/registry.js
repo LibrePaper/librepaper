@@ -64,6 +64,7 @@ export const CATEGORIES = [
       { id: "render-typst-pdf", says: m.registry_render_typst_pdf(), terms: m.registry_render_typst_pdf_terms() },
       { id: "render-markdown-html", says: m.registry_render_markdown_html(), terms: m.registry_render_markdown_html_terms() },
       { id: "render-quarto-html", says: m.registry_render_quarto_html(), terms: m.registry_render_quarto_html_terms() },
+      { id: "render-accessibility-check", says: m.accessibilitysetting_title(), terms: m.registry_render_accessibility_terms() },
     ],
   },
   {

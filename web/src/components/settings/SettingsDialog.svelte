@@ -17,6 +17,7 @@
   import RendererSettings from "./RendererSettings.svelte";
   import DefaultPreviewSetting from "./DefaultPreviewSetting.svelte";
   import LiveCompileSetting from "./LiveCompileSetting.svelte";
+  import AccessibilitySetting from "./AccessibilitySetting.svelte";
   import AccountSettings from "./AccountSettings.svelte";
   import RemoteSettings from "./RemoteSettings.svelte";
   import BackupsSettings from "./BackupsSettings.svelte";
@@ -159,6 +160,11 @@
             <p class="settings-section-note">{localBuilds ? m.settingsdialog_quarto_note() : m.settingsdialog_quarto_note_browser_only()}</p>
             <DefaultPreviewSetting format="quarto" {userId} onpreferences={onbuildpreferences} />
             <RendererSettings format="quarto" {userId} {localBuilds} onpreferences={onbuildpreferences} />
+          </section>
+
+          <section class="settings-subsection">
+            <div class="settings-section-title"><h4 class="settings-subhead">{m.accessibilitysetting_section()}</h4></div>
+            <AccessibilitySetting {userId} />
           </section>
         {:else if shown.id === "agents"}
           <AgentSettings {view} />
