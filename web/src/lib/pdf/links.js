@@ -126,8 +126,10 @@ export async function linkLayer(page, viewport, pdfDocument, ongo) {
   }
   for (const annotation of annotations) {
     if (annotation.subtype !== "Link" || !Array.isArray(annotation.rect)) continue;
+    // pdf.js 6.1 removed `convertToViewportRectangle`; two corners do the same.
+    const [rx1, ry1, rx2, ry2] = annotation.rect;
     const box = boxPercent(
-      viewport.convertToViewportRectangle(annotation.rect),
+      [...viewport.convertToViewportPoint(rx1, ry1), ...viewport.convertToViewportPoint(rx2, ry2)],
       viewport.width,
       viewport.height,
     );

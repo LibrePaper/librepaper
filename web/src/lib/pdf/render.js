@@ -89,7 +89,6 @@ function startLoading(bytes) {
     // a standard font gets pdf.js's own metrics; one that names a URL gets
     // nothing, which is what a document served from a sandboxed origin
     // should get.
-    isEvalSupported: false,
     disableFontFace: false,
   });
 }
@@ -98,15 +97,11 @@ async function closeDocument(document_, loading) {
   // Release document resources on success, failure, and generation
   // cancellation. An explicitly supplied worker survives task destruction
   // and can also serve concurrent text extraction or a newer preview.
-  try {
-    await document_?.destroy();
-  } catch {
-    /* cleanup must not mask the render result */
-  }
+  // (pdf.js 6 removed `PDFDocumentProxy.destroy`; the loading task owns it.)
   try {
     await loading.destroy();
   } catch {
-    /* the document destroy above is sufficient on older pdf.js versions */
+    /* cleanup must not mask the render result */
   }
 }
 
