@@ -2221,6 +2221,7 @@
   "outline_filter_no_match": "Aucun titre ne correspond à ce filtre.",
   "outline_filter_open_todos": "TODO ouverts",
   "outline_filter_tag": "Étiquette : {tag}",
+  "outline_move_hint": "Faites glisser un titre pour déplacer sa section. Au clavier, appuyez sur Alt+Up ou Alt+Down.",
   "outline_no_headings": "Aucun titre dans ce fichier.",
   "outline_section_words": [
     {

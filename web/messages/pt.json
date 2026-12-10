@@ -2221,6 +2221,7 @@
   "outline_filter_no_match": "Nenhum título corresponde a este filtro.",
   "outline_filter_open_todos": "TODO abertos",
   "outline_filter_tag": "Etiqueta: {tag}",
+  "outline_move_hint": "Arraste um título para mover a sua seção. Com o teclado, pressione Alt+Up ou Alt+Down.",
   "outline_no_headings": "Nenhum título neste arquivo.",
   "outline_section_words": [
     {

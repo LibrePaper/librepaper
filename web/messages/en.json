@@ -2221,6 +2221,7 @@
   "outline_filter_no_match": "No headings match this filter.",
   "outline_filter_open_todos": "Open TODOs",
   "outline_filter_tag": "Tag: {tag}",
+  "outline_move_hint": "Drag a heading to move its section. With the keyboard, press Alt+Up or Alt+Down.",
   "outline_no_headings": "No headings in this file.",
   "outline_section_words": [
     {

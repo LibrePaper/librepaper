@@ -114,6 +114,7 @@
   import Avatar from "./Avatar.svelte";
   import { presenceJumpTarget } from "../lib/presence-jump.js";
   import { extractOutline } from "../lib/outline.js";
+  import { canMoveSections, planSectionMove } from "../lib/outline-move.js";
   import { onOrgSyntax, onTypstSyntax } from "../lib/source-trees.js";
   import { countWordsIn, documentWords, sectionWords } from "../lib/word-count.js";
   import { createFramePreview } from "../lib/reader/frame-preview.js";
@@ -4607,6 +4608,30 @@
     else editor.openAt?.(id, heading.line, 1);
   }
 
+  // Moving a section in the Outline panel is one replacement: the section is
+  // cut and inserted in a single change, so it is one undo step and one edit
+  // for collaborators. The plan is made from the file's text as it is when the
+  // editor is ready; if the headings changed meanwhile, nothing moves.
+  async function moveOutlineSection(index, target) {
+    if (!mayEdit || !session) return null;
+    const heading = outlineHeadings[index];
+    if (!heading) return null;
+    const id = openFile;
+    const format = outlineFormat;
+    const count = outlineHeadings.length;
+    let moved = null;
+    await replaceInFile(id, (text) => {
+      const headings = extractOutline(text, format);
+      if (headings.length !== count || headings[index]?.from !== heading.from
+          || headings[index]?.title !== heading.title) return [];
+      const plan = planSectionMove(text, format, headings, index, target);
+      if (!plan) return [];
+      moved = plan.from;
+      return plan.edits;
+    });
+    return moved;
+  }
+
   // A search result is a place in the source. Like an outline entry, it may be
   // the first source command in a document-only or compact view, so the lazy
   // editor is mounted before it is asked to select anything. Someone who may
@@ -5352,7 +5377,7 @@
 
   {#snippet outlinePanel()}
     <PanelBoundary name="the outline">
-    <Outline headings={outlineHeadings} counts={outlineSections} activeFrom={outlineActiveFrom} onselect={openOutlineHeading} />
+    <Outline headings={outlineHeadings} counts={outlineSections} activeFrom={outlineActiveFrom} onselect={openOutlineHeading} canMove={canMoveSections(outlineFormat)} onmove={moveOutlineSection} />
     </PanelBoundary>
   {/snippet}
 

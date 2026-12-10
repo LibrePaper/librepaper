@@ -2206,6 +2206,7 @@
   "outline_filter_no_match": "没有符合此筛选条件的标题。",
   "outline_filter_open_todos": "未完成的 TODO",
   "outline_filter_tag": "标签：{tag}",
+  "outline_move_hint": "拖动标题即可移动其章节。使用键盘时，按 Alt+Up 或 Alt+Down。",
   "outline_no_headings": "此文件中没有标题。",
   "outline_section_words": [
     {
