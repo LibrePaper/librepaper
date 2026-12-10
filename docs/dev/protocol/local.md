@@ -33,7 +33,10 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
 
 - `connections/check` `{branch?}`: fetches without merging. Before a URL connection's first sync, `branch` switches the clone to that branch first. Answers `status`, `first_sync` (preview,
   `branches`, `branch`), `project` (new versions and files), `branch` (what a push would
-  send), `origin` (incoming and outgoing commits) and `steps`.
+  send), `origin` (incoming and outgoing commits) and `steps`. After the first sync, an origin that
+  cannot be fetched does not fail the check: `origin` is `{error}`, the failure's JSON body
+  (with its `reason` and `message`), and the other sides are still answered. Before the first
+  sync it fails the check.
 - `connections/first-sync` `{keep: "repository" | "project" | "merge", branch?}`: merges the
   project into the repository, sends the result to the project, then to origin. Nothing is
   deleted. Conflicts answer `stopped: "conflicts"`; call it again with `keep: "merge"` to finish.

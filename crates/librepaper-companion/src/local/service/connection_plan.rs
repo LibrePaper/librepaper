@@ -301,6 +301,12 @@ async fn has_ref(repo: &Path, reference: &str) -> Result<bool, Failure> {
 
 /// Looks at everything a transfer would move, and changes nothing in the
 /// branch. It fetches origin and the project's versions to know.
+///
+/// Before the first sync an origin that cannot be fetched fails the whole
+/// check, since the branch list needs it. After the first sync the check still
+/// answers `status`, `project` and `branch`, and `origin` is
+/// `{"error": <the failure's JSON body>}` (its `reason` and `message` intact,
+/// as a sign-in reason would be) in place of the incoming and outgoing commits.
 pub(super) async fn handle_check(
     inner: &Arc<Inner>,
     headers: &HeaderMap,
@@ -337,13 +343,20 @@ async fn check(
                 "origin": null,
             }));
         }
-        let state = load_state(inner, &repo)?;
+        let mut state = load_state(inner, &repo)?;
         let first = is_first_sync(&state);
+        // After the first sync an unreachable origin costs the answer its
+        // origin side only; the project's side does not need it.
+        let mut origin_error: Option<Value> = None;
         if !local {
             require_remote_allowed(inner, &connection)?;
             let fetched = run(&repo, Limit::Transport, &["fetch", "origin"]).await?;
             if !fetched.success() {
-                return Err(super::git::remote_failure(&fetched));
+                let failure = super::git::remote_failure(&fetched);
+                if first {
+                    return Err(failure);
+                }
+                origin_error = Some(failure.1);
             }
             // Before the first sync the person may pick the branch to join, and
             // the comparison must describe that one.
@@ -351,7 +364,7 @@ async fn check(
                 .map(str::trim)
                 .filter(|branch| first && !branch.is_empty());
             if let Some(branch) = chosen {
-                switch_branch(inner, &repo, &state, branch).await?;
+                switch_branch(inner, &repo, &mut state, branch).await?;
             }
         }
         // A first sync reads the project directly. Fetching its versions
@@ -391,6 +404,8 @@ async fn check(
         }
         let origin_side = if local {
             Value::Null
+        } else if let Some(error) = origin_error {
+            json!({"error": error})
         } else {
             origin_changes(&repo).await?
         };
@@ -485,7 +500,7 @@ async fn first_sync(
         let _hold = inner.connections.claim(&connection.key)?;
         let repo = require_connected(inner, &connection).await?;
         let local = connection.local_root().is_some();
-        let state = load_state(inner, &repo)?;
+        let mut state = load_state(inner, &repo)?;
         if !is_first_sync(&state) {
             return Err(refuse_because(
                 409,
@@ -500,7 +515,7 @@ async fn first_sync(
         if !local {
             require_remote_allowed(inner, &connection)?;
             if let Some(branch) = &body.branch {
-                switch_branch(inner, &repo, &state, branch).await?;
+                switch_branch(inner, &repo, &mut state, branch).await?;
             }
         }
 
@@ -592,11 +607,14 @@ async fn fetched_is_merged(repo: &Path, state: &State) -> Result<bool, Failure> 
 }
 
 /// Checks out `branch` of origin when it is not the checked-out one. A state
-/// already bound to the old branch is bound to the new one.
+/// already bound to the old branch is bound to the new one. Before the first
+/// sync, a fetch of the project's versions made on the old branch is dropped
+/// (`state.fetched` and `refs/librepaper/main`), since the first sync on the
+/// new branch must fetch again with that branch's rules.
 async fn switch_branch(
     inner: &Inner,
     repo: &Path,
-    state: &State,
+    state: &mut State,
     branch: &str,
 ) -> Result<(), Failure> {
     if current_branch_of(repo).await? == branch {
@@ -625,11 +643,27 @@ async fn switch_branch(
         )
         .await?;
     }
+    let mut changed = false;
     if state.branch.is_some() {
-        let store = store_for(repo, &inner.state_home);
-        let mut bound = state.clone();
-        bound.branch = Some(branch.to_owned());
-        store.save(&bound).map_err(|error| failed(&error))?;
+        state.branch = Some(branch.to_owned());
+        changed = true;
+    }
+    if is_first_sync(state) {
+        if state.fetched.take().is_some() {
+            changed = true;
+        }
+        // Absent is fine: the delete's own failure is ignored.
+        run(
+            repo,
+            Limit::Local,
+            &["update-ref", "-d", "refs/librepaper/main"],
+        )
+        .await?;
+    }
+    if changed {
+        store_for(repo, &inner.state_home)
+            .save(state)
+            .map_err(|error| failed(&error))?;
     }
     Ok(())
 }
@@ -834,5 +868,96 @@ mod tests {
             plain_git(&connection.repo(), &["symbolic-ref", "--short", "HEAD"]),
             "feature"
         );
+    }
+
+    /// A URL connection cloned from a bare remote, with its first sync done
+    /// by taking the project's files.
+    async fn synced_url() -> (Fixture, Connection, PathBuf, Site) {
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Project),
+        )
+        .await
+        .unwrap();
+        let repo = connection.repo();
+        (fixture, connection, repo, site)
+    }
+
+    #[tokio::test]
+    async fn an_untracked_file_in_a_url_clone_is_uncommitted() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, connection, repo, site) = synced_url().await;
+        refuse_uncommitted(&connection, &repo).await.unwrap();
+        std::fs::write(repo.join("dropped.tex"), "x\n").unwrap();
+        let refused = refuse_uncommitted(&connection, &repo).await.unwrap_err();
+        assert_eq!(
+            (refused.0, &refused.1["reason"], &refused.1["paths"]),
+            (409, &json!("dirty"), &json!(["dropped.tex"])),
+            "{}",
+            refused.1
+        );
+        let status = status_of(&fixture.inner, &connection).await.unwrap();
+        assert_eq!(status["local_changes"], json!(["dropped.tex"]), "{status}");
+        assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn switching_branch_before_the_first_sync_drops_the_old_fetch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let seed = fixture.scratch.path().join("seed");
+        plain_git(&seed, &["checkout", "-b", "feature"]);
+        plain_git(&seed, &["push", "origin", "feature"]);
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        let mut state = load_state(&fixture.inner, &repo).unwrap();
+        state.fetched = Some(librepaper_sync::Fetched {
+            commit: "abc".to_owned(),
+            files: Default::default(),
+        });
+        store_for(&repo, &fixture.inner.state_home)
+            .save(&state)
+            .unwrap();
+        plain_git(&repo, &["update-ref", "refs/librepaper/main", "HEAD"]);
+
+        switch_branch(&fixture.inner, &repo, &mut state, "feature")
+            .await
+            .unwrap();
+        assert!(state.fetched.is_none());
+        assert!(load_state(&fixture.inner, &repo).unwrap().fetched.is_none());
+        assert!(!has_ref(&repo, "refs/librepaper/main").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn an_unreachable_origin_after_the_first_sync_still_answers_the_project_side() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _connection, repo, site) = synced_url().await;
+        let missing = fixture.scratch.path().join("gone.git");
+        plain_git(&repo, &["remote", "set-url", "origin", text(&missing)]);
+        let body = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert!(body["origin"]["error"].is_object(), "{body}");
+        assert!(body["project"].is_object(), "{body}");
+        assert!(body["branch"].is_object(), "{body}");
     }
 }

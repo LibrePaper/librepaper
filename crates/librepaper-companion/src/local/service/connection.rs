@@ -387,7 +387,7 @@ async fn add_facts(
         }),
         None => None,
     };
-    let local_changes = uncommitted_paths(&repo).await?;
+    let local_changes = uncommitted_paths(&repo, url.is_some()).await?;
     body["features"] = json!(FEATURES);
     body["first_sync"] = json!(first_sync);
     body["synced"] = json!(synced);
@@ -1351,10 +1351,10 @@ fn note_web_pull(outcome: &Result<PullOutcome, Error>) {
 /// to the same rule: the person can reveal and edit it, and a push scans its
 /// working tree.
 pub(super) async fn refuse_uncommitted(
-    _connection: &Connection,
+    connection: &Connection,
     repo: &Path,
 ) -> Result<(), Failure> {
-    let paths = uncommitted_paths(repo).await?;
+    let paths = uncommitted_paths(repo, connection.local_root().is_none()).await?;
     if paths.is_empty() {
         Ok(())
     } else {
@@ -1362,12 +1362,19 @@ pub(super) async fn refuse_uncommitted(
     }
 }
 
-/// The tracked files of `repo` with uncommitted changes.
-async fn uncommitted_paths(repo: &Path) -> Result<Vec<String>, Failure> {
+/// The tracked files of `repo` with uncommitted changes. With `untracked`,
+/// files Git does not track and does not ignore count too: a URL connection's
+/// clone belongs to the app, and a push scans all of its working tree.
+async fn uncommitted_paths(repo: &Path, untracked: bool) -> Result<Vec<String>, Failure> {
+    let files = if untracked {
+        "--untracked-files=normal"
+    } else {
+        "--untracked-files=no"
+    };
     let output = must(
         repo,
         Limit::Local,
-        &["status", "--porcelain=v1", "-z", "--untracked-files=no"],
+        &["status", "--porcelain=v1", "-z", files],
     )
     .await?;
     let text = String::from_utf8_lossy(&output.stdout).into_owned();
