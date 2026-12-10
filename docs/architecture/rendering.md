@@ -9,7 +9,7 @@ Markdown, Quarto, Org, Typst and LaTeX are compiled in the browser by plain WebA
 - `markdown.wasm` renders Markdown and Quarto, and `org.wasm` renders Org.
 - `typst.wasm` renders Typst, and `typst-syntax.wasm` gives the editor Typst's syntax tree.
 - `bibliography.wasm` and `citations.wasm` format bibliographies and citations.
-- `pandoc.wasm` and `harper.wasm` are used for exports and grammar checks.
+- `pandoc.wasm` and `harper.wasm` are used for exports and grammar checks; `page.wasm` is the PDF/UA validator behind the optional accessibility check.
 
 Markdown, Quarto, Org and HTML produce flow HTML. LaTeX and Typst produce paged PDF. The deployment never renders or stores a compiler. The editor keeps the last successfully rendered page while an engine warms.
 
