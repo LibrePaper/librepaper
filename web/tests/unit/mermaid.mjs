@@ -229,7 +229,7 @@ function element(tag, { cls = "", text = "", children = [] } = {}, ownerDocument
   assert.equal(renderer.render(), false, "drawn in the background");
   await new Promise((done) => setTimeout(done, 0));
 
-  assert.deepEqual(init, [{ startOnLoad: false, securityLevel: "strict", theme: "dark" }]);
+  assert.deepEqual(init, [{ startOnLoad: false, securityLevel: "strict", theme: "dark", layout: "dagre", look: "classic" }]);
   assert.deepEqual(rendered, [{ id: "lp-mermaid-0", source: "graph TD\nA-->B" }], "only the valid one drawn");
   assert.equal(good.isConnected, false);
   assert.equal(doc.body.children[0].localName, "figure");
