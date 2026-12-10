@@ -1660,7 +1660,7 @@
     }
   ],
   "gitweb_summary_get_nothing": "项目没有新内容 · {when}",
-  "gitweb_summary_get_pulled": "已从项目拉取 · {when}",
+  "gitweb_summary_get_pulled": "已从项目 pull · {when}",
   "gitweb_summary_retry": "已完成中断的传输 · {when}",
   "gitweb_summary_send": "已将 {branch} push 到项目 · {when}",
   "gitweb_summary_send_failed": "push 到项目失败",
