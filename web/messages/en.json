@@ -1230,15 +1230,11 @@
   "gitactions_open_pull_request": "Open pull request",
   "gitactions_pull": "Pull from project",
   "gitactions_pull_busy": "Pulling from project…",
-  "gitactions_pull_first": "Pull from project first.",
   "gitactions_pull_tip": "Like git fetch librepaper, then git merge librepaper/main",
   "gitactions_push": "Push to project",
   "gitactions_push_busy": "Pushing to project…",
   "gitactions_push_tip": "Sends the branch's files to the project as one named version",
   "gitactions_reason_dirty": "Commit your changes first.",
-  "gitactions_reason_merging": "A merge is open. Settle it first.",
-  "gitactions_reason_pull_nothing": "The project has nothing new for the branch.",
-  "gitactions_reason_push_nothing": "The branch has no changes to send.",
   "gitactions_review_moved": "The review branch {review} on origin has commits this copy does not have. Delete it on origin or merge it, then try again.",
   "gitactions_sync": "Sync with origin",
   "gitactions_sync_busy": "Syncing with origin…",
@@ -1249,6 +1245,19 @@
   "gitactions_target_review": "Pushes to the review branch {review}",
   "gitactions_to_branch": "To {branch}",
   "gitactions_to_review": "To a review branch",
+  "gitactivity_synced_heading": "Last synced commit",
+  "gitactivity_recent_heading": "Recent activity",
+  "gitactivity_none": "Nothing has run yet.",
+  "gitactivity_stopped": "Stopped on files changed on both sides.",
+  "gitactivity_aborted": "The merge was aborted.",
+  "gitactivity_committed": "The merge was committed.",
+  "gitactivity_connected": "The repository was connected.",
+  "gitactivity_view_history": "View project history",
+  "gitrepository_repository": "Repository",
+  "gitrepository_connection": "Connection",
+  "gitrepository_branch_local": "This branch must stay checked out.",
+  "gitrepository_branch_url": "To use another branch, disconnect and connect again.",
+  "gitrepository_copy_folder": "Copy path",
   "gitconflicts_abort": "Abort merge",
   "gitconflicts_abort_origin": "The branch goes back to how it was before origin was merged in. Choices you made on files are lost.",
   "gitconflicts_abort_project": "The branch goes back to how it was before the project's versions were merged in. Choices you made on files are lost.",
@@ -1259,13 +1268,10 @@
   "gitconflicts_keep_branch": "Keep the branch's",
   "gitconflicts_keep_origin": "Keep origin's",
   "gitconflicts_keep_project": "Keep the project's",
-  "gitconflicts_opening": "Opening…",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Project",
   "gitconflicts_resolve": "Resolve…",
   "gitconflicts_reveal": "Reveal folder",
-  "gitconflicts_stopped_origin": "Merging origin into the branch stopped on files changed on both sides.",
-  "gitconflicts_stopped_project": "Merging the project's versions into the branch stopped on files changed on both sides.",
   "gitfirstsync_blocked": [
     {
       "declarations": [
@@ -1286,7 +1292,7 @@
   "gitfirstsync_check_again": "Check again",
   "gitfirstsync_checking": "Comparing the repository with the project…",
   "gitfirstsync_choose": "Where a file differs",
-  "gitfirstsync_confirm": "Sync for the first time",
+  "gitfirstsync_confirm": "Do the first sync",
   "gitfirstsync_different": [
     {
       "declarations": [
@@ -1335,11 +1341,53 @@
   "gitfirstsync_finish": "Finish first sync",
   "gitfirstsync_finish_lead": "The conflicts are settled. Finish the first sync to send the result to the project.",
   "gitfirstsync_keep_merge": "Merge line by line",
-  "gitfirstsync_keep_merge_help": "Lines changed on both sides are left for you to settle.",
-  "gitfirstsync_keep_project": "Keep the project's version",
-  "gitfirstsync_keep_project_help": "The project's lines win in files on both sides.",
-  "gitfirstsync_keep_repository": "Keep the repository's version",
-  "gitfirstsync_keep_repository_help": "The repository's lines win in files on both sides.",
+  "gitfirstsync_keep_merge_help": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file differs. Lines changed on both sides are left for you to settle.",
+        "countPlural=*": "{count} files differ. Lines changed on both sides are left for you to settle."
+      }
+    }
+  ],
+  "gitfirstsync_keep_project": "For files on both sides: keep the project's",
+  "gitfirstsync_keep_project_help": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file differs. The project's lines win in it.",
+        "countPlural=*": "{count} files differ. The project's lines win in them."
+      }
+    }
+  ],
+  "gitfirstsync_keep_repository": "For files on both sides: keep the repository's",
+  "gitfirstsync_keep_repository_help": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file differs. The repository's lines win in it.",
+        "countPlural=*": "{count} files differ. The repository's lines win in them."
+      }
+    }
+  ],
   "gitfirstsync_lead": "This repository and this project have never been synced. Nothing is deleted on either side: a file that is on one side only is added to the other.",
   "gitfirstsync_local_only": [
     {
@@ -1402,8 +1450,8 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "{count} file will change:",
-        "countPlural=*": "{count} files will change:"
+        "countPlural=one": "Files to change ({count})",
+        "countPlural=*": "Files to change ({count})"
       }
     }
   ],
@@ -1417,8 +1465,8 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "{count} commit comes in from origin:",
-        "countPlural=*": "{count} commits come in from origin:"
+        "countPlural=one": "Incoming commits ({count})",
+        "countPlural=*": "Incoming commits ({count})"
       }
     }
   ],
@@ -1432,29 +1480,14 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "{count} commit goes out to origin:",
-        "countPlural=*": "{count} commits go out to origin:"
+        "countPlural=one": "Outgoing commits ({count})",
+        "countPlural=*": "Outgoing commits ({count})"
       }
     }
   ],
   "gitpreview_pull_body": "Brings the project's new versions into {branch}.",
   "gitpreview_pull_empty": "The project has nothing new for the branch.",
   "gitpreview_pull_title": "Pull from project",
-  "gitpreview_pull_versions": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} version will come in:",
-        "countPlural=*": "{count} versions will come in:"
-      }
-    }
-  ],
   "gitpreview_push_body": "Sends the branch's files to the project as one named version.",
   "gitpreview_push_empty": "The branch has no changes to send.",
   "gitpreview_push_title": "Push to project",
@@ -1485,22 +1518,6 @@
   "gitsigninhelp_copy_command": "Copy {command}",
   "gitsigninhelp_dismiss": "Dismiss",
   "gitsigninhelp_read_more": "Read more",
-  "gitstatus_branch_clear": "Branch: nothing to push to the project",
-  "gitstatus_branch_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Branch: {count} file to push to the project",
-        "countPlural=*": "Branch: {count} files to push to the project"
-      }
-    }
-  ],
   "gitstatus_checking": "Checking…",
   "gitstatus_incoming": "Incoming",
   "gitstatus_local_changes": [
@@ -1520,9 +1537,10 @@
   ],
   "gitstatus_never": "Not synced yet",
   "gitstatus_no_upstream": "Origin: the branch has no upstream yet",
-  "gitstatus_origin": "Origin: {incoming} incoming · {outgoing} outgoing",
   "gitstatus_outgoing": "Outgoing",
-  "gitstatus_project_ahead": [
+  "gitstatus_refresh": "Check again",
+  "gitsync_up_to_date": "Up to date",
+  "gitsync_project_ahead": [
     {
       "declarations": [
         "input count",
@@ -1532,14 +1550,29 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "Project: {count} version not in the branch",
-        "countPlural=*": "Project: {count} versions not in the branch"
+        "countPlural=one": "{count} project version not in the branch",
+        "countPlural=*": "{count} project versions not in the branch"
       }
     }
   ],
-  "gitstatus_project_clear": "Project: nothing new for the branch",
-  "gitstatus_refresh": "Check again",
-  "gitstatus_synced": "Last synced {when}",
+  "gitsync_branch_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file to push to the project",
+        "countPlural=*": "{count} files to push to the project"
+      }
+    }
+  ],
+  "gitsync_origin": "{incoming} incoming · {outgoing} outgoing",
+  "gitsync_pull_first": "Pull from project first",
+  "gitsync_checked": "Checked {when}",
   "gitsteps_heading": [
     {
       "declarations": [
@@ -1595,12 +1628,9 @@
   "gitweb_interrupted_wait": "Pulling and pushing wait until it is settled.",
   "gitweb_last_activity": "Last activity",
   "gitweb_linked_lead": "This repository is already linked to another LibrePaper project:",
-  "gitweb_merge_wait_local": "A merge is waiting for its commit. Commit it in the repository, then choose Pull from project or Push to project again.",
-  "gitweb_merge_wait_remote": "The files are settled, but the merge could not be committed. Pull from the project or push to it to try again.",
   "gitweb_open_desktop": "To send and get changes with git, open this project in the LibrePaper desktop app.",
   "gitweb_open_host": "Open on the host",
   "gitweb_push_problem": "The last change sent from a repository could not be read.",
-  "gitweb_repository_heading": "Git repository",
   "gitweb_retry_busy": "Retrying…",
   "gitweb_retry_transfer": "Retry interrupted transfer",
   "gitweb_reveal": "Reveal folder",
@@ -1641,6 +1671,10 @@
   "gitweb_unlink_connect": "Unlink and connect here",
   "gitweb_unlink_title": "Unlink and connect here?",
   "gitweb_view_history": "View history",
+  "gitweb_tab_sync": "Sync",
+  "gitweb_tab_activity": "Activity",
+  "gitweb_tab_repository": "Repository",
+  "gitweb_tab_merge_open": "A merge is open",
   "history_all_short": "All",
   "history_authors": "Authors",
   "history_authors_agent": "Agent: {name}",
@@ -3653,5 +3687,41 @@
   "desktop_step_cell": "Cell {done} of {total}",
   "desktop_step_cell_labeled": "Cell {done} of {total}: {label}",
   "desktop_step_percent": "{percent}% done",
-  "desktop_step_percent_labeled": "{percent}% done: {label}"
+  "desktop_step_percent_labeled": "{percent}% done: {label}",
+  "gitpreview_versions": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Versions ({count})",
+        "countPlural=*": "Versions ({count})"
+      }
+    }
+  ],
+  "gitpreview_destination": "Destination branch: {branch}",
+  "gitconflicts_merge_project": "Project → {branch}",
+  "gitconflicts_merge_origin": "Origin → {branch}",
+  "gitconflicts_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} conflict",
+        "countPlural=*": "{count} conflicts"
+      }
+    }
+  ],
+  "gitconflicts_commit": "Commit merge",
+  "gitconflicts_committing": "Committing…",
+  "gitconflicts_all_settled": "Every file is settled. Commit the merge to finish."
 }

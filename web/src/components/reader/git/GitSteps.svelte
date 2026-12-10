@@ -4,12 +4,12 @@
   import { m } from "../../../lib/paraglide/messages.js";
   import Icon from "../../Icon.svelte";
 
-  let { steps = [] } = $props();
+  // `plain` lists the commands without the closed section around them, for a
+  // place that is already an expandable row.
+  let { steps = [], plain = false } = $props();
 </script>
 
-{#if steps.length}
-  <details class="git-steps">
-    <summary>{m.gitsteps_heading({ count: steps.length })}</summary>
+{#snippet list()}
     <ol class="git-step-list">
       {#each steps as step, index (index)}
         <li>
@@ -23,7 +23,17 @@
         </li>
       {/each}
     </ol>
-  </details>
+{/snippet}
+
+{#if steps.length}
+  {#if plain}
+    {@render list()}
+  {:else}
+    <details class="git-steps">
+      <summary>{m.gitsteps_heading({ count: steps.length })}</summary>
+      {@render list()}
+    </details>
+  {/if}
 {/if}
 
 <style>

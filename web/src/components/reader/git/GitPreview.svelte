@@ -1,14 +1,14 @@
 <script>
-  // The confirmation before a transfer: what it will move, read from the last
-  // check. Pull from project lists the versions and files that will arrive,
-  // Push to project lists the files and names the version, Sync with origin
-  // lists what comes in and what goes out. Nothing runs until Confirm.
+  // What a transfer will do, shown in place of the Sync tab until it is
+  // confirmed or cancelled, read from the last check. Pull from project lists
+  // the versions and files that will arrive, Push to project lists the files
+  // and names the version, Sync with origin lists what comes in and what goes
+  // out. Nothing runs until the confirm button.
   import { m } from "../../../lib/paraglide/messages.js";
-  import Modal from "../../Modal.svelte";
+  import Icon from "../../Icon.svelte";
   import GitList from "./GitList.svelte";
 
   let {
-    open = $bindable(false),
     // "pull" | "push" | "sync"
     kind = "pull",
     check = null,
@@ -18,13 +18,11 @@
     target = "branch",
     remoteWeb = "",
     onconfirm,
+    oncancel,
   } = $props();
 
-  let message = $state("");
-  // The version name starts as the commit summary each time the dialog opens.
-  $effect(() => {
-    if (open) message = check?.branch?.message ?? "";
-  });
+  // The version name starts as the commit summary.
+  let message = $state(check?.branch?.message ?? "");
 
   const project = $derived(check?.project ?? null);
   const outgoing = $derived(check?.branch ?? null);
@@ -34,7 +32,7 @@
   const title = $derived(kind === "pull" ? m.gitpreview_pull_title()
     : kind === "push" ? m.gitpreview_push_title()
     : review ? m.gitpreview_review_title() : m.gitpreview_sync_title());
-  const description = $derived(kind === "pull" ? m.gitpreview_pull_body({ branch })
+  const sentence = $derived(kind === "pull" ? m.gitpreview_pull_body({ branch })
     : kind === "push" ? m.gitpreview_push_body()
     : review ? m.gitpreview_review_body({ branch: reviewBranch })
     : m.gitpreview_sync_body({ branch }));
@@ -47,35 +45,79 @@
   });
 </script>
 
-<Modal bind:open {title} {description}
-       confirm={{ label: title, disabled: empty || (kind === "push" && !message.trim()), onclick: () => { open = false; onconfirm?.(kind === "push" ? message.trim() : undefined); } }}>
+<div class="git-preview">
+  <button type="button" class="git-back" onclick={oncancel}>
+    <Icon name="arrow-left" size={14} /><span>{title}</span>
+  </button>
+  <p class="git-sentence">{sentence}</p>
+
   {#if kind === "pull"}
     {#if empty}
       <p class="panel-meta">{m.gitpreview_pull_empty()}</p>
     {:else if project}
-      <p class="panel-meta">{m.gitpreview_pull_versions({ count: project.versions_total })}</p>
-      <GitList commits={project.versions} total={project.versions_total} {remoteWeb} />
+      {#if project.versions_total}
+        <details class="git-details">
+          <summary>{m.gitpreview_versions({ count: project.versions_total })}</summary>
+          <GitList commits={project.versions} total={project.versions_total} sha={false} />
+        </details>
+      {/if}
       {#if project.files.length}
-        <p class="panel-meta">{m.gitpreview_files({ count: project.files.length })}</p>
-        <GitList files={project.files} />
+        <details class="git-details">
+          <summary>{m.gitpreview_files({ count: project.files.length })}</summary>
+          <GitList files={project.files} />
+        </details>
       {/if}
     {/if}
   {:else if kind === "push"}
     {#if outgoing}
-      <label class="panel-meta" for="git-preview-message">{m.gitpreview_version_name()}</label>
+      <label class="panel-meta git-label" for="git-preview-message">{m.gitpreview_version_name()}</label>
       <input id="git-preview-message" class="input" type="text" autocomplete="off" bind:value={message} />
-      {#if outgoing.author}<p class="panel-meta">{m.gitpreview_author({ author: outgoing.author })}</p>{/if}
+      {#if outgoing.author}<p class="panel-meta git-author">{m.gitpreview_author({ author: outgoing.author })}</p>{/if}
       {#if empty}
         <p class="panel-meta">{m.gitpreview_push_empty()}</p>
       {:else}
-        <p class="panel-meta">{m.gitpreview_files({ count: outgoing.files.length })}</p>
-        <GitList files={outgoing.files} />
+        <details class="git-details">
+          <summary>{m.gitpreview_files({ count: outgoing.files.length })}</summary>
+          <GitList files={outgoing.files} />
+        </details>
       {/if}
     {/if}
   {:else if origin}
-    <p class="panel-meta">{m.gitpreview_incoming({ count: origin.incoming_total })}</p>
-    <GitList commits={origin.incoming} total={origin.incoming_total} {remoteWeb} />
-    <p class="panel-meta">{m.gitpreview_outgoing({ count: origin.outgoing_total })}</p>
-    <GitList commits={origin.outgoing} total={origin.outgoing_total} {remoteWeb} />
+    <p class="panel-meta git-author">{m.gitpreview_destination({ branch: review ? reviewBranch : branch })}</p>
+    {#if origin.incoming_total}
+      <details class="git-details">
+        <summary>{m.gitpreview_incoming({ count: origin.incoming_total })}</summary>
+        <GitList commits={origin.incoming} total={origin.incoming_total} {remoteWeb} />
+      </details>
+    {/if}
+    {#if origin.outgoing_total}
+      <details class="git-details">
+        <summary>{m.gitpreview_outgoing({ count: origin.outgoing_total })}</summary>
+        <GitList commits={origin.outgoing} total={origin.outgoing_total} {remoteWeb} />
+      </details>
+    {/if}
   {/if}
-</Modal>
+
+  <div class="git-row">
+    <button type="button" class="btn btn-sm lp-control-brand"
+            disabled={empty || (kind === "push" && !message.trim())}
+            onclick={() => onconfirm?.(kind === "push" ? message.trim() : undefined)}>{title}</button>
+    <button type="button" class="btn btn-sm" onclick={oncancel}>{m.common_cancel()}</button>
+  </div>
+</div>
+
+<style>
+  .git-back { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); max-width: 100%; padding: .15rem .35rem; margin-inline-start: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+  .git-back:hover { background: var(--color-row-hover); }
+  .git-back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-sentence { margin: calc(var(--spacing) * 1.5) 0 0; overflow-wrap: anywhere; }
+  .git-label { display: block; margin-top: calc(var(--spacing) * 3); }
+  .git-author { margin: calc(var(--spacing) * 1.5) 0 0; overflow-wrap: anywhere; }
+  .git-details { margin-top: calc(var(--spacing) * 2); }
+  .git-details summary { cursor: pointer; }
+  .git-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); margin-top: calc(var(--spacing) * 4); }
+  @media (max-width: 767px) {
+    .git-back { min-height: 2.75rem; }
+    .git-preview .btn { min-height: 2.75rem; }
+  }
+</style>
