@@ -1225,6 +1225,25 @@
   "git_url_too_long": "That address is too long.",
   "git_url_unrecognized": "Enter an https:// or ssh:// address, user@host:path, or the full path to a folder.",
   "git_url_use_scheme": "Use an https:// or ssh:// address, or user@host:path.",
+  "gitconflicteditor_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} conflict left",
+        "countPlural=*": "{count} conflicts left"
+      }
+    }
+  ],
+  "gitconflicteditor_editor_label": "Merge conflicts in {path}",
+  "gitconflicteditor_none": "No conflicts left. Save to finish this file.",
+  "gitconflicteditor_use_both": "Use both",
+  "gitconflicteditor_use_side": "Use {label}",
   "gitsigninhelp_copy_command": "Copy {command}",
   "gitsigninhelp_dismiss": "Dismiss",
   "gitsigninhelp_read_more": "Read more",
