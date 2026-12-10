@@ -9,8 +9,8 @@ use super::*;
 
 use super::connection::{
     merge_stopped, merging, must, open_connection, open_merge, pushed_refusal, refuse_uncommitted,
-    require_connected, require_remote_allowed, status_of, stopped, sync_branch, web_pull,
-    web_push, Connection,
+    require_connected, require_remote_allowed, status_of, stopped, sync_branch, web_pull, web_push,
+    Connection,
 };
 use super::git::{refuse_because, run, run_push, SYNC_MESSAGE};
 use super::steps;
@@ -157,16 +157,19 @@ async fn web_plan(
 }
 
 /// What a first sync would meet: the repository's files against the project's.
-async fn web_preview(inner: &Inner, connection: &Connection, state: &State) -> Result<Value, Failure> {
+async fn web_preview(
+    inner: &Inner,
+    connection: &Connection,
+    state: &State,
+) -> Result<Value, Failure> {
     let client = Arc::new(client_for(inner, &connection.link.site)?);
     let (root, link) = (connection.repo(), state.link.clone());
     let handle = tokio::runtime::Handle::current();
-    let found = tokio::task::spawn_blocking(move || {
-        handle.block_on(preview(&client, &root, &link, &[]))
-    })
-    .await
-    .map_err(|_| refuse(500, "the check stopped"))?
-    .map_err(|error| failed(&error))?;
+    let found =
+        tokio::task::spawn_blocking(move || handle.block_on(preview(&client, &root, &link, &[])))
+            .await
+            .map_err(|_| refuse(500, "the check stopped"))?
+            .map_err(|error| failed(&error))?;
     let blocked: Vec<Value> = found
         .blocked
         .iter()
@@ -272,7 +275,11 @@ async fn current_branch_of(repo: &Path) -> Result<String, Failure> {
         &["symbolic-ref", "--short", "-q", "HEAD"],
     )
     .await?;
-    Ok(if named.success() { named.text() } else { String::new() })
+    Ok(if named.success() {
+        named.text()
+    } else {
+        String::new()
+    })
 }
 
 /// Whether `reference` names an object in the repository.
@@ -556,7 +563,12 @@ async fn fetched_is_merged(repo: &Path, state: &State) -> Result<bool, Failure> 
     Ok(run(
         repo,
         Limit::Local,
-        &["merge-base", "--is-ancestor", fetched.commit.as_str(), "HEAD"],
+        &[
+            "merge-base",
+            "--is-ancestor",
+            fetched.commit.as_str(),
+            "HEAD",
+        ],
     )
     .await?
     .success())
@@ -573,7 +585,11 @@ async fn switch_branch(
     if current_branch_of(repo).await? == branch {
         return Ok(());
     }
-    if !origin_branches(repo).await?.iter().any(|name| name == branch) {
+    if !origin_branches(repo)
+        .await?
+        .iter()
+        .any(|name| name == branch)
+    {
         return Err(refuse_because(
             400,
             "branch",
@@ -604,9 +620,7 @@ async fn switch_branch(
 #[cfg(test)]
 mod tests {
     use super::super::connection::connect_local;
-    use super::super::connection::tests::{
-        git_ready, local_repository, plain_git, Fixture, Site,
-    };
+    use super::super::connection::tests::{git_ready, local_repository, plain_git, Fixture, Site};
     use super::*;
 
     /// A local repository holding `main.tex` as "hello", linked to a project
@@ -641,7 +655,11 @@ mod tests {
             .await
             .unwrap();
         let first = &body["first_sync"];
-        assert_eq!(first["preview"]["project_only"], json!(["extra.tex"]), "{body}");
+        assert_eq!(
+            first["preview"]["project_only"],
+            json!(["extra.tex"]),
+            "{body}"
+        );
         assert_eq!(first["preview"]["different"], json!(["main.tex"]), "{body}");
         assert_eq!(first["preview"]["local_only"], json!([]), "{body}");
         assert_eq!(first["branches"], json!([]), "{body}");
@@ -677,7 +695,9 @@ mod tests {
             "more\n"
         );
         assert_eq!(site.posted(), 1);
-        assert!(body["steps"].as_array().is_some_and(|steps| !steps.is_empty()));
+        assert!(body["steps"]
+            .as_array()
+            .is_some_and(|steps| !steps.is_empty()));
 
         // The first sync is done, and cannot be run again.
         let again = first_sync(

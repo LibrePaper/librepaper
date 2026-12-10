@@ -196,7 +196,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         for number in 0..25 {
             let result = pulled(&format!("merge-{number}"));
-            append(dir.path(), &entry("pull-project", &result, "2026-01-01T00:00:00Z"));
+            append(
+                dir.path(),
+                &entry("pull-project", &result, "2026-01-01T00:00:00Z"),
+            );
         }
         let listed = entries(dir.path());
         assert_eq!(listed.len(), KEPT);

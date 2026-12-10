@@ -21,11 +21,11 @@
 
 use super::*;
 
-use super::steps;
 use super::git::{
     conflicted_paths, declined, merge_in_progress, refuse_because, remote_failure, run, run_pull,
     run_push, SYNC_MESSAGE,
 };
+use super::steps;
 use super::sync::{
     answer, begin_login, client_for, failed, finish_login, parse_link, project_url, refuse,
     same_site, token_refused, Failure,
@@ -346,10 +346,7 @@ async fn add_facts(
         .load()
         .map_err(|error| failed(&error))?;
     let (first_sync, head) = match state {
-        Some(state) => (
-            state.head.is_none(),
-            state.head.clone(),
-        ),
+        Some(state) => (state.head.is_none(), state.head.clone()),
         None => (true, None),
     };
     let synced = match head {
@@ -385,10 +382,7 @@ fn review_branch(link: &Link) -> String {
 
 /// Whether the repository has never pulled nor pushed, so the first sync is
 /// still to do.
-pub(super) fn first_sync_pending(
-    inner: &Inner,
-    connection: &Connection,
-) -> Result<bool, Failure> {
+pub(super) fn first_sync_pending(inner: &Inner, connection: &Connection) -> Result<bool, Failure> {
     let state = store_for(&connection.repo(), &inner.state_home)
         .load()
         .map_err(|error| failed(&error))?;
@@ -416,7 +410,13 @@ pub(super) async fn commit_json(repo: &Path, rev: &str) -> Result<Option<Value>,
     let output = run(
         repo,
         Limit::Local,
-        &["log", "-1", "--format=%H%x1f%h%x1f%s%x1f%an%x1f%aI", rev, "--"],
+        &[
+            "log",
+            "-1",
+            "--format=%H%x1f%h%x1f%s%x1f%an%x1f%aI",
+            rev,
+            "--",
+        ],
     )
     .await?;
     if !output.success() {
@@ -716,7 +716,12 @@ async fn unlink_refs(repo: &Path) -> Result<(), Failure> {
         &["for-each-ref", "--format=%(refname)", "refs/librepaper/"],
     )
     .await?;
-    for name in listed.text().lines().map(str::trim).filter(|name| !name.is_empty()) {
+    for name in listed
+        .text()
+        .lines()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+    {
         must(repo, Limit::Local, &["update-ref", "-d", name]).await?;
     }
     Ok(())
@@ -774,7 +779,10 @@ async fn allow_remote(inner: &Inner, connection: &Connection, url: &str) -> Resu
 
 /// Refuses a network operation on the clone's remote unless the person
 /// allowed it when connecting. It never asks.
-pub(super) fn require_remote_allowed(inner: &Inner, connection: &Connection) -> Result<(), Failure> {
+pub(super) fn require_remote_allowed(
+    inner: &Inner,
+    connection: &Connection,
+) -> Result<(), Failure> {
     let url = read_record(&connection.dir)?.url;
     let allowed = url.is_some_and(|url| {
         RemoteGrants::new(&inner.state_home).allows(&project_url(&connection.link), &url)
@@ -1200,7 +1208,10 @@ pub(super) fn sync_branch(root: &Path, local: bool) -> Result<Option<String>, Er
 }
 
 /// The project's named versions taken into the clone, merged into its branch.
-pub(super) async fn web_pull(inner: &Inner, connection: &Connection) -> Result<PullOutcome, Failure> {
+pub(super) async fn web_pull(
+    inner: &Inner,
+    connection: &Connection,
+) -> Result<PullOutcome, Failure> {
     let client = Arc::new(client_for(inner, &connection.link.site)?);
     let (root, state_home) = (connection.repo(), inner.state_home.clone());
     let handle = tokio::runtime::Handle::current();
@@ -1235,7 +1246,11 @@ fn note_web_pull(outcome: &Result<PullOutcome, Error>) {
             steps::note(FETCH, true, None);
             match merge {
                 MergeOutcome::FastForward => {
-                    steps::note("librepaper merge refs/librepaper/main (fast-forward)", true, None);
+                    steps::note(
+                        "librepaper merge refs/librepaper/main (fast-forward)",
+                        true,
+                        None,
+                    );
                 }
                 MergeOutcome::Merged => {
                     steps::note("librepaper merge refs/librepaper/main", true, None);
@@ -1262,7 +1277,10 @@ fn note_web_pull(outcome: &Result<PullOutcome, Error>) {
 /// sends only what is committed, so an edit would be skipped without a word.
 /// The person is told to commit it instead. A remote connection works in the
 /// app's own clone and is not checked.
-pub(super) async fn refuse_uncommitted(connection: &Connection, repo: &Path) -> Result<(), Failure> {
+pub(super) async fn refuse_uncommitted(
+    connection: &Connection,
+    repo: &Path,
+) -> Result<(), Failure> {
     if connection.local_root().is_none() {
         return Ok(());
     }
@@ -1953,7 +1971,11 @@ async fn require_open_merge(connection: &Connection, repo: &Path) -> Result<(), 
 
 /// The refusal for a file that is not among the merge's conflicts.
 async fn require_conflict(repo: &Path, path: &str) -> Result<(), Failure> {
-    if conflicted_paths(repo).await?.iter().any(|known| known == path) {
+    if conflicted_paths(repo)
+        .await?
+        .iter()
+        .any(|known| known == path)
+    {
         Ok(())
     } else {
         Err(refuse(400, "that file is not in conflict"))
@@ -2002,13 +2024,7 @@ async fn read_conflict(
     let repo = require_connected(&connection).await?;
     require_open_merge(&connection, &repo).await?;
     require_conflict(&repo, &body.path).await?;
-    let binary = || {
-        refuse_because(
-            400,
-            "binary",
-            "This file is not text. Keep one side of it.",
-        )
-    };
+    let binary = || refuse_because(400, "binary", "This file is not text. Keep one side of it.");
     let text = |bytes: Option<Vec<u8>>| -> Result<Option<String>, Failure> {
         bytes
             .map(|bytes| String::from_utf8(bytes).map_err(|_| binary()))
@@ -2757,7 +2773,11 @@ pub(in crate::local::service) mod tests {
             "{status}"
         );
         assert_eq!(status["merging"]["ready"], json!(false), "{status}");
-        assert_eq!(status["merging"]["hunks"], json!({"main.tex": 1}), "{status}");
+        assert_eq!(
+            status["merging"]["hunks"],
+            json!({"main.tex": 1}),
+            "{status}"
+        );
 
         // The commit is refused while a conflict is left.
         let (code, failure) = commit_merge(&fixture.inner, Some(PAGE), PROJECT)
@@ -3278,9 +3298,14 @@ pub(in crate::local::service) mod tests {
         refused("not-repository", 400)(failure);
 
         plain_git(scratch, &["init", "--bare", "-b", "main", "bare.git"]);
-        let failure = connect_local(&fixture.inner, &connection, &scratch.join("bare.git"), false)
-            .await
-            .unwrap_err();
+        let failure = connect_local(
+            &fixture.inner,
+            &connection,
+            &scratch.join("bare.git"),
+            false,
+        )
+        .await
+        .unwrap_err();
         refused("not-repository", 400)(failure);
 
         let failure = connect_local(&fixture.inner, &connection, &scratch.join("nowhere"), false)
@@ -3783,7 +3808,9 @@ pub(in crate::local::service) mod tests {
             );
         }
 
-        let status = disconnect(&fixture.inner, origin, &project, false).await.unwrap();
+        let status = disconnect(&fixture.inner, origin, &project, false)
+            .await
+            .unwrap();
         assert_eq!(status["connected"], json!(false), "{status}");
     }
 
@@ -3791,10 +3818,22 @@ pub(in crate::local::service) mod tests {
     fn the_web_page_of_a_remote_is_derived_from_its_address() {
         for (url, page) in [
             ("git@github.com:o/r.git", Some("https://github.com/o/r")),
-            ("ssh://git@host.example:22/o/r.git", Some("https://host.example/o/r")),
-            ("https://user@host.example/o/r.git", Some("https://host.example/o/r")),
-            ("https://host.example:8443/o/r/", Some("https://host.example:8443/o/r")),
-            ("https://gitlab.com/group/sub/r", Some("https://gitlab.com/group/sub/r")),
+            (
+                "ssh://git@host.example:22/o/r.git",
+                Some("https://host.example/o/r"),
+            ),
+            (
+                "https://user@host.example/o/r.git",
+                Some("https://host.example/o/r"),
+            ),
+            (
+                "https://host.example:8443/o/r/",
+                Some("https://host.example:8443/o/r"),
+            ),
+            (
+                "https://gitlab.com/group/sub/r",
+                Some("https://gitlab.com/group/sub/r"),
+            ),
             ("/home/me/repo", None),
             ("C:\\Users\\me\\repo", None),
             ("file:///srv/repo.git", None),
@@ -3950,7 +3989,11 @@ pub(in crate::local::service) mod tests {
             .unwrap();
         assert_eq!(status["features"], json!(2), "{status}");
         assert_eq!(status["first_sync"], json!(true), "{status}");
-        assert_eq!(status["review_branch"], json!("librepaper/abc123"), "{status}");
+        assert_eq!(
+            status["review_branch"],
+            json!("librepaper/abc123"),
+            "{status}"
+        );
         assert_eq!(status["synced"], Value::Null, "{status}");
 
         for path in [
