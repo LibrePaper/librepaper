@@ -6,7 +6,7 @@ LibrePaper can keep a web project and a Git repository in step. Coauthors who pr
 
 Git does all the merging. When a file changed on both sides, Git's usual conflict tools take over. LibrePaper never stores a GitHub credential.
 
-There are three ways to sync. Pull brings the latest versions from the LibrePaper server into the repository. Push sends the repository's changes to the server.
+There are three ways to sync. Pull brings the latest versions from the LibrePaper server into the repository. Push sends the repository's changes to the server. In the Git panel these are **Pull from project** and **Push to project**.
 
 | Way | Best for |
 | --- | --- |
@@ -16,22 +16,67 @@ There are three ways to sync. Pull brings the latest versions from the LibrePape
 
 ## The Git panel
 
-Open a project in the [desktop app](desktop-app.html) and choose the Git panel. Type the repository's address into the **Repository URL, SSH, or local path** field and click **Connect**. For a repository already on your computer, click **Browse…**, choose its folder, and click **Connect**. A path you type is confirmed in the folder chooser before it connects.
+The project behaves like a Git remote that cannot merge. Its named versions arrive on a reference called `refs/librepaper/main`, and it accepts a push as one new named version. So every merge happens in the repository, where Git can do it. Each button moves changes one way, and nothing runs the other direction behind your back. When an action cannot run yet, the panel says why, as Git would: **Pull from project first**.
+
+### Connect a repository
+
+Open a project in the [desktop app](desktop-app.html) and choose the Git panel. Type the repository's address into the **Repository URL, SSH, or local path** field and click **Connect**. The address can be an `https://` URL, an SSH address such as `git@github.com:owner/repo.git`, or a folder on your computer. For a folder, click **Browse…**, choose it, and click **Connect**. A path you type is confirmed in the folder chooser before it connects.
 
 For a remote address, LibrePaper keeps a copy of the repository in a folder on this computer. The first time a project connects to a remote, the desktop app asks you in a dialog to allow it. That allowance covers this project and this address only.
 
-Two buttons do the work. Each one brings in the other side's changes first, then sends its own.
+If the repository is already linked to another LibrePaper project, the panel says so and links to that project. Click **Unlink and connect here** to remove the other project's link from the repository. That deletes its `refs/librepaper/` references and nothing else. The other project and your files stay as they are.
 
-- **Get repository changes** brings the repository's new commits into the project and its History.
-- **Send project changes** sends the project's files to the repository's branch.
+### The first sync
 
-If a file changed on both sides, the panel lists it. Choose **Keep project's** or **Take repository's** for each file. When the last file is settled, the merge is committed.
+A new connection starts with a first sync. The panel compares the repository with the project and lists the files in four groups: identical, only in the repository, only in the project, and different on both sides. Files LibrePaper cannot take, and files it leaves out, are listed too and stay in the repository.
 
-With a local repository, Get and Send refuse while tracked files have uncommitted changes. Conflicts stay in the repository for your own Git tools to resolve, and only committed files are sent.
+For a remote, pick the **Branch** to sync from the branches on origin. Then choose what to do with the files that differ:
 
-**Disconnect** asks first. For a remote, it deletes LibrePaper's copy of the repository on this computer. For a local folder, the folder is left alone. The repository and the project stay as they are either way. Each computer connects on its own.
+- **For files on both sides: keep the repository's** takes the repository's version of each.
+- **For files on both sides: keep the project's** takes the project's version of each.
+- **Merge line by line** keeps both sides' changes and stops on lines that conflict. See [Conflicts](#conflicts).
 
-If a transfer was interrupted, the panel offers **Retry interrupted transfer**.
+None is preselected. Click **Do the first sync** once you have chosen. Nothing is deleted on either side. A file that is on one side only is copied to the other. If you merged line by line and settled conflicts, click **Finish first sync** after you commit the merge.
+
+### Sync
+
+After the first sync, the **Sync** tab shows the branch and three actions. Each one shows a preview first, with the versions or commits it moves and the files it changes. You confirm, or cancel and nothing changes.
+
+- **Pull from project** brings the project's new versions into the branch, and into the repository's history as commits.
+- **Push to project** sends the branch's files to the project as one named version. You can edit the **Version name** before you confirm. Only committed files are sent.
+- **Sync with origin** merges what origin has into the branch, then pushes the branch to origin. It only appears for a remote. Use its menu to push to the branch, or to a review branch named `librepaper/` and the project's name. A review push never forces anything. After it, click **Open pull request** to start the pull request on your host.
+
+The refresh button in the tab strip checks again. When there is nothing to move, a button stays in place and is disabled, with a short line under it such as **Up to date**. If the project changed a file since your last pull, **Push to project** refuses and offers **Pull from project first**. A pending suggestion in a file also stops a pull or a push until you accept or reject it.
+
+With a local folder, pulling and pushing refuse while tracked files have uncommitted changes.
+
+### Conflicts
+
+When a pull or a sync meets a file that changed on both sides, the merge stops and the Sync tab shows the files that conflict. The tab carries a dot while the merge is open, and pulling and pushing wait until you settle it.
+
+For a remote, each file has these choices:
+
+- **Keep the project's**, **Keep origin's** or **Keep the branch's** keeps one side's version of the conflicting lines only. Lines that did not conflict stay merged.
+- **Resolve…** opens the file in the editor area, with both sides, so you can pick lines or edit the result. **Use both** keeps both sides' lines. Save when no conflict is left.
+- **Commit merge** finishes the merge once every file is settled.
+- **Abort merge** puts the branch back to how it was before the merge. Choices you made on files are lost. It asks first.
+- **Reveal folder** opens the clone in your file manager, if you prefer your own tools.
+
+With a local folder, the panel lists the files and nothing more. Resolve them in your own editor, commit the merge, then pull or push again. **Reveal folder** opens the folder.
+
+### Activity
+
+The **Activity** tab shows the **Last synced commit** and the **Recent activity**. Each entry names the action, whether it worked, and when. Open one to see what it did, including each Git command it ran and the error of a failed one. The last 20 entries are kept with the connection. **View project history** opens the project's History.
+
+### Repository
+
+The **Repository** tab shows the address or folder, the branch, and the state of the connection, with sign-in help when it is needed. **Reveal folder** opens the folder in your file manager, and **Copy path** copies its path.
+
+A remote syncs the branch you chose in the first sync. A local folder syncs the branch checked out there, and it must stay checked out. To use another branch with a remote, disconnect and connect again.
+
+**Disconnect** asks first. For a remote, it deletes LibrePaper's copy of the repository on this computer. For a local folder, the folder is left alone, and you can tick **Also remove the link from the repository** to delete the `refs/librepaper/` references too. The repository and the project stay as they are either way. Each computer connects on its own.
+
+If a transfer was interrupted, the panel offers **Retry interrupted transfer**. Pulling and pushing wait until it is settled.
 
 In the browser, the panel shows the last change sent from a repository and asks you to open the project in the desktop app to connect it.
 
@@ -176,6 +221,8 @@ Each named version becomes one commit. The commit is authored by the person who 
 | No branch set | Run pull once with `--branch BRANCH`. |
 | Push says "Pull first." | Someone edited the same file on the web. Pull, resolve, push. |
 | Push says a suggestion is pending | Accept or reject the suggestion on the web, then push. |
-| Panel says a transfer was interrupted | Choose **Retry interrupted transfer**, then Get or Send again. |
+| Panel says a transfer was interrupted | Choose **Retry interrupted transfer**, then pull or push again. |
+| Panel says **Pull from project first** | The project changed a file since your last pull. Click **Pull from project**, resolve any conflict, then push. |
+| Panel says the repository is linked to another project | Open that project, or click **Unlink and connect here** to move the link to this one. |
 | Sign-in fails | The token expired or was revoked. Create a new one and update `LIBREPAPER_TOKEN`. |
 | The Action says a send from an earlier run is still pending | Re-run the push workflow, or run `librepaper push` in a clone. |

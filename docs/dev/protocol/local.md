@@ -24,6 +24,40 @@ For the full rules, see [SPEC-wire.md](../../../SPEC-wire.md).
 | `3.1.0` | `0.0.66` | 2026-11-04 | Version published in the page global; lenient decoding of non-confirmed request bodies |
 | `3.2.0` | `0.0.72` | 2026-11-11 | Run directory routes; `notices` on the job status |
 | `3.3.0` | `0.0.80` | 2026-11-16 | `run-directory/has`; `wanted` on job requests; `options.refresh_cache` on Quarto jobs; Typst jobs run through Calepin and return `results`. Shipped in 0.0.75 and 0.0.78 without a bump |
+| `3.4.0` | unreleased | | `connections/...` routes for the Git panel: `check`, `first-sync`, `project/pull`, `project/push`, `origin/sync`, `abort`, `commit`, `activity`, `conflict/read`, `conflict/save`, `reveal`; `resolve` takes `incoming` and `current` and keeps one side's conflicting hunks only; `unlink` on connect, connect-local and disconnect; new status fields |
+
+## Git connection routes (3.4.0)
+
+Each route takes `project` (the page address) and is called with `since: "3.4.0"`. The older
+`connections/pull` and `connections/push` stay for older pages.
+
+- `connections/check`: fetches without merging. Answers `status`, `first_sync` (preview,
+  `branches`, `branch`), `project` (new versions and files), `branch` (what a push would
+  send), `origin` (incoming and outgoing commits) and `steps`.
+- `connections/first-sync` `{keep: "repository" | "project" | "merge", branch?}`: merges the
+  project into the repository, sends the result to the project, then to origin. Nothing is
+  deleted. Conflicts answer `stopped: "conflicts"`; call it again with `keep: "merge"` to finish.
+- `connections/project/pull`: project to branch only.
+- `connections/project/push` `{message?}`: branch to project only. Refuses with `changed`
+  when the project changed a file since the last pull.
+- `connections/origin/sync` `{target?: "branch" | "review"}`: URL connections only. Merges
+  origin, then pushes. A review push answers `compare_url`; it never forces.
+- `connections/abort`, `connections/commit`: URL connections only. `commit` answers 409
+  `conflicts` with `paths` while any are left. `resolve` and `conflict/save` no longer commit.
+- `connections/activity`: the newest 20 entries of the connection's log, newest first.
+- `connections/conflict/read` `{path}` and `connections/conflict/save` `{path, text}`: URL
+  connections only. `save` refuses text with conflict markers (`markers`).
+- `connections/reveal`: opens the repository folder in the file manager.
+
+Changed routes:
+
+- `connections/resolve` also accepts `keep: "incoming"` and `"current"`, and every value now
+  applies to the conflicting hunks only, not the whole file.
+- `connections` (connect), `connections/local` and `connections/disconnect` accept `unlink`.
+  Connecting a repository linked to another project answers 409 `linked` with `linked_to`
+  unless `unlink` is true. Disconnect ignores it for URL connections.
+- The `merging` status gains `ready` (no conflicts left) and `hunks` (conflict blocks per file).
+  The status also gains `remote_web`, `review_branch` and `clone_path`.
 
 ## Run directory (3.2.0)
 
