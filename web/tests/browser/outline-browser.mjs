@@ -339,7 +339,7 @@ try {
   // A moved Markdown section gets a blank line on both sides.
   const movedUp = quartoBefore.replace("# Quarto heading\n\n## Quarto subsection\n\n# Quarto next\nQuarto source.", "\n# Quarto next\nQuarto source.\n\n# Quarto heading\n\n## Quarto subsection\n\n");
   // Moving the first section down or to the end of this file gives the same text.
-  const movedDown = quartoBefore.replace("# Quarto heading\n\n## Quarto subsection\n\n# Quarto next\nQuarto source.", "# Quarto next\nQuarto source.\n\n# Quarto heading\n\n## Quarto subsection\n\n");
+  const movedDown = quartoBefore.replace("# Quarto heading\n\n## Quarto subsection\n\n# Quarto next\nQuarto source.", "\n# Quarto next\nQuarto source.\n\n# Quarto heading\n\n## Quarto subsection\n\n");
   await until("Alt+ArrowUp moves the section", async () => (await tab.evaluate("window.editorState().text")) === movedUp, 5000);
   await until("the moved heading keeps focus", () => tab.evaluate("document.activeElement?.querySelector?.('.outline-title')?.textContent.trim() === 'Quarto next'"), 5000);
   await tab.evaluate("document.querySelector('.cm-content').focus()");

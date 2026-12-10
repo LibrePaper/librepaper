@@ -303,8 +303,9 @@ test("latex: sections stay on their side of \\appendix", () => {
 
   // The last body section is already at the end of the body.
   assert.equal(planSectionMove(source, "latex", headings, 1, headings.length), null);
-  // A body section may not cross \appendix to go before an appendix section.
-  assert.equal(planSectionMove(source, "latex", headings, 0, 2), null);
+  // Dropped on the first appendix section, a body section goes to the end of
+  // the body, as when it is moved to the end.
+  assert.equal(move(source, "latex", 2, 0).result, result);
   // The appendix section is already at the end.
   assert.equal(planSectionMove(source, "latex", headings, 2, headings.length), null);
 });
