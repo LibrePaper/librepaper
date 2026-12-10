@@ -347,7 +347,7 @@ window.gitPanelCheck = async () => {
   check(calls("resolveConnection").length === 2 && calls("resolveConnection")[1][1] === "chapters/outline.tex" && calls("resolveConnection")[1][2] === "current", "Keep the branch's keeps the branch's file: " + JSON.stringify(calls("resolveConnection")));
   check(!button("Commit merge").disabled, "after the last file the merge can be committed: " + text());
   await press("Commit merge");
-  check(calls("commitConnection").length === 1 && text().includes("The merge is done."), "Commit merge commits and says so: " + text());
+  check(calls("commitConnection").length === 1 && text().includes("The merge is committed."), "Commit merge commits and says so: " + text());
 
   // Not signed in: the panel asks for the sign-in, which approves the code here.
   await mountWeb({ connection: { connected: true, features: 2, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });

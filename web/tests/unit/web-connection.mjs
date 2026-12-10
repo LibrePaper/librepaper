@@ -342,7 +342,7 @@ for (const [merged, line] of [["up-to-date", "Pulled from project: nothing new."
   assert.deepEqual(busy, ["commit"]);
   assert.deepEqual(calls, [["commitConnection", project], ["checkConnection", project]]);
   assert.deepEqual(web.state.status, connected);
-  assert.equal(web.state.result, "The merge is done. Get repository changes or send project changes again.");
+  assert.equal(web.state.result, "The merge is committed.");
   assert.equal(web.state.last.action, "merge");
   assert.equal(reads.length, 1);
 }
