@@ -94,7 +94,7 @@
     }
     // Widgets sort before line decorations at the same position.
     entries.sort((a, b) => a.from - b.from || a.deco.startSide - b.deco.startSide);
-    const builder = new RangeSetBuilder();
+    const builder = /** @type {RangeSetBuilder<Decoration>} */ (new RangeSetBuilder());
     for (const entry of entries) builder.add(entry.from, entry.from, entry.deco);
     return builder.finish();
   }
