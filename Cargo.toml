@@ -134,8 +134,8 @@ url = "2"
 percent-encoding = "2"
 # Official protocol implementations. LibrePaper owns policy around them, not
 # JSON-RPC framing, protocol negotiation, or request correlation.
-agent-client-protocol = "2.2.0"
-rmcp = { version = "3.4.0", default-features = false, features = ["server", "transport-io"] }
+agent-client-protocol = { version = "5.8.0", features = ["process"] }
+rmcp = { version = "3.13.0", default-features = false, features = ["server", "transport-io"] }
 # The plist escape is written by hand; this decodes entities in the locate
 # corpus test only.
 html-escape = "0.3"
@@ -214,4 +214,4 @@ rfd = "0.15"
 # and does not link GTK or libappindicator into static release binaries.
 ashpd = { version = "0.11", default-features = false, features = ["tokio"] }
 # Test-only: render markdown in the locate corpus test.
-comrak = "0.54.0"
+comrak = "1.4.0"
