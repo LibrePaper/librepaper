@@ -897,13 +897,15 @@ async fn annotation_row<'e, E>(
 where
     E: sqlx::Executor<'e, Database = sqlx::Postgres>,
 {
-    Ok(sqlx::query_as::<_, AnnotationRecord>(sqlx::AssertSqlSafe(format!(
-        "SELECT {ANNOTATION_COLUMNS} FROM annotations WHERE id=$1 AND document_id=$2"
-    )))
-    .bind(id)
-    .bind(document_id)
-    .fetch_optional(executor)
-    .await?)
+    Ok(
+        sqlx::query_as::<_, AnnotationRecord>(sqlx::AssertSqlSafe(format!(
+            "SELECT {ANNOTATION_COLUMNS} FROM annotations WHERE id=$1 AND document_id=$2"
+        )))
+        .bind(id)
+        .bind(document_id)
+        .fetch_optional(executor)
+        .await?,
+    )
 }
 
 /// How many replies each of these threads has, and when each last changed,
@@ -938,12 +940,14 @@ async fn annotation_by_id(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     id: Uuid,
 ) -> Result<Option<AnnotationRecord>> {
-    Ok(sqlx::query_as::<_, AnnotationRecord>(sqlx::AssertSqlSafe(format!(
-        "SELECT {ANNOTATION_COLUMNS} FROM annotations WHERE id=$1"
-    )))
-    .bind(id)
-    .fetch_optional(&mut **tx)
-    .await?)
+    Ok(
+        sqlx::query_as::<_, AnnotationRecord>(sqlx::AssertSqlSafe(format!(
+            "SELECT {ANNOTATION_COLUMNS} FROM annotations WHERE id=$1"
+        )))
+        .bind(id)
+        .fetch_optional(&mut **tx)
+        .await?,
+    )
 }
 
 /// An anchor as the columns hold it: a passage fills them in, a remark about

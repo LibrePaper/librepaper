@@ -179,12 +179,14 @@ impl PostgresCatalog {
     }
 
     pub async fn label(&self, document_id: Uuid, id: Uuid) -> Result<Option<LabelRecord>> {
-        sqlx::query_as::<_, LabelRecord>(sqlx::AssertSqlSafe(format!("{SELECT} WHERE l.document_id=$1 AND l.id=$2")))
-            .bind(document_id)
-            .bind(id)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(Error::from)
+        sqlx::query_as::<_, LabelRecord>(sqlx::AssertSqlSafe(format!(
+            "{SELECT} WHERE l.document_id=$1 AND l.id=$2"
+        )))
+        .bind(document_id)
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(Error::from)
     }
 
     /// One page of the timeline, newest first.

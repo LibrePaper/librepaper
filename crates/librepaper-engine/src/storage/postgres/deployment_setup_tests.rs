@@ -217,20 +217,24 @@ async fn restricted_runtime_role_can_validate_schema_but_cannot_create_tables() 
     let role = format!("librepaper_runtime_test_{}", uuid::Uuid::new_v4().simple());
     let restricted_schema = format!("runtime_test_{}", uuid::Uuid::new_v4().simple());
     let password = uuid::Uuid::new_v4().simple().to_string();
-    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA \"{restricted_schema}\"")))
-        .execute(owner.pool())
-        .await
-        .unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE SCHEMA \"{restricted_schema}\""
+    )))
+    .execute(owner.pool())
+    .await
+    .unwrap();
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "CREATE ROLE \"{role}\" LOGIN PASSWORD '{password}'"
     )))
     .execute(owner.pool())
     .await
     .unwrap();
-    sqlx::query(sqlx::AssertSqlSafe(format!("GRANT USAGE ON SCHEMA public TO \"{role}\"")))
-        .execute(owner.pool())
-        .await
-        .unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "GRANT USAGE ON SCHEMA public TO \"{role}\""
+    )))
+    .execute(owner.pool())
+    .await
+    .unwrap();
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "GRANT USAGE ON SCHEMA \"{restricted_schema}\" TO \"{role}\""
     )))
@@ -309,10 +313,12 @@ async fn restricted_runtime_role_can_validate_schema_but_cannot_create_tables() 
     .await;
 
     clear_user_state(&owner).await;
-    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA \"{restricted_schema}\"")))
-        .execute(owner.pool())
-        .await
-        .unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP SCHEMA \"{restricted_schema}\""
+    )))
+    .execute(owner.pool())
+    .await
+    .unwrap();
     sqlx::query(sqlx::AssertSqlSafe(format!("DROP OWNED BY \"{role}\"")))
         .execute(owner.pool())
         .await
