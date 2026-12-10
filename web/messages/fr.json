@@ -1660,6 +1660,7 @@
     }
   ],
   "gitweb_summary_get_nothing": "Rien de nouveau dans le projet · {when}",
+  "gitweb_summary_get_pulled": "Obtenu du projet · {when}",
   "gitweb_summary_retry": "Transfert interrompu terminé · {when}",
   "gitweb_summary_send": "Branche {branch} envoyée au projet · {when}",
   "gitweb_summary_send_failed": "L’envoi vers le projet a échoué",

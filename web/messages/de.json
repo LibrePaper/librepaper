@@ -1660,6 +1660,7 @@
     }
   ],
   "gitweb_summary_get_nothing": "Im Projekt nichts Neues · {when}",
+  "gitweb_summary_get_pulled": "Aus dem Projekt gepullt · {when}",
   "gitweb_summary_retry": "Unterbrochene Übertragung abgeschlossen · {when}",
   "gitweb_summary_send": "{branch} in das Projekt gepusht · {when}",
   "gitweb_summary_send_failed": "Das Pushen in das Projekt ist fehlgeschlagen",

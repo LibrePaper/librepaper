@@ -165,9 +165,9 @@
     }
     let text;
     if (last.action === "get" || last.action === "pull-project") {
-      text = last.nothing || !last.files
-        ? m.gitweb_summary_get_nothing({ when })
-        : m.gitweb_summary_get_files({ count: last.files, when });
+      text = last.nothing ? m.gitweb_summary_get_nothing({ when })
+        : last.files ? m.gitweb_summary_get_files({ count: last.files, when })
+        : m.gitweb_summary_get_pulled({ when });
     } else if (last.action === "send" || last.action === "push-project") {
       if (last.nothing) text = m.gitweb_summary_send_nothing({ when });
       else text = last.branch ? m.gitweb_summary_send({ branch: last.branch, when }) : m.gitweb_summary_send_plain({ when });

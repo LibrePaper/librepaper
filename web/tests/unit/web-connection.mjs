@@ -201,6 +201,27 @@ const step = (command, ok = true, detail) => ({ command, ok, ...(detail ? { deta
   assert.equal(web.state.busy, "");
 }
 
+// Check with a branch asks the desktop app for that branch's first sync, and keeps its answer.
+{
+  const other = { ...checked, first_sync: { preview: null, branches: ["main", "dev"], branch: "dev" } };
+  const { api, calls } = routes({ checkConnection: (_project, branch) => (branch ? other : checked) });
+  const web = createWebConnection({ api, project });
+  await web.check("dev");
+  assert.deepEqual(calls, [["checkConnection", project, "dev"]]);
+  assert.equal(web.state.check.first_sync.branch, "dev");
+  assert.equal(web.state.busy, "");
+}
+
+// A first sync that the repository refuses keeps the refusal for the first-sync view.
+{
+  const { api } = routes({ firstSyncConnection: refused(409, { reason: "dirty", paths: ["a.tex"] }) });
+  const web = createWebConnection({ api, project });
+  await web.firstSync("project", "dev");
+  assert.deepEqual(web.state.refusal, { reason: "dirty", paths: ["a.tex"] });
+  assert.equal(web.state.problem, "");
+  assert.equal(web.state.busy, "");
+}
+
 // Pull from project says how the branch moved, keeps the commands, and checks again after it.
 for (const [merged, line] of [["up-to-date", "Pulled from project: nothing new."], ["fast-forward", "Pulled from project: the branch moved forward to the project's latest version."], ["merged", "Pulled from project: the project's versions were merged into the branch."]]) {
   const order = [];

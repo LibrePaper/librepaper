@@ -117,11 +117,13 @@ export async function disconnectConnection(project, { unlink = false } = {}) {
  * @typedef {{ command: string, ok: boolean, detail?: string }} Step */
 
 /** Fetches what the repository and the project hold, without changing the
- * branch, and says what each transfer would do.
- * @param {string} project
+ * branch, and says what each transfer would do. `branch` is only for a
+ * repository the app cloned that waits for its first sync: it switches the
+ * clone to that branch and answers the first sync for it.
+ * @param {string} project @param {string} [branch]
  * @returns {Promise<{ status: object, first_sync: null | { preview: { project_only: string[], local_only: string[], different: string[], equal: string[], blocked: { path: string, reason: string }[], excluded: string[] }, branches: string[], branch: string }, project: null | { versions: Commit[], versions_total: number, files: Change[] }, branch: null | { files: Change[], message: string, author: string | null }, origin: null | { upstream: boolean, incoming: Commit[], incoming_total: number, outgoing: Commit[], outgoing_total: number }, steps: Step[] }>} */
-export async function checkConnection(project) {
-  const response = await send("POST", route("check"), { jsonBody: { project }, since: PANEL_SINCE });
+export async function checkConnection(project, branch = "") {
+  const response = await send("POST", route("check"), { jsonBody: branch ? { project, branch } : { project }, since: PANEL_SINCE });
   return response.json();
 }
 

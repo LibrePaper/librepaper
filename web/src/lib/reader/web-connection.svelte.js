@@ -244,14 +244,15 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   };
 
   /// Fetches what the repository and the project hold, without changing the
-  /// branch. Every transfer's preview is built from it.
-  const check = () => run("check", async () => {
-    await loadCheck();
+  /// branch. Every transfer's preview is built from it. With `branch`, a
+  /// clone that waits for its first sync is switched to it first.
+  const check = (/** @type {string} */ branch = "") => run("check", async () => {
+    await loadCheck(branch);
   });
 
   /// Reads the check and keeps the status it carries.
-  async function loadCheck() {
-    const answer = await api.checkConnection(project);
+  async function loadCheck(/** @type {string} */ branch = "") {
+    const answer = await (branch ? api.checkConnection(project, branch) : api.checkConnection(project));
     set(answer?.status ? { check: answer, status: answer.status } : { check: answer });
   }
 

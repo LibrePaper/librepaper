@@ -6,11 +6,14 @@
   import { untrack } from "svelte";
   import { m } from "../../../lib/paraglide/messages.js";
   import Icon from "../../Icon.svelte";
+  import Modal from "../../Modal.svelte";
   import GitList from "./GitList.svelte";
 
   let { connection, link, check = null, local = false, finish = false } = $props();
 
   const busy = $derived(Boolean(link.busy));
+  const checking = $derived(link.busy === "check");
+  const refusal = $derived(link.refusal);
   const first = $derived(check?.first_sync ?? null);
   const preview = $derived(first?.preview ?? null);
   const branches = $derived(local ? [] : (first?.branches ?? []));
@@ -23,6 +26,18 @@
     const current = first?.branch ?? "";
     untrack(() => { if (!branch) branch = current; });
   });
+
+  // The comparison describes the clone's checked-out branch. Picking another
+  // branch reads the check again for it, and the first sync waits until the
+  // comparison on screen is the one for the branch picked.
+  const settled = $derived(!branches.length || (!checking && branch === (first?.branch ?? "")));
+  function pick(name) {
+    branch = name;
+    if (name && name !== first?.branch) void connection.check(name);
+  }
+
+  let disconnecting = $state(false);
+  let alsoUnlink = $state(false);
 
   const groups = $derived(preview ? [
     { id: "equal", label: m.gitfirstsync_equal({ count: preview.equal.length }), paths: preview.equal },
@@ -39,6 +54,17 @@
     { id: "merge", label: m.gitfirstsync_keep_merge(), help: m.gitfirstsync_keep_merge_help({ count: preview?.different.length ?? 0 }) },
   ]);
 </script>
+
+{#snippet refused()}
+  {#if refusal?.reason === "dirty" || refusal?.reason === "changed"}
+    <div class="git-refusal" role="alert">
+      <p>{refusal.reason === "dirty" ? m.gitactions_dirty_refusal() : m.gitweb_changed_files()}</p>
+      <ul class="git-paths">{#each refusal.paths ?? [] as path (path)}<li data-tip-wait="long" data-tip={path}>{path}</li>{/each}</ul>
+    </div>
+  {:else if refusal?.reason === "suggestion"}
+    <p class="git-refusal lp-text-warning" role="alert">{m.gitweb_suggestion_refusal({ path: refusal.path || m.gitweb_a_file(), action: m.gitweb_action_push() })}</p>
+  {/if}
+{/snippet}
 
 <div class="git-first">
   <p class="git-lead">{m.gitfirstsync_lead()}</p>
@@ -62,12 +88,14 @@
   {:else}
     {#if branches.length}
       <label class="panel-meta git-label" for="git-first-branch">{m.gitfirstsync_branch()}</label>
-      <select id="git-first-branch" class="select git-select" bind:value={branch} disabled={busy}>
+      <select id="git-first-branch" class="select git-select" value={branch} disabled={busy} onchange={(event) => pick(event.currentTarget.value)}>
         {#each branches as name (name)}<option value={name}>{name}</option>{/each}
       </select>
     {/if}
 
-    <div class="git-groups">
+    {#if checking}<p class="panel-muted git-checking" role="status">{m.gitfirstsync_checking()}</p>{/if}
+
+    <div class="git-groups" aria-busy={checking}>
       {#each groups as group (group.id)}
         <details class="git-details">
           <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{group.label}</summary>
@@ -97,13 +125,31 @@
     </fieldset>
 
     <div class="git-row">
-      <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !keep || (branches.length > 0 && !branch)}
+      <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !keep || !settled || (branches.length > 0 && !branch)}
               onclick={() => connection.firstSync(keep, branches.length ? branch : undefined)}>
         {link.busy === "first-sync" ? m.gitfirstsync_busy() : m.gitfirstsync_confirm()}
       </button>
     </div>
   {/if}
+
+  {@render refused()}
+
+  <div class="git-foot">
+    <button type="button" class="git-action git-disconnect" disabled={busy} onclick={() => (disconnecting = true)}>
+      <Icon name="link-off" size={14} />
+      {link.busy === "disconnect" ? m.gitweb_disconnecting() : m.gitweb_disconnect()}
+    </button>
+  </div>
 </div>
+
+<Modal bind:open={disconnecting}
+       title={m.gitweb_disconnect_title()}
+       description={local ? m.gitweb_disconnect_local_body() : m.gitweb_disconnect_remote_body()}
+       confirm={{ label: m.gitweb_disconnect(), tone: "error", onclick: () => { disconnecting = false; connection.disconnect({ unlink: local && alsoUnlink }); alsoUnlink = false; } }}>
+  {#if local}
+    <label class="git-check"><input type="checkbox" bind:checked={alsoUnlink} />{m.gitweb_disconnect_unlink()}</label>
+  {/if}
+</Modal>
 
 <style>
   .git-lead { margin: calc(var(--spacing) * 1.5) 0 0; overflow-wrap: anywhere; }
@@ -122,10 +168,22 @@
   .git-choice-label { display: block; font-weight: 500; }
   .git-choice-help { display: block; overflow-wrap: anywhere; }
   .git-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); margin-top: calc(var(--spacing) * 3); }
+  .git-checking { margin: calc(var(--spacing) * 2) 0 0; }
+  .git-refusal { margin: calc(var(--spacing) * 3) 0 0; overflow-wrap: anywhere; }
+  .git-refusal p { margin: 0 0 calc(var(--spacing) * 1.5); }
+  .git-paths { margin: 0 0 calc(var(--spacing) * 2); padding: 0; list-style: none; font-size: var(--panel-meta-size); }
+  .git-paths li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-foot { margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
+  .git-action { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; font: inherit; cursor: pointer; }
+  .git-action:hover:not(:disabled) { background: var(--color-row-hover); }
+  .git-action:disabled { opacity: .5; cursor: default; }
+  .git-disconnect { color: var(--color-error-text); font-size: var(--panel-meta-size); }
+  .git-check { display: flex; align-items: center; gap: calc(var(--spacing) * 2); }
   .git-box { margin-top: calc(var(--spacing) * 3); padding: calc(var(--spacing) * 2); border-radius: var(--radius-base); background: var(--color-row-hover); overflow-wrap: anywhere; }
   .git-box p { margin: 0; }
   @media (max-width: 767px) {
     .git-select { font-size: 1rem; }
     .git-first .btn { min-height: 2.75rem; }
+    .git-action { min-height: 2.75rem; }
   }
 </style>
