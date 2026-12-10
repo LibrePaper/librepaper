@@ -218,15 +218,11 @@ async fn is_repository_top(root: &Path) -> Result<bool, Failure> {
     Ok(matches!((root, top), (Ok(root), Ok(top)) if root == top))
 }
 
-/// Whether a merge in the repository still needs the person. A remote
-/// connection's merge may be committed again here. A local one is always the
-/// person's, so it is never committed for them.
-pub(super) async fn open_merge(connection: &Connection, repo: &Path) -> Result<bool, Failure> {
-    if connection.local_root().is_some() {
-        merge_in_progress(repo).await
-    } else {
-        unfinished_merge(repo).await
-    }
+/// Whether a merge in the repository still needs the person. A merge with
+/// every file settled is still open until it is committed: the person commits
+/// it, from the page or from their own tools.
+pub(super) async fn open_merge(_connection: &Connection, repo: &Path) -> Result<bool, Failure> {
+    merge_in_progress(repo).await
 }
 
 /// Runs Git in `root`, and answers Git's refusal as one.
@@ -280,21 +276,6 @@ async fn token_works(inner: &Inner, connection: &Connection, token: &str) -> boo
     };
     let client = Client::new(connection.link.site.clone(), Credentials::token(token));
     !matches!(web_changed(&client, store.as_ref(), &state).await, Err(error) if token_refused(&error))
-}
-
-/// Whether a merge in the clone still needs the page. A merge whose files are
-/// all settled but whose commit failed, to a hook or a signing key, is
-/// committed again here, so Pull or Push is the way to retry it. A commit that
-/// fails again says why.
-async fn unfinished_merge(repo: &Path) -> Result<bool, Failure> {
-    if !merge_in_progress(repo).await? {
-        return Ok(false);
-    }
-    if !conflicted_paths(repo).await?.is_empty() {
-        return Ok(true);
-    }
-    must(repo, Limit::Local, &["commit", "--no-edit"]).await?;
-    Ok(false)
 }
 
 /// The status object every route answers with.
@@ -554,6 +535,20 @@ fn plain_path(path: &Path) -> PathBuf {
     }
 }
 
+/// The conflict blocks of a working file: the lines that start with
+/// `<<<<<<<`. A file that is binary or cannot be read has none.
+fn conflict_blocks(file: &Path) -> usize {
+    let Ok(bytes) = std::fs::read(file) else {
+        return 0;
+    };
+    let Ok(text) = String::from_utf8(bytes) else {
+        return 0;
+    };
+    text.lines()
+        .filter(|line| line.starts_with("<<<<<<<"))
+        .count()
+}
+
 /// The checked-out branch, or null when detached, and the merge in progress.
 async fn branch_and_merge(repo: &Path) -> Result<(Value, Value), Failure> {
     let branch = run(
@@ -568,9 +563,16 @@ async fn branch_and_merge(repo: &Path) -> Result<(Value, Value), Failure> {
         Value::Null
     };
     let merging = if merge_in_progress(repo).await? {
+        let conflicts = conflicted_paths(repo).await?;
+        let hunks: serde_json::Map<String, Value> = conflicts
+            .iter()
+            .map(|path| (path.clone(), json!(conflict_blocks(&repo.join(path)))))
+            .collect();
         json!({
             "side": merge_side(repo).await?,
-            "conflicts": conflicted_paths(repo).await?,
+            "ready": conflicts.is_empty(),
+            "conflicts": conflicts,
+            "hunks": hunks,
         })
     } else {
         Value::Null
@@ -656,7 +658,16 @@ pub(super) async fn handle_connect(
         Ok(connection) => connection,
         Err((status, failure)) => return write_json(status, &failure),
     };
-    answer(run_connect(inner, &connection, &url, body.unlink).await)
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "connect",
+            run_connect(inner, &connection, &url, body.unlink),
+        )
+        .await,
+    )
 }
 
 /// Clones `url` into the connection and keeps the project's state in the
@@ -871,12 +882,18 @@ pub(super) async fn handle_connect_local(
         Err(response) => return response,
     };
     answer(
-        choose_and_connect(
+        activity::recorded(
             inner,
             origin,
             &body.project,
-            body.path.as_deref(),
-            body.unlink,
+            "connect",
+            choose_and_connect(
+                inner,
+                origin,
+                &body.project,
+                body.path.as_deref(),
+                body.unlink,
+            ),
         )
         .await,
     )
@@ -1571,7 +1588,7 @@ async fn read_route<T: for<'de> serde::Deserialize<'de>>(
 
 /// Runs `work` and adds the commands it ran to the answer as `steps`, and to
 /// a failure's body when any ran.
-async fn with_steps(
+pub(super) async fn with_steps(
     work: impl std::future::Future<Output = Result<Value, Failure>>,
 ) -> Result<Value, Failure> {
     let (result, ran) = steps::scope(work).await;
@@ -1635,7 +1652,16 @@ pub(super) async fn handle_project_pull(
         Ok(body) => body,
         Err(response) => return response,
     };
-    answer(with_steps(pull_from_project(inner, origin, &body.project)).await)
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "pull-project",
+            pull_from_project(inner, origin, &body.project),
+        )
+        .await,
+    )
 }
 
 async fn pull_from_project(
@@ -1684,12 +1710,13 @@ pub(super) async fn handle_project_push(
         Err(response) => return response,
     };
     answer(
-        with_steps(push_to_project(
+        activity::recorded(
             inner,
             origin,
             &body.project,
-            body.message.as_deref(),
-        ))
+            "push-project",
+            push_to_project(inner, origin, &body.project, body.message.as_deref()),
+        )
         .await,
     )
 }
@@ -1735,12 +1762,13 @@ pub(super) async fn handle_origin_sync(
         Err(response) => return response,
     };
     answer(
-        with_steps(sync_with_origin(
+        activity::recorded(
             inner,
             origin,
             &body.project,
-            body.target.as_deref(),
-        ))
+            "sync-origin",
+            sync_with_origin(inner, origin, &body.project, body.target.as_deref()),
+        )
         .await,
     )
 }
@@ -1779,6 +1807,7 @@ async fn sync_with_origin(
             "status": status_of(inner, &connection).await?,
             "pushed": pushed["status"].clone(),
             "compare_url": Value::Null,
+            "target": "branch",
         }));
     }
     let base = checked_out(&repo).await?;
@@ -1817,6 +1846,7 @@ async fn sync_with_origin(
         "status": status_of(inner, &connection).await?,
         "pushed": pushed,
         "compare_url": compare_url(web.as_deref(), &base, &head),
+        "target": "review",
     }))
 }
 
@@ -1833,7 +1863,16 @@ pub(super) async fn handle_abort(
         Ok(body) => body,
         Err(response) => return response,
     };
-    answer(abort_merge(inner, origin, &body.project).await)
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "abort",
+            abort_merge(inner, origin, &body.project),
+        )
+        .await,
+    )
 }
 
 async fn abort_merge(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
@@ -1842,6 +1881,55 @@ async fn abort_merge(inner: &Inner, origin: Option<&str>, project: &str) -> Resu
     let repo = require_connected(&connection).await?;
     require_open_merge(&connection, &repo).await?;
     must(&repo, Limit::Local, &["merge", "--abort"]).await?;
+    status_of(inner, &connection).await
+}
+
+/// Commits the merge in progress once every file is settled.
+pub(super) async fn handle_commit(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<ProjectOnly>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "commit",
+            commit_merge(inner, origin, &body.project),
+        )
+        .await,
+    )
+}
+
+async fn commit_merge(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = require_connected(&connection).await?;
+    require_open_merge(&connection, &repo).await?;
+    let paths = conflicted_paths(&repo).await?;
+    if !paths.is_empty() {
+        return Err((
+            409,
+            json!({
+                "reason": "conflicts",
+                "error": "Some files still have conflicts. Resolve them first.",
+                "paths": paths,
+            }),
+        ));
+    }
+    // A hook or a signing failure answers git's error and leaves the merge as
+    // it is, so the person can press Commit again.
+    must(&repo, Limit::Local, &["commit", "--no-edit"]).await?;
     status_of(inner, &connection).await
 }
 
@@ -1995,9 +2083,6 @@ async fn save_conflict(
     std::fs::write(repo.join(&body.path), &body.text)
         .map_err(|error| refuse(500, &format!("could not write the file: {error}")))?;
     must(&repo, Limit::Local, &["add", "--", &body.path]).await?;
-    if conflicted_paths(&repo).await?.is_empty() {
-        must(&repo, Limit::Local, &["commit", "--no-edit"]).await?;
-    }
     status_of(inner, &connection).await
 }
 
@@ -2034,7 +2119,7 @@ struct ResolveBody {
 
 /// Keeps one side of the conflicting hunks of a file, `keep` naming `project`
 /// or `repository` (by what the merge brought in) or `incoming` or `current`
-/// (by git's names), and commits the merge once no conflict is left. The
+/// (by git's names). The merge is committed by `connections/commit`. The
 /// hunks that did not conflict keep both sides' changes.
 pub(super) async fn handle_resolve(
     inner: &Arc<Inner>,
@@ -2093,9 +2178,6 @@ async fn resolve(
         // One side deleted the file, or it is not text: the whole file goes.
         must(&repo, Limit::Local, &["checkout", flag, "--", &body.path]).await?;
         must(&repo, Limit::Local, &["add", "--", &body.path]).await?;
-    }
-    if conflicted_paths(&repo).await?.is_empty() {
-        must(&repo, Limit::Local, &["commit", "--no-edit"]).await?;
     }
     status_of(inner, &connection).await
 }
@@ -2636,7 +2718,7 @@ pub(in crate::local::service) mod tests {
     }
 
     #[tokio::test]
-    async fn resolving_a_merge_keeps_the_chosen_side_and_commits_when_none_is_left() {
+    async fn resolving_a_merge_keeps_the_chosen_side_and_the_commit_is_pressed_apart() {
         if !git_ready().await {
             return;
         }
@@ -2674,14 +2756,44 @@ pub(in crate::local::service) mod tests {
             json!(["main.tex"]),
             "{status}"
         );
+        assert_eq!(status["merging"]["ready"], json!(false), "{status}");
+        assert_eq!(status["merging"]["hunks"], json!({"main.tex": 1}), "{status}");
 
+        // The commit is refused while a conflict is left.
+        let (code, failure) = commit_merge(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .unwrap_err();
+        assert_eq!((code, &failure["reason"]), (409, &json!("conflicts")));
+        assert_eq!(failure["paths"], json!(["main.tex"]));
+
+        // Settling the last file leaves the merge open and ready.
         let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
-        assert_eq!(status["merging"], Value::Null, "{status}");
+        assert_eq!(status["merging"]["ready"], json!(true), "{status}");
+        assert_eq!(status["merging"]["conflicts"], json!([]), "{status}");
+        assert!(repo.join(".git/MERGE_HEAD").exists());
         assert_eq!(
             std::fs::read_to_string(repo.join("main.tex")).unwrap(),
             "theirs\n"
         );
+
+        let committed = activity::recorded(
+            &fixture.inner,
+            Some(PAGE),
+            PROJECT,
+            "commit",
+            commit_merge(&fixture.inner, Some(PAGE), PROJECT),
+        )
+        .await
+        .unwrap();
+        assert_eq!(committed["merging"], Value::Null, "{committed}");
         assert!(!repo.join(".git/MERGE_HEAD").exists());
+        let (code, failure) = commit_merge(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .unwrap_err();
+        assert_eq!((code, &failure["reason"]), (409, &json!("not-merging")));
+        let logged = activity::entries(&connection.dir);
+        assert_eq!(logged[0]["action"], json!("commit"));
+        assert_eq!(logged[0]["ok"], json!(true));
         assert_eq!(
             plain_git(&repo, &["log", "-1", "--format=%s"]),
             "Merge branch 'side'"
@@ -2689,7 +2801,7 @@ pub(in crate::local::service) mod tests {
     }
 
     #[tokio::test]
-    async fn a_merge_whose_commit_failed_is_committed_on_the_next_try() {
+    async fn a_merge_whose_commit_failed_stays_open_until_commit_succeeds() {
         if !git_ready().await {
             return;
         }
@@ -2721,15 +2833,22 @@ pub(in crate::local::service) mod tests {
             path: "main.tex".to_string(),
             keep: "repository".to_string(),
         };
-        assert!(resolve(&fixture.inner, Some(PAGE), &body).await.is_err());
+        resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
+        assert!(commit_merge(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .is_err());
         assert!(repo.join(".git/MERGE_HEAD").exists());
-        assert!(
-            unfinished_merge(&repo).await.is_err(),
-            "the hook still refuses"
-        );
+
+        // A settled merge that is not committed refuses the transfers.
+        let (code, failure) = pull_from_project(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .unwrap_err();
+        assert_eq!((code, &failure["reason"]), (409, &json!("merging")));
 
         std::fs::remove_file(&hook).unwrap();
-        assert!(!unfinished_merge(&repo).await.unwrap());
+        commit_merge(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .unwrap();
         assert!(!repo.join(".git/MERGE_HEAD").exists());
         let status = status_of(&fixture.inner, &connection).await.unwrap();
         assert_eq!(status["merging"], Value::Null, "{status}");
@@ -3760,7 +3879,7 @@ pub(in crate::local::service) mod tests {
             keep: "incoming".to_string(),
         };
         let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
-        assert_eq!(status["merging"], Value::Null, "{status}");
+        assert_eq!(status["merging"]["ready"], json!(true), "{status}");
         assert_eq!(
             std::fs::read_to_string(repo.join("main.tex")).unwrap(),
             "ONE\ntwo\nthree\ntheirs\nfive\nsix\nSEVEN\n"
@@ -3778,6 +3897,22 @@ pub(in crate::local::service) mod tests {
             std::fs::read_to_string(connection.repo().join("main.tex")).unwrap(),
             "ONE\ntwo\nthree\nours\nfive\nsix\nSEVEN\n"
         );
+    }
+
+    #[test]
+    fn conflict_blocks_count_the_opening_markers_and_skip_binary_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = dir.path().join("a.tex");
+        std::fs::write(
+            &text,
+            "<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> side\nmid\n<<<<<<< HEAD\nz\n=======\nw\n>>>>>>> side\n",
+        )
+        .unwrap();
+        assert_eq!(conflict_blocks(&text), 2);
+        let binary = dir.path().join("b.bin");
+        std::fs::write(&binary, [0xff, 0xfe, b'<', b'<']).unwrap();
+        assert_eq!(conflict_blocks(&binary), 0);
+        assert_eq!(conflict_blocks(&dir.path().join("gone")), 0);
     }
 
     #[tokio::test]

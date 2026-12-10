@@ -444,7 +444,11 @@ pub(super) async fn handle_first_sync(
         Ok(body) => body,
         Err(response) => return response,
     };
-    answer(first_sync(inner, origin, &body).await)
+    let result = first_sync(inner, origin, &body).await;
+    if let Ok(connection) = open_connection(inner, origin, &body.project) {
+        super::activity::record(&connection, "first-sync", &result);
+    }
+    answer(result)
 }
 
 async fn first_sync(

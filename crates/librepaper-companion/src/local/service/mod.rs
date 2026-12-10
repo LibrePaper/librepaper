@@ -58,6 +58,7 @@ pub(crate) fn normalized_server(raw: &str) -> Result<String, String> {
     control::normalized_server(raw)
 }
 
+mod activity;
 mod connection;
 mod connection_plan;
 mod git;
@@ -796,6 +797,12 @@ async fn dispatch(
         }
         ["connections", "abort"] if *method == Method::POST => {
             connection::handle_abort(inner, headers, origin, request).await
+        }
+        ["connections", "commit"] if *method == Method::POST => {
+            connection::handle_commit(inner, headers, origin, request).await
+        }
+        ["connections", "activity"] if *method == Method::POST => {
+            activity::handle_activity(inner, headers, origin, request).await
         }
         ["connections", "conflict", "read"] if *method == Method::POST => {
             connection::handle_conflict_read(inner, headers, origin, request).await

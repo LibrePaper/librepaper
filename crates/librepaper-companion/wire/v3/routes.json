@@ -31,6 +31,8 @@
   "POST connections/project/push": "route",
   "POST connections/origin/sync": "route",
   "POST connections/abort": "route",
+  "POST connections/commit": "route",
+  "POST connections/activity": "route",
   "POST connections/conflict/read": "route",
   "POST connections/conflict/save": "route",
   "POST connections/reveal": "route",
