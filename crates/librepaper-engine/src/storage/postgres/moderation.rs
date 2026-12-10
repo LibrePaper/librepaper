@@ -590,7 +590,7 @@ impl PostgresCatalog {
              WHERE a.kind <> 'system'
              ORDER BY bytes DESC, a.id"
         );
-        Ok(sqlx::query_as::<_, AccountUsage>(&sql)
+        Ok(sqlx::query_as::<_, AccountUsage>(sqlx::AssertSqlSafe(sql))
             .fetch_all(&self.pool)
             .await?)
     }
@@ -602,7 +602,7 @@ impl PostgresCatalog {
                FROM accounts a LEFT JOIN ({OWNER_USAGE}) u ON u.owner_id=a.id
               WHERE a.kind='registered' AND a.status='active' AND a.last_seen_at < $1"
         );
-        Ok(sqlx::query_as::<_, (i64, i64)>(&sql)
+        Ok(sqlx::query_as::<_, (i64, i64)>(sqlx::AssertSqlSafe(sql))
             .bind(seen_before)
             .fetch_one(&self.pool)
             .await?)

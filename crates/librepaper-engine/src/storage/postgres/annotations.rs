@@ -661,12 +661,12 @@ impl PostgresCatalog {
                 "annotation page limit must be 1..={ANNOTATION_PAGE_MAX}"
             )));
         }
-        sqlx::query_as::<_, SizedRow>(&format!(
+        sqlx::query_as::<_, SizedRow>(sqlx::AssertSqlSafe(format!(
             r#"SELECT created_at, id, {ANNOTATION_BYTES} FROM annotations
                WHERE document_id=$1
                  AND (created_at,id) > (COALESCE($2::timestamptz,'-infinity'), COALESCE($3::uuid,'00000000-0000-0000-0000-000000000000'))
                ORDER BY created_at,id LIMIT $4"#
-        ))
+        )))
         .bind(document_id).bind(after.map(|v| v.0)).bind(after.map(|v| v.1)).bind(limit)
         .fetch_all(tx).await.map_err(Error::from)
     }
@@ -688,14 +688,14 @@ impl PostgresCatalog {
         // cannot use as a scan bound.
         let after_time = after.map(|v| v.0);
         let after_id = after.map(|v| v.1);
-        sqlx::query_as::<_, AnnotationRecord>(&format!(
+        sqlx::query_as::<_, AnnotationRecord>(sqlx::AssertSqlSafe(format!(
             r#"SELECT {ANNOTATION_COLUMNS}
                FROM annotations
                WHERE document_id=$1
                  AND (created_at,id) > (COALESCE($2::timestamptz,'-infinity'),
                                         COALESCE($3::uuid,'00000000-0000-0000-0000-000000000000'))
                ORDER BY created_at,id LIMIT $4"#
-        ))
+        )))
         .bind(document_id)
         .bind(after_time)
         .bind(after_id)
@@ -717,11 +717,11 @@ impl PostgresCatalog {
         if ids.len() > ANNOTATION_PAGE_MAX as usize {
             return Err(Error::Invalid("too many annotations requested".into()));
         }
-        sqlx::query_as::<_, AnnotationRecord>(&format!(
+        sqlx::query_as::<_, AnnotationRecord>(sqlx::AssertSqlSafe(format!(
             r#"SELECT {ANNOTATION_COLUMNS} FROM annotations
                WHERE document_id=$1 AND id=ANY($2)
                ORDER BY created_at,id"#
-        ))
+        )))
         .bind(document_id)
         .bind(ids)
         .fetch_all(tx)
@@ -757,13 +757,13 @@ impl PostgresCatalog {
         {
             return Err(Error::Invalid("invalid reply preview size".into()));
         }
-        sqlx::query_as::<_, SizedReply>(&format!(
+        sqlx::query_as::<_, SizedReply>(sqlx::AssertSqlSafe(format!(
             r#"SELECT preview.created_at, preview.id, preview.annotation_id, preview.bytes
                FROM unnest($1::uuid[]) AS thread(id) JOIN LATERAL (
                  SELECT created_at, id, annotation_id, {REPLY_BYTES} FROM replies
                  WHERE annotation_id=thread.id ORDER BY created_at,id LIMIT $2
                ) AS preview ON true"#
-        ))
+        )))
         .bind(annotation_ids)
         .bind(per_thread)
         .fetch_all(tx)
@@ -783,11 +783,11 @@ impl PostgresCatalog {
                 "reply page limit must be 1..={REPLY_PAGE_MAX}"
             )));
         }
-        sqlx::query_as::<_, SizedReply>(&format!(
+        sqlx::query_as::<_, SizedReply>(sqlx::AssertSqlSafe(format!(
             r#"SELECT created_at,id,annotation_id,{REPLY_BYTES} FROM replies
                WHERE annotation_id=$1 AND (created_at,id) > (COALESCE($2::timestamptz,'-infinity'), COALESCE($3::uuid,'00000000-0000-0000-0000-000000000000'))
                ORDER BY created_at,id LIMIT $4"#
-        )).bind(annotation_id).bind(after.map(|v| v.0)).bind(after.map(|v| v.1)).bind(limit)
+        ))).bind(annotation_id).bind(after.map(|v| v.0)).bind(after.map(|v| v.1)).bind(limit)
         .fetch_all(tx).await.map_err(Error::from)
     }
 
@@ -897,13 +897,15 @@ async fn annotation_row<'e, E>(
 where
     E: sqlx::Executor<'e, Database = sqlx::Postgres>,
 {
-    Ok(sqlx::query_as::<_, AnnotationRecord>(&format!(
-        "SELECT {ANNOTATION_COLUMNS} FROM annotations WHERE id=$1 AND document_id=$2"
-    ))
-    .bind(id)
-    .bind(document_id)
-    .fetch_optional(executor)
-    .await?)
+    Ok(
+        sqlx::query_as::<_, AnnotationRecord>(sqlx::AssertSqlSafe(format!(
+            "SELECT {ANNOTATION_COLUMNS} FROM annotations WHERE id=$1 AND document_id=$2"
+        )))
+        .bind(id)
+        .bind(document_id)
+        .fetch_optional(executor)
+        .await?,
+    )
 }
 
 /// How many replies each of these threads has, and when each last changed,
@@ -938,12 +940,14 @@ async fn annotation_by_id(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     id: Uuid,
 ) -> Result<Option<AnnotationRecord>> {
-    Ok(sqlx::query_as::<_, AnnotationRecord>(&format!(
-        "SELECT {ANNOTATION_COLUMNS} FROM annotations WHERE id=$1"
-    ))
-    .bind(id)
-    .fetch_optional(&mut **tx)
-    .await?)
+    Ok(
+        sqlx::query_as::<_, AnnotationRecord>(sqlx::AssertSqlSafe(format!(
+            "SELECT {ANNOTATION_COLUMNS} FROM annotations WHERE id=$1"
+        )))
+        .bind(id)
+        .fetch_optional(&mut **tx)
+        .await?,
+    )
 }
 
 /// An anchor as the columns hold it: a passage fills them in, a remark about

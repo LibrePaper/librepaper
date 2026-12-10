@@ -77,9 +77,9 @@ async fn document_id(deployment: &Deployment) -> Uuid {
 /// Rows the document owns in `table`.
 async fn rows(deployment: &Deployment, table: &str) -> i64 {
     let document = document_id(deployment).await;
-    sqlx::query_scalar::<_, i64>(&format!(
+    sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
         "SELECT count(*) FROM {table} WHERE document_id=$1"
-    ))
+    )))
     .bind(document)
     .fetch_one(deployment.catalog.pool())
     .await

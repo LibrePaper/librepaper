@@ -307,7 +307,9 @@ async fn visible_listing_preserves_access_deduplication_and_tied_timestamp_pagin
 async fn run_sql_regression(script: &str) {
     let catalog = test_catalog().await;
     let mut connection = catalog.pool().acquire().await.unwrap();
-    let result = sqlx::raw_sql(script).execute(&mut *connection).await;
+    let result = sqlx::raw_sql(sqlx::AssertSqlSafe(script))
+        .execute(&mut *connection)
+        .await;
     // On an assertion failure, explicitly roll back before returning the
     // connection to the pool; successful scripts already roll themselves back.
     if result.is_err() {

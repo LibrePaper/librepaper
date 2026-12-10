@@ -915,7 +915,7 @@ mod revocation {
              FOR EACH ROW WHEN (NEW.document_id = '{document_id}') \
              EXECUTE FUNCTION deployment_gate_reject_update()"
         );
-        sqlx::query(&trigger)
+        sqlx::query(sqlx::AssertSqlSafe(trigger))
             .execute(catalog.pool())
             .await
             .expect("install the document-scoped update failure");
