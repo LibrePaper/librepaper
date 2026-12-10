@@ -32,7 +32,7 @@
         "@tailwindcss/vite": "^4.3.5",
         "harper.js": "2.13.0",
         "katex": "^0.19.1",
-        "loro-crdt": "1.16.1",
+        "loro-crdt": "1.20.0",
         "mermaid": "^12.4.1",
         "pdfjs-dist": "6.5.438",
         "svelte": "^5.60.2",
@@ -751,7 +751,7 @@
 
     "lodash-es": ["lodash-es@4.18.1", "", {}, "sha512-J8xewKD/Gk22OZbhpOVSwcs60zhd95ESDwezOFuA3/099925PdHJ7OFHNTGtajL3AlZkykD32HykiMo+BIBI8A=="],
 
-    "loro-crdt": ["loro-crdt@1.16.1", "", {}, "sha512-olUkbQEjeeE78Kx6BknYrpbaX43wxRAycoiLZUSLVcMFKMSZ8RxPfp244kNVQEM8MQfgkbnwrNOaHU/yUb5Ncg=="],
+    "loro-crdt": ["loro-crdt@1.20.0", "", {}, "sha512-YRCl8AkzJlmntAoJLLbVHjAZK48YN13RwI81Fbq0ceMWuxmbg0nRxvOsafbzPjdy1T0j9d+BVcjguTkj1XYzHw=="],
 
     "magic-string": ["magic-string@0.30.21", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
 
