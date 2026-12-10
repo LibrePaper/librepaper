@@ -1747,7 +1747,7 @@ mod comment_traversal {
             .clone()
             .router()
             .into_make_service_with_connect_info::<std::net::SocketAddr>();
-        tokio::spawn(async move {
+        let serving = tokio::spawn(async move {
             let _ = axum::serve(listener, make_service).await;
         });
         let base = format!("http://{addr}");
@@ -1927,6 +1927,11 @@ mod comment_traversal {
             "holding a cursor grants no access to the document it names",
         );
 
+        // The server holds the writer lease, and sqlx 0.9's close waits for
+        // every checked-out connection: stop serving and let the lease go.
+        serving.abort();
+        let _ = serving.await;
+        drop(server);
         catalog.close().await;
     }
 }
