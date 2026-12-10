@@ -971,6 +971,21 @@
   "diagnostics_no_log": "Noch kein Protokoll vorhanden.",
   "diagnostics_no_problems": "Keine Warnungen oder Fehler.",
   "diagnostics_no_steps": "Noch keine Build-Schritte aufgezeichnet.",
+  "diagnostics_occurrences": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count}-mal",
+        "countPlural=*": "{count}-mal"
+      }
+    }
+  ],
   "diagnostics_section_label": "Warnungen und Fehler",
   "diagnostics_status_failed": "Fehlgeschlagen",
   "diagnostics_status_running": "Läuft",
@@ -981,6 +996,7 @@
   "diagnostics_tab_log": "Protokoll",
   "diagnostics_tab_issues": "Probleme",
   "diagnostics_tab_progress": "Fortschritt",
+  "diagnostics_typesetting_group": "Textsatz ({count})",
   "diagnosticspanel_build_log": "Build-Protokoll einschließen (enthält Dokumenttext)",
   "diagnosticspanel_copied": "Kopiert.",
   "diagnosticspanel_copy": "Diagnose kopieren",

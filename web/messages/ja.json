@@ -971,6 +971,21 @@
   "diagnostics_no_log": "ログはまだありません。",
   "diagnostics_no_problems": "警告もエラーもありません。",
   "diagnostics_no_steps": "ビルドのステップはまだ記録されていません。",
+  "diagnostics_occurrences": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count}回",
+        "countPlural=*": "{count}回"
+      }
+    }
+  ],
   "diagnostics_section_label": "警告とエラー",
   "diagnostics_status_failed": "失敗",
   "diagnostics_status_running": "実行中",
@@ -981,6 +996,7 @@
   "diagnostics_tab_log": "ログ",
   "diagnostics_tab_issues": "問題",
   "diagnostics_tab_progress": "進行状況",
+  "diagnostics_typesetting_group": "組版（{count}）",
   "diagnosticspanel_build_log": "ビルドログを含める（ドキュメントのテキストを含みます）",
   "diagnosticspanel_copied": "コピーしました。",
   "diagnosticspanel_copy": "診断をコピー",
