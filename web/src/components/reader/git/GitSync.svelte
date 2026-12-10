@@ -74,7 +74,7 @@
     {#if running === name}<span class="spinner" aria-hidden="true"></span>{:else}<Icon name={icon} size={14} />{/if}
     <span>{running === name ? busyLabel : label}</span>
   </button>
-  {#if reason}<p class="panel-meta git-reason">{reason}</p>{/if}
+  {#if reason && !dirty}<p class="panel-meta git-reason">{reason}</p>{/if}
 {/snippet}
 
 {#if previewing}
@@ -97,7 +97,7 @@
     <section class="git-group" aria-label={m.gitactions_pull()}>
       {#if project && (project.versions_total || project.files.length)}
         <details class="git-details">
-          <summary>{m.gitsync_project_ahead({ count: project.versions_total || project.files.length })}</summary>
+          <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitsync_project_ahead({ count: project.versions_total || project.files.length })}</summary>
           <GitList commits={project.versions} total={project.versions_total} sha={false} />
         </details>
       {/if}
@@ -110,7 +110,7 @@
     <section class="git-group" aria-label={m.gitactions_push()}>
       {#if plan && plan.files.length}
         <details class="git-details">
-          <summary>{m.gitsync_branch_files({ count: plan.files.length })}</summary>
+          <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitsync_branch_files({ count: plan.files.length })}</summary>
           <GitList files={plan.files} />
         </details>
       {/if}
@@ -130,7 +130,7 @@
       <section class="git-group" aria-label={m.gitactions_sync()}>
         {#if origin?.upstream && (origin.incoming_total || origin.outgoing_total)}
           <details class="git-details">
-            <summary>{m.gitsync_origin({ incoming: origin.incoming_total, outgoing: origin.outgoing_total })}</summary>
+            <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitsync_origin({ incoming: origin.incoming_total, outgoing: origin.outgoing_total })}</summary>
             {#if origin.incoming.length}
               <p class="panel-meta git-sub">{m.gitstatus_incoming()}</p>
               <GitList commits={origin.incoming} total={origin.incoming_total} remoteWeb={web} />
@@ -198,7 +198,10 @@
   .git-warning p { margin: 0; display: flex; gap: calc(var(--spacing) * 1.5); align-items: flex-start; }
   .git-group { margin-top: calc(var(--spacing) * 3); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
   .git-details { margin-bottom: calc(var(--spacing) * 2); }
-  .git-details summary { cursor: pointer; }
+  .git-details summary { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; }
+  .git-details summary::-webkit-details-marker { display: none; }
+  .git-chev { flex: none; display: inline-flex; transition: transform .15s; }
+  details[open] > summary .git-chev { transform: rotate(90deg); }
   .git-sub { margin: calc(var(--spacing) * 1.5) 0 0; }
   .git-plain { margin: 0 0 calc(var(--spacing) * 2); }
   .git-transfer { display: flex; align-items: center; justify-content: flex-start; gap: calc(var(--spacing) * 1.5); width: 100%; background: transparent; border: 1px solid var(--color-border); color: inherit; }

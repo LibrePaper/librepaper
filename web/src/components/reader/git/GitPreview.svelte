@@ -58,13 +58,13 @@
     {:else if project}
       {#if project.versions_total}
         <details class="git-details">
-          <summary>{m.gitpreview_versions({ count: project.versions_total })}</summary>
+          <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitpreview_versions({ count: project.versions_total })}</summary>
           <GitList commits={project.versions} total={project.versions_total} sha={false} />
         </details>
       {/if}
       {#if project.files.length}
         <details class="git-details">
-          <summary>{m.gitpreview_files({ count: project.files.length })}</summary>
+          <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitpreview_files({ count: project.files.length })}</summary>
           <GitList files={project.files} />
         </details>
       {/if}
@@ -78,7 +78,7 @@
         <p class="panel-meta">{m.gitpreview_push_empty()}</p>
       {:else}
         <details class="git-details">
-          <summary>{m.gitpreview_files({ count: outgoing.files.length })}</summary>
+          <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitpreview_files({ count: outgoing.files.length })}</summary>
           <GitList files={outgoing.files} />
         </details>
       {/if}
@@ -87,13 +87,13 @@
     <p class="panel-meta git-author">{m.gitpreview_destination({ branch: review ? reviewBranch : branch })}</p>
     {#if origin.incoming_total}
       <details class="git-details">
-        <summary>{m.gitpreview_incoming({ count: origin.incoming_total })}</summary>
+        <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitpreview_incoming({ count: origin.incoming_total })}</summary>
         <GitList commits={origin.incoming} total={origin.incoming_total} {remoteWeb} />
       </details>
     {/if}
     {#if origin.outgoing_total}
       <details class="git-details">
-        <summary>{m.gitpreview_outgoing({ count: origin.outgoing_total })}</summary>
+        <summary><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitpreview_outgoing({ count: origin.outgoing_total })}</summary>
         <GitList commits={origin.outgoing} total={origin.outgoing_total} {remoteWeb} />
       </details>
     {/if}
@@ -115,7 +115,10 @@
   .git-label { display: block; margin-top: calc(var(--spacing) * 3); }
   .git-author { margin: calc(var(--spacing) * 1.5) 0 0; overflow-wrap: anywhere; }
   .git-details { margin-top: calc(var(--spacing) * 2); }
-  .git-details summary { cursor: pointer; }
+  .git-details summary { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; }
+  .git-details summary::-webkit-details-marker { display: none; }
+  .git-chev { flex: none; display: inline-flex; transition: transform .15s; }
+  details[open] > summary .git-chev { transform: rotate(90deg); }
   .git-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); margin-top: calc(var(--spacing) * 4); }
   @media (max-width: 767px) {
     .git-back { min-height: 2.75rem; }
