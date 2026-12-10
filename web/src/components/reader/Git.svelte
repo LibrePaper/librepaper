@@ -20,13 +20,15 @@
     connection = null,
     // Opens the history panel.
     onhistory = null,
+    // Opens a conflicted file in the main editing area: `(path) => void`.
+    onconflict = null,
   } = $props();
 </script>
 
 <section class="panel panel-tabbed git-panel" aria-label={m.panels_git()}>
   <PanelTabs id="git" title={m.panels_git()}>
     <div class="git-body">
-      <GitWeb {web} {slug} {linkKey} {open} {desktop} {connection} {onhistory} />
+      <GitWeb {web} {slug} {linkKey} {open} {desktop} {connection} {onhistory} {onconflict} />
     </div>
   </PanelTabs>
 </section>

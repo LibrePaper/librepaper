@@ -1463,7 +1463,7 @@
   "gitpreview_sync_body": "Merges what origin has into {branch}, then pushes {branch} to origin.",
   "gitpreview_sync_title": "Sync with origin",
   "gitpreview_version_name": "Version name",
-  "gitconflicteditor_count": [
+  "gitconflictworkspace_count": [
     {
       "declarations": [
         "input count",
@@ -1478,10 +1478,10 @@
       }
     }
   ],
-  "gitconflicteditor_editor_label": "Merge conflicts in {path}",
-  "gitconflicteditor_none": "No conflicts left. Save to finish this file.",
-  "gitconflicteditor_use_both": "Use both",
-  "gitconflicteditor_use_side": "Use {label}",
+  "gitconflictworkspace_editor_label": "Merge conflicts in {path}",
+  "gitconflictworkspace_none": "No conflicts left. Save to finish this file.",
+  "gitconflictworkspace_use_both": "Use both",
+  "gitconflictworkspace_use_side": "Use {label}",
   "gitsigninhelp_copy_command": "Copy {command}",
   "gitsigninhelp_dismiss": "Dismiss",
   "gitsigninhelp_read_more": "Read more",
