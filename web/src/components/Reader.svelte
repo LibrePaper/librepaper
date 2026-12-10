@@ -101,7 +101,8 @@
     import RunDirectoryPrompt from "./reader/RunDirectoryPrompt.svelte";
   import { leaf } from "../lib/reader/run-directory.js";
   import { createRunDirectory } from "../lib/reader/run-directory-state.svelte.js";
-  import { buildPreferenceUser, readDefaultPreview, readLiveCompile, readShareResults, writeShareResults, readAgentRun, writeAgentRun, update as updateBuildPreferences } from "../lib/build-preferences.js";
+  import { buildPreferenceUser, readAccessibilityCheck, readDefaultPreview, readLiveCompile, readShareResults, writeShareResults, readAgentRun, writeAgentRun, update as updateBuildPreferences } from "../lib/build-preferences.js";
+  import { checkPdf } from "../lib/pdfcheck/client.js";
   import { locale } from "../lib/locale.js";
   import { createSharedResults, publishProblem } from "../lib/reader/shared-results.svelte.js";
   import { splitResults, staleCells, tagCells } from "../lib/quarto-results.js";
@@ -3264,6 +3265,8 @@
     snapshotDigest: renderers.snapshotDigest,
     diagnosticContext,
     parseSynctex,
+    // Read at each render, so ticking the box applies from the next one.
+    checkPdf: (bytes) => (readAccessibilityCheck(buildScope()) ? checkPdf(bytes) : Promise.resolve([])),
     // The page this file last drew stands in for an empty pane until the
     // render replaces it.
     lastPage: lastCachedPage,
