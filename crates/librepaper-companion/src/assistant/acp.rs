@@ -10,19 +10,18 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use agent_client_protocol::schema::{
-    v1::{
-        CancelNotification, ContentBlock, InitializeRequest, McpServer, McpServerStdio,
-        NewSessionRequest, PermissionOption, PermissionOptionId, PermissionOptionKind,
-        RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
-        SelectedPermissionOutcome, SessionConfigKind, SessionConfigOption,
-        SessionConfigOptionCategory, SessionConfigSelectOptions, SessionNotification,
-        SessionUpdate, StopReason,
-    },
-    ProtocolVersion,
-};
+use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::util::MatchDispatch;
-use agent_client_protocol::{AcpAgent, AcpAgentConfig, Client, Responder, SessionMessage};
+use agent_client_protocol::v1::schema::{
+    CancelNotification, ContentBlock, InitializeRequest, McpServer, McpServerStdio,
+    NewSessionRequest, PermissionOption, PermissionOptionId, PermissionOptionKind,
+    RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
+    SelectedPermissionOutcome, SessionConfigKind, SessionConfigOption,
+    SessionConfigOptionCategory, SessionConfigSelectOptions, SessionNotification, SessionUpdate,
+    StopReason,
+};
+use agent_client_protocol::v1::{Responder, SessionMessage, SessionSetup};
+use agent_client_protocol::{AcpAgent, AcpAgentConfig, Client};
 use tokio::sync::{mpsc, oneshot};
 
 pub(super) enum Update {
@@ -254,7 +253,7 @@ impl ToolCalls {
     /// behind the request. A request the adapter refused never waits.
     async fn tool_for(
         &self,
-        tool_call: &agent_client_protocol::schema::v1::ToolCallUpdate,
+        tool_call: &agent_client_protocol::v1::schema::ToolCallUpdate,
     ) -> Option<ToolRef> {
         let deadline = tokio::time::Instant::now() + ANNOUNCE_WAIT;
         let fields = &tool_call.fields;
@@ -314,7 +313,7 @@ fn allow_option(options: &[PermissionOption]) -> Option<String> {
 }
 
 fn permission_details(
-    tool_call: &agent_client_protocol::schema::v1::ToolCallUpdate,
+    tool_call: &agent_client_protocol::v1::schema::ToolCallUpdate,
 ) -> serde_json::Value {
     let raw = tool_call.fields.raw_input.as_ref();
     let mut details = serde_json::Map::new();
@@ -363,7 +362,7 @@ fn permission_details(
                 .unwrap_or_default()
                 .iter()
                 .find_map(|content| {
-                    if let agent_client_protocol::schema::v1::ToolCallContent::Diff(diff) = content
+                    if let agent_client_protocol::v1::schema::ToolCallContent::Diff(diff) = content
                     {
                         let path_str = diff.path.display().to_string();
                         let old = diff.old_text.as_deref().unwrap_or("");
@@ -658,7 +657,7 @@ impl Agent {
                     bridge
                         .into_iter()
                         .map(|(name, value)| {
-                            agent_client_protocol::schema::v1::EnvVariable::new(name, value)
+                            agent_client_protocol::v1::schema::EnvVariable::new(name, value)
                         })
                         .collect(),
                 ),
@@ -679,7 +678,7 @@ impl Agent {
 
         let task = tokio::spawn(async move {
             let result = Client
-                .builder()
+                .v1()
                 .name("librepaper")
                 .on_receive_request(
                     async move |request: RequestPermissionRequest, responder, _cx| {
@@ -740,9 +739,9 @@ impl Agent {
                     connection
                         .build_session_from(request)
                         .block_task()
-                        .run_until(async move |mut session| {
+                        .run_until(async move |SessionSetup { mut session, response, .. }| {
                             let session_id = session.session_id().to_string();
-                            let options = model_options(session.config_options().unwrap_or_default());
+                            let options = model_options(response.config_options.as_deref().unwrap_or_default());
                             if let Ok(mut ready) = session_ready.lock() {
                                 if let Some(ready) = ready.take() {
                                     let _ = ready.send(Ok((session_id, options)));
@@ -765,16 +764,19 @@ impl Agent {
                                         None => return Ok(()),
                                     },
                                     update = session.read_update() => match update? {
-                                        SessionMessage::StopReason(reason) => {
+                                        SessionMessage::PromptResponse(response) => {
                                             turns.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                                            if events_tx.send(Event::TurnEnded(Ok(reason))).await.is_err() {
+                                            let ended = response
+                                                .map(|response| response.stop_reason)
+                                                .map_err(|error| error.to_string());
+                                            if events_tx.send(Event::TurnEnded(ended)).await.is_err() {
                                                 return Ok(());
                                             }
                                         }
-                                        SessionMessage::SessionMessage(dispatch) => {
+                                        SessionMessage::Message(dispatch) => {
                                             let tx = events_tx.clone();
                                             let announced = Arc::clone(&announced);
-                                            MatchDispatch::new(dispatch)
+                                            MatchDispatch::new(dispatch.into_raw())
                                                 .if_notification(async move |notification: SessionNotification| {
                                                     match &notification.update {
                                                         SessionUpdate::ToolCall(call) => {
@@ -1062,8 +1064,8 @@ mod tests {
         title: Option<&str>,
         meta: Option<serde_json::Value>,
         raw_input: Option<serde_json::Value>,
-    ) -> agent_client_protocol::schema::v1::ToolCallUpdate {
-        use agent_client_protocol::schema::v1::{ToolCallUpdate, ToolCallUpdateFields};
+    ) -> agent_client_protocol::v1::schema::ToolCallUpdate {
+        use agent_client_protocol::v1::schema::{ToolCallUpdate, ToolCallUpdateFields};
         let mut fields = ToolCallUpdateFields::new();
         if let Some(title) = title {
             fields = fields.title(title);
@@ -1080,7 +1082,7 @@ mod tests {
 
     /// The document tool a request proves on its own fields.
     fn request_tool(
-        call: &agent_client_protocol::schema::v1::ToolCallUpdate,
+        call: &agent_client_protocol::v1::schema::ToolCallUpdate,
     ) -> Option<&'static str> {
         tool_ref(call.fields.raw_input.as_ref(), call.meta.as_ref())
             .as_ref()
@@ -1339,7 +1341,7 @@ mod tests {
 
     #[test]
     fn model_options_keep_model_selects_and_flatten_groups() {
-        use agent_client_protocol::schema::v1::{
+        use agent_client_protocol::v1::schema::{
             SessionConfigSelectGroup, SessionConfigSelectOption,
         };
         let model = SessionConfigOption::select(
@@ -1410,7 +1412,7 @@ mod tests {
 
     #[test]
     fn permission_details_include_bounded_standard_diff_and_locations() {
-        use agent_client_protocol::schema::v1::{
+        use agent_client_protocol::v1::schema::{
             Diff, ToolCallContent, ToolCallLocation, ToolCallUpdate, ToolCallUpdateFields,
         };
         let update = ToolCallUpdate::new(
@@ -1434,7 +1436,7 @@ mod tests {
 
     #[test]
     fn permission_details_unified_diff_small_change_in_large_file() {
-        use agent_client_protocol::schema::v1::{
+        use agent_client_protocol::v1::schema::{
             Diff, ToolCallContent, ToolCallUpdate, ToolCallUpdateFields,
         };
         let old_lines = vec![

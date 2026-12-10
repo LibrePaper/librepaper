@@ -69,32 +69,20 @@ fn read(path: &str) -> String {
 }
 
 fn render_markdown(source: &str) -> String {
-    use comrak::options::{Extension, Parse, Render};
     use comrak::Options;
 
-    let extension = Extension {
-        table: true,
-        strikethrough: true,
-        tasklist: true,
-        autolink: true,
-        footnotes: true,
-        header_id_prefix: Some(String::new()),
-        front_matter_delimiter: Some("---".to_string()),
-        ..Extension::default()
-    };
-    let parse = Parse {
-        smart: true,
-        ..Parse::default()
-    };
-    let render = Render {
-        r#unsafe: true,
-        ..Render::default()
-    };
-    let options = Options {
-        extension,
-        parse,
-        render,
-    };
+    // `Options` and its parts are `#[non_exhaustive]` since comrak 1.0, so
+    // start from the default and assign fields.
+    let mut options = Options::default();
+    options.extension.table = true;
+    options.extension.strikethrough = true;
+    options.extension.tasklist = true;
+    options.extension.autolink = true;
+    options.extension.footnotes = true;
+    options.extension.header_id_prefix = Some(String::new());
+    options.extension.front_matter_delimiter = Some("---".to_string());
+    options.parse.smart = true;
+    options.render.r#unsafe = true;
     comrak::markdown_to_html(source, &options)
 }
 
