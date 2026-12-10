@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { extractOutline } from "../../src/lib/outline.js";
 import { canMoveSections, planSectionMove, sectionRange, siblingTarget } from "../../src/lib/outline-move.js";
+import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
 import { loadTypstSyntaxForTests } from "../helpers/typst-syntax.mjs";
 
+await loadOrgSyntaxForTests();
 await loadTypstSyntaxForTests();
 
 // Apply edits (refering to the original source) from the end backwards.
@@ -77,13 +79,13 @@ test("markdown: dropping onto itself, its child or the heading after it is a no-
 });
 
 test("markdown without a trailing newline keeps lines well formed", () => {
-  const source = "# One\n\nfirst\n\n## Two\n\nsecond";
+  const source = "# One\n\nfirst\n\n# Two\n\nsecond";
   const up = move(source, "markdown", 0, 1);
-  assert.equal(up.result, "## Two\n\nsecond\n# One\n\nfirst\n\n");
+  assert.equal(up.result, "# Two\n\nsecond\n# One\n\nfirst\n\n");
 
   // Moving the first section to the end adds the missing line break first.
   const down = move(source, "markdown", 2, 0);
-  assert.equal(down.result, "## Two\n\nsecond\n# One\n\nfirst\n\n");
+  assert.equal(down.result, "# Two\n\nsecond\n# One\n\nfirst\n\n");
 });
 
 test("markdown with CRLF line endings", () => {
@@ -206,7 +208,7 @@ test("siblingTarget up and down", () => {
   assert.equal(siblingTarget(headings, 0, "up"), null);
   assert.equal(siblingTarget(headings, 2, "up"), null, "first child");
 
-  assert.equal(siblingTarget(headings, 1, "down"), 4);
+  assert.equal(siblingTarget(headings, 1, "down"), 6, "A moves past B, so before C");
   assert.equal(siblingTarget(headings, 4, "down"), headings.length, "last sibling moves to the end");
   assert.equal(siblingTarget(headings, 6, "down"), null);
   assert.equal(siblingTarget(headings, 2, "down"), 4, "first child moves past its sibling");

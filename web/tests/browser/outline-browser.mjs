@@ -321,6 +321,53 @@ try {
     writeFileSync(process.env.OUTLINE_SCREENSHOT, Buffer.from(screenshot.data, "base64"));
   }
 
+  // A section moves with Alt+ArrowUp as one edit: the heading keeps focus at
+  // its new place, and one undo puts the text back.
+  await openFile("chapter.qmd");
+  await openOutline();
+  await waitHeading("Quarto next");
+  const quartoBefore = await tab.evaluate("window.editorState().text");
+  const rowSelector = (title) => `[...document.querySelectorAll('.outline .outline-heading')].find(node => node.querySelector('.outline-title')?.textContent.trim() === ${JSON.stringify(title)})`;
+  assert.equal(await tab.evaluate(`${rowSelector("Quarto next")}.getAttribute('draggable')`), "true", "Quarto headings can be dragged");
+  await tab.evaluate(`${rowSelector("Quarto next")}.focus()`);
+  const key = async (key, code, keyCode, modifiers) => {
+    for (const type of ["rawKeyDown", "keyUp"]) {
+      await tab.command("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers });
+    }
+  };
+  await key("ArrowUp", "ArrowUp", 38, 1);
+  const movedUp = quartoBefore.replace("# Quarto heading\n\n## Quarto subsection\n\n# Quarto next\nQuarto source.", "# Quarto next\nQuarto source.\n# Quarto heading\n\n## Quarto subsection\n\n");
+  await until("Alt+ArrowUp moves the section", async () => (await tab.evaluate("window.editorState().text")) === movedUp, 5000);
+  await until("the moved heading keeps focus", () => tab.evaluate("document.activeElement?.querySelector?.('.outline-title')?.textContent.trim() === 'Quarto next'"), 5000);
+  await tab.evaluate("document.querySelector('.cm-content').focus()");
+  await key("z", "KeyZ", 90, 2);
+  await until("one undo restores the section order", async () => (await tab.evaluate("window.editorState().text")) === quartoBefore, 5000);
+
+  // Dragging the first section onto the end zone moves it, subsection and all,
+  // to the end of the file.
+  await until("the outline follows the undo", () => tab.evaluate("document.querySelector('.outline .outline-heading .outline-title')?.textContent.trim() === 'Quarto heading'"), 5000);
+  await tab.evaluate(`(() => {
+    const transfer = new DataTransfer();
+    const fire = (node, type) => node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    fire(${rowSelector("Quarto heading")}, "dragstart");
+  })()`);
+  await until("the end drop zone appears", () => tab.evaluate("Boolean(document.querySelector('.outline .outline-drop-end'))"), 5000);
+  await tab.evaluate(`(() => {
+    const transfer = new DataTransfer();
+    const fire = (node, type) => node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    const child = ${rowSelector("Quarto subsection")};
+    fire(child, "dragover");
+    if (child.classList.contains("outline-drop-before")) throw new Error("a section's own subsection is offered as a drop target");
+    const end = document.querySelector('.outline .outline-drop-end');
+    fire(end, "dragover");
+    fire(end, "drop");
+    fire(${rowSelector("Quarto heading")}, "dragend");
+  })()`);
+  const movedDown = quartoBefore.replace("# Quarto heading\n\n## Quarto subsection\n\n# Quarto next\nQuarto source.", "# Quarto next\nQuarto source.\n# Quarto heading\n\n## Quarto subsection\n\n");
+  await until("a drop at the end moves the section", async () => (await tab.evaluate("window.editorState().text")) === movedDown, 5000);
+  assert.equal(await tab.evaluate("Boolean(document.querySelector('.outline .outline-drop-end'))"), false, "the end zone goes away after the drop");
+  assert.match(await tab.evaluate("window.roomControl.snapshot('chapter.qmd')"), /Quarto source\.\n# Quarto heading/, "the move reaches the shared document");
+
   // A document-only desktop layout still exposes the outline and a heading
   // jump brings the source back when a person asks to inspect it.
   await openFile("a-main.html");
