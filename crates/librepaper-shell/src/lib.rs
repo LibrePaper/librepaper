@@ -41,6 +41,7 @@ const PINS: &[Pin] = &[
     pin("typst-syntax.wasm", "wasm"),
     pin("pandoc.wasm", "wasm"),
     pin("harper.wasm", "wasm"),
+    pin("page.wasm", "wasm"),
     pin("jetbrains-mono.woff2", "fonts"),
     pin("jetbrains-mono-italic.woff2", "fonts"),
     pin("jetbrains-mono-semibold.woff2", "fonts"),
@@ -274,6 +275,7 @@ mod shell_tests {
             "typst-syntax",
             "pandoc",
             "harper",
+            "page",
             "org",
         ] {
             assert_eq!(
@@ -281,7 +283,7 @@ mod shell_tests {
                 format!("https://assets.example/wasm/{sha}/{name}.wasm")
             );
         }
-        assert_eq!(modules.as_object().unwrap().len(), 8);
+        assert_eq!(modules.as_object().unwrap().len(), 9);
     }
 
     #[test]
