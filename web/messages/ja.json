@@ -1929,6 +1929,7 @@
   "latex_package_detail": "パッケージ",
   "latex_preview_ready": "最新のプレビューの準備ができました",
   "latex_unsupported_luatex": "このドキュメントにはLuaTeXが必要ですが、LibrePaperのブラウザーコンパイラーには含まれていません。LuaTeX専用のパッケージや\\directluaはここではビルドできません。",
+  "latex_unsupported_needs_lualatex": "このドキュメントにはLuaLaTeXが必要ですが、別のエンジンでビルドされました。設定 > レンダリングでLuaLaTeXまたは自動を選択してください。",
   "latex_unsupported_shell_escape": "このドキュメントはLaTeXに別のプログラムの実行（shell-escape）を求めていますが、ブラウザーでは実行できません。minted、svg、gnuplotバックエンドなどのパッケージには必要です。事前にレンダリングした図は不要です。",
   "latex_updating_bibliography": "ブラウザーで参考文献を更新中",
   "latex_worker_failed": "コンパイラーのワーカーでエラーが発生しました",

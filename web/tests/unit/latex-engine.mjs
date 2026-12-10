@@ -31,15 +31,17 @@ assert.equal(detect("\\usepackage{polyglossia}\n"), "xelatex");
 assert.equal(detect("\\usepackage{xeCJK}\n"), "xelatex");
 assert.equal(detect("\\usepackage{xetexko}\n"), "xelatex");
 assert.equal(detect("\\setmainfont{Latin Modern Roman}\n"), "xelatex");
-// No release ships LuaTeX, so detection never selects it: choosing an engine
-// the worker is certain to refuse would fail the document before a pass ran,
-// and blame the engine rather than name what the document needs.
-assert.equal(detect("\\usepackage{luacode}\n"), null);
-assert.equal(detect("\\usepackage{luatexja}\n"), null);
-assert.equal(detect("\\directlua{tex.print(1)}\n"), null);
+// Documents that really need LuaTeX get LuaLaTeX, ahead of the XeTeX rules.
+assert.equal(detect("\\usepackage{luacode}\n"), "lualatex");
+assert.equal(detect("\\usepackage{luatexja}\n"), "lualatex");
+assert.equal(detect("\\directlua{tex.print(1)}\n"), "lualatex");
+assert.equal(detect("\\documentclass{article}\n\\directlua{tex.print(1)}\n\\begin{document}\\end{document}"), "lualatex");
+assert.equal(detect("\\usepackage{fontspec}\n\\usepackage{luacode}\n"), "lualatex");
+// fontspec alone stays on XeLaTeX.
+assert.equal(detect("\\usepackage{fontspec}\n"), "xelatex");
 
-// needsLuaTeX still recognises those documents; it is what the failure text
-// uses to say why the document cannot be built here.
+// needsLuaTeX is the test detect uses, and the failure text uses it to say
+// why a build under another engine failed.
 assert.equal(needsLuaTeX("\\usepackage{luacode}\n"), true);
 assert.equal(needsLuaTeX("\\directlua{tex.print(1)}\n"), true);
 assert.equal(needsLuaTeX("\\usepackage{fontspec}\n"), false);
@@ -81,11 +83,9 @@ assert.equal(
 );
 // 3. No setting, no directive: detection.
 assert.equal(resolveEngine(treeWith("\\usepackage{polyglossia}\n"), { engine: "auto" }), "xelatex");
-// A LuaTeX-only document falls through to pdflatex rather than to an engine
-// that does not exist; the compile then explains what it needs.
-assert.equal(resolveEngine(treeWith("\\usepackage{luatexja}\n"), { engine: "auto" }), "pdflatex");
-// An author who names LuaLaTeX explicitly still gets it -- and an honest
-// failure from the compiler, rather than a silently substituted engine.
+// A LuaTeX-only document is detected as LuaLaTeX.
+assert.equal(resolveEngine(treeWith("\\usepackage{luatexja}\n"), { engine: "auto" }), "lualatex");
+// An author who names LuaLaTeX explicitly gets it.
 assert.equal(resolveEngine(treeWith("% !TEX program = lualatex\n"), { engine: "auto" }), "lualatex");
 // 4. Nothing matches: pdflatex.
 assert.equal(resolveEngine(treeWith("\\documentclass{article}\n"), { engine: "auto" }), "pdflatex");

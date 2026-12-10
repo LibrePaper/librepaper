@@ -48,11 +48,9 @@ const KINDS = {
 };
 
 /// Engine kinds whose worker answers `loadbundleindex` (see the engine
-/// repository's `bundle-mode.js`) -- every engine the mirror ships.
-/// LuaTeX is left out because it is not shipped at all: `ensureEngine` below
-/// fails a request for it with "not available in this release" rather than
-/// reaching for a per-file path that no longer exists in this worker.
-const BUNDLE_CAPABLE = new Set(["pdftex", "xetex", "dvipdfm", "bibtex", "bibtex8", "makeindex", "latexml"]);
+/// repository's `bundle-mode.js`) -- every engine the mirror ships. A release
+/// without LuaTeX has no `engines.luatex`; `startEngine` fails that case.
+const BUNDLE_CAPABLE = new Set(["pdftex", "xetex", "luatex", "dvipdfm", "bibtex", "bibtex8", "makeindex", "latexml"]);
 
 // Released dvipdfm workers import the XeTeX resolver telemetry shim, but the
 // pinned format-2 manifest still omits it from dvipdfm's inventory. Keep this
@@ -214,10 +212,8 @@ class Worker2 {
 
   async startEngine(kind) {
     // Bundle mode is the only mode this worker speaks now (see `configure`),
-    // and every shipped engine resolves through it except LuaTeX, which is
-    // not shipped at all -- there is no per-file path left to fall back to
-    // for it, so selecting it fails cleanly here rather than reaching a
-    // `settexliveurl` target that no longer exists.
+    // and every shipped engine resolves through it. A kind outside the set
+    // has no per-file path to fall back to, so it fails cleanly here.
     if (!BUNDLE_CAPABLE.has(kind)) {
       throw new Error(`${kind} is not available in this release`);
     }

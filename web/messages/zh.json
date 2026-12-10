@@ -1929,6 +1929,7 @@
   "latex_package_detail": "宏包",
   "latex_preview_ready": "当前预览已就绪",
   "latex_unsupported_luatex": "此文档需要 LuaTeX，而 LibrePaper 的浏览器编译器不包含它。仅适用于 LuaTeX 的宏包和 \\directlua 无法在此编译。",
+  "latex_unsupported_needs_lualatex": "此文档需要 LuaLaTeX，但使用了其他引擎编译。请在 设置 > 渲染 中选择 LuaLaTeX 或自动。",
   "latex_unsupported_shell_escape": "此文档要求 LaTeX 运行其他程序（shell-escape），而浏览器无法做到。minted、svg 和 gnuplot 后端等宏包需要它，预先渲染好的图则不需要。",
   "latex_updating_bibliography": "正在浏览器中更新参考文献",
   "latex_worker_failed": "编译器工作线程失败",

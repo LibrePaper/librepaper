@@ -1154,16 +1154,15 @@ latex._testing.inject({ deadlineMs: latex.DEADLINE_MS });
       "the bundled bibtex worker received loadbundleindex",
     );
 
-    // LuaTeX is not shipped and has no bundle mode: selecting it must fail
-    // cleanly with "not available in this release" rather than reaching for
-    // a per-file `settexliveurl` target that no longer exists.
+    // LuaTeX is bundle capable, but this fake release lists no `engines.luatex`:
+    // selecting it must fail cleanly rather than start a worker.
     const luatexFailure = await send("stage", {
       engine: "lualatex",
       tree: { main: "main.tex", texts: { "main.tex": "x" } },
       generated: {},
     }).catch((error) => error);
     assert.ok(luatexFailure instanceof Error, "selecting LuaTeX rejects rather than succeeding");
-    assert.match(luatexFailure.message, /not available in this release/);
+    assert.match(luatexFailure.message, /has no luatex engine/);
 
     await send("retire", {});
   } finally {
@@ -1227,7 +1226,8 @@ latex._testing.inject({ deadlineMs: latex.DEADLINE_MS });
 latex._testing.reset();
 console.log("latex controller: queue, bibliography reuse, routing and lifecycle checks passed");
 
-// An explicitly chosen LuaLaTeX says the compiler does not include LuaTeX --
+// On a release without LuaTeX, an explicitly chosen LuaLaTeX says the compiler
+// does not include LuaTeX --
 // not that "this release" does not, which would imply a later one might --
 // and downloads no engine to find out.
 {
@@ -1319,12 +1319,25 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
   console.log('latex controller: release-provided Biber, cache reuse, provenance, and cancellation checked');
 }
 
-// A document that needs LuaTeX is now compiled with pdflatex, so it fails on
-// an undefined control sequence. The reader is told what the document needs,
-// not which macro the wrong engine choked on.
+// A LuaTeX-only document is detected as LuaLaTeX. On a release without LuaTeX
+// that reports the unavailable message and runs no pass.
 {
   latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch });
   latex.configure({ project: nextProject(), settings: { engine: 'auto', release: 'r1' } });
+  const result = await latex.compile(tree('main.tex', '\\directlua{tex.print(1)}'));
+  assert.equal(result.ok, false);
+  assert.equal(result.failure.kind, 'unsupported');
+  assert.match(result.failure.message, /does not include LuaTeX/);
+  assert.equal(result.attempts.length, 0);
+  latex._testing.reset();
+}
+
+// Forced onto pdfLaTeX, a document that needs LuaTeX fails on an undefined
+// control sequence. The reader is told what the document needs, not which
+// macro the wrong engine choked on: LuaTeX is missing from this release.
+{
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch });
+  latex.configure({ project: nextProject(), settings: { engine: 'pdflatex', release: 'r1' } });
   FakeWorker.nextTexReplies = [
     { status: 1, pdf: null, synctex: null, log: '! Undefined control sequence.\nl.3 \\directlua\n', outputs: {} },
   ];
@@ -1334,6 +1347,21 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
   assert.match(result.failure.message, /needs LuaTeX/);
   // The engine's own log and diagnostics survive; only the headline changes.
   assert.match(result.log, /Undefined control sequence/);
+  latex._testing.reset();
+}
+
+// The same forced build on a release that has LuaTeX points at the setting.
+{
+  const withLuatex = async () => jsonResponse({ ...RELEASE, engines: { luatex: {} } });
+  latex._testing.inject({ worker: FakeWorker, fetch: withLuatex });
+  latex.configure({ project: nextProject(), settings: { engine: 'pdflatex', release: 'r1' } });
+  FakeWorker.nextTexReplies = [
+    { status: 1, pdf: null, synctex: null, log: '! Undefined control sequence.\nl.3 \\directlua\n', outputs: {} },
+  ];
+  const result = await latex.compile(tree('main.tex', '\\directlua{tex.print(1)}'));
+  assert.equal(result.ok, false);
+  assert.equal(result.failure.kind, 'unsupported');
+  assert.match(result.failure.message, /needs LuaLaTeX/);
   latex._testing.reset();
 }
 

@@ -62,9 +62,9 @@ const FMT_FILENAME = { xetex: "xetex.fmt", luatex: "luatex.fmt" };
 const WORKING_SET_LIMIT = 64 * 1024 * 1024;
 
 /// Kinds whose controller answers `loadbundleindex`/`loadworkingset` (the
-/// engine repository's `bundle-mode.js`, imported by every worker
-/// but LuaTeX today). Kept in sync with `worker.js`'s own `BUNDLE_CAPABLE`.
-const BUNDLE_CAPABLE = new Set(["pdftex", "xetex", "dvipdfm", "bibtex", "bibtex8", "makeindex", "latexml"]);
+/// engine repository's `bundle-mode.js`, imported by every worker).
+/// Kept in sync with `worker.js`'s own `BUNDLE_CAPABLE`.
+const BUNDLE_CAPABLE = new Set(["pdftex", "xetex", "luatex", "dvipdfm", "bibtex", "bibtex8", "makeindex", "latexml"]);
 
 /** @typedef {{url: string, sha256: string, size: number, gz?: boolean}} EngineFormat */
 /** @param {{kind: string, url: string, base?: string, texliveUrl?: string, format?: EngineFormat|null, release?: object|null, assets?: Record<string, object>|null, workerName?: string|null, onProgress?: (progress: object) => void, onDownload?: (download: object) => void}} options */

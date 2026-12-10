@@ -85,12 +85,10 @@ function firstOf(packages, wanted) {
 // LuaTeX-only packages and commands: real LuaTeX API usage, not just
 // something that happens to work under LuaLaTeX too.
 //
-// `detect` never returns "lualatex" for these. No release ships LuaTeX
-// (`latex/worker.js`'s BUNDLE_CAPABLE leaves it out), so selecting it would
-// pick an engine `ensureEngine` is certain to refuse -- a document that says
-// \\directlua would fail before a single pass ran, and the reader would be
-// told the engine is unavailable rather than that the document needs it.
-// Detection stays for `needsLuaTeX`, which explains the real situation.
+// `detect` returns "lualatex" for these, ahead of the XeTeX rules, so a
+// document that loads both fontspec and luacode gets LuaLaTeX. `detect` does
+// not know the release; on one without LuaTeX the controller reports that
+// LuaLaTeX is unavailable.
 const LUATEX_PACKAGES = new Set([
   "luacode",
   "luatextra",
@@ -123,8 +121,8 @@ const UNICODE_PACKAGES = new Set([
 const FONTSPEC_COMMAND = /\\(?:setmainfont|setsansfont|setmonofont|newfontface|fontspec)\b/;
 
 /// Whether the document actually needs LuaTeX -- real LuaTeX API usage, not
-/// merely a Unicode engine. Nothing selects LuaTeX from this; the caller uses
-/// it to say why the document cannot be built here.
+/// merely a Unicode engine. `detect` selects LuaLaTeX from this, and the
+/// caller uses it to say why a build under another engine failed.
 export function needsLuaTeX(source) {
   const preamble = preambleOf(source);
   if (/\\directlua\b/.test(preamble)) return true;
@@ -135,6 +133,7 @@ export function detect(source) {
   const preamble = preambleOf(source);
   const packages = loadedPackages(preamble);
 
+  if (needsLuaTeX(source)) return "lualatex";
   if (firstOf(packages, XETEX_ONLY_PACKAGES)) return "xelatex";
   if (firstOf(packages, UNICODE_PACKAGES)) return "xelatex";
   if (FONTSPEC_COMMAND.test(preamble)) return "xelatex";

@@ -7,7 +7,7 @@ title: "FAQ"
 1. In Overleaf, open the project and choose Menu > Download > Source. This saves a ZIP of every file.
 2. In LibrePaper, choose New project > Upload files and drop the ZIP on the page. Folders are kept. If the archive has one wrapper folder, LibrePaper removes it by default; untick the box to keep it.
 
-The browser compiler has pdfLaTeX and XeLaTeX. It does not include LuaLaTeX, so LuaLaTeX projects need changes before they compile. The engine is chosen in this order: the project's **LaTeX engine** setting (Settings > Rendering), a `% !TEX program = xelatex` line, then the packages the document loads. BibTeX and Biber run on their own, so upload the `.bib` files with the rest of the project.
+The browser compiler has pdfLaTeX, XeLaTeX and LuaLaTeX. The engine is chosen in this order: the **LaTeX engine** setting (Settings > Rendering), a `% !TEX program = xelatex` line, then the packages the document loads. Automatic gives LuaLaTeX to documents that use LuaTeX-only packages or `\directlua`, and XeLaTeX to documents that use `fontspec` unless the engine is set to LuaLaTeX. BibTeX and Biber run on their own, so upload the `.bib` files with the rest of the project.
 
 Unsupported file types are skipped and listed after the upload. Only the files come across. Overleaf comments, tracked changes and history do not.
 
@@ -20,13 +20,13 @@ Unsupported file types are skipped and listed after the upload. Only the files c
   #set text(font: "Fira Sans")
   ```
 
-- LaTeX: use `fontspec` and name the file. `fontspec` switches the project to XeLaTeX. Fonts are found by file name only, not by family name. Drop `Path=` when the font file sits next to the file that loads it.
+- LaTeX: use `fontspec` and name the file. `fontspec` switches the project to XeLaTeX, unless the engine is set to LuaLaTeX. Fonts are found by file name only, not by family name. Drop `Path=` when the font file sits next to the file that loads it.
 
   ```latex
   \setmainfont{FiraSans-Regular.otf}[Path=fonts/, BoldFont=FiraSans-Bold.otf]
   ```
 
-pdfLaTeX cannot use `.ttf` or `.otf` files. `.woff` and `.woff2` files are for HTML, and Typst and LaTeX cannot read them. HTML previews use LibrePaper's own fonts, so use the PDF view to see yours. Everyone who can open the project, read links included, downloads the font files, so check that the font licence allows that.
+Uploaded fonts work the same way under LuaLaTeX, by file name with `fontspec`. pdfLaTeX cannot use `.ttf` or `.otf` files. `.woff` and `.woff2` files are for HTML, and Typst and LaTeX cannot read them. HTML previews use LibrePaper's own fonts, so use the PDF view to see yours. Everyone who can open the project, read links included, downloads the font files, so check that the font licence allows that.
 
 ## How much does it cost to run LibrePaper?
 
