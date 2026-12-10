@@ -9,7 +9,29 @@ use serde_json::Value;
 
 /// The RFC 8785 canonical encoding of `value`.
 pub fn canonical_bytes(value: &Value) -> Vec<u8> {
-    serde_jcs::to_vec(value).expect("a JSON value always has a canonical form")
+    // serde_jcs 0.4 refuses an integer beyond +-2^53 that an f64 cannot hold
+    // exactly, where 0.2 silently wrote it as an f64. A client can send one in
+    // tool arguments, so the refusal must not become a panic: write such
+    // integers as the f64 they round to, which is what the older version did.
+    serde_jcs::to_vec(value).unwrap_or_else(|_| {
+        serde_jcs::to_vec(&as_doubles(value)).expect("a JSON value always has a canonical form")
+    })
+}
+
+fn as_doubles(value: &Value) -> Value {
+    match value {
+        Value::Number(n) if n.is_i64() || n.is_u64() => n
+            .as_f64()
+            .and_then(serde_json::Number::from_f64)
+            .map_or_else(|| value.clone(), Value::Number),
+        Value::Array(items) => Value::Array(items.iter().map(as_doubles).collect()),
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, item)| (key.clone(), as_doubles(item)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
 }
 
 /// Lower-case hex SHA-256 of the canonical encoding of `value`.

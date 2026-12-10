@@ -185,7 +185,7 @@ pub(super) fn connector_router(server: Arc<Server>) -> Router {
 /// another module made under the same key.
 fn mac_of(key: &[u8], purpose: &str, payload: &str) -> Hmac<Sha256> {
     let mut mac =
-        <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC accepts arbitrary key lengths");
+        <Hmac<Sha256> as hmac::KeyInit>::new_from_slice(key).expect("HMAC accepts arbitrary key lengths");
     mac.update(b"oauth:");
     mac.update(purpose.as_bytes());
     mac.update(&[0]);
@@ -219,11 +219,11 @@ fn oauth_key(session_key: &[u8]) -> chacha20poly1305::Key {
 /// token or the other way round.
 fn seal<T: Serialize>(session_key: &[u8], kind: &str, value: &T) -> String {
     let cipher = chacha20poly1305::XChaCha20Poly1305::new(&oauth_key(session_key));
-    let nonce = librepaper_base::util::random_bytes(24);
+    let nonce = librepaper_base::util::random::<24>();
     let plain = serde_json::to_vec(value).unwrap_or_default();
     let sealed = cipher
         .encrypt(
-            chacha20poly1305::XNonce::from_slice(&nonce),
+            &chacha20poly1305::XNonce::from(nonce),
             Payload {
                 msg: &plain,
                 aad: kind.as_bytes(),
@@ -232,7 +232,7 @@ fn seal<T: Serialize>(session_key: &[u8], kind: &str, value: &T) -> String {
         .unwrap_or_default();
     format!(
         "{kind}.{}",
-        URL_SAFE_NO_PAD.encode([nonce, sealed].concat())
+        URL_SAFE_NO_PAD.encode([nonce.as_slice(), sealed.as_slice()].concat())
     )
 }
 
@@ -246,9 +246,10 @@ fn unseal<T: DeserializeOwned>(session_key: &[u8], kind: &str, text: &str) -> Op
     }
     let (nonce, sealed) = bytes.split_at(24);
     let cipher = chacha20poly1305::XChaCha20Poly1305::new(&oauth_key(session_key));
+    let nonce = chacha20poly1305::XNonce::try_from(nonce).ok()?;
     let plain = cipher
         .decrypt(
-            chacha20poly1305::XNonce::from_slice(nonce),
+            &nonce,
             Payload {
                 msg: sealed,
                 aad: kind.as_bytes(),
