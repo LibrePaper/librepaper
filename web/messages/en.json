@@ -971,6 +971,21 @@
   "diagnostics_no_log": "No log yet.",
   "diagnostics_no_problems": "No warnings or errors.",
   "diagnostics_no_steps": "No build steps recorded yet.",
+  "diagnostics_occurrences": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} time",
+        "countPlural=*": "{count} times"
+      }
+    }
+  ],
   "diagnostics_section_label": "Warnings and errors",
   "diagnostics_status_failed": "Failed",
   "diagnostics_status_running": "Running",
@@ -981,6 +996,7 @@
   "diagnostics_tab_log": "Log",
   "diagnostics_tab_issues": "Issues",
   "diagnostics_tab_progress": "Progress",
+  "diagnostics_typesetting_group": "Typesetting ({count})",
   "diagnosticspanel_build_log": "Include the build log (contains document text)",
   "diagnosticspanel_copied": "Copied.",
   "diagnosticspanel_copy": "Copy diagnostics",

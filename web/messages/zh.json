@@ -971,6 +971,21 @@
   "diagnostics_no_log": "暂无日志。",
   "diagnostics_no_problems": "没有警告或错误。",
   "diagnostics_no_steps": "尚未记录任何构建步骤。",
+  "diagnostics_occurrences": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} 次",
+        "countPlural=*": "{count} 次"
+      }
+    }
+  ],
   "diagnostics_section_label": "警告和错误",
   "diagnostics_status_failed": "失败",
   "diagnostics_status_running": "进行中",
@@ -981,6 +996,7 @@
   "diagnostics_tab_log": "日志",
   "diagnostics_tab_issues": "问题",
   "diagnostics_tab_progress": "进度",
+  "diagnostics_typesetting_group": "排版（{count}）",
   "diagnosticspanel_build_log": "包含编译日志（含文档文本）",
   "diagnosticspanel_copied": "已复制。",
   "diagnosticspanel_copy": "复制诊断信息",
