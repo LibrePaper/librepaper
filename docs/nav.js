@@ -24,6 +24,7 @@ export const nav = [
     ],
   },
   { path: "bibliography", label: "Bibliography" },
+  { path: "accessibility", label: "Accessibility" },
   { path: "collaborate", label: "Collaborate" },
   { path: "git", label: "Git" },
   { path: "agents", label: "Agents" },
