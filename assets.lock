@@ -19,8 +19,8 @@ bibliography.wasm    wasm-bibliography   v0.2.0    9b72773156263067993e3b92c1c8e
 citations.wasm       wasm-bibliography   v0.2.0    fda002620797d91b1b373c6e4985426b027c41a2f20becb64bf16cf62c93db3e
 typst.wasm           wasm-typst          v0.7.0    b9b63995dd6a704f0acd238fbb33e719d8e34fbfe8a30ca0e78df734577515ed
 typst-syntax.wasm    wasm-typst          v0.7.0    e38318d48a8d44c0a0edd8b73234baab10bc32f3d80f087cec00d2a9f416eeb2
-pandoc.wasm          wasm-upstream       v1.0.0    784497e55d1f23eb8bb5e21633cb76e6503360fede48536cad64a911fb623bbc
-harper.wasm          wasm-upstream       v1.0.0    c82d8d7b2643085baba410d12e61a62abfdc694afa8eb896030f99933dd58cbb
+pandoc.wasm          wasm-upstream       v1.1.0    784497e55d1f23eb8bb5e21633cb76e6503360fede48536cad64a911fb623bbc
+harper.wasm          wasm-upstream       v1.1.0    c82d8d7b2643085baba410d12e61a62abfdc694afa8eb896030f99933dd58cbb
 page.wasm            wasm-upstream       v1.1.0    3baa9566669141c9f5818df7e16dc7e8315df97ab333b276d4a994b765e4db2b
 jetbrains-mono.woff2           editor-fonts        v1.0.0    a9cb1cd82332b23a47e3a1239d25d13c86d16c4220695e34b243effa999f45f2
 jetbrains-mono-italic.woff2    editor-fonts        v1.0.0    cb6a1b246318ed3885d7dffa14a2609297fe80e9b8e500bea33b52fa312a36a4
