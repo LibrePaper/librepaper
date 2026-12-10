@@ -13,6 +13,7 @@
   import IconButton from "../../IconButton.svelte";
   import GitList from "./GitList.svelte";
   import GitPreview from "./GitPreview.svelte";
+  import GitSignInHelp from "./GitSignInHelp.svelte";
 
   let { connection, link, status, check = null, local = false, now = Date.now() } = $props();
 
@@ -26,7 +27,14 @@
   const refusal = $derived(link.refusal);
   const project = $derived(check?.project ?? null);
   const plan = $derived(check?.branch ?? null);
-  const origin = $derived(local ? null : (check?.origin ?? null));
+  const rawOrigin = $derived(local ? null : (check?.origin ?? null));
+  // Origin could not be reached after the first sync: the check then carries
+  // an error in place of the comparison, and only Sync with origin is off.
+  const originError = $derived(rawOrigin?.error ?? null);
+  const origin = $derived(originError ? null : rawOrigin);
+  const originMessage = $derived(originError ? String(originError.message || originError.detail || originError.reason || m.common_desktop_app_failed()) : "");
+  let signInDismissed = $state(false);
+  $effect(() => { void originError; signInDismissed = false; });
 
   // Which preview is open, if one is.
   let previewing = $state("");
@@ -47,7 +55,7 @@
       : project && !project.versions_total && !project.files.length ? m.gitsync_up_to_date() : "",
     push: dirty ? m.gitactions_reason_dirty()
       : plan && !plan.files.length ? m.gitsync_up_to_date() : "",
-    sync: target === "branch" && origin?.upstream && !origin.incoming_total && !origin.outgoing_total ? m.gitsync_up_to_date() : "",
+    sync: originMessage ? originMessage : target === "branch" && origin?.upstream && !origin.incoming_total && !origin.outgoing_total ? m.gitsync_up_to_date() : "",
   });
   const syncTip = $derived(target === "review" ? m.gitactions_sync_review_tip() : m.gitactions_sync_tip());
 
@@ -74,7 +82,7 @@
     {#if running === name}<span class="spinner" aria-hidden="true"></span>{:else}<Icon name={icon} size={14} />{/if}
     <span>{running === name ? busyLabel : label}</span>
   </button>
-  {#if reason && !dirty}<p class="panel-meta git-reason">{reason}</p>{/if}
+  {#if reason && !dirty}<p class="panel-meta git-reason" role={name === "sync-origin" && originMessage ? "alert" : undefined}>{reason}</p>{/if}
 {/snippet}
 
 {#if previewing}
@@ -150,6 +158,10 @@
           <IconButton icon="chevron-down" size="btn-icon-sm" label={m.gitactions_sync_choose()} expanded={menu}
                       disabled={busy} onclick={() => (menu = !menu)} />
         </div>
+        {#if originError?.reason === "auth" && !signInDismissed}
+          <GitSignInHelp remote={status.url || ""} detail={originMessage} {busy}
+                         onretry={() => connection.check()} ondismiss={() => (signInDismissed = true)} />
+        {/if}
         {#if menu}
           <div class="git-menu" role="menu">
             <button type="button" role="menuitemradio" aria-checked={target === "branch"} class="git-action"

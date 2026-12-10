@@ -86,6 +86,9 @@
     {:else}
       <p class="git-health"><span class="git-ok"><Icon name="check" size={14} /></span><span>{m.remotesettings_status_connected()}</span></p>
     {/if}
+    {#if link.problem}
+      <p class="git-health lp-text-error" role="alert"><Icon name="triangle-alert" size={14} /><span>{link.problem}</span></p>
+    {/if}
     {#if link.signInHelp}
       <GitSignInHelp remote={link.signInHelp.remote} detail={link.signInHelp.detail} {busy}
                      onretry={() => connection.retry()} ondismiss={() => connection.dismiss()} />

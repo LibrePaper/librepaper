@@ -2070,14 +2070,26 @@
   // A conflicted file from the Git panel, resolved in the editor area in place
   // of the source. Choosing another file replaces it; closing clears it.
   let gitConflictPath = $state("");
-  function openGitConflict(path) {
+  // The layout a document-only view had before the workspace needed the source pane.
+  let gitConflictLayout = "";
+  async function openGitConflict(path) {
     if (comparison.kind) endComparison();
     gitConflictPath = path;
     lazy.gitConflictWorkspace.load().catch(() => {});
-    if (compact) arrangement.showMobileView("source");
+    // The workspace is drawn in the source pane, which a document-only view or
+    // a phone has not opened.
+    if (!compact && layout === "document") {
+      gitConflictLayout = layout;
+      arrangement.state.layout = "split";
+    }
+    await startEditing();
+    if (gitConflictPath !== path) return;
+    arrangement.showMobileView("source");
   }
   function closeGitConflict() {
     gitConflictPath = "";
+    if (gitConflictLayout && !compact && layout === "split") arrangement.state.layout = gitConflictLayout;
+    gitConflictLayout = "";
     if (compact) arrangement.showMobileView("sidebar");
   }
   // A merge aborted or committed elsewhere leaves nothing to resolve here.
