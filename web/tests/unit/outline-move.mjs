@@ -235,3 +235,109 @@ test("invalid indexes and targets return null", () => {
   assert.equal(planSectionMove(source, "markdown", headings, 0, 0.5), null);
   assert.equal(sectionRange(source, "markdown", headings, 9), null);
 });
+
+test("org: a hidden COMMENT headline at the same level ends the section above", () => {
+  const source = "* A\na\n* COMMENT notes\nn\n* B\nb\n";
+  const headings = extractOutline(source, "org");
+  assert.deepEqual(headings.map((h) => h.title), ["A", "B"]);
+  assert.deepEqual(sectionRange(source, "org", headings, 0), { from: 0, to: source.indexOf("* COMMENT") });
+
+  const { result } = move(source, "org", headings.length, 0);
+  assert.equal(result, "* COMMENT notes\nn\n* B\nb\n* A\na\n");
+});
+
+test("markdown: an indented heading moves with its line and plan.from points at the #", () => {
+  const source = "# Title\n\n# A\na\n\n  # B\nb\n";
+  const headings = extractOutline(source, "markdown");
+  assert.equal(source.slice(headings[2].from, headings[2].from + 3), "# B");
+  const { result, plan } = move(source, "markdown", 1, 2);
+  assert.equal(result, "# Title\n\n  # B\nb\n# A\na\n\n");
+  assert.equal(plan.from, result.indexOf("# B"));
+  assert.ok(result.slice(plan.from).startsWith("# B"));
+});
+
+test("markdown: a heading inside a blockquote is refused, as a mover or as a drop target", () => {
+  const source = "# Title\n\n> # Q\n> quoted\n\n# A\na\n";
+  const headings = extractOutline(source, "markdown");
+  const qIndex = headings.findIndex((h) => h.from === source.indexOf("# Q"));
+  const aIndex = headings.findIndex((h) => h.from === source.indexOf("# A"));
+  assert.ok(qIndex >= 0, "the blockquote heading is in the outline");
+  assert.ok(aIndex >= 0);
+  assert.equal(planSectionMove(source, "markdown", headings, qIndex, aIndex), null);
+  assert.equal(planSectionMove(source, "markdown", headings, qIndex, headings.length), null);
+  assert.equal(planSectionMove(source, "markdown", headings, aIndex, qIndex), null, "dropping onto a blockquote heading");
+});
+
+const LATEX_PREAMBLE = ["\\documentclass{article}", "\\begin{document}"];
+
+test("latex: sections stay on their side of \\appendix", () => {
+  const source = [
+    ...LATEX_PREAMBLE,
+    "\\section{A}",
+    "a",
+    "\\section{B}",
+    "b",
+    "\\appendix",
+    "\\section{C}",
+    "c",
+    "\\end{document}",
+    "",
+  ].join("\n");
+  const headings = extractOutline(source, "latex");
+  assert.deepEqual(headings.map((h) => h.title), ["A", "B", "C"]);
+
+  // A body section moved to the end lands before \appendix, at the end of the main body.
+  const { result } = move(source, "latex", headings.length, 0);
+  assert.equal(result, [
+    ...LATEX_PREAMBLE,
+    "\\section{B}",
+    "b",
+    "\\section{A}",
+    "a",
+    "\\appendix",
+    "\\section{C}",
+    "c",
+    "\\end{document}",
+    "",
+  ].join("\n"));
+
+  // The last body section is already at the end of the body.
+  assert.equal(planSectionMove(source, "latex", headings, 1, headings.length), null);
+  // A body section may not cross \appendix to go before an appendix section.
+  assert.equal(planSectionMove(source, "latex", headings, 0, 2), null);
+  // The appendix section is already at the end.
+  assert.equal(planSectionMove(source, "latex", headings, 2, headings.length), null);
+});
+
+test("latex: with two appendix sections, the first moves to the end of the appendix", () => {
+  const source = [
+    ...LATEX_PREAMBLE,
+    "\\section{A}",
+    "a",
+    "\\section{B}",
+    "b",
+    "\\appendix",
+    "\\section{C}",
+    "c",
+    "\\section{D}",
+    "d",
+    "\\end{document}",
+    "",
+  ].join("\n");
+  const headings = extractOutline(source, "latex");
+  const { result } = move(source, "latex", headings.length, 2);
+  assert.equal(result, [
+    ...LATEX_PREAMBLE,
+    "\\section{A}",
+    "a",
+    "\\section{B}",
+    "b",
+    "\\appendix",
+    "\\section{D}",
+    "d",
+    "\\section{C}",
+    "c",
+    "\\end{document}",
+    "",
+  ].join("\n"));
+});

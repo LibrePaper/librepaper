@@ -41,10 +41,24 @@ function lineStartOf(source, offset) {
   return i;
 }
 
+// The start of the line after the one holding `offset`.
+function nextLineStart(source, offset) {
+  let i = offset;
+  while (i < source.length && source[i] !== "\n" && source[i] !== "\r") i++;
+  if (source[i] === "\r" && source[i + 1] === "\n") return i + 2;
+  return Math.min(i + 1, source.length);
+}
+
 // A heading preceded only by spaces or tabs moves with its whole line.
 function normalizeStart(source, offset) {
   const start = lineStartOf(source, offset);
   return /^[ \t]*$/u.test(source.slice(start, offset)) ? start : offset;
+}
+
+// Whether only spaces and tabs precede the heading on its line. A heading
+// inside a blockquote, or after other text, cannot move as a whole line.
+function startsItsLine(source, offset) {
+  return normalizeStart(source, offset) === lineStartOf(source, offset);
 }
 
 // The first line starting at or after `offset` that begins (after spaces and
@@ -64,6 +78,35 @@ function endBound(source, format, offset) {
   return source.length;
 }
 
+// Whether the line starting at `offset` begins (after spaces and tabs) with \appendix.
+function startsAppendix(source, offset) {
+  let q = offset;
+  while (source[q] === " " || source[q] === "\t") q++;
+  return source.startsWith("\\appendix", q);
+}
+
+// Whether a line starting in [start, end) is an \appendix line.
+function appendixBetween(source, start, end) {
+  for (let p = start; p < end; p++) {
+    if (p > 0 && source[p - 1] !== "\n" && source[p - 1] !== "\r") continue;
+    if (startsAppendix(source, p)) return true;
+  }
+  return false;
+}
+
+// Org headings that extractOutline hides (such as COMMENT headlines) still end
+// a section when they are at the same or a higher level. Returns the start of
+// the first such line in (the heading's line, `to`), or `to`.
+function hiddenOrgHeadingBound(source, heading, to) {
+  for (let p = nextLineStart(source, heading.from); p < to; p = nextLineStart(source, p)) {
+    const stars = /(\*+)[ \t]/y;
+    stars.lastIndex = p;
+    const match = stars.exec(source);
+    if (match && match[1].length <= heading.level) return p;
+  }
+  return to;
+}
+
 /** The range a section occupies: { from, to }, or null for a bad index. */
 export function sectionRange(source, format, headings, index) {
   if (!validIndex(headings, index)) return null;
@@ -76,6 +119,7 @@ export function sectionRange(source, format, headings, index) {
       break;
     }
   }
+  if (formatKey(format) === "org") to = hiddenOrgHeadingBound(source, heading, to);
   return { from, to };
 }
 
@@ -109,21 +153,33 @@ export function siblingTarget(headings, index, direction) {
  * Plan moving section `index` so it starts before heading `target`
  * (or at the end bound when target === headings.length).
  * Returns { edits, from } or null when the move is invalid or a no-op.
- * `edits` refer to the original source and are sorted by `from`; `from` is
- * where the moved heading starts in the resulting text.
+ * `edits` refer to the original source and are sorted by `from`. `from` is the
+ * offset of the moved heading itself in the resulting text (its `#` or `*`),
+ * which for an indented heading is past the start of its line.
  */
 export function planSectionMove(source, format, headings, index, target) {
   if (!canMoveSections(format) || typeof source !== "string") return null;
   if (!validIndex(headings, index)) return null;
   if (!Number.isInteger(target) || target < 0 || target > headings.length) return null;
+  if (!startsItsLine(source, headings[index].from)) return null;
+  if (target < headings.length && !startsItsLine(source, headings[target].from)) return null;
   const range = sectionRange(source, format, headings, index);
   if (!range) return null;
   const { from, to } = range;
-  const at = target < headings.length
-    ? normalizeStart(source, headings[target].from)
-    : endBound(source, format, headings[headings.length - 1].from);
+  const latex = LATEX_FORMATS.has(formatKey(format));
+  let at;
+  if (target < headings.length) {
+    at = normalizeStart(source, headings[target].from);
+  } else {
+    // The end of the main body, unless the section is already in the appendix.
+    const bound = endBound(source, format, headings[index].from);
+    const keepBound = latex && startsAppendix(source, bound);
+    at = keepBound ? bound : endBound(source, format, headings[headings.length - 1].from);
+  }
   // Dropping on itself, inside its own subsections, or right where it is.
   if (at >= from && at <= to) return null;
+  // A LaTeX section stays on its side of \appendix.
+  if (latex && (at > to ? appendixBetween(source, to, at) : appendixBetween(source, at, from))) return null;
 
   let text = source.slice(from, to);
   if (!/[\r\n]$/u.test(text)) text += "\n";
@@ -139,6 +195,6 @@ export function planSectionMove(source, format, headings, index, target) {
     { from: at, to: at, insert: text },
   ];
   edits.sort((a, b) => a.from - b.from);
-  const movedFrom = (at < from ? at : at - (to - from)) + prefix;
-  return { edits, from: movedFrom };
+  const movedLineStart = (at < from ? at : at - (to - from)) + prefix;
+  return { edits, from: movedLineStart + (headings[index].from - from) };
 }
