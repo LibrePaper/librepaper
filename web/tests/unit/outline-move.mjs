@@ -351,3 +351,78 @@ test("markdown: a moved paragraph does not join an underlined heading", () => {
   assert.equal(result, "Beta\n====\n\nbeta\n\nAlpha\n=====\n\nalpha\n\n");
   assert.deepEqual(extractOutline(result, "markdown").map((h) => h.title), ["Beta", "Alpha"]);
 });
+
+test("markdown: a section ends at the line start of a blockquote heading", () => {
+  const source = "# A\na\n> # Quoted\n> q\n# B\nb\n";
+  const headings = extractOutline(source, "markdown");
+  assert.deepEqual(headings.map((h) => h.title), ["A", "Quoted", "B"]);
+  const { result } = move(source, "markdown", headings.length, 0);
+  assert.equal(result, "> # Quoted\n> q\n# B\nb\n\n# A\na\n\n");
+  const lines = result.split("\n");
+  assert.ok(lines.includes("> # Quoted"));
+  assert.ok(lines.includes("> q"));
+});
+
+test("markdown: removing a section does not join the paragraph above to the next heading", () => {
+  const source = "Intro\n# A\nBody\n\nB\n=====\n";
+  const headings = extractOutline(source, "markdown");
+  assert.deepEqual(headings.map((h) => h.title), ["A", "B"]);
+  const { result, plan } = move(source, "markdown", headings.length, 0);
+  assert.equal(result, "Intro\n\nB\n=====\n\n# A\nBody\n\n");
+  assert.deepEqual(extractOutline(result, "markdown").map((h) => h.title), ["B", "A"]);
+  assert.ok(result.slice(plan.from).startsWith("# A"));
+});
+
+test("latex: moving the first body section down past \\appendix goes to the end of the body", () => {
+  const source = [
+    ...LATEX_PREAMBLE,
+    "\\section{A}",
+    "a",
+    "\\section{B}",
+    "b",
+    "\\appendix",
+    "\\section{C}",
+    "c",
+    "\\end{document}",
+    "",
+  ].join("\n");
+  const headings = extractOutline(source, "latex");
+  const target = siblingTarget(headings, 0, "down");
+  assert.equal(target, 2);
+  const { result } = move(source, "latex", target, 0);
+  assert.equal(result, [
+    ...LATEX_PREAMBLE,
+    "\\section{B}",
+    "b",
+    "\\section{A}",
+    "a",
+    "\\appendix",
+    "\\section{C}",
+    "c",
+    "\\end{document}",
+    "",
+  ].join("\n"));
+
+  // Moving B down onto C is already where it is.
+  assert.equal(planSectionMove(source, "latex", headings, 1, 2), null);
+});
+
+test("latex: a body section is refused before a second appendix section", () => {
+  const source = [
+    ...LATEX_PREAMBLE,
+    "\\section{A}",
+    "a",
+    "\\section{B}",
+    "b",
+    "\\appendix",
+    "\\section{C}",
+    "c",
+    "\\section{D}",
+    "d",
+    "\\end{document}",
+    "",
+  ].join("\n");
+  const headings = extractOutline(source, "latex");
+  assert.deepEqual(headings.map((h) => h.title), ["A", "B", "C", "D"]);
+  assert.equal(planSectionMove(source, "latex", headings, 0, 3), null);
+});

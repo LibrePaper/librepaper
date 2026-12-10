@@ -5,9 +5,12 @@
  *
  * Known limits, accepted as rare: the LaTeX end of the document is found by
  * lines that start with \end{document} and the like, so one that shares a line
- * with body text, or a command-shaped line inside verbatim, is misread. Two
- * moves less than a second apart may undo together, since the shared undo
- * manager merges nearby changes.
+ * with body text, or a command-shaped line inside verbatim, is misread. A Typst
+ * line starting with `#bibliography(` inside a raw block is read as the
+ * bibliography. Keyboard moves in Org do not see hidden COMMENT parents, so a
+ * subheading can move into the previous visible parent. Two moves less than a
+ * second apart may undo together, since the shared undo manager merges nearby
+ * changes.
  */
 
 const MOVABLE_FORMATS = new Set(["markdown", "md", "quarto", "qmd", "typst", "typ", "latex", "tex", "org"]);
@@ -92,13 +95,18 @@ function startsAppendix(source, offset) {
   return source.startsWith("\\appendix", q);
 }
 
-// Whether a line starting in [start, end) is an \appendix line.
-function appendixBetween(source, start, end) {
+// The start of the first \appendix line starting in [start, end), or -1.
+function firstAppendixLine(source, start, end) {
   for (let p = start; p < end; p++) {
     if (p > 0 && source[p - 1] !== "\n" && source[p - 1] !== "\r") continue;
-    if (startsAppendix(source, p)) return true;
+    if (startsAppendix(source, p)) return p;
   }
-  return false;
+  return -1;
+}
+
+// Whether a line starting in [start, end) is an \appendix line.
+function appendixBetween(source, start, end) {
+  return firstAppendixLine(source, start, end) >= 0;
 }
 
 // Org headings that extractOutline hides (such as COMMENT headlines) still end
@@ -122,7 +130,8 @@ export function sectionRange(source, format, headings, index) {
   let to = endBound(source, format, heading.from);
   for (let k = index + 1; k < headings.length; k++) {
     if (headings[k].level <= heading.level) {
-      to = Math.min(to, normalizeStart(source, headings[k].from));
+      // A heading inside a blockquote does not start its line; cut at the line start.
+      to = Math.min(to, lineStartOf(source, headings[k].from));
       break;
     }
   }
@@ -183,6 +192,12 @@ export function planSectionMove(source, format, headings, index, target) {
     const keepBound = latex && startsAppendix(source, bound);
     at = keepBound ? bound : endBound(source, format, headings[headings.length - 1].from);
   }
+  // LaTeX: a move down onto the first appendix section lands before \appendix,
+  // the end of the main body, unless a heading sits between them.
+  if (latex && at > to) {
+    const appendix = firstAppendixLine(source, to, at);
+    if (appendix >= 0 && !headings.some((h) => h.from > appendix && h.from < at)) at = appendix;
+  }
   // Dropping on itself, inside its own subsections, or right where it is.
   if (at >= from && at <= to) return null;
   // A LaTeX section stays on its side of \appendix.
@@ -203,11 +218,22 @@ export function planSectionMove(source, format, headings, index, target) {
   text = lead + text;
   const prefix = lead.length;
 
+  // Removing a section between two blocks in Markdown can merge them, as a
+  // paragraph above an underlined heading does, so keep a blank line there.
+  const removalInsert =
+    markdown &&
+    from > 0 &&
+    !blankEnd.test(source.slice(Math.max(0, from - 256), from)) &&
+    to < source.length &&
+    /\S/u.test(source.slice(to))
+      ? eol
+      : "";
+
   const edits = [
-    { from, to, insert: "" },
+    { from, to, insert: removalInsert },
     { from: at, to: at, insert: text },
   ];
   edits.sort((a, b) => a.from - b.from);
-  const movedLineStart = (at < from ? at : at - (to - from)) + prefix;
+  const movedLineStart = (at < from ? at : at - (to - from) + removalInsert.length) + prefix;
   return { edits, from: movedLineStart + (headings[index].from - from) };
 }
