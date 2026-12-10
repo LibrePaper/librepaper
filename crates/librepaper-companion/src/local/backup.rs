@@ -672,7 +672,9 @@ fn write_archive(
         let mut archive = zip::ZipWriter::new(temporary.as_file_mut());
         let options =
             SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-        archive.set_comment(format!("{OWNER_TAG}\n{slug}"));
+        archive
+            .set_comment(format!("{OWNER_TAG}\n{slug}"))
+            .map_err(|error| format!("could not set backup archive comment: {error}"))?;
         for (path, bytes) in &materialized.files {
             archive
                 .start_file(path.as_str(), options)
@@ -848,7 +850,9 @@ fn read_previous_files(path: PathBuf) -> Result<BTreeMap<String, Vec<u8>>, Strin
         let entry = archive
             .by_index(index)
             .map_err(|error| format!("could not read previous backup entry: {error}"))?;
-        let name = entry.name().to_string();
+        let Ok(name) = entry.name().map(|name| name.into_owned()) else {
+            continue;
+        };
         if member_path(&name).is_err() || entry.is_dir() {
             continue;
         }
@@ -1339,7 +1343,7 @@ mod tests {
             let mut entry = archive.by_index(index).unwrap();
             let mut bytes = Vec::new();
             entry.read_to_end(&mut bytes).unwrap();
-            files.insert(entry.name().to_string(), bytes);
+            files.insert(entry.name().unwrap().to_string(), bytes);
         }
         files
     }
@@ -1732,7 +1736,7 @@ mod tests {
         let mut new_archive = tempfile::NamedTempFile::new_in(&root).unwrap();
         {
             let mut zw = zip::ZipWriter::new(new_archive.as_file_mut());
-            zw.set_comment(format!("{}\npaper-a1", OWNER_TAG));
+            zw.set_comment(format!("{}\npaper-a1", OWNER_TAG)).unwrap();
             let opts = zip::write::SimpleFileOptions::default()
                 .compression_method(zip::CompressionMethod::Deflated);
             zw.start_file("paper.md", opts).unwrap();

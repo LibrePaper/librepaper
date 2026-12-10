@@ -106,7 +106,7 @@ serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 serde_yaml = "0.9"
 serde_path_to_error = "0.1.20"
-toml = "0.8.2"
+toml = "1.2"
 # GitHub and deployment HTTP. Match object_store's Reqwest generation so the
 # binary does not carry two HTTP/TLS client stacks. rustls rather than OpenSSL
 # keeps the client portable across release targets.
@@ -144,12 +144,12 @@ html-escape = "0.3"
 loro = "1.16.0"
 unicode-normalization = "0.1.25"
 # Source versions are deterministic tar streams stored as zstd blobs.
-zstd = "0.13"
+zstd = "0.14"
 tar = "0.4"
 # `sync` is a WebSocket client, and axum's socket type is the server half of
 # the same library. Its rustls transport has no provider of its own; tls.rs
 # installs the AWS-LC provider used by Reqwest and object_store as well.
-tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 # Keep the explicit provider handle for tokio-tungstenite's rustls client. The
 # other HTTP and database clients select the same AWS-LC implementation.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
@@ -181,7 +181,7 @@ thiserror = "2"
 # JSON Schema implementation, metrics are encoded by the official client,
 # UTF-16 offsets are converted without re-encoding, and digests use RFC 8785
 # canonical JSON.
-jsonschema = { version = "0.58", default-features = false }
+jsonschema = { version = "0.65", default-features = false }
 prometheus-client = "0.25"
 str_indices = "0.4"
 serde_jcs = "0.4"
@@ -205,7 +205,7 @@ tempfile = "3"
 # Moves a file the project no longer holds to the operating system trash.
 trash = "5"
 zeroize = "1"
-zip = { version = "2.4", default-features = false, features = ["deflate"] }
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 object_store = { version = "0.14", features = ["aws", "fs"] }
 # Native dialogs for the local service's approval and folder prompts, with no
 # external programs. macOS and Windows use the system toolkits through rfd.
