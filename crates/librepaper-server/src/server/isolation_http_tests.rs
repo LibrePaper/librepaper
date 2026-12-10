@@ -41,6 +41,14 @@ struct Deployment {
     _objects: tempfile::TempDir,
 }
 
+async fn close_deployment(deployment: Deployment) {
+    let Deployment {
+        catalog, _writer, ..
+    } = deployment;
+    drop(_writer);
+    catalog.close().await;
+}
+
 async fn deployment(slug: &str) -> Option<Deployment> {
     let catalog = librepaper_engine::testing::catalog().await?;
     let writer = catalog.claim_writer().await.unwrap();
@@ -423,7 +431,7 @@ async fn authenticated_browser_routes_enforce_the_origin_boundary() {
     );
 
     let _ = stop.send(());
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -701,7 +709,7 @@ async fn every_response_refuses_type_sniffing() {
     assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
 
     let _ = stop.send(());
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// Tagging a private document is refused to somebody who cannot see it, the
@@ -763,5 +771,5 @@ async fn tagging_a_private_document_you_cannot_see_is_refused_as_missing() {
     );
 
     let _ = stop.send(());
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }

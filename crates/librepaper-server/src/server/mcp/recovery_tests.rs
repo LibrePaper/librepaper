@@ -40,6 +40,14 @@ struct Deployment {
     _objects: tempfile::TempDir,
 }
 
+async fn close_deployment(deployment: Deployment) {
+    let Deployment {
+        catalog, _writer, ..
+    } = deployment;
+    drop(_writer);
+    catalog.close().await;
+}
+
 /// The same real storage/room worker arrangement used by the HTTP integration
 /// harnesses, with an owner and a commenter identity.
 async fn deployment(slug: &str) -> Option<Deployment> {
@@ -628,7 +636,7 @@ async fn committed_tracked_changes_deletes_and_applies_survive_a_lost_mcp_respon
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{revoked_lookup}");
 
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// Two replacements closer together than the 64 characters of context each
@@ -684,7 +692,7 @@ async fn a_pass_with_nearby_replacements_applies_all_of_them() {
     let text = &current.texts()["paper.md"];
     assert!(text.contains("credible interval"), "{text}");
     assert!(text.contains("predictive"), "{text}");
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// A replacement with CRLF line endings is normalised when the patch is
@@ -756,7 +764,7 @@ async fn a_crlf_replacement_proposes_and_applies_the_same_bytes() {
     let text = &current.texts()["paper.md"];
     assert!(text.contains("ONE\nTWO"), "{text}");
     assert!(!text.contains('\r'), "{text:?}");
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 /// Reads the manifest and returns the epoch a mutation needs plus the raw
@@ -867,7 +875,7 @@ async fn an_editor_creates_and_deletes_text_files() {
     .await;
     assert_eq!(status, StatusCode::OK, "{response}");
     assert_eq!(response["error"]["code"], "conflict", "{response}");
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -942,7 +950,7 @@ async fn an_editor_renames_a_text_file_and_keeps_its_identity() {
     .await;
     assert_eq!(status, StatusCode::OK, "{response}");
     assert_eq!(response["error"]["code"], "conflict", "{response}");
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }
 
 #[tokio::test]
@@ -978,5 +986,5 @@ async fn a_commenter_cannot_create_files() {
         .unwrap();
     let current = room.agent_query_snapshot().await.unwrap();
     assert!(!current.texts().contains_key("notes/extra.md"));
-    deployment.catalog.close().await;
+    close_deployment(deployment).await;
 }

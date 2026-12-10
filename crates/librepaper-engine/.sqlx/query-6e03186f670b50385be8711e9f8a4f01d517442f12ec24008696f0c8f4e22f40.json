@@ -6,47 +6,101 @@
       {
         "ordinal": 0,
         "name": "id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "replies",
+            "name": "id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "annotation_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "replies",
+            "name": "annotation_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "author_account_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "replies",
+            "name": "author_account_id"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "author_key",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "replies",
+            "name": "author_key"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "author_label",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "replies",
+            "name": "author_label"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "body",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "replies",
+            "name": "body"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "created_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "replies",
+            "name": "created_at"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "updated_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "replies",
+            "name": "updated_at"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "edited_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "replies",
+            "name": "edited_at"
+          }
+        }
       }
     ],
     "parameters": {

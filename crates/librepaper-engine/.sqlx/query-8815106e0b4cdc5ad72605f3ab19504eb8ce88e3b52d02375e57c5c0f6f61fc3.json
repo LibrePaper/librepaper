@@ -6,22 +6,46 @@
       {
         "ordinal": 0,
         "name": "owner_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "documents",
+            "name": "owner_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "update_sequence",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "documents",
+            "name": "update_sequence"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "uncompacted_update_count",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "documents",
+            "name": "uncompacted_update_count"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "uncompacted_update_bytes",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "documents",
+            "name": "uncompacted_update_bytes"
+          }
+        }
       }
     ],
     "parameters": {

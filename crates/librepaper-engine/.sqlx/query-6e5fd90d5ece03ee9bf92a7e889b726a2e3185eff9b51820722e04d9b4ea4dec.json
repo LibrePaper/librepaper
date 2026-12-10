@@ -6,17 +6,30 @@
       {
         "ordinal": 0,
         "name": "document_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "document_tags",
+            "name": "document_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "tag_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "document_tags",
+            "name": "tag_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "builtin!",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
