@@ -563,10 +563,7 @@ impl Server {
     /// The most this deployment lets the owner hand an app: the same switches
     /// that bound a token's viewer.
     fn owner_ceiling(&self, owner: &Identity) -> Ceiling {
-        Ceiling {
-            comment: self.commenters.allows(owner),
-            edit: self.publishers.allows(owner),
-        }
+        self.ceiling_for(owner)
     }
 
     /// What a write on the owner's behalf is authorized as: the owner's
@@ -583,7 +580,7 @@ impl Server {
         Ok(librepaper_engine::storage::postgres::Authority {
             principal_key: owner.id.clone(),
             policy_edit: ceiling.edit,
-            policy_comment: ceiling.comment,
+            policy_comment: ceiling.comment || ceiling.suggest,
             ..credentials
         })
     }

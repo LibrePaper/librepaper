@@ -22,10 +22,15 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
-use librepaper_base::process::{supervise, Ending, Keep, Limits};
+use librepaper_base::process::{supervise_live, Ending, Keep, Limits, LiveOutput};
 use librepaper_base::tasks::Shutdown;
 use tokio::process::Command;
 use tokio::sync::mpsc;
+
+/// How much of the combined output a Running status carries.
+const LIVE_LOG_BYTES: usize = 64 * 1024;
+/// How often a Running status with the output so far is sent.
+const LIVE_LOG_INTERVAL: Duration = Duration::from_millis(500);
 
 use crate::local::bindings::BindingStore;
 use crate::local::native;
@@ -247,7 +252,10 @@ async fn run_with(
     // a tick, so a result written at once could read as older than the start.
     // Only a failed command is held to it.
     let started = SystemTime::now() - Duration::from_secs(1);
-    let run = supervise(
+    // While the command runs, the output so far goes out in a Running status,
+    // so the page can show what the build is doing.
+    let live = LiveOutput::new(LIVE_LOG_BYTES);
+    let running = supervise_live(
         command,
         None,
         Limits {
@@ -257,8 +265,32 @@ async fn run_with(
             stderr_keep: None,
             kill_group: true,
         },
-    )
-    .await;
+        Some(live.clone()),
+    );
+    tokio::pin!(running);
+    let mut ticker = tokio::time::interval(LIVE_LOG_INTERVAL);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut last_sent: Vec<u8> = Vec::new();
+    let run = loop {
+        tokio::select! {
+            run = &mut running => break run,
+            _ = ticker.tick() => {
+                let snapshot = live.snapshot();
+                if !snapshot.is_empty() && snapshot != last_sent {
+                    let _ = progress.send(JobStatus {
+                        status: JobState::Running,
+                        stage: "build".into(),
+                        snapshot: request.snapshot.clone(),
+                        generation: request.generation,
+                        log_tail: String::from_utf8_lossy(&snapshot).into_owned(),
+                        provenance: provenance(&request),
+                        ..Default::default()
+                    });
+                    last_sent = snapshot;
+                }
+            }
+        }
+    };
     let output = native::log_of(&run);
     let outcome = run.ending;
 

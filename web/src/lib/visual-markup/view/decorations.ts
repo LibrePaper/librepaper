@@ -181,8 +181,11 @@ export function sameReveal(before: EditorState, after: EditorState, language: La
 }
 
 // The lines drawn as plain source: every line a selection or a reveal range
-// touches, widened to the whole of any block that is drawn as more than one
-// line (an environment, list, callout, code block, figure, table, widget).
+// touches, widened to the whole of any styled construct that spans more than
+// one line. A block or widget (an environment, list, callout, code block, figure,
+// table, widget) always widens. Any other styled construct, such as \emph split
+// over two lines or a brace group, widens only when its source has no paragraph
+// break, so a group wrapping several paragraphs does not turn them all into source.
 // The document environment covers the whole body and never widens.
 export function revealedLines(state: EditorState, language: Language, parsed: Token[]): Set<number> {
   const doc = state.doc;
@@ -192,11 +195,14 @@ export function revealedLines(state: EditorState, language: Language, parsed: To
   const visit = (list: Token[]) => {
     for (const token of list) {
       const style = language.style(token);
-      if (style && (style.block || style.widget) && !(token.kind === 'container' && token.name === 'document')) {
+      if (style && !(token.kind === 'container' && token.name === 'document')) {
         const first = doc.lineAt(token.from).number;
         const end = token.to > token.from && doc.sliceString(token.to - 1, token.to) === '\n' ? token.to - 1 : token.to;
         const last = doc.lineAt(end).number;
-        if (last > first) blocks.push([first, last]);
+        // The span is checked first: most tokens sit on one line, and their text need not be sliced.
+        if (last > first && (style.block || style.widget || !/\n[ \t]*\n/.test(doc.sliceString(token.from, token.to)))) {
+          blocks.push([first, last]);
+        }
       }
       if (token.children) visit(token.children);
     }
@@ -436,12 +442,14 @@ const LINE_BLANK = 3;
 // A line that carries its own spacing: a widget block or a heading.
 const LINE_SPACED = 4;
 
-// A blank source line is paragraph spacing, not a line of text. Each unrevealed
-// whitespace-only line outside any styled or replaced block gets cm-lv-blank; the
-// rest of a run also gets -extra (collapsed), and a line beside a spaced element
-// (a heading, widget or pill, which pads itself) gets -tight. Other styled
-// lines, such as theorems and lists, have no padding, so they do not collapse a blank.
-// The kinds come from the decorations already built, so nothing is re-parsed.
+// A blank source line is paragraph spacing, not a line of text. Each whitespace-only
+// line outside any styled or replaced block gets cm-lv-blank; the rest of a run also
+// gets -extra (collapsed), and a line beside a spaced element (a heading, widget or
+// pill, which pads itself) gets -tight. Other styled lines, such as theorems and
+// lists, have no padding, so they do not collapse a blank. A run with the caret (a
+// revealed line) in it is drawn whole, every blank line at full height, so deleting
+// one visibly removes it. The kinds come from the decorations already built, so
+// nothing is re-parsed.
 function markBlankLines(state: EditorState, decorations: CMRange<Decoration>[], revealed: Set<number>): void {
   const doc = state.doc;
   const kind = new Uint8Array(doc.lines + 2);
@@ -471,7 +479,7 @@ function markBlankLines(state: EditorState, decorations: CMRange<Decoration>[], 
   }
 
   for (let n = 1; n <= doc.lines; n++) {
-    if (kind[n] === 0 && !revealed.has(n) && /^\s*$/.test(doc.line(n).text)) kind[n] = LINE_BLANK;
+    if (kind[n] === 0 && /^\s*$/.test(doc.line(n).text)) kind[n] = LINE_BLANK;
   }
 
   // The nearest line that is neither zero height nor blank, from a line outward,
@@ -495,6 +503,15 @@ function markBlankLines(state: EditorState, decorations: CMRange<Decoration>[], 
     let end = n;
     for (let m = n + 1; m <= doc.lines && (kind[m] === LINE_BLANK || kind[m] === LINE_ZERO); m++) {
       if (kind[m] === LINE_BLANK) end = m;
+    }
+    // With the caret in the run, no blank line of it is collapsed: all draw at full height.
+    let caret = false;
+    for (let m = first; m <= end; m++) {
+      if (kind[m] === LINE_BLANK && revealed.has(m)) caret = true;
+    }
+    if (caret) {
+      n = end + 1;
+      continue;
     }
     const tight = spaced(first - 1, -1) || spaced(end + 1, 1);
     for (let m = first; m <= end; m++) {

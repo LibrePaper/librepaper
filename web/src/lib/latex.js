@@ -41,10 +41,15 @@ import { m } from "./paraglide/messages.js";
 export const DEBOUNCE_MIN = 300;
 export const DEBOUNCE_MAX = 1500;
 
-/// The whole job's time budget and the bounded pass count SPEC "Browser
-/// compilation controller" asks for. Both are exceeded as a reported
-/// `failure.kind: "timeout"`.
-export const DEADLINE_MS = 240_000;
+/// Two time limits and the bounded pass count SPEC "Browser compilation
+/// controller" asks for. `STEP_MS` is the longest one step (a worker call such
+/// as `stage`, `tex`, a bibliography or makeindex run, or one awaited
+/// operation) may take without finishing or reporting progress; it catches a
+/// wedged worker. `DEADLINE_MS` is the ceiling for the whole job, so a long
+/// book that needs several healthy passes is not cut off by the step limit.
+/// Exceeding either is reported as `failure.kind: "timeout"`.
+export const STEP_MS = 240_000;
+export const DEADLINE_MS = 1_200_000;
 export const MAX_PASSES = 8;
 /// How long a compile waits for a cancelled compile's calls to finish before
 /// it gives up on the warm worker.
@@ -65,6 +70,7 @@ let resourcesOverride;
 let fetchImpl = (input, init) => fetch(input, init);
 let nowImpl = () => Date.now();
 let deadlineMs = DEADLINE_MS;
+let stepMs = STEP_MS;
 
 let release = null;
 let releasePromise = null;
@@ -89,7 +95,7 @@ let orphanWaiters = [];
 // once per job that actually starts, which is also the only thing compared
 // to decide whether a result may become `status().lastResult`.
 let running = false;
-let queued = null; // { tree, manual, waiting: [], failing: [] }
+let queued = null; // { tree, manual, steps, waiting: [], failing: [] }
 let activeToken = null; // { cancelled: boolean } for the job currently running
 let activeCallbacks = null; // { waiting, failing } for that same job
 let jobGeneration = 0;
@@ -239,7 +245,7 @@ function withinDeadline(promise, deadlineAt, what, onTimeout, signal) {
   // consume its eventual rejection even though the job stops waiting now.
   work.catch(() => {});
   if (signal?.aborted) return Promise.reject(supersededError());
-  const ms = remaining(deadlineAt);
+  const ms = Math.min(stepMs, remaining(deadlineAt));
   if (!ms) {
     onTimeout?.();
     return Promise.reject(timeoutError(what));
@@ -261,9 +267,9 @@ function withinDeadline(promise, deadlineAt, what, onTimeout, signal) {
 }
 
 function deadlineCall(target, cmd, payload, deadlineAt, token) {
-  const ms = remaining(deadlineAt);
+  const ms = Math.min(stepMs, remaining(deadlineAt));
   if (!ms) return Promise.reject(timeoutError(`worker ${cmd}`));
-  return call(target, cmd, payload, { timeoutMs: ms, token });
+  return call(target, cmd, payload, { timeoutMs: ms, token, deadlineAt });
 }
 
 async function makeJobWithinDeadline({ tree, generation, engine, release, deadlineAt, signal }) {
@@ -367,10 +373,12 @@ function attachHandlers(target) {
     const message = event.data;
     if (!message) return;
     if (message.cmd === "progress") {
+      rearmPendingCalls(target);
       statusStore.set({ progress: { done: message.done, total: message.total, scope: message.scope } });
       return;
     }
     if (message.cmd === "downloading") {
+      rearmPendingCalls(target);
       // The host's progress indicator reports
       // 'amsmath, 1.2 MB' instead of a stream of file names -- only present
       // once a release ships a bundle index; legacy per-file mode sends
@@ -378,6 +386,7 @@ function attachHandlers(target) {
       if (message.bundle) {
         const scope = typeof message.size === "number" ? `${message.bundle}, ${formatBytes(message.size)}` : message.bundle;
         statusStore.set({ progress: { done: 0, total: 0, scope } });
+        activeRecorder?.download(scope);
       }
       return;
     }
@@ -410,26 +419,46 @@ function attachHandlers(target) {
   };
 }
 
-function call(target, cmd, payload, { timeoutMs = 0, token = null } = {}) {
+/// Arms (or re-arms) the timer of a pending call. The callback is defined
+/// once: it retires the worker if it is still the current one and rejects the
+/// call as a timeout.
+function armCallTimer(id, entry, target, cmd, ms) {
+  clearTimeout(entry.timer);
+  entry.timer = setTimeout(() => {
+    if (!pendingCalls.has(id)) return;
+    pendingCalls.delete(id);
+    const error = named("WorkerTimeout", `the compiler did not answer ${cmd} within its time budget`);
+    if (worker === target) retireWorker();
+    entry.reject(error);
+    settleOrphanWaiters();
+  }, ms);
+}
+
+/// A progress or download message proves the worker is alive, so every
+/// pending call gets a fresh step allowance, still bounded by its job's
+/// ceiling. Orphans and calls made without a deadline keep their timer.
+function rearmPendingCalls(target) {
+  if (worker !== target) return;
+  for (const [id, entry] of pendingCalls) {
+    if (entry.orphan || entry.deadlineAt === undefined) continue;
+    const ms = Math.min(stepMs, remaining(entry.deadlineAt));
+    if (ms > 0) armCallTimer(id, entry, target, entry.cmd, ms);
+  }
+}
+
+/** @param {any} target @param {string} cmd @param {object} payload @param {{timeoutMs?: number, token?: any, deadlineAt?: number}} [options] */
+function call(target, cmd, payload, { timeoutMs = 0, token = null, deadlineAt = undefined } = {}) {
   if (token?.cancelled) return Promise.reject(supersededError());
   return new Promise((resolve, reject) => {
     const id = nextCallId++;
     // An engine that never answers -- a worker wedged inside a synchronous
     // fetch, a pass that loops -- would otherwise hold the queue for ever:
-    // the job's remaining budget bounds every call, and a call that outlives
-    // it retires the worker so the next compile starts from a clean engine.
-    // The timer stays armed when the call is orphaned by `cancel`.
-    const entry = { resolve, reject, timer: null, orphan: false };
-    if (timeoutMs > 0) {
-      entry.timer = setTimeout(() => {
-        if (!pendingCalls.has(id)) return;
-        pendingCalls.delete(id);
-        const error = named("WorkerTimeout", `the compiler did not answer ${cmd} within its time budget`);
-        if (worker === target) retireWorker();
-        reject(error);
-        settleOrphanWaiters();
-      }, timeoutMs);
-    }
+    // the step limit bounds every call (progress messages extend it, the
+    // job's ceiling caps it), and a call that outlives it retires the worker
+    // so the next compile starts from a clean engine. The timer stays armed
+    // when the call is orphaned by `cancel`.
+    const entry = { resolve, reject, timer: null, orphan: false, cmd, deadlineAt };
+    if (timeoutMs > 0) armCallTimer(id, entry, target, cmd, timeoutMs);
     pendingCalls.set(id, entry);
     try {
       target.postMessage({ id, cmd, ...payload });
@@ -552,6 +581,38 @@ function buildResult({ job, attempts, startedAt, ok, pdf = null, synctex = null,
   };
 }
 
+/// A timeout after an earlier `tex` pass already produced a PDF. That PDF is
+/// the document as of the last finished pass, so show it with a warning
+/// instead of throwing it away; only cross-references, citations and the index
+/// can be stale. The warning has no file and no line, the shape `log.js` gives
+/// a note that belongs to the whole document.
+function partialAfterTimeout({ job, attempts, startedAt, pdf, synctex, log, tree, engine, releaseId, bibliographyProvenance, bibliographyTools, timings }) {
+  const diagnostics = logMod.parse(log, { main: tree.main, paths: treePaths(tree) });
+  diagnostics.push({
+    severity: "warning",
+    message: m.latex_timeout_partial_pdf(),
+    hints: [],
+    file: "",
+    line: 0,
+    column: 0,
+    end_line: 0,
+    end_column: 0,
+  });
+  return buildResult({
+    timings,
+    job,
+    attempts,
+    startedAt,
+    ok: true,
+    pdf,
+    synctex,
+    log,
+    diagnostics,
+    failure: null,
+    provenance: { backend: "browser", bibliography: bibliographyProvenance, engine, release: releaseId, tools: bibliographyTools },
+  });
+}
+
 /// When the bundle index says a requested `.sty`/`.cls` is absent from the
 /// browser mirror, name it instead of the generic compile failure. The
 /// suggestion, when the worker found a close name, is for the first file only.
@@ -615,7 +676,68 @@ async function handleBrowserFailure({ job, tree, engine, releaseId, attempts, st
 // --- The compile sequence (SPEC "Browser compilation controller" /
 // interfaces.md section 2.8) -------------------------------------------------
 
-async function runCompile({ tree, jobGeneration: generationAtStart, token, startedAt }) {
+// The recorder of the compile now running, so a `downloading` message from the
+// worker can reach it. Null between compiles and when the caller keeps no steps.
+let activeRecorder = null;
+
+const ENGINE_NAMES = { pdflatex: "pdfLaTeX", xelatex: "XeLaTeX", lualatex: "LuaLaTeX" };
+
+/// Wraps the caller's step recorder (which may be absent). Every step it opens
+/// is remembered so that `sweep` can close whatever a return path left running.
+function createRecorder(steps) {
+  const open = new Set();
+  let downloadEntry = null;
+  const begin = (spec) => {
+    if (!steps) return { replied: false, log: null, logName: null, update() {}, end() {} };
+    const handle = steps.begin(spec);
+    const entry = {
+      replied: false, log: null, logName: null,
+      update(detail) { handle.update({ detail }); },
+      end(status, options) { open.delete(entry); handle.end(status, options); },
+    };
+    open.add(entry);
+    return entry;
+  };
+  return {
+    begin,
+    download(detail) {
+      if (!steps) return;
+      if (downloadEntry && open.has(downloadEntry)) downloadEntry.update(detail);
+      else downloadEntry = begin({ kind: "download", label: m.latex_step_download(), detail });
+    },
+    endDownload() {
+      downloadEntry?.end("done");
+      downloadEntry = null;
+    },
+    /// Ends every step still running. A pass whose TeX run answered is done;
+    /// the rest end with `status`.
+    sweep(status, reason = undefined) {
+      for (const entry of [...open]) {
+        if (entry.replied) entry.end("done", { log: entry.log, logName: entry.logName });
+        else entry.end(status, reason ? { reason } : {});
+      }
+      downloadEntry = null;
+    },
+  };
+}
+
+/** @param {{ tree: any, jobGeneration: number, token: any, startedAt: number, steps?: any }} job */
+async function runCompile({ steps, ...args }) {
+  const rec = createRecorder(steps);
+  activeRecorder = rec;
+  try {
+    const result = await runCompileSteps({ ...args, rec });
+    rec.sweep(result.ok ? "done" : result.failure?.kind === "timeout" ? "timeout" : "failed");
+    return result;
+  } catch (error) {
+    rec.sweep(error?.name === "Superseded" ? "skipped" : "failed");
+    throw error;
+  } finally {
+    if (activeRecorder === rec) activeRecorder = null;
+  }
+}
+
+async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, startedAt, rec }) {
   const deadlineAt = startedAt + deadlineMs;
   const checkpoint = () => {
     if (token.cancelled) throw supersededError();
@@ -709,8 +831,11 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
   statusStore.set({ phase: "loading", message: m.latex_loading_compiler(), backend: "browser", release: releaseId, engine, progress: null });
 
   let target;
+  const warmWorker = Boolean(worker) && configuredRelease === releaseEntry.id && !hasOrphans();
+  const engineStep = warmWorker ? null : rec.begin({ kind: "engine", label: m.latex_step_engine(), detail: ENGINE_NAMES[engine] || engine });
   try {
     target = await ensureWorker(releaseEntry, deadlineAt, token);
+    engineStep?.end("done");
   } catch (error) {
     checkpoint();
     return handleBrowserFailure({
@@ -730,8 +855,11 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
   statusStore.set({ phase: "compiling", message: m.latex_compiling(), backend: "browser", release: releaseId, engine });
 
   const generated = lastStaged && lastStaged.project === currentProject ? lastStaged.generated : {};
+  const stageStep = rec.begin({ kind: "stage", label: m.latex_step_stage() });
   try {
     await deadlineCall(target, "stage", { engine, tree, generated }, deadlineAt, token);
+    stageStep.end("done");
+    rec.endDownload();
   } catch (error) {
     checkpoint();
     return handleBrowserFailure({
@@ -766,10 +894,19 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
     passTimings.push(...(reported.passes || []));
   };
   const collected = () => (passTimings.length || Object.keys(startupTimings).length ? { startup: startupTimings, passes: passTimings } : null);
+  const partial = () => {
+    rec.sweep("timeout", m.latex_step_reason_stale_pdf());
+    return partialAfterTimeout({
+      job, attempts, startedAt, pdf: lastPdf, synctex: lastSynctex, log: finalLog, tree, engine, releaseId,
+      bibliographyProvenance, bibliographyTools, timings: collected(),
+    });
+  };
+  let passStep = null;
   for (;;) {
     checkpoint();
     if (nowImpl() > deadlineAt) {
       attempts.push({ stage: "browser", backend: "browser", ok: false, log: finalLog, reason: "timeout" });
+      if (lastPdf) return partial();
       return handleBrowserFailure({
         timings: collected(),
         job,
@@ -787,12 +924,15 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
 
     const beforeGenerated = pickGenerated(outputs);
     let reply;
+    passStep = rec.begin({ kind: "pass", label: m.latex_step_pass({ count: passes }), detail: ENGINE_NAMES[engine] || engine });
     try {
       reply = await deadlineCall(target, "tex", { engine, main: tree.main }, deadlineAt, token);
+      rec.endDownload();
     } catch (error) {
       checkpoint();
       const timedOut = error?.name === "WorkerTimeout";
       attempts.push({ stage: "browser", backend: "browser", ok: false, log: finalLog, reason: timedOut ? "timeout" : "tex" });
+      if (timedOut && lastPdf) return partial();
       return handleBrowserFailure({
         timings: collected(),
         job,
@@ -813,8 +953,12 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
     finalLog = reply.log || "";
     lastPdf = toBytes(reply.pdf);
     lastSynctex = toBytes(reply.synctex);
+    passStep.replied = true;
+    passStep.log = finalLog;
+    passStep.logName = `${stem}.log`;
 
     if (!(reply.status === 0 || reply.status === 1) || !lastPdf) {
+      passStep.end("failed", { log: finalLog, logName: `${stem}.log` });
       attempts.push({ stage: "browser", backend: "browser", ok: false, log: finalLog, reason: "tex" });
       const missingMessage = mirrorAbsentMessage(reply.mirrorAbsent, reply.mirrorSuggestions);
       checkpoint();
@@ -836,13 +980,16 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
 
     let indexChanged = false;
     if (inspected.makeindex) {
+      const indexStep = rec.begin({ kind: "index", label: m.latex_step_index(), detail: "makeindex" });
       try {
         const idx = await deadlineCall(target, "makeindex", { stem }, deadlineAt, token);
         checkpoint();
         const ind = toBytes(idx.ind);
         if (!(idx.status === 0 || idx.status === 1) || !ind) {
+          indexStep.end("failed", { log: idx.ilg || "", logName: `${stem}.ilg` });
           throw new Error(idx.ilg || "MakeIndex did not produce an index.");
         }
+        indexStep.end("done", { log: idx.ilg || "", logName: `${stem}.ilg` });
         const previous = toBytes(outputs[`${stem}.ind`]);
         indexChanged = !previous || previous.length !== ind.length || previous.some((byte, i) => byte !== ind[i]);
         outputs[`${stem}.ind`] = ind;
@@ -850,8 +997,10 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
         checkpoint();
       } catch (error) {
         checkpoint();
+        indexStep.end(error?.name === "WorkerTimeout" ? "timeout" : "failed");
         if (error?.name === "WorkerTimeout") {
           attempts.push({ stage: "makeindex", backend: "browser", ok: false, log: String(error.message), reason: "timeout" });
+          if (lastPdf) return partial();
           return handleBrowserFailure({ job, tree, engine, releaseId, attempts, startedAt, signal: token.abort.signal, kind: "timeout", message: String(error.message), timings: collected() });
         }
         attempts.push({ stage: "makeindex", backend: "browser", ok: false, log: String(error?.message || error), reason: "index" });
@@ -888,6 +1037,7 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
         checkpoint();
         if (error?.name === "WorkerTimeout" || nowImpl() >= deadlineAt) {
           attempts.push({ stage: "browser-bibliography", backend: "browser", ok: false, log: String(error?.message || error), reason: "timeout" });
+          if (lastPdf) return partial();
           return buildResult({
             timings: collected(),
             job, attempts, startedAt, ok: false, log: finalLog,
@@ -905,6 +1055,7 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
       } else if (useBiber) {
         const request = { job, stem, main: tree.main, bcf: controlBytes, files, identity };
         statusStore.set({ phase: "browser-biber", message: m.latex_updating_bibliography(), backend: "browser" });
+        const biberStep = rec.begin({ kind: "bibliography", label: m.latex_step_biber(), detail: "biber" });
         const biberAbort = new AbortController();
         const relayAbort = () => biberAbort.abort();
         token.abort.signal.addEventListener("abort", relayAbort, { once: true });
@@ -928,14 +1079,19 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
           checkpoint();
           if (token.cancelled || error?.name === "Superseded") throw supersededError();
           if (biberTimedOut || error?.name === "WorkerTimeout" || nowImpl() >= deadlineAt) {
+            attempts.push({ stage: "browser-biber", backend: "browser", ok: false, log: String(error?.message || error), reason: "timeout" });
+            biberStep.end("timeout");
+            if (lastPdf) return partial();
             return buildResult({ job, attempts, startedAt, ok: false, log: finalLog, failure: { kind: "timeout", message: m.latex_compile_timeout(), stage: "browser-biber" }, provenance: baseProvenance(engine, releaseId), timings: collected() });
           }
           if (token.cancelled || error?.name === "AbortError") throw supersededError();
           bibResult = { ok: false, error: String(error?.message || error), blg: String(error), tool: { backend: "browser" } };
+          biberStep.end("failed", { log: bibResult.blg, logName: `${stem}.blg` });
         } finally {
           token.abort.signal.removeEventListener("abort", relayAbort);
           if (!bibResult && !token.cancelled) biberAbort.abort();
         }
+        biberStep.end(bibResult.ok ? "done" : "failed", { log: bibResult.blg || "", logName: `${stem}.blg` });
         attempts.push({ stage: "browser-biber", backend: "browser", ok: bibResult.ok, log: bibResult.blg || "", tool: bibResult.tool?.version });
         if (!bibResult.ok) return buildResult({ job, attempts, startedAt, ok: false, log: finalLog, failure: { kind: "bibliography", message: bibResult.error || bibResult.blg || m.latex_biber_failed(), stage: "browser-biber" }, provenance: baseProvenance(engine, releaseId), timings: collected() });
         bibCache.set(identity, bibResult);
@@ -943,11 +1099,14 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
         if (bibResult.tool?.version) bibliographyTools = { ...bibliographyTools, biber: bibResult.tool.version };
       } else {
         let reply2;
+        const bibtexStep = rec.begin({ kind: "bibliography", label: m.latex_step_bibtex(), detail: inspected.bibtex8 ? "bibtex8" : "bibtex" });
         try {
           reply2 = await deadlineCall(target, "bibtex", { stem, eight: inspected.bibtex8 }, deadlineAt, token);
         } catch (error) {
           checkpoint();
+          bibtexStep.end(error?.name === "WorkerTimeout" ? "timeout" : "failed");
           attempts.push({ stage: "browser", backend: "browser", ok: false, log: String(error?.message || error), reason: "bibliography" });
+          if (error?.name === "WorkerTimeout" && lastPdf) return partial();
           return buildResult({
             timings: collected(),
             job,
@@ -960,6 +1119,7 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
           });
         }
         checkpoint();
+        bibtexStep.end(reply2.status === 0 || reply2.status === 1 ? "done" : "failed", { log: reply2.blg || "", logName: `${stem}.blg` });
         bibResult = {
           ok: reply2.status === 0 || reply2.status === 1,
           bbl: toBytes(reply2.bbl),
@@ -980,6 +1140,10 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
           await deadlineCall(target, "write", { path: `${stem}.bbl`, bytes: bibResult.bbl.buffer || bibResult.bbl }, deadlineAt, token);
         } catch (error) {
           checkpoint();
+          if (error?.name === "WorkerTimeout" && lastPdf) {
+            attempts.push({ stage: "write-bibliography", backend: "browser", ok: false, log: String(error.message), reason: "timeout" });
+            return partial();
+          }
           if (error?.name === "WorkerTimeout") return buildResult({ job, attempts, startedAt, ok: false, log: finalLog, failure: { kind: "timeout", message: error.message, stage: "write-bibliography" }, provenance: baseProvenance(engine, releaseId), timings: collected() });
           /* the next tex pass will simply see the same undefined citations */
         }
@@ -998,8 +1162,20 @@ async function runCompile({ tree, jobGeneration: generationAtStart, token, start
     // Undefined-reference warnings alone are not progress. A typo should
     // retain its diagnostic without spending every pass budget forever.
     const explicitlyRequestsRerun = /Label\(s\) may have changed|Rerun to get cross-references right/i.test(finalLog);
+    const labelsChanged = logMod.rerun(finalLog) && generatedChanged;
     const needsRerun = (indexChanged || bibliographyChanged || explicitlyRequestsRerun
-      || (logMod.rerun(finalLog) && generatedChanged)) && passes < MAX_PASSES;
+      || labelsChanged) && passes < MAX_PASSES;
+    const again = needsRerun
+      ? (bibliographyChanged ? m.latex_step_reason_bibliography()
+        : indexChanged ? m.latex_step_reason_index()
+        : explicitlyRequestsRerun ? m.latex_step_reason_rerun()
+        : m.latex_step_reason_labels())
+      : "";
+    passStep.end("done", {
+      log: finalLog,
+      logName: needsRerun ? `${stem}-pass-${passes}.log` : `${stem}.log`,
+      ...(again ? { reason: again } : {}),
+    });
     if (!needsRerun) break;
   }
 
@@ -1034,7 +1210,7 @@ function settled(result) {
 
 function pump() {
   if (running || !queued) return;
-  const { tree, waiting, failing } = queued;
+  const { tree, waiting, failing, steps } = queued;
   queued = null;
   running = true;
   jobGeneration += 1;
@@ -1044,7 +1220,7 @@ function pump() {
   activeCallbacks = { waiting, failing };
   const startedAt = nowImpl();
 
-  runCompile({ tree, jobGeneration: mine, token, startedAt })
+  runCompile({ tree, jobGeneration: mine, token, startedAt, steps })
     .then((result) => {
       if (token.cancelled) return;
       lastPassMs = Math.max(0, nowImpl() - startedAt);
@@ -1084,14 +1260,17 @@ export function debounce() {
 /// Compiles a tree. `manual` marks a request the reader is starting
 /// immediately rather than after its debounce; the queue behaves the same
 /// either way; the reader is the one that decides when to call this.
-export function compile(tree, { manual = false } = {}) {
+/// `steps` is an optional build-steps recorder. When a newer call replaces a
+/// queued one, the job runs once and records into the newest call's recorder.
+/** @param {any} tree @param {{ manual?: boolean, steps?: any }} [options] */
+export function compile(tree, { manual = false, steps = null } = {}) {
   if (!currentProject) return Promise.reject(new Error("no LaTeX project configured"));
   return new Promise((resolve, reject) => {
     if (queued) {
       const stale = queued;
-      queued = { tree, manual: manual || stale.manual, waiting: [...stale.waiting, resolve], failing: [...stale.failing, reject] };
+      queued = { tree, manual: manual || stale.manual, steps: steps || stale.steps, waiting: [...stale.waiting, resolve], failing: [...stale.failing, reject] };
     } else {
-      queued = { tree, manual, waiting: [resolve], failing: [reject] };
+      queued = { tree, manual, steps, waiting: [resolve], failing: [reject] };
     }
     pump();
   });
@@ -1163,8 +1342,8 @@ export const resources = {
 /// Test-only injection. Not part of the public contract --
 /// `latex-controller.mjs` is the only caller.
 export const _testing = {
-  /** @param {{ worker?: any, biber?: any, bibliographyIdentity?: (input: any) => Promise<string>, snapshotDigest?: (tree: any) => Promise<string>, resources?: any, fetch?: typeof fetch, now?: () => number, deadlineMs?: number }} [options] */
-  inject({ worker: WorkerOverride, biber: browserBiberModule, bibliographyIdentity, snapshotDigest: snapshotDigestImpl, resources: resourcesModule, fetch: fetchOverride, now, deadlineMs: deadlineOverride } = {}) {
+  /** @param {{ worker?: any, biber?: any, bibliographyIdentity?: (input: any) => Promise<string>, snapshotDigest?: (tree: any) => Promise<string>, resources?: any, fetch?: typeof fetch, now?: () => number, deadlineMs?: number, stepMs?: number }} [options] */
+  inject({ worker: WorkerOverride, biber: browserBiberModule, bibliographyIdentity, snapshotDigest: snapshotDigestImpl, resources: resourcesModule, fetch: fetchOverride, now, deadlineMs: deadlineOverride, stepMs: stepOverride } = {}) {
     if (WorkerOverride !== undefined) WorkerClass = WorkerOverride;
     if (browserBiberModule !== undefined) biberOverride = browserBiberModule;
     if (bibliographyIdentity !== undefined) bibliographyIdentityOverride = bibliographyIdentity;
@@ -1180,6 +1359,7 @@ export const _testing = {
     }
     if (now !== undefined) nowImpl = now;
     if (deadlineOverride !== undefined) deadlineMs = deadlineOverride;
+    if (stepOverride !== undefined) stepMs = stepOverride;
   },
   /// Drops the worker, so a check that needs a fresh one can ask for it now
   /// that switching projects keeps the warm worker.
@@ -1198,6 +1378,7 @@ export const _testing = {
     fetchImpl = (input, init) => fetch(input, init);
     nowImpl = () => Date.now();
     deadlineMs = DEADLINE_MS;
+    stepMs = STEP_MS;
     lastPassMs = null;
     release = null;
     releasePromise = null;

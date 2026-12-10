@@ -961,15 +961,26 @@
   "diagnostics_compile_log": "编译日志",
   "diagnostics_compiled_with": "编译引擎",
   "diagnostics_download_full_log": "下载完整日志",
-  "diagnostics_download_log": "下载 {name}",
   "diagnostics_earlier_attempts": "之前的尝试（{count}）",
   "diagnostics_fix_with_agent": "让智能体修复此问题",
   "diagnostics_go_to_location": "转到编辑器中的此位置",
   "diagnostics_group_errors": "错误",
   "diagnostics_group_notes": "注意",
   "diagnostics_group_warnings": "警告",
+  "diagnostics_log_pick": "要显示的日志",
+  "diagnostics_no_log": "暂无日志。",
   "diagnostics_no_problems": "没有警告或错误。",
+  "diagnostics_no_steps": "尚未记录任何构建步骤。",
   "diagnostics_section_label": "警告和错误",
+  "diagnostics_status_failed": "失败",
+  "diagnostics_status_running": "进行中",
+  "diagnostics_status_skipped": "已跳过",
+  "diagnostics_status_timeout": "超时",
+  "diagnostics_step_minutes": "{minutes} 分 {seconds} 秒",
+  "diagnostics_step_seconds": "{seconds} 秒",
+  "diagnostics_tab_log": "日志",
+  "diagnostics_tab_issues": "问题",
+  "diagnostics_tab_progress": "进度",
   "diagnosticspanel_build_log": "包含编译日志（含文档文本）",
   "diagnosticspanel_copied": "已复制。",
   "diagnosticspanel_copy": "复制诊断信息",
@@ -990,7 +1001,6 @@
   "editor_bibliography_not_bibtex": "此文档的参考文献不是 BibTeX 文件。请为其添加 .bib 文件以导入参考文献。",
   "editor_cut_changed": "源码在剪切完成前发生了变化。请重新选择文本。",
   "editor_parser_not_loaded": "无法加载解析器",
-  "editor_paste_blocked": "浏览器不允许 LibrePaper 在此读取剪贴板。",
   "editor_paste_changed": "源码在粘贴完成前发生了变化。请重试。",
   "editor_problems_both": [
     {
@@ -1562,7 +1572,7 @@
   "insertmenu_environments_label": "已定义的环境",
   "insertmenu_figure_alt": "所选项目资源",
   "insertmenu_figure_choose": "选择图片…",
-  "insertmenu_figure_image": "项目图片",
+  "insertmenu_figure_image": "图片",
   "insertmenu_gap_optional": "间距（可选）",
   "insertmenu_generate_failed": "无法生成此插入项。",
   "insertmenu_generated_for": "为 {format} 生成",
@@ -1591,7 +1601,7 @@
   "insertmenu_symbols": "符号…",
   "insertmenu_title_optional": "标题（可选）",
   "insertmenu_upload_failed": "无法上传图片。",
-  "insertmenu_upload_image": "上传图片",
+  "insertmenu_upload_image": "上传…",
   "insertmenu_upload_image_demo": "上传图片（演示版中不可用）",
   "insertmenu_url": "URL",
   "insertmenu_width": "宽度",
@@ -1654,7 +1664,6 @@
   "landing_make_copy": "创建副本",
   "landing_make_tag": "创建标签",
   "landing_manage_tags_description": "对标签的修改会显示在所有带有该标签的项目上。删除标签不会删除任何项目。",
-  "landing_may_not_publish": "{handle} 无权在此发布，此部署允许 {publishers}。",
   "landing_move_to_trash_aria": "将 {title} 移到回收站",
   "landing_new_from_template": "从模板新建项目",
   "landing_new_project_from_aria": "基于 {title} 新建项目",
@@ -1847,10 +1856,43 @@
   "latex_biber_failed": "Biber 失败",
   "latex_compile_failed": "文档编译失败。",
   "latex_compile_timeout": "编译超出了时间限制。",
+  "latex_step_engine": "正在加载 LaTeX 编译器",
+  "latex_step_engine_html": "正在加载 HTML 转换器",
+  "latex_step_download": "正在下载 TeX 文件",
+  "latex_step_stage": "正在准备项目文件",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "第 {count} 轮",
+        "countPlural=*": "第 {count} 轮"
+      }
+    }
+  ],
+  "latex_step_bibtex": "正在运行 BibTeX",
+  "latex_step_biber": "正在运行 Biber",
+  "latex_step_index": "正在生成索引",
+  "latex_step_convert": "正在转换为 HTML",
+  "latex_step_reason_bibliography": "参考文献已更改",
+  "latex_step_reason_index": "索引已更改",
+  "latex_step_reason_rerun": "LaTeX 请求再编译一轮",
+  "latex_step_reason_labels": "标签或引用已更改",
+  "latex_step_reason_stale_pdf": "显示的 PDF 来自上一轮。",
+  "latex_timeout_partial_pdf": "编译超时，因此此 PDF 来自之前的一轮编译。交叉引用、引文和索引可能已过时。",
   "latex_compiling": "正在浏览器中编译",
   "latex_defined_in_project": "已在项目中定义",
   "latex_failed_keeps_previous": "编译失败，仍显示上一次的预览",
   "latex_loading_compiler": "正在加载浏览器编译器",
+  "latex_log_hint_environment_mismatch": "环境必须按打开时的相反顺序关闭。请检查此行之前是否缺少 \\end，或拼写有误。",
+  "latex_log_hint_missing_dollar": "TeX 在这里发现了问题，但原因往往更早：可能是某个 $ 打开后没有关闭，或者在公式之外使用了只能用于数学模式的命令，例如 ^ 或 _。",
+  "latex_log_hint_paragraph_ended": "此消息所指命令的某个参数，在空行结束段落时仍未结束。请检查是否缺少右花括号。",
+  "latex_log_hint_runaway": "前面开始的参数从未结束。请在此之前、此消息所指的命令处，检查是否缺少右花括号或 verbatim 环境的 \\end 之类的结束标记。",
   "latex_lualatex_unavailable": "LibrePaper 的浏览器编译器不包含 LuaTeX。请选择 pdfLaTeX 或 XeLaTeX，或删除 LuaLaTeX 指令。",
   "latex_mirror_absent_more": [
     {
@@ -2165,6 +2207,21 @@
   "outline_filter_open_todos": "未完成的 TODO",
   "outline_filter_tag": "标签：{tag}",
   "outline_no_headings": "此文件中没有标题。",
+  "outline_section_words": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "本节 {words} 个词",
+        "countPlural=*": "本节 {words} 个词"
+      }
+    }
+  ],
   "panelboundary_failed": "页面的这一部分已停止工作。LibrePaper 的其余部分正常。",
   "panels_git": "Git",
   "panels_shared": "与我分享",
@@ -2605,6 +2662,30 @@
   "renderers_local_failed": "在这台电脑上渲染 {format} 失败。",
   "renderers_calepin_outputs_hidden": "某个代码块没有上次运行的输出，因此输出已隐藏。按“运行代码”可重新显示。",
   "renderers_quarto_failed": "无法显示 Quarto 预览。",
+  "renderers_generated_typst_hint": "此消息涉及为 PDF 由您的文档生成的 Typst 文件第 {line} 行。原因通常是文档中的原始 Typst、图片或文件路径，或文档选项。",
+  "renderers_generated_typst_hint_noline": "此消息涉及为 PDF 由您的文档生成的 Typst 文件。原因通常是文档中的原始 Typst、图片或文件路径，或文档选项。",
+  "renderers_step_rendering": "正在渲染 {format}",
+  "renderers_step_typst": "正在编译 Typst",
+  "renderers_step_typst_packages": "已获取的包：{packages}",
+  "renderers_step_quarto": "正在准备 Quarto 文档",
+  "renderers_step_quarto_results": "使用运行代码已保存的结果。",
+  "pandoc_step_converting": "正在使用 Pandoc 转换",
+  "pandoc_step_to_typst": "转换为 Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} 条警告",
+        "countPlural=*": "{count} 条警告"
+      }
+    }
+  ],
   "renderersettings_aria": "{name} 的渲染位置",
   "renderersettings_description": "{name} 文档在此浏览器中渲染；开启“运行代码”后，则在这台电脑上渲染。",
   "renderersettings_description_browser_only": "{name} 文档在此浏览器中渲染。此服务器已关闭在这台电脑上渲染的功能。",
@@ -2779,15 +2860,28 @@
   "sign_in_help_title_remote": "Git 无法登录远程仓库。",
   "sign_in_help_token_signin": "在终端中登录一次，使用 {host} 的访问令牌作为密码。",
   "sign_in_help_windows_signin": "Git for Windows 自带 Git Credential Manager。请在终端中登录一次。",
+  "signin_app_did_not_open": "如果 LibrePaper 没有打开，请复制此代码并粘贴到应用中：",
   "signin_app_link": "桌面应用",
   "signin_backups_link": "自动本地备份",
   "signin_change_server": "更换服务器",
+  "signin_code_invalid": "这个代码无效。",
+  "signin_code_private": "请只将此代码粘贴到这台电脑上的 LibrePaper 中。切勿告诉任何人：它可以登录你的账户。",
   "signin_continue": "使用 {label} 继续",
+  "signin_continue_in_browser": "在浏览器中继续",
+  "signin_could_not_reach_app": "无法连接到应用。请重试。",
   "signin_experimental": "LibrePaper 目前处于实验阶段。",
+  "signin_expired": "这次登录已过期。请重新开始。",
+  "signin_finish_in_browser": "请在刚打开的浏览器窗口中用 {label} 完成登录。LibrePaper 会自动返回这里。",
+  "signin_handoff_failed": "这次登录已过期或已被使用。请重新登录。",
   "signin_may_change": "网站和服务可能随时变更。",
+  "signin_open_app": "打开 LibrePaper",
+  "signin_open_browser_again": "重新打开浏览器",
+  "signin_paste_code": "如果浏览器给了你一个代码，请粘贴到这里。",
   "signin_recommend_after": "，保护你正在编辑的项目。",
   "signin_recommend_before_app": "我们建议你使用",
   "signin_recommend_before_backups": "来进行",
+  "signin_return_to_app": "返回 LibrePaper 继续。",
+  "signin_signed_in": "你已登录",
   "signin_signed_out": "你已退出登录。",
   "signin_title": "登录或创建账户",
   "status_text_bibliography_browser_biber": "浏览器 Biber",
@@ -3179,5 +3273,14 @@
   "common_scripts_stay_local": "脚本和数据保存在你的电脑上。Quarto 会从你的运行文件夹中运行它们。",
   "preview_render_run_directory_project_only": "{path} 在 LibrePaper 中，但代码从你的运行文件夹读取文件。请将它复制到运行文件夹。",
   "preview_render_figure_in_run_directory": "{name} 在您的运行文件夹中。请运行代码以包含它。",
-  "preview_render_figure_not_found": "{name} 不在项目中，也不在上次运行中。"
+  "preview_render_figure_not_found": "{name} 不在项目中，也不在上次运行中。",
+  "landing_nothing_shared_guest": "此服务器允许你在他人分享给你的项目中工作。打开别人发给你的链接即可开始。",
+  "shareform_limited_role": "此服务器只允许部分账号编辑或提出建议。其他人打开此链接时将获得较低的角色。",
+  "reader_role_lowered": "此服务器的设置给予你的账号的权限低于此链接所提供的。如需更多权限，请联系项目所有者。",
+  "desktop_step_running": "正在此电脑上运行 {tool}",
+  "desktop_step_cell_label": "代码单元格",
+  "desktop_step_cell": "第 {done} 个单元格，共 {total} 个",
+  "desktop_step_cell_labeled": "第 {done} 个单元格，共 {total} 个：{label}",
+  "desktop_step_percent": "已完成 {percent}%",
+  "desktop_step_percent_labeled": "已完成 {percent}%：{label}"
 }

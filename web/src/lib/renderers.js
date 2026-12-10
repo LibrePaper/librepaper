@@ -1,7 +1,7 @@
 import { needsBibliography } from "./bibliography-engine.js";
 import { formatOf, previewFormatOf } from "./formats.js";
 import { textPage } from "./text-page.js";
-import { typstTree } from "./pandoc/typst.js";
+import { generatedDiagnostics, pandocWarningDiagnostics, typstTree } from "./pandoc/typst.js";
 import { expandOrgIncludes } from "./org-include.js";
 import { orgTreeReady } from "./source-trees.js";
 import { parse as parseLatexLog } from "./latex/log.js";
@@ -29,6 +29,7 @@ import * as calepin from "./calepin-results.js";
 import * as localBridge from "./desktop/client.js";
 import { logMissesAFile, runDirectoryDiagnostics } from "./reader/run-directory.js";
 import { snapshotDigest } from "./projection-digest.js";
+import { startBuild } from "./build-steps.js";
 
 import { rendererRequest } from "./renderer-client.js";
 import { localBuildsAllowed } from "./host-switches.js";
@@ -176,13 +177,14 @@ function localOutput(format, buildPreferences, requestedFormat) {
   return chosen === "pdf" || chosen === "docx" ? chosen : "html";
 }
 
-// A command on this computer returns a log and nothing else about errors, so
-// the page reads the diagnostics out of it. Only LaTeX and Typst have a log
-// format worth reading; the others show the log itself.
+// A command on this computer returns a log and nothing else about errors or
+// warnings, so the page reads the diagnostics out of it. Only LaTeX and Typst
+// have a log format worth reading; the others show the log itself. Typst is
+// read on every run, so the warnings of a successful compile reach the page.
 function localDiagnostics(format, result, tree) {
   const paths = [...Object.keys(tree.texts || {}), ...Object.keys(tree.assets || {})];
   if (format === "latex") return parseLatexLog(result.log, { main: tree.main, paths });
-  if (format === "typst" && !result.ok) return parseTypstLog(result.log, { paths });
+  if (format === "typst") return parseTypstLog(result.log, { paths, failed: !result.ok });
   return [];
 }
 
@@ -213,7 +215,23 @@ async function localHtml(format, artifact) {
 /// An optional `signal` stops a render on this computer: one already aborted
 /// when the job would start throws an `AbortError` without starting it, and
 /// one that fires later cancels the job in flight.
-export async function render(tree, title, { manual = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, wanted = [], refreshCache = false } = {}) {
+///
+/// A render that builds something records its steps (see build-steps.js) and
+/// every result it returns carries them as `steps`. HTML and text have no
+/// build and record none.
+export async function render(tree, title, options = {}) {
+  const built = previewFormatOf(tree.main);
+  if (built === "html" || built === "text") return renderBuild(tree, title, options, null);
+  const steps = startBuild(built);
+  try {
+    const result = await renderBuild(tree, title, options, steps);
+    return result && typeof result === "object" ? { ...result, steps: steps.list() } : result;
+  } finally {
+    steps.finish();
+  }
+}
+
+async function renderBuild(tree, title, { manual = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, wanted = [], refreshCache = false } = {}, steps = null) {
   const source = tree.texts?.[tree.main] ?? "";
   const format = previewFormatOf(tree.main);
   // A format set to this computer renders there, through the command Settings
@@ -232,7 +250,7 @@ export async function render(tree, title, { manual = false, format: requestedFor
     const abort = new AbortController();
     signal?.addEventListener("abort", () => abort.abort(), { once: true });
     activeLocalAbort = abort;
-    const result = await localBridge.runRender({ job, tree, format, output, entrypoint: tree.main }, { signal: abort.signal });
+    const result = await localBridge.runRender({ job, tree, format, output, entrypoint: tree.main }, { signal: abort.signal, steps });
     // A Quarto run that could not find a file is told where its code looks.
     const missesAFile = format === "quarto" && !result.ok && logMissesAFile(result.log);
     const runDirectoryPath = missesAFile
@@ -291,13 +309,14 @@ export async function render(tree, title, { manual = false, format: requestedFor
           base: configuration?.latex?.base || latex.at(),
           settings,
           configuration: configuration?.latex,
+          steps,
         }),
         houseStyleCss(),
       ]);
       return result?.html ? { ...result, html: latexmlWithHouseStyle(result.html, css) } : result;
     }
     latex.ensureProject(project);
-    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree } = await latex.compile(tree, { manual });
+    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree } = await latex.compile(tree, { manual, steps });
     // Keep the output channels explicit. In particular, a failed LaTeX
     // compile has no HTML page; `undefined` would look like a page to callers
     // that use a null check and could replace a previously good preview.
@@ -328,29 +347,42 @@ export async function render(tree, title, { manual = false, format: requestedFor
   if ((format === "markdown" || format === "quarto") && buildPreferences?.output === "pdf") {
     let pandocInput = tree;
     if (format === "quarto") {
-      const drafted = await quartoDraft(tree, 1, capturedModules, capturedSettings).catch((error) => ({ error }));
+      const drafted = await quartoDraft(tree, 1, capturedModules, capturedSettings, steps).catch((error) => ({ error }));
       if (drafted.error) return quartoFailure(drafted.error, tree, title);
       pandocInput = draftTree(tree, drafted.markdown);
     }
-    const typstSource = await typstTree(pandocInput, { from: "markdown" });
-    return renderTypst(typstSource, title, "pdf", capturedModules, capturedSettings);
+    const typstSource = await typstTree(pandocInput, { from: "markdown", steps });
+    // Pandoc's warnings go on the user's document; so do Typst errors that
+    // name the generated file, which the user never wrote.
+    const rendered = await renderTypst(typstSource, title, "pdf", capturedModules, capturedSettings, steps);
+    const generated = generatedDiagnostics(rendered?.diagnostics || [], { generated: typstSource.main, source: tree.main });
+    return { ...rendered, diagnostics: [...pandocWarningDiagnostics(typstSource.pandocWarnings, tree.main), ...generated] };
   }
-  if (format === "typst") return renderTypstDraft(tree, title, requestedFormat, capturedModules, capturedSettings);
+  if (format === "typst") return renderTypstDraft(tree, title, requestedFormat, capturedModules, capturedSettings, steps);
   // The Org renderer does not follow #+INCLUDE, so the included text goes in first.
   if (format === "org") await orgTreeReady(tree.texts?.[tree.main] ?? "");
   if (format === "quarto") {
     try {
-      return await renderQuarto(tree, title, capturedModules, capturedSettings, source);
+      return await renderQuarto(tree, title, capturedModules, capturedSettings, source, steps);
     } catch (error) {
       return quartoFailure(error, tree, title);
     }
   }
   const module = format === "markdown" && needsBibliography({ source }) ? "citations" : format;
   const renderable = format === "org" ? expandOrgIncludes(tree) : tree;
-  const page = housed(await request(module, "render", {
-    tree: renderTree(renderable, capturedSettings),
-    title,
-  }, capturedModules));
+  // The one step of a plain render: nothing below reports its own.
+  const converting = steps?.begin({ kind: "convert", label: m.renderers_step_rendering({ format: format === "org" ? "Org" : "Markdown" }) });
+  let page;
+  try {
+    page = housed(await request(module, "render", {
+      tree: renderTree(renderable, capturedSettings),
+      title,
+    }, capturedModules));
+  } catch (error) {
+    converting?.end("failed", { reason: error?.message || String(error) });
+    throw error;
+  }
+  converting?.end("done");
   // Plain Markdown through citations.wasm still renders the main file as it
   // is, so its positions are that file's lines too.
   return format === "markdown" ? withMainSource(page, tree.main) : page;
@@ -379,11 +411,12 @@ function quartoNeedsBibliography(source) {
 // file and the saved outputs reach it in a file beside the sources. Only a
 // document with a bibliography still goes through citations.wasm, which does
 // not know Quarto, so that one is given the module's draft as plain Markdown.
-async function renderQuarto(tree, title, moduleUrls, settings, source) {
+/** @param {object} [steps] the build recorder, or null */
+async function renderQuarto(tree, title, moduleUrls, settings, source, steps = null) {
   const sidecar = await quarto.quartoSidecar(source, { path: tree.main, results: tree.quartoResults ?? null, files: tree.texts });
   const withSidecar = { ...tree, texts: { ...tree.texts, [quarto.QUARTO_SIDECAR]: JSON.stringify(sidecar) } };
   if (quartoNeedsBibliography(source)) {
-    const drafted = await quartoDraft(withSidecar, 0, moduleUrls, settings);
+    const drafted = await quartoDraft(withSidecar, 0, moduleUrls, settings, steps);
     const result = await request("citations", "render", {
       tree: renderTree(draftTree(tree, drafted.markdown), settings),
       title,
@@ -403,11 +436,20 @@ async function renderQuarto(tree, title, moduleUrls, settings, source) {
 }
 
 // The module's Quarto draft of a tree, as Markdown with its line map.
-function quartoDraft(tree, forPandoc, moduleUrls, settings) {
-  return request("markdown", "draft", { tree: renderTree(tree, settings), forPandoc }, moduleUrls).then((drafted) => ({
-    ...drafted,
-    diagnostics: drafted.diagnostics || [],
-  }));
+/** @param {object} [steps] the build recorder, or null */
+function quartoDraft(tree, forPandoc, moduleUrls, settings, steps = null) {
+  const step = steps?.begin({
+    kind: "convert",
+    label: m.renderers_step_quarto(),
+    detail: tree.quartoResults ? m.renderers_step_quarto_results() : "",
+  });
+  return request("markdown", "draft", { tree: renderTree(tree, settings), forPandoc }, moduleUrls).then((drafted) => {
+    step?.end("done");
+    return { ...drafted, diagnostics: drafted.diagnostics || [] };
+  }, (error) => {
+    step?.end("failed", { reason: error?.message || String(error) });
+    throw error;
+  });
 }
 
 // The draft stands in for the .qmd, as a Markdown file beside it.
@@ -449,12 +491,28 @@ function renderTree(tree, settings, { urls = true } = {}) {
 // all the way through the worker so dependency retries use the same one.
 // The binary worker returns `{pdf, diagnostics}`; normalize the owned bytes
 // here so Reader never decodes a PDF through TextDecoder.
-async function renderTypst(tree, title, requestedFormat, moduleUrls, settings) {
-  const result = await request("typst", "render", {
-    tree: renderTree(tree, settings, { urls: false }),
-    title,
-    format: requestedFormat,
-  }, moduleUrls);
+/** @param {object} [steps] the build recorder, or null */
+async function renderTypst(tree, title, requestedFormat, moduleUrls, settings, steps = null) {
+  const step = steps?.begin({ kind: "typst", label: m.renderers_step_typst() });
+  let result;
+  try {
+    result = await request("typst", "render", {
+      tree: renderTree(tree, settings, { urls: false }),
+      title,
+      format: requestedFormat,
+    }, moduleUrls);
+  } catch (error) {
+    step?.end("failed", { reason: error?.message || String(error) });
+    throw error;
+  }
+  if (step) {
+    // A package the compile fetched from Typst Universe is named in the result.
+    const packages = Array.isArray(result?.packages) ? result.packages : [];
+    if (packages.length) step.update({ detail: m.renderers_step_typst_packages({ packages: packages.join(", ") }) });
+    const hasOutput = Boolean(result?.pdf || result?.html);
+    const errored = (result?.diagnostics || []).some((d) => d?.severity === "error");
+    step.end(!hasOutput && errored ? "failed" : "done");
+  }
   if (requestedFormat === "html") {
     const html = result?.html;
     return {
@@ -477,15 +535,16 @@ async function renderTypst(tree, title, requestedFormat, moduleUrls, settings) {
 // /.calepin/. The browser never runs code: it compiles with the files of
 // the last run when it has them, and otherwise with the bundled runtime
 // switched off, which draws the code without its output.
-async function renderTypstDraft(tree, title, requestedFormat, moduleUrls, settings) {
+/** @param {object} [steps] the build recorder, or null */
+async function renderTypstDraft(tree, title, requestedFormat, moduleUrls, settings, steps = null) {
   const saved = tree.calepinResults?.files ?? null;
-  if (!saved && !calepin.usesCalepin(tree.texts)) return renderTypst(tree, title, requestedFormat, moduleUrls, settings);
-  if (!saved) return renderTypst(calepin.overlay(tree, await calepin.runtimeFiles(), { disabled: true }), title, requestedFormat, moduleUrls, settings);
-  const drawn = await renderTypst(calepin.overlay(tree, saved), title, requestedFormat, moduleUrls, settings);
+  if (!saved && !calepin.usesCalepin(tree.texts)) return renderTypst(tree, title, requestedFormat, moduleUrls, settings, steps);
+  if (!saved) return renderTypst(calepin.overlay(tree, await calepin.runtimeFiles(), { disabled: true }), title, requestedFormat, moduleUrls, settings, steps);
+  const drawn = await renderTypst(calepin.overlay(tree, saved), title, requestedFormat, moduleUrls, settings, steps);
   if (!missesChunk(drawn)) return drawn;
   // A chunk added since the run has no stored result, and Calepin's
   // runtime stops there. The draft is drawn without outputs instead.
-  const plain = await renderTypst(calepin.overlay(tree, saved, { disabled: true }), title, requestedFormat, moduleUrls, settings);
+  const plain = await renderTypst(calepin.overlay(tree, saved, { disabled: true }), title, requestedFormat, moduleUrls, settings, steps);
   return { ...plain, diagnostics: [...(plain.diagnostics || []), { severity: "info", message: m.renderers_calepin_outputs_hidden(), file: tree.main, line: 0, column: 0, end_line: 0, end_column: 0 }] };
 }
 

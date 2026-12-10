@@ -379,10 +379,7 @@ impl Server {
 
                     let now = librepaper_base::util::now_unix();
                     let Ok(mutation_actor) =
-                        current_who.authority(librepaper_base::role::Ceiling {
-                            comment: self.commenters.allows(&current_who.id),
-                            edit: self.publishers.allows(&current_who.id),
-                        })
+                        current_who.authority(self.ceiling_for(&current_who.id))
                     else {
                         return write_json(401, &json!({"error": "invalid account"}));
                     };
@@ -569,6 +566,9 @@ impl Server {
     /// reader origin the token text is built on, the same one creation uses.
     pub(super) fn sharing_json(&self, entry: &IndexEntry, origin: &str) -> Value {
         let now = librepaper_base::util::now_unix();
+        // An editor link is open to every account when the owners or editors
+        // list admits every account, so then no suggester limit applies either.
+        let editor_open = self.owners.admits_every_account() || self.editors.admits_every_account();
         let mut links = Vec::new();
         let mut tokens = Vec::new();
         // An expired link admits nobody, so the panel is not shown it. An
@@ -663,7 +663,26 @@ impl Server {
             "can_share": true,
             // What the deployment's switches allow, so the dialog offers only
             // the choices that would actually be accepted.
-            "publishers": self.publishers.public_description(),
+            "owners": self.owners.public_description(),
+            // Kept for older clients, which read the owners list under its
+            // former name.
+            "publishers": self.owners.public_description(),
+            "editors": self.editors.public_description(),
+            "suggesters": self.suggesters.public_description(),
+            // Which link roles the dialog may offer: `available` is false when
+            // no account could ever act in the role, `limited` when only some
+            // accounts could.
+            "link_roles": {
+                "editor": {
+                    "available": !(self.owners.admits_nobody() && self.editors.admits_nobody()),
+                    "limited": !editor_open,
+                },
+                "suggester": {
+                    "available": !(self.owners.admits_nobody() && self.editors.admits_nobody())
+                        || !self.suggesters.admits_nobody(),
+                    "limited": !(editor_open || self.suggesters.admits_every_account()),
+                },
+            },
             "commenters_policy": self.commenters.public_description(),
             // Which link roles may be marked anonymous, so the dialog offers
             // the switch only where it would be accepted.

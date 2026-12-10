@@ -446,6 +446,8 @@ async fn frugal_mixed_workload_benchmark() {
         vec![9; 32],
         config.clone(),
         Policy::allowing("github", &[owner.handle.as_str()]),
+        Policy::allowing("github", &[owner.handle.as_str()]),
+        Policy::allowing("github", &[owner.handle.as_str()]),
         Policy::default(),
     );
     server.install_writer(writer);

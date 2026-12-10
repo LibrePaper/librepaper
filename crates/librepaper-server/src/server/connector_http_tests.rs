@@ -48,11 +48,11 @@ async fn serve(slug: &str, connectors: bool) -> Option<Served> {
     .await
 }
 
-/// `serve` with the deployment's `publishers` and `commenters` lists given.
+/// `serve` with the deployment's `owners` and `commenters` lists given.
 async fn serve_with(
     slug: &str,
     connectors: bool,
-    publishers: Policy,
+    owners: Policy,
     commenters: Policy,
 ) -> Option<Served> {
     let mut deployment = http_deployment(
@@ -62,7 +62,7 @@ async fn serve_with(
             source_format: "markdown".into(),
         },
         vec![("paper.md".into(), PAPER.as_bytes().to_vec())],
-        publishers,
+        owners,
         commenters,
     )
     .await?;

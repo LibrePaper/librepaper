@@ -146,6 +146,8 @@ async fn deployment(slug: &str) -> Option<Deployment> {
         vec![0u8; 32],
         config.clone(),
         Policy::allowing("github", &["owner"]),
+        Policy::allowing("github", &["owner"]),
+        Policy::allowing("github", &["owner"]),
         Policy::allowing("github", &["*"]),
     );
     Some(Deployment {
@@ -917,7 +919,7 @@ async fn listing_publisher_uses_cached_authentication_and_keeps_its_gates() {
 
     let caller = deployment
         .server
-        .publisher_in(&headers, &context(Ok(owner.clone())))
+        .signed_in_in(&headers, &context(Ok(owner.clone())))
         .await
         .expect("the configured owner may publish");
     assert_eq!(caller.id, deployment.owner_id.to_string());
@@ -927,16 +929,18 @@ async fn listing_publisher_uses_cached_authentication_and_keeps_its_gates() {
         handle: "stranger".into(),
         ..owner.clone()
     };
-    let response = deployment
+    // Listing is open to any signed-in account, owner or not, because a guest
+    // lists the projects a link pinned to them.
+    let caller = deployment
         .server
-        .publisher_in(&headers, &context(Ok(disallowed)))
+        .signed_in_in(&headers, &context(Ok(disallowed)))
         .await
-        .unwrap_err();
-    assert_eq!(response.status(), 403);
+        .expect("a signed-in account that owns nothing may list");
+    assert_eq!(caller.id, "other-account");
 
     let response = deployment
         .server
-        .publisher_in(
+        .signed_in_in(
             &headers,
             &context(Err(super::AuthenticationFailure::Invalid)),
         )
@@ -946,7 +950,7 @@ async fn listing_publisher_uses_cached_authentication_and_keeps_its_gates() {
 
     let response = deployment
         .server
-        .publisher_in(
+        .signed_in_in(
             &headers,
             &context(Err(super::AuthenticationFailure::Unavailable)),
         )
@@ -961,7 +965,7 @@ async fn listing_publisher_uses_cached_authentication_and_keeps_its_gates() {
     );
     let response = deployment
         .server
-        .publisher_in(&automation, &context(Ok(owner)))
+        .signed_in_in(&automation, &context(Ok(owner)))
         .await
         .unwrap_err();
     assert_eq!(response.status(), 403);
@@ -1184,7 +1188,9 @@ async fn backup_listing_includes_shared_reader_without_granting_publishing_acces
         .server
         .handle_list(&headers, &context, None)
         .await;
-    assert_eq!(ordinary_listing.status(), 403);
+    // A signed-in account that may not own projects still lists what was
+    // shared with it (#128); owning stays refused elsewhere.
+    assert_eq!(ordinary_listing.status(), 200);
 
     let backup_listing = deployment
         .server

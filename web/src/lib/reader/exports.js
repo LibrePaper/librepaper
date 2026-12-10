@@ -6,8 +6,9 @@
 // Typst. Org renders to HTML and reaches a PDF through Pandoc and LaTeX, or
 // through Pandoc and Typst where there is no LaTeX compiler; the Org text is
 // first rewritten by pandoc/org.js. A Word file is Pandoc's reading of the HTML
-// page. Nothing here touches the DOM, and nothing is fetched or uploaded: the
-// Reader supplies the tree it already holds.
+// page; for LaTeX that page is tidied first (pandoc/latexml.js). Nothing here
+// touches the DOM, and nothing is fetched or uploaded: the Reader supplies the
+// tree it already holds.
 //
 // A Quarto export runs on this computer whenever the desktop app has a Run
 // directory set, since an export is itself an explicit request. Other formats
@@ -19,6 +20,7 @@
 import { pandocAvailable } from "../pandoc/client.js";
 import { dirOf, pandocPath, typstTree } from "../pandoc/typst.js";
 import { orgLatexTree } from "../pandoc/latex.js";
+import { latexmlForWord, latexmlHtmlForPandoc } from "../pandoc/latexml.js";
 import { compilerAvailable } from "../renderers.js";
 import { LOCAL_OUTPUTS } from "../desktop/client.js";
 import { parseQuarto } from "../engines/quarto.js";
@@ -94,10 +96,12 @@ export function exportAvailability(format, target, deps = {}) {
   return needs(noRenderer(format), pandocNeed);
 }
 
-// A render that produced nothing says why in plain words: the first thing
-// the compiler had to say, when it said anything.
+// A render that produced nothing says why in plain words: the first error
+// the compiler reported, or the first thing it had to say at all. A warning
+// printed before the error did not stop the render, so it is not the reason.
 function failure(result, target) {
-  const message = result?.diagnostics?.find((d) => d?.message)?.message || result?.failure?.message;
+  const said = (result?.diagnostics || []).filter((d) => d?.message);
+  const message = (said.find((d) => d.severity === "error") || said[0])?.message || result?.failure?.message;
   if (target === "pdf") return new Error(message ? m.exports_pdf_not_made_reason({ message }) : m.exports_pdf_not_made());
   if (target === "html") return new Error(message ? m.exports_html_not_made_reason({ message }) : m.exports_html_not_made());
   return new Error(message ? m.exports_docx_not_made_reason({ message }) : m.exports_docx_not_made());
@@ -248,8 +252,23 @@ async function exportFilled({ target, format, tree, missing = [], placeholders =
   if (target === "docx") {
     const html = pandocMath(await htmlText());
     const htmlPath = pandocPath(tree, "html");
+    const resourcePath = [dirOf(tree.main)];
+    if (format === "latex") {
+      // LaTeXML's page describes layout, so it is read into Pandoc's JSON, tidied, and written from there.
+      const { output: json } = await run(
+        { from: "html", to: "json", "input-files": [htmlPath], "resource-path": resourcePath },
+        { ...tree.texts, ...tree.assets, [htmlPath]: latexmlHtmlForPandoc(html) },
+      );
+      const tidied = JSON.stringify(latexmlForWord(JSON.parse(new TextDecoder().decode(json))));
+      const jsonPath = pandocPath(tree, "json");
+      const { output } = await run(
+        { from: "json", to: "docx", "input-files": [jsonPath], "resource-path": resourcePath },
+        { ...tree.texts, ...tree.assets, [jsonPath]: tidied },
+      );
+      return docxFile(output, slug);
+    }
     const { output } = await run(
-      { from: "html", to: "docx", "input-files": [htmlPath], "resource-path": [dirOf(tree.main)] },
+      { from: "html", to: "docx", "input-files": [htmlPath], "resource-path": resourcePath },
       { ...tree.texts, ...tree.assets, [htmlPath]: html },
     );
     return docxFile(output, slug);

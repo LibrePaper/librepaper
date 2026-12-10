@@ -3,7 +3,8 @@
 //! themselves.
 
 use super::*;
-use librepaper_base::auth::SignInError;
+use librepaper_base::auth::{valid_challenge, SignInError, DESKTOP_ATTEMPT_COOKIE};
+use librepaper_base::util::constant_time_eq;
 
 /// Keeps a browser's key from ever colliding with a handle, since neither a
 /// GitHub login nor an email address can contain a colon.
@@ -78,15 +79,25 @@ impl Begin {
     /// provider's id rides in the cookie, so a sign-in started with one
     /// provider cannot be finished at another's callback. The next path is
     /// arbitrary caller-supplied text, so it is URL-encoded before it rides
-    /// beside the other fields in one cookie value. The verifier is exactly
-    /// as private as the state: the cookie is HttpOnly and __Host- on HTTPS,
-    /// and the server keeps nothing between the two halves of the flow.
-    fn redirect(&self, provider: &str, authorize_url: &str, next: &str, https: bool) -> Reply {
+    /// beside the other fields in one cookie value. The desktop challenge, when
+    /// the sign-in is for the desktop app, is the last field, empty otherwise.
+    /// The verifier is exactly as private as the state: the cookie is HttpOnly
+    /// and __Host- on HTTPS, and the server keeps nothing between the two halves
+    /// of the flow.
+    fn redirect(
+        &self,
+        provider: &str,
+        authorize_url: &str,
+        next: &str,
+        desktop: Option<&str>,
+        https: bool,
+    ) -> Reply {
         let value = format!(
-            "{provider}|{}|{}|{}",
+            "{provider}|{}|{}|{}|{}",
             self.state,
             url_escape(next),
-            self.verifier
+            self.verifier,
+            desktop.unwrap_or_default()
         );
         let mut response = redirect(authorize_url);
         add_cookie(
@@ -97,21 +108,28 @@ impl Begin {
     }
 }
 
-/// The state cookie's four fields: the provider, the state token, the
-/// URL-escaped next path and the PKCE verifier. Only the next path may be
-/// empty. A cookie from before the provider was added has three fields and
-/// is not read as anything, so a sign-in in flight during an upgrade fails
-/// once rather than finishing without a provider to hold it to.
-fn parse_state(value: &str) -> Option<(&str, &str, &str, &str)> {
-    let mut fields = value.splitn(4, '|');
+/// The state cookie's fields: the provider, the state token, the URL-escaped
+/// next path, the PKCE verifier and, for a sign-in begun by the desktop app,
+/// the desktop challenge. Only the next path and the challenge may be empty.
+/// A cookie written before the desktop field existed has four fields and is
+/// read with no challenge, so a browser sign-in in flight during an upgrade
+/// still finishes. A cookie with a three-field shape from before the provider
+/// was added is not read as anything, so such a sign-in fails once rather than
+/// finishing without a provider to hold it to.
+fn parse_state(value: &str) -> Option<(&str, &str, &str, &str, Option<&str>)> {
+    let mut fields = value.splitn(5, '|');
     let provider = fields.next()?;
     let state = fields.next()?;
     let next = fields.next()?;
     let verifier = fields.next()?;
+    let desktop = fields.next().filter(|challenge| !challenge.is_empty());
     if provider.is_empty() || state.is_empty() || verifier.is_empty() {
         return None;
     }
-    Some((provider, state, next, verifier))
+    if desktop.is_some_and(|challenge| !valid_challenge(challenge)) {
+        return None;
+    }
+    Some((provider, state, next, verifier, desktop))
 }
 
 /// Said for a state cookie that is malformed, for another provider or for
@@ -123,6 +141,8 @@ const MISMATCH: &str = "sign-in state did not match; try again";
 struct Callback {
     next: String,
     verifier: String,
+    /// The desktop app's challenge, when the sign-in is the desktop app's.
+    desktop: Option<String>,
 }
 
 /// Checks a callback against the state cookie before anything is asked of a
@@ -146,7 +166,7 @@ fn read_callback(
     let Some(value) = cookie(headers, &cookie_name(https, STATE_COOKIE)) else {
         return Err(plain(400, "sign-in expired; try again"));
     };
-    let Some((started_with, state, next, verifier)) = parse_state(&value) else {
+    let Some((started_with, state, next, verifier, desktop)) = parse_state(&value) else {
         return Err(plain(400, MISMATCH));
     };
     if started_with != provider || query.get("state").map(String::as_str) != Some(state) {
@@ -155,6 +175,7 @@ fn read_callback(
     Ok(Callback {
         next: url_unescape(next),
         verifier: verifier.to_string(),
+        desktop: desktop.map(str::to_string),
     })
 }
 
@@ -204,17 +225,19 @@ impl Server {
         }
     }
 
-    /// The end of every flow: set the session cookie, drop the state cookie,
-    /// and go back where the person started. Every provider finishes here, so
-    /// a session cookie is set in exactly one place. `email` is a contact
-    /// address read separately from the provider, for a provider such as GitHub
-    /// whose handle is not an address; without one, a handle that is an address
-    /// is used.
+    /// The end of every flow. Every provider finishes here: the account is
+    /// upserted, and then either the browser is signed in, or, for a sign-in
+    /// the desktop app began, a one-time hand-off is issued for the app to
+    /// redeem and the browser is sent to say so. `email` is a contact address
+    /// read separately from the provider, for a provider such as GitHub whose
+    /// handle is not an address; without one, a handle that is an address is
+    /// used.
     pub(super) async fn sign_in(
         &self,
         arrival: &Arrival,
         who: &Identity,
         email: Option<String>,
+        desktop: Option<&str>,
         next: &str,
     ) -> Reply {
         let https = arrival.is_https();
@@ -245,9 +268,36 @@ impl Server {
         if let Err(error) = self.initialize_account_examples(&signed_who).await {
             tracing::warn!("could not prepare account examples: {error}");
         }
+        let Some(challenge) = desktop else {
+            return self.session_reply(&signed_who, next, https);
+        };
+        // The browser is not signed in. The desktop app holds the verifier and
+        // trades the code for the session itself, so the code is the only secret
+        // this page carries. The challenge rides beside it, so the app can tell
+        // which of its attempts the code belongs to; it is a hash, not a secret.
+        let Some(code) = self
+            .desktop_handoffs
+            .issue(&signed_who, challenge, &local_path(next))
+        else {
+            return plain(503, "could not finish the sign-in; try again");
+        };
+        let mut response = redirect(&format!(
+            "/auth/desktop/done?code={code}&attempt={challenge}"
+        ));
+        add_cookie(
+            &mut response,
+            &clear_cookie(&cookie_name(https, STATE_COOKIE), https),
+        );
+        response
+    }
+
+    /// Sets the session cookie for `who`, drops the state cookie and redirects
+    /// to `next`. The one place a session cookie is set: a browser sign-in
+    /// reaches it from `sign_in`, and a desktop hand-off from its finish route.
+    pub(super) fn session_reply(&self, who: &Identity, next: &str, https: bool) -> Reply {
         let mut response = redirect(&local_path(next));
         let lifetime = self.session_lifetime.as_secs() as i64;
-        let session = sign_session(&self.key, &signed_who, now_unix() + lifetime);
+        let session = sign_session(&self.key, who, now_unix() + lifetime);
         add_cookie(
             &mut response,
             &set_cookie(
@@ -277,13 +327,22 @@ impl Server {
         // cookie, so a link key that reached a URL by mistake goes no
         // further.
         let next = local_path(&query.get("next").cloned().unwrap_or_default());
+        // The desktop app's challenge, present when the sign-in was started in
+        // the app. It is checked here so a malformed one never reaches a cookie.
+        let desktop = query.get("desktop").cloned();
+        if let Some(challenge) = &desktop {
+            if !valid_challenge(challenge) {
+                return plain(400, "invalid desktop sign-in");
+            }
+        }
+        let desktop = desktop.as_deref();
         let begin = Begin::new();
         if id == PROVIDER_GITHUB && self.app.configured() {
             let callback = arrival.callback_url();
             let url =
                 self.app
                     .authorize_url(&callback, &begin.state, &begin.verifier, "user:email");
-            return begin.redirect(id, &url, &next, https);
+            return begin.redirect(id, &url, &next, desktop, https);
         }
         let Some(provider) = self.oidc(id) else {
             return plain(404, "this deployment has no such sign-in");
@@ -293,7 +352,7 @@ impl Server {
             .start(&redirect_uri, &begin.state, &begin.verifier)
             .await
         {
-            Ok(url) => begin.redirect(id, &url, &next, https),
+            Ok(url) => begin.redirect(id, &url, &next, desktop, https),
             Err(reason) => {
                 tracing::warn!("could not start a sign-in with {id}: {reason}");
                 plain(
@@ -355,7 +414,16 @@ impl Server {
             )
             .await;
         match signed_in {
-            Ok(who) => self.sign_in(arrival, &who, None, &callback.next).await,
+            Ok(who) => {
+                self.sign_in(
+                    arrival,
+                    &who,
+                    None,
+                    callback.desktop.as_deref(),
+                    &callback.next,
+                )
+                .await
+            }
             Err(error) => {
                 match &error {
                     SignInError::Discovery(reason)
@@ -407,10 +475,6 @@ impl Server {
                         return Some(redirect(&local_path(&next)));
                     }
                 }
-                // Somebody who has just signed out is shown the page, even with
-                // one provider. Following the provider would sign them straight
-                // back in while it still remembers them.
-                let signed_out = query.contains_key("signed_out");
                 let providers = self.providers();
                 match providers.as_slice() {
                     // Nothing to sign in to: this deployment is open to
@@ -419,15 +483,77 @@ impl Server {
                         404,
                         "this deployment has no sign-in: reading and commenting remain available, but publishing requires signing in",
                     )),
-                    // One provider is not a choice, so it is not offered as
-                    // one.
-                    [only] if !signed_out => Some(redirect(&format!(
-                        "/auth/login/{}?next={}",
-                        only.id,
-                        url_escape(&next)
-                    ))),
+                    // The page always comes, even with one provider. In a plain
+                    // browser it continues to a lone provider on its own, unless
+                    // the person just signed out or a hand-off failed; in the
+                    // desktop app the person clicks, so the browser never opens
+                    // by surprise.
                     _ => Some(self.sign_in_page(headers, &next)),
                 }
+            }
+            // The page the browser lands on after a desktop sign-in. It is the
+            // same sign-in page, which shows the code for the app and offers to
+            // open it, whether or not this browser is signed in.
+            "/auth/desktop/done" => {
+                if *method != Method::GET {
+                    let mut response = plain(405, "method not allowed");
+                    set(&mut response, "allow", "GET");
+                    return Some(response);
+                }
+                Some(self.sign_in_page(headers, "/"))
+            }
+            // The app's half of a desktop sign-in: the code from the browser and
+            // the verifier only the app holds. The app window set the attempt
+            // cookie through a same-origin POST before it opened the browser, so
+            // a link someone else sends carries no matching cookie and cannot
+            // sign this browser in. A code is redeemed once, whether or not the
+            // verifier was right.
+            "/auth/desktop/finish" => {
+                if *method != Method::GET {
+                    let mut response = plain(405, "method not allowed");
+                    set(&mut response, "allow", "GET");
+                    return Some(response);
+                }
+                let code = query.get("code").map(String::as_str).unwrap_or_default();
+                let verifier = query
+                    .get("verifier")
+                    .map(String::as_str)
+                    .unwrap_or_default();
+                let return_to = local_path(&query.get("next").cloned().unwrap_or_default());
+                let failed = || {
+                    redirect(&format!(
+                        "/auth/login?handoff_failed=1&next={}",
+                        url_escape(&return_to)
+                    ))
+                };
+                // The code is used up first, whatever follows, so a finish
+                // address that reaches a log is already spent. It then signs
+                // in only where the attempt cookie matches the verifier.
+                let taken = self.desktop_handoffs.take(code, verifier);
+                let attempt = cookie(headers, &cookie_name(https, DESKTOP_ATTEMPT_COOKIE));
+                let presented = librepaper_base::digest::Digest::of(verifier.as_bytes()).to_hex();
+                let bound = attempt.is_some_and(|challenge| {
+                    constant_time_eq(challenge.as_bytes(), presented.as_bytes())
+                });
+                if !bound {
+                    return Some(failed());
+                }
+                let mut response = match taken {
+                    Some((who, next)) => self.session_reply(&who, &next, https),
+                    None => failed(),
+                };
+                add_cookie(
+                    &mut response,
+                    &clear_cookie(&cookie_name(https, DESKTOP_ATTEMPT_COOKIE), https),
+                );
+                Some(response)
+            }
+            // The attempt POST takes a body, so routes.rs reads it and answers
+            // the POST itself. Anything else that reaches here is refused.
+            "/api/auth/desktop/attempt" => {
+                let mut response = plain(405, "method not allowed");
+                set(&mut response, "allow", "POST");
+                Some(response)
             }
             // GitHub's callback is the one that keeps the bare path, so no
             // OAuth app already registered against it has to be edited.
@@ -453,7 +579,16 @@ impl Server {
                     Err(_) => return Some(plain(502, "github would not say who you are")),
                 };
                 let email = self.app.contact_email(&token).await;
-                Some(self.sign_in(arrival, &who, email, &callback.next).await)
+                Some(
+                    self.sign_in(
+                        arrival,
+                        &who,
+                        email,
+                        callback.desktop.as_deref(),
+                        &callback.next,
+                    )
+                    .await,
+                )
             }
             "/auth/logout" => {
                 // A GET here would be a plain link or a browser prefetch either
@@ -529,7 +664,12 @@ impl Server {
                                 "can_comment": self.commenters.allows(&Identity::anonymous()),
                                 "comments_need_login": !self.commenters.public,
                                 "providers": self.providers(),
-                                "publishers": self.publishers.public_description(),
+                                "owners": self.owners.public_description(),
+                                "editors": self.editors.public_description(),
+                                "suggesters": self.suggesters.public_description(),
+                                // Older clients read the owners list as
+                                // "publishers".
+                                "publishers": self.owners.public_description(),
                                 "commenters": self.commenters.public_description(),
                                 "site": self.site.clone().unwrap_or_default(),
                                 "legal": {
@@ -561,16 +701,19 @@ impl Server {
                         // from: the provider's URL, loaded by a page that
                         // sends no referrer, and told to nobody else.
                         "picture": id.picture_url(),
-                        "can_publish": id.is_signed_in()
-                            && self.provider_configured(&id)
-                            && self.publishers.allows(&id),
+                        "can_publish": self.may_own(&id),
                         "can_comment": self.commenters.allows(&id),
                         "comments_need_login": !self.commenters.public,
                         // A wholly public deployment has no OAuth app at all,
                         // so there is nothing to sign in to and the page hides
                         // the button.
                         "providers": self.providers(),
-                        "publishers": self.publishers.public_description(),
+                        "owners": self.owners.public_description(),
+                        "editors": self.editors.public_description(),
+                        "suggesters": self.suggesters.public_description(),
+                        // Older clients read the owners list as
+                        // "publishers".
+                        "publishers": self.owners.public_description(),
                         "commenters": self.commenters.public_description(),
                         // Where signing out goes: the site in front of this
                         // deployment, or nothing at all, which the page reads
@@ -653,6 +796,41 @@ impl Server {
                 &format!("open this page in a browser to approve the code {code}"),
             ),
         }
+    }
+
+    /// The desktop app's POST that begins the browser half of a sign-in. The
+    /// challenge it stores is what the finish step checks the verifier
+    /// against, so the cookie is set only for the window that sent it.
+    pub(super) fn desktop_attempt(
+        &self,
+        headers: &HeaderMap,
+        arrival: &Arrival,
+        body: &[u8],
+    ) -> Reply {
+        if cross_site_refused(headers, arrival) {
+            return write_json(403, &cross_site_refusal());
+        }
+        let payload: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+        let challenge = payload
+            .get("challenge")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if !valid_challenge(challenge) {
+            return plain(400, "invalid desktop sign-in");
+        }
+        let https = arrival.is_https();
+        let mut response = Response::new(Body::empty());
+        *response.status_mut() = StatusCode::NO_CONTENT;
+        add_cookie(
+            &mut response,
+            &set_cookie(
+                &cookie_name(https, DESKTOP_ATTEMPT_COOKIE),
+                challenge,
+                600,
+                https,
+            ),
+        );
+        response
     }
 
     /// The three POSTs the terminal flow is made of. They are here rather than
@@ -840,8 +1018,35 @@ fn config_body(
 
 #[cfg(test)]
 mod tests {
-    use super::set_cookie;
+    use super::{parse_state, set_cookie};
     use librepaper_base::auth::{cookie_name, SESSION_COOKIE};
+
+    #[test]
+    fn the_state_cookie_reads_with_or_without_a_desktop_field() {
+        let challenge = "a".repeat(64);
+        // A cookie from before the desktop field existed has four fields.
+        assert_eq!(
+            parse_state("github|state-1|%2Fdocs|verifier-1"),
+            Some(("github", "state-1", "%2Fdocs", "verifier-1", None))
+        );
+        // A browser sign-in writes the field empty.
+        assert_eq!(
+            parse_state("github|state-1|%2Fdocs|verifier-1|"),
+            Some(("github", "state-1", "%2Fdocs", "verifier-1", None))
+        );
+        assert_eq!(
+            parse_state(&format!("github|state-1|%2Fdocs|verifier-1|{challenge}")),
+            Some((
+                "github",
+                "state-1",
+                "%2Fdocs",
+                "verifier-1",
+                Some(challenge.as_str())
+            ))
+        );
+        // A field that is not a challenge makes the whole cookie unreadable.
+        assert!(parse_state("github|state-1|%2Fdocs|verifier-1|not-a-challenge").is_none());
+    }
 
     #[test]
     fn https_session_cookie_is_secure_host_only_and_http_only() {

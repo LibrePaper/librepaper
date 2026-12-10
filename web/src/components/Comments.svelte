@@ -7,6 +7,7 @@
   import ExplorerMenu from "./ExplorerMenu.svelte";
   import MenuIconButton from "./MenuIconButton.svelte";
   import { aboutWholeDocument } from "../lib/anchor.js";
+  import { shownByStatus } from "../lib/comment-status.js";
 
   // The annotations, in document order: an annotation is about a place in the
   // text, so the column follows the page rather than the order things were
@@ -52,6 +53,10 @@
     cardIdPrefix = "comment",
     // The id of the annotation the page has singled out, if any.
     selected = "",
+    // Which comments the list shows, by whether they are settled: "open",
+    // "resolved" or "all". It is bound so that the tabs share one filter and
+    // the marks in the text follow it (`lib/comment-status.js`).
+    status = $bindable("open"),
     // The traversal behind `comments`, which is a prefix of the document's
     // comments rather than all of them (docs/dev/protocol/comments-v1.md).
     // `null` for a caller that mounts this over a fixed list.
@@ -85,12 +90,10 @@
     if (filter === "comments") return comment.motivation !== "highlighting" || comment.body || comment.replies?.length;
     return true;
   }));
-  // Which of them the list shows, by whether they are settled: "open",
-  // "resolved" or "all". The panel starts on what is unresolved, because what
-  // is settled stays out of the way until it is asked for. This is the
-  // reader's own view of the list and is kept nowhere else: the counts in the
-  // bar and the bulk verbs go on speaking for the whole tab.
-  let status = $state("open");
+  // The panel starts on what is unresolved, because what is settled stays out
+  // of the way until it is asked for. The filter is the page's, passed in
+  // through `status`, so the marks in the text follow what the list shows.
+  // The counts in the bar and the bulk verbs go on speaking for the whole tab.
   const STATUSES = $derived([
     { value: "open", label: m.comments_filter_unresolved() },
     { value: "resolved", label: m.commentcard_resolved() },
@@ -111,16 +114,8 @@
   // open its card. And one holding unsent words: a thread that somebody else
   // resolves, or a change of filter, must not take what was being typed.
   const visible = $derived(filtered.filter((comment) =>
-    status === "all"
-      || (status === "resolved" ? Boolean(comment.resolved) : !comment.resolved)
-      || String(comment.id) === String(selected)
-      || holding.includes(cardKey(comment))));
+    shownByStatus(comment, status, selected) || holding.includes(cardKey(comment))));
   const shown = $derived([...visible].sort((a, b) => place(a) - place(b) || a.seq - b.seq));
-  // A new comment is unresolved, so a draft begun while only the resolved
-  // ones are listed would vanish the moment it was sent.
-  $effect(() => {
-    if (composing && status === "resolved") status = "open";
-  });
 
   // The words of the draft, kept here rather than in the composer. The
   // composer's slot follows the cards around it, so a card that leaves the

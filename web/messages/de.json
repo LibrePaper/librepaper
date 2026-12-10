@@ -961,15 +961,26 @@
   "diagnostics_compile_log": "Kompilierprotokoll",
   "diagnostics_compiled_with": "Kompiliert mit",
   "diagnostics_download_full_log": "Vollständiges Protokoll herunterladen",
-  "diagnostics_download_log": "{name} herunterladen",
   "diagnostics_earlier_attempts": "Frühere Versuche ({count})",
   "diagnostics_fix_with_agent": "Diagnose vom Agent beheben lassen",
   "diagnostics_go_to_location": "Zu dieser Stelle im Editor springen",
   "diagnostics_group_errors": "Fehler",
   "diagnostics_group_notes": "Hinweise",
   "diagnostics_group_warnings": "Warnungen",
+  "diagnostics_log_pick": "Anzuzeigendes Protokoll",
+  "diagnostics_no_log": "Noch kein Protokoll vorhanden.",
   "diagnostics_no_problems": "Keine Warnungen oder Fehler.",
+  "diagnostics_no_steps": "Noch keine Build-Schritte aufgezeichnet.",
   "diagnostics_section_label": "Warnungen und Fehler",
+  "diagnostics_status_failed": "Fehlgeschlagen",
+  "diagnostics_status_running": "Läuft",
+  "diagnostics_status_skipped": "Übersprungen",
+  "diagnostics_status_timeout": "Zeitüberschreitung",
+  "diagnostics_step_minutes": "{minutes} min {seconds} s",
+  "diagnostics_step_seconds": "{seconds} s",
+  "diagnostics_tab_log": "Protokoll",
+  "diagnostics_tab_issues": "Probleme",
+  "diagnostics_tab_progress": "Fortschritt",
   "diagnosticspanel_build_log": "Build-Protokoll einschließen (enthält Dokumenttext)",
   "diagnosticspanel_copied": "Kopiert.",
   "diagnosticspanel_copy": "Diagnose kopieren",
@@ -990,7 +1001,6 @@
   "editor_bibliography_not_bibtex": "Das Literaturverzeichnis dieses Dokuments ist keine BibTeX-Datei. Fügen Sie ihm eine .bib-Datei hinzu, um Referenzen zu importieren.",
   "editor_cut_changed": "Der Quelltext hat sich geändert, bevor das Ausschneiden abgeschlossen war. Wählen Sie den Text erneut aus.",
   "editor_parser_not_loaded": "der Parser konnte nicht geladen werden",
-  "editor_paste_blocked": "Der Browser erlaubt LibrePaper hier nicht, die Zwischenablage zu lesen.",
   "editor_paste_changed": "Der Quelltext hat sich geändert, bevor das Einfügen abgeschlossen war. Versuchen Sie es erneut.",
   "editor_problems_both": [
     {
@@ -1577,7 +1587,7 @@
   "insertmenu_environments_label": "Definierte Umgebungen",
   "insertmenu_figure_alt": "Ausgewählte Projektdatei",
   "insertmenu_figure_choose": "Bild auswählen…",
-  "insertmenu_figure_image": "Projektbild",
+  "insertmenu_figure_image": "Bild",
   "insertmenu_gap_optional": "Abstand (optional)",
   "insertmenu_generate_failed": "Diese Einfügung konnte nicht erzeugt werden.",
   "insertmenu_generated_for": "Erzeugt für {format}",
@@ -1606,7 +1616,7 @@
   "insertmenu_symbols": "Symbole…",
   "insertmenu_title_optional": "Titel (optional)",
   "insertmenu_upload_failed": "Das Bild konnte nicht hochgeladen werden.",
-  "insertmenu_upload_image": "Bild hochladen",
+  "insertmenu_upload_image": "Hochladen…",
   "insertmenu_upload_image_demo": "Bild hochladen (in der Demo nicht verfügbar)",
   "insertmenu_url": "URL",
   "insertmenu_width": "Breite",
@@ -1669,7 +1679,6 @@
   "landing_make_copy": "Duplizieren",
   "landing_make_tag": "Tag erstellen",
   "landing_manage_tags_description": "Eine Änderung an einem Tag gilt für jedes Projekt, das ihn trägt. Das Löschen eines Tags löscht kein Projekt.",
-  "landing_may_not_publish": "{handle} darf hier nicht veröffentlichen; diese Installation erlaubt {publishers}.",
   "landing_move_to_trash_aria": "{title} in den Papierkorb legen",
   "landing_new_from_template": "Neues Projekt aus Vorlage",
   "landing_new_project_from_aria": "Neues Projekt aus {title}",
@@ -1862,10 +1871,43 @@
   "latex_biber_failed": "Biber ist fehlgeschlagen",
   "latex_compile_failed": "Das Dokument konnte nicht kompiliert werden.",
   "latex_compile_timeout": "Die Kompilierung hat ihr Zeitbudget überschritten.",
+  "latex_step_engine": "LaTeX-Compiler wird geladen",
+  "latex_step_engine_html": "HTML-Konverter wird geladen",
+  "latex_step_download": "TeX-Dateien werden heruntergeladen",
+  "latex_step_stage": "Projektdateien werden vorbereitet",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Durchlauf {count}",
+        "countPlural=*": "Durchlauf {count}"
+      }
+    }
+  ],
+  "latex_step_bibtex": "BibTeX wird ausgeführt",
+  "latex_step_biber": "Biber wird ausgeführt",
+  "latex_step_index": "Index wird erstellt",
+  "latex_step_convert": "Wird in HTML umgewandelt",
+  "latex_step_reason_bibliography": "Das Literaturverzeichnis hat sich geändert",
+  "latex_step_reason_index": "Der Index hat sich geändert",
+  "latex_step_reason_rerun": "LaTeX hat einen weiteren Durchlauf angefordert",
+  "latex_step_reason_labels": "Labels oder Verweise haben sich geändert",
+  "latex_step_reason_stale_pdf": "Das angezeigte PDF stammt aus dem vorherigen Durchlauf.",
+  "latex_timeout_partial_pdf": "Der Kompilierung ging die Zeit aus, daher stammt dieses PDF aus einem früheren Durchlauf. Querverweise, Zitate und das Register sind möglicherweise veraltet.",
   "latex_compiling": "Wird im Browser kompiliert",
   "latex_defined_in_project": "im Projekt definiert",
   "latex_failed_keeps_previous": "Kompilierung fehlgeschlagen; vorherige Vorschau wird angezeigt",
   "latex_loading_compiler": "Browser-Compiler wird geladen",
+  "latex_log_hint_environment_mismatch": "Umgebungen müssen in der umgekehrten Reihenfolge geschlossen werden, in der sie geöffnet wurden. Prüfen Sie, ob vor dieser Zeile ein \\end fehlt oder falsch geschrieben ist.",
+  "latex_log_hint_missing_dollar": "TeX hat den Fehler hier bemerkt, die Ursache liegt aber oft früher: ein $, das geöffnet und nicht wieder geschlossen wurde, oder ein Befehl, der nur im Formelmodus gilt, etwa ^ oder _, außerhalb einer Formel.",
+  "latex_log_hint_paragraph_ended": "Ein Argument des Befehls, den diese Meldung nennt, war noch offen, als eine Leerzeile den Absatz beendete. Prüfen Sie, ob eine schließende Klammer fehlt.",
+  "latex_log_hint_runaway": "Ein früher begonnenes Argument wurde nie beendet. Prüfen Sie vor dieser Stelle beim Befehl, den diese Meldung nennt, ob eine schließende Klammer oder eine Endmarke wie das \\end einer verbatim-Umgebung fehlt.",
   "latex_lualatex_unavailable": "Der Browser-Compiler von LibrePaper enthält kein LuaTeX. Wählen Sie pdfLaTeX oder XeLaTeX oder entfernen Sie die LuaLaTeX-Direktive.",
   "latex_mirror_absent_more": [
     {
@@ -2180,6 +2222,21 @@
   "outline_filter_open_todos": "Offene TODOs",
   "outline_filter_tag": "Tag: {tag}",
   "outline_no_headings": "Keine Überschriften in dieser Datei.",
+  "outline_section_words": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{words} Wort in diesem Abschnitt",
+        "countPlural=*": "{words} Wörter in diesem Abschnitt"
+      }
+    }
+  ],
   "panelboundary_failed": "Dieser Teil der Seite funktioniert nicht mehr. Der Rest von LibrePaper funktioniert einwandfrei.",
   "panels_git": "Git",
   "panels_shared": "Mit mir geteilt",
@@ -2620,6 +2677,30 @@
   "renderers_local_failed": "{format} konnte nicht auf diesem Computer gerendert werden.",
   "renderers_calepin_outputs_hidden": "Ein Codeblock hat keine Ausgabe vom letzten Lauf, daher sind die Ausgaben ausgeblendet. Drücken Sie Code ausführen, um sie wieder anzuzeigen.",
   "renderers_quarto_failed": "Die Quarto-Vorschau konnte nicht angezeigt werden.",
+  "renderers_generated_typst_hint": "Diese Meldung betrifft Zeile {line} der Typst-Datei, die aus Ihrem Dokument für das PDF erzeugt wurde. Die Ursache ist meist rohes Typst im Dokument, ein Bild- oder Dateipfad oder eine Dokumentoption.",
+  "renderers_generated_typst_hint_noline": "Diese Meldung betrifft die Typst-Datei, die aus Ihrem Dokument für das PDF erzeugt wurde. Die Ursache ist meist rohes Typst im Dokument, ein Bild- oder Dateipfad oder eine Dokumentoption.",
+  "renderers_step_rendering": "{format} wird gerendert",
+  "renderers_step_typst": "Typst wird kompiliert",
+  "renderers_step_typst_packages": "Geladene Pakete: {packages}",
+  "renderers_step_quarto": "Quarto-Dokument wird vorbereitet",
+  "renderers_step_quarto_results": "Verwendet die gespeicherten Ergebnisse von Code ausführen.",
+  "pandoc_step_converting": "Konvertierung mit Pandoc",
+  "pandoc_step_to_typst": "Nach Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Warnung",
+        "countPlural=*": "{count} Warnungen"
+      }
+    }
+  ],
   "renderersettings_aria": "Ort der Darstellung von {name}",
   "renderersettings_description": "{name}-Dokumente werden in diesem Browser gerendert oder, solange „Code ausführen“ aktiviert ist, auf diesem Computer.",
   "renderersettings_description_browser_only": "{name}-Dokumente werden in diesem Browser gerendert. Dieser Server hat das Rendern auf diesem Computer deaktiviert.",
@@ -2794,15 +2875,28 @@
   "sign_in_help_title_remote": "Git konnte sich nicht beim Remote anmelden.",
   "sign_in_help_token_signin": "Melden Sie sich einmalig in einem Terminal an. Verwenden Sie als Passwort einen Zugriffstoken von {host}.",
   "sign_in_help_windows_signin": "Git für Windows enthält den Git Credential Manager. Melden Sie sich einmalig in einem Terminal an.",
+  "signin_app_did_not_open": "Falls sich LibrePaper nicht öffnet, kopieren Sie diesen Code und fügen Sie ihn in die App ein:",
   "signin_app_link": "Desktop-App",
   "signin_backups_link": "automatische lokale Backups",
   "signin_change_server": "Server wechseln",
+  "signin_code_invalid": "Dieser Code ist ungültig.",
+  "signin_code_private": "Fügen Sie diesen Code nur in LibrePaper auf diesem Computer ein. Geben Sie ihn niemals weiter: Er meldet Sie bei Ihrem Konto an.",
   "signin_continue": "Weiter mit {label}",
+  "signin_continue_in_browser": "Im Browser fortfahren",
+  "signin_could_not_reach_app": "Die App ist nicht erreichbar. Versuchen Sie es erneut.",
   "signin_experimental": "LibrePaper ist experimentell.",
+  "signin_expired": "Diese Anmeldung ist abgelaufen. Beginnen Sie erneut.",
+  "signin_finish_in_browser": "Schließen Sie die Anmeldung mit {label} im gerade geöffneten Browserfenster ab. LibrePaper kehrt von selbst hierher zurück.",
+  "signin_handoff_failed": "Diese Anmeldung ist abgelaufen oder wurde bereits verwendet. Bitte melden Sie sich erneut an.",
   "signin_may_change": "Die Website und der Dienst können sich jederzeit ändern.",
+  "signin_open_app": "LibrePaper öffnen",
+  "signin_open_browser_again": "Browser erneut öffnen",
+  "signin_paste_code": "Wenn Ihr Browser Ihnen einen Code gegeben hat, fügen Sie ihn hier ein.",
   "signin_recommend_after": "Ihrer Projekte zu erstellen, während Sie daran arbeiten.",
   "signin_recommend_before_app": "Wir empfehlen, die",
   "signin_recommend_before_backups": "zu verwenden, um",
+  "signin_return_to_app": "Kehren Sie zu LibrePaper zurück, um fortzufahren.",
+  "signin_signed_in": "Sie sind angemeldet",
   "signin_signed_out": "Sie sind abgemeldet.",
   "signin_title": "Anmelden oder Konto erstellen",
   "status_text_bibliography_browser_biber": "Browser-Biber",
@@ -3194,5 +3288,14 @@
   "common_scripts_stay_local": "Skripte und Daten bleiben auf Ihrem Computer. Quarto führt sie aus Ihrem Ausführungsordner aus.",
   "preview_render_run_directory_project_only": "{path} liegt in LibrePaper, aber Code liest Dateien aus Ihrem Ausführungsordner. Kopieren Sie sie in Ihren Ausführungsordner.",
   "preview_render_figure_in_run_directory": "{name} liegt in Ihrem Ausführungsordner. Führen Sie den Code aus, um es einzubinden.",
-  "preview_render_figure_not_found": "{name} ist weder im Projekt noch in der letzten Ausführung vorhanden."
+  "preview_render_figure_not_found": "{name} ist weder im Projekt noch in der letzten Ausführung vorhanden.",
+  "landing_nothing_shared_guest": "Dieser Server erlaubt Ihnen, an Projekten zu arbeiten, die andere mit Ihnen teilen. Öffnen Sie einen Link, den man Ihnen geschickt hat, um zu beginnen.",
+  "shareform_limited_role": "Dieser Server erlaubt nur einigen Konten, zu bearbeiten oder Vorschläge zu machen. Alle anderen, die diesen Link öffnen, erhalten eine niedrigere Rolle.",
+  "reader_role_lowered": "Die Einstellungen dieses Servers geben Ihrem Konto weniger Zugriff, als dieser Link bietet. Fragen Sie die Projekteigentümerin oder den Projekteigentümer, wenn Sie mehr brauchen.",
+  "desktop_step_running": "{tool} läuft auf diesem Computer",
+  "desktop_step_cell_label": "Code-Zellen",
+  "desktop_step_cell": "Zelle {done} von {total}",
+  "desktop_step_cell_labeled": "Zelle {done} von {total}: {label}",
+  "desktop_step_percent": "{percent} % erledigt",
+  "desktop_step_percent_labeled": "{percent} % erledigt: {label}"
 }

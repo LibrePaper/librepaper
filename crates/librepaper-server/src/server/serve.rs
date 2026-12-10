@@ -47,9 +47,11 @@ pub struct ServeOptions {
     /// lifetime. Already checked to lie between an hour and the thirty days
     /// of `SESSION_MAX_AGE`.
     pub session_lifetime: Option<std::time::Duration>,
-    /// Who may publish and who may comment, already normalized per provider
-    /// by the configuration loader.
-    pub publishers: Policy,
+    /// Who may own projects, edit, suggest and comment, already normalized per
+    /// provider by the configuration loader.
+    pub owners: Policy,
+    pub editors: Policy,
+    pub suggesters: Policy,
     pub commenters: Policy,
     /// Which link roles may be held without signing in.
     pub anonymous: librepaper_base::role::AnonymousAccess,
@@ -360,10 +362,15 @@ pub fn validate_serve_options(options: &ServeOptions) -> Result<(), String> {
     if github_configured {
         configured.push(PROVIDER_GITHUB);
     }
-    if !configured.is_empty() && !options.publishers.is_configured() {
-        return Err("no [auth.*] table lists publishers; add publishers = [...] under the provider people sign in with".into());
+    if !configured.is_empty() && !options.owners.is_configured() {
+        return Err("no [auth.*] table lists owners; add owners = [...] under the provider people sign in with".into());
     }
-    for policy in [&options.publishers, &options.commenters] {
+    for policy in [
+        &options.owners,
+        &options.editors,
+        &options.suggesters,
+        &options.commenters,
+    ] {
         if let Some(provider) = policy
             .providers
             .keys()
@@ -465,7 +472,9 @@ pub async fn serve(options: ServeOptions) {
             .unwrap_or_else(|| Secret::new(String::new())),
         ..GithubApp::default()
     };
-    let publishers = options.publishers.clone();
+    let owners = options.owners.clone();
+    let editors = options.editors.clone();
+    let suggesters = options.suggesters.clone();
     let commenters = options.commenters.clone();
     let loopback_origin = format!("http://localhost{address}");
     let reader_origin = origins
@@ -605,7 +614,9 @@ pub async fn serve(options: ServeOptions) {
         app,
         key,
         config.clone(),
-        publishers.clone(),
+        owners.clone(),
+        editors.clone(),
+        suggesters.clone(),
         commenters.clone(),
     );
     instance.install_writer(writer);
@@ -669,7 +680,9 @@ pub async fn serve(options: ServeOptions) {
         println!("  operator graphs: {}/", admin.as_str());
     }
     println!("  data in {}", blobs.describe());
-    println!("  publishing: {}", publishers.describe());
+    println!("  owning: {}", owners.describe());
+    println!("  editing: {}", editors.describe());
+    println!("  suggesting: {}", suggesters.describe());
     println!("  commenting: {}", commenters.describe());
     for provider in &instance.oidc {
         println!(

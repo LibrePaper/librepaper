@@ -961,15 +961,26 @@
   "diagnostics_compile_log": "Journal de compilation",
   "diagnostics_compiled_with": "Compilé avec",
   "diagnostics_download_full_log": "Télécharger le journal complet",
-  "diagnostics_download_log": "Télécharger {name}",
   "diagnostics_earlier_attempts": "Tentatives précédentes ({count})",
   "diagnostics_fix_with_agent": "Corriger le diagnostic avec l’agent",
   "diagnostics_go_to_location": "Aller à cet emplacement dans l’éditeur",
   "diagnostics_group_errors": "Erreurs",
   "diagnostics_group_notes": "Remarques",
   "diagnostics_group_warnings": "Avertissements",
+  "diagnostics_log_pick": "Journal à afficher",
+  "diagnostics_no_log": "Aucun journal pour le moment.",
   "diagnostics_no_problems": "Aucun avertissement ni erreur.",
+  "diagnostics_no_steps": "Aucune étape de compilation n’a encore été enregistrée.",
   "diagnostics_section_label": "Avertissements et erreurs",
+  "diagnostics_status_failed": "Échoué",
+  "diagnostics_status_running": "En cours",
+  "diagnostics_status_skipped": "Ignoré",
+  "diagnostics_status_timeout": "Délai dépassé",
+  "diagnostics_step_minutes": "{minutes} min {seconds} s",
+  "diagnostics_step_seconds": "{seconds} s",
+  "diagnostics_tab_log": "Journal",
+  "diagnostics_tab_issues": "Problèmes",
+  "diagnostics_tab_progress": "Progression",
   "diagnosticspanel_build_log": "Inclure le journal de compilation (contient le texte des documents)",
   "diagnosticspanel_copied": "Copié.",
   "diagnosticspanel_copy": "Copier les diagnostics",
@@ -990,7 +1001,6 @@
   "editor_bibliography_not_bibtex": "La bibliographie de ce document n'est pas un fichier BibTeX. Ajoutez un fichier .bib à sa bibliographie pour importer des références.",
   "editor_cut_changed": "La source a changé avant la fin de l’action « Couper ». Sélectionnez à nouveau le texte.",
   "editor_parser_not_loaded": "l’analyseur n’a pas pu être chargé",
-  "editor_paste_blocked": "Le navigateur n’autorise pas LibrePaper à lire le presse-papiers ici.",
   "editor_paste_changed": "La source a changé avant la fin de l’action « Coller ». Réessayez.",
   "editor_problems_both": [
     {
@@ -1577,7 +1587,7 @@
   "insertmenu_environments_label": "Environnements définis",
   "insertmenu_figure_alt": "Ressource du projet sélectionnée",
   "insertmenu_figure_choose": "Choisir une image…",
-  "insertmenu_figure_image": "Image du projet",
+  "insertmenu_figure_image": "Image",
   "insertmenu_gap_optional": "Espacement (facultatif)",
   "insertmenu_generate_failed": "Cette insertion n’a pas pu être générée.",
   "insertmenu_generated_for": "Généré pour {format}",
@@ -1606,7 +1616,7 @@
   "insertmenu_symbols": "Symboles…",
   "insertmenu_title_optional": "Titre (facultatif)",
   "insertmenu_upload_failed": "L’image n’a pas pu être téléversée.",
-  "insertmenu_upload_image": "Téléverser une image",
+  "insertmenu_upload_image": "Téléverser…",
   "insertmenu_upload_image_demo": "Téléverser une image (non disponible dans la démo)",
   "insertmenu_url": "URL",
   "insertmenu_width": "Largeur",
@@ -1669,7 +1679,6 @@
   "landing_make_copy": "Faire une copie",
   "landing_make_tag": "Créer l’étiquette",
   "landing_manage_tags_description": "Une modification d’une étiquette apparaît sur chaque projet qui la porte. Supprimer une étiquette ne supprime aucun projet.",
-  "landing_may_not_publish": "{handle} ne peut pas publier ici; ce déploiement autorise {publishers}.",
   "landing_move_to_trash_aria": "Mettre {title} à la corbeille",
   "landing_new_from_template": "Nouveau projet à partir d’un modèle",
   "landing_new_project_from_aria": "Nouveau projet à partir de {title}",
@@ -1862,10 +1871,43 @@
   "latex_biber_failed": "Biber a échoué",
   "latex_compile_failed": "Le document n’a pas pu être compilé.",
   "latex_compile_timeout": "La compilation a dépassé le temps alloué.",
+  "latex_step_engine": "Chargement du compilateur LaTeX",
+  "latex_step_engine_html": "Chargement du convertisseur HTML",
+  "latex_step_download": "Téléchargement des fichiers TeX",
+  "latex_step_stage": "Préparation des fichiers du projet",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Passe {count}",
+        "countPlural=*": "Passe {count}"
+      }
+    }
+  ],
+  "latex_step_bibtex": "Exécution de BibTeX",
+  "latex_step_biber": "Exécution de Biber",
+  "latex_step_index": "Construction de l’index",
+  "latex_step_convert": "Conversion en HTML",
+  "latex_step_reason_bibliography": "La bibliographie a changé",
+  "latex_step_reason_index": "L’index a changé",
+  "latex_step_reason_rerun": "LaTeX a demandé une autre passe",
+  "latex_step_reason_labels": "Les étiquettes ou les références ont changé",
+  "latex_step_reason_stale_pdf": "Le PDF affiché provient de la passe précédente.",
+  "latex_timeout_partial_pdf": "La compilation a manqué de temps ; ce PDF provient donc d'une passe précédente. Les renvois, les citations et l'index peuvent être périmés.",
   "latex_compiling": "Compilation dans le navigateur",
   "latex_defined_in_project": "défini dans le projet",
   "latex_failed_keeps_previous": "La compilation a échoué : l’aperçu précédent reste affiché",
   "latex_loading_compiler": "Chargement du compilateur du navigateur",
+  "latex_log_hint_environment_mismatch": "Les environnements doivent se fermer dans l’ordre inverse de leur ouverture. Vérifiez qu’un \\end ne manque pas, ou qu’il n’est pas mal orthographié, avant cette ligne.",
+  "latex_log_hint_missing_dollar": "TeX a remarqué le problème ici, mais la cause se trouve souvent plus tôt : un $ ouvert puis non refermé, ou une commande réservée au mode mathématique, comme ^ ou _, utilisée hors formule.",
+  "latex_log_hint_paragraph_ended": "Un argument de la commande nommée par ce message était encore ouvert quand une ligne vide a terminé le paragraphe. Vérifiez qu’une accolade fermante ne manque pas.",
+  "latex_log_hint_runaway": "Un argument commencé plus tôt ne s’est jamais terminé. Regardez avant ce point, à la commande que ce message nomme, s’il manque une accolade fermante ou une marque de fin comme le \\end d’un environnement verbatim.",
   "latex_lualatex_unavailable": "Le compilateur du navigateur de LibrePaper n’inclut pas LuaTeX. Choisissez pdfLaTeX ou XeLaTeX, ou supprimez la directive LuaLaTeX.",
   "latex_mirror_absent_more": [
     {
@@ -2180,6 +2222,21 @@
   "outline_filter_open_todos": "TODO ouverts",
   "outline_filter_tag": "Étiquette : {tag}",
   "outline_no_headings": "Aucun titre dans ce fichier.",
+  "outline_section_words": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{words} mot dans cette section",
+        "countPlural=*": "{words} mots dans cette section"
+      }
+    }
+  ],
   "panelboundary_failed": "Cette partie de la page a cessé de fonctionner. Le reste de LibrePaper fonctionne normalement.",
   "panels_git": "Git",
   "panels_shared": "Partagés avec moi",
@@ -2620,6 +2677,30 @@
   "renderers_local_failed": "Le rendu en {format} sur cet ordinateur a échoué.",
   "renderers_calepin_outputs_hidden": "Un bloc de code n’a pas de résultat de la dernière exécution, les résultats sont donc masqués. Appuyez sur Exécuter le code pour les afficher à nouveau.",
   "renderers_quarto_failed": "L’aperçu Quarto n’a pas pu être affiché.",
+  "renderers_generated_typst_hint": "Ce message concerne la ligne {line} du fichier Typst généré à partir de votre document pour le PDF. La cause est en général du Typst brut dans le document, un chemin d’image ou de fichier, ou une option du document.",
+  "renderers_generated_typst_hint_noline": "Ce message concerne le fichier Typst généré à partir de votre document pour le PDF. La cause est en général du Typst brut dans le document, un chemin d’image ou de fichier, ou une option du document.",
+  "renderers_step_rendering": "Rendu de {format}",
+  "renderers_step_typst": "Compilation de Typst",
+  "renderers_step_typst_packages": "Paquets récupérés : {packages}",
+  "renderers_step_quarto": "Préparation du document Quarto",
+  "renderers_step_quarto_results": "Utilise les résultats enregistrés de Exécuter le code.",
+  "pandoc_step_converting": "Conversion avec Pandoc",
+  "pandoc_step_to_typst": "Vers Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} avertissement",
+        "countPlural=*": "{count} avertissements"
+      }
+    }
+  ],
   "renderersettings_aria": "Rendu de {name} dans",
   "renderersettings_description": "Les documents {name} sont produits dans ce navigateur, ou sur cet ordinateur lorsque « Exécuter le code » est activé.",
   "renderersettings_description_browser_only": "Les documents {name} sont produits dans ce navigateur. Ce serveur a désactivé la production sur cet ordinateur.",
@@ -2794,15 +2875,28 @@
   "sign_in_help_title_remote": "Git n’a pas pu se connecter au dépôt distant.",
   "sign_in_help_token_signin": "Connectez-vous une fois depuis un terminal. Utilisez un jeton d’accès de {host} comme mot de passe.",
   "sign_in_help_windows_signin": "Git pour Windows inclut Git Credential Manager. Connectez-vous une fois depuis un terminal.",
+  "signin_app_did_not_open": "Si LibrePaper ne s’est pas ouvert, copiez ce code et collez-le dans l’application :",
   "signin_app_link": "l’application de bureau",
   "signin_backups_link": "sauvegardes locales automatiques",
   "signin_change_server": "Changer de serveur",
+  "signin_code_invalid": "Ce code n’est pas valide.",
+  "signin_code_private": "Ne collez ce code que dans LibrePaper sur cet ordinateur. Ne le donnez jamais à personne : il permet de se connecter à votre compte.",
   "signin_continue": "Continuer avec {label}",
+  "signin_continue_in_browser": "Continuer dans votre navigateur",
+  "signin_could_not_reach_app": "Impossible de joindre l’application. Réessayez.",
   "signin_experimental": "LibrePaper est expérimental.",
+  "signin_expired": "Cette connexion a expiré. Recommencez.",
+  "signin_finish_in_browser": "Terminez la connexion avec {label} dans la fenêtre du navigateur qui vient de s’ouvrir. LibrePaper reviendra ici automatiquement.",
+  "signin_handoff_failed": "Cette connexion a expiré ou a déjà été utilisée. Veuillez vous reconnecter.",
   "signin_may_change": "Le site et le service peuvent changer à tout moment.",
+  "signin_open_app": "Ouvrir LibrePaper",
+  "signin_open_browser_again": "Rouvrir le navigateur",
+  "signin_paste_code": "Si votre navigateur vous a donné un code, collez-le ici.",
   "signin_recommend_after": "de vos projets pendant que vous les modifiez.",
   "signin_recommend_before_app": "Nous vous recommandons d’utiliser",
   "signin_recommend_before_backups": "pour effectuer des",
+  "signin_return_to_app": "Retournez dans LibrePaper pour continuer.",
+  "signin_signed_in": "Vous êtes connecté",
   "signin_signed_out": "Vous êtes déconnecté.",
   "signin_title": "Se connecter ou créer un compte",
   "status_text_bibliography_browser_biber": "Biber du navigateur",
@@ -3194,5 +3288,14 @@
   "common_scripts_stay_local": "Vos scripts et données restent sur votre ordinateur. Quarto les exécute depuis votre dossier d’exécution.",
   "preview_render_run_directory_project_only": "{path} se trouve dans LibrePaper, mais le code lit les fichiers de votre dossier d’exécution. Copiez-le dans votre dossier d’exécution.",
   "preview_render_figure_in_run_directory": "{name} se trouve dans votre dossier d’exécution. Exécutez le code pour l’inclure.",
-  "preview_render_figure_not_found": "{name} ne se trouve ni dans le projet ni dans la dernière exécution."
+  "preview_render_figure_not_found": "{name} ne se trouve ni dans le projet ni dans la dernière exécution.",
+  "landing_nothing_shared_guest": "Ce serveur vous permet de travailler sur les projets que d’autres partagent avec vous. Ouvrez un lien qu’on vous a envoyé pour commencer.",
+  "shareform_limited_role": "Ce serveur ne laisse que certains comptes modifier ou suggérer. Toute autre personne qui ouvre ce lien reçoit un rôle inférieur.",
+  "reader_role_lowered": "Les réglages de ce serveur donnent à votre compte moins d’accès que ce lien n’en offre. Demandez au propriétaire du projet si vous en avez besoin de plus.",
+  "desktop_step_running": "Exécution de {tool} sur cet ordinateur",
+  "desktop_step_cell_label": "Cellules de code",
+  "desktop_step_cell": "Cellule {done} sur {total}",
+  "desktop_step_cell_labeled": "Cellule {done} sur {total} : {label}",
+  "desktop_step_percent": "{percent} % effectué",
+  "desktop_step_percent_labeled": "{percent} % effectué : {label}"
 }

@@ -13,7 +13,7 @@ impl Server {
     /// setting `assets[path]` in the shared document once this has answered.
     ///
     /// It takes an editor, because it puts bytes on the server, which is what
-    /// the publishers lists govern -- the same gate the socket applies to a text.
+    /// the owners and editors lists govern -- the same gate the socket applies to a text.
     pub(super) async fn handle_asset_upload(
         &self,
         request: Request<Body>,
@@ -102,10 +102,7 @@ impl Server {
         // the figure is stored as the fresh viewer.
         let stored = self
             .mutate(&auth, |who, _| async move {
-                let Ok(mutation_actor) = who.authority(librepaper_base::role::Ceiling {
-                    comment: self.commenters.allows(&who.id),
-                    edit: self.publishers.allows(&who.id),
-                }) else {
+                let Ok(mutation_actor) = who.authority(self.ceiling_for(&who.id)) else {
                     return None;
                 };
                 Some(

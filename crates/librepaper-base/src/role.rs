@@ -121,30 +121,35 @@ impl From<Role> for Capabilities {
 }
 
 /// The most a document may open each role to one caller, which is what the
-/// deployment's TOML settings say. The `publishers` and `commenters` lists
-/// under the `[auth.*]` tables are ceilings: a document may only ever be
+/// deployment's TOML settings say. The `owners`, `editors`, `suggesters` and
+/// `commenters` lists under the `[auth.*]` tables are ceilings: a document may only ever be
 /// stricter than its server, so a grant recorded while a switch was wide
 /// stops answering when the switch narrows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Ceiling {
     /// Whether this caller may comment here at all.
     pub comment: bool,
-    /// Whether this caller may publish here, and so be named an editor. A
-    /// link names nobody, so it is asked with an empty handle, and publishing
-    /// always asks for a sign-in first, so a link never edits.
+    /// Whether this caller may edit here: signed in and in the owners or
+    /// editors list. A link names nobody, so it is asked with an empty
+    /// handle, and editing always asks for a sign-in first, so a link never
+    /// edits.
     pub edit: bool,
+    /// Whether this caller may suggest here: anyone who may edit, or a
+    /// signed-in account in the suggesters list.
+    pub suggest: bool,
 }
 
 impl Ceiling {
     /// What a granted role comes to under the switches, for a caller bounded
-    /// by a row alone: an editor row edits under the publish switch, a
-    /// suggester row suggests under that same switch, and both fall back to
-    /// commenting under the comment switch and otherwise read. An owner is
-    /// never granted, so that rung reads.
+    /// by a row alone: an editor row edits under the edit switch, then
+    /// falls back to suggesting under the suggest switch, then to commenting
+    /// under the comment switch, and otherwise reads. A suggester row
+    /// suggests or falls back the same way. An owner is never granted, so
+    /// that rung reads.
     pub fn clamp(&self, granted: Role) -> Role {
         match granted {
             Role::Editor if self.edit => Role::Editor,
-            Role::Suggester if self.edit => Role::Suggester,
+            Role::Editor | Role::Suggester if self.suggest => Role::Suggester,
             Role::Editor | Role::Suggester | Role::Commenter if self.comment => Role::Commenter,
             _ => Role::Reader,
         }
@@ -282,57 +287,30 @@ mod tests {
 
     #[test]
     fn clamp_matrix() {
+        use Role::{Commenter as C, Editor as E, Owner as O, Reader as R, Suggester as S};
         let rows = [
-            // (edit, comment), then the result for reader, commenter,
-            // suggester, editor, owner.
-            (
-                (false, false),
-                [
-                    Role::Reader,
-                    Role::Reader,
-                    Role::Reader,
-                    Role::Reader,
-                    Role::Reader,
-                ],
-            ),
-            (
-                (false, true),
-                [
-                    Role::Reader,
-                    Role::Commenter,
-                    Role::Commenter,
-                    Role::Commenter,
-                    Role::Reader,
-                ],
-            ),
-            (
-                (true, false),
-                [
-                    Role::Reader,
-                    Role::Reader,
-                    Role::Suggester,
-                    Role::Editor,
-                    Role::Reader,
-                ],
-            ),
-            (
-                (true, true),
-                [
-                    Role::Reader,
-                    Role::Commenter,
-                    Role::Suggester,
-                    Role::Editor,
-                    Role::Reader,
-                ],
-            ),
+            // (edit, suggest, comment), then the result for reader,
+            // commenter, suggester, editor, owner.
+            ((false, false, false), [R, R, R, R, R]),
+            ((false, false, true), [R, C, C, C, R]),
+            ((false, true, false), [R, R, S, S, R]),
+            ((false, true, true), [R, C, S, S, R]),
+            ((true, true, false), [R, R, S, E, R]),
+            ((true, true, true), [R, C, S, E, R]),
+            // An editor who may not suggest on its own still edits.
+            ((true, false, false), [R, R, R, E, R]),
         ];
-        for ((edit, comment), expected) in rows {
-            let ceiling = Ceiling { edit, comment };
-            for (granted, want) in LADDER.iter().zip(expected) {
+        for ((edit, suggest, comment), expected) in rows {
+            let ceiling = Ceiling {
+                edit,
+                suggest,
+                comment,
+            };
+            for (granted, want) in [R, C, S, E, O].iter().zip(expected) {
                 assert_eq!(
                     ceiling.clamp(*granted),
                     want,
-                    "{edit} {comment} {granted:?}"
+                    "{edit} {suggest} {comment} {granted:?}"
                 );
             }
         }

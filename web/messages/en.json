@@ -961,15 +961,26 @@
   "diagnostics_compile_log": "Compile log",
   "diagnostics_compiled_with": "Compiled with",
   "diagnostics_download_full_log": "Download full log",
-  "diagnostics_download_log": "Download {name}",
   "diagnostics_earlier_attempts": "Earlier attempts ({count})",
   "diagnostics_fix_with_agent": "Fix diagnostic with agent",
   "diagnostics_go_to_location": "Go to this location in the editor",
   "diagnostics_group_errors": "Errors",
   "diagnostics_group_notes": "Notes",
   "diagnostics_group_warnings": "Warnings",
+  "diagnostics_log_pick": "Log to show",
+  "diagnostics_no_log": "No log yet.",
   "diagnostics_no_problems": "No warnings or errors.",
+  "diagnostics_no_steps": "No build steps recorded yet.",
   "diagnostics_section_label": "Warnings and errors",
+  "diagnostics_status_failed": "Failed",
+  "diagnostics_status_running": "Running",
+  "diagnostics_status_skipped": "Skipped",
+  "diagnostics_status_timeout": "Timed out",
+  "diagnostics_step_minutes": "{minutes} min {seconds} s",
+  "diagnostics_step_seconds": "{seconds} s",
+  "diagnostics_tab_log": "Log",
+  "diagnostics_tab_issues": "Issues",
+  "diagnostics_tab_progress": "Progress",
   "diagnosticspanel_build_log": "Include the build log (contains document text)",
   "diagnosticspanel_copied": "Copied.",
   "diagnosticspanel_copy": "Copy diagnostics",
@@ -990,7 +1001,6 @@
   "editor_bibliography_not_bibtex": "This document's bibliography is not a BibTeX file. Add a .bib file to its bibliography to import references.",
   "editor_cut_changed": "The source changed before Cut finished. Select the text again.",
   "editor_parser_not_loaded": "the parser could not be loaded",
-  "editor_paste_blocked": "The browser will not let LibrePaper read the clipboard here.",
   "editor_paste_changed": "The source changed before Paste finished. Try again.",
   "editor_problems_both": [
     {
@@ -1577,7 +1587,7 @@
   "insertmenu_environments_label": "Defined environments",
   "insertmenu_figure_alt": "Selected project asset",
   "insertmenu_figure_choose": "Choose an image…",
-  "insertmenu_figure_image": "Project image",
+  "insertmenu_figure_image": "Image",
   "insertmenu_gap_optional": "Gap (optional)",
   "insertmenu_generate_failed": "Could not generate this insertion.",
   "insertmenu_generated_for": "Generated for {format}",
@@ -1606,7 +1616,7 @@
   "insertmenu_symbols": "Symbols…",
   "insertmenu_title_optional": "Title (optional)",
   "insertmenu_upload_failed": "Could not upload the image.",
-  "insertmenu_upload_image": "Upload image",
+  "insertmenu_upload_image": "Upload…",
   "insertmenu_upload_image_demo": "Upload image (not available in the demo)",
   "insertmenu_url": "URL",
   "insertmenu_width": "Width",
@@ -1669,7 +1679,6 @@
   "landing_make_copy": "Make a copy",
   "landing_make_tag": "Make tag",
   "landing_manage_tags_description": "A change to a tag shows on every project that has it. Deleting a tag does not delete any project.",
-  "landing_may_not_publish": "{handle} may not publish here; this deployment allows {publishers}.",
   "landing_move_to_trash_aria": "Move {title} to the trash",
   "landing_new_from_template": "New project from template",
   "landing_new_project_from_aria": "New project from {title}",
@@ -1862,10 +1871,43 @@
   "latex_biber_failed": "Biber failed",
   "latex_compile_failed": "The document failed to compile.",
   "latex_compile_timeout": "The compile exceeded its time budget.",
+  "latex_step_engine": "Loading the LaTeX compiler",
+  "latex_step_engine_html": "Loading the HTML converter",
+  "latex_step_download": "Downloading TeX files",
+  "latex_step_stage": "Preparing the project files",
+  "latex_step_pass": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Pass {count}",
+        "countPlural=*": "Pass {count}"
+      }
+    }
+  ],
+  "latex_step_bibtex": "Running BibTeX",
+  "latex_step_biber": "Running Biber",
+  "latex_step_index": "Building the index",
+  "latex_step_convert": "Converting to HTML",
+  "latex_step_reason_bibliography": "The bibliography changed",
+  "latex_step_reason_index": "The index changed",
+  "latex_step_reason_rerun": "LaTeX asked for another pass",
+  "latex_step_reason_labels": "Labels or references changed",
+  "latex_step_reason_stale_pdf": "The PDF shown is from the previous pass.",
+  "latex_timeout_partial_pdf": "The compile ran out of time, so this PDF is from an earlier pass. Cross-references, citations and the index may be out of date.",
   "latex_compiling": "Compiling in browser",
   "latex_defined_in_project": "defined in project",
   "latex_failed_keeps_previous": "Compilation failed; previous preview shown",
   "latex_loading_compiler": "Loading browser compiler",
+  "latex_log_hint_environment_mismatch": "Environments must close in the reverse order they open. Check for a missing or misspelled \\end before this line.",
+  "latex_log_hint_missing_dollar": "TeX noticed this here, but the cause is often earlier: a $ that was opened and not closed, or a math-only command such as ^ or _ used outside math.",
+  "latex_log_hint_paragraph_ended": "An argument of the command this message names was still open when a blank line ended the paragraph. Check for a missing closing brace.",
+  "latex_log_hint_runaway": "An argument that started earlier never ended. Look before this point, at the command this message names, for a missing closing brace or a missing end marker such as the \\end of a verbatim environment.",
   "latex_lualatex_unavailable": "LibrePaper's browser compiler does not include LuaTeX. Choose pdfLaTeX or XeLaTeX, or remove the LuaLaTeX directive.",
   "latex_mirror_absent_more": [
     {
@@ -2180,6 +2222,21 @@
   "outline_filter_open_todos": "Open TODOs",
   "outline_filter_tag": "Tag: {tag}",
   "outline_no_headings": "No headings in this file.",
+  "outline_section_words": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{words} word in this section",
+        "countPlural=*": "{words} words in this section"
+      }
+    }
+  ],
   "panelboundary_failed": "This part of the page stopped working. The rest of LibrePaper is fine.",
   "panels_git": "Git",
   "panels_shared": "Shared with me",
@@ -2620,6 +2677,30 @@
   "renderers_local_failed": "Rendering {format} on this computer failed.",
   "renderers_calepin_outputs_hidden": "A code chunk has no output from the last run, so outputs are hidden. Press Run code to bring them back.",
   "renderers_quarto_failed": "The Quarto preview could not be drawn.",
+  "renderers_generated_typst_hint": "This refers to line {line} of the Typst file generated from your document for the PDF. The cause is usually raw Typst in the document, an image or file path, or a document option.",
+  "renderers_generated_typst_hint_noline": "This refers to the Typst file generated from your document for the PDF. The cause is usually raw Typst in the document, an image or file path, or a document option.",
+  "renderers_step_rendering": "Rendering {format}",
+  "renderers_step_typst": "Compiling Typst",
+  "renderers_step_typst_packages": "Fetched packages: {packages}",
+  "renderers_step_quarto": "Preparing the Quarto document",
+  "renderers_step_quarto_results": "Uses the stored results of Run code.",
+  "pandoc_step_converting": "Converting with Pandoc",
+  "pandoc_step_to_typst": "To Typst",
+  "pandoc_step_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} warning",
+        "countPlural=*": "{count} warnings"
+      }
+    }
+  ],
   "renderersettings_aria": "{name} renders in",
   "renderersettings_description": "{name} documents render in this browser, or on this computer while Run code is on.",
   "renderersettings_description_browser_only": "{name} documents render in this browser. This server has turned off building on this computer.",
@@ -2794,15 +2875,28 @@
   "sign_in_help_title_remote": "Git could not sign in to the remote.",
   "sign_in_help_token_signin": "Sign in once from a terminal. Use an access token from {host} as the password.",
   "sign_in_help_windows_signin": "Git for Windows includes Git Credential Manager. Sign in once from a terminal.",
+  "signin_app_did_not_open": "If LibrePaper did not open, copy this code and paste it into the app:",
   "signin_app_link": "desktop app",
   "signin_backups_link": "automatic local backups",
   "signin_change_server": "Change server",
+  "signin_code_invalid": "That code is not valid.",
+  "signin_code_private": "Only paste this code into LibrePaper on this computer. Never give it to anyone: it signs in to your account.",
   "signin_continue": "Continue with {label}",
+  "signin_continue_in_browser": "Continue in your browser",
+  "signin_could_not_reach_app": "Could not reach the app. Try again.",
   "signin_experimental": "LibrePaper is experimental.",
+  "signin_expired": "That sign-in has expired. Start again.",
+  "signin_finish_in_browser": "Finish signing in with {label} in the browser window that just opened. LibrePaper will come back here on its own.",
+  "signin_handoff_failed": "That sign-in expired or was already used. Please sign in again.",
   "signin_may_change": "The website and service may change at any time.",
+  "signin_open_app": "Open LibrePaper",
+  "signin_open_browser_again": "Open the browser again",
+  "signin_paste_code": "If your browser gave you a code, paste it here.",
   "signin_recommend_after": "of your projects as you edit them.",
   "signin_recommend_before_app": "We recommend you use the",
   "signin_recommend_before_backups": "to make",
+  "signin_return_to_app": "Return to LibrePaper to continue.",
+  "signin_signed_in": "You're signed in",
   "signin_signed_out": "You are signed out.",
   "signin_title": "Sign in or create an account",
   "status_text_bibliography_browser_biber": "browser Biber",
@@ -3194,5 +3288,14 @@
   "common_scripts_stay_local": "Scripts and data stay on your computer. Quarto runs them from your Run directory.",
   "preview_render_run_directory_project_only": "{path} is in LibrePaper, but code reads files from your Run directory. Copy it there.",
   "preview_render_figure_in_run_directory": "{name} is in your Run directory. Run code to include it.",
-  "preview_render_figure_not_found": "{name} is not in the project or in the last run."
+  "preview_render_figure_not_found": "{name} is not in the project or in the last run.",
+  "landing_nothing_shared_guest": "This server lets you work on projects that others share with you. Open a link someone sent you to start.",
+  "shareform_limited_role": "This server lets only some accounts edit or suggest. Anyone else who opens this link gets a lower role.",
+  "reader_role_lowered": "This server's settings give your account less access than this link offers. Ask the project owner if you need more.",
+  "desktop_step_running": "Running {tool} on this computer",
+  "desktop_step_cell_label": "Code cells",
+  "desktop_step_cell": "Cell {done} of {total}",
+  "desktop_step_cell_labeled": "Cell {done} of {total}: {label}",
+  "desktop_step_percent": "{percent}% done",
+  "desktop_step_percent_labeled": "{percent}% done: {label}"
 }

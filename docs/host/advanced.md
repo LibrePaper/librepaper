@@ -21,7 +21,7 @@ An agent can help you run the server. The [agent skill](../agents.html#agent-ski
 
 ## Sign-in and access
 
-Providers, `publishers`, `commenters` and session length are set up in [Sign-in](simple.html#sign-in).
+Providers, `owners`, `editors`, `suggesters`, `commenters` and session length are set up in [Sign-in](simple.html#sign-in).
 
 ### Anonymous access
 

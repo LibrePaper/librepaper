@@ -335,8 +335,9 @@ function nextProject() {
   const deadlineWorker = await untilWorker(previousWorker);
   await untilMessage(deadlineWorker, (message) => message.cmd === "tex");
   const result = await compiling;
-  assert.equal(result.ok, false);
-  assert.equal(result.failure.kind, "timeout");
+  // Pass 1 produced a PDF, so the ceiling hands it back with a warning.
+  assert.equal(result.ok, true);
+  assert.equal(result.failure, null);
   assert.equal(
     deadlineWorker.messages.filter((m) => m.cmd === "tex").length,
     1,
@@ -344,6 +345,72 @@ function nextProject() {
   );
 
   latex._testing.inject({ now: () => Date.now(), deadlineMs: latex.DEADLINE_MS });
+}
+
+// The step limit bounds one worker call; the deadline bounds the whole job.
+// These use real timers and the real clock with small limits.
+{
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const STEP = 300;
+  const rerun = { status: 0, pdf: PDF, synctex: null, log: "Rerun to get cross-references right.", outputs: {} };
+  const clean = { status: 0, pdf: PDF, synctex: null, log: "", outputs: {} };
+  const slow = (ms, reply, during) => async () => {
+    if (during) { await sleep(ms / 2); during(); await sleep(ms / 2); } else await sleep(ms);
+    return reply;
+  };
+  const run = async (name, limits, script) => {
+    latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch, ...limits });
+    latex.configure({ project: nextProject(), settings: { engine: "pdflatex", release: "r1" } });
+    latex._testing.retireWorker();
+    FakeWorker.nextTexReplies = script;
+    const result = await latex.compile(tree("main.tex", name));
+    latex._testing.retireWorker();
+    return result;
+  };
+
+  // (a) Three healthy passes together exceed the step limit but not the ceiling.
+  const a = await run("steps add up", { stepMs: STEP, deadlineMs: 10_000 }, [
+    slow(STEP * 0.6, rerun), slow(STEP * 0.6, rerun), slow(STEP * 0.6, clean),
+  ]);
+  assert.equal(a.ok, true, "passes that each fit in a step complete although their total exceeds it");
+
+  // (b) One pass longer than the step limit times out.
+  const b = await run("one slow step", { stepMs: STEP, deadlineMs: 10_000 }, [slow(STEP * 2, clean)]);
+  assert.equal(b.ok, false);
+  assert.equal(b.failure.kind, "timeout");
+
+  // (c) Progress from the worker extends the step.
+  const c = await run("progress extends", { stepMs: STEP, deadlineMs: 10_000 }, [
+    slow(STEP * 1.5, clean, () => worker().onmessage({ data: { cmd: "progress", done: 1, total: 2, scope: "tex" } })),
+  ]);
+  assert.equal(c.ok, true, "a progress message re-arms the step timer");
+
+  // (d) The job ceiling still applies when every step fits.
+  const d = await run("ceiling", { stepMs: 400, deadlineMs: 500 }, [
+    slow(300, rerun), slow(300, rerun), slow(300, clean),
+  ]);
+  assert.equal(d.ok, true, "pass 1 produced a PDF, so the ceiling keeps it");
+  assert.equal(d.failure, null);
+
+  // (e) Pass 1 yields a PDF and asks for a rerun; pass 2 exceeds the step
+  // limit. The earlier PDF comes back as a usable result with a warning.
+  const early = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x31]);
+  const e = await run("partial after timeout", { stepMs: STEP, deadlineMs: 10_000 }, [
+    async () => ({ status: 0, pdf: early, synctex: null, log: "Rerun to get cross-references right.", outputs: {} }),
+    slow(STEP * 2, clean),
+  ]);
+  assert.equal(e.ok, true);
+  assert.deepEqual(Array.from(e.pdf), Array.from(early), "the PDF is pass 1's");
+  assert.equal(e.failure, null);
+  assert.ok(e.diagnostics.some((one) => one.severity === "warning" && /ran out of time/.test(one.message)));
+  assert.ok(e.attempts.some((one) => one.reason === "timeout"), "the timeout stays in attempts");
+
+  // (f) A timeout during pass 1 has no PDF to keep and still fails.
+  const f = await run("timeout in pass one", { stepMs: STEP, deadlineMs: 10_000 }, [slow(STEP * 2, clean)]);
+  assert.equal(f.ok, false);
+  assert.equal(f.failure.kind, "timeout");
+
+  latex._testing.inject({ stepMs: latex.STEP_MS, deadlineMs: latex.DEADLINE_MS });
 }
 
 // A hung release fetch cannot hold the queued job behind the same pending
@@ -413,7 +480,11 @@ function nextProject() {
   await until(() => reportLateProgress !== undefined);
   firstWorker.texReplies = [{ status: 0, pdf: PDF, synctex: null, log: "", outputs: {} }];
   const queued = latex.compile(tree("main.tex", "after biber timeout"));
-  assert.equal((await expired).failure.kind, "timeout");
+  // Pass 1 had already produced a PDF, so the Biber timeout keeps it (#136).
+  const expiredResult = await expired;
+  assert.equal(expiredResult.ok, true, "a Biber timeout after a PDF keeps that PDF");
+  assert.equal(expiredResult.failure, null);
+  assert.ok(expiredResult.attempts.some((attempt) => attempt.stage === "browser-biber" && attempt.reason === "timeout"));
   assert.equal(firstWorker.dead, false, "the reusable TeX worker is not retired for a Biber timeout");
   assert.equal((await queued).ok, true, "the queued compile finishes after Biber times out");
   assert.equal(latex.status().progress, null, "the completed queued job has no stale progress");
@@ -465,7 +536,9 @@ function nextProject() {
   await untilMessage(firstWorker, (message) => message.cmd === "makeindex");
   const queued = latex.compile(tree("main.tex", "helper retry"));
   const expired = await blocked;
-  assert.equal(expired.failure.kind, "timeout");
+  // The pass before makeindex produced a PDF, so the timeout keeps it (#136).
+  assert.equal(expired.ok, true, "a makeindex timeout after a PDF keeps that PDF");
+  assert.ok(expired.attempts.some((attempt) => attempt.stage === "makeindex" && attempt.reason === "timeout"));
   assert.equal(firstWorker.dead, true, "the timed-out helper worker was retired");
   assert.equal((await queued).ok, true, "the queued compile progresses on a fresh worker");
 }
@@ -576,7 +649,9 @@ function nextProject() {
     });
 
     const timedOut = await expiring;
-    assert.equal(timedOut.failure.kind, "timeout", "stalled identity hashing consumes the compile deadline");
+    // The pass before the bibliography produced a PDF, so the timeout keeps it (#136).
+    assert.equal(timedOut.ok, true, "a bibliography timeout after a PDF keeps that PDF");
+    assert.ok(timedOut.attempts.some((attempt) => attempt.reason === "timeout"), "stalled identity hashing consumes the compile deadline");
     assert.match(timedOut.job.snapshot, /^[0-9a-f]{64}$/, "the completed source snapshot remains attached to the timeout result");
     assert.equal(await until(() => queuedIdentitySettled, 10_000), true, "the queue settles while the old identity remains held");
     assert.equal(queuedIdentityError, undefined, "the queued compile does not reject");
@@ -1325,4 +1400,60 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
   const kept = await running;
   assert.equal(kept.ok, true, JSON.stringify(kept.failure));
   ensure._testing.reset();
+}
+
+// ============================================================================
+// Build steps: a recorder passed to `compile` sees the engine, staging and every
+// pass, each pass with its own log, and a timeout ends the running step.
+// ============================================================================
+{
+  const { startBuild } = await import("../../src/lib/build-steps.js");
+  const { m } = await import("../../src/lib/paraglide/messages.js");
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const STEP = 300;
+  const rerunLog = "LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.";
+  const start = (limits, script) => {
+    latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch, ...limits });
+    latex.configure({ project: nextProject(), settings: { engine: "pdflatex", release: "r1" } });
+    latex._testing.retireWorker();
+    FakeWorker.nextTexReplies = script;
+  };
+
+  start({ stepMs: STEP, deadlineMs: 10_000 }, [
+    { status: 0, pdf: PDF, synctex: null, log: rerunLog, outputs: {} },
+    { status: 0, pdf: PDF, synctex: null, log: "second", outputs: {} },
+  ]);
+  const build = startBuild("latex");
+  const done = await latex.compile(tree("main.tex", "two passes"), { steps: build });
+  assert.equal(done.ok, true, JSON.stringify(done.failure));
+  const steps = build.list();
+  assert.deepEqual(steps.map((step) => step.kind), ["engine", "stage", "pass", "pass"]);
+  assert.ok(steps.every((step) => step.status === "done"));
+  const passes = steps.filter((step) => step.kind === "pass");
+  assert.deepEqual(passes.map((step) => step.label), [m.latex_step_pass({ count: 1 }), m.latex_step_pass({ count: 2 })]);
+  assert.equal(passes[0].reason, m.latex_step_reason_rerun(), "pass 1 says why another pass follows");
+  assert.equal(passes[1].reason, "", "the last pass has no follow-up reason");
+  assert.equal(passes[0].log, rerunLog);
+  assert.equal(passes[0].logName, "main-pass-1.log");
+  assert.equal(passes[1].log, "second");
+  assert.equal(passes[1].logName, "main.log");
+  build.finish();
+
+  // A compile with no recorder is unaffected.
+  start({ stepMs: STEP, deadlineMs: 10_000 }, [{ status: 0, pdf: PDF, synctex: null, log: "", outputs: {} }]);
+  assert.equal((await latex.compile(tree("main.tex", "no recorder"))).ok, true);
+
+  // A pass that outlives the step limit ends "timeout".
+  start({ stepMs: STEP, deadlineMs: 10_000 }, [async () => { await sleep(STEP * 2); return { status: 0, pdf: PDF, synctex: null, log: "", outputs: {} }; }]);
+  const slowBuild = startBuild("latex");
+  const timedOut = await latex.compile(tree("main.tex", "timeout"), { steps: slowBuild });
+  assert.equal(timedOut.failure?.kind, "timeout");
+  const slowSteps = slowBuild.list();
+  assert.equal(slowSteps.at(-1).kind, "pass");
+  assert.equal(slowSteps.at(-1).status, "timeout");
+  assert.ok(slowSteps.every((step) => step.status !== "running"), "nothing is left running");
+  slowBuild.finish();
+
+  latex._testing.retireWorker();
+  latex._testing.inject({ stepMs: latex.STEP_MS, deadlineMs: latex.DEADLINE_MS });
 }

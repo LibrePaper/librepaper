@@ -23,11 +23,13 @@ pub(super) struct Deployment {
 
 /// Build a small real server around a single owner and document. Each test
 /// supplies its own document shape and policies so its authorization case is
-/// visible where the fixture is used.
+/// visible where the fixture is used. The owners list also serves as the
+/// editors and suggesters lists, as it does when a table sets only
+/// `publishers`; a test that wants them apart sets them on the server.
 pub(super) async fn deployment(
     input: DocumentInput,
     figures: Vec<(String, Vec<u8>)>,
-    publishers: Policy,
+    owners: Policy,
     commenters: Policy,
 ) -> Option<Deployment> {
     let catalog = librepaper_engine::testing::catalog().await?;
@@ -101,7 +103,9 @@ pub(super) async fn deployment(
         app,
         vec![0u8; 32],
         config,
-        publishers,
+        owners.clone(),
+        owners.clone(),
+        owners,
         commenters,
     );
     Some(Deployment {

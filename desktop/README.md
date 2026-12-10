@@ -21,3 +21,4 @@ LIBREPAPER_SERVER=http://localhost:8080/ LIBREPAPER_BIN=target/debug/librepaper 
 - `--open <URL>` and `--settings` open a page in the running window.
 - `--debug` opens the web inspector with each window, on Linux also at `http://127.0.0.1:9222/` for any browser, and logs the environment to desktop.log.
 - `librepaper://open?url=<URL>` opens a page the same way as `--open`.
+- `librepaper://signin?origin=<O>&code=<C>&attempt=<A>` completes a sign-in that the app started in the system browser. `A` is the 64-hex challenge of that attempt; a link for an earlier attempt is ignored. It is only accepted for a sign-in the app is waiting for, and never adds a server.

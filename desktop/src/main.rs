@@ -11,6 +11,7 @@ mod scrub;
 mod servers;
 mod service;
 mod shell_log;
+mod signin;
 mod theme;
 mod tray;
 mod updater;
@@ -137,6 +138,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(theme::Theme::load(app.handle()));
     app.manage(tray::CloseChoice::load(app.handle()));
     app.manage(download::Downloads::default());
+    app.manage(signin::SignIns::default());
     theme::watch_system(app.handle());
     #[cfg(target_os = "linux")]
     app.manage(drop::Dropped::default());
@@ -479,8 +481,15 @@ fn handle_args(app: &AppHandle, target: Target, args: &[String]) {
     }
 }
 
-// Only librepaper://open?url=<URL> is accepted. Every other link is ignored.
+// Only librepaper://open?url=<URL> and
+// librepaper://signin?origin=<O>&code=<C>&attempt=<A> are accepted. Every other
+// link is ignored. A sign-in link never goes through the server prompt: it only
+// completes a sign-in this shell started.
 fn deep_link(app: &AppHandle, target: Target, raw: &str) {
+    if let Some((origin, code, attempt)) = signin::parse_link(raw) {
+        finish_sign_in(app, &origin, &code, &attempt);
+        return;
+    }
     let Ok(link) = Url::parse(raw) else {
         return;
     };
@@ -489,6 +498,46 @@ fn deep_link(app: &AppHandle, target: Target, raw: &str) {
     }
     if let Some((_, url)) = link.query_pairs().find(|pair| pair.0 == "url") {
         open(app, target, &url);
+    }
+}
+
+// Takes the window a sign-in was started from to the finish page. If that window
+// is gone, the focused window or a new one takes it. The waiting sign-in is
+// removed only once the page has been handed over, so a failed navigation can
+// be retried from the app. The link must name the waiting attempt by its
+// challenge; a link for an earlier attempt is ignored and nothing is removed.
+fn finish_sign_in(app: &AppHandle, origin: &str, code: &str, attempt: &str) {
+    let signins = app.state::<signin::SignIns>();
+    let Some(pending) = signins.peek(origin) else {
+        shell_log::write(&format!(
+            "ignored a sign-in link for {origin}: no sign-in is waiting"
+        ));
+        return;
+    };
+    if signin::challenge(&pending.verifier) != attempt {
+        shell_log::write(&format!(
+            "ignored a sign-in link for an earlier attempt at {origin}"
+        ));
+        return;
+    }
+    let Some(url) = signin::finish_url(origin, code, &pending.verifier, &pending.next) else {
+        shell_log::write("could not build the sign-in finish address");
+        return;
+    };
+    match app.get_webview_window(&pending.label) {
+        Some(window) => {
+            if let Err(err) = window.navigate(url) {
+                shell_log::write(&format!("navigation failed: {err}"));
+                return;
+            }
+            signins.remove(origin);
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        None => {
+            show(app, Target::Current, url);
+            signins.remove(origin);
+        }
     }
 }
 
@@ -637,14 +686,34 @@ fn page_origin(app: &AppHandle, label: &str) -> Option<String> {
     Some(window.url().ok()?.origin().ascii_serialization())
 }
 
+// The page polls the shell, so a refusal would repeat every few seconds. Each
+// distinct line is written once per run.
+static REFUSALS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn log_refusal(line: String) {
+    if let Ok(mut seen) = REFUSALS.lock() {
+        if seen.contains(&line) {
+            return;
+        }
+        seen.push(line.clone());
+    }
+    shell_log::write(&line);
+}
+
 fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: UriSchemeResponder) {
     let Some(origin) = serve_origin(app, &label) else {
+        log_refusal(format!(
+            "refused an lp-local request from window {label}: it has no page"
+        ));
         return responder.respond(forbidden());
     };
     // The offline page may ask for one route only: the server switch.
     let bundled = origin == app_origin();
     if !trusted(app, &origin) && !(bundled && request.uri().path() == "/shell/server") {
-        return responder.respond(forbidden());
+        log_refusal(format!(
+            "refused {origin}: it is not a trusted server; trusted servers are listed in desktop.json"
+        ));
+        return responder.respond(with_origin(forbidden(), &origin));
     }
 
     // Documents render in cross-origin frames inside the trusted page, so a
@@ -655,7 +724,17 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
         None => matches!(*request.method(), Method::GET | Method::HEAD),
     };
     if !allowed {
-        return responder.respond(forbidden());
+        let sent = request
+            .headers()
+            .get(header::ORIGIN)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("none");
+        log_refusal(format!(
+            "refused a {} {} request from {origin}: its Origin header was {sent}",
+            request.method(),
+            request.uri().path()
+        ));
+        return responder.respond(with_origin(forbidden(), &origin));
     }
 
     if request.method() == Method::OPTIONS {
@@ -1002,6 +1081,141 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
         return responder.respond(forbidden());
     }
 
+    // The page's provider sign-in starts. The shell registers the attempt for
+    // this origin and answers with its challenge. The browser is not opened
+    // here: the page opens it on the next call, once it has registered the
+    // attempt with the server.
+    if request.method() == Method::POST && request.uri().path() == "/shell/sign-in" {
+        let start = serde_json::from_slice::<SignInStart>(request.body()).ok();
+        let Some(start) = start.filter(|start| signin::valid_provider(&start.provider)) else {
+            let res = json_error(
+                StatusCode::BAD_REQUEST,
+                "The sign-in needs a provider id and a next path.",
+            );
+            return responder.respond(with_origin(res, &origin));
+        };
+        let next = signin::clean_next(&start.next);
+        let challenge =
+            app.state::<signin::SignIns>()
+                .begin(&origin, &label, &start.provider, &next);
+        let body = serde_json::json!({ "challenge": challenge })
+            .to_string()
+            .into_bytes();
+        let res = Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(body)
+            .expect("the challenge response is valid");
+        return responder.respond(with_origin(res, &origin));
+    }
+    // The page opens the system browser at the login page for the waiting
+    // sign-in. Opening it again uses the same verifier and challenge.
+    if request.method() == Method::POST && request.uri().path() == "/shell/sign-in/open" {
+        // Only the window that started the sign-in may reopen or finish it; a
+        // newer start from another window has taken its place.
+        let pending = app
+            .state::<signin::SignIns>()
+            .peek(&origin)
+            .filter(|pending| pending.label == label);
+        let Some(pending) = pending else {
+            let res = json_error(StatusCode::CONFLICT, "No sign-in is waiting.");
+            return responder.respond(with_origin(res, &origin));
+        };
+        let started = signin::start_url(
+            &origin,
+            &pending.provider,
+            &pending.next,
+            &signin::challenge(&pending.verifier),
+        );
+        let opened = match started {
+            Some(url) => app
+                .opener()
+                .open_url(url.as_str(), None::<&str>)
+                .map_err(|err| err.to_string()),
+            None => Err("the sign-in address could not be built".to_string()),
+        };
+        if let Err(err) = opened {
+            shell_log::write(&format!("could not start the sign-in: {err}"));
+            let res = json_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not open the browser.",
+            );
+            return responder.respond(with_origin(res, &origin));
+        }
+        return responder.respond(with_origin(no_content(), &origin));
+    }
+    // The page's sign-in finished in the browser, which handed back a code.
+    // The requesting window is taken to the finish page, and the reply waits
+    // for that navigation. The pending sign-in is removed only after it worked.
+    if request.method() == Method::POST && request.uri().path() == "/shell/sign-in/finish" {
+        let finish = serde_json::from_slice::<SignInFinish>(request.body()).ok();
+        let Some(finish) = finish.filter(|finish| signin::valid_code(&finish.code)) else {
+            let res = json_error(
+                StatusCode::BAD_REQUEST,
+                "The sign-in code must be 64 lowercase hex characters.",
+            );
+            return responder.respond(with_origin(res, &origin));
+        };
+        let pending = app
+            .state::<signin::SignIns>()
+            .peek(&origin)
+            .filter(|pending| pending.label == label);
+        let Some(pending) = pending else {
+            let res = json_error(StatusCode::CONFLICT, "No sign-in is waiting.");
+            return responder.respond(with_origin(res, &origin));
+        };
+        let Some(url) = signin::finish_url(&origin, &finish.code, &pending.verifier, &pending.next)
+        else {
+            let res = json_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not finish the sign-in.",
+            );
+            return responder.respond(with_origin(res, &origin));
+        };
+        // The wait runs on its own thread. This handler is called from the
+        // webview's callback, which runs on the main thread on the desktop
+        // platforms, and the navigation itself has to run on the main thread,
+        // so blocking here would stop it from ever running.
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+            let main = app.clone();
+            let queued = app.run_on_main_thread(move || {
+                let result = match main.get_webview_window(&label) {
+                    Some(window) => window.navigate(url).map_err(|err| err.to_string()),
+                    None => Err("the window that started the sign-in is gone".to_string()),
+                };
+                let _ = tx.send(result);
+            });
+            let result = match queued {
+                Err(err) => Err(err.to_string()),
+                Ok(()) => rx
+                    .recv_timeout(std::time::Duration::from_secs(10))
+                    .unwrap_or_else(|err| Err(err.to_string())),
+            };
+            let res = match result {
+                Ok(()) => {
+                    app.state::<signin::SignIns>().remove(&origin);
+                    no_content()
+                }
+                Err(err) => {
+                    shell_log::write(&format!("navigation failed: {err}"));
+                    json_error(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "Could not finish the sign-in.",
+                    )
+                }
+            };
+            responder.respond(with_origin(res, &origin));
+        });
+        return;
+    }
+    // The page gave up on its sign-in. Only the window that started it may drop it.
+    if request.method() == Method::POST && request.uri().path() == "/shell/sign-in/cancel" {
+        app.state::<signin::SignIns>().cancel(&origin, &label);
+        return responder.respond(with_origin(no_content(), &origin));
+    }
+
     let (parts, body) = request.into_parts();
     let prompt = match prompt_for(&origin, &parts.method, parts.uri.path(), &body) {
         Ok(prompt) => prompt,
@@ -1061,6 +1275,17 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
 #[derive(serde::Deserialize)]
 struct ServerChoice {
     url: String,
+}
+
+#[derive(serde::Deserialize)]
+struct SignInStart {
+    provider: String,
+    next: String,
+}
+
+#[derive(serde::Deserialize)]
+struct SignInFinish {
+    code: String,
 }
 
 // The body of `PUT renderers/<format>.<output>`: a whole command and the
@@ -1407,11 +1632,13 @@ fn check_server(app: &AppHandle, label: String, server: Url) {
     });
 }
 
-// Any HTTP answer counts: the server is there, whatever it says. Without one,
-// the error says why.
+// Any HTTP answer counts: the server is there, whatever it says, and a redirect
+// is an answer too, so redirects are not followed. Without one, the error says
+// why.
 async fn probe(server: &Url) -> Result<(), String> {
     let Ok(client) = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
     else {
         return Ok(());

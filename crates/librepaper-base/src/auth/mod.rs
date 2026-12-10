@@ -19,12 +19,14 @@ pub use crate::util::{now_unix, random_bytes};
 
 mod device;
 mod github;
+mod handoff;
 mod oidc;
 mod pkce;
 pub mod pseudonym;
 
 pub use device::*;
 pub use github::*;
+pub use handoff::*;
 pub use oidc::*;
 pub use pkce::*;
 
@@ -42,6 +44,9 @@ pub const OIDC_ID_PREFIX: &str = "oidc-";
 
 pub const SESSION_COOKIE: &str = "librepaper_session";
 pub const STATE_COOKIE: &str = "librepaper_state";
+/// Holds the desktop challenge the app window set, so only that window's
+/// browser can finish a desktop sign-in.
+pub const DESKTOP_ATTEMPT_COOKIE: &str = "librepaper_desktop_attempt";
 /// Names the browser of an anonymous commenter. The server sets it only where
 /// the deployment lets anyone comment.
 pub const VISITOR_COOKIE: &str = "librepaper_visitor";
@@ -411,6 +416,23 @@ impl Policy {
                 .iter()
                 .any(|entry| entry == "*" || entry_admits(entry, &who.handle))
         })
+    }
+
+    /// Whether every account of every provider is admitted: the policy is
+    /// public, or each configured provider lists "*".
+    pub fn admits_every_account(&self) -> bool {
+        self.public
+            || (!self.providers.is_empty()
+                && self
+                    .providers
+                    .values()
+                    .all(|entries| entries.iter().any(|entry| entry == "*")))
+    }
+
+    /// Whether no account at all is admitted: not public, and no provider
+    /// lists an entry.
+    pub fn admits_nobody(&self) -> bool {
+        !self.public && self.providers.values().all(|entries| entries.is_empty())
     }
 
     /// Whether anyone at all is allowed: an unconfigured policy is neither

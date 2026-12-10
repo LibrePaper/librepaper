@@ -10,10 +10,41 @@ export const ROLES = [
 ];
 export const EXPIRIES = [["1d", m.shared_expiry_1d()], ["7d", m.shared_expiry_7d()], ["30d", m.shared_expiry_30d()], ["180d", m.shared_expiry_180d()], ["365d", m.shared_expiry_365d()], ["never", m.shared_expiry_never()]];
 
+// The server's structured `link_roles[role]` for an editor or suggester link,
+// when it sends one: `{ available, limited }`. A server that predates it sends
+// nothing here, and the descriptions below decide instead.
+const linkRoleOf = (sharing, role) => {
+  const entry = sharing?.link_roles?.[role];
+  return entry && typeof entry === "object" ? entry : null;
+};
+
 // `publishers` and `commenters_policy` describe who the deployment lets
 // through; "nobody" is the one description that rules a permission out.
-export const allows = (sharing, role) => role === "reader" || (role === "commenter"
-  ? sharing?.commenters_policy !== "nobody" : sharing?.publishers !== "nobody");
+// Editors and suggesters have lists of their own; a server that predates them
+// reports only `publishers`, which then stands for all three. Where the server
+// reports `link_roles` for an editor or suggester, that answer wins over the
+// descriptions.
+export const allows = (sharing, role) => {
+  if (role === "reader") return true;
+  if (role === "commenter") return sharing?.commenters_policy !== "nobody";
+  const linkRole = linkRoleOf(sharing, role);
+  if (linkRole) return linkRole.available === true;
+  const editors = sharing?.editors ?? sharing?.publishers;
+  return (role === "suggester" ? sharing?.suggesters ?? editors : editors) !== "nobody";
+};
+
+// Whether the server lets only an allowlist edit or suggest, so that a link of
+// this role gives anyone off the list a lower role than it names. A server that
+// sends `link_roles` for the role says so in `limited`; an older one is read
+// from the description, which starts "an allowlist" when only a list may.
+export const limitedRole = (sharing, role) => {
+  if (role !== "editor" && role !== "suggester") return false;
+  const linkRole = linkRoleOf(sharing, role);
+  if (linkRole) return linkRole.limited === true;
+  const editors = sharing?.editors ?? sharing?.publishers;
+  const described = role === "suggester" ? sharing?.suggesters ?? editors : editors;
+  return typeof described === "string" && described.startsWith("an allowlist");
+};
 
 // Whether the deployment lets a link of this role work without a sign-in. The
 // server reports it per role as `anonymous`; anything missing counts as no.

@@ -1,8 +1,10 @@
 <script>
+  import { Tabs } from "@skeletonlabs/skeleton-svelte";
   import PanelTabs from "../PanelTabs.svelte";
   import IconButton from "../IconButton.svelte";
   import { m } from "../../lib/paraglide/messages.js";
   import { provenanceSentence } from "../../lib/latex/status-text.js";
+  import { locale } from "../../lib/locale.js";
 
   let {
     diagnostics = [],
@@ -24,10 +26,13 @@
     // -- the transcript is the only account there is, and a person who knows
     // LaTeX can read it faster than anyone can improve the parser.
     log = "",
-    // undefined keeps the LaTeX rule (open when there are errors); a tool
-    // whose summary already says why passes false so its full output stays
-    // folded.
+    // true opens the panel on the Log tab; anything else opens on Problems,
+    // which is where a failed compile's errors are listed.
     logOpen = undefined,
+    // The last build's steps, and the build in flight (the `liveBuild` store's
+    // value, or null). The Progress tab shows the live one while there is one.
+    steps = [],
+    live = null,
     // Asks the agent to fix one diagnostic. Absent where no agent is offered.
     onagent = undefined,
   } = $props();
@@ -48,6 +53,43 @@
   // "Earlier attempts" entry covers. Falling back to it is why this panel
   // shows a transcript whenever the compiler wrote one at all.
   const transcript = $derived(log || [...attempts].reverse().find((attempt) => attempt.log)?.log || "");
+  const shownSteps = $derived(live ? live.steps : steps);
+  const hasBuild = $derived(Boolean(live) || shownSteps.length > 0 || Boolean(transcript) || Boolean(provenance));
+  const TABS = $derived([
+    { id: "problems", label: m.diagnostics_tab_issues() },
+    ...(hasBuild ? [{ id: "progress", label: m.diagnostics_tab_progress() }, { id: "log", label: m.diagnostics_tab_log() }] : []),
+  ]);
+  let picked = $state(null);
+  const current = $derived(picked && TABS.some((tab) => tab.id === picked) ? picked : logOpen === true && hasBuild ? "log" : "problems");
+
+  // Every transcript there is to read: one per step that kept a log, or the
+  // run's own transcript when no step did.
+  const logEntries = $derived.by(() => {
+    const own = shownSteps.filter((step) => step.log).map((step) => ({ id: `step-${step.id}`, label: step.label || step.logName || logName, name: step.logName || logName, text: step.log }));
+    return own.length ? own : transcript ? [{ id: "transcript", label: m.diagnostics_compile_log(), name: logName, text: transcript }] : [];
+  });
+  let pickedLog = $state(null);
+  const shownLog = $derived(logEntries.find((entry) => entry.id === pickedLog) || logEntries[0] || null);
+
+  // Elapsed time of a running step ticks once a second while Progress is shown.
+  let now = $state(Date.now());
+  const ticking = $derived(current === "progress" && shownSteps.some((step) => step.status === "running"));
+  $effect(() => {
+    if (!ticking) return;
+    now = Date.now();
+    const timer = setInterval(() => { now = Date.now(); }, 1000);
+    return () => clearInterval(timer);
+  });
+  function statusLabel(status) {
+    return { running: m.diagnostics_status_running, done: m.common_done, failed: m.diagnostics_status_failed, timeout: m.diagnostics_status_timeout, skipped: m.diagnostics_status_skipped }[status]?.() ?? status;
+  }
+  const STATUS_TONE = { failed: "error", timeout: "warning" };
+  function duration(step) {
+    const seconds = Math.max(0, ((step.endedAt ?? now) - step.startedAt) / 1000);
+    const format = new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 });
+    if (seconds < 60) return m.diagnostics_step_seconds({ seconds: format.format(seconds) });
+    return m.diagnostics_step_minutes({ minutes: format.format(Math.floor(seconds / 60)), seconds: format.format(Math.floor(seconds % 60)) });
+  }
 
   /// The last 20 log lines: both backends' logs are preserved in full on the
   /// result, but a panel is not a terminal, and the tail is where a TeX or
@@ -70,29 +112,9 @@
 </script>
 
 <section class="panel panel-tabbed" aria-label={m.diagnostics_section_label()}>
-  <PanelTabs id="diagnostics" title={m.common_diagnostics()}>
-  <div class="diagnostics-body">
-  {#if provenance}
-    <details class="mb-4">
-      <summary class="panel-section-title">{m.diagnostics_compiled_with()}</summary>
-      <p class="lp-text-secondary text-sm mt-2">{provenanceSentence(provenance)}</p>
-    </details>
-  {/if}
-  {#if transcript}
-    <!-- Open on a failed compile: a run that produced no document is exactly
-         when the transcript is what the person came here for. -->
-    <details class="mb-4" open={logOpen ?? errors.length > 0}>
-      <summary class="panel-section-title">{m.diagnostics_compile_log()}</summary>
-      <div class="mt-2 flex gap-2">
-        <button type="button" class="btn btn-sm lp-control-tonal-brand"
-                onclick={() => download(logName, transcript)}>{m.diagnostics_download_log({ name: logName })}</button>
-        <button type="button" class="btn btn-sm lp-control-tonal"
-                onclick={() => navigator.clipboard?.writeText(transcript)}>{m.common_copy()}</button>
-      </div>
-      <pre class="lp-text-secondary text-xs whitespace-pre-wrap break-words mt-2 max-h-96 overflow-auto"
-           aria-label={m.diagnostics_compile_log()}>{transcript}</pre>
-    </details>
-  {/if}
+  <PanelTabs id="diagnostics" label={m.diagnostics_section_label()} tabs={TABS} value={current} onchange={(next) => (picked = next)}>
+    <Tabs.Content value="problems">
+      <div class="diagnostics-body">
   {#if errors.length === 0 && warnings.length === 0}
     <p class="panel-muted">{m.diagnostics_no_problems()}</p>
   {/if}
@@ -133,6 +155,34 @@
       </ul>
     {/if}
   {/each}
+      </div>
+    </Tabs.Content>
+    {#if hasBuild}
+      <Tabs.Content value="progress">
+        <div class="diagnostics-body">
+  {#if provenance}
+    <details class="mb-4">
+      <summary class="panel-section-title">{m.diagnostics_compiled_with()}</summary>
+      <p class="lp-text-secondary text-sm mt-2">{provenanceSentence(provenance)}</p>
+    </details>
+  {/if}
+          {#if shownSteps.length === 0}
+            <p class="panel-muted">{m.diagnostics_no_steps()}</p>
+          {:else}
+            <ol class="space-y-2 mb-4" aria-label={m.diagnostics_tab_progress()}>
+              {#each shownSteps as step (step.id)}
+                <li class="rounded-container border border-[var(--color-divider)] p-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="badge lp-tone-{STATUS_TONE[step.status] || 'neutral'}">{statusLabel(step.status)}</span>
+                    <span class="panel-meta">{duration(step)}</span>
+                  </div>
+                  <p class="mt-2 break-words">{step.label}</p>
+                  {#if step.detail}<p class="panel-muted break-words">{step.detail}</p>{/if}
+                  {#if step.reason}<p class="panel-muted break-words">{step.reason}</p>{/if}
+                </li>
+              {/each}
+            </ol>
+          {/if}
   {#if earlier.length}
     <details>
       <summary class="panel-section-title">{m.diagnostics_earlier_attempts({ count: earlier.length })}</summary>
@@ -156,13 +206,41 @@
       </ul>
     </details>
   {/if}
-  </div>
+        </div>
+      </Tabs.Content>
+      <Tabs.Content value="log">
+        <div class="diagnostics-body diagnostics-log">
+          {#if shownLog}
+            {#if logEntries.length > 1}
+              <select class="select mb-2" aria-label={m.diagnostics_log_pick()} value={shownLog.id}
+                      onchange={(event) => (pickedLog = event.currentTarget.value)}>
+                {#each logEntries as entry (entry.id)}<option value={entry.id}>{entry.label}</option>{/each}
+              </select>
+            {/if}
+            <div class="flex gap-2">
+              <button type="button" class="btn btn-sm lp-control-tonal-brand"
+                      onclick={() => download(shownLog.name, shownLog.text)}>{m.common_download()}</button>
+              <button type="button" class="btn btn-sm lp-control-tonal"
+                      onclick={() => navigator.clipboard?.writeText(shownLog.text)}>{m.common_copy()}</button>
+            </div>
+            <pre class="log-text lp-text-secondary text-xs whitespace-pre-wrap break-words mt-2"
+                 aria-label={m.diagnostics_compile_log()}>{shownLog.text}</pre>
+          {:else}
+            <p class="panel-muted">{m.diagnostics_no_log()}</p>
+          {/if}
+        </div>
+      </Tabs.Content>
+    {/if}
   </PanelTabs>
 </section>
 
 <style>
   /* The pane does not scroll; this body does. */
   .diagnostics-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  /* The Log tab: the controls stay put and the transcript fills the rest of
+     the pane, scrolling on its own. */
+  .diagnostics-log { display: flex; flex-direction: column; overflow: hidden; }
+  .diagnostics-log .log-text { flex: 1 1 0; min-height: 0; margin-bottom: 0; overflow: auto; }
   .diagnostic-head :global(.icon-control) { box-sizing: border-box; width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; }
   .diagnostic-head :global(.icon-control svg) { width: 16px; height: 16px; }
   /* Phones: the location link, the actions and the disclosure summaries are

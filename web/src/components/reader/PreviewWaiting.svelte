@@ -4,7 +4,7 @@
   // is fixed: one spinner that is always there and one stage line. Only the
   // words change as the stages go by, and a stage that can count says how far
   // it has got.
-  let { stage, progress = null } = $props();
+  let { stage, progress = null, detail = "" } = $props();
   const counted = $derived(progress && progress.total > 1
     ? m.previewwaiting_counted({ stage, done: Math.min(progress.done, progress.total), total: progress.total })
     : stage);
@@ -13,6 +13,7 @@
 <div class="notyet waiting" role="status" aria-live="polite">
   <span class="spinner" aria-hidden="true"></span>
   <p class="stage lp-text-secondary text-sm">{counted}</p>
+  {#if detail}<p class="detail lp-text-secondary text-xs">{detail}</p>{/if}
 </div>
 
 <style>
@@ -30,6 +31,9 @@
     margin-right: 0;
     border-width: 3px;
     color: var(--color-brand);
+  }
+  .detail {
+    margin: 0.25rem 0 0;
   }
   .stage {
     margin: 0;

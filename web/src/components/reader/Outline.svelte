@@ -47,7 +47,7 @@
   }
 </script>
 
-<nav class="outline panel-tabbed" aria-label={m.outline_document()}>
+<nav class="panel outline panel-tabbed" aria-label={m.outline_document()}>
   <PanelTabs id="outline" title={m.common_outline()}>
   {#if headings.length}
     {#if filterable}
@@ -82,7 +82,7 @@
                 {#each heading.tags as tag (tag)}<span class="outline-tag">{tag}</span>{/each}
               </span>
             {/if}
-            {#if counts[row.index] != null}<span class="outline-count">{counts[row.index].toLocaleString(locale())}</span>{/if}
+            {#if counts[row.index] != null}{@const words = counts[row.index].toLocaleString(locale())}<span class="outline-count" aria-hidden="true" data-tip={m.outline_section_words({ count: counts[row.index], words })}>{words}</span><span class="sr-only">{m.outline_section_words({ count: counts[row.index], words })}</span>{/if}
           </button>
         {/each}
       </div>

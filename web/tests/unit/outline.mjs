@@ -101,3 +101,25 @@ console.log("outline: markdown/quarto, typst, html, and latex extraction passed"
   const titles = extractOutline("See $$ here.\n\n\\section{Next}\n$x\n\\section{B}\n", "latex").map((h) => h.title);
   assert.deepEqual(titles, ["Next", "B"]);
 }
+
+// Only the document body counts; macro definitions are skipped; titles lose LaTeX markup.
+{
+  const source = [
+    "\\documentclass{article}",
+    "\\newcommand{\\module}[2]{\\subsection*{Module #1: #2}}",
+    "\\section{Preamble heading}",
+    "\\begin{document}",
+    "\\section{Lab (15\\%)}",
+    "\\section{``Mean Girls'' in IR --- \\emph{draft}}",
+    "\\renewcommand{\\foo}{\\section{Hidden}}",
+    "\\end{document}",
+  ].join("\n");
+  const titles = extractOutline(source, "latex").map((h) => h.title);
+  assert.deepEqual(titles, ["Lab (15%)", "\u201cMean Girls\u201d in IR \u2014 draft"]);
+}
+
+// Without \begin{document} (a chapter file), definitions are still skipped.
+{
+  const titles = extractOutline("\\section{Intro}\n\\newcommand{\\x}{\\section{Nope}}\n\\subsection{More}", "latex").map((h) => h.title);
+  assert.deepEqual(titles, ["Intro", "More"]);
+}

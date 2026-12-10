@@ -941,9 +941,13 @@ window.diagnosticsCheck = async () => {
     log: "This is pdfTeX\\n! Emergency stop.\\n<*> &pdflatex librepaper.tex\\nTranscript written on librepaper.log.",
   });
   await tick();
+  // The panel opens on Problems; the transcript is on the Log tab.
+  const opensOnProblems = host.querySelector("#diagnostics-tab-problems")?.getAttribute("aria-selected") === "true";
+  host.querySelector("#diagnostics-tab-log")?.click();
+  await tick();
   const logBlock = host.querySelector("pre[aria-label='Compile log']");
   const downloadButton = [...host.querySelectorAll("button")].find((button) => button.textContent.includes("Download"));
-  const openByDefault = Boolean(host.querySelector("details[open] pre[aria-label='Compile log']"));
+  const openByDefault = opensOnProblems && Boolean(logBlock);
   // A failure that stopped in a later stage leaves the engine's transcript on
   // the attempt and nothing on the result. The panel showed only a download
   // button from "Earlier attempts" then -- no box, nothing to copy.
@@ -1286,8 +1290,8 @@ try {
   // the compile failed -- the parsed list cannot explain an Emergency stop.
   assert.match(diagnostics.logShown, /Emergency stop/);
   assert.equal(diagnostics.logWhole, true, "the panel showed a tail rather than the whole transcript");
-  assert.equal(diagnostics.download, "Download librepaper.log");
-  assert.equal(diagnostics.openByDefault, true, "a failed compile must not hide its transcript behind a twisty");
+  assert.equal(diagnostics.download, "Download");
+  assert.equal(diagnostics.openByDefault, true, "a failed compile opens on Problems and keeps its transcript on the Log tab");
   assert.match(diagnostics.fromAttempt, /Emergency stop/, "a transcript carried by the attempt was not shown");
   assert.equal(diagnostics.copyFromAttempt, true, "the attempt's transcript was shown without a way to take it");
   console.log("editor-browser: diagnostics, hints, source links, empty state and the compile log passed");

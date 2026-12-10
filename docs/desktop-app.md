@@ -41,6 +41,24 @@ Once installed, open LibrePaper from your applications menu, or run `librepaper-
 
 The app checks for updates at startup and when its window regains focus, at most every six hours. It installs updates itself on macOS and on Windows installs made by the setup program. On Linux, and for Windows copies from Scoop or a portable zip, update with your package manager or from the download page.
 
+## How the app finds your tools
+
+The app runs the programs that a render command names, such as latexmk, Typst, Quarto or Calepin. A command in **Settings → Rendering** is either a program name, which the app looks up on PATH, or an absolute path.
+
+On macOS and Linux, apps opened from Finder or a desktop launcher do not read shell startup files. The app reads the PATH that your login shell sets and keeps it for up to a day. Restart the app to read it again. On Windows, the app uses your user and system PATH. Open the app again after an installer changes PATH.
+
+The app keeps what it found until you press **Rescan** in **Settings → Tools**, PATH changes, or a found program changes on disk. If you install a tool while the app is open, press **Rescan**.
+
+Positron and RStudio ship Quarto inside their own folders and do not put it on PATH. When PATH has no `quarto`, the app looks in these folders, in this order. A Quarto on PATH always wins.
+
+| OS | Folders |
+| --- | --- |
+| Linux | `/usr/share/positron/resources/app/quarto/bin`, `/usr/lib/rstudio/resources/app/bin/quarto/bin`, `/usr/lib/rstudio/bin/quarto/bin` |
+| macOS | `/Applications/Positron.app/Contents/Resources/app/quarto/bin`, `/Applications/RStudio.app/Contents/Resources/app/quarto/bin`, `/Applications/RStudio.app/Contents/MacOS/quarto/bin`, each followed by the same folder under `~/Applications` |
+| Windows | `%LOCALAPPDATA%\Programs\Positron\resources\app\quarto\bin`, `%ProgramFiles%\Positron\resources\app\quarto\bin`, `%ProgramFiles%\RStudio\resources\app\bin\quarto\bin`, `%ProgramFiles%\RStudio\bin\quarto\bin` |
+
+If Quarto lives somewhere else, such as a Scoop install, a tarball in `/opt` or a Flatpak, put its `bin` folder on PATH. Or, in **Settings → Rendering**, replace `quarto` at the start of the Quarto **PDF command** and **HTML command** with the full path of the program (`quarto.exe` on Windows). Changing a command asks you to confirm it in a dialog on this computer. Then press **Rescan**.
+
 ## Other servers
 
 The app opens app.librepaper.org by default. It works only with servers you choose, because a server can use this computer's tools through the app, such as running code or latexmk. To use a self-hosted server, click **Change server** on the sign-in page, or start the app with `librepaper-desktop --server https://paper.example.org/`.

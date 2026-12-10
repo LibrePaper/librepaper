@@ -748,3 +748,36 @@ fn oversize_results_are_dropped_and_others_kept() {
     assert_eq!(within_result_bound(Some(vec![1, 2])), Some(vec![1, 2]));
     assert!(within_result_bound(Some(vec![0; MAX_RESULT_BYTES + 1])).is_none());
 }
+
+#[tokio::test]
+// The records store is process-wide; holding its test lock across awaits is the point.
+#[allow(clippy::await_holding_lock)]
+async fn a_running_job_reports_its_output_so_far() {
+    let _turn = records::TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let fixture = fixture("latex", "pdf", "main.tex");
+    script(
+        "latex.pdf",
+        "echo first; sleep 1.2; echo second; sleep 1.2; echo third; cat main.tex > main.pdf",
+        "{stem}.pdf",
+    );
+    let (progress, mut updates) = mpsc::unbounded_channel();
+    let outcome = run(
+        fixture.request.clone(),
+        fixture.staged.path().to_path_buf(),
+        &fixture.bindings,
+        Shutdown::new(),
+        progress,
+    )
+    .await;
+    assert_eq!(outcome.status.status, JobState::Done);
+    let mut tails = Vec::new();
+    while let Ok(update) = updates.try_recv() {
+        if update.status == JobState::Running && !update.log_tail.is_empty() {
+            tails.push(update.log_tail);
+        }
+    }
+    assert!(tails.len() >= 2, "{tails:?}");
+    assert!(tails[0].contains("first") && !tails[0].contains("third"));
+    assert!(tails.windows(2).all(|w| w[1].len() >= w[0].len()));
+    assert!(tails.last().unwrap().contains("second"));
+}

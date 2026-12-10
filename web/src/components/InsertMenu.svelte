@@ -8,6 +8,7 @@
   import Modal from "./Modal.svelte";
   import { rankEntries, entryLabel } from "../lib/bibliography.js";
   import { m } from "../lib/paraglide/messages.js";
+  import { FORMATS } from "../lib/starter.js";
   import { INSERT_ACTIONS, insertionAvailability, buildInsertion, gatherInsertEnvironments, gatherInsertTargets, insertEnvironmentFields } from "../lib/insert.js";
 
   /** @typedef {import("../lib/insert.js").InsertContext} InsertContext */
@@ -151,6 +152,8 @@
   }
   /** @param {string} id @param {InsertionDraft} options @param {InsertMenuContext} context @returns {InsertionResult} */
   function safeBuild(id, options, context) {
+    // An empty figure dialog is not an error yet; the empty preview and the disabled Insert button say what is missing.
+    if (id === "figure" && !options.src) { error = ""; return { text: "", notes: [], additionalEdits: [] }; }
     try { error = ""; return buildInsertion(id, options, context); }
     catch (cause) { const message = errorMessage(cause, m.insertmenu_insertion_invalid()); error = message; return { text: "", notes: [message], additionalEdits: [] }; }
   }
@@ -161,6 +164,7 @@
     const generation = dialogGeneration;
     captured = context;
     draft = { ...(defaults[id] || {}) };
+    uploaded = [];
     query = "";
     error = "";
     source = "bibtex";
@@ -293,15 +297,20 @@
     catch (cause) { error = errorMessage(cause, failed); }
     finally { busy = false; }
   }
+  /** @type {HTMLInputElement | undefined} */
+  let uploadInput = $state();
+  /** @type {string[]} */
+  let uploaded = $state([]);
   /** @param {Event & {currentTarget: HTMLInputElement}} event */
   async function upload(event) {
     const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
     if (!file || !onupload) return;
     const generation = dialogGeneration;
     busy = true;
     try {
       const path = await onupload(file);
-      if (generation === dialogGeneration && dialog === "figure") draft.path = path;
+      if (generation === dialogGeneration && dialog === "figure") { uploaded = [...uploaded.filter((entry) => entry !== path), path]; draft.path = path; }
     }
     catch (cause) { error = errorMessage(cause, m.insertmenu_upload_failed()); }
     finally { if (generation === dialogGeneration && dialog === "figure") busy = false; }
@@ -311,6 +320,8 @@
   const filteredEntries = $derived(rankEntries(entries(), query).slice(0, 30));
   const files = $derived((captured?.files || []).map((file) => typeof file === "string" ? file : file.path).filter((path) => (captured?.format === "latex" ? /\.bib$/i : captured?.format === "typst" ? /\.(bib|ya?ml)$/i : /\.(bib|json|ya?ml)$/i).test(path || "")));
   const selectedImage = $derived((captured?.files || []).find((file) => (typeof file === "string" ? file : file.path) === draft.path));
+  // Images uploaded while the dialog is open, plus a chosen path the snapshot lacks; captured.files is taken when the dialog opens.
+  const extraImages = $derived([...new Set([...uploaded, draft.path].filter((path) => path && !(captured?.files || []).some((file) => (typeof file === "string" ? file : file.path) === path)))]);
   const selectedImagePreview = $derived(selectedImage && typeof selectedImage !== "string" ? selectedImage.url : undefined);
   const references = $derived(gatherInsertTargets(captured || {}));
   const environmentFields = $derived(insertEnvironmentFields(draft.environment || "", captured || {}));
@@ -512,7 +523,7 @@
   <strong class="insert-key">{entry.key}</strong><span class="insert-who">{part.author}</span><span class="insert-year">{part.year}</span><span class="insert-title">{part.title}</span>
 {/snippet}
 
-<Modal bind:open={dialogOpen} title={dialog ? actionLabel(dialog) : m.common_insert()} description={captured?.format ? m.insertmenu_generated_for({ format: captured.format }) : null} onclose={closeDialog} wide resizable={dialog === "citation"}
+<Modal bind:open={dialogOpen} title={dialog ? actionLabel(dialog) : m.common_insert()} description={captured?.format ? m.insertmenu_generated_for({ format: FORMATS.find((entry) => entry.id === captured.format)?.name ?? captured.format }) : null} onclose={closeDialog} wide resizable={dialog === "citation"}
   confirm={{
     form: "insert-dialog",
     label: m.common_insert(),
@@ -561,9 +572,8 @@
     <label class="label">{m.insertmenu_citation_style()} <select class="select" bind:value={draft.style}><option value="default">{m.common_default()}</option><option value="narrative">{m.insertmenu_style_narrative()}</option><option value="parenthetical">{m.insertmenu_style_parenthetical()}</option></select></label>
     <label class="label">{m.insertmenu_locator()} <input class="input" bind:value={draft.locator} /></label>
   {:else if dialog === "figure"}
-    <label class="label">{m.insertmenu_figure_image()} <select class="select" bind:value={draft.path}><option value="">{m.insertmenu_figure_choose()}</option>{#if draft.path && !selectedImage}<option value={draft.path}>{draft.path}</option>{/if}{#each (captured?.files || []) as file}{@const path = typeof file === "string" ? file : file.path}{#if /\.(png|jpe?g|gif|svg|pdf|webp)$/i.test(path || "")}<option value={path}>{path}</option>{/if}{/each}</select></label>
-    <label class="label">{demo ? m.insertmenu_upload_image_demo() : m.insertmenu_upload_image()} <input type="file" accept="image/*,.pdf" onchange={upload} disabled={demo} /></label>
-    {#if draft.path}<p class="panel-muted">{draft.path}</p>{/if}
+    <div class="label"><label class="label-text" for="insert-figure-image">{m.insertmenu_figure_image()}</label><div class="flex gap-2"><select id="insert-figure-image" class="select" bind:value={draft.path} disabled={busy}><option value="" disabled hidden>{m.insertmenu_figure_choose()}</option>{#each extraImages as path}<option value={path}>{path}</option>{/each}{#each (captured?.files || []) as file}{@const path = typeof file === "string" ? file : file.path}{#if /\.(png|jpe?g|gif|svg|pdf|webp)$/i.test(path || "")}<option value={path}>{path}</option>{/if}{/each}</select>{#if onupload}<button type="button" class="btn btn-sm lp-control-tonal-brand shrink-0" onclick={() => uploadInput?.click()} disabled={demo || busy} data-tip={demo ? m.insertmenu_upload_image_demo() : undefined}>{m.insertmenu_upload_image()}</button>{/if}</div></div>
+    <input type="file" class="hidden" accept="image/*,.pdf" onchange={upload} bind:this={uploadInput} disabled={demo} />
     {#if draft.path && onpreview}
       {#await onpreview(draft.path) then url}{#if url}<img class="insert-image-preview" src={url} alt={m.insertmenu_figure_alt()} />{/if}{/await}
     {:else if selectedImagePreview}<img class="insert-image-preview" src={selectedImagePreview} alt={m.insertmenu_figure_alt()} />{/if}
@@ -576,9 +586,9 @@
     <label class="label">{m.insertmenu_caption()} <input class="input" bind:value={draft.caption} /></label><label class="label">{m.common_label()} <input class="input" bind:value={draft.label} /></label>
     <label class="label">{m.insertmenu_alignment()} <select class="select" bind:value={draft.alignment}><option value="default">{m.common_default()}</option><option value="left">{m.insertmenu_align_left()}</option><option value="center">{m.insertmenu_align_center()}</option><option value="right">{m.insertmenu_align_right()}</option></select></label>
   {:else if dialog === "bibliography"}
-    <label class="label">{m.insertmenu_bibliography_file()} <select class="select" bind:value={draft.file}><option value="">{m.insertmenu_bibliography_choose_file()}</option>{#each files as file}<option value={file}>{file}</option>{/each}</select></label>
+    <label class="label">{m.insertmenu_bibliography_file()} <select class="select" bind:value={draft.file}><option value="" disabled hidden>{m.insertmenu_bibliography_choose_file()}</option>{#each files as file}<option value={file}>{file}</option>{/each}</select></label>
   {:else if dialog === "cross-reference"}
-    <label class="label">{m.insertmenu_reference()} <select class="select" bind:value={draft.target}><option value="">{m.insertmenu_reference_choose()}</option>{#each references as ref}{@const value = ref.id || ref.label}<option value={value}>{value}</option>{/each}</select></label>
+    <label class="label">{m.insertmenu_reference()} <select class="select" bind:value={draft.target}><option value="" disabled hidden>{m.insertmenu_reference_choose()}</option>{#each references as ref}{@const value = ref.id || ref.label}<option value={value}>{value}</option>{/each}</select></label>
   {:else if dialog === "display-math"}
     <label class="flex items-center gap-2"><input type="checkbox" bind:checked={draft.numbered} disabled={captured?.format === "markdown" || captured?.format === "org"} /> {m.insertmenu_numbered()}</label>
     <label class="label">{m.common_label()} <input class="input" bind:value={draft.label} /></label>
@@ -591,7 +601,7 @@
   {:else if dialog === "columns"}
     <div class="grid grid-cols-2 gap-3"><label class="label">{m.common_columns()} <input class="input" type="number" min="2" max="6" bind:value={draft.columns} /></label>{#if captured?.format !== "quarto"}<label class="label">{m.insertmenu_gap_optional()} <input class="input" bind:value={draft.gap} /></label>{/if}</div>
   {:else}
-    {#if dialog === "custom-environment"}<label class="label">{m.common_environment()} <input class="input" bind:value={draft.environment} />{#if environments.length}<select class="select mt-2" aria-label={m.insertmenu_environments_label()} onchange={(event) => draft.environment = event.currentTarget.value}><option value="">{m.insertmenu_environment_choose()}</option>{#each environments as name}<option value={name}>{name}</option>{/each}</select>{/if}</label>{/if}
+    {#if dialog === "custom-environment"}<label class="label">{m.common_environment()} <input class="input" bind:value={draft.environment} /></label>{#if environments.length}<select class="select" aria-label={m.insertmenu_environments_label()} onchange={(event) => draft.environment = event.currentTarget.value}><option value="">{m.insertmenu_environment_choose()}</option>{#each environments as name}<option value={name}>{name}</option>{/each}</select>{/if}{/if}
     {#if dialog === "custom-environment" && environmentFields.length}<label class="label">{m.insertmenu_arguments()}<textarea class="textarea" rows={environmentFields.length} bind:value={draft.argumentsText}></textarea><span class="panel-muted">{m.insertmenu_arguments_hint({ fields: environmentFields.map(field => field.label).join(", ") })}</span></label>{/if}
     {#if needsText(dialog)}<label class="label">{m.common_text()} <input class="input" bind:value={draft.text} /></label>{/if}
     {#if dialog === "heading"}<div class="grid grid-cols-2 gap-3"><label class="label">{m.common_level()} <input class="input" type="number" min="1" max={captured?.format === "latex" ? 5 : 6} bind:value={draft.level} /></label><label class="flex items-center gap-2 mt-6"><input type="checkbox" bind:checked={draft.numbered} /> {m.insertmenu_numbered()}</label></div><label class="label">{m.common_label()} <input class="input" bind:value={draft.label} /></label>{/if}
