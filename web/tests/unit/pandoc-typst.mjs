@@ -91,9 +91,9 @@ const last = () => calls.at(-1);
   ];
   const out = pandocWarningDiagnostics(warnings, "paper/main.md");
   assert.deepEqual(out, [
-    { severity: "warning", message: "Duplicate identifier 'intro' at main.md line 12 column 1", hints: [], file: "paper/main.md", line: 0, column: 0, end_line: 0, end_column: 0, source: "pandoc" },
-    { severity: "warning", message: "citation nokey not found", hints: [], file: "paper/main.md", line: 0, column: 0, end_line: 0, end_column: 0, source: "pandoc" },
-    { severity: "warning", message: "Bare", hints: [], file: "paper/main.md", line: 0, column: 0, end_line: 0, end_column: 0, source: "pandoc" },
+    { severity: "warning", message: "Duplicate identifier 'intro' at main.md line 12 column 1", hints: [], file: "paper/main.md", line: 0, column: 0, end_line: 0, end_column: 0, source: "pandoc", code: "DuplicateIdentifier" },
+    { severity: "warning", message: "citation nokey not found", hints: [], file: "paper/main.md", line: 0, column: 0, end_line: 0, end_column: 0, source: "pandoc", code: "CiteprocWarning" },
+    { severity: "warning", message: "Bare", hints: [], file: "paper/main.md", line: 0, column: 0, end_line: 0, end_column: 0, source: "pandoc", code: "Bare" },
   ]);
   assert.deepEqual(pandocWarningDiagnostics(undefined, "main.md"), []);
 }

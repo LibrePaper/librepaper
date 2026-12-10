@@ -124,6 +124,9 @@ export function pandocWarningDiagnostics(warnings, source) {
       end_line: 0,
       end_column: 0,
       source: "pandoc",
+      // Pandoc's warning type (e.g. "CiteprocWarning") lets the Issues tab
+      // tell which warnings are alike; it is carried only when Pandoc sent one.
+      ...(typeof w.type === "string" && w.type ? { code: w.type } : {}),
     }));
 }
 
