@@ -218,8 +218,8 @@ Command categories in the palette: Changes = Modifications, Editing = Édition, 
 | repository | dépôt | |
 | branch | branche | |
 | commit (noun) | commit | Kept in English, masculine. Verb: "créer un commit" |
-| push | envoyer | In a button or sentence: "Envoyer les modifications du projet". The word "push" appears only when naming the Git command |
-| pull | obtenir | "Obtenir les modifications du dépôt" |
+| push | envoyer | Git panel button: "Envoyer au projet" (the branch's files go to the project). The word "push" appears only when naming the Git command |
+| pull | obtenir | Git panel button: "Obtenir du projet" (the project's versions come into the branch) |
 | fetch | récupérer | |
 | sync | synchroniser | Noun: synchronisation. Participle: synchronisé |
 | switch branch | changer de branche | |
