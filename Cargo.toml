@@ -141,7 +141,7 @@ rmcp = { version = "3.13.0", default-features = false, features = ["server", "tr
 html-escape = "0.3"
 # The collaboration substrate. This version and `loro-crdt` in
 # web/package.json are one pin: see tools/dev/loro-pin.test.mjs.
-loro = "1.16.0"
+loro = "1.20.0"
 unicode-normalization = "0.1.25"
 # Source versions are deterministic tar streams stored as zstd blobs.
 zstd = "0.14"
