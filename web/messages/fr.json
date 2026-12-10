@@ -971,6 +971,21 @@
   "diagnostics_no_log": "Aucun journal pour le moment.",
   "diagnostics_no_problems": "Aucun avertissement ni erreur.",
   "diagnostics_no_steps": "Aucune étape de compilation n’a encore été enregistrée.",
+  "diagnostics_occurrences": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} fois",
+        "countPlural=*": "{count} fois"
+      }
+    }
+  ],
   "diagnostics_section_label": "Avertissements et erreurs",
   "diagnostics_status_failed": "Échoué",
   "diagnostics_status_running": "En cours",
@@ -981,6 +996,7 @@
   "diagnostics_tab_log": "Journal",
   "diagnostics_tab_issues": "Problèmes",
   "diagnostics_tab_progress": "Progression",
+  "diagnostics_typesetting_group": "Composition ({count})",
   "diagnosticspanel_build_log": "Inclure le journal de compilation (contient le texte des documents)",
   "diagnosticspanel_copied": "Copié.",
   "diagnosticspanel_copy": "Copier les diagnostics",

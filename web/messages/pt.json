@@ -971,6 +971,21 @@
   "diagnostics_no_log": "Ainda não há registro.",
   "diagnostics_no_problems": "Nenhum aviso ou erro.",
   "diagnostics_no_steps": "Nenhuma etapa da compilação foi registrada ainda.",
+  "diagnostics_occurrences": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} vez",
+        "countPlural=*": "{count} vezes"
+      }
+    }
+  ],
   "diagnostics_section_label": "Avisos e erros",
   "diagnostics_status_failed": "Falhou",
   "diagnostics_status_running": "Em andamento",
@@ -981,6 +996,7 @@
   "diagnostics_tab_log": "Registro",
   "diagnostics_tab_issues": "Problemas",
   "diagnostics_tab_progress": "Progresso",
+  "diagnostics_typesetting_group": "Composição ({count})",
   "diagnosticspanel_build_log": "Incluir o log de compilação (contém texto do documento)",
   "diagnosticspanel_copied": "Copiado.",
   "diagnosticspanel_copy": "Copiar diagnósticos",

@@ -5,6 +5,7 @@
   import { m } from "../../lib/paraglide/messages.js";
   import { provenanceSentence } from "../../lib/latex/status-text.js";
   import { locale } from "../../lib/locale.js";
+  import { arrange } from "../../lib/diagnostic-groups.js";
 
   let {
     diagnostics = [],
@@ -36,9 +37,15 @@
     // Asks the agent to fix one diagnostic. Absent where no agent is offered.
     onagent = undefined,
   } = $props();
-  const errors = $derived(diagnostics.filter((item) => item.severity !== "warning" && item.severity !== "info"));
-  const warnings = $derived(diagnostics.filter((item) => item.severity === "warning"));
-  const notes = $derived(diagnostics.filter((item) => item.severity === "info"));
+  // Repeated diagnostics are folded into groups, and typesetting noise is set
+  // apart in a collapsed section; see lib/diagnostic-groups.js.
+  const arranged = $derived(arrange(diagnostics, { entry }));
+  function noiseTotal(section) {
+    return section.noise.reduce((sum, row) => sum + row.count, 0);
+  }
+  function toneLabel(tone) {
+    return tone === "error" ? m.common_error() : tone === "warning" ? m.common_warning() : m.diagnostics_badge_note();
+  }
   // The attempts that were superseded by the one that produced this preview
   // -- everything but the last -- kept collapsed by default: useful when a
   // fallback happened, noise otherwise.
@@ -111,48 +118,104 @@
   }
 </script>
 
+{#snippet location(item)}
+  {#if canOpen(item)}
+    <button type="button" class="anchor text-left" onclick={() => onopen?.(item)}
+            data-tip={m.diagnostics_go_to_location()}>
+      {item.file || entry}:{item.line}{item.column > 0 ? `:${item.column}` : ""}
+    </button>
+  {:else}
+    <span>{item.file || entry}{item.line > 0 ? `:${item.line}` : ""}{item.line > 0 && item.column > 0 ? `:${item.column}` : ""}</span>
+  {/if}
+{/snippet}
+
+{#snippet card(item, tone)}
+  <li class="rounded-container border border-[var(--color-divider)] p-3">
+    <div class="flex items-center justify-between gap-2 mb-2 diagnostic-head">
+      <span class="badge lp-tone-{tone}">{toneLabel(tone)}</span>
+      {#if onagent}
+        <IconButton icon="bot" label={m.diagnostics_fix_with_agent()} onclick={() => onagent(item)} />
+      {/if}
+    </div>
+    <p class="whitespace-pre-wrap break-words">{item.message}</p>
+    {#if item.file || item.line > 0}
+      <div class="panel-meta mt-2 break-all">
+        {@render location(item)}
+      </div>
+    {/if}
+    {#if item.hints?.length}
+      <ul class="panel-muted mt-2 space-y-1">
+        {#each item.hints as hint}<li class="whitespace-pre-wrap break-words">{hint}</li>{/each}
+      </ul>
+    {/if}
+  </li>
+{/snippet}
+
+{#snippet row(r, tone)}
+  {#if r.kind === "single"}
+    {@render card(r.item, tone)}
+  {:else}
+    <li class="rounded-container border border-[var(--color-divider)] p-3">
+      <details>
+        <summary class="diagnostic-summary">
+          <span class="badge lp-tone-{tone}">{toneLabel(tone)}</span>
+          <span class="diagnostic-summary-message">{r.item.message}</span>
+          <span class="panel-meta">{m.diagnostics_occurrences({ count: r.count })}</span>
+        </summary>
+        <ul class="mt-2">
+          {#each r.entries as sub, index (index)}
+            <li class="diagnostic-entry">
+              <div class="flex items-start justify-between gap-2 diagnostic-head">
+                <p class="text-sm whitespace-pre-wrap break-words min-w-0">{sub.item.message}</p>
+                {#if onagent}
+                  <IconButton icon="bot" label={m.diagnostics_fix_with_agent()} onclick={() => onagent(sub.item)} />
+                {/if}
+              </div>
+              {#if sub.count > 1}
+                <p class="panel-meta">{m.diagnostics_occurrences({ count: sub.count })}</p>
+              {/if}
+              {#if sub.items.some((it) => it.file || it.line > 0)}
+                <div class="panel-meta flex flex-wrap gap-x-3 gap-y-1 mt-1 break-all">
+                  {#each sub.items.filter((it) => it.file || it.line > 0) as located, i (i)}
+                    {@render location(located)}
+                  {/each}
+                </div>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </details>
+    </li>
+  {/if}
+{/snippet}
+
 <section class="panel panel-tabbed" aria-label={m.diagnostics_section_label()}>
   <PanelTabs id="diagnostics" label={m.diagnostics_section_label()} tabs={TABS} value={current} onchange={(next) => (picked = next)}>
     <Tabs.Content value="problems">
       <div class="diagnostics-body">
-  {#if errors.length === 0 && warnings.length === 0}
+  {#if arranged.errors.count === 0 && arranged.warnings.count === 0}
     <p class="panel-muted">{m.diagnostics_no_problems()}</p>
   {/if}
-  {#each [{ title: m.diagnostics_group_errors(), items: errors, tone: "error" }, { title: m.diagnostics_group_warnings(), items: warnings, tone: "warning" }, { title: m.diagnostics_group_notes(), items: notes, tone: "neutral" }] as group}
-    {#if group.items.length}
-      <h3 class="panel-section-title mb-2">{group.title} ({group.items.length})</h3>
-      <ul class="space-y-3 mb-4">
-        {#each group.items as item}
-          <li class="rounded-container border border-[var(--color-divider)] p-3">
-            <div class="flex items-center justify-between gap-2 mb-2 diagnostic-head">
-              <span class="badge lp-tone-{group.tone}">
-                {group.tone === "error" ? m.common_error() : group.tone === "warning" ? m.common_warning() : m.diagnostics_badge_note()}
-              </span>
-              {#if onagent}
-                <IconButton icon="bot" label={m.diagnostics_fix_with_agent()} onclick={() => onagent(item)} />
-              {/if}
-            </div>
-            <p class="whitespace-pre-wrap break-words">{item.message}</p>
-            {#if item.file || item.line > 0}
-              <div class="panel-meta mt-2 break-all">
-                {#if canOpen(item)}
-                  <button type="button" class="anchor text-left" onclick={() => onopen?.(item)}
-                          data-tip={m.diagnostics_go_to_location()}>
-                    {item.file || entry}:{item.line}{item.column > 0 ? `:${item.column}` : ""}
-                  </button>
-                {:else}
-                  <span>{item.file || entry}{item.line > 0 ? `:${item.line}` : ""}{item.line > 0 && item.column > 0 ? `:${item.column}` : ""}</span>
-                {/if}
-              </div>
-            {/if}
-            {#if item.hints?.length}
-              <ul class="panel-muted mt-2 space-y-1">
-                {#each item.hints as hint}<li class="whitespace-pre-wrap break-words">{hint}</li>{/each}
-              </ul>
-            {/if}
-          </li>
-        {/each}
-      </ul>
+  {#each [{ title: m.diagnostics_group_errors(), section: arranged.errors, tone: "error" }, { title: m.diagnostics_group_warnings(), section: arranged.warnings, tone: "warning" }, { title: m.diagnostics_group_notes(), section: arranged.notes, tone: "neutral" }] as group}
+    {#if group.section.count > 0}
+      <h3 class="panel-section-title mb-2">{group.title} ({group.section.count})</h3>
+      {#if group.section.rows.length}
+        <ul class="space-y-3 mb-4">
+          {#each group.section.rows as r, index (r.key + index)}
+            {@render row(r, group.tone)}
+          {/each}
+        </ul>
+      {/if}
+      {#if group.section.noise.length}
+        <details class="mb-4">
+          <summary class="panel-section-title">{m.diagnostics_typesetting_group({ count: noiseTotal(group.section) })}</summary>
+          <ul class="space-y-3 mt-2">
+            {#each group.section.noise as r, index (r.key + index)}
+              {@render row(r, group.tone)}
+            {/each}
+          </ul>
+        </details>
+      {/if}
     {/if}
   {/each}
       </div>
@@ -243,6 +306,13 @@
   .diagnostics-log .log-text { flex: 1 1 0; min-height: 0; margin-bottom: 0; overflow: auto; }
   .diagnostic-head :global(.icon-control) { box-sizing: border-box; width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; }
   .diagnostic-head :global(.icon-control svg) { width: 16px; height: 16px; }
+  /* A collapsed group: the badge and count keep their width, the message
+     takes what is left and truncates on one line. */
+  .diagnostic-summary { display: flex; align-items: center; gap: 0.5rem; min-width: 0; cursor: pointer; }
+  .diagnostic-summary > .badge, .diagnostic-summary > .panel-meta { flex: 0 0 auto; }
+  .diagnostic-summary-message { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .diagnostic-entry { padding: 0.5rem 0; }
+  .diagnostic-entry + .diagnostic-entry { border-top: 1px solid var(--color-divider); }
   /* Phones: the location link, the actions and the disclosure summaries are
      finger-sized. */
   @media (max-width: 767px) {
