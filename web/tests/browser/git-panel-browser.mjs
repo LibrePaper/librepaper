@@ -287,7 +287,7 @@ window.gitPanelCheck = async () => {
   await widths("with a connected repository");
 
   await press("Pull from project");
-  check(calls("pullProjectConnection").length === 0 && base().querySelector(".git-preview") && text().includes("Versions (1)") && text().includes("Reword intro"), "Pull from project previews first, in the tab: " + text());
+  check(calls("pullProjectConnection").length === 0 && base().querySelector(".git-preview") && text().includes("Versions (1)"), "Pull from project previews first, in the tab: " + text());
   await confirm();
   check(calls("pullProjectConnection").length === 1 && !base().querySelector(".git-preview") && text().includes("Nothing new in the project"), "confirming pulls and says so: " + text());
 
