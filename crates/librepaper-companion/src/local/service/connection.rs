@@ -68,7 +68,7 @@ impl Busy {
     }
 
     /// Claims `key` for one operation until the returned guard is dropped.
-    fn claim(&self, key: &str) -> Result<Hold<'_>, Failure> {
+    pub(super) fn claim(&self, key: &str) -> Result<Hold<'_>, Failure> {
         if self.keys().insert(key.to_owned()) {
             Ok(Hold {
                 busy: self,
@@ -85,7 +85,7 @@ impl Busy {
 }
 
 /// A claimed connection, released when dropped.
-struct Hold<'a> {
+pub(super) struct Hold<'a> {
     busy: &'a Busy,
     key: String,
 }
@@ -366,7 +366,7 @@ async fn add_facts(
         .map_err(|error| failed(&error))?;
     let (first_sync, head) = match state {
         Some(state) => (
-            state.head.is_none() && state.pulled.is_none(),
+            state.head.is_none(),
             state.head.clone(),
         ),
         None => (true, None),
@@ -412,7 +412,7 @@ pub(super) fn first_sync_pending(
         .load()
         .map_err(|error| failed(&error))?;
     Ok(match state {
-        Some(state) => state.head.is_none() && state.pulled.is_none(),
+        Some(state) => state.head.is_none(),
         None => true,
     })
 }
@@ -1303,7 +1303,7 @@ pub(super) fn merge_stopped(outcome: &PullOutcome) -> Result<bool, Failure> {
 /// The project's named versions sent from the clone as one version. The
 /// message and author are those of the clone's latest commit, as the command
 /// line makes them.
-pub(super) pub(super) async fn web_push(
+pub(super) async fn web_push(
     inner: &Inner,
     connection: &Connection,
 ) -> Result<PushOutcome, Failure> {
@@ -1558,6 +1558,7 @@ async fn retry_interrupted(
 /* --------------------------------------------- one-way transfers */
 
 /// Authenticates the request and reads its body.
+#[allow(clippy::result_large_err)] // as `read_json_body`: the error is a response
 async fn read_route<T: for<'de> serde::Deserialize<'de>>(
     inner: &Inner,
     headers: &HeaderMap,

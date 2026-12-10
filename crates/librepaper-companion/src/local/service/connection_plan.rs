@@ -85,9 +85,11 @@ async fn with_steps(
     }
 }
 
-/// Whether the repository has never pulled from nor pushed to the project.
+/// Whether the repository has no synced commit yet. A fetch alone records the
+/// versions it took in but not a commit, so a first sync stopped at a conflict
+/// is still a first sync.
 fn is_first_sync(state: &State) -> bool {
-    state.head.is_none() && state.pulled.is_none()
+    state.head.is_none()
 }
 
 fn load_state(inner: &Inner, repo: &Path) -> Result<State, Failure> {
@@ -611,7 +613,7 @@ mod tests {
         let repo = local_repository(fixture.scratch.path());
         let site = Site::start(&[("main.tex", "project\n"), ("extra.tex", "more\n")]).await;
         let connection = fixture.connection_on(&site);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
         (fixture, repo, site)
