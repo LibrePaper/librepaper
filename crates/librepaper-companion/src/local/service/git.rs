@@ -36,9 +36,48 @@ pub(super) fn refuse_because(status: u16, reason: &str, error: &str) -> Failure 
 /// Runs Git in `root`. A Git that is missing or too old, or a command that
 /// ran out of time, is already the answer to send.
 pub(super) async fn run(root: &Path, limit: Limit, args: &[&str]) -> Result<Output, Failure> {
-    git::run(root, limit, args)
+    let output = git::run(root, limit, args)
         .await
-        .map_err(|error| run_failure(error, limit))
+        .map_err(|error| run_failure(error, limit))?;
+    note_step(args, &output);
+    Ok(output)
+}
+
+/// The commands the steps log shows: the ones that change the repository or
+/// talk to a remote.
+const NOTED: [&str; 12] = [
+    "clone",
+    "fetch",
+    "pull",
+    "merge",
+    "push",
+    "commit",
+    "add",
+    "rm",
+    "checkout",
+    "switch",
+    "update-ref",
+    "merge-file",
+];
+
+/// Adds a command that ran to the steps log of the route, when it is one the
+/// log shows.
+fn note_step(args: &[&str], output: &Output) {
+    if !args.first().is_some_and(|first| NOTED.contains(first)) {
+        return;
+    }
+    let command = validate::redact(&format!("git {}", args.join(" ")));
+    let detail = (!output.success()).then(|| {
+        let line = output
+            .stderr
+            .lines()
+            .rev()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .unwrap_or_default();
+        validate::redact(line).chars().take(300).collect::<String>()
+    });
+    steps::note(command, output.success(), detail);
 }
 
 fn run_failure(error: RunError, limit: Limit) -> Failure {

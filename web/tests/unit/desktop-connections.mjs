@@ -3,9 +3,9 @@
 // refusal arrives.
 import assert from "node:assert/strict";
 import * as client from "../../src/lib/desktop/client.js";
-import { chooseLocalRepository, connectionStatus, connectLocalRepository, connectRepository, disconnectConnection, loginConnection, loginConnectionComplete, pullConnection, pushConnection, resolveConnection, retryConnection } from "../../src/lib/desktop/connections.js";
+import { abortConnection, activityConnection, commitConnection, checkConnection, chooseLocalRepository, connectionStatus, connectLocalRepository, connectRepository, disconnectConnection, firstSyncConnection, loginConnection, loginConnectionComplete, pullConnection, pullProjectConnection, pushConnection, pushProjectConnection, readConflictConnection, resolveConnection, retryConnection, revealConnection, saveConflictConnection, syncOriginConnection } from "../../src/lib/desktop/connections.js";
 
-globalThis.window = { __LIBREPAPER_DESKTOP__: { base: "lp-local://localhost/", version: "test" } };
+globalThis.window = { __LIBREPAPER_DESKTOP__: { base: "lp-local://localhost/", version: "3.4.0", protocol: { oldest: 3, current: "3.4.0" } } };
 client._testing.reset();
 
 function response(status, body) {
@@ -128,5 +128,94 @@ assert.deepEqual(await retryConnection(project), { status: connected, pushed: { 
 assert.equal(last().method, "POST");
 assert.ok(last().url.endsWith("librepaper/local/connections/retry"));
 assert.deepEqual(last().body, { project });
+
+// The Git panel's one-way routes each post the project and their own fields.
+const ends = (suffix) => assert.ok(last().url.endsWith(`librepaper/local/connections/${suffix}`), last().url);
+
+answer = () => response(200, { status: connected, first_sync: null, project: null, branch: null, origin: null, steps: [] });
+assert.equal((await checkConnection(project)).steps.length, 0);
+assert.equal(last().method, "POST");
+ends("check");
+assert.deepEqual(last().body, { project });
+
+answer = () => response(200, { status: connected, pushed: { files: 2 }, origin: null, steps: [] });
+await firstSyncConnection(project, "merge");
+ends("first-sync");
+assert.deepEqual(last().body, { project, keep: "merge" });
+await firstSyncConnection(project, "project", "dev");
+assert.deepEqual(last().body, { project, keep: "project", branch: "dev" });
+
+answer = () => response(200, { status: connected, merged: "fast-forward", steps: [] });
+assert.equal((await pullProjectConnection(project)).merged, "fast-forward");
+ends("project/pull");
+assert.deepEqual(last().body, { project });
+
+answer = () => response(200, { status: connected, pushed: { files: 1 }, steps: [] });
+await pushProjectConnection(project);
+ends("project/push");
+assert.deepEqual(last().body, { project });
+await pushProjectConnection(project, "Fix intro");
+assert.deepEqual(last().body, { project, message: "Fix intro" });
+
+answer = () => response(200, { status: connected, pushed: "pushed", compare_url: null, steps: [] });
+await syncOriginConnection(project);
+ends("origin/sync");
+assert.deepEqual(last().body, { project, target: "branch" });
+await syncOriginConnection(project, "review");
+assert.deepEqual(last().body, { project, target: "review" });
+
+answer = () => response(200, connected);
+await abortConnection(project);
+ends("abort");
+assert.deepEqual(last().body, { project });
+
+// Commit merge and the activity log are POSTs with the project.
+answer = () => response(200, connected);
+assert.deepEqual(await commitConnection(project), connected);
+ends("commit");
+assert.deepEqual(last().body, { project });
+answer = () => response(409, { reason: "conflicts", paths: ["a.tex"], error: "conflicts left" });
+await assert.rejects(commitConnection(project), (error) => error.status === 409 && error.body.paths[0] === "a.tex");
+
+answer = () => response(200, { entries: [{ action: "commit", ok: true, at: "2026-12-10T10:00:00Z", summary: {}, steps: [] }] });
+assert.equal((await activityConnection(project)).entries[0].action, "commit");
+ends("activity");
+assert.deepEqual(last().body, { project });
+
+answer = () => response(200, { path: "a.tex", side: "repository", base: null, current: "a", incoming: "b", merged: "x" });
+assert.equal((await readConflictConnection(project, "a.tex")).path, "a.tex");
+ends("conflict/read");
+assert.deepEqual(last().body, { project, path: "a.tex" });
+answer = () => response(400, { reason: "binary", error: "not text" });
+await assert.rejects(readConflictConnection(project, "a.png"), (error) => error.status === 400 && error.body.reason === "binary");
+
+answer = () => response(200, connected);
+await saveConflictConnection(project, "a.tex", "merged text");
+ends("conflict/save");
+assert.deepEqual(last().body, { project, path: "a.tex", text: "merged text" });
+answer = () => response(400, { reason: "markers", error: "markers left" });
+await assert.rejects(saveConflictConnection(project, "a.tex", "<<<<<<< x"), (error) => error.body.reason === "markers");
+
+answer = () => response(200, { ok: true });
+assert.deepEqual(await revealConnection(project), { ok: true });
+ends("reveal");
+assert.deepEqual(last().body, { project });
+
+// The new choices of resolve, and unlink on connect, connect local and disconnect, go in the body.
+answer = () => response(200, connected);
+await resolveConnection(project, "a.tex", "incoming");
+assert.deepEqual(last().body, { project, path: "a.tex", keep: "incoming" });
+await connectRepository(project, "https://github.com/you/paper.git", { unlink: true });
+assert.deepEqual(last().body, { project, url: "https://github.com/you/paper.git", unlink: true });
+await connectLocalRepository(project, "/home/me/paper", { unlink: true });
+assert.deepEqual(last().body, { project, path: "/home/me/paper", unlink: true });
+await disconnectConnection(project, { unlink: true });
+assert.deepEqual(last().body, { project, unlink: true });
+await disconnectConnection(project, { unlink: false });
+assert.deepEqual(last().body, { project });
+
+// A refusal because another project holds the link names it.
+answer = () => response(409, { reason: "linked", linked_to: "https://app.example/docs/other", error: "linked" });
+await assert.rejects(connectRepository(project, "https://github.com/you/paper.git"), (error) => error.body.linked_to === "https://app.example/docs/other");
 
 console.log("desktop-connections: connection routes, bodies and refusals");

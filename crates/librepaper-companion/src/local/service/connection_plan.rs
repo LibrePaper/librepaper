@@ -1,0 +1,963 @@
+//! What a transfer would do, and the first sync of a connection.
+//!
+//! `connections/check` reads: it fetches origin and the project's versions
+//! without merging anything into the branch, and answers what each transfer
+//! would bring. `connections/first-sync` joins a repository and a project that
+//! have never met, in one of three ways, and sends the result to both.
+
+use super::*;
+
+use super::connection::{
+    merge_stopped, merging, must, open_connection, open_merge, pushed_refusal, refuse_uncommitted,
+    require_connected, require_remote_allowed, status_of, stopped, sync_branch, web_pull, web_push,
+    Connection,
+};
+use super::git::{refuse_because, run, run_push, SYNC_MESSAGE};
+use super::steps;
+use super::sync::{answer, client_for, failed, refuse, Failure};
+
+use crate::local::git::Limit;
+
+use librepaper_sync::{
+    commit_summary, plan, preview, pull, store_for, Error, PlannedChange, PullOptions, PullOutcome,
+    PushOptions, PushOutcome, State,
+};
+
+/// The most commits a list carries. The page shows the rest as a count.
+const MAX_COMMITS: usize = 50;
+
+#[derive(serde::Deserialize)]
+struct CheckBody {
+    project: String,
+    /// The branch a first sync of a URL connection would use. The clone is
+    /// switched to it before the comparison is made.
+    #[serde(default)]
+    branch: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Keep {
+    Repository,
+    Project,
+    Merge,
+}
+
+#[derive(serde::Deserialize)]
+struct FirstSyncBody {
+    project: String,
+    keep: Keep,
+    #[serde(default)]
+    branch: Option<String>,
+}
+
+/* ------------------------------------------------------------- helpers */
+
+/// The last line of what a failure said, at most 300 characters.
+fn detail_of(failure: &Failure) -> Option<String> {
+    let text = failure.1["error"].as_str()?;
+    let line = text.lines().rev().find(|line| !line.trim().is_empty())?;
+    Some(line.chars().take(300).collect())
+}
+
+/// Records a step of the sync crate, which runs its own git out of sight of
+/// the git runner.
+fn note_result<T>(command: impl Into<String>, result: &Result<T, Failure>) {
+    match result {
+        Ok(_) => steps::note(command, true, None),
+        Err(failure) => steps::note(command, false, detail_of(failure)),
+    }
+}
+
+/// Runs `work` collecting the steps it ran, and adds them to the answer. A
+/// refusal carries them too, when any ran.
+async fn with_steps(
+    work: impl std::future::Future<Output = Result<Value, Failure>>,
+) -> Result<Value, Failure> {
+    let (result, ran) = steps::scope(work).await;
+    match result {
+        Ok(mut body) => {
+            body["steps"] = json!(ran);
+            Ok(body)
+        }
+        Err((status, mut body)) => {
+            if !ran.is_empty() {
+                body["steps"] = json!(ran);
+            }
+            Err((status, body))
+        }
+    }
+}
+
+/// Whether the repository has no synced commit yet. A fetch alone records the
+/// versions it took in but not a commit, so a first sync stopped at a conflict
+/// is still a first sync.
+fn is_first_sync(state: &State) -> bool {
+    state.head.is_none()
+}
+
+fn load_state(inner: &Inner, repo: &Path) -> Result<State, Failure> {
+    store_for(repo, &inner.state_home)
+        .load()
+        .map_err(|error| failed(&error))?
+        .ok_or_else(|| failed(&Error::NotLinked))
+}
+
+/// The project's named versions fetched into `refs/librepaper/main`, and not
+/// merged into the branch.
+async fn web_fetch(inner: &Inner, connection: &Connection) -> Result<PullOutcome, Failure> {
+    let client = Arc::new(client_for(inner, &connection.link.site)?);
+    let (root, state_home) = (connection.repo(), inner.state_home.clone());
+    let handle = tokio::runtime::Handle::current();
+    let local = connection.local_root().is_some();
+    let outcome = tokio::task::spawn_blocking(move || {
+        let store = store_for(&root, &state_home);
+        let options = PullOptions {
+            merge: false,
+            mine: Vec::new(),
+            theirs: Vec::new(),
+            exclude: Vec::new(),
+            branch: sync_branch(&root, local)?,
+        };
+        handle.block_on(pull(&client, &root, store.as_ref(), &options))
+    })
+    .await
+    .map_err(|_| refuse(500, "the fetch stopped"))?
+    .map_err(|error| failed(&error))?;
+    Ok(outcome)
+}
+
+/// The files a push from the branch would send now, with the version name and
+/// author it would use.
+async fn web_plan(
+    inner: &Inner,
+    connection: &Connection,
+) -> Result<(Vec<PlannedChange>, String, Option<String>), Failure> {
+    let client = Arc::new(client_for(inner, &connection.link.site)?);
+    let (root, state_home) = (connection.repo(), inner.state_home.clone());
+    let handle = tokio::runtime::Handle::current();
+    let local = connection.local_root().is_some();
+    let from_commit = local.then(|| "HEAD".to_owned());
+    tokio::task::spawn_blocking(move || -> Result<_, Error> {
+        let store = store_for(&root, &state_home);
+        let state = store.load()?.ok_or(Error::NotLinked)?;
+        let (message, author) = match commit_summary(&root, &state) {
+            Some(summary) => (summary.message, Some(summary.author)),
+            None => (SYNC_MESSAGE.to_owned(), None),
+        };
+        let options = PushOptions {
+            message: message.clone(),
+            author: author.clone(),
+            exclude: Vec::new(),
+            branch: sync_branch(&root, local)?,
+            from_commit,
+        };
+        let planned = handle.block_on(plan(&client, &root, store.as_ref(), &options))?;
+        Ok((planned, message, author))
+    })
+    .await
+    .map_err(|_| refuse(500, "the check stopped"))?
+    .map_err(|error| failed(&error))
+}
+
+/// What a first sync would meet: the repository's files against the project's.
+async fn web_preview(
+    inner: &Inner,
+    connection: &Connection,
+    state: &State,
+) -> Result<Value, Failure> {
+    let client = Arc::new(client_for(inner, &connection.link.site)?);
+    let (root, link) = (connection.repo(), state.link.clone());
+    let handle = tokio::runtime::Handle::current();
+    let found =
+        tokio::task::spawn_blocking(move || handle.block_on(preview(&client, &root, &link, &[])))
+            .await
+            .map_err(|_| refuse(500, "the check stopped"))?
+            .map_err(|error| failed(&error))?;
+    let blocked: Vec<Value> = found
+        .blocked
+        .iter()
+        .map(|(path, reason)| json!({"path": path, "reason": reason}))
+        .collect();
+    Ok(json!({
+        "project_only": found.project_only,
+        "local_only": found.local_only,
+        "different": found.different,
+        "equal": found.equal,
+        "blocked": blocked,
+        "excluded": found.excluded,
+    }))
+}
+
+/// Origin's branches, without `HEAD`.
+async fn origin_branches(repo: &Path) -> Result<Vec<String>, Failure> {
+    let listed = must(
+        repo,
+        Limit::Local,
+        &[
+            "for-each-ref",
+            "--format=%(refname:short)",
+            "refs/remotes/origin",
+        ],
+    )
+    .await?;
+    Ok(listed
+        .text()
+        .lines()
+        .filter(|name| *name != "origin" && *name != "origin/HEAD")
+        .map(|name| name.strip_prefix("origin/").unwrap_or(name).to_owned())
+        .collect())
+}
+
+/// The commits in `range`, newest first, capped, with the full count.
+async fn commits(repo: &Path, range: &str) -> Result<(Vec<Value>, usize), Failure> {
+    let counted = must(repo, Limit::Local, &["rev-list", "--count", range]).await?;
+    let total = counted.text().parse::<usize>().unwrap_or(0);
+    let cap = MAX_COMMITS.to_string();
+    let listed = must(
+        repo,
+        Limit::Local,
+        &[
+            "log",
+            "-z",
+            "-n",
+            cap.as_str(),
+            "--format=%H%x00%h%x00%s%x00%an%x00%aI",
+            range,
+        ],
+    )
+    .await?;
+    let text = String::from_utf8_lossy(&listed.stdout).into_owned();
+    let fields: Vec<&str> = text.split('\0').collect();
+    let list = fields
+        .chunks(5)
+        .filter(|chunk| chunk.len() == 5)
+        .map(|chunk| {
+            json!({
+                "commit": chunk[0],
+                "short": chunk[1],
+                "subject": chunk[2],
+                "author": chunk[3],
+                "when": chunk[4],
+            })
+        })
+        .collect();
+    Ok((list, total))
+}
+
+/// The files `git diff --name-status` lists, as the page's changes.
+fn name_status(stdout: &[u8]) -> Vec<Value> {
+    let text = String::from_utf8_lossy(stdout).into_owned();
+    let mut parts = text.split('\0').filter(|part| !part.is_empty());
+    let mut changes = Vec::new();
+    while let Some(code) = parts.next() {
+        let (path, change) = match code.chars().next() {
+            Some('R') => {
+                parts.next();
+                (parts.next(), "renamed")
+            }
+            Some('C') => {
+                parts.next();
+                (parts.next(), "added")
+            }
+            Some('A') => (parts.next(), "added"),
+            Some('D') => (parts.next(), "deleted"),
+            _ => (parts.next(), "modified"),
+        };
+        if let Some(path) = path {
+            changes.push(json!({"path": path, "change": change}));
+        }
+    }
+    changes
+}
+
+/// The checked-out branch, or an empty name when HEAD is detached.
+async fn current_branch_of(repo: &Path) -> Result<String, Failure> {
+    let named = run(
+        repo,
+        Limit::Local,
+        &["symbolic-ref", "--short", "-q", "HEAD"],
+    )
+    .await?;
+    Ok(if named.success() {
+        named.text()
+    } else {
+        String::new()
+    })
+}
+
+/// Whether `reference` names an object in the repository.
+async fn has_ref(repo: &Path, reference: &str) -> Result<bool, Failure> {
+    Ok(run(
+        repo,
+        Limit::Local,
+        &["rev-parse", "-q", "--verify", reference],
+    )
+    .await?
+    .success())
+}
+
+/* --------------------------------------------------------------- check */
+
+/// Looks at everything a transfer would move, and changes nothing in the
+/// branch. It fetches origin and the project's versions to know.
+///
+/// Before the first sync an origin that cannot be fetched fails the whole
+/// check, since the branch list needs it. After the first sync the check still
+/// answers `status`, `project` and `branch`, and `origin` is
+/// `{"error": <the failure's JSON body>}` (its `reason` and `message` intact,
+/// as a sign-in reason would be) in place of the incoming and outgoing commits.
+pub(super) async fn handle_check(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    if let Err(response) = authenticate(inner, headers, origin) {
+        return response;
+    }
+    let body = match read_json_body::<CheckBody>(request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(check(inner, origin, &body.project, body.branch.as_deref()).await)
+}
+
+async fn check(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    branch: Option<&str>,
+) -> Result<Value, Failure> {
+    with_steps(async {
+        let connection = open_connection(inner, origin, project)?;
+        let _hold = inner.connections.claim(&connection.key)?;
+        let repo = require_connected(inner, &connection).await?;
+        let local = connection.local_root().is_some();
+        if open_merge(&connection, &repo).await? {
+            return Ok(json!({
+                "status": status_of(inner, &connection).await?,
+                "first_sync": null,
+                "project": null,
+                "branch": null,
+                "origin": null,
+            }));
+        }
+        let mut state = load_state(inner, &repo)?;
+        let first = is_first_sync(&state);
+        // After the first sync an unreachable origin costs the answer its
+        // origin side only; the project's side does not need it.
+        let mut origin_error: Option<Value> = None;
+        if !local {
+            require_remote_allowed(inner, &connection)?;
+            let fetched = run(&repo, Limit::Transport, &["fetch", "origin"]).await?;
+            if !fetched.success() {
+                let failure = super::git::remote_failure(&fetched);
+                if first {
+                    return Err(failure);
+                }
+                origin_error = Some(failure.1);
+            }
+            // Before the first sync the person may pick the branch to join, and
+            // the comparison must describe that one.
+            let chosen = branch
+                .map(str::trim)
+                .filter(|branch| first && !branch.is_empty());
+            if let Some(branch) = chosen {
+                switch_branch(inner, &repo, &mut state, branch).await?;
+            }
+        }
+        // A first sync reads the project directly. Fetching its versions
+        // would bind the branch that is checked out now, before the person
+        // has chosen one.
+        if !first {
+            let fetched = web_fetch(inner, &connection).await;
+            note_result(
+                "librepaper fetch project versions into refs/librepaper/main",
+                &fetched,
+            );
+            fetched?;
+        }
+        let mut first_sync = Value::Null;
+        let mut project_side = Value::Null;
+        let mut branch_side = Value::Null;
+        if first {
+            let found = web_preview(inner, &connection, &state).await;
+            note_result("librepaper compare the repository with the project", &found);
+            let branches = if local {
+                Vec::new()
+            } else {
+                origin_branches(&repo).await?
+            };
+            let branch = current_branch_of(&repo).await?;
+            first_sync = json!({"preview": found?, "branches": branches, "branch": branch});
+        } else {
+            project_side = project_changes(&repo).await?;
+            let planned = web_plan(inner, &connection).await;
+            note_result("librepaper list the files a push would send", &planned);
+            let (files, message, author) = planned?;
+            let files: Vec<Value> = files
+                .iter()
+                .map(|file| json!({"path": file.path, "change": file.change}))
+                .collect();
+            branch_side = json!({"files": files, "message": message, "author": author});
+        }
+        let origin_side = if local {
+            Value::Null
+        } else if let Some(error) = origin_error {
+            json!({"error": error})
+        } else {
+            origin_changes(&repo).await?
+        };
+        Ok(json!({
+            "status": status_of(inner, &connection).await?,
+            "first_sync": first_sync,
+            "project": project_side,
+            "branch": branch_side,
+            "origin": origin_side,
+        }))
+    })
+    .await
+}
+
+/// The project's versions the branch does not have, and the files they change.
+async fn project_changes(repo: &Path) -> Result<Value, Failure> {
+    let reference = "refs/librepaper/main";
+    if !has_ref(repo, reference).await? {
+        return Ok(json!({"versions": [], "versions_total": 0, "files": []}));
+    }
+    let range = format!("HEAD..{reference}");
+    let (versions, total) = commits(repo, &range).await?;
+    let triple = format!("HEAD...{reference}");
+    let diff = run(
+        repo,
+        Limit::Local,
+        &["diff", "--name-status", "-z", triple.as_str()],
+    )
+    .await?;
+    let files = if diff.success() {
+        name_status(&diff.stdout)
+    } else {
+        Vec::new()
+    };
+    Ok(json!({"versions": versions, "versions_total": total, "files": files}))
+}
+
+/// What origin has that the branch lacks, and the other way round.
+async fn origin_changes(repo: &Path) -> Result<Value, Failure> {
+    if !has_ref(repo, "@{upstream}").await? {
+        return Ok(json!({
+            "upstream": false,
+            "incoming": [],
+            "incoming_total": 0,
+            "outgoing": [],
+            "outgoing_total": 0,
+        }));
+    }
+    let (incoming, incoming_total) = commits(repo, "HEAD..@{upstream}").await?;
+    let (outgoing, outgoing_total) = commits(repo, "@{upstream}..HEAD").await?;
+    Ok(json!({
+        "upstream": true,
+        "incoming": incoming,
+        "incoming_total": incoming_total,
+        "outgoing": outgoing,
+        "outgoing_total": outgoing_total,
+    }))
+}
+
+/* ---------------------------------------------------------- first sync */
+
+/// Joins a repository and a project that have never met: the project's files
+/// are merged into the branch, then the result goes to the project and, for a
+/// repository with an origin, to origin.
+pub(super) async fn handle_first_sync(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    if let Err(response) = authenticate(inner, headers, origin) {
+        return response;
+    }
+    let body = match read_json_body::<FirstSyncBody>(request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    let result = first_sync(inner, origin, &body).await;
+    if let Ok(connection) = open_connection(inner, origin, &body.project) {
+        super::activity::record(&connection, "first-sync", &result);
+    }
+    answer(result)
+}
+
+async fn first_sync(
+    inner: &Inner,
+    origin: Option<&str>,
+    body: &FirstSyncBody,
+) -> Result<Value, Failure> {
+    with_steps(async {
+        let connection = open_connection(inner, origin, &body.project)?;
+        let _hold = inner.connections.claim(&connection.key)?;
+        let repo = require_connected(inner, &connection).await?;
+        let local = connection.local_root().is_some();
+        let mut state = load_state(inner, &repo)?;
+        if !is_first_sync(&state) {
+            return Err(refuse_because(
+                409,
+                "synced",
+                "The first sync is already done.",
+            ));
+        }
+        if open_merge(&connection, &repo).await? {
+            return Err(merging(inner, &connection).await);
+        }
+        refuse_uncommitted(&connection, &repo).await?;
+        if !local {
+            require_remote_allowed(inner, &connection)?;
+            if let Some(branch) = &body.branch {
+                switch_branch(inner, &repo, &mut state, branch).await?;
+            }
+        }
+
+        // The project's commit is merged into the branch, unless it already
+        // is: a merge the person resolved is finished by this same call.
+        if !fetched_is_merged(&repo, &state).await? {
+            let fetched = web_fetch(inner, &connection).await;
+            note_result(
+                "librepaper fetch project versions into refs/librepaper/main",
+                &fetched,
+            );
+            fetched?;
+            if has_ref(&repo, "refs/librepaper/main").await? {
+                let mut args = vec!["merge", "--no-edit", "--allow-unrelated-histories"];
+                match body.keep {
+                    Keep::Repository => args.extend(["-X", "ours"]),
+                    Keep::Project => args.extend(["-X", "theirs"]),
+                    Keep::Merge => {}
+                }
+                args.push("refs/librepaper/main");
+                let merged = run(&repo, Limit::Local, &args).await?;
+                if !merged.success() {
+                    if !super::git::conflicted_paths(&repo).await?.is_empty() {
+                        return stopped(inner, &connection).await;
+                    }
+                    return Err(super::git::declined(&merged));
+                }
+            }
+        }
+
+        // The web pull finds the fetch merged and records it as the baseline.
+        let promoted = web_pull(inner, &connection).await;
+        note_result(
+            "librepaper record the project's versions as merged",
+            &promoted,
+        );
+        if merge_stopped(&promoted?)? {
+            return stopped(inner, &connection).await;
+        }
+
+        let sent = web_push(inner, &connection).await;
+        let command = match &sent {
+            Ok(PushOutcome::Pushed { files, .. }) => {
+                format!("librepaper send {files} files to the project")
+            }
+            _ => "librepaper send the branch's changes to the project".to_owned(),
+        };
+        note_result(command, &sent);
+        let sent = sent?;
+        if let Some(refusal) = pushed_refusal(&sent) {
+            return Err(refusal);
+        }
+        let pushed = match sent {
+            PushOutcome::Pushed { files, .. } => json!({"files": files}),
+            _ => json!({"nothing": true}),
+        };
+
+        let origin_result = if local {
+            Value::Null
+        } else {
+            run_push(&repo).await?["status"].clone()
+        };
+        Ok(json!({
+            "status": status_of(inner, &connection).await?,
+            "pushed": pushed,
+            "origin": origin_result,
+        }))
+    })
+    .await
+}
+
+/// Whether the project's fetched commit is already part of the branch.
+async fn fetched_is_merged(repo: &Path, state: &State) -> Result<bool, Failure> {
+    let Some(fetched) = &state.fetched else {
+        return Ok(false);
+    };
+    Ok(run(
+        repo,
+        Limit::Local,
+        &[
+            "merge-base",
+            "--is-ancestor",
+            fetched.commit.as_str(),
+            "HEAD",
+        ],
+    )
+    .await?
+    .success())
+}
+
+/// Checks out `branch` of origin when it is not the checked-out one. A state
+/// already bound to the old branch is bound to the new one. Before the first
+/// sync, a fetch of the project's versions made on the old branch is dropped
+/// (`state.fetched` and `refs/librepaper/main`), since the first sync on the
+/// new branch must fetch again with that branch's rules.
+async fn switch_branch(
+    inner: &Inner,
+    repo: &Path,
+    state: &mut State,
+    branch: &str,
+) -> Result<(), Failure> {
+    if current_branch_of(repo).await? == branch {
+        return Ok(());
+    }
+    if !origin_branches(repo)
+        .await?
+        .iter()
+        .any(|name| name == branch)
+    {
+        return Err(refuse_because(
+            400,
+            "branch",
+            &format!("{branch} is not a branch of the origin."),
+        ));
+    }
+    let local = format!("refs/heads/{branch}");
+    if has_ref(repo, &local).await? {
+        must(repo, Limit::Local, &["switch", branch]).await?;
+    } else {
+        let remote = format!("origin/{branch}");
+        must(
+            repo,
+            Limit::Local,
+            &["switch", "-c", branch, "--track", remote.as_str()],
+        )
+        .await?;
+    }
+    let mut changed = false;
+    if state.branch.is_some() {
+        state.branch = Some(branch.to_owned());
+        changed = true;
+    }
+    if is_first_sync(state) {
+        if state.fetched.take().is_some() {
+            changed = true;
+        }
+        // Absent is fine: the delete's own failure is ignored.
+        run(
+            repo,
+            Limit::Local,
+            &["update-ref", "-d", "refs/librepaper/main"],
+        )
+        .await?;
+    }
+    if changed {
+        store_for(repo, &inner.state_home)
+            .save(state)
+            .map_err(|error| failed(&error))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::connection::tests::{
+        bare_remote, git_ready, local_repository, plain_git, text, Fixture, Site,
+    };
+    use super::super::connection::{connect_local, run_connect};
+    use super::*;
+
+    /// A local repository holding `main.tex` as "hello", linked to a project
+    /// that holds `main.tex` as "project" and an `extra.tex` the repository
+    /// lacks.
+    async fn unsynced() -> (Fixture, PathBuf, Site) {
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "project\n"), ("extra.tex", "more\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        (fixture, repo, site)
+    }
+
+    fn sync_request(site: &Site, keep: Keep) -> FirstSyncBody {
+        FirstSyncBody {
+            project: site.project(),
+            keep,
+            branch: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn checking_a_fresh_link_answers_the_first_sync_with_the_preview() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _repo, site) = unsynced().await;
+        let body = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        let first = &body["first_sync"];
+        assert_eq!(
+            first["preview"]["project_only"],
+            json!(["extra.tex"]),
+            "{body}"
+        );
+        assert_eq!(first["preview"]["different"], json!(["main.tex"]), "{body}");
+        assert_eq!(first["preview"]["local_only"], json!([]), "{body}");
+        assert_eq!(first["branches"], json!([]), "{body}");
+        assert_eq!(first["branch"], json!("main"), "{body}");
+        assert_eq!(body["project"], Value::Null, "{body}");
+        assert_eq!(body["branch"], Value::Null, "{body}");
+        assert_eq!(body["origin"], Value::Null, "{body}");
+        assert!(body["steps"].is_array(), "{body}");
+        assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn keeping_the_repository_keeps_its_files_and_sends_them_to_the_project() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, repo, site) = unsynced().await;
+        let body = first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Repository),
+        )
+        .await
+        .unwrap();
+        assert_eq!(body["pushed"], json!({"files": 1}), "{body}");
+        assert_eq!(body["origin"], Value::Null, "{body}");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "hello\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(repo.join("extra.tex")).unwrap(),
+            "more\n"
+        );
+        assert_eq!(site.posted(), 1);
+        assert!(body["steps"]
+            .as_array()
+            .is_some_and(|steps| !steps.is_empty()));
+
+        // The first sync is done, and cannot be run again.
+        let again = first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Repository),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!((again.0, &again.1["reason"]), (409, &json!("synced")));
+    }
+
+    #[tokio::test]
+    async fn keeping_the_project_takes_its_files_and_sends_nothing() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, repo, site) = unsynced().await;
+        let body = first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Project),
+        )
+        .await
+        .unwrap();
+        assert_eq!(body["pushed"], json!({"nothing": true}), "{body}");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "project\n"
+        );
+        assert!(repo.join("extra.tex").exists());
+        assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn merging_stops_on_a_conflict_and_finishes_once_it_is_resolved() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, repo, site) = unsynced().await;
+        let stopped = first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Merge),
+        )
+        .await
+        .unwrap();
+        assert_eq!(stopped["stopped"], json!("conflicts"), "{stopped}");
+        assert_eq!(site.posted(), 0);
+
+        std::fs::write(repo.join("main.tex"), "resolved\n").unwrap();
+        plain_git(&repo, &["add", "main.tex"]);
+        plain_git(&repo, &["commit", "--no-edit"]);
+
+        let body = first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Merge),
+        )
+        .await
+        .unwrap();
+        assert_eq!(body["pushed"], json!({"files": 1}), "{body}");
+        assert_eq!(site.posted(), 1);
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "resolved\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn checking_a_first_sync_on_another_branch_describes_that_branch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let seed = fixture.scratch.path().join("seed");
+        plain_git(&seed, &["checkout", "-b", "feature"]);
+        std::fs::write(seed.join("main.tex"), "feature\n").unwrap();
+        std::fs::write(seed.join("only.tex"), "only\n").unwrap();
+        plain_git(&seed, &["add", "-A"]);
+        plain_git(&seed, &["commit", "-m", "Feature"]);
+        plain_git(&seed, &["push", "origin", "feature"]);
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+
+        let body = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        let first = &body["first_sync"];
+        assert_eq!(first["branch"], json!("main"), "{body}");
+        assert_eq!(first["preview"]["local_only"], json!([]), "{body}");
+        assert_eq!(first["preview"]["different"], json!([]), "{body}");
+
+        let body = check(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("feature"),
+        )
+        .await
+        .unwrap();
+        let first = &body["first_sync"];
+        assert_eq!(first["branch"], json!("feature"), "{body}");
+        assert_eq!(
+            first["preview"]["local_only"],
+            json!(["only.tex"]),
+            "{body}"
+        );
+        assert_eq!(first["preview"]["different"], json!(["main.tex"]), "{body}");
+        assert_eq!(
+            plain_git(&connection.repo(), &["symbolic-ref", "--short", "HEAD"]),
+            "feature"
+        );
+    }
+
+    /// A URL connection cloned from a bare remote, with its first sync done
+    /// by taking the project's files.
+    async fn synced_url() -> (Fixture, Connection, PathBuf, Site) {
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Project),
+        )
+        .await
+        .unwrap();
+        let repo = connection.repo();
+        (fixture, connection, repo, site)
+    }
+
+    #[tokio::test]
+    async fn an_untracked_file_in_a_url_clone_is_uncommitted() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, connection, repo, site) = synced_url().await;
+        refuse_uncommitted(&connection, &repo).await.unwrap();
+        std::fs::write(repo.join("dropped.tex"), "x\n").unwrap();
+        let refused = refuse_uncommitted(&connection, &repo).await.unwrap_err();
+        assert_eq!(
+            (refused.0, &refused.1["reason"], &refused.1["paths"]),
+            (409, &json!("dirty"), &json!(["dropped.tex"])),
+            "{}",
+            refused.1
+        );
+        let status = status_of(&fixture.inner, &connection).await.unwrap();
+        assert_eq!(status["local_changes"], json!(["dropped.tex"]), "{status}");
+        assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn switching_branch_before_the_first_sync_drops_the_old_fetch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let seed = fixture.scratch.path().join("seed");
+        plain_git(&seed, &["checkout", "-b", "feature"]);
+        plain_git(&seed, &["push", "origin", "feature"]);
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        let mut state = load_state(&fixture.inner, &repo).unwrap();
+        state.fetched = Some(librepaper_sync::Fetched {
+            commit: "abc".to_owned(),
+            files: Default::default(),
+        });
+        store_for(&repo, &fixture.inner.state_home)
+            .save(&state)
+            .unwrap();
+        plain_git(&repo, &["update-ref", "refs/librepaper/main", "HEAD"]);
+
+        switch_branch(&fixture.inner, &repo, &mut state, "feature")
+            .await
+            .unwrap();
+        assert!(state.fetched.is_none());
+        assert!(load_state(&fixture.inner, &repo).unwrap().fetched.is_none());
+        assert!(!has_ref(&repo, "refs/librepaper/main").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn an_unreachable_origin_after_the_first_sync_still_answers_the_project_side() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _connection, repo, site) = synced_url().await;
+        let missing = fixture.scratch.path().join("gone.git");
+        plain_git(&repo, &["remote", "set-url", "origin", text(&missing)]);
+        let body = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert!(body["origin"]["error"].is_object(), "{body}");
+        assert!(body["project"].is_object(), "{body}");
+        assert!(body["branch"].is_object(), "{body}");
+    }
+}
