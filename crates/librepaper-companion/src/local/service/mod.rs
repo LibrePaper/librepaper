@@ -62,6 +62,7 @@ mod connection;
 mod git;
 mod jobs;
 mod run_dir;
+mod steps;
 mod sync;
 #[cfg(test)]
 mod wire_tests;
@@ -757,6 +758,27 @@ async fn dispatch(
         }
         ["connections", "push"] if *method == Method::POST => {
             connection::handle_push(inner, headers, origin, request).await
+        }
+        ["connections", "project", "pull"] if *method == Method::POST => {
+            connection::handle_project_pull(inner, headers, origin, request).await
+        }
+        ["connections", "project", "push"] if *method == Method::POST => {
+            connection::handle_project_push(inner, headers, origin, request).await
+        }
+        ["connections", "origin", "sync"] if *method == Method::POST => {
+            connection::handle_origin_sync(inner, headers, origin, request).await
+        }
+        ["connections", "abort"] if *method == Method::POST => {
+            connection::handle_abort(inner, headers, origin, request).await
+        }
+        ["connections", "conflict", "read"] if *method == Method::POST => {
+            connection::handle_conflict_read(inner, headers, origin, request).await
+        }
+        ["connections", "conflict", "save"] if *method == Method::POST => {
+            connection::handle_conflict_save(inner, headers, origin, request).await
+        }
+        ["connections", "reveal"] if *method == Method::POST => {
+            connection::handle_reveal(inner, headers, origin, request).await
         }
         ["connections", "retry"] if *method == Method::POST => {
             connection::handle_retry(inner, headers, origin, request).await

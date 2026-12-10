@@ -252,7 +252,7 @@ async fn show_folder_over_dbus(folder: &Path) -> Result<(), String> {
 }
 
 /// Opens `folder` in the system file manager without waiting for it.
-async fn show_in_file_manager(folder: &Path) -> std::io::Result<()> {
+pub(super) async fn show_in_file_manager(folder: &Path) -> std::io::Result<()> {
     #[cfg(target_os = "linux")]
     if show_folder_over_dbus(folder).await.is_ok() {
         return Ok(());
