@@ -270,6 +270,16 @@ export function createWebConnection({ api = routes, project, flush = async () =>
       } catch (error) {
         if (refused(error, side) || interruptedSend(error)) {
           set({ last: null });
+          if (current.refusal?.reason === "changed") {
+            // What the project holds moved, so the cached preview is stale;
+            // "Pull from project first" must open a fresh one.
+            set({ check: null });
+            try {
+              await loadCheck();
+            } catch {
+              // The next check shows it.
+            }
+          }
           return;
         }
         throw error;

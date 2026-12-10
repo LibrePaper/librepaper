@@ -19,6 +19,9 @@
   let remaining = $state(0);
   let read = $state.raw(/** @type {any} */ (null));
   let view = null;
+  // CodeMirror reads every line break as "\n"; a file that used "\r\n" is
+  // saved with it again.
+  let crlf = false;
 
   const busy = $derived(connection?.state?.busy === "conflict");
   const problem = $derived(read ? "" : connection?.state?.problem || "");
@@ -119,7 +122,9 @@
   $effect(() => {
     if (!host || !read) return;
     const labels = untrack(() => ({ current: currentLabel, incoming: incomingLabel }));
-    const doc = untrack(() => read.merged);
+    const original = untrack(() => read.merged);
+    crlf = original.includes("\r\n");
+    const doc = original.replace(/\r\n/g, "\n");
     const filePath = untrack(() => read.path);
     const editor = new EditorView({
       parent: host,
@@ -154,7 +159,8 @@
   async function save() {
     if (!view || !read) return;
     saveError = "";
-    if (await connection.saveConflict(read.path, view.state.doc.toString())) onclose?.();
+    const text = view.state.doc.toString();
+    if (await connection.saveConflict(read.path, crlf ? text.replace(/\n/g, "\r\n") : text)) onclose?.();
     else saveError = connection?.state?.problem || m.common_desktop_app_failed();
   }
 </script>

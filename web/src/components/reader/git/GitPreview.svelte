@@ -27,7 +27,7 @@
 
   const project = $derived(check?.project ?? null);
   const outgoing = $derived(check?.branch ?? null);
-  const origin = $derived(check?.origin ?? null);
+  const origin = $derived(check?.origin && !check.origin.error ? check.origin : null);
   const review = $derived(kind === "sync" && target === "review");
 
   const title = $derived(kind === "pull" ? m.gitpreview_pull_title()
@@ -37,6 +37,8 @@
     : kind === "push" ? m.gitpreview_push_body()
     : review ? m.gitpreview_review_body({ branch: reviewBranch })
     : m.gitpreview_sync_body({ branch }));
+  // Whether the check holds what this action's preview shows.
+  const ready = $derived(kind === "pull" ? Boolean(project) : kind === "push" ? Boolean(outgoing) : Boolean(origin));
   // Nothing to move: the transfer is refused here rather than run for nothing.
   const empty = $derived.by(() => {
     if (!check) return false;
@@ -52,7 +54,9 @@
   </button>
   <p class="git-sentence">{sentence}</p>
 
-  {#if kind === "pull"}
+  {#if !ready}
+    <p class="panel-meta" role="status"><span class="spinner" aria-hidden="true"></span> {m.gitstatus_checking()}</p>
+  {:else if kind === "pull"}
     {#if empty}
       <p class="panel-meta">{m.gitpreview_pull_empty()}</p>
     {:else if project}
@@ -101,7 +105,7 @@
 
   <div class="git-row">
     <button type="button" class="btn btn-sm lp-control-brand"
-            disabled={empty || (kind === "push" && !message.trim())}
+            disabled={!ready || empty || (kind === "push" && !message.trim())}
             onclick={() => onconfirm?.(kind === "push" ? message.trim() : undefined)}>{title}</button>
     <button type="button" class="btn btn-sm" onclick={oncancel}>{m.common_cancel()}</button>
   </div>

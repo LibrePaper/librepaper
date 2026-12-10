@@ -481,6 +481,19 @@ for (const [action, call, body, refusal] of [
   assert.equal(web.state.busy, "");
 }
 
+// A push refused because the project changed reads the check again.
+{
+  const { api, calls } = routes({
+    pushProjectConnection: refused(409, { reason: "changed", paths: ["a.tex"] }),
+    checkConnection: checked,
+  });
+  const web = createWebConnection({ api, project });
+  await web.pushProject();
+  assert.equal(calls.filter(([name]) => name === "checkConnection").length, 1);
+  assert.equal(web.state.check, checked);
+  assert.equal(web.state.refusal.reason, "changed");
+}
+
 // A refusal is cleared by the next transfer that goes through.
 {
   const scene = { pull: refused(409, { reason: "first-sync" }) };
