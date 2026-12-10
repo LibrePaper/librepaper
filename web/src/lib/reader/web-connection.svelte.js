@@ -46,9 +46,12 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
 
 /** @typedef {{ command: string, ok: boolean, detail?: string }} Step */
 
+/** One entry of the connection's activity log, as the desktop app keeps it.
+ * @typedef {{ action: "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "connect", ok: boolean, at: string, summary: Record<string, any>, error?: string, steps: Step[] }} ActivityEntry */
+
 /** `check` is the last `connections/check` answer and `steps` the commands the last transfer ran, failed or not.
  * `linkedTo` is the other project a refused Connect found the repository linked to, and `compareUrl` the page that opens a pull request after a review push.
- * @typedef {{ loaded: boolean, status: any, check: any, steps: Step[], linkedTo: string, compareUrl: string, busy: "" | "connect" | "connect-local" | "choose" | "check" | "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string }} WebConnectionState */
+ * @typedef {{ loaded: boolean, status: any, check: any, steps: Step[], linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string }} WebConnectionState */
 
 /** `flush` settles the editor's own edits on the server before a transfer reads
  * the project. `signedIn` is asked each time Sign in is pressed: whether this
@@ -58,7 +61,7 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
  * @param {{ api?: typeof routes, project: string, flush?: () => Promise<void>, signedIn?: () => boolean | Promise<boolean>, approve?: (userCode: string) => Promise<void>, open?: (url: string) => void, origin?: string, wait?: (ms: number) => Promise<void> }} options */
 export function createWebConnection({ api = routes, project, flush = async () => {}, signedIn = () => true, approve = async () => {}, open = realOpen, origin = globalThis.location?.origin ?? "", wait = realWait }) {
   /** @type {WebConnectionState} */
-  let current = $state.raw({ loaded: false, status: null, check: null, steps: [], linkedTo: "", compareUrl: "", busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "" });
+  let current = $state.raw({ loaded: false, status: null, check: null, steps: [], linkedTo: "", compareUrl: "", activity: [], busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "" });
   let generation = 0;
   let closed = false;
   // The address last typed into Connect, which names the remote until the
@@ -175,20 +178,41 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// What a new connection or a disconnect leaves behind: no summary, no
   /// refusal, nothing fetched.
-  const fresh = (/** @type {any} */ status) => set({ status, result: null, last: null, refusal: null, check: null, steps: [], linkedTo: "", compareUrl: "" });
+  const fresh = (/** @type {any} */ status) => set({ status, result: null, last: null, refusal: null, check: null, steps: [], linkedTo: "", compareUrl: "", activity: [] });
+
+  /// Reads the activity log. It is not an action: it runs while another one is
+  /// busy, and a failure leaves the list as it was.
+  async function loadActivity() {
+    try {
+      const answer = await api.activityConnection(project);
+      if (Array.isArray(answer?.entries)) set({ activity: answer.entries });
+    } catch {
+      // The log is a convenience; the panel works without it.
+    }
+  }
+
+  /// Runs `work`, then reads the activity log whether it finished or failed,
+  /// since the desktop app logs both.
+  const logged = (/** @type {() => Promise<void>} */ work) => async () => {
+    try {
+      await work();
+    } finally {
+      await loadActivity();
+    }
+  };
 
   /// Connects the project to a repository the desktop app clones. With
   /// `unlink`, a link to another project is dropped first.
   const connect = (/** @type {string} */ url, { unlink = false } = {}) => {
     address = url.trim();
-    return run("connect", async () => {
+    return run("connect", logged(async () => {
       set({ linkedTo: "" });
       try {
         fresh(await api.connectRepository(project, address, { unlink }));
       } catch (error) {
         if (!linkedElsewhere(error)) throw error;
       }
-    });
+    }));
   };
 
   /// Connects the project to a git repository on this computer, at the folder
@@ -197,14 +221,14 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// as it was.
   const connectLocal = (/** @type {string} */ path = "", { unlink = false } = {}) => {
     address = path;
-    return run("connect-local", async () => {
+    return run("connect-local", logged(async () => {
       set({ linkedTo: "" });
       try {
         fresh(await api.connectLocalRepository(project, path, { unlink }));
       } catch (error) {
         if (!linkedElsewhere(error)) throw error;
       }
-    });
+    }));
   };
 
   /// Asks the desktop app's folder chooser for a repository folder and resolves
@@ -236,7 +260,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// after it finishes. A conflict stop is an answer carrying the merge status.
   /// `say` turns the answer into the summary line and `last`.
   function transfer(/** @type {WebConnectionState["busy"]} */ name, /** @type {LastOperation["action"]} */ action, /** @type {"pull" | "push"} */ side, /** @type {boolean} */ reads, /** @type {() => Promise<any>} */ call, /** @type {(answer: any) => { result: string, last: LastOperation }} */ say) {
-    return run(name, async () => {
+    return run(name, logged(async () => {
       set({ refusal: null, result: null, interrupted: "", steps: [], compareUrl: "" });
       if (reads) await flush();
       let answer = /** @type {any} */ (null);
@@ -261,7 +285,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
       } catch {
         // The transfer is done; the next check shows what it left.
       }
-    }, action);
+    }), action);
   }
 
   /// Brings the project's versions into the branch, and nothing else. Stops at
@@ -296,7 +320,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   });
 
   /// Abandons the merge that stopped at conflicts.
-  const abortMerge = () => run("abort", async () => {
+  const abortMerge = () => run("abort", logged(async () => {
     set({ refusal: null, result: null });
     const status = await api.abortConnection(project);
     set({ status, result: m.web_connection_aborted(), last: finished("abort", { status }, 0, false) });
@@ -305,7 +329,21 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     } catch {
       // The merge is gone; the next check shows the rest.
     }
-  }, "abort");
+  }), "abort");
+
+  /// Commits the merge once every conflict is settled. The desktop app refuses
+  /// while a conflict is left, and answers a hook or signing failure as it
+  /// came; the merge stays open then, so this can be pressed again.
+  const commitMerge = () => run("commit", logged(async () => {
+    set({ refusal: null, result: null });
+    const status = await api.commitConnection(project);
+    set({ status, result: MERGED, last: finished("merge", { status }, 0, false) });
+    try {
+      await loadCheck();
+    } catch {
+      // The merge is committed; the next check shows the rest.
+    }
+  }), "merge");
 
   /// Settles the interrupted send to the project and nothing else. It does not
   /// restart the pull or push that was stopped, because that one is refused
@@ -327,15 +365,9 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     set({ status: statusOf(answer), interrupted: "", result: files ? m.web_connection_retry_files({ count: files }) : m.web_connection_retry_nothing(), last: finished("retry", answer, files, files === 0) });
   }, "retry");
 
-  /// The status after a file of a merge is settled. The merge is done when
-  /// the last file is.
-  function settled(/** @type {any} */ status) {
-    if (status?.merging) {
-      set({ status, result: null });
-      return;
-    }
-    set({ status, result: MERGED, last: { action: "merge", ok: true, files: 0, nothing: false, branch: status?.branch || "", at: Date.now(), detail: "" } });
-  }
+  /// The status after a file of a merge is settled. The merge is committed
+  /// by `commitMerge`, not here.
+  const settled = (/** @type {any} */ status) => set({ status, result: null });
 
   /// Keeps one side of the lines that conflict in a file during a merge:
   /// `incoming` is the side being merged in, `current` is the branch.
@@ -446,11 +478,13 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     connectLocal,
     choose,
     check,
+    loadActivity,
     pullProject,
     pushProject,
     syncOrigin,
     firstSync,
     abortMerge,
+    commitMerge,
     retryTransfer,
     resolve,
     readConflict,

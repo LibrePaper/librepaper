@@ -169,6 +169,23 @@ export async function abortConnection(project) {
   return response.json();
 }
 
+/** Commits the merge once every conflict is settled. A merge with conflicts
+ * left is refused with a 409 `conflicts` and its `paths`; a hook or signing
+ * failure leaves the merge as it is. Answers the status.
+ * @param {string} project */
+export async function commitConnection(project) {
+  const response = await send("POST", route("commit"), { jsonBody: { project }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** The connection's recent transfers, newest first, up to twenty.
+ * @param {string} project
+ * @returns {Promise<{ entries: { action: "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "connect", ok: boolean, at: string, summary: object, error?: string, steps: { command: string, ok: boolean, detail?: string }[] }[] }>} */
+export async function activityConnection(project) {
+  const response = await send("POST", route("activity"), { jsonBody: { project }, since: PANEL_SINCE });
+  return response.json();
+}
+
 /** Reads a conflicted file's three sides and the file with its markers. A file
  * that is not text is refused with a 400 `binary`.
  * @param {string} project @param {string} path
