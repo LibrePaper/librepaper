@@ -181,7 +181,7 @@ window.gitPanelCheck = async () => {
   check(text().includes("The last change sent from a repository could not be read."), "a history that cannot be read is said: " + text());
 
   // In the desktop app and not connected, the panel connects the project: the address is checked and trimmed.
-  const connectedStatus = { connected: true, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null };
+  const connectedStatus = { connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null };
   await mountWeb({ connection: { connected: false, signed_in: true }, afterConnect: connectedStatus }, { desktop: true });
   await flush();
   check(headings() === "Git repository", "the desktop app shows one section: " + headings());
@@ -221,7 +221,7 @@ window.gitPanelCheck = async () => {
   await widths("with a refusal shown");
 
   // Browse: a cancelled chooser changes nothing; a chosen folder fills the field, and Connect connects it.
-  const localStatus = { connected: true, local: true, signed_in: true, path: "/home/you/paper", branch: "main", merging: null };
+  const localStatus = { connected: true, features: 2, local: true, signed_in: true, path: "/home/you/paper", branch: "main", merging: null };
   await mountWeb({ connection: { connected: false, signed_in: true }, afterLocal: localStatus, cancelLocal: true }, { desktop: true });
   await flush();
   await press("Browse…");
@@ -242,30 +242,30 @@ window.gitPanelCheck = async () => {
   check(field("Repository URL, SSH, or local path").value === "/home/you/paper", "the chosen path is in the field before connecting");
   await press("Connect");
   check(headings() === "Git repository" && text().includes("main · /home/you/paper") && panel().querySelector(".git-name")?.textContent === "paper" && field("Repository URL, SSH, or local path") === null, "a connected folder is shown by its name and path: " + text());
-  check(button("Get repository changes") && button("Send project changes") && button("Disconnect"), "with the same two buttons and Disconnect: " + text());
+  check(button("Pull from project") && button("Push to project") && button("Disconnect"), "with the same two buttons and Disconnect: " + text());
   await widths("with a local repository");
 
   // A folder that is gone offers Disconnect only.
-  await mountWeb({ connection: { connected: true, local: true, signed_in: true, path: "/home/me/paper", missing: true } }, { desktop: true });
+  await mountWeb({ connection: { connected: true, features: 2, local: true, signed_in: true, path: "/home/me/paper", missing: true } }, { desktop: true });
   await flush();
-  check(text().includes("The repository folder is gone.") && !button("Get repository changes") && !button("Send project changes") && button("Disconnect"), "a missing folder offers Disconnect only: " + text());
+  check(text().includes("The repository folder is gone.") && !button("Pull from project") && !button("Push to project") && button("Disconnect"), "a missing folder offers Disconnect only: " + text());
   await widths("with a missing folder");
 
   // A merge in a local repository is settled in the person's editor.
   await mountWeb({ connection: { ...localStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"] } } }, { desktop: true });
   await flush();
-  check(text().includes("intro.tex") && text().includes("chapters/outline.tex") && text().includes("Resolve these files in your editor and commit the merge. Then choose Get repository changes or Send project changes again."), "a local merge lists the files and sends the person to their editor: " + text());
-  check(!button("Keep project's") && !button("Take repository's"), "and offers no Keep buttons");
+  check(text().includes("intro.tex") && text().includes("chapters/outline.tex") && text().includes("Resolve these files in your editor and commit the merge. Then choose Pull from project or Push to project again."), "a local merge lists the files and sends the person to their editor: " + text());
+  check(!button("Keep origin's") && !button("Keep the branch's"), "and offers no Keep buttons");
   await widths("with a local merge");
 
   // Connected and signed in: getting changes imports what came in, and sending changes sends the project's changes.
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, pullAnswer: { status: connectedStatus, pushed: { files: 2 } }, pushAnswer: { status: connectedStatus, pushed: "pushed" } }, { desktop: true });
   await flush();
   check(headings() === "Git repository", "a connected project shows its repository: " + headings());
-  check(button("Get repository changes").getAttribute("data-tip") === "Bring changes from the Git repository into this project." && button("Send project changes").getAttribute("data-tip") === "Send this project's changes to the Git repository.", "and each action says what it does");
+  check(button("Pull from project").getAttribute("data-tip") === "Like git fetch librepaper, then git merge librepaper/main" && button("Push to project").getAttribute("data-tip") === "Sends the branch's files to the project as one named version", "and each action says what it does");
   await widths("with a connected repository");
 
-  await press("Get repository changes");
+  await press("Pull from project");
   check(calls("pullConnection").length === 1 && text().includes("Got 2 files from the repository"), "the pull says what came in: " + text());
 
   // An interrupted send stops the transfer. The panel offers one retry that runs the send alone.
@@ -277,12 +277,12 @@ window.gitPanelCheck = async () => {
     pushAnswer: { status: connectedStatus, pushed: "pushed" },
   }, { desktop: true });
   await flush();
-  await press("Get repository changes");
+  await press("Pull from project");
   check(text().includes(interrupted) && button("Retry interrupted transfer"), "an interrupted send offers a retry: " + text());
   await press("Retry interrupted transfer");
   check(calls("retryConnection").length === 1 && calls("pullConnection").length === 1, "the retry runs the send alone: " + JSON.stringify(window.scene.calls));
   check(text().includes("Finished the interrupted transfer") && !button("Retry interrupted transfer"), "and says it finished: " + text());
-  await press("Send project changes");
+  await press("Push to project");
   check(calls("flush").length === 2 && calls("pushConnection").length === 1 && text().includes("Sent project changes to main"), "each transfer settles the editor first; a push, then sends and says so: " + text());
 
   // Disconnect asks first in a dialog; Cancel keeps the connection, and only its confirm disconnects.
@@ -291,7 +291,7 @@ window.gitPanelCheck = async () => {
   const dialog = () => document.querySelector('[role="dialog"]:not([hidden])');
   check(dialog() && dialog().textContent.includes("Disconnect Git repository?") && calls("disconnectConnection").length === 0, "Disconnect asks in a dialog first: " + (dialog()?.textContent ?? ""));
   await press("Cancel", dialog());
-  check(!dialog() && calls("disconnectConnection").length === 0 && button("Get repository changes"), "Cancel keeps the connection");
+  check(!dialog() && calls("disconnectConnection").length === 0 && button("Pull from project"), "Cancel keeps the connection");
   await press("Disconnect");
   await press("Disconnect", dialog());
   check(calls("disconnectConnection").length === 1 && headings() === "Git repository" && field("Repository URL, SSH, or local path") !== null, "the confirm disconnects and shows the connect form: " + headings());
@@ -300,22 +300,22 @@ window.gitPanelCheck = async () => {
   const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"] } };
   await mountWeb({ connection: merging }, { desktop: true });
   await flush();
-  check(text().includes("These files changed in both the project and the repository. Choose which version to keep."), "a merge says what to choose: " + text());
-  check(button("Get repository changes")?.disabled && button("Send project changes")?.disabled, "while merging, both transfers wait: " + text());
-  await press("Keep project's");
-  check(calls("resolveConnection").length === 1 && calls("resolveConnection")[0][1] === "intro.tex" && calls("resolveConnection")[0][2] === "project", "Keep project's keeps the project's file: " + JSON.stringify(calls("resolveConnection")));
+  check(text().includes("stopped on files changed on both sides."), "a merge says what to choose: " + text());
+  check(!button("Pull from project") && !button("Push to project"), "while merging, the transfers are replaced by the files to settle: " + text());
+  await press("Keep origin's");
+  check(calls("resolveConnection").length === 1 && calls("resolveConnection")[0][1] === "intro.tex" && calls("resolveConnection")[0][2] === "incoming", "Keep origin's keeps the incoming file: " + JSON.stringify(calls("resolveConnection")));
   check(!text().includes("The merge is done."), "the merge is not done while a file is left");
-  await press("Take repository's");
-  check(calls("resolveConnection").length === 2 && calls("resolveConnection")[1][1] === "chapters/outline.tex" && calls("resolveConnection")[1][2] === "repository", "Take repository's takes the repository's file: " + JSON.stringify(calls("resolveConnection")));
-  check(text().includes("The merge is done. Get repository changes or send project changes again."), "after the last file the merge is done: " + text());
+  await press("Keep the branch's");
+  check(calls("resolveConnection").length === 2 && calls("resolveConnection")[1][1] === "chapters/outline.tex" && calls("resolveConnection")[1][2] === "current", "Keep the branch's keeps the branch's file: " + JSON.stringify(calls("resolveConnection")));
+  check(text().includes("The merge is done. Pull from project or send project changes again."), "after the last file the merge is done: " + text());
 
   // Not signed in: the panel asks for the sign-in, which approves the code here.
-  await mountWeb({ connection: { connected: true, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
+  await mountWeb({ connection: { connected: true, features: 2, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
   await flush();
-  check(text().includes("Sign in so the desktop app can reach this project.") && text().includes("Sign-in needed") && !button("Get repository changes"), "a project not signed in asks for the sign-in: " + text());
+  check(text().includes("Sign in so the desktop app can reach this project.") && text().includes("Sign-in needed") && !button("Pull from project"), "a project not signed in asks for the sign-in: " + text());
   await press("Sign in");
   check(calls("loginConnection").length === 1 && calls("approve")[0][1] === "ABCD-EFGH", "Sign in gets a code and approves it here: " + JSON.stringify(window.scene.calls));
-  check(button("Get repository changes") && !text().includes("Sign in so the desktop app can reach this project."), "and the repository is shown once signed in: " + text());
+  check(button("Pull from project") && !text().includes("Sign in so the desktop app can reach this project."), "and the repository is shown once signed in: " + text());
 
   check(!/[\\u2013\\u2014]/.test(document.getElementById("panel").innerText), "no dashes in the panel text");
   return true;

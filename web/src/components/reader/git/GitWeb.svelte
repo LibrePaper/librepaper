@@ -3,10 +3,12 @@
   // nothing on the project itself. What the server knows (the last push) belongs
   // to the controller (lib/reader/web-git.svelte.js). In the desktop app the
   // panel also connects the project to a git repository, either a folder on this
-  // computer that the person chose or a remote address. Get repository changes
-  // and Send project changes move changes between that repository and the
-  // project. That state belongs to lib/reader/web-connection.svelte.js; this
-  // draws it. The GitHub Action that keeps a repository in step is described in
+  // computer that the person chose or a remote address. Pull from project, Push
+  // to project and Sync with origin move changes one way each between the
+  // project, the branch and origin. That state belongs to
+  // lib/reader/web-connection.svelte.js; this draws it, in the states of the
+  // Git panel: not connected, first sync, connected, conflict, interrupted and
+  // an app too old for the panel. The GitHub Action that keeps a repository in step is described in
   // the docs.
   //
   // Every state has the same shape: a heading row, the content of the state, the
@@ -21,7 +23,12 @@
   import Icon from "../../Icon.svelte";
   import IconButton from "../../IconButton.svelte";
   import Modal from "../../Modal.svelte";
+  import GitActions from "./GitActions.svelte";
+  import GitConflicts from "./GitConflicts.svelte";
+  import GitFirstSync from "./GitFirstSync.svelte";
   import GitSignInHelp from "./GitSignInHelp.svelte";
+  import GitStatus from "./GitStatus.svelte";
+  import GitSteps from "./GitSteps.svelte";
 
   let {
     web,
@@ -42,8 +49,6 @@
   // A merge blocks both transfers only while a file waits for a choice. One
   // whose files are settled but whose commit failed is retried by either.
   const merging = $derived(Boolean(status?.merging?.conflicts?.length));
-  // What a refused transfer is called in the panel's sentences.
-  const ACTION = { pull: m.gitweb_action_pull(), push: m.gitweb_action_push() };
 
   // A local repository is a folder on this computer; the status names its path.
   const local = $derived(Boolean(status?.local));
@@ -51,12 +56,24 @@
   // The repository is shown only once the connection is read and the project is linked to one.
   const linked = $derived(Boolean(connection && link?.loaded && status?.connected));
   const identity = $derived(linked ? repositoryIdentity(status) : null);
+  // The panel is for the app that speaks the Git panel's routes.
+  const outdated = $derived(linked && status?.features !== 2);
+  const firstSync = $derived(linked && status?.first_sync === true);
+  const check = $derived(link?.check ?? null);
+  const ready = $derived(Boolean(open && desktop && linked && !missing && status?.signed_in && !outdated));
+  // After the last file of a first sync's merge the first sync is finished by
+  // a second call, which is offered in place of the choices.
+  const finishFirst = $derived(firstSync && !merging && !status?.merging && link?.last?.ok && ["merge", "resolve"].includes(link.last.action));
   const branchLine = $derived([status?.branch, identity?.detail].filter(Boolean).join(" · "));
 
   // The typed repository address or local path, and the problem with it.
   let address = $state("");
   let failure = $state("");
   let disconnecting = $state(false);
+  let unlinking = $state(false);
+  let alsoUnlink = $state(false);
+  // What Connect last tried, for Unlink and connect here to try again.
+  let attempt = null;
   // Relative times ("just now") are read again every half minute while the panel is open.
   let now = $state(Date.now());
 
@@ -87,6 +104,13 @@
       if (document.visibilityState !== "hidden") void connection.refresh();
     }, 30_000);
     return () => clearInterval(timer);
+  });
+
+  // The check is read when the panel opens and the connection can be used. The
+  // store runs it again after each transfer.
+  $effect(() => {
+    if (!ready) return;
+    untrack(() => { void connection.check(); });
   });
 
   const pushTitle = $derived(view.push?.at ? new Date(view.push.at).toLocaleString(locale()) : "");
@@ -127,19 +151,27 @@
     void now;
     const when = since(new Date(last.at).toISOString());
     if (!last.ok) {
-      const text = last.action === "get" ? m.gitweb_summary_get_failed()
-        : last.action === "send" ? m.gitweb_summary_send_failed()
+      const text = last.action === "get" || last.action === "pull-project" ? m.gitweb_summary_get_failed()
+        : last.action === "send" || last.action === "push-project" ? m.gitweb_summary_send_failed()
+        : last.action === "sync-origin" ? m.gitweb_summary_sync_failed()
+        : last.action === "first-sync" ? m.gitweb_summary_first_sync_failed()
         : m.gitweb_summary_failed();
       return { ok: false, text, detail: last.detail || "" };
     }
     let text;
-    if (last.action === "get") {
+    if (last.action === "get" || last.action === "pull-project") {
       text = last.nothing || !last.files
         ? m.gitweb_summary_get_nothing({ when })
         : m.gitweb_summary_get_files({ count: last.files, when });
-    } else if (last.action === "send") {
+    } else if (last.action === "send" || last.action === "push-project") {
       if (last.nothing) text = m.gitweb_summary_send_nothing({ when });
       else text = last.branch ? m.gitweb_summary_send({ branch: last.branch, when }) : m.gitweb_summary_send_plain({ when });
+    } else if (last.action === "sync-origin") {
+      text = m.gitweb_summary_sync({ when });
+    } else if (last.action === "first-sync") {
+      text = m.gitweb_summary_first_sync({ when });
+    } else if (last.action === "abort") {
+      text = m.gitweb_summary_abort({ when });
     } else if (last.action === "retry") {
       text = m.gitweb_summary_retry({ when });
     } else {
@@ -155,8 +187,18 @@
     const input = repositoryInput(address);
     failure = input.problem;
     if (failure) return;
+    attempt = input;
     if (input.kind === "local") await connection.connectLocal(input.value);
     else await connection.connect(input.value);
+    if (connection.state.status?.connected) address = "";
+  }
+
+  // The repository is linked to another project; the person has confirmed
+  // that the link should go, so the same connect is tried again.
+  async function unlinkAndConnect() {
+    if (!attempt) return;
+    if (attempt.kind === "local") await connection.connectLocal(attempt.value, { unlink: true });
+    else await connection.connect(attempt.value, { unlink: true });
     if (connection.state.status?.connected) address = "";
   }
 
@@ -206,7 +248,15 @@
         {link.busy === "choose" ? m.common_choosing() : m.gitweb_browse()}
       </button>
     </div>
-    {#if failure || link.problem}{@render errorLine(failure || link.problem)}{/if}
+    {#if link.linkedTo}
+      <p class="git-lead" role="alert">
+        {m.gitweb_linked_lead()}
+        <a href={link.linkedTo} target="_blank" rel="noopener noreferrer">{link.linkedTo}</a>
+      </p>
+      <div class="git-row">
+        <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={busy || !attempt} onclick={() => (unlinking = true)}>{m.gitweb_unlink_connect()}</button>
+      </div>
+    {:else if failure || link.problem}{@render errorLine(failure || link.problem)}{/if}
     <div class="git-row">
       <button type="submit" class="btn btn-sm lp-control-brand" disabled={busy || !address.trim()}>
         {link.busy === "connect" || link.busy === "connect-local" ? m.common_connecting() : m.gitweb_connect()}
@@ -225,8 +275,8 @@
     <Icon name={identity.icon} size={18} />
     <div class="git-identity-text">
       <div class="git-name-row">
-        {#if identity.href}
-          <a class="git-name" href={identity.href} data-tip-wait="long" data-tip={identity.full} target="_blank" rel="noopener noreferrer">{identity.name}</a>
+        {#if status.remote_web || identity.href}
+          <a class="git-name" href={status.remote_web || identity.href} data-tip-wait="long" data-tip={identity.full} target="_blank" rel="noopener noreferrer">{identity.name}</a>
         {:else}
           <span class="git-name" data-tip-wait="long" data-tip={identity.full}>{identity.name}</span>
         {/if}
@@ -237,6 +287,16 @@
       <p class="panel-meta git-detail">
         <Icon name="git-branch" size={12} />
         <span class="git-detail-text" data-tip-wait="long" data-tip={branchLine}>{branchLine}</span>
+      </p>
+      <p class="git-links">
+        {#if status.remote_web && !identity.href}
+          <a class="git-action" href={status.remote_web} target="_blank" rel="noopener noreferrer">{m.gitweb_open_host()}</a>
+        {/if}
+        {#if !outdated && !missing}
+          <button type="button" class="git-action" disabled={busy} onclick={() => connection.reveal()}>
+            <Icon name="folder-open" size={14} />{m.gitweb_reveal()}
+          </button>
+        {/if}
       </p>
     </div>
   </div>
@@ -249,19 +309,20 @@
   {:else}
     {#if !status.signed_in}
       {@render signIn()}
+    {:else if outdated}
+      <p class="git-lead" role="alert">{m.desktopmismatch_feature_outdated()}</p>
     {:else}
-      <div class="git-row">
-        <button type="button" class="btn btn-sm lp-control-tonal-brand git-transfer" disabled={busy || merging}
-                data-tip={m.gitweb_get_tip()} onclick={() => connection.pull()}>
-          <Icon name="arrow-down" size={14} />
-          {link.busy === "pull" ? m.gitweb_get_changes_busy() : m.gitweb_get_changes()}
-        </button>
-        <button type="button" class="btn btn-sm lp-control-tonal-brand git-transfer" disabled={busy || merging}
-                data-tip={m.gitweb_send_tip()} onclick={() => connection.push()}>
-          <Icon name="arrow-up" size={14} />
-          {link.busy === "push" ? m.gitweb_send_changes_busy() : m.gitweb_send_changes()}
-        </button>
-      </div>
+      {#if merging}
+        <GitConflicts {connection} {link} {status} {local} />
+      {:else if firstSync}
+        <GitFirstSync {connection} {link} {check} {local} finish={Boolean(finishFirst || status.merging)} />
+      {:else}
+        {#if status.merging}
+          <p class="git-lead" role="status">{local ? m.gitweb_merge_wait_local() : m.gitweb_merge_wait_remote()}</p>
+        {/if}
+        <GitStatus {status} {check} {local} busy={link.busy} {now} onrefresh={() => connection.check()} />
+        <GitActions {connection} {link} {status} {check} {local} {merging} />
+      {/if}
     {/if}
 
     {#if summary}
@@ -292,44 +353,7 @@
         </div>
       </div>
     {/if}
-    {#if link.refusal?.reason === "changed"}
-      <div class="git-box" role="alert">
-        <p>{m.gitweb_changed_files()}</p>
-        <ul class="git-list">{#each link.refusal.paths as path (path)}<li>{path}</li>{/each}</ul>
-        <p>{m.gitweb_get_changes_again()}</p>
-      </div>
-    {:else if link.refusal?.reason === "suggestion"}
-      <div class="git-box" role="alert">
-        <p>{m.gitweb_suggestion_refusal({ path: link.refusal.path || m.gitweb_a_file(), action: ACTION[link.refusal.action] })}</p>
-      </div>
-    {/if}
-
-    {#if status.merging && !merging && local}
-      <p class="git-lead" role="status">{m.gitweb_merge_wait_local()}</p>
-    {:else if status.merging && !merging}
-      <p class="git-lead" role="status">{m.gitweb_merge_wait_remote()}</p>
-    {:else if status.merging && local}
-      <div class="git-box">
-        <p>{m.gitweb_conflict_both()}</p>
-        <ul class="git-list" aria-label={m.gitweb_conflict_files()}>{#each status.merging.conflicts as path (path)}<li>{path}</li>{/each}</ul>
-        <p>{m.gitweb_conflict_resolve_local()}</p>
-      </div>
-    {:else if status.merging}
-      <div class="git-box">
-        <p>{m.gitweb_conflict_both_choose()}</p>
-        <ul class="git-conflicts" aria-label={m.gitweb_conflict_files()}>
-          {#each status.merging.conflicts as path (path)}
-            <li class="git-conflict">
-              <span class="git-path" data-tip-wait="long" data-tip={path}>{path}</span>
-              <span class="git-choices">
-                <button type="button" class="git-action" disabled={busy} onclick={() => connection.resolve(path, "project")}>{m.gitweb_keep_project()}</button>
-                <button type="button" class="git-action" disabled={busy} onclick={() => connection.resolve(path, "repository")}>{m.gitweb_take_repository()}</button>
-              </span>
-            </li>
-          {/each}
-        </ul>
-      </div>
-    {/if}
+    <GitSteps steps={link.steps ?? []} />
 
     {#if link.signInHelp}{@render signInHelp()}{/if}
   {/if}
@@ -402,7 +426,16 @@
 <Modal bind:open={disconnecting}
        title={m.gitweb_disconnect_title()}
        description={local ? m.gitweb_disconnect_local_body() : m.gitweb_disconnect_remote_body()}
-       confirm={{ label: m.gitweb_disconnect(), tone: "error", onclick: () => { disconnecting = false; connection?.disconnect(); } }} />
+       confirm={{ label: m.gitweb_disconnect(), tone: "error", onclick: () => { disconnecting = false; connection?.disconnect({ unlink: local && alsoUnlink }); alsoUnlink = false; } }}>
+  {#if local}
+    <label class="git-check"><input type="checkbox" bind:checked={alsoUnlink} />{m.gitweb_disconnect_unlink()}</label>
+  {/if}
+</Modal>
+
+<Modal bind:open={unlinking}
+       title={m.gitweb_unlink_title()}
+       description={m.gitweb_unlink_body()}
+       confirm={{ label: m.gitweb_unlink_connect(), onclick: () => { unlinking = false; void unlinkAndConnect(); } }} />
 
 <style>
   .git-web { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--spacing) * 5); }
@@ -419,7 +452,8 @@
   .git-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--spacing) * 2); margin-top: calc(var(--spacing) * 2); }
   .git-field-row { display: flex; gap: calc(var(--spacing) * 2); align-items: center; }
   .git-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); margin-top: calc(var(--spacing) * 2); }
-  .git-transfer { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); }
+  .git-links { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 1); margin: calc(var(--spacing) * .5) 0 0 calc(var(--spacing) * -1.5); }
+  .git-check { display: flex; align-items: center; gap: calc(var(--spacing) * 2); }
   .git-input { flex: 1 1 auto; min-width: 0; }
   .git-browse { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); flex: none; }
   .git-error { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1.5); margin: calc(var(--spacing) * 2) 0 0; font-size: var(--panel-meta-size); overflow-wrap: anywhere; }
@@ -432,11 +466,6 @@
   .git-box { margin-top: calc(var(--spacing) * 3); padding: calc(var(--spacing) * 2); border-radius: var(--radius-base); background: var(--color-row-hover); overflow-wrap: anywhere; }
   .git-box p { margin: 0 0 calc(var(--spacing) * 1.5); }
   .git-box p:last-child { margin-bottom: 0; }
-  .git-list { margin: 0 0 calc(var(--spacing) * 1.5); padding-inline-start: calc(var(--spacing) * 4); font-size: var(--panel-meta-size); }
-  .git-conflicts { margin: calc(var(--spacing) * 2) 0 0; padding: 0; list-style: none; border-top: 1px solid var(--color-divider); }
-  .git-conflict { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--spacing) * .5); padding-block: calc(var(--spacing) * 1.5); border-bottom: 1px solid var(--color-divider); }
-  .git-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .git-choices { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 1); margin-inline-start: calc(var(--spacing) * -1.5); }
   .git-action { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-action:hover:not(:disabled) { background: var(--color-row-hover); }
   .git-action:disabled { opacity: .5; cursor: default; }

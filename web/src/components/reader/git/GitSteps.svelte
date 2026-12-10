@@ -1,0 +1,39 @@
+<script>
+  // The commands the last transfer ran, as the desktop app ran them, so a
+  // person who knows git can see exactly what happened. Closed by default.
+  import { m } from "../../../lib/paraglide/messages.js";
+  import Icon from "../../Icon.svelte";
+
+  let { steps = [] } = $props();
+</script>
+
+{#if steps.length}
+  <details class="git-steps">
+    <summary>{m.gitsteps_heading({ count: steps.length })}</summary>
+    <ol class="git-step-list">
+      {#each steps as step, index (index)}
+        <li>
+          <span class="git-step-mark" class:git-ok={step.ok} class:lp-text-error={!step.ok}>
+            <Icon name={step.ok ? "check" : "triangle-alert"} size={12} />
+          </span>
+          <div class="git-step-text">
+            <code>{step.command}</code>
+            {#if step.detail}<p class="panel-meta">{step.detail}</p>{/if}
+          </div>
+        </li>
+      {/each}
+    </ol>
+  </details>
+{/if}
+
+<style>
+  .git-steps { margin-top: calc(var(--spacing) * 3); }
+  .git-steps summary { cursor: pointer; color: var(--color-link); }
+  .git-step-list { margin: calc(var(--spacing) * 1.5) 0 0; padding: 0; list-style: none; font-size: var(--panel-meta-size); }
+  .git-step-list li { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1.5); padding-block: calc(var(--spacing) * .5); }
+  .git-step-mark { flex: none; padding-top: .15rem; }
+  .git-ok { color: var(--color-success-text); }
+  .git-step-text { min-width: 0; }
+  code { overflow-wrap: anywhere; }
+  .git-step-text p { margin: 0; overflow-wrap: anywhere; }
+</style>
