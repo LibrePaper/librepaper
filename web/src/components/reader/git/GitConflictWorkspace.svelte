@@ -1,38 +1,41 @@
 <script>
-  // Resolve the conflict blocks git left in one file. The file is an ordinary
-  // CodeMirror editor, so a block can also be settled by hand; each block has
-  // a bar above it with the three usual answers. Save stays disabled until no
-  // block is left.
+  // Resolve the conflict blocks git left in one file, in the main editing area.
+  // The file is an ordinary CodeMirror editor, so a block can also be settled
+  // by hand; each block has a bar above it with the three usual answers. Save
+  // stays disabled until no block is left. The text is read from `connection`
+  // when `path` is set or changes, and saved back through it.
   import { untrack } from "svelte";
   import { EditorState, RangeSetBuilder, StateField } from "@codemirror/state";
   import { Decoration, EditorView, WidgetType, keymap, lineNumbers } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-  import Modal from "../../Modal.svelte";
   import { m } from "../../../lib/paraglide/messages.js";
   import { parseConflicts, resolveBlock } from "../../../lib/git-conflicts.js";
   import { sourceLanguage } from "../../../lib/source-language.js";
   import { sourceHighlighting } from "../../../lib/source-highlight.js";
 
-  // `base`, `current` and `incoming` are the three versions of the whole file;
-  // the editor works from the conflict blocks inside `text`, so they are only
-  // accepted here for the caller's convenience.
-  let {
-    open = $bindable(false),
-    path,
-    text,
-    base = null,
-    current = null,
-    incoming = null,
-    currentLabel,
-    incomingLabel,
-    busy = false,
-    onsave,
-    oncancel,
-  } = $props();
+  let { connection, path, onclose } = $props();
 
   let host = $state(null);
   let remaining = $state(0);
+  let read = $state.raw(/** @type {any} */ (null));
   let view = null;
+
+  const busy = $derived(connection?.state?.busy === "conflict");
+  const problem = $derived(read ? "" : connection?.state?.problem || "");
+  const incomingLabel = $derived(read?.side === "project" ? m.gitconflicts_project() : m.gitconflicts_origin());
+  const currentLabel = $derived(connection?.state?.status?.branch || m.gitconflicts_branch());
+
+  // Read the file again whenever the path changes; the editor below rebuilds
+  // once the text is here.
+  $effect(() => {
+    const target = path;
+    read = null;
+    let stale = false;
+    untrack(() => connection.readConflict(target)).then((answer) => {
+      if (!stale) read = answer;
+    });
+    return () => { stale = true; };
+  });
 
   class BarWidget extends WidgetType {
     constructor(block, currentLabel, incomingLabel) {
@@ -61,9 +64,9 @@
         });
         bar.append(button);
       };
-      add(m.gitconflicteditor_use_side({ label: this.currentLabel }), "current");
-      add(m.gitconflicteditor_use_side({ label: this.incomingLabel }), "incoming");
-      add(m.gitconflicteditor_use_both(), "both");
+      add(m.gitconflictworkspace_use_side({ label: this.currentLabel }), "current");
+      add(m.gitconflictworkspace_use_side({ label: this.incomingLabel }), "incoming");
+      add(m.gitconflictworkspace_use_both(), "both");
       return bar;
     }
     ignoreEvent() {
@@ -108,16 +111,16 @@
   }
 
   $effect(() => {
-    if (!host) return;
+    if (!host || !read) return;
     const labels = untrack(() => ({ current: currentLabel, incoming: incomingLabel }));
-    const doc = untrack(() => text);
-    const filePath = untrack(() => path);
+    const doc = untrack(() => read.merged);
+    const filePath = untrack(() => read.path);
     const editor = new EditorView({
       parent: host,
       state: EditorState.create({
         doc,
         extensions: [
-          EditorView.contentAttributes.of({ "aria-label": m.gitconflicteditor_editor_label({ path: filePath }) }),
+          EditorView.contentAttributes.of({ "aria-label": m.gitconflictworkspace_editor_label({ path: filePath }) }),
           lineNumbers(),
           history(),
           keymap.of([indentWithTab, ...historyKeymap, ...defaultKeymap]),
@@ -139,34 +142,33 @@
     };
   });
 
-  function cancel() {
-    open = false;
-    oncancel?.();
-  }
-
-  function save() {
-    if (view) onsave?.(view.state.doc.toString());
+  async function save() {
+    if (!view || !read) return;
+    if (await connection.saveConflict(read.path, view.state.doc.toString())) onclose?.();
   }
 </script>
 
-<Modal bind:open
-       title={path}
-       wider
-       onclose={oncancel}
-       confirm={{ label: m.common_save(), disabled: remaining > 0 || busy, onclick: save, oncancel: cancel }}>
-  <div class="git-conflict-editor">
+<div class="git-conflict-workspace">
+  <div class="git-conflict-header">
+    <p class="git-conflict-path" data-tip={path}>{path}</p>
     <p class="git-conflict-count" role="status">
-      {remaining > 0 ? m.gitconflicteditor_count({ count: remaining }) : m.gitconflicteditor_none()}
+      {#if read}{remaining > 0 ? m.gitconflictworkspace_count({ count: remaining }) : m.gitconflictworkspace_none()}{/if}
     </p>
-    <div class="git-conflict-host" bind:this={host}></div>
+    <button type="button" class="btn btn-sm" onclick={() => onclose?.()}>{m.common_cancel()}</button>
+    <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={!read || remaining > 0 || busy} onclick={save}>{m.common_save()}</button>
   </div>
-</Modal>
+  {#if problem}<p class="git-conflict-problem" role="alert">{problem}</p>{/if}
+  <div class="git-conflict-host" bind:this={host}></div>
+</div>
 
 <style>
-  .git-conflict-editor { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: calc(var(--spacing) * 2); min-height: 0; }
-  .git-conflict-count { margin: 0; font-weight: 500; }
-  .git-conflict-host { min-height: 16rem; max-height: 60vh; overflow: hidden; border: 1px solid var(--color-border, currentColor); border-radius: 4px; }
-  .git-conflict-host :global(.cm-editor) { max-height: 60vh; }
+  .git-conflict-workspace { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; height: 100%; }
+  .git-conflict-header { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding: calc(var(--spacing) * 2); border-bottom: 1px solid var(--color-border); }
+  .git-conflict-path { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--text-sm); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .git-conflict-count { margin: 0; font-size: var(--text-sm); white-space: nowrap; }
+  .git-conflict-problem { margin: 0; padding: calc(var(--spacing) * 2); color: var(--color-error); }
+  .git-conflict-host { min-height: 0; overflow: hidden; }
+  .git-conflict-host :global(.cm-editor) { height: 100%; }
   .git-conflict-host :global(.cm-scroller) { overflow: auto; }
   .git-conflict-host :global(.git-conflict-bar) { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 2); padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2); }
   .git-conflict-host :global(.git-conflict-marker) { background-color: color-mix(in srgb, currentColor 8%, transparent); opacity: .8; }
