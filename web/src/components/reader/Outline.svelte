@@ -12,6 +12,9 @@
     tagFilter,
   } from "../../lib/outline-filter.js";
   import { siblingTarget } from "../../lib/outline-move.js";
+  // A private drag type, so an outline drag cannot drop text into the editor
+  // (the editor accepts text/plain drops).
+  const OUTLINE_DRAG_TYPE = "application/x-librepaper-outline";
   // This panel deliberately stays small: heading extraction belongs to
   // `lib/outline.js` and section word counts to `lib/word-count.js`, while this
   // component only presents a navigable outline with those counts and reports
@@ -92,7 +95,7 @@
     draggedTitle = row.heading.title;
     event.dataTransfer.effectAllowed = "move";
     // Firefox starts no drag unless some data is set.
-    event.dataTransfer.setData("text/plain", row.heading.title);
+    event.dataTransfer.setData(OUTLINE_DRAG_TYPE, String(row.index));
   }
 
   function dragOver(event, target) {

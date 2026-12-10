@@ -4611,11 +4611,14 @@
   // Moving a section in the Outline panel is one replacement: the section is
   // cut and inserted in a single change, so it is one undo step and one edit
   // for collaborators. The plan is made from the file's text as it is when the
-  // editor is ready; if the headings changed meanwhile, nothing moves.
+  // editor is ready; if the headings changed meanwhile, nothing moves. Both the
+  // moved heading and the drop target must still be where the outline showed
+  // them; a target past the last heading means the end of the document.
   async function moveOutlineSection(index, target) {
     if (!mayEdit || !session) return null;
     const heading = outlineHeadings[index];
     if (!heading) return null;
+    const destination = target < outlineHeadings.length ? outlineHeadings[target] : null;
     const id = openFile;
     const format = outlineFormat;
     const count = outlineHeadings.length;
@@ -4624,6 +4627,8 @@
       const headings = extractOutline(text, format);
       if (headings.length !== count || headings[index]?.from !== heading.from
           || headings[index]?.title !== heading.title) return [];
+      if (destination && (headings[target]?.from !== destination.from
+          || headings[target]?.title !== destination.title)) return [];
       const plan = planSectionMove(text, format, headings, index, target);
       if (!plan) return [];
       moved = plan.from;
