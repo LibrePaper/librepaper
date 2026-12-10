@@ -31,7 +31,7 @@ For the full rules, see [SPEC-wire.md](../../../SPEC-wire.md).
 Each route takes `project` (the page address) and is called with `since: "3.4.0"`. The older
 `connections/pull` and `connections/push` stay for older pages.
 
-- `connections/check`: fetches without merging. Answers `status`, `first_sync` (preview,
+- `connections/check` `{branch?}`: fetches without merging. Before a URL connection's first sync, `branch` switches the clone to that branch first. Answers `status`, `first_sync` (preview,
   `branches`, `branch`), `project` (new versions and files), `branch` (what a push would
   send), `origin` (incoming and outgoing commits) and `steps`.
 - `connections/first-sync` `{keep: "repository" | "project" | "merge", branch?}`: merges the

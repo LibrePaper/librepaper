@@ -49,6 +49,8 @@ const REPOSITORY: &str = "repo";
 const PARTIAL: &str = "repo.partial";
 /// What the connection is for and where it clones from.
 const RECORD: &str = "connection.json";
+/// The scratch folder `merge_hunks` makes inside a connection's folder.
+const MERGE_SCRATCH: &str = "merge-tmp";
 /// The identity merges are committed with, when the clone has none.
 const MERGE_NAME: &str = "LibrePaper";
 const MERGE_EMAIL: &str = "noreply@librepaper.org";
@@ -130,8 +132,9 @@ impl Connection {
     }
 
     /// Removes what the connection itself owns under the state home. A local
-    /// connection owns only its record, so the repository and its refs are
-    /// never reached from here.
+    /// connection owns only its record, its activity log and the merge scratch
+    /// folder, so the repository and its refs are never reached from here, nor
+    /// anything else outside `dir`.
     pub(super) fn forget(&self) -> std::io::Result<()> {
         let ignore_missing = |result: std::io::Result<()>| match result {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -139,6 +142,8 @@ impl Connection {
         };
         if self.local_root().is_some() {
             ignore_missing(std::fs::remove_file(self.dir.join(RECORD)))?;
+            ignore_missing(std::fs::remove_file(self.dir.join(activity::FILE)))?;
+            ignore_missing(std::fs::remove_dir_all(self.dir.join(MERGE_SCRATCH)))?;
             return ignore_missing(std::fs::remove_dir(&self.dir));
         }
         ignore_missing(std::fs::remove_dir_all(&self.dir))
@@ -184,8 +189,12 @@ pub(super) fn open_connection(
 }
 
 /// The repository of a connected project, or the refusal that it is not
-/// connected. A local connection whose folder is gone is refused as `missing`.
-pub(super) async fn require_connected(connection: &Connection) -> Result<PathBuf, Failure> {
+/// connected. A local connection whose folder is gone is refused as `missing`,
+/// and a repository that has since been linked to another project as `linked`.
+pub(super) async fn require_connected(
+    inner: &Inner,
+    connection: &Connection,
+) -> Result<PathBuf, Failure> {
     if !connection.connected() {
         return Err(refuse_because(
             409,
@@ -201,7 +210,25 @@ pub(super) async fn require_connected(connection: &Connection) -> Result<PathBuf
             "The repository folder is gone. Disconnect, then connect again.",
         ));
     }
+    // A folder relinked to another project still has this connection's record.
+    if let Some(other) = linked_elsewhere(inner, connection, &repo)? {
+        return Err(linked_refusal(&other));
+    }
     Ok(repo)
+}
+
+/// The project `repo` is linked to when that is not this connection's project.
+fn linked_elsewhere(
+    inner: &Inner,
+    connection: &Connection,
+    repo: &Path,
+) -> Result<Option<Link>, Failure> {
+    let state = store_for(repo, &inner.state_home)
+        .load()
+        .map_err(|error| failed(&error))?;
+    Ok(state.map(|state| state.link).filter(|link| {
+        !(same_site(&link.site, &connection.link.site) && link.slug == connection.link.slug)
+    }))
 }
 
 /// Whether `root` is the top folder of a Git working tree. A bare repository,
@@ -360,11 +387,7 @@ async fn add_facts(
         }),
         None => None,
     };
-    let local_changes = if url.is_none() {
-        uncommitted_paths(&repo).await?
-    } else {
-        Vec::new()
-    };
+    let local_changes = uncommitted_paths(&repo).await?;
     body["features"] = json!(FEATURES);
     body["first_sync"] = json!(first_sync);
     body["synced"] = json!(synced);
@@ -535,6 +558,48 @@ fn plain_path(path: &Path) -> PathBuf {
     }
 }
 
+/// Whether `path` is a file the app may read or write in the worktree of
+/// `repo`: a relative path with no `..`, whose folders and file are not
+/// symlinks. A file that does not exist yet passes, as a side that deleted it.
+fn plain_worktree_file(repo: &Path, path: &str) -> bool {
+    let parts: Vec<_> = Path::new(path).components().collect();
+    if parts.is_empty()
+        || !parts
+            .iter()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+    {
+        return false;
+    }
+    let mut at = repo.to_path_buf();
+    for (index, part) in parts.iter().enumerate() {
+        at.push(part);
+        match std::fs::symlink_metadata(&at) {
+            Ok(found) if index + 1 == parts.len() => return found.file_type().is_file(),
+            Ok(found) if found.file_type().is_dir() => {}
+            Ok(_) => return false,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+/// The refusal for a conflicted file the page cannot edit as text, such as a
+/// symlink.
+fn not_text() -> Failure {
+    refuse_because(
+        409,
+        "not-text",
+        "This file cannot be edited here. Keep one side for the whole file.",
+    )
+}
+
+/// A path as git reads it with no wildcards or magic: `:(literal)` makes a
+/// pathspec match that name only.
+fn literal(path: &str) -> String {
+    format!(":(literal){path}")
+}
+
 /// The conflict blocks of a working file: the lines that start with
 /// `<<<<<<<`. A file that is binary or cannot be read has none.
 fn conflict_blocks(file: &Path) -> usize {
@@ -566,7 +631,14 @@ async fn branch_and_merge(repo: &Path) -> Result<(Value, Value), Failure> {
         let conflicts = conflicted_paths(repo).await?;
         let hunks: serde_json::Map<String, Value> = conflicts
             .iter()
-            .map(|path| (path.clone(), json!(conflict_blocks(&repo.join(path)))))
+            .map(|path| {
+                let blocks = if plain_worktree_file(repo, path) {
+                    conflict_blocks(&repo.join(path))
+                } else {
+                    0
+                };
+                (path.clone(), json!(blocks))
+            })
             .collect();
         json!({
             "side": merge_side(repo).await?,
@@ -672,7 +744,7 @@ pub(super) async fn handle_connect(
 
 /// Clones `url` into the connection and keeps the project's state in the
 /// clone, then answers the status. A connection that fails leaves no folder.
-async fn run_connect(
+pub(super) async fn run_connect(
     inner: &Inner,
     connection: &Connection,
     url: &str,
@@ -1272,18 +1344,16 @@ fn note_web_pull(outcome: &Result<PullOutcome, Error>) {
     }
 }
 
-/// Refuses a local connection whose tracked files hold uncommitted changes.
+/// Refuses a connection whose tracked files hold uncommitted changes.
 /// The web pull answers up to date before it looks at the tree, and the push
 /// sends only what is committed, so an edit would be skipped without a word.
-/// The person is told to commit it instead. A remote connection works in the
-/// app's own clone and is not checked.
+/// The person is told to commit it instead. A URL connection's clone is held
+/// to the same rule: the person can reveal and edit it, and a push scans its
+/// working tree.
 pub(super) async fn refuse_uncommitted(
-    connection: &Connection,
+    _connection: &Connection,
     repo: &Path,
 ) -> Result<(), Failure> {
-    if connection.local_root().is_none() {
-        return Ok(());
-    }
     let paths = uncommitted_paths(repo).await?;
     if paths.is_empty() {
         Ok(())
@@ -1466,7 +1536,7 @@ async fn pull_from_repository(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
@@ -1518,7 +1588,7 @@ async fn push_to_repository(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
@@ -1574,7 +1644,7 @@ async fn retry_interrupted(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
@@ -1602,6 +1672,22 @@ async fn read_route<T: for<'de> serde::Deserialize<'de>>(
 ) -> Result<T, Reply> {
     authenticate(inner, headers, origin)?;
     read_json_body::<T>(request).await
+}
+
+/// As `read_route`, with a body of at most `limit` bytes instead of the
+/// generic JSON limit.
+#[allow(clippy::result_large_err)] // as `read_json_body`: the error is a response
+async fn read_route_limited<T: for<'de> serde::Deserialize<'de>>(
+    inner: &Inner,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+    limit: usize,
+) -> Result<T, Reply> {
+    authenticate(inner, headers, origin)?;
+    let bytes = read_json_bytes(request, limit).await?;
+    serde_json::from_slice(&bytes)
+        .map_err(|error| write_json(400, &json!({"error": format!("bad JSON body: {error}")})))
 }
 
 /// Runs `work` and adds the commands it ran to the answer as `steps`, and to
@@ -1632,7 +1718,7 @@ fn local_refusal(error: &str) -> Failure {
 /// The repository of a connection about to move changes one way: connected,
 /// with no merge open and the first sync done.
 async fn ready_for_transfer(inner: &Inner, connection: &Connection) -> Result<PathBuf, Failure> {
-    let repo = require_connected(connection).await?;
+    let repo = require_connected(inner, connection).await?;
     if open_merge(connection, &repo).await? {
         return Err(merging(inner, connection).await);
     }
@@ -1804,7 +1890,7 @@ async fn sync_with_origin(
     };
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     if connection.local_root().is_some() {
         return Err(local_refusal(
             "A repository of your own has no origin to sync with here. Use git.",
@@ -1814,6 +1900,7 @@ async fn sync_with_origin(
         return Err(merging(inner, &connection).await);
     }
     refuse_first_sync(inner, &connection)?;
+    refuse_uncommitted(&connection, &repo).await?;
     require_remote_allowed(inner, &connection)?;
     let fetched = pull_remote(&repo).await?;
     if fetched["status"] == "conflicts" {
@@ -1896,7 +1983,7 @@ pub(super) async fn handle_abort(
 async fn abort_merge(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     require_open_merge(&connection, &repo).await?;
     must(&repo, Limit::Local, &["merge", "--abort"]).await?;
     status_of(inner, &connection).await
@@ -1932,9 +2019,15 @@ async fn commit_merge(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     require_open_merge(&connection, &repo).await?;
-    let paths = conflicted_paths(&repo).await?;
+    commit_settled(&repo).await?;
+    status_of(inner, &connection).await
+}
+
+/// Commits the merge in `repo` once every file is settled.
+async fn commit_settled(repo: &Path) -> Result<(), Failure> {
+    let paths = conflicted_paths(repo).await?;
     if !paths.is_empty() {
         return Err((
             409,
@@ -1947,8 +2040,8 @@ async fn commit_merge(
     }
     // A hook or a signing failure answers git's error and leaves the merge as
     // it is, so the person can press Commit again.
-    must(&repo, Limit::Local, &["commit", "--no-edit"]).await?;
-    status_of(inner, &connection).await
+    must(repo, Limit::Local, &["commit", "--no-edit"]).await?;
+    Ok(())
 }
 
 /// The refusals of a merge route: the repository is the person's own, or no
@@ -1994,6 +2087,10 @@ async fn stage_bytes(repo: &Path, stage: u8, path: &str) -> Result<Option<Vec<u8
     Ok(output.success().then_some(output.stdout))
 }
 
+/// The largest conflicted file the page edits as text. The save route takes a
+/// body of twice this, and the read refuses a file over it.
+const MAX_CONFLICT_BYTES: u64 = 4 * 1024 * 1024;
+
 #[derive(serde::Deserialize)]
 struct ConflictReadBody {
     project: String,
@@ -2021,9 +2118,20 @@ async fn read_conflict(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, &body.project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     require_open_merge(&connection, &repo).await?;
     require_conflict(&repo, &body.path).await?;
+    if !plain_worktree_file(&repo, &body.path) {
+        return Err(not_text());
+    }
+    if std::fs::metadata(repo.join(&body.path)).is_ok_and(|found| found.len() > MAX_CONFLICT_BYTES)
+    {
+        return Err(refuse_because(
+            413,
+            "too-large",
+            "This file is too large to edit here. Keep one side for the whole file.",
+        ));
+    }
     let binary = || refuse_because(400, "binary", "This file is not text. Keep one side of it.");
     let text = |bytes: Option<Vec<u8>>| -> Result<Option<String>, Failure> {
         bytes
@@ -2072,7 +2180,10 @@ pub(super) async fn handle_conflict_save(
     origin: Option<&str>,
     request: Request<Body>,
 ) -> Reply {
-    let body = match read_route::<ConflictSaveBody>(inner, headers, origin, request).await {
+    let limit = 2 * MAX_CONFLICT_BYTES as usize + 4096;
+    let body = match read_route_limited::<ConflictSaveBody>(inner, headers, origin, request, limit)
+        .await
+    {
         Ok(body) => body,
         Err(response) => return response,
     };
@@ -2086,9 +2197,12 @@ async fn save_conflict(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, &body.project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     require_open_merge(&connection, &repo).await?;
     require_conflict(&repo, &body.path).await?;
+    if !plain_worktree_file(&repo, &body.path) {
+        return Err(not_text());
+    }
     if has_markers(&body.text) {
         return Err(refuse_because(
             400,
@@ -2098,7 +2212,7 @@ async fn save_conflict(
     }
     std::fs::write(repo.join(&body.path), &body.text)
         .map_err(|error| refuse(500, &format!("could not write the file: {error}")))?;
-    must(&repo, Limit::Local, &["add", "--", &body.path]).await?;
+    must(&repo, Limit::Local, &["add", "--", &literal(&body.path)]).await?;
     status_of(inner, &connection).await
 }
 
@@ -2115,7 +2229,7 @@ pub(super) async fn handle_reveal(
     };
     let opened = async {
         let connection = open_connection(inner, origin, &body.project)?;
-        let repo = require_connected(&connection).await?;
+        let repo = require_connected(inner, &connection).await?;
         super::run_dir::show_in_file_manager(&repo)
             .await
             .map_err(|error| refuse(500, &format!("could not open the folder: {error}")))?;
@@ -2136,7 +2250,9 @@ struct ResolveBody {
 /// Keeps one side of the conflicting hunks of a file, `keep` naming `project`
 /// or `repository` (by what the merge brought in) or `incoming` or `current`
 /// (by git's names). The merge is committed by `connections/commit`. The
-/// hunks that did not conflict keep both sides' changes.
+/// hunks that did not conflict keep both sides' changes. Older pages send
+/// `project` or `repository` and expect the last resolution to commit the
+/// merge, so those two commit it once no file is left in conflict.
 pub(super) async fn handle_resolve(
     inner: &Arc<Inner>,
     headers: &HeaderMap,
@@ -2160,7 +2276,7 @@ async fn resolve(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, &body.project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     require_open_merge(&connection, &repo).await?;
     let keep = body.keep.as_str();
     if !matches!(keep, "project" | "repository" | "incoming" | "current") {
@@ -2189,11 +2305,15 @@ async fn resolve(
     .await?
     .success();
     if !present {
-        must(&repo, Limit::Local, &["rm", "-q", "--", &body.path]).await?;
+        must(&repo, Limit::Local, &["rm", "-q", "--", &literal(&body.path)]).await?;
     } else if !merge_hunks(&connection, &repo, &body.path, incoming).await? {
         // One side deleted the file, or it is not text: the whole file goes.
-        must(&repo, Limit::Local, &["checkout", flag, "--", &body.path]).await?;
-        must(&repo, Limit::Local, &["add", "--", &body.path]).await?;
+        let path = literal(&body.path);
+        must(&repo, Limit::Local, &["checkout", flag, "--", &path]).await?;
+        must(&repo, Limit::Local, &["add", "--", &path]).await?;
+    }
+    if matches!(keep, "project" | "repository") && conflicted_paths(&repo).await?.is_empty() {
+        commit_settled(&repo).await?;
     }
     status_of(inner, &connection).await
 }
@@ -2201,13 +2321,16 @@ async fn resolve(
 /// Settles the conflicting hunks of `path` for one side and keeps every clean
 /// hunk of both, as `git merge-file --ours` or `--theirs` does. Answers false
 /// when the file cannot be merged that way: a side deleted it, or it is not
-/// text.
+/// text, or its path is a symlink or leaves the worktree.
 async fn merge_hunks(
     connection: &Connection,
     repo: &Path,
     path: &str,
     incoming: bool,
 ) -> Result<bool, Failure> {
+    if !plain_worktree_file(repo, path) {
+        return Ok(false);
+    }
     let (Some(current), Some(other)) = (
         stage_bytes(repo, 2, path).await?,
         stage_bytes(repo, 3, path).await?,
@@ -2217,7 +2340,7 @@ async fn merge_hunks(
     let base = stage_bytes(repo, 1, path).await?.unwrap_or_default();
     let unwritable =
         |error: std::io::Error| refuse(500, &format!("could not prepare the merge: {error}"));
-    let scratch = connection.dir.join("merge-tmp");
+    let scratch = connection.dir.join(MERGE_SCRATCH);
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).map_err(unwritable)?;
     let files = [
@@ -2226,7 +2349,10 @@ async fn merge_hunks(
         (scratch.join("other"), other),
     ];
     for (file, bytes) in &files {
-        std::fs::write(file, bytes).map_err(unwritable)?;
+        if let Err(error) = std::fs::write(file, bytes) {
+            let _ = std::fs::remove_dir_all(&scratch);
+            return Err(unwritable(error));
+        }
     }
     let names: Vec<String> = files
         .iter()
@@ -2246,7 +2372,7 @@ async fn merge_hunks(
     }
     std::fs::write(repo.join(path), &merged.stdout)
         .map_err(|error| refuse(500, &format!("could not write the file: {error}")))?;
-    must(repo, Limit::Local, &["add", "--", path]).await?;
+    must(repo, Limit::Local, &["add", "--", &literal(path)]).await?;
     Ok(true)
 }
 
@@ -2289,7 +2415,12 @@ async fn disconnect(
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
     if let Some(root) = connection.local_root() {
-        if unlink && is_repository_top(&root).await? {
+        // The refs of a repository that was relinked to another project are
+        // that project's, so they stay. The record is forgotten either way.
+        if unlink
+            && is_repository_top(&root).await?
+            && matches!(linked_elsewhere(inner, &connection, &root), Ok(None))
+        {
             unlink_refs(&root).await?;
         }
     }
@@ -2413,13 +2544,13 @@ pub(in crate::local::service) mod tests {
         String::from_utf8_lossy(&output.stdout).trim().to_string()
     }
 
-    fn text(path: &Path) -> &str {
+    pub(in crate::local::service) fn text(path: &Path) -> &str {
         path.to_str().expect("a path that is text")
     }
 
     /// A bare repository whose `main` holds `main.tex`: the remote a
     /// connection clones.
-    fn bare_remote(scratch: &Path) -> PathBuf {
+    pub(in crate::local::service) fn bare_remote(scratch: &Path) -> PathBuf {
         let bare = scratch.join("paper.git");
         plain_git(scratch, &["init", "--bare", "-b", "main", "paper.git"]);
         let seed = scratch.join("seed");
@@ -2449,7 +2580,7 @@ pub(in crate::local::service) mod tests {
         }
 
         /// The connection of `PROJECT` on the page `PAGE`.
-        fn connection(&self, project: &str) -> Connection {
+        pub(in crate::local::service) fn connection(&self, project: &str) -> Connection {
             let link = parse_link(project, Some(PAGE)).unwrap();
             Connection::open(&self.inner, link)
         }
@@ -4051,5 +4182,198 @@ pub(in crate::local::service) mod tests {
             .unwrap();
         assert_eq!(plain_git(&repo, &["for-each-ref", "refs/librepaper/"]), "");
         assert!(!connection.connected());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_conflicted_symlink_is_never_read_or_written_through() {
+        if !git_ready().await {
+            return;
+        }
+        use std::os::unix::fs::symlink;
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        let outside = fixture.scratch.path().join("outside.txt");
+        std::fs::write(&outside, "outside\n").unwrap();
+        let relink = |target: &str| {
+            let _ = std::fs::remove_file(repo.join("link.tex"));
+            symlink(target, repo.join("link.tex")).unwrap();
+        };
+        relink("base");
+        plain_git(&repo, &["add", "-A"]);
+        plain_git(&repo, &["commit", "-m", "Base"]);
+        plain_git(&repo, &["checkout", "-b", "side"]);
+        relink("theirs");
+        plain_git(&repo, &["commit", "-am", "Theirs"]);
+        plain_git(&repo, &["checkout", "main"]);
+        relink(text(&outside));
+        plain_git(&repo, &["commit", "-am", "Ours"]);
+        assert!(!plain_git_output(&repo, &["merge", "side"]).status.success());
+
+        let read = ConflictReadBody {
+            project: PROJECT.to_string(),
+            path: "link.tex".to_string(),
+        };
+        let (status, failure) = read_conflict(&fixture.inner, Some(PAGE), &read)
+            .await
+            .unwrap_err();
+        assert_eq!((status, &failure["reason"]), (409, &json!("not-text")));
+
+        let save = ConflictSaveBody {
+            project: PROJECT.to_string(),
+            path: "link.tex".to_string(),
+            text: "overwritten\n".to_string(),
+        };
+        let (status, failure) = save_conflict(&fixture.inner, Some(PAGE), &save)
+            .await
+            .unwrap_err();
+        assert_eq!((status, &failure["reason"]), (409, &json!("not-text")));
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "outside\n");
+
+        let status = status_of(&fixture.inner, &connection).await.unwrap();
+        assert_eq!(status["merging"]["hunks"]["link.tex"], json!(0), "{status}");
+
+        // Keeping a side takes the whole entry, as git does.
+        let body = ResolveBody {
+            project: PROJECT.to_string(),
+            path: "link.tex".to_string(),
+            keep: "incoming".to_string(),
+        };
+        let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
+        assert_eq!(status["merging"]["ready"], json!(true), "{status}");
+        assert_eq!(
+            std::fs::read_link(repo.join("link.tex")).unwrap(),
+            Path::new("theirs")
+        );
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "outside\n");
+    }
+
+    #[test]
+    fn only_a_plain_relative_file_is_read_or_written_in_the_worktree() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("sub")).unwrap();
+        std::fs::write(dir.path().join("sub/a.tex"), "a").unwrap();
+        assert!(plain_worktree_file(dir.path(), "sub/a.tex"));
+        // A side that deleted the file leaves nothing, which is fine.
+        assert!(plain_worktree_file(dir.path(), "sub/gone.tex"));
+        assert!(!plain_worktree_file(dir.path(), "../a.tex"));
+        assert!(!plain_worktree_file(dir.path(), "sub/../a.tex"));
+        assert!(!plain_worktree_file(dir.path(), "/etc/passwd"));
+        assert!(!plain_worktree_file(dir.path(), ""));
+        assert!(!plain_worktree_file(dir.path(), "sub"));
+    }
+
+    #[tokio::test]
+    async fn a_repository_relinked_to_another_project_is_refused_and_keeps_its_refs() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let first = fixture.connection(PROJECT);
+        let second = fixture.connection("https://paper.example/docs/other");
+        connect_local(&fixture.inner, &first, &repo, false)
+            .await
+            .unwrap();
+        connect_local(&fixture.inner, &second, &repo, true)
+            .await
+            .unwrap();
+
+        for failure in [
+            push_to_project(&fixture.inner, Some(PAGE), PROJECT, None)
+                .await
+                .unwrap_err(),
+            pull_from_project(&fixture.inner, Some(PAGE), PROJECT)
+                .await
+                .unwrap_err(),
+            abort_merge(&fixture.inner, Some(PAGE), PROJECT)
+                .await
+                .unwrap_err(),
+        ] {
+            assert_eq!(
+                (failure.0, &failure.1["reason"]),
+                (409, &json!("linked")),
+                "{}",
+                failure.1
+            );
+            assert!(
+                failure.1["linked_to"]
+                    .as_str()
+                    .unwrap()
+                    .ends_with("/docs/other"),
+                "{}",
+                failure.1
+            );
+        }
+
+        let refs = plain_git(&repo, &["for-each-ref", "refs/librepaper/"]);
+        assert!(!refs.is_empty());
+        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, true)
+            .await
+            .unwrap();
+        assert_eq!(status["connected"], json!(false), "{status}");
+        assert!(!first.connected());
+        assert!(second.connected());
+        assert_eq!(
+            plain_git(&repo, &["for-each-ref", "refs/librepaper/"]),
+            refs
+        );
+    }
+
+    #[tokio::test]
+    async fn the_last_resolution_of_an_older_page_commits_the_merge() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let connection = clone_in_hunk_conflict(&fixture).await;
+        let repo = connection.repo();
+        let body = ResolveBody {
+            project: PROJECT.to_string(),
+            path: "main.tex".to_string(),
+            keep: "project".to_string(),
+        };
+        let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
+        assert_eq!(status["merging"], Value::Null, "{status}");
+        assert!(!repo.join(".git/MERGE_HEAD").exists());
+
+        // A newer page's keep leaves the commit to `connections/commit`.
+        let other = Fixture::new().await;
+        let connection = clone_in_hunk_conflict(&other).await;
+        let body = ResolveBody {
+            keep: "incoming".to_string(),
+            ..body
+        };
+        resolve(&other.inner, Some(PAGE), &body).await.unwrap();
+        assert!(connection.repo().join(".git/MERGE_HEAD").exists());
+    }
+
+    #[tokio::test]
+    async fn disconnecting_a_local_connection_removes_its_activity_and_scratch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        activity::record(&connection, "pull-project", &Ok(json!({"merged": "merged"})));
+        assert!(connection.dir.join(activity::FILE).exists());
+        std::fs::create_dir_all(connection.dir.join(MERGE_SCRATCH)).unwrap();
+        std::fs::write(connection.dir.join(MERGE_SCRATCH).join("base"), "x").unwrap();
+
+        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
+            .await
+            .unwrap();
+        assert_eq!(status["connected"], json!(false), "{status}");
+        assert!(!connection.dir.exists());
+        assert!(repo.join("main.tex").exists());
     }
 }

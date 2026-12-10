@@ -13,7 +13,7 @@ use super::sync::{answer, Failure};
 use std::io::Write;
 use std::path::Path;
 
-const FILE: &str = "activity.jsonl";
+pub(super) const FILE: &str = "activity.jsonl";
 /// The most entries the log keeps.
 const KEPT: usize = 20;
 /// The fields of an answer worth keeping in an entry.

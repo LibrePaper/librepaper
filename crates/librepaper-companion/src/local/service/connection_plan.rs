@@ -29,6 +29,10 @@ const MAX_COMMITS: usize = 50;
 #[derive(serde::Deserialize)]
 struct CheckBody {
     project: String,
+    /// The branch a first sync of a URL connection would use. The clone is
+    /// switched to it before the comparison is made.
+    #[serde(default)]
+    branch: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, serde::Deserialize)]
@@ -310,14 +314,19 @@ pub(super) async fn handle_check(
         Ok(body) => body,
         Err(response) => return response,
     };
-    answer(check(inner, origin, &body.project).await)
+    answer(check(inner, origin, &body.project, body.branch.as_deref()).await)
 }
 
-async fn check(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
+async fn check(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    branch: Option<&str>,
+) -> Result<Value, Failure> {
     with_steps(async {
         let connection = open_connection(inner, origin, project)?;
         let _hold = inner.connections.claim(&connection.key)?;
-        let repo = require_connected(&connection).await?;
+        let repo = require_connected(inner, &connection).await?;
         let local = connection.local_root().is_some();
         if open_merge(&connection, &repo).await? {
             return Ok(json!({
@@ -335,6 +344,14 @@ async fn check(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Val
             let fetched = run(&repo, Limit::Transport, &["fetch", "origin"]).await?;
             if !fetched.success() {
                 return Err(super::git::remote_failure(&fetched));
+            }
+            // Before the first sync the person may pick the branch to join, and
+            // the comparison must describe that one.
+            let chosen = branch
+                .map(str::trim)
+                .filter(|branch| first && !branch.is_empty());
+            if let Some(branch) = chosen {
+                switch_branch(inner, &repo, &state, branch).await?;
             }
         }
         // A first sync reads the project directly. Fetching its versions
@@ -466,7 +483,7 @@ async fn first_sync(
     with_steps(async {
         let connection = open_connection(inner, origin, &body.project)?;
         let _hold = inner.connections.claim(&connection.key)?;
-        let repo = require_connected(&connection).await?;
+        let repo = require_connected(inner, &connection).await?;
         let local = connection.local_root().is_some();
         let state = load_state(inner, &repo)?;
         if !is_first_sync(&state) {
@@ -619,8 +636,10 @@ async fn switch_branch(
 
 #[cfg(test)]
 mod tests {
-    use super::super::connection::connect_local;
-    use super::super::connection::tests::{git_ready, local_repository, plain_git, Fixture, Site};
+    use super::super::connection::tests::{
+        bare_remote, git_ready, local_repository, plain_git, text, Fixture, Site,
+    };
+    use super::super::connection::{connect_local, run_connect};
     use super::*;
 
     /// A local repository holding `main.tex` as "hello", linked to a project
@@ -651,7 +670,7 @@ mod tests {
             return;
         }
         let (fixture, _repo, site) = unsynced().await;
-        let body = check(&fixture.inner, Some(&site.url), &site.project())
+        let body = check(&fixture.inner, Some(&site.url), &site.project(), None)
             .await
             .unwrap();
         let first = &body["first_sync"];
@@ -764,6 +783,52 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(repo.join("main.tex")).unwrap(),
             "resolved\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn checking_a_first_sync_on_another_branch_describes_that_branch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let seed = fixture.scratch.path().join("seed");
+        plain_git(&seed, &["checkout", "-b", "feature"]);
+        std::fs::write(seed.join("main.tex"), "feature\n").unwrap();
+        std::fs::write(seed.join("only.tex"), "only\n").unwrap();
+        plain_git(&seed, &["add", "-A"]);
+        plain_git(&seed, &["commit", "-m", "Feature"]);
+        plain_git(&seed, &["push", "origin", "feature"]);
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+
+        let body = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        let first = &body["first_sync"];
+        assert_eq!(first["branch"], json!("main"), "{body}");
+        assert_eq!(first["preview"]["local_only"], json!([]), "{body}");
+        assert_eq!(first["preview"]["different"], json!([]), "{body}");
+
+        let body = check(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("feature"),
+        )
+        .await
+        .unwrap();
+        let first = &body["first_sync"];
+        assert_eq!(first["branch"], json!("feature"), "{body}");
+        assert_eq!(first["preview"]["local_only"], json!(["only.tex"]), "{body}");
+        assert_eq!(first["preview"]["different"], json!(["main.tex"]), "{body}");
+        assert_eq!(
+            plain_git(&connection.repo(), &["symbolic-ref", "--short", "HEAD"]),
+            "feature"
         );
     }
 }
