@@ -337,33 +337,52 @@ try {
   };
   await key("ArrowUp", "ArrowUp", 38, 1);
   const movedUp = quartoBefore.replace("# Quarto heading\n\n## Quarto subsection\n\n# Quarto next\nQuarto source.", "# Quarto next\nQuarto source.\n# Quarto heading\n\n## Quarto subsection\n\n");
+  // Moving the first section down or to the end of this file gives the same text.
+  const movedDown = movedUp;
   await until("Alt+ArrowUp moves the section", async () => (await tab.evaluate("window.editorState().text")) === movedUp, 5000);
   await until("the moved heading keeps focus", () => tab.evaluate("document.activeElement?.querySelector?.('.outline-title')?.textContent.trim() === 'Quarto next'"), 5000);
   await tab.evaluate("document.querySelector('.cm-content').focus()");
   await key("z", "KeyZ", 90, 2);
   await until("one undo restores the section order", async () => (await tab.evaluate("window.editorState().text")) === quartoBefore, 5000);
 
+  // Alt+ArrowDown lands the heading on an offset with no row before the move,
+  // so focus must follow it once the outline refreshes.
+  await until("the outline follows the undo", () => tab.evaluate("document.querySelector('.outline .outline-heading .outline-title')?.textContent.trim() === 'Quarto heading'"), 5000);
+  await tab.evaluate(`${rowSelector("Quarto heading")}.focus()`);
+  await key("ArrowDown", "ArrowDown", 40, 1);
+  await until("Alt+ArrowDown moves the section down", async () => (await tab.evaluate("window.editorState().text")) === movedDown, 5000);
+  await until("the moved heading keeps focus after the refresh", () => tab.evaluate("document.activeElement?.querySelector?.('.outline-title')?.textContent.trim() === 'Quarto heading'"), 5000);
+  assert.match(await tab.evaluate("window.editorState().text"), /# Quarto next[\s\S]*# Quarto heading/, "the moved section sits after the next heading");
+  await tab.evaluate("document.querySelector('.cm-content').focus()");
+  await key("z", "KeyZ", 90, 2);
+  await until("one more undo restores the original text", async () => (await tab.evaluate("window.editorState().text")) === quartoBefore, 5000);
+  await until("the outline follows the second undo", () => tab.evaluate("document.querySelector('.outline .outline-heading .outline-title')?.textContent.trim() === 'Quarto heading'"), 5000);
+
   // Dragging the first section onto the end zone moves it, subsection and all,
   // to the end of the file.
-  await until("the outline follows the undo", () => tab.evaluate("document.querySelector('.outline .outline-heading .outline-title')?.textContent.trim() === 'Quarto heading'"), 5000);
   await tab.evaluate(`(() => {
     const transfer = new DataTransfer();
     const fire = (node, type) => node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
     fire(${rowSelector("Quarto heading")}, "dragstart");
   })()`);
   await until("the end drop zone appears", () => tab.evaluate("Boolean(document.querySelector('.outline .outline-drop-end'))"), 5000);
+  // The sidebar calls preventDefault on every dragover, so the result is read
+  // after Svelte has applied the update, not from dispatchEvent's return value.
   await tab.evaluate(`(() => {
     const transfer = new DataTransfer();
     const fire = (node, type) => node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
-    const child = ${rowSelector("Quarto subsection")};
-    fire(child, "dragover");
-    if (child.classList.contains("outline-drop-before")) throw new Error("a section's own subsection is offered as a drop target");
+    fire(${rowSelector("Quarto subsection")}, "dragover");
+  })()`);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(await tab.evaluate(`document.querySelector('.outline .outline-drop-before') === null`), true, "a section's own subsection is not offered as a drop target");
+  await tab.evaluate(`(() => {
+    const transfer = new DataTransfer();
+    const fire = (node, type) => node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
     const end = document.querySelector('.outline .outline-drop-end');
     fire(end, "dragover");
     fire(end, "drop");
     fire(${rowSelector("Quarto heading")}, "dragend");
   })()`);
-  const movedDown = quartoBefore.replace("# Quarto heading\n\n## Quarto subsection\n\n# Quarto next\nQuarto source.", "# Quarto next\nQuarto source.\n# Quarto heading\n\n## Quarto subsection\n\n");
   await until("a drop at the end moves the section", async () => (await tab.evaluate("window.editorState().text")) === movedDown, 5000);
   assert.equal(await tab.evaluate("Boolean(document.querySelector('.outline .outline-drop-end'))"), false, "the end zone goes away after the drop");
   assert.match(await tab.evaluate("window.roomControl.snapshot('chapter.qmd')"), /Quarto source\.\n# Quarto heading/, "the move reaches the shared document");

@@ -28,6 +28,16 @@
   let dragging = $state(null);
   let dropTarget = $state(null);
   let list = $state(null);
+  // The dragged heading's identity, so a drop after a refresh that moved the
+  // row under the pointer does nothing.
+  let draggedFrom = null;
+  let draggedTitle = null;
+  // After a move, the offset of the moved heading to focus once the outline
+  // shows the new text. `pendingHeadings` is the outline as it was before the
+  // move; a different array means it has refreshed.
+  let pendingFocus = $state(null);
+  let pendingHeadings = null;
+  let pendingTimer = null;
 
   // The current section is the last heading before the caret.
   const firstLevel = $derived(headings.reduce((level, heading) => Math.min(level, heading.level), headings[0]?.level ?? 1));
@@ -69,8 +79,17 @@
     onselect?.(heading);
   }
 
+  function clearDrag() {
+    dragging = null;
+    dropTarget = null;
+    draggedFrom = null;
+    draggedTitle = null;
+  }
+
   function dragStart(event, row) {
     dragging = row.index;
+    draggedFrom = row.heading.from;
+    draggedTitle = row.heading.title;
     event.dataTransfer.effectAllowed = "move";
     // Firefox starts no drag unless some data is set.
     event.dataTransfer.setData("text/plain", row.heading.title);
@@ -78,21 +97,34 @@
 
   function dragOver(event, target) {
     if (!movable || dragging == null) return;
-    if (target < headings.length && isInDraggedSection(target)) return;
+    if (target < headings.length && isInDraggedSection(target)) {
+      dropTarget = null;
+      return;
+    }
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
     dropTarget = target;
   }
 
+  function dragLeave(event) {
+    if (!(event.relatedTarget instanceof Node) || !list?.contains(event.relatedTarget)) dropTarget = null;
+  }
+
   function drop(event, target) {
     event.preventDefault();
     if (dragging == null) return;
-    move(dragging, target);
+    const index = dragging;
+    // A collaborator's edit may have refreshed the outline mid-drag, so the
+    // index may now name another heading. Then the drop does nothing.
+    if (headings[index]?.from !== draggedFrom || headings[index]?.title !== draggedTitle) {
+      clearDrag();
+      return;
+    }
+    move(index, target);
   }
 
   function dragEnd() {
-    dragging = null;
-    dropTarget = null;
+    clearDrag();
   }
 
   function keyDown(event, index) {
@@ -105,14 +137,28 @@
   }
 
   // The heading keeps its focus after the move: focus goes to the row of the
-  // same heading at its new place, found by its offset in the file.
+  // same heading at its new place, found by its offset in the file once the
+  // outline has refreshed (the prop lags the edit).
+  $effect(() => {
+    if (pendingFocus == null || headings === pendingHeadings) return;
+    const target = pendingFocus;
+    pendingFocus = null;
+    clearTimeout(pendingTimer);
+    tick().then(() => list?.querySelector(`[data-from="${target}"]`)?.focus());
+  });
+
   async function move(index, target) {
-    dragging = null;
-    dropTarget = null;
+    clearDrag();
+    // Taken before the await: the refresh may land while onmove is still running.
+    const before = headings;
     const from = await onmove(index, target);
     if (from == null) return;
-    await tick();
-    list?.querySelector(`[data-from="${from}"]`)?.focus();
+    clearTimeout(pendingTimer);
+    pendingHeadings = before;
+    pendingFocus = from;
+    pendingTimer = setTimeout(() => {
+      pendingFocus = null;
+    }, 2000);
   }
 </script>
 
@@ -134,7 +180,7 @@
       </div>
     {/if}
     {#if rows.length}
-      <div class="outline-list" bind:this={list}>
+      <div class="outline-list" role="presentation" bind:this={list} ondragleave={dragLeave}>
         {#each rows as row (row.heading.from)}
           {@const heading = row.heading}
           <button
