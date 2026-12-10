@@ -3494,7 +3494,7 @@
     }
   ],
   "web_connection_interrupted_default": "An earlier send to the project was interrupted before its outcome was known.",
-  "web_connection_merged": "The merge is done. Get repository changes or send project changes again.",
+  "web_connection_merged": "The merge is committed.",
   "web_connection_origin_pushed": "Synced with origin: the branch was pushed.",
   "web_connection_origin_review_pushed": "Synced with origin: the review branch was pushed.",
   "web_connection_origin_up_to_date": "Synced with origin: nothing new to push.",
@@ -3527,12 +3527,12 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "The interrupted send finished: {count} file reached the project. Get repository changes or send project changes again to continue.",
-        "countPlural=*": "The interrupted send finished: {count} files reached the project. Get repository changes or send project changes again to continue."
+        "countPlural=one": "The interrupted send finished: {count} file reached the project. Pull or push again to continue.",
+        "countPlural=*": "The interrupted send finished: {count} files reached the project. Pull or push again to continue."
       }
     }
   ],
-  "web_connection_retry_nothing": "The interrupted send finished: nothing was left to send to the project. Get repository changes or send project changes again to continue.",
+  "web_connection_retry_nothing": "The interrupted send finished: nothing was left to send to the project. Pull or push again to continue.",
   "web_connection_sign_in_again": "Sign in to continue.",
   "web_git_history_unreadable": "The history could not be read.",
   "widgets_click_edit_caption_source": "Click to edit caption source",
