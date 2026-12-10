@@ -824,7 +824,11 @@ mod tests {
         .unwrap();
         let first = &body["first_sync"];
         assert_eq!(first["branch"], json!("feature"), "{body}");
-        assert_eq!(first["preview"]["local_only"], json!(["only.tex"]), "{body}");
+        assert_eq!(
+            first["preview"]["local_only"],
+            json!(["only.tex"]),
+            "{body}"
+        );
         assert_eq!(first["preview"]["different"], json!(["main.tex"]), "{body}");
         assert_eq!(
             plain_git(&connection.repo(), &["symbolic-ref", "--short", "HEAD"]),

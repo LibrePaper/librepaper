@@ -2305,7 +2305,12 @@ async fn resolve(
     .await?
     .success();
     if !present {
-        must(&repo, Limit::Local, &["rm", "-q", "--", &literal(&body.path)]).await?;
+        must(
+            &repo,
+            Limit::Local,
+            &["rm", "-q", "--", &literal(&body.path)],
+        )
+        .await?;
     } else if !merge_hunks(&connection, &repo, &body.path, incoming).await? {
         // One side deleted the file, or it is not text: the whole file goes.
         let path = literal(&body.path);
@@ -2880,7 +2885,7 @@ pub(in crate::local::service) mod tests {
         let body = ResolveBody {
             project: PROJECT.to_string(),
             path: "main.tex".to_string(),
-            keep: "repository".to_string(),
+            keep: "incoming".to_string(),
         };
         let (status, failure) = resolve(&fixture.inner, Some(PAGE), &body)
             .await
@@ -2982,7 +2987,7 @@ pub(in crate::local::service) mod tests {
         let body = ResolveBody {
             project: PROJECT.to_string(),
             path: "main.tex".to_string(),
-            keep: "repository".to_string(),
+            keep: "incoming".to_string(),
         };
         resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
         assert!(commit_merge(&fixture.inner, Some(PAGE), PROJECT)
@@ -4364,7 +4369,11 @@ pub(in crate::local::service) mod tests {
         connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
-        activity::record(&connection, "pull-project", &Ok(json!({"merged": "merged"})));
+        activity::record(
+            &connection,
+            "pull-project",
+            &Ok(json!({"merged": "merged"})),
+        );
         assert!(connection.dir.join(activity::FILE).exists());
         std::fs::create_dir_all(connection.dir.join(MERGE_SCRATCH)).unwrap();
         std::fs::write(connection.dir.join(MERGE_SCRATCH).join("base"), "x").unwrap();
