@@ -478,6 +478,14 @@ async fn run_connect(inner: &Inner, connection: &Connection, url: &str) -> Resul
     status_of(inner, connection).await
 }
 
+/// Appended to the remote question only where the dialog is the folder
+/// chooser, where choosing a folder means allow. Windows shows Allow and Cancel
+/// buttons instead.
+#[cfg(not(windows))]
+const CHOOSE_FOLDER_SUFFIX: &str = " Choose any folder to allow, or cancel to refuse.";
+#[cfg(windows)]
+const CHOOSE_FOLDER_SUFFIX: &str = "";
+
 /// The refusal for a remote the person has not allowed.
 fn remote_refused(error: &str) -> Failure {
     refuse_because(403, "remote-not-allowed", error)
@@ -494,8 +502,7 @@ async fn allow_remote(inner: &Inner, connection: &Connection, url: &str) -> Resu
         return Ok(());
     }
     let question = format!(
-        "Allow {project} to fetch from and push to the Git remote {} with your own credentials? \
-         Choose any folder to allow, or cancel to refuse.",
+        "Allow {project} to fetch from and push to the Git remote {} with your own credentials?{CHOOSE_FOLDER_SUFFIX}",
         validate::display_url(url)
     );
     let allowed = {

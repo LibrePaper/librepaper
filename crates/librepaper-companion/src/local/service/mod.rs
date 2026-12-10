@@ -132,11 +132,36 @@ pub(super) trait Approver: Send + Sync {
     async fn approve(&self, question: &str) -> Result<bool, String>;
 }
 
-/// Asks with the native folder chooser, the one dialog every desktop has here.
-/// The question is its title; choosing any folder allows and cancelling
-/// refuses, and the folder chosen is not used.
+/// Asks the person with a native dialog. On Windows it is a yes or no message
+/// box, with the question as its text and Allow or Cancel as the buttons. On
+/// macOS and Linux it is the native folder chooser: the question is its title,
+/// choosing any folder allows, and cancelling refuses. The folder chosen is not
+/// used. macOS keeps the folder chooser because its message dialog must run on
+/// the main thread, which the folder chooser's helper process provides.
 struct ChooserApprover;
 
+#[cfg(windows)]
+#[async_trait::async_trait]
+impl Approver for ChooserApprover {
+    async fn approve(&self, question: &str) -> Result<bool, String> {
+        let result = rfd::AsyncMessageDialog::new()
+            .set_level(rfd::MessageLevel::Info)
+            .set_title("LibrePaper")
+            .set_description(question)
+            .set_buttons(rfd::MessageButtons::OkCancelCustom(
+                "Allow".into(),
+                "Cancel".into(),
+            ))
+            .show()
+            .await;
+        Ok(matches!(
+            result,
+            rfd::MessageDialogResult::Custom(ref label) if label == "Allow"
+        ))
+    }
+}
+
+#[cfg(not(windows))]
 #[async_trait::async_trait]
 impl Approver for ChooserApprover {
     async fn approve(&self, question: &str) -> Result<bool, String> {
