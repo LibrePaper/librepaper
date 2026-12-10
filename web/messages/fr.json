@@ -1228,11 +1228,11 @@
   "gitactions_dirty_refusal": "Créez d’abord un commit de vos modifications. Ces fichiers ont des modifications qui ne font pas encore partie d’un commit :",
   "gitactions_first_sync_refusal": "La première synchronisation n’a pas encore été faite.",
   "gitactions_open_pull_request": "Ouvrir une demande d’extraction",
-  "gitactions_pull": "Obtenir les modifications du dépôt",
-  "gitactions_pull_busy": "Obtention des modifications du dépôt…",
+  "gitactions_pull": "Obtenir du projet",
+  "gitactions_pull_busy": "Obtention depuis le projet…",
   "gitactions_pull_tip": "Comme git fetch librepaper, puis git merge librepaper/main",
-  "gitactions_push": "Envoyer les modifications du projet",
-  "gitactions_push_busy": "Envoi des modifications du projet…",
+  "gitactions_push": "Envoyer au projet",
+  "gitactions_push_busy": "Envoi vers le projet…",
   "gitactions_push_tip": "Envoie les fichiers de la branche au projet, en une seule version nommée",
   "gitactions_reason_dirty": "Créez d’abord un commit de vos modifications.",
   "gitactions_review_moved": "La branche de revue {review} sur origin contient des commits absents de cette copie. Supprimez-la sur origin ou fusionnez-la, puis réessayez.",
@@ -1487,10 +1487,10 @@
   ],
   "gitpreview_pull_body": "Apporte les nouvelles versions du projet dans {branch}.",
   "gitpreview_pull_empty": "Le projet n’a rien de nouveau pour la branche.",
-  "gitpreview_pull_title": "Obtenir les modifications du dépôt",
+  "gitpreview_pull_title": "Obtenir du projet",
   "gitpreview_push_body": "Envoie les fichiers de la branche au projet, en une seule version nommée.",
   "gitpreview_push_empty": "La branche n’a aucune modification à envoyer.",
-  "gitpreview_push_title": "Envoyer les modifications du projet",
+  "gitpreview_push_title": "Envoyer au projet",
   "gitpreview_review_body": "Fusionne ce qu’origin contient, puis envoie vers la branche de revue {branch} sur origin. Rien n’est forcé.",
   "gitpreview_review_title": "Envoyer vers la branche de revue",
   "gitpreview_sync_body": "Fusionne ce qu’origin contient dans {branch}, puis envoie {branch} à origin.",
@@ -1571,7 +1571,7 @@
     }
   ],
   "gitsync_origin": "Entrant : {incoming} · Sortant : {outgoing}",
-  "gitsync_pull_first": "Obtenir d’abord les modifications du dépôt",
+  "gitsync_pull_first": "Obtenir d’abord du projet",
   "gitsync_checked": "Vérifié {when}",
   "gitsteps_heading": [
     {
@@ -1589,8 +1589,8 @@
     }
   ],
   "gitweb_a_file": "un fichier",
-  "gitweb_action_pull": "l’obtention des modifications du dépôt",
-  "gitweb_action_push": "l’envoi des modifications du projet",
+  "gitweb_action_pull": "l’obtention depuis le projet",
+  "gitweb_action_push": "l’envoi vers le projet",
   "gitweb_action_sync": "synchronisation avec origin",
   "gitweb_activity_more_commits": [
     {
@@ -1612,9 +1612,9 @@
   "gitweb_browse": "Parcourir…",
   "gitweb_changed_files": "Le projet a modifié ces fichiers depuis la dernière lecture du dépôt :",
   "gitweb_conflict_files": "Fichiers modifiés des deux côtés",
-  "gitweb_conflict_resolve_local": "Résolvez ces fichiers dans votre éditeur, puis créez le commit de la fusion. Choisissez ensuite « Obtenir les modifications du dépôt » ou « Envoyer les modifications du projet » à nouveau.",
+  "gitweb_conflict_resolve_local": "Résolvez ces fichiers dans votre éditeur, puis créez le commit de la fusion. Choisissez ensuite « Obtenir du projet » ou « Envoyer au projet » à nouveau.",
   "gitweb_connect": "Connecter",
-  "gitweb_connect_lead": "Liez ce projet à un dépôt Git en ligne ou sur cet ordinateur, puis envoyez les modifications du projet ou obtenez les modifications du dépôt quand vous le souhaitez. LibrePaper ne demande jamais votre mot de passe : Git se connecte comme il le fait déjà sur cet ordinateur, par exemple avec votre clé SSH.",
+  "gitweb_connect_lead": "Liez ce projet à un dépôt Git en ligne ou sur cet ordinateur, puis obtenez les modifications du projet ou envoyez-lui celles de la branche quand vous le souhaitez. LibrePaper ne demande jamais votre mot de passe : Git se connecte comme il le fait déjà sur cet ordinateur, par exemple avec votre clé SSH.",
   "gitweb_copy_address": "Copier l’adresse du dépôt",
   "gitweb_copy_path": "Copier le chemin du dossier",
   "gitweb_disconnect": "Déconnecter",
@@ -1643,7 +1643,7 @@
   "gitweb_summary_failed": "Le transfert a échoué",
   "gitweb_summary_first_sync": "Première synchronisation terminée · {when}",
   "gitweb_summary_first_sync_failed": "La première synchronisation a échoué",
-  "gitweb_summary_get_failed": "L’obtention des modifications du dépôt a échoué",
+  "gitweb_summary_get_failed": "L’obtention depuis le projet a échoué",
   "gitweb_summary_get_files": [
     {
       "declarations": [
@@ -1662,7 +1662,7 @@
   "gitweb_summary_get_nothing": "Rien de nouveau dans le projet · {when}",
   "gitweb_summary_retry": "Transfert interrompu terminé · {when}",
   "gitweb_summary_send": "Branche {branch} envoyée au projet · {when}",
-  "gitweb_summary_send_failed": "L’envoi des modifications du projet a échoué",
+  "gitweb_summary_send_failed": "L’envoi vers le projet a échoué",
   "gitweb_summary_send_nothing": "Aucune modification de la branche à envoyer · {when}",
   "gitweb_summary_send_plain": "Modifications envoyées au projet · {when}",
   "gitweb_summary_sync": "Synchronisé avec origin · {when}",
@@ -3527,12 +3527,12 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "L’envoi interrompu est terminé : {count} fichier a atteint le projet. Obtenez les modifications du dépôt ou envoyez de nouveau les modifications du projet pour continuer.",
-        "countPlural=*": "L’envoi interrompu est terminé : {count} fichiers ont atteint le projet. Obtenez les modifications du dépôt ou envoyez de nouveau les modifications du projet pour continuer."
+        "countPlural=one": "L’envoi interrompu est terminé : {count} fichier a atteint le projet. Obtenez ou envoyez de nouveau pour continuer.",
+        "countPlural=*": "L’envoi interrompu est terminé : {count} fichiers ont atteint le projet. Obtenez ou envoyez de nouveau pour continuer."
       }
     }
   ],
-  "web_connection_retry_nothing": "L’envoi interrompu est terminé : il ne restait rien à envoyer au projet. Obtenez les modifications du dépôt ou envoyez de nouveau les modifications du projet pour continuer.",
+  "web_connection_retry_nothing": "L’envoi interrompu est terminé : il ne restait rien à envoyer au projet. Obtenez ou envoyez de nouveau pour continuer.",
   "web_connection_sign_in_again": "Connectez-vous pour continuer.",
   "web_git_history_unreadable": "L’historique n’a pas pu être lu.",
   "widgets_click_edit_caption_source": "Cliquez pour modifier la source de la légende",
