@@ -308,7 +308,11 @@
   .diagnostic-head :global(.icon-control svg) { width: 16px; height: 16px; }
   /* A collapsed group: the badge and count keep their width, the message
      takes what is left and truncates on one line. */
-  .diagnostic-summary { display: flex; align-items: center; gap: 0.5rem; min-width: 0; cursor: pointer; }
+  .diagnostic-summary { display: flex; align-items: center; gap: 0.5rem; min-width: 0; cursor: pointer; list-style: none; }
+  .diagnostic-summary::-webkit-details-marker { display: none; }
+  /* A flex summary loses the browser's disclosure triangle; this puts it back. */
+  .diagnostic-summary::before { content: "▸"; flex: 0 0 auto; transition: transform 0.15s; }
+  details[open] > .diagnostic-summary::before { transform: rotate(90deg); }
   .diagnostic-summary > .badge, .diagnostic-summary > .panel-meta { flex: 0 0 auto; }
   .diagnostic-summary-message { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .diagnostic-entry { padding: 0.5rem 0; }
