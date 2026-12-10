@@ -4,6 +4,7 @@
   // the versions and files that will arrive, Push to project lists the files
   // and names the version, Sync with origin lists what comes in and what goes
   // out. Nothing runs until the confirm button.
+  import { untrack } from "svelte";
   import { m } from "../../../lib/paraglide/messages.js";
   import Icon from "../../Icon.svelte";
   import GitList from "./GitList.svelte";
@@ -22,7 +23,7 @@
   } = $props();
 
   // The version name starts as the commit summary.
-  let message = $state(check?.branch?.message ?? "");
+  let message = $state(untrack(() => check?.branch?.message ?? ""));
 
   const project = $derived(check?.project ?? null);
   const outgoing = $derived(check?.branch ?? null);
