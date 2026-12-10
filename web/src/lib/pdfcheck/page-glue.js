@@ -2,7 +2,9 @@
 // wasm-bindgen and copied unmodified from the npm package page-validation-wasm
 // 0.12.1 (MIT, Copyright the page authors, https://github.com/JosephBARBIERDARNAL/page).
 // It only works with the page.wasm of the same version: replace this file
-// whenever the page.wasm pin in assets.lock moves.
+// whenever the page.wasm pin in assets.lock moves. The only line added is the
+// @ts-nocheck below: generated code is not type-checked here.
+// @ts-nocheck
 /**
  * Returns the Rust-defined defaults for the TypeScript safety-limit wrapper.
  * @returns {string}

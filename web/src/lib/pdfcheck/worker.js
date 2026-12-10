@@ -16,7 +16,7 @@ function load(url) {
     .then(async (bytes) => {
       const { instance } = await WebAssembly.instantiate(bytes, { "./page_validation_bg.js": glue });
       glue.__wbg_set_wasm(instance.exports);
-      instance.exports.__wbindgen_start();
+      /** @type {any} */ (instance.exports).__wbindgen_start();
     })
     .catch((error) => {
       ready = null;

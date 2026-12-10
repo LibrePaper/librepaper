@@ -48,7 +48,7 @@ function discard(current, error) {
 
 function request(bytes, timeoutMs) {
   const url = moduleUrl();
-  if (!url) return Promise.reject(new Error("page.wasm is not offered by this deployment"));
+  if (!url) return Promise.reject(Object.assign(new Error("page.wasm is not offered"), { shown: m.pdfcheck_not_offered() }));
   client ||= start();
   const current = client;
   const id = ++sequence;
@@ -57,7 +57,9 @@ function request(bytes, timeoutMs) {
   const copy = bytes.slice();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      discard(current, new Error(`no reply within ${timeoutMs} ms`));
+      discard(current, Object.assign(new Error(`no reply within ${timeoutMs} ms`), {
+        shown: m.pdfcheck_timed_out({ seconds: Math.round(timeoutMs / 1000) }),
+      }));
     }, timeoutMs);
     current.pending.set(id, { resolve, reject, timer });
     try {
@@ -91,6 +93,9 @@ export async function checkPdf(bytes, { timeoutMs = 10000 } = {}) {
   try {
     return diagnosticsOf(await request(bytes, timeoutMs));
   } catch (error) {
-    return [{ severity: "warning", message: m.pdfcheck_unavailable({ reason: String(error?.message || error) }) }];
+    // A timeout or a missing module says so in the writer's language. Anything
+    // else is the module's or the browser's own report, passed on as it is.
+    const message = error?.shown || m.pdfcheck_unavailable({ reason: String(error?.message || error) });
+    return [{ severity: "warning", message }];
   }
 }
