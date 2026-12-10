@@ -184,8 +184,8 @@ pub(super) fn connector_router(server: Arc<Server>) -> Router {
 /// session key. A prefix of its own keeps it from ever matching a signature
 /// another module made under the same key.
 fn mac_of(key: &[u8], purpose: &str, payload: &str) -> Hmac<Sha256> {
-    let mut mac =
-        <Hmac<Sha256> as hmac::KeyInit>::new_from_slice(key).expect("HMAC accepts arbitrary key lengths");
+    let mut mac = <Hmac<Sha256> as hmac::KeyInit>::new_from_slice(key)
+        .expect("HMAC accepts arbitrary key lengths");
     mac.update(b"oauth:");
     mac.update(purpose.as_bytes());
     mac.update(&[0]);

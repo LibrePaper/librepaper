@@ -64,4 +64,14 @@ mod tests {
             r#"{"a":{"c":true,"d":null},"z":[{"a":2,"b":1}]}"#
         );
     }
+
+    #[test]
+    fn integers_beyond_two_to_the_53_round_like_serde_jcs_0_2() {
+        // Bytes serde_jcs 0.2 wrote for these values; the digest must not move.
+        let value = json!({"big": 9007199254740993u64, "max": u64::MAX, "min": i64::MIN});
+        assert_eq!(
+            String::from_utf8(canonical_bytes(&value)).unwrap(),
+            r#"{"big":9007199254740992,"max":18446744073709552000,"min":-9223372036854776000}"#
+        );
+    }
 }
