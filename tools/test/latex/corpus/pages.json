@@ -28,5 +28,15 @@
     "engine": "pdflatex",
     "pages": 2,
     "synctex": true
+  },
+  "luatex": {
+    "engine": "lualatex",
+    "pages": 1,
+    "synctex": true
+  },
+  "luatex-project-font": {
+    "engine": "lualatex",
+    "pages": 1,
+    "synctex": true
   }
 }

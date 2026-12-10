@@ -1,0 +1,16 @@
+% A font uploaded into a project subfolder, under LuaLaTeX.
+%
+% The same font and test as `project-font/`, with LuaTeX: fontspec finds the
+% file under `Path=fonts/` through luaotfload and LuaTeX embeds it, so pdffonts
+% lists `JetBrainsMonoNF-Regular`. Its licence is `fonts/OFL.txt`.
+\documentclass[11pt]{article}
+
+\usepackage{fontspec}
+
+\setmainfont{ProjectMono-Regular.ttf}[Path=fonts/]
+
+\begin{document}
+
+Set in a font the project uploaded: the quick brown fox jumps over the lazy dog.
+
+\end{document}

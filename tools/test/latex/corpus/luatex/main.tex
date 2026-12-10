@@ -1,0 +1,31 @@
+% What LuaLaTeX adds over the other engines, in one page.
+%
+% `\DocumentMetadata{tagging=on}` asks LaTeX for a tagged PDF, which needs
+% LuaTeX; the PDF then carries a structure tree and pdfinfo says "Tagged: yes".
+% fontspec finds Latin Modern Roman by family name through luaotfload's
+% prebuilt font-names database, so the PDF embeds LMRoman10-Regular.
+% `\directlua` runs Lua, and luamplib draws a MetaPost figure with the MPlib
+% built into LuaTeX.
+%
+% Passing means all four worked in the browser engine.
+\DocumentMetadata{tagging=on, lang=en}
+\documentclass[11pt]{article}
+
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usepackage{luamplib}
+
+\begin{document}
+
+\section{LuaLaTeX}
+
+Typeset by \directlua{tex.sprint("Lua code running inside the engine")}.
+
+\begin{mplibcode}
+beginfig(1);
+  draw fullcircle scaled 2cm;
+  draw (-1cm,0)--(1cm,0);
+endfig;
+\end{mplibcode}
+
+\end{document}
