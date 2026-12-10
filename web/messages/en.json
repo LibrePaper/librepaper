@@ -3111,10 +3111,11 @@
   "wait_stage_loading_engine": "Loading the {engine} engine",
   "wait_stage_packages": "Fetching LaTeX packages",
   "wait_stage_preparing": "Preparing the preview",
-  "web_connection_behind": "The repository has changes that this project does not have. Get repository changes first, then send project changes again.",
+  "web_connection_aborted": "The merge was aborted. The branch is as it was before.",
   "web_connection_code_not_approved": "The code was not approved in time. Sign in again to get a new one.",
   "web_connection_desktop_read_failed": "The desktop app could not read the connection.",
-  "web_connection_imported_files": [
+  "web_connection_first_sync_done": "The first sync is done. The project and the branch now agree.",
+  "web_connection_first_sync_files": [
     {
       "declarations": [
         "input count",
@@ -3124,32 +3125,35 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "Imported from repository: {count} file into the project.",
-        "countPlural=*": "Imported from repository: {count} files into the project."
+        "countPlural=one": "The first sync is done: {count} file was sent to the project.",
+        "countPlural=*": "The first sync is done: {count} files were sent to the project."
       }
     }
   ],
-  "web_connection_imported_files_branch": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Imported from repository branch {branch}: {count} file into the project.",
-        "countPlural=*": "Imported from repository branch {branch}: {count} files into the project."
-      }
-    }
-  ],
-  "web_connection_imported_nothing": "Imported from repository: nothing new.",
-  "web_connection_imported_nothing_branch": "Imported from repository branch {branch}: nothing new.",
   "web_connection_interrupted_default": "An earlier send to the project was interrupted before its outcome was known.",
   "web_connection_merged": "The merge is done. Get repository changes or send project changes again.",
-  "web_connection_nothing_to_send": "Nothing new to send to repository.",
-  "web_connection_nothing_to_send_branch": "Nothing new to send to repository branch {branch}.",
+  "web_connection_origin_pushed": "Synced with origin: the branch was pushed.",
+  "web_connection_origin_review_pushed": "Synced with origin: the review branch was pushed.",
+  "web_connection_origin_up_to_date": "Synced with origin: nothing new to push.",
+  "web_connection_pulled_project_fast_forward": "Pulled from project: the branch moved forward to the project's latest version.",
+  "web_connection_pulled_project_merged": "Pulled from project: the project's versions were merged into the branch.",
+  "web_connection_pulled_project_up_to_date": "Pulled from project: nothing new.",
+  "web_connection_pushed_project_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Pushed to project: {count} file was sent.",
+        "countPlural=*": "Pushed to project: {count} files were sent."
+      }
+    }
+  ],
+  "web_connection_pushed_project_nothing": "Pushed to project: nothing new to send.",
   "web_connection_retry_files": [
     {
       "declarations": [
@@ -3166,8 +3170,6 @@
     }
   ],
   "web_connection_retry_nothing": "The interrupted send finished: nothing was left to send to the project. Get repository changes or send project changes again to continue.",
-  "web_connection_sent": "Sent to repository.",
-  "web_connection_sent_branch": "Sent to repository branch {branch}.",
   "web_connection_sign_in_again": "Sign in to continue.",
   "web_git_history_unreadable": "The history could not be read.",
   "widgets_click_edit_caption_source": "Click to edit caption source",
