@@ -22,6 +22,8 @@
 
   const busy = $derived(connection?.state?.busy === "conflict");
   const problem = $derived(read ? "" : connection?.state?.problem || "");
+  // Why the last Save was refused, until the next edit or a successful save.
+  let saveError = $state("");
   const incomingLabel = $derived(read?.side === "project" ? m.gitconflicts_project() : m.gitconflicts_origin());
   const currentLabel = $derived(connection?.state?.status?.branch || m.gitconflicts_branch());
 
@@ -30,6 +32,7 @@
   $effect(() => {
     const target = path;
     read = null;
+    saveError = "";
     let stale = false;
     untrack(() => connection.readConflict(target)).then((answer) => {
       if (!stale) read = answer;
@@ -57,9 +60,12 @@
         button.className = "btn btn-sm lp-control-tonal-brand";
         button.textContent = label;
         button.addEventListener("mousedown", (event) => event.preventDefault());
+        // The block is read again from the editor when the button is
+        // pressed, since this widget can outlive an edit of the same length.
         button.addEventListener("click", () => {
-          const { from, to } = this.block;
-          editor.dispatch({ changes: { from, to, insert: resolveBlock(this.block, choice) } });
+          const block = parseConflicts(editor.state.doc.toString()).find((candidate) => candidate.from === this.block.from);
+          if (!block) return;
+          editor.dispatch({ changes: { from: block.from, to: block.to, insert: resolveBlock(block, choice) } });
           editor.focus();
         });
         bar.append(button);
@@ -129,7 +135,10 @@
           sourceLanguage(filePath),
           conflictField(labels),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) remaining = parseConflicts(update.state.doc.toString()).length;
+            if (update.docChanged) {
+              remaining = parseConflicts(update.state.doc.toString()).length;
+              saveError = "";
+            }
           }),
         ],
       }),
@@ -144,7 +153,9 @@
 
   async function save() {
     if (!view || !read) return;
+    saveError = "";
     if (await connection.saveConflict(read.path, view.state.doc.toString())) onclose?.();
+    else saveError = connection?.state?.problem || m.common_desktop_app_failed();
   }
 </script>
 
@@ -157,7 +168,7 @@
     <button type="button" class="btn btn-sm" onclick={() => onclose?.()}>{m.common_cancel()}</button>
     <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={!read || remaining > 0 || busy} onclick={save}>{m.common_save()}</button>
   </div>
-  {#if problem}<p class="git-conflict-problem" role="alert">{problem}</p>{/if}
+  {#if problem || saveError}<p class="git-conflict-problem" role="alert">{saveError || problem}</p>{/if}
   <div class="git-conflict-host" bind:this={host}></div>
 </div>
 

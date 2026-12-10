@@ -1660,6 +1660,7 @@
     }
   ],
   "gitweb_summary_get_nothing": "Nada novo no projeto · {when}",
+  "gitweb_summary_get_pulled": "Obtido do projeto · {when}",
   "gitweb_summary_retry": "Transferência interrompida concluída · {when}",
   "gitweb_summary_send": "Push de {branch} para o projeto · {when}",
   "gitweb_summary_send_failed": "Falha ao fazer push para o projeto",

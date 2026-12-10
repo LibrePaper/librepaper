@@ -1660,6 +1660,7 @@
     }
   ],
   "gitweb_summary_get_nothing": "プロジェクトに新しい変更はありません · {when}",
+  "gitweb_summary_get_pulled": "プロジェクトからプルしました · {when}",
   "gitweb_summary_retry": "中断した転送を完了しました · {when}",
   "gitweb_summary_send": "{branch}をプロジェクトにプッシュしました · {when}",
   "gitweb_summary_send_failed": "プロジェクトへのプッシュができませんでした",
