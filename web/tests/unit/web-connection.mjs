@@ -14,12 +14,16 @@ const project = "https://app.example/docs/paper";
 
 // A stand-in for the routes. Each answer is a value, an Error to throw, or a
 // function of the call. `calls` records what was asked, project first.
+const reads = [];
 function routes(answers) {
+  reads.length = 0;
   const calls = [];
   const api = {};
-  for (const name of ["connectionStatus", "connectRepository", "connectLocalRepository", "chooseLocalRepository", "checkConnection", "firstSyncConnection", "pullProjectConnection", "pushProjectConnection", "syncOriginConnection", "abortConnection", "readConflictConnection", "saveConflictConnection", "revealConnection", "resolveConnection", "retryConnection", "loginConnection", "loginConnectionComplete", "disconnectConnection"]) {
+  for (const name of ["connectionStatus", "connectRepository", "connectLocalRepository", "chooseLocalRepository", "checkConnection", "firstSyncConnection", "pullProjectConnection", "pushProjectConnection", "syncOriginConnection", "abortConnection", "commitConnection", "activityConnection", "readConflictConnection", "saveConflictConnection", "revealConnection", "resolveConnection", "retryConnection", "loginConnection", "loginConnectionComplete", "disconnectConnection"]) {
     api[name] = async (...args) => {
-      calls.push([name, ...args]);
+      // The activity log is read after most actions; it is counted apart so each test's calls stay about what it tests.
+      if (name === "activityConnection") reads.push(args);
+      else calls.push([name, ...args]);
       const answer = typeof answers[name] === "function" ? answers[name](...args) : answers[name];
       if (answer instanceof Error) throw answer;
       return answer;
@@ -234,7 +238,7 @@ for (const [merged, line] of [["up-to-date", "Pulled from project: nothing new."
   assert.equal(web.state.result, null, "the merge is not done while a file is left");
   await web.resolve("b.tex", "current");
   assert.equal(web.state.status.merging, null);
-  assert.equal(web.state.result, "The merge is done. Get repository changes or send project changes again.");
+  assert.equal(web.state.result, null, "settling the last file does not announce the merge as done");
   assert.deepEqual(calls.slice(1), [["resolveConnection", project, "a.tex", "incoming"], ["resolveConnection", project, "b.tex", "current"]]);
 }
 
@@ -328,6 +332,70 @@ for (const [merged, line] of [["up-to-date", "Pulled from project: nothing new."
   assert.equal(web.state.last.action, "abort");
 }
 
+// Commit merge commits through the desktop app, says the merge is done, checks again, and reads the log.
+{
+  let web;
+  const busy = [];
+  const { api, calls } = routes({ commitConnection: () => { busy.push(web.state.busy); return connected; }, checkConnection: checked, activityConnection: { entries: [] } });
+  web = createWebConnection({ api, project });
+  await web.commitMerge();
+  assert.deepEqual(busy, ["commit"]);
+  assert.deepEqual(calls, [["commitConnection", project], ["checkConnection", project]]);
+  assert.deepEqual(web.state.status, connected);
+  assert.equal(web.state.result, "The merge is done. Get repository changes or send project changes again.");
+  assert.equal(web.state.last.action, "merge");
+  assert.equal(reads.length, 1);
+}
+
+// A commit refused for conflicts left says so, keeps the merge, and still reads the log.
+{
+  const { api } = routes({ commitConnection: refused(409, { reason: "conflicts", paths: ["a.tex"], error: "Conflicts are left." }), activityConnection: { entries: [] } });
+  const web = createWebConnection({ api, project });
+  await web.commitMerge();
+  assert.equal(web.state.problem, "Conflicts are left.");
+  assert.equal(web.state.result, null);
+  assert.equal(web.state.busy, "");
+  assert.equal(reads.length, 1);
+}
+
+// The activity log is read on request without the busy guard; a failure leaves the list as it was.
+{
+  const entries = [{ action: "pull-project", ok: true, at: "2026-12-10T10:00:00Z", summary: { merged: "merged" }, steps: [] }];
+  let answers = { entries };
+  let web;
+  const { api } = routes({ activityConnection: () => { if (answers instanceof Error) throw answers; return answers; }, pullProjectConnection: () => { throw new Error("unused"); } });
+  web = createWebConnection({ api, project });
+  await web.loadActivity();
+  assert.deepEqual(web.state.activity, entries);
+  answers = new Error("down");
+  await web.loadActivity();
+  assert.deepEqual(web.state.activity, entries);
+  assert.equal(web.state.problem, "");
+  // Not under the guard: it reads while an action is busy.
+  let release;
+  const slow = routes({ connectRepository: () => new Promise((resolve) => { release = () => resolve(connected); }), activityConnection: { entries } });
+  const other = createWebConnection({ api: slow.api, project });
+  const connecting = other.connect("https://github.com/you/paper.git");
+  await other.loadActivity();
+  assert.equal(other.state.busy, "connect");
+  assert.deepEqual(other.state.activity, entries);
+  release();
+  await connecting;
+  assert.equal(reads.length, 2, "connect reads the log when it finishes");
+}
+
+// Transfers and abort read the log after they finish, and a refused or failed one does too.
+{
+  const { api } = routes({ pullProjectConnection: { status: connected, merged: "merged", steps: [] }, pushProjectConnection: new Error("boom"), abortConnection: connected, checkConnection: checked, activityConnection: { entries: [] } });
+  const web = createWebConnection({ api, project });
+  await web.pullProject();
+  assert.equal(reads.length, 1);
+  await web.pushProject();
+  assert.equal(reads.length, 2);
+  await web.abortMerge();
+  assert.equal(reads.length, 3);
+}
+
 // Reading and saving a conflicted file are busy with "conflict"; reading answers the file, saving answers whether it was saved.
 {
   let web;
@@ -343,7 +411,7 @@ for (const [merged, line] of [["up-to-date", "Pulled from project: nothing new."
   assert.deepEqual(busy, ["conflict", "conflict"]);
   assert.deepEqual(calls, [["readConflictConnection", project, "a.tex"], ["saveConflictConnection", project, "a.tex", "ab"]]);
   assert.equal(web.state.status.merging, null);
-  assert.equal(web.state.result, "The merge is done. Get repository changes or send project changes again.");
+  assert.equal(web.state.result, null, "saving the last file does not announce the merge as done");
 }
 
 // A conflict that cannot be read or saved answers null or false and says why.

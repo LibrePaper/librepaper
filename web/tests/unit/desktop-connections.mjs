@@ -3,7 +3,7 @@
 // refusal arrives.
 import assert from "node:assert/strict";
 import * as client from "../../src/lib/desktop/client.js";
-import { abortConnection, checkConnection, chooseLocalRepository, connectionStatus, connectLocalRepository, connectRepository, disconnectConnection, firstSyncConnection, loginConnection, loginConnectionComplete, pullConnection, pullProjectConnection, pushConnection, pushProjectConnection, readConflictConnection, resolveConnection, retryConnection, revealConnection, saveConflictConnection, syncOriginConnection } from "../../src/lib/desktop/connections.js";
+import { abortConnection, activityConnection, commitConnection, checkConnection, chooseLocalRepository, connectionStatus, connectLocalRepository, connectRepository, disconnectConnection, firstSyncConnection, loginConnection, loginConnectionComplete, pullConnection, pullProjectConnection, pushConnection, pushProjectConnection, readConflictConnection, resolveConnection, retryConnection, revealConnection, saveConflictConnection, syncOriginConnection } from "../../src/lib/desktop/connections.js";
 
 globalThis.window = { __LIBREPAPER_DESKTOP__: { base: "lp-local://localhost/", version: "3.4.0", protocol: { oldest: 3, current: "3.4.0" } } };
 client._testing.reset();
@@ -167,6 +167,19 @@ assert.deepEqual(last().body, { project, target: "review" });
 answer = () => response(200, connected);
 await abortConnection(project);
 ends("abort");
+assert.deepEqual(last().body, { project });
+
+// Commit merge and the activity log are POSTs with the project.
+answer = () => response(200, connected);
+assert.deepEqual(await commitConnection(project), connected);
+ends("commit");
+assert.deepEqual(last().body, { project });
+answer = () => response(409, { reason: "conflicts", paths: ["a.tex"], error: "conflicts left" });
+await assert.rejects(commitConnection(project), (error) => error.status === 409 && error.body.paths[0] === "a.tex");
+
+answer = () => response(200, { entries: [{ action: "commit", ok: true, at: "2026-12-10T10:00:00Z", summary: {}, steps: [] }] });
+assert.equal((await activityConnection(project)).entries[0].action, "commit");
+ends("activity");
 assert.deepEqual(last().body, { project });
 
 answer = () => response(200, { path: "a.tex", side: "repository", base: null, current: "a", incoming: "b", merged: "x" });
