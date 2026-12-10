@@ -32,7 +32,7 @@
   // an error in place of the comparison, and only Sync with origin is off.
   const originError = $derived(rawOrigin?.error ?? null);
   const origin = $derived(originError ? null : rawOrigin);
-  const originMessage = $derived(originError ? String(originError.message || originError.detail || originError.reason || m.common_desktop_app_failed()) : "");
+  const originMessage = $derived(originError ? String(originError.error || originError.message || originError.detail || m.common_desktop_app_failed()) : "");
   let signInDismissed = $state(false);
   $effect(() => { void originError; signInDismissed = false; });
 
