@@ -12,6 +12,7 @@
 
 import { createKatexCache, createKatexLoader, createMathTypesetter, typesetDetached } from "../lib/math.js";
 import { createDiagramCache, createDiagramRenderer, createMermaidLoader } from "../lib/mermaid.js";
+import { installCitationPopup } from "./citation-popup.js";
 import { perfEnd, perfStart } from "../lib/perf-marks.js";
 import { shiftAnnotationRanges } from "../lib/shift-annotation-ranges.js";
 import { parseSourcepos } from "../lib/sourcepos.js";
@@ -239,6 +240,11 @@ import { morphChildren } from "./morph.js";
     }
   `;
   document.head.appendChild(markStyle);
+
+  // Hovering a citation shows its bibliography entry. This is an author aid
+  // for the preview only: saved pages carry no scripts, so it lives here, not
+  // in the document.
+  installCitationPopup({ document, window, quietly });
 
   // LaTeXML picks its colours by prefers-color-scheme, which WebKit answers
   // from the system rather than from the reader. In the preview, its two
