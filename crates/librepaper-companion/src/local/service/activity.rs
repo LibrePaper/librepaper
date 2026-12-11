@@ -47,14 +47,16 @@ pub(super) async fn recorded(
 
 /// Appends the entry of `result` to the connection's log. Nothing is written
 /// when the connection has no folder (a failed connect removes it), for a
-/// connect that was refused because the project is already connected, or for a
-/// cancelled folder chooser.
+/// connect that was refused because the project is already connected, for a
+/// cancelled folder chooser, or for an "ask" (the shell's question about a new
+/// remote, not a failed connect).
 pub(super) fn record(connection: &Connection, action: &str, result: &Result<Value, Failure>) {
     if !connection.dir.is_dir() {
         return;
     }
     match result {
         Err((_, body)) if action == "connect" && body["reason"] == "connected" => return,
+        Err((_, body)) if body["reason"] == "ask" => return,
         Ok(body) if action == "connect" && body["connected"] != true => return,
         _ => {}
     }
@@ -228,6 +230,22 @@ mod tests {
         assert_eq!(failed["ok"], json!(false));
         assert_eq!(failed["error"], json!("refused"));
         assert_eq!(failed["steps"], json!([]));
+    }
+
+    #[test]
+    fn an_ask_is_a_question_and_writes_no_entry() {
+        let state = tempfile::tempdir().unwrap();
+        let connection = Connection {
+            key: "key".to_owned(),
+            link: librepaper_sync::Link::parse("https://paper.example/docs/abc123").unwrap(),
+            dir: state.path().to_path_buf(),
+        };
+        let asked: Result<Value, Failure> = Err((
+            403,
+            json!({"reason": "ask", "ask": "id", "question": "q", "error": "e"}),
+        ));
+        record(&connection, "connect", &asked);
+        assert!(entries(&connection.dir).is_empty());
     }
 
     #[test]

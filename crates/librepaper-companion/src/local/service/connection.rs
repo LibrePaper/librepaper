@@ -718,6 +718,19 @@ pub(super) async fn handle_connect(
     if let Err(response) = authenticate(inner, headers, origin) {
         return response;
     }
+    // Read before the body is consumed. Only the exact values count.
+    let header = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+    let shell = ShellAsk {
+        can_ask: header("x-librepaper-shell-ask") == Some("1"),
+        answer: header("x-librepaper-shell-answer")
+            .filter(|id| {
+                id.len() == 32
+                    && id
+                        .bytes()
+                        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+            })
+            .map(str::to_owned),
+    };
     let body = match read_json_body::<ConnectBody>(request).await {
         Ok(body) => body,
         Err(response) => return response,
@@ -736,19 +749,47 @@ pub(super) async fn handle_connect(
             origin,
             &body.project,
             "connect",
-            run_connect(inner, &connection, &url, body.unlink),
+            run_connect_asking(inner, &connection, &url, body.unlink, &shell),
         )
         .await,
     )
 }
 
+/// What the shell said about a request. It sends `X-LibrePaper-Shell-Ask: 1`
+/// when it can show an Allow and Cancel dialog, and
+/// `X-LibrePaper-Shell-Answer: <id>` when the person allowed an earlier ask.
+#[derive(Default)]
+pub(super) struct ShellAsk {
+    can_ask: bool,
+    answer: Option<String>,
+}
+
+/// How long an ask the shell has been shown stays answerable.
+const ASK_TTL: Duration = Duration::from_secs(5 * 60);
+
+/// The most asks kept at once. The oldest is dropped past this.
+const MAX_ASKS: usize = 32;
+
 /// Clones `url` into the connection and keeps the project's state in the
 /// clone, then answers the status. A connection that fails leaves no folder.
+/// Tests use this form; `handle_connect` passes what the shell said.
+#[cfg(test)]
 pub(super) async fn run_connect(
     inner: &Inner,
     connection: &Connection,
     url: &str,
     unlink: bool,
+) -> Result<Value, Failure> {
+    run_connect_asking(inner, connection, url, unlink, &ShellAsk::default()).await
+}
+
+/// `run_connect` for a request that came with the shell's headers.
+pub(super) async fn run_connect_asking(
+    inner: &Inner,
+    connection: &Connection,
+    url: &str,
+    unlink: bool,
+    shell: &ShellAsk,
 ) -> Result<Value, Failure> {
     let _hold = inner.connections.claim(&connection.key)?;
     if connection.connected() {
@@ -758,7 +799,7 @@ pub(super) async fn run_connect(
             "this project is already connected to a repository",
         ));
     }
-    allow_remote(inner, connection, url).await?;
+    allow_remote(inner, connection, url, shell).await?;
     let made = clone_for(inner, connection, url, unlink).await;
     if made.is_err() {
         let _ = std::fs::remove_dir_all(&connection.dir);
@@ -816,16 +857,74 @@ fn remote_refused(error: &str) -> Failure {
 /// naming both, and keeps the answer. Nothing runs against the remote before
 /// this returns, and a refusal stores nothing. A remote the project already
 /// holds a grant for is not asked about again.
-async fn allow_remote(inner: &Inner, connection: &Connection, url: &str) -> Result<(), Failure> {
+///
+/// A shell that can ask gets a 403 "ask" instead of the approver: it shows the
+/// dialog and retries with the id. The page cannot answer for the person,
+/// because only the shell can add the answer header.
+async fn allow_remote(
+    inner: &Inner,
+    connection: &Connection,
+    url: &str,
+    shell: &ShellAsk,
+) -> Result<(), Failure> {
     let project = project_url(&connection.link);
     let grants = RemoteGrants::new(&inner.state_home);
     if grants.allows(&project, url) {
         return Ok(());
     }
     let question = format!(
-        "Allow {project} to fetch from and push to the Git remote {} with your own credentials?{CHOOSE_FOLDER_SUFFIX}",
+        "Allow {project} to fetch from and push to the Git remote {} with your own credentials?",
         validate::display_url(url)
     );
+    // Expired asks are dropped whenever the map is touched.
+    let answered = {
+        let mut asks = inner.asks.lock().unwrap();
+        asks.retain(|_, ask| ask.expires > Instant::now());
+        match shell.answer.as_deref() {
+            Some(id) if asks.get(id).is_some_and(|ask| ask.project == project && ask.url == url) => {
+                asks.remove(id);
+                true
+            }
+            _ => false,
+        }
+    };
+    if answered {
+        return grants
+            .allow(&project, url)
+            .map_err(|error| refuse(500, &format!("could not keep the permission: {error}")));
+    }
+    if shell.can_ask {
+        let id = hex::encode(rand::random::<[u8; 16]>());
+        {
+            let mut asks = inner.asks.lock().unwrap();
+            if asks.len() >= MAX_ASKS {
+                let oldest = asks
+                    .iter()
+                    .min_by_key(|(_, ask)| ask.expires)
+                    .map(|(id, _)| id.clone());
+                if let Some(oldest) = oldest {
+                    asks.remove(&oldest);
+                }
+            }
+            asks.insert(
+                id.clone(),
+                PendingAsk {
+                    project: project.clone(),
+                    url: url.to_owned(),
+                    expires: Instant::now() + ASK_TTL,
+                },
+            );
+        }
+        return Err((
+            403,
+            json!({
+                "reason": "ask",
+                "ask": id,
+                "question": question,
+                "error": "The Git remote needs your permission.",
+            }),
+        ));
+    }
     let allowed = {
         let Ok(_dialog) = inner.folder_dialog.try_lock() else {
             return Err((
@@ -835,7 +934,7 @@ async fn allow_remote(inner: &Inner, connection: &Connection, url: &str) -> Resu
         };
         inner
             .approver
-            .approve(&question)
+            .approve(&format!("{question}{CHOOSE_FOLDER_SUFFIX}"))
             .await
             .map_err(|why| refuse(400, &why))?
     };
@@ -2893,6 +2992,168 @@ pub(in crate::local::service) mod tests {
         assert_eq!(approver.asked.lock().unwrap().len(), 1);
         assert!(!RemoteGrants::new(&fixture.inner.state_home).allows(PROJECT, url));
         assert!(!connection.dir.exists());
+    }
+
+    fn shell_asking(answer: Option<&str>) -> ShellAsk {
+        ShellAsk {
+            can_ask: true,
+            answer: answer.map(str::to_owned),
+        }
+    }
+
+    /// The id of the ask a refused shell request was given.
+    fn ask_id(body: &Value) -> String {
+        assert_eq!(body["reason"], json!("ask"), "{body}");
+        body["ask"].as_str().unwrap().to_owned()
+    }
+
+    #[tokio::test]
+    async fn a_shell_that_can_ask_is_asked_before_the_approver() {
+        let (fixture, approver) = asking(true).await;
+        let connection = fixture.connection(PROJECT);
+        let url = "https://127.0.0.1:1/never.git";
+        let (status, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            url,
+            false,
+            &shell_asking(None),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(status, 403, "{body}");
+        let id = ask_id(&body);
+        assert_eq!(id.len(), 32, "{id}");
+        let question = body["question"].as_str().unwrap();
+        assert!(question.contains(PROJECT), "{question}");
+        assert!(!question.contains("Choose any folder"), "{question}");
+        assert!(approver.asked.lock().unwrap().is_empty());
+        assert!(!RemoteGrants::new(&fixture.inner.state_home).allows(PROJECT, url));
+        assert!(!connection.dir.exists());
+    }
+
+    #[tokio::test]
+    async fn an_answered_ask_connects_and_keeps_the_grant() {
+        if !git_ready().await {
+            return;
+        }
+        // The approver refuses, so only the answer can let this connect.
+        let (fixture, approver) = asking(false).await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        let (_, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            text(&bare),
+            false,
+            &shell_asking(None),
+        )
+        .await
+        .unwrap_err();
+        let id = ask_id(&body);
+        let status = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            text(&bare),
+            false,
+            &shell_asking(Some(&id)),
+        )
+        .await
+        .unwrap();
+        assert_eq!(status["connected"], json!(true), "{status}");
+        assert!(approver.asked.lock().unwrap().is_empty());
+        assert!(RemoteGrants::new(&fixture.inner.state_home).allows(PROJECT, text(&bare)));
+    }
+
+    #[tokio::test]
+    async fn an_ask_answers_only_its_own_remote() {
+        let (fixture, _approver) = asking(true).await;
+        let connection = fixture.connection(PROJECT);
+        let first = "https://127.0.0.1:1/one.git";
+        let other = "https://127.0.0.1:1/two.git";
+        let (_, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            first,
+            false,
+            &shell_asking(None),
+        )
+        .await
+        .unwrap_err();
+        let id = ask_id(&body);
+        let (status, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            other,
+            false,
+            &shell_asking(Some(&id)),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(status, 403, "{body}");
+        ask_id(&body);
+        assert!(!RemoteGrants::new(&fixture.inner.state_home).allows(PROJECT, other));
+    }
+
+    #[tokio::test]
+    async fn an_expired_ask_is_refused_again() {
+        let (fixture, _approver) = asking(true).await;
+        let connection = fixture.connection(PROJECT);
+        let url = "https://127.0.0.1:1/never.git";
+        let (_, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            url,
+            false,
+            &shell_asking(None),
+        )
+        .await
+        .unwrap_err();
+        let id = ask_id(&body);
+        fixture.inner.asks.lock().unwrap().insert(
+            id.clone(),
+            PendingAsk {
+                project: PROJECT.to_owned(),
+                url: url.to_owned(),
+                expires: Instant::now() - Duration::from_secs(1),
+            },
+        );
+        let (status, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            url,
+            false,
+            &shell_asking(Some(&id)),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(status, 403, "{body}");
+        ask_id(&body);
+        assert!(!RemoteGrants::new(&fixture.inner.state_home).allows(PROJECT, url));
+    }
+
+    #[tokio::test]
+    async fn without_a_shell_that_can_ask_the_approver_is_asked() {
+        let (fixture, approver) = asking(false).await;
+        let connection = fixture.connection(PROJECT);
+        let url = "https://127.0.0.1:1/never.git";
+        let (status, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            url,
+            false,
+            &ShellAsk::default(),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            (status, &body["reason"]),
+            (403, &json!("remote-not-allowed")),
+            "{body}"
+        );
+        let asked = approver.asked.lock().unwrap().clone();
+        assert_eq!(asked.len(), 1, "{asked:?}");
+        assert!(asked[0].ends_with(CHOOSE_FOLDER_SUFFIX), "{asked:?}");
     }
 
     #[tokio::test]

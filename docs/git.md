@@ -22,7 +22,7 @@ The project behaves like a Git remote that cannot merge. Its named versions arri
 
 Open a project in the [desktop app](desktop-app.html) and choose the Git panel. Type the repository's address into the **Repository** field and click **Connect**. The address can be an `https://` URL, an SSH address such as `git@github.com:owner/repo.git`, or a folder on your computer. For a folder, click the folder button beside the field (labelled **Browse…**), choose it, and click **Connect**. A path you type is confirmed in the folder chooser before it connects.
 
-For a remote address, LibrePaper keeps a copy of the repository in a folder on this computer. The first time a project connects to a remote, the desktop app asks you in a dialog to allow it. That allowance covers this project and this address only.
+For a remote address, LibrePaper keeps a copy of the repository in a folder on this computer. The first time a project connects to a remote, the desktop app asks you in a dialog, with Allow and Cancel buttons, to allow it. That allowance covers this project and this address only.
 
 If the repository is already linked to another LibrePaper project, the panel says so and links to that project. Click **Unlink and connect here** to remove the other project's link from the repository. That deletes its `refs/librepaper/` references and nothing else. The other project and your files stay as they are.
 
