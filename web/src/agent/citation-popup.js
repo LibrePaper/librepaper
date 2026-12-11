@@ -127,15 +127,20 @@ export function installCitationPopup({ document, window, quietly = (fn) => fn() 
   document.addEventListener("pointerover", (event) => {
     if (event.pointerType !== "mouse") return;
     const citation = event.target?.closest?.(ANCHOR_SELECTOR);
-    if (citation && citation === anchor) return;
+    // In `[@smith; @jones]` each entry has its own link, and moving from one
+    // to the next must switch the popup, so a link is the hovered thing when
+    // there is one, and the whole citation only between or without links.
+    const link = citation && event.target.closest(LINK_SELECTOR);
+    const hovered = link && citation.contains(link) ? link : citation;
+    if (hovered && hovered === anchor) return;
     hide();
     const ids = citationEntryIds(event.target);
     const entries = ids.map((id) => document.getElementById(id)).filter(Boolean);
-    if (!citation || entries.length === 0) return;
-    anchor = citation;
+    if (!hovered || entries.length === 0) return;
+    anchor = hovered;
     timer = setTimeout(() => {
       timer = 0;
-      if (anchor === citation) show(citation, entries);
+      if (anchor === hovered) show(hovered, entries);
     }, 250);
   }, { passive: true });
 
