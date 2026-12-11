@@ -1,18 +1,18 @@
 <script>
-  // The Sync tab: the branch, then the groups that have something to move, one
-  // way each. Push to repository lists the project's versions and the files they
-  // change, and brings them into the branch. Pull from repository lists the
-  // branch's committed files under a version name, and sends them to the project.
-  // For a repository with an origin, Sync with origin lists the incoming and
-  // outgoing commits, and merges and pushes them (a split button: to the branch,
-  // or to a review branch, after which Open pull request appears). A group with
-  // nothing to move is not shown. When nothing in the comparison moves, the tab
-  // says Up to date. A group stays while its comparison is missing, and when a
-  // transfer is refused, the repository is dirty, or origin cannot be reached,
-  // with the reason under its button. A refused transfer is said under the action
-  // it belongs to, with the one action that fixes it.
+  // The Sync tab: two sections, Incoming changes first, then Outgoing changes.
+  // Incoming is what the project would receive: Pull from repository brings it
+  // in as one named version. Outgoing is what the repository would receive: Push
+  // to repository sends the project's versions to it. For a remote, the comparison
+  // already includes origin's commits and files, and Push to repository goes all
+  // the way to the host. Its chevron pushes to a review branch instead, after
+  // which Open pull request appears. A section shows only when it has something,
+  // or when it needs saying. When nothing moves in either, the tab says Up to
+  // date. A refused transfer is said under the section it belongs to, with the
+  // one action that fixes it. A file row shows its changes in the editor area,
+  // through onfile.
   import { since } from "../../../lib/dates.js";
   import { m } from "../../../lib/paraglide/messages.js";
+  import { gitMoves } from "../../../lib/reader/git-moves.js";
   import Icon from "../../Icon.svelte";
   import IconButton from "../../IconButton.svelte";
   import GitList from "./GitList.svelte";
@@ -21,13 +21,11 @@
   // The sync target and the version name belong to GitWeb, so they survive a
   // tab switch. versionEdited is set once the person types in the name.
   let {
-    connection, link, status, check = null, local = false, now = Date.now(),
+    connection, link, status, check = null, local = false, now = Date.now(), onfile = null,
     target = $bindable("branch"), versionName = $bindable(""), versionEdited = $bindable(false),
   } = $props();
 
-  const running = $derived(link.busy);
-  const busy = $derived(Boolean(running));
-  const branch = $derived(status.branch || "");
+  const busy = $derived(Boolean(link.busy));
   const reviewBranch = $derived(status.review_branch || "");
   const web = $derived(status.remote_web || "");
   const changes = $derived(status.local_changes ?? []);
@@ -37,24 +35,30 @@
   const plan = $derived(check?.branch ?? null);
   const rawOrigin = $derived(local ? null : (check?.origin ?? null));
   // Origin could not be reached after the first sync: the check then carries
-  // an error in place of the comparison, and only Sync with origin is off.
+  // an error in place of the comparison, and both buttons say why.
   const originError = $derived(rawOrigin?.error ?? null);
   const origin = $derived(originError ? null : rawOrigin);
   const originMessage = $derived(originError ? String(originError.error || originError.message || originError.detail || m.common_desktop_app_failed()) : "");
+  const moves = $derived(check ? gitMoves(check, local) : { known: false, incoming: [], outgoing: [] });
   let signInDismissed = $state(false);
   $effect(() => { void originError; signInDismissed = false; });
 
-  // The version name follows the branch's commit summary until the person types
-  // their own. A check without a comparison leaves it as it is.
+  // The version name follows the commit summary until the person types their own:
+  // the branch's summary, else the subject of origin's newest incoming commit. A
+  // check without a comparison leaves it as it is.
   $effect(() => {
-    if (plan && !versionEdited) versionName = plan.message ?? "";
+    if ((plan || origin) && !versionEdited) versionName = plan?.message || origin?.incoming?.[0]?.subject || "";
   });
 
   // A transfer that fails is not a success: the editor's run reports it in last.
-  async function sendVersion() {
-    await connection.pushProject(versionName.trim());
-    if (link.last?.ok && link.last.action === "push-project") versionEdited = false;
+  async function pullFromRepository() {
+    await connection.pullRepository(versionName.trim());
+    if (link.last?.ok && link.last.action === "to-project") versionEdited = false;
   }
+
+  // A local folder always pushes to its branch; a remote takes the target the menu picked.
+  const pushTarget = $derived(local ? "branch" : target);
+  const pushToRepository = () => connection.pushRepository(pushTarget);
 
   let menu = $state(false);
 
@@ -68,27 +72,26 @@
 
   // What a refused transfer is called in the sentence about a pending suggestion.
   const ACTION = {
+    "to-repository": m.gitweb_action_pull(), "to-project": m.gitweb_action_push(),
     pull: m.gitweb_action_pull(), "pull-project": m.gitweb_action_pull(),
     push: m.gitweb_action_push(), "push-project": m.gitweb_action_push(),
-    "sync-origin": m.gitweb_action_sync(),
   };
-  const suggestionOn = (group) => refusal?.reason === "suggestion" && (group === "pull" ? ["pull", "pull-project"] : ["push", "push-project"]).includes(refusal.action);
+  // Incoming is a pull into the project; outgoing is a push to the repository.
+  const suggestionOn = (side) => refusal?.reason === "suggestion"
+    && (side === "incoming" ? ["push", "push-project", "to-project"] : ["pull", "pull-project", "to-repository"]).includes(refusal.action);
 
-  // What each direction has to move. A group is shown only when it has
-  // something, or when it needs saying: the comparison is missing, the repository
-  // is dirty, a transfer is refused, or origin is in a state to report.
-  const projectMoves = $derived(Boolean(project && (project.versions_total || project.files.length)));
-  const planMoves = $derived(Boolean(plan?.files.length));
-  const originMoves = $derived(Boolean(origin && (origin.incoming_total || origin.outgoing_total)));
-  // Before the first comparison every direction waits with its reason; once a
-  // comparison is in, a direction with nothing to say is left out.
-  const pullShown = $derived(dirty || !check || projectMoves || suggestionOn("pull"));
-  const pullButton = $derived(dirty || !check || projectMoves);
-  const pushButton = $derived(dirty || !check || planMoves);
-  const pushShown = $derived(dirty || !check || planMoves || refusal?.reason === "changed" || suggestionOn("push"));
-  const syncShown = $derived(!local && (!check || Boolean(originError) || (origin && !origin.upstream) || originMoves || refusal?.reason === "review-moved"));
+  // Each section is shown when it has something, or when it needs saying: the
+  // comparison is missing, the repository is dirty, origin cannot be reached, or
+  // a transfer is refused. Before the first comparison both wait with their reason.
+  const incomingShown = $derived(dirty || !check || moves.incoming.length > 0 || Boolean(origin?.incoming_total) || Boolean(originError)
+    || refusal?.reason === "changed" || suggestionOn("incoming"));
+  const outgoingShown = $derived(dirty || !check || moves.outgoing.length > 0 || Boolean(origin?.outgoing_total) || Boolean(originError)
+    || suggestionOn("outgoing") || refusal?.reason === "review-moved" || Boolean(link.compareUrl) || Boolean(origin && !origin.upstream));
+  // A local folder's button shows only when there is something to move, or the comparison is missing.
+  const incomingButton = $derived(dirty || !check || moves.incoming.length > 0 || Boolean(originError));
+  const outgoingButton = $derived(!local || dirty || !check || moves.outgoing.length > 0);
   // Nothing moves and nothing needs saying: the tab shows one Up to date line.
-  const upToDate = $derived(Boolean(check) && !dirty && !refusal && !pullShown && !pushShown && !syncShown);
+  const upToDate = $derived(Boolean(check) && !dirty && !refusal && !incomingShown && !outgoingShown);
   // The first check, with no comparison yet, shows only that it is running.
   const checkingFirst = $derived(!check && link.busy === "check");
 
@@ -96,14 +99,15 @@
   // Nothing is sent or fetched without the comparison behind it.
   const waiting = $derived(link.busy === "check" ? m.gitstatus_checking() : m.gitsync_check_needed());
   const reasons = $derived({
-    pull: dirty ? m.gitactions_reason_dirty() : !project ? waiting : "",
-    push: dirty ? m.gitactions_reason_dirty()
+    incoming: dirty ? m.gitactions_reason_dirty()
+      : originMessage ? originMessage
       : !plan ? waiting
       : !versionName.trim() ? m.gitsync_name_needed() : "",
-    sync: originMessage ? originMessage : !origin ? waiting : "",
+    outgoing: dirty ? m.gitactions_reason_dirty()
+      : originMessage ? originMessage
+      : !project ? waiting : "",
   });
-  const syncTip = $derived(target === "review" ? m.gitactions_sync_review_tip() : m.gitactions_sync_tip());
-
+  const pushTip = $derived(target === "review" ? m.gitactions_push_review_tip() : m.gitactions_push_remote_tip());
 </script>
 
 {#snippet head(icon, label, count)}
@@ -113,18 +117,13 @@
 {#snippet transfer(icon, label, busyLabel, name, tip, reason, onclick)}
   <button type="button" class="btn btn-sm lp-control-tonal-brand git-transfer" disabled={busy || Boolean(reason)}
           data-tip={reason ? undefined : tip} onclick={onclick}>
-    {#if running === name}<span class="spinner" aria-hidden="true"></span>{:else}<Icon name={icon} size={14} />{/if}
-    <span>{running === name ? busyLabel : label}</span>
+    {#if link.busy === name}<span class="spinner" aria-hidden="true"></span>{:else}<Icon name={icon} size={14} />{/if}
+    <span>{link.busy === name ? busyLabel : label}</span>
   </button>
-  {#if reason && !dirty}<p class="panel-meta git-reason" role={name === "sync-origin" && originMessage ? "alert" : undefined}>{reason}</p>{/if}
+  {#if reason && !dirty}<p class="panel-meta git-reason">{reason}</p>{/if}
 {/snippet}
 
 <div class="git-sync">
-  <p class="git-branch">
-    <Icon name="git-branch" size={14} />
-    <span class="git-branch-name" data-tip-wait="long" data-tip={branch}>{branch}</span>
-  </p>
-
   {#if dirty}
     <div class="git-warning lp-text-warning" role="alert">
       <p><Icon name="triangle-alert" size={14} /> <span>{m.gitstatus_local_changes({ count: changes.length })}</span></p>
@@ -132,102 +131,99 @@
     </div>
   {/if}
 
+  {#if originMessage}
+    <div class="git-refusal" role="alert">
+      <p>{originMessage}</p>
+    </div>
+    {#if originError?.reason === "auth" && !signInDismissed}
+      <GitSignInHelp remote={status.url || ""} detail={originMessage} {busy}
+                     onretry={() => connection.check()} ondismiss={() => (signInDismissed = true)} />
+    {/if}
+  {/if}
+
   {#if checkingFirst}
     <p class="panel-meta git-plain">{m.gitsync_checking_changes()}</p>
   {:else}
-    {#if pullShown}
-      <section class="git-group" aria-label={m.gitactions_pull()}>
-        {@render head("arrow-up", m.gitsync_outgoing(), project ? project.files.length : undefined)}
-        {#if project}
-          {#if project.versions_total}
-            {#if project.versions_total > 1}<p class="panel-meta git-sub">{m.gitsync_versions_label({ count: project.versions_total })}</p>{/if}
-            <GitList commits={project.versions} total={project.versions_total} sha={false} limit={5} />
-          {/if}
-          <GitList files={project.files} limit={5} />
+    {#if incomingShown}
+      <section class="git-group" aria-label={m.gitsync_incoming()}>
+        {@render head("arrow-down", m.gitsync_incoming(), check ? moves.incoming.length : undefined)}
+        {#if origin?.upstream && origin.incoming.length}
+          <GitList commits={origin.incoming} total={origin.incoming_total} remoteWeb={web} limit={3} />
         {/if}
-        {#if pullButton}
-          {@render transfer("arrow-up", m.gitactions_pull(), m.gitactions_pull_busy(), "pull-project", m.gitactions_pull_tip(), reasons.pull, () => connection.pullProject())}
-        {/if}
-        {#if suggestionOn("pull")}
-          <p class="git-refusal lp-text-warning" role="alert">{m.gitweb_suggestion_refusal({ path: refusal.path || m.gitweb_a_file(), action: ACTION[refusal.action] })}</p>
-        {/if}
-      </section>
-    {/if}
-
-    {#if pushShown}
-      <section class="git-group" aria-label={m.gitactions_push()}>
-        {@render head("arrow-down", m.gitsync_incoming(), plan ? plan.files.length : undefined)}
-        {#if plan?.files.length}
-          <GitList files={plan.files} limit={5} />
+        <GitList files={moves.incoming} limit={5} onopen={onfile ? (path) => onfile(path, "incoming") : null} />
+        {#if moves.incoming.length}
           <input id="git-version-name" class="input git-version" type="text" autocomplete="off"
                  placeholder={m.gitsync_version_name()} aria-label={m.gitsync_version_name()}
                  bind:value={versionName} oninput={() => (versionEdited = true)} />
-          {#if plan.author}<p class="panel-meta git-author">{m.gitpreview_author({ author: plan.author })}</p>{/if}
+          {#if plan?.author}<p class="panel-meta git-author">{m.gitpreview_author({ author: plan.author })}</p>{/if}
         {/if}
-        {#if pushButton}
-          {@render transfer("arrow-down", m.gitactions_push(), m.gitactions_push_busy(), "push-project", m.gitactions_push_tip(), reasons.push, sendVersion)}
+        {#if incomingButton}
+          {@render transfer("arrow-down", m.gitactions_push(), m.gitactions_push_busy(), "to-project", m.gitactions_push_tip(), reasons.incoming, pullFromRepository)}
         {/if}
         {#if refusal?.reason === "changed"}
           <div class="git-refusal" role="alert">
             <p>{m.gitweb_changed_files()}</p>
             <ul class="git-paths">{#each refusal.paths as path (path)}<li data-tip-wait="long" data-tip={path}>{path}</li>{/each}</ul>
-            <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !project} onclick={() => connection.pullProject()}>{m.gitsync_pull_first()}</button>
+            <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !project} onclick={pushToRepository}>{m.gitsync_pull_first()}</button>
           </div>
-        {:else if suggestionOn("push")}
+        {:else if suggestionOn("incoming")}
           <p class="git-refusal lp-text-warning" role="alert">{m.gitweb_suggestion_refusal({ path: refusal.path || m.gitweb_a_file(), action: ACTION[refusal.action] })}</p>
         {/if}
       </section>
     {/if}
 
-    {#if syncShown}
-      <section class="git-group" aria-label={m.gitactions_sync()}>
-        {@render head("arrow-up-down", m.gitsync_origin_heading(), origin ? (origin.incoming_total ?? 0) + (origin.outgoing_total ?? 0) : undefined)}
+    {#if outgoingShown}
+      <section class="git-group" aria-label={m.gitsync_outgoing()}>
+        {@render head("arrow-up", m.gitsync_outgoing(), check ? moves.outgoing.length : undefined)}
+        {#if project?.versions_total}
+          {#if project.versions_total > 1}<p class="panel-meta git-sub">{m.gitsync_versions_label({ count: project.versions_total })}</p>{/if}
+          <GitList commits={project.versions} total={project.versions_total} sha={false} limit={5} />
+        {/if}
+        {#if origin?.upstream && origin.outgoing.length}
+          <GitList commits={origin.outgoing} total={origin.outgoing_total} remoteWeb={web} limit={5} />
+        {/if}
+        <GitList files={moves.outgoing} limit={5} onopen={onfile ? (path) => onfile(path, "outgoing") : null} />
         {#if origin && !origin.upstream}
           <p class="panel-meta git-plain">{m.gitstatus_no_upstream()}</p>
-        {:else if origin?.upstream && (origin.incoming.length || origin.outgoing.length)}
-          {#if origin.incoming.length}
-            <p class="panel-meta git-sub">{m.gitstatus_incoming()}</p>
-            <GitList commits={origin.incoming} total={origin.incoming_total} remoteWeb={web} limit={5} />
-          {/if}
-          {#if origin.outgoing.length}
-            <p class="panel-meta git-sub">{m.gitstatus_outgoing()}</p>
-            <GitList commits={origin.outgoing} total={origin.outgoing_total} remoteWeb={web} limit={5} />
-          {/if}
         {/if}
-        <div class="git-split">
-          <div class="git-split-main">
-            {@render transfer("arrow-up-down", m.gitactions_sync(), m.gitactions_sync_busy(), "sync-origin", syncTip, reasons.sync, () => connection.syncOrigin(target))}
-          </div>
-          <IconButton icon="chevron-down" size="btn-icon-sm" label={m.gitactions_sync_choose()} expanded={menu}
-                      disabled={busy} onclick={() => (menu = !menu)} />
-        </div>
-        {#if originError?.reason === "auth" && !signInDismissed}
-          <GitSignInHelp remote={status.url || ""} detail={originMessage} {busy}
-                         onretry={() => connection.check()} ondismiss={() => (signInDismissed = true)} />
-        {/if}
-        {#if menu}
-          <div class="git-menu" role="menu">
-            <button type="button" role="menuitemradio" aria-checked={target === "branch"} class="git-action"
-                    onclick={() => { target = "branch"; menu = false; }}>
-              {#if target === "branch"}<Icon name="check" size={14} />{/if}{m.gitactions_to_branch({ branch })}
-            </button>
-            <button type="button" role="menuitemradio" aria-checked={target === "review"} class="git-action"
-                    data-tip={reviewBranch} onclick={() => { target = "review"; menu = false; }}>
-              {#if target === "review"}<Icon name="check" size={14} />{/if}{m.gitactions_to_review()}
-            </button>
-          </div>
+        {#if local}
+          {#if outgoingButton}
+            {@render transfer("arrow-up", m.gitactions_pull(), m.gitactions_pull_busy(), "to-repository", m.gitactions_pull_tip(), reasons.outgoing, pushToRepository)}
+          {/if}
         {:else}
-          <p class="panel-meta git-target">
-            {target === "review" ? m.gitactions_target_review({ review: reviewBranch }) : m.gitactions_target_branch({ branch })}
-          </p>
-        {/if}
-        {#if link.compareUrl}
-          <a class="git-action git-pr" href={link.compareUrl} target="_blank" rel="noopener noreferrer">
-            {m.gitactions_open_pull_request()}
-          </a>
+          <div class="git-split">
+            <div class="git-split-main">
+              {@render transfer("arrow-up", m.gitactions_pull(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, pushToRepository)}
+            </div>
+            <IconButton icon="chevron-down" size="btn-icon-sm" label={m.gitactions_sync_choose()} expanded={menu}
+                        disabled={busy} onclick={() => (menu = !menu)} />
+          </div>
+          {#if menu}
+            <div class="git-menu" role="menu">
+              <button type="button" role="menuitemradio" aria-checked={target === "branch"} class="git-action"
+                      onclick={() => { target = "branch"; menu = false; }}>
+                {#if target === "branch"}<Icon name="check" size={14} />{/if}{m.gitactions_to_branch({ branch: status.branch || "" })}
+              </button>
+              <button type="button" role="menuitemradio" aria-checked={target === "review"} class="git-action"
+                      data-tip={reviewBranch} onclick={() => { target = "review"; menu = false; }}>
+                {#if target === "review"}<Icon name="check" size={14} />{/if}{m.gitactions_to_review()}
+              </button>
+            </div>
+          {:else}
+            <p class="panel-meta git-target">
+              {target === "review" ? m.gitactions_target_review({ review: reviewBranch }) : m.gitactions_target_branch({ branch: status.branch || "" })}
+            </p>
+          {/if}
+          {#if link.compareUrl}
+            <a class="git-action git-pr" href={link.compareUrl} target="_blank" rel="noopener noreferrer">
+              {m.gitactions_open_pull_request()}
+            </a>
+          {/if}
         {/if}
         {#if refusal?.reason === "review-moved"}
           <p class="git-refusal lp-text-warning" role="alert">{m.gitactions_review_moved({ review: reviewBranch })}</p>
+        {:else if suggestionOn("outgoing")}
+          <p class="git-refusal lp-text-warning" role="alert">{m.gitweb_suggestion_refusal({ path: refusal.path || m.gitweb_a_file(), action: ACTION[refusal.action] })}</p>
         {/if}
       </section>
     {/if}
@@ -253,8 +249,6 @@
 
 <style>
   .git-sync { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .git-branch { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); min-width: 0; margin: 0; font-family: var(--font-mono, monospace); }
-  .git-branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-warning { margin-top: calc(var(--spacing) * 2); font-size: var(--panel-meta-size); }
   .git-warning p { margin: 0; display: flex; gap: calc(var(--spacing) * 1.5); align-items: flex-start; }
   .git-group { padding-block: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
