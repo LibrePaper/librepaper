@@ -1064,7 +1064,8 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
         }
         let body = request.into_body();
         let app = app.clone();
-        tauri::async_runtime::spawn(async move {
+        // Writing a large PDF blocks, so it runs off the async workers.
+        tauri::async_runtime::spawn_blocking(move || {
             let res = match save_pdf(&app, &name, &body, open) {
                 Ok(()) => no_content(),
                 Err(res) => res,
@@ -1572,29 +1573,33 @@ fn agent_prompt(origin: &str, body: &[u8]) -> Result<Prompt, Box<Response<Vec<u8
 // Writes the PDF to a part file and renames it into place, so a viewer never
 // reads a half-written file. Viewers that lock an open file make the rename
 // fail, which the page is told to resolve by closing the file in that viewer.
-fn save_pdf(
-    app: &AppHandle,
-    name: &str,
-    body: &[u8],
-    open: bool,
-) -> Result<(), Response<Vec<u8>>> {
+fn save_pdf(app: &AppHandle, name: &str, body: &[u8], open: bool) -> Result<(), Response<Vec<u8>>> {
     let dir = app
         .path()
         .app_cache_dir()
         .map(|dir| dir.join("previews"))
         .map_err(|err| {
             shell_log::write(&format!("could not find the cache folder: {err}"));
-            json_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not find the cache folder.")
+            json_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not find the cache folder.",
+            )
         })?;
     std::fs::create_dir_all(&dir).map_err(|err| {
         shell_log::write(&format!("could not create {}: {err}", dir.display()));
-        json_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not create the preview folder.")
+        json_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not create the preview folder.",
+        )
     })?;
     let part = dir.join(format!("{name}.pdf.part"));
     let pdf = dir.join(format!("{name}.pdf"));
     std::fs::write(&part, body).map_err(|err| {
         shell_log::write(&format!("could not write {}: {err}", part.display()));
-        json_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not write the PDF.")
+        json_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not write the PDF.",
+        )
     })?;
     if let Err(err) = std::fs::rename(&part, &pdf) {
         shell_log::write(&format!("could not replace {}: {err}", pdf.display()));
@@ -1981,7 +1986,10 @@ mod tests {
     fn linux_turns_cross_document_view_transitions_off() {
         let script = super::desktop_script(1.0, crate::tray::Close::Quit);
         if cfg!(target_os = "linux") {
-            assert!(script.contains("@view-transition { navigation: none; }"), "{script}");
+            assert!(
+                script.contains("@view-transition { navigation: none; }"),
+                "{script}"
+            );
         }
     }
 

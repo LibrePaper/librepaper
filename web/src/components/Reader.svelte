@@ -620,7 +620,7 @@
   // The preview in its own window, while there is one: `{ id, link, win }`.
   // The frame's messages then come through the link and the in-pane frame is
   // left alone, so the page stays where it was when the window closes.
-  let popout = $state(null);
+  let popout = $state.raw(null);
   // The layout to come back to when the preview window closes.
   let popoutLayout = "split";
   // The system viewer's file, once the reader has opened one this session.
@@ -3388,6 +3388,9 @@
     // A desktop app opens its own window and returns null here, which is fine.
     const win = window.open(windowUrl(location, id), "_blank", "popup,width=900,height=1000");
     popoutLayout = layout;
+    // The new frame starts with its pages as they are, like any fresh frame:
+    // the remembered inversion is sent again once it has drawn.
+    invertSent = false;
     popout = { id, link, win };
     arrangement.state.layout = "source";
   }

@@ -114,7 +114,7 @@
         preview?.tell({ type: "viewer-tool", tool: next });
       }}
       onpresent={() => preview?.present()}
-      downloads={[]} />
+      downloads={[]} ondownload={() => {}} />
   {/if}
 {/snippet}
 
@@ -124,7 +124,8 @@
   {:else if phase === "waiting" || !src}
     <p class="message lp-text-secondary text-sm">{m.previewwindow_waiting()}</p>
   {:else}
-    <Preview bind:this={preview} {src} {docsOrigin} onmessage={fromFrame} onload={() => link?.load()} controls={previewControls} />
+    <Preview bind:this={preview} {src} {docsOrigin} onmessage={fromFrame} onload={() => link?.load()} controls={previewControls}
+             notice={undefined} cover={undefined} status={undefined} />
   {/if}
 </div>
 
