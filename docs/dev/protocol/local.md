@@ -58,10 +58,8 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
 
 Routes added in 3.5.0 (called with `since: "3.5.0"`):
 
-- `connections/to-repository` `{target?, message?}` and `connections/to-project` `{target?,
-  message?}`: end-to-end transfers, the project's versions into the branch and the branch out
-  to origin (or the reverse). `target` names the transfer's destination and `message` is the
-  commit message used for it. Answer `status` and `steps`, as the other transfer routes do.
+- `connections/to-repository` and `connections/to-project`: end-to-end transfers, taking
+  `target` and `message`.
 - `connections/file` `{project, path, side}`, `side` `"incoming"` or `"outgoing"`: reads both
   sides of one file for a diff and changes nothing. Answers `{path, side, old, new, binary,
   too_large}`, where `old` and `new` are the file's text or `null` when absent on that side.
