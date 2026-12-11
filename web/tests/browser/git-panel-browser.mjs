@@ -445,6 +445,19 @@ window.gitPanelCheck = async () => {
   check(JSON.stringify(calls("openFile")) === JSON.stringify([["openFile", "main.tex", "incoming"], ["openFile", "intro.tex", "outgoing"]]), "a file row calls onfile with its path and side: " + JSON.stringify(calls("openFile")));
   await widths("with both sections");
 
+  // A long outgoing list shows five files, then Show 2 more; Show less brings the five back. It has its own mount, so no other check sees seven files.
+  const longFiles = Array.from({ length: 7 }, (_, index) => ({ path: `chapter${index + 1}.tex`, change: "modified" }));
+  const longCheck = { status: connectedStatus, project: { versions: [], versions_total: 0, files: longFiles }, branch: { files: [], message: "Update main", author: "Ann" }, origin: null, steps: [] };
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: longCheck, pushAnswer: { status: connectedStatus, pushed: { files: 7 }, steps: [] } }, { desktop: true });
+  await flush();
+  const longOutgoing = () => panel().querySelector('section[aria-label="Outgoing changes"]');
+  const longRows = () => longOutgoing().querySelectorAll(".git-file").length;
+  check(longRows() === 5 && button("Show 2 more", longOutgoing()) && !button("Show less", longOutgoing()), "five files show, with Show 2 more and no Show less: " + text());
+  await press("Show 2 more", longOutgoing());
+  check(longRows() === 7 && button("Show less", longOutgoing()) && !button("Show 2 more", longOutgoing()), "all seven files show, with Show less and no Show more: " + text());
+  await press("Show less", longOutgoing());
+  check(longRows() === 5 && button("Show 2 more", longOutgoing()) && !button("Show less", longOutgoing()), "Show less brings five files back, with Show 2 more: " + text());
+
   // A remote's incoming files, from origin, are listed under Incoming, and Pull is on.
   const remoteOrigin = { upstream: "origin/main", incoming: [], incoming_total: 0, outgoing: [], outgoing_total: 0, incoming_files: [{ path: "chapters/new.tex", change: "added" }], outgoing_files: [] };
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, project: null, branch: { files: [], message: "Update main", author: "Ann" }, origin: remoteOrigin, steps: [] } }, { desktop: true });
