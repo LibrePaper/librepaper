@@ -7,6 +7,8 @@
 
 use super::*;
 
+use std::path::Component;
+
 use super::connection::{
     merge_stopped, merging, must, open_connection, open_merge, pushed_refusal, refuse_uncommitted,
     require_connected, require_remote_allowed, status_of, stopped, sync_branch, web_pull, web_push,
@@ -494,6 +496,138 @@ async fn origin_changes(repo: &Path) -> Result<Value, Failure> {
         "incoming_files": incoming_files,
         "outgoing_files": outgoing_files,
     }))
+}
+
+/* ---------------------------------------------------------------- file */
+
+/// The project's versions of the files, fetched by a check.
+const PROJECT_REF: &str = "refs/librepaper/main";
+/// A file over this size is not read for a diff.
+const MAX_FILE_BYTES: usize = 1024 * 1024;
+/// The leading bytes searched for a NUL, which marks a file as binary.
+const BINARY_PROBE_BYTES: usize = 8000;
+
+#[derive(serde::Deserialize)]
+struct FileBody {
+    project: String,
+    path: String,
+    /// "incoming": what the project would receive. "outgoing": what the
+    /// repository would receive.
+    side: String,
+}
+
+/// Both sides of one file, for a diff. Changes nothing.
+pub(super) async fn handle_file(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    if let Err(response) = authenticate(inner, headers, origin) {
+        return response;
+    }
+    let body = match read_json_body::<FileBody>(request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(file(inner, origin, &body).await)
+}
+
+async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, &body.project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = require_connected(inner, &connection).await?;
+    let incoming = match body.side.as_str() {
+        "incoming" => true,
+        "outgoing" => false,
+        _ => return Err(refuse_because(400, "side", "The side is incoming or outgoing.")),
+    };
+    if unsafe_path(&body.path) {
+        return Err(refuse_because(
+            400,
+            "path",
+            "The path is a file inside the folder of the project.",
+        ));
+    }
+    let local = connection.local_root().is_some();
+    let path = body.path.as_str();
+    // A side that has no such file names a revision that lacks it, so a
+    // missing upstream or project version reads as absent. Git cannot compare
+    // against a missing revision, and `differs` is then false.
+    let (old_rev, new_rev) = if incoming {
+        let new_rev = if !local && differs(&repo, "HEAD...@{upstream}", path).await? {
+            "@{upstream}"
+        } else {
+            "HEAD"
+        };
+        (PROJECT_REF, new_rev)
+    } else {
+        let old_rev = if local { "HEAD" } else { "@{upstream}" };
+        let new_rev = if differs(&repo, "HEAD...refs/librepaper/main", path).await? {
+            PROJECT_REF
+        } else {
+            "HEAD"
+        };
+        (old_rev, new_rev)
+    };
+    let old = blob_at(&repo, old_rev, path).await?;
+    let new = blob_at(&repo, new_rev, path).await?;
+    let sides = [&old, &new];
+    let too_large = sides
+        .iter()
+        .flatten()
+        .any(|bytes| bytes.len() > MAX_FILE_BYTES);
+    let binary = !too_large && sides.iter().flatten().any(|bytes| is_binary(bytes));
+    let shown = |bytes: &Option<Vec<u8>>| {
+        bytes
+            .as_ref()
+            .filter(|_| !too_large && !binary)
+            .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+    };
+    Ok(json!({
+        "path": body.path,
+        "side": body.side,
+        "old": shown(&old),
+        "new": shown(&new),
+        "binary": binary,
+        "too_large": too_large,
+    }))
+}
+
+/// A path that is not a file inside the project's folder: an empty one, an
+/// absolute one, one with a `..` part, or one with a NUL.
+fn unsafe_path(path: &str) -> bool {
+    let parts = Path::new(path);
+    path.is_empty()
+        || path.contains('\0')
+        || parts.is_absolute()
+        || parts.components().any(|part| part == Component::ParentDir)
+}
+
+/// The file at `rev`, or none when `rev` has no such file.
+async fn blob_at(repo: &Path, rev: &str, path: &str) -> Result<Option<Vec<u8>>, Failure> {
+    let spec = format!("{rev}:{path}");
+    let blob = run(repo, Limit::Local, &["cat-file", "blob", spec.as_str()]).await?;
+    Ok(blob.success().then_some(blob.stdout))
+}
+
+/// Whether `path` differs between the two sides of `range`, as
+/// `git diff --quiet` says (exit 1). A side git cannot resolve counts as equal.
+async fn differs(repo: &Path, range: &str, path: &str) -> Result<bool, Failure> {
+    let pathspec = format!(":(literal){path}");
+    let diff = run(
+        repo,
+        Limit::Local,
+        &["diff", "--quiet", range, "--", pathspec.as_str()],
+    )
+    .await?;
+    Ok(diff.code == 1)
+}
+
+/// Whether a NUL sits in the first bytes, or the file is not UTF-8.
+fn is_binary(bytes: &[u8]) -> bool {
+    let head = &bytes[..bytes.len().min(BINARY_PROBE_BYTES)];
+    head.contains(&0) || std::str::from_utf8(bytes).is_err()
 }
 
 /* ---------------------------------------------------------- first sync */
