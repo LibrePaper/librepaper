@@ -12,8 +12,9 @@
   // The panel is one scrolling view under a strip that says Git. A connection
   // that can be used shows its identity, then what blocks it (if anything), the
   // sync (or the conflicts while a merge is open), and the recent activity. The
-  // header holds refresh, reveal folder, and a menu with Open on the host, Copy
-  // and Disconnect. The browser, not connected, and loading states are as before.
+  // header holds refresh, reveal folder, and a menu with Open on the host, Copy,
+  // Switch branch (for a remote with more than one branch) and Disconnect. The
+  // browser, not connected, and loading states are as before.
   import { untrack } from "svelte";
   import { Menu } from "@skeletonlabs/skeleton-svelte";
   import { since } from "../../../lib/dates.js";
@@ -99,6 +100,9 @@
   let unlinking = $state(false);
   let disconnecting = $state(false);
   let alsoUnlink = $state(false);
+  // The branch picked in the Switch branch dialog, which starts on the current one.
+  let switching = $state(false);
+  let picked = $state("");
   // What Connect last tried, for Unlink and connect here to try again.
   let attempt = $state(null);
   // The refusal for a repository linked to another project stands in for the
@@ -276,6 +280,7 @@
   function menuPick(value) {
     if (value === "host") window.open(hostLink, "_blank", "noopener,noreferrer");
     else if (value === "copy") void copyAddress();
+    else if (value === "branch") { picked = status?.branch ?? ""; switching = true; }
     else if (value === "disconnect") disconnecting = true;
   }
 
@@ -382,6 +387,9 @@
         <Menu.Item value="host" class="menuitem"><span class="menuitem-label">{m.gitweb_open_host()}</span></Menu.Item>
       {/if}
       <Menu.Item value="copy" class="menuitem"><span class="menuitem-label">{local ? m.gitweb_copy_path() : m.gitweb_copy_address()}</span></Menu.Item>
+      {#if !local && usable && !firstSync && !merging && (check?.branches?.length ?? 0) > 1}
+        <Menu.Item value="branch" class="menuitem" disabled={busy}><span class="menuitem-label">{m.gitweb_switch_menu()}</span></Menu.Item>
+      {/if}
       <hr class="hr my-1" />
       <Menu.Item value="disconnect" class="menuitem" disabled={busy}><span class="menuitem-label">{m.gitweb_disconnect_menu()}</span></Menu.Item>
     </ExplorerMenu>
@@ -521,6 +529,16 @@
   {/if}
 </Modal>
 
+<Modal bind:open={switching}
+       title={m.gitweb_switch_title()}
+       description={m.gitweb_switch_body()}
+       confirm={{ label: m.gitweb_switch_confirm(), onclick: () => { switching = false; if (picked && picked !== status.branch) void connection.switchBranch(picked); } }}>
+  <label class="panel-meta git-label" for="git-switch-branch">{m.gitweb_switch_label()}</label>
+  <select id="git-switch-branch" class="select git-select" bind:value={picked}>
+    {#each check?.branches ?? [] as name (name)}<option value={name}>{name}</option>{/each}
+  </select>
+</Modal>
+
 <style>
   /* The pane does not scroll; this body does. */
   .git-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
@@ -558,6 +576,8 @@
   .git-branch { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1); flex: none; max-width: 100%; }
   .git-branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-check { display: flex; align-items: center; gap: calc(var(--spacing) * 2); }
+  .git-label { display: block; }
+  .git-select { width: 100%; max-width: 100%; margin-top: calc(var(--spacing) * 1); }
   .git-action { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-action:hover:not(:disabled) { background: var(--color-row-hover); }
   .git-section { margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
@@ -568,7 +588,7 @@
   /* Phones: the connect field keeps 16px so iOS does not zoom, and the text
      actions and buttons are finger-sized. */
   @media (max-width: 767px) {
-    .git-input { font-size: 1rem; }
+    .git-input, .git-select { font-size: 1rem; }
     .git-action { min-height: 2.75rem; }
     .git-body .btn { min-height: 2.75rem; }
   }
