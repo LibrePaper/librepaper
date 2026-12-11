@@ -140,7 +140,7 @@ impl Service {
                     );
                 }
             }
-            match self.send(&endpoint, &request).await {
+            match self.send(&endpoint, request).await {
                 Ok(res)
                     if res.status() == StatusCode::UNAUTHORIZED
                         && !retried

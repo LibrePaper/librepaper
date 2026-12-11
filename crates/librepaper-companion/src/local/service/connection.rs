@@ -881,7 +881,11 @@ async fn allow_remote(
         let mut asks = inner.asks.lock().unwrap();
         asks.retain(|_, ask| ask.expires > Instant::now());
         match shell.answer.as_deref() {
-            Some(id) if asks.get(id).is_some_and(|ask| ask.project == project && ask.url == url) => {
+            Some(id)
+                if asks
+                    .get(id)
+                    .is_some_and(|ask| ask.project == project && ask.url == url) =>
+            {
                 asks.remove(id);
                 true
             }
@@ -3012,15 +3016,10 @@ pub(in crate::local::service) mod tests {
         let (fixture, approver) = asking(true).await;
         let connection = fixture.connection(PROJECT);
         let url = "https://127.0.0.1:1/never.git";
-        let (status, body) = run_connect_asking(
-            &fixture.inner,
-            &connection,
-            url,
-            false,
-            &shell_asking(None),
-        )
-        .await
-        .unwrap_err();
+        let (status, body) =
+            run_connect_asking(&fixture.inner, &connection, url, false, &shell_asking(None))
+                .await
+                .unwrap_err();
         assert_eq!(status, 403, "{body}");
         let id = ask_id(&body);
         assert_eq!(id.len(), 32, "{id}");
@@ -3100,15 +3099,10 @@ pub(in crate::local::service) mod tests {
         let (fixture, _approver) = asking(true).await;
         let connection = fixture.connection(PROJECT);
         let url = "https://127.0.0.1:1/never.git";
-        let (_, body) = run_connect_asking(
-            &fixture.inner,
-            &connection,
-            url,
-            false,
-            &shell_asking(None),
-        )
-        .await
-        .unwrap_err();
+        let (_, body) =
+            run_connect_asking(&fixture.inner, &connection, url, false, &shell_asking(None))
+                .await
+                .unwrap_err();
         let id = ask_id(&body);
         fixture.inner.asks.lock().unwrap().insert(
             id.clone(),
