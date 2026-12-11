@@ -52,7 +52,7 @@
   // A transfer that fails is not a success: the editor's run reports it in last.
   async function sendVersion() {
     await connection.pushProject(versionName.trim());
-    if (connection.state.last?.ok) versionEdited = false;
+    if (link.last?.ok && link.last.action === "push-project") versionEdited = false;
   }
 
   let menu = $state(false);
