@@ -74,8 +74,8 @@
   {/if}
 {/snippet}
 
-{#snippet head(icon, label)}
-  <p class="git-head"><span class="git-head-icon"><Icon name={icon} size={14} /></span><span>{label}</span></p>
+{#snippet head(label)}
+  <p class="git-head">{label}</p>
 {/snippet}
 
 <div class="git-first">
@@ -93,7 +93,7 @@
     {/if}
   {/if}
 
-  <p class="git-lead">{m.gitfirstsync_lead()}</p>
+  <p class="panel-muted git-lead">{m.gitfirstsync_lead()}</p>
 
   {#if finish}
     <div class="git-box" role="status">
@@ -115,13 +115,13 @@
     <div class="git-groups" aria-busy={checking}>
       {#each others as group (group.id)}
         <section class="git-group">
-          {@render head("file", group.label)}
+          {@render head(group.label)}
           <GitList files={group.paths} limit={5} />
         </section>
       {/each}
       {#if blocked.length}
         <section class="git-group">
-          {@render head("file", m.gitfirstsync_blocked({ count: blocked.length }))}
+          {@render head(m.gitfirstsync_blocked({ count: blocked.length }))}
           <ul class="git-blocked">
             {#each blocked as entry (entry.path)}
               <li><span data-tip-wait="long" data-tip={entry.reason}>{entry.path}</span></li>
@@ -131,7 +131,7 @@
       {/if}
       {#if equal}
         <section class="git-group">
-          {@render head("file", equal.label)}
+          {@render head(equal.label)}
           <GitList files={equal.paths} limit={5} />
         </section>
       {/if}
@@ -185,7 +185,6 @@
   .git-groups { margin-top: calc(var(--spacing) * 2); }
   .git-group { padding-block: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
   .git-head { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); min-width: 0; margin: 0 0 calc(var(--spacing) * 1); font-weight: 500; overflow-wrap: anywhere; }
-  .git-head-icon { display: inline-flex; flex: none; color: var(--panel-muted); }
   .git-blocked { margin: calc(var(--spacing) * 1) 0 0; padding: 0; list-style: none; font-size: var(--panel-meta-size); overflow-wrap: anywhere; }
   .git-blocked li { padding-block: calc(var(--spacing) * .5); }
   .git-choices { margin: calc(var(--spacing) * 3) 0 0; padding: 0; border: 0; min-width: 0; }
