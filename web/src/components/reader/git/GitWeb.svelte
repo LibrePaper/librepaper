@@ -78,6 +78,10 @@
   let unlinking = $state(false);
   // What Connect last tried, for Unlink and connect here to try again.
   let attempt = $state(null);
+  // The refusal for a repository linked to another project stands in for the
+  // form's actions until the person unlinks, cancels, or picks another one.
+  let linkedDismissed = $state(false);
+  const linkedShown = $derived(Boolean(link?.linkedTo) && !linkedDismissed && Boolean(attempt));
   // Relative times ("just now") are read again every half minute while the panel is open.
   let now = $state(Date.now());
   let tab = $state("sync");
@@ -198,6 +202,7 @@
     failure = input.problem;
     if (failure) return;
     attempt = input;
+    linkedDismissed = false;
     if (input.kind === "local") await connection.connectLocal(input.value);
     else await connection.connect(input.value);
     if (connection.state.status?.connected) address = "";
@@ -217,7 +222,7 @@
     if (busy) return;
     failure = "";
     const path = await connection.choose();
-    if (path) address = path;
+    if (path) { address = path; linkedDismissed = true; }
   }
 </script>
 
@@ -239,26 +244,29 @@
     <label class="panel-meta" for="git-web-address">{m.gitweb_address_label()}</label>
     <div class="git-field-row">
       <input id="git-web-address" class="input git-input" type="text" placeholder="git@github.com:owner/repo.git" autocomplete="off" spellcheck="false"
-             bind:value={address} disabled={busy} oninput={() => { failure = ""; }} />
+             bind:value={address} disabled={busy} oninput={() => { failure = ""; linkedDismissed = true; }} />
       <button type="button" class="btn btn-sm lp-control-tonal-brand git-browse" disabled={busy} onclick={browse}>
         <Icon name="folder" size={14} />
         {link.busy === "choose" ? m.common_choosing() : m.gitweb_browse()}
       </button>
     </div>
-    {#if link.linkedTo}
+    {#if linkedShown}
       <p class="git-lead" role="alert">
         {m.gitweb_linked_lead()}
         <a href={link.linkedTo} target="_blank" rel="noopener noreferrer">{link.linkedTo}</a>
       </p>
       <div class="git-row">
-        <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={busy || !attempt} onclick={() => (unlinking = true)}>{m.gitweb_unlink_connect()}</button>
+        <button type="button" class="btn btn-sm lp-control-brand" disabled={busy} onclick={() => (unlinking = true)}>{m.gitweb_unlink_connect()}</button>
+        <button type="button" class="btn btn-sm" disabled={busy} onclick={() => (linkedDismissed = true)}>{m.common_cancel()}</button>
       </div>
-    {:else if failure || link.problem}{@render errorLine(failure || link.problem)}{/if}
-    <div class="git-row">
-      <button type="submit" class="btn btn-sm lp-control-brand" disabled={busy || !address.trim()}>
-        {link.busy === "connect" || link.busy === "connect-local" ? m.common_connecting() : m.gitweb_connect()}
-      </button>
-    </div>
+    {:else}
+      {#if failure || (link.problem && !link.linkedTo)}{@render errorLine(failure || link.problem)}{/if}
+      <div class="git-row">
+        <button type="submit" class="btn btn-sm lp-control-brand" disabled={busy || !address.trim()}>
+          {link.busy === "connect" || link.busy === "connect-local" ? m.common_connecting() : m.gitweb_connect()}
+        </button>
+      </div>
+    {/if}
   </form>
 {/snippet}
 

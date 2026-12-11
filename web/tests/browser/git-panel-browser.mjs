@@ -48,6 +48,7 @@ const connectionApi = {
   connectRepository: async (project, url) => {
     record("connectRepository", url);
     if (scene().connectFails) throw refusal({ message: "this repository is linked to another LibrePaper project", status: 409, body: { reason: "linked" } });
+    if (scene().connectLinked) throw refusal({ message: "this repository is linked to another LibrePaper project", status: 409, body: { reason: "linked", linked_to: "https://app.example/docs/other" } });
     scene().connection = structuredClone(scene().afterConnect);
     return structuredClone(scene().connection);
   },
@@ -237,6 +238,19 @@ window.gitPanelCheck = async () => {
   await press("Connect");
   check(alert() === "this repository is linked to another LibrePaper project" && button("Connect") && !button("Connecting…"), "a refused connect shows its message: " + alert());
   await widths("with a refusal shown");
+
+  // A repository linked to another project: Unlink and connect here takes the
+  // place of Connect, beside Cancel; Cancel or a new address brings Connect back.
+  await mountWeb({ connection: { connected: false, signed_in: true }, connectLinked: true }, { desktop: true });
+  await type(field("Repository URL, SSH, or local path"), "https://github.com/you/paper.git");
+  await press("Connect");
+  check(button("Unlink and connect here") && button("Cancel") && !button("Connect") && text().includes("https://app.example/docs/other"), "a linked repository offers Unlink and connect here and Cancel, not Connect: " + text());
+  await press("Cancel");
+  check(button("Connect") && !button("Unlink and connect here"), "Cancel brings Connect back: " + text());
+  await press("Connect");
+  check(button("Unlink and connect here") && !button("Connect"), "connecting again shows the choice again: " + text());
+  await type(field("Repository URL, SSH, or local path"), "https://github.com/you/other.git");
+  check(button("Connect") && !button("Unlink and connect here"), "a new address brings Connect back: " + text());
 
   // Browse: a cancelled chooser changes nothing; a chosen folder fills the field, and Connect connects it.
   const localStatus = { connected: true, features: 2, local: true, signed_in: true, path: "/home/you/paper", branch: "main", merging: null };
