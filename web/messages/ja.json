@@ -1416,7 +1416,7 @@
       }
     }
   ],
-  "gitfirstsync_keep_project": "両側にあるファイルは、LibrePaperの変更を保持",
+  "gitfirstsync_keep_project": "LibrePaperを保持",
   "gitfirstsync_keep_project_help": [
     {
       "declarations": [
@@ -1432,7 +1432,7 @@
       }
     }
   ],
-  "gitfirstsync_keep_repository": "両側にあるファイルは、リポジトリの変更を保持",
+  "gitfirstsync_keep_repository": "Gitリポジトリを保持",
   "gitfirstsync_keep_repository_help": [
     {
       "declarations": [

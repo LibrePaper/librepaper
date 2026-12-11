@@ -1416,7 +1416,7 @@
       }
     }
   ],
-  "gitfirstsync_keep_project": "Pour les fichiers des deux côtés : garder celle de LibrePaper",
+  "gitfirstsync_keep_project": "Garder LibrePaper",
   "gitfirstsync_keep_project_help": [
     {
       "declarations": [
@@ -1432,7 +1432,7 @@
       }
     }
   ],
-  "gitfirstsync_keep_repository": "Pour les fichiers des deux côtés : garder celle du dépôt",
+  "gitfirstsync_keep_repository": "Garder le dépôt Git",
   "gitfirstsync_keep_repository_help": [
     {
       "declarations": [
