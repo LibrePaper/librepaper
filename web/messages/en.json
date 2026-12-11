@@ -1454,7 +1454,6 @@
     }
   ],
   "gitpreview_author": "Credited to {author}",
-  "gitpreview_version_name": "Version name",
   "gitconflictworkspace_count": [
     {
       "declarations": [
@@ -1501,6 +1500,39 @@
   "gitsync_up_to_date": "Up to date",
   "gitsync_pull_first": "Push to repository first",
   "gitsync_checked": "Checked {when}",
+  "gitsync_check_needed": "Check again to see what would move.",
+  "gitsync_files_label": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Files changed ({count})",
+        "countPlural=*": "Files changed ({count})"
+      }
+    }
+  ],
+  "gitsync_name_needed": "Enter a version name to pull these files.",
+  "gitsync_version_name": "New version name",
+  "gitsync_versions_label": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Project versions ({count})",
+        "countPlural=*": "Project versions ({count})"
+      }
+    }
+  ],
   "gitsteps_heading": [
     {
       "declarations": [

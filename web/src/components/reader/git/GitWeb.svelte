@@ -81,6 +81,11 @@
   // Relative times ("just now") are read again every half minute while the panel is open.
   let now = $state(Date.now());
   let tab = $state("sync");
+  // The sync target and the version name are kept here, so a visit to another
+  // tab does not reset them. versionEdited says the person typed the name.
+  let target = $state("branch");
+  let versionName = $state("");
+  let versionEdited = $state(false);
 
   $effect(() => {
     if (!open) return;
@@ -304,7 +309,7 @@
 {#snippet refresh()}
   <IconButton icon="refresh-cw" tone="plain" size="btn-icon-sm"
               label={link.busy === "check" ? m.gitstatus_checking() : m.gitstatus_refresh()}
-              disabled={busy} onclick={() => connection.check()} />
+              disabled={busy} onclick={() => { void connection.check(); if (tabbed && tab === "activity") void connection.loadActivity(); }} />
   <IconButton icon="folder-open" tone="plain" size="btn-icon-sm" label={m.gitweb_reveal()}
               disabled={busy} onclick={() => connection.reveal()} />
 {/snippet}
@@ -367,7 +372,8 @@
     {#if merging}
       <GitConflicts {connection} {link} {status} {onconflict} />
     {:else}
-      <GitSync {connection} {link} {status} {check} {local} {now} />
+      <GitSync {connection} {link} {status} {check} {local} {now}
+               bind:target bind:versionName bind:versionEdited />
     {/if}
     {@render notices()}
   </div>

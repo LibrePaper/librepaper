@@ -10,7 +10,6 @@
   // button with nothing to move stays, disabled, with the reason under it. A
   // refused transfer is said under the action it belongs to, with the one action
   // that fixes it.
-  import { untrack } from "svelte";
   import { since } from "../../../lib/dates.js";
   import { m } from "../../../lib/paraglide/messages.js";
   import Icon from "../../Icon.svelte";
@@ -18,7 +17,12 @@
   import GitList from "./GitList.svelte";
   import GitSignInHelp from "./GitSignInHelp.svelte";
 
-  let { connection, link, status, check = null, local = false, now = Date.now() } = $props();
+  // The sync target and the version name belong to GitWeb, so they survive a
+  // tab switch. versionEdited is set once the person types in the name.
+  let {
+    connection, link, status, check = null, local = false, now = Date.now(),
+    target = $bindable("branch"), versionName = $bindable(""), versionEdited = $bindable(false),
+  } = $props();
 
   const running = $derived(link.busy);
   const busy = $derived(Boolean(running));
@@ -39,18 +43,18 @@
   let signInDismissed = $state(false);
   $effect(() => { void originError; signInDismissed = false; });
 
-  // The version name Pull from repository sends. It starts as the branch's
-  // commit summary, and starts again when a new check brings a different one.
-  let versionName = $state(untrack(() => plan?.message ?? ""));
-  let seeded = untrack(() => plan?.message ?? "");
+  // The version name follows the branch's commit summary until the person types
+  // their own. A check without a comparison leaves it as it is.
   $effect(() => {
-    const summary = plan?.message ?? "";
-    if (summary === seeded) return;
-    seeded = summary;
-    versionName = summary;
+    if (plan && !versionEdited) versionName = plan.message ?? "";
   });
 
-  let target = $state("branch");
+  // A transfer that fails is not a success: the editor's run reports it in last.
+  async function sendVersion() {
+    await connection.pushProject(versionName.trim());
+    if (connection.state.last?.ok) versionEdited = false;
+  }
+
   let menu = $state(false);
 
   // When the check last came in.
@@ -62,12 +66,19 @@
   });
 
   // Why a button is off, or "" when it is on. It is said under the button.
+  // Nothing is sent or fetched without the comparison behind it.
+  const waiting = $derived(link.busy === "check" ? m.gitstatus_checking() : m.gitsync_check_needed());
   const reasons = $derived({
     pull: dirty ? m.gitactions_reason_dirty()
-      : project && !project.versions_total && !project.files.length ? m.gitsync_up_to_date() : "",
+      : !project ? waiting
+      : !project.versions_total && !project.files.length ? m.gitsync_up_to_date() : "",
     push: dirty ? m.gitactions_reason_dirty()
-      : plan && !plan.files.length ? m.gitsync_up_to_date() : "",
-    sync: originMessage ? originMessage : target === "branch" && origin?.upstream && !origin.incoming_total && !origin.outgoing_total ? m.gitsync_up_to_date() : "",
+      : !plan ? waiting
+      : !plan.files.length ? m.gitsync_up_to_date()
+      : !versionName.trim() ? m.gitsync_name_needed() : "",
+    sync: originMessage ? originMessage
+      : !origin ? waiting
+      : target === "branch" && origin.upstream && !origin.incoming_total && !origin.outgoing_total ? m.gitsync_up_to_date() : "",
   });
   const syncTip = $derived(target === "review" ? m.gitactions_sync_review_tip() : m.gitactions_sync_tip());
 
@@ -80,8 +91,8 @@
   const suggestionOn = (group) => refusal?.reason === "suggestion" && (group === "pull" ? ["pull", "pull-project"] : ["push", "push-project"]).includes(refusal.action);
 </script>
 
-{#snippet transfer(icon, label, busyLabel, name, tip, reason, blank, onclick)}
-  <button type="button" class="btn btn-sm git-transfer" disabled={busy || blank || Boolean(reason)}
+{#snippet transfer(icon, label, busyLabel, name, tip, reason, onclick)}
+  <button type="button" class="btn btn-sm git-transfer" disabled={busy || Boolean(reason)}
           data-tip={reason ? undefined : tip} onclick={onclick}>
     {#if running === name}<span class="spinner" aria-hidden="true"></span>{:else}<Icon name={icon} size={14} />{/if}
     <span>{running === name ? busyLabel : label}</span>
@@ -104,28 +115,36 @@
 
   <section class="git-group" aria-label={m.gitactions_pull()}>
     {#if project}
-      <GitList commits={project.versions} total={project.versions_total} sha={false} limit={5} />
-      <GitList files={project.files} limit={5} />
+      {#if project.versions_total}
+        <p class="panel-meta git-sub">{m.gitsync_versions_label({ count: project.versions_total })}</p>
+        <GitList commits={project.versions} total={project.versions_total} sha={false} limit={5} />
+      {/if}
+      {#if project.files.length}
+        <p class="panel-meta git-sub">{m.gitsync_files_label({ count: project.files.length })}</p>
+        <GitList files={project.files} limit={5} />
+      {/if}
     {/if}
-    {@render transfer("arrow-down", m.gitactions_pull(), m.gitactions_pull_busy(), "pull-project", m.gitactions_pull_tip(), reasons.pull, false, () => connection.pullProject())}
+    {@render transfer("arrow-up", m.gitactions_pull(), m.gitactions_pull_busy(), "pull-project", m.gitactions_pull_tip(), reasons.pull, () => connection.pullProject())}
     {#if suggestionOn("pull")}
       <p class="git-refusal lp-text-warning" role="alert">{m.gitweb_suggestion_refusal({ path: refusal.path || m.gitweb_a_file(), action: ACTION[refusal.action] })}</p>
     {/if}
   </section>
 
   <section class="git-group" aria-label={m.gitactions_push()}>
-    {#if plan}
-      <label class="panel-meta git-label" for="git-version-name">{m.gitpreview_version_name()}</label>
-      <input id="git-version-name" class="input git-version" type="text" autocomplete="off" bind:value={versionName} />
+    {#if plan?.files.length}
+      <label class="panel-meta git-label" for="git-version-name">{m.gitsync_version_name()}</label>
+      <input id="git-version-name" class="input git-version" type="text" autocomplete="off"
+             bind:value={versionName} oninput={() => (versionEdited = true)} />
       {#if plan.author}<p class="panel-meta git-author">{m.gitpreview_author({ author: plan.author })}</p>{/if}
+      <p class="panel-meta git-sub">{m.gitsync_files_label({ count: plan.files.length })}</p>
       <GitList files={plan.files} limit={5} />
     {/if}
-    {@render transfer("arrow-up", m.gitactions_push(), m.gitactions_push_busy(), "push-project", m.gitactions_push_tip(), reasons.push, !versionName.trim(), () => connection.pushProject(versionName.trim()))}
+    {@render transfer("arrow-down", m.gitactions_push(), m.gitactions_push_busy(), "push-project", m.gitactions_push_tip(), reasons.push, sendVersion)}
     {#if refusal?.reason === "changed"}
       <div class="git-refusal" role="alert">
         <p>{m.gitweb_changed_files()}</p>
         <ul class="git-paths">{#each refusal.paths as path (path)}<li data-tip-wait="long" data-tip={path}>{path}</li>{/each}</ul>
-        <button type="button" class="btn btn-sm lp-control-brand" disabled={busy} onclick={() => connection.pullProject()}>{m.gitsync_pull_first()}</button>
+        <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !project} onclick={() => connection.pullProject()}>{m.gitsync_pull_first()}</button>
       </div>
     {:else if suggestionOn("push")}
       <p class="git-refusal lp-text-warning" role="alert">{m.gitweb_suggestion_refusal({ path: refusal.path || m.gitweb_a_file(), action: ACTION[refusal.action] })}</p>
@@ -148,7 +167,7 @@
       {/if}
       <div class="git-split">
         <div class="git-split-main">
-          {@render transfer("arrow-up-down", m.gitactions_sync(), m.gitactions_sync_busy(), "sync-origin", syncTip, reasons.sync, false, () => connection.syncOrigin(target))}
+          {@render transfer("arrow-up-down", m.gitactions_sync(), m.gitactions_sync_busy(), "sync-origin", syncTip, reasons.sync, () => connection.syncOrigin(target))}
         </div>
         <IconButton icon="chevron-down" size="btn-icon-sm" label={m.gitactions_sync_choose()} expanded={menu}
                     disabled={busy} onclick={() => (menu = !menu)} />
@@ -209,12 +228,14 @@
   .git-sub { margin: calc(var(--spacing) * 1.5) 0 0; }
   .git-plain { margin: 0 0 calc(var(--spacing) * 2); }
   .git-transfer { display: flex; align-items: center; justify-content: flex-start; gap: calc(var(--spacing) * 1.5); width: 100%; margin-top: calc(var(--spacing) * 2); background: transparent; border: 1px solid var(--color-border); color: inherit; }
+  .git-split .git-transfer { margin-top: 0; }
   .git-transfer:hover:not(:disabled) { background: var(--color-row-hover); }
   .git-transfer:disabled { opacity: .6; }
   .git-transfer .spinner { margin-right: 0; }
   .git-reason, .git-target { margin: calc(var(--spacing) * 1) 0 0; overflow-wrap: anywhere; }
   .git-checked { margin: calc(var(--spacing) * 4) 0 0; }
-  .git-split { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1); }
+  /* The top margin sits on the row, so the button and the chevron share it. */
+  .git-split { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1); margin-top: calc(var(--spacing) * 2); }
   .git-split-main { flex: 1 1 0; min-width: 0; }
   .git-menu { display: grid; margin-top: calc(var(--spacing) * 1); padding: calc(var(--spacing) * 1); border-radius: var(--radius-base); background: var(--color-row-hover); }
   .git-action { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; text-align: start; cursor: pointer; }
