@@ -1265,6 +1265,7 @@
   "gitconflicts_abort": "Abort merge",
   "gitconflicts_abort_origin": "The branch goes back to how it was before origin was merged in. Choices you made on files are lost.",
   "gitconflicts_abort_project": "The branch goes back to how it was before the project's versions were merged in. Choices you made on files are lost.",
+  "gitconflicts_abort_other": "The branch goes back to how it was before this merge started. Choices you made on files are lost.",
   "gitconflicts_abort_title": "Abort the merge?",
   "gitconflicts_aborting": "Aborting…",
   "gitconflicts_branch": "Branch",
@@ -1272,8 +1273,10 @@
   "gitconflicts_keep_branch": "Keep the branch's",
   "gitconflicts_keep_origin": "Keep origin's",
   "gitconflicts_keep_project": "Keep the project's",
+  "gitconflicts_keep_incoming": "Keep incoming",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Project",
+  "gitconflicts_incoming": "Incoming",
   "gitconflicts_resolve": "Resolve…",
   "gitconflicts_lead": "Open a file to settle its conflicting lines.",
   "gitconflicts_remaining": [
@@ -3666,8 +3669,9 @@
   "desktop_step_cell_labeled": "Cell {done} of {total}: {label}",
   "desktop_step_percent": "{percent}% done",
   "desktop_step_percent_labeled": "{percent}% done: {label}",
-  "gitconflicts_merge_project": "Project → {branch}",
-  "gitconflicts_merge_origin": "Origin → {branch}",
+  "gitconflicts_title_project": "Merging the project's versions into {branch}",
+  "gitconflicts_title_origin": "Merging origin's commits into {branch}",
+  "gitconflicts_title_other": "A merge into {branch} is in progress",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3685,5 +3689,7 @@
   ],
   "gitconflicts_commit": "Commit merge",
   "gitconflicts_committing": "Committing…",
-  "gitconflicts_all_settled": "Every file is settled. Commit the merge to finish."
+  "gitconflicts_settled_project": "All conflicts are resolved. Commit the merge to bring the project's versions into {branch}.",
+  "gitconflicts_settled_origin": "All conflicts are resolved. Commit the merge to bring origin's commits into {branch}.",
+  "gitconflicts_settled_other": "All conflicts are resolved. Commit the merge to finish it."
 }

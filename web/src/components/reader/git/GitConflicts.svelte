@@ -1,6 +1,7 @@
 <script>
-  // The Sync tab while a merge is open. It names the merge (the project into
-  // the branch, or origin into the branch) and lists the files changed on both
+  // The Sync tab while a merge is open. It names what is merging into the
+  // branch (the project's versions, origin's commits, or a merge a local
+  // repository started on its own) and lists the files changed on both
   // sides, each with how many blocks conflict. A file opens to keep one side
   // for its conflicting lines or to Resolve… in the editor, which the reader
   // opens in the main area. Below the list: Commit merge, which waits until
@@ -16,9 +17,21 @@
   const merging = $derived(status.merging);
   const conflicts = $derived(merging?.conflicts ?? []);
   const hunks = $derived(merging?.hunks ?? {});
-  const fromProject = $derived(merging?.side === "project");
+  // "project": Push to repository merged the project's versions in. "origin":
+  // Sync with origin merged origin's commits in. "other": a merge in a local
+  // repository that the app did not start.
+  const source = $derived(merging?.side === "project" ? "project" : status.local ? "other" : "origin");
   const branch = $derived(status.branch || m.gitconflicts_branch());
-  const title = $derived(fromProject ? m.gitconflicts_merge_project({ branch }) : m.gitconflicts_merge_origin({ branch }));
+  const title = $derived(
+    source === "project" ? m.gitconflicts_title_project({ branch })
+    : source === "origin" ? m.gitconflicts_title_origin({ branch })
+    : m.gitconflicts_title_other({ branch })
+  );
+  const settled = $derived(
+    source === "project" ? m.gitconflicts_settled_project({ branch })
+    : source === "origin" ? m.gitconflicts_settled_origin({ branch })
+    : m.gitconflicts_settled_other({ branch })
+  );
 
   let aborting = $state(false);
   let openPath = $state("");
@@ -45,7 +58,7 @@
               <span class="panel-meta">{m.gitconflicts_for_lines()}</span>
               <span class="git-choice-row">
                 <button type="button" class="git-action" disabled={busy} onclick={() => connection.resolve(path, "incoming")}>
-                  {fromProject ? m.gitconflicts_keep_project() : m.gitconflicts_keep_origin()}
+                  {source === "project" ? m.gitconflicts_keep_project() : source === "origin" ? m.gitconflicts_keep_origin() : m.gitconflicts_keep_incoming()}
                 </button>
                 <button type="button" class="git-action" disabled={busy} onclick={() => connection.resolve(path, "current")}>{m.gitconflicts_keep_branch()}</button>
                 <button type="button" class="git-action" disabled={busy} onclick={() => onconflict?.(path)}>{m.gitconflicts_resolve()}</button>
@@ -56,7 +69,7 @@
       {/each}
     </ul>
   {:else}
-    <p class="panel-meta git-note">{m.gitconflicts_all_settled()}</p>
+    <p class="panel-meta git-note">{settled}</p>
   {/if}
 
   <div class="git-commit">
@@ -74,7 +87,7 @@
 
 <Modal bind:open={aborting}
        title={m.gitconflicts_abort_title()}
-       description={fromProject ? m.gitconflicts_abort_project() : m.gitconflicts_abort_origin()}
+       description={source === "project" ? m.gitconflicts_abort_project() : source === "origin" ? m.gitconflicts_abort_origin() : m.gitconflicts_abort_other()}
        confirm={{ label: m.gitconflicts_abort(), tone: "error", onclick: () => { aborting = false; connection.abortMerge(); } }} />
 
 <style>

@@ -3936,6 +3936,19 @@ pub(in crate::local::service) mod tests {
     }
 
     #[tokio::test]
+    async fn a_conflicting_project_pull_into_a_local_repository_is_reported_as_the_project() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let (_repo, site) = local_merge_stopped(&fixture).await;
+        let connection = fixture.connection_on(&site);
+
+        let status = status_of(&fixture.inner, &connection).await.unwrap();
+        assert_eq!(status["merging"]["side"], json!("project"), "{status}");
+    }
+
+    #[tokio::test]
     async fn disconnecting_a_local_connection_leaves_the_repository_as_it_was() {
         if !git_ready().await {
             return;

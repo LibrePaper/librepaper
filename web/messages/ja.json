@@ -1265,6 +1265,7 @@
   "gitconflicts_abort": "マージを中止",
   "gitconflicts_abort_origin": "ブランチは、originがマージされる前の状態に戻ります。ファイルで行った選択は失われます。",
   "gitconflicts_abort_project": "ブランチは、プロジェクトの変更がマージされる前の状態に戻ります。ファイルで行った選択は失われます。",
+  "gitconflicts_abort_other": "ブランチは、このマージが始まる前の状態に戻ります。ファイルで行った選択は失われます。",
   "gitconflicts_abort_title": "マージを中止しますか？",
   "gitconflicts_aborting": "中止中…",
   "gitconflicts_branch": "ブランチ",
@@ -1272,8 +1273,10 @@
   "gitconflicts_keep_branch": "ブランチの変更を保持",
   "gitconflicts_keep_origin": "originの変更を保持",
   "gitconflicts_keep_project": "プロジェクトの変更を保持",
+  "gitconflicts_keep_incoming": "取り込み側の変更を保持",
   "gitconflicts_origin": "origin",
   "gitconflicts_project": "プロジェクト",
+  "gitconflicts_incoming": "取り込み側",
   "gitconflicts_resolve": "解決…",
   "gitconflicts_lead": "ファイルを開いて、競合している行を解決します。",
   "gitconflicts_remaining": [
@@ -3651,8 +3654,9 @@
   "desktop_step_cell_labeled": "セル {done} / {total}: {label}",
   "desktop_step_percent": "{percent}% 完了",
   "desktop_step_percent_labeled": "{percent}% 完了: {label}",
-  "gitconflicts_merge_project": "プロジェクト → {branch}",
-  "gitconflicts_merge_origin": "origin → {branch}",
+  "gitconflicts_title_project": "プロジェクトの変更を{branch}にマージしています",
+  "gitconflicts_title_origin": "originのコミットを{branch}にマージしています",
+  "gitconflicts_title_other": "{branch}へのマージが進行中です",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3670,5 +3674,7 @@
   ],
   "gitconflicts_commit": "マージをコミット",
   "gitconflicts_committing": "コミット中…",
-  "gitconflicts_all_settled": "すべてのファイルの解決が済みました。マージをコミットして完了してください。"
+  "gitconflicts_settled_project": "すべての競合が解決されました。マージをコミットして、プロジェクトの変更を{branch}に取り込んでください。",
+  "gitconflicts_settled_origin": "すべての競合が解決されました。マージをコミットして、originのコミットを{branch}に取り込んでください。",
+  "gitconflicts_settled_other": "すべての競合が解決されました。マージをコミットして完了してください。"
 }
