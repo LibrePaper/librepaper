@@ -2768,6 +2768,7 @@
   "reader_offline_local_copy": "已离线。这是保存在此浏览器中的副本，可能缺少在别处所做的修改。",
   "reader_offline_reconnecting": "已离线，正在重新连接…",
   "reader_open_failed": "无法打开此文档。",
+  "reader_popup_blocked": "浏览器阻止了预览窗口。请允许此网站弹出窗口，然后重试。",
   "reader_passage_changed": "该段落在批注附加之前已发生变化。",
   "reader_save_delayed": "服务器正忙于保存，你的内容已保留在此处，稍后会保存。",
   "reader_select_passage_first": "请先在编辑器中选择段落。",

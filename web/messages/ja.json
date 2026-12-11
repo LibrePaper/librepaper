@@ -2768,6 +2768,7 @@
   "reader_offline_local_copy": "オフラインです。これはこのブラウザーに保存されたコピーで、他の場所で行われた変更が含まれていない可能性があります。",
   "reader_offline_reconnecting": "オフライン：再接続中…",
   "reader_open_failed": "このドキュメントを開けませんでした。",
+  "reader_popup_blocked": "ブラウザーがプレビューのウィンドウをブロックしました。このサイトのポップアップを許可してから、もう一度お試しください。",
   "reader_passage_changed": "コメントを関連付ける前に、その箇所が変更されました。",
   "reader_save_delayed": "サーバーが保存処理で混み合っています。作業内容はここに保持され、まもなく保存されます。",
   "reader_select_passage_first": "先にエディターで箇所を選択してください。",

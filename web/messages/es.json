@@ -2783,6 +2783,7 @@
   "reader_offline_local_copy": "Sin conexión. Esta es la copia guardada en este navegador y puede que le falten cambios hechos en otro lugar.",
   "reader_offline_reconnecting": "Sin conexión; reconectando…",
   "reader_open_failed": "No se pudo abrir este documento.",
+  "reader_popup_blocked": "El navegador bloqueó la ventana de vista previa. Permita las ventanas emergentes para este sitio e inténtelo de nuevo.",
   "reader_passage_changed": "Ese pasaje cambió antes de que se pudiera adjuntar el comentario.",
   "reader_save_delayed": "Este servidor está ocupado guardando; su trabajo se conserva aquí y se guardará en breve.",
   "reader_select_passage_first": "Seleccione primero el pasaje en el editor.",
