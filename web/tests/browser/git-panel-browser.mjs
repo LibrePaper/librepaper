@@ -316,7 +316,7 @@ window.gitPanelCheck = async () => {
   await press("Pull from repository");
   check(base().querySelector("#git-preview-message").value === "Update main", "the version name starts as the commit summary");
   await confirm();
-  check(calls("flush").length === 2 && calls("pushProjectConnection").length === 1 && calls("pushProjectConnection")[0][1] === "Update main" && text().includes("to the project"), "each transfer settles the editor first; a push then sends and says so: " + text());
+  check(calls("flush").length === 2 && calls("pushProjectConnection").length === 1 && calls("pushProjectConnection")[0][1] === "Update main" && text().includes("Pulled main from the repository"), "each transfer settles the editor first; a push then sends and says so: " + text());
 
   // Disconnect asks first in a dialog; Cancel keeps the connection, and only its confirm disconnects.
   await tab("Repository");
