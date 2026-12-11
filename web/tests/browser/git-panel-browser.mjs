@@ -446,7 +446,7 @@ window.gitPanelCheck = async () => {
   await widths("with both sections");
 
   // A long outgoing list shows five files, then Show 2 more; Show less brings the five back. It has its own mount, so no other check sees seven files.
-  const longFiles = Array.from({ length: 7 }, (_, index) => ({ path: `chapter${index + 1}.tex`, change: "modified" }));
+  const longFiles = Array.from({ length: 7 }, (_, index) => ({ path: "chapter" + (index + 1) + ".tex", change: "modified" }));
   const longCheck = { status: connectedStatus, project: { versions: [], versions_total: 0, files: longFiles }, branch: { files: [], message: "Update main", author: "Ann" }, origin: null, steps: [] };
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: longCheck, pushAnswer: { status: connectedStatus, pushed: { files: 7 }, steps: [] } }, { desktop: true });
   await flush();
