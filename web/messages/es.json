@@ -1439,62 +1439,22 @@
     }
   ],
   "gitlist_renamed": "Renombrado",
+  "gitlist_show_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Mostrar {count} más",
+        "countPlural=*": "Mostrar {count} más"
+      }
+    }
+  ],
   "gitpreview_author": "Atribuido a {author}",
-  "gitpreview_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Archivos por cambiar ({count})",
-        "countPlural=*": "Archivos por cambiar ({count})"
-      }
-    }
-  ],
-  "gitpreview_incoming": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Commits entrantes ({count})",
-        "countPlural=*": "Commits entrantes ({count})"
-      }
-    }
-  ],
-  "gitpreview_outgoing": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Commits salientes ({count})",
-        "countPlural=*": "Commits salientes ({count})"
-      }
-    }
-  ],
-  "gitpreview_pull_body": "Trae las nuevas versiones del proyecto a {branch}.",
-  "gitpreview_pull_empty": "El proyecto no tiene nada nuevo para la rama.",
-  "gitpreview_pull_title": "Hacer push al repositorio",
-  "gitpreview_push_body": "Envía los archivos de la rama al proyecto como una versión con nombre.",
-  "gitpreview_push_empty": "La rama no tiene cambios que enviar.",
-  "gitpreview_push_title": "Hacer pull desde el repositorio",
-  "gitpreview_review_body": "Fusiona lo que tiene origin y luego hace push a la rama de revisión {branch} en origin. No se fuerza nada.",
-  "gitpreview_review_title": "Hacer push a la rama de revisión",
-  "gitpreview_sync_body": "Fusiona lo que tiene origin en {branch} y luego hace push de {branch} a origin.",
-  "gitpreview_sync_title": "Sincronizar con origin",
   "gitpreview_version_name": "Nombre de la versión",
   "gitconflictworkspace_count": [
     {
@@ -1540,37 +1500,6 @@
   "gitstatus_outgoing": "Salientes",
   "gitstatus_refresh": "Comprobar de nuevo",
   "gitsync_up_to_date": "Al día",
-  "gitsync_project_ahead": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} versión del proyecto que no está en la rama",
-        "countPlural=*": "{count} versiones del proyecto que no están en la rama"
-      }
-    }
-  ],
-  "gitsync_branch_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} archivo para hacer pull desde el repositorio",
-        "countPlural=*": "{count} archivos para hacer pull desde el repositorio"
-      }
-    }
-  ],
-  "gitsync_origin": "{incoming} entrantes · {outgoing} salientes",
   "gitsync_pull_first": "Hacer push al repositorio primero",
   "gitsync_checked": "Comprobado {when}",
   "gitsteps_heading": [
@@ -3689,22 +3618,6 @@
   "desktop_step_cell_labeled": "Celda {done} de {total}: {label}",
   "desktop_step_percent": "{percent} % completado",
   "desktop_step_percent_labeled": "{percent} % completado: {label}",
-  "gitpreview_versions": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Versiones ({count})",
-        "countPlural=*": "Versiones ({count})"
-      }
-    }
-  ],
-  "gitpreview_destination": "Rama de destino: {branch}",
   "gitconflicts_merge_project": "Proyecto → {branch}",
   "gitconflicts_merge_origin": "Origin → {branch}",
   "gitconflicts_count": [

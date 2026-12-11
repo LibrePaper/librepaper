@@ -1,12 +1,13 @@
 <script>
   // The lists the Git panel shows in more than one place: commits (the
   // project's versions, origin's commits) and files, with the kind of change
-  // when there is one. A path with no kind is just listed.
+  // when there is one. A path with no kind is just listed. `limit` shows that
+  // many entries of each list, with a button that shows the rest; 0 shows all.
   import { since } from "../../../lib/dates.js";
   import { m } from "../../../lib/paraglide/messages.js";
 
   // `sha` is off for the project's versions, which are named rather than numbered.
-  let { commits = [], total = 0, files = [], remoteWeb = "", sha = true } = $props();
+  let { commits = [], total = 0, files = [], remoteWeb = "", sha = true, limit = 0 } = $props();
 
   // The one-letter marks are git's own (A, M, D, R); the tooltip says the word.
   const MARK = { added: "A", modified: "M", deleted: "D", renamed: "R" };
@@ -18,11 +19,15 @@
   };
   const entries = $derived(files.map((file) => (typeof file === "string" ? { path: file, change: "" } : file)));
   const hidden = $derived(Math.max(0, total - commits.length));
+  let commitsOpen = $state(false);
+  let filesOpen = $state(false);
+  const shownCommits = $derived(limit && !commitsOpen ? commits.slice(0, limit) : commits);
+  const shownEntries = $derived(limit && !filesOpen ? entries.slice(0, limit) : entries);
 </script>
 
 {#if commits.length}
   <ul class="git-items">
-    {#each commits as commit (commit.commit)}
+    {#each shownCommits as commit (commit.commit)}
       <li>
         {#if !sha}
           <!-- a version is known by its name -->
@@ -36,17 +41,23 @@
       </li>
     {/each}
   </ul>
+  {#if commits.length > shownCommits.length}
+    <button type="button" class="git-more-button" onclick={() => (commitsOpen = true)}>{m.gitlist_show_more({ count: commits.length - shownCommits.length })}</button>
+  {/if}
   {#if hidden}<p class="panel-meta git-more">{m.gitlist_more_commits({ count: hidden })}</p>{/if}
 {/if}
 {#if entries.length}
   <ul class="git-items">
-    {#each entries as entry (entry.path)}
+    {#each shownEntries as entry (entry.path)}
       <li>
         {#if entry.change}<span class="git-mark-letter" data-tip={NAME[entry.change]?.() ?? ""}>{MARK[entry.change] ?? ""}</span>{/if}
         <span class="git-path-text" data-tip-wait="long" data-tip={entry.path}>{entry.path}</span>
       </li>
     {/each}
   </ul>
+  {#if entries.length > shownEntries.length}
+    <button type="button" class="git-more-button" onclick={() => (filesOpen = true)}>{m.gitlist_show_more({ count: entries.length - shownEntries.length })}</button>
+  {/if}
 {/if}
 
 <style>
@@ -57,5 +68,10 @@
   .git-mark-letter { flex: none; width: 1ch; font-family: var(--font-mono, monospace); font-weight: 600; }
   .git-path-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-more { margin: calc(var(--spacing) * 1) 0 0; }
+  .git-more-button { display: block; margin-top: calc(var(--spacing) * 1); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; font-size: var(--panel-meta-size); cursor: pointer; }
+  .git-more-button:hover { background: var(--color-row-hover); }
+  @media (max-width: 767px) {
+    .git-more-button { min-height: 2.75rem; }
+  }
   a { color: var(--color-link); }
 </style>
