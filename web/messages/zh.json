@@ -1262,6 +1262,51 @@
   "gitactivity_committed": "合并已创建 commit。",
   "gitactivity_connected": "仓库已关联。",
   "gitactivity_view_history": "查看项目历史记录",
+  "gitactivity_label_aborted": "已取消合并",
+  "gitactivity_label_connect_failed": "连接失败",
+  "gitactivity_label_connected": "已关联仓库",
+  "gitactivity_label_failed": "失败",
+  "gitactivity_label_first_sync": "首次同步",
+  "gitactivity_label_first_sync_failed": "首次同步失败",
+  "gitactivity_label_pull_failed": "pull 失败",
+  "gitactivity_label_pulled": "已从仓库 pull",
+  "gitactivity_label_pulled_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "已从仓库 pull {count} 个文件",
+        "countPlural=*": "已从仓库 pull {count} 个文件"
+      }
+    }
+  ],
+  "gitactivity_label_push_failed": "push 失败",
+  "gitactivity_label_pushed": "已推送到仓库",
+  "gitactivity_label_pushed_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "已推送 {count} 个文件",
+        "countPlural=*": "已推送 {count} 个文件"
+      }
+    }
+  ],
+  "gitactivity_label_pushed_review": "已推送到审阅分支",
+  "gitactivity_label_resolved": "冲突已解决",
+  "gitactivity_label_stopped": "因冲突而停止",
+  "gitactivity_label_synced": "已与 origin 同步",
+  "gitactivity_technical_details": "技术细节",
   "gitrepository_repository": "仓库",
   "gitrepository_branch_local": "此分支必须保持检出状态。",
   "gitrepository_branch_url": "要使用其他分支，请在菜单中选择“切换分支”。",

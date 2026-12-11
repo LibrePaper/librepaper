@@ -1262,6 +1262,51 @@
   "gitactivity_committed": "Le commit de fusion a été créé.",
   "gitactivity_connected": "Le dépôt a été connecté.",
   "gitactivity_view_history": "Voir l’historique du projet",
+  "gitactivity_label_aborted": "Fusion annulée",
+  "gitactivity_label_connect_failed": "La connexion a échoué",
+  "gitactivity_label_connected": "Dépôt connecté",
+  "gitactivity_label_failed": "Échoué",
+  "gitactivity_label_first_sync": "Synchronisation initiale",
+  "gitactivity_label_first_sync_failed": "La synchronisation initiale a échoué",
+  "gitactivity_label_pull_failed": "L’obtention a échoué",
+  "gitactivity_label_pulled": "Obtenu du dépôt",
+  "gitactivity_label_pulled_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} fichier obtenu du dépôt",
+        "countPlural=*": "{count} fichiers obtenus du dépôt"
+      }
+    }
+  ],
+  "gitactivity_label_push_failed": "L’envoi a échoué",
+  "gitactivity_label_pushed": "Envoyé au dépôt",
+  "gitactivity_label_pushed_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} fichier envoyé au dépôt",
+        "countPlural=*": "{count} fichiers envoyés au dépôt"
+      }
+    }
+  ],
+  "gitactivity_label_pushed_review": "Envoyé à une branche de révision",
+  "gitactivity_label_resolved": "Conflits résolus",
+  "gitactivity_label_stopped": "Arrêtée à cause de conflits",
+  "gitactivity_label_synced": "Synchronisé avec origin",
+  "gitactivity_technical_details": "Détails techniques",
   "gitrepository_repository": "Dépôt",
   "gitrepository_branch_local": "Cette branche doit rester active.",
   "gitrepository_branch_url": "Pour utiliser une autre branche, choisissez Changer de branche dans le menu.",

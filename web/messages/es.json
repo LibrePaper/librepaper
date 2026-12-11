@@ -1262,6 +1262,51 @@
   "gitactivity_committed": "Se hizo commit de la fusión.",
   "gitactivity_connected": "Se conectó el repositorio.",
   "gitactivity_view_history": "Ver historial del proyecto",
+  "gitactivity_label_aborted": "Fusión cancelada",
+  "gitactivity_label_connect_failed": "Falló la conexión",
+  "gitactivity_label_connected": "Repositorio conectado",
+  "gitactivity_label_failed": "Fallido",
+  "gitactivity_label_first_sync": "Sincronización inicial",
+  "gitactivity_label_first_sync_failed": "Falló la sincronización inicial",
+  "gitactivity_label_pull_failed": "Falló el pull",
+  "gitactivity_label_pulled": "Obtenido del repositorio",
+  "gitactivity_label_pulled_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} archivo obtenido",
+        "countPlural=*": "{count} archivos obtenidos"
+      }
+    }
+  ],
+  "gitactivity_label_push_failed": "Falló el push",
+  "gitactivity_label_pushed": "Enviado al repositorio",
+  "gitactivity_label_pushed_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} archivo enviado",
+        "countPlural=*": "{count} archivos enviados"
+      }
+    }
+  ],
+  "gitactivity_label_pushed_review": "Enviado a una rama de revisión",
+  "gitactivity_label_resolved": "Conflictos resueltos",
+  "gitactivity_label_stopped": "Detenido por conflictos",
+  "gitactivity_label_synced": "Sincronizado con origin",
+  "gitactivity_technical_details": "Detalles técnicos",
   "gitrepository_repository": "Repositorio",
   "gitrepository_branch_local": "Esta rama debe seguir activa.",
   "gitrepository_branch_url": "Para usar otra rama, elija Cambiar de rama en el menú.",

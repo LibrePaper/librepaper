@@ -1262,6 +1262,51 @@
   "gitactivity_committed": "マージはコミットされました。",
   "gitactivity_connected": "リポジトリが接続されました。",
   "gitactivity_view_history": "プロジェクトの履歴を表示",
+  "gitactivity_label_aborted": "マージを中止しました",
+  "gitactivity_label_connect_failed": "接続に失敗しました",
+  "gitactivity_label_connected": "リポジトリを接続しました",
+  "gitactivity_label_failed": "失敗しました",
+  "gitactivity_label_first_sync": "初回同期",
+  "gitactivity_label_first_sync_failed": "初回同期に失敗しました",
+  "gitactivity_label_pull_failed": "プルに失敗しました",
+  "gitactivity_label_pulled": "リポジトリからプルしました",
+  "gitactivity_label_pulled_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count}個のファイルをプルしました",
+        "countPlural=*": "{count}個のファイルをプルしました"
+      }
+    }
+  ],
+  "gitactivity_label_push_failed": "プッシュに失敗しました",
+  "gitactivity_label_pushed": "リポジトリにプッシュしました",
+  "gitactivity_label_pushed_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count}個のファイルをプッシュしました",
+        "countPlural=*": "{count}個のファイルをプッシュしました"
+      }
+    }
+  ],
+  "gitactivity_label_pushed_review": "レビュー用ブランチにプッシュしました",
+  "gitactivity_label_resolved": "競合を解決しました",
+  "gitactivity_label_stopped": "競合のため停止しました",
+  "gitactivity_label_synced": "originと同期しました",
+  "gitactivity_technical_details": "技術的な詳細",
   "gitrepository_repository": "リポジトリ",
   "gitrepository_branch_local": "このブランチはチェックアウトされたままにしてください。",
   "gitrepository_branch_url": "別のブランチを使うには、メニューの「ブランチを切り替え」を選んでください。",
