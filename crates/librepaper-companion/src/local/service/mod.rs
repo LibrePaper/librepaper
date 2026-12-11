@@ -825,6 +825,18 @@ async fn dispatch(
         ["connections", "first-sync"] if *method == Method::POST => {
             connection_plan::handle_first_sync(inner, headers, origin, request).await
         }
+        ["connections", "to-repository"] if *method == Method::POST => {
+            connection::handle_to_repository(inner, headers, origin, request).await
+        }
+        ["connections", "to-project"] if *method == Method::POST => {
+            connection::handle_to_project(inner, headers, origin, request).await
+        }
+        ["connections", "file"] if *method == Method::POST => {
+            connection_plan::handle_file(inner, headers, origin, request).await
+        }
+        ["connections", "branch"] if *method == Method::POST => {
+            connection_plan::handle_branch(inner, headers, origin, request).await
+        }
         ["connections", "disconnect"] if *method == Method::POST => {
             connection::handle_disconnect(inner, headers, origin, request).await
         }
