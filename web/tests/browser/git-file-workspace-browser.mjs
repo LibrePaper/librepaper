@@ -53,7 +53,12 @@ const says = () => view()?.querySelector(".comparison-says")?.textContent.trim()
 const shown = (text) => view()?.innerText.replace(/\\s+/g, " ").includes(text) ?? false;
 const editorText = () => [...document.querySelectorAll(".cm-content")].map((node) => node.textContent).join("\\n");
 const closeButton = () => [...view().querySelectorAll("button")].find((node) => node.textContent.trim() === "Close");
-const mount = async (answer, side = "outgoing") => { await window.mountFile(answer, side); await flush(); };
+// The view says Loading until the file is read and the comparison editor is
+// loaded, which takes as long as the machine takes: wait for that, not a fixed time.
+const loaded = async () => {
+  for (let tries = 0; tries < 100 && (view()?.innerText ?? "").includes("Loading"); tries++) await flush();
+};
+const mount = async (answer, side = "outgoing") => { await window.mountFile(answer, side); await flush(); await loaded(); };
 
 window.gitFileCheck = async () => {
   // An outgoing text file: the bar, both labels and both texts in the editor.
