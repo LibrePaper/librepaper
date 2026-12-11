@@ -540,7 +540,13 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
     let incoming = match body.side.as_str() {
         "incoming" => true,
         "outgoing" => false,
-        _ => return Err(refuse_because(400, "side", "The side is incoming or outgoing.")),
+        _ => {
+            return Err(refuse_because(
+                400,
+                "side",
+                "The side is incoming or outgoing.",
+            ))
+        }
     };
     if unsafe_path(&body.path) {
         return Err(refuse_because(
@@ -1277,30 +1283,46 @@ mod tests {
             side: side.to_owned(),
         };
 
-        let outgoing = file(&fixture.inner, Some(&site.url), &ask("main.tex", "outgoing"))
-            .await
-            .unwrap();
+        let outgoing = file(
+            &fixture.inner,
+            Some(&site.url),
+            &ask("main.tex", "outgoing"),
+        )
+        .await
+        .unwrap();
         assert_eq!(outgoing["old"], json!("local\n"), "{outgoing}");
         assert_eq!(outgoing["new"], json!("project\n"), "{outgoing}");
         assert_eq!(outgoing["binary"], json!(false), "{outgoing}");
         assert_eq!(outgoing["too_large"], json!(false), "{outgoing}");
 
-        let incoming = file(&fixture.inner, Some(&site.url), &ask("main.tex", "incoming"))
-            .await
-            .unwrap();
+        let incoming = file(
+            &fixture.inner,
+            Some(&site.url),
+            &ask("main.tex", "incoming"),
+        )
+        .await
+        .unwrap();
         assert_eq!(incoming["old"], json!("project\n"), "{incoming}");
         assert_eq!(incoming["new"], json!("local\n"), "{incoming}");
 
         // A file the project does not have is absent on the incoming side.
-        let added = file(&fixture.inner, Some(&site.url), &ask("only.tex", "incoming"))
-            .await
-            .unwrap();
+        let added = file(
+            &fixture.inner,
+            Some(&site.url),
+            &ask("only.tex", "incoming"),
+        )
+        .await
+        .unwrap();
         assert_eq!(added["old"], Value::Null, "{added}");
         assert_eq!(added["new"], json!("only\n"), "{added}");
 
-        let binary = file(&fixture.inner, Some(&site.url), &ask("data.bin", "incoming"))
-            .await
-            .unwrap();
+        let binary = file(
+            &fixture.inner,
+            Some(&site.url),
+            &ask("data.bin", "incoming"),
+        )
+        .await
+        .unwrap();
         assert_eq!(binary["binary"], json!(true), "{binary}");
         assert_eq!(binary["old"], Value::Null, "{binary}");
         assert_eq!(binary["new"], Value::Null, "{binary}");

@@ -4906,8 +4906,15 @@ pub(in crate::local::service) mod tests {
         )
         .await
         .unwrap_err();
-        assert_eq!((status, &body["reason"]), (409, &json!("changed")), "{body}");
-        assert_eq!(std::fs::read_to_string(repo.join("main.tex")).unwrap(), "mine\n");
+        assert_eq!(
+            (status, &body["reason"]),
+            (409, &json!("changed")),
+            "{body}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "mine\n"
+        );
         assert_eq!(site.posted(), 0);
 
         let log = activity::entries(&connection.dir);
