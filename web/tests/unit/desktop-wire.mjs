@@ -16,7 +16,7 @@ const PARAGLIDE = join(SRC, "lib", "paraglide");
 const PROTOCOL_HEADER = "x-librepaper-protocol";
 
 const BASE = "lp-local://localhost/";
-const CURRENT = { base: BASE, version: "3.4.0", protocol: { oldest: 3, current: "3.4.0" } };
+const CURRENT = { base: BASE, version: "3.5.0", protocol: { oldest: 3, current: "3.5.0" } };
 const LEGACY = { base: BASE, version: "3.0.0" };
 const TREE = { main: "chapters/paper.tex", texts: { "chapters/paper.tex": "\\documentclass{article}" } };
 
