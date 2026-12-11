@@ -305,6 +305,8 @@
   <IconButton icon="refresh-cw" tone="plain" size="btn-icon-sm"
               label={link.busy === "check" ? m.gitstatus_checking() : m.gitstatus_refresh()}
               disabled={busy} onclick={() => connection.check()} />
+  <IconButton icon="folder-open" tone="plain" size="btn-icon-sm" label={m.gitweb_reveal()}
+              disabled={busy} onclick={() => connection.reveal()} />
 {/snippet}
 
 <!-- Everything that is one view under a strip that only says Git. -->
