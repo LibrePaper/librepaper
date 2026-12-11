@@ -3445,6 +3445,7 @@
   "wait_stage_packages": "Fetching LaTeX packages",
   "wait_stage_preparing": "Preparing the preview",
   "web_connection_aborted": "The merge was aborted. The branch is as it was before.",
+  "web_connection_branch_switched": "Now on {branch}.",
   "web_connection_code_not_approved": "The code was not approved in time. Sign in again to get a new one.",
   "web_connection_desktop_read_failed": "The desktop app could not read the connection.",
   "web_connection_first_sync_done": "The first sync is done. The project and the branch now agree.",
@@ -3487,6 +3488,7 @@
     }
   ],
   "web_connection_pushed_project_nothing": "Pulled from repository: nothing new to send.",
+  "web_connection_repository_up_to_date": "The repository is up to date.",
   "web_connection_retry_files": [
     {
       "declarations": [
