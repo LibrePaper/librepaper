@@ -3927,7 +3927,10 @@ pub(in crate::local::service) mod tests {
             std::fs::read_to_string(repo.join("main.tex")).unwrap(),
             "mine\n"
         );
-        assert_eq!(plain_git(&repo, &["branch", "--show-current"]).trim(), "main");
+        assert_eq!(
+            plain_git(&repo, &["branch", "--show-current"]).trim(),
+            "main"
+        );
 
         let (status, failure) = abort_merge(&fixture.inner, Some(&site.url), &site.project())
             .await
