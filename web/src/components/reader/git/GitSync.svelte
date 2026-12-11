@@ -80,11 +80,13 @@
   const projectMoves = $derived(Boolean(project && (project.versions_total || project.files.length)));
   const planMoves = $derived(Boolean(plan?.files.length));
   const originMoves = $derived(Boolean(origin && (origin.incoming_total || origin.outgoing_total)));
-  const pullShown = $derived(dirty || !project || projectMoves || suggestionOn("pull"));
-  const pullButton = $derived(dirty || !project || projectMoves);
-  const pushButton = $derived(dirty || !plan || planMoves);
-  const pushShown = $derived(dirty || !plan || planMoves || refusal?.reason === "changed" || suggestionOn("push"));
-  const syncShown = $derived(!local && (!origin || !origin.upstream || originMoves || refusal?.reason === "review-moved"));
+  // Before the first comparison every direction waits with its reason; once a
+  // comparison is in, a direction with nothing to say is left out.
+  const pullShown = $derived(dirty || !check || projectMoves || suggestionOn("pull"));
+  const pullButton = $derived(dirty || !check || projectMoves);
+  const pushButton = $derived(dirty || !check || planMoves);
+  const pushShown = $derived(dirty || !check || planMoves || refusal?.reason === "changed" || suggestionOn("push"));
+  const syncShown = $derived(!local && (!check || Boolean(originError) || (origin && !origin.upstream) || originMoves || refusal?.reason === "review-moved"));
   // Nothing moves and nothing needs saying: the tab shows one Up to date line.
   const upToDate = $derived(Boolean(check) && !dirty && !refusal && !pullShown && !pushShown && !syncShown);
   // The first check, with no comparison yet, shows only that it is running.
@@ -179,7 +181,7 @@
 
     {#if syncShown}
       <section class="git-group" aria-label={m.gitactions_sync()}>
-        {@render head("arrow-up-down", m.gitactions_sync(), origin ? (origin.incoming_total ?? 0) + (origin.outgoing_total ?? 0) : undefined)}
+        {@render head("arrow-up-down", m.gitsync_origin_heading(), origin ? (origin.incoming_total ?? 0) + (origin.outgoing_total ?? 0) : undefined)}
         {#if origin && !origin.upstream}
           <p class="panel-meta git-plain">{m.gitstatus_no_upstream()}</p>
         {:else if origin?.upstream && (origin.incoming.length || origin.outgoing.length)}

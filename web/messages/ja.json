@@ -1522,6 +1522,7 @@
   "gitsync_pull_first": "先にリポジトリにプッシュしてください",
   "gitsync_outgoing": "送信する変更",
   "gitsync_incoming": "受信する変更",
+  "gitsync_origin_heading": "origin",
   "gitsync_checking_changes": "変更を確認中…",
   "gitsync_last_checked": "最終確認 {when}",
   "gitsync_check_needed": "もう一度確認して、移動される内容を確かめてください。",

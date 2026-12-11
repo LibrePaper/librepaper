@@ -37,7 +37,7 @@
 </script>
 
 <div class="git-merge">
-  <p class="git-merge-title" role="status">{title}{#if conflicts.length}<span class="panel-meta git-remaining">{m.gitconflicts_remaining({ count: conflicts.length })}</span>{/if}</p>
+  <p class="git-merge-title" role="status">{title}{#if conflicts.length}<span class="sr-only"> {m.gitconflicts_remaining({ count: conflicts.length })}</span>{/if}</p>
 
   {#if conflicts.length}
     <p class="panel-meta git-lead">{m.gitconflicts_lead()}</p>
@@ -82,7 +82,6 @@
 
 <style>
   .git-merge-title { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
-  .git-remaining { margin-inline-start: calc(var(--spacing) * 2); font-weight: 400; }
   .git-lead { margin: calc(var(--spacing) * 2) 0 0; overflow-wrap: anywhere; }
   .git-files-head { display: flex; align-items: center; gap: calc(var(--spacing) * 2); margin: calc(var(--spacing) * 3) 0 0; }
   .git-files-title { flex: 1 1 0; min-width: 0; margin: 0; font-size: inherit; font-weight: 500; }

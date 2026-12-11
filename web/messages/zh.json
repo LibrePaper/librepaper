@@ -1522,6 +1522,7 @@
   "gitsync_pull_first": "请先 push 到仓库",
   "gitsync_outgoing": "待发送的更改",
   "gitsync_incoming": "待接收的更改",
+  "gitsync_origin_heading": "origin",
   "gitsync_checking_changes": "正在检查更改…",
   "gitsync_last_checked": "上次检查 {when}",
   "gitsync_check_needed": "再次检查以查看将要移动的内容。",

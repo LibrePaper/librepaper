@@ -1522,6 +1522,7 @@
   "gitsync_pull_first": "Faça push para o repositório primeiro",
   "gitsync_outgoing": "Alterações enviadas",
   "gitsync_incoming": "Alterações recebidas",
+  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Verificando alterações…",
   "gitsync_last_checked": "Última verificação {when}",
   "gitsync_check_needed": "Verifique novamente para ver o que seria transferido.",

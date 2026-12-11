@@ -1522,6 +1522,7 @@
   "gitsync_pull_first": "Push to repository first",
   "gitsync_outgoing": "Outgoing changes",
   "gitsync_incoming": "Incoming changes",
+  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Checking for changes…",
   "gitsync_last_checked": "Last checked {when}",
   "gitsync_check_needed": "Check again to see what would move.",

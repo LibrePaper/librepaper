@@ -1522,6 +1522,7 @@
   "gitsync_pull_first": "Envoyer d’abord au dépôt",
   "gitsync_outgoing": "Modifications sortantes",
   "gitsync_incoming": "Modifications entrantes",
+  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Vérification des modifications…",
   "gitsync_last_checked": "Dernière vérification {when}",
   "gitsync_check_needed": "Vérifiez à nouveau pour voir ce qui serait transféré.",
