@@ -1179,6 +1179,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_hidden_or_file_manager_file_in_a_url_clone_is_not_uncommitted() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, connection, repo, _site) = synced_url().await;
+        std::fs::write(repo.join(".DS_Store"), "x").unwrap();
+        std::fs::write(repo.join("Thumbs.db"), "x").unwrap();
+        std::fs::create_dir(repo.join("figures")).unwrap();
+        std::fs::write(repo.join("figures").join(".DS_Store"), "x").unwrap();
+        refuse_uncommitted(&connection, &repo).await.unwrap();
+        let status = status_of(&fixture.inner, &connection).await.unwrap();
+        assert_eq!(status["local_changes"], json!([]), "{status}");
+    }
+
+    #[tokio::test]
+    async fn a_commit_only_in_the_clone_is_counted_as_unpushed() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, connection, repo, _site) = synced_url().await;
+        let status = status_of(&fixture.inner, &connection).await.unwrap();
+        assert_eq!(status["unpushed"], json!(0), "{status}");
+        plain_git(&repo, &["commit", "--allow-empty", "-m", "Only here"]);
+        let status = status_of(&fixture.inner, &connection).await.unwrap();
+        assert_eq!(status["unpushed"], json!(1), "{status}");
+    }
+
+    #[tokio::test]
     async fn switching_branch_before_the_first_sync_drops_the_old_fetch() {
         if !git_ready().await {
             return;
