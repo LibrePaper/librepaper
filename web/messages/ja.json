@@ -1271,8 +1271,6 @@
   "gitconflicts_abort_title": "マージを中止しますか？",
   "gitconflicts_aborting": "中止中…",
   "gitconflicts_branch": "ブランチ",
-  "gitconflicts_origin": "origin",
-  "gitconflicts_project": "プロジェクト",
   "gitconflicts_incoming": "取り込み側",
   "gitconflicts_lead": "ファイルを開いて解決します。",
   "gitconflicts_heading": "競合する変更",
@@ -1359,7 +1357,7 @@
     }
   ],
   "gitfirstsync_finish": "最初の同期を完了",
-  "gitfirstsync_finish_lead": "競合は解決されました。最初の同期を完了して、結果をプロジェクトに送信してください。",
+  "gitfirstsync_finish_lead": "最初の同期は完了しませんでした。もう一度試して、結果をプロジェクトに送信できます。",
   "gitfirstsync_keep_merge": "行単位でマージ",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1495,6 +1493,8 @@
   "gitconflictworkspace_none": "競合は残っていません。このファイルを完了するには保存してください。",
   "gitconflictworkspace_use_both": "両方を使う",
   "gitconflictworkspace_use_side": "{label}を使う",
+  "gitconflictworkspace_side_project": "プロジェクトの版",
+  "gitconflictworkspace_side_repository": "リポジトリの版",
   "gitsigninhelp_copy_command": "{command}をコピー",
   "gitsigninhelp_dismiss": "閉じる",
   "gitsigninhelp_read_more": "詳細を読む",
@@ -3643,8 +3643,7 @@
   "desktop_step_cell_labeled": "セル {done} / {total}: {label}",
   "desktop_step_percent": "{percent}% 完了",
   "desktop_step_percent_labeled": "{percent}% 完了: {label}",
-  "gitconflicts_title_project": "プロジェクトの変更を{branch}にマージしています",
-  "gitconflicts_title_origin": "originのコミットを{branch}にマージしています",
+  "gitconflicts_title_both": "プロジェクトとリポジトリで同じ行が変更されました。",
   "gitconflicts_title_other": "{branch}へのマージが進行中です",
   "gitconflicts_count": [
     {
@@ -3662,8 +3661,10 @@
     }
   ],
   "gitconflicts_commit": "マージをコミット",
+  "gitconflicts_commit_first_sync": "マージをコミットして最初の同期を完了",
+  "gitconflicts_commit_push": "マージをコミットしてリポジトリにプッシュ",
+  "gitconflicts_commit_pull": "マージをコミットしてリポジトリからプル",
   "gitconflicts_committing": "コミット中…",
-  "gitconflicts_settled_project": "すべての競合が解決されました。マージをコミットして、プロジェクトの変更を{branch}に取り込んでください。",
-  "gitconflicts_settled_origin": "すべての競合が解決されました。マージをコミットして、originのコミットを{branch}に取り込んでください。",
+  "gitconflicts_settled_both": "すべてのファイルが解決されました。",
   "gitconflicts_settled_other": "すべての競合が解決されました。マージをコミットして完了してください。"
 }

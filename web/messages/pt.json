@@ -1271,8 +1271,6 @@
   "gitconflicts_abort_title": "Cancelar a mesclagem?",
   "gitconflicts_aborting": "Cancelando…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_origin": "Origin",
-  "gitconflicts_project": "Projeto",
   "gitconflicts_incoming": "Entrante",
   "gitconflicts_lead": "Abra um arquivo para resolvê-lo.",
   "gitconflicts_heading": "Alterações em conflito",
@@ -1359,7 +1357,7 @@
     }
   ],
   "gitfirstsync_finish": "Concluir a primeira sincronização",
-  "gitfirstsync_finish_lead": "Os conflitos foram resolvidos. Conclua a primeira sincronização para enviar o resultado ao projeto.",
+  "gitfirstsync_finish_lead": "A primeira sincronização não foi concluída. Você pode tentar de novo para enviar o resultado ao projeto.",
   "gitfirstsync_keep_merge": "Mesclar linha por linha",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1495,6 +1493,8 @@
   "gitconflictworkspace_none": "Nenhum conflito restante. Salve para concluir este arquivo.",
   "gitconflictworkspace_use_both": "Usar as duas",
   "gitconflictworkspace_use_side": "Usar {label}",
+  "gitconflictworkspace_side_project": "a versão do projeto",
+  "gitconflictworkspace_side_repository": "a versão do repositório",
   "gitsigninhelp_copy_command": "Copiar {command}",
   "gitsigninhelp_dismiss": "Dispensar",
   "gitsigninhelp_read_more": "Saiba mais",
@@ -3658,8 +3658,7 @@
   "desktop_step_cell_labeled": "Célula {done} de {total}: {label}",
   "desktop_step_percent": "{percent}% concluído",
   "desktop_step_percent_labeled": "{percent}% concluído: {label}",
-  "gitconflicts_title_project": "Mesclando as versões do projeto em {branch}",
-  "gitconflicts_title_origin": "Mesclando os commits do origin em {branch}",
+  "gitconflicts_title_both": "O projeto e o repositório alteraram as mesmas linhas.",
   "gitconflicts_title_other": "Há uma mesclagem em andamento em {branch}",
   "gitconflicts_count": [
     {
@@ -3677,8 +3676,10 @@
     }
   ],
   "gitconflicts_commit": "Fazer commit da mesclagem",
+  "gitconflicts_commit_first_sync": "Fazer commit da mesclagem e concluir a primeira sincronização",
+  "gitconflicts_commit_push": "Fazer commit da mesclagem e fazer push para o repositório",
+  "gitconflicts_commit_pull": "Fazer commit da mesclagem e fazer pull do repositório",
   "gitconflicts_committing": "Fazendo commit…",
-  "gitconflicts_settled_project": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para trazer as versões do projeto para {branch}.",
-  "gitconflicts_settled_origin": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para trazer os commits do origin para {branch}.",
+  "gitconflicts_settled_both": "Todos os arquivos foram resolvidos.",
   "gitconflicts_settled_other": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para concluir."
 }
