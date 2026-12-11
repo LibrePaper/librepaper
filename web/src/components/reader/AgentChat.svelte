@@ -614,12 +614,14 @@
   });
   $effect(() => requestArrived(request));
   // A request from a robot button sends as soon as the panel can, which on a
-  // freshly opened panel is after it has connected and listed the agents.
-  // If the task is refused instead, the preparation view keeps showing why.
+  // freshly opened panel is after it has connected, listed the agents and
+  // reattached a running one. Until then it waits; Back, typing a note or a
+  // new request cancel it. If the task is refused, the preparation view
+  // keeps showing why.
   $effect(() => {
-    if (!sendWhenReady || taskView !== "prepare" || starting || busy) return;
+    if (!sendWhenReady || taskView !== "prepare" || starting || busy || !agentReady) return;
     sendWhenReady = false;
-    if (staleReason || blocker || accessGap || !agentReady) return;
+    if (staleReason || blocker || accessGap) return;
     void sendTask();
   });
   $effect(() => onstate?.({
