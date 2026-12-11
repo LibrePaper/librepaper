@@ -92,7 +92,11 @@ export function createWebConnection({ api = routes, project, flush = async () =>
       if (request === generation) set({ loaded: true, status });
       // A signed-out desktop app is signed in again in the background, when
       // the page has a session. Nothing waits for it.
-      if (request === generation && status?.signed_in === false) void run("login", async () => { await quietSignIn(); });
+      // It is not an action of the person's, so Try again keeps its target.
+      if (request === generation && status?.signed_in === false) {
+        const kept = again;
+        void run("login", async () => { await quietSignIn(); }).finally(() => { again = kept; });
+      }
     } catch (error) {
       if (request === generation) set({ loaded: true, problem: error?.message || m.web_connection_desktop_read_failed() });
     }
