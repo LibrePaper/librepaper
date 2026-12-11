@@ -274,7 +274,7 @@ window.gitPanelCheck = async () => {
   await mountWeb({ connection: { ...localStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"] } } }, { desktop: true });
   await flush();
   check(text().includes("intro.tex") && text().includes("chapters/outline.tex"), "a local merge lists the files: " + text());
-  check(button("Commit merge") && button("Commit merge").disabled && button("Abort merge") && button("Reveal folder"), "a local merge offers Commit merge (waiting for the files), Abort merge and Reveal folder: " + text());
+  check(button("Commit merge") && button("Commit merge").disabled && button("Abort merge") && base().querySelector("button[aria-label='Reveal folder']"), "a local merge offers Commit merge (waiting for the files), Abort merge, and the folder icon: " + text());
   await widths("with a local merge");
 
   // Connected and signed in: getting changes imports what came in, and sending changes sends the project's changes.
