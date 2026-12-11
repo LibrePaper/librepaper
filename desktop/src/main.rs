@@ -18,7 +18,7 @@ mod updater;
 mod wire;
 mod zoom;
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use servers::Servers;
@@ -1029,6 +1029,52 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
         return;
     }
 
+    // Saves the compiled PDF the page posts to a stable file in the cache, and
+    // opens it with the system viewer when open=1. Later compiles post open=0
+    // and only rewrite the file, so a viewer that watches the file reloads it.
+    if request.method() == Method::POST && request.uri().path() == "/shell/open-pdf" {
+        let mut name = None;
+        let mut open = false;
+        for pair in request.uri().query().unwrap_or("").split('&') {
+            match pair.split_once('=') {
+                Some(("name", value)) => name = Some(value.to_string()),
+                Some(("open", value)) => open = value == "1",
+                _ => {}
+            }
+        }
+        let valid_name = name.filter(|name| {
+            (1..=80).contains(&name.chars().count())
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        });
+        let Some(name) = valid_name else {
+            let res = json_error(
+                StatusCode::BAD_REQUEST,
+                "The PDF name must be 1 to 80 letters, digits, underscores or hyphens.",
+            );
+            return responder.respond(with_origin(res, &origin));
+        };
+        if !request.body().starts_with(b"%PDF-") || request.body().len() > 512 * 1024 * 1024 {
+            let res = json_error(
+                StatusCode::BAD_REQUEST,
+                "The body must be a PDF of at most 512 MiB.",
+            );
+            return responder.respond(with_origin(res, &origin));
+        }
+        let body = request.into_body();
+        let app = app.clone();
+        // Writing a large PDF blocks, so it runs off the async workers.
+        tauri::async_runtime::spawn_blocking(move || {
+            let res = match save_pdf(&app, &name, &body, open) {
+                Ok(()) => no_content(),
+                Err(res) => res,
+            };
+            responder.respond(with_origin(res, &origin));
+        });
+        return;
+    }
+
     // The servers the switch dialog lists, with the one the app opens first.
     if request.method() == Method::GET && request.uri().path() == "/shell/servers" {
         let body = {
@@ -1524,6 +1570,72 @@ fn agent_prompt(origin: &str, body: &[u8]) -> Result<Prompt, Box<Response<Vec<u8
     })
 }
 
+// Numbers the part files so each request writes its own part file, and
+// overlapping requests never share one.
+static PART: AtomicU64 = AtomicU64::new(0);
+
+// Writes the PDF to a part file and renames it into place, so a viewer never
+// reads a half-written file. Each request writes its own part file, so
+// overlapping requests never share one. Viewers that lock an open file make the
+// rename fail, which the page is told to resolve by closing the file in that viewer.
+fn save_pdf(app: &AppHandle, name: &str, body: &[u8], open: bool) -> Result<(), Response<Vec<u8>>> {
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map(|dir| dir.join("previews"))
+        .map_err(|err| {
+            shell_log::write(&format!("could not find the cache folder: {err}"));
+            json_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not find the cache folder.",
+            )
+        })?;
+    std::fs::create_dir_all(&dir).map_err(|err| {
+        shell_log::write(&format!("could not create {}: {err}", dir.display()));
+        json_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not create the preview folder.",
+        )
+    })?;
+    let part = dir.join(format!(
+        "{name}.{}.pdf.part",
+        PART.fetch_add(1, Ordering::Relaxed)
+    ));
+    let pdf = dir.join(format!("{name}.pdf"));
+    std::fs::write(&part, body).map_err(|err| {
+        shell_log::write(&format!("could not write {}: {err}", part.display()));
+        json_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not write the PDF.",
+        )
+    })?;
+    if let Err(err) = std::fs::rename(&part, &pdf) {
+        shell_log::write(&format!("could not replace {}: {err}", pdf.display()));
+        let _ = std::fs::remove_file(&part);
+        return Err(if err.kind() == std::io::ErrorKind::PermissionDenied {
+            json_error(
+                StatusCode::CONFLICT,
+                "The PDF is open in another program that locks it. Close it there and try again.",
+            )
+        } else {
+            json_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not replace the PDF.",
+            )
+        });
+    }
+    if open {
+        app.opener()
+            .open_path(pdf.to_string_lossy().into_owned(), None::<&str>)
+            .map_err(|err| {
+                shell_log::write(&format!("could not open {}: {err}", pdf.display()));
+                let error = format!("Could not open the PDF: {err}");
+                json_error(StatusCode::INTERNAL_SERVER_ERROR, &error)
+            })?;
+    }
+    Ok(())
+}
+
 fn with_origin(mut res: Response<Vec<u8>>, origin: &str) -> Response<Vec<u8>> {
     if let Ok(value) = HeaderValue::from_str(origin) {
         res.headers_mut()
@@ -1889,7 +2001,10 @@ mod tests {
     fn linux_turns_cross_document_view_transitions_off() {
         let script = super::desktop_script(1.0, crate::tray::Close::Quit);
         if cfg!(target_os = "linux") {
-            assert!(script.contains("@view-transition { navigation: none; }"), "{script}");
+            assert!(
+                script.contains("@view-transition { navigation: none; }"),
+                "{script}"
+            );
         }
     }
 

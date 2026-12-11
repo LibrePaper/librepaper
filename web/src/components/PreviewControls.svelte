@@ -30,7 +30,9 @@
   // press focuses the field again even though the row is already open.
   // `collapsed` slides the band out of view while the phone's scroll hides the
   // bars; the find row below it is not part of the band and stays as it is.
-  let { view = null, tool = "select", busy = false, dark = false, findAsk = 0, send, onmode, ontool, downloads = [], ondownload, onpresent, collapsed = false } = $props();
+  // `onpopout`, when it is a function, shows a button that opens the preview
+  // in a window of its own; it is left out where that makes no sense.
+  let { view = null, tool = "select", busy = false, dark = false, findAsk = 0, send, onmode, ontool, downloads = [], ondownload, onpresent, collapsed = false, onpopout = undefined } = $props();
 
   // pdf.js's own steps, and its own ceiling and floor. A zoom button moves by
   // a tenth of the *drawn* scale rather than by a step of this list: the list
@@ -150,7 +152,7 @@
   });
 </script>
 
-{#if view || downloads.length}
+{#if view || downloads.length || onpopout}
 <div class="preview-band">
   <ToolBand {items} label={m.previewcontrols_page_view()} {collapsed}>
     {#snippet item(entry)}
@@ -191,6 +193,10 @@
     {/snippet}
     {#snippet end()}
       {#if busy}<span class="preview-busy" role="status" aria-label={m.common_compiling()}><span class="spinner"></span></span>{/if}
+      {#if typeof onpopout === "function"}
+        <IconButton icon="square-arrow-out-up-right" label={m.previewcontrols_open_window()} tone="plain" size="btn-icon-sm"
+                    onclick={() => onpopout()} />
+      {/if}
       {#if downloads.length === 1}
         <IconButton icon="download" label={downloads[0].label} tone="plain" size="btn-icon-sm"
                     onclick={() => ondownload(downloads[0].format)} />

@@ -85,4 +85,28 @@ function harness(kind = "raw") {
   assert.ok(sent[0].pdf instanceof ArrayBuffer);
 }
 
+// A listener outside the frame hears each published payload, with its
+// generation, before the frame is sent it; a throwing listener does not stop
+// delivery.
+{
+  const sent = [];
+  const heard = [];
+  const preview = createFramePreview({
+    slug: "paper",
+    getDocsOrigin: () => "https://docs.example",
+    framePath: () => "pdf",
+    setSource: () => {},
+    send: (message) => sent.push(message),
+    onPublished: (published) => {
+      heard.push({ kind: published.kind, generation: published.generation, sentBefore: sent.length, bytes: [...published.bytes] });
+      throw new Error("listener failed");
+    },
+  });
+  preview.navigate();
+  preview.markReady();
+  assert.equal(preview.publish({ kind: "pdf", sha: "pdf-sha", bytes: Uint8Array.of(7, 8) }), true, "a throwing listener does not stop delivery");
+  assert.deepEqual(heard, [{ kind: "pdf", generation: 1, sentBefore: 0, bytes: [7, 8] }]);
+  assert.deepEqual(types(sent), ["preview"]);
+}
+
 console.log("frame-preview: figures reach the frame once per frame, ahead of the page that names them");

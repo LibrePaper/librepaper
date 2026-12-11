@@ -121,6 +121,24 @@ export async function shellAction(name, body) {
   throw new Error(message || m.client_action_failed({ status: response.status }));
 }
 
+// Hands a PDF to the desktop shell, which writes it to a file and opens it in
+// the system's own viewer (Skim, Okular, Evince, SumatraPDF...). The viewer
+// keeps the file open and reloads it when it changes, so `open: false` rewrites
+// the same file after a compile without opening another window.
+export async function openPdfInSystemViewer(name, bytes, { open = true } = {}) {
+  const shell = desktop();
+  if (!shell) throw named("DesktopOnly", DESKTOP_ONLY_MESSAGE);
+  const response = await fetch(`${shell.base}shell/open-pdf?name=${encodeURIComponent(name)}&open=${open ? 1 : 0}`, {
+    method: "POST",
+    headers: { "content-type": "application/pdf" },
+    body: bytes,
+  });
+  if (response.ok) return;
+  let message = "";
+  try { message = (await response.json())?.error || ""; } catch { /* no body */ }
+  throw new Error(message || m.client_action_failed({ status: response.status }));
+}
+
 // Shows a system notification from the desktop app. The browser has none.
 export async function notify(title, body) {
   await shellAction("notify", { title, body });

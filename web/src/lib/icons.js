@@ -370,6 +370,13 @@ export const ICONS = {
   // Lucide's arrow-down, for jumping to the newest message.
   "arrow-down": [["path", "M12 5v14"], ["path", "m19 12-7 7-7-7"]],
   "arrow-up": [["path", "M12 19V5"], ["path", "m5 12 7-7 7 7"]],
+  // Lucide's square-arrow-out-up-right, for opening the preview in a window
+  // of its own: the arrow leaves the box, as the preview leaves the editor.
+  "square-arrow-out-up-right": [
+    ["path", "M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"],
+    ["path", "m21 3-9 9"],
+    ["path", "M15 3h6v6"],
+  ],
   // Lucide's list-tree, for the document outline.
   "list-tree": [
     ["path", "M21 12h-8"],
