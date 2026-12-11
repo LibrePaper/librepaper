@@ -70,7 +70,7 @@ A connected panel has two tabs, **Sync** and **History**. The header has two con
 
 The **Sync** tab starts with the repository's name and branch on one line. When something blocks the connection, a bordered card comes next with the step that fixes it: an update of the desktop app, a sign-in, a missing folder (with **Disconnect**), or an interrupted transfer (with **Retry interrupted transfer**). While the card shows, the changes are not shown below it. Otherwise the changes come next: the incoming and outgoing sections, or the conflicts while a merge is open. Under them, **Last synced** shows when the newest transfer that worked ran.
 
-At the bottom of the Sync tab is the repository footer. It shows the full path or address with a copy button, then these actions: **Open on the host** (for a remote), **Switch branch…** (for a remote with more than one branch), **Git documentation**, and **Disconnect repository…**.
+At the bottom of the Sync tab is the repository footer. It offers these actions: **Open on the host** (for a remote), **Switch branch…** (for a remote with more than one branch), **Git documentation**, and **Disconnect repository…**.
 
 A remote syncs the branch you chose in the first sync. A local folder syncs the branch checked out there, and it must stay checked out. For a remote, **Switch branch…** in the footer changes which branch the project is compared with. Nothing is pulled or pushed until you do it.
 

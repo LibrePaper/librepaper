@@ -1640,8 +1640,6 @@
   "gitweb_connect_title": "连接仓库",
   "gitweb_repository_label": "仓库",
   "gitweb_address_placeholder": "URL 或本地路径",
-  "gitweb_copy_address": "复制仓库地址",
-  "gitweb_copy_path": "复制文件夹路径",
   "gitweb_disconnect": "断开连接",
   "gitweb_disconnect_local_body": "LibrePaper 将停止把此项目连接到此文件夹。文件夹、其中的仓库和项目保持不变。",
   "gitweb_disconnect_remote_body": "LibrePaper 将停止把此项目连接到该仓库，并删除这台电脑上的仓库副本。仓库和项目保持不变。",

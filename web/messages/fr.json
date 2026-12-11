@@ -1640,8 +1640,6 @@
   "gitweb_connect_title": "Connecter un dépôt",
   "gitweb_repository_label": "Dépôt",
   "gitweb_address_placeholder": "URL ou chemin local",
-  "gitweb_copy_address": "Copier l’adresse du dépôt",
-  "gitweb_copy_path": "Copier le chemin du dossier",
   "gitweb_disconnect": "Déconnecter",
   "gitweb_disconnect_local_body": "LibrePaper cessera de connecter ce projet à ce dossier. Le dossier, son dépôt et le projet restent tels qu’ils sont.",
   "gitweb_disconnect_remote_body": "LibrePaper cessera de connecter ce projet au dépôt et supprimera sa copie du dépôt sur cet ordinateur. Le dépôt et le projet restent tels qu’ils sont.",

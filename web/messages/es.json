@@ -1640,8 +1640,6 @@
   "gitweb_connect_title": "Conectar un repositorio",
   "gitweb_repository_label": "Repositorio",
   "gitweb_address_placeholder": "URL o ruta local",
-  "gitweb_copy_address": "Copiar la dirección del repositorio",
-  "gitweb_copy_path": "Copiar la ruta de la carpeta",
   "gitweb_disconnect": "Desconectar",
   "gitweb_disconnect_local_body": "LibrePaper dejará de conectar este proyecto con esta carpeta. La carpeta, su repositorio y el proyecto se quedan como están.",
   "gitweb_disconnect_remote_body": "LibrePaper dejará de conectar este proyecto con el repositorio y borrará su copia del repositorio en este equipo. El repositorio y el proyecto se quedan como están.",

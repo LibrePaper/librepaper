@@ -1640,8 +1640,6 @@
   "gitweb_connect_title": "リポジトリを接続",
   "gitweb_repository_label": "リポジトリ",
   "gitweb_address_placeholder": "URL またはローカルのパス",
-  "gitweb_copy_address": "リポジトリのアドレスをコピー",
-  "gitweb_copy_path": "フォルダーのパスをコピー",
   "gitweb_disconnect": "接続を解除",
   "gitweb_disconnect_local_body": "LibrePaperは、このプロジェクトとこのフォルダーの接続を解除します。フォルダー、そのリポジトリ、プロジェクトはそのまま残ります。",
   "gitweb_disconnect_remote_body": "LibrePaperは、このプロジェクトとリポジトリの接続を解除し、このコンピューター上のリポジトリのコピーを削除します。リポジトリとプロジェクトはそのまま残ります。",
