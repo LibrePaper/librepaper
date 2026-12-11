@@ -1568,7 +1568,7 @@
     }
   ],
   "gitstatus_no_upstream": "Origin: the branch has no upstream yet",
-  "gitstatus_refresh": "Check again",
+  "gitstatus_refresh": "Status update",
   "gitsync_up_to_date": "Up to date",
   "gitsync_pull": "Pull",
   "gitsync_pull_first": "Push to repository first",
@@ -1655,7 +1655,7 @@
   "gitweb_open_desktop": "To send and get changes with git, open this project in the LibrePaper desktop app.",
   "gitweb_open_host": "Open on the host",
   "gitweb_push_problem": "The last change sent from a repository could not be read.",
-  "gitweb_refresh_checked": "Check again (last checked {when})",
+  "gitweb_refresh_checked": "Status update (last checked {when})",
   "gitweb_retry_busy": "Retrying…",
   "gitweb_retry_transfer": "Retry interrupted transfer",
   "gitweb_reveal": "Reveal folder",

@@ -1568,7 +1568,7 @@
     }
   ],
   "gitstatus_no_upstream": "Origin: Der Branch hat noch keinen Upstream",
-  "gitstatus_refresh": "Erneut prüfen",
+  "gitstatus_refresh": "Statusaktualisierung",
   "gitsync_up_to_date": "Auf dem neuesten Stand",
   "gitsync_pull": "Pull",
   "gitsync_pull_first": "Zuerst in das Repository pushen",
@@ -1655,7 +1655,7 @@
   "gitweb_open_desktop": "Um Änderungen mit Git zu senden und abzurufen, öffnen Sie dieses Projekt in der LibrePaper-Desktop-App.",
   "gitweb_open_host": "Beim Hoster öffnen",
   "gitweb_push_problem": "Die letzte aus einem Repository gesendete Änderung konnte nicht gelesen werden.",
-  "gitweb_refresh_checked": "Erneut prüfen (zuletzt geprüft {when})",
+  "gitweb_refresh_checked": "Statusaktualisierung (zuletzt geprüft {when})",
   "gitweb_retry_busy": "Wird erneut versucht…",
   "gitweb_retry_transfer": "Unterbrochene Übertragung wiederholen",
   "gitweb_reveal": "Ordner anzeigen",

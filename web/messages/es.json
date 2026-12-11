@@ -1568,7 +1568,7 @@
     }
   ],
   "gitstatus_no_upstream": "Origin: la rama todavía no tiene upstream",
-  "gitstatus_refresh": "Comprobar de nuevo",
+  "gitstatus_refresh": "Actualización de estado",
   "gitsync_up_to_date": "Al día",
   "gitsync_pull": "Pull",
   "gitsync_pull_first": "Hacer push al repositorio primero",
@@ -1655,7 +1655,7 @@
   "gitweb_open_desktop": "Para enviar y obtener cambios con git, abra este proyecto en la aplicación de escritorio de LibrePaper.",
   "gitweb_open_host": "Abrir en el alojamiento",
   "gitweb_push_problem": "No se pudo leer el último cambio enviado desde un repositorio.",
-  "gitweb_refresh_checked": "Comprobar de nuevo (última comprobación {when})",
+  "gitweb_refresh_checked": "Actualización de estado (última comprobación {when})",
   "gitweb_retry_busy": "Reintentando…",
   "gitweb_retry_transfer": "Reintentar la transferencia interrumpida",
   "gitweb_reveal": "Mostrar carpeta",

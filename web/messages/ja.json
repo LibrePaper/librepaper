@@ -1568,7 +1568,7 @@
     }
   ],
   "gitstatus_no_upstream": "origin：このブランチにはまだアップストリームがありません",
-  "gitstatus_refresh": "再確認",
+  "gitstatus_refresh": "状態の更新",
   "gitsync_up_to_date": "最新です",
   "gitsync_pull": "プル",
   "gitsync_pull_first": "先にリポジトリにプッシュしてください",
@@ -1655,7 +1655,7 @@
   "gitweb_open_desktop": "Gitで変更を送信・取得するには、このプロジェクトをLibrePaperデスクトップアプリで開いてください。",
   "gitweb_open_host": "ホストで開く",
   "gitweb_push_problem": "リポジトリから最後に送信された変更を読み取れませんでした。",
-  "gitweb_refresh_checked": "再確認（最終確認 {when}）",
+  "gitweb_refresh_checked": "状態の更新（最終確認 {when}）",
   "gitweb_retry_busy": "再試行中…",
   "gitweb_retry_transfer": "中断した転送を再試行",
   "gitweb_reveal": "フォルダーを表示",

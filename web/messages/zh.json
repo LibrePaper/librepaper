@@ -1568,7 +1568,7 @@
     }
   ],
   "gitstatus_no_upstream": "Origin：此分支尚无上游",
-  "gitstatus_refresh": "再次检查",
+  "gitstatus_refresh": "状态更新",
   "gitsync_up_to_date": "已是最新",
   "gitsync_pull": "pull",
   "gitsync_pull_first": "请先 push 到仓库",
@@ -1655,7 +1655,7 @@
   "gitweb_open_desktop": "要用 git 发送和获取修改，请在 LibrePaper 桌面应用中打开此项目。",
   "gitweb_open_host": "在托管网站上打开",
   "gitweb_push_problem": "无法读取最近一次从仓库发送的修改。",
-  "gitweb_refresh_checked": "再次检查（上次检查 {when}）",
+  "gitweb_refresh_checked": "状态更新（上次检查 {when}）",
   "gitweb_retry_busy": "正在重试…",
   "gitweb_retry_transfer": "重试中断的传输",
   "gitweb_reveal": "在文件夹中显示",

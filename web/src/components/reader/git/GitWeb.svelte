@@ -385,7 +385,7 @@
   </footer>
 {/snippet}
 
-<!-- The strip's trailing controls: refresh and reveal the folder. -->
+<!-- The strip's trailing controls: refresh, reveal the folder, and disconnect. -->
 {#snippet stripActions()}
   <!-- The wrapper has no box of its own, so the button stays where the strip put it. -->
   <span class="git-refresh" class:git-checking={link.busy === "check"}>
@@ -396,6 +396,8 @@
     <IconButton icon="folder-open" tone="plain" size="btn-icon-sm" label={m.gitweb_reveal()}
                 disabled={busy} onclick={() => connection.reveal()} />
   {/if}
+  <IconButton icon="link-off" tone="plain" size="btn-icon-sm" label={m.gitweb_disconnect_repository()}
+              disabled={busy} onclick={() => (disconnecting = true)} />
 {/snippet}
 
 <!-- The repository's name, linked to the host, and its branch on the right. -->
@@ -417,8 +419,7 @@
   </section>
 {/snippet}
 
-<!-- The actions on the repository, and Disconnect on its own last row in the error
-     colour, since it ends the connection. -->
+<!-- The actions on the repository: open the host, switch branch, and the Git docs. -->
 {#snippet repoFooter()}
   <footer class="git-repo">
     <div class="git-repo-actions">
@@ -431,7 +432,6 @@
       {/if}
       <a class="git-action" href={DOCS} target="_blank" rel="noopener noreferrer">{m.gitweb_git_documentation()}</a>
     </div>
-    <button type="button" class="git-action git-danger" disabled={busy} onclick={() => (disconnecting = true)}>{m.gitweb_disconnect_repository()}</button>
   </footer>
 {/snippet}
 
@@ -606,10 +606,8 @@
   .git-select { width: 100%; max-width: 100%; margin-top: calc(var(--spacing) * 1); }
   .git-action { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-action:hover:not(:disabled) { background: var(--color-row-hover); }
-  .git-danger { color: var(--color-error-text); }
-  .git-repo { display: grid; gap: calc(var(--spacing) * 1.5); margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 2); border-top: 1px solid var(--color-divider); }
+  .git-repo { margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 2); border-top: 1px solid var(--color-divider); }
   .git-repo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 1) calc(var(--spacing) * 3); }
-  .git-danger { justify-self: start; }
   .git-section { margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
   .git-foot { margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
   .git-received-subject { margin: calc(var(--spacing) * 1.5) 0 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

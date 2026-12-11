@@ -1568,7 +1568,7 @@
     }
   ],
   "gitstatus_no_upstream": "Origin : la branche ne suit pas encore de branche distante",
-  "gitstatus_refresh": "Vérifier à nouveau",
+  "gitstatus_refresh": "Mise à jour de l’état",
   "gitsync_up_to_date": "À jour",
   "gitsync_pull": "Obtenir",
   "gitsync_pull_first": "Envoyer d’abord au dépôt",
@@ -1655,7 +1655,7 @@
   "gitweb_open_desktop": "Pour envoyer et obtenir des modifications avec git, ouvrez ce projet dans l’application de bureau LibrePaper.",
   "gitweb_open_host": "Ouvrir chez l’hébergeur",
   "gitweb_push_problem": "La dernière modification envoyée depuis un dépôt n’a pas pu être lue.",
-  "gitweb_refresh_checked": "Vérifier à nouveau (dernière vérification {when})",
+  "gitweb_refresh_checked": "Mise à jour de l’état (dernière vérification {when})",
   "gitweb_retry_busy": "Nouvelle tentative…",
   "gitweb_retry_transfer": "Réessayer le transfert interrompu",
   "gitweb_reveal": "Afficher le dossier",
