@@ -77,6 +77,15 @@ const connectionApi = {
   // Push to repository sends the project's versions to the repository; Pull from repository brings the repository's changes into the project as one version.
   toRepositoryConnection: async (project, target) => { record("toRepositoryConnection", target); return settle(scene().pullAnswer); },
   toProjectConnection: async (project, message) => { record("toProjectConnection", message); return settle(scene().pushAnswer); },
+  // The first sync records its keep choice and branch. A success ends the first sync: the status says so and the check
+  // no longer carries a comparison, so the panel does not come back to the first sync.
+  firstSyncConnection: async (project, keep, branch) => {
+    record("firstSyncConnection", keep, branch);
+    if (scene().firstSyncFails) throw refusal({ message: "the first sync could not reach the repository", status: 500, body: {} });
+    scene().connection = { ...scene().connection, first_sync: false };
+    scene().checkAnswer = null;
+    return { status: structuredClone(scene().connection), steps: [], pushed: { files: 0 } };
+  },
   readFileConnection: async (project, path, side) => { record("readFileConnection", path, side); return { ok: true }; },
   switchBranchConnection: async (project, branch) => { record("switchBranchConnection", branch); scene().connection = { ...scene().connection, branch }; return structuredClone(scene().connection); },
   panelSupported: () => scene().panelSupported !== false,
@@ -231,7 +240,7 @@ window.gitPanelCheck = async () => {
   check(calls("connectRepository").length === 1 && calls("connectRepository")[0][1] === "https://github.com/you/paper.git", "the trimmed address is connected: " + JSON.stringify(calls("connectRepository")));
   check(tabLabels() === "Sync|History" && document.getElementById("git-tab-sync").getAttribute("aria-selected") === "true", "a connected project shows the Sync and History tabs, with Sync selected: " + tabLabels());
   check(!text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "a healthy repository says nothing about its status, and is shown by its name: " + text());
-  check(panel().querySelector(".git-repo-full")?.textContent === "https://github.com/you/paper.git" && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, choose Switch branch in the menu.", "the repository footer shows the full address, and the branch rule is in the branch's tooltip: " + text());
+  check(panel().querySelector(".git-repo-full")?.textContent === "https://github.com/you/paper.git" && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, choose Switch branch at the bottom of the Sync tab.", "the repository footer shows the full address, and the branch rule is in the branch's tooltip: " + text());
   const linkedName = panel().querySelector("a.git-name") !== null;
   check((anchor("Open on the host") !== null) === linkedName && button("Disconnect repository…") && button("Copy repository address"), "the repository footer offers Disconnect repository and copying the address, and Open on the host only when the name links there: " + text());
   await press("Copy repository address");
@@ -502,6 +511,47 @@ window.gitPanelCheck = async () => {
   select.dispatchEvent(new Event("change", { bubbles: true }));
   await flush();
   check(calls("checkConnection").length === checksBefore + 1 && calls("checkConnection").at(-1)[1] === "draft", "picking draft checks the draft branch: " + JSON.stringify(calls("checkConnection")));
+
+  // The automatic first sync: it runs by itself only when nothing differs, nothing is blocked and there is at most one
+  // branch. Each case mounts the panel, lets the effects settle, and counts the first syncs the stub recorded.
+  const flushAll = async () => { for (let round = 0; round < 3; round += 1) await flush(); };
+  const localFirst = { connected: true, features: 2, signed_in: true, local: true, path: "/home/you/paper", branch: "main", merging: null, first_sync: true };
+  const remoteFirst = { connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null, first_sync: true };
+  const firstPreview = (over = {}) => ({ equal: [], local_only: [], project_only: [], different: [], excluded: [], blocked: [], ...over });
+  const firstAnswerFor = (status, branches, preview) => ({ status, first_sync: { preview, branches, branch: "main" }, project: null, branch: null, origin: null });
+  const firstRun = async (status, branches, preview, extra = {}) => {
+    await mountWeb({ connection: status, checkAnswer: firstAnswerFor(status, branches, preview), ...extra }, { desktop: true });
+    await flushAll();
+  };
+  const firstSyncs = () => calls("firstSyncConnection");
+
+  // a. A local folder with nothing differing runs the first sync once, keeping the merge.
+  await firstRun(localFirst, [], firstPreview());
+  check(firstSyncs().length === 1 && firstSyncs()[0][1] === "merge", "a local folder with nothing differing runs the first sync once, with the merge keep choice: " + JSON.stringify(firstSyncs()) + " " + text());
+
+  // b. A remote with one branch and nothing differing runs the first sync once, on that branch.
+  await firstRun(remoteFirst, ["main"], firstPreview());
+  check(firstSyncs().length === 1 && firstSyncs()[0][2] === "main", "a remote with one branch runs the first sync once, on main: " + JSON.stringify(firstSyncs()) + " " + text());
+
+  // c. A file that differs waits for the person: no run, and the keep choices and the button show.
+  await firstRun(localFirst, [], firstPreview({ different: ["main.tex"] }));
+  check(firstSyncs().length === 0, "a file that differs does not start the first sync: " + JSON.stringify(firstSyncs()));
+  check(base().querySelectorAll('input[name="git-first-keep"]').length === 3 && button("Do the first sync"), "a file that differs shows the three keep choices and the Do the first sync button: " + text());
+
+  // d. A blocked entry waits for the person: no run, and the entry is listed.
+  await firstRun(localFirst, [], firstPreview({ blocked: [{ path: "big.bin", reason: "too large" }] }));
+  check(firstSyncs().length === 0 && text().includes("big.bin"), "a blocked entry does not start the first sync, and is listed: " + JSON.stringify(firstSyncs()) + " " + text());
+
+  // e. A remote with two branches waits for the person to pick one: no run.
+  await firstRun(remoteFirst, ["main", "dev"], firstPreview());
+  check(firstSyncs().length === 0 && base().querySelector("#git-first-branch"), "a remote with two branches does not start the first sync before a branch is picked: " + JSON.stringify(firstSyncs()) + " " + text());
+
+  // f. A failed first sync is not repeated by the automatic run, however often the panel settles afterwards.
+  await firstRun(localFirst, [], firstPreview(), { firstSyncFails: true });
+  check(firstSyncs().length === 1, "a first sync that fails is attempted once: " + JSON.stringify(firstSyncs()) + " " + text());
+  await flushAll();
+  await flushAll();
+  check(firstSyncs().length === 1, "a failed first sync is not repeated when the panel settles again, " + firstSyncs().length + " calls: " + text());
 
   check(!/[\\u2013\\u2014]/.test(document.getElementById("panel").innerText), "no dashes in the panel text");
   return true;

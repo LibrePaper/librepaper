@@ -198,19 +198,21 @@
   // failed one or a check is not a sync.
   const SYNCING = ["to-repository", "to-project", "pull-project", "push-project", "sync-origin", "first-sync", "commit"];
   // When the project last synced, from the newest log entry that did. The log
-  // is newest first.
+  // is newest first. A transfer stopped at conflicts did not finish, and a
+  // review push does not sync the branch, so neither counts.
   const lastSynced = $derived.by(() => {
     void now;
     if (firstSync) return "";
-    const entry = (link?.activity ?? []).find((item) => item.ok && SYNCING.includes(item.action));
+    const entry = (link?.activity ?? []).find((item) => item.ok && SYNCING.includes(item.action)
+      && item.summary?.stopped !== "conflicts" && item.summary?.target !== "review");
     return entry ? m.gitweb_last_synced({ when: since(entry.at) }) : "";
   });
 
-  // Refresh says when the last check was, unless the last check failed or one
-  // is running now.
+  // Refresh says when the last check was, unless the last check failed (to reach
+  // the project or origin) or one is running now.
   const refreshLabel = $derived.by(() => {
     if (link?.busy === "check") return m.gitstatus_checking();
-    if (link?.checkedAt && !link.problem) {
+    if (link?.checkedAt && !link.problem && !check?.origin?.error) {
       void now;
       return m.gitweb_refresh_checked({ when: since(new Date(link.checkedAt).toISOString()) });
     }

@@ -4,8 +4,7 @@
   // the project and the branch agree on, as one line. Each row reads as a past-tense
   // label with its time. Rows start closed, except failed ones, which start open.
   // A row opens to one sentence about what it did (or the error, if it failed),
-  // then the commands it ran under Technical details. With `recent`, only the
-  // newest that many show until Show all is pressed.
+  // then the commands it ran under Technical details.
   // The panel reads the log again whenever the connection changes.
   import { day } from "../../../lib/dates.js";
   import { locale } from "../../../lib/locale.js";
@@ -13,15 +12,10 @@
   import Icon from "../../Icon.svelte";
   import GitSteps from "./GitSteps.svelte";
 
-  let { status, entries = [], now = Date.now(), onhistory = null, recent = 0 } = $props();
+  let { status, entries = [], now = Date.now(), onhistory = null } = $props();
 
   const synced = $derived(status?.synced ?? null);
   const web = $derived(status?.remote_web || "");
-  // Show all reveals the rest for as long as this component lives.
-  let showAll = $state(false);
-  const complete = $derived(!recent || showAll || entries.length <= recent);
-  // The newest entries come first, so the shown ones are the first few.
-  const visible = $derived(complete ? entries : entries.slice(0, recent));
 
   // A row's key is its time and action, plus how many earlier rows share both:
   // `at` is only to the second. Counted from the oldest, it stays the same when
@@ -74,7 +68,7 @@
     const today = day(now);
     const yesterday = day(new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate() - 1));
     const out = [];
-    visible.forEach((entry, index) => {
+    entries.forEach((entry, index) => {
       const key = day(entry.at);
       let group = out[out.length - 1];
       if (!group || group.key !== key) {
@@ -190,9 +184,6 @@
           {/each}
         </ul>
       {/each}
-      {#if !complete}
-        <button type="button" class="git-action git-show-all" onclick={() => (showAll = true)}>{m.gitactivity_show_all()}</button>
-      {/if}
     {:else}
       <p class="panel-meta git-when">{m.gitactivity_none()}</p>
     {/if}
@@ -224,7 +215,6 @@
   .git-sha { flex: none; font-family: var(--font-mono, monospace); }
   .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-when { margin: calc(var(--spacing) * 1) 0 0; }
-  .git-show-all { margin-top: calc(var(--spacing) * 2); }
   .git-day { margin: calc(var(--spacing) * 3) 0 0; font-weight: 500; }
   .git-entries { margin: calc(var(--spacing) * 1) 0 0; padding: 0; list-style: none; }
   .git-entry summary { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding-block: calc(var(--spacing) * 1); cursor: pointer; list-style: none; }

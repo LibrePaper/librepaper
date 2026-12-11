@@ -51,7 +51,7 @@
     && !(link.last && !link.last.ok && link.last.action === "first-sync"));
 
   $effect(() => {
-    if (first || finish || link.busy || link.problem || link.check || tried) return;
+    if (first || finish || link.busy || link.problem || link.signInHelp || link.check || tried) return;
     tried = true;
     untrack(() => { void connection.check(); });
   });
@@ -128,9 +128,9 @@
       </div>
     </div>
   {:else if !first}
-    {#if checking || (!link.problem && !link.check)}
+    {#if checking || busy || (!link.problem && !link.signInHelp && !link.check)}
       <p class="panel-muted" role="status">{m.gitfirstsync_checking()}</p>
-    {:else if !busy}
+    {:else}
       <p class="panel-muted" role="status">{m.gitfirstsync_unread()}</p>
       <div class="git-row">
         <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={() => connection.check()}>{m.gitfirstsync_check_again()}</button>
