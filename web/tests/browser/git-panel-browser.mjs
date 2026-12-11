@@ -223,8 +223,8 @@ window.gitPanelCheck = async () => {
   check(calls("connectRepository").length === 1 && calls("connectRepository")[0][1] === "https://github.com/you/paper.git", "the trimmed address is connected: " + JSON.stringify(calls("connectRepository")));
   check([...panel().querySelectorAll('[role="tab"]')].map((node) => node.textContent.trim()).join("|") === "Sync|Activity|Repository", "a connected project has the three tabs: " + text());
   await tab("Repository");
-  check(text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "and the connected repository is shown by its name: " + text());
-  check(panel().querySelector(".git-name").getAttribute("data-tip") === "https://github.com/you/paper.git" && text().includes("main") && text().includes("To use another branch, disconnect and connect again."), "with its address and branch: " + text());
+  check(!text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "a healthy repository says nothing about its status, and is shown by its name: " + text());
+  check(panel().querySelector(".git-location-text").getAttribute("data-tip") === "https://github.com/you/paper.git" && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, disconnect and connect again.", "with its address and branch, and the branch rule in the branch's tooltip: " + text());
   const copy = panel().querySelector('[aria-label="Copy repository address"]');
   check(copy, "a copy button for the address");
   copy.click(); await flush();
@@ -262,7 +262,7 @@ window.gitPanelCheck = async () => {
   await press("Connect");
   check(button("Push to repository") && button("Pull from repository") && !button("Sync with origin") && field("Repository URL, SSH, or local path") === null, "a connected folder offers the two buttons and no origin: " + text());
   await tab("Repository");
-  check(text().includes("/home/you/paper") && panel().querySelector(".git-name")?.textContent === "paper" && text().includes("This branch must stay checked out.") && button("Disconnect"), "its Repository tab shows the name, the path and Disconnect: " + text());
+  check(text().includes("~/paper") && panel().querySelector(".git-location-text")?.getAttribute("data-tip") === "/home/you/paper" && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out." && panel().querySelector('[aria-label="Copy folder path"]') && !text().includes("Copy path") && button("Disconnect"), "its Repository tab shows the name, the folder shortened to ~/, its copy button, the branch rule and Disconnect: " + text());
   await widths("with a local repository");
 
   // A folder that is gone offers Disconnect only.
