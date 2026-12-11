@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "Vers une branche de revue",
   "gitactivity_synced_heading": "Dernier commit synchronisé",
   "gitactivity_recent_heading": "Activité récente",
+  "gitactivity_today": "Aujourd’hui",
+  "gitactivity_yesterday": "Hier",
   "gitactivity_none": "Aucune opération n’a encore été effectuée.",
   "gitactivity_stopped": "Arrêtée : des fichiers ont changé des deux côtés.",
   "gitactivity_outcome_ok": "Réussi",
@@ -1269,16 +1271,12 @@
   "gitconflicts_abort_title": "Annuler la fusion?",
   "gitconflicts_aborting": "Annulation…",
   "gitconflicts_branch": "Branche",
-  "gitconflicts_for_lines": "Pour les lignes en conflit :",
-  "gitconflicts_keep_branch": "Garder celle de la branche",
-  "gitconflicts_keep_origin": "Garder celle d’origin",
-  "gitconflicts_keep_project": "Garder celle du projet",
-  "gitconflicts_keep_incoming": "Garder celle qui entre",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projet",
   "gitconflicts_incoming": "Entrant",
-  "gitconflicts_resolve": "Résoudre…",
-  "gitconflicts_lead": "Ouvrez un fichier pour régler ses lignes en conflit.",
+  "gitconflicts_lead": "Ouvrez un fichier pour le résoudre.",
+  "gitconflicts_heading": "Modifications en conflit",
+  "gitconflicts_resolve_row": "Résoudre",
   "gitconflicts_remaining": [
     {
       "declarations": [

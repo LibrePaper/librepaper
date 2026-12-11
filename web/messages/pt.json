@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "Para um branch de revisão",
   "gitactivity_synced_heading": "Último commit sincronizado",
   "gitactivity_recent_heading": "Atividade recente",
+  "gitactivity_today": "Hoje",
+  "gitactivity_yesterday": "Ontem",
   "gitactivity_none": "Nada foi executado ainda.",
   "gitactivity_stopped": "Interrompido em arquivos alterados dos dois lados.",
   "gitactivity_outcome_ok": "Concluído",
@@ -1269,16 +1271,12 @@
   "gitconflicts_abort_title": "Cancelar a mesclagem?",
   "gitconflicts_aborting": "Cancelando…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_for_lines": "Para as linhas em conflito:",
-  "gitconflicts_keep_branch": "Manter a do branch",
-  "gitconflicts_keep_origin": "Manter a do origin",
-  "gitconflicts_keep_project": "Manter a do projeto",
-  "gitconflicts_keep_incoming": "Manter a entrante",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projeto",
   "gitconflicts_incoming": "Entrante",
-  "gitconflicts_resolve": "Resolver…",
-  "gitconflicts_lead": "Abra um arquivo para resolver as linhas em conflito dele.",
+  "gitconflicts_lead": "Abra um arquivo para resolvê-lo.",
+  "gitconflicts_heading": "Alterações em conflito",
+  "gitconflicts_resolve_row": "Resolver",
   "gitconflicts_remaining": [
     {
       "declarations": [
