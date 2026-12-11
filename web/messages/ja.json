@@ -1416,7 +1416,7 @@
       }
     }
   ],
-  "gitfirstsync_keep_project": "両側にあるファイルは、プロジェクトの変更を保持",
+  "gitfirstsync_keep_project": "両側にあるファイルは、LibrePaperの変更を保持",
   "gitfirstsync_keep_project_help": [
     {
       "declarations": [

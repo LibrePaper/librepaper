@@ -1416,7 +1416,7 @@
       }
     }
   ],
-  "gitfirstsync_keep_project": "En los archivos de ambos lados: conservar la del proyecto",
+  "gitfirstsync_keep_project": "En los archivos de ambos lados: conservar la de LibrePaper",
   "gitfirstsync_keep_project_help": [
     {
       "declarations": [

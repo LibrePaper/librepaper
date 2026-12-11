@@ -1416,7 +1416,7 @@
       }
     }
   ],
-  "gitfirstsync_keep_project": "对于两侧都有改动的文件：保留项目的版本",
+  "gitfirstsync_keep_project": "对于两侧都有改动的文件：保留 LibrePaper 的版本",
   "gitfirstsync_keep_project_help": [
     {
       "declarations": [
