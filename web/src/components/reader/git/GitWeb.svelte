@@ -95,6 +95,11 @@
   const showSwitch = $derived(!local && usable && !firstSync && !merging && (check?.branches?.length ?? 0) > 1);
   // A folder that is gone has no link to remove from the repository itself.
   const canUnlink = $derived(local && !missing);
+  // What a URL connection's copy holds that is nowhere else. Disconnecting deletes it.
+  const unpushed = $derived(local ? 0 : Number(status?.unpushed) || 0);
+  const strays = $derived(local ? 0 : (status?.local_changes?.length ?? 0));
+  const openMerge = $derived(!local && Boolean(status?.merging));
+  const loses = $derived(unpushed > 0 || strays > 0 || openMerge);
 
   // The typed repository address or local path, and the problem with it.
   let address = $state("");
@@ -554,6 +559,16 @@
        title={m.gitweb_disconnect_title()}
        description={local ? m.gitweb_disconnect_local_body() : m.gitweb_disconnect_remote_body()}
        confirm={{ label: m.gitweb_disconnect(), tone: "error", onclick: () => { disconnecting = false; connection.disconnect({ unlink: canUnlink && alsoUnlink }); alsoUnlink = false; } }}>
+  {#if loses}
+    <div class="git-refusal" role="alert">
+      <p>{m.gitweb_disconnect_loses_lead()}</p>
+      <ul class="git-paths">
+        {#if unpushed > 0}<li>{m.gitweb_disconnect_loses_commits({ count: unpushed })}</li>{/if}
+        {#if strays > 0}<li>{m.gitweb_disconnect_loses_files({ count: strays })}</li>{/if}
+        {#if openMerge}<li>{m.gitweb_disconnect_loses_merge()}</li>{/if}
+      </ul>
+    </div>
+  {/if}
   {#if canUnlink}
     <label class="git-check"><input type="checkbox" bind:checked={alsoUnlink} />{m.gitweb_disconnect_unlink()}</label>
   {/if}
@@ -605,6 +620,9 @@
   .git-branch { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1); flex: 0 1 auto; min-width: 0; max-width: 45%; font-family: var(--font-mono, monospace); }
   .git-branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-check { display: flex; align-items: center; gap: calc(var(--spacing) * 2); }
+  .git-refusal { margin: calc(var(--spacing) * 3) 0 0; overflow-wrap: anywhere; }
+  .git-refusal p { margin: 0 0 calc(var(--spacing) * 1.5); }
+  .git-paths { margin: 0 0 calc(var(--spacing) * 2); padding-left: calc(var(--spacing) * 4); }
   .git-label { display: block; }
   .git-select { width: 100%; max-width: 100%; margin-top: calc(var(--spacing) * 1); }
   .git-action { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }

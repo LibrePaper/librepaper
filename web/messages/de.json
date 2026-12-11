@@ -1642,6 +1642,38 @@
   "gitweb_address_placeholder": "URL oder lokaler Pfad",
   "gitweb_disconnect": "Trennen",
   "gitweb_disconnect_local_body": "LibrePaper trennt dieses Projekt nicht mehr von diesem Ordner. Der Ordner, sein Repository und das Projekt bleiben unverändert.",
+  "gitweb_disconnect_loses_lead": "Diese Kopie enthält Arbeit, die nirgendwo sonst vorhanden ist. Beim Trennen wird sie gelöscht:",
+  "gitweb_disconnect_loses_commits": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Commit, der nicht auf dem Remote ist",
+        "countPlural=*": "{count} Commits, die nicht auf dem Remote sind"
+      }
+    }
+  ],
+  "gitweb_disconnect_loses_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei mit Änderungen, die nicht committet sind",
+        "countPlural=*": "{count} Dateien mit Änderungen, die nicht committet sind"
+      }
+    }
+  ],
+  "gitweb_disconnect_loses_merge": "Eine Zusammenführung, die nicht abgeschlossen ist",
   "gitweb_disconnect_remote_body": "LibrePaper trennt dieses Projekt nicht mehr vom Repository und löscht die Kopie des Repositorys auf diesem Computer. Das Repository und das Projekt bleiben unverändert.",
   "gitweb_disconnect_repository": "Repository trennen…",
   "gitweb_disconnect_title": "Git-Repository trennen?",
