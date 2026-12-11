@@ -29,7 +29,6 @@ pub struct Endpoint {
     instance: String,
 }
 
-#[derive(Clone)]
 pub struct Forward {
     pub method: Method,
     pub path: String,
@@ -124,7 +123,7 @@ impl Service {
     // In either case the endpoint is read again and the request is sent once
     // more. A reset mid-request is retried only for GET and HEAD, since another
     // request may already have changed state. Any other 401 is relayed as it is.
-    pub async fn forward(&self, request: Forward) -> Result<Response<Vec<u8>>, String> {
+    pub async fn forward(&self, request: &Forward) -> Result<Response<Vec<u8>>, String> {
         let mut endpoint = self.current().await?;
         let mut retried = false;
         loop {

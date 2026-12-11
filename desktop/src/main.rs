@@ -1280,9 +1280,12 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
 // and an "ask" answer to the retry is relayed as a refusal.
 static ASK_OPEN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-async fn forward_asking(app: &AppHandle, forward: Forward) -> Result<Response<Vec<u8>>, String> {
+async fn forward_asking(
+    app: &AppHandle,
+    mut forward: Forward,
+) -> Result<Response<Vec<u8>>, String> {
     let service = app.state::<Service>();
-    let first = service.forward(forward.clone()).await?;
+    let first = service.forward(&forward).await?;
     let Some((ask, question)) = ask_of(&first) else {
         return Ok(first);
     };
@@ -1310,9 +1313,8 @@ async fn forward_asking(app: &AppHandle, forward: Forward) -> Result<Response<Ve
     if !allowed {
         return Ok(remote_refused_response());
     }
-    let mut again = forward;
-    again.shell_answer = Some(ask);
-    let second = service.forward(again).await?;
+    forward.shell_answer = Some(ask);
+    let second = service.forward(&forward).await?;
     if ask_of(&second).is_some() {
         return Ok(remote_refused_response());
     }
