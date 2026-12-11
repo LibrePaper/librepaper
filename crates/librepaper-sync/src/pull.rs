@@ -14,7 +14,7 @@ use librepaper_base::util::{token, Encoding};
 
 use crate::chain::{Chain, Meta, MAIN_REF};
 use crate::client::{version_name, Client, Snapshot};
-use crate::files::{inside, FileRecord, Kind};
+use crate::files::{inside, other_spelling, FileRecord, Kind};
 use crate::git::Git;
 use crate::rules::Rules;
 use crate::state::{Fetched, State, StateStore};
@@ -381,7 +381,7 @@ async fn fetch(
         let mut snapshot = client.version(&slug, &label.sha).await?;
         // A path the rules refuse never enters the chain, whatever the web holds.
         snapshot.retain_synced(rules);
-        leave_excluded_out(&mut snapshot, &local, git.dir(), &mut excluded);
+        leave_excluded_out(&mut snapshot, &local, git.dir(), &mut excluded)?;
         let assets = asset_bytes(client, &slug, &local, &snapshot, &chain).await?;
         let name = version_name(label);
         let meta = Meta {
@@ -420,10 +420,9 @@ async fn fetch(
     // first, so its identity cannot be newer than what is read here.
     let mut snapshot = client.head(&slug).await?;
     snapshot.retain_synced(rules);
-    // The files of the project as the web holds them, the paths left out of
-    // the commit included, so lifting an exclusion later reads as a change
-    // against the web's file and not as a new one.
-    let held = leave_excluded_out(&mut snapshot, &local, git.dir(), &mut excluded);
+    // The files of the project that stay in the commit. A left-out path gets
+    // no record, so lifting its exclusion later reads as a new file here.
+    let held = leave_excluded_out(&mut snapshot, &local, git.dir(), &mut excluded)?;
     let assets = asset_bytes(client, &slug, &local, &snapshot, &chain).await?;
     let meta = Meta {
         by: "LibrePaper",
@@ -474,21 +473,37 @@ async fn fetch(
     Ok(commits)
 }
 
+/// Refuses when the project holds `path` and the folder holds a synced file
+/// that this disk reads as the same one under another spelling. Taking the
+/// version in would remove the folder's file and write nothing in its place.
+fn refuse_other_spelling(local: &Scan, dir: &Path, path: &str) -> Result<(), Error> {
+    match other_spelling(dir, path) {
+        Some(here) if local.files.contains_key(&here) => Err(Error::Invalid(format!(
+            "the project holds {path} and this folder holds {here}, which this disk reads as one file. Rename one so both are spelled the same way, then sync again"
+        ))),
+        _ => Ok(()),
+    }
+}
+
 /// Drops from the snapshot the paths the working tree keeps out of the sync,
 /// and the ones the scan was asked to exclude, and adds them to `excluded`.
-/// Such a path never enters the chain, so the person's file is not
-/// overwritten. Answers the files the snapshot held before, which is what the
-/// state records: the web's record of an excluded path stays, so a push made
-/// after the exclusion is lifted measures the file against the web's and sends
-/// a patch, not a create over an existing text.
+/// An excluded path never enters the chain and gets no record. A record would
+/// let a later push send the file's absence as a deletion, or send the
+/// folder's text over a web text nobody compared. When the exclusion is lifted
+/// later, the file reads as new here, and the project refuses it until the
+/// next pull compares both. Answers the files that stay. Refuses, changing
+/// nothing, when a left-out path is held under another spelling here.
 fn leave_excluded_out(
     snapshot: &mut Snapshot,
     local: &Scan,
     dir: &Path,
     excluded: &mut BTreeSet<String>,
-) -> BTreeMap<String, FileRecord> {
-    let held = snapshot.files.clone();
-    excluded.extend(local.left_out(dir, snapshot.files.keys()));
+) -> Result<BTreeMap<String, FileRecord>, Error> {
+    let left_out = local.left_out(dir, snapshot.files.keys());
+    for path in &left_out {
+        refuse_other_spelling(local, dir, path)?;
+    }
+    excluded.extend(left_out);
     excluded.extend(
         snapshot
             .files
@@ -498,7 +513,7 @@ fn leave_excluded_out(
     );
     snapshot.files.retain(|path, _| !excluded.contains(path));
     snapshot.texts.retain(|path, _| !excluded.contains(path));
-    held
+    Ok(snapshot.files.clone())
 }
 
 /// The bytes of every asset in the snapshot that git does not have yet, from
@@ -620,8 +635,8 @@ pub(crate) struct Reconciliation {
     /// Paths changed only here, or on both sides and settled as mine.
     pub kept: Vec<String>,
     pub conflicts: Vec<String>,
-    /// Paths the web changed that the folder holds but the scan leaves out.
-    /// Their records stay as they were.
+    /// Paths the web holds that the folder holds too but the scan leaves out.
+    /// They are not written and have no record.
     pub skipped: Vec<String>,
     /// The recorded files once `apply` is done.
     pub records: BTreeMap<String, FileRecord>,
@@ -659,13 +674,15 @@ pub(crate) fn reconcile(
                 records.remove(path);
             }
         };
-        if excluded.contains(path) && there.is_some() && there != base {
-            // Absent from `local` is not absent from the folder. Writing over
-            // a file nobody compared would lose it, so it stays as it is. The
-            // record takes the web version, so the folder is measured against
-            // it from now on and the version counts as taken in.
-            adopt(&mut outcome.records);
-            outcome.skipped.push(path.clone());
+        if excluded.contains(path) {
+            // Absent from `local` is not absent from the folder. Nobody compared
+            // the file, so it is neither written nor recorded: a record would let
+            // a later push send its absence as a deletion, or its text over the
+            // web's.
+            outcome.records.remove(path);
+            if there.is_some() {
+                outcome.skipped.push(path.clone());
+            }
         } else if here == there {
             adopt(&mut outcome.records);
         } else if here == base {
@@ -717,6 +734,9 @@ async fn pull_folder(
     let here = scan(dir, rules, None, &options.exclude)?;
     leave_out(&mut web, &here);
     let excluded = here.left_out(dir, web.files.keys());
+    for path in &excluded {
+        refuse_other_spelling(&here, dir, path)?;
+    }
     let hashes: BTreeMap<String, String> = here
         .files
         .iter()
@@ -1064,26 +1084,37 @@ mod tests {
     }
 
     #[test]
-    fn an_excluded_path_takes_the_web_record_and_is_never_written() {
+    fn an_excluded_path_gets_no_record_and_is_never_written() {
         let recorded = files(&[("changed.tex", "1"), ("same.tex", "1"), ("gone.tex", "1")]);
         let web = files(&[("changed.tex", "2"), ("same.tex", "1"), ("fresh.tex", "1")]);
         let excluded: BTreeSet<String> =
             BTreeSet::from(["changed.tex", "same.tex", "gone.tex", "fresh.tex"].map(String::from));
         let plan = reconcile(&recorded, &hashes(&[]), &web, &excluded, &[], &[]);
-        assert_eq!(plan.skipped, ["changed.tex", "fresh.tex"]);
+        assert_eq!(
+            plan.skipped,
+            ["changed.tex", "fresh.tex", "same.tex"],
+            "every path the web holds is skipped, whether or not the web changed it"
+        );
         assert!(plan.apply.is_empty());
         assert!(plan.conflicts.is_empty());
-        assert_eq!(
-            plan.kept,
-            ["same.tex"],
-            "the web did not change it, so nothing is at stake"
+        assert!(plan.kept.is_empty());
+        assert!(
+            plan.records.is_empty(),
+            "no excluded path has a record, the web's or the old one"
         );
-        assert_eq!(
-            plan.records["changed.tex"].sha, "2",
-            "measured against the web from now on, though the file was not written"
-        );
-        assert_eq!(plan.records["fresh.tex"].sha, "1", "adopted, not written");
-        assert!(!plan.records.contains_key("gone.tex"), "the web dropped it");
+    }
+
+    #[test]
+    fn an_unreadable_recorded_file_the_web_changed_is_skipped_with_no_record() {
+        // On disk but unreadable, so the scan does not list it.
+        let recorded = files(&[("data.tex", "1")]);
+        let web = files(&[("data.tex", "2")]);
+        let excluded = BTreeSet::from(["data.tex".to_string()]);
+        let plan = reconcile(&recorded, &hashes(&[]), &web, &excluded, &[], &[]);
+        assert!(plan.apply.is_empty());
+        assert!(plan.conflicts.is_empty());
+        assert_eq!(plan.skipped, ["data.tex"]);
+        assert!(!plan.records.contains_key("data.tex"));
     }
 
     #[test]
@@ -1119,8 +1150,8 @@ mod tests {
         assert_eq!(plan.apply, ["new.tex"]);
         assert_eq!(plan.skipped, ["build/out.tex", "latin.tex"]);
         assert!(plan.conflicts.is_empty());
-        assert_eq!(plan.records["build/out.tex"].sha, web["build/out.tex"].sha);
-        assert_eq!(plan.records["latin.tex"].sha, web["latin.tex"].sha);
+        assert!(!plan.records.contains_key("build/out.tex"));
+        assert!(!plan.records.contains_key("latin.tex"));
         assert_eq!(plan.records["main.tex"].sha, same);
 
         // Taking the web version for the path does not write it either.
@@ -1162,6 +1193,8 @@ mod tests {
             assert!(plan.apply.is_empty(), "nothing is written or trashed");
             assert!(plan.conflicts.is_empty());
             assert_eq!(plan.skipped, ["locked/inner.tex", "locked/new.tex"]);
+            assert!(!plan.records.contains_key("locked/inner.tex"));
+            assert!(!plan.records.contains_key("locked/new.tex"));
         }
     }
 
@@ -1185,10 +1218,11 @@ mod tests {
         };
         // A path kept out because it was synced before and is not here now.
         let mut excluded = BTreeSet::from(["old.tex".to_string()]);
-        let held = leave_excluded_out(&mut snapshot, &here, root, &mut excluded);
+        let held = leave_excluded_out(&mut snapshot, &here, root, &mut excluded).unwrap();
         assert_eq!(
-            held, listed,
-            "the state keeps the web's record of every path"
+            held,
+            files(&[("main.tex", "1"), ("new.tex", "1")]),
+            "the state records only the paths that stay in the commit"
         );
 
         let kept: Vec<&str> = snapshot.files.keys().map(String::as_str).collect();
@@ -1270,8 +1304,12 @@ mod tests {
             files: listed.clone(),
         };
         let mut excluded = BTreeSet::new();
-        let held = leave_excluded_out(&mut snapshot, &here, root, &mut excluded);
-        assert_eq!(held, listed, "the state keeps the web's record");
+        let held = leave_excluded_out(&mut snapshot, &here, root, &mut excluded).unwrap();
+        assert_eq!(
+            held,
+            files(&[("main.tex", "1")]),
+            "the excluded path gets no record"
+        );
         let kept: Vec<&str> = snapshot.files.keys().map(String::as_str).collect();
         assert_eq!(kept, ["main.tex"]);
         assert_eq!(
@@ -1281,7 +1319,7 @@ mod tests {
     }
 
     #[test]
-    fn lifting_an_exclusion_after_a_pull_leaves_a_change_not_a_new_file() {
+    fn lifting_an_exclusion_after_a_pull_leaves_a_new_file_here() {
         let Some((_dir, git)) = repository() else {
             return;
         };
@@ -1313,7 +1351,7 @@ mod tests {
             files: listed.clone(),
         };
         let mut excluded = BTreeSet::new();
-        let held = leave_excluded_out(&mut snapshot, &here, root, &mut excluded);
+        let held = leave_excluded_out(&mut snapshot, &here, root, &mut excluded).unwrap();
         let mut chain = Chain::new(&git, "app.example.org", Some(base), BTreeSet::new()).unwrap();
         let meta = Meta {
             by: "Bob",
@@ -1339,21 +1377,18 @@ mod tests {
             .line(&["show", format!("{tip}:a.tex").as_str()])
             .unwrap();
         assert_eq!(shown, "mine");
-        assert_eq!(held, listed);
-        assert_eq!(held["a.tex"].sha, Digest::of(b"the web's\n").to_hex());
+        assert_eq!(held.keys().collect::<Vec<_>>(), ["main.tex"]);
+        assert!(!held.contains_key("a.tex"), "the excluded path has no record");
 
-        // With the attribute gone the file is measured against the web's hash.
-        // Git reads a missing working-tree .gitattributes from the index, so
-        // the file leaves both.
+        // With the attribute gone the file is no longer left out. It has no
+        // record, so it reads as new. Git reads a missing working-tree
+        // .gitattributes from the index, so the file leaves both.
         git.run(&["rm", "-q", ".gitattributes"], None, &[]).unwrap();
         let now = scan(root, &rules, Some(&git), &[]).unwrap();
         let changes = compare(root, &held, &now);
-        assert_eq!(changes.changed, ["a.tex"]);
-        assert!(changes.added.is_empty());
-        assert!(changes.deleted.is_empty());
-        // Recording only what the commit took in made it look new.
-        let changes = compare(root, &snapshot.files, &now);
         assert_eq!(changes.added, ["a.tex"]);
+        assert!(changes.changed.is_empty());
+        assert!(changes.deleted.is_empty());
     }
 
     #[test]

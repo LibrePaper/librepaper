@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 pub use librepaper_base::paths::Kind;
+use librepaper_base::paths::nfc;
 use librepaper_base::paths::RelPath;
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +20,36 @@ pub(crate) fn inside(dir: &Path, relative: &str) -> Result<PathBuf, Error> {
     RelPath::try_from(relative)
         .and_then(|path| path.under(dir))
         .map_err(|_| Error::Invalid(format!("{relative} leaves the folder")))
+}
+
+/// The name the disk holds at `relative` when it is spelled another way: on a
+/// disk that does not tell upper case from lower, `Fig/a.png` finds
+/// `fig/a.png`. `None` when nothing is there, when the spelling is the same,
+/// or when the entry is not found by listing its folder.
+pub(crate) fn other_spelling(dir: &Path, relative: &str) -> Option<String> {
+    let target = inside(dir, relative).ok()?;
+    std::fs::symlink_metadata(&target).ok()?;
+    let fold = |name: &str| nfc(name).to_lowercase();
+    let mut at = dir.to_path_buf();
+    let mut spelled: Vec<String> = Vec::new();
+    let mut differs = false;
+    for part in relative.split('/') {
+        let part = nfc(part);
+        let names: Vec<String> = std::fs::read_dir(&at)
+            .ok()?
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .collect();
+        let name = match names.iter().find(|name| nfc(name) == part) {
+            Some(name) => name.clone(),
+            None => {
+                differs = true;
+                names.iter().find(|name| fold(name) == fold(&part))?.clone()
+            }
+        };
+        at.push(&name);
+        spelled.push(nfc(&name));
+    }
+    differs.then(|| spelled.join("/"))
 }
 
 #[cfg(test)]
@@ -75,5 +106,19 @@ mod tests {
             serde_json::to_string(&record).unwrap(),
             r#"{"kind":"asset","sha":"ab"}"#
         );
+    }
+
+    #[test]
+    fn a_name_that_exists_as_asked_has_no_other_spelling() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("fig")).unwrap();
+        std::fs::write(dir.path().join("fig").join("a.png"), b"png").unwrap();
+        assert_eq!(other_spelling(dir.path(), "fig/a.png"), None);
+    }
+
+    #[test]
+    fn a_path_with_nothing_on_disk_has_no_other_spelling() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(other_spelling(dir.path(), "Fig/missing.png"), None);
     }
 }
