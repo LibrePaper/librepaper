@@ -7,6 +7,8 @@ import { start as startTheme } from "../lib/theme.js";
 import { start as startEditorType } from "../lib/editor-type.js";
 import "../styles/reader.css";
 import Reader from "../components/Reader.svelte";
+import PreviewWindow from "../components/PreviewWindow.svelte";
+import { windowIdFromHash } from "../lib/reader/preview-window.js";
 import { registerOfflineShell } from "../lib/offline-shell.js";
 import { intake } from "../lib/desktop/client.js";
 import { blockPageZoom } from "../lib/pinch.js";
@@ -50,17 +52,25 @@ blockPageZoom(document);
 // the reader asks which formats it can render as it mounts.
 globalThis.LIBREPAPER_MODULES = JSON.parse(document.getElementById("librepaper-modules").textContent);
 
-const initialSettings = intake() ? "tools" : "";
-mount(Boundary, { target: document.body, props: { component: Reader, props: { initialSettings }, name: "the reader" } });
-void registerOfflineShell();
-// The CRDT's wasm is fetched only once a session starts, which is after the
-// document has been asked for. Hinting it here lets the browser fetch it at
-// idle priority while the page is still waiting on that answer, so an editor
-// opens without three quarters of a megabyte on its critical path. It is only
-// downloaded, never compiled, for someone who turns out to be a reader.
-const loroHint = document.createElement("link");
-loroHint.rel = "prefetch";
-loroHint.href = loroWasmUrl;
-document.head.append(loroHint);
+// A preview opened in its own window is this same page, addressed by a hash.
+// It hosts only the preview, so it neither registers the offline shell nor
+// prefetches the CRDT: the editor window already does both.
+const previewWindow = windowIdFromHash(location.hash);
+if (previewWindow) {
+  mount(Boundary, { target: document.body, props: { component: PreviewWindow, props: { id: previewWindow }, name: "the preview window" } });
+} else {
+  const initialSettings = intake() ? "tools" : "";
+  mount(Boundary, { target: document.body, props: { component: Reader, props: { initialSettings }, name: "the reader" } });
+  void registerOfflineShell();
+  // The CRDT's wasm is fetched only once a session starts, which is after the
+  // document has been asked for. Hinting it here lets the browser fetch it at
+  // idle priority while the page is still waiting on that answer, so an editor
+  // opens without three quarters of a megabyte on its critical path. It is only
+  // downloaded, never compiled, for someone who turns out to be a reader.
+  const loroHint = document.createElement("link");
+  loroHint.rel = "prefetch";
+  loroHint.href = loroWasmUrl;
+  document.head.append(loroHint);
+}
 // A signed-out browser must not keep writing the previous account's work.
 listenForSignOut(() => location.replace(signedOutHref()));
