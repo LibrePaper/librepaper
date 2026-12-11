@@ -3604,7 +3604,6 @@
   "desktop_step_cell_labeled": "第 {done} 个单元格，共 {total} 个：{label}",
   "desktop_step_percent": "已完成 {percent}%",
   "desktop_step_percent_labeled": "已完成 {percent}%：{label}",
-  "gitpreview_destination": "目标分支：{branch}",
   "gitconflicts_merge_project": "项目 → {branch}",
   "gitconflicts_merge_origin": "origin → {branch}",
   "gitconflicts_count": [

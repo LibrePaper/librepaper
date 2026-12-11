@@ -3619,7 +3619,6 @@
   "desktop_step_cell_labeled": "Célula {done} de {total}: {label}",
   "desktop_step_percent": "{percent}% concluído",
   "desktop_step_percent_labeled": "{percent}% concluído: {label}",
-  "gitpreview_destination": "Branch de destino: {branch}",
   "gitconflicts_merge_project": "Projeto → {branch}",
   "gitconflicts_merge_origin": "Origin → {branch}",
   "gitconflicts_count": [

@@ -42,7 +42,13 @@
   // The version name Pull from repository sends. It starts as the branch's
   // commit summary, and starts again when a new check brings a different one.
   let versionName = $state(untrack(() => plan?.message ?? ""));
-  $effect(() => { versionName = plan?.message ?? ""; });
+  let seeded = untrack(() => plan?.message ?? "");
+  $effect(() => {
+    const summary = plan?.message ?? "";
+    if (summary === seeded) return;
+    seeded = summary;
+    versionName = summary;
+  });
 
   let target = $state("branch");
   let menu = $state(false);
@@ -64,7 +70,6 @@
     sync: originMessage ? originMessage : target === "branch" && origin?.upstream && !origin.incoming_total && !origin.outgoing_total ? m.gitsync_up_to_date() : "",
   });
   const syncTip = $derived(target === "review" ? m.gitactions_sync_review_tip() : m.gitactions_sync_tip());
-  const destination = $derived(target === "review" ? reviewBranch : branch);
 
   // What a refused transfer is called in the sentence about a pending suggestion.
   const ACTION = {
@@ -132,7 +137,6 @@
       {#if origin && !origin.upstream}
         <p class="panel-meta git-plain">{m.gitstatus_no_upstream()}</p>
       {:else if origin?.upstream && (origin.incoming.length || origin.outgoing.length)}
-        <p class="panel-meta git-author">{m.gitpreview_destination({ branch: destination })}</p>
         {#if origin.incoming.length}
           <p class="panel-meta git-sub">{m.gitstatus_incoming()}</p>
           <GitList commits={origin.incoming} total={origin.incoming_total} remoteWeb={web} limit={5} />

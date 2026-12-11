@@ -3604,7 +3604,6 @@
   "desktop_step_cell_labeled": "セル {done} / {total}: {label}",
   "desktop_step_percent": "{percent}% 完了",
   "desktop_step_percent_labeled": "{percent}% 完了: {label}",
-  "gitpreview_destination": "送信先のブランチ：{branch}",
   "gitconflicts_merge_project": "プロジェクト → {branch}",
   "gitconflicts_merge_origin": "origin → {branch}",
   "gitconflicts_count": [
