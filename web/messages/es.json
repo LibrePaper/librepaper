@@ -1504,6 +1504,7 @@
   "gitfileworkspace_binary": "Este archivo no es de texto, así que sus cambios no se pueden mostrar.",
   "gitfileworkspace_added": "Este archivo es nuevo.",
   "gitfileworkspace_removed": "Este archivo se eliminaría.",
+  "gitfileworkspace_editor_failed": "No se pudieron mostrar los cambios. Revise su conexión e inténtelo de nuevo.",
   "gitfileworkspace_same": "Ambas versiones son iguales.",
   "gitsigninhelp_copy_command": "Copiar {command}",
   "gitsigninhelp_dismiss": "Descartar",

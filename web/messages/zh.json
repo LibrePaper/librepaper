@@ -1504,6 +1504,7 @@
   "gitfileworkspace_binary": "此文件不是文本，因此无法显示其更改。",
   "gitfileworkspace_added": "此文件是新文件。",
   "gitfileworkspace_removed": "此文件将被删除。",
+  "gitfileworkspace_editor_failed": "无法显示这些更改。请检查网络连接后重试。",
   "gitfileworkspace_same": "两边内容相同。",
   "gitsigninhelp_copy_command": "复制 {command}",
   "gitsigninhelp_dismiss": "关闭",
