@@ -183,7 +183,6 @@ thiserror = "2"
 # canonical JSON.
 jsonschema = { version = "0.65", default-features = false }
 prometheus-client = "0.25"
-str_indices = "0.4"
 serde_jcs = "0.4"
 # PostgreSQL is the production catalogue. SQLx supplies the async pool and
 # compile-independent migrations; queries are exercised against PostgreSQL in
