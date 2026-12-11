@@ -42,7 +42,7 @@ Results are not stored or shared. Collaborators see the draft, and each person w
 
 The first time, LibrePaper asks for a Run directory: a folder on your computer with your data and scripts. It is never uploaded. Each person picks their own. The suggested folder is `~/LibrePaper/<project>`. To change it, use the **Run directory** item in the **Run code** menu, which shows the current folder.
 
-knitr runs the chunks in the project's working copy on your computer. The contents of the Run directory are linked into it, so relative paths such as `read.csv("data/survey.csv")` find the files. Hidden files and folders in the Run directory are not linked.
+knitr runs the chunks in the project's working copy on your computer. The contents of the Run directory are linked into it, so relative paths such as `read.csv("data/survey.csv")` find the files. Hidden files and folders in the Run directory are not linked. knitr writes its figures to `<name>_files/` and its cache to `<name>_cache/` beside the document, where `<name>` is the `.Rnw` file's name, so a `figure` or `cache` folder in your Run directory is left as it is.
 
 The project's LaTeX source and resources are stored on the server, and anyone you share the project with can read them. Keep private data in your Run directory, not in the project.
 

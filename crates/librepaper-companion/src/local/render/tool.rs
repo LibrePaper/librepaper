@@ -162,13 +162,16 @@ const QUARTO_DOCX: &[&str] = &["quarto", "render", "{input}", "--to", "docx"];
 // knitr weaves the .Rnw into a .tex beside it, then latexmk builds that as a
 // LaTeX record would. One argument vector, so the two steps run in one
 // Rscript. Both run in the document's folder, where knitr writes the figures
-// the .tex names, so a document in a subfolder finds them too. The path is an
-// argument of its own, never part of the R code, and the R code holds no
-// braces: every {...} in a record is a placeholder.
+// the .tex names, so a document in a subfolder finds them too. Figures go to
+// `<stem>_files/` and the cache to `<stem>_cache/`, names the Run directory is
+// never linked under, so a run cannot write into the author's own `figure/`
+// or `cache/` through a link. The path is an argument of its own, never part
+// of the R code, and the R code holds no braces: every {...} in a record is a
+// placeholder.
 const KNITR_PDF: &[&str] = &[
     "Rscript",
     "-e",
-    "a <- commandArgs(TRUE)[1]; setwd(dirname(a)); knitr::knit(basename(a), quiet = TRUE); quit(status = system2('latexmk', c('-pdf', '-synctex=1', '-interaction=nonstopmode', '-file-line-error', shQuote(sub('[.][^.]*$', '.tex', basename(a))))))",
+    "a <- commandArgs(TRUE)[1]; setwd(dirname(a)); p <- sub('[.][^.]*$', '', basename(a)); knitr::opts_chunk$set(fig.path = paste0(p, '_files/'), cache.path = paste0(p, '_cache/')); knitr::knit(basename(a), quiet = TRUE); quit(status = system2('latexmk', c('-pdf', '-synctex=1', '-interaction=nonstopmode', '-file-line-error', shQuote(paste0(p, '.tex')))))",
     "{input}",
 ];
 
@@ -376,6 +379,9 @@ mod tests {
         assert_eq!(expanded.command[1], "-e");
         assert!(!expanded.command[2].contains("chapters/paper"));
         assert_eq!(expanded.command[3], "chapters/paper.Rnw");
+        // knitr's output stays under names the Run directory is never linked under.
+        assert!(expanded.command[2].contains("fig.path = paste0(p, '_files/')"));
+        assert!(expanded.command[2].contains("cache.path = paste0(p, '_cache/')"));
         assert_eq!(expanded.result, "chapters/paper.pdf");
     }
 
