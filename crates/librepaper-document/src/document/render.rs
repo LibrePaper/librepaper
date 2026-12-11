@@ -137,6 +137,11 @@ pub fn is_latex(name: &str) -> bool {
     lower.ends_with(".tex") || lower.ends_with(".ltx")
 }
 
+/// An `.Rnw` is a LaTeX draft with R chunks that knitr runs before LaTeX sees it.
+pub fn is_knitr(name: &str) -> bool {
+    name.to_ascii_lowercase().ends_with(".rnw")
+}
+
 /// An HTML document's title is its own `<title>`, or failing that its first
 /// `<h1>` -- the same scan the landing page does, so the command line and the
 /// page finally agree on what an uploaded file is called.
@@ -310,10 +315,12 @@ fn balanced(rest: &str) -> Option<(String, usize)> {
 pub fn document_format(name: &str) -> Option<&'static str> {
     if is_typst(name) {
         Some("typst")
-    } else if is_latex(name) {
+    } else if is_latex(name) || is_knitr(name) {
         // Nothing here can render it, which is a fact about this process and
         // not about the filename. What a `.tex` file is does not change with
-        // whether a deployment configures `assets.mirror`.
+        // whether a deployment configures `assets.mirror`. An `.Rnw` is
+        // listed here too: it is a LaTeX draft, and its chunks run on the
+        // desktop, not on this side.
         Some("latex")
     } else if is_quarto(name) {
         Some("quarto")
@@ -443,5 +450,13 @@ mod tests {
     #[test]
     fn org_document_format() {
         assert_eq!(document_format("paper.org"), Some("org"));
+    }
+
+    #[test]
+    fn knitr_is_a_latex_draft() {
+        assert!(is_knitr("paper.Rnw"));
+        assert!(is_knitr("PAPER.RNW"));
+        assert!(!is_knitr("paper.Rnw.txt"));
+        assert_eq!(document_format("paper.Rnw"), Some("latex"));
     }
 }
