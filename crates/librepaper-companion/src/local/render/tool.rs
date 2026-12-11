@@ -159,15 +159,17 @@ const QUARTO_HTML: &[&str] = &[
 ];
 const QUARTO_PDF: &[&str] = &["quarto", "render", "{input}", "--to", "pdf"];
 const QUARTO_DOCX: &[&str] = &["quarto", "render", "{input}", "--to", "docx"];
-// knitr weaves the .Rnw into {stem}.tex, then latexmk builds it as a LaTeX
-// record would. One argument vector, so the two steps run in one Rscript.
-// Both run in the document's folder, where knitr writes the figures the .tex
-// names, so a document in a subfolder finds them too. The R code holds no
+// knitr weaves the .Rnw into a .tex beside it, then latexmk builds that as a
+// LaTeX record would. One argument vector, so the two steps run in one
+// Rscript. Both run in the document's folder, where knitr writes the figures
+// the .tex names, so a document in a subfolder finds them too. The path is an
+// argument of its own, never part of the R code, and the R code holds no
 // braces: every {...} in a record is a placeholder.
 const KNITR_PDF: &[&str] = &[
     "Rscript",
     "-e",
-    "setwd(dirname('{input}')); knitr::knit(basename('{input}'), quiet = TRUE); quit(status = system2('latexmk', c('-pdf', '-synctex=1', '-interaction=nonstopmode', '-file-line-error', paste0(basename('{stem}'), '.tex'))))",
+    "a <- commandArgs(TRUE)[1]; setwd(dirname(a)); knitr::knit(basename(a), quiet = TRUE); quit(status = system2('latexmk', c('-pdf', '-synctex=1', '-interaction=nonstopmode', '-file-line-error', shQuote(sub('[.][^.]*$', '.tex', basename(a))))))",
+    "{input}",
 ];
 
 /// The built-in defaults. A record the user never edited is not written to
@@ -369,12 +371,20 @@ mod tests {
             .unwrap()
             .expand("chapters/paper.Rnw")
             .unwrap();
+        assert_eq!(expanded.command.len(), 4);
         assert_eq!(expanded.command[0], "Rscript");
-        let script = &expanded.command[2];
-        assert!(script.starts_with("setwd(dirname('chapters/paper.Rnw')); "));
-        assert!(script.contains("knitr::knit(basename('chapters/paper.Rnw'), quiet = TRUE)"));
-        assert!(script.contains("paste0(basename('chapters/paper'), '.tex')"));
+        assert_eq!(expanded.command[1], "-e");
+        assert!(!expanded.command[2].contains("chapters/paper"));
+        assert_eq!(expanded.command[3], "chapters/paper.Rnw");
         assert_eq!(expanded.result, "chapters/paper.pdf");
+    }
+
+    #[test]
+    fn a_knitr_path_with_an_apostrophe_stays_an_argument() {
+        let record = default_record(Key::parse("knitr.pdf").unwrap()).unwrap();
+        let expanded = record.expand("Smith's paper.Rnw").unwrap();
+        assert_eq!(expanded.command[3], "Smith's paper.Rnw");
+        assert_eq!(expanded.command[2], record.command[2]);
     }
 
     #[test]

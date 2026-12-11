@@ -598,7 +598,7 @@
           },
           "run": {
             "type": "boolean",
-            "description": "Run the code chunks (Quarto and Typst Run code). Needs an Editor token. Default false."
+            "description": "Run the code chunks (Quarto, Typst and knitr .Rnw Run code). Needs an Editor token. Default false."
           },
           "wait_ms": {
             "type": "integer",
