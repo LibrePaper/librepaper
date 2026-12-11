@@ -3397,8 +3397,14 @@
       onFrameMessage: (message) => fromFrame(message),
       onBye: () => endPreviewWindow(true),
     });
-    // A desktop app opens its own window and returns null here, which is fine.
+    // The desktop app opens its own window and returns null; in a browser null
+    // means the pop-up was blocked.
     const win = window.open(windowUrl(location, id), "_blank", "popup,width=900,height=1000");
+    if (!hasDesktop && !win) {
+      link.dispose();
+      say(m.reader_popup_blocked(), { kind: "problem", id: "reader:popup-blocked" });
+      return;
+    }
     popoutLayout = layout;
     // The new frame starts with its pages as they are, like any fresh frame:
     // the remembered inversion and zoom are sent again once it has drawn.
@@ -3417,6 +3423,10 @@
     popout = null;
     if (layout === "source") arrangement.state.layout = popoutLayout;
     frameLoaded();
+    // The window may have changed the inversion and zoom while the in-pane
+    // frame was not listening, so send them again.
+    tell({ type: "viewer-invert", invert: invertPages });
+    if (pageZoom !== 1 || pageZoomChanged) tell({ type: "viewer-density", zoom: pageZoom });
   }
 
   // The reader brought the preview back with the layout switch: the window
@@ -5208,34 +5218,33 @@
   ].filter(Boolean));
 
   // Writes the latest PDF for the system viewer. At most one write is in
-  // flight; a newer PDF arriving meanwhile replaces the queued one, so the
-  // last compile always ends up on disk.
-  async function rewriteSystemViewer(bytes) {
-    systemViewerNext = bytes;
+  // flight; a newer PDF arriving meanwhile replaces the queued bytes, but a
+  // queued open is kept, so the last compile always ends up on disk and the
+  // viewer still opens.
+  async function rewriteSystemViewer(bytes, open = false) {
+    systemViewerNext = { bytes, open: open || Boolean(systemViewerNext?.open) };
     if (systemViewerBusy) return;
     systemViewerBusy = true;
     while (systemViewerNext) {
       const next = systemViewerNext;
       systemViewerNext = null;
-      await localQuarto.openPdfInSystemViewer(systemViewer, next, { open: false }).catch(() => {});
+      await localQuarto.openPdfInSystemViewer(systemViewer, next.bytes, { open: next.open }).catch((error) => {
+        say(error?.message || m.reader_open_failed(), { kind: "problem", id: "reader:system-viewer" });
+      });
     }
     systemViewerBusy = false;
   }
 
   // Opens the PDF in the system's own viewer, which keeps the file and reloads
   // it as the document is compiled again (see onPublished above).
-  async function openSystemViewer() {
+  function openSystemViewer() {
     const latest = framePreview.preview();
     if (latest?.kind !== "pdf") {
       say(m.previewcontrols_system_viewer_none(), { kind: "problem", id: "reader:system-viewer-none" });
       return;
     }
     systemViewer = SLUG;
-    try {
-      await localQuarto.openPdfInSystemViewer(SLUG, latest.bytes, { open: true });
-    } catch (error) {
-      say(error?.message || m.reader_open_failed(), { kind: "problem", id: "reader:system-viewer" });
-    }
+    return rewriteSystemViewer(latest.bytes, true);
   }
 
   // Whether a selection can be cut, whether there is anything to undo: the
@@ -5463,7 +5472,7 @@
   }, "body > nav, .mobile-mode-switch, .tool-band-slot"));
 </script>
 
-<svelte:window bind:innerWidth={arrangement.state.width} onresize={() => (arrangement.state.unit = measure())} onkeydown={shortcut} onbeforeunload={beforeUnload} onpagehide={() => { keepPlace(); session?.leave(); }} />
+<svelte:window bind:innerWidth={arrangement.state.width} onresize={() => (arrangement.state.unit = measure())} onkeydown={shortcut} onbeforeunload={beforeUnload} onpagehide={() => { keepPlace(); popout?.link.close(); session?.leave(); }} />
 
 {#snippet faceSwitch()}
   <div class="face-switch" role="group" aria-label={m.readerd_workspace_view()}>

@@ -2783,6 +2783,7 @@
   "reader_offline_local_copy": "Offline. Esta é a cópia salva neste navegador e pode não incluir alterações feitas em outro lugar.",
   "reader_offline_reconnecting": "Offline; reconectando…",
   "reader_open_failed": "Não foi possível abrir este documento.",
+  "reader_popup_blocked": "O navegador bloqueou a janela de pré-visualização. Permita pop-ups para este site e tente novamente.",
   "reader_passage_changed": "Esse trecho mudou antes de o comentário poder ser anexado.",
   "reader_save_delayed": "Este servidor está ocupado salvando; seu trabalho está guardado aqui e será salvo em breve.",
   "reader_select_passage_first": "Selecione primeiro o trecho no editor.",

@@ -2783,6 +2783,7 @@
   "reader_offline_local_copy": "Offline. Dies ist die in diesem Browser gespeicherte Kopie. Anderswo vorgenommene Änderungen können fehlen.",
   "reader_offline_reconnecting": "Offline; Verbindung wird wiederhergestellt…",
   "reader_open_failed": "Dieses Dokument konnte nicht geöffnet werden.",
+  "reader_popup_blocked": "Der Browser hat das Vorschaufenster blockiert. Erlauben Sie Pop-ups für diese Website und versuchen Sie es erneut.",
   "reader_passage_changed": "Die Passage wurde geändert, bevor der Kommentar zugeordnet werden konnte.",
   "reader_save_delayed": "Dieser Server ist mit dem Speichern beschäftigt. Ihre Arbeit bleibt hier erhalten und wird in Kürze gespeichert.",
   "reader_select_passage_first": "Wählen Sie zuerst die Passage im Editor aus.",

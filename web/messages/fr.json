@@ -2783,6 +2783,7 @@
   "reader_offline_local_copy": "Hors ligne. Il s’agit de la copie enregistrée dans ce navigateur, qui n’inclut peut-être pas les modifications faites ailleurs.",
   "reader_offline_reconnecting": "Hors ligne; reconnexion…",
   "reader_open_failed": "Ce document n’a pas pu être ouvert.",
+  "reader_popup_blocked": "Le navigateur a bloqué la fenêtre d’aperçu. Autorisez les fenêtres surgissantes pour ce site, puis réessayez.",
   "reader_passage_changed": "Ce passage a changé avant que le commentaire puisse être rattaché.",
   "reader_save_delayed": "Ce serveur est occupé à enregistrer; votre travail est conservé ici et sera enregistré sous peu.",
   "reader_select_passage_first": "Sélectionnez d’abord le passage dans l’éditeur.",
