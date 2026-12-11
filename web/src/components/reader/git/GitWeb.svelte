@@ -373,7 +373,7 @@
 
 {#if tabbed}
   <PanelTabs id="git" label={m.panels_git()} {tabs} value={tab} onchange={(id) => (tab = id)}
-             actions={tab === "sync" ? refresh : undefined}>
+             actions={refresh}>
     <Tabs.Content value="sync">{#if tab === "sync"}{@render syncTab()}{/if}</Tabs.Content>
     <Tabs.Content value="activity">
       {#if tab === "activity"}
