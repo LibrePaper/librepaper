@@ -1788,17 +1788,7 @@ async fn pull_from_project(
     if merge_stopped(&outcome)? {
         return stopped(inner, &connection).await;
     }
-    let merged = match outcome {
-        PullOutcome::Repository {
-            merge: MergeOutcome::FastForward,
-            ..
-        } => "fast-forward",
-        PullOutcome::Repository {
-            merge: MergeOutcome::Merged,
-            ..
-        } => "merged",
-        _ => "up-to-date",
-    };
+    let merged = merged_kind(&outcome);
     Ok(json!({"status": status_of(inner, &connection).await?, "merged": merged}))
 }
 
@@ -1890,11 +1880,7 @@ async fn sync_with_origin(
     project: &str,
     target: Option<&str>,
 ) -> Result<Value, Failure> {
-    let review = match target {
-        None | Some("branch") => false,
-        Some("review") => true,
-        Some(_) => return Err(refuse(400, "target names where to push: branch or review")),
-    };
+    let review = parse_target(target)?;
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
     let repo = require_connected(inner, &connection).await?;
@@ -1922,11 +1908,37 @@ async fn sync_with_origin(
             "target": "branch",
         }));
     }
-    let base = checked_out(&repo).await?;
+    let (pushed, compare) = push_review(&connection, &repo).await?;
+    Ok(json!({
+        "status": status_of(inner, &connection).await?,
+        "pushed": pushed,
+        "compare_url": compare,
+        "target": "review",
+    }))
+}
+
+/// The target of a transfer to the origin: `false` for the branch, `true` for
+/// a review branch.
+fn parse_target(target: Option<&str>) -> Result<bool, Failure> {
+    match target {
+        None | Some("branch") => Ok(false),
+        Some("review") => Ok(true),
+        Some(_) => Err(refuse(400, "target names where to push: branch or review")),
+    }
+}
+
+/// Sends the checked-out branch of `repo` to the review branch of the link on
+/// the origin. Answers "pushed" or "up-to-date", and the compare link when the
+/// origin's web address is known.
+async fn push_review(
+    connection: &Connection,
+    repo: &Path,
+) -> Result<(&'static str, Option<String>), Failure> {
+    let base = checked_out(repo).await?;
     let head = review_branch(&connection.link);
     let refspec = format!("HEAD:refs/heads/{head}");
     let output = run(
-        &repo,
+        repo,
         Limit::Transport,
         &["push", "--", "origin", refspec.as_str()],
     )
@@ -1954,11 +1966,173 @@ async fn sync_with_origin(
         .url
         .as_deref()
         .and_then(remote_web);
+    Ok((pushed, compare_url(web.as_deref(), &base, &head)))
+}
+
+/// What a web pull's merge did to the branch, as the answers name it.
+fn merged_kind(outcome: &PullOutcome) -> &'static str {
+    match outcome {
+        PullOutcome::Repository {
+            merge: MergeOutcome::FastForward,
+            ..
+        } => "fast-forward",
+        PullOutcome::Repository {
+            merge: MergeOutcome::Merged,
+            ..
+        } => "merged",
+        _ => "up-to-date",
+    }
+}
+
+/// Takes the project's versions into the branch, then sends the branch to the
+/// origin, or to a review branch on it, in one step. A repository of the
+/// person's own stops at the merge: it has no origin to send to.
+pub(super) async fn handle_to_repository(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<SyncBody>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "to-repository",
+            to_repository(inner, origin, &body.project, body.target.as_deref()),
+        )
+        .await,
+    )
+}
+
+async fn to_repository(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    target: Option<&str>,
+) -> Result<Value, Failure> {
+    let review = parse_target(target)?;
+    let connection = open_connection(inner, origin, project)?;
+    if review && connection.local_root().is_some() {
+        return Err(local_refusal(
+            "A repository of your own has no origin to send a review branch to. Use git.",
+        ));
+    }
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = ready_for_transfer(inner, &connection).await?;
+    refuse_uncommitted(&connection, &repo).await?;
+    if connection.local_root().is_none() {
+        require_remote_allowed(inner, &connection)?;
+    }
+    let pulled = web_pull(inner, &connection).await?;
+    if merge_stopped(&pulled)? {
+        return stopped(inner, &connection).await;
+    }
+    let merged = merged_kind(&pulled);
+    if connection.local_root().is_some() {
+        return Ok(json!({
+            "status": status_of(inner, &connection).await?,
+            "merged": merged,
+            "pushed": Value::Null,
+            "target": "branch",
+            "compare_url": Value::Null,
+        }));
+    }
+    let fetched = pull_remote(&repo).await?;
+    if fetched["status"] == "conflicts" {
+        return stopped(inner, &connection).await;
+    }
+    let (pushed, compare_url) = if review {
+        let (pushed, compare) = push_review(&connection, &repo).await?;
+        (json!(pushed), json!(compare))
+    } else {
+        let pushed = run_push(&repo).await?;
+        (pushed["status"].clone(), Value::Null)
+    };
+    Ok(json!({
+        "status": status_of(inner, &connection).await?,
+        "merged": merged,
+        "pushed": pushed,
+        "target": if review { "review" } else { "branch" },
+        "compare_url": compare_url,
+    }))
+}
+
+/// Sends the branch to the project as one version, named `message` when given.
+/// When the project changed a file this push touches, a remote connection
+/// merges the project's versions and sends again. A repository of the person's
+/// own keeps the refusal: its folder is never changed by this route.
+pub(super) async fn handle_to_project(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<PushBody>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "to-project",
+            to_project(inner, origin, &body.project, body.message.as_deref()),
+        )
+        .await,
+    )
+}
+
+async fn to_project(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    message: Option<&str>,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = ready_for_transfer(inner, &connection).await?;
+    refuse_uncommitted(&connection, &repo).await?;
+    let is_remote = connection.local_root().is_none();
+    if is_remote {
+        require_remote_allowed(inner, &connection)?;
+        let fetched = pull_remote(&repo).await?;
+        if fetched["status"] == "conflicts" {
+            return stopped(inner, &connection).await;
+        }
+    }
+    let mut outcome = web_push_named(inner, &connection, message).await?;
+    let mut merged_project = false;
+    if is_remote && matches!(outcome, PushOutcome::Refused { .. }) {
+        let pulled = web_pull(inner, &connection).await?;
+        if merge_stopped(&pulled)? {
+            return stopped(inner, &connection).await;
+        }
+        merged_project = matches!(
+            pulled,
+            PullOutcome::Repository {
+                merge: MergeOutcome::FastForward | MergeOutcome::Merged,
+                ..
+            }
+        );
+        outcome = web_push_named(inner, &connection, message).await?;
+    }
+    if let Some(refusal) = pushed_refusal(&outcome) {
+        return Err(refusal);
+    }
+    let pushed = match outcome {
+        PushOutcome::Pushed { files, .. } => json!({"files": files}),
+        _ => json!({"nothing": true}),
+    };
     Ok(json!({
         "status": status_of(inner, &connection).await?,
         "pushed": pushed,
-        "compare_url": compare_url(web.as_deref(), &base, &head),
-        "target": "review",
+        "merged_project": merged_project,
     }))
 }
 
