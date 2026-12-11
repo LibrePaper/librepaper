@@ -197,8 +197,9 @@
             </div>
           {/if}
         </div>
-        {#if project?.versions_total}
-          {#if project.versions_total > 1}<p class="panel-meta git-sub">{m.gitsync_versions_label({ count: project.versions_total })}</p>{/if}
+        <!-- A single version is not listed: the count and the files already say it. -->
+        {#if project?.versions_total > 1}
+          <p class="panel-meta git-sub">{m.gitsync_versions_label({ count: project.versions_total })}</p>
           <GitList commits={project.versions} total={project.versions_total} sha={false} limit={5} />
         {/if}
         {#if origin?.upstream && origin.outgoing.length}
