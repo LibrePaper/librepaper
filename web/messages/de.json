@@ -1439,62 +1439,22 @@
     }
   ],
   "gitlist_renamed": "Umbenannt",
+  "gitlist_show_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} weitere anzeigen",
+        "countPlural=*": "{count} weitere anzeigen"
+      }
+    }
+  ],
   "gitpreview_author": "Zugeschrieben an {author}",
-  "gitpreview_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Zu ändernde Dateien ({count})",
-        "countPlural=*": "Zu ändernde Dateien ({count})"
-      }
-    }
-  ],
-  "gitpreview_incoming": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Eingehende Commits ({count})",
-        "countPlural=*": "Eingehende Commits ({count})"
-      }
-    }
-  ],
-  "gitpreview_outgoing": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Ausgehende Commits ({count})",
-        "countPlural=*": "Ausgehende Commits ({count})"
-      }
-    }
-  ],
-  "gitpreview_pull_body": "Bringt die neuen Versionen des Projekts in {branch}.",
-  "gitpreview_pull_empty": "Das Projekt hat nichts Neues für den Branch.",
-  "gitpreview_pull_title": "In das Repository pushen",
-  "gitpreview_push_body": "Sendet die Dateien des Branches als eine benannte Version an das Projekt.",
-  "gitpreview_push_empty": "Der Branch hat keine Änderungen zum Senden.",
-  "gitpreview_push_title": "Aus dem Repository pullen",
-  "gitpreview_review_body": "Führt zusammen, was origin hat, und pusht danach in den Review-Branch {branch} auf origin. Nichts wird erzwungen.",
-  "gitpreview_review_title": "In den Review-Branch pushen",
-  "gitpreview_sync_body": "Führt zusammen, was origin hat, in {branch} und pusht danach {branch} an origin.",
-  "gitpreview_sync_title": "Mit origin synchronisieren",
   "gitpreview_version_name": "Versionsname",
   "gitconflictworkspace_count": [
     {
@@ -1540,37 +1500,6 @@
   "gitstatus_outgoing": "Ausgehend",
   "gitstatus_refresh": "Erneut prüfen",
   "gitsync_up_to_date": "Auf dem neuesten Stand",
-  "gitsync_project_ahead": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Projektversion nicht im Branch",
-        "countPlural=*": "{count} Projektversionen nicht im Branch"
-      }
-    }
-  ],
-  "gitsync_branch_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Datei zum Pullen aus dem Repository",
-        "countPlural=*": "{count} Dateien zum Pullen aus dem Repository"
-      }
-    }
-  ],
-  "gitsync_origin": "{incoming} eingehend · {outgoing} ausgehend",
   "gitsync_pull_first": "Zuerst in das Repository pushen",
   "gitsync_checked": "Geprüft {when}",
   "gitsteps_heading": [
@@ -3690,21 +3619,6 @@
   "desktop_step_cell_labeled": "Zelle {done} von {total}: {label}",
   "desktop_step_percent": "{percent} % erledigt",
   "desktop_step_percent_labeled": "{percent} % erledigt: {label}",
-  "gitpreview_versions": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Versionen ({count})",
-        "countPlural=*": "Versionen ({count})"
-      }
-    }
-  ],
   "gitpreview_destination": "Ziel-Branch: {branch}",
   "gitconflicts_merge_project": "Projekt → {branch}",
   "gitconflicts_merge_origin": "Origin → {branch}",

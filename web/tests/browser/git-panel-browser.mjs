@@ -150,7 +150,6 @@ const press = async (label, where = base()) => { const node = button(label, wher
 const type = async (node, value) => { check(node, "missing field"); node.value = value; node.dispatchEvent(new Event("input", { bubbles: true })); await flush(); };
 const field = (label, where = base()) => [...where.querySelectorAll("label")].find((node) => node.textContent.trim().startsWith(label))?.control ?? null;
 const tab = async (label) => { const node = [...base().querySelectorAll('[role="tab"]')].find((one) => one.textContent.trim() === label); check(node, "missing tab " + label + ": " + text()); node.click(); await flush(); };
-const confirm = async () => { const node = base().querySelector(".git-preview .lp-control-brand"); check(node, "no preview to confirm: " + text()); node.click(); await flush(); };
 const calls = (name) => window.scene.calls.filter((call) => call[0] === name);
 const overflows = () => panel().scrollWidth > panel().clientWidth + 1;
 const widths = async (what) => {
@@ -287,9 +286,7 @@ window.gitPanelCheck = async () => {
   await widths("with a connected repository");
 
   await press("Push to repository");
-  check(calls("pullProjectConnection").length === 0 && base().querySelector(".git-preview") && text().includes("Versions (1)"), "Push to repository previews first, in the tab: " + text());
-  await confirm();
-  check(calls("pullProjectConnection").length === 1 && !base().querySelector(".git-preview") && text().includes("Nothing new in the project"), "confirming pulls and says so: " + text());
+  check(calls("pullProjectConnection").length === 1 && text().includes("Nothing new in the project"), "Push to repository pulls at once and says so: " + text());
 
   // Activity reads the log when it opens: the last synced commit and the recent transfers.
   await tab("Activity");
@@ -308,14 +305,12 @@ window.gitPanelCheck = async () => {
   }, { desktop: true });
   await flush();
   await press("Push to repository");
-  await confirm();
   check(text().includes(interrupted) && button("Retry interrupted transfer"), "an interrupted send offers a retry: " + text());
   await press("Retry interrupted transfer");
   check(calls("retryConnection").length === 1 && calls("pullProjectConnection").length === 1, "the retry runs the send alone: " + JSON.stringify(window.scene.calls));
   check(text().includes("Finished the interrupted transfer") && !button("Retry interrupted transfer"), "and says it finished: " + text());
+  check(base().querySelector("#git-version-name").value === "Update main", "the version name starts as the commit summary");
   await press("Pull from repository");
-  check(base().querySelector("#git-preview-message").value === "Update main", "the version name starts as the commit summary");
-  await confirm();
   check(calls("flush").length === 2 && calls("pushProjectConnection").length === 1 && calls("pushProjectConnection")[0][1] === "Update main" && text().includes("Pulled main from the repository"), "each transfer settles the editor first; a push then sends and says so: " + text());
 
   // Disconnect asks first in a dialog; Cancel keeps the connection, and only its confirm disconnects.

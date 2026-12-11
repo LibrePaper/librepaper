@@ -244,7 +244,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   };
 
   /// Fetches what the repository and the project hold, without changing the
-  /// branch. Every transfer's preview is built from it. With `branch`, a
+  /// branch. Every transfer's list is built from it. With `branch`, a
   /// clone that waits for its first sync is switched to it first.
   const check = (/** @type {string} */ branch = "") => run("check", async () => {
     await loadCheck(branch);
@@ -271,8 +271,8 @@ export function createWebConnection({ api = routes, project, flush = async () =>
         if (refused(error, side) || interruptedSend(error)) {
           set({ last: null });
           if (current.refusal?.reason === "changed") {
-            // What the project holds moved, so the cached preview is stale;
-            // "Push to repository first" must open a fresh one.
+            // What the project holds moved, so the cached check is stale and is
+            // cleared rather than shown.
             set({ check: null });
             try {
               await loadCheck();

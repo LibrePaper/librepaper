@@ -1439,62 +1439,22 @@
     }
   ],
   "gitlist_renamed": "已重命名",
+  "gitlist_show_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "再显示 {count} 项",
+        "countPlural=*": "再显示 {count} 项"
+      }
+    }
+  ],
   "gitpreview_author": "归属于 {author}",
-  "gitpreview_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "待更改的文件（{count}）",
-        "countPlural=*": "待更改的文件（{count}）"
-      }
-    }
-  ],
-  "gitpreview_incoming": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "待接收的 commit（{count}）",
-        "countPlural=*": "待接收的 commit（{count}）"
-      }
-    }
-  ],
-  "gitpreview_outgoing": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "待发送的 commit（{count}）",
-        "countPlural=*": "待发送的 commit（{count}）"
-      }
-    }
-  ],
-  "gitpreview_pull_body": "将项目的新版本带入 {branch}。",
-  "gitpreview_pull_empty": "项目中没有此分支的新内容。",
-  "gitpreview_pull_title": "push 到仓库",
-  "gitpreview_push_body": "将此分支的文件作为一个已命名的版本发送到项目。",
-  "gitpreview_push_empty": "此分支没有需要发送的更改。",
-  "gitpreview_push_title": "从仓库 pull",
-  "gitpreview_review_body": "合并 origin 上的内容，然后 push 到 origin 上的审阅分支 {branch}。不会强制推送。",
-  "gitpreview_review_title": "push 到审阅分支",
-  "gitpreview_sync_body": "将 origin 上的内容合并到 {branch}，然后把 {branch} push 到 origin。",
-  "gitpreview_sync_title": "与 origin 同步",
   "gitpreview_version_name": "版本名称",
   "gitconflictworkspace_count": [
     {
@@ -1540,37 +1500,6 @@
   "gitstatus_outgoing": "待发送",
   "gitstatus_refresh": "再次检查",
   "gitsync_up_to_date": "已是最新",
-  "gitsync_project_ahead": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "分支中缺少 {count} 个项目版本",
-        "countPlural=*": "分支中缺少 {count} 个项目版本"
-      }
-    }
-  ],
-  "gitsync_branch_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件待从仓库 pull",
-        "countPlural=*": "{count} 个文件待从仓库 pull"
-      }
-    }
-  ],
-  "gitsync_origin": "待接收 {incoming} · 待发送 {outgoing}",
   "gitsync_pull_first": "请先 push 到仓库",
   "gitsync_checked": "检查于 {when}",
   "gitsteps_heading": [
@@ -3675,21 +3604,6 @@
   "desktop_step_cell_labeled": "第 {done} 个单元格，共 {total} 个：{label}",
   "desktop_step_percent": "已完成 {percent}%",
   "desktop_step_percent_labeled": "已完成 {percent}%：{label}",
-  "gitpreview_versions": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "版本（{count}）",
-        "countPlural=*": "版本（{count}）"
-      }
-    }
-  ],
   "gitpreview_destination": "目标分支：{branch}",
   "gitconflicts_merge_project": "项目 → {branch}",
   "gitconflicts_merge_origin": "origin → {branch}",

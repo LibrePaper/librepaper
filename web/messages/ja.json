@@ -1439,62 +1439,22 @@
     }
   ],
   "gitlist_renamed": "名前の変更",
+  "gitlist_show_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "さらに{count}件を表示",
+        "countPlural=*": "さらに{count}件を表示"
+      }
+    }
+  ],
   "gitpreview_author": "作成者：{author}",
-  "gitpreview_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "変更するファイル（{count}）",
-        "countPlural=*": "変更するファイル（{count}）"
-      }
-    }
-  ],
-  "gitpreview_incoming": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "受信するコミット（{count}）",
-        "countPlural=*": "受信するコミット（{count}）"
-      }
-    }
-  ],
-  "gitpreview_outgoing": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "送信するコミット（{count}）",
-        "countPlural=*": "送信するコミット（{count}）"
-      }
-    }
-  ],
-  "gitpreview_pull_body": "プロジェクトの新しいバージョンを{branch}に取り込みます。",
-  "gitpreview_pull_empty": "プロジェクトには、このブランチ向けの新しい変更はありません。",
-  "gitpreview_pull_title": "リポジトリにプッシュ",
-  "gitpreview_push_body": "ブランチのファイルを、名前付きバージョンとして1つにまとめてプロジェクトに送信します。",
-  "gitpreview_push_empty": "ブランチに送信する変更はありません。",
-  "gitpreview_push_title": "リポジトリからプル",
-  "gitpreview_review_body": "originにあるものをマージしてから、レビューブランチ{branch}をoriginにプッシュします。強制はしません。",
-  "gitpreview_review_title": "レビューブランチにプッシュ",
-  "gitpreview_sync_body": "originにあるものを{branch}にマージしてから、{branch}をoriginにプッシュします。",
-  "gitpreview_sync_title": "originと同期",
   "gitpreview_version_name": "バージョン名",
   "gitconflictworkspace_count": [
     {
@@ -1540,37 +1500,6 @@
   "gitstatus_outgoing": "送信",
   "gitstatus_refresh": "再確認",
   "gitsync_up_to_date": "最新です",
-  "gitsync_project_ahead": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "ブランチにない、プロジェクトのバージョンが{count}件あります",
-        "countPlural=*": "ブランチにない、プロジェクトのバージョンが{count}件あります"
-      }
-    }
-  ],
-  "gitsync_branch_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "リポジトリからプルするファイルが{count}個あります",
-        "countPlural=*": "リポジトリからプルするファイルが{count}個あります"
-      }
-    }
-  ],
-  "gitsync_origin": "受信{incoming}件 · 送信{outgoing}件",
   "gitsync_pull_first": "先にリポジトリにプッシュしてください",
   "gitsync_checked": "{when}に確認",
   "gitsteps_heading": [
@@ -3675,21 +3604,6 @@
   "desktop_step_cell_labeled": "セル {done} / {total}: {label}",
   "desktop_step_percent": "{percent}% 完了",
   "desktop_step_percent_labeled": "{percent}% 完了: {label}",
-  "gitpreview_versions": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "バージョン（{count}）",
-        "countPlural=*": "バージョン（{count}）"
-      }
-    }
-  ],
   "gitpreview_destination": "送信先のブランチ：{branch}",
   "gitconflicts_merge_project": "プロジェクト → {branch}",
   "gitconflicts_merge_origin": "origin → {branch}",
