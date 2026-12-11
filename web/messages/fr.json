@@ -1352,7 +1352,7 @@
   "gitfirstsync_check_again": "Vérifier à nouveau",
   "gitfirstsync_checking": "Comparaison du dépôt avec le projet…",
   "gitfirstsync_choose": "En cas de différence",
-  "gitfirstsync_confirm": "Faire la première synchronisation",
+  "gitfirstsync_confirm": "Synchroniser",
   "gitfirstsync_different": [
     {
       "declarations": [

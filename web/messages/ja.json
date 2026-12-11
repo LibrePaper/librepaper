@@ -1352,7 +1352,7 @@
   "gitfirstsync_check_again": "再確認",
   "gitfirstsync_checking": "リポジトリとプロジェクトを比較しています…",
   "gitfirstsync_choose": "ファイルが異なる場合",
-  "gitfirstsync_confirm": "最初の同期を実行",
+  "gitfirstsync_confirm": "同期する",
   "gitfirstsync_different": [
     {
       "declarations": [

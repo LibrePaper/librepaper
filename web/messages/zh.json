@@ -1352,7 +1352,7 @@
   "gitfirstsync_check_again": "再次检查",
   "gitfirstsync_checking": "正在比较仓库与项目…",
   "gitfirstsync_choose": "文件有差异时",
-  "gitfirstsync_confirm": "执行首次同步",
+  "gitfirstsync_confirm": "同步",
   "gitfirstsync_different": [
     {
       "declarations": [
