@@ -310,8 +310,10 @@
   <IconButton icon="refresh-cw" tone="plain" size="btn-icon-sm"
               label={link.busy === "check" ? m.gitstatus_checking() : m.gitstatus_refresh()}
               disabled={busy} onclick={() => { void connection.check(); if (tabbed && tab === "activity") void connection.loadActivity(); }} />
-  <IconButton icon="folder-open" tone="plain" size="btn-icon-sm" label={m.gitweb_reveal()}
-              disabled={busy} onclick={() => connection.reveal()} />
+  {#if !missing}
+    <IconButton icon="folder-open" tone="plain" size="btn-icon-sm" label={m.gitweb_reveal()}
+                disabled={busy} onclick={() => connection.reveal()} />
+  {/if}
 {/snippet}
 
 <!-- Everything that is one view under a strip that only says Git. -->
@@ -400,7 +402,7 @@
     </Tabs.Content>
   </PanelTabs>
 {:else}
-  <PanelTabs id="git" title={m.panels_git()} actions={linked && !missing ? refresh : undefined}>
+  <PanelTabs id="git" title={m.panels_git()} actions={linked ? refresh : undefined}>
     <div class="git-body">{@render single()}</div>
   </PanelTabs>
 {/if}
