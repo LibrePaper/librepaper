@@ -288,7 +288,6 @@
       <button type="submit" class="btn btn-sm lp-control-brand git-connect" disabled={busy || !address.trim()}>
         {link.busy === "connect" || link.busy === "connect-local" ? m.common_connecting() : m.gitweb_connect()}
       </button>
-      <p class="panel-meta git-connect-note">{m.gitweb_connect_note()}</p>
     {/if}
   </form>
 {/snippet}
@@ -457,7 +456,6 @@
   .git-input { flex: 1 1 auto; min-width: 0; }
   .git-connect-title { margin: 0; font-size: inherit; font-weight: 500; }
   .git-connect { width: 100%; }
-  .git-connect-note { margin: 0; overflow-wrap: anywhere; }
   .git-refresh { display: contents; }
   .git-refresh.git-checking :global(svg) { transform-origin: 50% 50%; }
   @media (prefers-reduced-motion: no-preference) {

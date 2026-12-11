@@ -1586,7 +1586,6 @@
   "gitweb_connect_title": "リポジトリを接続",
   "gitweb_repository_label": "リポジトリ",
   "gitweb_address_placeholder": "URL またはローカルのパス",
-  "gitweb_connect_note": "Git は、このコンピューターで今までどおりサインインします。LibrePaper がパスワードを求めることはありません。",
   "gitweb_copy_address": "リポジトリのアドレスをコピー",
   "gitweb_copy_path": "フォルダーのパスをコピー",
   "gitweb_disconnect": "接続を解除",

@@ -1586,7 +1586,6 @@
   "gitweb_connect_title": "Connecter un dépôt",
   "gitweb_repository_label": "Dépôt",
   "gitweb_address_placeholder": "URL ou chemin local",
-  "gitweb_connect_note": "Git se connecte comme il le fait déjà sur cet ordinateur ; LibrePaper ne demande jamais votre mot de passe.",
   "gitweb_copy_address": "Copier l’adresse du dépôt",
   "gitweb_copy_path": "Copier le chemin du dossier",
   "gitweb_disconnect": "Déconnecter",

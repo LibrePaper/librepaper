@@ -1586,7 +1586,6 @@
   "gitweb_connect_title": "连接仓库",
   "gitweb_repository_label": "仓库",
   "gitweb_address_placeholder": "URL 或本地路径",
-  "gitweb_connect_note": "Git 会照常在这台电脑上登录；LibrePaper 从不索要你的密码。",
   "gitweb_copy_address": "复制仓库地址",
   "gitweb_copy_path": "复制文件夹路径",
   "gitweb_disconnect": "断开连接",
