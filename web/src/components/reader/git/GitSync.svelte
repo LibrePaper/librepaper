@@ -1,6 +1,6 @@
 <script>
   // The Sync tab: the branch, then three groups that each move changes one way.
-  // Project to branch (Pull from project), branch to project (Push to project)
+  // Project to branch (Push to repository), branch to project (Pull from repository)
   // and, for a repository with an origin, origin and the branch (Sync with
   // origin, a split button: to the branch, or to a review branch, after which
   // Open pull request appears). Each button opens its preview in place of the

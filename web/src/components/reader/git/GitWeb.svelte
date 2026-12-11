@@ -3,8 +3,8 @@
   // nothing on the project itself. What the server knows (the last push) belongs
   // to the controller (lib/reader/web-git.svelte.js). In the desktop app the
   // panel also connects the project to a git repository, either a folder on this
-  // computer that the person chose or a remote address. Pull from project, Push
-  // to project and Sync with origin move changes one way each between the
+  // computer that the person chose or a remote address. Push to repository, Pull
+  // from repository and Sync with origin move changes one way each between the
   // project, the branch and origin. That state belongs to
   // lib/reader/web-connection.svelte.js; this draws it.
   //

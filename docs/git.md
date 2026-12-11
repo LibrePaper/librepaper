@@ -6,7 +6,7 @@ LibrePaper can keep a web project and a Git repository in step. Coauthors who pr
 
 Git does all the merging. When a file changed on both sides, Git's usual conflict tools take over. LibrePaper never stores a GitHub credential.
 
-There are three ways to sync. Pull brings the latest versions from the LibrePaper server into the repository. Push sends the repository's changes to the server. In the Git panel these are **Pull from project** and **Push to project**.
+There are three ways to sync. The command line names them from the repository: `librepaper pull` brings the latest versions from the LibrePaper server into the repository, and `librepaper push` sends the repository's changes to the server. The Git panel sits in the project, so it names them from the project: **Push to repository** does what `librepaper pull` does, and **Pull from repository** does what `librepaper push` does.
 
 | Way | Best for |
 | --- | --- |
@@ -16,7 +16,7 @@ There are three ways to sync. Pull brings the latest versions from the LibrePape
 
 ## The Git panel
 
-The project behaves like a Git remote that cannot merge. Its named versions arrive on a reference called `refs/librepaper/main`, and it accepts a push as one new named version. So every merge happens in the repository, where Git can do it. Each button moves changes one way, and nothing runs the other direction behind your back. When an action cannot run yet, the panel says why, as Git would: **Pull from project first**.
+The project behaves like a Git remote that cannot merge. Its named versions arrive on a reference called `refs/librepaper/main`, and it accepts a push as one new named version. So every merge happens in the repository, where Git can do it. Each button moves changes one way, and nothing runs the other direction behind your back. When an action cannot run yet, the panel says why, as Git would: **Push to repository first**.
 
 ### Connect a repository
 
@@ -42,11 +42,11 @@ None is preselected. Click **Do the first sync** once you have chosen. Nothing i
 
 After the first sync, the **Sync** tab shows the branch and three actions. Each one shows a preview first, with the versions or commits it moves and the files it changes. You confirm, or cancel and nothing changes.
 
-- **Pull from project** brings the project's new versions into the branch, and into the repository's history as commits.
-- **Push to project** sends the branch's files to the project as one named version. You can edit the **Version name** before you confirm. Only committed files are sent.
+- **Push to repository** brings the project's new versions into the branch, and into the repository's history as commits.
+- **Pull from repository** sends the branch's files to the project as one named version. You can edit the **Version name** before you confirm. Only committed files are sent.
 - **Sync with origin** merges what origin has into the branch, then pushes the branch to origin. It only appears for a remote. Use its menu to push to the branch, or to a review branch named `librepaper/` and the project's name. A review push never forces anything. After it, click **Open pull request** to start the pull request on your host.
 
-The refresh button in the tab strip checks again. When there is nothing to move, a button stays in place and is disabled, with a short line under it such as **Up to date**. If the project changed a file since your last pull, **Push to project** refuses and offers **Pull from project first**. A pending suggestion in a file also stops a pull or a push until you accept or reject it.
+The refresh button in the tab strip checks again. When there is nothing to move, a button stays in place and is disabled, with a short line under it such as **Up to date**. If the project changed a file since your last **Push to repository**, **Pull from repository** refuses and offers **Push to repository first**. A pending suggestion in a file also stops a pull or a push until you accept or reject it.
 
 With a local folder, pulling and pushing refuse while tracked files have uncommitted changes.
 
@@ -222,7 +222,7 @@ Each named version becomes one commit. The commit is authored by the person who 
 | Push says "Pull first." | Someone edited the same file on the web. Pull, resolve, push. |
 | Push says a suggestion is pending | Accept or reject the suggestion on the web, then push. |
 | Panel says a transfer was interrupted | Choose **Retry interrupted transfer**, then pull or push again. |
-| Panel says **Pull from project first** | The project changed a file since your last pull. Click **Pull from project**, resolve any conflict, then push. |
+| Panel says **Push to repository first** | The project changed a file since your last **Push to repository**. Click **Push to repository**, resolve any conflict, then pull from the repository again. |
 | Panel says the repository is linked to another project | Open that project, or click **Unlink and connect here** to move the link to this one. |
 | Sign-in fails | The token expired or was revoked. Create a new one and update `LIBREPAPER_TOKEN`. |
 | The Action says a send from an earlier run is still pending | Re-run the push workflow, or run `librepaper push` in a clone. |
