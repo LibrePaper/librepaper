@@ -78,7 +78,7 @@ const connectionApi = {
   toRepositoryConnection: async (project, target) => { record("toRepositoryConnection", target); return settle(scene().pullAnswer); },
   toProjectConnection: async (project, message) => { record("toProjectConnection", message); return settle(scene().pushAnswer); },
   readFileConnection: async (project, path, side) => { record("readFileConnection", path, side); return { ok: true }; },
-  switchBranchConnection: async (project, branch) => { record("switchBranchConnection", branch); return structuredClone(scene().connection); },
+  switchBranchConnection: async (project, branch) => { record("switchBranchConnection", branch); scene().connection = { ...scene().connection, branch }; return structuredClone(scene().connection); },
   panelSupported: () => scene().panelSupported !== false,
   retryConnection: async () => { record("retryConnection"); return settle(scene().retryAnswer); },
   resolveConnection: async (project, path, keep) => {
@@ -237,7 +237,7 @@ window.gitPanelCheck = async () => {
   check(calls("connectRepository").length === 1 && calls("connectRepository")[0][1] === "https://github.com/you/paper.git", "the trimmed address is connected: " + JSON.stringify(calls("connectRepository")));
   check(panel().querySelectorAll('[role="tab"]').length === 1 && panel().querySelector('[role="tab"]').textContent.trim() === "Git", "a connected project is one view under its strip, with no tabs: " + text());
   check(!text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "a healthy repository says nothing about its status, and is shown by its name: " + text());
-  check(panel().querySelector(".git-location-text").getAttribute("data-tip") === "https://github.com/you/paper.git" && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, disconnect and connect again.", "with its address and branch, and the branch rule in the branch's tooltip: " + text());
+  check(panel().querySelector(".git-location-text").getAttribute("data-tip") === "https://github.com/you/paper.git" && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, choose Switch branch in the menu.", "with its address and branch, and the branch rule in the branch's tooltip: " + text());
   await openMenu();
   const linkedName = panel().querySelector("a.git-name") !== null;
   check((menuItem("Open on the host") !== null) === linkedName && menuItem("Disconnect…") && menuItem("Copy repository address"), "the header menu offers Disconnect and copying the address, and the host only when the name links there: " + (menu()?.textContent ?? "no menu"));
@@ -354,6 +354,36 @@ window.gitPanelCheck = async () => {
   await pick("Disconnect…");
   await press("Disconnect", dialog());
   check(calls("disconnectConnection").length === 1 && field("Repository") !== null, "the confirm disconnects and shows the connect form: " + text());
+
+  // Switch branch is offered for a remote whose check lists two branches. Cancel switches nothing; Switch with dev calls the switch with dev.
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check, branches: ["main", "dev"] } }, { desktop: true });
+  await flush();
+  const branchSelect = () => document.getElementById("git-switch-branch");
+  await openMenu();
+  check(menuItem("Switch branch…") && menuItem("Disconnect…"), "a remote with two branches offers Switch branch in the menu: " + (menu()?.textContent ?? "no menu"));
+  await pick("Switch branch…");
+  check(dialog() && dialog().textContent.includes("Switch branch") && dialog().textContent.includes("The project is then compared with the branch you pick.") && branchSelect() && dialog().querySelector("select") === branchSelect() && [...branchSelect().options].map((node) => node.value).join("|") === "main|dev" && branchSelect().value === "main", "the dialog titled Switch branch holds a select with both branches and main selected: " + (dialog()?.textContent ?? ""));
+  await press("Cancel", dialog());
+  check(!dialog() && calls("switchBranchConnection").length === 0, "Cancel switches nothing");
+  await openMenu();
+  await pick("Switch branch…");
+  branchSelect().value = "dev";
+  branchSelect().dispatchEvent(new Event("change", { bubbles: true }));
+  await flush();
+  await press("Switch", dialog());
+  check(calls("switchBranchConnection").length === 1 && calls("switchBranchConnection")[0][1] === "dev" && !dialog(), "Switch with dev switches the connection to dev: " + JSON.stringify(calls("switchBranchConnection")));
+
+  // With one branch there is no Switch branch item, and a local folder has none either.
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check, branches: ["main"] } }, { desktop: true });
+  await flush();
+  await openMenu();
+  check(menuItem("Disconnect…") && !menuItem("Switch branch…"), "with one branch there is no Switch branch: " + (menu()?.textContent ?? "no menu"));
+  await closeMenu();
+  await mountWeb({ connection: localStatus, afterConnect: localStatus, checkAnswer: { status: localStatus, ...waiting.check, branches: ["main", "dev"] } }, { desktop: true });
+  await flush();
+  await openMenu();
+  check(menuItem("Copy folder path") && !menuItem("Switch branch…"), "a local folder has no Switch branch: " + (menu()?.textContent ?? "no menu"));
+  await closeMenu();
 
   // Merging: the files are settled one at a time, then the merge is committed. Pull and Push wait until then.
   const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };

@@ -64,13 +64,13 @@ For a local folder, you can also settle the files in your own editor and commit 
 
 ### One view
 
-The panel is one view with no tabs. Its header shows **Git** and three controls: refresh checks the repository again, the folder icon reveals a local folder in your file manager, and the menu offers **Open on the host** (for a remote), **Copy repository address** (or **Copy folder path**), and **Disconnect…**, which asks first.
+The panel is one view with no tabs. Its header shows **Git** and three controls: refresh checks the repository again, the folder icon reveals a local folder in your file manager, and the menu offers **Open on the host** (for a remote), **Copy repository address** (or **Copy folder path**), **Switch branch…** (for a remote, see below), and **Disconnect…**, which asks first.
 
 Under the header, the repository's name, its folder or address, and its branch. When something blocks the connection, a bordered card comes next with the step that fixes it: an update of the desktop app, a sign-in, a missing folder (with **Disconnect**), or an interrupted transfer (with **Retry interrupted transfer**). While the card shows, no other section is shown below it.
 
 Then come the incoming and outgoing changes, or the conflicts while a merge is open. At the bottom, **Recent activity** lists the last three transfers, and **Show all** shows the rest. Each entry names the action, whether it worked, and when. Open one to see what it did, including each Git command it ran and the error of a failed one. The last 20 entries are kept with the connection. The last synced commit is one line at the end of that section. **View project history** opens the project's History.
 
-A remote syncs the branch you chose in the first sync. A local folder syncs the branch checked out there, and it must stay checked out. To use another branch with a remote, disconnect and connect again.
+A remote syncs the branch you chose in the first sync. A local folder syncs the branch checked out there, and it must stay checked out. For a remote, the menu's **Switch branch…** (shown when the repository has more than one branch) changes which branch the project is compared with. Nothing is pulled or pushed until you do it.
 
 **Disconnect** asks first. For a remote, it deletes LibrePaper's copy of the repository on this computer. For a local folder, the folder is left alone, and you can tick **Also remove the link from the repository** to delete the `refs/librepaper/` references too. The repository and the project stay as they are either way. Each computer connects on its own.
 
