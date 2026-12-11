@@ -306,7 +306,7 @@ window.gitPanelCheck = async () => {
     pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true });
   await flush();
   check(panel().querySelectorAll('[role="tab"]').length === 2 && tabLabels() === "Sync|History", "a connected project has the Sync and History tabs: " + tabLabels());
-  check(button("Push").getAttribute("data-tip") === "Like git pull, then git push" && button("Pull").getAttribute("data-tip") === "Sends the branch's files to the project as one named version", "and each action says what it does");
+  check(button("Push").getAttribute("data-tip") === "From this project into you/paper (main)" && button("Pull").getAttribute("data-tip") === "From you/paper (main) into this project", "and each action names where the changes go: " + button("Push").getAttribute("data-tip") + " / " + button("Pull").getAttribute("data-tip"));
   await widths("with a connected repository");
 
   await press("Push");
@@ -462,6 +462,7 @@ window.gitPanelCheck = async () => {
   await mountWeb({ connection: localStatus, afterConnect: localStatus, checkAnswer: { status: localStatus, ...waiting.check } }, { desktop: true });
   await flush();
   check(button("Push") && !button("Choose where to push"), "a local folder's Push has no chevron: " + text());
+  check(button("Push").getAttribute("data-tip") === "From this project into paper (main)", "a local folder's Push names the folder and branch: " + button("Push").getAttribute("data-tip"));
 
   // An app that does not support the panel shows the outdated card and no sections.
   await mountWeb({ connection: connectedStatus, panelSupported: false, checkAnswer: { status: connectedStatus, ...waiting.check } }, { desktop: true });
