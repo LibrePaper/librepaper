@@ -107,6 +107,7 @@
   let access = $state(roles.some((entry) => entry.id === lastUsed(LAST_ACCESS)) ? lastUsed(LAST_ACCESS) : "commenter");
   const runningLabel = $derived(installed.find((entry) => entry.id === assistant.agent)?.label || chosenInstalled?.label || m.agent_the_agent());
   let pendingRequest = $state(null);
+  let sendWhenReady = $state(false);
   let commentContext = $state(null);
   let lastRequestId = "";
   let lastSelection = $state(null);
@@ -439,6 +440,7 @@
 
   function applyRequest(next) {
     if (!next) return;
+    sendWhenReady = false;
     pendingRequest = null;
     extra = "";
     task = next.task || null;
@@ -477,10 +479,10 @@
     if (byId) openTask(byId);
     else if (chosenTaskId) {
       enterPrepare();
-      // The robot buttons on a comment or diagnostic send at once. sendTask
-      // refuses when something blocks it, and the preparation view then
-      // stays open with the reason.
-      if (next.send) void tick().then(() => sendTask());
+      // The robot buttons on a comment or diagnostic send once the panel is
+      // ready. If something blocks the task, the preparation view stays open
+      // with the reason.
+      sendWhenReady = Boolean(next.send);
     }
     else taskView = "chat";
   }
@@ -499,6 +501,7 @@
 
   /// Back and Escape both return to the conversation, with focus in the composer.
   function leavePrepare() {
+    sendWhenReady = false;
     taskView = "chat";
     void tick().then(() => panelEl?.querySelector(".chat-form textarea")?.focus());
   }
@@ -610,6 +613,17 @@
     }
   });
   $effect(() => requestArrived(request));
+  // A request from a robot button sends as soon as the panel can, which on a
+  // freshly opened panel is after it has connected, listed the agents and
+  // reattached a running one. Until then it waits; Back, typing a note or a
+  // new request cancel it. If the task is refused, the preparation view
+  // keeps showing why.
+  $effect(() => {
+    if (!sendWhenReady || taskView !== "prepare" || starting || busy || !agentReady) return;
+    sendWhenReady = false;
+    if (staleReason || blocker || accessGap) return;
+    void sendTask();
+  });
   $effect(() => onstate?.({
     agent: assistant.running || connection.assistantAgent ? runningLabel : "",
     working: activeTask?.status === "working",
@@ -795,7 +809,7 @@
         </div>
       {/if}
       <textarea class="input task-extra" rows="1" placeholder={m.agent_extra_placeholder()} aria-label={m.agent_extra_label()}
-                value={extra} oninput={(event) => extra = event.currentTarget.value}
+                value={extra} oninput={(event) => { extra = event.currentTarget.value; sendWhenReady = false; }}
                 onkeydown={extraKeydown}></textarea>
       {#if staleReason || accessGap || blocker || !agentReady}
         <p class="panel-meta" role="status">{staleReason || (accessGap ? (canGrantEdit ? m.agent_task_tracked_grant() : m.agent_task_tracked_no_access()) : blocker || m.agent_start_first())}</p>
