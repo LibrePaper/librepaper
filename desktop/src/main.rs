@@ -18,7 +18,7 @@ mod updater;
 mod wire;
 mod zoom;
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use servers::Servers;
@@ -1570,9 +1570,14 @@ fn agent_prompt(origin: &str, body: &[u8]) -> Result<Prompt, Box<Response<Vec<u8
     })
 }
 
+// Numbers the part files so each request writes its own part file, and
+// overlapping requests never share one.
+static PART: AtomicU64 = AtomicU64::new(0);
+
 // Writes the PDF to a part file and renames it into place, so a viewer never
-// reads a half-written file. Viewers that lock an open file make the rename
-// fail, which the page is told to resolve by closing the file in that viewer.
+// reads a half-written file. Each request writes its own part file, so
+// overlapping requests never share one. Viewers that lock an open file make the
+// rename fail, which the page is told to resolve by closing the file in that viewer.
 fn save_pdf(app: &AppHandle, name: &str, body: &[u8], open: bool) -> Result<(), Response<Vec<u8>>> {
     let dir = app
         .path()
@@ -1592,7 +1597,10 @@ fn save_pdf(app: &AppHandle, name: &str, body: &[u8], open: bool) -> Result<(), 
             "Could not create the preview folder.",
         )
     })?;
-    let part = dir.join(format!("{name}.pdf.part"));
+    let part = dir.join(format!(
+        "{name}.{}.pdf.part",
+        PART.fetch_add(1, Ordering::Relaxed)
+    ));
     let pdf = dir.join(format!("{name}.pdf"));
     std::fs::write(&part, body).map_err(|err| {
         shell_log::write(&format!("could not write {}: {err}", part.display()));
@@ -1604,10 +1612,14 @@ fn save_pdf(app: &AppHandle, name: &str, body: &[u8], open: bool) -> Result<(), 
     if let Err(err) = std::fs::rename(&part, &pdf) {
         shell_log::write(&format!("could not replace {}: {err}", pdf.display()));
         let _ = std::fs::remove_file(&part);
-        return Err(json_error(
-            StatusCode::CONFLICT,
-            "The PDF is open in another program that locks it. Close it there and try again.",
-        ));
+        return Err(if err.kind() == std::io::ErrorKind::PermissionDenied {
+            json_error(
+                StatusCode::CONFLICT,
+                "The PDF is open in another program that locks it. Close it there and try again.",
+            )
+        } else {
+            json_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not replace the PDF.")
+        });
     }
     if open {
         app.opener()
