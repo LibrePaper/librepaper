@@ -146,7 +146,7 @@ async function main() {
 
   // A push that stops at conflicts opens the first conflicted file by itself,
   // and saving it opens the next.
-  await click("Push to repository", byWords("Push to repository"));
+  await click("Push", byWords("Push", 'document.getElementById("git-pane-sync")'));
   await settle("a.md");
   await settle("b.md");
   await until("the conflict view to close", () => page.evaluate('!document.querySelector(".git-conflict-workspace")'));
