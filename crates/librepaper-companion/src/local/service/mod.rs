@@ -412,6 +412,13 @@ fn cancel_running_in_workspace(
     }
 }
 
+/// A Git remote the shell has been asked to allow, waiting for its answer.
+struct PendingAsk {
+    project: String,
+    url: String,
+    expires: Instant,
+}
+
 pub(super) struct Inner {
     pub(super) state_home: PathBuf,
     folder_dialog: Mutex<()>,
@@ -445,6 +452,9 @@ pub(super) struct Inner {
     sync_logins: sync::Logins,
     /// The connections with a git operation running.
     connections: connection::Busy,
+    /// The remote asks the shell is answering, by the id each was given. See
+    /// `connection::allow_remote`.
+    asks: std::sync::Mutex<HashMap<String, PendingAsk>>,
 }
 
 /// The running local service: owns the job table and the background worker
@@ -505,6 +515,7 @@ impl LocalService {
             admission: Mutex::new(()),
             sync_logins: sync::Logins::new(),
             connections: connection::Busy::default(),
+            asks: std::sync::Mutex::new(HashMap::new()),
         });
         tokio::spawn(run_worker(inner.clone()));
         let mut tasks = Tasks::new();
@@ -1370,6 +1381,7 @@ pub(super) mod test_support {
             admission: Mutex::new(()),
             sync_logins: sync::Logins::new(),
             connections: connection::Busy::default(),
+            asks: std::sync::Mutex::new(HashMap::new()),
         })
     }
 
