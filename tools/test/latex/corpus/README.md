@@ -53,6 +53,17 @@ with a `main.tex`; each has a distinct purpose:
   carry `JetBrainsMonoNF-Regular`. The browser test checks that with pdffonts.
   One page under XeLaTeX.
 
+- **`luatex/`** holds what LuaLaTeX adds over the other engines, on one page:
+  `\DocumentMetadata{tagging=on}`, `fontspec` finding Latin Modern Roman by
+  family name through luaotfload's prebuilt font-names database,
+  `\directlua`, and a luamplib MetaPost figure. The browser test checks that
+  the PDF is tagged, embeds `LMRoman10-Regular` and carries the Lua output.
+  It runs only when the release ships LuaTeX.
+
+- **`luatex-project-font/`** is `project-font/` under LuaLaTeX: the same font
+  in `fonts/`, found by luaotfload and embedded as `JetBrainsMonoNF-Regular`.
+  One page.
+
 - **`e2e/`** holds fixtures for `web/tests/e2e/latex-e2e.mjs` and the LaTeX browser test.
   `biber/` is a biblatex document built with biber; `native/` uses pgfplots, which the
   mirror cannot draw, so it needs the local companion's TeX Live.

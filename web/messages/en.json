@@ -2327,6 +2327,7 @@
   "latex_package_detail": "package",
   "latex_preview_ready": "Current preview ready",
   "latex_unsupported_luatex": "This document needs LuaTeX, which LibrePaper's browser compiler does not include. LuaTeX-only packages and \\directlua cannot be built here.",
+  "latex_unsupported_needs_lualatex": "This document needs LuaLaTeX, but it was built with another engine. Choose LuaLaTeX or Automatic in Settings > Rendering.",
   "latex_unsupported_shell_escape": "This document asks LaTeX to run another program (shell-escape), which a browser cannot do. Packages like minted, svg and gnuplot backends need it; a pre-rendered figure does not.",
   "latex_updating_bibliography": "Updating bibliography in browser",
   "latex_worker_failed": "The compiler worker failed",

@@ -93,12 +93,13 @@ assert.equal(warm.timings.workingSetFiles, 2);
 assert.deepEqual(cmds(workers[1]).filter((cmd) => cmd.startsWith("load")), ["loadbundleindex", "loadworkingset"]);
 
 // An engine without bundle mode neither loads nor exports a working set.
-await writeWorkingSet(release, "luatex", { resolutions: [], files: new Uint8Array(0) });
-const lua = make("luatex");
-await lua.init();
-assert.equal(await lua.loadBundleIndex(Uint8Array.of(1)), null);
-const luaRun = await lua.run("compilelatex");
-assert.equal(luaRun.bundleStats, null);
+// (Biber: LuaTeX used to be the example here until its worker gained bundle mode.)
+await writeWorkingSet(release, "biber", { resolutions: [], files: new Uint8Array(0) });
+const other = make("biber");
+await other.init();
+assert.equal(await other.loadBundleIndex(Uint8Array.of(1)), null);
+const otherRun = await other.run("compilelatex");
+assert.equal(otherRun.bundleStats, null);
 assert.equal(cmds(workers[2]).includes("workingset"), false);
 assert.equal(cmds(workers[2]).includes("loadworkingset"), false);
 

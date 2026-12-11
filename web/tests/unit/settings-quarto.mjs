@@ -66,9 +66,8 @@ assert.doesNotMatch(dialog, /render-folder/);
 assert.doesNotMatch(build, /desktop\/client/);
 assert.match(build, /id: "render-latex-engine"/);
 assert.deepEqual([...build.matchAll(/value: "(\w+)", says/g)].map((match) => match[1]), [
-  "automatic", "pdflatex", "xelatex",
+  "automatic", "pdflatex", "xelatex", "lualatex",
 ]);
-assert.doesNotMatch(build, /lualatex/i);
 assert.match(dialog, /<BuildSettings format="latex"/);
 for (const format of ["typst", "markdown", "quarto"]) assert.doesNotMatch(dialog, new RegExp(`<BuildSettings format="${format}"`));
 // This computer is offered only in the desktop app, and Quarto has no browser

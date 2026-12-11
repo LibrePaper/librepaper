@@ -135,7 +135,7 @@ function inspectPdfBytes(bytesArray, scratch) {
     } catch {
       /* pdffonts missing: only the project-font check reads this */
     }
-    return { pdf: true, pages: Number(info.match(/^Pages:\s+(\d+)/m)?.[1] || 0), text, fonts };
+    return { pdf: true, pages: Number(info.match(/^Pages:\s+(\d+)/m)?.[1] || 0), tagged: /^Tagged:\s+yes/m.test(info), text, fonts };
   } catch (error) {
     if (["ENOENT", "EPERM", "EACCES"].includes(error.code)) throw error;
     return { pdf: false, pages: 0, text: "", fonts: "" };
@@ -313,6 +313,7 @@ async function main(browserName) {
     await driver.evaluate(PAGE_DRIVER);
     const init = await driver.evaluate(`__librepaperInit(${JSON.stringify(releaseUrl)})`);
     log(browserName, "configured:", JSON.stringify(init));
+    const hasLuatex = Array.isArray(init.engines) ? init.engines.includes("luatex") : Boolean(init.engines?.luatex);
 
     // The dedicated fixture uses biblatex's Biber backend and cites Knuth.
     // Run it through latex.js so the check covers browser Biber selection,
@@ -340,6 +341,11 @@ async function main(browserName) {
       { id: "packages", engine: "pdflatex" },
       { id: "xetex", engine: "xelatex" },
       { id: "project-font", engine: "xelatex" },
+      // Only when the release ships LuaTeX: older releases have no luatex engine.
+      ...(hasLuatex ? [
+        { id: "luatex", engine: "lualatex" },
+        { id: "luatex-project-font", engine: "lualatex" },
+      ] : []),
     ];
 
     for (const c of cases) {
@@ -365,8 +371,19 @@ async function main(browserName) {
       if (expected.synctex && !result.synctex) {
         throw new Error(`${c.id}: expected a .synctex.gz, got none`);
       }
-      if (c.id === "project-font" && !inspected.fonts.includes("JetBrainsMonoNF-Regular")) {
-        throw new Error(`project-font: the PDF does not embed the project font JetBrainsMonoNF-Regular; pdffonts said:\n${inspected.fonts}`);
+      if (c.id === "luatex") {
+        if (!inspected.fonts.includes("LMRoman10-Regular")) {
+          throw new Error(`luatex: fontspec did not find Latin Modern Roman by name; pdffonts said:\n${inspected.fonts}`);
+        }
+        if (!inspected.text.includes("Lua code running inside the engine")) {
+          throw new Error(`luatex: \\directlua output is missing from the PDF text\n${result.log.slice(-2000)}`);
+        }
+        if (!inspected.tagged) {
+          throw new Error(`luatex: \\DocumentMetadata{tagging=on} did not produce a tagged PDF\n${result.log.slice(-2000)}`);
+        }
+      }
+      if (["project-font", "luatex-project-font"].includes(c.id) && !inspected.fonts.includes("JetBrainsMonoNF-Regular")) {
+        throw new Error(`${c.id}: the PDF does not embed the project font JetBrainsMonoNF-Regular; pdffonts said:\n${inspected.fonts}`);
       }
       if (c.id === "paper") {
         // The citation must actually be typeset -- BibTeX ran and its .bbl
