@@ -638,9 +638,14 @@ function mirrorAbsentMessage(mirrorAbsent, suggestions = {}) {
 // LibrePaper builds LaTeX in the browser and nowhere else, so these are
 // permanent limits of this document here, not transient errors -- saying so
 // is more use than a control sequence name.
-function unsupportedReason(source, log) {
-  if (engineMod.needsLuaTeX(source)) {
-    return m.latex_unsupported_luatex();
+//
+// A document that needs LuaTeX is explained by what the release has: without
+// LuaTeX in it the limit is permanent; with it, the author's engine choice
+// (a setting or a `% !TEX program` line) is what stopped the build. When
+// LuaLaTeX itself failed, the document's needs are not the explanation.
+function unsupportedReason(source, log, engine, luatexAvailable) {
+  if (engine !== "lualatex" && engineMod.needsLuaTeX(source)) {
+    return luatexAvailable ? m.latex_unsupported_needs_lualatex() : m.latex_unsupported_luatex();
   }
   if (/shell-escape|\\write18|runsystem\(/i.test(log)) {
     return m.latex_unsupported_shell_escape();
@@ -648,14 +653,14 @@ function unsupportedReason(source, log) {
   return "";
 }
 
-async function handleBrowserFailure({ job, tree, engine, releaseId, attempts, startedAt, kind, message, signal, timings = null }) {
+async function handleBrowserFailure({ job, tree, engine, releaseId, luatexAvailable = false, attempts, startedAt, kind, message, signal, timings = null }) {
   // The failure's own words are the reason; the log is the engine's, from
   // the attempt that just failed, and the diagnostics are read out of it so
   // a missing package or an undefined control sequence lands in the gutter
   // rather than behind a generic sentence. A limit this compiler simply does
   // not have replaces that reason: the engine's complaint is a symptom.
   const lastLog = [...attempts].reverse().find((one) => one.stage === "browser")?.log || "";
-  const unsupported = unsupportedReason(tree?.texts?.[tree?.main] ?? "", lastLog);
+  const unsupported = unsupportedReason(tree?.texts?.[tree?.main] ?? "", lastLog, engine, luatexAvailable);
   return buildResult({
     job,
     attempts,
@@ -801,6 +806,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
   checkpoint();
 
   const releaseId = releaseEntry.id;
+  const luatexAvailable = Boolean(releaseEntry.engines?.luatex);
   let inputs;
   let job;
   try {
@@ -813,11 +819,11 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
   }
 
   const attempts = [];
-  // LuaLaTeX is never selected for the author (see `engine.js`'s `detect`);
-  // reaching here means the setting or a `% !TEX engine` directive asked for
-  // it by name. No release ships LuaTeX, so say that rather than implying a
-  // later release might, or that the document is at fault.
-  if (engine === "lualatex" && !releaseEntry.engines?.luatex) {
+  // Older releases ship no LuaTeX. LuaLaTeX reaches here when the setting or
+  // a `% !TEX program` directive asked for it, or when detection chose it for
+  // a document that needs it; either way say the release lacks it rather
+  // than failing in the engine.
+  if (engine === "lualatex" && !luatexAvailable) {
     return buildResult({
       job, attempts, startedAt, ok: false,
       failure: {
@@ -839,6 +845,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
   } catch (error) {
     checkpoint();
     return handleBrowserFailure({
+      luatexAvailable,
       job,
       tree,
       engine,
@@ -863,6 +870,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
   } catch (error) {
     checkpoint();
     return handleBrowserFailure({
+      luatexAvailable,
       job,
       tree,
       engine,
@@ -908,6 +916,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
       attempts.push({ stage: "browser", backend: "browser", ok: false, log: finalLog, reason: "timeout" });
       if (lastPdf) return partial();
       return handleBrowserFailure({
+        luatexAvailable,
         timings: collected(),
         job,
         tree,
@@ -934,6 +943,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
       attempts.push({ stage: "browser", backend: "browser", ok: false, log: finalLog, reason: timedOut ? "timeout" : "tex" });
       if (timedOut && lastPdf) return partial();
       return handleBrowserFailure({
+        luatexAvailable,
         timings: collected(),
         job,
         tree,
@@ -963,6 +973,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
       const missingMessage = mirrorAbsentMessage(reply.mirrorAbsent, reply.mirrorSuggestions);
       checkpoint();
       return handleBrowserFailure({
+        luatexAvailable,
         timings: collected(),
         job,
         tree,
@@ -1001,7 +1012,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
         if (error?.name === "WorkerTimeout") {
           attempts.push({ stage: "makeindex", backend: "browser", ok: false, log: String(error.message), reason: "timeout" });
           if (lastPdf) return partial();
-          return handleBrowserFailure({ job, tree, engine, releaseId, attempts, startedAt, signal: token.abort.signal, kind: "timeout", message: String(error.message), timings: collected() });
+          return handleBrowserFailure({ job, tree, engine, releaseId, luatexAvailable, attempts, startedAt, signal: token.abort.signal, kind: "timeout", message: String(error.message), timings: collected() });
         }
         attempts.push({ stage: "makeindex", backend: "browser", ok: false, log: String(error?.message || error), reason: "index" });
         // TeX has already produced a usable PDF. Keep it visible and retain

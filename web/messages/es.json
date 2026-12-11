@@ -2327,6 +2327,7 @@
   "latex_package_detail": "paquete",
   "latex_preview_ready": "Vista previa actual lista",
   "latex_unsupported_luatex": "Este documento necesita LuaTeX, que el compilador del navegador de LibrePaper no incluye. Los paquetes exclusivos de LuaTeX y \\directlua no se pueden compilar aquí.",
+  "latex_unsupported_needs_lualatex": "Este documento necesita LuaLaTeX, pero se compiló con otro motor. Elija LuaLaTeX o Automático en Configuración > Compilación.",
   "latex_unsupported_shell_escape": "Este documento pide a LaTeX que ejecute otro programa (shell-escape), algo que un navegador no puede hacer. Paquetes como minted, svg y los backends de gnuplot lo necesitan; una figura ya compilada no.",
   "latex_updating_bibliography": "Actualizando la bibliografía en el navegador",
   "latex_worker_failed": "Falló el proceso en segundo plano del compilador",
