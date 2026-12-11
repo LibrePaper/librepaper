@@ -70,6 +70,9 @@ if [ -z "${DEV_GITHUB_CLIENT_ID:-}" ] && [ -z "${SOPS_AGE_KEY:-}" ] && [ -n "${S
     # it is set, and an empty one crashes the decrypt.
     demo_key=(-u SOPS_AGE_KEY_CMD SOPS_AGE_KEY="$identity")
   else
+    # A failed unlock drops the command, so the background demo does not ask again
+    # (a background process cannot answer a sudo prompt) and starts without sign-in.
+    demo_key=(-u SOPS_AGE_KEY_CMD)
     echo "demo-desktop: could not unlock the age identity; starting the demo without sign-in" >&2
   fi
 fi
