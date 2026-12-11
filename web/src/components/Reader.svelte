@@ -625,6 +625,9 @@
   let popoutLayout = "split";
   // The system viewer's file, once the reader has opened one this session.
   let systemViewer = null;
+  // System-viewer rewrites run one at a time; a newer PDF replaces a queued one.
+  let systemViewerBusy = false;
+  let systemViewerNext = null;
   const tell = (message, transfer) => {
     if (popout) {
       popout.link.tell(message);
@@ -879,6 +882,11 @@
         if (message.drawn && !densitySent) {
           densitySent = true;
           if (pageZoom !== 1 || pageZoomChanged) tell({ type: "viewer-density", zoom: pageZoom });
+        }
+        // The window's own controls toggle inversion without going through this window's controls.
+        if (popout && message.drawn && typeof message.invert === "boolean" && invertSent && message.invert !== invertPages) {
+          invertPages = message.invert;
+          write(PDF_INVERT, message.invert);
         }
         break;
       case "viewer-find-open":
@@ -3346,7 +3354,7 @@
     // The system viewer's copy of the PDF is rewritten after every compile, so
     // the viewer (which reloads a file that changes) shows the latest one.
     onPublished: (published) => {
-      if (systemViewer && published.kind === "pdf") void localQuarto.openPdfInSystemViewer(systemViewer, published.bytes, { open: false }).catch(() => {});
+      if (systemViewer && published.kind === "pdf") rewriteSystemViewer(published.bytes);
     },
     onDelivered: (payload) => {
       painted.delivered();
@@ -3390,8 +3398,9 @@
     const win = window.open(windowUrl(location, id), "_blank", "popup,width=900,height=1000");
     popoutLayout = layout;
     // The new frame starts with its pages as they are, like any fresh frame:
-    // the remembered inversion is sent again once it has drawn.
+    // the remembered inversion and zoom are sent again once it has drawn.
     invertSent = false;
+    densitySent = false;
     popout = { id, link, win };
     arrangement.state.layout = "source";
   }
@@ -5190,10 +5199,25 @@
   // What the preview band offers to save: the File menu's exports, in its order.
   const previewDownloads = $derived([
     can["download-pdf"] && { format: "pdf", label: m.common_download_pdf() },
-    hasDesktop && can["download-pdf"] && { format: "system-viewer", label: m.previewcontrols_system_viewer() },
+    hasDesktop && framePath === "pdf" && { format: "system-viewer", label: m.previewcontrols_system_viewer() },
     can["download-html"] && { format: "html", label: m.commands_download_html() },
     can["download-docx"] && { format: "docx", label: m.commands_download_docx() },
   ].filter(Boolean));
+
+  // Writes the latest PDF for the system viewer. At most one write is in
+  // flight; a newer PDF arriving meanwhile replaces the queued one, so the
+  // last compile always ends up on disk.
+  async function rewriteSystemViewer(bytes) {
+    systemViewerNext = bytes;
+    if (systemViewerBusy) return;
+    systemViewerBusy = true;
+    while (systemViewerNext) {
+      const next = systemViewerNext;
+      systemViewerNext = null;
+      await localQuarto.openPdfInSystemViewer(systemViewer, next, { open: false }).catch(() => {});
+    }
+    systemViewerBusy = false;
+  }
 
   // Opens the PDF in the system's own viewer, which keeps the file and reloads
   // it as the document is compiled again (see onPublished above).
