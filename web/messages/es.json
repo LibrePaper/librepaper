@@ -2830,6 +2830,8 @@
   "readerb_edit_find": "Buscar…",
   "readerb_edit_replace": "Reemplazar…",
   "readerb_edits_unsaved": "Sus últimas ediciones aún no han llegado al servidor. Inténtelo de nuevo cuando se hayan guardado.",
+  "readerb_git_merging": "Git: hay una fusión abierta",
+  "readerb_git_says": "Git: {incoming} para hacer pull, {outgoing} para hacer push",
   "readerb_preparing_export": "Preparando el {format}.",
   "readerb_quit_failed": "La aplicación de escritorio no pudo cerrarse.",
   "readerb_run_failed": "La ejecución falló. Consulte el registro en Diagnósticos.",

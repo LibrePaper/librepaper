@@ -2830,6 +2830,8 @@
   "readerb_edit_find": "Find…",
   "readerb_edit_replace": "Replace…",
   "readerb_edits_unsaved": "Your latest edits have not reached the server yet. Try again once they are saved.",
+  "readerb_git_merging": "Git: a merge is open",
+  "readerb_git_says": "Git: {incoming} to pull, {outgoing} to push",
   "readerb_preparing_export": "Preparing the {format}.",
   "readerb_quit_failed": "The desktop app could not quit.",
   "readerb_run_failed": "The run failed. See the log in Diagnostics.",

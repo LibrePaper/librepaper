@@ -95,6 +95,7 @@
   import PreviewControls from "./PreviewControls.svelte";
   import { onPageZoom } from "../lib/desktop/zoom.js";
   import { agentWaitingBadge } from "../lib/agent-permission.js";
+  import { gitBadge } from "../lib/reader/git-badge.js";
   import Grip from "./Grip.svelte";
   import DesktopOnly from "./DesktopOnly.svelte";
   import DesktopMismatch from "./DesktopMismatch.svelte";
@@ -2151,6 +2152,40 @@
     if (!Array.isArray(conflicts) || !conflicts.length) untrack(closeGitConflict);
     else if (!conflicts.includes(gitConflictPath)) untrack(() => openGitConflict(conflicts[0]));
   });
+  // The Git icon in the rail says when changes wait without the panel being
+  // open. Each check is one `git fetch` with the person's own credentials, so
+  // it runs about 20 seconds after load and then every 15 minutes, and only
+  // while the page is visible and the Git panel is not open (the panel checks
+  // on its own when it is). The state is read inside the timers, not in the
+  // effect body, so the effect does not re-run on every state change.
+  $effect(() => {
+    if (!hasDesktop || !webConnection) return;
+    const connection = webConnection;
+    const background = async () => {
+      if (document.visibilityState !== "visible") return;
+      if (panel === "git" && shown.comments) return;
+      if (connection.state.busy) return;
+      try {
+        await connection.refresh();
+        const { state } = connection;
+        const status = state.status;
+        if (!state.loaded || !status?.connected || !status.signed_in || status.missing || status.first_sync || status.merging) return;
+        if (state.interrupted || connection.supported === false) return;
+        void connection.check("", { quiet: true });
+      } catch {
+        // A background check that fails stays quiet; the panel shows failures when opened.
+      }
+    };
+    let interval;
+    const first = setTimeout(() => {
+      void background();
+      interval = setInterval(() => void background(), 15 * 60 * 1000);
+    }, 20 * 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(interval);
+    };
+  });
   function endComparison() {
     if (comparison.kind === "history") historySource.close();
     const view = comparison.end();
@@ -2521,7 +2556,22 @@
   // screen reader, counts to print under the icon, a dot to mark it. Written
   // here because this is where a diagnostic and a tracked change mean
   // something; the rail draws whatever it is handed.
+  const gitWaits = $derived(gitBadge(webConnection?.state ?? null));
   const badges = $derived({
+    git: webConnection
+      ? {
+          says: gitWaits.merging
+            ? m.readerb_git_merging()
+            : gitWaits.incoming || gitWaits.outgoing
+              ? m.readerb_git_says({ incoming: gitWaits.incoming, outgoing: gitWaits.outgoing })
+              : "",
+          counts: [
+            gitWaits.incoming ? { tone: "neutral", of: gitWaits.incoming } : null,
+            gitWaits.outgoing ? { tone: "neutral", of: gitWaits.outgoing } : null,
+          ].filter(Boolean),
+          dot: gitWaits.merging,
+        }
+      : {},
     diagnostics: {
       says: diagnosticBadge ? m.readerb_diagnostics_says({ badge: diagnosticBadge }) : "",
       counts: diagnostics.length

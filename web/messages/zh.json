@@ -2815,6 +2815,8 @@
   "readerb_edit_find": "查找…",
   "readerb_edit_replace": "替换…",
   "readerb_edits_unsaved": "你的最新编辑尚未到达服务器。请在保存后重试。",
+  "readerb_git_merging": "Git：合并正在进行中",
+  "readerb_git_says": "Git：{incoming} 个待 pull，{outgoing} 个待 push",
   "readerb_preparing_export": "正在准备 {format}。",
   "readerb_quit_failed": "桌面应用无法退出。",
   "readerb_run_failed": "运行失败。请在“诊断”中查看日志。",
