@@ -25,6 +25,7 @@
   import * as latex from "../lib/latex.js";
   import { parse as parseSynctex, lineAt as synctexLineAt, offsetOfLine as synctexOffsetOfLine } from "../lib/synctex.js";
   import * as localQuarto from "../lib/desktop/client.js";
+  import { newWindowId, openEditorLink, windowUrl } from "../lib/reader/preview-window.js";
   import { agentsAllowed, localBuildsAllowed } from "../lib/host-switches.js";
   import { backups as backupStatusStore } from "../lib/desktop/backups.svelte.js";
   import { basename } from "../lib/file-manager.js";
@@ -616,7 +617,21 @@
     if (!readerDisposed) void paintPreview();
   }
 
-  const tell = (message, transfer) => preview?.tell(message, transfer);
+  // The preview in its own window, while there is one: `{ id, link, win }`.
+  // The frame's messages then come through the link and the in-pane frame is
+  // left alone, so the page stays where it was when the window closes.
+  let popout = $state(null);
+  // The layout to come back to when the preview window closes.
+  let popoutLayout = "split";
+  // The system viewer's file, once the reader has opened one this session.
+  let systemViewer = null;
+  const tell = (message, transfer) => {
+    if (popout) {
+      popout.link.tell(message);
+      return true;
+    }
+    return preview?.tell(message, transfer);
+  };
   const frameOverlays = createFrameOverlays({ ready: () => frameReady, send: tell });
   // Initialized after the derived frame kind is available. The controller's
   // callbacks still update the small bits of component state used by the
@@ -869,11 +884,13 @@
       case "viewer-find-open":
         findAsk += 1;
         break;
+      // Selection and annotation geometry refers to the in-pane frame, so they
+      // are not taken from a preview window.
       case "selection":
-        showSelection(message.selector, message.rect);
+        if (!popout) showSelection(message.selector, message.rect);
         break;
       case "annotate":
-        if (pending) annotate("comment");
+        if (!popout && pending) annotate("comment");
         break;
       case "caret":
         followDocumentClick(Number(message.offset) || 0, message.pdf);
@@ -3325,6 +3342,11 @@
       renderStatus.clearDocx();
       frameOverlays.resetAnnotations();
     },
+    // The system viewer's copy of the PDF is rewritten after every compile, so
+    // the viewer (which reloads a file that changes) shows the latest one.
+    onPublished: (published) => {
+      if (systemViewer && published.kind === "pdf") void localQuarto.openPdfInSystemViewer(systemViewer, published.bytes, { open: false }).catch(() => {});
+    },
     onDelivered: (payload) => {
       painted.delivered();
       // An HTML page is on screen the moment it is handed over.
@@ -3345,6 +3367,54 @@
     frameReady = true;
     replayPreview();
   };
+
+  // The preview in a window of its own, so the editor can have the whole
+  // screen. The window is the same reader page, and it hosts the same frame;
+  // the source pane takes the place of the preview until it is closed again.
+  function openPreviewWindow() {
+    if (popout) {
+      popout.link.focus();
+      popout.win?.focus?.();
+      return;
+    }
+    const id = newWindowId();
+    const link = openEditorLink({
+      id,
+      onHello: () => link.source({ src: frameSrc, docsOrigin, title: document.title }),
+      onLoad: () => frameLoaded(),
+      onFrameMessage: (message) => fromFrame(message),
+      onBye: () => endPreviewWindow(true),
+    });
+    // A desktop app opens its own window and returns null here, which is fine.
+    const win = window.open(windowUrl(location, id), "_blank", "popup,width=900,height=1000");
+    popoutLayout = layout;
+    popout = { id, link, win };
+    arrangement.state.layout = "source";
+  }
+
+  // Closes the preview window, from here or from the window itself. The
+  // in-pane frame is handed the latest PDF again, as on any other reload.
+  function endPreviewWindow(fromWindow = false) {
+    if (!popout) return;
+    if (!fromWindow) popout.link.close();
+    popout.link.dispose();
+    popout = null;
+    if (layout === "source") arrangement.state.layout = popoutLayout;
+    frameLoaded();
+  }
+
+  // The reader brought the preview back with the layout switch: the window
+  // is no longer needed for it.
+  $effect(() => {
+    if (popout && layout !== "source") untrack(() => endPreviewWindow());
+  });
+
+  // The window's frame follows the in-pane frame's address and origin.
+  $effect(() => {
+    const src = frameSrc;
+    const origin = docsOrigin;
+    if (untrack(() => popout)) untrack(() => popout.link.source({ src, docsOrigin: origin, title: document.title }));
+  });
 
   // The kind of frame follows the tree being displayed, including a
   // historical tree. This effect is also what navigates when the file the
@@ -3756,7 +3826,7 @@
     if (compact) {
       arrangement.showMobileView("document");
       await tick();
-    } else if (!shown.document) {
+    } else if (!shown.document && !popout) {
       // A too-narrow split shows one pane only: bring the document forward so
       // the flash lands on a document the reader can see.
       if (arrangement.state.layout !== "split") arrangement.state.layout = "split";
@@ -4999,6 +5069,10 @@
       schedule.dispose();
       projection.dispose();
       boot.dispose();
+      if (popout) {
+        popout.link.close();
+        popout.link.dispose();
+      }
       framePreview.dispose();
       stopLatex();
       pendingChat?.dispose();
@@ -5106,12 +5180,32 @@
   // this and the keyboard refuses a chord by this, so a greyed item and a dead
   // key are the same answer rather than two rules that can disagree in public.
   const can = $derived(availability(commandContext));
+  // The preview window is offered for the PDF viewer only: a flowing (HTML)
+  // preview has no window of its own, and a phone has no room for one.
+  const popoutAvailable = $derived(!compact && framePath === "pdf");
   // What the preview band offers to save: the File menu's exports, in its order.
   const previewDownloads = $derived([
     can["download-pdf"] && { format: "pdf", label: m.common_download_pdf() },
+    hasDesktop && can["download-pdf"] && { format: "system-viewer", label: m.previewcontrols_system_viewer() },
     can["download-html"] && { format: "html", label: m.commands_download_html() },
     can["download-docx"] && { format: "docx", label: m.commands_download_docx() },
   ].filter(Boolean));
+
+  // Opens the PDF in the system's own viewer, which keeps the file and reloads
+  // it as the document is compiled again (see onPublished above).
+  async function openSystemViewer() {
+    const latest = framePreview.preview();
+    if (latest?.kind !== "pdf") {
+      say(m.previewcontrols_system_viewer_none(), { kind: "problem", id: "reader:system-viewer-none" });
+      return;
+    }
+    systemViewer = SLUG;
+    try {
+      await localQuarto.openPdfInSystemViewer(SLUG, latest.bytes, { open: true });
+    } catch (error) {
+      say(error?.message || m.reader_open_failed(), { kind: "problem", id: "reader:system-viewer" });
+    }
+  }
 
   // Whether a selection can be cut, whether there is anything to undo: the
   // editor is asked, because only it knows, and it is asked when something is
@@ -5899,7 +5993,7 @@
   <!-- Kept mounted whatever the arrangement: taking the frame out of the tree
        would reload the document and lose the reader's place in it. -->
   {#snippet previewControls()}
-    {#if viewerView || previewDownloads.length}
+    {#if viewerView || previewDownloads.length || popoutAvailable}
       <PreviewControls view={viewerView} tool={viewerTool} busy={previewBusy} dark={darkNow} {findAsk}
         collapsed={compact && barHidden}
         onpresent={() => preview?.present()}
@@ -5922,7 +6016,8 @@
           tell({ type: "viewer-tool", tool: next });
         }}
         downloads={previewDownloads}
-        ondownload={(format) => void downloadAs(format)} />
+        onpopout={popoutAvailable ? openPreviewWindow : undefined}
+        ondownload={(format) => (format === "system-viewer" ? void openSystemViewer() : void downloadAs(format))} />
     {/if}
   {/snippet}
   {#snippet waitingCover()}
@@ -5937,7 +6032,7 @@
   <PanelBoundary name="the preview">
   <Preview bind:this={preview} id="reader-document" role={compact && modeSwitchShown ? "tabpanel" : undefined}
            labelledby={compact && modeSwitchShown ? "mode-tab-document" : undefined}
-           src={frameSrc} {docsOrigin} onmessage={fromFrame} onload={frameLoaded} {grabbing}
+           src={frameSrc} {docsOrigin} onmessage={(message) => { if (!popout) fromFrame(message); }} onload={() => { if (!popout) frameLoaded(); }} {grabbing}
            controls={previewControls}
            notice={previewChip ? previewNotice : undefined}
            cover={painted.state.empty ? emptyCover : waitingUp ? waitingCover : undefined}
