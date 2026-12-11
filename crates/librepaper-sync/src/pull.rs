@@ -2146,4 +2146,121 @@ mod tests {
             "the taken-in file is not sent back"
         );
     }
+
+    /// On a disk that ignores case, a web rename that only changes case is the
+    /// file the repository already holds. The pull is refused and nothing moves.
+    #[tokio::test]
+    async fn a_web_rename_that_only_changes_case_is_refused_where_the_disk_ignores_case() {
+        let Some((dir, git)) = repository() else {
+            return;
+        };
+        identify(&git);
+        git.run(&["symbolic-ref", "HEAD", "refs/heads/main"], None, &[])
+            .unwrap();
+        std::fs::create_dir_all(git.dir().join("fig")).unwrap();
+        write(&git, "fig/a.tex", "the figure\n");
+        write(&git, "main.tex", "main\n");
+        commit_all(&git, "First");
+        if !dir.path().join("FIG/A.TEX").exists() {
+            // This disk tells the two names apart, so there is no clash to test.
+            return;
+        }
+        let fake = Fake::start().await;
+        let v1 = fake::files(&[("fig/a.tex", "the figure\n"), ("main.tex", "main\n")]);
+        fake.name(1, v1.clone());
+        fake.set_current(v1);
+        fake.set_head(Some("h1"));
+        let store = GitRefStore::open(git.dir()).unwrap();
+        let mut state = State::new(fake.link());
+        state.branch = Some("main".into());
+        store.save(&state).unwrap();
+        let pull_opts = PullOptions {
+            branch: Some("main".into()),
+            ..PullOptions::default()
+        };
+        pull(&fake.client(), git.dir(), &store, &pull_opts)
+            .await
+            .unwrap();
+        let v2 = fake::files(&[("Fig/a.tex", "the figure\n"), ("main.tex", "main\n")]);
+        fake.name(2, v2.clone());
+        fake.set_current(v2.clone());
+        fake.set_after_push(v2);
+        fake.set_head(Some("h2"));
+        let message = match pull(&fake.client(), git.dir(), &store, &pull_opts).await {
+            Err(Error::Invalid(message)) => message,
+            other => panic!("{other:?}"),
+        };
+        assert!(message.contains("Fig/a.tex"), "{message}");
+        assert!(message.contains("fig/a.tex"), "{message}");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("fig/a.tex")).unwrap(),
+            "the figure\n",
+            "the refused pull leaves the file on disk"
+        );
+        let head = git.line(&["ls-tree", "-r", "--name-only", "HEAD"]).unwrap();
+        assert!(head.contains("fig/a.tex"), "{head}");
+        assert!(
+            store
+                .load()
+                .unwrap()
+                .unwrap()
+                .files
+                .contains_key("fig/a.tex"),
+            "the record of fig/a.tex is kept"
+        );
+        assert_eq!(
+            push(&fake.client(), dir.path(), &store, &push_options())
+                .await
+                .unwrap(),
+            PushOutcome::Nothing
+        );
+        assert!(fake.posted().is_empty(), "nothing is sent");
+    }
+
+    /// On a disk that ignores case, a folder pull refuses a web name that only
+    /// changes case from a file the folder already holds.
+    #[tokio::test]
+    async fn a_folder_pull_refuses_a_name_the_disk_reads_as_another_spelling() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let store = FileStore::for_dir(home.path(), dir.path());
+        let fake = Fake::start().await;
+        let v1 = fake::files(&[("fig/a.tex", "the figure\n"), ("main.tex", "main\n")]);
+        fake.name(1, v1.clone());
+        fake.set_current(v1);
+        fake.set_head(Some("h1"));
+        store.save(&State::new(fake.link())).unwrap();
+        let opts = PullOptions::default();
+        pull(&fake.client(), dir.path(), &store, &opts)
+            .await
+            .unwrap();
+        if !dir.path().join("FIG/A.TEX").exists() {
+            // This disk tells the two names apart, so there is no clash to test.
+            return;
+        }
+        let v2 = fake::files(&[("Fig/a.tex", "the figure\n"), ("main.tex", "main\n")]);
+        fake.name(2, v2.clone());
+        fake.set_current(v2);
+        fake.set_head(Some("h2"));
+        let message = match pull(&fake.client(), dir.path(), &store, &opts).await {
+            Err(Error::Invalid(message)) => message,
+            other => panic!("{other:?}"),
+        };
+        assert!(message.contains("Fig/a.tex"), "{message}");
+        assert!(message.contains("fig/a.tex"), "{message}");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("fig/a.tex")).unwrap(),
+            "the figure\n",
+            "the refused pull leaves the file on disk"
+        );
+        assert!(
+            store
+                .load()
+                .unwrap()
+                .unwrap()
+                .files
+                .contains_key("fig/a.tex"),
+            "the record of fig/a.tex is kept"
+        );
+    }
 }
