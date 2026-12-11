@@ -142,10 +142,10 @@ export async function firstSyncConnection(project, keep, branch = "") {
   return response.json();
 }
 
-/** Two-party transfer: brings the repository's changes into the project and
- * sends the project's changes to the repository, in one step. Pull from
- * repository is this route with a `message`; Push to repository is
- * `toRepositoryConnection`.
+/** Pull from repository: sends the branch's changes to the project as one
+ * version. For a remote the desktop app merges origin first, and merges the
+ * project's versions when the project changed a file the version touches. A
+ * local folder is refused instead, with the paths that changed.
  * @param {string} project @param {string} [message] the name of the version sent to the project
  * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, merged_project: boolean, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
 export async function toProjectConnection(project, message = "") {
