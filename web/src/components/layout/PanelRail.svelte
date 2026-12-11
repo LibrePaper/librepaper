@@ -34,7 +34,7 @@
     {#if badge.dot}<span class="rail-dot" aria-hidden="true"></span>{/if}
     {#if Array.isArray(badge.counts)}
       <span class="rail-counts" aria-hidden="true">
-        {#each badge.counts as count (count.tone)}
+        {#each badge.counts as count, i (i)}
           <span class="rail-count {count.tone}">{count.of}</span>
         {/each}
       </span>
@@ -53,4 +53,5 @@
   .rail-counts { display: flex; min-height: .625rem; gap: 4px; font-size: .625rem; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
   .rail-count.errors { color: var(--color-error-text); }
   .rail-count.warnings { color: var(--color-warning-text); }
+  .rail-count.neutral { color: var(--color-text-secondary); }
 </style>
