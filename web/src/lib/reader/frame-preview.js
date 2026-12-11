@@ -17,6 +17,7 @@
  * send: (message: FrameMessage, transfer?: Transferable[]) => void,
  * onNavigate?: (navigation: { epoch: number, kind: string }) => void,
  * onDelivered?: (payload: FramePreviewPayload) => void,
+ * onPublished?: (payload: FramePreviewPayload) => void,
  * }} options
  */
 export function createFramePreview({
@@ -27,6 +28,7 @@ export function createFramePreview({
   send,
   onNavigate = () => {},
   onDelivered = () => {},
+  onPublished = () => {},
 }) {
   let epoch = 0;
   let readyEpoch = -1;
@@ -122,6 +124,11 @@ export function createFramePreview({
     if (!normalized) return false;
     const published = { ...normalized, generation: ++contentGeneration };
     latest = published;
+    // A listener outside the frame (the system viewer's copy of the PDF) must
+    // not stop the frame from being sent the new content.
+    try {
+      onPublished(published);
+    } catch { /* the frame still gets the content */ }
     return deliver(published);
   }
 
