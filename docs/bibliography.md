@@ -18,6 +18,10 @@ A DOI or a Zotero item already in the `.bib` is reused, not added twice. When th
 
 You can also type the citation: `\cite{` in LaTeX, or `@` in the other formats, then pick a key from the completion list. A key that is missing from the bibliography is underlined. Hover over a key to see its entry.
 
+## In the preview
+
+In the HTML preview of a Markdown, Quarto or LaTeX document, hover over a citation to see its full entry, and click it to jump to the reference list. Markdown and Quarto citations link to their entries by default, in exported files too; add `link-citations: false` to the front matter to turn the links off.
+
 ## Where the bibliography is declared
 
 | Format | Declaration |
