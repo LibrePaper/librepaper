@@ -3430,6 +3430,7 @@
   "wait_stage_packages": "LaTeXパッケージを取得中",
   "wait_stage_preparing": "プレビューを準備中",
   "web_connection_aborted": "マージは中止されました。ブランチは元の状態に戻っています。",
+  "web_connection_branch_switched": "現在のブランチは {branch} です。",
   "web_connection_code_not_approved": "コードが時間内に承認されませんでした。もう一度サインインして、新しいコードを取得してください。",
   "web_connection_desktop_read_failed": "デスクトップアプリが接続を読み取れませんでした。",
   "web_connection_first_sync_done": "最初の同期が完了しました。プロジェクトとブランチの内容が一致しています。",
@@ -3472,6 +3473,7 @@
     }
   ],
   "web_connection_pushed_project_nothing": "リポジトリからプルしました：送信する新しい変更はありません。",
+  "web_connection_repository_up_to_date": "リポジトリは最新です。",
   "web_connection_retry_files": [
     {
       "declarations": [

@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compareVersions, isLegacy, LEGACY_RANGE, major, outcome, PAGE, rangeOf, sinceMet } from "../../src/lib/desktop/negotiate.js";
 
-test("the page speaks 3.4.0 and an app without protocol is taken as 3.0.0", () => {
-  assert.equal(PAGE, "3.4.0");
+test("the page speaks 3.5.0 and an app without protocol is taken as 3.0.0", () => {
+  assert.equal(PAGE, "3.5.0");
+  // An app at 3.4.0 is older than this page, so a call that needs 3.5.0 is refused.
+  assert.equal(sinceMet({ oldest: 3, current: "3.4.0" }, PAGE), false);
   assert.deepEqual(LEGACY_RANGE, { oldest: 3, current: "3.0.0" });
   assert.equal(major("3.1.0"), 3);
   assert.equal(compareVersions("3.10.0", "3.9.0"), 1);

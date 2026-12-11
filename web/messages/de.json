@@ -3445,6 +3445,7 @@
   "wait_stage_packages": "LaTeX-Pakete werden abgerufen",
   "wait_stage_preparing": "Vorschau wird vorbereitet",
   "web_connection_aborted": "Die Zusammenführung wurde abgebrochen. Der Branch ist so, wie er vorher war.",
+  "web_connection_branch_switched": "Jetzt auf Branch {branch}.",
   "web_connection_code_not_approved": "Der Code wurde nicht rechtzeitig bestätigt. Melden Sie sich erneut an, um einen neuen zu erhalten.",
   "web_connection_desktop_read_failed": "Die Desktop-App konnte die Verbindung nicht lesen.",
   "web_connection_first_sync_done": "Die erste Synchronisierung ist abgeschlossen. Projekt und Branch stimmen jetzt überein.",
@@ -3487,6 +3488,7 @@
     }
   ],
   "web_connection_pushed_project_nothing": "Aus dem Repository gepullt: nichts Neues zum Senden.",
+  "web_connection_repository_up_to_date": "Das Repository ist auf dem neuesten Stand.",
   "web_connection_retry_files": [
     {
       "declarations": [
