@@ -368,15 +368,16 @@ try {
   await page.evaluate("window.sockets[0].emit({type:'task',task_id:'other-kind-task',status:'completed'})");
   await until("unknown-kind permission cleared", () => page.evaluate('!document.querySelector(".permission-card")'), 1000);
 
-  // Opening a comment prepares a response in the built-in pane. It never submits
-  // until the user explicitly sends it, and the whole thread travels with that
-  // response for the external agent.
+  // The robot button on a comment sends the whole thread for the external agent
+  // at once when nothing blocks it. When something does (here, a resolved
+  // comment), the preparation view stays open with the reason and nothing is sent.
   const beforeComment = await page.evaluate("window.sockets[0].sent.filter(frame=>frame.type==='message').length");
-  await page.evaluate("window.setProps({comments:[{id:'comment-1',body:'Please clarify this',replies:[]}],request:{id:'comment-request',comment:{id:'comment-1',body:'Please clarify this',source:{path:'paper.md',exact:'A passage',prefix:'',suffix:'',position:0},replies:[{body:'Could you expand?'}],revision:'rev-1'}}})");
-  await until("comment response prepared", () => page.evaluate('document.querySelector("#agent-pane-builtin")?.hidden===false && document.querySelector(".task-prepare .task-title")?.textContent==="Address comment"'), 1000);
+  await page.evaluate("window.setProps({comments:[{id:'comment-1',body:'Please clarify this',replies:[],resolved:true}],request:{id:'comment-request-stale',send:true,comment:{id:'comment-1',body:'Please clarify this',source:{path:'paper.md',exact:'A passage',prefix:'',suffix:'',position:0},replies:[{body:'Could you expand?'}],revision:'rev-1'}}})");
+  await until("comment response blocked", () => page.evaluate('document.querySelector("#agent-pane-builtin")?.hidden===false && document.querySelector(".task-prepare .task-title")?.textContent==="Address comment"'), 1000);
   assert.equal(await page.evaluate("window.sockets[0].sent.filter(frame=>frame.type==='message').length"), beforeComment);
-  await page.evaluate('Array.from(document.querySelectorAll(".task-prepare button")).find(b=>b.textContent==="Send to agent").click()');
-  await until("comment response sent", () => page.evaluate("window.sockets[0].sent.some(frame=>frame.context?.thread?.id==='comment-1')"), 1000);
+  await page.evaluate("window.setProps({comments:[{id:'comment-1',body:'Please clarify this',replies:[]}],request:{id:'comment-request',send:true,comment:{id:'comment-1',body:'Please clarify this',source:{path:'paper.md',exact:'A passage',prefix:'',suffix:'',position:0},replies:[{body:'Could you expand?'}],revision:'rev-1'}}})");
+  await until("comment response sent", () => page.evaluate("window.sockets[0].sent.some(frame=>frame.context?.thread?.id==='comment-1')"), 2000);
+  await until("panel returned to conversation", () => page.evaluate('!document.querySelector(".task-prepare")'), 2000);
   const response = await page.evaluate("window.sockets[0].sent.find(frame=>frame.context?.thread?.id==='comment-1')");
   assert.deepEqual(response.context.thread.replies, [{body:"Could you expand?"}]);
 
@@ -526,9 +527,7 @@ try {
   await until("context menu placed", () => page.evaluate(`(()=>{const item=${menuItem};if(!item)return false;const r=item.getBoundingClientRect();return r.left>=0&&r.top>=0;})()`), 2000);
   await page.evaluate(`(()=>{const item=${menuItem};item.dispatchEvent(new PointerEvent("pointermove",{pointerType:"mouse",bubbles:true}));item.click();})()`);
   await until("removed attachment", () => page.evaluate('!document.querySelector(".context-trigger").textContent.includes("Selection")'), 1000);
-  await page.evaluate("window.setProps({diagnostics:[{file:'error.typ',line:4,message:'Old error',source:'old source',revision:'old-revision'}],request:{id:'diagnostic',diagnostic:{file:'error.typ',line:4,message:'Old error',source:'old source',revision:'old-revision'},revision:'old-revision'}})");
-  await until("diagnostic request", () => page.evaluate('document.querySelector(".task-prepare .task-title")?.textContent==="Fix diagnostic"'), 1000);
-  await page.evaluate('Array.from(document.querySelectorAll(".task-prepare button")).find(b=>b.textContent==="Send to agent").click()');
+  await page.evaluate("window.setProps({diagnostics:[{file:'error.typ',line:4,message:'Old error',source:'old source',revision:'old-revision'}],request:{id:'diagnostic',send:true,diagnostic:{file:'error.typ',line:4,message:'Old error',source:'old source',revision:'old-revision'},revision:'old-revision'}})");
   await until("diagnostic sent", () => page.evaluate("window.sockets[1].sent.some(frame=>frame.context?.diagnostic)"), 1000);
   const explained = await page.evaluate("window.sockets[1].sent.find(frame=>frame.context?.diagnostic)");
   assert.equal(explained.context.file, "error.typ");
