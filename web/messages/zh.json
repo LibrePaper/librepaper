@@ -1612,7 +1612,6 @@
   "gitweb_browse": "浏览…",
   "gitweb_changed_files": "自上次读取仓库以来，项目修改了这些文件：",
   "gitweb_conflict_files": "两边都修改过的文件",
-  "gitweb_conflict_resolve_local": "请在编辑器中解决这些文件的冲突，然后创建合并 commit。再次选择“push 到仓库”或“从仓库 pull”。",
   "gitweb_connect": "连接",
   "gitweb_connect_lead": "将此项目关联到在线或本机上的 Git 仓库，然后可在需要时 push 到仓库或从仓库 pull。LibrePaper 从不要求你输入密码：Git 会以它在本机上已有的方式登录，例如使用你的 SSH 密钥。",
   "gitweb_copy_address": "复制仓库地址",

@@ -1612,7 +1612,6 @@
   "gitweb_browse": "Parcourir…",
   "gitweb_changed_files": "Le projet a modifié ces fichiers depuis la dernière lecture du dépôt :",
   "gitweb_conflict_files": "Fichiers modifiés des deux côtés",
-  "gitweb_conflict_resolve_local": "Résolvez ces fichiers dans votre éditeur, puis créez le commit de la fusion. Choisissez ensuite « Envoyer au dépôt » ou « Obtenir du dépôt » à nouveau.",
   "gitweb_connect": "Connecter",
   "gitweb_connect_lead": "Liez ce projet à un dépôt Git en ligne ou sur cet ordinateur, puis envoyez-y les modifications ou obtenez-les depuis le dépôt quand vous le souhaitez. LibrePaper ne demande jamais votre mot de passe : Git se connecte comme il le fait déjà sur cet ordinateur, par exemple avec votre clé SSH.",
   "gitweb_copy_address": "Copier l’adresse du dépôt",

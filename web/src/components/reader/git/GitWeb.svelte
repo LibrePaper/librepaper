@@ -365,7 +365,7 @@
 {#snippet syncTab()}
   <div class="git-body">
     {#if merging}
-      <GitConflicts {connection} {link} {status} {local} {onconflict} />
+      <GitConflicts {connection} {link} {status} {onconflict} />
     {:else}
       <GitSync {connection} {link} {status} {check} {local} {now} />
     {/if}

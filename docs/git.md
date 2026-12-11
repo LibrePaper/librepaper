@@ -54,15 +54,15 @@ With a local folder, pulling and pushing refuse while tracked files have uncommi
 
 When a pull or a sync meets a file that changed on both sides, the merge stops and the Sync tab shows the files that conflict. The tab carries a dot while the merge is open, and pulling and pushing wait until you settle it.
 
-For a remote, each file has these choices:
+Remotes and local folders get the same conflict tools. Each file has these choices:
 
 - **Keep the project's**, **Keep origin's** or **Keep the branch's** keeps one side's version of the conflicting lines only. Lines that did not conflict stay merged.
 - **Resolve…** opens the file in the editor area, with both sides, so you can pick lines or edit the result. **Use both** keeps both sides' lines. Save when no conflict is left.
 - **Commit merge** finishes the merge once every file is settled.
 - **Abort merge** puts the branch back to how it was before the merge. Choices you made on files are lost. It asks first.
-- **Reveal folder** opens the clone in your file manager, if you prefer your own tools.
+- **Reveal folder** opens the clone (or your local folder) in your file manager, if you prefer your own tools.
 
-With a local folder, the panel lists the files and nothing more. Resolve them in your own editor, commit the merge, then pull or push again. **Reveal folder** opens the folder.
+For a local folder, you can also settle the files in your own editor and commit the merge there, then pull or push again. The panel picks up the result either way.
 
 ### Activity
 
