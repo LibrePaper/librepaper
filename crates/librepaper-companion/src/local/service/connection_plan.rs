@@ -7,6 +7,8 @@
 
 use super::*;
 
+use std::path::Component;
+
 use super::connection::{
     merge_stopped, merging, must, open_connection, open_merge, pushed_refusal, refuse_uncommitted,
     require_connected, require_remote_allowed, status_of, stopped, sync_branch, web_pull, web_push,
@@ -25,6 +27,8 @@ use librepaper_sync::{
 
 /// The most commits a list carries. The page shows the rest as a count.
 const MAX_COMMITS: usize = 50;
+/// The empty tree: what a branch that has never been pushed is compared with.
+const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 #[derive(serde::Deserialize)]
 struct CheckBody {
@@ -341,6 +345,7 @@ async fn check(
                 "project": null,
                 "branch": null,
                 "origin": null,
+                "branches": [],
             }));
         }
         let mut state = load_state(inner, &repo)?;
@@ -409,12 +414,18 @@ async fn check(
         } else {
             origin_changes(&repo).await?
         };
+        let branches = if local {
+            Vec::new()
+        } else {
+            origin_branches(&repo).await?
+        };
         Ok(json!({
             "status": status_of(inner, &connection).await?,
             "first_sync": first_sync,
             "project": project_side,
             "branch": branch_side,
             "origin": origin_side,
+            "branches": branches,
         }))
     })
     .await
@@ -443,26 +454,241 @@ async fn project_changes(repo: &Path) -> Result<Value, Failure> {
     Ok(json!({"versions": versions, "versions_total": total, "files": files}))
 }
 
-/// What origin has that the branch lacks, and the other way round.
+/// The files a `git diff --name-status -z` answers, or none when it fails.
+async fn name_status_of(repo: &Path, args: &[&str]) -> Result<Vec<Value>, Failure> {
+    let diff = run(repo, Limit::Local, args).await?;
+    Ok(if diff.success() {
+        name_status(&diff.stdout)
+    } else {
+        Vec::new()
+    })
+}
+
+/// What origin has that the branch lacks, and the other way round. Without an
+/// upstream nothing comes in, and every file of the branch goes out: the first
+/// push creates the branch.
 async fn origin_changes(repo: &Path) -> Result<Value, Failure> {
     if !has_ref(repo, "@{upstream}").await? {
+        let outgoing_files =
+            name_status_of(repo, &["diff", "--name-status", "-z", EMPTY_TREE, "HEAD"]).await?;
         return Ok(json!({
             "upstream": false,
             "incoming": [],
             "incoming_total": 0,
             "outgoing": [],
             "outgoing_total": 0,
+            "incoming_files": [],
+            "outgoing_files": outgoing_files,
         }));
     }
     let (incoming, incoming_total) = commits(repo, "HEAD..@{upstream}").await?;
     let (outgoing, outgoing_total) = commits(repo, "@{upstream}..HEAD").await?;
+    let incoming_files =
+        name_status_of(repo, &["diff", "--name-status", "-z", "HEAD...@{upstream}"]).await?;
+    let outgoing_files =
+        name_status_of(repo, &["diff", "--name-status", "-z", "@{upstream}...HEAD"]).await?;
     Ok(json!({
         "upstream": true,
         "incoming": incoming,
         "incoming_total": incoming_total,
         "outgoing": outgoing,
         "outgoing_total": outgoing_total,
+        "incoming_files": incoming_files,
+        "outgoing_files": outgoing_files,
     }))
+}
+
+/* ---------------------------------------------------------------- file */
+
+/// The project's versions of the files, fetched by a check.
+const PROJECT_REF: &str = "refs/librepaper/main";
+/// A file over this size is not read for a diff.
+const MAX_FILE_BYTES: usize = 1024 * 1024;
+/// The leading bytes searched for a NUL, which marks a file as binary.
+const BINARY_PROBE_BYTES: usize = 8000;
+
+#[derive(serde::Deserialize)]
+struct FileBody {
+    project: String,
+    path: String,
+    /// "incoming": what the project would receive. "outgoing": what the
+    /// repository would receive.
+    side: String,
+}
+
+/// Both sides of one file, for a diff. Changes nothing.
+pub(super) async fn handle_file(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    if let Err(response) = authenticate(inner, headers, origin) {
+        return response;
+    }
+    let body = match read_json_body::<FileBody>(request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(file(inner, origin, &body).await)
+}
+
+async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, &body.project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = require_connected(inner, &connection).await?;
+    let incoming = match body.side.as_str() {
+        "incoming" => true,
+        "outgoing" => false,
+        _ => return Err(refuse_because(400, "side", "The side is incoming or outgoing.")),
+    };
+    if unsafe_path(&body.path) {
+        return Err(refuse_because(
+            400,
+            "path",
+            "The path is a file inside the folder of the project.",
+        ));
+    }
+    let local = connection.local_root().is_some();
+    let path = body.path.as_str();
+    // A side that has no such file names a revision that lacks it, so a
+    // missing upstream or project version reads as absent. Git cannot compare
+    // against a missing revision, and `differs` is then false.
+    let (old_rev, new_rev) = if incoming {
+        let new_rev = if !local && differs(&repo, "HEAD...@{upstream}", path).await? {
+            "@{upstream}"
+        } else {
+            "HEAD"
+        };
+        (PROJECT_REF, new_rev)
+    } else {
+        let old_rev = if local { "HEAD" } else { "@{upstream}" };
+        let new_rev = if differs(&repo, "HEAD...refs/librepaper/main", path).await? {
+            PROJECT_REF
+        } else {
+            "HEAD"
+        };
+        (old_rev, new_rev)
+    };
+    let old = blob_at(&repo, old_rev, path).await?;
+    let new = blob_at(&repo, new_rev, path).await?;
+    let sides = [&old, &new];
+    let too_large = sides
+        .iter()
+        .flatten()
+        .any(|bytes| bytes.len() > MAX_FILE_BYTES);
+    let binary = !too_large && sides.iter().flatten().any(|bytes| is_binary(bytes));
+    let shown = |bytes: &Option<Vec<u8>>| {
+        bytes
+            .as_ref()
+            .filter(|_| !too_large && !binary)
+            .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+    };
+    Ok(json!({
+        "path": body.path,
+        "side": body.side,
+        "old": shown(&old),
+        "new": shown(&new),
+        "binary": binary,
+        "too_large": too_large,
+    }))
+}
+
+/// A path that is not a file inside the project's folder: an empty one, an
+/// absolute one, one with a `..` part, or one with a NUL.
+fn unsafe_path(path: &str) -> bool {
+    let parts = Path::new(path);
+    path.is_empty()
+        || path.contains('\0')
+        || parts.is_absolute()
+        || parts.components().any(|part| part == Component::ParentDir)
+}
+
+/// The file at `rev`, or none when `rev` has no such file.
+async fn blob_at(repo: &Path, rev: &str, path: &str) -> Result<Option<Vec<u8>>, Failure> {
+    let spec = format!("{rev}:{path}");
+    let blob = run(repo, Limit::Local, &["cat-file", "blob", spec.as_str()]).await?;
+    Ok(blob.success().then_some(blob.stdout))
+}
+
+/// Whether `path` differs between the two sides of `range`, as
+/// `git diff --quiet` says (exit 1). A side git cannot resolve counts as equal.
+async fn differs(repo: &Path, range: &str, path: &str) -> Result<bool, Failure> {
+    let pathspec = format!(":(literal){path}");
+    let diff = run(
+        repo,
+        Limit::Local,
+        &["diff", "--quiet", range, "--", pathspec.as_str()],
+    )
+    .await?;
+    Ok(diff.code == 1)
+}
+
+/// Whether a NUL sits in the first bytes, or the file is not UTF-8.
+fn is_binary(bytes: &[u8]) -> bool {
+    let head = &bytes[..bytes.len().min(BINARY_PROBE_BYTES)];
+    head.contains(&0) || std::str::from_utf8(bytes).is_err()
+}
+
+/* -------------------------------------------------------------- branch */
+
+#[derive(serde::Deserialize)]
+struct BranchBody {
+    project: String,
+    branch: String,
+}
+
+/// Switches a remote connection to another branch of origin, so the next check
+/// compares that one. The first sync must be done.
+pub(super) async fn handle_branch(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    if let Err(response) = authenticate(inner, headers, origin) {
+        return response;
+    }
+    let body = match read_json_body::<BranchBody>(request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(change_branch(inner, origin, &body).await)
+}
+
+async fn change_branch(
+    inner: &Inner,
+    origin: Option<&str>,
+    body: &BranchBody,
+) -> Result<Value, Failure> {
+    with_steps(async {
+        let connection = open_connection(inner, origin, &body.project)?;
+        let _hold = inner.connections.claim(&connection.key)?;
+        let repo = require_connected(inner, &connection).await?;
+        if connection.local_root().is_some() {
+            return Err(refuse_because(
+                409,
+                "local",
+                "A folder syncs the branch checked out in it. Switch it with git.",
+            ));
+        }
+        if open_merge(&connection, &repo).await? {
+            return Err(merging(inner, &connection).await);
+        }
+        refuse_first_sync(inner, &connection)?;
+        refuse_uncommitted(&connection, &repo).await?;
+        require_remote_allowed(inner, &connection)?;
+        // A branch pushed since the last fetch is not known until origin is
+        // fetched again.
+        let fetched = run(&repo, Limit::Transport, &["fetch", "origin"]).await?;
+        if !fetched.success() {
+            return Err(super::git::remote_failure(&fetched));
+        }
+        let mut state = load_state(inner, &repo)?;
+        switch_branch(inner, &repo, &mut state, body.branch.trim()).await?;
+        Ok(json!({"status": status_of(inner, &connection).await?}))
+    })
+    .await
 }
 
 /* ---------------------------------------------------------- first sync */
@@ -959,5 +1185,165 @@ mod tests {
         assert!(body["origin"]["error"].is_object(), "{body}");
         assert!(body["project"].is_object(), "{body}");
         assert!(body["branch"].is_object(), "{body}");
+    }
+
+    #[tokio::test]
+    async fn a_commit_pushed_to_origin_by_someone_else_is_incoming() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _connection, _repo, site) = synced_url().await;
+        let seed = fixture.scratch.path().join("seed");
+        plain_git(&seed, &["fetch", "origin"]);
+        plain_git(&seed, &["merge", "--ff-only", "origin/main"]);
+        std::fs::write(seed.join("extra.tex"), "new\n").unwrap();
+        plain_git(&seed, &["add", "-A"]);
+        plain_git(&seed, &["commit", "-m", "Elsewhere"]);
+        plain_git(&seed, &["push", "origin", "main"]);
+
+        let body = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert_eq!(
+            body["origin"]["incoming_files"],
+            json!([{"path": "extra.tex", "change": "added"}]),
+            "{body}"
+        );
+        assert_eq!(body["branches"], json!(["main"]), "{body}");
+    }
+
+    /// A local repository whose project version, on a branch of its own, changes
+    /// `main.tex` from the first commit. The repository's `main` then changes
+    /// `main.tex` again and adds `only.tex` and a binary `data.bin`.
+    async fn local_with_a_project_version() -> (Fixture, PathBuf, Site) {
+        let (fixture, repo, site) = unsynced().await;
+        plain_git(&repo, &["checkout", "-b", "project"]);
+        std::fs::write(repo.join("main.tex"), "project\n").unwrap();
+        plain_git(&repo, &["commit", "-am", "Project"]);
+        plain_git(&repo, &["update-ref", "refs/librepaper/main", "HEAD"]);
+        plain_git(&repo, &["checkout", "main"]);
+        std::fs::write(repo.join("main.tex"), "local\n").unwrap();
+        std::fs::write(repo.join("only.tex"), "only\n").unwrap();
+        std::fs::write(repo.join("data.bin"), [0u8, 1, 2]).unwrap();
+        plain_git(&repo, &["add", "-A"]);
+        plain_git(&repo, &["commit", "-m", "Local"]);
+        (fixture, repo, site)
+    }
+
+    #[tokio::test]
+    async fn a_file_is_read_on_each_side_of_its_diff() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _repo, site) = local_with_a_project_version().await;
+        let ask = |path: &str, side: &str| FileBody {
+            project: site.project(),
+            path: path.to_owned(),
+            side: side.to_owned(),
+        };
+
+        let outgoing = file(&fixture.inner, Some(&site.url), &ask("main.tex", "outgoing"))
+            .await
+            .unwrap();
+        assert_eq!(outgoing["old"], json!("local\n"), "{outgoing}");
+        assert_eq!(outgoing["new"], json!("project\n"), "{outgoing}");
+        assert_eq!(outgoing["binary"], json!(false), "{outgoing}");
+        assert_eq!(outgoing["too_large"], json!(false), "{outgoing}");
+
+        let incoming = file(&fixture.inner, Some(&site.url), &ask("main.tex", "incoming"))
+            .await
+            .unwrap();
+        assert_eq!(incoming["old"], json!("project\n"), "{incoming}");
+        assert_eq!(incoming["new"], json!("local\n"), "{incoming}");
+
+        // A file the project does not have is absent on the incoming side.
+        let added = file(&fixture.inner, Some(&site.url), &ask("only.tex", "incoming"))
+            .await
+            .unwrap();
+        assert_eq!(added["old"], Value::Null, "{added}");
+        assert_eq!(added["new"], json!("only\n"), "{added}");
+
+        let binary = file(&fixture.inner, Some(&site.url), &ask("data.bin", "incoming"))
+            .await
+            .unwrap();
+        assert_eq!(binary["binary"], json!(true), "{binary}");
+        assert_eq!(binary["old"], Value::Null, "{binary}");
+        assert_eq!(binary["new"], Value::Null, "{binary}");
+
+        let refused = file(
+            &fixture.inner,
+            Some(&site.url),
+            &ask("../outside.tex", "incoming"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            (refused.0, &refused.1["reason"]),
+            (400, &json!("path")),
+            "{}",
+            refused.1
+        );
+        assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn switching_branch_after_the_first_sync_changes_the_branch_checked_out() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, connection, repo, site) = synced_url().await;
+        let seed = fixture.scratch.path().join("seed");
+        plain_git(&seed, &["push", "origin", "main:feature"]);
+        let body = BranchBody {
+            project: site.project(),
+            branch: "feature".to_owned(),
+        };
+        let answer = change_branch(&fixture.inner, Some(&site.url), &body)
+            .await
+            .unwrap();
+        assert_eq!(answer["status"]["branch"], json!("feature"), "{answer}");
+        assert_eq!(
+            plain_git(&connection.repo(), &["symbolic-ref", "--short", "HEAD"]),
+            "feature"
+        );
+        assert_eq!(
+            plain_git(&repo, &["symbolic-ref", "--short", "HEAD"]),
+            "feature"
+        );
+
+        let missing = BranchBody {
+            project: site.project(),
+            branch: "nowhere".to_owned(),
+        };
+        let refused = change_branch(&fixture.inner, Some(&site.url), &missing)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (refused.0, &refused.1["reason"]),
+            (400, &json!("branch")),
+            "{}",
+            refused.1
+        );
+    }
+
+    #[tokio::test]
+    async fn a_local_connection_cannot_switch_branches() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _repo, site) = unsynced().await;
+        let body = BranchBody {
+            project: site.project(),
+            branch: "main".to_owned(),
+        };
+        let refused = change_branch(&fixture.inner, Some(&site.url), &body)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (refused.0, &refused.1["reason"]),
+            (409, &json!("local")),
+            "{}",
+            refused.1
+        );
     }
 }
