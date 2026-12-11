@@ -2968,6 +2968,7 @@
     // The document's format as the run starts: the reader may move to another
     // file while figures are gathered, and the run is still this one's.
     const format = sourceFormat;
+    const knitrRun = knitr;
     const mine = ++runGeneration;
     // What the run was started against: the unmatched fallback page is only
     // shown if the reader is still looking at the same document.
@@ -3004,7 +3005,7 @@
       if (gone()) return none("stopped", true);
       const typst = format === "typst";
       // Typst keeps its own output choice; Markdown and Quarto share theirs.
-      const toPdf = knitr ? true : output ? output === "pdf" : typst ? typstOutput !== "html" : buildPreferences.output === "pdf";
+      const toPdf = knitrRun ? true : output ? output === "pdf" : typst ? typstOutput !== "html" : buildPreferences.output === "pdf";
       // Quarto HTML runs carry cell tags, so each output finds its cell even
       // when Quarto wrote no div for it. The tags are not in the stored record.
       const runTree = format === "quarto" && !toPdf ? tagCells(tree) : tree;
@@ -3079,7 +3080,7 @@
           runPhase = "failed";
           return done(false);
         }
-        if (format === "latex") {
+        if (knitrRun) {
           // knitr: the run's PDF is shown until the next edit. Nothing is
           // stored or shared.
           const digest = await renderers.snapshotDigest(tree);

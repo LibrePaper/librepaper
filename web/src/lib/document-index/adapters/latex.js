@@ -404,7 +404,7 @@ export function latexAdapter(text, path) {
       const name = ref.name;
       if (name === "ControlSequence") {
         command(ref);
-      } else if (name === "Comment" || name === "VerbBody" || name === "Verb") {
+      } else if (name === "Comment" || name === "VerbBody" || name === "Verb" || name === "ChunkBody") {
         inert.push(pair(ref.from, ref.to));
       } else if (name === "EndEnv" || BEGIN_TAGS.has(name)) {
         tags.push({ from: ref.from });

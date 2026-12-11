@@ -248,5 +248,21 @@ function words(text) {
   // A comment inside a name argument hides a brace, and the group closes at the real one.
   assert.deepEqual(words("\\cite{a% }\nkeys} after"), ["after"]);
 }
+{
+  // A knitr chunk's header, R code and "@" line are skipped, and so is \Sexpr's R code.
+  const text = "Intro\n<<a, echo=FALSE>>=\nggplot(df) + geom_point()\n@\nThe mean is \\Sexpr{mean(xyzzy)}.\n";
+  const masked = new Array(text.length).fill(false);
+  for (const [from, to] of latexSkips(text)) for (let i = from; i < to; i++) masked[i] = true;
+  const span = (start, end) => masked.slice(start, end).every(Boolean);
+  const none = (start, end) => masked.slice(start, end).every((on) => !on);
+  const chunkFrom = text.indexOf("<<");
+  const chunkTo = text.indexOf("@\n") + 1;
+  assert.ok(span(chunkFrom, chunkTo), "the chunk from << through @ is skipped");
+  const code = text.indexOf("mean(xyzzy)");
+  assert.ok(span(code, code + "mean(xyzzy)".length), "the \\Sexpr argument is skipped");
+  assert.ok(none(0, "Intro".length), "Intro stays prose");
+  const prose = text.indexOf("The mean is");
+  assert.ok(none(prose, prose + "The mean is".length), "The mean is stays prose");
+}
 
 console.log("spellcheck-latex: markup is skipped and prose is kept");
