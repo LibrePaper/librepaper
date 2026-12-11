@@ -25,6 +25,16 @@ function foldEnvironment(node, state) {
     ? { from, to: end.from } : null;
 }
 
+/** Fold a knitr chunk from the end of its header line to the end of its code. */
+function foldChunk(node, state) {
+  const open = node.firstChild;
+  const close = node.lastChild;
+  if (!open || open.name !== "ChunkOpen") return null;
+  const from = open.to;
+  const to = close?.name === "ChunkClose" ? close.from - 1 : node.to;
+  return to > from && state.doc.lineAt(from).number < state.doc.lineAt(to).number ? { from, to } : null;
+}
+
 /** Fold the inside of a multi-line group. */
 function foldGroup(node, state) {
   const close = node.lastChild;
@@ -72,11 +82,13 @@ export const latexLanguage = LRLanguage.define({
         "InlineMath DisplayMath MathEnvironment InnerEnvironment": tags.special(tags.string),
         "OpenBrace CloseBrace": tags.brace,
         "OptOpen OptClose": tags.squareBracket,
-        "Verb VerbBody": tags.monospace,
+        "Verb VerbBody ChunkBody": tags.monospace,
+        "ChunkOpen ChunkClose": tags.processingInstruction,
         UrlArg: tags.url,
       }),
       foldNodeProp.add({
         [ENVIRONMENTS]: foldEnvironment,
+        KnitrChunk: foldChunk,
         "Group MathGroup": foldGroup,
       }),
       indentNodeProp.add({
@@ -95,7 +107,7 @@ export const latexLanguage = LRLanguage.define({
 });
 
 const MATH_NODES = new Set(["InlineMath", "DisplayMath", "MathEnvironment"]);
-const OPAQUE_NODES = new Set(["Comment", "Verb", "VerbBody"]);
+const OPAQUE_NODES = new Set(["Comment", "Verb", "VerbBody", "ChunkBody"]);
 const CLOSERS = new Set(["DollarClose", "DisplayDollar", "ParenClose", "BracketClose", "EndEnv", "ImplicitClose"]);
 
 /**
