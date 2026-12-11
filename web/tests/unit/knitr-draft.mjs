@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { knitrDraft, knitrDraftTree } from "../../src/lib/knitr-draft.js";
 import { executionEngineOf, formatOf, sourceFormatOf } from "../../src/lib/formats.js";
+import { withoutPositions } from "../../src/lib/renderers.js";
 
 const PLACEHOLDER = "\\fbox{\\texttt{??}}";
 
@@ -105,4 +106,34 @@ test("executionEngineOf names the engine that runs a document's code", () => {
 test("a knitr document is LaTeX in every format question", () => {
   assert.equal(formatOf("paper.Rnw"), "latex");
   assert.equal(sourceFormatOf("paper.Rnw"), "latex");
+});
+
+test("a knitr run's diagnostics keep their text and lose their positions", () => {
+  const diagnostics = [
+    {
+      severity: "error",
+      message: "Undefined control sequence",
+      hints: ["the hint"],
+      file: "paper.Rnw",
+      line: 12,
+      column: 3,
+      end_line: 12,
+      end_column: 9,
+    },
+    {
+      severity: "warning",
+      message: "Reference `fig:one' undefined",
+      hints: [],
+      file: "",
+      line: 0,
+      column: 0,
+      end_line: 0,
+      end_column: 0,
+    },
+  ];
+  assert.deepEqual(withoutPositions(diagnostics), [
+    { severity: "error", message: "Undefined control sequence", hints: ["the hint"] },
+    { severity: "warning", message: "Reference `fig:one' undefined", hints: [] },
+  ]);
+  assert.equal(diagnostics[0].line, 12, "the input is not mutated");
 });
