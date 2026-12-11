@@ -1612,7 +1612,6 @@
   "gitweb_browse": "Examinar…",
   "gitweb_changed_files": "El proyecto modificó estos archivos desde la última lectura del repositorio:",
   "gitweb_conflict_files": "Archivos que cambiaron en ambos lados",
-  "gitweb_conflict_resolve_local": "Resuelva estos archivos en su editor y haga commit de la fusión. Después elija de nuevo «Hacer push al repositorio» o «Hacer pull desde el repositorio».",
   "gitweb_connect": "Conectar",
   "gitweb_connect_lead": "Vincule este proyecto a un repositorio de Git en línea o en este equipo, y luego haga push al repositorio o pull desde el repositorio cuando lo decida. LibrePaper nunca le pide su contraseña: Git inicia sesión como ya lo hace en este equipo, por ejemplo con su clave SSH.",
   "gitweb_copy_address": "Copiar la dirección del repositorio",

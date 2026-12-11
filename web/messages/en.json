@@ -1612,7 +1612,6 @@
   "gitweb_browse": "Browse…",
   "gitweb_changed_files": "The project changed these files since the repository was last read:",
   "gitweb_conflict_files": "Files that changed on both sides",
-  "gitweb_conflict_resolve_local": "Resolve these files in your editor and commit the merge. Then choose Push to repository or Pull from repository again.",
   "gitweb_connect": "Connect",
   "gitweb_connect_lead": "Link this project to a Git repository online or on this computer, then push to the repository or pull from it when you choose. LibrePaper never asks for your password: Git signs in the way it already does on this computer, for example with your SSH key.",
   "gitweb_copy_address": "Copy repository address",

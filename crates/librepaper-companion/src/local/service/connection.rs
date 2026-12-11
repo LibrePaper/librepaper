@@ -12,8 +12,8 @@
 //! A local connection works directly in a repository the person chose with the
 //! native folder dialog. There is no clone and no remote step: pull and push
 //! only move the project's versions into and out of the checked-out branch, and
-//! a merge that stops is left in the repository for the person's own tools. The
-//! connection's folder holds only its record. It never deletes or changes
+//! a merge that stops is resolved in the panel or with the person's own tools.
+//! The connection's folder holds only its record. It never deletes or changes
 //! anything in the repository beyond the sync state in its refs.
 //!
 //! Only one git operation runs per connection at a time. The work is the
@@ -1991,7 +1991,7 @@ async fn abort_merge(inner: &Inner, origin: Option<&str>, project: &str) -> Resu
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
     let repo = require_connected(inner, &connection).await?;
-    require_open_merge(&connection, &repo).await?;
+    require_open_merge(&repo).await?;
     must(&repo, Limit::Local, &["merge", "--abort"]).await?;
     status_of(inner, &connection).await
 }
@@ -2027,7 +2027,7 @@ async fn commit_merge(
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
     let repo = require_connected(inner, &connection).await?;
-    require_open_merge(&connection, &repo).await?;
+    require_open_merge(&repo).await?;
     commit_settled(&repo).await?;
     status_of(inner, &connection).await
 }
@@ -2051,14 +2051,8 @@ async fn commit_settled(repo: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The refusals of a merge route: the repository is the person's own, or no
-/// merge is open.
-async fn require_open_merge(connection: &Connection, repo: &Path) -> Result<(), Failure> {
-    if connection.local_root().is_some() {
-        return Err(local_refusal(
-            "Resolve the conflicts in your editor, then commit the merge.",
-        ));
-    }
+/// The refusal of a merge route when no merge is open.
+async fn require_open_merge(repo: &Path) -> Result<(), Failure> {
     if !merge_in_progress(repo).await? {
         return Err(refuse_because(
             409,
@@ -2126,7 +2120,7 @@ async fn read_conflict(
     let connection = open_connection(inner, origin, &body.project)?;
     let _hold = inner.connections.claim(&connection.key)?;
     let repo = require_connected(inner, &connection).await?;
-    require_open_merge(&connection, &repo).await?;
+    require_open_merge(&repo).await?;
     require_conflict(&repo, &body.path).await?;
     if !plain_worktree_file(&repo, &body.path) {
         return Err(not_text());
@@ -2205,7 +2199,7 @@ async fn save_conflict(
     let connection = open_connection(inner, origin, &body.project)?;
     let _hold = inner.connections.claim(&connection.key)?;
     let repo = require_connected(inner, &connection).await?;
-    require_open_merge(&connection, &repo).await?;
+    require_open_merge(&repo).await?;
     require_conflict(&repo, &body.path).await?;
     if !plain_worktree_file(&repo, &body.path) {
         return Err(not_text());
@@ -2284,7 +2278,7 @@ async fn resolve(
     let connection = open_connection(inner, origin, &body.project)?;
     let _hold = inner.connections.claim(&connection.key)?;
     let repo = require_connected(inner, &connection).await?;
-    require_open_merge(&connection, &repo).await?;
+    require_open_merge(&repo).await?;
     let keep = body.keep.as_str();
     if !matches!(keep, "project" | "repository" | "incoming" | "current") {
         return Err(refuse(
@@ -3766,7 +3760,8 @@ pub(in crate::local::service) mod tests {
         );
         assert!(repo.join(".git/MERGE_HEAD").exists());
 
-        // Even with every file settled, the merge is the person's to commit.
+        // Even with every file settled, nothing commits the merge until the
+        // person asks for it.
         plain_git(&repo, &["checkout", "--theirs", "--", "main.tex"]);
         plain_git(&repo, &["add", "main.tex"]);
         let project = site.project();
@@ -3863,27 +3858,81 @@ pub(in crate::local::service) mod tests {
         assert!(!repo.join("extra.tex").exists());
     }
 
+    /// A conflicting pull into a repository of the person's own, left in
+    /// conflict on `main.tex` with the person's `mine` against `theirs`.
+    async fn local_merge_stopped(fixture: &Fixture) -> (PathBuf, Site) {
+        let repo = local_repository(fixture.scratch.path());
+        std::fs::write(repo.join("main.tex"), "mine\n").unwrap();
+        plain_git(&repo, &["commit", "-am", "Mine"]);
+        let site = Site::start(&[("main.tex", "theirs\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        let body = pull_from_repository(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+        assert_eq!(body["stopped"], json!("conflicts"), "{body}");
+        (repo, site)
+    }
+
     #[tokio::test]
-    async fn resolving_is_refused_for_a_local_connection() {
+    async fn a_merge_stopped_in_a_local_repository_is_resolved_and_committed_in_the_app() {
         if !git_ready().await {
             return;
         }
         let fixture = Fixture::new().await;
-        let repo = local_repository(fixture.scratch.path());
-        let connection = fixture.connection(PROJECT);
-        connect_local(&fixture.inner, &connection, &repo, false)
-            .await
-            .unwrap();
+        let (repo, site) = local_merge_stopped(&fixture).await;
 
         let body = ResolveBody {
-            project: PROJECT.to_string(),
+            project: site.project(),
             path: "main.tex".to_string(),
-            keep: "project".to_string(),
+            keep: "current".to_string(),
         };
-        let (status, failure) = resolve(&fixture.inner, Some(PAGE), &body)
+        let status = resolve(&fixture.inner, Some(&site.url), &body)
+            .await
+            .unwrap();
+        assert_eq!(status["merging"]["ready"], json!(true), "{status}");
+        assert_eq!(status["merging"]["conflicts"], json!([]), "{status}");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "mine\n"
+        );
+
+        let status = commit_merge(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+        assert_eq!(status["merging"], Value::Null, "{status}");
+        assert!(!repo.join(".git/MERGE_HEAD").exists());
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "mine\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn aborting_a_merge_stopped_in_a_local_repository_restores_the_branch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let (repo, site) = local_merge_stopped(&fixture).await;
+
+        let status = abort_merge(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+        assert_eq!(status["merging"], Value::Null, "{status}");
+        assert!(!repo.join(".git/MERGE_HEAD").exists());
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "mine\n"
+        );
+        assert_eq!(plain_git(&repo, &["branch", "--show-current"]).trim(), "main");
+
+        let (status, failure) = abort_merge(&fixture.inner, Some(&site.url), &site.project())
             .await
             .unwrap_err();
-        assert_eq!((status, &failure["reason"]), (409, &json!("local")));
+        assert_eq!((status, &failure["reason"]), (409, &json!("not-merging")));
     }
 
     #[tokio::test]

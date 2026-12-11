@@ -271,11 +271,11 @@ window.gitPanelCheck = async () => {
   check(text().includes("The repository folder is gone.") && !button("Push to repository") && !button("Pull from repository") && button("Disconnect"), "a missing folder offers Disconnect only: " + text());
   await widths("with a missing folder");
 
-  // A merge in a local repository is settled in the person's editor.
+  // A merge in a local repository gets the same conflict tools as a remote one.
   await mountWeb({ connection: { ...localStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"] } } }, { desktop: true });
   await flush();
-  check(text().includes("intro.tex") && text().includes("chapters/outline.tex") && text().includes("Resolve these files in your editor and commit the merge. Then choose Push to repository or Pull from repository again."), "a local merge lists the files and sends the person to their editor: " + text());
-  check(!button("Keep origin's") && !button("Keep the branch's"), "and offers no Keep buttons");
+  check(text().includes("intro.tex") && text().includes("chapters/outline.tex"), "a local merge lists the files: " + text());
+  check(button("Commit merge") && button("Commit merge").disabled && button("Abort merge") && button("Reveal folder"), "a local merge offers Commit merge (waiting for the files), Abort merge and Reveal folder: " + text());
   await widths("with a local merge");
 
   // Connected and signed in: getting changes imports what came in, and sending changes sends the project's changes.
