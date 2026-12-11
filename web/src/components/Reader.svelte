@@ -2132,9 +2132,10 @@
     const status = webConnection?.state?.status;
     if (!status || status.merging) untrack(closeGitFile);
   });
-  // The stop already there when the connection is read is not opened: only a
-  // stop that comes after it is.
-  let gitStopSeen = untrack(() => webConnection?.state?.stopped?.at ?? 0);
+  // The time of the last stop this page opened a file for. A stop is only ever
+  // set by a transfer this page ran, so there is none to skip at the start.
+  // (The connection is declared further down, so it cannot be read here.)
+  let gitStopSeen = 0;
   // A transfer that stops at conflicts opens the first conflicted file.
   $effect(() => {
     const at = webConnection?.state?.stopped?.at ?? 0;
