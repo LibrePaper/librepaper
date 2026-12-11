@@ -739,6 +739,7 @@
   "common_close_search": "検索を閉じる",
   "common_code_check": "コードチェック",
   "common_collaboration": "共同編集",
+  "common_collapse_all": "すべて折りたたむ",
   "common_colour": "色",
   "common_colours": "配色",
   "common_columns": "列",
@@ -776,6 +777,7 @@
   "common_environment": "環境",
   "common_erase_this_account": "このアカウントを消去",
   "common_error": "エラー",
+  "common_expand_all": "すべて展開",
   "common_favorites": "お気に入り",
   "common_figure": "図",
   "common_file": "ファイル",
@@ -3027,8 +3029,6 @@
     }
   ],
   "search_clear": "検索をクリア",
-  "search_collapse_all": "すべて折りたたむ",
-  "search_expand_all": "すべて展開",
   "search_file_matches": [
     {
       "declarations": [

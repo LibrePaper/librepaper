@@ -739,6 +739,7 @@
   "common_close_search": "Fechar pesquisa",
   "common_code_check": "Verificação de código",
   "common_collaboration": "Colaboração",
+  "common_collapse_all": "Recolher tudo",
   "common_colour": "Cor",
   "common_colours": "Cores",
   "common_columns": "Colunas",
@@ -776,6 +777,7 @@
   "common_environment": "Ambiente",
   "common_erase_this_account": "Excluir esta conta",
   "common_error": "Erro",
+  "common_expand_all": "Expandir tudo",
   "common_favorites": "Favoritos",
   "common_figure": "Figura",
   "common_file": "Arquivo",
@@ -3042,8 +3044,6 @@
     }
   ],
   "search_clear": "Limpar pesquisa",
-  "search_collapse_all": "Recolher tudo",
-  "search_expand_all": "Expandir tudo",
   "search_file_matches": [
     {
       "declarations": [

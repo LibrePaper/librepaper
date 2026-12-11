@@ -2,6 +2,7 @@
   // The Activity tab: the last commit the project and the branch agree on, then
   // the connection's recent transfers, newest first. A row opens to what the
   // transfer did: a sentence, the error if it failed, and the commands it ran.
+  // Expand all and Collapse all open or close every row at once.
   // The panel reads the log again whenever the tab opens.
   import { since } from "../../../lib/dates.js";
   import { m } from "../../../lib/paraglide/messages.js";
@@ -12,6 +13,23 @@
 
   const synced = $derived(status?.synced ?? null);
   const web = $derived(status?.remote_web || "");
+
+  // Keys of the rows the person has opened. Each row is keyed as its #each is.
+  let opened = $state.raw(new Set());
+  const keyOf = (entry, index) => entry.at + index;
+  const allCollapsed = $derived(entries.every((entry, index) => !opened.has(keyOf(entry, index))));
+
+  function setOpen(key, isOpen) {
+    if (opened.has(key) === isOpen) return;
+    const next = new Set(opened);
+    if (isOpen) next.add(key);
+    else next.delete(key);
+    opened = next;
+  }
+
+  function toggleAll() {
+    opened = allCollapsed ? new Set(entries.map(keyOf)) : new Set();
+  }
 
   const NAME = {
     "pull-project": () => m.gitactions_pull(),
@@ -66,12 +84,19 @@
   </section>
 
   <section class="git-recent" aria-labelledby="git-activity-recent">
-    <h3 id="git-activity-recent" class="panel-section-title">{m.gitactivity_recent_heading()}</h3>
+    <div class="git-recent-head">
+      <h3 id="git-activity-recent" class="panel-section-title">{m.gitactivity_recent_heading()}</h3>
+      {#if entries.length > 1}
+        <button type="button" class="panel-meta git-toggle" onclick={toggleAll}>
+          {allCollapsed ? m.common_expand_all() : m.common_collapse_all()}
+        </button>
+      {/if}
+    </div>
     {#if entries.length}
       <ul class="git-entries">
-        {#each entries as entry, index (entry.at + index)}
+        {#each entries as entry, index (keyOf(entry, index))}
           <li>
-            <details class="git-entry">
+            <details class="git-entry" open={opened.has(keyOf(entry, index))} ontoggle={(event) => setOpen(keyOf(entry, index), event.currentTarget.open)}>
               <summary>
                 <span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
                 <span class="git-entry-mark" class:git-ok={entry.ok} class:lp-text-error={!entry.ok}>
@@ -107,6 +132,10 @@
   .git-sha { flex: none; font-family: var(--font-mono, monospace); }
   .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-when { margin: calc(var(--spacing) * 1) 0 0; }
+  .git-recent-head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); }
+  .git-recent-head .panel-section-title { margin-block: 0; }
+  .git-toggle { flex: none; display: inline-flex; align-items: center; padding: .15rem .35rem; margin-inline-end: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
+  .git-toggle:hover { background: var(--color-row-hover); }
   .git-entries { margin: calc(var(--spacing) * 1) 0 0; padding: 0; list-style: none; }
   .git-entry summary { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding-block: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; }
   .git-entry summary::-webkit-details-marker { display: none; }
@@ -122,5 +151,5 @@
   .git-action { display: inline-flex; align-items: center; padding: .15rem .35rem; margin-inline-start: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-action:hover { background: var(--color-row-hover); }
   a { color: var(--color-link); }
-  @media (max-width: 767px) { .git-action { min-height: 2.75rem; } }
+  @media (max-width: 767px) { .git-action, .git-toggle { min-height: 2.75rem; } }
 </style>
