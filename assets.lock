@@ -15,8 +15,8 @@
 # module             repository          tag       sha256
 markdown.wasm        wasm-markdown       v0.6.0    d24ba594233fca9a3792f568e81c823c37796da9deaea13b0f8f180e18515de8
 org.wasm             wasm-orgmode        v0.2.6    bce6fbb2d10091ca307d0752514adbb4b5ee03dccdc66fbd97dc206af0104611
-bibliography.wasm    wasm-bibliography   v0.2.1    e9a33167bcc3e757d04421d85dbe89dc4d6550902f40a7c7605048f239d1e4c8
-citations.wasm       wasm-bibliography   v0.2.1    822cdddd56066c58cebe331c1b0d7a38860a7ea604a9de1668a73edb511f43cd
+bibliography.wasm    wasm-bibliography   v0.2.2    e9a33167bcc3e757d04421d85dbe89dc4d6550902f40a7c7605048f239d1e4c8
+citations.wasm       wasm-bibliography   v0.2.2    00c216b8d5916a6032134f44d4d0d740b170b73c43cefd135a26ea8c10a947d6
 typst.wasm           wasm-typst          v0.7.0    b9b63995dd6a704f0acd238fbb33e719d8e34fbfe8a30ca0e78df734577515ed
 typst-syntax.wasm    wasm-typst          v0.7.0    e38318d48a8d44c0a0edd8b73234baab10bc32f3d80f087cec00d2a9f416eeb2
 pandoc.wasm          wasm-upstream       v1.2.0    ecd6fe2ec6a0f6a7ed6240f4df1d8aa4c6b42872cba0bf8d8b0c02f121dcd9ec

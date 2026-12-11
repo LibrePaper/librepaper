@@ -631,7 +631,7 @@
   "commands_text_smaller": "Texte plus petit",
   "commands_visual_markup": "Balisage visuel",
   "commands_visual_show_source": "Afficher ou masquer toute la source repliée",
-  "commentcard_agent": "Faire traiter par l’agent",
+  "commentcard_agent": "Envoyer le commentaire à l’agent",
   "commentcard_attach": "Associer à la sélection",
   "commentcard_attach_title": "Faire du passage sélectionné le passage de ce commentaire",
   "commentcard_attach_title_disabled": "Sélectionnez d’abord le passage dans l’éditeur",

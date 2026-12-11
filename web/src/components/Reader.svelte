@@ -989,7 +989,7 @@
 
   function askDiagnostic(item) {
     if (agentNeedsDesktop()) return;
-    assistantRequest = { id: crypto.randomUUID(), diagnostic: { ...item }, revision: item.revision || "",
+    assistantRequest = { id: crypto.randomUUID(), send: true, diagnostic: { ...item }, revision: item.revision || "",
       task: { kind: "fix", scope: item.file || item.path ? "file" : "document" } };
     arrangement.showPanel("agent");
     if (width <= 760) arrangement.showMobileView("sidebar");
@@ -1013,6 +1013,7 @@
     const renderDigest = comment.render_digest || "";
     assistantRequest = {
       id: crypto.randomUUID(),
+      send: true,
       comment: {
         id: String(comment.id), body: comment.body || "", exact: shownSelector(comment).exact,
         revision,

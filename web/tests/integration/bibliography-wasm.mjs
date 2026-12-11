@@ -75,7 +75,9 @@ console.log("bibliography WASM: parsing, rendering, diagnostics, source anchorin
 // Assert complete citation text, including style punctuation and affixes.
 const clusterBib = "@article{smith,author={Smith, Jane},title={First},year={2020}}\n@article{jones,author={Jones, Alex},title={Second},year={2019}}\n@article{brown,author={Brown, Bob},title={Third},year={2022}}";
 tree.texts["chapters/refs.bib"] = clusterBib;
-const citationText = (body) => render(body).text.match(/<span class="citation">([\s\S]*?)<\/span>/)?.[1].replace(/<[^>]*>/g, "");
+const citationText = (body) => render(body).text.match(/<span class="citation"[^>]*>([\s\S]*?)<\/span>/)?.[1].replace(/<[^>]*>/g, "");
+// Each citation names its keys, which the preview's hover popup looks up.
+assert.match(render("[@smith; @jones]").text, /<span class="citation" data-cites="smith jones">/);
 assert.equal(citationText("[@smith; @jones; @brown]"), "(Brown, 2022; Jones, 2019; Smith, 2020)");
 assert.equal(citationText("[see @smith, pp. 3–4; also @jones, p. 5; compare @brown, p. 9]"), "(compare Brown, 2022, p. 9; also Jones, 2019, p. 5; see Smith, 2020, pp. 3–4)");
 assert.equal(citationText("[-@smith]"), "(2020)");
