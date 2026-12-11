@@ -396,7 +396,8 @@ window.gitPanelCheck = async () => {
   check(!button("Commit merge").disabled, "after the last file the merge can be committed: " + text());
   check(text().includes("Every file is settled.") && !text().includes("Open a file to resolve it."), "with no file left, the panel says every file is settled: " + text());
   await press("Commit merge");
-  check(calls("commitConnection").length === 1 && text().includes("The merge is committed."), "Commit merge commits and says so: " + text());
+  // A commit that worked is told in the History tab, not in a summary line.
+  check(calls("commitConnection").length === 1 && !panel().querySelector(".git-summary"), "Commit merge commits, with no summary line in Sync: " + text());
 
   // A stopped push to the repository is finished by a push, so the button says so; a merge waiting for a first sync says it finishes the first sync.
   const stoppedMerge = { side: "repository", conflicts: ["intro.tex"], ready: false, hunks: { "intro.tex": 1 } };
