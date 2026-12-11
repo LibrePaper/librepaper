@@ -17,6 +17,7 @@
   const refusal = $derived(link.refusal);
   const first = $derived(check?.first_sync ?? null);
   const preview = $derived(first?.preview ?? null);
+  const blocked = $derived(preview?.blocked ?? []);
   const branches = $derived(local ? [] : (first?.branches ?? []));
 
   // No choice is made for the person: the button waits for one.
@@ -73,7 +74,6 @@
   // The identical group is shown after the blocked entries, last of all.
   const equal = $derived(groups.find((group) => group.id === "equal") ?? null);
   const others = $derived(groups.filter((group) => group.id !== "equal"));
-  const blocked = $derived(preview?.blocked ?? []);
   // The keep choice only matters for files on both sides that differ.
   const differs = $derived((preview?.different.length ?? 0) > 0);
 

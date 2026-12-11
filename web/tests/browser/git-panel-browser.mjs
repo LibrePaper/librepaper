@@ -286,7 +286,8 @@ window.gitPanelCheck = async () => {
   await press("Browse…");
   check(field("Repository").value === "/home/you/paper", "the chosen path is in the field before connecting");
   await press("Connect");
-  check(button("Push to repository") && button("Pull from repository") && !text().includes("Sync with origin") && field("Repository") === null, "a connected folder offers the two buttons and no origin: " + text());
+  // Connecting reads the comparison at once: a folder with nothing to move is up to date.
+  check(calls("checkConnection").length >= 1 && text().includes("Up to date") && !text().includes("Sync with origin") && field("Repository") === null, "a connected folder reads its comparison at once and shows no origin: " + text());
   check(text().includes("~/paper") && panel().querySelector(".git-location-text")?.getAttribute("data-tip") === "/home/you/paper" && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out.", "the header shows the name, the folder shortened to ~/ and the branch rule: " + text());
   await openMenu();
   check(menuItem("Copy folder path") && !menuItem("Open on the host") && menuItem("Disconnect…") && !menuItem("Copy repository address"), "a local folder's menu copies the folder path and offers Disconnect, with no host: " + (menu()?.textContent ?? "no menu open"));
