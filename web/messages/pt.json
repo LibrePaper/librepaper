@@ -1262,6 +1262,51 @@
   "gitactivity_committed": "A mesclagem recebeu commit.",
   "gitactivity_connected": "O repositório foi conectado.",
   "gitactivity_view_history": "Ver histórico do projeto",
+  "gitactivity_label_aborted": "Mesclagem cancelada",
+  "gitactivity_label_connect_failed": "Falha ao conectar",
+  "gitactivity_label_connected": "Repositório conectado",
+  "gitactivity_label_failed": "Falhou",
+  "gitactivity_label_first_sync": "Sincronização inicial",
+  "gitactivity_label_first_sync_failed": "Falha na sincronização inicial",
+  "gitactivity_label_pull_failed": "Falha no pull",
+  "gitactivity_label_pulled": "Obtido do repositório",
+  "gitactivity_label_pulled_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} arquivo obtido",
+        "countPlural=*": "{count} arquivos obtidos"
+      }
+    }
+  ],
+  "gitactivity_label_push_failed": "Falha no push",
+  "gitactivity_label_pushed": "Enviado ao repositório",
+  "gitactivity_label_pushed_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} arquivo enviado",
+        "countPlural=*": "{count} arquivos enviados"
+      }
+    }
+  ],
+  "gitactivity_label_pushed_review": "Enviado a uma branch de revisão",
+  "gitactivity_label_resolved": "Conflitos resolvidos",
+  "gitactivity_label_stopped": "Interrompido por conflitos",
+  "gitactivity_label_synced": "Sincronizado com origin",
+  "gitactivity_technical_details": "Detalhes técnicos",
   "gitrepository_repository": "Repositório",
   "gitrepository_branch_local": "Este branch precisa continuar ativo.",
   "gitrepository_branch_url": "Para usar outro branch, escolha Trocar de branch no menu.",

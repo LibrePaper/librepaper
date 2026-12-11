@@ -1262,6 +1262,51 @@
   "gitactivity_committed": "Die Zusammenführung wurde committet.",
   "gitactivity_connected": "Das Repository wurde verbunden.",
   "gitactivity_view_history": "Projektverlauf anzeigen",
+  "gitactivity_label_aborted": "Zusammenführung abgebrochen",
+  "gitactivity_label_connect_failed": "Verbindung fehlgeschlagen",
+  "gitactivity_label_connected": "Repository verbunden",
+  "gitactivity_label_failed": "Fehlgeschlagen",
+  "gitactivity_label_first_sync": "Erste Synchronisierung",
+  "gitactivity_label_first_sync_failed": "Erste Synchronisierung fehlgeschlagen",
+  "gitactivity_label_pull_failed": "Pull fehlgeschlagen",
+  "gitactivity_label_pulled": "Aus dem Repository gepullt",
+  "gitactivity_label_pulled_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei gepullt",
+        "countPlural=*": "{count} Dateien gepullt"
+      }
+    }
+  ],
+  "gitactivity_label_push_failed": "Push fehlgeschlagen",
+  "gitactivity_label_pushed": "Ins Repository gepusht",
+  "gitactivity_label_pushed_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei gepusht",
+        "countPlural=*": "{count} Dateien gepusht"
+      }
+    }
+  ],
+  "gitactivity_label_pushed_review": "Auf einen Review-Branch gepusht",
+  "gitactivity_label_resolved": "Konflikte gelöst",
+  "gitactivity_label_stopped": "Wegen Konflikten angehalten",
+  "gitactivity_label_synced": "Mit origin synchronisiert",
+  "gitactivity_technical_details": "Technische Details",
   "gitrepository_repository": "Repository",
   "gitrepository_branch_local": "Dieser Branch muss ausgecheckt bleiben.",
   "gitrepository_branch_url": "Um einen anderen Branch zu verwenden, wählen Sie im Menü Branch wechseln.",

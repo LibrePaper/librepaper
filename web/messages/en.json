@@ -1262,6 +1262,51 @@
   "gitactivity_committed": "The merge was committed.",
   "gitactivity_connected": "The repository was connected.",
   "gitactivity_view_history": "View project history",
+  "gitactivity_label_aborted": "Merge cancelled",
+  "gitactivity_label_connect_failed": "Connect failed",
+  "gitactivity_label_connected": "Connected repository",
+  "gitactivity_label_failed": "Failed",
+  "gitactivity_label_first_sync": "Initial sync",
+  "gitactivity_label_first_sync_failed": "Initial sync failed",
+  "gitactivity_label_pull_failed": "Pull failed",
+  "gitactivity_label_pulled": "Pulled from repository",
+  "gitactivity_label_pulled_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Pulled {count} file",
+        "countPlural=*": "Pulled {count} files"
+      }
+    }
+  ],
+  "gitactivity_label_push_failed": "Push failed",
+  "gitactivity_label_pushed": "Pushed to repository",
+  "gitactivity_label_pushed_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Pushed {count} file",
+        "countPlural=*": "Pushed {count} files"
+      }
+    }
+  ],
+  "gitactivity_label_pushed_review": "Pushed to a review branch",
+  "gitactivity_label_resolved": "Conflicts resolved",
+  "gitactivity_label_stopped": "Stopped at conflicts",
+  "gitactivity_label_synced": "Synced with origin",
+  "gitactivity_technical_details": "Technical details",
   "gitrepository_repository": "Repository",
   "gitrepository_branch_local": "This branch must stay checked out.",
   "gitrepository_branch_url": "To use another branch, choose Switch branch in the menu.",
