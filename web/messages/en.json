@@ -1522,23 +1522,11 @@
   "gitstatus_refresh": "Check again",
   "gitsync_up_to_date": "Up to date",
   "gitsync_pull_first": "Push to repository first",
-  "gitsync_checked": "Checked {when}",
+  "gitsync_outgoing": "Outgoing changes",
+  "gitsync_incoming": "Incoming changes",
+  "gitsync_checking_changes": "Checking for changes…",
+  "gitsync_last_checked": "Last checked {when}",
   "gitsync_check_needed": "Check again to see what would move.",
-  "gitsync_files_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Files changed ({count})",
-        "countPlural=*": "Files changed ({count})"
-      }
-    }
-  ],
   "gitsync_name_needed": "Enter a version name to pull these files.",
   "gitsync_version_name": "New version name",
   "gitsync_versions_label": [

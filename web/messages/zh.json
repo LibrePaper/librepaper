@@ -1522,23 +1522,11 @@
   "gitstatus_refresh": "再次检查",
   "gitsync_up_to_date": "已是最新",
   "gitsync_pull_first": "请先 push 到仓库",
-  "gitsync_checked": "检查于 {when}",
+  "gitsync_outgoing": "待发送的更改",
+  "gitsync_incoming": "待接收的更改",
+  "gitsync_checking_changes": "正在检查更改…",
+  "gitsync_last_checked": "上次检查 {when}",
   "gitsync_check_needed": "再次检查以查看将要移动的内容。",
-  "gitsync_files_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "已更改的文件（{count}）",
-        "countPlural=*": "已更改的文件（{count}）"
-      }
-    }
-  ],
   "gitsync_name_needed": "请输入版本名称以发送这些文件。",
   "gitsync_version_name": "新版本名称",
   "gitsync_versions_label": [

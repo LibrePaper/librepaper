@@ -40,13 +40,13 @@ None is preselected. Click **Do the first sync** once you have chosen. Nothing i
 
 ### Sync
 
-After the first sync, the **Sync** tab shows the branch and three actions. Each one lists what it will move, open above its button: versions, files or commits. The first five entries show, with **Show more** for the rest. A button runs when you click it; nothing asks for confirmation first.
+After the first sync, the **Sync** tab shows the branch and each direction that has something to move. Every direction has the same header and the same button, and lists its files (or commits) above it, with the count on the header. The first five entries show, with **Show more** for the rest. A button runs when you click it; nothing asks for confirmation first.
 
-- **Push to repository** brings the project's new versions into the branch, and into the repository's history as commits.
-- **Pull from repository** sends the branch's files to the project as one named version. Edit the **Version name** above its button before you click; the field appears only when there are files to send. Only committed files are sent.
-- **Sync with origin** merges what origin has into the branch, then pushes the branch to origin. It only appears for a remote. Use its menu to push to the branch, or to a review branch named `librepaper/` and the project's name. A review push never forces anything. After it, click **Open pull request** to start the pull request on your host.
+- **Push to repository** (outgoing changes) brings the project's new versions into the branch, and into the repository's history as commits. The versions are listed when there is more than one.
+- **Pull from repository** (incoming changes) sends the branch's files to the project as one named version. The **New version name** field sits above its button; it starts as the commit summary, and the field appears only when there are files to send. Only committed files are sent.
+- **Sync with origin** merges what origin has into the branch, then pushes the branch to origin. It only appears for a remote and only when origin has commits to exchange. Use its menu to push to the branch, or to a review branch named `librepaper/` and the project's name. A review push never forces anything. After it, click **Open pull request** to start the pull request on your host.
 
-The refresh button in the tab strip checks again. Until a comparison is loaded, a button stays disabled with **Check again to see what would move.** under it. When there is nothing to move, a button stays in place and is disabled, with a short line under it such as **Up to date**. If the project changed a file since your last **Push to repository**, **Pull from repository** refuses and offers **Push to repository first**. A pending suggestion in a file also stops a pull or a push until you accept or reject it.
+When nothing moves in any direction, the tab shows **Up to date** with a check mark, and the time of the last check at the bottom as **Last checked**. After a check that failed, no time is shown. The refresh button in the tab strip checks again. Until a comparison is loaded, a button stays disabled with **Check again to see what would move.** under it. If the project changed a file since your last **Push to repository**, **Pull from repository** refuses and offers **Push to repository first**. A pending suggestion in a file also stops a pull or a push until you accept or reject it.
 
 With a local folder, pulling and pushing refuse while tracked files have uncommitted changes.
 

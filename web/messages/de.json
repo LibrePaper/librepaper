@@ -1522,23 +1522,11 @@
   "gitstatus_refresh": "Erneut prüfen",
   "gitsync_up_to_date": "Auf dem neuesten Stand",
   "gitsync_pull_first": "Zuerst in das Repository pushen",
-  "gitsync_checked": "Geprüft {when}",
+  "gitsync_outgoing": "Ausgehende Änderungen",
+  "gitsync_incoming": "Eingehende Änderungen",
+  "gitsync_checking_changes": "Änderungen werden geprüft…",
+  "gitsync_last_checked": "Zuletzt geprüft {when}",
   "gitsync_check_needed": "Erneut prüfen, um zu sehen, was übertragen würde.",
-  "gitsync_files_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Geänderte Dateien ({count})",
-        "countPlural=*": "Geänderte Dateien ({count})"
-      }
-    }
-  ],
   "gitsync_name_needed": "Geben Sie einen Versionsnamen ein, um diese Dateien zu senden.",
   "gitsync_version_name": "Neuer Versionsname",
   "gitsync_versions_label": [
