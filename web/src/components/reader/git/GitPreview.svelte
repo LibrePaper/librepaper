@@ -1,7 +1,7 @@
 <script>
   // What a transfer will do, shown in place of the Sync tab until it is
-  // confirmed or cancelled, read from the last check. Pull from project lists
-  // the versions and files that will arrive, Push to project lists the files
+  // confirmed or cancelled, read from the last check. Push to repository lists
+  // the versions and files that will arrive, Pull from repository lists the files
   // and names the version, Sync with origin lists what comes in and what goes
   // out. Nothing runs until the confirm button.
   import { untrack } from "svelte";

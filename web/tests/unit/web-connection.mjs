@@ -222,8 +222,8 @@ const step = (command, ok = true, detail) => ({ command, ok, ...(detail ? { deta
   assert.equal(web.state.busy, "");
 }
 
-// Pull from project says how the branch moved, keeps the commands, and checks again after it.
-for (const [merged, line] of [["up-to-date", "Pulled from project: nothing new."], ["fast-forward", "Pulled from project: the branch moved forward to the project's latest version."], ["merged", "Pulled from project: the project's versions were merged into the branch."]]) {
+// Push to repository says how the branch moved, keeps the commands, and checks again after it.
+for (const [merged, line] of [["up-to-date", "Pushed to repository: nothing new."], ["fast-forward", "Pushed to repository: the branch moved forward to the project's latest version."], ["merged", "Pushed to repository: the project's versions were merged into the branch."]]) {
   const order = [];
   const steps = [step("librepaper fetch project versions into refs/librepaper/main")];
   const { api, calls } = routes({ pullProjectConnection: { status: connected, merged, steps }, checkConnection: checked });
@@ -241,7 +241,7 @@ for (const [merged, line] of [["up-to-date", "Pulled from project: nothing new."
   assert.deepEqual(summary(web.state.last), { action: "pull-project", ok: true, files: 0, nothing: merged === "up-to-date", branch: "main", detail: "" });
 }
 
-// A pull from project that stops on conflicts shows the merge and does not check.
+// A push to repository that stops on conflicts shows the merge and does not check.
 {
   const { api, calls } = routes({
     pullProjectConnection: { stopped: "conflicts", status: merging, steps: [step("git merge --no-edit refs/librepaper/main", false, "CONFLICT")] },
@@ -263,7 +263,7 @@ for (const [merged, line] of [["up-to-date", "Pulled from project: nothing new."
   assert.deepEqual(calls.slice(1), [["resolveConnection", project, "a.tex", "incoming"], ["resolveConnection", project, "b.tex", "current"]]);
 }
 
-// Push to project flushes first, sends the version name, and says what it sent.
+// Pull from repository flushes first, sends the version name, and says what it sent.
 {
   const order = [];
   const { api, calls } = routes({ pushProjectConnection: { status: connected, pushed: { files: 3 }, steps: [] }, checkConnection: checked });
@@ -275,18 +275,18 @@ for (const [merged, line] of [["up-to-date", "Pulled from project: nothing new."
   await web.pushProject("Fix intro");
   assert.deepEqual(order, ["flush", "push"]);
   assert.deepEqual(calls[0], ["pushProjectConnection", project, "Fix intro"]);
-  assert.equal(web.state.result, "Pushed to project: 3 files were sent.");
+  assert.equal(web.state.result, "Pulled from repository: 3 files were sent to the project.");
   assert.deepEqual(summary(web.state.last), { action: "push-project", ok: true, files: 3, nothing: false, branch: "main", detail: "" });
   assert.equal(calls.at(-1)[0], "checkConnection");
 }
 
-// A push to project with nothing to send says so.
+// A pull from repository with nothing to send says so.
 {
   const { api, calls } = routes({ pushProjectConnection: { status: connected, pushed: { nothing: true }, steps: [] }, checkConnection: checked });
   const web = createWebConnection({ api, project });
   await web.pushProject();
   assert.deepEqual(calls[0], ["pushProjectConnection", project, ""]);
-  assert.equal(web.state.result, "Pushed to project: nothing new to send.");
+  assert.equal(web.state.result, "Pulled from repository: nothing new to send.");
   assert.equal(web.state.last.nothing, true);
 }
 
@@ -531,7 +531,7 @@ for (const [action, call, body, refusal] of [
   const { api } = routes({ pushProjectConnection: { status: connected, pushed: { files: 1 }, steps: [] }, checkConnection: refused(500, {}, "no network") });
   const web = createWebConnection({ api, project });
   await web.pushProject();
-  assert.equal(web.state.result, "Pushed to project: 1 file was sent.");
+  assert.equal(web.state.result, "Pulled from repository: 1 file was sent to the project.");
   assert.equal(web.state.problem, "");
 }
 
@@ -553,7 +553,7 @@ for (const [action, call, body, refusal] of [
   assert.equal(web.state.problem, "");
   await web.retry();
   assert.equal(web.state.signInHelp, null);
-  assert.equal(web.state.result, "Pulled from project: the project's versions were merged into the branch.");
+  assert.equal(web.state.result, "Pushed to repository: the project's versions were merged into the branch.");
   web.dismiss();
 }
 

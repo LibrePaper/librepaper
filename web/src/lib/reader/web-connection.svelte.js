@@ -1,7 +1,7 @@
 // The Git panel's connection of a web project to a git repository, in the
 // desktop app. The desktop app keeps a clone of the
 // repository on this computer, or works in a repository folder the person
-// chose. Pull from project, push to project and sync with origin each move
+// chose. Push to repository, pull from repository and sync with origin each move
 // changes one way between the project, the branch and origin. This module decides nothing about files: it asks the
 // desktop app, and says what the answer means.
 //
@@ -272,7 +272,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
           set({ last: null });
           if (current.refusal?.reason === "changed") {
             // What the project holds moved, so the cached preview is stale;
-            // "Pull from project first" must open a fresh one.
+            // "Push to repository first" must open a fresh one.
             set({ check: null });
             try {
               await loadCheck();
