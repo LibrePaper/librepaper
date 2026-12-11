@@ -3378,6 +3378,7 @@ pub(in crate::local::service) mod tests {
         versions: Vec<(i64, Tree)>,
         current: Tree,
         posted: usize,
+        last_post: String,
     }
 
     /// A project server that holds one named version and answers the reads
@@ -3398,6 +3399,7 @@ pub(in crate::local::service) mod tests {
                 versions: vec![(1, tree.clone())],
                 current: tree,
                 posted: 0,
+                last_post: String::new(),
             }));
             let app = axum::Router::new()
                 .fallback(site_reply)
@@ -3417,6 +3419,24 @@ pub(in crate::local::service) mod tests {
         pub(in crate::local::service) fn posted(&self) -> usize {
             self.data.lock().unwrap().posted
         }
+
+        /// The body of the last version the project received.
+        pub(in crate::local::service) fn last_post(&self) -> String {
+            self.data.lock().unwrap().last_post.clone()
+        }
+
+        /// Makes `files` the project's newest named version, as an edit made in
+        /// the project would.
+        pub(in crate::local::service) fn publish(&self, files: &[(&str, &str)]) {
+            let tree: Tree = files
+                .iter()
+                .map(|(path, text)| (path.to_string(), text.to_string()))
+                .collect();
+            let mut data = self.data.lock().unwrap();
+            let sequence = data.versions.len() as i64 + 1;
+            data.versions.push((sequence, tree.clone()));
+            data.current = tree;
+        }
     }
 
     impl Drop for Site {
@@ -3429,10 +3449,13 @@ pub(in crate::local::service) mod tests {
         axum::extract::State(data): axum::extract::State<Arc<std::sync::Mutex<SiteData>>>,
         method: Method,
         uri: axum::http::Uri,
-        _body: axum::body::Bytes,
+        body: axum::body::Bytes,
     ) -> (StatusCode, axum::Json<Value>) {
         let mut data = data.lock().unwrap();
         let path = uri.path().to_owned();
+        if method == Method::POST && path.ends_with("/source-change") {
+            data.last_post = String::from_utf8_lossy(&body).into_owned();
+        }
         let projection = |tree: &Tree| Projection {
             files: tree
                 .iter()
@@ -4630,5 +4653,265 @@ pub(in crate::local::service) mod tests {
         assert_eq!(status["connected"], json!(false), "{status}");
         assert!(!connection.dir.exists());
         assert!(repo.join("main.tex").exists());
+    }
+
+    /// Sets `main.tex` of the bare remote to `body`, as a commit on its `main`.
+    fn seed_main(scratch: &Path, bare: &Path, body: &str) {
+        plain_git(scratch, &["clone", text(bare), "reseed"]);
+        let clone = scratch.join("reseed");
+        std::fs::write(clone.join("main.tex"), body).unwrap();
+        plain_git(&clone, &["commit", "-am", "Lines"]);
+        plain_git(&clone, &["push", "origin", "main"]);
+    }
+
+    /// A commit of someone else that adds `extra.tex`, pushed to the bare
+    /// remote's `main`.
+    fn push_elsewhere(scratch: &Path, bare: &Path) {
+        plain_git(scratch, &["clone", text(bare), "elsewhere"]);
+        let clone = scratch.join("elsewhere");
+        std::fs::write(clone.join("extra.tex"), "more\n").unwrap();
+        plain_git(&clone, &["add", "-A"]);
+        plain_git(&clone, &["commit", "-m", "Elsewhere"]);
+        plain_git(&clone, &["push", "origin", "main"]);
+    }
+
+    /// A remote connection on `site` to `bare`, connected and through its
+    /// first sync, so the project and the repository hold the same files.
+    async fn synced_remote(fixture: &Fixture, site: &Site, bare: &Path) -> Connection {
+        let connection = fixture.connection_on(site);
+        run_connect(&fixture.inner, &connection, text(bare), false)
+            .await
+            .unwrap();
+        pull_from_repository(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+        connection
+    }
+
+    #[tokio::test]
+    async fn to_repository_sends_a_new_project_version_to_the_remote_branch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+        site.publish(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]);
+
+        let body = to_repository(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert_eq!(body["target"], json!("branch"), "{body}");
+        assert_eq!(body["pushed"], json!("pushed"), "{body}");
+        assert_eq!(body["compare_url"], Value::Null, "{body}");
+        assert_eq!(plain_git(&bare, &["show", "main:extra.tex"]), "more");
+        assert!(connection.repo().join("extra.tex").exists());
+    }
+
+    #[tokio::test]
+    async fn to_repository_to_review_sends_the_branch_to_the_review_branch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+        site.publish(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]);
+
+        let body = to_repository(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("review"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(body["target"], json!("review"), "{body}");
+        assert_eq!(body["pushed"], json!("pushed"), "{body}");
+        let review = format!("refs/heads/librepaper/{}", connection.link.slug);
+        plain_git(&bare, &["rev-parse", "--verify", review.as_str()]);
+    }
+
+    #[tokio::test]
+    async fn to_repository_stops_at_the_merge_when_both_sides_changed_one_line() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+        site.publish(&[("main.tex", "theirs\n")]);
+        std::fs::write(connection.repo().join("main.tex"), "mine\n").unwrap();
+        plain_git(&connection.repo(), &["commit", "-am", "Mine"]);
+
+        let body = to_repository(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert_eq!(body["stopped"], json!("conflicts"), "{body}");
+        assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn to_repository_on_a_local_repository_merges_and_answers_pushed_null() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        pull_from_repository(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+
+        let (status, body) = to_repository(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("review"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!((status, &body["reason"]), (409, &json!("local")), "{body}");
+        let (status, _) = to_repository(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("elsewhere"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(status, 400);
+
+        site.publish(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]);
+        let body = activity::recorded(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            "to-repository",
+            to_repository(&fixture.inner, Some(&site.url), &site.project(), None),
+        )
+        .await
+        .unwrap();
+        assert_ne!(body["merged"], json!("up-to-date"), "{body}");
+        assert_eq!(body["pushed"], Value::Null, "{body}");
+        assert_eq!(body["target"], json!("branch"), "{body}");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("extra.tex")).unwrap(),
+            "more\n"
+        );
+        assert_eq!(site.posted(), 0);
+
+        let log = activity::entries(&connection.dir);
+        assert_eq!(log[0]["action"], json!("to-repository"), "{log:?}");
+        assert_eq!(log[0]["ok"], json!(true), "{log:?}");
+        assert_eq!(log[0]["summary"]["target"], json!("branch"), "{log:?}");
+    }
+
+    #[tokio::test]
+    async fn to_project_sends_a_commit_from_the_remote_with_the_given_message() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+        push_elsewhere(fixture.scratch.path(), &bare);
+
+        let body = to_project(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("Sent from the remote"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(body["merged_project"], json!(false), "{body}");
+        assert!(body["pushed"]["files"].is_number(), "{body}");
+        assert_eq!(site.posted(), 1);
+        assert!(site.last_post().contains("Sent from the remote"));
+        assert!(connection.repo().join("extra.tex").exists());
+    }
+
+    #[tokio::test]
+    async fn to_project_merges_a_file_the_project_also_changed_on_other_lines() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let lines = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n";
+        seed_main(fixture.scratch.path(), &bare, lines);
+        let site = Site::start(&[("main.tex", lines)]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+        let first_line = lines.replace("one\n", "ONE\n");
+        site.publish(&[("main.tex", first_line.as_str())]);
+        std::fs::write(
+            connection.repo().join("main.tex"),
+            lines.replace("ten\n", "TEN\n"),
+        )
+        .unwrap();
+        plain_git(&connection.repo(), &["commit", "-am", "Ten"]);
+
+        let body = to_project(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("Both lines"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(body["merged_project"], json!(true), "{body}");
+        assert!(body["pushed"]["files"].is_number(), "{body}");
+        assert_eq!(site.posted(), 1);
+        let merged = std::fs::read_to_string(connection.repo().join("main.tex")).unwrap();
+        assert!(
+            merged.starts_with("ONE\n") && merged.ends_with("TEN\n"),
+            "{merged}"
+        );
+    }
+
+    #[tokio::test]
+    async fn to_project_on_a_local_repository_keeps_the_refusal_for_a_changed_file() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        pull_from_repository(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+        std::fs::write(repo.join("main.tex"), "mine\n").unwrap();
+        plain_git(&repo, &["commit", "-am", "Mine"]);
+        site.publish(&[("main.tex", "theirs\n")]);
+
+        let (status, body) = activity::recorded(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            "to-project",
+            to_project(&fixture.inner, Some(&site.url), &site.project(), None),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!((status, &body["reason"]), (409, &json!("changed")), "{body}");
+        assert_eq!(std::fs::read_to_string(repo.join("main.tex")).unwrap(), "mine\n");
+        assert_eq!(site.posted(), 0);
+
+        let log = activity::entries(&connection.dir);
+        assert_eq!(log[0]["action"], json!("to-project"), "{log:?}");
+        assert_eq!(log[0]["ok"], json!(false), "{log:?}");
     }
 }
