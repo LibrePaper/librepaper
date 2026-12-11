@@ -1787,6 +1787,7 @@
     history: lazyComponent(() => import("./reader/History.svelte")),
     historyWorkspace: lazyComponent(() => import("./reader/HistoryWorkspace.svelte")),
     gitConflictWorkspace: lazyComponent(() => import("./reader/git/GitConflictWorkspace.svelte")),
+    gitFileWorkspace: lazyComponent(() => import("./reader/git/GitFileWorkspace.svelte")),
     settings: lazyComponent(() => import("./settings/SettingsDialog.svelte")),
     commandPalette: lazyComponent(() => import("./CommandPalette.svelte")),
     symbols: lazyComponent(() => import("./SymbolPalette.svelte")),
@@ -2073,6 +2074,8 @@
   // The layout a document-only view had before the workspace needed the source pane.
   let gitConflictLayout = "";
   async function openGitConflict(path) {
+    // A conflict replaces a file view that is open.
+    if (gitFile) leaveGitFile();
     if (comparison.kind) endComparison();
     gitConflictPath = path;
     lazy.gitConflictWorkspace.load().catch(() => {});
@@ -2092,6 +2095,42 @@
     gitConflictLayout = "";
     if (compact) arrangement.showMobileView("sidebar");
   }
+  // A file from the Git panel's Incoming or Outgoing list, shown read-only in
+  // the editor area in place of the source. Opening another file replaces it;
+  // closing clears it. Ignored while a conflict is open.
+  let gitFile = $state(null);
+  let gitFileLayout = "";
+  async function openGitFile(path, side) {
+    if (gitConflictPath) return;
+    if (comparison.kind) endComparison();
+    gitFile = { path, side };
+    lazy.gitFileWorkspace.load().catch(() => {});
+    if (!compact && layout === "document") {
+      gitFileLayout = layout;
+      arrangement.state.layout = "split";
+    }
+    await startEditing();
+    if (gitFile?.path !== path || gitFile?.side !== side) return;
+    arrangement.showMobileView("source");
+  }
+  // Clears the file view and gives back the layout it took, without moving the
+  // phone's view: a conflict that replaces it sets its own.
+  function leaveGitFile() {
+    gitFile = null;
+    if (gitFileLayout && !compact && layout === "split") arrangement.state.layout = gitFileLayout;
+    gitFileLayout = "";
+  }
+  function closeGitFile() {
+    leaveGitFile();
+    if (compact) arrangement.showMobileView("sidebar");
+  }
+  // The file view ends when there is no connection status any more, and when a
+  // merge opens: the conflict workspace takes over then.
+  $effect(() => {
+    if (!gitFile) return;
+    const status = webConnection?.state?.status;
+    if (!status || status.merging) untrack(closeGitFile);
+  });
   // The stop already there when the connection is read is not opened: only a
   // stop that comes after it is.
   let gitStopSeen = untrack(() => webConnection?.state?.stopped?.at ?? 0);
@@ -5505,7 +5544,8 @@
     <Git open={panel === "git" && shown.comments}
       web={webGit} slug={SLUG} linkKey={KEY} desktop={hasDesktop}
       connection={webConnection} onhistory={() => void openPanel("history")}
-      onconflict={(path) => openGitConflict(path)} />
+      onconflict={(path) => openGitConflict(path)}
+      onfile={(path, side) => openGitFile(path, side)} />
     {/if}
     </PanelBoundary>
   {/snippet}
@@ -5602,13 +5642,18 @@
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
            a PDF through the browser's own viewer, which shows the first page
            without this application carrying a PDF renderer of its own. -->
-      {#if comparing && !gitConflictPath}
+      {#if comparing && !gitConflictPath && !gitFile}
         <ComparisonBar says={comparisonSays} onclose={() => { endComparison(); if (compact) arrangement.showMobileView("sidebar"); }} />
       {/if}
       {#if gitConflictPath}
         {#if lazy.gitConflictWorkspace.component}
           {@const GitConflictWorkspace = lazy.gitConflictWorkspace.component}
           <GitConflictWorkspace connection={webConnection} path={gitConflictPath} onclose={closeGitConflict} />
+        {/if}
+      {:else if gitFile}
+        {#if lazy.gitFileWorkspace.component}
+          {@const GitFileWorkspace = lazy.gitFileWorkspace.component}
+          <GitFileWorkspace connection={webConnection} path={gitFile.path} side={gitFile.side} onclose={closeGitFile} />
         {/if}
       {:else if comparing === "history"}
         {#if lazy.historyWorkspace.component}
