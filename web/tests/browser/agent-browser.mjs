@@ -675,6 +675,11 @@ try {
   await until("new live channel",()=>page.evaluate(`window.sockets.length === ${beforeNewConversation.sockets + 2}`),10000);
   assert.equal(await page.evaluate('document.querySelector(".agent-session:not(.inactive) [role=log]")?.textContent.includes("Explain this")'),false);
   assert.equal(await page.evaluate("window.calls.filter(call=>call.suffix==='').length"),beforeNewConversation.creates + 1);
+  // The first robot click in a session reaches a panel that is still
+  // connecting and listing agents. The request waits for it and then sends.
+  await page.evaluate("window.remount().then(()=>window.setProps({comments:[{id:'comment-fresh',body:'Fresh mount',replies:[]}],request:{id:'comment-fresh-request',send:true,comment:{id:'comment-fresh',body:'Fresh mount',source:{path:'paper.md',exact:'A passage',prefix:'',suffix:'',position:0},replies:[],revision:'rev-1'}}}))");
+  await until("fresh-mount comment sent", () => page.evaluate("window.sockets.some(socket=>socket.sent.some(frame=>frame.context?.thread?.id==='comment-fresh'))"), 10000);
+  await until("fresh-mount panel back to conversation", () => page.evaluate('!document.querySelector(".task-prepare")'), 2000);
 
   // A second conversation runs beside the first. Creating it stops nothing,
   // its channel is new, and the select switches between the two panels.
