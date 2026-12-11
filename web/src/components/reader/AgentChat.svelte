@@ -475,7 +475,13 @@
       : next.task ? taskForKind(next.task.kind)?.id || "" : "";
     lastRequestId = next.id || lastRequestId;
     if (byId) openTask(byId);
-    else if (chosenTaskId) enterPrepare();
+    else if (chosenTaskId) {
+      enterPrepare();
+      // The robot buttons on a comment or diagnostic send at once. sendTask
+      // refuses when something blocks it, and the preparation view then
+      // stays open with the reason.
+      if (next.send) void tick().then(() => sendTask());
+    }
     else taskView = "chat";
   }
 
