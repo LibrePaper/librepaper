@@ -400,7 +400,7 @@
       <div class="search-summary">
         <span class="panel-meta">{stale ? m.search_searching() : m.search_summary({ count: results.total, files: groups.length })}</span>
         <button type="button" class="search-link" onclick={collapseToggle}>
-          {allCollapsed ? m.search_expand_all() : m.search_collapse_all()}
+          {allCollapsed ? m.common_expand_all() : m.common_collapse_all()}
         </button>
       </div>
       {#if results.capped}
