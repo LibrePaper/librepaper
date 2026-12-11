@@ -81,6 +81,15 @@ Changed routes:
 - The `merging` status gains `ready` (no conflicts left) and `hunks` (conflict blocks per file).
   The status also gains `remote_web`, `review_branch` and `clone_path`.
 
+Allowing a new remote through the desktop shell: the shell adds `X-LibrePaper-Shell-Ask: 1` to
+every request it forwards to the helper, which means it can show an Allow and Cancel dialog. When
+a connect needs the person's permission for a remote the project holds no grant for, the helper
+answers 403 with `{"reason": "ask", "ask": "<id>", "question": "...", "error": "..."}` and keeps
+`<id>` as a pending ask for five minutes. The shell shows the question and, on Allow, sends the
+same request again with `X-LibrePaper-Shell-Answer: <id>`; the helper then keeps the grant. A
+request without the ask header gets the folder chooser instead, as before. Only the shell can add
+these headers, so the page never sees the `ask` body and cannot answer for the person.
+
 ## Run directory (3.2.0)
 
 Pressing "Run code" on a Quarto document runs its code with a folder of the person's own as
