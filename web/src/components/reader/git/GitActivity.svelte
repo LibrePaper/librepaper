@@ -3,8 +3,8 @@
   // first, grouped by the local day they ran on, and at the end the last commit
   // the project and the branch agree on, as one line. Each row reads as a past-tense
   // label with its time. Rows start closed, except failed ones, which start open.
-  // A row opens to one sentence about what it did (or the error, if it failed),
-  // then the commands it ran under Technical details.
+  // An open row shows one sentence about what it did (or the error, if it failed),
+  // then the commands it ran under a Technical details heading, with no second fold.
   // The panel reads the log again whenever the connection changes.
   import { day } from "../../../lib/dates.js";
   import { locale } from "../../../lib/locale.js";
@@ -178,10 +178,8 @@
                     <p class="lp-text-error">{entry.error || m.gitweb_summary_failed()}</p>
                   {/if}
                   {#if entry.steps?.length}
-                    <details class="git-tech">
-                      <summary class="panel-meta"><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitactivity_technical_details()}</summary>
-                      <GitSteps steps={entry.steps} plain />
-                    </details>
+                    <p class="panel-meta git-tech-title">{m.gitactivity_technical_details()}</p>
+                    <GitSteps steps={entry.steps} plain />
                   {/if}
                 </div>
               </details>
@@ -233,9 +231,7 @@
   .git-entry-when { flex: none; font-variant-numeric: tabular-nums; }
   .git-entry-body { padding: 0 0 calc(var(--spacing) * 2) calc(var(--spacing) * 6); overflow-wrap: anywhere; }
   .git-entry-body p { margin: 0 0 calc(var(--spacing) * 1); }
-  .git-tech { margin-top: calc(var(--spacing) * 2); }
-  .git-tech summary { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; color: var(--color-link); }
-  .git-tech summary::-webkit-details-marker { display: none; }
+  .git-tech-title { margin: calc(var(--spacing) * 2) 0 0; }
   .git-foot { margin-top: calc(var(--spacing) * 3); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
   .git-action { display: inline-flex; align-items: center; padding: .15rem .35rem; margin-inline-start: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-action:hover { background: var(--color-row-hover); }

@@ -320,7 +320,6 @@ window.gitPanelCheck = async () => {
   check(text().includes("Pushed to repository") && !button("Show all") && !button("Expand all"), "History lists the transfers, with no Show all and no Expand all: " + text());
   check(panel().querySelectorAll("#git-pane-history .git-day").length >= 1 && panel().querySelectorAll("#git-pane-history .git-direction").length >= 1, "History groups rows by day and marks each with a direction icon: " + text());
   base().querySelector("#git-pane-history .git-entry summary").click(); await flush();
-  base().querySelector("#git-pane-history .git-tech summary").click(); await flush();
   check(text().includes("git fetch origin"), "a transfer opens to its commands under Technical details: " + text());
   await widths("with the history");
 
