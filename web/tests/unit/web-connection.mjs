@@ -14,12 +14,16 @@ const project = "https://app.example/docs/paper";
 
 // A stand-in for the routes. Each answer is a value, an Error to throw, or a
 // function of the call. `calls` records what was asked, project first.
+const reads = [];
 function routes(answers) {
+  reads.length = 0;
   const calls = [];
   const api = {};
-  for (const name of ["connectionStatus", "connectRepository", "connectLocalRepository", "chooseLocalRepository", "pullConnection", "pushConnection", "resolveConnection", "retryConnection", "loginConnection", "loginConnectionComplete", "disconnectConnection"]) {
+  for (const name of ["connectionStatus", "connectRepository", "connectLocalRepository", "chooseLocalRepository", "checkConnection", "firstSyncConnection", "pullProjectConnection", "pushProjectConnection", "syncOriginConnection", "abortConnection", "commitConnection", "activityConnection", "readConflictConnection", "saveConflictConnection", "revealConnection", "resolveConnection", "retryConnection", "loginConnection", "loginConnectionComplete", "disconnectConnection"]) {
     api[name] = async (...args) => {
-      calls.push([name, ...args]);
+      // The activity log is read after most actions; it is counted apart so each test's calls stay about what it tests.
+      if (name === "activityConnection") reads.push(args);
+      else calls.push([name, ...args]);
       const answer = typeof answers[name] === "function" ? answers[name](...args) : answers[name];
       if (answer instanceof Error) throw answer;
       return answer;
@@ -47,18 +51,47 @@ const merging = { ...connected, merging: { side: "repository", conflicts: ["a.te
   const { api, calls } = routes({ connectRepository: connected });
   const web = createWebConnection({ api, project });
   await web.connect("  https://github.com/you/paper.git  ");
-  assert.deepEqual(calls, [["connectRepository", project, "https://github.com/you/paper.git"]]);
+  assert.deepEqual(calls, [["connectRepository", project, "https://github.com/you/paper.git", { unlink: false }]]);
   assert.deepEqual(web.state.status, connected);
   assert.equal(web.state.busy, "");
 }
 
 // A connection that is refused says why, and nothing is left busy.
 {
-  const { api } = routes({ connectRepository: refused(409, { reason: "linked" }, "this repository is linked to another LibrePaper project") });
+  const { api } = routes({ connectRepository: refused(500, {}, "The clone failed.") });
   const web = createWebConnection({ api, project });
   await web.connect("https://github.com/you/paper.git");
-  assert.equal(web.state.problem, "this repository is linked to another LibrePaper project");
+  assert.equal(web.state.problem, "The clone failed.");
   assert.equal(web.state.busy, "");
+}
+
+// A repository linked to another project names it instead of failing, and
+// connecting again with unlink goes through and forgets the name.
+{
+  const other = "https://app.example/docs/other";
+  let linked = true;
+  const { api, calls } = routes({
+    connectRepository: () => { if (linked) throw refused(409, { reason: "linked", linked_to: other }, "linked"); return connected; },
+    connectLocalRepository: () => { if (linked) throw refused(409, { reason: "linked", linked_to: other }, "linked"); return connected; },
+  });
+  const web = createWebConnection({ api, project });
+  await web.connect("https://github.com/you/paper.git");
+  assert.equal(web.state.linkedTo, other);
+  assert.equal(web.state.problem, "");
+  linked = false;
+  await web.connect("https://github.com/you/paper.git", { unlink: true });
+  assert.deepEqual(calls.at(-1), ["connectRepository", project, "https://github.com/you/paper.git", { unlink: true }]);
+  assert.equal(web.state.linkedTo, "");
+  assert.deepEqual(web.state.status, connected);
+
+  linked = true;
+  const local = createWebConnection({ api, project });
+  await local.connectLocal("/x");
+  assert.equal(local.state.linkedTo, other);
+  linked = false;
+  await local.connectLocal("/x", { unlink: true });
+  assert.deepEqual(calls.at(-1), ["connectLocalRepository", project, "/x", { unlink: true }]);
+  assert.equal(local.state.linkedTo, "");
 }
 
 // Connecting a local repository asks for the folder dialog and shows the local status.
@@ -67,7 +100,7 @@ const merging = { ...connected, merging: { side: "repository", conflicts: ["a.te
   const { api, calls } = routes({ connectLocalRepository: local });
   const web = createWebConnection({ api, project });
   await web.connectLocal();
-  assert.deepEqual(calls, [["connectLocalRepository", project, ""]]);
+  assert.deepEqual(calls, [["connectLocalRepository", project, "", { unlink: false }]]);
   assert.deepEqual(web.state.status, local);
   assert.equal(web.state.problem, "");
   assert.equal(web.state.busy, "");
@@ -80,7 +113,7 @@ const merging = { ...connected, merging: { side: "repository", conflicts: ["a.te
   const { api, calls } = routes({ connectLocalRepository: local });
   const web = createWebConnection({ api, project });
   await web.connectLocal("/x");
-  assert.deepEqual(calls, [["connectLocalRepository", project, "/x"]]);
+  assert.deepEqual(calls, [["connectLocalRepository", project, "/x", { unlink: false }]]);
   assert.deepEqual(web.state.status, local);
   assert.equal(web.state.busy, "");
 }
@@ -138,6 +171,13 @@ const merging = { ...connected, merging: { side: "repository", conflicts: ["a.te
   assert.equal(web.state.busy, "");
 }
 
+// The last operation, for the summary line: everything but its time.
+const summary = (/** @type {any} */ last) => {
+  assert.equal(typeof last.at, "number");
+  const { at, ...rest } = last;
+  return rest;
+};
+
 // A folder that is not a repository is refused with the desktop app's message.
 {
   const { api } = routes({ connectLocalRepository: refused(400, { reason: "not-repository", error: "Choose the top folder of a git repository." }) });
@@ -147,107 +187,352 @@ const merging = { ...connected, merging: { side: "repository", conflicts: ["a.te
   assert.equal(web.state.busy, "");
 }
 
-// A local repository on another branch refuses a transfer with the desktop app's message.
+const checked = { status: connected, first_sync: null, project: { versions: [], versions_total: 0, files: [] }, branch: null, origin: null, steps: [] };
+const step = (command, ok = true, detail) => ({ command, ok, ...(detail ? { detail } : {}) });
+
+// Check reads what the project, the branch and origin hold, and keeps the answer and its status.
 {
-  const { api } = routes({ pullConnection: refused(409, { reason: "branch", error: "The repository is on branch dev, not main." }) });
+  const { api, calls } = routes({ checkConnection: checked });
   const web = createWebConnection({ api, project });
-  await web.pull();
-  assert.equal(web.state.problem, "The repository is on branch dev, not main.");
+  await web.check();
+  assert.deepEqual(calls, [["checkConnection", project]]);
+  assert.equal(web.state.check, checked);
+  assert.deepEqual(web.state.status, connected);
+  assert.equal(web.state.busy, "");
 }
 
-// A pull that writes files says how many came in.
+// Check with a branch asks the desktop app for that branch's first sync, and keeps its answer.
 {
-  const { api } = routes({ pullConnection: { status: connected, pushed: { files: 3 } } });
+  const other = { ...checked, first_sync: { preview: null, branches: ["main", "dev"], branch: "dev" } };
+  const { api, calls } = routes({ checkConnection: (_project, branch) => (branch ? other : checked) });
   const web = createWebConnection({ api, project });
-  await web.pull();
-  assert.equal(web.state.result, "Imported from repository branch main: 3 files into the project.");
-  assert.equal(web.state.refusal, null);
+  await web.check("dev");
+  assert.deepEqual(calls, [["checkConnection", project, "dev"]]);
+  assert.equal(web.state.check.first_sync.branch, "dev");
+  assert.equal(web.state.busy, "");
 }
 
-// A pull with nothing new says so.
+// A first sync that the repository refuses keeps the refusal for the first-sync view.
 {
-  const { api } = routes({ pullConnection: { status: connected, pushed: { nothing: true } } });
+  const { api } = routes({ firstSyncConnection: refused(409, { reason: "dirty", paths: ["a.tex"] }) });
   const web = createWebConnection({ api, project });
-  await web.pull();
-  assert.equal(web.state.result, "Imported from repository branch main: nothing new.");
-}
-
-// A pull that stops on conflicts shows the merge, and resolving each file ends it.
-{
-  const { api, calls } = routes({
-    pullConnection: { stopped: "conflicts", status: merging },
-    resolveConnection: (_project, path) => (path === "a.tex" ? mergingAfterOne : { ...connected, merging: null }),
-  });
-  const mergingAfterOne = { ...connected, merging: { side: "repository", conflicts: ["b.tex"] } };
-  const web = createWebConnection({ api, project });
-  await web.pull();
-  assert.deepEqual(web.state.status.merging.conflicts, ["a.tex", "b.tex"]);
-  assert.equal(web.state.result, null);
-  await web.resolve("a.tex", "project");
-  assert.deepEqual(web.state.status.merging.conflicts, ["b.tex"]);
-  assert.equal(web.state.result, null, "the merge is not done while a file is left");
-  await web.resolve("b.tex", "repository");
-  assert.equal(web.state.status.merging, null);
-  assert.equal(web.state.result, "The merge is done. Get repository changes or send project changes again.");
-  assert.deepEqual(calls.slice(1), [["resolveConnection", project, "a.tex", "project"], ["resolveConnection", project, "b.tex", "repository"]]);
-}
-
-// A push flushes the editor's own edits first, then sends, and says what it sent.
-{
-  const order = [];
-  const { api } = routes({ pushConnection: { status: connected, pushed: "pushed" } });
-  const web = createWebConnection({
-    api: { ...api, pushConnection: async (...args) => { order.push("push"); return api.pushConnection(...args); } },
-    project,
-    flush: async () => { order.push("flush"); },
-  });
-  await web.push();
-  assert.deepEqual(order, ["flush", "push"]);
-  assert.equal(web.state.result, "Sent to repository branch main.");
-}
-
-// A push that finds nothing new says so.
-{
-  const { api } = routes({ pushConnection: { status: connected, pushed: "up-to-date" } });
-  const web = createWebConnection({ api, project });
-  await web.push();
-  assert.equal(web.state.result, "Nothing new to send to repository branch main.");
-}
-
-// A send in a local repository only takes the project in, and says so by what came in.
-for (const [pulled, line] of [[true, "Sent to repository branch main."], [false, "Nothing new to send to repository branch main."]]) {
-  const { api } = routes({ pushConnection: { status: connected, pulled } });
-  const web = createWebConnection({ api, project });
-  await web.push();
-  assert.equal(web.state.result, line);
-}
-
-// A pull refused over the project's changed files keeps the paths, asks for no second
-// pull, and says so.
-{
-  const { api, calls } = routes({ pullConnection: refused(409, { reason: "changed", paths: ["intro.tex"] }) });
-  const web = createWebConnection({ api, project });
-  await web.pull();
-  assert.equal(calls.filter(([name]) => name === "pullConnection").length, 1);
-  assert.deepEqual(web.state.refusal, { reason: "changed", paths: ["intro.tex"] });
+  await web.firstSync("project", "dev");
+  assert.deepEqual(web.state.refusal, { reason: "dirty", paths: ["a.tex"] });
   assert.equal(web.state.problem, "");
   assert.equal(web.state.busy, "");
 }
 
-// A suggestion stops whichever action asked, and says which.
-{
-  const { api } = routes({ pushConnection: refused(409, { reason: "suggestion", path: "intro.tex" }) });
-  const web = createWebConnection({ api, project });
-  await web.push();
-  assert.deepEqual(web.state.refusal, { reason: "suggestion", path: "intro.tex", action: "push" });
+// Pull from project says how the branch moved, keeps the commands, and checks again after it.
+for (const [merged, line] of [["up-to-date", "Pulled from project: nothing new."], ["fast-forward", "Pulled from project: the branch moved forward to the project's latest version."], ["merged", "Pulled from project: the project's versions were merged into the branch."]]) {
+  const order = [];
+  const steps = [step("librepaper fetch project versions into refs/librepaper/main")];
+  const { api, calls } = routes({ pullProjectConnection: { status: connected, merged, steps }, checkConnection: checked });
+  const web = createWebConnection({
+    api: { ...api, pullProjectConnection: async (...args) => { order.push("pull"); return api.pullProjectConnection(...args); } },
+    project,
+    flush: async () => { order.push("flush"); },
+  });
+  await web.pullProject();
+  assert.deepEqual(order, ["flush", "pull"]);
+  assert.equal(web.state.result, line);
+  assert.deepEqual(web.state.steps, steps);
+  assert.equal(web.state.check, checked, "the check is read again after the transfer");
+  assert.deepEqual(calls.map(([name]) => name), ["pullProjectConnection", "checkConnection"]);
+  assert.deepEqual(summary(web.state.last), { action: "pull-project", ok: true, files: 0, nothing: merged === "up-to-date", branch: "main", detail: "" });
 }
 
-// A push that the repository moved ahead of says to pull first.
+// A pull from project that stops on conflicts shows the merge and does not check.
 {
-  const { api } = routes({ pushConnection: refused(409, { reason: "behind" }) });
+  const { api, calls } = routes({
+    pullProjectConnection: { stopped: "conflicts", status: merging, steps: [step("git merge --no-edit refs/librepaper/main", false, "CONFLICT")] },
+    resolveConnection: (_project, path) => (path === "a.tex" ? mergingAfterOne : { ...connected, merging: null }),
+  });
+  const mergingAfterOne = { ...connected, merging: { side: "repository", conflicts: ["b.tex"] } };
   const web = createWebConnection({ api, project });
-  await web.push();
-  assert.match(web.state.problem, /Get repository changes first/);
+  await web.pullProject();
+  assert.deepEqual(web.state.status.merging.conflicts, ["a.tex", "b.tex"]);
+  assert.equal(web.state.result, null);
+  assert.equal(web.state.steps.length, 1);
+  assert.equal(calls.some(([name]) => name === "checkConnection"), false);
+  await web.resolve("a.tex", "incoming");
+  assert.deepEqual(web.state.status.merging.conflicts, ["b.tex"]);
+  assert.equal(web.state.result, null, "the merge is not done while a file is left");
+  await web.resolve("b.tex", "current");
+  assert.equal(web.state.status.merging, null);
+  assert.equal(web.state.result, null, "settling the last file does not announce the merge as done");
+  assert.deepEqual(calls.slice(1), [["resolveConnection", project, "a.tex", "incoming"], ["resolveConnection", project, "b.tex", "current"]]);
+}
+
+// Push to project flushes first, sends the version name, and says what it sent.
+{
+  const order = [];
+  const { api, calls } = routes({ pushProjectConnection: { status: connected, pushed: { files: 3 }, steps: [] }, checkConnection: checked });
+  const web = createWebConnection({
+    api: { ...api, pushProjectConnection: async (...args) => { order.push("push"); return api.pushProjectConnection(...args); } },
+    project,
+    flush: async () => { order.push("flush"); },
+  });
+  await web.pushProject("Fix intro");
+  assert.deepEqual(order, ["flush", "push"]);
+  assert.deepEqual(calls[0], ["pushProjectConnection", project, "Fix intro"]);
+  assert.equal(web.state.result, "Pushed to project: 3 files were sent.");
+  assert.deepEqual(summary(web.state.last), { action: "push-project", ok: true, files: 3, nothing: false, branch: "main", detail: "" });
+  assert.equal(calls.at(-1)[0], "checkConnection");
+}
+
+// A push to project with nothing to send says so.
+{
+  const { api, calls } = routes({ pushProjectConnection: { status: connected, pushed: { nothing: true }, steps: [] }, checkConnection: checked });
+  const web = createWebConnection({ api, project });
+  await web.pushProject();
+  assert.deepEqual(calls[0], ["pushProjectConnection", project, ""]);
+  assert.equal(web.state.result, "Pushed to project: nothing new to send.");
+  assert.equal(web.state.last.nothing, true);
+}
+
+// Sync with origin does not flush, passes the target, and keeps the pull request address of a review push.
+{
+  let flushed = false;
+  const { api, calls } = routes({
+    syncOriginConnection: (_project, target) => (target === "review"
+      ? { status: connected, pushed: "pushed", compare_url: "https://github.com/you/paper/compare/main...librepaper/paper?expand=1", steps: [step("git push -- origin HEAD:refs/heads/librepaper/paper")] }
+      : { status: connected, pushed: "up-to-date", compare_url: null, steps: [] }),
+    checkConnection: checked,
+  });
+  const web = createWebConnection({ api, project, flush: async () => { flushed = true; } });
+  await web.syncOrigin();
+  assert.deepEqual(calls[0], ["syncOriginConnection", project, "branch"]);
+  assert.equal(web.state.result, "Synced with origin: nothing new to push.");
+  assert.equal(web.state.compareUrl, "");
+  await web.syncOrigin("review");
+  assert.deepEqual(calls.filter(([name]) => name === "syncOriginConnection").at(-1), ["syncOriginConnection", project, "review"]);
+  assert.equal(web.state.result, "Synced with origin: the review branch was pushed.");
+  assert.equal(web.state.compareUrl, "https://github.com/you/paper/compare/main...librepaper/paper?expand=1");
+  assert.equal(web.state.steps[0].command, "git push -- origin HEAD:refs/heads/librepaper/paper");
+  assert.equal(web.state.last.action, "sync-origin");
+  assert.equal(flushed, false);
+  await web.syncOrigin();
+  assert.equal(web.state.compareUrl, "", "the link goes with the next transfer");
+}
+
+// The first sync flushes, sends the choice and the branch, and says what it sent.
+{
+  const order = [];
+  const { api, calls } = routes({ firstSyncConnection: { status: connected, pushed: { files: 1 }, origin: "pushed", steps: [] }, checkConnection: checked });
+  const web = createWebConnection({ api, project, flush: async () => { order.push("flush"); } });
+  await web.firstSync("project", "dev");
+  assert.deepEqual(order, ["flush"]);
+  assert.deepEqual(calls[0], ["firstSyncConnection", project, "project", "dev"]);
+  assert.equal(web.state.result, "The first sync is done: 1 file was sent to the project.");
+  assert.equal(web.state.last.action, "first-sync");
+  assert.equal(calls.at(-1)[0], "checkConnection");
+}
+
+// A first sync that stops on conflicts shows the merge, and is finished with "merge".
+{
+  const { api, calls } = routes({
+    firstSyncConnection: (_project, keep) => (keep === "merge" ? { status: connected, pushed: { nothing: true }, origin: null, steps: [] } : { stopped: "conflicts", status: { ...merging, first_sync: true }, steps: [] }),
+    checkConnection: checked,
+  });
+  const web = createWebConnection({ api, project });
+  await web.firstSync("project");
+  assert.equal(web.state.status.merging.conflicts.length, 2);
+  assert.equal(web.state.result, null);
+  await web.firstSync("merge");
+  assert.equal(calls.filter(([name]) => name === "firstSyncConnection").length, 2);
+}
+
+// Abort asks the desktop app, shows the status, and checks again.
+{
+  const { api, calls } = routes({ abortConnection: connected, checkConnection: checked });
+  const web = createWebConnection({ api, project });
+  await web.abortMerge();
+  assert.deepEqual(calls.map(([name]) => name), ["abortConnection", "checkConnection"]);
+  assert.deepEqual(web.state.status, connected);
+  assert.equal(web.state.result, "The merge was aborted. The branch is as it was before.");
+  assert.equal(web.state.last.action, "abort");
+}
+
+// Commit merge commits through the desktop app, says the merge is done, checks again, and reads the log.
+{
+  let web;
+  const busy = [];
+  const { api, calls } = routes({ commitConnection: () => { busy.push(web.state.busy); return connected; }, checkConnection: checked, activityConnection: { entries: [] } });
+  web = createWebConnection({ api, project });
+  await web.commitMerge();
+  assert.deepEqual(busy, ["commit"]);
+  assert.deepEqual(calls, [["commitConnection", project], ["checkConnection", project]]);
+  assert.deepEqual(web.state.status, connected);
+  assert.equal(web.state.result, "The merge is committed.");
+  assert.equal(web.state.last.action, "merge");
+  assert.equal(reads.length, 1);
+}
+
+// A commit refused for conflicts left says so, keeps the merge, and still reads the log.
+{
+  const { api } = routes({ commitConnection: refused(409, { reason: "conflicts", paths: ["a.tex"], error: "Conflicts are left." }), activityConnection: { entries: [] } });
+  const web = createWebConnection({ api, project });
+  await web.commitMerge();
+  assert.equal(web.state.problem, "Conflicts are left.");
+  assert.equal(web.state.result, null);
+  assert.equal(web.state.busy, "");
+  assert.equal(reads.length, 1);
+}
+
+// The activity log is read on request without the busy guard; a failure leaves the list as it was.
+{
+  const entries = [{ action: "pull-project", ok: true, at: "2026-12-10T10:00:00Z", summary: { merged: "merged" }, steps: [] }];
+  let answers = { entries };
+  let web;
+  const { api } = routes({ activityConnection: () => { if (answers instanceof Error) throw answers; return answers; }, pullProjectConnection: () => { throw new Error("unused"); } });
+  web = createWebConnection({ api, project });
+  await web.loadActivity();
+  assert.deepEqual(web.state.activity, entries);
+  answers = new Error("down");
+  await web.loadActivity();
+  assert.deepEqual(web.state.activity, entries);
+  assert.equal(web.state.problem, "");
+  // Not under the guard: it reads while an action is busy.
+  let release;
+  const slow = routes({ connectRepository: () => new Promise((resolve) => { release = () => resolve(connected); }), activityConnection: { entries } });
+  const other = createWebConnection({ api: slow.api, project });
+  const connecting = other.connect("https://github.com/you/paper.git");
+  await other.loadActivity();
+  assert.equal(other.state.busy, "connect");
+  assert.deepEqual(other.state.activity, entries);
+  release();
+  await connecting;
+  assert.equal(reads.length, 2, "connect reads the log when it finishes");
+}
+
+// Transfers and abort read the log after they finish, and a refused or failed one does too.
+{
+  const { api } = routes({ pullProjectConnection: { status: connected, merged: "merged", steps: [] }, pushProjectConnection: new Error("boom"), abortConnection: connected, checkConnection: checked, activityConnection: { entries: [] } });
+  const web = createWebConnection({ api, project });
+  await web.pullProject();
+  assert.equal(reads.length, 1);
+  await web.pushProject();
+  assert.equal(reads.length, 2);
+  await web.abortMerge();
+  assert.equal(reads.length, 3);
+}
+
+// Reading and saving a conflicted file are busy with "conflict"; reading answers the file, saving answers whether it was saved.
+{
+  let web;
+  const busy = [];
+  const file = { path: "a.tex", side: "repository", base: null, current: "a", incoming: "b", merged: "<<<<<<<" };
+  const { api, calls } = routes({
+    readConflictConnection: () => { busy.push(web.state.busy); return file; },
+    saveConflictConnection: () => { busy.push(web.state.busy); return { ...connected, merging: null }; },
+  });
+  web = createWebConnection({ api, project });
+  assert.equal(await web.readConflict("a.tex"), file);
+  assert.equal(await web.saveConflict("a.tex", "ab"), true);
+  assert.deepEqual(busy, ["conflict", "conflict"]);
+  assert.deepEqual(calls, [["readConflictConnection", project, "a.tex"], ["saveConflictConnection", project, "a.tex", "ab"]]);
+  assert.equal(web.state.status.merging, null);
+  assert.equal(web.state.result, null, "saving the last file does not announce the merge as done");
+}
+
+// A conflict that cannot be read or saved answers null or false and says why.
+{
+  const { api } = routes({
+    readConflictConnection: refused(400, { reason: "binary", error: "The file is not text." }),
+    saveConflictConnection: refused(400, { reason: "markers", error: "Conflict markers are still in the text." }),
+  });
+  const web = createWebConnection({ api, project });
+  assert.equal(await web.readConflict("a.png"), null);
+  assert.equal(web.state.problem, "The file is not text.");
+  assert.equal(await web.saveConflict("a.tex", "<<<<<<< x"), false);
+  assert.equal(web.state.problem, "Conflict markers are still in the text.");
+  assert.equal(web.state.busy, "");
+}
+
+// Reveal opens the folder while the panel is busy with "reveal".
+{
+  let web;
+  let busy = "";
+  const { api, calls } = routes({ revealConnection: () => { busy = web.state.busy; return { ok: true }; } });
+  web = createWebConnection({ api, project });
+  await web.reveal();
+  assert.equal(busy, "reveal");
+  assert.deepEqual(calls, [["revealConnection", project]]);
+}
+
+// The refusals are answers for the panel, not failures, and the transfer is not repeated.
+for (const [action, call, body, refusal] of [
+  ["pullProject", "pullProjectConnection", { reason: "dirty", paths: ["a.tex"] }, { reason: "dirty", paths: ["a.tex"] }],
+  ["pullProject", "pullProjectConnection", { reason: "first-sync" }, { reason: "first-sync" }],
+  ["pushProject", "pushProjectConnection", { reason: "changed", paths: ["intro.tex"] }, { reason: "changed", paths: ["intro.tex"] }],
+  ["pushProject", "pushProjectConnection", { reason: "first-sync" }, { reason: "first-sync" }],
+  ["pushProject", "pushProjectConnection", { reason: "suggestion", path: "intro.tex" }, { reason: "suggestion", path: "intro.tex", action: "push" }],
+  ["pullProject", "pullProjectConnection", { reason: "suggestion", path: "intro.tex" }, { reason: "suggestion", path: "intro.tex", action: "pull" }],
+  ["syncOrigin", "syncOriginConnection", { reason: "review-moved" }, { reason: "review-moved" }],
+  ["syncOrigin", "syncOriginConnection", { reason: "first-sync" }, { reason: "first-sync" }],
+]) {
+  const { api, calls } = routes({ [call]: refused(409, body) });
+  const web = createWebConnection({ api, project });
+  await web[action]();
+  assert.equal(calls.filter(([name]) => name === call).length, 1);
+  assert.deepEqual(web.state.refusal, refusal);
+  assert.equal(web.state.problem, "");
+  assert.equal(web.state.last, null);
+  assert.equal(web.state.busy, "");
+}
+
+// A push refused because the project changed reads the check again.
+{
+  const { api, calls } = routes({
+    pushProjectConnection: refused(409, { reason: "changed", paths: ["a.tex"] }),
+    checkConnection: checked,
+  });
+  const web = createWebConnection({ api, project });
+  await web.pushProject();
+  assert.equal(calls.filter(([name]) => name === "checkConnection").length, 1);
+  assert.equal(web.state.check, checked);
+  assert.equal(web.state.refusal.reason, "changed");
+}
+
+// A refusal is cleared by the next transfer that goes through.
+{
+  const scene = { pull: refused(409, { reason: "first-sync" }) };
+  const { api } = routes({ pullProjectConnection: () => scene.pull, checkConnection: checked });
+  const web = createWebConnection({ api, project });
+  await web.pullProject();
+  assert.deepEqual(web.state.refusal, { reason: "first-sync" });
+  scene.pull = { status: connected, merged: "up-to-date", steps: [] };
+  await web.pullProject();
+  assert.equal(web.state.refusal, null);
+}
+
+// The commands of a transfer that failed are kept, with the failure.
+{
+  const steps = [step("git fetch origin"), step("git push -- origin main", false, "rejected")];
+  const { api } = routes({ syncOriginConnection: refused(500, { reason: "push", steps }, "The push was rejected.") });
+  const web = createWebConnection({ api, project });
+  await web.syncOrigin();
+  assert.deepEqual(web.state.steps, steps);
+  assert.equal(web.state.problem, "The push was rejected.");
+  assert.deepEqual(summary(web.state.last), { action: "sync-origin", ok: false, files: 0, nothing: false, branch: "", detail: "The push was rejected." });
+}
+
+// The commands of a refused transfer are kept too.
+{
+  const steps = [step("librepaper fetch project versions into refs/librepaper/main")];
+  const { api } = routes({ pushProjectConnection: refused(409, { reason: "changed", paths: ["a.tex"], steps }) });
+  const web = createWebConnection({ api, project });
+  await web.pushProject();
+  assert.deepEqual(web.state.steps, steps);
+}
+
+// A check that fails after a transfer does not undo it.
+{
+  const { api } = routes({ pushProjectConnection: { status: connected, pushed: { files: 1 }, steps: [] }, checkConnection: refused(500, {}, "no network") });
+  const web = createWebConnection({ api, project });
+  await web.pushProject();
+  assert.equal(web.state.result, "Pushed to project: 1 file was sent.");
+  assert.equal(web.state.problem, "");
 }
 
 // A git failure to sign in fills the sign-in help, and Try again repeats the pull.
@@ -255,29 +540,29 @@ for (const [pulled, line] of [[true, "Sent to repository branch main."], [false,
   let attempts = 0;
   const { api } = routes({
     connectionStatus: connected,
-    pullConnection: () => {
+    pullProjectConnection: () => {
       attempts += 1;
       if (attempts === 1) throw refused(502, { reason: "auth", detail: "Authentication failed" }, "Authentication failed");
-      return { status: connected, pushed: { files: 1 } };
+      return { status: connected, merged: "merged", steps: [] };
     },
   });
   const web = createWebConnection({ api, project });
   await web.refresh();
-  await web.pull();
+  await web.pullProject();
   assert.deepEqual(web.state.signInHelp, { remote: "https://github.com/you/paper.git", detail: "Authentication failed" });
   assert.equal(web.state.problem, "");
   await web.retry();
   assert.equal(web.state.signInHelp, null);
-  assert.equal(web.state.result, "Imported from repository branch main: 1 file into the project.");
+  assert.equal(web.state.result, "Pulled from project: the project's versions were merged into the branch.");
   web.dismiss();
 }
 
 // A 401 means the sign-in is gone, so the status says so.
 {
-  const { api } = routes({ connectionStatus: connected, pullConnection: refused(401, { error: "sign in" }, "sign in") });
+  const { api } = routes({ connectionStatus: connected, pullProjectConnection: refused(401, { error: "sign in" }, "sign in") });
   const web = createWebConnection({ api, project });
   await web.refresh();
-  await web.pull();
+  await web.pullProject();
   assert.equal(web.state.status.signed_in, false);
   assert.equal(web.state.problem, "Sign in to continue.");
 }
@@ -329,8 +614,10 @@ for (const [pulled, line] of [[true, "Sent to repository branch main."], [false,
   const { api, calls } = routes({ disconnectConnection: { connected: false, signed_in: true } });
   const web = createWebConnection({ api, project });
   await web.disconnect();
-  assert.deepEqual(calls, [["disconnectConnection", project]]);
+  assert.deepEqual(calls, [["disconnectConnection", project, { unlink: false }]]);
   assert.deepEqual(web.state.status, { connected: false, signed_in: true });
+  await web.disconnect({ unlink: true });
+  assert.deepEqual(calls.at(-1), ["disconnectConnection", project, { unlink: true }]);
 }
 
 // A status read that started before Disconnect and lands after it is dropped, and no
@@ -372,30 +659,31 @@ for (const [pulled, line] of [[true, "Sent to repository branch main."], [false,
   const stopped = refused(409, { reason: "pending", error: words });
   const scene = { pull: stopped, push: stopped };
   const { api, calls } = routes({
-    pullConnection: () => scene.pull,
-    pushConnection: () => scene.push,
+    pullProjectConnection: () => scene.pull,
+    pushProjectConnection: () => scene.push,
     retryConnection: { status: connected, pushed: { files: 2 } },
+    checkConnection: checked,
   });
   const web = createWebConnection({ api, project });
-  await web.pull();
+  await web.pullProject();
   assert.equal(web.state.interrupted, words);
   assert.equal(web.state.problem, "", "it is an answer for the panel, not a failure line");
   assert.equal(web.state.result, null);
 
-  await web.push();
+  await web.pushProject();
   assert.equal(web.state.interrupted, words);
 
   await web.retryTransfer();
   assert.deepEqual(calls.filter((call) => call[0] === "retryConnection"), [["retryConnection", project]]);
-  assert.equal(calls.filter((call) => call[0] === "pullConnection").length, 1, "no pull runs before or after the retry");
-  assert.equal(calls.filter((call) => call[0] === "pushConnection").length, 1);
+  assert.equal(calls.filter((call) => call[0] === "pullProjectConnection").length, 1, "no pull runs before or after the retry");
+  assert.equal(calls.filter((call) => call[0] === "pushProjectConnection").length, 1);
   assert.equal(web.state.interrupted, "");
-  assert.match(web.state.result, /^The interrupted send finished: 2 files reached the project\. Get repository changes or send project changes again/);
+  assert.match(web.state.result, /^The interrupted send finished: 2 files reached the project\. /);
   assert.equal(web.state.busy, "");
 
   // A transfer that goes through afterwards forgets the notice.
-  scene.pull = { status: connected, pushed: { nothing: true } };
-  await web.pull();
+  scene.pull = { status: connected, merged: "up-to-date", steps: [] };
+  await web.pullProject();
   assert.equal(web.state.interrupted, "");
 }
 
@@ -403,98 +691,20 @@ for (const [pulled, line] of [[true, "Sent to repository branch main."], [false,
 {
   const stopped = refused(409, { reason: "pending", error: "the interrupted push was sent under a different sign-in" });
   const { api } = routes({
-    pullConnection: stopped,
+    pullProjectConnection: stopped,
     retryConnection: refused(409, { reason: "pending", error: "the interrupted push was sent under a different sign-in" }),
   });
   const web = createWebConnection({ api, project });
-  await web.pull();
+  await web.pullProject();
   await web.retryTransfer();
   assert.equal(web.state.interrupted !== "", true, "the interrupted notice stays");
   assert.match(web.state.problem, /different sign-in/);
 
-  const nothing = routes({ pullConnection: stopped, retryConnection: { status: connected, pushed: { nothing: true } } });
+  const nothing = routes({ pullProjectConnection: stopped, retryConnection: { status: connected, pushed: { nothing: true } } });
   const clean = createWebConnection({ api: nothing.api, project });
-  await clean.pull();
+  await clean.pullProject();
   await clean.retryTransfer();
   assert.match(clean.state.result, /nothing was left to send to the project/);
-}
-
-// The last operation, for the summary line: everything but its time.
-const summary = (/** @type {any} */ last) => {
-  assert.equal(typeof last.at, "number");
-  const { at, ...rest } = last;
-  return rest;
-};
-
-// A pull that brings files records how many, on the branch.
-{
-  const { api } = routes({ connectionStatus: connected, pullConnection: { status: connected, pushed: { files: 3 } } });
-  const web = createWebConnection({ api, project });
-  await web.refresh();
-  assert.equal(web.state.last, null);
-  await web.pull();
-  assert.deepEqual(summary(web.state.last), { action: "get", ok: true, files: 3, nothing: false, branch: "main", detail: "" });
-}
-
-// A pull with nothing new records that nothing came in.
-{
-  const { api } = routes({ connectionStatus: connected, pullConnection: { status: connected, pushed: { nothing: true } } });
-  const web = createWebConnection({ api, project });
-  await web.refresh();
-  await web.pull();
-  assert.deepEqual(summary(web.state.last), { action: "get", ok: true, files: 0, nothing: true, branch: "main", detail: "" });
-}
-
-// A push records a send, and a push with nothing to send records nothing.
-{
-  const { api } = routes({ connectionStatus: connected, pushConnection: { status: connected, pushed: "pushed" } });
-  const web = createWebConnection({ api, project });
-  await web.refresh();
-  await web.push();
-  assert.deepEqual(summary(web.state.last), { action: "send", ok: true, files: 0, nothing: false, branch: "main", detail: "" });
-
-  const idle = routes({ connectionStatus: connected, pushConnection: { status: connected, pushed: "up-to-date" } });
-  const quiet = createWebConnection({ api: idle.api, project });
-  await quiet.refresh();
-  await quiet.push();
-  assert.equal(quiet.state.last.nothing, true);
-  assert.equal(quiet.state.last.ok, true);
-}
-
-// A failed push records the failure with the message the panel shows.
-{
-  const { api } = routes({ connectionStatus: connected, pushConnection: refused(500, {}, "The push failed.") });
-  const web = createWebConnection({ api, project });
-  await web.refresh();
-  await web.push();
-  assert.equal(web.state.problem, "The push failed.");
-  assert.deepEqual(summary(web.state.last), { action: "send", ok: false, files: 0, nothing: false, branch: "main", detail: "The push failed." });
-}
-
-// A push the repository is ahead of records the same refusal the panel shows.
-{
-  const { api } = routes({ connectionStatus: connected, pushConnection: refused(409, { reason: "behind" }) });
-  const web = createWebConnection({ api, project });
-  await web.refresh();
-  await web.push();
-  assert.equal(web.state.last.ok, false);
-  assert.equal(web.state.last.action, "send");
-  assert.equal(web.state.last.detail, web.state.problem);
-  assert.match(web.state.last.detail, /Get repository changes first/);
-}
-
-// A pull refused over changed files is a box, not a summary: the last operation is cleared.
-{
-  const scene = { pull: { status: connected, pushed: { files: 1 } } };
-  const { api } = routes({ connectionStatus: connected, pullConnection: () => scene.pull });
-  const web = createWebConnection({ api, project });
-  await web.refresh();
-  await web.pull();
-  assert.equal(web.state.last.ok, true);
-  scene.pull = refused(409, { reason: "changed", paths: ["intro.tex"] });
-  await web.pull();
-  assert.deepEqual(web.state.refusal, { reason: "changed", paths: ["intro.tex"] });
-  assert.equal(web.state.last, null);
 }
 
 // A busy transfer keeps the previous summary visible until its own answer comes.
@@ -503,29 +713,33 @@ const summary = (/** @type {any} */ last) => {
   let seenDuringPull = null;
   const { api } = routes({
     connectionStatus: connected,
-    pushConnection: { status: connected, pushed: "pushed" },
-    pullConnection: () => {
+    pushProjectConnection: { status: connected, pushed: { files: 1 }, steps: [] },
+    pullProjectConnection: () => {
       seenDuringPull = web.state.last;
-      return { status: connected, pushed: { files: 2 } };
+      return { status: connected, merged: "merged", steps: [] };
     },
+    checkConnection: checked,
   });
   web = createWebConnection({ api, project });
   await web.refresh();
-  await web.push();
-  await web.pull();
-  assert.equal(seenDuringPull.action, "send");
-  assert.equal(web.state.last.action, "get");
+  await web.pushProject();
+  await web.pullProject();
+  assert.equal(seenDuringPull.action, "push-project");
+  assert.equal(web.state.last.action, "pull-project");
 }
 
-// Connecting forgets the last operation, whatever repository it is.
+// Connecting forgets the last operation, the check and the steps, whatever repository it is.
 {
-  const { api } = routes({ connectionStatus: connected, pullConnection: { status: connected, pushed: { files: 1 } }, connectRepository: connected });
+  const { api } = routes({ connectionStatus: connected, pullProjectConnection: { status: connected, merged: "merged", steps: [step("git merge")] }, checkConnection: checked, connectRepository: connected });
   const web = createWebConnection({ api, project });
   await web.refresh();
-  await web.pull();
+  await web.pullProject();
   assert.notEqual(web.state.last, null);
+  assert.notEqual(web.state.check, null);
   await web.connect("https://github.com/you/paper.git");
   assert.equal(web.state.last, null);
+  assert.equal(web.state.check, null);
+  assert.deepEqual(web.state.steps, []);
 }
 
-console.log("web-connection: connect, pull, push, conflicts, refusals, interrupted sends, sign-in and disconnect");
+console.log("web-connection: connect, check, one-way transfers, conflicts, refusals, interrupted sends, sign-in and disconnect");

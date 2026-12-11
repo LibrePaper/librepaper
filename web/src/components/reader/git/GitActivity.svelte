@@ -1,0 +1,126 @@
+<script>
+  // The Activity tab: the last commit the project and the branch agree on, then
+  // the connection's recent transfers, newest first. A row opens to what the
+  // transfer did: a sentence, the error if it failed, and the commands it ran.
+  // The panel reads the log again whenever the tab opens.
+  import { since } from "../../../lib/dates.js";
+  import { m } from "../../../lib/paraglide/messages.js";
+  import Icon from "../../Icon.svelte";
+  import GitSteps from "./GitSteps.svelte";
+
+  let { status, entries = [], now = Date.now(), onhistory = null } = $props();
+
+  const synced = $derived(status?.synced ?? null);
+  const web = $derived(status?.remote_web || "");
+
+  const NAME = {
+    "pull-project": () => m.gitactions_pull(),
+    "push-project": () => m.gitactions_push(),
+    "sync-origin": () => m.gitactions_sync(),
+    "first-sync": () => m.gitfirstsync_confirm(),
+    abort: () => m.gitconflicts_abort(),
+    commit: () => m.gitconflicts_commit(),
+    connect: () => m.gitweb_connect(),
+  };
+
+  // What a transfer did, in one sentence, from the small fields of its answer.
+  function sentence(entry) {
+    const done = entry.summary ?? {};
+    if (entry.action === "pull-project") {
+      return done.stopped === "conflicts" ? m.gitactivity_stopped()
+        : done.merged === "merged" ? m.web_connection_pulled_project_merged()
+        : done.merged === "fast-forward" ? m.web_connection_pulled_project_fast_forward()
+        : m.web_connection_pulled_project_up_to_date();
+    }
+    if (entry.action === "push-project") {
+      const files = Number(done.pushed?.files) || 0;
+      return files ? m.web_connection_pushed_project_files({ count: files }) : m.web_connection_pushed_project_nothing();
+    }
+    if (entry.action === "sync-origin") {
+      if (done.stopped === "conflicts") return m.gitactivity_stopped();
+      return done.pushed === "pushed" ? (done.compare_url ? m.web_connection_origin_review_pushed() : m.web_connection_origin_pushed()) : m.web_connection_origin_up_to_date();
+    }
+    if (entry.action === "first-sync") return done.stopped === "conflicts" ? m.gitactivity_stopped() : m.web_connection_first_sync_done();
+    if (entry.action === "abort") return m.gitactivity_aborted();
+    if (entry.action === "commit") return m.gitactivity_committed();
+    return m.gitactivity_connected();
+  }
+</script>
+
+<div class="git-activity">
+  <section aria-labelledby="git-activity-synced">
+    <h3 id="git-activity-synced" class="panel-section-title">{m.gitactivity_synced_heading()}</h3>
+    {#if synced}
+      <p class="git-synced">
+        {#if web}
+          <a class="git-sha" href="{web}/commit/{synced.commit}" target="_blank" rel="noopener noreferrer">{synced.short}</a>
+        {:else}
+          <span class="git-sha">{synced.short}</span>
+        {/if}
+        <span class="git-subject" data-tip-wait="long" data-tip={synced.subject}>{synced.subject}</span>
+      </p>
+      <p class="panel-meta git-when">{since(synced.when)}</p>
+    {:else}
+      <p class="panel-meta git-when">{m.gitstatus_never()}</p>
+    {/if}
+  </section>
+
+  <section class="git-recent" aria-labelledby="git-activity-recent">
+    <h3 id="git-activity-recent" class="panel-section-title">{m.gitactivity_recent_heading()}</h3>
+    {#if entries.length}
+      <ul class="git-entries">
+        {#each entries as entry, index (entry.at + index)}
+          <li>
+            <details class="git-entry">
+              <summary>
+                <span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
+                <span class="git-entry-mark" class:git-ok={entry.ok} class:lp-text-error={!entry.ok}>
+                  <Icon name={entry.ok ? "check" : "triangle-alert"} size={14} />
+                </span>
+                <span class="git-entry-name">{NAME[entry.action]?.() ?? entry.action}</span>
+                <span class="panel-meta git-entry-when">{(void now, since(entry.at))}</span>
+              </summary>
+              <div class="git-entry-body">
+                <p>{entry.ok ? sentence(entry) : m.gitweb_summary_failed()}</p>
+                {#if entry.error}<p class="panel-meta lp-text-error">{entry.error}</p>{/if}
+                <GitSteps steps={entry.steps ?? []} plain />
+              </div>
+            </details>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="panel-meta git-when">{m.gitactivity_none()}</p>
+    {/if}
+  </section>
+
+  {#if onhistory}
+    <div class="git-foot">
+      <button type="button" class="git-action" onclick={onhistory}>{m.gitactivity_view_history()}</button>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .git-recent { margin-top: calc(var(--spacing) * 3); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
+  .git-synced { display: flex; align-items: baseline; gap: calc(var(--spacing) * 2); min-width: 0; margin: calc(var(--spacing) * 1.5) 0 0; }
+  .git-sha { flex: none; font-family: var(--font-mono, monospace); }
+  .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-when { margin: calc(var(--spacing) * 1) 0 0; }
+  .git-entries { margin: calc(var(--spacing) * 1) 0 0; padding: 0; list-style: none; }
+  .git-entry summary { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding-block: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; }
+  .git-entry summary::-webkit-details-marker { display: none; }
+  .git-chev { flex: none; display: inline-flex; transition: transform .15s; }
+  details[open] > summary .git-chev { transform: rotate(90deg); }
+  .git-entry-mark { flex: none; }
+  .git-ok { color: var(--color-success-text); }
+  .git-entry-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-entry-when { flex: none; }
+  .git-entry-body { padding: 0 0 calc(var(--spacing) * 2) calc(var(--spacing) * 6); overflow-wrap: anywhere; }
+  .git-entry-body p { margin: 0 0 calc(var(--spacing) * 1); }
+  .git-foot { margin-top: calc(var(--spacing) * 3); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
+  .git-action { display: inline-flex; align-items: center; padding: .15rem .35rem; margin-inline-start: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
+  .git-action:hover { background: var(--color-row-hover); }
+  a { color: var(--color-link); }
+  @media (max-width: 767px) { .git-action { min-height: 2.75rem; } }
+</style>

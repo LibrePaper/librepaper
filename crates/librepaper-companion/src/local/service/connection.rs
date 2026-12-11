@@ -25,13 +25,14 @@ use super::git::{
     conflicted_paths, declined, merge_in_progress, refuse_because, remote_failure, run, run_pull,
     run_push, SYNC_MESSAGE,
 };
+use super::steps;
 use super::sync::{
     answer, begin_login, client_for, failed, finish_login, parse_link, project_url, refuse,
     same_site, token_refused, Failure,
 };
 
 use crate::local::credentials;
-use crate::local::git::{validate, Limit, Output};
+use crate::local::git::{remote, validate, Limit, Output};
 use crate::local::remote_grants::RemoteGrants;
 
 use librepaper_base::http::Credentials;
@@ -48,6 +49,8 @@ const REPOSITORY: &str = "repo";
 const PARTIAL: &str = "repo.partial";
 /// What the connection is for and where it clones from.
 const RECORD: &str = "connection.json";
+/// The scratch folder `merge_hunks` makes inside a connection's folder.
+const MERGE_SCRATCH: &str = "merge-tmp";
 /// The identity merges are committed with, when the clone has none.
 const MERGE_NAME: &str = "LibrePaper";
 const MERGE_EMAIL: &str = "noreply@librepaper.org";
@@ -67,7 +70,7 @@ impl Busy {
     }
 
     /// Claims `key` for one operation until the returned guard is dropped.
-    fn claim(&self, key: &str) -> Result<Hold<'_>, Failure> {
+    pub(super) fn claim(&self, key: &str) -> Result<Hold<'_>, Failure> {
         if self.keys().insert(key.to_owned()) {
             Ok(Hold {
                 busy: self,
@@ -84,7 +87,7 @@ impl Busy {
 }
 
 /// A claimed connection, released when dropped.
-struct Hold<'a> {
+pub(super) struct Hold<'a> {
     busy: &'a Busy,
     key: String,
 }
@@ -98,14 +101,14 @@ impl Drop for Hold<'_> {
 /// The connection to one project: its key, its link and its folder. The folder
 /// is the app's own, under the state home. A local connection's repository is
 /// elsewhere, named only by the record.
-struct Connection {
-    key: String,
-    link: Link,
-    dir: PathBuf,
+pub(super) struct Connection {
+    pub(super) key: String,
+    pub(super) link: Link,
+    pub(super) dir: PathBuf,
 }
 
 impl Connection {
-    fn open(inner: &Inner, link: Link) -> Connection {
+    pub(super) fn open(inner: &Inner, link: Link) -> Connection {
         let key = connection_key(&link);
         let dir = inner.state_home.join(CONNECTIONS).join(&key);
         Connection { key, link, dir }
@@ -113,38 +116,41 @@ impl Connection {
 
     /// The repository a local connection works in, from the record. A remote
     /// connection, or none, has no such root.
-    fn local_root(&self) -> Option<PathBuf> {
+    pub(super) fn local_root(&self) -> Option<PathBuf> {
         read_record(&self.dir).ok()?.root
     }
 
     /// The repository the connection works in: the person's own for a local
     /// connection, the app's clone for a remote one.
-    fn repo(&self) -> PathBuf {
+    pub(super) fn repo(&self) -> PathBuf {
         self.local_root()
             .unwrap_or_else(|| self.dir.join(REPOSITORY))
     }
 
-    fn connected(&self) -> bool {
+    pub(super) fn connected(&self) -> bool {
         self.local_root().is_some() || self.dir.join(REPOSITORY).exists()
     }
 
     /// Removes what the connection itself owns under the state home. A local
-    /// connection owns only its record, so the repository and its refs are
-    /// never reached from here.
-    fn forget(&self) -> std::io::Result<()> {
+    /// connection owns only its record, its activity log and the merge scratch
+    /// folder, so the repository and its refs are never reached from here, nor
+    /// anything else outside `dir`.
+    pub(super) fn forget(&self) -> std::io::Result<()> {
         let ignore_missing = |result: std::io::Result<()>| match result {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             other => other,
         };
         if self.local_root().is_some() {
             ignore_missing(std::fs::remove_file(self.dir.join(RECORD)))?;
+            ignore_missing(std::fs::remove_file(self.dir.join(activity::FILE)))?;
+            ignore_missing(std::fs::remove_dir_all(self.dir.join(MERGE_SCRATCH)))?;
             return ignore_missing(std::fs::remove_dir(&self.dir));
         }
         ignore_missing(std::fs::remove_dir_all(&self.dir))
     }
 
     /// The owner a sign-in for this connection is recorded under.
-    fn owner(&self) -> String {
+    pub(super) fn owner(&self) -> String {
         format!("connection:{}", self.key)
     }
 }
@@ -174,7 +180,7 @@ fn read_record(dir: &Path) -> Result<Record, Failure> {
 }
 
 /// The connection of `project`, which must be a project on the page's site.
-fn open_connection(
+pub(super) fn open_connection(
     inner: &Inner,
     origin: Option<&str>,
     project: &str,
@@ -183,8 +189,12 @@ fn open_connection(
 }
 
 /// The repository of a connected project, or the refusal that it is not
-/// connected. A local connection whose folder is gone is refused as `missing`.
-async fn require_connected(connection: &Connection) -> Result<PathBuf, Failure> {
+/// connected. A local connection whose folder is gone is refused as `missing`,
+/// and a repository that has since been linked to another project as `linked`.
+pub(super) async fn require_connected(
+    inner: &Inner,
+    connection: &Connection,
+) -> Result<PathBuf, Failure> {
     if !connection.connected() {
         return Err(refuse_because(
             409,
@@ -200,7 +210,25 @@ async fn require_connected(connection: &Connection) -> Result<PathBuf, Failure> 
             "The repository folder is gone. Disconnect, then connect again.",
         ));
     }
+    // A folder relinked to another project still has this connection's record.
+    if let Some(other) = linked_elsewhere(inner, connection, &repo)? {
+        return Err(linked_refusal(&other));
+    }
     Ok(repo)
+}
+
+/// The project `repo` is linked to when that is not this connection's project.
+fn linked_elsewhere(
+    inner: &Inner,
+    connection: &Connection,
+    repo: &Path,
+) -> Result<Option<Link>, Failure> {
+    let state = store_for(repo, &inner.state_home)
+        .load()
+        .map_err(|error| failed(&error))?;
+    Ok(state.map(|state| state.link).filter(|link| {
+        !(same_site(&link.site, &connection.link.site) && link.slug == connection.link.slug)
+    }))
 }
 
 /// Whether `root` is the top folder of a Git working tree. A bare repository,
@@ -217,19 +245,15 @@ async fn is_repository_top(root: &Path) -> Result<bool, Failure> {
     Ok(matches!((root, top), (Ok(root), Ok(top)) if root == top))
 }
 
-/// Whether a merge in the repository still needs the person. A remote
-/// connection's merge may be committed again here. A local one is always the
-/// person's, so it is never committed for them.
-async fn open_merge(connection: &Connection, repo: &Path) -> Result<bool, Failure> {
-    if connection.local_root().is_some() {
-        merge_in_progress(repo).await
-    } else {
-        unfinished_merge(repo).await
-    }
+/// Whether a merge in the repository still needs the person. A merge with
+/// every file settled is still open until it is committed: the person commits
+/// it, from the page or from their own tools.
+pub(super) async fn open_merge(_connection: &Connection, repo: &Path) -> Result<bool, Failure> {
+    merge_in_progress(repo).await
 }
 
 /// Runs Git in `root`, and answers Git's refusal as one.
-async fn must(root: &Path, limit: Limit, args: &[&str]) -> Result<Output, Failure> {
+pub(super) async fn must(root: &Path, limit: Limit, args: &[&str]) -> Result<Output, Failure> {
     let output = run(root, limit, args).await?;
     if output.success() {
         Ok(output)
@@ -281,23 +305,8 @@ async fn token_works(inner: &Inner, connection: &Connection, token: &str) -> boo
     !matches!(web_changed(&client, store.as_ref(), &state).await, Err(error) if token_refused(&error))
 }
 
-/// Whether a merge in the clone still needs the page. A merge whose files are
-/// all settled but whose commit failed, to a hook or a signing key, is
-/// committed again here, so Pull or Push is the way to retry it. A commit that
-/// fails again says why.
-async fn unfinished_merge(repo: &Path) -> Result<bool, Failure> {
-    if !merge_in_progress(repo).await? {
-        return Ok(false);
-    }
-    if !conflicted_paths(repo).await?.is_empty() {
-        return Ok(true);
-    }
-    must(repo, Limit::Local, &["commit", "--no-edit"]).await?;
-    Ok(false)
-}
-
 /// The status object every route answers with.
-async fn status_of(inner: &Inner, connection: &Connection) -> Result<Value, Failure> {
+pub(super) async fn status_of(inner: &Inner, connection: &Connection) -> Result<Value, Failure> {
     let token = credentials::stored_token_at(&inner.state_home, connection.link.site.as_str());
     let signed_in = token_works(inner, connection, &token).await;
     if !connection.connected() {
@@ -314,30 +323,224 @@ async fn status_of(inner: &Inner, connection: &Connection) -> Result<Value, Fail
                 "path": path,
                 "signed_in": signed_in,
                 "missing": true,
+                "features": FEATURES,
             }));
         }
         let (branch, merging) = branch_and_merge(&repo).await?;
-        return Ok(json!({
+        let mut body = json!({
             "connected": true,
             "local": true,
             "path": path,
             "signed_in": signed_in,
             "branch": branch,
             "merging": merging,
-        }));
+        });
+        add_facts(&mut body, inner, connection, None).await?;
+        return Ok(body);
     }
     let (branch, merging) = branch_and_merge(&repo).await?;
-    Ok(json!({
+    let mut body = json!({
         "connected": true,
         "signed_in": signed_in,
         "url": validate::display_url(record.url.as_deref().unwrap_or_default()),
         "branch": branch,
         "merging": merging,
-    }))
+    });
+    add_facts(
+        &mut body,
+        inner,
+        connection,
+        Some(record.url.as_deref().unwrap_or_default()),
+    )
+    .await?;
+    Ok(body)
+}
+
+/// The version of the Git panel the status serves. The page shows its new
+/// panel only when it reads this number.
+const FEATURES: u32 = 2;
+
+/// Adds what the Git panel reads to the status of a connected project. `url`
+/// is the remote of a URL connection, and `None` for a local one.
+async fn add_facts(
+    body: &mut Value,
+    inner: &Inner,
+    connection: &Connection,
+    url: Option<&str>,
+) -> Result<(), Failure> {
+    let repo = connection.repo();
+    let state = store_for(&repo, &inner.state_home)
+        .load()
+        .map_err(|error| failed(&error))?;
+    let (first_sync, head) = match state {
+        Some(state) => (state.head.is_none(), state.head.clone()),
+        None => (true, None),
+    };
+    let synced = match head {
+        Some(head) => commit_json(&repo, &head).await?.map(|commit| {
+            json!({
+                "commit": commit["commit"],
+                "short": commit["short"],
+                "subject": commit["subject"],
+                "when": commit["when"],
+            })
+        }),
+        None => None,
+    };
+    let local_changes = uncommitted_paths(&repo, url.is_some()).await?;
+    body["features"] = json!(FEATURES);
+    body["first_sync"] = json!(first_sync);
+    body["synced"] = json!(synced);
+    body["local_changes"] = json!(local_changes);
+    body["remote_web"] = json!(url.and_then(remote_web));
+    body["review_branch"] = json!(url.map(|_| review_branch(&connection.link)));
+    body["clone_path"] = json!(url.map(|_| display_path(&repo)));
+    Ok(())
+}
+
+/// The branch a review push goes to on the remote.
+fn review_branch(link: &Link) -> String {
+    format!("librepaper/{}", link.slug)
+}
+
+/// Whether the repository has never pulled nor pushed, so the first sync is
+/// still to do.
+pub(super) fn first_sync_pending(inner: &Inner, connection: &Connection) -> Result<bool, Failure> {
+    let state = store_for(&connection.repo(), &inner.state_home)
+        .load()
+        .map_err(|error| failed(&error))?;
+    Ok(match state {
+        Some(state) => state.head.is_none(),
+        None => true,
+    })
+}
+
+/// The refusal of a one-way transfer while the first sync is not done.
+pub(super) fn refuse_first_sync(inner: &Inner, connection: &Connection) -> Result<(), Failure> {
+    if first_sync_pending(inner, connection)? {
+        return Err(refuse_because(
+            409,
+            "first-sync",
+            "Do the first sync before moving changes one way.",
+        ));
+    }
+    Ok(())
+}
+
+/// A commit as the page reads it: `commit`, `short`, `subject`, `author` and
+/// `when`. `None` when `rev` names nothing.
+pub(super) async fn commit_json(repo: &Path, rev: &str) -> Result<Option<Value>, Failure> {
+    let output = run(
+        repo,
+        Limit::Local,
+        &[
+            "log",
+            "-1",
+            "--format=%H%x1f%h%x1f%s%x1f%an%x1f%aI",
+            rev,
+            "--",
+        ],
+    )
+    .await?;
+    if !output.success() {
+        return Ok(None);
+    }
+    let text = output.text();
+    let mut parts = text.split('\u{1f}');
+    let (Some(commit), Some(short), Some(subject), Some(author), Some(when)) = (
+        parts.next(),
+        parts.next(),
+        parts.next(),
+        parts.next(),
+        parts.next(),
+    ) else {
+        return Ok(None);
+    };
+    Ok(Some(json!({
+        "commit": commit,
+        "short": short,
+        "subject": subject,
+        "author": author,
+        "when": when,
+    })))
+}
+
+/// The page of a repository on its host, from the remote's address. `None`
+/// when the address names no host, such as a path on this computer.
+///
+/// `git@github.com:o/r.git`, `ssh://git@host:22/o/r.git` and
+/// `https://user@host/o/r.git` all give an `https://` address. An `https://`
+/// remote keeps its port.
+pub(super) fn remote_web(url: &str) -> Option<String> {
+    let url = url.trim();
+    let (host, path) = if url.contains("://") {
+        let parsed = url::Url::parse(url).ok()?;
+        let host = match parsed.scheme() {
+            "https" | "http" => match parsed.port() {
+                Some(port) => format!("{}:{port}", parsed.host_str()?),
+                None => parsed.host_str()?.to_owned(),
+            },
+            "ssh" | "git" => parsed.host_str()?.to_owned(),
+            _ => return None,
+        };
+        (host, parsed.path().to_owned())
+    } else {
+        // The form scp uses: `[user@]host:path`.
+        let (head, path) = url.split_once(':')?;
+        let host = head.rsplit_once('@').map_or(head, |(_, host)| host);
+        if host.is_empty() || !host.contains('.') || host.contains('/') {
+            return None;
+        }
+        (host.to_owned(), path.to_owned())
+    };
+    let path = path.trim_matches('/');
+    let path = path.strip_suffix(".git").unwrap_or(path).trim_matches('/');
+    if host.is_empty() || path.is_empty() {
+        return None;
+    }
+    Some(format!("https://{host}/{path}"))
+}
+
+/// Percent-encodes a branch name for a web address, leaving `/` as it is.
+fn encode_branch(branch: &str) -> String {
+    let mut encoded = String::with_capacity(branch.len());
+    for byte in branch.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~' | b'/') {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
+}
+
+/// The address on the host that opens a new pull request from `head` into
+/// `base`. `None` when the repository has no web page.
+pub(super) fn compare_url(remote_web: Option<&str>, base: &str, head: &str) -> Option<String> {
+    let web = remote_web?.trim_end_matches('/');
+    let host = web
+        .strip_prefix("https://")
+        .unwrap_or(web)
+        .split('/')
+        .next()
+        .unwrap_or_default()
+        .to_lowercase();
+    let (base, head) = (encode_branch(base), encode_branch(head));
+    Some(if host.contains("github") {
+        format!("{web}/compare/{base}...{head}?expand=1")
+    } else if host.contains("gitlab") {
+        format!(
+            "{web}/-/merge_requests/new?merge_request[source_branch]={head}&merge_request[target_branch]={base}"
+        )
+    } else if host.contains("bitbucket") {
+        format!("{web}/pull-requests/new?source={head}&dest={base}")
+    } else {
+        format!("{web}/compare/{base}...{head}")
+    })
 }
 
 /// A folder as the page shows it.
-fn display_path(path: &Path) -> String {
+pub(super) fn display_path(path: &Path) -> String {
     plain_path(path).display().to_string()
 }
 
@@ -355,6 +558,62 @@ fn plain_path(path: &Path) -> PathBuf {
     }
 }
 
+/// Whether `path` is a file the app may read or write in the worktree of
+/// `repo`: a relative path with no `..`, whose folders and file are not
+/// symlinks. A file that does not exist yet passes, as a side that deleted it.
+fn plain_worktree_file(repo: &Path, path: &str) -> bool {
+    let parts: Vec<_> = Path::new(path).components().collect();
+    if parts.is_empty()
+        || !parts
+            .iter()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+    {
+        return false;
+    }
+    let mut at = repo.to_path_buf();
+    for (index, part) in parts.iter().enumerate() {
+        at.push(part);
+        match std::fs::symlink_metadata(&at) {
+            Ok(found) if index + 1 == parts.len() => return found.file_type().is_file(),
+            Ok(found) if found.file_type().is_dir() => {}
+            Ok(_) => return false,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+/// The refusal for a conflicted file the page cannot edit as text, such as a
+/// symlink.
+fn not_text() -> Failure {
+    refuse_because(
+        409,
+        "not-text",
+        "This file cannot be edited here. Keep one side for the whole file.",
+    )
+}
+
+/// A path as git reads it with no wildcards or magic: `:(literal)` makes a
+/// pathspec match that name only.
+fn literal(path: &str) -> String {
+    format!(":(literal){path}")
+}
+
+/// The conflict blocks of a working file: the lines that start with
+/// `<<<<<<<`. A file that is binary or cannot be read has none.
+fn conflict_blocks(file: &Path) -> usize {
+    let Ok(bytes) = std::fs::read(file) else {
+        return 0;
+    };
+    let Ok(text) = String::from_utf8(bytes) else {
+        return 0;
+    };
+    text.lines()
+        .filter(|line| line.starts_with("<<<<<<<"))
+        .count()
+}
+
 /// The checked-out branch, or null when detached, and the merge in progress.
 async fn branch_and_merge(repo: &Path) -> Result<(Value, Value), Failure> {
     let branch = run(
@@ -369,9 +628,23 @@ async fn branch_and_merge(repo: &Path) -> Result<(Value, Value), Failure> {
         Value::Null
     };
     let merging = if merge_in_progress(repo).await? {
+        let conflicts = conflicted_paths(repo).await?;
+        let hunks: serde_json::Map<String, Value> = conflicts
+            .iter()
+            .map(|path| {
+                let blocks = if plain_worktree_file(repo, path) {
+                    conflict_blocks(&repo.join(path))
+                } else {
+                    0
+                };
+                (path.clone(), json!(blocks))
+            })
+            .collect();
         json!({
             "side": merge_side(repo).await?,
-            "conflicts": conflicted_paths(repo).await?,
+            "ready": conflicts.is_empty(),
+            "conflicts": conflicts,
+            "hunks": hunks,
         })
     } else {
         Value::Null
@@ -380,12 +653,12 @@ async fn branch_and_merge(repo: &Path) -> Result<(Value, Value), Failure> {
 }
 
 /// The answer when a merge stops with conflicts for the page to resolve.
-async fn stopped(inner: &Inner, connection: &Connection) -> Result<Value, Failure> {
+pub(super) async fn stopped(inner: &Inner, connection: &Connection) -> Result<Value, Failure> {
     Ok(json!({"stopped": "conflicts", "status": status_of(inner, connection).await?}))
 }
 
 /// The refusal while a merge is open in the clone, with the status.
-async fn merging(inner: &Inner, connection: &Connection) -> Failure {
+pub(super) async fn merging(inner: &Inner, connection: &Connection) -> Failure {
     match status_of(inner, connection).await {
         Ok(status) => ConflictReply::MergingWithStatus { status }.reply(),
         Err(failure) => failure,
@@ -432,6 +705,8 @@ pub(super) async fn handle_status(
 struct ConnectBody {
     project: String,
     url: String,
+    #[serde(default)]
+    unlink: bool,
 }
 
 pub(super) async fn handle_connect(
@@ -455,12 +730,26 @@ pub(super) async fn handle_connect(
         Ok(connection) => connection,
         Err((status, failure)) => return write_json(status, &failure),
     };
-    answer(run_connect(inner, &connection, &url).await)
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "connect",
+            run_connect(inner, &connection, &url, body.unlink),
+        )
+        .await,
+    )
 }
 
 /// Clones `url` into the connection and keeps the project's state in the
 /// clone, then answers the status. A connection that fails leaves no folder.
-async fn run_connect(inner: &Inner, connection: &Connection, url: &str) -> Result<Value, Failure> {
+pub(super) async fn run_connect(
+    inner: &Inner,
+    connection: &Connection,
+    url: &str,
+    unlink: bool,
+) -> Result<Value, Failure> {
     let _hold = inner.connections.claim(&connection.key)?;
     if connection.connected() {
         return Err(refuse_because(
@@ -470,13 +759,53 @@ async fn run_connect(inner: &Inner, connection: &Connection, url: &str) -> Resul
         ));
     }
     allow_remote(inner, connection, url).await?;
-    let made = clone_for(inner, connection, url).await;
+    let made = clone_for(inner, connection, url, unlink).await;
     if made.is_err() {
         let _ = std::fs::remove_dir_all(&connection.dir);
     }
     made?;
     status_of(inner, connection).await
 }
+
+/// The refusal for a repository linked to another project, naming it.
+fn linked_refusal(other: &Link) -> Failure {
+    (
+        409,
+        json!({
+            "reason": "linked",
+            "error": "this repository is linked to another LibrePaper project",
+            "linked_to": project_url(other),
+        }),
+    )
+}
+
+/// Deletes every ref under `refs/librepaper/` in `repo`: the link to a
+/// project and what was last synced with it.
+async fn unlink_refs(repo: &Path) -> Result<(), Failure> {
+    let listed = must(
+        repo,
+        Limit::Local,
+        &["for-each-ref", "--format=%(refname)", "refs/librepaper/"],
+    )
+    .await?;
+    for name in listed
+        .text()
+        .lines()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+    {
+        must(repo, Limit::Local, &["update-ref", "-d", name]).await?;
+    }
+    Ok(())
+}
+
+/// Appended to the remote question only where the dialog is the folder
+/// chooser, where choosing a folder means allow. Windows shows Allow and Cancel
+/// buttons instead.
+#[cfg(not(windows))]
+const CHOOSE_FOLDER_SUFFIX: &str = " Choose any folder to allow, or cancel to refuse.";
+#[cfg(windows)]
+const CHOOSE_FOLDER_SUFFIX: &str = "";
 
 /// The refusal for a remote the person has not allowed.
 fn remote_refused(error: &str) -> Failure {
@@ -494,8 +823,7 @@ async fn allow_remote(inner: &Inner, connection: &Connection, url: &str) -> Resu
         return Ok(());
     }
     let question = format!(
-        "Allow {project} to fetch from and push to the Git remote {} with your own credentials? \
-         Choose any folder to allow, or cancel to refuse.",
+        "Allow {project} to fetch from and push to the Git remote {} with your own credentials?{CHOOSE_FOLDER_SUFFIX}",
         validate::display_url(url)
     );
     let allowed = {
@@ -523,7 +851,10 @@ async fn allow_remote(inner: &Inner, connection: &Connection, url: &str) -> Resu
 
 /// Refuses a network operation on the clone's remote unless the person
 /// allowed it when connecting. It never asks.
-fn require_remote_allowed(inner: &Inner, connection: &Connection) -> Result<(), Failure> {
+pub(super) fn require_remote_allowed(
+    inner: &Inner,
+    connection: &Connection,
+) -> Result<(), Failure> {
     let url = read_record(&connection.dir)?.url;
     let allowed = url.is_some_and(|url| {
         RemoteGrants::new(&inner.state_home).allows(&project_url(&connection.link), &url)
@@ -539,7 +870,12 @@ fn require_remote_allowed(inner: &Inner, connection: &Connection) -> Result<(), 
 
 /// The clone behind `run_connect`. The clone is made under `PARTIAL` and
 /// renamed last, once the state and the record are in place.
-async fn clone_for(inner: &Inner, connection: &Connection, url: &str) -> Result<(), Failure> {
+async fn clone_for(
+    inner: &Inner,
+    connection: &Connection,
+    url: &str,
+    unlink: bool,
+) -> Result<(), Failure> {
     let unwritable =
         |error: std::io::Error| refuse(500, &format!("could not make the connection: {error}"));
     std::fs::create_dir_all(&connection.dir).map_err(unwritable)?;
@@ -574,11 +910,13 @@ async fn clone_for(inner: &Inner, connection: &Connection, url: &str) -> Result<
             if !(same_site(&state.link.site, &connection.link.site)
                 && state.link.slug == connection.link.slug) =>
         {
-            return Err(refuse_because(
-                409,
-                "linked",
-                "this repository is linked to another LibrePaper project",
-            ));
+            if !unlink {
+                return Err(linked_refusal(&state.link));
+            }
+            unlink_refs(&partial).await?;
+            store
+                .save(&State::new(connection.link.clone()))
+                .map_err(|error| failed(&error))?;
         }
         Some(_) => {}
         None => store
@@ -623,7 +961,22 @@ pub(super) async fn handle_connect_local(
         Ok(body) => body,
         Err(response) => return response,
     };
-    answer(choose_and_connect(inner, origin, &body.project, body.path.as_deref()).await)
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "connect",
+            choose_and_connect(
+                inner,
+                origin,
+                &body.project,
+                body.path.as_deref(),
+                body.unlink,
+            ),
+        )
+        .await,
+    )
 }
 
 /// The body of a local connection: the project, and optionally the path of
@@ -633,6 +986,8 @@ struct LocalBody {
     project: String,
     #[serde(default)]
     path: Option<String>,
+    #[serde(default)]
+    unlink: bool,
 }
 
 async fn choose_and_connect(
@@ -640,17 +995,18 @@ async fn choose_and_connect(
     origin: Option<&str>,
     project: &str,
     typed: Option<&str>,
+    unlink: bool,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     match typed.map(str::trim).filter(|path| !path.is_empty()) {
-        Some(typed) => connect_typed(inner, &connection, typed).await,
+        Some(typed) => connect_typed(inner, &connection, typed, unlink).await,
         None => {
             // Refused before the chooser opens, and again once the folder is chosen.
             refuse_if_connected(&connection)?;
             let Some(chosen) = pick_folder(inner, LOCAL_TITLE, None).await? else {
                 return status_of(inner, &connection).await;
             };
-            connect_local(inner, &connection, &chosen).await
+            connect_local(inner, &connection, &chosen, unlink).await
         }
     }
 }
@@ -663,6 +1019,7 @@ async fn connect_typed(
     inner: &Inner,
     connection: &Connection,
     typed: &str,
+    unlink: bool,
 ) -> Result<Value, Failure> {
     let typed = expand_home(typed);
     if !typed.is_absolute() {
@@ -695,12 +1052,12 @@ async fn connect_typed(
         }
     };
     if browsed {
-        return connect_local(inner, connection, &canonical).await;
+        return connect_local(inner, connection, &canonical, unlink).await;
     }
     let Some(chosen) = pick_folder(inner, CONFIRM_TITLE, Some(canonical.as_path())).await? else {
         return status_of(inner, connection).await;
     };
-    connect_local(inner, connection, &chosen).await
+    connect_local(inner, connection, &chosen, unlink).await
 }
 
 /// Asks for a repository on this computer without connecting to it, and
@@ -799,10 +1156,11 @@ fn refuse_if_connected(connection: &Connection) -> Result<(), Failure> {
 /// folder of a working tree on a branch. The repository keeps the state it has
 /// when it is linked to this project, and gets a new one otherwise. Nothing
 /// else in it is touched, and no identity is configured.
-async fn connect_local(
+pub(super) async fn connect_local(
     inner: &Inner,
     connection: &Connection,
     chosen: &Path,
+    unlink: bool,
 ) -> Result<Value, Failure> {
     let _hold = inner.connections.claim(&connection.key)?;
     refuse_if_connected(connection)?;
@@ -843,11 +1201,13 @@ async fn connect_local(
             if !(same_site(&state.link.site, &connection.link.site)
                 && state.link.slug == connection.link.slug) =>
         {
-            return Err(refuse_because(
-                409,
-                "linked",
-                "this repository is linked to another LibrePaper project",
-            ));
+            if !unlink {
+                return Err(linked_refusal(&state.link));
+            }
+            unlink_refs(&root).await?;
+            let mut state = State::new(connection.link.clone());
+            state.branch = Some(branch);
+            Some(state)
         }
         // A state that binds a branch is kept, even if it is not the checked
         // out one: the transfers refuse until the person checks it out.
@@ -891,7 +1251,7 @@ async fn connect_local(
 /// them. A remote that does not have the branch yet, such as a new empty
 /// repository, has nothing to give, so the first push can make the branch.
 /// The fetch runs first so that a remote out of reach still says so.
-async fn pull_remote(repo: &Path) -> Result<Value, Failure> {
+pub(super) async fn pull_remote(repo: &Path) -> Result<Value, Failure> {
     let fetched = run(repo, Limit::Transport, &["fetch", "origin"]).await?;
     if !fetched.success() {
         return Err(remote_failure(&fetched));
@@ -911,7 +1271,7 @@ async fn pull_remote(repo: &Path) -> Result<Value, Failure> {
 /// The branch to hand the sync crate. The app's own clone syncs whatever it
 /// has checked out. A repository of the person's own syncs the branch bound to
 /// it, so `None` makes the crate refuse a different checkout.
-fn sync_branch(root: &Path, local: bool) -> Result<Option<String>, Error> {
+pub(super) fn sync_branch(root: &Path, local: bool) -> Result<Option<String>, Error> {
     if local {
         Ok(None)
     } else {
@@ -920,7 +1280,10 @@ fn sync_branch(root: &Path, local: bool) -> Result<Option<String>, Error> {
 }
 
 /// The project's named versions taken into the clone, merged into its branch.
-async fn web_pull(inner: &Inner, connection: &Connection) -> Result<PullOutcome, Failure> {
+pub(super) async fn web_pull(
+    inner: &Inner,
+    connection: &Connection,
+) -> Result<PullOutcome, Failure> {
     let client = Arc::new(client_for(inner, &connection.link.site)?);
     let (root, state_home) = (connection.repo(), inner.state_home.clone());
     let handle = tokio::runtime::Handle::current();
@@ -939,24 +1302,79 @@ async fn web_pull(inner: &Inner, connection: &Connection) -> Result<PullOutcome,
         handle.block_on(pull(&client, &root, store.as_ref(), &options))
     })
     .await
-    .map_err(|_| refuse(500, "the pull stopped"))?
-    .map_err(|error| failed(&error))?;
-    Ok(outcome)
+    .map_err(|_| refuse(500, "the pull stopped"))?;
+    note_web_pull(&outcome);
+    outcome.map_err(|error| failed(&error))
 }
 
-/// Refuses a local connection whose tracked files hold uncommitted changes.
+/// Adds what a web pull did to the steps log, as pseudo commands: the sync
+/// crate runs its own Git out of reach of `run`.
+fn note_web_pull(outcome: &Result<PullOutcome, Error>) {
+    const FETCH: &str = "librepaper fetch project versions into refs/librepaper/main";
+    match outcome {
+        Err(error) => steps::note(FETCH, false, Some(error.to_string())),
+        Ok(PullOutcome::UpToDate) => steps::note(FETCH, true, Some("up to date".to_owned())),
+        Ok(PullOutcome::Repository { merge, .. }) => {
+            steps::note(FETCH, true, None);
+            match merge {
+                MergeOutcome::FastForward => {
+                    steps::note(
+                        "librepaper merge refs/librepaper/main (fast-forward)",
+                        true,
+                        None,
+                    );
+                }
+                MergeOutcome::Merged => {
+                    steps::note("librepaper merge refs/librepaper/main", true, None);
+                }
+                MergeOutcome::Conflicts(paths) => steps::note(
+                    "librepaper merge refs/librepaper/main",
+                    false,
+                    Some(format!("conflicts in {} files", paths.len())),
+                ),
+                MergeOutcome::DirtyTree(paths) => steps::note(
+                    "librepaper merge refs/librepaper/main",
+                    false,
+                    Some(format!("{} files have uncommitted changes", paths.len())),
+                ),
+                MergeOutcome::Skipped | MergeOutcome::AlreadyMerged => {}
+            }
+        }
+        Ok(PullOutcome::Folder { .. }) => steps::note(FETCH, true, None),
+    }
+}
+
+/// Refuses a connection whose tracked files hold uncommitted changes.
 /// The web pull answers up to date before it looks at the tree, and the push
 /// sends only what is committed, so an edit would be skipped without a word.
-/// The person is told to commit it instead. A remote connection works in the
-/// app's own clone and is not checked.
-async fn refuse_uncommitted(connection: &Connection, repo: &Path) -> Result<(), Failure> {
-    if connection.local_root().is_none() {
-        return Ok(());
+/// The person is told to commit it instead. A URL connection's clone is held
+/// to the same rule: the person can reveal and edit it, and a push scans its
+/// working tree.
+pub(super) async fn refuse_uncommitted(
+    connection: &Connection,
+    repo: &Path,
+) -> Result<(), Failure> {
+    let paths = uncommitted_paths(repo, connection.local_root().is_none()).await?;
+    if paths.is_empty() {
+        Ok(())
+    } else {
+        Err(ConflictReply::Dirty { paths }.reply())
     }
+}
+
+/// The tracked files of `repo` with uncommitted changes. With `untracked`,
+/// files Git does not track and does not ignore count too: a URL connection's
+/// clone belongs to the app, and a push scans all of its working tree.
+async fn uncommitted_paths(repo: &Path, untracked: bool) -> Result<Vec<String>, Failure> {
+    let files = if untracked {
+        "--untracked-files=normal"
+    } else {
+        "--untracked-files=no"
+    };
     let output = must(
         repo,
         Limit::Local,
-        &["status", "--porcelain=v1", "-z", "--untracked-files=no"],
+        &["status", "--porcelain=v1", "-z", files],
     )
     .await?;
     let text = String::from_utf8_lossy(&output.stdout).into_owned();
@@ -972,16 +1390,12 @@ async fn refuse_uncommitted(connection: &Connection, repo: &Path) -> Result<(), 
             entries.next();
         }
     }
-    if paths.is_empty() {
-        Ok(())
-    } else {
-        Err(ConflictReply::Dirty { paths }.reply())
-    }
+    Ok(paths)
 }
 
 /// Whether a web pull left a merge to resolve. A clone holding changes the
 /// merge cannot be made over is refused.
-fn merge_stopped(outcome: &PullOutcome) -> Result<bool, Failure> {
+pub(super) fn merge_stopped(outcome: &PullOutcome) -> Result<bool, Failure> {
     match outcome {
         PullOutcome::Repository {
             merge: MergeOutcome::Conflicts(_),
@@ -1001,7 +1415,24 @@ fn merge_stopped(outcome: &PullOutcome) -> Result<bool, Failure> {
 /// The project's named versions sent from the clone as one version. The
 /// message and author are those of the clone's latest commit, as the command
 /// line makes them.
-async fn web_push(inner: &Inner, connection: &Connection) -> Result<PushOutcome, Failure> {
+pub(super) async fn web_push(
+    inner: &Inner,
+    connection: &Connection,
+) -> Result<PushOutcome, Failure> {
+    web_push_named(inner, connection, None).await
+}
+
+/// `web_push` with the name of the version, instead of the summary of the
+/// clone's latest commit, when `message` is not blank.
+pub(super) async fn web_push_named(
+    inner: &Inner,
+    connection: &Connection,
+    message: Option<&str>,
+) -> Result<PushOutcome, Failure> {
+    let named = message
+        .map(str::trim)
+        .filter(|message| !message.is_empty())
+        .map(str::to_owned);
     let client = Arc::new(client_for(inner, &connection.link.site)?);
     let (root, state_home) = (connection.repo(), inner.state_home.clone());
     let handle = tokio::runtime::Handle::current();
@@ -1009,13 +1440,14 @@ async fn web_push(inner: &Inner, connection: &Connection) -> Result<PushOutcome,
     // A person's own repository sends the files of its HEAD commit, so a file
     // git does not track, or an edit saved since the commit, is never read.
     let from_commit = local.then(|| "HEAD".to_owned());
-    let outcome = tokio::task::spawn_blocking(move || -> Result<PushOutcome, Error> {
+    let sent = tokio::task::spawn_blocking(move || -> Result<(PushOutcome, String), Error> {
         let store = store_for(&root, &state_home);
         let state = store.load()?.ok_or(Error::NotLinked)?;
         let (message, author) = match commit_summary(&root, &state) {
-            Some(summary) => (summary.message, Some(summary.author)),
-            None => (SYNC_MESSAGE.to_owned(), None),
+            Some(summary) => (named.unwrap_or(summary.message), Some(summary.author)),
+            None => (named.unwrap_or_else(|| SYNC_MESSAGE.to_owned()), None),
         };
+        let label = message.clone();
         let options = PushOptions {
             message,
             author,
@@ -1023,16 +1455,49 @@ async fn web_push(inner: &Inner, connection: &Connection) -> Result<PushOutcome,
             branch: sync_branch(&root, local)?,
             from_commit,
         };
-        handle.block_on(push(&client, &root, store.as_ref(), &options))
+        let outcome = handle.block_on(push(&client, &root, store.as_ref(), &options))?;
+        Ok((outcome, label))
     })
     .await
-    .map_err(|_| refuse(500, "the push stopped"))?
-    .map_err(|error| failed(&error))?;
+    .map_err(|_| refuse(500, "the push stopped"))?;
+    note_web_push(&sent);
+    let (outcome, _) = sent.map_err(|error| failed(&error))?;
     Ok(outcome)
 }
 
+/// Adds what a web push did to the steps log, as a pseudo command.
+fn note_web_push(sent: &Result<(PushOutcome, String), Error>) {
+    match sent {
+        Err(error) => steps::note(
+            "librepaper send changes to the project",
+            false,
+            Some(error.to_string()),
+        ),
+        Ok((PushOutcome::Pushed { files, .. }, label)) => steps::note(
+            format!("librepaper send {files} files to the project as \"{label}\""),
+            true,
+            None,
+        ),
+        Ok((PushOutcome::Nothing, _)) => steps::note(
+            "librepaper send changes to the project",
+            true,
+            Some("nothing to send".to_owned()),
+        ),
+        Ok((PushOutcome::Refused { paths }, _)) => steps::note(
+            "librepaper send changes to the project",
+            false,
+            Some(format!("{} files changed in the project", paths.len())),
+        ),
+        Ok((PushOutcome::Suggestion { .. }, _)) => steps::note(
+            "librepaper send changes to the project",
+            false,
+            Some("a suggestion is pending".to_owned()),
+        ),
+    }
+}
+
 /// The answer for a web push that did not send a version.
-fn pushed_refusal(outcome: &PushOutcome) -> Option<Failure> {
+pub(super) fn pushed_refusal(outcome: &PushOutcome) -> Option<Failure> {
     match outcome {
         PushOutcome::Refused { paths } => Some(
             ConflictReply::Changed {
@@ -1078,7 +1543,7 @@ async fn pull_from_repository(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
@@ -1130,7 +1595,7 @@ async fn push_to_repository(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
@@ -1186,7 +1651,7 @@ async fn retry_interrupted(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
+    let repo = require_connected(inner, &connection).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
@@ -1202,6 +1667,584 @@ async fn retry_interrupted(
     Ok(json!({"status": status_of(inner, &connection).await?, "pushed": pushed}))
 }
 
+/* --------------------------------------------- one-way transfers */
+
+/// Authenticates the request and reads its body.
+#[allow(clippy::result_large_err)] // as `read_json_body`: the error is a response
+async fn read_route<T: for<'de> serde::Deserialize<'de>>(
+    inner: &Inner,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Result<T, Reply> {
+    authenticate(inner, headers, origin)?;
+    read_json_body::<T>(request).await
+}
+
+/// As `read_route`, with a body of at most `limit` bytes instead of the
+/// generic JSON limit.
+#[allow(clippy::result_large_err)] // as `read_json_body`: the error is a response
+async fn read_route_limited<T: for<'de> serde::Deserialize<'de>>(
+    inner: &Inner,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+    limit: usize,
+) -> Result<T, Reply> {
+    authenticate(inner, headers, origin)?;
+    let bytes = read_json_bytes(request, limit).await?;
+    serde_json::from_slice(&bytes)
+        .map_err(|error| write_json(400, &json!({"error": format!("bad JSON body: {error}")})))
+}
+
+/// Runs `work` and adds the commands it ran to the answer as `steps`, and to
+/// a failure's body when any ran.
+pub(super) async fn with_steps(
+    work: impl std::future::Future<Output = Result<Value, Failure>>,
+) -> Result<Value, Failure> {
+    let (result, ran) = steps::scope(work).await;
+    match result {
+        Ok(mut body) => {
+            body["steps"] = json!(ran);
+            Ok(body)
+        }
+        Err((status, mut body)) => {
+            if !ran.is_empty() {
+                body["steps"] = json!(ran);
+            }
+            Err((status, body))
+        }
+    }
+}
+
+/// The refusal of a route meant only for a repository the app cloned.
+fn local_refusal(error: &str) -> Failure {
+    refuse_because(409, "local", error)
+}
+
+/// The repository of a connection about to move changes one way: connected,
+/// with no merge open and the first sync done.
+async fn ready_for_transfer(inner: &Inner, connection: &Connection) -> Result<PathBuf, Failure> {
+    let repo = require_connected(inner, connection).await?;
+    if open_merge(connection, &repo).await? {
+        return Err(merging(inner, connection).await);
+    }
+    refuse_first_sync(inner, connection)?;
+    Ok(repo)
+}
+
+/// The branch checked out in `repo`.
+async fn checked_out(repo: &Path) -> Result<String, Failure> {
+    let branch = run(
+        repo,
+        Limit::Local,
+        &["symbolic-ref", "--short", "-q", "HEAD"],
+    )
+    .await?;
+    if branch.success() {
+        Ok(branch.text())
+    } else {
+        Err(refuse_because(
+            409,
+            "detached",
+            "The repository is not on a branch. Switch to a branch first.",
+        ))
+    }
+}
+
+/// Takes the project's versions into the branch and nothing else.
+pub(super) async fn handle_project_pull(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<ProjectOnly>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "pull-project",
+            pull_from_project(inner, origin, &body.project),
+        )
+        .await,
+    )
+}
+
+async fn pull_from_project(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = ready_for_transfer(inner, &connection).await?;
+    refuse_uncommitted(&connection, &repo).await?;
+    let outcome = web_pull(inner, &connection).await?;
+    if merge_stopped(&outcome)? {
+        return stopped(inner, &connection).await;
+    }
+    let merged = match outcome {
+        PullOutcome::Repository {
+            merge: MergeOutcome::FastForward,
+            ..
+        } => "fast-forward",
+        PullOutcome::Repository {
+            merge: MergeOutcome::Merged,
+            ..
+        } => "merged",
+        _ => "up-to-date",
+    };
+    Ok(json!({"status": status_of(inner, &connection).await?, "merged": merged}))
+}
+
+#[derive(serde::Deserialize)]
+struct PushBody {
+    project: String,
+    #[serde(default)]
+    message: Option<String>,
+}
+
+/// Sends the branch to the project as one version and nothing else.
+pub(super) async fn handle_project_push(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<PushBody>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "push-project",
+            push_to_project(inner, origin, &body.project, body.message.as_deref()),
+        )
+        .await,
+    )
+}
+
+async fn push_to_project(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    message: Option<&str>,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = ready_for_transfer(inner, &connection).await?;
+    refuse_uncommitted(&connection, &repo).await?;
+    let outcome = web_push_named(inner, &connection, message).await?;
+    if let Some(refusal) = pushed_refusal(&outcome) {
+        return Err(refusal);
+    }
+    let pushed = match outcome {
+        PushOutcome::Pushed { files, .. } => json!({"files": files}),
+        _ => json!({"nothing": true}),
+    };
+    Ok(json!({"status": status_of(inner, &connection).await?, "pushed": pushed}))
+}
+
+#[derive(serde::Deserialize)]
+struct SyncBody {
+    project: String,
+    #[serde(default)]
+    target: Option<String>,
+}
+
+/// Takes the origin's commits into the branch, then sends the branch to the
+/// origin, or to a review branch on it.
+pub(super) async fn handle_origin_sync(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<SyncBody>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "sync-origin",
+            sync_with_origin(inner, origin, &body.project, body.target.as_deref()),
+        )
+        .await,
+    )
+}
+
+async fn sync_with_origin(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    target: Option<&str>,
+) -> Result<Value, Failure> {
+    let review = match target {
+        None | Some("branch") => false,
+        Some("review") => true,
+        Some(_) => return Err(refuse(400, "target names where to push: branch or review")),
+    };
+    let connection = open_connection(inner, origin, project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = require_connected(inner, &connection).await?;
+    if connection.local_root().is_some() {
+        return Err(local_refusal(
+            "A repository of your own has no origin to sync with here. Use git.",
+        ));
+    }
+    if open_merge(&connection, &repo).await? {
+        return Err(merging(inner, &connection).await);
+    }
+    refuse_first_sync(inner, &connection)?;
+    refuse_uncommitted(&connection, &repo).await?;
+    require_remote_allowed(inner, &connection)?;
+    let fetched = pull_remote(&repo).await?;
+    if fetched["status"] == "conflicts" {
+        return stopped(inner, &connection).await;
+    }
+    if !review {
+        let pushed = run_push(&repo).await?;
+        return Ok(json!({
+            "status": status_of(inner, &connection).await?,
+            "pushed": pushed["status"].clone(),
+            "compare_url": Value::Null,
+            "target": "branch",
+        }));
+    }
+    let base = checked_out(&repo).await?;
+    let head = review_branch(&connection.link);
+    let refspec = format!("HEAD:refs/heads/{head}");
+    let output = run(
+        &repo,
+        Limit::Transport,
+        &["push", "--", "origin", refspec.as_str()],
+    )
+    .await?;
+    if !output.success() {
+        if remote::behind(&output.said()) {
+            return Err(refuse_because(
+                409,
+                "review-moved",
+                "The review branch on the origin has commits this copy does not have.",
+            ));
+        }
+        return Err(remote_failure(&output));
+    }
+    let pushed = if output
+        .said()
+        .to_lowercase()
+        .contains("everything up-to-date")
+    {
+        "up-to-date"
+    } else {
+        "pushed"
+    };
+    let web = read_record(&connection.dir)?
+        .url
+        .as_deref()
+        .and_then(remote_web);
+    Ok(json!({
+        "status": status_of(inner, &connection).await?,
+        "pushed": pushed,
+        "compare_url": compare_url(web.as_deref(), &base, &head),
+        "target": "review",
+    }))
+}
+
+/* ------------------------------------------------------- merge routes */
+
+/// Gives up the merge in progress in the clone.
+pub(super) async fn handle_abort(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<ProjectOnly>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "abort",
+            abort_merge(inner, origin, &body.project),
+        )
+        .await,
+    )
+}
+
+async fn abort_merge(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = require_connected(inner, &connection).await?;
+    require_open_merge(&connection, &repo).await?;
+    must(&repo, Limit::Local, &["merge", "--abort"]).await?;
+    status_of(inner, &connection).await
+}
+
+/// Commits the merge in progress once every file is settled.
+pub(super) async fn handle_commit(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<ProjectOnly>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "commit",
+            commit_merge(inner, origin, &body.project),
+        )
+        .await,
+    )
+}
+
+async fn commit_merge(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = require_connected(inner, &connection).await?;
+    require_open_merge(&connection, &repo).await?;
+    commit_settled(&repo).await?;
+    status_of(inner, &connection).await
+}
+
+/// Commits the merge in `repo` once every file is settled.
+async fn commit_settled(repo: &Path) -> Result<(), Failure> {
+    let paths = conflicted_paths(repo).await?;
+    if !paths.is_empty() {
+        return Err((
+            409,
+            json!({
+                "reason": "conflicts",
+                "error": "Some files still have conflicts. Resolve them first.",
+                "paths": paths,
+            }),
+        ));
+    }
+    // A hook or a signing failure answers git's error and leaves the merge as
+    // it is, so the person can press Commit again.
+    must(repo, Limit::Local, &["commit", "--no-edit"]).await?;
+    Ok(())
+}
+
+/// The refusals of a merge route: the repository is the person's own, or no
+/// merge is open.
+async fn require_open_merge(connection: &Connection, repo: &Path) -> Result<(), Failure> {
+    if connection.local_root().is_some() {
+        return Err(local_refusal(
+            "Resolve the conflicts in your editor, then commit the merge.",
+        ));
+    }
+    if !merge_in_progress(repo).await? {
+        return Err(refuse_because(
+            409,
+            "not-merging",
+            "no merge is in progress",
+        ));
+    }
+    Ok(())
+}
+
+/// The refusal for a file that is not among the merge's conflicts.
+async fn require_conflict(repo: &Path, path: &str) -> Result<(), Failure> {
+    if conflicted_paths(repo)
+        .await?
+        .iter()
+        .any(|known| known == path)
+    {
+        Ok(())
+    } else {
+        Err(refuse(400, "that file is not in conflict"))
+    }
+}
+
+/// A file's content at one stage of the merge: 1 the common base, 2 the
+/// branch, 3 the side merged in. `None` when that stage has no such file.
+async fn stage_bytes(repo: &Path, stage: u8, path: &str) -> Result<Option<Vec<u8>>, Failure> {
+    let output = run(
+        repo,
+        Limit::Local,
+        &["cat-file", "blob", &format!(":{stage}:{path}")],
+    )
+    .await?;
+    Ok(output.success().then_some(output.stdout))
+}
+
+/// The largest conflicted file the page edits as text. The save route takes a
+/// body of twice this, and the read refuses a file over it.
+const MAX_CONFLICT_BYTES: u64 = 4 * 1024 * 1024;
+
+#[derive(serde::Deserialize)]
+struct ConflictReadBody {
+    project: String,
+    path: String,
+}
+
+/// Answers the versions of a conflicted file, for the page's editor.
+pub(super) async fn handle_conflict_read(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<ConflictReadBody>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(read_conflict(inner, origin, &body).await)
+}
+
+async fn read_conflict(
+    inner: &Inner,
+    origin: Option<&str>,
+    body: &ConflictReadBody,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, &body.project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = require_connected(inner, &connection).await?;
+    require_open_merge(&connection, &repo).await?;
+    require_conflict(&repo, &body.path).await?;
+    if !plain_worktree_file(&repo, &body.path) {
+        return Err(not_text());
+    }
+    if std::fs::metadata(repo.join(&body.path)).is_ok_and(|found| found.len() > MAX_CONFLICT_BYTES)
+    {
+        return Err(refuse_because(
+            413,
+            "too-large",
+            "This file is too large to edit here. Keep one side for the whole file.",
+        ));
+    }
+    let binary = || refuse_because(400, "binary", "This file is not text. Keep one side of it.");
+    let text = |bytes: Option<Vec<u8>>| -> Result<Option<String>, Failure> {
+        bytes
+            .map(|bytes| String::from_utf8(bytes).map_err(|_| binary()))
+            .transpose()
+    };
+    let base = text(stage_bytes(&repo, 1, &body.path).await?)?;
+    let current = text(stage_bytes(&repo, 2, &body.path).await?)?;
+    let incoming = text(stage_bytes(&repo, 3, &body.path).await?)?;
+    let merged = match std::fs::read(repo.join(&body.path)) {
+        Ok(bytes) => String::from_utf8(bytes).map_err(|_| binary())?,
+        // A side that deleted the file leaves nothing to show.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(refuse(500, &format!("could not read the file: {error}"))),
+    };
+    Ok(json!({
+        "path": body.path,
+        "side": merge_side(&repo).await?,
+        "base": base,
+        "current": current,
+        "incoming": incoming,
+        "merged": merged,
+    }))
+}
+
+#[derive(serde::Deserialize)]
+struct ConflictSaveBody {
+    project: String,
+    path: String,
+    text: String,
+}
+
+/// Whether a line of `text` looks like a conflict marker.
+fn has_markers(text: &str) -> bool {
+    text.lines().any(|line| {
+        line.starts_with("<<<<<<<")
+            || line.starts_with(">>>>>>>")
+            || line.trim_end_matches('\r') == "======="
+    })
+}
+
+/// Settles a conflicted file with the text the person wrote.
+pub(super) async fn handle_conflict_save(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let limit = 2 * MAX_CONFLICT_BYTES as usize + 4096;
+    let body = match read_route_limited::<ConflictSaveBody>(inner, headers, origin, request, limit)
+        .await
+    {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(save_conflict(inner, origin, &body).await)
+}
+
+async fn save_conflict(
+    inner: &Inner,
+    origin: Option<&str>,
+    body: &ConflictSaveBody,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, &body.project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = require_connected(inner, &connection).await?;
+    require_open_merge(&connection, &repo).await?;
+    require_conflict(&repo, &body.path).await?;
+    if !plain_worktree_file(&repo, &body.path) {
+        return Err(not_text());
+    }
+    if has_markers(&body.text) {
+        return Err(refuse_because(
+            400,
+            "markers",
+            "The text still has conflict markers. Remove them first.",
+        ));
+    }
+    std::fs::write(repo.join(&body.path), &body.text)
+        .map_err(|error| refuse(500, &format!("could not write the file: {error}")))?;
+    must(&repo, Limit::Local, &["add", "--", &literal(&body.path)]).await?;
+    status_of(inner, &connection).await
+}
+
+/// Opens the repository's folder in the system file manager.
+pub(super) async fn handle_reveal(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<ProjectOnly>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    let opened = async {
+        let connection = open_connection(inner, origin, &body.project)?;
+        let repo = require_connected(inner, &connection).await?;
+        super::run_dir::show_in_file_manager(&repo)
+            .await
+            .map_err(|error| refuse(500, &format!("could not open the folder: {error}")))?;
+        Ok(json!({"ok": true}))
+    };
+    answer(opened.await)
+}
+
 /* ----------------------------------------------------- resolve a merge */
 
 #[derive(serde::Deserialize)]
@@ -1211,8 +2254,12 @@ struct ResolveBody {
     keep: String,
 }
 
-/// Keeps one side of a conflicted file, `keep` naming `project` or
-/// `repository`, and commits the merge once no conflict is left.
+/// Keeps one side of the conflicting hunks of a file, `keep` naming `project`
+/// or `repository` (by what the merge brought in) or `incoming` or `current`
+/// (by git's names). The merge is committed by `connections/commit`. The
+/// hunks that did not conflict keep both sides' changes. Older pages send
+/// `project` or `repository` and expect the last resolution to commit the
+/// merge, so those two commit it once no file is left in conflict.
 pub(super) async fn handle_resolve(
     inner: &Arc<Inner>,
     headers: &HeaderMap,
@@ -1236,32 +2283,22 @@ async fn resolve(
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, &body.project)?;
     let _hold = inner.connections.claim(&connection.key)?;
-    let repo = require_connected(&connection).await?;
-    if connection.local_root().is_some() {
-        return Err(refuse_because(
-            409,
-            "local",
-            "Resolve the conflicts in your editor, then commit the merge.",
-        ));
-    }
-    if !merge_in_progress(&repo).await? {
-        return Err(refuse_because(
-            409,
-            "not-merging",
-            "no merge is in progress",
-        ));
-    }
-    if body.keep != "project" && body.keep != "repository" {
+    let repo = require_connected(inner, &connection).await?;
+    require_open_merge(&connection, &repo).await?;
+    let keep = body.keep.as_str();
+    if !matches!(keep, "project" | "repository" | "incoming" | "current") {
         return Err(refuse(
             400,
-            "keep names the side to keep: project or repository",
+            "keep names the side to keep: incoming, current, project or repository",
         ));
     }
-    if !conflicted_paths(&repo).await?.contains(&body.path) {
-        return Err(refuse(400, "that file is not in conflict"));
-    }
-    let theirs = body.keep == merge_side(&repo).await?;
-    let (flag, stage) = if theirs {
+    require_conflict(&repo, &body.path).await?;
+    let incoming = match keep {
+        "incoming" => true,
+        "current" => false,
+        _ => keep == merge_side(&repo).await?,
+    };
+    let (flag, stage) = if incoming {
         ("--theirs", 3)
     } else {
         ("--ours", 2)
@@ -1274,16 +2311,81 @@ async fn resolve(
     )
     .await?
     .success();
-    if present {
-        must(&repo, Limit::Local, &["checkout", flag, "--", &body.path]).await?;
-        must(&repo, Limit::Local, &["add", "--", &body.path]).await?;
-    } else {
-        must(&repo, Limit::Local, &["rm", "-q", "--", &body.path]).await?;
+    if !present {
+        must(
+            &repo,
+            Limit::Local,
+            &["rm", "-q", "--", &literal(&body.path)],
+        )
+        .await?;
+    } else if !merge_hunks(&connection, &repo, &body.path, incoming).await? {
+        // One side deleted the file, or it is not text: the whole file goes.
+        let path = literal(&body.path);
+        must(&repo, Limit::Local, &["checkout", flag, "--", &path]).await?;
+        must(&repo, Limit::Local, &["add", "--", &path]).await?;
     }
-    if conflicted_paths(&repo).await?.is_empty() {
-        must(&repo, Limit::Local, &["commit", "--no-edit"]).await?;
+    if matches!(keep, "project" | "repository") && conflicted_paths(&repo).await?.is_empty() {
+        commit_settled(&repo).await?;
     }
     status_of(inner, &connection).await
+}
+
+/// Settles the conflicting hunks of `path` for one side and keeps every clean
+/// hunk of both, as `git merge-file --ours` or `--theirs` does. Answers false
+/// when the file cannot be merged that way: a side deleted it, or it is not
+/// text, or its path is a symlink or leaves the worktree.
+async fn merge_hunks(
+    connection: &Connection,
+    repo: &Path,
+    path: &str,
+    incoming: bool,
+) -> Result<bool, Failure> {
+    if !plain_worktree_file(repo, path) {
+        return Ok(false);
+    }
+    let (Some(current), Some(other)) = (
+        stage_bytes(repo, 2, path).await?,
+        stage_bytes(repo, 3, path).await?,
+    ) else {
+        return Ok(false);
+    };
+    let base = stage_bytes(repo, 1, path).await?.unwrap_or_default();
+    let unwritable =
+        |error: std::io::Error| refuse(500, &format!("could not prepare the merge: {error}"));
+    let scratch = connection.dir.join(MERGE_SCRATCH);
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).map_err(unwritable)?;
+    let files = [
+        (scratch.join("current"), current),
+        (scratch.join("base"), base),
+        (scratch.join("other"), other),
+    ];
+    for (file, bytes) in &files {
+        if let Err(error) = std::fs::write(file, bytes) {
+            let _ = std::fs::remove_dir_all(&scratch);
+            return Err(unwritable(error));
+        }
+    }
+    let names: Vec<String> = files
+        .iter()
+        .map(|(file, _)| file.to_string_lossy().into_owned())
+        .collect();
+    let flag = if incoming { "--theirs" } else { "--ours" };
+    let merged = run(
+        repo,
+        Limit::Local,
+        &["merge-file", "-p", flag, &names[0], &names[1], &names[2]],
+    )
+    .await;
+    let _ = std::fs::remove_dir_all(&scratch);
+    let merged = merged?;
+    if !merged.success() {
+        return Ok(false);
+    }
+    std::fs::write(repo.join(path), &merged.stdout)
+        .map_err(|error| refuse(500, &format!("could not write the file: {error}")))?;
+    must(repo, Limit::Local, &["add", "--", &literal(path)]).await?;
+    Ok(true)
 }
 
 /* ------------------------------------------------------------ disconnect */
@@ -1299,16 +2401,41 @@ pub(super) async fn handle_disconnect(
     if let Err(response) = authenticate(inner, headers, origin) {
         return response;
     }
-    let body = match read_json_body::<ProjectOnly>(request).await {
+    let body = match read_json_body::<DisconnectBody>(request).await {
         Ok(body) => body,
         Err(response) => return response,
     };
-    answer(disconnect(inner, origin, &body.project).await)
+    answer(disconnect(inner, origin, &body.project, body.unlink).await)
 }
 
-async fn disconnect(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
+#[derive(serde::Deserialize)]
+struct DisconnectBody {
+    project: String,
+    #[serde(default)]
+    unlink: bool,
+}
+
+/// Removes the connection. With `unlink`, a local connection also deletes the
+/// project's refs from the person's repository. A URL connection's clone is
+/// deleted either way.
+async fn disconnect(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    unlink: bool,
+) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
+    if let Some(root) = connection.local_root() {
+        // The refs of a repository that was relinked to another project are
+        // that project's, so they stay. The record is forgotten either way.
+        if unlink
+            && is_repository_top(&root).await?
+            && matches!(linked_elsewhere(inner, &connection, &root), Ok(None))
+        {
+            unlink_refs(&root).await?;
+        }
+    }
     if let Err(error) = connection.forget() {
         return Err(refuse(
             500,
@@ -1376,7 +2503,7 @@ pub(super) async fn handle_login_complete(
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::local::service) mod tests {
     use super::*;
     use crate::local::git;
 
@@ -1385,7 +2512,7 @@ mod tests {
 
     /// Whether this machine has a Git the routes accept. The tests that run
     /// Git return at once without one.
-    async fn git_ready() -> bool {
+    pub(in crate::local::service) async fn git_ready() -> bool {
         matches!(git::locate().await, git::Found::Ready { .. })
     }
 
@@ -1419,7 +2546,7 @@ mod tests {
     }
 
     /// Plain Git for test setup, which must succeed. Answers stdout.
-    fn plain_git(dir: &Path, args: &[&str]) -> String {
+    pub(in crate::local::service) fn plain_git(dir: &Path, args: &[&str]) -> String {
         let output = plain_git_output(dir, args);
         assert!(
             output.status.success(),
@@ -1429,13 +2556,13 @@ mod tests {
         String::from_utf8_lossy(&output.stdout).trim().to_string()
     }
 
-    fn text(path: &Path) -> &str {
+    pub(in crate::local::service) fn text(path: &Path) -> &str {
         path.to_str().expect("a path that is text")
     }
 
     /// A bare repository whose `main` holds `main.tex`: the remote a
     /// connection clones.
-    fn bare_remote(scratch: &Path) -> PathBuf {
+    pub(in crate::local::service) fn bare_remote(scratch: &Path) -> PathBuf {
         let bare = scratch.join("paper.git");
         plain_git(scratch, &["init", "--bare", "-b", "main", "paper.git"]);
         let seed = scratch.join("seed");
@@ -1447,14 +2574,14 @@ mod tests {
         bare
     }
 
-    struct Fixture {
-        inner: Arc<Inner>,
-        scratch: tempfile::TempDir,
+    pub(in crate::local::service) struct Fixture {
+        pub(in crate::local::service) inner: Arc<Inner>,
+        pub(in crate::local::service) scratch: tempfile::TempDir,
         _state: tempfile::TempDir,
     }
 
     impl Fixture {
-        async fn new() -> Fixture {
+        pub(in crate::local::service) async fn new() -> Fixture {
             let state = tempfile::tempdir().unwrap();
             let inner = test_support::inner(state.path(), state.path()).await;
             Fixture {
@@ -1465,7 +2592,7 @@ mod tests {
         }
 
         /// The connection of `PROJECT` on the page `PAGE`.
-        fn connection(&self, project: &str) -> Connection {
+        pub(in crate::local::service) fn connection(&self, project: &str) -> Connection {
             let link = parse_link(project, Some(PAGE)).unwrap();
             Connection::open(&self.inner, link)
         }
@@ -1565,7 +2692,7 @@ mod tests {
         let (fixture, approver) = asking(true).await;
         let bare = bare_remote(fixture.scratch.path());
         let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare))
+        run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap();
         let asked = approver.asked.lock().unwrap().clone();
@@ -1587,7 +2714,7 @@ mod tests {
         // Nothing exists at this address, so any attempt to reach it would
         // fail as a network error and not as a refusal.
         let url = "https://127.0.0.1:1/never.git";
-        let (status, body) = run_connect(&fixture.inner, &connection, url)
+        let (status, body) = run_connect(&fixture.inner, &connection, url, false)
             .await
             .unwrap_err();
         assert_eq!(
@@ -1608,7 +2735,7 @@ mod tests {
         let (fixture, approver) = asking(true).await;
         let bare = bare_remote(fixture.scratch.path());
         let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare))
+        run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap();
         std::fs::remove_dir_all(fixture.inner.state_home.join("remote-grants")).unwrap();
@@ -1652,7 +2779,7 @@ mod tests {
         let bare = bare_remote(fixture.scratch.path());
         let connection = fixture.connection(PROJECT);
 
-        let status = run_connect(&fixture.inner, &connection, text(&bare))
+        let status = run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap();
         assert_eq!(status["connected"], json!(true), "{status}");
@@ -1677,7 +2804,7 @@ mod tests {
             MERGE_EMAIL
         );
 
-        let (status, body) = run_connect(&fixture.inner, &connection, text(&bare))
+        let (status, body) = run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap_err();
         assert_eq!(
@@ -1711,7 +2838,7 @@ mod tests {
         plain_git(scratch, &["init", "--bare", "-b", "main", "empty.git"]);
         let empty = scratch.join("empty.git");
         let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&empty))
+        run_connect(&fixture.inner, &connection, text(&empty), false)
             .await
             .unwrap();
 
@@ -1742,7 +2869,7 @@ mod tests {
         );
 
         let connection = fixture.connection(PROJECT);
-        let (status, body) = run_connect(&fixture.inner, &connection, text(&bare))
+        let (status, body) = run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap_err();
         assert_eq!((status, &body["reason"]), (409, &json!("linked")), "{body}");
@@ -1750,14 +2877,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn resolving_a_merge_keeps_the_chosen_side_and_commits_when_none_is_left() {
+    async fn resolving_a_merge_keeps_the_chosen_side_and_the_commit_is_pressed_apart() {
         if !git_ready().await {
             return;
         }
         let fixture = Fixture::new().await;
         let bare = bare_remote(fixture.scratch.path());
         let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare))
+        run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap();
         let repo = connection.repo();
@@ -1765,7 +2892,7 @@ mod tests {
         let body = ResolveBody {
             project: PROJECT.to_string(),
             path: "main.tex".to_string(),
-            keep: "repository".to_string(),
+            keep: "incoming".to_string(),
         };
         let (status, failure) = resolve(&fixture.inner, Some(PAGE), &body)
             .await
@@ -1788,14 +2915,48 @@ mod tests {
             json!(["main.tex"]),
             "{status}"
         );
+        assert_eq!(status["merging"]["ready"], json!(false), "{status}");
+        assert_eq!(
+            status["merging"]["hunks"],
+            json!({"main.tex": 1}),
+            "{status}"
+        );
 
+        // The commit is refused while a conflict is left.
+        let (code, failure) = commit_merge(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .unwrap_err();
+        assert_eq!((code, &failure["reason"]), (409, &json!("conflicts")));
+        assert_eq!(failure["paths"], json!(["main.tex"]));
+
+        // Settling the last file leaves the merge open and ready.
         let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
-        assert_eq!(status["merging"], Value::Null, "{status}");
+        assert_eq!(status["merging"]["ready"], json!(true), "{status}");
+        assert_eq!(status["merging"]["conflicts"], json!([]), "{status}");
+        assert!(repo.join(".git/MERGE_HEAD").exists());
         assert_eq!(
             std::fs::read_to_string(repo.join("main.tex")).unwrap(),
             "theirs\n"
         );
+
+        let committed = activity::recorded(
+            &fixture.inner,
+            Some(PAGE),
+            PROJECT,
+            "commit",
+            commit_merge(&fixture.inner, Some(PAGE), PROJECT),
+        )
+        .await
+        .unwrap();
+        assert_eq!(committed["merging"], Value::Null, "{committed}");
         assert!(!repo.join(".git/MERGE_HEAD").exists());
+        let (code, failure) = commit_merge(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .unwrap_err();
+        assert_eq!((code, &failure["reason"]), (409, &json!("not-merging")));
+        let logged = activity::entries(&connection.dir);
+        assert_eq!(logged[0]["action"], json!("commit"));
+        assert_eq!(logged[0]["ok"], json!(true));
         assert_eq!(
             plain_git(&repo, &["log", "-1", "--format=%s"]),
             "Merge branch 'side'"
@@ -1803,14 +2964,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_merge_whose_commit_failed_is_committed_on_the_next_try() {
+    async fn a_merge_whose_commit_failed_stays_open_until_commit_succeeds() {
         if !git_ready().await {
             return;
         }
         let fixture = Fixture::new().await;
         let bare = bare_remote(fixture.scratch.path());
         let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare))
+        run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap();
         let repo = connection.repo();
@@ -1833,17 +2994,24 @@ mod tests {
         let body = ResolveBody {
             project: PROJECT.to_string(),
             path: "main.tex".to_string(),
-            keep: "repository".to_string(),
+            keep: "incoming".to_string(),
         };
-        assert!(resolve(&fixture.inner, Some(PAGE), &body).await.is_err());
+        resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
+        assert!(commit_merge(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .is_err());
         assert!(repo.join(".git/MERGE_HEAD").exists());
-        assert!(
-            unfinished_merge(&repo).await.is_err(),
-            "the hook still refuses"
-        );
+
+        // A settled merge that is not committed refuses the transfers.
+        let (code, failure) = pull_from_project(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .unwrap_err();
+        assert_eq!((code, &failure["reason"]), (409, &json!("merging")));
 
         std::fs::remove_file(&hook).unwrap();
-        assert!(!unfinished_merge(&repo).await.unwrap());
+        commit_merge(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .unwrap();
         assert!(!repo.join(".git/MERGE_HEAD").exists());
         let status = status_of(&fixture.inner, &connection).await.unwrap();
         assert_eq!(status["merging"], Value::Null, "{status}");
@@ -1856,12 +3024,12 @@ mod tests {
         std::fs::create_dir_all(connection.repo()).unwrap();
         assert!(connection.connected());
 
-        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT)
+        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap();
         assert_eq!(status["connected"], json!(false), "{status}");
         assert!(!connection.dir.exists());
-        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT)
+        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap();
         assert_eq!(status["connected"], json!(false), "{status}");
@@ -1874,14 +3042,14 @@ mod tests {
         std::fs::create_dir_all(connection.repo()).unwrap();
         let running = fixture.inner.connections.claim(&connection.key).unwrap();
 
-        let (status, body) = disconnect(&fixture.inner, Some(PAGE), PROJECT)
+        let (status, body) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap_err();
         assert_eq!((status, &body["reason"]), (409, &json!("busy")), "{body}");
         assert!(connection.connected());
 
         drop(running);
-        disconnect(&fixture.inner, Some(PAGE), PROJECT)
+        disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap();
         assert!(!connection.connected());
@@ -1943,7 +3111,7 @@ mod tests {
         let fixture = Fixture::new().await;
         let bare = bare_remote(fixture.scratch.path());
         let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare))
+        run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap();
         credentials::store_token_at(&fixture.inner.state_home, PAGE, "lp_token").unwrap();
@@ -1993,7 +3161,7 @@ mod tests {
 
     /// A repository of the person's own on `main`, with one commit and an
     /// identity, as a merge made in it needs.
-    fn local_repository(scratch: &Path) -> PathBuf {
+    pub(in crate::local::service) fn local_repository(scratch: &Path) -> PathBuf {
         let repo = scratch.join("mine");
         plain_git(scratch, &["init", "-b", "main", "mine"]);
         plain_git(&repo, &["config", "user.name", "Me"]);
@@ -2046,14 +3214,14 @@ mod tests {
 
     /// A project server that holds one named version and answers the reads
     /// and the source change that pull and push make.
-    struct Site {
-        url: String,
+    pub(in crate::local::service) struct Site {
+        pub(in crate::local::service) url: String,
         data: Arc<std::sync::Mutex<SiteData>>,
         task: tokio::task::JoinHandle<()>,
     }
 
     impl Site {
-        async fn start(files: &[(&str, &str)]) -> Site {
+        pub(in crate::local::service) async fn start(files: &[(&str, &str)]) -> Site {
             let tree: Tree = files
                 .iter()
                 .map(|(path, text)| (path.to_string(), text.to_string()))
@@ -2074,11 +3242,11 @@ mod tests {
             Site { url, data, task }
         }
 
-        fn project(&self) -> String {
+        pub(in crate::local::service) fn project(&self) -> String {
             format!("{}/docs/paper", self.url)
         }
 
-        fn posted(&self) -> usize {
+        pub(in crate::local::service) fn posted(&self) -> usize {
             self.data.lock().unwrap().posted
         }
     }
@@ -2189,7 +3357,7 @@ mod tests {
 
     impl Fixture {
         /// The connection to the project on `site`, signed in to it.
-        fn connection_on(&self, site: &Site) -> Connection {
+        pub(in crate::local::service) fn connection_on(&self, site: &Site) -> Connection {
             let link = parse_link(&site.project(), Some(&site.url)).unwrap();
             credentials::store_token_at(&self.inner.state_home, &site.url, "lp_token").unwrap();
             Connection::open(&self.inner, link)
@@ -2206,7 +3374,7 @@ mod tests {
         let connection = fixture.connection(PROJECT);
         let before = snapshot(&repo, false);
 
-        let status = connect_local(&fixture.inner, &connection, &repo)
+        let status = connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
         assert_eq!(status["connected"], json!(true), "{status}");
@@ -2233,7 +3401,7 @@ mod tests {
         assert_eq!(state.branch.as_deref(), Some("main"));
         assert_eq!(snapshot(&repo, false), before);
 
-        let (status, body) = connect_local(&fixture.inner, &connection, &repo)
+        let (status, body) = connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap_err();
         assert_eq!(
@@ -2260,25 +3428,30 @@ mod tests {
 
         let plain = scratch.join("plain");
         std::fs::create_dir(&plain).unwrap();
-        let failure = connect_local(&fixture.inner, &connection, &plain)
+        let failure = connect_local(&fixture.inner, &connection, &plain, false)
             .await
             .unwrap_err();
         refused("not-repository", 400)(failure);
 
         let sub = repo.join("figures");
         std::fs::create_dir(&sub).unwrap();
-        let failure = connect_local(&fixture.inner, &connection, &sub)
+        let failure = connect_local(&fixture.inner, &connection, &sub, false)
             .await
             .unwrap_err();
         refused("not-repository", 400)(failure);
 
         plain_git(scratch, &["init", "--bare", "-b", "main", "bare.git"]);
-        let failure = connect_local(&fixture.inner, &connection, &scratch.join("bare.git"))
-            .await
-            .unwrap_err();
+        let failure = connect_local(
+            &fixture.inner,
+            &connection,
+            &scratch.join("bare.git"),
+            false,
+        )
+        .await
+        .unwrap_err();
         refused("not-repository", 400)(failure);
 
-        let failure = connect_local(&fixture.inner, &connection, &scratch.join("nowhere"))
+        let failure = connect_local(&fixture.inner, &connection, &scratch.join("nowhere"), false)
             .await
             .unwrap_err();
         refused("not-repository", 400)(failure);
@@ -2287,7 +3460,7 @@ mod tests {
         store_for(&repo, &fixture.inner.state_home)
             .save(&State::new(other))
             .unwrap();
-        let failure = connect_local(&fixture.inner, &connection, &repo)
+        let failure = connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap_err();
         refused("linked", 409)(failure);
@@ -2297,7 +3470,7 @@ mod tests {
         std::fs::create_dir(scratch.join("second")).unwrap();
         let detached = local_repository(&scratch.join("second"));
         plain_git(&detached, &["checkout", "--detach"]);
-        let failure = connect_local(&fixture.inner, &connection, &detached)
+        let failure = connect_local(&fixture.inner, &connection, &detached, false)
             .await
             .unwrap_err();
         refused("detached", 409)(failure);
@@ -2414,7 +3587,7 @@ mod tests {
         let repo = local_repository(fixture.scratch.path());
         let site = Site::start(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]).await;
         let connection = fixture.connection_on(&site);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
 
@@ -2439,7 +3612,7 @@ mod tests {
         let repo = local_repository(fixture.scratch.path());
         let site = Site::start(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]).await;
         let connection = fixture.connection_on(&site);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
 
@@ -2461,7 +3634,7 @@ mod tests {
         let repo = local_repository(fixture.scratch.path());
         let site = Site::start(&[("main.tex", "hello\n")]).await;
         let connection = fixture.connection_on(&site);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
         let origin = Some(site.url.as_str());
@@ -2502,7 +3675,7 @@ mod tests {
         let repo = local_repository(fixture.scratch.path());
         let site = Site::start(&[("main.tex", "hello\n")]).await;
         let connection = fixture.connection_on(&site);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
         let origin = Some(site.url.as_str());
@@ -2530,7 +3703,7 @@ mod tests {
         let repo = local_repository(fixture.scratch.path());
         let site = Site::start(&[("main.tex", "hello\n")]).await;
         let connection = fixture.connection_on(&site);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
         let origin = Some(site.url.as_str());
@@ -2578,7 +3751,7 @@ mod tests {
         plain_git(&repo, &["commit", "-am", "Mine"]);
         let site = Site::start(&[("main.tex", "theirs\n")]).await;
         let connection = fixture.connection_on(&site);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
 
@@ -2628,7 +3801,7 @@ mod tests {
         let repo = local_repository(fixture.scratch.path());
         let site = Site::start(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]).await;
         let connection = fixture.connection_on(&site);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
         std::fs::write(repo.join("main.tex"), "edited\n").unwrap();
@@ -2662,7 +3835,7 @@ mod tests {
         let repo = local_repository(fixture.scratch.path());
         let site = Site::start(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]).await;
         let connection = fixture.connection_on(&site);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
         plain_git(&repo, &["checkout", "-b", "other"]);
@@ -2698,7 +3871,7 @@ mod tests {
         let fixture = Fixture::new().await;
         let repo = local_repository(fixture.scratch.path());
         let connection = fixture.connection(PROJECT);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
 
@@ -2721,13 +3894,13 @@ mod tests {
         let fixture = Fixture::new().await;
         let repo = local_repository(fixture.scratch.path());
         let connection = fixture.connection(PROJECT);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
         let before = snapshot(&repo, true);
         assert!(before.contains("refs/librepaper/"), "{before}");
 
-        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT)
+        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap();
         assert_eq!(status["connected"], json!(false), "{status}");
@@ -2746,7 +3919,7 @@ mod tests {
         let repo = local_repository(fixture.scratch.path());
         let site = Site::start(&[("main.tex", "hello\n")]).await;
         let connection = fixture.connection_on(&site);
-        connect_local(&fixture.inner, &connection, &repo)
+        connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
         std::fs::remove_dir_all(&repo).unwrap();
@@ -2778,7 +3951,445 @@ mod tests {
             );
         }
 
-        let status = disconnect(&fixture.inner, origin, &project).await.unwrap();
+        let status = disconnect(&fixture.inner, origin, &project, false)
+            .await
+            .unwrap();
         assert_eq!(status["connected"], json!(false), "{status}");
+    }
+
+    #[test]
+    fn the_web_page_of_a_remote_is_derived_from_its_address() {
+        for (url, page) in [
+            ("git@github.com:o/r.git", Some("https://github.com/o/r")),
+            (
+                "ssh://git@host.example:22/o/r.git",
+                Some("https://host.example/o/r"),
+            ),
+            (
+                "https://user@host.example/o/r.git",
+                Some("https://host.example/o/r"),
+            ),
+            (
+                "https://host.example:8443/o/r/",
+                Some("https://host.example:8443/o/r"),
+            ),
+            (
+                "https://gitlab.com/group/sub/r",
+                Some("https://gitlab.com/group/sub/r"),
+            ),
+            ("/home/me/repo", None),
+            ("C:\\Users\\me\\repo", None),
+            ("file:///srv/repo.git", None),
+            ("https://host.example/", None),
+        ] {
+            assert_eq!(remote_web(url).as_deref(), page, "{url}");
+        }
+    }
+
+    #[test]
+    fn the_new_pull_request_page_depends_on_the_host() {
+        let compare = |web: &str| compare_url(Some(web), "main", "librepaper/abc123");
+        assert_eq!(
+            compare("https://github.com/o/r").as_deref(),
+            Some("https://github.com/o/r/compare/main...librepaper/abc123?expand=1")
+        );
+        assert_eq!(
+            compare("https://gitlab.example/o/r").as_deref(),
+            Some(
+                "https://gitlab.example/o/r/-/merge_requests/new?merge_request[source_branch]=librepaper/abc123&merge_request[target_branch]=main"
+            )
+        );
+        assert_eq!(
+            compare("https://bitbucket.org/o/r").as_deref(),
+            Some("https://bitbucket.org/o/r/pull-requests/new?source=librepaper/abc123&dest=main")
+        );
+        assert_eq!(
+            compare("https://codeberg.org/o/r").as_deref(),
+            Some("https://codeberg.org/o/r/compare/main...librepaper/abc123")
+        );
+        assert_eq!(compare_url(None, "main", "x"), None);
+        assert_eq!(
+            compare_url(Some("https://codeberg.org/o/r"), "feat one", "librepaper/x").as_deref(),
+            Some("https://codeberg.org/o/r/compare/feat%20one...librepaper/x")
+        );
+    }
+
+    /// A clone in the middle of a merge: `main.tex` has a clean change on
+    /// each side and one line both sides changed.
+    async fn clone_in_hunk_conflict(fixture: &Fixture) -> Connection {
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        std::fs::write(
+            repo.join("main.tex"),
+            "one\ntwo\nthree\nfour\nfive\nsix\nseven\n",
+        )
+        .unwrap();
+        plain_git(&repo, &["commit", "-am", "Base"]);
+        plain_git(&repo, &["checkout", "-b", "side"]);
+        std::fs::write(
+            repo.join("main.tex"),
+            "one\ntwo\nthree\ntheirs\nfive\nsix\nSEVEN\n",
+        )
+        .unwrap();
+        plain_git(&repo, &["commit", "-am", "Theirs"]);
+        plain_git(&repo, &["checkout", "main"]);
+        std::fs::write(
+            repo.join("main.tex"),
+            "ONE\ntwo\nthree\nours\nfive\nsix\nseven\n",
+        )
+        .unwrap();
+        plain_git(&repo, &["commit", "-am", "Ours"]);
+        assert!(!plain_git_output(&repo, &["merge", "side"]).status.success());
+        connection
+    }
+
+    #[tokio::test]
+    async fn resolving_keeps_the_clean_hunks_of_both_sides() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let connection = clone_in_hunk_conflict(&fixture).await;
+        let repo = connection.repo();
+        let body = ResolveBody {
+            project: PROJECT.to_string(),
+            path: "main.tex".to_string(),
+            keep: "incoming".to_string(),
+        };
+        let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
+        assert_eq!(status["merging"]["ready"], json!(true), "{status}");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "ONE\ntwo\nthree\ntheirs\nfive\nsix\nSEVEN\n"
+        );
+
+        // The same merge, keeping the branch's side of the conflict.
+        let other = Fixture::new().await;
+        let connection = clone_in_hunk_conflict(&other).await;
+        let body = ResolveBody {
+            keep: "current".to_string(),
+            ..body
+        };
+        resolve(&other.inner, Some(PAGE), &body).await.unwrap();
+        assert_eq!(
+            std::fs::read_to_string(connection.repo().join("main.tex")).unwrap(),
+            "ONE\ntwo\nthree\nours\nfive\nsix\nSEVEN\n"
+        );
+    }
+
+    #[test]
+    fn conflict_blocks_count_the_opening_markers_and_skip_binary_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = dir.path().join("a.tex");
+        std::fs::write(
+            &text,
+            "<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> side\nmid\n<<<<<<< HEAD\nz\n=======\nw\n>>>>>>> side\n",
+        )
+        .unwrap();
+        assert_eq!(conflict_blocks(&text), 2);
+        let binary = dir.path().join("b.bin");
+        std::fs::write(&binary, [0xff, 0xfe, b'<', b'<']).unwrap();
+        assert_eq!(conflict_blocks(&binary), 0);
+        assert_eq!(conflict_blocks(&dir.path().join("gone")), 0);
+    }
+
+    #[tokio::test]
+    async fn aborting_clears_the_merge_and_needs_one() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let connection = clone_in_hunk_conflict(&fixture).await;
+        let repo = connection.repo();
+        assert!(repo.join(".git/MERGE_HEAD").exists());
+
+        let status = abort_merge(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .unwrap();
+        assert_eq!(status["merging"], Value::Null, "{status}");
+        assert!(!repo.join(".git/MERGE_HEAD").exists());
+
+        let (status, failure) = abort_merge(&fixture.inner, Some(PAGE), PROJECT)
+            .await
+            .unwrap_err();
+        assert_eq!((status, &failure["reason"]), (409, &json!("not-merging")));
+    }
+
+    #[tokio::test]
+    async fn the_one_way_transfers_wait_for_the_first_sync() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        let status = run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        assert_eq!(status["features"], json!(2), "{status}");
+        assert_eq!(status["first_sync"], json!(true), "{status}");
+        assert_eq!(
+            status["review_branch"],
+            json!("librepaper/abc123"),
+            "{status}"
+        );
+        assert_eq!(status["synced"], Value::Null, "{status}");
+
+        for path in [
+            "connections/project/push",
+            "connections/project/pull",
+            "connections/origin/sync",
+        ] {
+            let (status, reply) = fixture
+                .send(Method::POST, path, Some(json!({"project": PROJECT})))
+                .await;
+            assert_eq!(
+                (status, &reply["reason"]),
+                (409, &json!("first-sync")),
+                "{path}: {reply}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn unlinking_lets_a_repository_of_another_project_connect() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let other = Link::parse("https://paper.example/docs/other").unwrap();
+        store_for(&repo, &fixture.inner.state_home)
+            .save(&State::new(other))
+            .unwrap();
+        let connection = fixture.connection(PROJECT);
+
+        let (status, body) = connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap_err();
+        assert_eq!((status, &body["reason"]), (409, &json!("linked")), "{body}");
+        assert!(
+            body["linked_to"].as_str().unwrap().ends_with("/docs/other"),
+            "{body}"
+        );
+        assert!(!connection.connected());
+
+        let status = connect_local(&fixture.inner, &connection, &repo, true)
+            .await
+            .unwrap();
+        assert_eq!(status["connected"], json!(true), "{status}");
+        let state = store_for(&repo, &fixture.inner.state_home)
+            .load()
+            .unwrap()
+            .unwrap();
+        assert_eq!(state.link.slug, "abc123");
+
+        // Disconnecting with unlink takes the project's refs out of the repository.
+        disconnect(&fixture.inner, Some(PAGE), PROJECT, true)
+            .await
+            .unwrap();
+        assert_eq!(plain_git(&repo, &["for-each-ref", "refs/librepaper/"]), "");
+        assert!(!connection.connected());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_conflicted_symlink_is_never_read_or_written_through() {
+        if !git_ready().await {
+            return;
+        }
+        use std::os::unix::fs::symlink;
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        let outside = fixture.scratch.path().join("outside.txt");
+        std::fs::write(&outside, "outside\n").unwrap();
+        let relink = |target: &str| {
+            let _ = std::fs::remove_file(repo.join("link.tex"));
+            symlink(target, repo.join("link.tex")).unwrap();
+        };
+        relink("base");
+        plain_git(&repo, &["add", "-A"]);
+        plain_git(&repo, &["commit", "-m", "Base"]);
+        plain_git(&repo, &["checkout", "-b", "side"]);
+        relink("theirs");
+        plain_git(&repo, &["commit", "-am", "Theirs"]);
+        plain_git(&repo, &["checkout", "main"]);
+        relink(text(&outside));
+        plain_git(&repo, &["commit", "-am", "Ours"]);
+        assert!(!plain_git_output(&repo, &["merge", "side"]).status.success());
+
+        let read = ConflictReadBody {
+            project: PROJECT.to_string(),
+            path: "link.tex".to_string(),
+        };
+        let (status, failure) = read_conflict(&fixture.inner, Some(PAGE), &read)
+            .await
+            .unwrap_err();
+        assert_eq!((status, &failure["reason"]), (409, &json!("not-text")));
+
+        let save = ConflictSaveBody {
+            project: PROJECT.to_string(),
+            path: "link.tex".to_string(),
+            text: "overwritten\n".to_string(),
+        };
+        let (status, failure) = save_conflict(&fixture.inner, Some(PAGE), &save)
+            .await
+            .unwrap_err();
+        assert_eq!((status, &failure["reason"]), (409, &json!("not-text")));
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "outside\n");
+
+        let status = status_of(&fixture.inner, &connection).await.unwrap();
+        assert_eq!(status["merging"]["hunks"]["link.tex"], json!(0), "{status}");
+
+        // Keeping a side takes the whole entry, as git does.
+        let body = ResolveBody {
+            project: PROJECT.to_string(),
+            path: "link.tex".to_string(),
+            keep: "incoming".to_string(),
+        };
+        let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
+        assert_eq!(status["merging"]["ready"], json!(true), "{status}");
+        assert_eq!(
+            std::fs::read_link(repo.join("link.tex")).unwrap(),
+            Path::new("theirs")
+        );
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "outside\n");
+    }
+
+    #[test]
+    fn only_a_plain_relative_file_is_read_or_written_in_the_worktree() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("sub")).unwrap();
+        std::fs::write(dir.path().join("sub/a.tex"), "a").unwrap();
+        assert!(plain_worktree_file(dir.path(), "sub/a.tex"));
+        // A side that deleted the file leaves nothing, which is fine.
+        assert!(plain_worktree_file(dir.path(), "sub/gone.tex"));
+        assert!(!plain_worktree_file(dir.path(), "../a.tex"));
+        assert!(!plain_worktree_file(dir.path(), "sub/../a.tex"));
+        assert!(!plain_worktree_file(dir.path(), "/etc/passwd"));
+        assert!(!plain_worktree_file(dir.path(), ""));
+        assert!(!plain_worktree_file(dir.path(), "sub"));
+    }
+
+    #[tokio::test]
+    async fn a_repository_relinked_to_another_project_is_refused_and_keeps_its_refs() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let first = fixture.connection(PROJECT);
+        let second = fixture.connection("https://paper.example/docs/other");
+        connect_local(&fixture.inner, &first, &repo, false)
+            .await
+            .unwrap();
+        connect_local(&fixture.inner, &second, &repo, true)
+            .await
+            .unwrap();
+
+        for failure in [
+            push_to_project(&fixture.inner, Some(PAGE), PROJECT, None)
+                .await
+                .unwrap_err(),
+            pull_from_project(&fixture.inner, Some(PAGE), PROJECT)
+                .await
+                .unwrap_err(),
+            abort_merge(&fixture.inner, Some(PAGE), PROJECT)
+                .await
+                .unwrap_err(),
+        ] {
+            assert_eq!(
+                (failure.0, &failure.1["reason"]),
+                (409, &json!("linked")),
+                "{}",
+                failure.1
+            );
+            assert!(
+                failure.1["linked_to"]
+                    .as_str()
+                    .unwrap()
+                    .ends_with("/docs/other"),
+                "{}",
+                failure.1
+            );
+        }
+
+        let refs = plain_git(&repo, &["for-each-ref", "refs/librepaper/"]);
+        assert!(!refs.is_empty());
+        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, true)
+            .await
+            .unwrap();
+        assert_eq!(status["connected"], json!(false), "{status}");
+        assert!(!first.connected());
+        assert!(second.connected());
+        assert_eq!(
+            plain_git(&repo, &["for-each-ref", "refs/librepaper/"]),
+            refs
+        );
+    }
+
+    #[tokio::test]
+    async fn the_last_resolution_of_an_older_page_commits_the_merge() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let connection = clone_in_hunk_conflict(&fixture).await;
+        let repo = connection.repo();
+        let body = ResolveBody {
+            project: PROJECT.to_string(),
+            path: "main.tex".to_string(),
+            keep: "project".to_string(),
+        };
+        let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
+        assert_eq!(status["merging"], Value::Null, "{status}");
+        assert!(!repo.join(".git/MERGE_HEAD").exists());
+
+        // A newer page's keep leaves the commit to `connections/commit`.
+        let other = Fixture::new().await;
+        let connection = clone_in_hunk_conflict(&other).await;
+        let body = ResolveBody {
+            keep: "incoming".to_string(),
+            ..body
+        };
+        resolve(&other.inner, Some(PAGE), &body).await.unwrap();
+        assert!(connection.repo().join(".git/MERGE_HEAD").exists());
+    }
+
+    #[tokio::test]
+    async fn disconnecting_a_local_connection_removes_its_activity_and_scratch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        activity::record(
+            &connection,
+            "pull-project",
+            &Ok(json!({"merged": "merged"})),
+        );
+        assert!(connection.dir.join(activity::FILE).exists());
+        std::fs::create_dir_all(connection.dir.join(MERGE_SCRATCH)).unwrap();
+        std::fs::write(connection.dir.join(MERGE_SCRATCH).join("base"), "x").unwrap();
+
+        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
+            .await
+            .unwrap();
+        assert_eq!(status["connected"], json!(false), "{status}");
+        assert!(!connection.dir.exists());
+        assert!(repo.join("main.tex").exists());
     }
 }

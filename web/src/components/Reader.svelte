@@ -1786,6 +1786,7 @@
     git: lazyComponent(() => import("./reader/Git.svelte")),
     history: lazyComponent(() => import("./reader/History.svelte")),
     historyWorkspace: lazyComponent(() => import("./reader/HistoryWorkspace.svelte")),
+    gitConflictWorkspace: lazyComponent(() => import("./reader/git/GitConflictWorkspace.svelte")),
     settings: lazyComponent(() => import("./settings/SettingsDialog.svelte")),
     commandPalette: lazyComponent(() => import("./CommandPalette.svelte")),
     symbols: lazyComponent(() => import("./SymbolPalette.svelte")),
@@ -2066,6 +2067,37 @@
   function beginComparison(kind) {
     comparison.begin(kind, editorAreaView);
   }
+  // A conflicted file from the Git panel, resolved in the editor area in place
+  // of the source. Choosing another file replaces it; closing clears it.
+  let gitConflictPath = $state("");
+  // The layout a document-only view had before the workspace needed the source pane.
+  let gitConflictLayout = "";
+  async function openGitConflict(path) {
+    if (comparison.kind) endComparison();
+    gitConflictPath = path;
+    lazy.gitConflictWorkspace.load().catch(() => {});
+    // The workspace is drawn in the source pane, which a document-only view or
+    // a phone has not opened.
+    if (!compact && layout === "document") {
+      gitConflictLayout = layout;
+      arrangement.state.layout = "split";
+    }
+    await startEditing();
+    if (gitConflictPath !== path) return;
+    arrangement.showMobileView("source");
+  }
+  function closeGitConflict() {
+    gitConflictPath = "";
+    if (gitConflictLayout && !compact && layout === "split") arrangement.state.layout = gitConflictLayout;
+    gitConflictLayout = "";
+    if (compact) arrangement.showMobileView("sidebar");
+  }
+  // A merge aborted or committed elsewhere leaves nothing to resolve here.
+  $effect(() => {
+    if (!gitConflictPath) return;
+    const conflicts = webConnection?.state?.status?.merging?.conflicts;
+    if (!Array.isArray(conflicts) || !conflicts.includes(gitConflictPath)) untrack(closeGitConflict);
+  });
   function endComparison() {
     if (comparison.kind === "history") historySource.close();
     const view = comparison.end();
@@ -5458,7 +5490,8 @@
     {@const Git = lazy.git.component}
     <Git open={panel === "git" && shown.comments}
       web={webGit} slug={SLUG} linkKey={KEY} desktop={hasDesktop}
-      connection={webConnection} onhistory={() => void openPanel("history")} />
+      connection={webConnection} onhistory={() => void openPanel("history")}
+      onconflict={(path) => openGitConflict(path)} />
     {/if}
     </PanelBoundary>
   {/snippet}
@@ -5555,10 +5588,15 @@
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
            a PDF through the browser's own viewer, which shows the first page
            without this application carrying a PDF renderer of its own. -->
-      {#if comparing}
+      {#if comparing && !gitConflictPath}
         <ComparisonBar says={comparisonSays} onclose={() => { endComparison(); if (compact) arrangement.showMobileView("sidebar"); }} />
       {/if}
-      {#if comparing === "history"}
+      {#if gitConflictPath}
+        {#if lazy.gitConflictWorkspace.component}
+          {@const GitConflictWorkspace = lazy.gitConflictWorkspace.component}
+          <GitConflictWorkspace connection={webConnection} path={gitConflictPath} onclose={closeGitConflict} />
+        {/if}
+      {:else if comparing === "history"}
         {#if lazy.historyWorkspace.component}
           {@const HistoryWorkspace = lazy.historyWorkspace.component}
           <HistoryWorkspace source={historySource} versions={labels} canEdit={mayEdit && !suggestOnly} onrestore={restoreLabel}

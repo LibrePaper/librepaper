@@ -10,6 +10,10 @@ import { send } from "./client.js";
 /// out has not been approved yet. Any other 400 means the sign-in expired.
 export const LOGIN_PENDING = "sign in and approve the code, then retry";
 
+/// The wire version that introduced the Git panel's one-way routes, the
+/// `unlink` option and the incoming/current choices of `resolve`.
+const PANEL_SINCE = "3.4.0";
+
 const route = (step = "") => `connections${step ? `/${step}` : ""}`;
 
 // A project is named by its page address, `https://<site>/docs/<slug>`, in the
@@ -28,10 +32,12 @@ export async function connectionStatus(project) {
 }
 
 /** Connects the project to a repository: the desktop app clones it and links
- * the clone to the project.
- * @param {string} project @param {string} url */
-export async function connectRepository(project, url) {
-  const response = await send("POST", route(), { jsonBody: { project, url } });
+ * the clone to the project. A repository linked to another project is refused
+ * with `reason: "linked"` and `linked_to`; with `unlink` the other link is
+ * dropped first.
+ * @param {string} project @param {string} url @param {{ unlink?: boolean }} [options] */
+export async function connectRepository(project, url, { unlink = false } = {}) {
+  const response = await send("POST", route(), unlink ? { jsonBody: { project, url, unlink: true }, since: PANEL_SINCE } : { jsonBody: { project, url } });
   return response.json();
 }
 
@@ -40,11 +46,12 @@ export async function connectRepository(project, url) {
  * `chooseLocalRepository` connects directly, and any other folder is confirmed
  * in the native folder chooser opened at it. Without one, the desktop app
  * shows the folder chooser itself and works in the chosen folder. A cancelled
- * chooser answers the status as it was.
- * @param {string} project @param {string} [path] */
-export async function connectLocalRepository(project, path = "") {
+ * chooser answers the status as it was. `unlink` drops a link to another
+ * project first, as for `connectRepository`.
+ * @param {string} project @param {string} [path] @param {{ unlink?: boolean }} [options] */
+export async function connectLocalRepository(project, path = "", { unlink = false } = {}) {
   const body = path ? { project, path } : { project };
-  const response = await send("POST", route("local"), { jsonBody: body });
+  const response = await send("POST", route("local"), unlink ? { jsonBody: { ...body, unlink: true }, since: PANEL_SINCE } : { jsonBody: body });
   return response.json();
 }
 
@@ -85,18 +92,124 @@ export async function retryConnection(project) {
   return response.json();
 }
 
-/** Keeps one side of a file that changed on both sides during a merge.
- * @param {string} project @param {string} path @param {"project" | "repository"} keep */
+/** Keeps one side of the lines that conflict in a file during a merge.
+ * `incoming` is the side being merged in and `current` is the branch; the
+ * older `project` and `repository` keep their meaning.
+ * @param {string} project @param {string} path @param {"project" | "repository" | "incoming" | "current"} keep */
 export async function resolveConnection(project, path, keep) {
-  const response = await send("POST", route("resolve"), { jsonBody: { project, path, keep } });
+  const body = { jsonBody: { project, path, keep } };
+  const response = await send("POST", route("resolve"), keep === "incoming" || keep === "current" ? { ...body, since: PANEL_SINCE } : body);
   return response.json();
 }
 
 /** Forgets the link. The repository, a local folder included, and the project
- * stay as they are.
+ * stay as they are. With `unlink`, a local folder also loses the refs the link
+ * left in it.
+ * @param {string} project @param {{ unlink?: boolean }} [options] */
+export async function disconnectConnection(project, { unlink = false } = {}) {
+  const response = await send("POST", route("disconnect"), unlink ? { jsonBody: { project, unlink: true }, since: PANEL_SINCE } : { jsonBody: { project } });
+  return response.json();
+}
+
+/** @typedef {{ commit: string, short: string, subject: string, author: string, when: string }} Commit */
+/** @typedef {{ path: string, change: "added" | "modified" | "deleted" | "renamed" }} Change */
+/** One command a transfer ran: a git command line, or a `librepaper ...` pseudo command.
+ * @typedef {{ command: string, ok: boolean, detail?: string }} Step */
+
+/** Fetches what the repository and the project hold, without changing the
+ * branch, and says what each transfer would do. `branch` is only for a
+ * repository the app cloned that waits for its first sync: it switches the
+ * clone to that branch and answers the first sync for it.
+ * @param {string} project @param {string} [branch]
+ * @returns {Promise<{ status: object, first_sync: null | { preview: { project_only: string[], local_only: string[], different: string[], equal: string[], blocked: { path: string, reason: string }[], excluded: string[] }, branches: string[], branch: string }, project: null | { versions: Commit[], versions_total: number, files: Change[] }, branch: null | { files: Change[], message: string, author: string | null }, origin: null | { upstream: boolean, incoming: Commit[], incoming_total: number, outgoing: Commit[], outgoing_total: number }, steps: Step[] }>} */
+export async function checkConnection(project, branch = "") {
+  const response = await send("POST", route("check"), { jsonBody: branch ? { project, branch } : { project }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Does the first sync, keeping the repository's files, the project's, or a
+ * line by line merge where both have a file. `branch` picks the branch of a
+ * cloned repository. It stops at conflicts, and is called again with
+ * `keep: "merge"` once they are resolved.
+ * @param {string} project @param {"repository" | "project" | "merge"} keep @param {string} [branch]
+ * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, origin: "pushed" | "up-to-date" | null, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
+export async function firstSyncConnection(project, keep, branch = "") {
+  const response = await send("POST", route("first-sync"), { jsonBody: branch ? { project, keep, branch } : { project, keep }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Brings the project's versions into the branch, and nothing else.
+ * @param {string} project
+ * @returns {Promise<{ status: object, merged: "up-to-date" | "fast-forward" | "merged", steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
+export async function pullProjectConnection(project) {
+  const response = await send("POST", route("project/pull"), { jsonBody: { project }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Sends the branch's changes to the project as a named version, and nothing
+ * else. `message` replaces the default name.
+ * @param {string} project @param {string} [message]
+ * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, steps: Step[] }>} */
+export async function pushProjectConnection(project, message = "") {
+  const response = await send("POST", route("project/push"), { jsonBody: message ? { project, message } : { project }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Merges origin into the branch and pushes the branch, to origin's branch or
+ * to the review branch. A review push answers `compare_url` for the pull request.
+ * @param {string} project @param {"branch" | "review"} [target]
+ * @returns {Promise<{ status: object, pushed: "pushed" | "up-to-date", compare_url: string | null, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
+export async function syncOriginConnection(project, target = "branch") {
+  const response = await send("POST", route("origin/sync"), { jsonBody: { project, target }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Abandons the merge that stopped at conflicts. Answers the status.
  * @param {string} project */
-export async function disconnectConnection(project) {
-  const response = await send("POST", route("disconnect"), { jsonBody: { project } });
+export async function abortConnection(project) {
+  const response = await send("POST", route("abort"), { jsonBody: { project }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Commits the merge once every conflict is settled. A merge with conflicts
+ * left is refused with a 409 `conflicts` and its `paths`; a hook or signing
+ * failure leaves the merge as it is. Answers the status.
+ * @param {string} project */
+export async function commitConnection(project) {
+  const response = await send("POST", route("commit"), { jsonBody: { project }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** The connection's recent transfers, newest first, up to twenty.
+ * @param {string} project
+ * @returns {Promise<{ entries: { action: "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "connect", ok: boolean, at: string, summary: object, error?: string, steps: { command: string, ok: boolean, detail?: string }[] }[] }>} */
+export async function activityConnection(project) {
+  const response = await send("POST", route("activity"), { jsonBody: { project }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Reads a conflicted file's three sides and the file with its markers. A file
+ * that is not text is refused with a 400 `binary`.
+ * @param {string} project @param {string} path
+ * @returns {Promise<{ path: string, side: "project" | "repository", base: string | null, current: string | null, incoming: string | null, merged: string }>} */
+export async function readConflictConnection(project, path) {
+  const response = await send("POST", route("conflict/read"), { jsonBody: { project, path }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Saves a conflicted file as the person edited it. Text that still has
+ * conflict markers is refused with a 400 `markers`. Answers the status.
+ * @param {string} project @param {string} path @param {string} text */
+export async function saveConflictConnection(project, path, text) {
+  const response = await send("POST", route("conflict/save"), { jsonBody: { project, path, text }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Opens the repository folder in the system file manager.
+ * @param {string} project
+ * @returns {Promise<{ ok: true }>} */
+export async function revealConnection(project) {
+  const response = await send("POST", route("reveal"), { jsonBody: { project }, since: PANEL_SINCE });
   return response.json();
 }
 

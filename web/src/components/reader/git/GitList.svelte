@@ -1,0 +1,61 @@
+<script>
+  // The lists the Git panel shows in more than one place: commits (the
+  // project's versions, origin's commits) and files, with the kind of change
+  // when there is one. A path with no kind is just listed.
+  import { since } from "../../../lib/dates.js";
+  import { m } from "../../../lib/paraglide/messages.js";
+
+  // `sha` is off for the project's versions, which are named rather than numbered.
+  let { commits = [], total = 0, files = [], remoteWeb = "", sha = true } = $props();
+
+  // The one-letter marks are git's own (A, M, D, R); the tooltip says the word.
+  const MARK = { added: "A", modified: "M", deleted: "D", renamed: "R" };
+  const NAME = {
+    added: () => m.gitlist_added(),
+    modified: () => m.gitlist_modified(),
+    deleted: () => m.gitlist_deleted(),
+    renamed: () => m.gitlist_renamed(),
+  };
+  const entries = $derived(files.map((file) => (typeof file === "string" ? { path: file, change: "" } : file)));
+  const hidden = $derived(Math.max(0, total - commits.length));
+</script>
+
+{#if commits.length}
+  <ul class="git-items">
+    {#each commits as commit (commit.commit)}
+      <li>
+        {#if !sha}
+          <!-- a version is known by its name -->
+        {:else if remoteWeb}
+          <a class="git-sha" href="{remoteWeb}/commit/{commit.commit}" target="_blank" rel="noopener noreferrer">{commit.short}</a>
+        {:else}
+          <span class="git-sha">{commit.short}</span>
+        {/if}
+        <span class="git-subject">{commit.subject}</span>
+        <span class="panel-meta">{[commit.author, since(commit.when)].filter(Boolean).join(" · ")}</span>
+      </li>
+    {/each}
+  </ul>
+  {#if hidden}<p class="panel-meta git-more">{m.gitlist_more_commits({ count: hidden })}</p>{/if}
+{/if}
+{#if entries.length}
+  <ul class="git-items">
+    {#each entries as entry (entry.path)}
+      <li>
+        {#if entry.change}<span class="git-mark-letter" data-tip={NAME[entry.change]?.() ?? ""}>{MARK[entry.change] ?? ""}</span>{/if}
+        <span class="git-path-text" data-tip-wait="long" data-tip={entry.path}>{entry.path}</span>
+      </li>
+    {/each}
+  </ul>
+{/if}
+
+<style>
+  .git-items { margin: calc(var(--spacing) * 1) 0 0; padding: 0; list-style: none; font-size: var(--panel-meta-size); }
+  .git-items li { display: flex; align-items: baseline; gap: calc(var(--spacing) * 1.5); min-width: 0; padding-block: calc(var(--spacing) * .5); }
+  .git-sha { flex: none; font-family: var(--font-mono, monospace); }
+  .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-mark-letter { flex: none; width: 1ch; font-family: var(--font-mono, monospace); font-weight: 600; }
+  .git-path-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-more { margin: calc(var(--spacing) * 1) 0 0; }
+  a { color: var(--color-link); }
+</style>
