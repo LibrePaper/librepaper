@@ -1538,6 +1538,7 @@
   "gitconflictworkspace_use_side": "Use {label}",
   "gitconflictworkspace_side_project": "the project's",
   "gitconflictworkspace_side_repository": "the repository's",
+  "gitconflictworkspace_whole_file": "This file cannot be merged line by line. Choose which version of the whole file to keep.",
   "gitfileworkspace_says_incoming": "{path}: what the project would receive",
   "gitfileworkspace_says_outgoing": "{path}: what the repository would receive",
   "gitfileworkspace_project": "The project's version",

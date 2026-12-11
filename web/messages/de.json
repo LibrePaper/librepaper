@@ -1538,6 +1538,7 @@
   "gitconflictworkspace_use_side": "{label} verwenden",
   "gitconflictworkspace_side_project": "die Version des Projekts",
   "gitconflictworkspace_side_repository": "die Version des Repositorys",
+  "gitconflictworkspace_whole_file": "Diese Datei kann nicht zeilenweise zusammengeführt werden. Wählen Sie, welche Version der ganzen Datei beibehalten werden soll.",
   "gitfileworkspace_says_incoming": "{path}: was das Projekt erhalten würde",
   "gitfileworkspace_says_outgoing": "{path}: was das Repository erhalten würde",
   "gitfileworkspace_project": "Die Version des Projekts",

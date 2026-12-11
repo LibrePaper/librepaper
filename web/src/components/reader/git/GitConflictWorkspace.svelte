@@ -25,6 +25,13 @@
 
   const busy = $derived(connection?.state?.busy === "conflict");
   const problem = $derived(read ? "" : connection?.state?.problem || "");
+  // The file could not be read as text (a figure, a file too large, text that
+  // is not UTF-8), so the lines cannot be merged: one side is kept whole.
+  // The read's own failure is kept here: `problem` is cleared by the next
+  // action of the connection, and the file is no more readable for it.
+  let unread = $state(false);
+  const wholeFile = $derived(unread && Boolean(connection?.state?.status?.merging?.conflicts?.includes(path)));
+  const busyAny = $derived(Boolean(connection?.state?.busy));
   // Why the last Save was refused, until the next edit or a successful save.
   let saveError = $state("");
   // Who the incoming side is: the project, the repository (origin's commits on
@@ -32,7 +39,7 @@
   // no named source. The two named sides swap places: the project's versions
   // are incoming when the project's were merged in, and the repository's when
   // the repository's were.
-  const source = $derived(read?.side === "project" ? "project" : connection?.state?.status?.local ? "other" : "origin");
+  const source = $derived((read?.side ?? connection?.state?.status?.merging?.side) === "project" ? "project" : connection?.state?.status?.local ? "other" : "origin");
   const incomingLabel = $derived(source === "project" ? m.gitconflictworkspace_side_project() : source === "origin" ? m.gitconflictworkspace_side_repository() : m.gitconflicts_incoming());
   const currentLabel = $derived(source === "project" ? m.gitconflictworkspace_side_repository() : source === "origin" ? m.gitconflictworkspace_side_project() : connection?.state?.status?.branch || m.gitconflicts_branch());
 
@@ -41,10 +48,14 @@
   $effect(() => {
     const target = path;
     read = null;
+    unread = false;
     saveError = "";
     let stale = false;
     untrack(() => connection.readConflict(target)).then((answer) => {
-      if (!stale) read = answer;
+      if (stale) return;
+      read = answer;
+      // A read that was only dropped, the connection being busy, names no problem.
+      unread = !answer && Boolean(connection?.state?.problem);
     });
     return () => { stale = true; };
   });
@@ -190,16 +201,28 @@
     <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={!read || remaining > 0 || busy} onclick={save}>{m.common_save()}</button>
   </div>
   {#if problem || saveError}<p class="git-conflict-problem" role="alert">{saveError || problem}</p>{/if}
+  {#if wholeFile}
+    <div class="git-conflict-whole">
+      <p>{m.gitconflictworkspace_whole_file()}</p>
+      <div class="git-conflict-whole-actions">
+        <button type="button" class="btn btn-sm" disabled={busyAny} onclick={() => connection.resolve(path, "current")}>{m.gitconflictworkspace_use_side({ label: currentLabel })}</button>
+        <button type="button" class="btn btn-sm" disabled={busyAny} onclick={() => connection.resolve(path, "incoming")}>{m.gitconflictworkspace_use_side({ label: incomingLabel })}</button>
+      </div>
+    </div>
+  {/if}
   <div class="git-conflict-host" bind:this={host}></div>
 </div>
 
 <style>
-  .git-conflict-workspace { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; height: 100%; }
+  .git-conflict-workspace { display: flex; flex-direction: column; min-height: 0; height: 100%; }
   .git-conflict-header { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding: calc(var(--spacing) * 2); border-bottom: 1px solid var(--color-border); }
   .git-conflict-path { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--text-sm); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .git-conflict-count { margin: 0; font-size: var(--text-sm); white-space: nowrap; }
   .git-conflict-problem { margin: 0; padding: calc(var(--spacing) * 2); color: var(--color-error); }
-  .git-conflict-host { min-height: 0; overflow: hidden; }
+  .git-conflict-whole { padding: calc(var(--spacing) * 2); }
+  .git-conflict-whole p { margin: 0 0 calc(var(--spacing) * 2); }
+  .git-conflict-whole-actions { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 2); }
+  .git-conflict-host { flex: 1; min-height: 0; overflow: hidden; }
   .git-conflict-host :global(.cm-editor) { height: 100%; }
   .git-conflict-host :global(.cm-scroller) { overflow: auto; }
   .git-conflict-host :global(.git-conflict-bar) { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 2); padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2); }
