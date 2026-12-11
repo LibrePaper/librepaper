@@ -2820,6 +2820,8 @@
   "readerb_edit_find": "Rechercher…",
   "readerb_edit_replace": "Remplacer…",
   "readerb_edits_unsaved": "Vos dernières modifications n’ont pas encore atteint le serveur. Réessayez une fois qu’elles sont enregistrées.",
+  "readerb_git_merging": "Git : une fusion est en cours",
+  "readerb_git_says": "Git : {incoming} à obtenir, {outgoing} à envoyer",
   "readerb_preparing_export": "Préparation du {format}.",
   "readerb_quit_failed": "L’application de bureau n’a pas pu se fermer.",
   "readerb_run_failed": "L’exécution a échoué. Consultez le journal dans Diagnostics.",

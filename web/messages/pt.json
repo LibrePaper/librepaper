@@ -2820,6 +2820,8 @@
   "readerb_edit_find": "Localizar…",
   "readerb_edit_replace": "Substituir…",
   "readerb_edits_unsaved": "Suas últimas edições ainda não chegaram ao servidor. Tente novamente quando elas forem salvas.",
+  "readerb_git_merging": "Git: há uma mesclagem aberta",
+  "readerb_git_says": "Git: {incoming} para fazer pull, {outgoing} para fazer push",
   "readerb_preparing_export": "Preparando o {format}.",
   "readerb_quit_failed": "Não foi possível encerrar o aplicativo de desktop.",
   "readerb_run_failed": "A execução falhou. Veja o registro em Diagnósticos.",

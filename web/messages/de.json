@@ -2820,6 +2820,8 @@
   "readerb_edit_find": "Suchen…",
   "readerb_edit_replace": "Ersetzen…",
   "readerb_edits_unsaved": "Ihre letzten Änderungen haben den Server noch nicht erreicht. Versuchen Sie es erneut, sobald sie gespeichert sind.",
+  "readerb_git_merging": "Git: Eine Zusammenführung ist offen",
+  "readerb_git_says": "Git: {incoming} zum Pullen, {outgoing} zum Pushen",
   "readerb_preparing_export": "{format} wird vorbereitet.",
   "readerb_quit_failed": "Die Desktop-App konnte nicht beendet werden.",
   "readerb_run_failed": "Der Lauf ist fehlgeschlagen. Das Protokoll finden Sie unter Diagnose.",
