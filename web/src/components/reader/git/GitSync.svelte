@@ -66,6 +66,14 @@
   });
   const checkFailed = $derived(Boolean(link.problem) || Boolean(originError));
 
+  // What a refused transfer is called in the sentence about a pending suggestion.
+  const ACTION = {
+    pull: m.gitweb_action_pull(), "pull-project": m.gitweb_action_pull(),
+    push: m.gitweb_action_push(), "push-project": m.gitweb_action_push(),
+    "sync-origin": m.gitweb_action_sync(),
+  };
+  const suggestionOn = (group) => refusal?.reason === "suggestion" && (group === "pull" ? ["pull", "pull-project"] : ["push", "push-project"]).includes(refusal.action);
+
   // What each direction has to move. A group is shown only when it has
   // something, or when it needs saying: the comparison is missing, the repository
   // is dirty, a transfer is refused, or origin is in a state to report.
@@ -94,13 +102,6 @@
   });
   const syncTip = $derived(target === "review" ? m.gitactions_sync_review_tip() : m.gitactions_sync_tip());
 
-  // What a refused transfer is called in the sentence about a pending suggestion.
-  const ACTION = {
-    pull: m.gitweb_action_pull(), "pull-project": m.gitweb_action_pull(),
-    push: m.gitweb_action_push(), "push-project": m.gitweb_action_push(),
-    "sync-origin": m.gitweb_action_sync(),
-  };
-  const suggestionOn = (group) => refusal?.reason === "suggestion" && (group === "pull" ? ["pull", "pull-project"] : ["push", "push-project"]).includes(refusal.action);
 </script>
 
 {#snippet head(icon, label, count)}

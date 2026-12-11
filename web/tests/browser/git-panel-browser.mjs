@@ -202,7 +202,7 @@ window.gitPanelCheck = async () => {
   await mountWeb({ connection: { connected: false, signed_in: true }, afterConnect: connectedStatus }, { desktop: true });
   await flush();
   check(headings() === "Connect a repository" && panel().querySelectorAll('[role="tab"]').length === 1, "the desktop app shows one view under a single strip: " + headings());
-  check(text().includes("Link this project to a Git repository online or on this computer"), "and says what it does: " + text());
+  check(text().includes("Connect a repository") && text().includes("LibrePaper never asks for your password"), "and says what it does: " + text());
   check(text().includes("Git documentation") && !button("Disconnect") && !text().includes("Read the Git docs"), "the disconnected footer has the docs link and no Disconnect: " + text());
   check(!button("Browse…")?.disabled && button("Connect")?.disabled, "Connect is disabled while the field is empty");
   check(field("Repository")?.placeholder === "URL or local path", "an address field with an example");
