@@ -10,9 +10,9 @@ use super::*;
 use std::path::Component;
 
 use super::connection::{
-    merge_stopped, merging, must, open_connection, open_merge, pushed_refusal, refuse_uncommitted,
-    require_connected, require_remote_allowed, status_of, stopped, sync_branch, web_pull, web_push,
-    Connection,
+    merge_stopped, merging, must, open_connection, open_merge, pushed_refusal, refuse_first_sync,
+    refuse_uncommitted, require_connected, require_remote_allowed, status_of, stopped, sync_branch,
+    web_pull, web_push, Connection,
 };
 use super::git::{refuse_because, run, run_push, SYNC_MESSAGE};
 use super::steps;
@@ -534,8 +534,8 @@ pub(super) async fn handle_file(
 }
 
 async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Value, Failure> {
+    // Reading objects is safe beside another git operation, so no claim is taken.
     let connection = open_connection(inner, origin, &body.project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
     let repo = require_connected(inner, &connection).await?;
     let incoming = match body.side.as_str() {
         "incoming" => true,
@@ -570,19 +570,43 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
         };
         (old_rev, new_rev)
     };
-    let old = blob_at(&repo, old_rev, path).await?;
-    let new = blob_at(&repo, new_rev, path).await?;
-    let sides = [&old, &new];
-    let too_large = sides
-        .iter()
+    // Sizes first, so a huge file is never read into memory.
+    let old_size = size_at(&repo, old_rev, path).await?;
+    let new_size = size_at(&repo, new_rev, path).await?;
+    let too_large = [old_size, new_size]
+        .into_iter()
         .flatten()
-        .any(|bytes| bytes.len() > MAX_FILE_BYTES);
-    let binary = !too_large && sides.iter().flatten().any(|bytes| is_binary(bytes));
+        .any(|size| size > MAX_FILE_BYTES);
+    if too_large {
+        return Ok(json!({
+            "path": body.path,
+            "side": body.side,
+            "old": null,
+            "new": null,
+            "binary": false,
+            "too_large": true,
+        }));
+    }
+    let old = match old_size {
+        Some(_) => blob_at(&repo, old_rev, path).await?,
+        None => None,
+    };
+    let new = match new_size {
+        Some(_) => blob_at(&repo, new_rev, path).await?,
+        None => None,
+    };
+    let binary = [old.as_ref(), new.as_ref()]
+        .into_iter()
+        .flatten()
+        .any(|bytes| is_binary(bytes));
     let shown = |bytes: &Option<Vec<u8>>| {
-        bytes
-            .as_ref()
-            .filter(|_| !too_large && !binary)
-            .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+        if binary {
+            None
+        } else {
+            bytes
+                .as_ref()
+                .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+        }
     };
     Ok(json!({
         "path": body.path,
@@ -590,7 +614,7 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
         "old": shown(&old),
         "new": shown(&new),
         "binary": binary,
-        "too_large": too_large,
+        "too_large": false,
     }))
 }
 
@@ -602,6 +626,17 @@ fn unsafe_path(path: &str) -> bool {
         || path.contains('\0')
         || parts.is_absolute()
         || parts.components().any(|part| part == Component::ParentDir)
+}
+
+/// The size in bytes of the file at `rev`, or none when `rev` has no such file.
+async fn size_at(repo: &Path, rev: &str, path: &str) -> Result<Option<usize>, Failure> {
+    let spec = format!("{rev}:{path}");
+    let size = run(repo, Limit::Local, &["cat-file", "-s", spec.as_str()]).await?;
+    Ok(if size.success() {
+        size.text().parse::<usize>().ok()
+    } else {
+        None
+    })
 }
 
 /// The file at `rev`, or none when `rev` has no such file.
@@ -1284,6 +1319,27 @@ mod tests {
             refused.1
         );
         assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_file_over_a_megabyte_is_answered_without_its_text() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, repo, site) = unsynced().await;
+        std::fs::write(repo.join("big.tex"), vec![b'a'; MAX_FILE_BYTES + 1]).unwrap();
+        plain_git(&repo, &["add", "-A"]);
+        plain_git(&repo, &["commit", "-m", "Big"]);
+        let body = FileBody {
+            project: site.project(),
+            path: "big.tex".to_owned(),
+            side: "outgoing".to_owned(),
+        };
+        let answer = file(&fixture.inner, Some(&site.url), &body).await.unwrap();
+        assert_eq!(answer["too_large"], json!(true), "{answer}");
+        assert_eq!(answer["old"], Value::Null, "{answer}");
+        assert_eq!(answer["new"], Value::Null, "{answer}");
+        assert_eq!(answer["binary"], json!(false), "{answer}");
     }
 
     #[tokio::test]
