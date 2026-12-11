@@ -101,11 +101,16 @@
     }
     if (stopped(entry)) return m.gitactivity_label_stopped();
     const files = Number(done.files ?? done.pushed?.files) || 0;
+    // A push or a pull that found nothing to move says so, rather than claiming
+    // a transfer its own sentence then calls up to date.
     if (PUSHES.includes(action)) {
       if (done.target === "review") return m.gitactivity_label_pushed_review();
+      const moved = done.pushed === "pushed" || done.merged === "merged" || done.merged === "fast-forward";
+      if (!moved && !files) return m.gitsync_up_to_date();
       return files ? m.gitactivity_label_pushed_files({ count: files }) : m.gitactivity_label_pushed();
     }
     if (PULLS.includes(action)) {
+      if (done.pushed?.nothing) return m.gitsync_up_to_date();
       return files ? m.gitactivity_label_pulled_files({ count: files }) : m.gitactivity_label_pulled();
     }
     if (action === "sync-origin") return m.gitactivity_label_synced();
