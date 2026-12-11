@@ -1586,7 +1586,6 @@
   "gitweb_connect_title": "Connect a repository",
   "gitweb_repository_label": "Repository",
   "gitweb_address_placeholder": "URL or local path",
-  "gitweb_connect_note": "Git signs in the way it already does on this computer; LibrePaper never asks for your password.",
   "gitweb_copy_address": "Copy repository address",
   "gitweb_copy_path": "Copy folder path",
   "gitweb_disconnect": "Disconnect",
