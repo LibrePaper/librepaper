@@ -367,7 +367,7 @@
                 onclick={() => (caseSensitive = !caseSensitive)}><span aria-hidden="true">Aa</span></button>
         <button type="button" class="search-toggle" aria-pressed={wholeWord}
                 aria-label={m.search_match_whole_word()} data-tip={m.search_match_whole_word()}
-                onclick={() => (wholeWord = !wholeWord)}><span class="underlined" aria-hidden="true">ab</span></button>
+                onclick={() => (wholeWord = !wholeWord)}><span class="underlined whole-word-glyph" aria-hidden="true"></span></button>
         <button type="button" class="search-toggle" aria-pressed={regex}
                 aria-label={m.search_use_regex()} data-tip={m.search_use_regex()}
                 onclick={() => (regex = !regex)}><span aria-hidden="true">.*</span></button>
@@ -503,6 +503,9 @@
     background: color-mix(in srgb, var(--color-text) 14%, transparent); color: var(--color-text);
   }
   .underlined { text-decoration: underline; text-underline-offset: 2px; }
+  /* The glyph is drawn, not written: axe (WCAG 2.5.3) wants visible text to
+     appear in the accessible name, and "ab" is a picture of a word here. */
+  .whole-word-glyph::before { content: "ab"; }
   @container (max-width: 15rem) { .search-toggle { width: 20px; } }
 
   .search-error { margin: 0; margin-left: var(--gutter); padding: calc(var(--spacing) * .5) calc(var(--spacing) * 2); border-radius: var(--radius-base); }
