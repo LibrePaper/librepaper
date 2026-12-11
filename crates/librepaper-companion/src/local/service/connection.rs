@@ -392,6 +392,10 @@ async fn add_facts(
     body["first_sync"] = json!(first_sync);
     body["synced"] = json!(synced);
     body["local_changes"] = json!(local_changes);
+    body["unpushed"] = json!(match url {
+        Some(_) => Some(unpushed_commits(&repo).await?),
+        None => None,
+    });
     body["remote_web"] = json!(url.and_then(remote_web));
     body["review_branch"] = json!(url.map(|_| review_branch(&connection.link)));
     body["clone_path"] = json!(url.map(|_| display_path(&repo)));
@@ -401,6 +405,22 @@ async fn add_facts(
 /// The branch a review push goes to on the remote.
 fn review_branch(link: &Link) -> String {
     format!("librepaper/{}", link.slug)
+}
+
+/// How many commits the clone's branch holds that no branch of origin has.
+/// A clone with no commit yet holds none.
+async fn unpushed_commits(repo: &Path) -> Result<usize, Failure> {
+    let counted = run(
+        repo,
+        Limit::Local,
+        &["rev-list", "--count", "HEAD", "--not", "--remotes=origin"],
+    )
+    .await?;
+    Ok(if counted.success() {
+        counted.text().parse().unwrap_or(0)
+    } else {
+        0
+    })
 }
 
 /// Whether the repository has never pulled nor pushed, so the first sync is
@@ -1468,10 +1488,14 @@ pub(super) async fn refuse_uncommitted(
 
 /// The tracked files of `repo` with uncommitted changes. With `untracked`,
 /// files Git does not track and does not ignore count too: a URL connection's
-/// clone belongs to the app, and a push scans all of its working tree.
+/// clone belongs to the app, and a push scans all of its working tree. Untracked
+/// hidden files and file-manager files are left out, as the sync never sends
+/// them.
 async fn uncommitted_paths(repo: &Path, untracked: bool) -> Result<Vec<String>, Failure> {
+    // Each untracked file is listed by itself, so a folder that holds nothing
+    // but a hidden file is not listed in its place.
     let files = if untracked {
-        "--untracked-files=normal"
+        "--untracked-files=all"
     } else {
         "--untracked-files=no"
     };
@@ -1488,13 +1512,25 @@ async fn uncommitted_paths(repo: &Path, untracked: bool) -> Result<Vec<String>, 
         if entry.len() < 4 {
             continue;
         }
-        paths.push(entry[3..].to_owned());
+        let untracked_entry = entry.starts_with("??");
+        let path = &entry[3..];
+        if !(untracked_entry && left_by_file_manager(path)) {
+            paths.push(path.to_owned());
+        }
         // A rename or copy carries its source as a second entry.
         if matches!(entry.as_bytes()[0], b'R' | b'C') {
             entries.next();
         }
     }
     Ok(paths)
+}
+
+/// Whether an untracked `path` is one a file manager leaves behind, or hidden.
+/// The sync never sends such a file, so it does not hold a transfer back.
+fn left_by_file_manager(path: &str) -> bool {
+    let mut parts = path.split('/').filter(|part| !part.is_empty());
+    parts.clone().any(|part| part.starts_with('.'))
+        || matches!(parts.next_back(), Some("Thumbs.db" | "desktop.ini"))
 }
 
 /// Whether a web pull left a merge to resolve. A clone holding changes the
@@ -2443,13 +2479,25 @@ struct ConflictSaveBody {
     text: String,
 }
 
-/// Whether a line of `text` looks like a conflict marker.
-fn has_markers(text: &str) -> bool {
-    text.lines().any(|line| {
-        line.starts_with("<<<<<<<")
-            || line.starts_with(">>>>>>>")
-            || line.trim_end_matches('\r') == "======="
-    })
+/// Whether `line` looks like a conflict marker.
+fn marker_line(line: &str) -> bool {
+    line.starts_with("<<<<<<<")
+        || line.starts_with(">>>>>>>")
+        || line.trim_end_matches('\r') == "======="
+}
+
+/// Whether a line of `text` looks like a conflict marker and is not a line
+/// one of the two `sides` of the merge already held, such as a heading
+/// underlined with `=`.
+fn has_markers(text: &str, sides: &[String]) -> bool {
+    let own: HashSet<&str> = sides
+        .iter()
+        .flat_map(|side| side.lines())
+        .filter(|line| marker_line(line))
+        .map(|line| line.trim_end_matches('\r'))
+        .collect();
+    text.lines()
+        .any(|line| marker_line(line) && !own.contains(line.trim_end_matches('\r')))
 }
 
 /// Settles a conflicted file with the text the person wrote.
@@ -2482,7 +2530,13 @@ async fn save_conflict(
     if !plain_worktree_file(&repo, &body.path) {
         return Err(not_text());
     }
-    if has_markers(&body.text) {
+    let mut sides = Vec::new();
+    for stage in [2, 3] {
+        if let Some(bytes) = stage_bytes(&repo, stage, &body.path).await? {
+            sides.push(String::from_utf8_lossy(&bytes).into_owned());
+        }
+    }
+    if has_markers(&body.text, &sides) {
         return Err(refuse_because(
             400,
             "markers",
@@ -4597,6 +4651,31 @@ pub(in crate::local::service) mod tests {
             std::fs::read_to_string(connection.repo().join("main.tex")).unwrap(),
             "ONE\ntwo\nthree\nours\nfive\nsix\nSEVEN\n"
         );
+    }
+
+    #[test]
+    fn a_file_manager_or_hidden_path_is_left_by_the_file_manager() {
+        for path in [
+            ".DS_Store",
+            "figures/.DS_Store",
+            ".hidden/",
+            "Thumbs.db",
+            "sub/desktop.ini",
+        ] {
+            assert!(left_by_file_manager(path), "{path}");
+        }
+        for path in ["main.tex", "figures/plot.pdf", "notes/"] {
+            assert!(!left_by_file_manager(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_marker_looking_line_the_file_already_held_is_not_a_marker() {
+        let side = vec!["Methods\n=======\nold\n".to_owned()];
+        let text = "Methods\n=======\nbody\n";
+        assert!(!has_markers(text, &side));
+        assert!(has_markers(text, &[]));
+        assert!(has_markers("<<<<<<< HEAD\na\n", &side));
     }
 
     #[test]
