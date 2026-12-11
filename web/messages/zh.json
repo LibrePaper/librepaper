@@ -1273,7 +1273,6 @@
   "gitconflicts_origin": "origin",
   "gitconflicts_project": "项目",
   "gitconflicts_resolve": "解决…",
-  "gitconflicts_reveal": "在文件夹中显示",
   "gitfirstsync_blocked": [
     {
       "declarations": [

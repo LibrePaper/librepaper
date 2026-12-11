@@ -1273,7 +1273,6 @@
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projekt",
   "gitconflicts_resolve": "Beheben…",
-  "gitconflicts_reveal": "Ordner anzeigen",
   "gitfirstsync_blocked": [
     {
       "declarations": [

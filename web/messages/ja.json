@@ -1273,7 +1273,6 @@
   "gitconflicts_origin": "origin",
   "gitconflicts_project": "プロジェクト",
   "gitconflicts_resolve": "解決…",
-  "gitconflicts_reveal": "フォルダーを表示",
   "gitfirstsync_blocked": [
     {
       "declarations": [

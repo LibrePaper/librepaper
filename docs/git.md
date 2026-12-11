@@ -60,7 +60,7 @@ Remotes and local folders get the same conflict tools. Each file has these choic
 - **Resolve…** opens the file in the editor area, with both sides, so you can pick lines or edit the result. **Use both** keeps both sides' lines. Save when no conflict is left.
 - **Commit merge** finishes the merge once every file is settled.
 - **Abort merge** puts the branch back to how it was before the merge. Choices you made on files are lost. It asks first.
-- **Reveal folder** opens the clone (or your local folder) in your file manager, if you prefer your own tools.
+- The folder icon in the tab strip opens the clone (or your local folder) in your file manager, if you prefer your own tools.
 
 For a local folder, you can also settle the files in your own editor and commit the merge there, then pull or push again. The panel picks up the result either way.
 

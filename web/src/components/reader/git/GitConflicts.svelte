@@ -4,7 +4,7 @@
   // sides, each with how many blocks conflict. A file opens to keep one side
   // for its conflicting lines or to Resolve… in the editor, which the reader
   // opens in the main area. Below the list: Commit merge, which waits until
-  // every file is settled, then Abort merge and Reveal folder. A local
+  // every file is settled, then Abort merge. The folder icon in the tab strip reveals the folder. A local
   // repository gets the same tools as a remote one.
   import { m } from "../../../lib/paraglide/messages.js";
   import Icon from "../../Icon.svelte";
@@ -68,7 +68,6 @@
     <button type="button" class="git-action" disabled={busy} onclick={() => (aborting = true)}>
       {link.busy === "abort" ? m.gitconflicts_aborting() : m.gitconflicts_abort()}
     </button>
-    <button type="button" class="git-action" disabled={busy} onclick={() => connection.reveal()}>{m.gitconflicts_reveal()}</button>
   </div>
 </div>
 
