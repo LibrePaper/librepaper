@@ -1236,13 +1236,12 @@
   "gitactions_push": "Obtenir du dépôt",
   "gitactions_push_busy": "Obtention depuis le dépôt…",
   "gitactions_push_tip": "Envoie les fichiers de la branche au projet, en une seule version nommée",
+  "gitactions_push_review_tip": "Comme git pull, puis git push vers la branche de revue",
+  "gitactions_push_remote_tip": "Comme git pull, puis git push",
   "gitactions_reason_dirty": "Créez d’abord un commit de vos modifications.",
   "gitactions_review_moved": "La branche de revue {review} sur origin contient des commits absents de cette copie. Supprimez-la sur origin ou fusionnez-la, puis réessayez.",
   "gitactions_sync": "Synchroniser avec origin",
-  "gitactions_sync_busy": "Synchronisation avec origin…",
   "gitactions_sync_choose": "Choisir où envoyer",
-  "gitactions_sync_review_tip": "Comme git pull, puis git push vers la branche de revue",
-  "gitactions_sync_tip": "Comme git pull, puis git push",
   "gitactions_target_branch": "Envoie vers {branch}",
   "gitactions_target_review": "Envoie vers la branche de revue {review}",
   "gitactions_to_branch": "Vers {branch}",
@@ -1258,6 +1257,8 @@
   "gitactivity_outcome_stopped": "À résoudre",
   "gitactivity_outcome_failed": "Échec",
   "gitactivity_aborted": "La fusion a été annulée.",
+  "gitactivity_pushed_review": "Envoyé au dépôt : la branche de revue a été envoyée.",
+  "gitactivity_pushed": "Envoyé au dépôt : la branche a été envoyée.",
   "gitactivity_committed": "Le commit de fusion a été créé.",
   "gitactivity_connected": "Le dépôt a été connecté.",
   "gitactivity_view_history": "Voir l’historique du projet",
@@ -1459,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "Renommé",
+  "gitlist_open_changes": "Afficher les modifications de {path}",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1510,7 +1512,6 @@
   "gitsigninhelp_dismiss": "Ignorer",
   "gitsigninhelp_read_more": "En savoir plus",
   "gitstatus_checking": "Vérification…",
-  "gitstatus_incoming": "Entrant",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1526,15 +1527,12 @@
       }
     }
   ],
-  "gitstatus_never": "Pas encore synchronisé",
   "gitstatus_no_upstream": "Origin : la branche ne suit pas encore de branche distante",
-  "gitstatus_outgoing": "Sortant",
   "gitstatus_refresh": "Vérifier à nouveau",
   "gitsync_up_to_date": "À jour",
   "gitsync_pull_first": "Envoyer d’abord au dépôt",
   "gitsync_outgoing": "Modifications sortantes",
   "gitsync_incoming": "Modifications entrantes",
-  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Vérification des modifications…",
   "gitsync_last_checked": "Dernière vérification {when}",
   "gitsync_check_needed": "Vérifiez à nouveau pour voir ce qui serait transféré.",
@@ -1573,7 +1571,6 @@
   "gitweb_a_file": "un fichier",
   "gitweb_action_pull": "l’envoi vers le dépôt",
   "gitweb_action_push": "l’obtention depuis le dépôt",
-  "gitweb_action_sync": "synchronisation avec origin",
   "gitweb_activity_more_commits": [
     {
       "declarations": [

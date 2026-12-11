@@ -1236,13 +1236,12 @@
   "gitactions_push": "リポジトリからプル",
   "gitactions_push_busy": "リポジトリからプル中…",
   "gitactions_push_tip": "ブランチのファイルを、名前付きバージョンとして1つにまとめてプロジェクトに送信します",
+  "gitactions_push_review_tip": "git pullを実行してから、レビューブランチにgit pushするのと同じです",
+  "gitactions_push_remote_tip": "git pullを実行してから、git pushするのと同じです",
   "gitactions_reason_dirty": "先にコミットしてください。",
   "gitactions_review_moved": "origin上のレビューブランチ{review}に、このコピーにないコミットがあります。originで削除するか、マージしてから、もう一度お試しください。",
   "gitactions_sync": "originと同期",
-  "gitactions_sync_busy": "originと同期中…",
   "gitactions_sync_choose": "プッシュ先を選択",
-  "gitactions_sync_review_tip": "git pullを実行してから、レビューブランチにgit pushするのと同じです",
-  "gitactions_sync_tip": "git pullを実行してから、git pushするのと同じです",
   "gitactions_target_branch": "{branch}にプッシュします",
   "gitactions_target_review": "レビューブランチ{review}にプッシュします",
   "gitactions_to_branch": "{branch}へ",
@@ -1258,6 +1257,8 @@
   "gitactivity_outcome_stopped": "要解決",
   "gitactivity_outcome_failed": "失敗",
   "gitactivity_aborted": "マージは中止されました。",
+  "gitactivity_pushed_review": "リポジトリに送信しました。レビューブランチがプッシュされました。",
+  "gitactivity_pushed": "リポジトリに送信しました。ブランチがプッシュされました。",
   "gitactivity_committed": "マージはコミットされました。",
   "gitactivity_connected": "リポジトリが接続されました。",
   "gitactivity_view_history": "プロジェクトの履歴を表示",
@@ -1459,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "名前の変更",
+  "gitlist_open_changes": "{path} の変更を表示",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1510,7 +1512,6 @@
   "gitsigninhelp_dismiss": "閉じる",
   "gitsigninhelp_read_more": "詳細を読む",
   "gitstatus_checking": "確認中…",
-  "gitstatus_incoming": "受信",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1526,15 +1527,12 @@
       }
     }
   ],
-  "gitstatus_never": "まだ同期されていません",
   "gitstatus_no_upstream": "origin：このブランチにはまだアップストリームがありません",
-  "gitstatus_outgoing": "送信",
   "gitstatus_refresh": "再確認",
   "gitsync_up_to_date": "最新です",
   "gitsync_pull_first": "先にリポジトリにプッシュしてください",
   "gitsync_outgoing": "送信する変更",
   "gitsync_incoming": "受信する変更",
-  "gitsync_origin_heading": "origin",
   "gitsync_checking_changes": "変更を確認中…",
   "gitsync_last_checked": "最終確認 {when}",
   "gitsync_check_needed": "もう一度確認して、移動される内容を確かめてください。",
@@ -1573,7 +1571,6 @@
   "gitweb_a_file": "ファイル",
   "gitweb_action_pull": "リポジトリへのプッシュ中",
   "gitweb_action_push": "リポジトリからのプル中",
-  "gitweb_action_sync": "originと同期中",
   "gitweb_activity_more_commits": [
     {
       "declarations": [

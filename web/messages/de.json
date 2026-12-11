@@ -1236,13 +1236,12 @@
   "gitactions_push": "Aus dem Repository pullen",
   "gitactions_push_busy": "Wird aus dem Repository gepullt…",
   "gitactions_push_tip": "Sendet die Dateien des Branches als eine benannte Version an das Projekt",
+  "gitactions_push_review_tip": "Entspricht git pull und danach git push in den Review-Branch",
+  "gitactions_push_remote_tip": "Entspricht git pull und danach git push",
   "gitactions_reason_dirty": "Committen Sie Ihre Änderungen zuerst.",
   "gitactions_review_moved": "Der Review-Branch {review} auf origin hat Commits, die diese Kopie nicht hat. Löschen Sie ihn auf origin oder führen Sie ihn zusammen und versuchen Sie es dann erneut.",
   "gitactions_sync": "Mit origin synchronisieren",
-  "gitactions_sync_busy": "Wird mit origin synchronisiert…",
   "gitactions_sync_choose": "Ziel für das Pushen wählen",
-  "gitactions_sync_review_tip": "Entspricht git pull und danach git push in den Review-Branch",
-  "gitactions_sync_tip": "Entspricht git pull und danach git push",
   "gitactions_target_branch": "Wird nach {branch} gepusht",
   "gitactions_target_review": "Wird in den Review-Branch {review} gepusht",
   "gitactions_to_branch": "Nach {branch}",
@@ -1258,6 +1257,8 @@
   "gitactivity_outcome_stopped": "Klärung nötig",
   "gitactivity_outcome_failed": "Fehlgeschlagen",
   "gitactivity_aborted": "Die Zusammenführung wurde abgebrochen.",
+  "gitactivity_pushed_review": "Ins Repository gepusht: der Review-Branch wurde gepusht.",
+  "gitactivity_pushed": "Ins Repository gepusht: der Branch wurde gepusht.",
   "gitactivity_committed": "Die Zusammenführung wurde committet.",
   "gitactivity_connected": "Das Repository wurde verbunden.",
   "gitactivity_view_history": "Projektverlauf anzeigen",
@@ -1459,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "Umbenannt",
+  "gitlist_open_changes": "Änderungen an {path} anzeigen",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1510,7 +1512,6 @@
   "gitsigninhelp_dismiss": "Schließen",
   "gitsigninhelp_read_more": "Mehr erfahren",
   "gitstatus_checking": "Wird geprüft…",
-  "gitstatus_incoming": "Eingehend",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1526,15 +1527,12 @@
       }
     }
   ],
-  "gitstatus_never": "Noch nicht synchronisiert",
   "gitstatus_no_upstream": "Origin: Der Branch hat noch keinen Upstream",
-  "gitstatus_outgoing": "Ausgehend",
   "gitstatus_refresh": "Erneut prüfen",
   "gitsync_up_to_date": "Auf dem neuesten Stand",
   "gitsync_pull_first": "Zuerst in das Repository pushen",
   "gitsync_outgoing": "Ausgehende Änderungen",
   "gitsync_incoming": "Eingehende Änderungen",
-  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Änderungen werden geprüft…",
   "gitsync_last_checked": "Zuletzt geprüft {when}",
   "gitsync_check_needed": "Erneut prüfen, um zu sehen, was übertragen würde.",
@@ -1573,7 +1571,6 @@
   "gitweb_a_file": "eine Datei",
   "gitweb_action_pull": "das Pushen in das Repository",
   "gitweb_action_push": "das Pullen aus dem Repository",
-  "gitweb_action_sync": "das Synchronisieren mit origin",
   "gitweb_activity_more_commits": [
     {
       "declarations": [

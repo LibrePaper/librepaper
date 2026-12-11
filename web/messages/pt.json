@@ -1236,13 +1236,12 @@
   "gitactions_push": "Fazer pull do repositório",
   "gitactions_push_busy": "Fazendo pull do repositório…",
   "gitactions_push_tip": "Envia os arquivos do branch ao projeto como uma versão nomeada",
+  "gitactions_push_review_tip": "Como git pull e, depois, git push para o branch de revisão",
+  "gitactions_push_remote_tip": "Como git pull e, depois, git push",
   "gitactions_reason_dirty": "Faça commit das suas alterações primeiro.",
   "gitactions_review_moved": "O branch de revisão {review} no origin tem commits que esta cópia não tem. Exclua-o no origin ou mescle-o e tente novamente.",
   "gitactions_sync": "Sincronizar com o origin",
-  "gitactions_sync_busy": "Sincronizando com o origin…",
   "gitactions_sync_choose": "Escolha para onde enviar",
-  "gitactions_sync_review_tip": "Como git pull e, depois, git push para o branch de revisão",
-  "gitactions_sync_tip": "Como git pull e, depois, git push",
   "gitactions_target_branch": "Envia para {branch}",
   "gitactions_target_review": "Envia para o branch de revisão {review}",
   "gitactions_to_branch": "Para {branch}",
@@ -1258,6 +1257,8 @@
   "gitactivity_outcome_stopped": "Precisa de resolução",
   "gitactivity_outcome_failed": "Falhou",
   "gitactivity_aborted": "A mesclagem foi cancelada.",
+  "gitactivity_pushed_review": "Enviado ao repositório: o branch de revisão foi enviado.",
+  "gitactivity_pushed": "Enviado ao repositório: o branch foi enviado.",
   "gitactivity_committed": "A mesclagem recebeu commit.",
   "gitactivity_connected": "O repositório foi conectado.",
   "gitactivity_view_history": "Ver histórico do projeto",
@@ -1459,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "Renomeado",
+  "gitlist_open_changes": "Mostrar as alterações em {path}",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1510,7 +1512,6 @@
   "gitsigninhelp_dismiss": "Dispensar",
   "gitsigninhelp_read_more": "Saiba mais",
   "gitstatus_checking": "Verificando…",
-  "gitstatus_incoming": "Recebidos",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1526,15 +1527,12 @@
       }
     }
   ],
-  "gitstatus_never": "Ainda não sincronizado",
   "gitstatus_no_upstream": "Origin: o branch ainda não tem upstream",
-  "gitstatus_outgoing": "Enviados",
   "gitstatus_refresh": "Verificar novamente",
   "gitsync_up_to_date": "Atualizado",
   "gitsync_pull_first": "Faça push para o repositório primeiro",
   "gitsync_outgoing": "Alterações enviadas",
   "gitsync_incoming": "Alterações recebidas",
-  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Verificando alterações…",
   "gitsync_last_checked": "Última verificação {when}",
   "gitsync_check_needed": "Verifique novamente para ver o que seria transferido.",
@@ -1573,7 +1571,6 @@
   "gitweb_a_file": "um arquivo",
   "gitweb_action_pull": "fazendo push para o repositório",
   "gitweb_action_push": "fazendo pull do repositório",
-  "gitweb_action_sync": "sincronizando com o origin",
   "gitweb_activity_more_commits": [
     {
       "declarations": [

@@ -1236,13 +1236,12 @@
   "gitactions_push": "Hacer pull desde el repositorio",
   "gitactions_push_busy": "Haciendo pull desde el repositorio…",
   "gitactions_push_tip": "Envía los archivos de la rama al proyecto como una versión con nombre",
+  "gitactions_push_review_tip": "Como git pull y luego git push a la rama de revisión",
+  "gitactions_push_remote_tip": "Como git pull y luego git push",
   "gitactions_reason_dirty": "Primero haga commit de sus cambios.",
   "gitactions_review_moved": "La rama de revisión {review} en origin tiene commits que esta copia no tiene. Elimínela en origin o fusiónela, y luego vuelva a intentarlo.",
   "gitactions_sync": "Sincronizar con origin",
-  "gitactions_sync_busy": "Sincronizando con origin…",
   "gitactions_sync_choose": "Elija dónde hacer push",
-  "gitactions_sync_review_tip": "Como git pull y luego git push a la rama de revisión",
-  "gitactions_sync_tip": "Como git pull y luego git push",
   "gitactions_target_branch": "Hace push a {branch}",
   "gitactions_target_review": "Hace push a la rama de revisión {review}",
   "gitactions_to_branch": "A {branch}",
@@ -1258,6 +1257,8 @@
   "gitactivity_outcome_stopped": "Requiere resolución",
   "gitactivity_outcome_failed": "Falló",
   "gitactivity_aborted": "Se canceló la fusión.",
+  "gitactivity_pushed_review": "Enviado al repositorio: se hizo push de la rama de revisión.",
+  "gitactivity_pushed": "Enviado al repositorio: se hizo push de la rama.",
   "gitactivity_committed": "Se hizo commit de la fusión.",
   "gitactivity_connected": "Se conectó el repositorio.",
   "gitactivity_view_history": "Ver historial del proyecto",
@@ -1459,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "Renombrado",
+  "gitlist_open_changes": "Mostrar los cambios en {path}",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1510,7 +1512,6 @@
   "gitsigninhelp_dismiss": "Descartar",
   "gitsigninhelp_read_more": "Leer más",
   "gitstatus_checking": "Comprobando…",
-  "gitstatus_incoming": "Entrantes",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1526,15 +1527,12 @@
       }
     }
   ],
-  "gitstatus_never": "Todavía no se ha sincronizado",
   "gitstatus_no_upstream": "Origin: la rama todavía no tiene upstream",
-  "gitstatus_outgoing": "Salientes",
   "gitstatus_refresh": "Comprobar de nuevo",
   "gitsync_up_to_date": "Al día",
   "gitsync_pull_first": "Hacer push al repositorio primero",
   "gitsync_outgoing": "Cambios salientes",
   "gitsync_incoming": "Cambios entrantes",
-  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Comprobando cambios…",
   "gitsync_last_checked": "Última comprobación {when}",
   "gitsync_check_needed": "Compruebe de nuevo para ver qué se transferiría.",
@@ -1573,7 +1571,6 @@
   "gitweb_a_file": "un archivo",
   "gitweb_action_pull": "haciendo push al repositorio",
   "gitweb_action_push": "haciendo pull desde el repositorio",
-  "gitweb_action_sync": "sincronizando con origin",
   "gitweb_activity_more_commits": [
     {
       "declarations": [
