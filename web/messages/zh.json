@@ -473,7 +473,6 @@
     }
   ],
   "changes_selected_label": "所选修改",
-  "changes_show_less": "收起",
   "changes_show_more": "展开更多",
   "changes_suggest_locked": "仅可提议时，修订跟踪始终开启。",
   "changes_this_task": "此任务",
@@ -862,6 +861,7 @@
   "common_settings": "设置",
   "common_setup_instructions": "设置说明",
   "common_share": "分享",
+  "common_show_less": "收起",
   "common_show_source": "显示源码",
   "common_sign_in": "登录",
   "common_sign_out": "退出登录",

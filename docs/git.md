@@ -34,11 +34,11 @@ After you connect a remote, pick the repository branch from the **Branch** list 
 
 When no file differs on both sides, and a remote has only one branch to choose from, the first sync runs by itself. Otherwise the panel waits for you. Choose a branch if the remote has several, then choose what to do with the files that differ:
 
-- **For files on both sides: keep the repository's** takes the repository's version of each.
-- **For files on both sides: keep the project's** takes the project's version of each.
+- **Keep Git repository** takes the repository's version of each.
+- **Keep LibrePaper** takes LibrePaper's version of each.
 - **Merge line by line** keeps both sides' changes and stops on lines that conflict. See [Conflicts](#conflicts).
 
-None is preselected. Click **Do the first sync** once you have chosen. The keep options appear only when a file differs on both sides. Nothing is deleted on either side. A file that is on one side only is copied to the other. If you merged line by line and settled conflicts, committing the merge finishes the first sync by itself. **Finish first sync** appears only when that step failed; click it to run the first sync again.
+None is preselected. Click **Sync** once you have chosen. The keep options appear only when a file differs on both sides. Nothing is deleted on either side. A file that is on one side only is copied to the other. If you merged line by line and settled conflicts, committing the merge finishes the first sync by itself. **Finish first sync** appears only when that step failed; click it to run the first sync again.
 
 ### Sync
 

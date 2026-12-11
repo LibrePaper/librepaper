@@ -473,7 +473,6 @@
     }
   ],
   "changes_selected_label": "Alterações selecionadas",
-  "changes_show_less": "Mostrar menos",
   "changes_show_more": "Mostrar mais",
   "changes_suggest_locked": "O controle de alterações fica sempre ativado quando você só pode sugerir.",
   "changes_this_task": "Esta tarefa",
@@ -862,6 +861,7 @@
   "common_settings": "Configurações",
   "common_setup_instructions": "Instruções de configuração",
   "common_share": "Compartilhar",
+  "common_show_less": "Mostrar menos",
   "common_show_source": "Mostrar o código-fonte",
   "common_sign_in": "Entrar",
   "common_sign_out": "Sair",

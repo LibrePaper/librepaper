@@ -473,7 +473,6 @@
     }
   ],
   "changes_selected_label": "Selected changes",
-  "changes_show_less": "Show less",
   "changes_show_more": "Show more",
   "changes_suggest_locked": "Track changes is always on when you can only suggest.",
   "changes_this_task": "This task",
@@ -862,6 +861,7 @@
   "common_settings": "Settings",
   "common_setup_instructions": "Setup instructions",
   "common_share": "Share",
+  "common_show_less": "Show less",
   "common_show_source": "Show the source",
   "common_sign_in": "Sign in",
   "common_sign_out": "Sign out",

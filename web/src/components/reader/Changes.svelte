@@ -381,7 +381,7 @@
         {@const isActive = active === item.id}
         <article class="change-row" class:lp-selected={checked.has(item.id)} class:is-active={isActive} aria-current={isActive ? "true" : undefined} role="listitem">
           {#if canReview && answerable(item)}<div class="row-head"><label class="row-pick-hit"><input type="checkbox" class="row-pick" checked={checked.has(item.id)} aria-label={selectKind(item)} onclick={(event) => event.stopPropagation()} onchange={() => toggleChecked(item)} /></label>{@render rowMain(item, isActive)}</div>{:else}{@render rowMain(item, isActive)}{/if}
-          {#if isLong(item)}<button type="button" class="row-more" aria-expanded={expandedText.has(item.id)} onclick={() => toggleText(item)}>{expandedText.has(item.id) ? m.changes_show_less() : m.changes_show_more()}</button>{/if}
+          {#if isLong(item)}<button type="button" class="row-more" aria-expanded={expandedText.has(item.id)} onclick={() => toggleText(item)}>{expandedText.has(item.id) ? m.common_show_less() : m.changes_show_more()}</button>{/if}
           <!-- Every change offers its answer as an icon on the row's top line, so a
                reviewer can act on any row even while other rows are ticked. -->
           {#if canReview && answerable(item)}<div class="row-actions">

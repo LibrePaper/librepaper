@@ -473,7 +473,6 @@
     }
   ],
   "changes_selected_label": "選択した変更",
-  "changes_show_less": "表示を減らす",
   "changes_show_more": "さらに表示",
   "changes_suggest_locked": "提案のみ可能な場合、変更履歴は常にオンです。",
   "changes_this_task": "このタスク",
@@ -862,6 +861,7 @@
   "common_settings": "設定",
   "common_setup_instructions": "セットアップ手順",
   "common_share": "共有",
+  "common_show_less": "表示を減らす",
   "common_show_source": "ソースを表示",
   "common_sign_in": "サインイン",
   "common_sign_out": "サインアウト",

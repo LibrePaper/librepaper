@@ -533,7 +533,7 @@ window.gitPanelCheck = async () => {
   // c. A file that differs waits for the person: no run, and the keep choices and the button show.
   await firstRun(localFirst, [], firstPreview({ different: ["main.tex"] }));
   check(firstSyncs().length === 0, "a file that differs does not start the first sync: " + JSON.stringify(firstSyncs()));
-  check(base().querySelectorAll('input[name="git-first-keep"]').length === 3 && button("Do the first sync"), "a file that differs shows the three keep choices and the Do the first sync button: " + text());
+  check(base().querySelectorAll('input[name="git-first-keep"]').length === 3 && button("Sync", base().querySelector(".git-first")), "a file that differs shows the three keep choices and the Sync button: " + text());
 
   // d. A blocked entry waits for the person: no run, and the entry is listed.
   await firstRun(localFirst, [], firstPreview({ blocked: [{ path: "big.bin", reason: "too large" }] }));
