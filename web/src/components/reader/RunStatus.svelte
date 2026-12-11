@@ -7,7 +7,7 @@
   import { locale } from "../../lib/locale.js";
   import { elapsedSeconds, runStatusVisible } from "../../lib/reader/run-status.js";
 
-  /** @type {{ since: number, onstop?: () => void, tool?: "quarto" | "calepin" }} */
+  /** @type {{ since: number, onstop?: () => void, tool?: "quarto" | "calepin" | "knitr" }} */
   let { since, onstop = () => {}, tool = "quarto" } = $props();
   let now = $state(Date.now());
   onMount(() => {
@@ -20,7 +20,7 @@
 
 {#if runStatusVisible(elapsed)}
   <div class="run-status" role="status">
-    <span>{tool === "calepin" ? m.runstatus_running_calepin({ seconds }) : m.runstatus_running({ seconds })}</span>
+    <span>{tool === "calepin" ? m.runstatus_running_calepin({ seconds }) : tool === "knitr" ? m.runstatus_running_knitr({ seconds }) : m.runstatus_running({ seconds })}</span>
     <button type="button" class="run-status-stop" onclick={onstop}>{m.runbutton_stop()}</button>
   </div>
 {/if}

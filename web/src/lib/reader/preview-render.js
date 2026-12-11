@@ -1,4 +1,5 @@
 import { m } from "../paraglide/messages.js";
+import { executionEngineOf } from "../formats.js";
 import { figureSyntaxReady, referencedFigures } from "../figure-references.js";
 import { fillFigures, referenceFigures } from "../missing-figures.js";
 
@@ -198,7 +199,7 @@ export function createPreviewRenderer({
     // minute, and gives no sign of its own: it says it is running whatever
     // the output, the way a paged compile does. Quarto and Typst never render
     // there from here: their code runs only on an explicit Run.
-    const explicitRun = format === "quarto" || format === "typst";
+    const explicitRun = format === "quarto" || format === "typst" || executionEngineOf(source.main) === "knitr";
     const announced = paged || htmlPreview
       || (!explicitRun && start.localExecution && start.buildPreferences?.backend === "local");
     // Compiling while typing: a result for older text is still worth showing.

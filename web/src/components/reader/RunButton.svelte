@@ -15,7 +15,7 @@
 
   let {
     phase = "idle", stale = 0, lastRunAt = "", onrun = () => {}, onstop = () => {}, ondirectory = () => {},
-    share = true, onshare = () => {}, directoryName = "", directoryPath = "", directoryMissing = false,
+    canShare = true, share = true, onshare = () => {}, directoryName = "", directoryPath = "", directoryMissing = false,
     canViewLast = false, onviewlast = () => {}, canRefresh = false, onrefresh = () => {},
   } = $props();
 
@@ -77,12 +77,14 @@
         </Menu.Item>
         <Menu.Separator class="hr my-1" />
       {/if}
-      <Menu.OptionItem type="checkbox" value="share" checked={share} onCheckedChange={(on) => onshare(on)} class="menuitem">
-        <span class="menuitem-check" aria-hidden="true">
-          <input type="checkbox" checked={share} tabindex="-1" aria-hidden="true" class="run-tick" />
-        </span>
-        <span class="menuitem-label">{m.rundirectorycontrol_share_results()}</span>
-      </Menu.OptionItem>
+      {#if canShare}
+        <Menu.OptionItem type="checkbox" value="share" checked={share} onCheckedChange={(on) => onshare(on)} class="menuitem">
+          <span class="menuitem-check" aria-hidden="true">
+            <input type="checkbox" checked={share} tabindex="-1" aria-hidden="true" class="run-tick" />
+          </span>
+          <span class="menuitem-label">{m.rundirectorycontrol_share_results()}</span>
+        </Menu.OptionItem>
+      {/if}
       <Menu.Item value="directory" class="menuitem" data-tip={directoryPath || undefined} data-tip-place="left">
         <span class="menuitem-check" aria-hidden="true"><Icon name={directoryMissing ? "triangle-alert" : "folder"} size="0.875rem" /></span>
         <span class="menuitem-label">{directoryName ? m.runbutton_directory_named({ name: directoryName }) : m.runbutton_choose_directory()}</span>

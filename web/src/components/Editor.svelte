@@ -270,7 +270,7 @@
   import { snippetTemplate } from "../lib/snippet-template.js";
   import { FLASH_MS, flashPresence, presenceFlash } from "../lib/presence-flash.js";
   import { LANDING_FLASH_MS, flashLanding, landingFlash } from "../lib/landing-flash.js";
-  import { formatOf as documentFormat, sourceFormatOf } from "../lib/formats.js";
+  import { executionEngineOf, formatOf as documentFormat, sourceFormatOf } from "../lib/formats.js";
   import { spellcheckExtension } from "../lib/spellcheck/extension.js";
   import { harperExtension } from "../lib/harper/extension.js";
   import { harperAvailable } from "../lib/harper/client.js";
@@ -2001,7 +2001,8 @@
   // colours depend on the page's mode, so this is read again on a theme change.
   // Markdown, Quarto, Org and Typst files are drawn by the paper layer; LaTeX by the visual-markup layer.
   function visualOn(on, path) {
-    if (!on) return [];
+    // An .Rnw has R chunks the visual layer would rewrite, so it stays source.
+    if (!on || executionEngineOf(path) === "knitr") return [];
     if (/\.(md|markdown|qmd|org|typ)$/i.test(path)) {
       const format = /\.org$/i.test(path) ? "org" : /\.qmd$/i.test(path) ? "quarto" : /\.typ$/i.test(path) ? "typst" : "markdown";
       return paperVisual({ format, path: () => path, imageUrl: untrack(() => imageUrl), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, resultsRevision: () => untrack(() => resultsRevision), dark: mode() === "dark", project: format === "typst" ? () => paperProject(path) : null, openInclude: (name) => openIncluded(path, name) });
@@ -2011,7 +2012,7 @@
   // The source-code chrome for a file. It is dropped only where the visual layer draws the file,
   // the same test visualOn applies, so a .bib or .py file keeps its line numbers in visual mode.
   function chromeOn(on, path) {
-    if (on && VISUAL_FORMATS.has(formatOf(path))) return [];
+    if (on && VISUAL_FORMATS.has(formatOf(path)) && executionEngineOf(path) !== "knitr") return [];
     return [lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), foldGutter()];
   }
   // Opens the project text an include names, for a click on it in the visual layer.
