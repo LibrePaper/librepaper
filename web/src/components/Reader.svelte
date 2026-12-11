@@ -2565,9 +2565,10 @@
             : gitWaits.incoming || gitWaits.outgoing
               ? m.readerb_git_says({ incoming: gitWaits.incoming, outgoing: gitWaits.outgoing })
               : "",
+          // An arrow tells the two numbers apart: down to pull, up to push.
           counts: [
-            gitWaits.incoming ? { tone: "neutral", of: gitWaits.incoming } : null,
-            gitWaits.outgoing ? { tone: "neutral", of: gitWaits.outgoing } : null,
+            gitWaits.incoming ? { tone: "neutral", of: `↓${gitWaits.incoming}` } : null,
+            gitWaits.outgoing ? { tone: "neutral", of: `↑${gitWaits.outgoing}` } : null,
           ].filter(Boolean),
           dot: gitWaits.merging,
         }
