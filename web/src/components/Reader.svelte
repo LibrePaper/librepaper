@@ -4374,9 +4374,14 @@
   // export makes. The browser route is taken for any file it has no command for.
   // A Quarto or Typst export is itself an explicit request to run the code, so
   // it needs no switch, only a folder to run in.
+  // An .Rnw exports through knitr on the same terms as its Run code: the
+  // desktop app's knitr command and a Run directory, whatever LaTeX's own
+  // build preference says.
   const exportsLocally = $derived(
-    buildsHere && mayEdit && !suggestOnly && buildPreferences.backend === "local"
-      && (runsExplicitly ? runDirectoryReady : localExecution),
+    buildsHere && mayEdit && !suggestOnly
+      && (knitr
+        ? desktopKnitr && runDirectoryReady
+        : buildPreferences.backend === "local" && (runsExplicitly ? runDirectoryReady : localExecution)),
   );
 
   // Which exports the File menu can honour, for the file being previewed.

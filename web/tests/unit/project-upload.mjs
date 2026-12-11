@@ -90,4 +90,12 @@ assert.throws(() => select(project({ "main.md": new Uint8Array([255]) })), /UTF-
   );
 }
 
+// A knitr run writes the woven .tex and the PDF beside the .Rnw; neither is uploaded.
+const knitrConfig = { ...config, extensions: [...config.extensions, ".rnw"], text_extensions: [...config.text_extensions, ".rnw"] };
+const knitrProject = archiveProject(entries({ "paper.Rnw": "\\documentclass{article}", "paper.tex": "woven", "paper.pdf": "built", "refs.bib": "References" }), knitrConfig);
+const knitrSelected = select(knitrProject, "paper.Rnw", knitrConfig);
+assert.deepEqual(knitrSelected.files.map((file) => file.path).sort(), ["paper.Rnw", "refs.bib"]);
+assert.ok(knitrSelected.skipped.includes("paper.tex"));
+assert.ok(knitrSelected.skipped.includes("paper.pdf"));
+
 console.log("project-upload: opening file, wrapper folders, exclusions, Quarto sharing, separate limits, and explorer imports passed");
