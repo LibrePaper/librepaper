@@ -739,6 +739,7 @@
   "common_close_search": "Suche schließen",
   "common_code_check": "Codeprüfung",
   "common_collaboration": "Zusammenarbeit",
+  "common_collapse_all": "Alle einklappen",
   "common_colour": "Farbe",
   "common_colours": "Farben",
   "common_columns": "Spalten",
@@ -776,6 +777,7 @@
   "common_environment": "Umgebung",
   "common_erase_this_account": "Dieses Konto löschen",
   "common_error": "Fehler",
+  "common_expand_all": "Alle ausklappen",
   "common_favorites": "Favoriten",
   "common_figure": "Abbildung",
   "common_file": "Datei",
@@ -1228,11 +1230,11 @@
   "gitactions_dirty_refusal": "Committen Sie Ihre Änderungen zuerst. Diese Dateien haben nicht committete Änderungen:",
   "gitactions_first_sync_refusal": "Die erste Synchronisierung wurde noch nicht durchgeführt.",
   "gitactions_open_pull_request": "Pull Request öffnen",
-  "gitactions_pull": "Aus dem Projekt pullen",
-  "gitactions_pull_busy": "Wird aus dem Projekt gepullt…",
+  "gitactions_pull": "In das Repository pushen",
+  "gitactions_pull_busy": "Wird in das Repository gepusht…",
   "gitactions_pull_tip": "Entspricht git fetch librepaper und danach git merge librepaper/main",
-  "gitactions_push": "In das Projekt pushen",
-  "gitactions_push_busy": "Wird in das Projekt gepusht…",
+  "gitactions_push": "Aus dem Repository pullen",
+  "gitactions_push_busy": "Wird aus dem Repository gepullt…",
   "gitactions_push_tip": "Sendet die Dateien des Branches als eine benannte Version an das Projekt",
   "gitactions_reason_dirty": "Committen Sie Ihre Änderungen zuerst.",
   "gitactions_review_moved": "Der Review-Branch {review} auf origin hat Commits, die diese Kopie nicht hat. Löschen Sie ihn auf origin oder führen Sie ihn zusammen und versuchen Sie es dann erneut.",
@@ -1249,15 +1251,17 @@
   "gitactivity_recent_heading": "Neueste Aktivität",
   "gitactivity_none": "Noch nichts ausgeführt.",
   "gitactivity_stopped": "Angehalten, weil Dateien auf beiden Seiten geändert wurden.",
+  "gitactivity_outcome_ok": "Erfolgreich",
+  "gitactivity_outcome_stopped": "Klärung nötig",
+  "gitactivity_outcome_failed": "Fehlgeschlagen",
   "gitactivity_aborted": "Die Zusammenführung wurde abgebrochen.",
   "gitactivity_committed": "Die Zusammenführung wurde committet.",
   "gitactivity_connected": "Das Repository wurde verbunden.",
   "gitactivity_view_history": "Projektverlauf anzeigen",
   "gitrepository_repository": "Repository",
-  "gitrepository_connection": "Verbindung",
   "gitrepository_branch_local": "Dieser Branch muss ausgecheckt bleiben.",
   "gitrepository_branch_url": "Um einen anderen Branch zu verwenden, trennen Sie die Verbindung und verbinden Sie sie erneut.",
-  "gitrepository_copy_folder": "Pfad kopieren",
+  "gitrepository_missing_help": "Legen Sie den Ordner wieder dorthin, wo er war, und aktualisieren Sie die Ansicht, oder trennen Sie die Verbindung und verbinden Sie den neuen Speicherort.",
   "gitconflicts_abort": "Zusammenführung abbrechen",
   "gitconflicts_abort_origin": "Der Branch kehrt in den Zustand zurück, bevor origin zusammengeführt wurde. Ihre Entscheidungen zu einzelnen Dateien gehen verloren.",
   "gitconflicts_abort_project": "Der Branch kehrt in den Zustand zurück, bevor die Versionen des Projekts zusammengeführt wurden. Ihre Entscheidungen zu einzelnen Dateien gehen verloren.",
@@ -1271,7 +1275,22 @@
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projekt",
   "gitconflicts_resolve": "Beheben…",
-  "gitconflicts_reveal": "Ordner anzeigen",
+  "gitconflicts_lead": "Öffnen Sie eine Datei, um ihre widersprüchlichen Zeilen zu klären.",
+  "gitconflicts_remaining": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei übrig",
+        "countPlural=*": "{count} Dateien übrig"
+      }
+    }
+  ],
   "gitfirstsync_blocked": [
     {
       "declarations": [
@@ -1439,63 +1458,22 @@
     }
   ],
   "gitlist_renamed": "Umbenannt",
+  "gitlist_show_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} weitere anzeigen",
+        "countPlural=*": "{count} weitere anzeigen"
+      }
+    }
+  ],
   "gitpreview_author": "Zugeschrieben an {author}",
-  "gitpreview_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Zu ändernde Dateien ({count})",
-        "countPlural=*": "Zu ändernde Dateien ({count})"
-      }
-    }
-  ],
-  "gitpreview_incoming": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Eingehende Commits ({count})",
-        "countPlural=*": "Eingehende Commits ({count})"
-      }
-    }
-  ],
-  "gitpreview_outgoing": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Ausgehende Commits ({count})",
-        "countPlural=*": "Ausgehende Commits ({count})"
-      }
-    }
-  ],
-  "gitpreview_pull_body": "Bringt die neuen Versionen des Projekts in {branch}.",
-  "gitpreview_pull_empty": "Das Projekt hat nichts Neues für den Branch.",
-  "gitpreview_pull_title": "Aus dem Projekt pullen",
-  "gitpreview_push_body": "Sendet die Dateien des Branches als eine benannte Version an das Projekt.",
-  "gitpreview_push_empty": "Der Branch hat keine Änderungen zum Senden.",
-  "gitpreview_push_title": "In das Projekt pushen",
-  "gitpreview_review_body": "Führt zusammen, was origin hat, und pusht danach in den Review-Branch {branch} auf origin. Nichts wird erzwungen.",
-  "gitpreview_review_title": "In den Review-Branch pushen",
-  "gitpreview_sync_body": "Führt zusammen, was origin hat, in {branch} und pusht danach {branch} an origin.",
-  "gitpreview_sync_title": "Mit origin synchronisieren",
-  "gitpreview_version_name": "Versionsname",
   "gitconflictworkspace_count": [
     {
       "declarations": [
@@ -1540,39 +1518,41 @@
   "gitstatus_outgoing": "Ausgehend",
   "gitstatus_refresh": "Erneut prüfen",
   "gitsync_up_to_date": "Auf dem neuesten Stand",
-  "gitsync_project_ahead": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Projektversion nicht im Branch",
-        "countPlural=*": "{count} Projektversionen nicht im Branch"
-      }
-    }
-  ],
-  "gitsync_branch_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Datei zum Pushen in das Projekt",
-        "countPlural=*": "{count} Dateien zum Pushen in das Projekt"
-      }
-    }
-  ],
-  "gitsync_origin": "{incoming} eingehend · {outgoing} ausgehend",
-  "gitsync_pull_first": "Zuerst aus dem Projekt pullen",
+  "gitsync_pull_first": "Zuerst in das Repository pushen",
   "gitsync_checked": "Geprüft {when}",
+  "gitsync_check_needed": "Erneut prüfen, um zu sehen, was übertragen würde.",
+  "gitsync_files_label": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Geänderte Dateien ({count})",
+        "countPlural=*": "Geänderte Dateien ({count})"
+      }
+    }
+  ],
+  "gitsync_name_needed": "Geben Sie einen Versionsnamen ein, um diese Dateien zu senden.",
+  "gitsync_version_name": "Neuer Versionsname",
+  "gitsync_versions_label": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Projektversionen ({count})",
+        "countPlural=*": "Projektversionen ({count})"
+      }
+    }
+  ],
   "gitsteps_heading": [
     {
       "declarations": [
@@ -1589,8 +1569,8 @@
     }
   ],
   "gitweb_a_file": "eine Datei",
-  "gitweb_action_pull": "das Pullen aus dem Projekt",
-  "gitweb_action_push": "das Pushen in das Projekt",
+  "gitweb_action_pull": "das Pushen in das Repository",
+  "gitweb_action_push": "das Pullen aus dem Repository",
   "gitweb_action_sync": "das Synchronisieren mit origin",
   "gitweb_activity_more_commits": [
     {
@@ -1612,9 +1592,8 @@
   "gitweb_browse": "Durchsuchen…",
   "gitweb_changed_files": "Das Projekt hat diese Dateien geändert, seit das Repository zuletzt gelesen wurde:",
   "gitweb_conflict_files": "Auf beiden Seiten geänderte Dateien",
-  "gitweb_conflict_resolve_local": "Beheben Sie die Konflikte in diesen Dateien in Ihrem Editor und committen Sie die Zusammenführung. Wählen Sie dann erneut „Aus dem Projekt pullen“ oder „In das Projekt pushen“.",
   "gitweb_connect": "Verbinden",
-  "gitweb_connect_lead": "Verknüpfen Sie dieses Projekt mit einem Git-Repository online oder auf diesem Computer und pullen oder pushen Sie dann, wann Sie möchten. LibrePaper fragt nie nach Ihrem Passwort: Git meldet sich so an, wie es das auf diesem Computer bereits tut, zum Beispiel mit Ihrem SSH-Schlüssel.",
+  "gitweb_connect_lead": "Verknüpfen Sie dieses Projekt mit einem Git-Repository online oder auf diesem Computer und pushen Sie dann in das Repository oder pullen Sie daraus, wann Sie möchten. LibrePaper fragt nie nach Ihrem Passwort: Git meldet sich so an, wie es das auf diesem Computer bereits tut, zum Beispiel mit Ihrem SSH-Schlüssel.",
   "gitweb_copy_address": "Repository-Adresse kopieren",
   "gitweb_copy_path": "Ordnerpfad kopieren",
   "gitweb_disconnect": "Trennen",
@@ -1629,7 +1608,6 @@
   "gitweb_last_activity": "Letzte Aktivität",
   "gitweb_linked_lead": "Dieses Repository ist bereits mit einem anderen LibrePaper-Projekt verknüpft:",
   "gitweb_open_desktop": "Um Änderungen mit Git zu senden und abzurufen, öffnen Sie dieses Projekt in der LibrePaper-Desktop-App.",
-  "gitweb_open_host": "Auf dem Host öffnen",
   "gitweb_push_problem": "Die letzte aus einem Repository gesendete Änderung konnte nicht gelesen werden.",
   "gitweb_retry_busy": "Wird erneut versucht…",
   "gitweb_retry_transfer": "Unterbrochene Übertragung wiederholen",
@@ -1643,7 +1621,7 @@
   "gitweb_summary_failed": "Die Übertragung ist fehlgeschlagen",
   "gitweb_summary_first_sync": "Erste Synchronisierung abgeschlossen · {when}",
   "gitweb_summary_first_sync_failed": "Die erste Synchronisierung ist fehlgeschlagen",
-  "gitweb_summary_get_failed": "Das Pullen aus dem Projekt ist fehlgeschlagen",
+  "gitweb_summary_get_failed": "Das Pushen in das Repository ist fehlgeschlagen",
   "gitweb_summary_get_files": [
     {
       "declarations": [
@@ -1660,12 +1638,12 @@
     }
   ],
   "gitweb_summary_get_nothing": "Im Projekt nichts Neues · {when}",
-  "gitweb_summary_get_pulled": "Aus dem Projekt gepullt · {when}",
+  "gitweb_summary_get_pulled": "In das Repository gepusht · {when}",
   "gitweb_summary_retry": "Unterbrochene Übertragung abgeschlossen · {when}",
-  "gitweb_summary_send": "{branch} in das Projekt gepusht · {when}",
-  "gitweb_summary_send_failed": "Das Pushen in das Projekt ist fehlgeschlagen",
-  "gitweb_summary_send_nothing": "Keine Branch-Änderungen zum Pushen · {when}",
-  "gitweb_summary_send_plain": "In das Projekt gepusht · {when}",
+  "gitweb_summary_send": "{branch} aus dem Repository gepullt · {when}",
+  "gitweb_summary_send_failed": "Das Pullen aus dem Repository ist fehlgeschlagen",
+  "gitweb_summary_send_nothing": "Keine Branch-Änderungen zum Pullen · {when}",
+  "gitweb_summary_send_plain": "Aus dem Repository gepullt · {when}",
   "gitweb_summary_sync": "Mit origin synchronisiert · {when}",
   "gitweb_summary_sync_failed": "Die Synchronisierung mit origin ist fehlgeschlagen",
   "gitweb_unlink_body": "LibrePaper entfernt die Verknüpfung des anderen Projekts mit diesem Repository (dessen refs/librepaper/-Verweise) und verbindet das Repository mit diesem Projekt. Das andere Projekt und Ihre Dateien bleiben unverändert.",
@@ -3114,8 +3092,6 @@
     }
   ],
   "search_clear": "Suche leeren",
-  "search_collapse_all": "Alle einklappen",
-  "search_expand_all": "Alle ausklappen",
   "search_file_matches": [
     {
       "declarations": [
@@ -3500,9 +3476,9 @@
   "web_connection_origin_pushed": "Mit origin synchronisiert: Der Branch wurde gepusht.",
   "web_connection_origin_review_pushed": "Mit origin synchronisiert: Der Review-Branch wurde gepusht.",
   "web_connection_origin_up_to_date": "Mit origin synchronisiert: nichts Neues zum Pushen.",
-  "web_connection_pulled_project_fast_forward": "Aus dem Projekt gepullt: Der Branch wurde per Fast-Forward auf die neueste Version des Projekts gebracht.",
-  "web_connection_pulled_project_merged": "Aus dem Projekt gepullt: Die Versionen des Projekts wurden in den Branch zusammengeführt.",
-  "web_connection_pulled_project_up_to_date": "Aus dem Projekt gepullt: nichts Neues.",
+  "web_connection_pulled_project_fast_forward": "In das Repository gepusht: Der Branch wurde per Fast-Forward auf die neueste Version des Projekts gebracht.",
+  "web_connection_pulled_project_merged": "In das Repository gepusht: Die Versionen des Projekts wurden in den Branch zusammengeführt.",
+  "web_connection_pulled_project_up_to_date": "In das Repository gepusht: nichts Neues.",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3513,12 +3489,12 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "In das Projekt gepusht: {count} Datei wurde gesendet.",
-        "countPlural=*": "In das Projekt gepusht: {count} Dateien wurden gesendet."
+        "countPlural=one": "Aus dem Repository gepullt: {count} Datei wurde an das Projekt gesendet.",
+        "countPlural=*": "Aus dem Repository gepullt: {count} Dateien wurden an das Projekt gesendet."
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "In das Projekt gepusht: nichts Neues zum Senden.",
+  "web_connection_pushed_project_nothing": "Aus dem Repository gepullt: nichts Neues zum Senden.",
   "web_connection_retry_files": [
     {
       "declarations": [
@@ -3690,22 +3666,6 @@
   "desktop_step_cell_labeled": "Zelle {done} von {total}: {label}",
   "desktop_step_percent": "{percent} % erledigt",
   "desktop_step_percent_labeled": "{percent} % erledigt: {label}",
-  "gitpreview_versions": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Versionen ({count})",
-        "countPlural=*": "Versionen ({count})"
-      }
-    }
-  ],
-  "gitpreview_destination": "Ziel-Branch: {branch}",
   "gitconflicts_merge_project": "Projekt → {branch}",
   "gitconflicts_merge_origin": "Origin → {branch}",
   "gitconflicts_count": [

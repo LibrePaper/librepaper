@@ -739,6 +739,7 @@
   "common_close_search": "关闭搜索",
   "common_code_check": "代码检查",
   "common_collaboration": "协作",
+  "common_collapse_all": "全部折叠",
   "common_colour": "颜色",
   "common_colours": "颜色",
   "common_columns": "列数",
@@ -776,6 +777,7 @@
   "common_environment": "环境",
   "common_erase_this_account": "抹除此账户",
   "common_error": "错误",
+  "common_expand_all": "全部展开",
   "common_favorites": "收藏夹",
   "common_figure": "图",
   "common_file": "文件",
@@ -1228,11 +1230,11 @@
   "gitactions_dirty_refusal": "请先创建 commit。以下文件有未提交的更改：",
   "gitactions_first_sync_refusal": "尚未完成首次同步。",
   "gitactions_open_pull_request": "打开 pull request",
-  "gitactions_pull": "从项目 pull",
-  "gitactions_pull_busy": "正在从项目 pull…",
+  "gitactions_pull": "push 到仓库",
+  "gitactions_pull_busy": "正在 push 到仓库…",
   "gitactions_pull_tip": "类似 git fetch librepaper，然后 git merge librepaper/main",
-  "gitactions_push": "push 到项目",
-  "gitactions_push_busy": "正在 push 到项目…",
+  "gitactions_push": "从仓库 pull",
+  "gitactions_push_busy": "正在从仓库 pull…",
   "gitactions_push_tip": "将此分支的文件作为一个已命名的版本发送到项目",
   "gitactions_reason_dirty": "请先创建 commit。",
   "gitactions_review_moved": "origin 上的审阅分支 {review} 包含此副本没有的 commit。请在 origin 上删除它或将其合并，然后重试。",
@@ -1249,15 +1251,17 @@
   "gitactivity_recent_heading": "最近活动",
   "gitactivity_none": "尚未运行任何操作。",
   "gitactivity_stopped": "因两侧都有文件被修改而停止。",
+  "gitactivity_outcome_ok": "成功",
+  "gitactivity_outcome_stopped": "需要处理",
+  "gitactivity_outcome_failed": "失败",
   "gitactivity_aborted": "合并已中止。",
   "gitactivity_committed": "合并已创建 commit。",
   "gitactivity_connected": "仓库已关联。",
   "gitactivity_view_history": "查看项目历史记录",
   "gitrepository_repository": "仓库",
-  "gitrepository_connection": "连接",
   "gitrepository_branch_local": "此分支必须保持检出状态。",
   "gitrepository_branch_url": "要使用其他分支，请断开连接后重新连接。",
-  "gitrepository_copy_folder": "复制路径",
+  "gitrepository_missing_help": "把文件夹放回原处后点击刷新，或断开连接后连接其新位置。",
   "gitconflicts_abort": "中止合并",
   "gitconflicts_abort_origin": "分支将恢复到合并 origin 之前的状态。你对文件做出的选择将丢失。",
   "gitconflicts_abort_project": "分支将恢复到合并项目版本之前的状态。你对文件做出的选择将丢失。",
@@ -1271,7 +1275,22 @@
   "gitconflicts_origin": "origin",
   "gitconflicts_project": "项目",
   "gitconflicts_resolve": "解决…",
-  "gitconflicts_reveal": "在文件夹中显示",
+  "gitconflicts_lead": "打开文件以处理其中的冲突行。",
+  "gitconflicts_remaining": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "还剩 {count} 个文件",
+        "countPlural=*": "还剩 {count} 个文件"
+      }
+    }
+  ],
   "gitfirstsync_blocked": [
     {
       "declarations": [
@@ -1439,63 +1458,22 @@
     }
   ],
   "gitlist_renamed": "已重命名",
+  "gitlist_show_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "再显示 {count} 项",
+        "countPlural=*": "再显示 {count} 项"
+      }
+    }
+  ],
   "gitpreview_author": "归属于 {author}",
-  "gitpreview_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "待更改的文件（{count}）",
-        "countPlural=*": "待更改的文件（{count}）"
-      }
-    }
-  ],
-  "gitpreview_incoming": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "待接收的 commit（{count}）",
-        "countPlural=*": "待接收的 commit（{count}）"
-      }
-    }
-  ],
-  "gitpreview_outgoing": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "待发送的 commit（{count}）",
-        "countPlural=*": "待发送的 commit（{count}）"
-      }
-    }
-  ],
-  "gitpreview_pull_body": "将项目的新版本带入 {branch}。",
-  "gitpreview_pull_empty": "项目中没有此分支的新内容。",
-  "gitpreview_pull_title": "从项目 pull",
-  "gitpreview_push_body": "将此分支的文件作为一个已命名的版本发送到项目。",
-  "gitpreview_push_empty": "此分支没有需要发送的更改。",
-  "gitpreview_push_title": "push 到项目",
-  "gitpreview_review_body": "合并 origin 上的内容，然后 push 到 origin 上的审阅分支 {branch}。不会强制推送。",
-  "gitpreview_review_title": "push 到审阅分支",
-  "gitpreview_sync_body": "将 origin 上的内容合并到 {branch}，然后把 {branch} push 到 origin。",
-  "gitpreview_sync_title": "与 origin 同步",
-  "gitpreview_version_name": "版本名称",
   "gitconflictworkspace_count": [
     {
       "declarations": [
@@ -1540,39 +1518,41 @@
   "gitstatus_outgoing": "待发送",
   "gitstatus_refresh": "再次检查",
   "gitsync_up_to_date": "已是最新",
-  "gitsync_project_ahead": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "分支中缺少 {count} 个项目版本",
-        "countPlural=*": "分支中缺少 {count} 个项目版本"
-      }
-    }
-  ],
-  "gitsync_branch_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件待 push 到项目",
-        "countPlural=*": "{count} 个文件待 push 到项目"
-      }
-    }
-  ],
-  "gitsync_origin": "待接收 {incoming} · 待发送 {outgoing}",
-  "gitsync_pull_first": "请先从项目 pull",
+  "gitsync_pull_first": "请先 push 到仓库",
   "gitsync_checked": "检查于 {when}",
+  "gitsync_check_needed": "再次检查以查看将要移动的内容。",
+  "gitsync_files_label": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "已更改的文件（{count}）",
+        "countPlural=*": "已更改的文件（{count}）"
+      }
+    }
+  ],
+  "gitsync_name_needed": "请输入版本名称以发送这些文件。",
+  "gitsync_version_name": "新版本名称",
+  "gitsync_versions_label": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "项目版本（{count}）",
+        "countPlural=*": "项目版本（{count}）"
+      }
+    }
+  ],
   "gitsteps_heading": [
     {
       "declarations": [
@@ -1589,8 +1569,8 @@
     }
   ],
   "gitweb_a_file": "一个文件",
-  "gitweb_action_pull": "从项目 pull",
-  "gitweb_action_push": "push 到项目",
+  "gitweb_action_pull": "push 到仓库",
+  "gitweb_action_push": "从仓库 pull",
   "gitweb_action_sync": "与 origin 同步",
   "gitweb_activity_more_commits": [
     {
@@ -1612,9 +1592,8 @@
   "gitweb_browse": "浏览…",
   "gitweb_changed_files": "自上次读取仓库以来，项目修改了这些文件：",
   "gitweb_conflict_files": "两边都修改过的文件",
-  "gitweb_conflict_resolve_local": "请在编辑器中解决这些文件的冲突，然后创建合并 commit。再次选择“从项目 pull”或“push 到项目”。",
   "gitweb_connect": "连接",
-  "gitweb_connect_lead": "将此项目关联到在线或本机上的 Git 仓库，然后可在需要时 push 到项目或从项目 pull。LibrePaper 从不要求你输入密码：Git 会以它在本机上已有的方式登录，例如使用你的 SSH 密钥。",
+  "gitweb_connect_lead": "将此项目关联到在线或本机上的 Git 仓库，然后可在需要时 push 到仓库或从仓库 pull。LibrePaper 从不要求你输入密码：Git 会以它在本机上已有的方式登录，例如使用你的 SSH 密钥。",
   "gitweb_copy_address": "复制仓库地址",
   "gitweb_copy_path": "复制文件夹路径",
   "gitweb_disconnect": "断开连接",
@@ -1629,7 +1608,6 @@
   "gitweb_last_activity": "最近活动",
   "gitweb_linked_lead": "此仓库已关联到另一个 LibrePaper 项目：",
   "gitweb_open_desktop": "要用 git 发送和获取修改，请在 LibrePaper 桌面应用中打开此项目。",
-  "gitweb_open_host": "在托管平台上打开",
   "gitweb_push_problem": "无法读取最近一次从仓库发送的修改。",
   "gitweb_retry_busy": "正在重试…",
   "gitweb_retry_transfer": "重试中断的传输",
@@ -1643,7 +1621,7 @@
   "gitweb_summary_failed": "传输失败",
   "gitweb_summary_first_sync": "首次同步已完成 · {when}",
   "gitweb_summary_first_sync_failed": "首次同步失败",
-  "gitweb_summary_get_failed": "从项目 pull 失败",
+  "gitweb_summary_get_failed": "push 到仓库失败",
   "gitweb_summary_get_files": [
     {
       "declarations": [
@@ -1660,12 +1638,12 @@
     }
   ],
   "gitweb_summary_get_nothing": "项目没有新内容 · {when}",
-  "gitweb_summary_get_pulled": "已从项目 pull · {when}",
+  "gitweb_summary_get_pulled": "已 push 到仓库 · {when}",
   "gitweb_summary_retry": "已完成中断的传输 · {when}",
-  "gitweb_summary_send": "已将 {branch} push 到项目 · {when}",
-  "gitweb_summary_send_failed": "push 到项目失败",
-  "gitweb_summary_send_nothing": "没有需要 push 到项目的分支更改 · {when}",
-  "gitweb_summary_send_plain": "已 push 到项目 · {when}",
+  "gitweb_summary_send": "已从仓库 pull {branch} · {when}",
+  "gitweb_summary_send_failed": "从仓库 pull 失败",
+  "gitweb_summary_send_nothing": "没有可从仓库 pull 的分支更改 · {when}",
+  "gitweb_summary_send_plain": "已从仓库 pull · {when}",
   "gitweb_summary_sync": "已与 origin 同步 · {when}",
   "gitweb_summary_sync_failed": "与 origin 同步失败",
   "gitweb_unlink_body": "LibrePaper 将删除此仓库中另一个项目的关联（其 refs/librepaper/ 引用），并将仓库连接到此项目。另一个项目和你的文件保持不变。",
@@ -3099,8 +3077,6 @@
     }
   ],
   "search_clear": "清除搜索",
-  "search_collapse_all": "全部折叠",
-  "search_expand_all": "全部展开",
   "search_file_matches": [
     {
       "declarations": [
@@ -3485,9 +3461,9 @@
   "web_connection_origin_pushed": "已与 origin 同步：分支已 push。",
   "web_connection_origin_review_pushed": "已与 origin 同步：审阅分支已 push。",
   "web_connection_origin_up_to_date": "已与 origin 同步：没有需要 push 的新内容。",
-  "web_connection_pulled_project_fast_forward": "已从项目 pull：分支已快进到项目的最新版本。",
-  "web_connection_pulled_project_merged": "已从项目 pull：项目的版本已合并到分支中。",
-  "web_connection_pulled_project_up_to_date": "已从项目 pull：没有新内容。",
+  "web_connection_pulled_project_fast_forward": "已 push 到仓库：分支已快进到项目的最新版本。",
+  "web_connection_pulled_project_merged": "已 push 到仓库：项目的版本已合并到分支中。",
+  "web_connection_pulled_project_up_to_date": "已 push 到仓库：没有新内容。",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3498,12 +3474,12 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "已 push 到项目：{count} 个文件已发送。",
-        "countPlural=*": "已 push 到项目：{count} 个文件已发送。"
+        "countPlural=one": "已从仓库 pull：{count} 个文件已发送到项目。",
+        "countPlural=*": "已从仓库 pull：{count} 个文件已发送到项目。"
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "已 push 到项目：没有需要发送的新内容。",
+  "web_connection_pushed_project_nothing": "已从仓库 pull：没有需要发送的新内容。",
   "web_connection_retry_files": [
     {
       "declarations": [
@@ -3675,22 +3651,6 @@
   "desktop_step_cell_labeled": "第 {done} 个单元格，共 {total} 个：{label}",
   "desktop_step_percent": "已完成 {percent}%",
   "desktop_step_percent_labeled": "已完成 {percent}%：{label}",
-  "gitpreview_versions": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "版本（{count}）",
-        "countPlural=*": "版本（{count}）"
-      }
-    }
-  ],
-  "gitpreview_destination": "目标分支：{branch}",
   "gitconflicts_merge_project": "项目 → {branch}",
   "gitconflicts_merge_origin": "origin → {branch}",
   "gitconflicts_count": [

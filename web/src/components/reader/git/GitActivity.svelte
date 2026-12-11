@@ -2,6 +2,7 @@
   // The Activity tab: the last commit the project and the branch agree on, then
   // the connection's recent transfers, newest first. A row opens to what the
   // transfer did: a sentence, the error if it failed, and the commands it ran.
+  // Expand all and Collapse all open or close every row at once.
   // The panel reads the log again whenever the tab opens.
   import { since } from "../../../lib/dates.js";
   import { m } from "../../../lib/paraglide/messages.js";
@@ -13,6 +14,38 @@
   const synced = $derived(status?.synced ?? null);
   const web = $derived(status?.remote_web || "");
 
+  // Keys of the rows the person has opened. A row's key is its time and action,
+  // so a new entry at the top leaves the other rows where they are.
+  let opened = $state.raw(new Set());
+  // A row's key is its time and action, plus how many earlier rows share both:
+  // `at` is only to the second. Counted from the oldest, it stays the same when
+  // a new row arrives at the top or the oldest drops out of the log.
+  const keys = $derived.by(() => {
+    const seen = new Map();
+    const out = new Array(entries.length);
+    for (let index = entries.length - 1; index >= 0; index--) {
+      const base = `${entries[index].at}|${entries[index].action}`;
+      const count = seen.get(base) ?? 0;
+      seen.set(base, count + 1);
+      out[index] = `${base}|${count}`;
+    }
+    return out;
+  });
+  const keyOf = (entry, index) => keys[index];
+  const allOpen = $derived(entries.every((entry, index) => opened.has(keyOf(entry, index))));
+
+  function setOpen(key, isOpen) {
+    if (opened.has(key) === isOpen) return;
+    const next = new Set(opened);
+    if (isOpen) next.add(key);
+    else next.delete(key);
+    opened = next;
+  }
+
+  function toggleAll() {
+    opened = allOpen ? new Set() : new Set(entries.map((entry, index) => keyOf(entry, index)));
+  }
+
   const NAME = {
     "pull-project": () => m.gitactions_pull(),
     "push-project": () => m.gitactions_push(),
@@ -22,6 +55,10 @@
     commit: () => m.gitconflicts_commit(),
     connect: () => m.gitweb_connect(),
   };
+
+  // A transfer that stopped on conflicts is neither a success nor a failure.
+  const stopped = (entry) => entry.ok && entry.summary?.stopped === "conflicts";
+  const outcome = (entry) => (!entry.ok ? m.gitactivity_outcome_failed() : stopped(entry) ? m.gitactivity_outcome_stopped() : m.gitactivity_outcome_ok());
 
   // What a transfer did, in one sentence, from the small fields of its answer.
   function sentence(entry) {
@@ -66,17 +103,25 @@
   </section>
 
   <section class="git-recent" aria-labelledby="git-activity-recent">
-    <h3 id="git-activity-recent" class="panel-section-title">{m.gitactivity_recent_heading()}</h3>
+    <div class="git-recent-head">
+      <h3 id="git-activity-recent" class="panel-section-title">{m.gitactivity_recent_heading()}</h3>
+      {#if entries.length > 1}
+        <button type="button" class="panel-meta git-toggle" onclick={toggleAll}>
+          {allOpen ? m.common_collapse_all() : m.common_expand_all()}
+        </button>
+      {/if}
+    </div>
     {#if entries.length}
       <ul class="git-entries">
-        {#each entries as entry, index (entry.at + index)}
+        {#each entries as entry, index (keyOf(entry, index))}
           <li>
-            <details class="git-entry">
+            <details class="git-entry" open={opened.has(keyOf(entry, index))} ontoggle={(event) => setOpen(keyOf(entry, index), event.currentTarget.open)}>
               <summary>
                 <span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
-                <span class="git-entry-mark" class:git-ok={entry.ok} class:lp-text-error={!entry.ok}>
-                  <Icon name={entry.ok ? "check" : "triangle-alert"} size={14} />
+                <span class="git-entry-mark" class:git-ok={entry.ok && !stopped(entry)} class:lp-text-warning={stopped(entry)} class:lp-text-error={!entry.ok}>
+                  <span aria-hidden="true"><Icon name={entry.ok && !stopped(entry) ? "check" : "triangle-alert"} size={14} /></span>
                 </span>
+                <span class="sr-only">{outcome(entry)}</span>
                 <span class="git-entry-name">{NAME[entry.action]?.() ?? entry.action}</span>
                 <span class="panel-meta git-entry-when">{(void now, since(entry.at))}</span>
               </summary>
@@ -107,10 +152,15 @@
   .git-sha { flex: none; font-family: var(--font-mono, monospace); }
   .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-when { margin: calc(var(--spacing) * 1) 0 0; }
+  .git-recent-head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); }
+  .git-recent-head .panel-section-title { margin-block: 0; }
+  .git-toggle { flex: none; display: inline-flex; align-items: center; padding: .15rem .35rem; margin-inline-end: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
+  .git-toggle:hover { background: var(--color-row-hover); }
   .git-entries { margin: calc(var(--spacing) * 1) 0 0; padding: 0; list-style: none; }
   .git-entry summary { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding-block: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; }
   .git-entry summary::-webkit-details-marker { display: none; }
   .git-chev { flex: none; display: inline-flex; transition: transform .15s; }
+  @media (prefers-reduced-motion: reduce) { .git-chev { transition: none; } }
   details[open] > summary .git-chev { transform: rotate(90deg); }
   .git-entry-mark { flex: none; }
   .git-ok { color: var(--color-success-text); }
@@ -122,5 +172,5 @@
   .git-action { display: inline-flex; align-items: center; padding: .15rem .35rem; margin-inline-start: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-action:hover { background: var(--color-row-hover); }
   a { color: var(--color-link); }
-  @media (max-width: 767px) { .git-action { min-height: 2.75rem; } }
+  @media (max-width: 767px) { .git-action, .git-toggle { min-height: 2.75rem; } }
 </style>

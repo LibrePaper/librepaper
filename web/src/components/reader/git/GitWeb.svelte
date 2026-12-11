@@ -3,8 +3,8 @@
   // nothing on the project itself. What the server knows (the last push) belongs
   // to the controller (lib/reader/web-git.svelte.js). In the desktop app the
   // panel also connects the project to a git repository, either a folder on this
-  // computer that the person chose or a remote address. Pull from project, Push
-  // to project and Sync with origin move changes one way each between the
+  // computer that the person chose or a remote address. Push to repository, Pull
+  // from repository and Sync with origin move changes one way each between the
   // project, the branch and origin. That state belongs to
   // lib/reader/web-connection.svelte.js; this draws it.
   //
@@ -81,6 +81,11 @@
   // Relative times ("just now") are read again every half minute while the panel is open.
   let now = $state(Date.now());
   let tab = $state("sync");
+  // The sync target and the version name are kept here, so a visit to another
+  // tab does not reset them. versionEdited says the person typed the name.
+  let target = $state("branch");
+  let versionName = $state("");
+  let versionEdited = $state(false);
 
   $effect(() => {
     if (!open) return;
@@ -304,7 +309,11 @@
 {#snippet refresh()}
   <IconButton icon="refresh-cw" tone="plain" size="btn-icon-sm"
               label={link.busy === "check" ? m.gitstatus_checking() : m.gitstatus_refresh()}
-              disabled={busy} onclick={() => connection.check()} />
+              disabled={busy} onclick={() => { void connection.check(); if (tabbed && tab === "activity") void connection.loadActivity(); }} />
+  {#if !missing}
+    <IconButton icon="folder-open" tone="plain" size="btn-icon-sm" label={m.gitweb_reveal()}
+                disabled={busy} onclick={() => connection.reveal()} />
+  {/if}
 {/snippet}
 
 <!-- Everything that is one view under a strip that only says Git. -->
@@ -363,9 +372,10 @@
 {#snippet syncTab()}
   <div class="git-body">
     {#if merging}
-      <GitConflicts {connection} {link} {status} {local} {onconflict} />
+      <GitConflicts {connection} {link} {status} {onconflict} />
     {:else}
-      <GitSync {connection} {link} {status} {check} {local} {now} />
+      <GitSync {connection} {link} {status} {check} {local} {now}
+               bind:target bind:versionName bind:versionEdited />
     {/if}
     {@render notices()}
   </div>
@@ -373,7 +383,7 @@
 
 {#if tabbed}
   <PanelTabs id="git" label={m.panels_git()} {tabs} value={tab} onchange={(id) => (tab = id)}
-             actions={tab === "sync" ? refresh : undefined}>
+             actions={refresh}>
     <Tabs.Content value="sync">{#if tab === "sync"}{@render syncTab()}{/if}</Tabs.Content>
     <Tabs.Content value="activity">
       {#if tab === "activity"}
@@ -392,7 +402,7 @@
     </Tabs.Content>
   </PanelTabs>
 {:else}
-  <PanelTabs id="git" title={m.panels_git()}>
+  <PanelTabs id="git" title={m.panels_git()} actions={linked ? refresh : undefined}>
     <div class="git-body">{@render single()}</div>
   </PanelTabs>
 {/if}

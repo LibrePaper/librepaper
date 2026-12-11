@@ -1,7 +1,7 @@
 // The Git panel's connection of a web project to a git repository, in the
 // desktop app. The desktop app keeps a clone of the
 // repository on this computer, or works in a repository folder the person
-// chose. Pull from project, push to project and sync with origin each move
+// chose. Push to repository, pull from repository and sync with origin each move
 // changes one way between the project, the branch and origin. This module decides nothing about files: it asks the
 // desktop app, and says what the answer means.
 //
@@ -244,7 +244,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   };
 
   /// Fetches what the repository and the project hold, without changing the
-  /// branch. Every transfer's preview is built from it. With `branch`, a
+  /// branch. Every transfer's list is built from it. With `branch`, a
   /// clone that waits for its first sync is switched to it first.
   const check = (/** @type {string} */ branch = "") => run("check", async () => {
     await loadCheck(branch);
@@ -271,8 +271,8 @@ export function createWebConnection({ api = routes, project, flush = async () =>
         if (refused(error, side) || interruptedSend(error)) {
           set({ last: null });
           if (current.refusal?.reason === "changed") {
-            // What the project holds moved, so the cached preview is stale;
-            // "Pull from project first" must open a fresh one.
+            // What the project holds moved, so the cached check is stale and is
+            // cleared rather than shown.
             set({ check: null });
             try {
               await loadCheck();

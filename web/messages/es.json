@@ -739,6 +739,7 @@
   "common_close_search": "Cerrar búsqueda",
   "common_code_check": "Revisión de código",
   "common_collaboration": "Colaboración",
+  "common_collapse_all": "Contraer todo",
   "common_colour": "Color",
   "common_colours": "Colores",
   "common_columns": "Columnas",
@@ -776,6 +777,7 @@
   "common_environment": "Entorno",
   "common_erase_this_account": "Borrar esta cuenta",
   "common_error": "Error",
+  "common_expand_all": "Expandir todo",
   "common_favorites": "Favoritos",
   "common_figure": "Figura",
   "common_file": "Archivo",
@@ -1228,11 +1230,11 @@
   "gitactions_dirty_refusal": "Primero haga commit de sus cambios. Estos archivos tienen cambios sin hacer commit:",
   "gitactions_first_sync_refusal": "La primera sincronización todavía no se ha hecho.",
   "gitactions_open_pull_request": "Abrir solicitud de cambios",
-  "gitactions_pull": "Hacer pull desde el proyecto",
-  "gitactions_pull_busy": "Haciendo pull desde el proyecto…",
+  "gitactions_pull": "Hacer push al repositorio",
+  "gitactions_pull_busy": "Haciendo push al repositorio…",
   "gitactions_pull_tip": "Como git fetch librepaper y luego git merge librepaper/main",
-  "gitactions_push": "Hacer push al proyecto",
-  "gitactions_push_busy": "Haciendo push al proyecto…",
+  "gitactions_push": "Hacer pull desde el repositorio",
+  "gitactions_push_busy": "Haciendo pull desde el repositorio…",
   "gitactions_push_tip": "Envía los archivos de la rama al proyecto como una versión con nombre",
   "gitactions_reason_dirty": "Primero haga commit de sus cambios.",
   "gitactions_review_moved": "La rama de revisión {review} en origin tiene commits que esta copia no tiene. Elimínela en origin o fusiónela, y luego vuelva a intentarlo.",
@@ -1249,15 +1251,17 @@
   "gitactivity_recent_heading": "Actividad reciente",
   "gitactivity_none": "Todavía no se ha ejecutado nada.",
   "gitactivity_stopped": "Se detuvo por archivos cambiados en ambos lados.",
+  "gitactivity_outcome_ok": "Completado",
+  "gitactivity_outcome_stopped": "Requiere resolución",
+  "gitactivity_outcome_failed": "Falló",
   "gitactivity_aborted": "Se canceló la fusión.",
   "gitactivity_committed": "Se hizo commit de la fusión.",
   "gitactivity_connected": "Se conectó el repositorio.",
   "gitactivity_view_history": "Ver historial del proyecto",
   "gitrepository_repository": "Repositorio",
-  "gitrepository_connection": "Conexión",
   "gitrepository_branch_local": "Esta rama debe seguir activa.",
   "gitrepository_branch_url": "Para usar otra rama, desconecte y vuelva a conectar.",
-  "gitrepository_copy_folder": "Copiar ruta",
+  "gitrepository_missing_help": "Vuelva a poner la carpeta donde estaba y actualice, o desconecte y conecte su nueva ubicación.",
   "gitconflicts_abort": "Cancelar fusión",
   "gitconflicts_abort_origin": "La rama vuelve a como estaba antes de fusionar origin. Se pierden las decisiones que tomó sobre los archivos.",
   "gitconflicts_abort_project": "La rama vuelve a como estaba antes de fusionar las versiones del proyecto. Se pierden las decisiones que tomó sobre los archivos.",
@@ -1271,7 +1275,22 @@
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Proyecto",
   "gitconflicts_resolve": "Resolver…",
-  "gitconflicts_reveal": "Mostrar carpeta",
+  "gitconflicts_lead": "Abra un archivo para resolver sus líneas en conflicto.",
+  "gitconflicts_remaining": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Queda {count} archivo",
+        "countPlural=*": "Quedan {count} archivos"
+      }
+    }
+  ],
   "gitfirstsync_blocked": [
     {
       "declarations": [
@@ -1439,63 +1458,22 @@
     }
   ],
   "gitlist_renamed": "Renombrado",
+  "gitlist_show_more": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Mostrar {count} más",
+        "countPlural=*": "Mostrar {count} más"
+      }
+    }
+  ],
   "gitpreview_author": "Atribuido a {author}",
-  "gitpreview_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Archivos por cambiar ({count})",
-        "countPlural=*": "Archivos por cambiar ({count})"
-      }
-    }
-  ],
-  "gitpreview_incoming": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Commits entrantes ({count})",
-        "countPlural=*": "Commits entrantes ({count})"
-      }
-    }
-  ],
-  "gitpreview_outgoing": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Commits salientes ({count})",
-        "countPlural=*": "Commits salientes ({count})"
-      }
-    }
-  ],
-  "gitpreview_pull_body": "Trae las nuevas versiones del proyecto a {branch}.",
-  "gitpreview_pull_empty": "El proyecto no tiene nada nuevo para la rama.",
-  "gitpreview_pull_title": "Hacer pull desde el proyecto",
-  "gitpreview_push_body": "Envía los archivos de la rama al proyecto como una versión con nombre.",
-  "gitpreview_push_empty": "La rama no tiene cambios que enviar.",
-  "gitpreview_push_title": "Hacer push al proyecto",
-  "gitpreview_review_body": "Fusiona lo que tiene origin y luego hace push a la rama de revisión {branch} en origin. No se fuerza nada.",
-  "gitpreview_review_title": "Hacer push a la rama de revisión",
-  "gitpreview_sync_body": "Fusiona lo que tiene origin en {branch} y luego hace push de {branch} a origin.",
-  "gitpreview_sync_title": "Sincronizar con origin",
-  "gitpreview_version_name": "Nombre de la versión",
   "gitconflictworkspace_count": [
     {
       "declarations": [
@@ -1540,39 +1518,41 @@
   "gitstatus_outgoing": "Salientes",
   "gitstatus_refresh": "Comprobar de nuevo",
   "gitsync_up_to_date": "Al día",
-  "gitsync_project_ahead": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} versión del proyecto que no está en la rama",
-        "countPlural=*": "{count} versiones del proyecto que no están en la rama"
-      }
-    }
-  ],
-  "gitsync_branch_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} archivo para hacer push al proyecto",
-        "countPlural=*": "{count} archivos para hacer push al proyecto"
-      }
-    }
-  ],
-  "gitsync_origin": "{incoming} entrantes · {outgoing} salientes",
-  "gitsync_pull_first": "Hacer pull desde el proyecto primero",
+  "gitsync_pull_first": "Hacer push al repositorio primero",
   "gitsync_checked": "Comprobado {when}",
+  "gitsync_check_needed": "Compruebe de nuevo para ver qué se transferiría.",
+  "gitsync_files_label": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Archivos modificados ({count})",
+        "countPlural=*": "Archivos modificados ({count})"
+      }
+    }
+  ],
+  "gitsync_name_needed": "Escriba un nombre de versión para enviar estos archivos.",
+  "gitsync_version_name": "Nuevo nombre de versión",
+  "gitsync_versions_label": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Versiones del proyecto ({count})",
+        "countPlural=*": "Versiones del proyecto ({count})"
+      }
+    }
+  ],
   "gitsteps_heading": [
     {
       "declarations": [
@@ -1589,8 +1569,8 @@
     }
   ],
   "gitweb_a_file": "un archivo",
-  "gitweb_action_pull": "haciendo pull desde el proyecto",
-  "gitweb_action_push": "haciendo push al proyecto",
+  "gitweb_action_pull": "haciendo push al repositorio",
+  "gitweb_action_push": "haciendo pull desde el repositorio",
   "gitweb_action_sync": "sincronizando con origin",
   "gitweb_activity_more_commits": [
     {
@@ -1612,9 +1592,8 @@
   "gitweb_browse": "Examinar…",
   "gitweb_changed_files": "El proyecto modificó estos archivos desde la última lectura del repositorio:",
   "gitweb_conflict_files": "Archivos que cambiaron en ambos lados",
-  "gitweb_conflict_resolve_local": "Resuelva estos archivos en su editor y haga commit de la fusión. Después elija de nuevo «Hacer pull desde el proyecto» o «Hacer push al proyecto».",
   "gitweb_connect": "Conectar",
-  "gitweb_connect_lead": "Vincule este proyecto a un repositorio de Git en línea o en este equipo, y luego haga pull desde el proyecto o push al proyecto cuando lo decida. LibrePaper nunca le pide su contraseña: Git inicia sesión como ya lo hace en este equipo, por ejemplo con su clave SSH.",
+  "gitweb_connect_lead": "Vincule este proyecto a un repositorio de Git en línea o en este equipo, y luego haga push al repositorio o pull desde el repositorio cuando lo decida. LibrePaper nunca le pide su contraseña: Git inicia sesión como ya lo hace en este equipo, por ejemplo con su clave SSH.",
   "gitweb_copy_address": "Copiar la dirección del repositorio",
   "gitweb_copy_path": "Copiar la ruta de la carpeta",
   "gitweb_disconnect": "Desconectar",
@@ -1629,7 +1608,6 @@
   "gitweb_last_activity": "Última actividad",
   "gitweb_linked_lead": "Este repositorio ya está vinculado a otro proyecto de LibrePaper:",
   "gitweb_open_desktop": "Para enviar y obtener cambios con git, abra este proyecto en la aplicación de escritorio de LibrePaper.",
-  "gitweb_open_host": "Abrir en el servicio de alojamiento",
   "gitweb_push_problem": "No se pudo leer el último cambio enviado desde un repositorio.",
   "gitweb_retry_busy": "Reintentando…",
   "gitweb_retry_transfer": "Reintentar la transferencia interrumpida",
@@ -1643,7 +1621,7 @@
   "gitweb_summary_failed": "La transferencia falló",
   "gitweb_summary_first_sync": "Primera sincronización hecha · {when}",
   "gitweb_summary_first_sync_failed": "La primera sincronización falló",
-  "gitweb_summary_get_failed": "Falló el pull desde el proyecto",
+  "gitweb_summary_get_failed": "Falló el push al repositorio",
   "gitweb_summary_get_files": [
     {
       "declarations": [
@@ -1660,12 +1638,12 @@
     }
   ],
   "gitweb_summary_get_nothing": "Nada nuevo en el proyecto · {when}",
-  "gitweb_summary_get_pulled": "Pull desde el proyecto hecho · {when}",
+  "gitweb_summary_get_pulled": "Se hizo push al repositorio · {when}",
   "gitweb_summary_retry": "Se terminó la transferencia interrumpida · {when}",
-  "gitweb_summary_send": "Se hizo push de {branch} al proyecto · {when}",
-  "gitweb_summary_send_failed": "Falló el push al proyecto",
-  "gitweb_summary_send_nothing": "No hay cambios de la rama para hacer push · {when}",
-  "gitweb_summary_send_plain": "Se hizo push al proyecto · {when}",
+  "gitweb_summary_send": "Se hizo pull de {branch} desde el repositorio · {when}",
+  "gitweb_summary_send_failed": "Falló el pull desde el repositorio",
+  "gitweb_summary_send_nothing": "No hay cambios de la rama para hacer pull · {when}",
+  "gitweb_summary_send_plain": "Se hizo pull desde el repositorio · {when}",
   "gitweb_summary_sync": "Sincronizado con origin · {when}",
   "gitweb_summary_sync_failed": "Falló la sincronización con origin",
   "gitweb_unlink_body": "LibrePaper quitará el vínculo del otro proyecto con este repositorio (sus referencias refs/librepaper/) y conectará el repositorio a este proyecto. El otro proyecto y sus archivos se quedan como están.",
@@ -3114,8 +3092,6 @@
     }
   ],
   "search_clear": "Borrar la búsqueda",
-  "search_collapse_all": "Contraer todo",
-  "search_expand_all": "Expandir todo",
   "search_file_matches": [
     {
       "declarations": [
@@ -3500,9 +3476,9 @@
   "web_connection_origin_pushed": "Sincronizado con origin: se hizo push de la rama.",
   "web_connection_origin_review_pushed": "Sincronizado con origin: se hizo push a la rama de revisión.",
   "web_connection_origin_up_to_date": "Sincronizado con origin: no hay nada nuevo para hacer push.",
-  "web_connection_pulled_project_fast_forward": "Se hizo pull desde el proyecto: la rama avanzó a la última versión del proyecto.",
-  "web_connection_pulled_project_merged": "Se hizo pull desde el proyecto: las versiones del proyecto se fusionaron en la rama.",
-  "web_connection_pulled_project_up_to_date": "Se hizo pull desde el proyecto: nada nuevo.",
+  "web_connection_pulled_project_fast_forward": "Se hizo push al repositorio: la rama avanzó a la última versión del proyecto.",
+  "web_connection_pulled_project_merged": "Se hizo push al repositorio: las versiones del proyecto se fusionaron en la rama.",
+  "web_connection_pulled_project_up_to_date": "Se hizo push al repositorio: nada nuevo.",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3513,12 +3489,12 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "Se hizo push al proyecto: se envió {count} archivo.",
-        "countPlural=*": "Se hizo push al proyecto: se enviaron {count} archivos."
+        "countPlural=one": "Se hizo pull desde el repositorio: se envió {count} archivo al proyecto.",
+        "countPlural=*": "Se hizo pull desde el repositorio: se enviaron {count} archivos al proyecto."
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "Se hizo push al proyecto: no hay nada nuevo que enviar.",
+  "web_connection_pushed_project_nothing": "Se hizo pull desde el repositorio: nada nuevo que enviar.",
   "web_connection_retry_files": [
     {
       "declarations": [
@@ -3690,22 +3666,6 @@
   "desktop_step_cell_labeled": "Celda {done} de {total}: {label}",
   "desktop_step_percent": "{percent} % completado",
   "desktop_step_percent_labeled": "{percent} % completado: {label}",
-  "gitpreview_versions": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Versiones ({count})",
-        "countPlural=*": "Versiones ({count})"
-      }
-    }
-  ],
-  "gitpreview_destination": "Rama de destino: {branch}",
   "gitconflicts_merge_project": "Proyecto → {branch}",
   "gitconflicts_merge_origin": "Origin → {branch}",
   "gitconflicts_count": [

@@ -150,7 +150,6 @@ const press = async (label, where = base()) => { const node = button(label, wher
 const type = async (node, value) => { check(node, "missing field"); node.value = value; node.dispatchEvent(new Event("input", { bubbles: true })); await flush(); };
 const field = (label, where = base()) => [...where.querySelectorAll("label")].find((node) => node.textContent.trim().startsWith(label))?.control ?? null;
 const tab = async (label) => { const node = [...base().querySelectorAll('[role="tab"]')].find((one) => one.textContent.trim() === label); check(node, "missing tab " + label + ": " + text()); node.click(); await flush(); };
-const confirm = async () => { const node = base().querySelector(".git-preview .lp-control-brand"); check(node, "no preview to confirm: " + text()); node.click(); await flush(); };
 const calls = (name) => window.scene.calls.filter((call) => call[0] === name);
 const overflows = () => panel().scrollWidth > panel().clientWidth + 1;
 const widths = async (what) => {
@@ -223,8 +222,8 @@ window.gitPanelCheck = async () => {
   check(calls("connectRepository").length === 1 && calls("connectRepository")[0][1] === "https://github.com/you/paper.git", "the trimmed address is connected: " + JSON.stringify(calls("connectRepository")));
   check([...panel().querySelectorAll('[role="tab"]')].map((node) => node.textContent.trim()).join("|") === "Sync|Activity|Repository", "a connected project has the three tabs: " + text());
   await tab("Repository");
-  check(text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "and the connected repository is shown by its name: " + text());
-  check(panel().querySelector(".git-name").getAttribute("data-tip") === "https://github.com/you/paper.git" && text().includes("main") && text().includes("To use another branch, disconnect and connect again."), "with its address and branch: " + text());
+  check(!text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "a healthy repository says nothing about its status, and is shown by its name: " + text());
+  check(panel().querySelector(".git-location-text").getAttribute("data-tip") === "https://github.com/you/paper.git" && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, disconnect and connect again.", "with its address and branch, and the branch rule in the branch's tooltip: " + text());
   const copy = panel().querySelector('[aria-label="Copy repository address"]');
   check(copy, "a copy button for the address");
   copy.click(); await flush();
@@ -260,22 +259,22 @@ window.gitPanelCheck = async () => {
   await press("Browse…");
   check(field("Repository URL, SSH, or local path").value === "/home/you/paper", "the chosen path is in the field before connecting");
   await press("Connect");
-  check(button("Pull from project") && button("Push to project") && !button("Sync with origin") && field("Repository URL, SSH, or local path") === null, "a connected folder offers the two buttons and no origin: " + text());
+  check(button("Push to repository") && button("Pull from repository") && !button("Sync with origin") && field("Repository URL, SSH, or local path") === null, "a connected folder offers the two buttons and no origin: " + text());
   await tab("Repository");
-  check(text().includes("/home/you/paper") && panel().querySelector(".git-name")?.textContent === "paper" && text().includes("This branch must stay checked out.") && button("Disconnect"), "its Repository tab shows the name, the path and Disconnect: " + text());
+  check(text().includes("~/paper") && panel().querySelector(".git-location-text")?.getAttribute("data-tip") === "/home/you/paper" && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out." && panel().querySelector('[aria-label="Copy folder path"]') && !text().includes("Copy path") && button("Disconnect"), "its Repository tab shows the name, the folder shortened to ~/, its copy button, the branch rule and Disconnect: " + text());
   await widths("with a local repository");
 
   // A folder that is gone offers Disconnect only.
   await mountWeb({ connection: { connected: true, features: 2, local: true, signed_in: true, path: "/home/me/paper", missing: true } }, { desktop: true });
   await flush();
-  check(text().includes("The repository folder is gone.") && !button("Pull from project") && !button("Push to project") && button("Disconnect"), "a missing folder offers Disconnect only: " + text());
+  check(text().includes("The repository folder is gone.") && !button("Push to repository") && !button("Pull from repository") && button("Disconnect"), "a missing folder offers Disconnect only: " + text());
   await widths("with a missing folder");
 
-  // A merge in a local repository is settled in the person's editor.
+  // A merge in a local repository gets the same conflict tools as a remote one.
   await mountWeb({ connection: { ...localStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"] } } }, { desktop: true });
   await flush();
-  check(text().includes("intro.tex") && text().includes("chapters/outline.tex") && text().includes("Resolve these files in your editor and commit the merge. Then choose Pull from project or Push to project again."), "a local merge lists the files and sends the person to their editor: " + text());
-  check(!button("Keep origin's") && !button("Keep the branch's"), "and offers no Keep buttons");
+  check(text().includes("intro.tex") && text().includes("chapters/outline.tex"), "a local merge lists the files: " + text());
+  check(button("Commit merge") && button("Commit merge").disabled && button("Abort merge") && base().querySelector("button[aria-label='Reveal folder']"), "a local merge offers Commit merge (waiting for the files), Abort merge, and the folder icon: " + text());
   await widths("with a local merge");
 
   // Connected and signed in: getting changes imports what came in, and sending changes sends the project's changes.
@@ -283,17 +282,15 @@ window.gitPanelCheck = async () => {
     pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true });
   await flush();
   check(panel().querySelectorAll('[role="tab"]').length === 3, "a connected project shows its tabs: " + text());
-  check(button("Pull from project").getAttribute("data-tip") === "Like git fetch librepaper, then git merge librepaper/main" && button("Push to project").getAttribute("data-tip") === "Sends the branch's files to the project as one named version", "and each action says what it does");
+  check(button("Push to repository").getAttribute("data-tip") === "Like git fetch librepaper, then git merge librepaper/main" && button("Pull from repository").getAttribute("data-tip") === "Sends the branch's files to the project as one named version", "and each action says what it does");
   await widths("with a connected repository");
 
-  await press("Pull from project");
-  check(calls("pullProjectConnection").length === 0 && base().querySelector(".git-preview") && text().includes("Versions (1)"), "Pull from project previews first, in the tab: " + text());
-  await confirm();
-  check(calls("pullProjectConnection").length === 1 && !base().querySelector(".git-preview") && text().includes("Nothing new in the project"), "confirming pulls and says so: " + text());
+  await press("Push to repository");
+  check(calls("pullProjectConnection").length === 1 && text().includes("Nothing new in the project"), "Push to repository pulls at once and says so: " + text());
 
   // Activity reads the log when it opens: the last synced commit and the recent transfers.
   await tab("Activity");
-  check(calls("activityConnection").length >= 1 && text().includes("Recent activity") && text().includes("Last synced commit") && text().includes("Pull from project"), "the Activity tab lists the recent transfers: " + text());
+  check(calls("activityConnection").length >= 1 && text().includes("Recent activity") && text().includes("Last synced commit") && text().includes("Push to repository"), "the Activity tab lists the recent transfers: " + text());
   base().querySelector(".git-entry summary").click(); await flush();
   check(text().includes("git fetch origin"), "a transfer opens to its commands: " + text());
   await tab("Sync");
@@ -307,16 +304,14 @@ window.gitPanelCheck = async () => {
     pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] },
   }, { desktop: true });
   await flush();
-  await press("Pull from project");
-  await confirm();
+  await press("Push to repository");
   check(text().includes(interrupted) && button("Retry interrupted transfer"), "an interrupted send offers a retry: " + text());
   await press("Retry interrupted transfer");
   check(calls("retryConnection").length === 1 && calls("pullProjectConnection").length === 1, "the retry runs the send alone: " + JSON.stringify(window.scene.calls));
   check(text().includes("Finished the interrupted transfer") && !button("Retry interrupted transfer"), "and says it finished: " + text());
-  await press("Push to project");
-  check(base().querySelector("#git-preview-message").value === "Update main", "the version name starts as the commit summary");
-  await confirm();
-  check(calls("flush").length === 2 && calls("pushProjectConnection").length === 1 && calls("pushProjectConnection")[0][1] === "Update main" && text().includes("to the project"), "each transfer settles the editor first; a push then sends and says so: " + text());
+  check(base().querySelector("#git-version-name").value === "Update main", "the version name starts as the commit summary");
+  await press("Pull from repository");
+  check(calls("flush").length === 2 && calls("pushProjectConnection").length === 1 && calls("pushProjectConnection")[0][1] === "Update main" && text().includes("Pulled main from the repository"), "each transfer settles the editor first; a push then sends and says so: " + text());
 
   // Disconnect asks first in a dialog; Cancel keeps the connection, and only its confirm disconnects.
   await tab("Repository");
@@ -335,7 +330,7 @@ window.gitPanelCheck = async () => {
   await mountWeb({ connection: merging }, { desktop: true });
   await flush();
   check(text().includes("Origin \u2192 main") && panel().querySelector(".unread"), "a merge names itself, with a dot on the Sync tab: " + text());
-  check(text().includes("2 conflicts") && text().includes("1 conflict") && !button("Pull from project") && !button("Push to project"), "while merging, the transfers are replaced by the files to settle: " + text());
+  check(text().includes("2 conflicts") && text().includes("1 conflict") && !button("Push to repository") && !button("Pull from repository"), "while merging, the transfers are replaced by the files to settle: " + text());
   check(button("Commit merge").disabled, "Commit merge waits until every file is settled");
   const open = async (path) => { const row = [...panel().querySelectorAll("button[aria-expanded]")].find((node) => node.textContent.includes(path)); check(row, "no row for " + path); row.click(); await flush(); };
   await open("intro.tex");
@@ -352,10 +347,10 @@ window.gitPanelCheck = async () => {
   // Not signed in: the panel asks for the sign-in, which approves the code here.
   await mountWeb({ connection: { connected: true, features: 2, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
   await flush();
-  check(text().includes("Sign in so the desktop app can reach this project.") && text().includes("Sign-in needed") && !button("Pull from project"), "a project not signed in asks for the sign-in: " + text());
+  check(text().includes("Sign in so the desktop app can reach this project.") && text().includes("Sign-in needed") && !button("Push to repository"), "a project not signed in asks for the sign-in: " + text());
   await press("Sign in");
   check(calls("loginConnection").length === 1 && calls("approve")[0][1] === "ABCD-EFGH", "Sign in gets a code and approves it here: " + JSON.stringify(window.scene.calls));
-  check(button("Pull from project") && !text().includes("Sign in so the desktop app can reach this project."), "and the repository is shown once signed in: " + text());
+  check(button("Push to repository") && !text().includes("Sign in so the desktop app can reach this project."), "and the repository is shown once signed in: " + text());
 
   check(!/[\\u2013\\u2014]/.test(document.getElementById("panel").innerText), "no dashes in the panel text");
   return true;

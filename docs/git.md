@@ -6,7 +6,7 @@ LibrePaper can keep a web project and a Git repository in step. Coauthors who pr
 
 Git does all the merging. When a file changed on both sides, Git's usual conflict tools take over. LibrePaper never stores a GitHub credential.
 
-There are three ways to sync. Pull brings the latest versions from the LibrePaper server into the repository. Push sends the repository's changes to the server. In the Git panel these are **Pull from project** and **Push to project**.
+There are three ways to sync. The command line names them from the repository: `librepaper pull` brings the latest versions from the LibrePaper server into the repository, and `librepaper push` sends the repository's changes to the server. The Git panel sits in the project, so it names them from the project: **Push to repository** does what `librepaper pull` does, and **Pull from repository** does what `librepaper push` does.
 
 | Way | Best for |
 | --- | --- |
@@ -16,7 +16,7 @@ There are three ways to sync. Pull brings the latest versions from the LibrePape
 
 ## The Git panel
 
-The project behaves like a Git remote that cannot merge. Its named versions arrive on a reference called `refs/librepaper/main`, and it accepts a push as one new named version. So every merge happens in the repository, where Git can do it. Each button moves changes one way, and nothing runs the other direction behind your back. When an action cannot run yet, the panel says why, as Git would: **Pull from project first**.
+The project behaves like a Git remote that cannot merge. Its named versions arrive on a reference called `refs/librepaper/main`, and it accepts a push as one new named version. So every merge happens in the repository, where Git can do it. Each button moves changes one way, and nothing runs the other direction behind your back. When an action cannot run yet, the panel says why, as Git would: **Push to repository first**.
 
 ### Connect a repository
 
@@ -40,29 +40,29 @@ None is preselected. Click **Do the first sync** once you have chosen. Nothing i
 
 ### Sync
 
-After the first sync, the **Sync** tab shows the branch and three actions. Each one shows a preview first, with the versions or commits it moves and the files it changes. You confirm, or cancel and nothing changes.
+After the first sync, the **Sync** tab shows the branch and three actions. Each one lists what it will move, open above its button: versions, files or commits. The first five entries show, with **Show more** for the rest. A button runs when you click it; nothing asks for confirmation first.
 
-- **Pull from project** brings the project's new versions into the branch, and into the repository's history as commits.
-- **Push to project** sends the branch's files to the project as one named version. You can edit the **Version name** before you confirm. Only committed files are sent.
+- **Push to repository** brings the project's new versions into the branch, and into the repository's history as commits.
+- **Pull from repository** sends the branch's files to the project as one named version. Edit the **Version name** above its button before you click; the field appears only when there are files to send. Only committed files are sent.
 - **Sync with origin** merges what origin has into the branch, then pushes the branch to origin. It only appears for a remote. Use its menu to push to the branch, or to a review branch named `librepaper/` and the project's name. A review push never forces anything. After it, click **Open pull request** to start the pull request on your host.
 
-The refresh button in the tab strip checks again. When there is nothing to move, a button stays in place and is disabled, with a short line under it such as **Up to date**. If the project changed a file since your last pull, **Push to project** refuses and offers **Pull from project first**. A pending suggestion in a file also stops a pull or a push until you accept or reject it.
+The refresh button in the tab strip checks again. Until a comparison is loaded, a button stays disabled with **Check again to see what would move.** under it. When there is nothing to move, a button stays in place and is disabled, with a short line under it such as **Up to date**. If the project changed a file since your last **Push to repository**, **Pull from repository** refuses and offers **Push to repository first**. A pending suggestion in a file also stops a pull or a push until you accept or reject it.
 
 With a local folder, pulling and pushing refuse while tracked files have uncommitted changes.
 
 ### Conflicts
 
-When a pull or a sync meets a file that changed on both sides, the merge stops and the Sync tab shows the files that conflict. The tab carries a dot while the merge is open, and pulling and pushing wait until you settle it.
+When **Push to repository** or **Sync with origin** meets a file that changed on both sides, the merge stops and the Sync tab shows the files that conflict. The tab carries a dot while the merge is open, and pulling and pushing wait until you settle it.
 
-For a remote, each file has these choices:
+Remotes and local folders get the same conflict tools. Each file has these choices:
 
 - **Keep the project's**, **Keep origin's** or **Keep the branch's** keeps one side's version of the conflicting lines only. Lines that did not conflict stay merged.
 - **Resolve…** opens the file in the editor area, with both sides, so you can pick lines or edit the result. **Use both** keeps both sides' lines. Save when no conflict is left.
 - **Commit merge** finishes the merge once every file is settled.
 - **Abort merge** puts the branch back to how it was before the merge. Choices you made on files are lost. It asks first.
-- **Reveal folder** opens the clone in your file manager, if you prefer your own tools.
+- The folder icon in the tab strip opens the clone (or your local folder) in your file manager, if you prefer your own tools.
 
-With a local folder, the panel lists the files and nothing more. Resolve them in your own editor, commit the merge, then pull or push again. **Reveal folder** opens the folder.
+For a local folder, you can also settle the files in your own editor and commit the merge there, then pull or push again. The panel picks up the result either way.
 
 ### Activity
 
@@ -70,7 +70,7 @@ The **Activity** tab shows the **Last synced commit** and the **Recent activity*
 
 ### Repository
 
-The **Repository** tab shows the address or folder, the branch, and the state of the connection, with sign-in help when it is needed. **Reveal folder** opens the folder in your file manager, and **Copy path** copies its path.
+The **Repository** tab shows the repository's name, its folder or address with a copy button, and the branch. For a remote, the name opens it on the host's website. A problem, such as a missing folder or a sign-in that is needed, appears at the top with the step that fixes it. **Disconnect** is at the bottom. The folder icon in the panel's tab strip reveals a local folder in your file manager.
 
 A remote syncs the branch you chose in the first sync. A local folder syncs the branch checked out there, and it must stay checked out. To use another branch with a remote, disconnect and connect again.
 
@@ -222,7 +222,7 @@ Each named version becomes one commit. The commit is authored by the person who 
 | Push says "Pull first." | Someone edited the same file on the web. Pull, resolve, push. |
 | Push says a suggestion is pending | Accept or reject the suggestion on the web, then push. |
 | Panel says a transfer was interrupted | Choose **Retry interrupted transfer**, then pull or push again. |
-| Panel says **Pull from project first** | The project changed a file since your last pull. Click **Pull from project**, resolve any conflict, then push. |
+| Panel says **Push to repository first** | The project changed a file since your last **Push to repository**. Click **Push to repository**, resolve any conflict, then pull from the repository again. |
 | Panel says the repository is linked to another project | Open that project, or click **Unlink and connect here** to move the link to this one. |
 | Sign-in fails | The token expired or was revoked. Create a new one and update `LIBREPAPER_TOKEN`. |
 | The Action says a send from an earlier run is still pending | Re-run the push workflow, or run `librepaper push` in a clone. |
