@@ -64,7 +64,7 @@
 
 <!-- Escape closes from anywhere inside, the editor included. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="git-file-workspace" aria-busy={!read && !failed} onkeydown={keydown}>
+<section class="git-file-workspace" aria-label={says} aria-busy={!read && !failed} onkeydown={keydown}>
   <ComparisonBar says={says} onclose={() => onclose?.()} />
   {#if failed}
     <p class="git-file-problem" role="alert">{m.common_desktop_app_failed()}</p>

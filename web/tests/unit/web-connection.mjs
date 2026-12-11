@@ -982,14 +982,16 @@ const quietSignIn = {
 // Switching the branch shows the status, forgets the old check, and reads the check again.
 {
   const switched = { ...connected, branch: "dev" };
-  const { api, calls } = routes({ switchBranchConnection: { status: switched }, checkConnection: checked });
+  // The check read after the switch is about the new branch, and says so in its status.
+  const onDev = { ...checked, status: switched };
+  const { api, calls } = routes({ switchBranchConnection: { status: switched }, checkConnection: onDev });
   const web = createWebConnection({ api, project });
   await web.check();
   await web.switchBranch("dev");
   assert.deepEqual(calls.slice(-2), [["switchBranchConnection", project, "dev"], ["checkConnection", project]]);
   assert.deepEqual(web.state.status, switched);
   assert.equal(web.state.result, "Now on dev.");
-  assert.equal(web.state.check, checked);
+  assert.equal(web.state.check, onDev);
   assert.equal(web.state.busy, "");
 }
 

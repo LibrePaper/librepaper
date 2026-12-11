@@ -1,5 +1,5 @@
 <script>
-  // The Sync tab: two sections, Incoming changes first, then Outgoing changes.
+  // The work area of the Git panel: two sections, Incoming changes first, then Outgoing changes.
   // Incoming is what the project would receive: Pull from repository brings it
   // in as one named version. Outgoing is what the repository would receive: Push
   // to repository sends the project's versions to it. For a remote, the comparison
@@ -120,7 +120,7 @@
     {#if link.busy === name}<span class="spinner" aria-hidden="true"></span>{:else}<Icon name={icon} size={14} />{/if}
     <span>{link.busy === name ? busyLabel : label}</span>
   </button>
-  {#if reason && !dirty}<p class="panel-meta git-reason">{reason}</p>{/if}
+  {#if reason && !dirty && reason !== originMessage}<p class="panel-meta git-reason">{reason}</p>{/if}
 {/snippet}
 
 <div class="git-sync">
