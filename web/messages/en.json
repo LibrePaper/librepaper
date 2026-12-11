@@ -1236,13 +1236,12 @@
   "gitactions_push": "Pull from repository",
   "gitactions_push_busy": "Pulling from repository…",
   "gitactions_push_tip": "Sends the branch's files to the project as one named version",
+  "gitactions_push_review_tip": "Like git pull, then git push to the review branch",
+  "gitactions_push_remote_tip": "Like git pull, then git push",
   "gitactions_reason_dirty": "Commit your changes first.",
   "gitactions_review_moved": "The review branch {review} on origin has commits this copy does not have. Delete it on origin or merge it, then try again.",
   "gitactions_sync": "Sync with origin",
-  "gitactions_sync_busy": "Syncing with origin…",
   "gitactions_sync_choose": "Choose where to push",
-  "gitactions_sync_review_tip": "Like git pull, then git push to the review branch",
-  "gitactions_sync_tip": "Like git pull, then git push",
   "gitactions_target_branch": "Pushes to {branch}",
   "gitactions_target_review": "Pushes to the review branch {review}",
   "gitactions_to_branch": "To {branch}",
@@ -1258,6 +1257,8 @@
   "gitactivity_outcome_stopped": "Needs resolution",
   "gitactivity_outcome_failed": "Failed",
   "gitactivity_aborted": "The merge was aborted.",
+  "gitactivity_pushed_review": "Pushed to the repository: the review branch was pushed.",
+  "gitactivity_pushed": "Pushed to the repository: the branch was pushed.",
   "gitactivity_committed": "The merge was committed.",
   "gitactivity_connected": "The repository was connected.",
   "gitactivity_view_history": "View project history",
@@ -1459,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "Renamed",
+  "gitlist_open_changes": "Show the changes to {path}",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1500,7 +1502,6 @@
   "gitsigninhelp_dismiss": "Dismiss",
   "gitsigninhelp_read_more": "Read more",
   "gitstatus_checking": "Checking…",
-  "gitstatus_incoming": "Incoming",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1516,15 +1517,12 @@
       }
     }
   ],
-  "gitstatus_never": "Not synced yet",
   "gitstatus_no_upstream": "Origin: the branch has no upstream yet",
-  "gitstatus_outgoing": "Outgoing",
   "gitstatus_refresh": "Check again",
   "gitsync_up_to_date": "Up to date",
   "gitsync_pull_first": "Push to repository first",
   "gitsync_outgoing": "Outgoing changes",
   "gitsync_incoming": "Incoming changes",
-  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Checking for changes…",
   "gitsync_last_checked": "Last checked {when}",
   "gitsync_check_needed": "Check again to see what would move.",
@@ -1563,7 +1561,6 @@
   "gitweb_a_file": "a file",
   "gitweb_action_pull": "pushing to the repository",
   "gitweb_action_push": "pulling from the repository",
-  "gitweb_action_sync": "syncing with origin",
   "gitweb_activity_more_commits": [
     {
       "declarations": [

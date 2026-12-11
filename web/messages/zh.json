@@ -1236,13 +1236,12 @@
   "gitactions_push": "从仓库 pull",
   "gitactions_push_busy": "正在从仓库 pull…",
   "gitactions_push_tip": "将此分支的文件作为一个已命名的版本发送到项目",
+  "gitactions_push_review_tip": "类似 git pull，然后 git push 到审阅分支",
+  "gitactions_push_remote_tip": "类似 git pull，然后 git push",
   "gitactions_reason_dirty": "请先创建 commit。",
   "gitactions_review_moved": "origin 上的审阅分支 {review} 包含此副本没有的 commit。请在 origin 上删除它或将其合并，然后重试。",
   "gitactions_sync": "与 origin 同步",
-  "gitactions_sync_busy": "正在与 origin 同步…",
   "gitactions_sync_choose": "选择推送位置",
-  "gitactions_sync_review_tip": "类似 git pull，然后 git push 到审阅分支",
-  "gitactions_sync_tip": "类似 git pull，然后 git push",
   "gitactions_target_branch": "推送到 {branch}",
   "gitactions_target_review": "推送到审阅分支 {review}",
   "gitactions_to_branch": "到 {branch}",
@@ -1258,6 +1257,8 @@
   "gitactivity_outcome_stopped": "需要处理",
   "gitactivity_outcome_failed": "失败",
   "gitactivity_aborted": "合并已中止。",
+  "gitactivity_pushed_review": "已推送到仓库：审阅分支已 push。",
+  "gitactivity_pushed": "已推送到仓库：分支已 push。",
   "gitactivity_committed": "合并已创建 commit。",
   "gitactivity_connected": "仓库已关联。",
   "gitactivity_view_history": "查看项目历史记录",
@@ -1459,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "已重命名",
+  "gitlist_open_changes": "显示 {path} 的更改",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1500,7 +1502,6 @@
   "gitsigninhelp_dismiss": "关闭",
   "gitsigninhelp_read_more": "了解更多",
   "gitstatus_checking": "正在检查…",
-  "gitstatus_incoming": "待接收",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1516,15 +1517,12 @@
       }
     }
   ],
-  "gitstatus_never": "尚未同步",
   "gitstatus_no_upstream": "Origin：此分支尚无上游",
-  "gitstatus_outgoing": "待发送",
   "gitstatus_refresh": "再次检查",
   "gitsync_up_to_date": "已是最新",
   "gitsync_pull_first": "请先 push 到仓库",
   "gitsync_outgoing": "待发送的更改",
   "gitsync_incoming": "待接收的更改",
-  "gitsync_origin_heading": "origin",
   "gitsync_checking_changes": "正在检查更改…",
   "gitsync_last_checked": "上次检查 {when}",
   "gitsync_check_needed": "再次检查以查看将要移动的内容。",
@@ -1563,7 +1561,6 @@
   "gitweb_a_file": "一个文件",
   "gitweb_action_pull": "push 到仓库",
   "gitweb_action_push": "从仓库 pull",
-  "gitweb_action_sync": "与 origin 同步",
   "gitweb_activity_more_commits": [
     {
       "declarations": [
