@@ -14,9 +14,9 @@
   // connection (if anything), the sync (or the conflicts while a merge is open),
   // the failure of the last transfer, and when the project last synced. The
   // History tab has the connection's activity log. Both tabs end in the
-  // repository footer: the path or address with Copy, Open on the host, Switch
-  // branch (for a remote with more than one branch), the Git documentation, and
-  // Disconnect. The strip holds refresh and reveal folder. The browser, not
+  // repository footer: Open on the host, Switch branch (for a remote with more
+  // than one branch), the Git documentation, and Disconnect. The strip holds
+  // refresh and reveal folder. The browser, not
   // connected, and loading states are one titled view with the documentation
   // link, as before.
   import { untrack } from "svelte";
@@ -309,16 +309,6 @@
     const path = await connection.choose();
     if (path) { address = path; linkedDismissed = true; }
   }
-
-  // Copy puts the full address or path on the clipboard.
-  async function copyAddress() {
-    if (!identity) return;
-    try {
-      await navigator.clipboard.writeText(identity.full);
-    } catch {
-      // The browser refused the clipboard; there is nothing else to show.
-    }
-  }
 </script>
 
 {#snippet errorLine(text)}
@@ -427,15 +417,10 @@
   </section>
 {/snippet}
 
-<!-- The repository's path or address, the actions on it, and Disconnect on its own
-     last row in the error colour, since it ends the connection. -->
+<!-- The actions on the repository, and Disconnect on its own last row in the error
+     colour, since it ends the connection. -->
 {#snippet repoFooter()}
   <footer class="git-repo">
-    <div class="git-repo-path">
-      <span class="git-repo-full panel-meta" data-tip-wait="long" data-tip={identity.full}>{identity.full}</span>
-      <IconButton icon="copy" tone="plain" size="btn-icon-sm" label={local ? m.gitweb_copy_path() : m.gitweb_copy_address()}
-                  onclick={() => void copyAddress()} />
-    </div>
     <div class="git-repo-actions">
       {#if hostLink}
         <a class="git-action" href={hostLink} target="_blank" rel="noopener noreferrer">{m.gitweb_open_host()}</a>
@@ -623,8 +608,6 @@
   .git-action:hover:not(:disabled) { background: var(--color-row-hover); }
   .git-danger { color: var(--color-error-text); }
   .git-repo { display: grid; gap: calc(var(--spacing) * 1.5); margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 2); border-top: 1px solid var(--color-divider); }
-  .git-repo-path { display: flex; align-items: center; gap: calc(var(--spacing) * 1); min-width: 0; }
-  .git-repo-full { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono, monospace); }
   .git-repo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 1) calc(var(--spacing) * 3); }
   .git-danger { justify-self: start; }
   .git-section { margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }

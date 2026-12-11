@@ -12,6 +12,7 @@
   // section it belongs to, with the one action that fixes it. A file row shows
   // its changes in the editor area, through onfile.
   import { m } from "../../../lib/paraglide/messages.js";
+  import { repositoryIdentity } from "../../../lib/git-url.js";
   import { gitMoves } from "../../../lib/reader/git-moves.js";
   import Icon from "../../Icon.svelte";
   import IconButton from "../../IconButton.svelte";
@@ -27,6 +28,8 @@
 
   const busy = $derived(Boolean(link.busy));
   const reviewBranch = $derived(status.review_branch || "");
+  const repository = $derived(repositoryIdentity(status).name);
+  const branch = $derived(status.branch || "");
   const web = $derived(status.remote_web || "");
   const changes = $derived(status.local_changes ?? []);
   const dirty = $derived(local && changes.length > 0);
@@ -59,6 +62,11 @@
   // A local folder always pushes to its branch; a remote takes the target the menu picked.
   const pushTarget = $derived(local ? "branch" : target);
   const pushToRepository = () => connection.pushRepository(pushTarget);
+  // Each tooltip names the repository and branch the changes go between.
+  const pullTip = $derived(m.gitsync_pull_tip({ repository, branch }));
+  const pushTip = $derived(pushTarget === "review"
+    ? m.gitsync_push_review_tip({ review: reviewBranch, repository })
+    : m.gitsync_push_tip({ repository, branch }));
 
   let menu = $state(false);
 
@@ -99,7 +107,6 @@
       : originMessage ? originMessage
       : !project ? waiting : "",
   });
-  const pushTip = $derived(target === "review" ? m.gitactions_push_review_tip() : m.gitactions_push_remote_tip());
 </script>
 
 {#snippet head(icon, label, count)}
@@ -145,7 +152,7 @@
           {@render head("arrow-down", m.gitsync_incoming(), check ? moves.incoming.length : undefined)}
           {#if incomingButton}
             <div class="git-actions">
-              {@render transfer("arrow-down", m.gitsync_pull(), m.gitactions_push_busy(), "to-project", m.gitactions_push_tip(), reasons.incoming, pullFromRepository)}
+              {@render transfer("arrow-down", m.gitsync_pull(), m.gitactions_push_busy(), "to-project", pullTip, reasons.incoming, pullFromRepository)}
             </div>
           {/if}
         </div>
@@ -179,7 +186,7 @@
           {#if local}
             {#if outgoingButton}
               <div class="git-actions">
-                {@render transfer("arrow-up", m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", m.gitactions_pull_tip(), reasons.outgoing, pushToRepository)}
+                {@render transfer("arrow-up", m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, pushToRepository)}
               </div>
             {/if}
           {:else}
@@ -238,8 +245,8 @@
         <p class="git-uptodate-title"><span class="git-ok"><Icon name="check" size={14} /></span><span>{m.gitsync_up_to_date()}</span></p>
         <p class="panel-meta git-uptodate-note">{m.gitsync_nothing_to_move()}</p>
         <div class="git-actions">
-          <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled><Icon name="arrow-down" size={14} /><span>{m.gitsync_pull()}</span></button>
-          <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled><Icon name="arrow-up" size={14} /><span>{m.gitsync_push()}</span></button>
+          <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled data-tip={pullTip}><Icon name="arrow-down" size={14} /><span>{m.gitsync_pull()}</span></button>
+          <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled data-tip={pushTip}><Icon name="arrow-up" size={14} /><span>{m.gitsync_push()}</span></button>
         </div>
       </div>
     {/if}

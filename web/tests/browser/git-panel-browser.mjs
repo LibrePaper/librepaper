@@ -118,10 +118,6 @@ const webApi = {
   },
 };
 
-Object.defineProperty(navigator, "clipboard", {
-  configurable: true, value: { writeText: async (value) => { window.copied = value; } },
-});
-
 let component;
 let connection;
 const destroy = () => { component?.$destroy(); component = null; connection?.dispose(); connection = null; };
@@ -240,11 +236,9 @@ window.gitPanelCheck = async () => {
   check(calls("connectRepository").length === 1 && calls("connectRepository")[0][1] === "https://github.com/you/paper.git", "the trimmed address is connected: " + JSON.stringify(calls("connectRepository")));
   check(tabLabels() === "Sync|History" && document.getElementById("git-tab-sync").getAttribute("aria-selected") === "true", "a connected project shows the Sync and History tabs, with Sync selected: " + tabLabels());
   check(!text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "a healthy repository says nothing about its status, and is shown by its name: " + text());
-  check(panel().querySelector(".git-repo-full")?.textContent === "https://github.com/you/paper.git" && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, choose Switch branch at the bottom of the Sync tab.", "the repository footer shows the full address, and the branch rule is in the branch's tooltip: " + text());
+  check(!panel().querySelector(".git-repo-full") && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, choose Switch branch at the bottom of the Sync tab.", "the repository footer shows no address, and the branch rule is in the branch's tooltip: " + text());
   const linkedName = panel().querySelector("a.git-name") !== null;
-  check((anchor("Open on the host") !== null) === linkedName && button("Disconnect repository…") && button("Copy repository address"), "the repository footer offers Disconnect repository and copying the address, and Open on the host only when the name links there: " + text());
-  await press("Copy repository address");
-  check(window.copied === "https://github.com/you/paper.git", "copying puts the address on the clipboard: " + text());
+  check((anchor("Open on the host") !== null) === linkedName && button("Disconnect repository…") && !panel().querySelector(".git-repo button:not(.git-action)"), "the repository footer offers Disconnect repository with no copy button, and Open on the host only when the name links there: " + text());
 
   // A connect the desktop app refuses says why, and the form stays.
   await mountWeb({ connection: { connected: false, signed_in: true }, connectFails: true }, { desktop: true });
@@ -290,8 +284,8 @@ window.gitPanelCheck = async () => {
   await press("Connect");
   // Connecting reads the comparison at once: a folder with nothing to move is up to date.
   check(calls("checkConnection").length >= 1 && text().includes("Up to date") && !text().includes("Sync with origin") && field("Repository") === null, "a connected folder reads its comparison at once and shows no origin: " + text());
-  check(panel().querySelector(".git-repo-full")?.textContent === "/home/you/paper" && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out.", "the identity line shows the name and the branch rule, and the footer the full folder path: " + text());
-  check(button("Copy folder path") && !anchor("Open on the host") && button("Disconnect repository…") && !button("Copy repository address"), "a local folder's footer copies the folder path and offers Disconnect repository, with no host: " + text());
+  check(!panel().querySelector(".git-repo-full") && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out.", "the identity line shows the name and the branch rule, and the footer shows no folder path: " + text());
+  check(!panel().querySelector(".git-repo button:not(.git-action)") && !anchor("Open on the host") && button("Disconnect repository…"), "a local folder's footer has no copy button and offers Disconnect repository, with no host: " + text());
   await widths("with a local repository");
 
   // A folder that is gone shows its card with Disconnect, and the footer's Disconnect repository.
@@ -312,7 +306,7 @@ window.gitPanelCheck = async () => {
     pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true });
   await flush();
   check(panel().querySelectorAll('[role="tab"]').length === 2 && tabLabels() === "Sync|History", "a connected project has the Sync and History tabs: " + tabLabels());
-  check(button("Push").getAttribute("data-tip") === "Like git pull, then git push" && button("Pull").getAttribute("data-tip") === "Sends the branch's files to the project as one named version", "and each action says what it does");
+  check(button("Push").getAttribute("data-tip") === "From this project into you/paper (main)" && button("Pull").getAttribute("data-tip") === "From you/paper (main) into this project", "and each action names where the changes go: " + button("Push").getAttribute("data-tip") + " / " + button("Pull").getAttribute("data-tip"));
   await widths("with a connected repository");
 
   await press("Push");
@@ -382,7 +376,7 @@ window.gitPanelCheck = async () => {
   check(button("Disconnect repository…") && !button("Switch branch…"), "with one branch there is no Switch branch: " + text());
   await mountWeb({ connection: localStatus, afterConnect: localStatus, checkAnswer: { status: localStatus, ...waiting.check, branches: ["main", "dev"] } }, { desktop: true });
   await flush();
-  check(button("Copy folder path") && !button("Switch branch…"), "a local folder has no Switch branch: " + text());
+  check(!panel().querySelector(".git-repo button:not(.git-action)") && !button("Switch branch…"), "a local folder has no copy button and no Switch branch: " + text());
 
   // Merging: the files are settled one at a time, then the merge is committed. Pull and Push wait until then.
   const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };
@@ -457,10 +451,12 @@ window.gitPanelCheck = async () => {
   check(remoteIncoming && remoteIncoming.textContent.includes("chapters/new.tex") && button("Pull") && !button("Pull").disabled, "origin's incoming files are listed under Incoming, and Pull is on: " + text());
 
   // Push's chevron picks a review branch, and that target is passed on.
-  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check, origin: remoteOrigin }, pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] } }, { desktop: true });
+  const reviewStatus = { ...connectedStatus, review_branch: "librepaper/paper" };
+  await mountWeb({ connection: reviewStatus, afterConnect: reviewStatus, checkAnswer: { status: reviewStatus, ...waiting.check, origin: remoteOrigin }, pullAnswer: { status: reviewStatus, merged: "up-to-date", steps: [] } }, { desktop: true });
   await flush();
   await press("Choose where to push");
   await press("To a review branch");
+  check(button("Push")?.getAttribute("data-tip") === "From this project into the review branch librepaper/paper of you/paper", "Push to a review branch names that branch in its tooltip: " + button("Push")?.getAttribute("data-tip"));
   await press("Push");
   check(calls("toRepositoryConnection").length === 1 && calls("toRepositoryConnection")[0][1] === "review", "the review target is passed to toRepositoryConnection: " + JSON.stringify(calls("toRepositoryConnection")));
 
@@ -468,6 +464,7 @@ window.gitPanelCheck = async () => {
   await mountWeb({ connection: localStatus, afterConnect: localStatus, checkAnswer: { status: localStatus, ...waiting.check } }, { desktop: true });
   await flush();
   check(button("Push") && !button("Choose where to push"), "a local folder's Push has no chevron: " + text());
+  check(button("Push").getAttribute("data-tip") === "From this project into paper (main)", "a local folder's Push names the folder and branch: " + button("Push").getAttribute("data-tip"));
 
   // An app that does not support the panel shows the outdated card and no sections.
   await mountWeb({ connection: connectedStatus, panelSupported: false, checkAnswer: { status: connectedStatus, ...waiting.check } }, { desktop: true });
