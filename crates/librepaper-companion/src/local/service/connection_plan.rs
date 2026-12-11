@@ -25,6 +25,8 @@ use librepaper_sync::{
 
 /// The most commits a list carries. The page shows the rest as a count.
 const MAX_COMMITS: usize = 50;
+/// The empty tree: what a branch that has never been pushed is compared with.
+const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 #[derive(serde::Deserialize)]
 struct CheckBody {
@@ -341,6 +343,7 @@ async fn check(
                 "project": null,
                 "branch": null,
                 "origin": null,
+                "branches": [],
             }));
         }
         let mut state = load_state(inner, &repo)?;
@@ -409,12 +412,18 @@ async fn check(
         } else {
             origin_changes(&repo).await?
         };
+        let branches = if local {
+            Vec::new()
+        } else {
+            origin_branches(&repo).await?
+        };
         Ok(json!({
             "status": status_of(inner, &connection).await?,
             "first_sync": first_sync,
             "project": project_side,
             "branch": branch_side,
             "origin": origin_side,
+            "branches": branches,
         }))
     })
     .await
@@ -443,25 +452,47 @@ async fn project_changes(repo: &Path) -> Result<Value, Failure> {
     Ok(json!({"versions": versions, "versions_total": total, "files": files}))
 }
 
-/// What origin has that the branch lacks, and the other way round.
+/// The files a `git diff --name-status -z` answers, or none when it fails.
+async fn name_status_of(repo: &Path, args: &[&str]) -> Result<Vec<Value>, Failure> {
+    let diff = run(repo, Limit::Local, args).await?;
+    Ok(if diff.success() {
+        name_status(&diff.stdout)
+    } else {
+        Vec::new()
+    })
+}
+
+/// What origin has that the branch lacks, and the other way round. Without an
+/// upstream nothing comes in, and every file of the branch goes out: the first
+/// push creates the branch.
 async fn origin_changes(repo: &Path) -> Result<Value, Failure> {
     if !has_ref(repo, "@{upstream}").await? {
+        let outgoing_files =
+            name_status_of(repo, &["diff", "--name-status", "-z", EMPTY_TREE, "HEAD"]).await?;
         return Ok(json!({
             "upstream": false,
             "incoming": [],
             "incoming_total": 0,
             "outgoing": [],
             "outgoing_total": 0,
+            "incoming_files": [],
+            "outgoing_files": outgoing_files,
         }));
     }
     let (incoming, incoming_total) = commits(repo, "HEAD..@{upstream}").await?;
     let (outgoing, outgoing_total) = commits(repo, "@{upstream}..HEAD").await?;
+    let incoming_files =
+        name_status_of(repo, &["diff", "--name-status", "-z", "HEAD...@{upstream}"]).await?;
+    let outgoing_files =
+        name_status_of(repo, &["diff", "--name-status", "-z", "@{upstream}...HEAD"]).await?;
     Ok(json!({
         "upstream": true,
         "incoming": incoming,
         "incoming_total": incoming_total,
         "outgoing": outgoing,
         "outgoing_total": outgoing_total,
+        "incoming_files": incoming_files,
+        "outgoing_files": outgoing_files,
     }))
 }
 
