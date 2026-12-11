@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "In einen Review-Branch",
   "gitactivity_synced_heading": "Letzter synchronisierter Commit",
   "gitactivity_recent_heading": "Neueste Aktivität",
+  "gitactivity_today": "Heute",
+  "gitactivity_yesterday": "Gestern",
   "gitactivity_none": "Noch nichts ausgeführt.",
   "gitactivity_stopped": "Angehalten, weil Dateien auf beiden Seiten geändert wurden.",
   "gitactivity_outcome_ok": "Erfolgreich",
@@ -1269,16 +1271,12 @@
   "gitconflicts_abort_title": "Zusammenführung abbrechen?",
   "gitconflicts_aborting": "Wird abgebrochen…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_for_lines": "Für die widersprüchlichen Zeilen:",
-  "gitconflicts_keep_branch": "Die des Branches behalten",
-  "gitconflicts_keep_origin": "Die von origin behalten",
-  "gitconflicts_keep_project": "Die des Projekts behalten",
-  "gitconflicts_keep_incoming": "Die eingehende behalten",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projekt",
   "gitconflicts_incoming": "Eingehend",
-  "gitconflicts_resolve": "Beheben…",
-  "gitconflicts_lead": "Öffnen Sie eine Datei, um ihre widersprüchlichen Zeilen zu klären.",
+  "gitconflicts_lead": "Öffnen Sie eine Datei, um sie zu beheben.",
+  "gitconflicts_heading": "Widersprüchliche Änderungen",
+  "gitconflicts_resolve_row": "Beheben",
   "gitconflicts_remaining": [
     {
       "declarations": [

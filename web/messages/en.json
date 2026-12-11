@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "To a review branch",
   "gitactivity_synced_heading": "Last synced commit",
   "gitactivity_recent_heading": "Recent activity",
+  "gitactivity_today": "Today",
+  "gitactivity_yesterday": "Yesterday",
   "gitactivity_none": "Nothing has run yet.",
   "gitactivity_stopped": "Stopped on files changed on both sides.",
   "gitactivity_outcome_ok": "Succeeded",
@@ -1269,16 +1271,12 @@
   "gitconflicts_abort_title": "Abort the merge?",
   "gitconflicts_aborting": "Aborting…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_for_lines": "For the conflicting lines:",
-  "gitconflicts_keep_branch": "Keep the branch's",
-  "gitconflicts_keep_origin": "Keep origin's",
-  "gitconflicts_keep_project": "Keep the project's",
-  "gitconflicts_keep_incoming": "Keep incoming",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Project",
   "gitconflicts_incoming": "Incoming",
-  "gitconflicts_resolve": "Resolve…",
-  "gitconflicts_lead": "Open a file to settle its conflicting lines.",
+  "gitconflicts_lead": "Open a file to resolve it.",
+  "gitconflicts_heading": "Conflicting changes",
+  "gitconflicts_resolve_row": "Resolve",
   "gitconflicts_remaining": [
     {
       "declarations": [

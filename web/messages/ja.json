@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "レビューブランチへ",
   "gitactivity_synced_heading": "最後に同期したコミット",
   "gitactivity_recent_heading": "最近のアクティビティ",
+  "gitactivity_today": "今日",
+  "gitactivity_yesterday": "昨日",
   "gitactivity_none": "まだ何も実行されていません。",
   "gitactivity_stopped": "両側で変更されたファイルがあるため、停止しました。",
   "gitactivity_outcome_ok": "成功",
@@ -1269,16 +1271,12 @@
   "gitconflicts_abort_title": "マージを中止しますか？",
   "gitconflicts_aborting": "中止中…",
   "gitconflicts_branch": "ブランチ",
-  "gitconflicts_for_lines": "競合している行について：",
-  "gitconflicts_keep_branch": "ブランチの変更を保持",
-  "gitconflicts_keep_origin": "originの変更を保持",
-  "gitconflicts_keep_project": "プロジェクトの変更を保持",
-  "gitconflicts_keep_incoming": "取り込み側の変更を保持",
   "gitconflicts_origin": "origin",
   "gitconflicts_project": "プロジェクト",
   "gitconflicts_incoming": "取り込み側",
-  "gitconflicts_resolve": "解決…",
-  "gitconflicts_lead": "ファイルを開いて、競合している行を解決します。",
+  "gitconflicts_lead": "ファイルを開いて解決します。",
+  "gitconflicts_heading": "競合する変更",
+  "gitconflicts_resolve_row": "解決",
   "gitconflicts_remaining": [
     {
       "declarations": [

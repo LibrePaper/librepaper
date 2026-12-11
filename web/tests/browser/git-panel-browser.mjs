@@ -305,6 +305,7 @@ window.gitPanelCheck = async () => {
   // Activity reads the log when it opens: the last synced commit and the recent transfers.
   await tab("Activity");
   check(calls("activityConnection").length >= 1 && text().includes("Recent activity") && text().includes("Last synced commit") && text().includes("Push to repository"), "the Activity tab lists the recent transfers: " + text());
+  check(panel().querySelectorAll(".git-day").length >= 1 && panel().querySelectorAll(".git-direction").length >= 1, "Activity groups rows by day and marks each with a direction icon: " + text());
   base().querySelector(".git-entry summary").click(); await flush();
   check(text().includes("git fetch origin"), "a transfer opens to its commands: " + text());
   await tab("Sync");
@@ -341,19 +342,22 @@ window.gitPanelCheck = async () => {
 
   // Merging: the files are settled one at a time, then the merge is committed. Pull and Push wait until then.
   const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };
-  await mountWeb({ connection: merging }, { desktop: true });
+  await mountWeb({ connection: merging }, { desktop: true, onconflict: (path) => window.scene.calls.push(["openConflict", path]) });
   await flush();
   check(text().includes("Merging origin's commits into main") && panel().querySelector(".unread"), "a merge names itself, with a dot on the Sync tab: " + text());
   check(text().includes("2 conflicts") && text().includes("1 conflict") && !button("Push to repository") && !button("Pull from repository"), "while merging, the transfers are replaced by the files to settle: " + text());
   check(button("Commit merge").disabled, "Commit merge waits until every file is settled");
-  const open = async (path) => { const row = [...panel().querySelectorAll("button[aria-expanded]")].find((node) => node.textContent.includes(path)); check(row, "no row for " + path); row.click(); await flush(); };
-  await open("intro.tex");
-  await press("Keep origin's");
-  check(calls("resolveConnection").length === 1 && calls("resolveConnection")[0][1] === "intro.tex" && calls("resolveConnection")[0][2] === "incoming", "Keep origin's keeps the incoming file: " + JSON.stringify(calls("resolveConnection")));
-  check(button("Commit merge").disabled, "the merge is not ready while a file is left");
-  await open("chapters/outline.tex");
-  await press("Keep the branch's");
-  check(calls("resolveConnection").length === 2 && calls("resolveConnection")[1][1] === "chapters/outline.tex" && calls("resolveConnection")[1][2] === "current", "Keep the branch's keeps the branch's file: " + JSON.stringify(calls("resolveConnection")));
+  const row = (path) => [...panel().querySelectorAll("button.git-file")].find((node) => node.textContent.includes(path)) ?? null;
+  check(panel().querySelectorAll("button.git-file").length === 2 && text().includes("Conflicting changes") && text().includes("Open a file to resolve it.") && !button("Keep origin's") && !button("Keep the branch's"), "each conflicted file is one row, and the panel keeps no side: " + text());
+  check(row("intro.tex") && row("intro.tex").textContent.includes("Resolve") && row("chapters/outline.tex"), "a row names its file and offers Resolve: " + text());
+  row("intro.tex").click(); await flush();
+  check(calls("openConflict").length === 1 && calls("openConflict")[0][1] === "intro.tex", "a file row opens that file in the editor: " + JSON.stringify(calls("openConflict")));
+  check(calls("resolveConnection").length === 0 && button("Commit merge").disabled, "opening a row settles nothing, and the merge waits: " + text());
+  row("chapters/outline.tex").click(); await flush();
+  check(calls("openConflict").length === 2 && calls("openConflict")[1][1] === "chapters/outline.tex", "the second row opens the second file: " + JSON.stringify(calls("openConflict")));
+  // The editor settles the files, so the panel's next state has none left.
+  await mountWeb({ connection: { ...connectedStatus, merging: { side: "repository", conflicts: [], ready: true, hunks: {} } } }, { desktop: true, onconflict: (path) => window.scene.calls.push(["openConflict", path]) });
+  await flush();
   check(!button("Commit merge").disabled, "after the last file the merge can be committed: " + text());
   await press("Commit merge");
   check(calls("commitConnection").length === 1 && text().includes("The merge is committed."), "Commit merge commits and says so: " + text());

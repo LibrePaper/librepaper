@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "到审阅分支",
   "gitactivity_synced_heading": "上次同步的 commit",
   "gitactivity_recent_heading": "最近活动",
+  "gitactivity_today": "今天",
+  "gitactivity_yesterday": "昨天",
   "gitactivity_none": "尚未运行任何操作。",
   "gitactivity_stopped": "因两侧都有文件被修改而停止。",
   "gitactivity_outcome_ok": "成功",
@@ -1269,16 +1271,12 @@
   "gitconflicts_abort_title": "中止合并？",
   "gitconflicts_aborting": "正在中止…",
   "gitconflicts_branch": "分支",
-  "gitconflicts_for_lines": "对于冲突的行：",
-  "gitconflicts_keep_branch": "保留分支的版本",
-  "gitconflicts_keep_origin": "保留 origin 的版本",
-  "gitconflicts_keep_project": "保留项目的版本",
-  "gitconflicts_keep_incoming": "保留传入的版本",
   "gitconflicts_origin": "origin",
   "gitconflicts_project": "项目",
   "gitconflicts_incoming": "传入",
-  "gitconflicts_resolve": "解决…",
-  "gitconflicts_lead": "打开文件以处理其中的冲突行。",
+  "gitconflicts_lead": "打开文件以解决冲突。",
+  "gitconflicts_heading": "冲突的更改",
+  "gitconflicts_resolve_row": "解决",
   "gitconflicts_remaining": [
     {
       "declarations": [
