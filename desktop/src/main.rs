@@ -195,6 +195,8 @@ fn desktop_script(zoom: f64, close: tray::Close) -> String {
     if cfg!(target_os = "linux") {
         shortcut.push('\n');
         shortcut.push_str(&DROP_SCRIPT.replace("{base}", base));
+        shortcut.push('\n');
+        shortcut.push_str(NO_VIEW_TRANSITION_SCRIPT);
     }
     format!(
         "window.__LIBREPAPER_DESKTOP__ = Object.freeze({{ base: \"{base}\", version: \"{}\", zoom: {zoom}, close: \"{}\", protocol: {{ oldest: {}, current: \"{}\" }} }});\n{shortcut}",
@@ -304,6 +306,20 @@ const DROP_SCRIPT: &str = r#"if (window.top === window) {
       console.error("could not read the dropped files", err);
     }
   };
+}"#;
+
+// On WebKitGTK without compositing (X11 with NVIDIA, or WEBKIT_DISABLE_DMABUF_RENDERER=1),
+// the first cross-document view transition aborts the web process, and the window is
+// left on the crash page. The app's stylesheet asks for those transitions, so this turns
+// them off on Linux. The animation is cosmetic, and browsers keep it. The rule goes at
+// the end of head so it comes after the app's stylesheet and wins.
+const NO_VIEW_TRANSITION_SCRIPT: &str = r#"if (window.top === window) {
+  document.addEventListener("DOMContentLoaded", () => {
+    if (!document.head) return;
+    const style = document.createElement("style");
+    style.textContent = "@view-transition { navigation: none; }";
+    document.head.appendChild(style);
+  });
 }"#;
 
 fn open_window(app: &AppHandle, url: Url) -> tauri::Result<tauri::WebviewWindow> {
@@ -1867,6 +1883,14 @@ mod tests {
             crate::wire::VERSION
         );
         assert!(script.contains(&expected), "{script}");
+    }
+
+    #[test]
+    fn linux_turns_cross_document_view_transitions_off() {
+        let script = super::desktop_script(1.0, crate::tray::Close::Quit);
+        if cfg!(target_os = "linux") {
+            assert!(script.contains("@view-transition { navigation: none; }"), "{script}");
+        }
     }
 
     #[test]
