@@ -190,6 +190,15 @@ function localDiagnostics(format, result, tree) {
   return [];
 }
 
+/// The diagnostics of a knitr run with their positions removed. latexmk compiles
+/// the woven `.tex`, so the lines the log names are lines of that file, not of
+/// the `.Rnw` the author wrote, and the parser would attribute them to the
+/// main file. The messages and severities are still true, so they show without
+/// a location.
+export function withoutPositions(diagnostics) {
+  return diagnostics.map(({ file, line, column, end_line, end_column, ...rest }) => rest);
+}
+
 // The page of a local HTML render. A Quarto page is shown in the house style;
 // `artifact` stays the render as it came, for whatever saves or exports it.
 async function localHtml(format, artifact) {
@@ -272,7 +281,7 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
       synctex: result.synctex,
       results: result.results ?? null,
       diagnostics: [
-        ...localDiagnostics(format, result, tree),
+        ...(engine === "knitr" ? withoutPositions(localDiagnostics(format, result, tree)) : localDiagnostics(format, result, tree)),
         ...runDirectoryDiagnostics({ format, ok: result.ok, log: result.log, notices: result.notices }, runDirectoryPath, [...Object.keys(tree.texts || {}), ...Object.keys(tree.assets || {})]),
       ],
       log: result.log,
@@ -343,7 +352,10 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
       job,
       ok,
       // The tree that actually compiled; a queued job may merge with a newer one.
-      compiledTree,
+      // Our own drafted copy maps back to the caller's tree, because callers
+      // compare this with the tree they sent. Otherwise every knitr preview
+      // would look like another caller's job and be discarded.
+      compiledTree: compiledTree === drafted ? tree : compiledTree,
     };
   }
   const capturedSettings = configuration && Object.prototype.hasOwnProperty.call(configuration, "settings")
