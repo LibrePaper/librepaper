@@ -630,6 +630,67 @@ fn is_binary(bytes: &[u8]) -> bool {
     head.contains(&0) || std::str::from_utf8(bytes).is_err()
 }
 
+/* -------------------------------------------------------------- branch */
+
+#[derive(serde::Deserialize)]
+struct BranchBody {
+    project: String,
+    branch: String,
+}
+
+/// Switches a remote connection to another branch of origin, so the next check
+/// compares that one. The first sync must be done.
+pub(super) async fn handle_branch(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    if let Err(response) = authenticate(inner, headers, origin) {
+        return response;
+    }
+    let body = match read_json_body::<BranchBody>(request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(change_branch(inner, origin, &body).await)
+}
+
+async fn change_branch(
+    inner: &Inner,
+    origin: Option<&str>,
+    body: &BranchBody,
+) -> Result<Value, Failure> {
+    with_steps(async {
+        let connection = open_connection(inner, origin, &body.project)?;
+        let _hold = inner.connections.claim(&connection.key)?;
+        let repo = require_connected(inner, &connection).await?;
+        if connection.local_root().is_some() {
+            return Err(refuse_because(
+                409,
+                "local",
+                "A folder syncs the branch checked out in it. Switch it with git.",
+            ));
+        }
+        if open_merge(&connection, &repo).await? {
+            return Err(merging(inner, &connection).await);
+        }
+        refuse_first_sync(inner, &connection)?;
+        refuse_uncommitted(&connection, &repo).await?;
+        require_remote_allowed(inner, &connection)?;
+        // A branch pushed since the last fetch is not known until origin is
+        // fetched again.
+        let fetched = run(&repo, Limit::Transport, &["fetch", "origin"]).await?;
+        if !fetched.success() {
+            return Err(super::git::remote_failure(&fetched));
+        }
+        let mut state = load_state(inner, &repo)?;
+        switch_branch(inner, &repo, &mut state, body.branch.trim()).await?;
+        Ok(json!({"status": status_of(inner, &connection).await?}))
+    })
+    .await
+}
+
 /* ---------------------------------------------------------- first sync */
 
 /// Joins a repository and a project that have never met: the project's files
