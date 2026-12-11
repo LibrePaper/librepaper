@@ -63,6 +63,8 @@ const MARKUP_ARGUMENTS = new Map([
   ["cmidrule", 1], ["rotatebox", 1], ["enlargethispage", 1],
   ["rule", 2], ["fontsize", 2], ["resizebox", 2], ["multicolumn", 2],
   ["multirow", 2],
+  // Knitr's inline R expression: its braced argument is R code, not prose.
+  ["Sexpr", 1],
 ]);
 
 // Table and box environments whose leading arguments are specs or widths. The
@@ -83,9 +85,10 @@ const FILE_NAME = /[^ \t\r\n\f\v%\\{}]+/y;
 const BLANK_LINE = /\n[ \t]*\n/g;
 
 // Nodes whose whole span is markup: comments, math and \verb come from the
-// grammar's own tokens, so nothing inside them is read again.
+// grammar's own tokens, so nothing inside them is read again. A knitr chunk's
+// header, R code and "@" line are all markup, so the whole chunk is skipped.
 const WHOLE_NODES = new Set([
-  "Comment", "DisplayMath", "MathEnvironment", "Verb", "EndEnv",
+  "Comment", "DisplayMath", "MathEnvironment", "Verb", "EndEnv", "KnitrChunk",
 ]);
 // The nodes of plain prose that can sit between a "[" and its "]".
 const PLAIN_NODES = new Set(["Text", "Ligature", "Tie", "CloseBracket"]);
