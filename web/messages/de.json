@@ -1653,7 +1653,6 @@
   "gitweb_last_synced": "Zuletzt synchronisiert {when}",
   "gitweb_linked_lead": "Dieses Repository ist bereits mit einem anderen LibrePaper-Projekt verknüpft:",
   "gitweb_open_desktop": "Um Änderungen mit Git zu senden und abzurufen, öffnen Sie dieses Projekt in der LibrePaper-Desktop-App.",
-  "gitweb_open_host": "Beim Hoster öffnen",
   "gitweb_push_problem": "Die letzte aus einem Repository gesendete Änderung konnte nicht gelesen werden.",
   "gitweb_refresh_checked": "Statusaktualisierung (zuletzt geprüft {when})",
   "gitweb_retry_busy": "Wird erneut versucht…",

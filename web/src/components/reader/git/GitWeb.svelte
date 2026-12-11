@@ -14,11 +14,11 @@
   // synced under it, and its branch), what blocks the connection (if anything),
   // the sync (or the conflicts while a merge is open), and the failure of the
   // last transfer. The History tab has the connection's activity log. Both tabs
-  // end in the repository footer, which holds Open on the host and Switch branch
-  // (for a remote with more than one branch) and is shown only when one of them
-  // is. The strip holds refresh, reveal folder, the Git documentation, and
-  // disconnect. The browser, not connected, and loading states are one titled
-  // view with the documentation link, as before.
+  // end in the repository footer, which holds Switch branch and is shown only
+  // for a remote with more than one branch. The name links to the host. The
+  // strip holds refresh, reveal folder, disconnect and the Git documentation.
+  // The browser, not connected, and loading states are one titled view with the
+  // documentation link, as before.
   import { untrack } from "svelte";
   import { Tabs } from "@skeletonlabs/skeleton-svelte";
   import { since } from "../../../lib/dates.js";
@@ -93,8 +93,6 @@
   const hostLink = $derived(identity ? (status.remote_web || identity.href || "") : "");
   // Switch branch is offered for a remote repository with more than one branch, when nothing is in the way.
   const showSwitch = $derived(!local && usable && !firstSync && !merging && (check?.branches?.length ?? 0) > 1);
-  // The repository footer is shown only when it has an action: Open on the host or Switch branch.
-  const footerActions = $derived(Boolean(hostLink) || showSwitch);
   // A folder that is gone has no link to remove from the repository itself.
   const canUnlink = $derived(local && !missing);
 
@@ -427,19 +425,14 @@
   </section>
 {/snippet}
 
-<!-- The actions on the repository: open the host and switch branch. The footer is
-     not rendered when neither applies; the Git documentation is in the strip. -->
+<!-- Switch branch, for a remote with more than one branch. Opening the host is the
+     name's link, and the Git documentation is in the strip. -->
 {#snippet repoFooter()}
-  {#if footerActions}
+  {#if showSwitch}
     <footer class="git-repo">
       <div class="git-repo-actions">
-        {#if hostLink}
-          <a class="git-action" href={hostLink} target="_blank" rel="noopener noreferrer">{m.gitweb_open_host()}</a>
-        {/if}
-        {#if showSwitch}
-          <button type="button" class="git-action" disabled={busy}
-                  onclick={() => { picked = status?.branch ?? ""; switching = true; }}>{m.gitweb_switch_menu()}</button>
-        {/if}
+        <button type="button" class="git-action" disabled={busy}
+                onclick={() => { picked = status?.branch ?? ""; switching = true; }}>{m.gitweb_switch_menu()}</button>
       </div>
     </footer>
   {/if}

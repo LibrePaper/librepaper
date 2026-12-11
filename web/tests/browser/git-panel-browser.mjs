@@ -159,7 +159,7 @@ const button = (label, where = base()) => [...where.querySelectorAll("button")].
 const press = async (label, where = base()) => { const node = button(label, where); check(node, "missing button " + label + ": " + text(where)); node.click(); await flush(); };
 const type = async (node, value) => { check(node, "missing field"); node.value = value; node.dispatchEvent(new Event("input", { bubbles: true })); await flush(); };
 const field = (label, where = base()) => [...where.querySelectorAll("label")].find((node) => node.textContent.trim().startsWith(label))?.control ?? null;
-// The repository footer's text actions are links (Open on the host) or buttons (Switch branch).
+// Links found by their text.
 const anchor = (label, where = base()) => [...where.querySelectorAll("a")].find((node) => node.textContent.trim() === label) ?? null;
 // The strip's tabs are Sync and History; a tab's trigger id is git-tab-<name>.
 const openTab = async (name) => { const node = document.getElementById("git-tab-" + name); check(node, "missing the " + name + " tab: " + text()); node.click(); await flush(); };
@@ -238,7 +238,7 @@ window.gitPanelCheck = async () => {
   check(!text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "a healthy repository says nothing about its status, and is shown by its name: " + text());
   check(!panel().querySelector(".git-repo-full") && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, choose Switch branch at the bottom of the Sync tab.", "the repository footer shows no address, and the branch rule is in the branch's tooltip: " + text());
   const linkedName = panel().querySelector("a.git-name") !== null;
-  check((anchor("Open on the host") !== null) === linkedName && button("Disconnect repository…") && !panel().querySelector(".git-repo button:not(.git-action)"), "the repository footer offers Disconnect repository with no copy button, and Open on the host only when the name links there: " + text());
+  check(linkedName && !anchor("Open on the host") && button("Disconnect repository…") && !panel().querySelector(".git-repo button:not(.git-action)"), "the name links to the host, with no separate Open on the host, and Disconnect repository is in the strip: " + text());
 
   // A connect the desktop app refuses says why, and the form stays.
   await mountWeb({ connection: { connected: false, signed_in: true }, connectFails: true }, { desktop: true });
@@ -504,7 +504,7 @@ window.gitPanelCheck = async () => {
   check(select && field("Branch") === select && [...select.options].map((node) => node.value).join("|") === "main|draft", "a Branch select lists origin's branches: " + text());
   check(!lead, "with nothing to decide the lead is not shown: " + text());
   check(!base().querySelector('input[type="radio"]') && !text().includes("Where a file differs"), "no keep choice shows when nothing differs: " + text());
-  check(base().querySelectorAll(".git-repo").length === (anchor("Open on the host") ? 1 : 0) && button("Disconnect repository…") && !button("Disconnect"), "the first sync's repository footer shows only the host link, and Disconnect repository is in the strip: " + text());
+  check(base().querySelectorAll(".git-repo").length === 0 && button("Disconnect repository…") && !button("Disconnect"), "the first sync has no repository footer, and Disconnect repository is in the strip: " + text());
   const checksBefore = calls("checkConnection").length;
   select.value = "draft";
   select.dispatchEvent(new Event("change", { bubbles: true }));
