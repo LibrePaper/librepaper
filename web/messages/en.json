@@ -1408,7 +1408,8 @@
       }
     }
   ],
-  "gitfirstsync_lead": "This repository and this project have never been synced. Nothing is deleted on either side: a file that is on one side only is added to the other.",
+  "gitfirstsync_lead": "This repository and this project have never been synced. Nothing is deleted: a file on one side only is added to the other.",
+  "gitfirstsync_local_branch": "Syncs {branch}, the branch checked out in this folder.",
   "gitfirstsync_local_only": [
     {
       "declarations": [

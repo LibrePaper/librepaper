@@ -1408,7 +1408,8 @@
       }
     }
   ],
-  "gitfirstsync_lead": "此仓库与此项目从未同步过。两侧都不会删除任何内容：只存在于一侧的文件会被添加到另一侧。",
+  "gitfirstsync_lead": "此仓库与此项目从未同步过。不会删除任何内容：只存在于一侧的文件会被添加到另一侧。",
+  "gitfirstsync_local_branch": "同步 {branch}，即此文件夹中检出的分支。",
   "gitfirstsync_local_only": [
     {
       "declarations": [

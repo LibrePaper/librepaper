@@ -1408,7 +1408,8 @@
       }
     }
   ],
-  "gitfirstsync_lead": "Este repositorio y este proyecto nunca se han sincronizado. No se borra nada en ninguno de los dos lados: un archivo que está solo en un lado se añade al otro.",
+  "gitfirstsync_lead": "Este repositorio y este proyecto nunca se han sincronizado. No se borra nada: un archivo que está solo en un lado se añade al otro.",
+  "gitfirstsync_local_branch": "Sincroniza {branch}, la rama extraída en esta carpeta.",
   "gitfirstsync_local_only": [
     {
       "declarations": [

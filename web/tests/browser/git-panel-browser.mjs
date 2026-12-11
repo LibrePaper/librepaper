@@ -63,8 +63,8 @@ const connectionApi = {
     scene().connection = structuredClone(scene().afterLocal);
     return structuredClone(scene().connection);
   },
-  checkConnection: async () => {
-    record("checkConnection");
+  checkConnection: async (project, branch) => {
+    record("checkConnection", branch);
     return structuredClone(scene().checkAnswer ?? { status: scene().connection, project: null, branch: null, origin: null, steps: [] });
   },
   activityConnection: async () => { record("activityConnection"); return { entries: structuredClone(scene().activity ?? []) }; },
@@ -375,6 +375,23 @@ window.gitPanelCheck = async () => {
   await flush();
   check(calls("loginConnection").length === 1 && calls("approve")[0][1] === "ABCD-EFGH" && calls("loginConnectionComplete").length === 1, "a page with a session signs the desktop app in quietly: " + JSON.stringify(window.scene.calls));
   check(button("Push to repository") && !button("Sign in") && !text().includes("Sign-in needed") && !text().includes("Sign in to LibrePaper to use Git with this project."), "the repository is shown with no Sign in button: " + text());
+
+  // A first sync: the Branch select leads the screen, and with nothing different there is no keep choice.
+  // Picking another branch checks it, with that branch's name.
+  const firstStatus = { connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null, first_sync: true };
+  const firstCheck = { status: firstStatus, first_sync: { preview: { equal: ["a.tex"], local_only: [], project_only: ["b.tex"], different: [], excluded: [], blocked: [] }, branches: ["main", "draft"], branch: "main" }, project: null, branch: null, origin: null };
+  await mountWeb({ connection: firstStatus, checkAnswer: firstCheck }, { desktop: true });
+  await flush();
+  const select = base().querySelector("#git-first-branch");
+  const lead = base().querySelector(".git-lead");
+  check(select && field("Branch") === select && [...select.options].map((node) => node.value).join("|") === "main|draft", "a Branch select lists origin's branches: " + text());
+  check(lead && (select.compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING), "the Branch select comes before the lead text: " + text());
+  check(!base().querySelector('input[type="radio"]') && !text().includes("Where a file differs"), "no keep choice shows when nothing differs: " + text());
+  const checksBefore = calls("checkConnection").length;
+  select.value = "draft";
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  await flush();
+  check(calls("checkConnection").length === checksBefore + 1 && calls("checkConnection").at(-1)[1] === "draft", "picking draft checks the draft branch: " + JSON.stringify(calls("checkConnection")));
 
   check(!/[\\u2013\\u2014]/.test(document.getElementById("panel").innerText), "no dashes in the panel text");
   return true;

@@ -1408,7 +1408,8 @@
       }
     }
   ],
-  "gitfirstsync_lead": "Este repositório e este projeto nunca foram sincronizados. Nada é excluído de nenhum dos lados: um arquivo que existe em apenas um dos lados é adicionado ao outro.",
+  "gitfirstsync_lead": "Este repositório e este projeto nunca foram sincronizados. Nada é excluído: um arquivo que existe em apenas um dos lados é adicionado ao outro.",
+  "gitfirstsync_local_branch": "Sincroniza {branch}, o branch extraído nesta pasta.",
   "gitfirstsync_local_only": [
     {
       "declarations": [

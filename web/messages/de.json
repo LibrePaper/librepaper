@@ -1408,7 +1408,8 @@
       }
     }
   ],
-  "gitfirstsync_lead": "Dieses Repository und dieses Projekt wurden noch nie synchronisiert. Auf keiner Seite wird etwas gelöscht: Eine Datei, die nur auf einer Seite vorhanden ist, wird der anderen Seite hinzugefügt.",
+  "gitfirstsync_lead": "Dieses Repository und dieses Projekt wurden noch nie synchronisiert. Nichts wird gelöscht: Eine Datei, die nur auf einer Seite vorhanden ist, wird der anderen Seite hinzugefügt.",
+  "gitfirstsync_local_branch": "Synchronisiert {branch}, den Branch, der in diesem Ordner ausgecheckt ist.",
   "gitfirstsync_local_only": [
     {
       "declarations": [

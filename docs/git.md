@@ -30,7 +30,7 @@ If the repository is already linked to another LibrePaper project, the panel say
 
 A new connection starts with a first sync. The panel compares the repository with the project and lists the files in four groups: identical, only in the repository, only in the project, and different on both sides. Files LibrePaper cannot take, and files it leaves out, are listed too and stay in the repository.
 
-For a remote, pick the **Branch** to sync from the branches on origin. Then choose what to do with the files that differ:
+After you connect a remote, pick the repository branch from the **Branch** list at the top of the panel. It lists origin's branches, starting at its default branch, and the comparison updates for the branch you pick. A folder syncs the branch checked out in it. Then choose what to do with the files that differ:
 
 - **For files on both sides: keep the repository's** takes the repository's version of each.
 - **For files on both sides: keep the project's** takes the project's version of each.

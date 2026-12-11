@@ -1408,7 +1408,8 @@
       }
     }
   ],
-  "gitfirstsync_lead": "Ce dépôt et ce projet ne se sont jamais synchronisés. Rien n’est supprimé de part ni d’autre : un fichier présent d’un seul côté est ajouté à l’autre.",
+  "gitfirstsync_lead": "Ce dépôt et ce projet ne se sont jamais synchronisés. Rien n’est supprimé : un fichier présent d’un seul côté est ajouté à l’autre.",
+  "gitfirstsync_local_branch": "Synchronise {branch}, la branche extraite dans ce dossier.",
   "gitfirstsync_local_only": [
     {
       "declarations": [
