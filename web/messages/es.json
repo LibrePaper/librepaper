@@ -1265,6 +1265,7 @@
   "gitconflicts_abort": "Cancelar fusión",
   "gitconflicts_abort_origin": "La rama vuelve a como estaba antes de fusionar origin. Se pierden las decisiones que tomó sobre los archivos.",
   "gitconflicts_abort_project": "La rama vuelve a como estaba antes de fusionar las versiones del proyecto. Se pierden las decisiones que tomó sobre los archivos.",
+  "gitconflicts_abort_other": "La rama vuelve a como estaba antes de empezar esta fusión. Se pierden las decisiones que tomó sobre los archivos.",
   "gitconflicts_abort_title": "¿Cancelar la fusión?",
   "gitconflicts_aborting": "Cancelando…",
   "gitconflicts_branch": "Rama",
@@ -1272,8 +1273,10 @@
   "gitconflicts_keep_branch": "Conservar la de la rama",
   "gitconflicts_keep_origin": "Conservar la de origin",
   "gitconflicts_keep_project": "Conservar la del proyecto",
+  "gitconflicts_keep_incoming": "Conservar la entrante",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Proyecto",
+  "gitconflicts_incoming": "Entrante",
   "gitconflicts_resolve": "Resolver…",
   "gitconflicts_lead": "Abra un archivo para resolver sus líneas en conflicto.",
   "gitconflicts_remaining": [
@@ -3666,8 +3669,9 @@
   "desktop_step_cell_labeled": "Celda {done} de {total}: {label}",
   "desktop_step_percent": "{percent} % completado",
   "desktop_step_percent_labeled": "{percent} % completado: {label}",
-  "gitconflicts_merge_project": "Proyecto → {branch}",
-  "gitconflicts_merge_origin": "Origin → {branch}",
+  "gitconflicts_title_project": "Fusionando las versiones del proyecto en {branch}",
+  "gitconflicts_title_origin": "Fusionando los commits de origin en {branch}",
+  "gitconflicts_title_other": "Hay una fusión en curso en {branch}",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3685,5 +3689,7 @@
   ],
   "gitconflicts_commit": "Hacer commit de la fusión",
   "gitconflicts_committing": "Haciendo commit…",
-  "gitconflicts_all_settled": "Todos los archivos están resueltos. Haga commit de la fusión para terminar."
+  "gitconflicts_settled_project": "Todos los conflictos están resueltos. Haga commit de la fusión para llevar las versiones del proyecto a {branch}.",
+  "gitconflicts_settled_origin": "Todos los conflictos están resueltos. Haga commit de la fusión para llevar los commits de origin a {branch}.",
+  "gitconflicts_settled_other": "Todos los conflictos están resueltos. Haga commit de la fusión para terminar."
 }

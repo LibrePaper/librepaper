@@ -1265,6 +1265,7 @@
   "gitconflicts_abort": "Cancelar mesclagem",
   "gitconflicts_abort_origin": "O branch volta ao estado de antes da mesclagem com o origin. As escolhas feitas nos arquivos são perdidas.",
   "gitconflicts_abort_project": "O branch volta ao estado de antes da mesclagem com as versões do projeto. As escolhas feitas nos arquivos são perdidas.",
+  "gitconflicts_abort_other": "O branch volta ao estado de antes do início desta mesclagem. As escolhas feitas nos arquivos são perdidas.",
   "gitconflicts_abort_title": "Cancelar a mesclagem?",
   "gitconflicts_aborting": "Cancelando…",
   "gitconflicts_branch": "Branch",
@@ -1272,8 +1273,10 @@
   "gitconflicts_keep_branch": "Manter a do branch",
   "gitconflicts_keep_origin": "Manter a do origin",
   "gitconflicts_keep_project": "Manter a do projeto",
+  "gitconflicts_keep_incoming": "Manter a entrante",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projeto",
+  "gitconflicts_incoming": "Entrante",
   "gitconflicts_resolve": "Resolver…",
   "gitconflicts_lead": "Abra um arquivo para resolver as linhas em conflito dele.",
   "gitconflicts_remaining": [
@@ -3666,8 +3669,9 @@
   "desktop_step_cell_labeled": "Célula {done} de {total}: {label}",
   "desktop_step_percent": "{percent}% concluído",
   "desktop_step_percent_labeled": "{percent}% concluído: {label}",
-  "gitconflicts_merge_project": "Projeto → {branch}",
-  "gitconflicts_merge_origin": "Origin → {branch}",
+  "gitconflicts_title_project": "Mesclando as versões do projeto em {branch}",
+  "gitconflicts_title_origin": "Mesclando os commits do origin em {branch}",
+  "gitconflicts_title_other": "Há uma mesclagem em andamento em {branch}",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3685,5 +3689,7 @@
   ],
   "gitconflicts_commit": "Fazer commit da mesclagem",
   "gitconflicts_committing": "Fazendo commit…",
-  "gitconflicts_all_settled": "Todos os arquivos foram resolvidos. Faça commit da mesclagem para concluir."
+  "gitconflicts_settled_project": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para trazer as versões do projeto para {branch}.",
+  "gitconflicts_settled_origin": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para trazer os commits do origin para {branch}.",
+  "gitconflicts_settled_other": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para concluir."
 }

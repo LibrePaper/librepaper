@@ -329,7 +329,7 @@ window.gitPanelCheck = async () => {
   const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };
   await mountWeb({ connection: merging }, { desktop: true });
   await flush();
-  check(text().includes("Origin \u2192 main") && panel().querySelector(".unread"), "a merge names itself, with a dot on the Sync tab: " + text());
+  check(text().includes("Merging origin's commits into main") && panel().querySelector(".unread"), "a merge names itself, with a dot on the Sync tab: " + text());
   check(text().includes("2 conflicts") && text().includes("1 conflict") && !button("Push to repository") && !button("Pull from repository"), "while merging, the transfers are replaced by the files to settle: " + text());
   check(button("Commit merge").disabled, "Commit merge waits until every file is settled");
   const open = async (path) => { const row = [...panel().querySelectorAll("button[aria-expanded]")].find((node) => node.textContent.includes(path)); check(row, "no row for " + path); row.click(); await flush(); };

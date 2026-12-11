@@ -1265,6 +1265,7 @@
   "gitconflicts_abort": "Zusammenführung abbrechen",
   "gitconflicts_abort_origin": "Der Branch kehrt in den Zustand zurück, bevor origin zusammengeführt wurde. Ihre Entscheidungen zu einzelnen Dateien gehen verloren.",
   "gitconflicts_abort_project": "Der Branch kehrt in den Zustand zurück, bevor die Versionen des Projekts zusammengeführt wurden. Ihre Entscheidungen zu einzelnen Dateien gehen verloren.",
+  "gitconflicts_abort_other": "Der Branch kehrt in den Zustand zurück, bevor diese Zusammenführung begonnen wurde. Ihre Entscheidungen zu einzelnen Dateien gehen verloren.",
   "gitconflicts_abort_title": "Zusammenführung abbrechen?",
   "gitconflicts_aborting": "Wird abgebrochen…",
   "gitconflicts_branch": "Branch",
@@ -1272,8 +1273,10 @@
   "gitconflicts_keep_branch": "Die des Branches behalten",
   "gitconflicts_keep_origin": "Die von origin behalten",
   "gitconflicts_keep_project": "Die des Projekts behalten",
+  "gitconflicts_keep_incoming": "Die eingehende behalten",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projekt",
+  "gitconflicts_incoming": "Eingehend",
   "gitconflicts_resolve": "Beheben…",
   "gitconflicts_lead": "Öffnen Sie eine Datei, um ihre widersprüchlichen Zeilen zu klären.",
   "gitconflicts_remaining": [
@@ -3666,8 +3669,9 @@
   "desktop_step_cell_labeled": "Zelle {done} von {total}: {label}",
   "desktop_step_percent": "{percent} % erledigt",
   "desktop_step_percent_labeled": "{percent} % erledigt: {label}",
-  "gitconflicts_merge_project": "Projekt → {branch}",
-  "gitconflicts_merge_origin": "Origin → {branch}",
+  "gitconflicts_title_project": "Die Versionen des Projekts werden in {branch} zusammengeführt",
+  "gitconflicts_title_origin": "Die Commits von origin werden in {branch} zusammengeführt",
+  "gitconflicts_title_other": "In {branch} läuft eine Zusammenführung",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3685,5 +3689,7 @@
   ],
   "gitconflicts_commit": "Zusammenführung committen",
   "gitconflicts_committing": "Wird committet…",
-  "gitconflicts_all_settled": "Alle Dateien sind geklärt. Committen Sie die Zusammenführung, um sie abzuschließen."
+  "gitconflicts_settled_project": "Alle Konflikte sind gelöst. Committen Sie die Zusammenführung, um die Versionen des Projekts in {branch} zu übernehmen.",
+  "gitconflicts_settled_origin": "Alle Konflikte sind gelöst. Committen Sie die Zusammenführung, um die Commits von origin in {branch} zu übernehmen.",
+  "gitconflicts_settled_other": "Alle Konflikte sind gelöst. Committen Sie die Zusammenführung, um sie abzuschließen."
 }
