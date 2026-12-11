@@ -451,10 +451,12 @@ window.gitPanelCheck = async () => {
   check(remoteIncoming && remoteIncoming.textContent.includes("chapters/new.tex") && button("Pull") && !button("Pull").disabled, "origin's incoming files are listed under Incoming, and Pull is on: " + text());
 
   // Push's chevron picks a review branch, and that target is passed on.
-  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check, origin: remoteOrigin }, pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] } }, { desktop: true });
+  const reviewStatus = { ...connectedStatus, review_branch: "librepaper/paper" };
+  await mountWeb({ connection: reviewStatus, afterConnect: reviewStatus, checkAnswer: { status: reviewStatus, ...waiting.check, origin: remoteOrigin }, pullAnswer: { status: reviewStatus, merged: "up-to-date", steps: [] } }, { desktop: true });
   await flush();
   await press("Choose where to push");
   await press("To a review branch");
+  check(button("Push")?.getAttribute("data-tip") === "From this project into the review branch librepaper/paper of you/paper", "Push to a review branch names that branch in its tooltip: " + button("Push")?.getAttribute("data-tip"));
   await press("Push");
   check(calls("toRepositoryConnection").length === 1 && calls("toRepositoryConnection")[0][1] === "review", "the review target is passed to toRepositoryConnection: " + JSON.stringify(calls("toRepositoryConnection")));
 
