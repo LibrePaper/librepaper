@@ -25,6 +25,7 @@
   import * as latex from "../lib/latex.js";
   import { parse as parseSynctex, lineAt as synctexLineAt, offsetOfLine as synctexOffsetOfLine } from "../lib/synctex.js";
   import * as localQuarto from "../lib/desktop/client.js";
+  import { executionEngineOf } from "../lib/formats.js";
   import { newWindowId, openEditorLink, windowUrl } from "../lib/reader/preview-window.js";
   import { agentsAllowed, localBuildsAllowed } from "../lib/host-switches.js";
   import { backups as backupStatusStore } from "../lib/desktop/backups.svelte.js";
@@ -337,7 +338,7 @@
       if (up && !mayEdit) void projection.refresh();
       // Shared results changed or deleted while the socket was down were
       // announced to nobody either.
-      if (up && runsExplicitly) void refreshResults();
+      if (up && sharesResults) void refreshResults();
       // A server that came back may have new rules, the host's switches among
       // them, so they are read again. The first connection is not one,
       // loadRules has already run for it, unless the rules in hand are the
@@ -1077,8 +1078,8 @@
             : markdownOutput === "pdf";
     const output = wantsPdf ? "pdf" : "html";
     if (request.run) {
-      if (!runCodeOffered || !runDir.usable || !["quarto", "typst"].includes(format)) {
-        return errorReply("run_unavailable", "Running code needs the desktop app with a Run directory and a Quarto or Typst file.");
+      if (!runCodeOffered || !runDir.usable || !["quarto", "typst"].includes(format) && executionEngineOf(request.path) !== "knitr") {
+        return errorReply("run_unavailable", "Running code needs the desktop app with a Run directory and a Quarto, Typst or .Rnw file.");
       }
       // Read the opt-in now: another tab may have turned it off since this one loaded.
       if (!readAgentRun(buildScope(), SLUG)) return errorReply("run_disabled", "The owner has not enabled \"Let agents run code\" for this project.");
@@ -1772,7 +1773,7 @@
       return;
     }
     if (event.type === "results-changed") {
-      if (runsExplicitly) void refreshResults();
+      if (sharesResults) void refreshResults();
       return;
     }
     if (event.type === "source-changed") {
@@ -1883,7 +1884,12 @@
   const sourceFormat = $derived(target.state.format);
   // Quarto and Typst run their code only on an explicit Run. Typst runs it
   // with Calepin.
-  const runsExplicitly = $derived(sourceFormat === "quarto" || sourceFormat === "typst");
+  // An .Rnw is LaTeX whose R chunks knitr runs, on Run code only, for a PDF.
+  const knitr = $derived(executionEngineOf(previewPath) === "knitr");
+  const runsExplicitly = $derived(sourceFormat === "quarto" || sourceFormat === "typst" || knitr);
+  // Only Quarto and Typst keep, share and splice results; a knitr run is just
+  // its PDF.
+  const sharesResults = $derived(sourceFormat === "quarto" || sourceFormat === "typst");
   const previewReason = $derived(target.state.reason);
   const previewChoices = $derived(target.state.choices);
   const lockedFile = $derived(target.state.lockedFile);
@@ -2755,7 +2761,18 @@
   // Where the toggle is offered: in the desktop app, for every editable
   // document whose format is set to this computer. Not on a server whose host
   // has turned local builds off.
-  const runCodeOffered = $derived(mayEdit && !suggestOnly && buildsHere && buildPreferences.backend === "local");
+  // An .Rnw does not depend on the build preference: it always drafts in the
+  // browser and runs only here, when the app has a knitr renderer.
+  let desktopKnitr = $state(false);
+  $effect(() => {
+    if (!knitr || !hasDesktop) return;
+    let cancelled = false;
+    localQuarto.capabilities().then((found) => {
+      if (!cancelled) desktopKnitr = Boolean(found?.renderers?.["knitr.pdf"]);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  });
+  const runCodeOffered = $derived(mayEdit && !suggestOnly && buildsHere && (knitr ? desktopKnitr : buildPreferences.backend === "local"));
   // The Run directory is read whenever a Quarto or Typst document's code may
   // be run here; reading it only asks the desktop app for the setting.
   $effect(() => {
@@ -2851,12 +2868,12 @@
     void paintPreview();
   }
   $effect(() => {
-    if (runsExplicitly) untrack(() => { void refreshResults(); });
+    if (sharesResults) untrack(() => { void refreshResults(); });
   });
   // The saved output as the draft shows it, with the line that says whose
   // run it is and when: this person's last run here, else a collaborator's.
   const runResults = $derived.by(() => {
-    if (!runsExplicitly) return null;
+    if (!sharesResults) return null;
     const record = ownResults ?? sharedResults.state.record;
     if (!record) return null;
     // A Typst document's results are the files Calepin stored; a Quarto
@@ -2987,7 +3004,7 @@
       if (gone()) return none("stopped", true);
       const typst = format === "typst";
       // Typst keeps its own output choice; Markdown and Quarto share theirs.
-      const toPdf = output ? output === "pdf" : typst ? typstOutput !== "html" : buildPreferences.output === "pdf";
+      const toPdf = knitr ? true : output ? output === "pdf" : typst ? typstOutput !== "html" : buildPreferences.output === "pdf";
       // Quarto HTML runs carry cell tags, so each output finds its cell even
       // when Quarto wrote no div for it. The tags are not in the stored record.
       const runTree = format === "quarto" && !toPdf ? tagCells(tree) : tree;
@@ -3061,6 +3078,17 @@
         if (rendered?.ok === false || !rendered?.pdf) {
           runPhase = "failed";
           return done(false);
+        }
+        if (format === "latex") {
+          // knitr: the run's PDF is shown until the next edit. Nothing is
+          // stored or shared.
+          const digest = await renderers.snapshotDigest(tree);
+          if (gone()) return none("stopped", true);
+          lastRunPage = { path: tree.main, page: { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } };
+          runPhase = "idle";
+          lastPdfRunAt = new Date().toISOString();
+          showRunPage(tree, { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() });
+          return done(true);
         }
         // The PDF is the run's page as it came, with the code's output in it;
         // there is nothing to split. The next edit repaints the browser PDF
@@ -3187,7 +3215,7 @@
     void outlineRevision;
     const results = runResults;
     const main = previewPath;
-    if (!runsExplicitly || !results || !main || results.path !== main) {
+    if (!sharesResults || !results || !main || results.path !== main) {
       staleCount = 0;
       return;
     }
@@ -3256,7 +3284,7 @@
   // A Quarto or Typst document with code is drawn as a draft until it has
   // been run, so the desktop app says what produces the real output.
   const needsRun = $derived.by(() => {
-    if (!runsExplicitly || !runCodeOffered || runResults || !previewPath) return false;
+    if (!sharesResults || !runCodeOffered || runResults || !previewPath) return false;
     void outlineRevision;
     const text = String(treeNow().texts?.[previewPath] ?? "");
     if (sourceFormat === "typst") return usesCalepin({ [previewPath]: text });
@@ -4611,7 +4639,7 @@
   const editorFormat = $derived(toolbarPath ? renderers.formatOf(toolbarPath) : sourceFormat);
   // The visual layer draws only the formats in VISUAL_FORMATS, so the toggle is offered for those alone.
   // The visual layer reads Quarto as Markdown.
-  const visualAvailable = $derived(VISUAL_FORMATS.has(editorFormat === "quarto" ? "markdown" : editorFormat));
+  const visualAvailable = $derived(VISUAL_FORMATS.has(editorFormat === "quarto" ? "markdown" : editorFormat) && executionEngineOf(toolbarPath || previewPath) !== "knitr");
   // The formatting row over the source: only while the source is open and editable in visual mode.
   const formatBarShown = $derived(visual && sourceOpen && mayEdit && visualAvailable);
   // At compact the bar is drawn only while the keyboard is open.
@@ -5495,13 +5523,13 @@
   {/if}
 {/snippet}
 {#snippet runStatus()}
-  {#if runPhase === "running"}<RunStatus since={runStartedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />{/if}
+  {#if runPhase === "running"}<RunStatus since={runStartedAt} onstop={stopRun} tool={knitr ? "knitr" : sourceFormat === "typst" ? "calepin" : "quarto"} />{/if}
 {/snippet}
 {#snippet localExecutionControl()}
   {#if runCodeOffered && runsExplicitly}
     <RunButton phase={runPhase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun}
       canRefresh={sourceFormat === "quarto"} onrefresh={() => runCode({ refreshCache: true })}
-      share={shareResults} onshare={setShareResults}
+      canShare={sharesResults} share={shareResults} onshare={setShareResults}
       directoryName={runDir.status?.path ? leaf(runDir.status.path) : ""}
       directoryPath={runDir.status?.path ? runDir.shorten(runDir.status.path) : ""}
       directoryMissing={Boolean(runDir.status?.path) && !runDir.usable}

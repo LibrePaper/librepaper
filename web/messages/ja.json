@@ -3681,6 +3681,7 @@
   "runbutton_running": "コードを実行中…",
   "runstatus_running": "Quarto を実行中 · {seconds} 秒",
   "runstatus_running_calepin": "Calepin を実行中 · {seconds} 秒",
+  "runstatus_running_knitr": "knitr を実行中 · {seconds} 秒",
   "runbutton_stale": [
     {
       "declarations": [

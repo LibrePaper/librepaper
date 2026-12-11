@@ -3696,6 +3696,7 @@
   "runbutton_running": "Code wird ausgeführt…",
   "runstatus_running": "Quarto läuft · {seconds} s",
   "runstatus_running_calepin": "Calepin läuft · {seconds} s",
+  "runstatus_running_knitr": "knitr läuft · {seconds} s",
   "runbutton_stale": [
     {
       "declarations": [
