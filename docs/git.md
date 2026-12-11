@@ -57,7 +57,7 @@ When **Pull**, **Push** or the first sync meets a file that changed on both side
 
 Remotes and local folders get the same conflict tools. Each conflicted file is one row in the panel, and clicking the row opens that file in the editor area. The two sides are the project's version and the repository's version:
 
-- Keep one side's version of the conflicting lines, or pick lines or edit the result by hand. **Use both** keeps both sides' lines. Saving a file settles it and opens the next conflicted file, until none is left.
+- Keep one side's version of the conflicting lines, or pick lines or edit the result by hand. **Use both** keeps both sides' lines. Saving a file settles it and opens the next conflicted file, until none is left. A file that cannot be shown as text, such as a figure, is settled by choosing which version of the whole file to keep.
 - **Commit merge** waits until every file is settled. Then it commits the merge and finishes what stopped: it pushes to the repository, pulls from it, or finishes the first sync, and its label says which. If that step fails, the error shows in the panel and you can run it again from its button.
 - **Abort merge** cancels the merge and puts the branch back to how it was before the merge. Choices you made on files are lost. It asks first.
 - The folder icon in the panel's header opens the clone (or your local folder) in your file manager, if you prefer your own tools.
