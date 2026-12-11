@@ -30,8 +30,8 @@
   // waits, or sends the pull or push that the conflicts stopped.
   const finishLabel = $derived(
     status.first_sync === true || link.resume === "first-sync" ? m.gitconflicts_commit_first_sync()
-    : link.resume === "pull-project" || link.resume === "sync-origin" ? m.gitconflicts_commit_push()
-    : link.resume === "push-project" ? m.gitconflicts_commit_pull()
+    : link.resume === "to-repository" ? m.gitconflicts_commit_push()
+    : link.resume === "to-project" ? m.gitconflicts_commit_pull()
     : m.gitconflicts_commit()
   );
 

@@ -3,10 +3,11 @@
   // nothing on the project itself. What the server knows (the last push) belongs
   // to the controller (lib/reader/web-git.svelte.js). In the desktop app the
   // panel also connects the project to a git repository, either a folder on this
-  // computer that the person chose or a remote address. Push to repository, Pull
-  // from repository and Sync with origin move changes one way each between the
-  // project, the branch and origin. That state belongs to
-  // lib/reader/web-connection.svelte.js; this draws it.
+  // computer that the person chose or a remote address. The panel talks about
+  // two parties only, the project and the repository: Pull from repository and
+  // Push to repository move changes one way each between them (for a remote, the
+  // repository is the host, and the app keeps its copy in between). That state
+  // belongs to lib/reader/web-connection.svelte.js; this draws it.
   //
   // The panel is one scrolling view under a strip that says Git. A connection
   // that can be used shows its identity, then what blocks it (if anything), the
@@ -44,6 +45,9 @@
     onhistory = null,
     // Opens a conflicted file in the main area: `(path) => void`.
     onconflict = null,
+    // Shows the changes to a file the panel lists: `(path, side) => void`, side
+    // being "incoming" or "outgoing".
+    onfile = null,
   } = $props();
 
   const view = $derived(web.state);
@@ -60,7 +64,9 @@
   const linked = $derived(Boolean(connection && link?.loaded && status?.connected));
   const identity = $derived(linked ? repositoryIdentity(status) : null);
   // The panel is for the app that speaks the Git panel's routes.
-  const outdated = $derived(linked && status?.features !== 2);
+  // The app is too old for this panel when its status is an older shape, or when
+  // the controller reports that the app does not support the panel.
+  const outdated = $derived(linked && (status?.features !== 2 || connection?.supported === false));
   const firstSync = $derived(linked && status?.first_sync === true);
   const check = $derived(link?.check ?? null);
   // A connection that can be used: the folder is there, the app is signed in
@@ -148,13 +154,13 @@
     const every = 5 * 60_000;
     let hiddenAt = 0;
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible" && !link?.busy) void connection.check();
+      if (document.visibilityState === "visible" && !link?.busy) void connection.check("", { quiet: true });
     }, every);
     const onVisibility = () => {
       if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
       const away = hiddenAt ? Date.now() - hiddenAt : 0;
       hiddenAt = 0;
-      if (away > every && !link?.busy) void connection.check();
+      if (away > every && !link?.busy) void connection.check("", { quiet: true });
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
@@ -206,19 +212,19 @@
     void now;
     const when = since(new Date(last.at).toISOString());
     if (!last.ok) {
-      const text = last.action === "get" || last.action === "pull-project" ? m.gitweb_summary_get_failed()
-        : last.action === "send" || last.action === "push-project" ? m.gitweb_summary_send_failed()
+      const text = last.action === "to-repository" || last.action === "get" || last.action === "pull-project" ? m.gitweb_summary_get_failed()
+        : last.action === "to-project" || last.action === "send" || last.action === "push-project" ? m.gitweb_summary_send_failed()
         : last.action === "sync-origin" ? m.gitweb_summary_sync_failed()
         : last.action === "first-sync" ? m.gitweb_summary_first_sync_failed()
         : m.gitweb_summary_failed();
       return { ok: false, text, detail: last.detail || "" };
     }
     let text;
-    if (last.action === "get" || last.action === "pull-project") {
+    if (last.action === "to-repository" || last.action === "get" || last.action === "pull-project") {
       text = last.nothing ? m.gitweb_summary_get_nothing({ when })
         : last.files ? m.gitweb_summary_get_files({ count: last.files, when })
         : m.gitweb_summary_get_pulled({ when });
-    } else if (last.action === "send" || last.action === "push-project") {
+    } else if (last.action === "to-project" || last.action === "send" || last.action === "push-project") {
       if (last.nothing) text = m.gitweb_summary_send_nothing({ when });
       else text = last.branch ? m.gitweb_summary_send({ branch: last.branch, when }) : m.gitweb_summary_send_plain({ when });
     } else if (last.action === "sync-origin") {
@@ -481,7 +487,7 @@
         {:else if firstSync}
           <GitFirstSync {connection} {link} {check} {local} finish={finishFirst} />
         {:else}
-          <GitSync {connection} {link} {status} {check} {local} {now}
+          <GitSync {connection} {link} {status} {check} {local} {now} {onfile}
                    bind:target bind:versionName bind:versionEdited />
         {/if}
         {@render notices()}
@@ -544,7 +550,7 @@
   .git-health { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1.5); margin: 0; overflow-wrap: anywhere; }
   .git-note { margin: 0; overflow-wrap: anywhere; }
   .git-fix { justify-self: start; }
-  .git-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: calc(var(--spacing) * 3); margin-top: calc(var(--spacing) * 2); }
+  .git-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: calc(var(--spacing) * 3); margin-top: calc(var(--spacing) * 2); margin-bottom: calc(var(--spacing) * 3); }
   .git-identity-text { display: flex; flex-direction: column; gap: calc(var(--spacing) * 1); min-width: 0; }
   .git-name { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-location { display: flex; align-items: center; flex-wrap: wrap; column-gap: calc(var(--spacing) * 3); row-gap: 0; min-width: 0; margin: 0; font-family: var(--font-mono, monospace); }
