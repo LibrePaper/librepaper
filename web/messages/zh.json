@@ -1613,7 +1613,7 @@
   "gitweb_retry_transfer": "重试中断的传输",
   "gitweb_reveal": "在文件夹中显示",
   "gitweb_sign_in_busy": "正在登录…",
-  "gitweb_signin_lead": "登录后，桌面应用才能访问此项目。",
+  "gitweb_signin_lead": "登录 LibrePaper 后即可在此项目中使用 Git。",
   "gitweb_status_missing": "文件夹缺失",
   "gitweb_status_sign_in": "需要登录",
   "gitweb_suggestion_refusal": "{path} 中有待处理的建议，导致无法{action}。请接受或拒绝该建议，然后重试。",

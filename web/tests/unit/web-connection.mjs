@@ -560,7 +560,7 @@ for (const [action, call, body, refusal] of [
 // A 401 means the sign-in is gone, so the status says so.
 {
   const { api } = routes({ connectionStatus: connected, pullProjectConnection: refused(401, { error: "sign in" }, "sign in") });
-  const web = createWebConnection({ api, project });
+  const web = createWebConnection({ api, project, signedIn: () => false });
   await web.refresh();
   await web.pullProject();
   assert.equal(web.state.status.signed_in, false);
@@ -740,6 +740,77 @@ for (const [action, call, body, refusal] of [
   assert.equal(web.state.last, null);
   assert.equal(web.state.check, null);
   assert.deepEqual(web.state.steps, []);
+}
+
+// The background work a refresh or an action starts is done when no action is busy.
+const idle = async (/** @type {any} */ web) => {
+  while (web.state.busy) await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+const signedOut = { connected: true, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null };
+const quietSignIn = {
+  loginConnection: { authorization_id: "auth-1", user_code: "ABCD-EFGH" },
+  loginConnectionComplete: { connected: true, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null },
+};
+
+// A signed-out desktop app with a session on the server is signed in quietly after a refresh, without opening a page.
+{
+  const approved = [];
+  const opened = [];
+  const { api, calls } = routes({ connectionStatus: signedOut, ...quietSignIn });
+  const web = createWebConnection({ api, project, signedIn: () => true, approve: async (code) => { approved.push(code); }, open: (url) => opened.push(url), wait: noWait });
+  await web.refresh();
+  await idle(web);
+  assert.deepEqual(calls, [["connectionStatus", project], ["loginConnection", project], ["loginConnectionComplete", project, "auth-1"]]);
+  assert.deepEqual(approved, ["ABCD-EFGH"]);
+  assert.deepEqual(opened, []);
+  assert.equal(web.state.status.signed_in, true);
+  assert.equal(web.state.problem, "");
+}
+
+// Without a session on the server nothing is asked of the desktop app, and the status stays signed out.
+{
+  const { api, calls } = routes({ connectionStatus: signedOut, ...quietSignIn });
+  const web = createWebConnection({ api, project, signedIn: () => false, approve: async () => {}, wait: noWait });
+  await web.refresh();
+  await idle(web);
+  assert.deepEqual(calls, [["connectionStatus", project]]);
+  assert.equal(web.state.status.signed_in, false);
+}
+
+// Connecting while signed out signs the desktop app in before the connect route is called.
+{
+  let session = false;
+  const { api, calls } = routes({ connectionStatus: signedOut, ...quietSignIn, connectRepository: connected });
+  const web = createWebConnection({ api, project, signedIn: () => session, approve: async () => {}, wait: noWait });
+  await web.refresh();
+  await idle(web);
+  session = true;
+  await web.connect("https://github.com/you/paper.git");
+  assert.deepEqual(calls.slice(1), [["loginConnection", project], ["loginConnectionComplete", project, "auth-1"], ["connectRepository", project, "https://github.com/you/paper.git", { unlink: false }]]);
+  assert.equal(web.state.status.connected, true);
+}
+
+// A transfer that gets a 401 with a session on the server signs in quietly and runs once more.
+{
+  let pulls = 0;
+  const { api, calls } = routes({
+    connectionStatus: connected,
+    ...quietSignIn,
+    pullProjectConnection: () => {
+      pulls += 1;
+      if (pulls === 1) throw refused(401, { error: "sign in" }, "sign in");
+      return { status: connected, merged: "merged", steps: [] };
+    },
+  });
+  const web = createWebConnection({ api, project, signedIn: () => true, approve: async () => {}, wait: noWait });
+  await web.refresh();
+  await web.pullProject();
+  assert.equal(pulls, 2);
+  assert.equal(calls.filter(([name]) => name === "loginConnection").length, 1);
+  assert.equal(web.state.problem, "");
+  assert.equal(web.state.status.signed_in, true);
+  assert.equal(web.state.result, "Pushed to repository: the project's versions were merged into the branch.");
 }
 
 console.log("web-connection: connect, check, one-way transfers, conflicts, refusals, interrupted sends, sign-in and disconnect");

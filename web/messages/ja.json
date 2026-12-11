@@ -1613,7 +1613,7 @@
   "gitweb_retry_transfer": "中断した転送を再試行",
   "gitweb_reveal": "フォルダーを表示",
   "gitweb_sign_in_busy": "サインイン中…",
-  "gitweb_signin_lead": "デスクトップアプリがこのプロジェクトにアクセスできるように、サインインしてください。",
+  "gitweb_signin_lead": "このプロジェクトで Git を使うには、LibrePaper にサインインしてください。",
   "gitweb_status_missing": "フォルダーが見つかりません",
   "gitweb_status_sign_in": "サインインが必要です",
   "gitweb_suggestion_refusal": "{path}に保留中の提案があるため、{action}ができません。承諾または却下してから、もう一度お試しください。",

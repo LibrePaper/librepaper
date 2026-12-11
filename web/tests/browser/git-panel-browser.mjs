@@ -358,13 +358,19 @@ window.gitPanelCheck = async () => {
   await press("Commit merge");
   check(calls("commitConnection").length === 1 && text().includes("The merge is committed."), "Commit merge commits and says so: " + text());
 
-  // Not signed in: the panel asks for the sign-in, which approves the code here.
+  // Not signed in and no session on this page: the panel asks for the sign-in, and Sign in opens the approval page.
+  await mountWeb({ session: false, connection: { connected: true, features: 2, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
+  await flush();
+  check(text().includes("Sign in to LibrePaper to use Git with this project.") && text().includes("Sign-in needed") && !button("Push to repository"), "a project not signed in asks for the sign-in: " + text());
+  await press("Sign in");
+  check(calls("loginConnection").length === 1 && calls("open").length === 1 && calls("approve").length === 0, "Sign in without a session opens the approval page: " + JSON.stringify(window.scene.calls));
+  check(button("Push to repository") && !text().includes("Sign in to LibrePaper to use Git with this project."), "and the repository is shown once signed in: " + text());
+
+  // Not signed in with a session on this page: the desktop app signs in quietly, with no Sign in button.
   await mountWeb({ connection: { connected: true, features: 2, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
   await flush();
-  check(text().includes("Sign in so the desktop app can reach this project.") && text().includes("Sign-in needed") && !button("Push to repository"), "a project not signed in asks for the sign-in: " + text());
-  await press("Sign in");
-  check(calls("loginConnection").length === 1 && calls("approve")[0][1] === "ABCD-EFGH", "Sign in gets a code and approves it here: " + JSON.stringify(window.scene.calls));
-  check(button("Push to repository") && !text().includes("Sign in so the desktop app can reach this project."), "and the repository is shown once signed in: " + text());
+  check(calls("loginConnection").length === 1 && calls("approve")[0][1] === "ABCD-EFGH" && calls("loginConnectionComplete").length === 1, "a page with a session signs the desktop app in quietly: " + JSON.stringify(window.scene.calls));
+  check(button("Push to repository") && !button("Sign in") && !text().includes("Sign-in needed") && !text().includes("Sign in to LibrePaper to use Git with this project."), "the repository is shown with no Sign in button: " + text());
 
   check(!/[\\u2013\\u2014]/.test(document.getElementById("panel").innerText), "no dashes in the panel text");
   return true;

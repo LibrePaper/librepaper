@@ -1613,7 +1613,7 @@
   "gitweb_retry_transfer": "Retry interrupted transfer",
   "gitweb_reveal": "Reveal folder",
   "gitweb_sign_in_busy": "Signing in…",
-  "gitweb_signin_lead": "Sign in so the desktop app can reach this project.",
+  "gitweb_signin_lead": "Sign in to LibrePaper to use Git with this project.",
   "gitweb_status_missing": "Folder missing",
   "gitweb_status_sign_in": "Sign-in needed",
   "gitweb_suggestion_refusal": "A pending suggestion in {path} stops {action}. Accept or reject it, then try again.",

@@ -1613,7 +1613,7 @@
   "gitweb_retry_transfer": "Reintentar la transferencia interrumpida",
   "gitweb_reveal": "Mostrar carpeta",
   "gitweb_sign_in_busy": "Iniciando sesión…",
-  "gitweb_signin_lead": "Inicie sesión para que la aplicación de escritorio pueda acceder a este proyecto.",
+  "gitweb_signin_lead": "Inicie sesión en LibrePaper para usar Git con este proyecto.",
   "gitweb_status_missing": "Falta la carpeta",
   "gitweb_status_sign_in": "Hace falta iniciar sesión",
   "gitweb_suggestion_refusal": "Una sugerencia pendiente en {path} impide {action}. Acéptela o recházela y vuelva a intentarlo.",

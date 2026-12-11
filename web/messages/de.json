@@ -1613,7 +1613,7 @@
   "gitweb_retry_transfer": "Unterbrochene Übertragung wiederholen",
   "gitweb_reveal": "Ordner anzeigen",
   "gitweb_sign_in_busy": "Anmeldung läuft…",
-  "gitweb_signin_lead": "Melden Sie sich an, damit die Desktop-App dieses Projekt erreichen kann.",
+  "gitweb_signin_lead": "Melden Sie sich bei LibrePaper an, um Git mit diesem Projekt zu verwenden.",
   "gitweb_status_missing": "Ordner fehlt",
   "gitweb_status_sign_in": "Anmeldung erforderlich",
   "gitweb_suggestion_refusal": "Ein ausstehender Vorschlag in {path} verhindert {action}. Nehmen Sie ihn an oder lehnen Sie ihn ab und versuchen Sie es dann erneut.",

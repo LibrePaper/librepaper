@@ -1613,7 +1613,7 @@
   "gitweb_retry_transfer": "Tentar novamente a transferência interrompida",
   "gitweb_reveal": "Mostrar pasta",
   "gitweb_sign_in_busy": "Entrando…",
-  "gitweb_signin_lead": "Entre para que o aplicativo de desktop possa acessar este projeto.",
+  "gitweb_signin_lead": "Entre no LibrePaper para usar o Git com este projeto.",
   "gitweb_status_missing": "Pasta não encontrada",
   "gitweb_status_sign_in": "É preciso entrar",
   "gitweb_suggestion_refusal": "Uma sugestão pendente em {path} impede {action}. Aceite ou rejeite a sugestão e tente novamente.",

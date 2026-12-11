@@ -1613,7 +1613,7 @@
   "gitweb_retry_transfer": "Réessayer le transfert interrompu",
   "gitweb_reveal": "Afficher le dossier",
   "gitweb_sign_in_busy": "Connexion…",
-  "gitweb_signin_lead": "Connectez-vous pour que l’application de bureau puisse accéder à ce projet.",
+  "gitweb_signin_lead": "Connectez-vous à LibrePaper pour utiliser Git avec ce projet.",
   "gitweb_status_missing": "Dossier introuvable",
   "gitweb_status_sign_in": "Connexion requise",
   "gitweb_suggestion_refusal": "Une suggestion en attente dans {path} bloque {action}. Acceptez-la ou refusez-la, puis réessayez.",
