@@ -1186,4 +1186,164 @@ mod tests {
         assert!(body["project"].is_object(), "{body}");
         assert!(body["branch"].is_object(), "{body}");
     }
+
+    #[tokio::test]
+    async fn a_commit_pushed_to_origin_by_someone_else_is_incoming() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _connection, _repo, site) = synced_url().await;
+        let seed = fixture.scratch.path().join("seed");
+        plain_git(&seed, &["fetch", "origin"]);
+        plain_git(&seed, &["merge", "--ff-only", "origin/main"]);
+        std::fs::write(seed.join("extra.tex"), "new\n").unwrap();
+        plain_git(&seed, &["add", "-A"]);
+        plain_git(&seed, &["commit", "-m", "Elsewhere"]);
+        plain_git(&seed, &["push", "origin", "main"]);
+
+        let body = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert_eq!(
+            body["origin"]["incoming_files"],
+            json!([{"path": "extra.tex", "change": "added"}]),
+            "{body}"
+        );
+        assert_eq!(body["branches"], json!(["main"]), "{body}");
+    }
+
+    /// A local repository whose project version, on a branch of its own, changes
+    /// `main.tex` from the first commit. The repository's `main` then changes
+    /// `main.tex` again and adds `only.tex` and a binary `data.bin`.
+    async fn local_with_a_project_version() -> (Fixture, PathBuf, Site) {
+        let (fixture, repo, site) = unsynced().await;
+        plain_git(&repo, &["checkout", "-b", "project"]);
+        std::fs::write(repo.join("main.tex"), "project\n").unwrap();
+        plain_git(&repo, &["commit", "-am", "Project"]);
+        plain_git(&repo, &["update-ref", "refs/librepaper/main", "HEAD"]);
+        plain_git(&repo, &["checkout", "main"]);
+        std::fs::write(repo.join("main.tex"), "local\n").unwrap();
+        std::fs::write(repo.join("only.tex"), "only\n").unwrap();
+        std::fs::write(repo.join("data.bin"), [0u8, 1, 2]).unwrap();
+        plain_git(&repo, &["add", "-A"]);
+        plain_git(&repo, &["commit", "-m", "Local"]);
+        (fixture, repo, site)
+    }
+
+    #[tokio::test]
+    async fn a_file_is_read_on_each_side_of_its_diff() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _repo, site) = local_with_a_project_version().await;
+        let ask = |path: &str, side: &str| FileBody {
+            project: site.project(),
+            path: path.to_owned(),
+            side: side.to_owned(),
+        };
+
+        let outgoing = file(&fixture.inner, Some(&site.url), &ask("main.tex", "outgoing"))
+            .await
+            .unwrap();
+        assert_eq!(outgoing["old"], json!("local\n"), "{outgoing}");
+        assert_eq!(outgoing["new"], json!("project\n"), "{outgoing}");
+        assert_eq!(outgoing["binary"], json!(false), "{outgoing}");
+        assert_eq!(outgoing["too_large"], json!(false), "{outgoing}");
+
+        let incoming = file(&fixture.inner, Some(&site.url), &ask("main.tex", "incoming"))
+            .await
+            .unwrap();
+        assert_eq!(incoming["old"], json!("project\n"), "{incoming}");
+        assert_eq!(incoming["new"], json!("local\n"), "{incoming}");
+
+        // A file the project does not have is absent on the incoming side.
+        let added = file(&fixture.inner, Some(&site.url), &ask("only.tex", "incoming"))
+            .await
+            .unwrap();
+        assert_eq!(added["old"], Value::Null, "{added}");
+        assert_eq!(added["new"], json!("only\n"), "{added}");
+
+        let binary = file(&fixture.inner, Some(&site.url), &ask("data.bin", "incoming"))
+            .await
+            .unwrap();
+        assert_eq!(binary["binary"], json!(true), "{binary}");
+        assert_eq!(binary["old"], Value::Null, "{binary}");
+        assert_eq!(binary["new"], Value::Null, "{binary}");
+
+        let refused = file(
+            &fixture.inner,
+            Some(&site.url),
+            &ask("../outside.tex", "incoming"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            (refused.0, &refused.1["reason"]),
+            (400, &json!("path")),
+            "{}",
+            refused.1
+        );
+        assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn switching_branch_after_the_first_sync_changes_the_branch_checked_out() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, connection, repo, site) = synced_url().await;
+        let seed = fixture.scratch.path().join("seed");
+        plain_git(&seed, &["push", "origin", "main:feature"]);
+        let body = BranchBody {
+            project: site.project(),
+            branch: "feature".to_owned(),
+        };
+        let answer = change_branch(&fixture.inner, Some(&site.url), &body)
+            .await
+            .unwrap();
+        assert_eq!(answer["status"]["branch"], json!("feature"), "{answer}");
+        assert_eq!(
+            plain_git(&connection.repo(), &["symbolic-ref", "--short", "HEAD"]),
+            "feature"
+        );
+        assert_eq!(
+            plain_git(&repo, &["symbolic-ref", "--short", "HEAD"]),
+            "feature"
+        );
+
+        let missing = BranchBody {
+            project: site.project(),
+            branch: "nowhere".to_owned(),
+        };
+        let refused = change_branch(&fixture.inner, Some(&site.url), &missing)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (refused.0, &refused.1["reason"]),
+            (400, &json!("branch")),
+            "{}",
+            refused.1
+        );
+    }
+
+    #[tokio::test]
+    async fn a_local_connection_cannot_switch_branches() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _repo, site) = unsynced().await;
+        let body = BranchBody {
+            project: site.project(),
+            branch: "main".to_owned(),
+        };
+        let refused = change_branch(&fixture.inner, Some(&site.url), &body)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (refused.0, &refused.1["reason"]),
+            (409, &json!("local")),
+            "{}",
+            refused.1
+        );
+    }
 }
