@@ -1530,13 +1530,15 @@
   "gitstatus_no_upstream": "origin：このブランチにはまだアップストリームがありません",
   "gitstatus_refresh": "再確認",
   "gitsync_up_to_date": "最新です",
+  "gitsync_pull": "プル",
   "gitsync_pull_first": "先にリポジトリにプッシュしてください",
   "gitsync_outgoing": "送信する変更",
+  "gitsync_push": "プッシュ",
   "gitsync_incoming": "受信する変更",
   "gitsync_checking_changes": "変更を確認中…",
-  "gitsync_last_checked": "最終確認 {when}",
   "gitsync_check_needed": "もう一度確認して、移動される内容を確かめてください。",
   "gitsync_name_needed": "これらのファイルを送信するにはバージョン名を入力してください。",
+  "gitsync_nothing_to_move": "受信・送信する変更はありません。",
   "gitsync_version_name": "新しいバージョン名",
   "gitsync_versions_label": [
     {

@@ -1530,13 +1530,15 @@
   "gitstatus_no_upstream": "Origin：此分支尚无上游",
   "gitstatus_refresh": "再次检查",
   "gitsync_up_to_date": "已是最新",
+  "gitsync_pull": "pull",
   "gitsync_pull_first": "请先 push 到仓库",
   "gitsync_outgoing": "待发送的更改",
+  "gitsync_push": "push",
   "gitsync_incoming": "待接收的更改",
   "gitsync_checking_changes": "正在检查更改…",
-  "gitsync_last_checked": "上次检查 {when}",
   "gitsync_check_needed": "再次检查以查看将要移动的内容。",
   "gitsync_name_needed": "请输入版本名称以发送这些文件。",
+  "gitsync_nothing_to_move": "没有待接收或待发送的更改。",
   "gitsync_version_name": "新版本名称",
   "gitsync_versions_label": [
     {

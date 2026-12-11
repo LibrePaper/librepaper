@@ -1530,13 +1530,15 @@
   "gitstatus_no_upstream": "Origin : la branche ne suit pas encore de branche distante",
   "gitstatus_refresh": "Vérifier à nouveau",
   "gitsync_up_to_date": "À jour",
+  "gitsync_pull": "Obtenir",
   "gitsync_pull_first": "Envoyer d’abord au dépôt",
   "gitsync_outgoing": "Modifications sortantes",
+  "gitsync_push": "Envoyer",
   "gitsync_incoming": "Modifications entrantes",
   "gitsync_checking_changes": "Vérification des modifications…",
-  "gitsync_last_checked": "Dernière vérification {when}",
   "gitsync_check_needed": "Vérifiez à nouveau pour voir ce qui serait transféré.",
   "gitsync_name_needed": "Saisissez un nom de version pour envoyer ces fichiers.",
+  "gitsync_nothing_to_move": "Aucune modification entrante ni sortante.",
   "gitsync_version_name": "Nouveau nom de version",
   "gitsync_versions_label": [
     {

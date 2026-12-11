@@ -1530,13 +1530,15 @@
   "gitstatus_no_upstream": "Origin: Der Branch hat noch keinen Upstream",
   "gitstatus_refresh": "Erneut prüfen",
   "gitsync_up_to_date": "Auf dem neuesten Stand",
+  "gitsync_pull": "Pull",
   "gitsync_pull_first": "Zuerst in das Repository pushen",
   "gitsync_outgoing": "Ausgehende Änderungen",
+  "gitsync_push": "Push",
   "gitsync_incoming": "Eingehende Änderungen",
   "gitsync_checking_changes": "Änderungen werden geprüft…",
-  "gitsync_last_checked": "Zuletzt geprüft {when}",
   "gitsync_check_needed": "Erneut prüfen, um zu sehen, was übertragen würde.",
   "gitsync_name_needed": "Geben Sie einen Versionsnamen ein, um diese Dateien zu senden.",
+  "gitsync_nothing_to_move": "Keine eingehenden oder ausgehenden Änderungen.",
   "gitsync_version_name": "Neuer Versionsname",
   "gitsync_versions_label": [
     {
