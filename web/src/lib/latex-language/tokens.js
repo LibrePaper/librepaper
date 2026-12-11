@@ -357,20 +357,18 @@ function atLineStart(input) {
 export const chunkTokens = new ExternalTokenizer((input, stack) => {
   const ch = input.next;
   if (stack.canShift(ChunkBody) && ch === NEWLINE) {
-    let length = 0;
     for (;;) {
       input.advance();
-      length++;
       if (chunkCloserAt(input, 0)) break;
-      while (input.next >= 0 && input.next !== NEWLINE) { input.advance(); length++; }
+      while (input.next >= 0 && input.next !== NEWLINE) input.advance();
       if (input.next < 0) break;
     }
-    return input.acceptToken(ChunkBody, length);
+    return input.acceptToken(ChunkBody);
   }
-  if (stack.canShift(ChunkClose) && !stack.canShift(ChunkOpen) && chunkCloserAt(input, 0)) {
-    let length = 0;
-    while (input.next >= 0 && input.next !== NEWLINE) { input.advance(); length++; }
-    return input.acceptToken(ChunkClose, length);
+  // Only a chunk that is open can shift its close, so no other line starting with @ is one.
+  if (stack.canShift(ChunkClose) && chunkCloserAt(input, 0)) {
+    while (input.next >= 0 && input.next !== NEWLINE) input.advance();
+    return input.acceptToken(ChunkClose);
   }
   if (stack.canShift(ChunkOpen) && (ch === LESS || ch === SPACE || ch === TAB) && atLineStart(input)) {
     const end = chunkHeaderEnd(input);

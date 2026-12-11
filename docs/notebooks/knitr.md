@@ -61,7 +61,7 @@ After a run, the preview shows the run's PDF, as described above.
 
 **knitr is not installed.** Run `install.packages("knitr")` in R, then press **Run code** again.
 
-**A file is not found.** Code looks in your Run directory, through the working copy. Check that the file is there and that the path is relative to the top of the Run directory, not to the `.Rnw`.
+**A file is not found.** Code looks in your Run directory, through the working copy. Check that the file is there and that the path is relative to the top of the Run directory. Keep the `.Rnw` at the top of the project: in a subfolder, its code runs from that subfolder, so a file in the Run directory is one level up (`../data/survey.csv`).
 
 ## Not supported
 
