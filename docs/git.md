@@ -72,7 +72,7 @@ The **Sync** tab starts with the repository's name and branch on one line. Under
 
 A remote syncs the branch you chose in the first sync. A local folder syncs the branch checked out there, and it must stay checked out. For a remote with more than one branch, a footer at the bottom of the Sync tab holds **Switch branch…**, which changes which branch the project is compared with. Nothing is pulled or pushed until you do it.
 
-**Disconnect repository…** asks first. For a remote, it deletes LibrePaper's copy of the repository on this computer. For a local folder, the folder is left alone, and you can tick **Also remove the link from the repository** to delete the `refs/librepaper/` references too. The repository and the project stay as they are either way. Each computer connects on its own.
+**Disconnect repository…** asks first. For a remote, it deletes LibrePaper's copy of the repository on this computer. For a local folder, the folder is left alone, and you can tick **Also remove the link from the repository** to delete the `refs/librepaper/` references too. The repository and the project stay as they are either way. For a repository connected by address, the dialog first lists what the copy on this computer holds that is nowhere else: commits that are not on the remote, changes that are not committed, and a merge that is not finished. Disconnecting deletes them. Each computer connects on its own.
 
 If a transfer was interrupted, the panel offers **Retry interrupted transfer**. Pulling and pushing wait until it is settled.
 

@@ -1641,6 +1641,38 @@
   "gitweb_address_placeholder": "URL またはローカルのパス",
   "gitweb_disconnect": "接続を解除",
   "gitweb_disconnect_local_body": "LibrePaperは、このプロジェクトとこのフォルダーの接続を解除します。フォルダー、そのリポジトリ、プロジェクトはそのまま残ります。",
+  "gitweb_disconnect_loses_lead": "このコピーには、ほかのどこにも存在しない作業が含まれています。接続を解除すると削除されます：",
+  "gitweb_disconnect_loses_commits": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "リモートにない{count}件のコミット",
+        "countPlural=*": "リモートにない{count}件のコミット"
+      }
+    }
+  ],
+  "gitweb_disconnect_loses_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "コミットされていない変更がある{count}件のファイル",
+        "countPlural=*": "コミットされていない変更がある{count}件のファイル"
+      }
+    }
+  ],
+  "gitweb_disconnect_loses_merge": "完了していないマージ",
   "gitweb_disconnect_remote_body": "LibrePaperは、このプロジェクトとリポジトリの接続を解除し、このコンピューター上のリポジトリのコピーを削除します。リポジトリとプロジェクトはそのまま残ります。",
   "gitweb_disconnect_repository": "リポジトリの接続を解除…",
   "gitweb_disconnect_title": "Gitリポジトリの接続を解除しますか？",

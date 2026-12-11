@@ -1641,6 +1641,38 @@
   "gitweb_address_placeholder": "URL o ruta local",
   "gitweb_disconnect": "Desconectar",
   "gitweb_disconnect_local_body": "LibrePaper dejará de conectar este proyecto con esta carpeta. La carpeta, su repositorio y el proyecto se quedan como están.",
+  "gitweb_disconnect_loses_lead": "Esta copia guarda trabajo que no existe en ningún otro sitio. Al desconectar, se borra:",
+  "gitweb_disconnect_loses_commits": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} commit que no está en el remoto",
+        "countPlural=*": "{count} commits que no están en el remoto"
+      }
+    }
+  ],
+  "gitweb_disconnect_loses_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} archivo con cambios sin confirmar",
+        "countPlural=*": "{count} archivos con cambios sin confirmar"
+      }
+    }
+  ],
+  "gitweb_disconnect_loses_merge": "Una fusión que no está terminada",
   "gitweb_disconnect_remote_body": "LibrePaper dejará de conectar este proyecto con el repositorio y borrará su copia del repositorio en este equipo. El repositorio y el proyecto se quedan como están.",
   "gitweb_disconnect_repository": "Desconectar repositorio…",
   "gitweb_disconnect_title": "¿Desconectar el repositorio de Git?",

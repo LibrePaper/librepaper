@@ -1641,6 +1641,38 @@
   "gitweb_address_placeholder": "URL 或本地路径",
   "gitweb_disconnect": "断开连接",
   "gitweb_disconnect_local_body": "LibrePaper 将停止把此项目连接到此文件夹。文件夹、其中的仓库和项目保持不变。",
+  "gitweb_disconnect_loses_lead": "此副本保存着其他地方都没有的工作。断开连接会删除这些内容：",
+  "gitweb_disconnect_loses_commits": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} 个不在远程上的 commit",
+        "countPlural=*": "{count} 个不在远程上的 commit"
+      }
+    }
+  ],
+  "gitweb_disconnect_loses_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} 个有未提交更改的文件",
+        "countPlural=*": "{count} 个有未提交更改的文件"
+      }
+    }
+  ],
+  "gitweb_disconnect_loses_merge": "尚未完成的合并",
   "gitweb_disconnect_remote_body": "LibrePaper 将停止把此项目连接到该仓库，并删除这台电脑上的仓库副本。仓库和项目保持不变。",
   "gitweb_disconnect_repository": "断开仓库…",
   "gitweb_disconnect_title": "断开 Git 仓库连接？",
