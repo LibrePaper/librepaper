@@ -1,20 +1,26 @@
 <script>
-  // The Activity tab: the last commit the project and the branch agree on, then
-  // the connection's recent transfers, newest first, grouped by the local day
-  // they ran on. A row opens to what the transfer did: a sentence, the error if
-  // it failed, and the commands it ran. Expand all and Collapse all open or
-  // close every row at once.
-  // The panel reads the log again whenever the tab opens.
+  // The Recent activity section of the Git panel: the last commit the project and
+  // the branch agree on, then the connection's recent transfers, newest first,
+  // grouped by the local day they ran on. A row opens to what the transfer did: a
+  // sentence, the error if it failed, and the commands it ran. Expand all and
+  // Collapse all open or close every row at once. With `recent`, only the newest
+  // that many show until Show all is pressed.
+  // The panel reads the log again whenever the connection changes.
   import { day, since } from "../../../lib/dates.js";
   import { locale } from "../../../lib/locale.js";
   import { m } from "../../../lib/paraglide/messages.js";
   import Icon from "../../Icon.svelte";
   import GitSteps from "./GitSteps.svelte";
 
-  let { status, entries = [], now = Date.now(), onhistory = null } = $props();
+  let { status, entries = [], now = Date.now(), onhistory = null, recent = 0 } = $props();
 
   const synced = $derived(status?.synced ?? null);
   const web = $derived(status?.remote_web || "");
+  // Show all reveals the rest for as long as this component lives.
+  let showAll = $state(false);
+  const complete = $derived(!recent || showAll || entries.length <= recent);
+  // The newest entries come first, so the shown ones are the first few.
+  const visible = $derived(complete ? entries : entries.slice(0, recent));
 
   // Keys of the rows the person has opened. A row's key is its time and action,
   // so a new entry at the top leaves the other rows where they are.
@@ -75,7 +81,7 @@
     const today = day(now);
     const yesterday = day(new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate() - 1));
     const out = [];
-    entries.forEach((entry, index) => {
+    visible.forEach((entry, index) => {
       const key = day(entry.at);
       let group = out[out.length - 1];
       if (!group || group.key !== key) {
@@ -136,15 +142,14 @@
     {/if}
   </section>
 
-  <section class="git-recent" aria-labelledby="git-activity-recent">
-    <div class="git-recent-head">
-      <h3 id="git-activity-recent" class="panel-section-title">{m.gitactivity_recent_heading()}</h3>
-      {#if entries.length > 1}
+  <section class="git-recent" aria-label={m.gitactivity_recent_heading()}>
+    {#if complete && entries.length > 1}
+      <div class="git-recent-head">
         <button type="button" class="panel-meta git-toggle" onclick={toggleAll}>
           {allOpen ? m.common_collapse_all() : m.common_expand_all()}
         </button>
-      {/if}
-    </div>
+      </div>
+    {/if}
     {#if entries.length}
       {#each groups as group (group.key)}
         <h4 class="panel-meta git-day">{group.label}</h4>
@@ -172,6 +177,9 @@
           {/each}
         </ul>
       {/each}
+      {#if !complete}
+        <button type="button" class="git-action git-show-all" onclick={() => (showAll = true)}>{m.gitactivity_show_all()}</button>
+      {/if}
     {:else}
       <p class="panel-meta git-when">{m.gitactivity_none()}</p>
     {/if}
@@ -185,13 +193,13 @@
 </div>
 
 <style>
-  .git-recent { margin-top: calc(var(--spacing) * 3); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
+  .git-recent { margin-top: calc(var(--spacing) * 1); }
   .git-synced { display: flex; align-items: baseline; gap: calc(var(--spacing) * 2); min-width: 0; margin: calc(var(--spacing) * 1.5) 0 0; }
   .git-sha { flex: none; font-family: var(--font-mono, monospace); }
   .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-when { margin: calc(var(--spacing) * 1) 0 0; }
-  .git-recent-head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); }
-  .git-recent-head .panel-section-title { margin-block: 0; }
+  .git-recent-head { display: flex; justify-content: flex-end; }
+  .git-show-all { margin-top: calc(var(--spacing) * 2); }
   .git-toggle { flex: none; display: inline-flex; align-items: center; padding: .15rem .35rem; margin-inline-end: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-toggle:hover { background: var(--color-row-hover); }
   .git-day { margin: calc(var(--spacing) * 3) 0 0; font-weight: 500; }

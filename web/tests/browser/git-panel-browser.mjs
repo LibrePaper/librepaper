@@ -150,7 +150,17 @@ const button = (label, where = base()) => [...where.querySelectorAll("button")].
 const press = async (label, where = base()) => { const node = button(label, where); check(node, "missing button " + label + ": " + text(where)); node.click(); await flush(); };
 const type = async (node, value) => { check(node, "missing field"); node.value = value; node.dispatchEvent(new Event("input", { bubbles: true })); await flush(); };
 const field = (label, where = base()) => [...where.querySelectorAll("label")].find((node) => node.textContent.trim().startsWith(label))?.control ?? null;
-const tab = async (label) => { const node = [...base().querySelectorAll('[role="tab"]')].find((one) => one.textContent.trim() === label); check(node, "missing tab " + label + ": " + text()); node.click(); await flush(); };
+// The header's menu: hover the item, then press it. A closed menu keeps its items in the page, so only the open one counts.
+const openMenu = async () => { const trigger = button("More actions"); check(trigger, "missing the header menu: " + text()); trigger.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" })); trigger.click(); await flush(); };
+const menu = () => document.querySelector('[role="menu"]:not([hidden])');
+const menuItem = (label) => [...(menu()?.querySelectorAll('[role="menuitem"]') ?? [])].find((node) => node.textContent.trim() === label) ?? null;
+const pick = async (label) => {
+  const node = menuItem(label);
+  check(node, "missing menu item " + label + ": " + (menu()?.textContent ?? "no menu open"));
+  for (const type of ["pointermove", "pointerdown", "pointerup"]) node.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse" }));
+  node.click(); await flush();
+};
+const closeMenu = async () => { menu()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await flush(); };
 const calls = (name) => window.scene.calls.filter((call) => call[0] === name);
 const overflows = () => panel().scrollWidth > panel().clientWidth + 1;
 const widths = async (what) => {
@@ -221,15 +231,14 @@ window.gitPanelCheck = async () => {
   check(!alert() && !button("Connect").disabled, "editing the field clears the error, and Connect is enabled");
   await press("Connect");
   check(calls("connectRepository").length === 1 && calls("connectRepository")[0][1] === "https://github.com/you/paper.git", "the trimmed address is connected: " + JSON.stringify(calls("connectRepository")));
-  check([...panel().querySelectorAll('[role="tab"]')].map((node) => node.textContent.trim()).join("|") === "Changes|Activity|Repository", "a connected project has the three tabs: " + text());
-  await tab("Repository");
+  check(panel().querySelectorAll('[role="tab"]').length === 1 && panel().querySelector('[role="tab"]').textContent.trim() === "Git", "a connected project is one view under its strip, with no tabs: " + text());
   check(!text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "a healthy repository says nothing about its status, and is shown by its name: " + text());
   check(panel().querySelector(".git-location-text").getAttribute("data-tip") === "https://github.com/you/paper.git" && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, disconnect and connect again.", "with its address and branch, and the branch rule in the branch's tooltip: " + text());
-  const copy = panel().querySelector('[aria-label="Copy repository address"]');
-  check(copy, "a copy button for the address");
-  copy.click(); await flush();
-  check(window.copied === "https://github.com/you/paper.git" && copy.getAttribute("aria-label") === "Copied", "copying puts the address on the clipboard and says so");
-  await flush();
+  await openMenu();
+  const linkedName = panel().querySelector("a.git-name") !== null;
+  check((menuItem("Open on the host") !== null) === linkedName && menuItem("Disconnect…") && menuItem("Copy repository address"), "the header menu offers Disconnect and copying the address, and the host only when the name links there: " + (menu()?.textContent ?? "no menu"));
+  await pick("Copy repository address");
+  check(window.copied === "https://github.com/you/paper.git" && !menu(), "copying puts the address on the clipboard and closes the menu");
 
   // A connect the desktop app refuses says why, and the form stays.
   await mountWeb({ connection: { connected: false, signed_in: true }, connectFails: true }, { desktop: true });
@@ -274,8 +283,10 @@ window.gitPanelCheck = async () => {
   check(field("Repository").value === "/home/you/paper", "the chosen path is in the field before connecting");
   await press("Connect");
   check(button("Push to repository") && button("Pull from repository") && !button("Sync with origin") && field("Repository") === null, "a connected folder offers the two buttons and no origin: " + text());
-  await tab("Repository");
-  check(text().includes("~/paper") && panel().querySelector(".git-location-text")?.getAttribute("data-tip") === "/home/you/paper" && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out." && panel().querySelector('[aria-label="Copy folder path"]') && !text().includes("Copy path") && button("Disconnect"), "its Repository tab shows the name, the folder shortened to ~/, its copy button, the branch rule and Disconnect: " + text());
+  check(text().includes("~/paper") && panel().querySelector(".git-location-text")?.getAttribute("data-tip") === "/home/you/paper" && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out.", "the header shows the name, the folder shortened to ~/ and the branch rule: " + text());
+  await openMenu();
+  check(menuItem("Copy folder path") && !menuItem("Open on the host") && menuItem("Disconnect…") && !menuItem("Copy repository address"), "a local folder's menu copies the folder path and offers Disconnect, with no host: " + (menu()?.textContent ?? "no menu open"));
+  await closeMenu();
   await widths("with a local repository");
 
   // A folder that is gone offers Disconnect only.
@@ -295,20 +306,18 @@ window.gitPanelCheck = async () => {
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, activity: [{ action: "pull-project", ok: true, at: minutesAgo(3), summary: { merged: "merged" }, steps: [{ command: "git fetch origin", ok: true }] }],
     pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true });
   await flush();
-  check(panel().querySelectorAll('[role="tab"]').length === 3, "a connected project shows its tabs: " + text());
+  check(panel().querySelectorAll('[role="tab"]').length === 1, "a connected project has one view and no tabs: " + text());
   check(button("Push to repository").getAttribute("data-tip") === "Like git fetch librepaper, then git merge librepaper/main" && button("Pull from repository").getAttribute("data-tip") === "Sends the branch's files to the project as one named version", "and each action says what it does");
   await widths("with a connected repository");
 
   await press("Push to repository");
   check(calls("pullProjectConnection").length === 1 && text().includes("Nothing new in the project"), "Push to repository pulls at once and says so: " + text());
 
-  // Activity reads the log when it opens: the last synced commit and the recent transfers.
-  await tab("Activity");
-  check(calls("activityConnection").length >= 1 && text().includes("Recent activity") && text().includes("Last synced commit") && text().includes("Push to repository"), "the Activity tab lists the recent transfers: " + text());
-  check(panel().querySelectorAll(".git-day").length >= 1 && panel().querySelectorAll(".git-direction").length >= 1, "Activity groups rows by day and marks each with a direction icon: " + text());
+  // Recent activity reads the log: the last synced commit and the recent transfers.
+  check(calls("activityConnection").length >= 1 && text().includes("Recent activity") && text().includes("Last synced commit") && text().includes("Push to repository"), "Recent activity lists the recent transfers: " + text());
+  check(panel().querySelectorAll(".git-day").length >= 1 && panel().querySelectorAll(".git-direction").length >= 1, "Recent activity groups rows by day and marks each with a direction icon: " + text());
   base().querySelector(".git-entry summary").click(); await flush();
   check(text().includes("git fetch origin"), "a transfer opens to its commands: " + text());
-  await tab("Changes");
 
   // An interrupted send stops the transfer. The panel offers one retry that runs the send alone.
   const interrupted = "an earlier push was interrupted before its outcome was known; run \`librepaper push\` to settle it first";
@@ -321,6 +330,7 @@ window.gitPanelCheck = async () => {
   await flush();
   await press("Push to repository");
   check(text().includes(interrupted) && button("Retry interrupted transfer"), "an interrupted send offers a retry: " + text());
+  check(base().querySelector(".git-callout")?.contains(button("Retry interrupted transfer")), "the interrupted transfer is a card with its Retry button: " + text());
   await press("Retry interrupted transfer");
   check(calls("retryConnection").length === 1 && calls("pullProjectConnection").length === 1, "the retry runs the send alone: " + JSON.stringify(window.scene.calls));
   check(text().includes("Finished the interrupted transfer") && !button("Retry interrupted transfer"), "and says it finished: " + text());
@@ -328,15 +338,16 @@ window.gitPanelCheck = async () => {
   await press("Pull from repository");
   check(calls("flush").length === 2 && calls("pushProjectConnection").length === 1 && calls("pushProjectConnection")[0][1] === "Update main" && text().includes("Pulled main from the repository"), "each transfer settles the editor first; a push then sends and says so: " + text());
 
-  // Disconnect asks first in a dialog; Cancel keeps the connection, and only its confirm disconnects.
-  await tab("Repository");
-  await press("Disconnect");
+  // Disconnect is in the header's menu and asks first in a dialog; Cancel keeps the connection, and only its confirm disconnects.
   // Skeleton keeps a closed dialog in the page, hidden; only an open one counts.
   const dialog = () => document.querySelector('[role="dialog"]:not([hidden])');
+  await openMenu();
+  await pick("Disconnect…");
   check(dialog() && dialog().textContent.includes("Disconnect Git repository?") && calls("disconnectConnection").length === 0, "Disconnect asks in a dialog first: " + (dialog()?.textContent ?? ""));
   await press("Cancel", dialog());
-  check(!dialog() && calls("disconnectConnection").length === 0 && button("Disconnect"), "Cancel keeps the connection");
-  await press("Disconnect");
+  check(!dialog() && calls("disconnectConnection").length === 0 && panel().querySelector(".git-name"), "Cancel keeps the connection");
+  await openMenu();
+  await pick("Disconnect…");
   await press("Disconnect", dialog());
   check(calls("disconnectConnection").length === 1 && field("Repository") !== null, "the confirm disconnects and shows the connect form: " + text());
 
@@ -344,7 +355,7 @@ window.gitPanelCheck = async () => {
   const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };
   await mountWeb({ connection: merging }, { desktop: true, onconflict: (path) => window.scene.calls.push(["openConflict", path]) });
   await flush();
-  check(text().includes("Merging origin's commits into main") && panel().querySelector(".unread"), "a merge names itself, with a dot on the Sync tab: " + text());
+  check(text().includes("Merging origin's commits into main") && !panel().querySelector(".unread"), "a merge names itself, and the one view has no tab dot: " + text());
   check(text().includes("2 conflicts") && text().includes("1 conflict") && !button("Push to repository") && !button("Pull from repository"), "while merging, the transfers are replaced by the files to settle: " + text());
   check(button("Commit merge").disabled, "Commit merge waits until every file is settled");
   const row = (path) => [...panel().querySelectorAll("button.git-file")].find((node) => node.textContent.includes(path)) ?? null;
@@ -366,6 +377,7 @@ window.gitPanelCheck = async () => {
   await mountWeb({ session: false, connection: { connected: true, features: 2, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
   await flush();
   check(text().includes("Sign in to LibrePaper to use Git with this project.") && text().includes("Sign-in needed") && !button("Push to repository"), "a project not signed in asks for the sign-in: " + text());
+  check(panel().querySelector(".git-callout") && !panel().querySelector(".git-section") && !text().includes("Recent activity") && !text().includes("Git documentation"), "the sign-in card stands alone, with no sections below it: " + text());
   await press("Sign in");
   check(calls("loginConnection").length === 1 && calls("open").length === 1 && calls("approve").length === 0, "Sign in without a session opens the approval page: " + JSON.stringify(window.scene.calls));
   check(button("Push to repository") && !text().includes("Sign in to LibrePaper to use Git with this project."), "and the repository is shown once signed in: " + text());
@@ -375,6 +387,15 @@ window.gitPanelCheck = async () => {
   await flush();
   check(calls("loginConnection").length === 1 && calls("approve")[0][1] === "ABCD-EFGH" && calls("loginConnectionComplete").length === 1, "a page with a session signs the desktop app in quietly: " + JSON.stringify(window.scene.calls));
   check(button("Push to repository") && !button("Sign in") && !text().includes("Sign-in needed") && !text().includes("Sign in to LibrePaper to use Git with this project."), "the repository is shown with no Sign in button: " + text());
+
+  // Recent activity shows the newest three entries; Show all reveals the rest, and only then does Expand all show.
+  const older = (index) => ({ action: "pull-project", ok: true, at: minutesAgo(10 + index * 5), summary: { merged: "up-to-date" }, steps: [] });
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, activity: [0, 1, 2, 3, 4].map(older) }, { desktop: true });
+  await flush();
+  check(panel().querySelectorAll(".git-entry").length === 3 && button("Show all") && !button("Expand all"), "Recent activity shows three entries and Show all: " + text());
+  await press("Show all");
+  check(panel().querySelectorAll(".git-entry").length === 5 && !button("Show all") && button("Expand all"), "Show all reveals every entry, and then Expand all shows: " + text());
+  await widths("with the whole recent activity");
 
   // A first sync: the Branch select leads the screen, and with nothing different there is no keep choice.
   // Picking another branch checks it, with that branch's name.
