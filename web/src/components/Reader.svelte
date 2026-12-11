@@ -2092,11 +2092,25 @@
     gitConflictLayout = "";
     if (compact) arrangement.showMobileView("sidebar");
   }
-  // A merge aborted or committed elsewhere leaves nothing to resolve here.
+  // The stop already there when the connection is read is not opened: only a
+  // stop that comes after it is.
+  let gitStopSeen = untrack(() => webConnection?.state?.stopped?.at ?? 0);
+  // A transfer that stops at conflicts opens the first conflicted file.
+  $effect(() => {
+    const at = webConnection?.state?.stopped?.at ?? 0;
+    if (!at || at === gitStopSeen) return;
+    gitStopSeen = at;
+    const first = webConnection.state.stopped.paths?.[0];
+    if (first) untrack(() => openGitConflict(first));
+  });
+  // A file that is settled moves on to the next conflicted file, and the
+  // workspace closes when none is left. A merge aborted or committed elsewhere
+  // leaves nothing to resolve here.
   $effect(() => {
     if (!gitConflictPath) return;
     const conflicts = webConnection?.state?.status?.merging?.conflicts;
-    if (!Array.isArray(conflicts) || !conflicts.includes(gitConflictPath)) untrack(closeGitConflict);
+    if (!Array.isArray(conflicts) || !conflicts.length) untrack(closeGitConflict);
+    else if (!conflicts.includes(gitConflictPath)) untrack(() => openGitConflict(conflicts[0]));
   });
   function endComparison() {
     if (comparison.kind === "history") historySource.close();
