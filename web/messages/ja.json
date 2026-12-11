@@ -1579,7 +1579,7 @@
   "gitsync_push": "プッシュ",
   "gitsync_incoming": "受信する変更",
   "gitsync_checking_changes": "変更を確認中…",
-  "gitsync_check_needed": "もう一度確認して、移動される内容を確かめてください。",
+  "gitsync_check_needed": "「状態の更新」をクリックして、移動される内容を確かめてください。",
   "gitsync_name_needed": "これらのファイルを送信するにはバージョン名を入力してください。",
   "gitsync_nothing_to_move": "受信・送信する変更はありません。",
   "gitsync_version_name": "新しいバージョン名",

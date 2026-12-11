@@ -1579,7 +1579,7 @@
   "gitsync_push": "Push",
   "gitsync_incoming": "Eingehende Änderungen",
   "gitsync_checking_changes": "Änderungen werden geprüft…",
-  "gitsync_check_needed": "Erneut prüfen, um zu sehen, was übertragen würde.",
+  "gitsync_check_needed": "Auf „Statusaktualisierung“ klicken, um zu sehen, was übertragen würde.",
   "gitsync_name_needed": "Geben Sie einen Versionsnamen ein, um diese Dateien zu senden.",
   "gitsync_nothing_to_move": "Keine eingehenden oder ausgehenden Änderungen.",
   "gitsync_version_name": "Neuer Versionsname",
