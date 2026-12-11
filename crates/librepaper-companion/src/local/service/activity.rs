@@ -16,9 +16,12 @@ use std::path::Path;
 pub(super) const FILE: &str = "activity.jsonl";
 /// The most entries the log keeps.
 const KEPT: usize = 20;
-/// The fields of an answer worth keeping in an entry.
-const SUMMARY: [&str; 6] = [
+/// The fields of an answer worth keeping in an entry. `pushed` is a status for
+/// the origin routes and `{"files": n}` or `{"nothing": true}` for the project
+/// routes, and is kept as it is.
+const SUMMARY: [&str; 7] = [
     "merged",
+    "merged_project",
     "pushed",
     "origin",
     "compare_url",
