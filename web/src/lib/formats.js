@@ -2,7 +2,7 @@
 /// that says which extension is which language; add a language's extensions
 /// here and every caller follows. `.ist` is deliberately absent: it is a
 /// makeindex style file, not TeX syntax.
-const LATEX_DOCUMENT_EXTENSIONS = [".tex", ".ltx"];
+const LATEX_DOCUMENT_EXTENSIONS = [".tex", ".ltx", ".rnw"];
 const SOURCE_EXTENSIONS = {
   latex: [
     ...LATEX_DOCUMENT_EXTENSIONS,
@@ -39,6 +39,17 @@ export function formatOf(path) {
   if (format !== "latex") return format;
   const lower = (path || "").toLowerCase();
   return LATEX_DOCUMENT_EXTENSIONS.some((extension) => lower.endsWith(extension)) ? "latex" : "";
+}
+
+/// What runs the code in a document. This is a separate question from what the
+/// document is written in: a `.Rnw` is LaTeX written around knitr chunks, and
+/// knitr is the engine that runs them. A Quarto file is Quarto's own engine.
+/** @param {string} path @returns {"knitr"|"quarto"|""} */
+export function executionEngineOf(path) {
+  const lower = (path || "").toLowerCase();
+  if (lower.endsWith(".rnw")) return "knitr";
+  if (lower.endsWith(".qmd")) return "quarto";
+  return "";
 }
 
 /// What the preview shows a file as. A document format previews as itself.

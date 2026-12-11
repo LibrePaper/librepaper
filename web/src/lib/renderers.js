@@ -1,5 +1,6 @@
 import { needsBibliography } from "./bibliography-engine.js";
-import { formatOf, previewFormatOf } from "./formats.js";
+import { executionEngineOf, formatOf, previewFormatOf } from "./formats.js";
+import { knitrDraftTree } from "./knitr-draft.js";
 import { textPage } from "./text-page.js";
 import { generatedDiagnostics, pandocWarningDiagnostics, typstTree } from "./pandoc/typst.js";
 import { expandOrgIncludes } from "./org-include.js";
@@ -168,9 +169,10 @@ export { formatOf, previewFormatOf } from "./formats.js";
 
 // The output a local render of this document produces, or "" when the format
 // has no command for what is asked: the command for LaTeX makes a PDF only,
-// and the one for Typst makes a PDF or an HTML page.
-function localOutput(format, buildPreferences, requestedFormat) {
-  if (format === "latex") return requestedFormat === "html" ? "" : "pdf";
+// and the one for Typst makes a PDF or an HTML page. A knitr document has no
+// HTML command, so a knitr run always makes a PDF.
+function localOutput(format, buildPreferences, requestedFormat, engine = "") {
+  if (format === "latex") return requestedFormat === "html" && engine !== "knitr" ? "" : "pdf";
   if (format === "typst") return requestedFormat === "html" ? "html" : "pdf";
   if (format !== "markdown" && format !== "quarto") return "";
   const chosen = buildPreferences?.output;
@@ -238,8 +240,11 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
   // holds for its output. The caller has already turned that off while Run
   // code is off, so a document never runs without consent. Where the host has
   // turned local builds off, nothing renders there and the browser renders instead.
-  const output = localOutput(format, buildPreferences, requestedFormat);
+  const engine = executionEngineOf(tree.main);
+  const output = localOutput(format, buildPreferences, requestedFormat, engine);
   if (output && buildPreferences?.backend === "local" && localBuildsAllowed()) {
+    // A knitr document runs through the companion's knitr command; its log is still latexmk's.
+    const localFormat = engine === "knitr" ? "knitr" : format;
     localBridge.configure({ project, origin: globalThis.location?.origin || "" });
     const digest = await snapshotDigest(tree);
     // Stop pressed while the snapshot was being hashed: nothing has started,
@@ -250,7 +255,7 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
     const abort = new AbortController();
     signal?.addEventListener("abort", () => abort.abort(), { once: true });
     activeLocalAbort = abort;
-    const result = await localBridge.runRender({ job, tree, format, output, entrypoint: tree.main }, { signal: abort.signal, steps });
+    const result = await localBridge.runRender({ job, tree, format: localFormat, output, entrypoint: tree.main }, { signal: abort.signal, steps });
     // A Quarto run that could not find a file is told where its code looks.
     const missesAFile = format === "quarto" && !result.ok && logMissesAFile(result.log);
     const runDirectoryPath = missesAFile
@@ -297,6 +302,8 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
   // assets/<sha>` out of anything rendered: on a private document that route
   // needs a credential, and a credential does not belong in a page.
   if (format === "latex") {
+    // A knitr document is drafted as LaTeX here, since the browser cannot run R.
+    const drafted = knitrDraftTree(tree);
     if (requestedFormat === "html") {
       // Historical endpoints carry the settings captured with their tree.
       // Falling back to the live chooser is only for the ordinary preview
@@ -305,7 +312,7 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
         ? configuration.latex.settings
         : Object.prototype.hasOwnProperty.call(tree, "settings") ? tree.settings || {} : latex.settings();
       const [result, css] = await Promise.all([
-        latexHtml.compile(tree, {
+        latexHtml.compile(drafted, {
           base: configuration?.latex?.base || latex.at(),
           settings,
           configuration: configuration?.latex,
@@ -316,7 +323,7 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
       return result?.html ? { ...result, html: latexmlWithHouseStyle(result.html, css) } : result;
     }
     latex.ensureProject(project);
-    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree } = await latex.compile(tree, { manual, steps });
+    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree } = await latex.compile(drafted, { manual, steps });
     // Keep the output channels explicit. In particular, a failed LaTeX
     // compile has no HTML page; `undefined` would look like a page to callers
     // that use a null check and could replace a previously good preview.
