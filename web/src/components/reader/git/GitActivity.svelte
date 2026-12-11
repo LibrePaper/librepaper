@@ -17,8 +17,10 @@
   // Keys of the rows the person has opened. A row's key is its time and action,
   // so a new entry at the top leaves the other rows where they are.
   let opened = $state.raw(new Set());
-  const keyOf = (entry) => `${entry.at}|${entry.action}`;
-  const allOpen = $derived(entries.every((entry) => opened.has(keyOf(entry))));
+  // Entries come newest first, so a row's place counted from the oldest stays
+  // the same when a new one arrives at the top; `at` alone is only to the second.
+  const keyOf = (entry, index) => `${entries.length - index}|${entry.at}`;
+  const allOpen = $derived(entries.every((entry, index) => opened.has(keyOf(entry, index))));
 
   function setOpen(key, isOpen) {
     if (opened.has(key) === isOpen) return;
@@ -29,7 +31,7 @@
   }
 
   function toggleAll() {
-    opened = allOpen ? new Set() : new Set(entries.map(keyOf));
+    opened = allOpen ? new Set() : new Set(entries.map((entry, index) => keyOf(entry, index)));
   }
 
   const NAME = {
@@ -99,9 +101,9 @@
     </div>
     {#if entries.length}
       <ul class="git-entries">
-        {#each entries as entry (keyOf(entry))}
+        {#each entries as entry, index (keyOf(entry, index))}
           <li>
-            <details class="git-entry" open={opened.has(keyOf(entry))} ontoggle={(event) => setOpen(keyOf(entry), event.currentTarget.open)}>
+            <details class="git-entry" open={opened.has(keyOf(entry, index))} ontoggle={(event) => setOpen(keyOf(entry, index), event.currentTarget.open)}>
               <summary>
                 <span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
                 <span class="git-entry-mark" class:git-ok={entry.ok && !stopped(entry)} class:lp-text-warning={stopped(entry)} class:lp-text-error={!entry.ok}>
