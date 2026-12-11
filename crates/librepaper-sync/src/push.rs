@@ -1539,11 +1539,19 @@ mod tests {
         assert!(matches!(sent, Ok(PushOutcome::Pushed { .. })), "{sent:?}");
         let posted = server.posted();
         assert_eq!(
-            posted[0]["sync"]["message"].as_str().unwrap().chars().count(),
+            posted[0]["sync"]["message"]
+                .as_str()
+                .unwrap()
+                .chars()
+                .count(),
             200
         );
         assert_eq!(
-            posted[0]["sync"]["author"].as_str().unwrap().chars().count(),
+            posted[0]["sync"]["author"]
+                .as_str()
+                .unwrap()
+                .chars()
+                .count(),
             100
         );
     }

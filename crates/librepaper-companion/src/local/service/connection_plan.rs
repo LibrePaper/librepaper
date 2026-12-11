@@ -1452,4 +1452,43 @@ mod tests {
             refused.1
         );
     }
+
+    #[tokio::test]
+    async fn the_first_sync_leaves_alone_a_project_file_git_ignores_here() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        std::fs::write(repo.join(".gitignore"), "figure.tex\n").unwrap();
+        plain_git(&repo, &["add", "-A"]);
+        plain_git(&repo, &["commit", "-m", "Ignore"]);
+        // Generated here, ignored by git; the project holds its own copy.
+        std::fs::write(repo.join("figure.tex"), "generated here\n").unwrap();
+        let site =
+            Site::start(&[("main.tex", "hello\n"), ("figure.tex", "the web's copy\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        let checked = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert_eq!(
+            checked["first_sync"]["preview"]["excluded"],
+            json!(["figure.tex"])
+        );
+        first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Merge),
+        )
+        .await
+        .unwrap();
+        assert_eq!(site.posted(), 0, "nothing is sent, least of all a deletion");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("figure.tex")).unwrap(),
+            "generated here\n"
+        );
+    }
 }

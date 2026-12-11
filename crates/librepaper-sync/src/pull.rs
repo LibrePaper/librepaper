@@ -635,8 +635,9 @@ pub(crate) struct Reconciliation {
     /// Paths changed only here, or on both sides and settled as mine.
     pub kept: Vec<String>,
     pub conflicts: Vec<String>,
-    /// Paths the web holds that the folder holds too but the scan leaves out.
-    /// They are not written and have no record.
+    /// Paths where the web holds a version the folder has not taken in, because
+    /// the folder holds a file there that the scan leaves out. Their records
+    /// stay as they were.
     pub skipped: Vec<String>,
     /// The recorded files once `apply` is done.
     pub records: BTreeMap<String, FileRecord>,
@@ -676,11 +677,10 @@ pub(crate) fn reconcile(
         };
         if excluded.contains(path) {
             // Absent from `local` is not absent from the folder. Nobody compared
-            // the file, so it is neither written nor recorded: a record would let
-            // a later push send its absence as a deletion, or its text over the
-            // web's.
-            outcome.records.remove(path);
-            if there.is_some() {
+            // the file, so it is not written and its record stays as it was:
+            // taking the web's record would let a later push send the folder's
+            // old text over the web's.
+            if there.is_some() && there != base {
                 outcome.skipped.push(path.clone());
             }
         } else if here == there {
@@ -770,12 +770,17 @@ async fn pull_folder(
         }
     }
 
+    // A file this folder synced before and could not take in now.
+    let behind = plan
+        .skipped
+        .iter()
+        .any(|path| plan.records.contains_key(path));
     state.files = plan.records;
     let paths: Vec<String> = state.files.keys().cloned().collect();
     state.synced.extend(paths);
-    // With a file unsettled the same version is met again, so the next call
-    // can settle it.
-    if plan.conflicts.is_empty() {
+    // With a file unsettled or behind, the same version is met again, so the
+    // next call can settle it or take it in.
+    if plan.conflicts.is_empty() && !behind {
         state.pulled = sequence;
         if found.head.is_some() {
             state.web_head = found.head.clone();
@@ -1084,7 +1089,7 @@ mod tests {
     }
 
     #[test]
-    fn an_excluded_path_gets_no_record_and_is_never_written() {
+    fn an_excluded_path_keeps_its_record_and_is_never_written() {
         let recorded = files(&[("changed.tex", "1"), ("same.tex", "1"), ("gone.tex", "1")]);
         let web = files(&[("changed.tex", "2"), ("same.tex", "1"), ("fresh.tex", "1")]);
         let excluded: BTreeSet<String> =
@@ -1092,20 +1097,20 @@ mod tests {
         let plan = reconcile(&recorded, &hashes(&[]), &web, &excluded, &[], &[]);
         assert_eq!(
             plan.skipped,
-            ["changed.tex", "fresh.tex", "same.tex"],
-            "every path the web holds is skipped, whether or not the web changed it"
+            ["changed.tex", "fresh.tex"],
+            "the web holds a version the folder has not taken in, so it is skipped"
         );
-        assert!(plan.apply.is_empty());
+        assert!(plan.apply.is_empty(), "an excluded path is never written");
         assert!(plan.conflicts.is_empty());
         assert!(plan.kept.is_empty());
-        assert!(
-            plan.records.is_empty(),
-            "no excluded path has a record, the web's or the old one"
+        assert_eq!(
+            plan.records, recorded,
+            "every record of an excluded path is exactly as it was: no web record, no removal, no new record"
         );
     }
 
     #[test]
-    fn an_unreadable_recorded_file_the_web_changed_is_skipped_with_no_record() {
+    fn an_unreadable_recorded_file_the_web_changed_is_skipped_and_keeps_its_record() {
         // On disk but unreadable, so the scan does not list it.
         let recorded = files(&[("data.tex", "1")]);
         let web = files(&[("data.tex", "2")]);
@@ -1114,7 +1119,7 @@ mod tests {
         assert!(plan.apply.is_empty());
         assert!(plan.conflicts.is_empty());
         assert_eq!(plan.skipped, ["data.tex"]);
-        assert!(!plan.records.contains_key("data.tex"));
+        assert_eq!(plan.records["data.tex"].sha, "1");
     }
 
     #[test]
@@ -1193,8 +1198,16 @@ mod tests {
             assert!(plan.apply.is_empty(), "nothing is written or trashed");
             assert!(plan.conflicts.is_empty());
             assert_eq!(plan.skipped, ["locked/inner.tex", "locked/new.tex"]);
-            assert!(!plan.records.contains_key("locked/inner.tex"));
-            assert!(!plan.records.contains_key("locked/new.tex"));
+            assert_eq!(
+                plan.records.get("locked/inner.tex"),
+                recorded.get("locked/inner.tex"),
+                "the record is what it was"
+            );
+            assert_eq!(
+                plan.records.get("locked/new.tex"),
+                recorded.get("locked/new.tex"),
+                "the record is what it was"
+            );
         }
     }
 
@@ -1378,7 +1391,10 @@ mod tests {
             .unwrap();
         assert_eq!(shown, "mine");
         assert_eq!(held.keys().collect::<Vec<_>>(), ["main.tex"]);
-        assert!(!held.contains_key("a.tex"), "the excluded path has no record");
+        assert!(
+            !held.contains_key("a.tex"),
+            "the excluded path has no record"
+        );
 
         // With the attribute gone the file is no longer left out. It has no
         // record, so it reads as new. Git reads a missing working-tree
@@ -1578,6 +1594,7 @@ mod tests {
     // ------------------------------------------------ current version import
 
     use crate::fake::{self, Fake};
+    use crate::push::{push, PushOptions, PushOutcome};
     use crate::state::{FileStore, GitRefStore};
 
     fn fetch_only() -> PullOptions {
@@ -1960,5 +1977,173 @@ mod tests {
             }
         }
         assert_eq!(store.load().unwrap().unwrap().web_head, None);
+    }
+
+    fn push_options() -> PushOptions {
+        PushOptions {
+            message: "Edits".into(),
+            author: None,
+            exclude: Vec::new(),
+            branch: Some("main".into()),
+            from_commit: None,
+        }
+    }
+
+    /// The web holds a file the repository ignores and holds untracked. A push
+    /// must not send its absence as a deletion.
+    async fn an_ignored_project_file_survives_a_push(
+        from_commit: Option<&str>,
+        remove_local_before_push: bool,
+    ) {
+        let Some((dir, git)) = repository() else {
+            return;
+        };
+        identify(&git);
+        git.run(&["symbolic-ref", "HEAD", "refs/heads/main"], None, &[])
+            .unwrap();
+        write(&git, ".gitignore", "notes.md\n");
+        write(&git, "a.tex", "one\n");
+        commit_all(&git, "First");
+        // Untracked and ignored here; the web has its own copy.
+        write(&git, "notes.md", "my local build output\n");
+        let fake = Fake::start().await;
+        let web = fake::files(&[
+            ("a.tex", "one\n"),
+            ("notes.md", "the coauthor's file on the web\n"),
+        ]);
+        fake.name(1, web.clone());
+        fake.set_current(web.clone());
+        fake.set_after_push(web.clone());
+        fake.set_head(Some("h1"));
+        let store = GitRefStore::open(git.dir()).unwrap();
+        let mut state = State::new(fake.link());
+        state.branch = Some("main".into());
+        store.save(&state).unwrap();
+        let pull_opts = PullOptions {
+            branch: Some("main".into()),
+            ..PullOptions::default()
+        };
+        pull(&fake.client(), git.dir(), &store, &pull_opts)
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("notes.md")).unwrap(),
+            "my local build output\n",
+            "the pull leaves the ignored local file alone"
+        );
+        assert!(
+            !store
+                .load()
+                .unwrap()
+                .unwrap()
+                .files
+                .contains_key("notes.md"),
+            "the ignored path has no record"
+        );
+        if remove_local_before_push {
+            std::fs::remove_file(dir.path().join("notes.md")).unwrap();
+        }
+        let mut options = push_options();
+        options.from_commit = from_commit.map(str::to_string);
+        assert_eq!(
+            push(&fake.client(), dir.path(), &store, &options)
+                .await
+                .unwrap(),
+            PushOutcome::Nothing
+        );
+        assert!(
+            fake.posted().is_empty(),
+            "nothing is sent, least of all a deletion"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_project_file_git_ignores_here_is_not_deleted_by_a_push_from_head() {
+        an_ignored_project_file_survives_a_push(Some("HEAD"), false).await;
+    }
+
+    #[tokio::test]
+    async fn a_project_file_git_ignores_here_is_not_deleted_once_its_local_copy_is_gone() {
+        an_ignored_project_file_survives_a_push(None, true).await;
+    }
+
+    /// A folder file the pull cannot read is taken in by a later pull, once it
+    /// can be read.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_file_unreadable_during_a_folder_pull_is_taken_in_once_it_can_be_read() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let store = FileStore::for_dir(home.path(), dir.path());
+        let fake = Fake::start().await;
+        let v1 = fake::files(&[("a.tex", "one\n"), ("data.tex", "old numbers\n")]);
+        fake.name(1, v1.clone());
+        fake.set_current(v1);
+        fake.set_head(Some("h1"));
+        store.save(&State::new(fake.link())).unwrap();
+        let opts = PullOptions::default();
+        pull(&fake.client(), dir.path(), &store, &opts)
+            .await
+            .unwrap();
+        // A coauthor corrects the numbers on the web.
+        let v2 = fake::files(&[("a.tex", "one\n"), ("data.tex", "corrected numbers\n")]);
+        fake.name(2, v2.clone());
+        fake.set_current(v2);
+        fake.set_head(Some("h2"));
+        let file = dir.path().join("data.tex");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::read(&file).is_ok() {
+            // Root reads the file anyway, so there is nothing to test.
+            return;
+        }
+        let locked = pull(&fake.client(), dir.path(), &store, &opts)
+            .await
+            .unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        match locked {
+            PullOutcome::Folder {
+                skipped, written, ..
+            } => {
+                assert_eq!(skipped, ["data.tex"]);
+                assert!(written.is_empty(), "a locked file is not written");
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "old numbers\n",
+            "the local file is untouched while it is locked"
+        );
+
+        let readable = pull(&fake.client(), dir.path(), &store, &opts)
+            .await
+            .unwrap();
+        match readable {
+            PullOutcome::Folder {
+                written, conflicts, ..
+            } => {
+                assert_eq!(written, ["data.tex"]);
+                assert!(conflicts.is_empty());
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "corrected numbers\n"
+        );
+
+        let mut options = push_options();
+        options.branch = None;
+        assert_eq!(
+            push(&fake.client(), dir.path(), &store, &options)
+                .await
+                .unwrap(),
+            PushOutcome::Nothing
+        );
+        assert!(
+            fake.posted().is_empty(),
+            "the taken-in file is not sent back"
+        );
     }
 }

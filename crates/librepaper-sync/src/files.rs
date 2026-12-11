@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
-pub use librepaper_base::paths::Kind;
 use librepaper_base::paths::nfc;
+pub use librepaper_base::paths::Kind;
 use librepaper_base::paths::RelPath;
 use serde::{Deserialize, Serialize};
 
