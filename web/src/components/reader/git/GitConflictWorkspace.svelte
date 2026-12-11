@@ -27,7 +27,10 @@
   const problem = $derived(read ? "" : connection?.state?.problem || "");
   // Why the last Save was refused, until the next edit or a successful save.
   let saveError = $state("");
-  const incomingLabel = $derived(read?.side === "project" ? m.gitconflicts_project() : m.gitconflicts_origin());
+  // Who the incoming side is: the project, origin, or (a merge a local
+  // repository started on its own) no named source.
+  const source = $derived(read?.side === "project" ? "project" : connection?.state?.status?.local ? "other" : "origin");
+  const incomingLabel = $derived(source === "project" ? m.gitconflicts_project() : source === "origin" ? m.gitconflicts_origin() : m.gitconflicts_incoming());
   const currentLabel = $derived(connection?.state?.status?.branch || m.gitconflicts_branch());
 
   // Read the file again whenever the path changes; the editor below rebuilds

@@ -12,9 +12,12 @@
 // its own chooser.
 //
 // Signing in is two calls to the desktop app with the page between them. When the page has a session on the server, `approve`
-// approves the code there. Otherwise the page opens the server's approval page
-// in a new tab and asks the second call every few seconds until the code is
-// approved.
+// approves the code there, and this happens without the person's help: when the
+// desktop app reports itself signed out, or refuses a transfer with a 401, the
+// page signs it in quietly before the next step. The Sign in button is the
+// fallback when the page has no session or the quiet sign-in fails. Otherwise
+// the page opens the server's approval page in a new tab and asks the second
+// call every few seconds until the code is approved.
 import * as routes from "../desktop/connections.js";
 import { LOGIN_PENDING } from "../desktop/connections.js";
 import { m } from "../paraglide/messages.js";
@@ -51,17 +54,18 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
 
 /** `check` is the last `connections/check` answer and `steps` the commands the last transfer ran, failed or not.
  * `linkedTo` is the other project a refused Connect found the repository linked to, and `compareUrl` the page that opens a pull request after a review push.
- * @typedef {{ loaded: boolean, status: any, check: any, steps: Step[], linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string }} WebConnectionState */
+ * @typedef {{ loaded: boolean, status: any, check: any, checkedAt: number, steps: Step[], linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string }} WebConnectionState */
 
 /** `flush` settles the editor's own edits on the server before a transfer reads
- * the project. `signedIn` is asked each time Sign in is pressed: whether this
- * page has a session on the server, so the code can be approved here. `open`
+ * the project. `signedIn` is asked each time Sign in is pressed and each time a
+ * quiet sign-in is considered: whether this page has a session on the server,
+ * so the code can be approved here. `open`
  * shows a page in a new tab, and `origin` is the server the approval page is
  * found under when the desktop app does not name it.
  * @param {{ api?: typeof routes, project: string, flush?: () => Promise<void>, signedIn?: () => boolean | Promise<boolean>, approve?: (userCode: string) => Promise<void>, open?: (url: string) => void, origin?: string, wait?: (ms: number) => Promise<void> }} options */
 export function createWebConnection({ api = routes, project, flush = async () => {}, signedIn = () => true, approve = async () => {}, open = realOpen, origin = globalThis.location?.origin ?? "", wait = realWait }) {
   /** @type {WebConnectionState} */
-  let current = $state.raw({ loaded: false, status: null, check: null, steps: [], linkedTo: "", compareUrl: "", activity: [], busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "" });
+  let current = $state.raw({ loaded: false, status: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "" });
   let generation = 0;
   let closed = false;
   // The address last typed into Connect, which names the remote until the
@@ -69,6 +73,9 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   let address = "";
   // Repeats the last action, for Try again.
   let again = /** @type {(() => Promise<void>) | null} */ (null);
+  // Whether the quiet sign-in was tried on this connection and has not yet
+  // succeeded, so it is not tried again.
+  let quietTried = false;
 
   const set = (/** @type {Partial<WebConnectionState>} */ patch) => {
     if (!closed) current = { ...current, ...patch };
@@ -83,23 +90,41 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     try {
       const status = await api.connectionStatus(project);
       if (request === generation) set({ loaded: true, status });
+      // A signed-out desktop app is signed in again in the background, when
+      // the page has a session. Nothing waits for it.
+      // It is not an action of the person's, so Try again keeps its target.
+      if (request === generation && status?.signed_in === false) {
+        const kept = again;
+        void run("login", async () => { await quietSignIn(); }).finally(() => { again = kept; });
+      }
     } catch (error) {
       if (request === generation) set({ loaded: true, problem: error?.message || m.web_connection_desktop_read_failed() });
     }
   }
 
-  /// Runs one action while the panel is busy. A 401 means the sign-in is gone,
-  /// so the panel asks for it again. A git failure to sign in fills
-  /// `signInHelp`; any other failure is said as the desktop app said it. An
-  /// action that moves files also gives its `last` label, so its failure is
-  /// kept for the summary line.
+  /// Runs one action while the panel is busy. A 401 means the sign-in is gone:
+  /// when the page has a session, the desktop app is signed in again quietly
+  /// and the action runs once more. Otherwise the panel asks for the sign-in
+  /// again. A git failure to sign in fills `signInHelp`; any other failure is
+  /// said as the desktop app said it. An action that moves files also gives
+  /// its `last` label, so its failure is kept for the summary line.
   async function run(/** @type {WebConnectionState["busy"]} */ name, /** @type {() => Promise<void>} */ work, /** @type {LastOperation["action"] | null} */ action = null) {
     if (current.busy || closed) return;
     again = () => run(name, work, action);
     generation += 1;
     set({ busy: name, problem: "", signInHelp: null });
     try {
-      await work();
+      try {
+        await work();
+      } catch (error) {
+        if (error?.status !== 401) throw error;
+        // The 401 is the desktop app's word that its sign-in is gone, whatever
+        // the last status said.
+        set({ status: { ...current.status, signed_in: false } });
+        if (!(await quietSignIn())) throw error;
+        // Signed in again: the action runs once. A second 401 is not retried.
+        await work();
+      }
     } catch (error) {
       keepSteps(error);
       let detail = "";
@@ -178,7 +203,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// What a new connection or a disconnect leaves behind: no summary, no
   /// refusal, nothing fetched.
-  const fresh = (/** @type {any} */ status) => set({ status, result: null, last: null, refusal: null, check: null, steps: [], linkedTo: "", compareUrl: "", activity: [] });
+  const fresh = (/** @type {any} */ status) => set({ status, result: null, last: null, refusal: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [] });
 
   /// Reads the activity log. It is not an action: it runs while another one is
   /// busy, and a failure leaves the list as it was.
@@ -207,6 +232,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     address = url.trim();
     return run("connect", logged(async () => {
       set({ linkedTo: "" });
+      if (current.status?.signed_in === false) await quietSignIn();
       try {
         fresh(await api.connectRepository(project, address, { unlink }));
       } catch (error) {
@@ -223,6 +249,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     address = path;
     return run("connect-local", logged(async () => {
       set({ linkedTo: "" });
+      if (current.status?.signed_in === false) await quietSignIn();
       try {
         fresh(await api.connectLocalRepository(project, path, { unlink }));
       } catch (error) {
@@ -253,7 +280,10 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// Reads the check and keeps the status it carries.
   async function loadCheck(/** @type {string} */ branch = "") {
     const answer = await (branch ? api.checkConnection(project, branch) : api.checkConnection(project));
-    set(answer?.status ? { check: answer, status: answer.status } : { check: answer });
+    // When the comparison arrived, for Last checked: a tab that mounts later
+    // must not stamp an older comparison as new.
+    const checkedAt = Date.now();
+    set(answer?.status ? { check: answer, status: answer.status, checkedAt } : { check: answer, checkedAt });
   }
 
   /// Runs one transfer. The ones that read the project settle the editor's own
@@ -411,22 +441,51 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     await api.revealConnection(project);
   });
 
+  /// Finishes the sign-in with the page's session: asks the desktop app for a
+  /// device code, approves it here, and completes it. Resolves to the new
+  /// status. It does not touch the busy state; the caller does.
+  async function handshake() {
+    const started = await api.loginConnection(project);
+    await approve(started.user_code);
+    return complete(started.authorization_id);
+  }
+
+  /// Signs the desktop app in without the person's help, when the page has a
+  /// session on the server. It does nothing unless the status says signed out,
+  /// the connection is open and the page has a session. It tries once per
+  /// connection until a sign-in succeeds. Resolves to whether it signed in; a
+  /// failure is swallowed, and the panel's Sign in button stays as the fallback.
+  async function quietSignIn() {
+    if (current.status?.signed_in !== false || closed || quietTried) return false;
+    try {
+      if (!(await signedIn())) return false;
+      quietTried = true;
+      const status = await handshake();
+      quietTried = false;
+      generation += 1;
+      set({ status, problem: "" });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /// Finishes the sign-in. The page approves the code itself when it has a
   /// session on the server; otherwise it waits for the approval in another tab.
   const login = () => run("login", async () => {
-    const approving = Boolean(await signedIn());
-    const started = await api.loginConnection(project);
-    if (approving) {
-      await approve(started.user_code);
-      const status = await complete(started.authorization_id);
+    if (await signedIn()) {
+      const status = await handshake();
+      quietTried = false;
       generation += 1;
       set({ status });
       return;
     }
     // No session here to approve with, so the server's own page does it.
+    const started = await api.loginConnection(project);
     open(started.verification_url || verificationUrl(started.user_code));
     const status = await awaitApproval(started.authorization_id);
     if (status) {
+      quietTried = false;
       generation += 1;
       set({ status });
     }

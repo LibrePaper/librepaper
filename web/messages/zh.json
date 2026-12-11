@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "到审阅分支",
   "gitactivity_synced_heading": "上次同步的 commit",
   "gitactivity_recent_heading": "最近活动",
+  "gitactivity_today": "今天",
+  "gitactivity_yesterday": "昨天",
   "gitactivity_none": "尚未运行任何操作。",
   "gitactivity_stopped": "因两侧都有文件被修改而停止。",
   "gitactivity_outcome_ok": "成功",
@@ -1265,17 +1267,16 @@
   "gitconflicts_abort": "中止合并",
   "gitconflicts_abort_origin": "分支将恢复到合并 origin 之前的状态。你对文件做出的选择将丢失。",
   "gitconflicts_abort_project": "分支将恢复到合并项目版本之前的状态。你对文件做出的选择将丢失。",
+  "gitconflicts_abort_other": "分支将恢复到本次合并开始之前的状态。你对文件做出的选择将丢失。",
   "gitconflicts_abort_title": "中止合并？",
   "gitconflicts_aborting": "正在中止…",
   "gitconflicts_branch": "分支",
-  "gitconflicts_for_lines": "对于冲突的行：",
-  "gitconflicts_keep_branch": "保留分支的版本",
-  "gitconflicts_keep_origin": "保留 origin 的版本",
-  "gitconflicts_keep_project": "保留项目的版本",
   "gitconflicts_origin": "origin",
   "gitconflicts_project": "项目",
-  "gitconflicts_resolve": "解决…",
-  "gitconflicts_lead": "打开文件以处理其中的冲突行。",
+  "gitconflicts_incoming": "传入",
+  "gitconflicts_lead": "打开文件以解决冲突。",
+  "gitconflicts_heading": "冲突的更改",
+  "gitconflicts_resolve_row": "解决",
   "gitconflicts_remaining": [
     {
       "declarations": [
@@ -1519,23 +1520,12 @@
   "gitstatus_refresh": "再次检查",
   "gitsync_up_to_date": "已是最新",
   "gitsync_pull_first": "请先 push 到仓库",
-  "gitsync_checked": "检查于 {when}",
+  "gitsync_outgoing": "待发送的更改",
+  "gitsync_incoming": "待接收的更改",
+  "gitsync_origin_heading": "origin",
+  "gitsync_checking_changes": "正在检查更改…",
+  "gitsync_last_checked": "上次检查 {when}",
   "gitsync_check_needed": "再次检查以查看将要移动的内容。",
-  "gitsync_files_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "已更改的文件（{count}）",
-        "countPlural=*": "已更改的文件（{count}）"
-      }
-    }
-  ],
   "gitsync_name_needed": "请输入版本名称以发送这些文件。",
   "gitsync_version_name": "新版本名称",
   "gitsync_versions_label": [
@@ -1588,12 +1578,14 @@
     }
   ],
   "gitweb_activity_untitled": "来自仓库的修改",
-  "gitweb_address_label": "仓库 URL、SSH 或本地路径",
   "gitweb_browse": "浏览…",
   "gitweb_changed_files": "自上次读取仓库以来，项目修改了这些文件：",
   "gitweb_conflict_files": "两边都修改过的文件",
   "gitweb_connect": "连接",
-  "gitweb_connect_lead": "将此项目关联到在线或本机上的 Git 仓库，然后可在需要时 push 到仓库或从仓库 pull。LibrePaper 从不要求你输入密码：Git 会以它在本机上已有的方式登录，例如使用你的 SSH 密钥。",
+  "gitweb_connect_title": "连接仓库",
+  "gitweb_repository_label": "仓库",
+  "gitweb_address_placeholder": "URL 或本地路径",
+  "gitweb_connect_note": "Git 会照常在这台电脑上登录；LibrePaper 从不索要你的密码。",
   "gitweb_copy_address": "复制仓库地址",
   "gitweb_copy_path": "复制文件夹路径",
   "gitweb_disconnect": "断开连接",
@@ -1613,7 +1605,7 @@
   "gitweb_retry_transfer": "重试中断的传输",
   "gitweb_reveal": "在文件夹中显示",
   "gitweb_sign_in_busy": "正在登录…",
-  "gitweb_signin_lead": "登录后，桌面应用才能访问此项目。",
+  "gitweb_signin_lead": "登录 LibrePaper 后即可在此项目中使用 Git。",
   "gitweb_status_missing": "文件夹缺失",
   "gitweb_status_sign_in": "需要登录",
   "gitweb_suggestion_refusal": "{path} 中有待处理的建议，导致无法{action}。请接受或拒绝该建议，然后重试。",
@@ -1650,7 +1642,7 @@
   "gitweb_unlink_connect": "取消关联并在此连接",
   "gitweb_unlink_title": "取消关联并在此连接？",
   "gitweb_view_history": "查看历史",
-  "gitweb_tab_sync": "同步",
+  "gitweb_tab_changes": "更改",
   "gitweb_tab_activity": "活动",
   "gitweb_tab_repository": "仓库",
   "gitweb_tab_merge_open": "合并进行中",
@@ -3651,8 +3643,9 @@
   "desktop_step_cell_labeled": "第 {done} 个单元格，共 {total} 个：{label}",
   "desktop_step_percent": "已完成 {percent}%",
   "desktop_step_percent_labeled": "已完成 {percent}%：{label}",
-  "gitconflicts_merge_project": "项目 → {branch}",
-  "gitconflicts_merge_origin": "origin → {branch}",
+  "gitconflicts_title_project": "正在将项目版本合并到{branch}",
+  "gitconflicts_title_origin": "正在将 origin 的 commit 合并到{branch}",
+  "gitconflicts_title_other": "{branch} 中的合并正在进行",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3670,5 +3663,7 @@
   ],
   "gitconflicts_commit": "创建合并 commit",
   "gitconflicts_committing": "正在创建 commit…",
-  "gitconflicts_all_settled": "所有文件均已处理。创建合并 commit 即可完成。"
+  "gitconflicts_settled_project": "所有冲突已解决。创建合并 commit 即可将项目版本合并到{branch}。",
+  "gitconflicts_settled_origin": "所有冲突已解决。创建合并 commit 即可将 origin 的 commit 合并到{branch}。",
+  "gitconflicts_settled_other": "所有冲突已解决。创建合并 commit 即可完成。"
 }

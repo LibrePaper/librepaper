@@ -1,10 +1,12 @@
 <script>
   // The Activity tab: the last commit the project and the branch agree on, then
-  // the connection's recent transfers, newest first. A row opens to what the
-  // transfer did: a sentence, the error if it failed, and the commands it ran.
-  // Expand all and Collapse all open or close every row at once.
+  // the connection's recent transfers, newest first, grouped by the local day
+  // they ran on. A row opens to what the transfer did: a sentence, the error if
+  // it failed, and the commands it ran. Expand all and Collapse all open or
+  // close every row at once.
   // The panel reads the log again whenever the tab opens.
-  import { since } from "../../../lib/dates.js";
+  import { day, since } from "../../../lib/dates.js";
+  import { locale } from "../../../lib/locale.js";
   import { m } from "../../../lib/paraglide/messages.js";
   import Icon from "../../Icon.svelte";
   import GitSteps from "./GitSteps.svelte";
@@ -55,6 +57,38 @@
     commit: () => m.gitconflicts_commit(),
     connect: () => m.gitweb_connect(),
   };
+
+  // Which way the transfer moved the project's files, shown before the name.
+  const DIRECTION = {
+    "pull-project": "arrow-up",
+    "push-project": "arrow-down",
+    "sync-origin": "arrow-up-down",
+    "first-sync": "link",
+    connect: "link",
+    commit: "git-merge",
+    abort: "git-merge",
+  };
+
+  // The rows of each local day, newest day first. A day heading is the word
+  // for today or yesterday, else the date as the reader's language writes it.
+  const groups = $derived.by(() => {
+    const today = day(now);
+    const yesterday = day(new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate() - 1));
+    const out = [];
+    entries.forEach((entry, index) => {
+      const key = day(entry.at);
+      let group = out[out.length - 1];
+      if (!group || group.key !== key) {
+        const label = key === today ? m.gitactivity_today()
+          : key === yesterday ? m.gitactivity_yesterday()
+          : new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long" }).format(new Date(entry.at));
+        group = { key, label, items: [] };
+        out.push(group);
+      }
+      group.items.push({ entry, index });
+    });
+    return out;
+  });
 
   // A transfer that stopped on conflicts is neither a success nor a failure.
   const stopped = (entry) => entry.ok && entry.summary?.stopped === "conflicts";
@@ -112,28 +146,32 @@
       {/if}
     </div>
     {#if entries.length}
-      <ul class="git-entries">
-        {#each entries as entry, index (keyOf(entry, index))}
-          <li>
-            <details class="git-entry" open={opened.has(keyOf(entry, index))} ontoggle={(event) => setOpen(keyOf(entry, index), event.currentTarget.open)}>
-              <summary>
-                <span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
-                <span class="git-entry-mark" class:git-ok={entry.ok && !stopped(entry)} class:lp-text-warning={stopped(entry)} class:lp-text-error={!entry.ok}>
-                  <span aria-hidden="true"><Icon name={entry.ok && !stopped(entry) ? "check" : "triangle-alert"} size={14} /></span>
-                </span>
-                <span class="sr-only">{outcome(entry)}</span>
-                <span class="git-entry-name">{NAME[entry.action]?.() ?? entry.action}</span>
-                <span class="panel-meta git-entry-when">{(void now, since(entry.at))}</span>
-              </summary>
-              <div class="git-entry-body">
-                <p>{entry.ok ? sentence(entry) : m.gitweb_summary_failed()}</p>
-                {#if entry.error}<p class="panel-meta lp-text-error">{entry.error}</p>{/if}
-                <GitSteps steps={entry.steps ?? []} plain />
-              </div>
-            </details>
-          </li>
-        {/each}
-      </ul>
+      {#each groups as group (group.key)}
+        <h4 class="panel-meta git-day">{group.label}</h4>
+        <ul class="git-entries">
+          {#each group.items as { entry, index } (keyOf(entry, index))}
+            <li>
+              <details class="git-entry" open={opened.has(keyOf(entry, index))} ontoggle={(event) => setOpen(keyOf(entry, index), event.currentTarget.open)}>
+                <summary>
+                  <span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
+                  <span class="git-entry-mark" class:git-ok={entry.ok && !stopped(entry)} class:lp-text-warning={stopped(entry)} class:lp-text-error={!entry.ok}>
+                    <span aria-hidden="true"><Icon name={entry.ok && !stopped(entry) ? "check" : "triangle-alert"} size={14} /></span>
+                  </span>
+                  <span class="sr-only">{outcome(entry)}</span>
+                  {#if DIRECTION[entry.action]}<span class="git-direction panel-meta" aria-hidden="true"><Icon name={DIRECTION[entry.action]} size={14} /></span>{/if}
+                  <span class="git-entry-name">{NAME[entry.action]?.() ?? entry.action}</span>
+                  <span class="panel-meta git-entry-when">{(void now, since(entry.at))}</span>
+                </summary>
+                <div class="git-entry-body">
+                  <p>{entry.ok ? sentence(entry) : m.gitweb_summary_failed()}</p>
+                  {#if entry.error}<p class="panel-meta lp-text-error">{entry.error}</p>{/if}
+                  <GitSteps steps={entry.steps ?? []} plain />
+                </div>
+              </details>
+            </li>
+          {/each}
+        </ul>
+      {/each}
     {:else}
       <p class="panel-meta git-when">{m.gitactivity_none()}</p>
     {/if}
@@ -156,7 +194,9 @@
   .git-recent-head .panel-section-title { margin-block: 0; }
   .git-toggle { flex: none; display: inline-flex; align-items: center; padding: .15rem .35rem; margin-inline-end: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-toggle:hover { background: var(--color-row-hover); }
+  .git-day { margin: calc(var(--spacing) * 3) 0 0; font-weight: 500; }
   .git-entries { margin: calc(var(--spacing) * 1) 0 0; padding: 0; list-style: none; }
+  .git-direction { flex: none; display: inline-flex; }
   .git-entry summary { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding-block: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; }
   .git-entry summary::-webkit-details-marker { display: none; }
   .git-chev { flex: none; display: inline-flex; transition: transform .15s; }

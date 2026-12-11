@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "A una rama de revisión",
   "gitactivity_synced_heading": "Último commit sincronizado",
   "gitactivity_recent_heading": "Actividad reciente",
+  "gitactivity_today": "Hoy",
+  "gitactivity_yesterday": "Ayer",
   "gitactivity_none": "Todavía no se ha ejecutado nada.",
   "gitactivity_stopped": "Se detuvo por archivos cambiados en ambos lados.",
   "gitactivity_outcome_ok": "Completado",
@@ -1265,17 +1267,16 @@
   "gitconflicts_abort": "Cancelar fusión",
   "gitconflicts_abort_origin": "La rama vuelve a como estaba antes de fusionar origin. Se pierden las decisiones que tomó sobre los archivos.",
   "gitconflicts_abort_project": "La rama vuelve a como estaba antes de fusionar las versiones del proyecto. Se pierden las decisiones que tomó sobre los archivos.",
+  "gitconflicts_abort_other": "La rama vuelve a como estaba antes de empezar esta fusión. Se pierden las decisiones que tomó sobre los archivos.",
   "gitconflicts_abort_title": "¿Cancelar la fusión?",
   "gitconflicts_aborting": "Cancelando…",
   "gitconflicts_branch": "Rama",
-  "gitconflicts_for_lines": "Para las líneas en conflicto:",
-  "gitconflicts_keep_branch": "Conservar la de la rama",
-  "gitconflicts_keep_origin": "Conservar la de origin",
-  "gitconflicts_keep_project": "Conservar la del proyecto",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Proyecto",
-  "gitconflicts_resolve": "Resolver…",
-  "gitconflicts_lead": "Abra un archivo para resolver sus líneas en conflicto.",
+  "gitconflicts_incoming": "Entrante",
+  "gitconflicts_lead": "Abra un archivo para resolverlo.",
+  "gitconflicts_heading": "Cambios en conflicto",
+  "gitconflicts_resolve_row": "Resolver",
   "gitconflicts_remaining": [
     {
       "declarations": [
@@ -1519,23 +1520,12 @@
   "gitstatus_refresh": "Comprobar de nuevo",
   "gitsync_up_to_date": "Al día",
   "gitsync_pull_first": "Hacer push al repositorio primero",
-  "gitsync_checked": "Comprobado {when}",
+  "gitsync_outgoing": "Cambios salientes",
+  "gitsync_incoming": "Cambios entrantes",
+  "gitsync_origin_heading": "Origin",
+  "gitsync_checking_changes": "Comprobando cambios…",
+  "gitsync_last_checked": "Última comprobación {when}",
   "gitsync_check_needed": "Compruebe de nuevo para ver qué se transferiría.",
-  "gitsync_files_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Archivos modificados ({count})",
-        "countPlural=*": "Archivos modificados ({count})"
-      }
-    }
-  ],
   "gitsync_name_needed": "Escriba un nombre de versión para enviar estos archivos.",
   "gitsync_version_name": "Nuevo nombre de versión",
   "gitsync_versions_label": [
@@ -1588,12 +1578,14 @@
     }
   ],
   "gitweb_activity_untitled": "Cambios de un repositorio",
-  "gitweb_address_label": "Dirección del repositorio, SSH o ruta local",
   "gitweb_browse": "Examinar…",
   "gitweb_changed_files": "El proyecto modificó estos archivos desde la última lectura del repositorio:",
   "gitweb_conflict_files": "Archivos que cambiaron en ambos lados",
   "gitweb_connect": "Conectar",
-  "gitweb_connect_lead": "Vincule este proyecto a un repositorio de Git en línea o en este equipo, y luego haga push al repositorio o pull desde el repositorio cuando lo decida. LibrePaper nunca le pide su contraseña: Git inicia sesión como ya lo hace en este equipo, por ejemplo con su clave SSH.",
+  "gitweb_connect_title": "Conectar un repositorio",
+  "gitweb_repository_label": "Repositorio",
+  "gitweb_address_placeholder": "URL o ruta local",
+  "gitweb_connect_note": "Git inicia sesión como ya lo hace en este equipo; LibrePaper nunca le pide su contraseña.",
   "gitweb_copy_address": "Copiar la dirección del repositorio",
   "gitweb_copy_path": "Copiar la ruta de la carpeta",
   "gitweb_disconnect": "Desconectar",
@@ -1613,7 +1605,7 @@
   "gitweb_retry_transfer": "Reintentar la transferencia interrumpida",
   "gitweb_reveal": "Mostrar carpeta",
   "gitweb_sign_in_busy": "Iniciando sesión…",
-  "gitweb_signin_lead": "Inicie sesión para que la aplicación de escritorio pueda acceder a este proyecto.",
+  "gitweb_signin_lead": "Inicie sesión en LibrePaper para usar Git con este proyecto.",
   "gitweb_status_missing": "Falta la carpeta",
   "gitweb_status_sign_in": "Hace falta iniciar sesión",
   "gitweb_suggestion_refusal": "Una sugerencia pendiente en {path} impide {action}. Acéptela o recházela y vuelva a intentarlo.",
@@ -1650,7 +1642,7 @@
   "gitweb_unlink_connect": "Desvincular y conectar aquí",
   "gitweb_unlink_title": "¿Desvincular y conectar aquí?",
   "gitweb_view_history": "Ver historial",
-  "gitweb_tab_sync": "Sincronizar",
+  "gitweb_tab_changes": "Cambios",
   "gitweb_tab_activity": "Actividad",
   "gitweb_tab_repository": "Repositorio",
   "gitweb_tab_merge_open": "Hay una fusión abierta",
@@ -3666,8 +3658,9 @@
   "desktop_step_cell_labeled": "Celda {done} de {total}: {label}",
   "desktop_step_percent": "{percent} % completado",
   "desktop_step_percent_labeled": "{percent} % completado: {label}",
-  "gitconflicts_merge_project": "Proyecto → {branch}",
-  "gitconflicts_merge_origin": "Origin → {branch}",
+  "gitconflicts_title_project": "Fusionando las versiones del proyecto en {branch}",
+  "gitconflicts_title_origin": "Fusionando los commits de origin en {branch}",
+  "gitconflicts_title_other": "Hay una fusión en curso en {branch}",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3685,5 +3678,7 @@
   ],
   "gitconflicts_commit": "Hacer commit de la fusión",
   "gitconflicts_committing": "Haciendo commit…",
-  "gitconflicts_all_settled": "Todos los archivos están resueltos. Haga commit de la fusión para terminar."
+  "gitconflicts_settled_project": "Todos los conflictos están resueltos. Haga commit de la fusión para llevar las versiones del proyecto a {branch}.",
+  "gitconflicts_settled_origin": "Todos los conflictos están resueltos. Haga commit de la fusión para llevar los commits de origin a {branch}.",
+  "gitconflicts_settled_other": "Todos los conflictos están resueltos. Haga commit de la fusión para terminar."
 }

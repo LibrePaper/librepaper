@@ -5,6 +5,7 @@
   // many entries of each list, with a button that shows the rest; 0 shows all.
   import { since } from "../../../lib/dates.js";
   import { m } from "../../../lib/paraglide/messages.js";
+  import Icon from "../../Icon.svelte";
 
   // `sha` is off for the project's versions, which are named rather than numbered.
   let { commits = [], total = 0, files = [], remoteWeb = "", sha = true, limit = 0 } = $props();
@@ -49,9 +50,12 @@
 {#if entries.length}
   <ul class="git-items">
     {#each shownEntries as entry (entry.path)}
-      <li>
-        {#if entry.change}<span class="git-mark-letter" data-tip={NAME[entry.change]?.() ?? ""}>{MARK[entry.change] ?? ""}</span>{/if}
+      <li class="git-file">
+        <span class="git-file-icon"><Icon name="file" size={14} /></span>
         <span class="git-path-text" data-tip-wait="long" data-tip={entry.path}>{entry.path}</span>
+        {#if entry.change}
+          <span class="git-mark-letter git-mark-{entry.change}" data-tip={NAME[entry.change]?.() ?? ""}>{MARK[entry.change] ?? ""}<span class="sr-only"> {NAME[entry.change]?.() ?? ""}</span></span>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -65,8 +69,14 @@
   .git-items li { display: flex; align-items: baseline; gap: calc(var(--spacing) * 1.5); min-width: 0; padding-block: calc(var(--spacing) * .5); }
   .git-sha { flex: none; font-family: var(--font-mono, monospace); }
   .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .git-mark-letter { flex: none; width: 1ch; font-family: var(--font-mono, monospace); font-weight: 600; }
-  .git-path-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-items li.git-file { align-items: center; }
+  .git-file-icon { display: inline-flex; flex: none; color: var(--panel-muted); }
+  .git-mark-letter { flex: none; margin-inline-start: auto; padding-inline-start: calc(var(--spacing) * 1); font-family: var(--font-mono, monospace); font-weight: 600; }
+  .git-mark-added { color: var(--color-success-text); }
+  .git-mark-modified { color: var(--color-warning-text); }
+  .git-mark-deleted { color: var(--color-error-text); }
+  .git-mark-renamed { color: var(--panel-muted); }
+  .git-path-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-more { margin: calc(var(--spacing) * 1) 0 0; }
   .git-more-button { display: block; margin-top: calc(var(--spacing) * 1); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; font-size: var(--panel-meta-size); cursor: pointer; }
   .git-more-button:hover { background: var(--color-row-hover); }

@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "Vers une branche de revue",
   "gitactivity_synced_heading": "Dernier commit synchronisé",
   "gitactivity_recent_heading": "Activité récente",
+  "gitactivity_today": "Aujourd’hui",
+  "gitactivity_yesterday": "Hier",
   "gitactivity_none": "Aucune opération n’a encore été effectuée.",
   "gitactivity_stopped": "Arrêtée : des fichiers ont changé des deux côtés.",
   "gitactivity_outcome_ok": "Réussi",
@@ -1265,17 +1267,16 @@
   "gitconflicts_abort": "Annuler la fusion",
   "gitconflicts_abort_origin": "La branche revient à son état d’avant la fusion avec origin. Les choix faits sur les fichiers sont perdus.",
   "gitconflicts_abort_project": "La branche revient à son état d’avant la fusion des versions du projet. Les choix faits sur les fichiers sont perdus.",
+  "gitconflicts_abort_other": "La branche revient à son état d’avant le début de cette fusion. Les choix faits sur les fichiers sont perdus.",
   "gitconflicts_abort_title": "Annuler la fusion?",
   "gitconflicts_aborting": "Annulation…",
   "gitconflicts_branch": "Branche",
-  "gitconflicts_for_lines": "Pour les lignes en conflit :",
-  "gitconflicts_keep_branch": "Garder celle de la branche",
-  "gitconflicts_keep_origin": "Garder celle d’origin",
-  "gitconflicts_keep_project": "Garder celle du projet",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projet",
-  "gitconflicts_resolve": "Résoudre…",
-  "gitconflicts_lead": "Ouvrez un fichier pour régler ses lignes en conflit.",
+  "gitconflicts_incoming": "Entrant",
+  "gitconflicts_lead": "Ouvrez un fichier pour le résoudre.",
+  "gitconflicts_heading": "Modifications en conflit",
+  "gitconflicts_resolve_row": "Résoudre",
   "gitconflicts_remaining": [
     {
       "declarations": [
@@ -1519,23 +1520,12 @@
   "gitstatus_refresh": "Vérifier à nouveau",
   "gitsync_up_to_date": "À jour",
   "gitsync_pull_first": "Envoyer d’abord au dépôt",
-  "gitsync_checked": "Vérifié {when}",
+  "gitsync_outgoing": "Modifications sortantes",
+  "gitsync_incoming": "Modifications entrantes",
+  "gitsync_origin_heading": "Origin",
+  "gitsync_checking_changes": "Vérification des modifications…",
+  "gitsync_last_checked": "Dernière vérification {when}",
   "gitsync_check_needed": "Vérifiez à nouveau pour voir ce qui serait transféré.",
-  "gitsync_files_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Fichiers modifiés ({count})",
-        "countPlural=*": "Fichiers modifiés ({count})"
-      }
-    }
-  ],
   "gitsync_name_needed": "Saisissez un nom de version pour envoyer ces fichiers.",
   "gitsync_version_name": "Nouveau nom de version",
   "gitsync_versions_label": [
@@ -1588,12 +1578,14 @@
     }
   ],
   "gitweb_activity_untitled": "Modifications d’un dépôt",
-  "gitweb_address_label": "Adresse du dépôt, SSH ou chemin local",
   "gitweb_browse": "Parcourir…",
   "gitweb_changed_files": "Le projet a modifié ces fichiers depuis la dernière lecture du dépôt :",
   "gitweb_conflict_files": "Fichiers modifiés des deux côtés",
   "gitweb_connect": "Connecter",
-  "gitweb_connect_lead": "Liez ce projet à un dépôt Git en ligne ou sur cet ordinateur, puis envoyez-y les modifications ou obtenez-les depuis le dépôt quand vous le souhaitez. LibrePaper ne demande jamais votre mot de passe : Git se connecte comme il le fait déjà sur cet ordinateur, par exemple avec votre clé SSH.",
+  "gitweb_connect_title": "Connecter un dépôt",
+  "gitweb_repository_label": "Dépôt",
+  "gitweb_address_placeholder": "URL ou chemin local",
+  "gitweb_connect_note": "Git se connecte comme il le fait déjà sur cet ordinateur ; LibrePaper ne demande jamais votre mot de passe.",
   "gitweb_copy_address": "Copier l’adresse du dépôt",
   "gitweb_copy_path": "Copier le chemin du dossier",
   "gitweb_disconnect": "Déconnecter",
@@ -1613,7 +1605,7 @@
   "gitweb_retry_transfer": "Réessayer le transfert interrompu",
   "gitweb_reveal": "Afficher le dossier",
   "gitweb_sign_in_busy": "Connexion…",
-  "gitweb_signin_lead": "Connectez-vous pour que l’application de bureau puisse accéder à ce projet.",
+  "gitweb_signin_lead": "Connectez-vous à LibrePaper pour utiliser Git avec ce projet.",
   "gitweb_status_missing": "Dossier introuvable",
   "gitweb_status_sign_in": "Connexion requise",
   "gitweb_suggestion_refusal": "Une suggestion en attente dans {path} bloque {action}. Acceptez-la ou refusez-la, puis réessayez.",
@@ -1650,7 +1642,7 @@
   "gitweb_unlink_connect": "Délier et connecter ici",
   "gitweb_unlink_title": "Délier et connecter ici?",
   "gitweb_view_history": "Voir l’historique",
-  "gitweb_tab_sync": "Synchronisation",
+  "gitweb_tab_changes": "Modifications",
   "gitweb_tab_activity": "Activité",
   "gitweb_tab_repository": "Dépôt",
   "gitweb_tab_merge_open": "Une fusion est en cours",
@@ -3666,8 +3658,9 @@
   "desktop_step_cell_labeled": "Cellule {done} sur {total} : {label}",
   "desktop_step_percent": "{percent} % effectué",
   "desktop_step_percent_labeled": "{percent} % effectué : {label}",
-  "gitconflicts_merge_project": "Projet → {branch}",
-  "gitconflicts_merge_origin": "Origin → {branch}",
+  "gitconflicts_title_project": "Fusion des versions du projet dans {branch}",
+  "gitconflicts_title_origin": "Fusion des commits d’origin dans {branch}",
+  "gitconflicts_title_other": "Une fusion dans {branch} est en cours",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3685,5 +3678,7 @@
   ],
   "gitconflicts_commit": "Créer le commit de fusion",
   "gitconflicts_committing": "Création du commit…",
-  "gitconflicts_all_settled": "Tous les fichiers sont réglés. Créez le commit de fusion pour terminer."
+  "gitconflicts_settled_project": "Tous les conflits sont résolus. Créez le commit de fusion pour porter les versions du projet dans {branch}.",
+  "gitconflicts_settled_origin": "Tous les conflits sont résolus. Créez le commit de fusion pour porter les commits d’origin dans {branch}.",
+  "gitconflicts_settled_other": "Tous les conflits sont résolus. Créez le commit de fusion pour terminer."
 }

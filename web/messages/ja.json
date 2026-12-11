@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "レビューブランチへ",
   "gitactivity_synced_heading": "最後に同期したコミット",
   "gitactivity_recent_heading": "最近のアクティビティ",
+  "gitactivity_today": "今日",
+  "gitactivity_yesterday": "昨日",
   "gitactivity_none": "まだ何も実行されていません。",
   "gitactivity_stopped": "両側で変更されたファイルがあるため、停止しました。",
   "gitactivity_outcome_ok": "成功",
@@ -1265,17 +1267,16 @@
   "gitconflicts_abort": "マージを中止",
   "gitconflicts_abort_origin": "ブランチは、originがマージされる前の状態に戻ります。ファイルで行った選択は失われます。",
   "gitconflicts_abort_project": "ブランチは、プロジェクトの変更がマージされる前の状態に戻ります。ファイルで行った選択は失われます。",
+  "gitconflicts_abort_other": "ブランチは、このマージが始まる前の状態に戻ります。ファイルで行った選択は失われます。",
   "gitconflicts_abort_title": "マージを中止しますか？",
   "gitconflicts_aborting": "中止中…",
   "gitconflicts_branch": "ブランチ",
-  "gitconflicts_for_lines": "競合している行について：",
-  "gitconflicts_keep_branch": "ブランチの変更を保持",
-  "gitconflicts_keep_origin": "originの変更を保持",
-  "gitconflicts_keep_project": "プロジェクトの変更を保持",
   "gitconflicts_origin": "origin",
   "gitconflicts_project": "プロジェクト",
-  "gitconflicts_resolve": "解決…",
-  "gitconflicts_lead": "ファイルを開いて、競合している行を解決します。",
+  "gitconflicts_incoming": "取り込み側",
+  "gitconflicts_lead": "ファイルを開いて解決します。",
+  "gitconflicts_heading": "競合する変更",
+  "gitconflicts_resolve_row": "解決",
   "gitconflicts_remaining": [
     {
       "declarations": [
@@ -1519,23 +1520,12 @@
   "gitstatus_refresh": "再確認",
   "gitsync_up_to_date": "最新です",
   "gitsync_pull_first": "先にリポジトリにプッシュしてください",
-  "gitsync_checked": "{when}に確認",
+  "gitsync_outgoing": "送信する変更",
+  "gitsync_incoming": "受信する変更",
+  "gitsync_origin_heading": "origin",
+  "gitsync_checking_changes": "変更を確認中…",
+  "gitsync_last_checked": "最終確認 {when}",
   "gitsync_check_needed": "もう一度確認して、移動される内容を確かめてください。",
-  "gitsync_files_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "変更されたファイル（{count}）",
-        "countPlural=*": "変更されたファイル（{count}）"
-      }
-    }
-  ],
   "gitsync_name_needed": "これらのファイルを送信するにはバージョン名を入力してください。",
   "gitsync_version_name": "新しいバージョン名",
   "gitsync_versions_label": [
@@ -1588,12 +1578,14 @@
     }
   ],
   "gitweb_activity_untitled": "リポジトリからの変更",
-  "gitweb_address_label": "リポジトリのURL、SSH、またはローカルパス",
   "gitweb_browse": "参照…",
   "gitweb_changed_files": "リポジトリを最後に読み取った後に、プロジェクトで次のファイルが変更されました：",
   "gitweb_conflict_files": "両方で変更されたファイル",
   "gitweb_connect": "接続",
-  "gitweb_connect_lead": "このプロジェクトを、オンラインまたはこのコンピューター上のGitリポジトリにリンクすると、お好きなタイミングでリポジトリにプッシュしたり、リポジトリからプルしたりできます。LibrePaperがパスワードを求めることはありません。Gitは、このコンピューターですでに使っている方法（SSHキーなど）でサインインします。",
+  "gitweb_connect_title": "リポジトリを接続",
+  "gitweb_repository_label": "リポジトリ",
+  "gitweb_address_placeholder": "URL またはローカルのパス",
+  "gitweb_connect_note": "Git は、このコンピューターで今までどおりサインインします。LibrePaper がパスワードを求めることはありません。",
   "gitweb_copy_address": "リポジトリのアドレスをコピー",
   "gitweb_copy_path": "フォルダーのパスをコピー",
   "gitweb_disconnect": "接続を解除",
@@ -1613,7 +1605,7 @@
   "gitweb_retry_transfer": "中断した転送を再試行",
   "gitweb_reveal": "フォルダーを表示",
   "gitweb_sign_in_busy": "サインイン中…",
-  "gitweb_signin_lead": "デスクトップアプリがこのプロジェクトにアクセスできるように、サインインしてください。",
+  "gitweb_signin_lead": "このプロジェクトで Git を使うには、LibrePaper にサインインしてください。",
   "gitweb_status_missing": "フォルダーが見つかりません",
   "gitweb_status_sign_in": "サインインが必要です",
   "gitweb_suggestion_refusal": "{path}に保留中の提案があるため、{action}ができません。承諾または却下してから、もう一度お試しください。",
@@ -1650,7 +1642,7 @@
   "gitweb_unlink_connect": "リンクを解除してここに接続",
   "gitweb_unlink_title": "リンクを解除してここに接続しますか？",
   "gitweb_view_history": "履歴を表示",
-  "gitweb_tab_sync": "同期",
+  "gitweb_tab_changes": "変更",
   "gitweb_tab_activity": "アクティビティ",
   "gitweb_tab_repository": "リポジトリ",
   "gitweb_tab_merge_open": "マージが開いています",
@@ -3651,8 +3643,9 @@
   "desktop_step_cell_labeled": "セル {done} / {total}: {label}",
   "desktop_step_percent": "{percent}% 完了",
   "desktop_step_percent_labeled": "{percent}% 完了: {label}",
-  "gitconflicts_merge_project": "プロジェクト → {branch}",
-  "gitconflicts_merge_origin": "origin → {branch}",
+  "gitconflicts_title_project": "プロジェクトの変更を{branch}にマージしています",
+  "gitconflicts_title_origin": "originのコミットを{branch}にマージしています",
+  "gitconflicts_title_other": "{branch}へのマージが進行中です",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3670,5 +3663,7 @@
   ],
   "gitconflicts_commit": "マージをコミット",
   "gitconflicts_committing": "コミット中…",
-  "gitconflicts_all_settled": "すべてのファイルの解決が済みました。マージをコミットして完了してください。"
+  "gitconflicts_settled_project": "すべての競合が解決されました。マージをコミットして、プロジェクトの変更を{branch}に取り込んでください。",
+  "gitconflicts_settled_origin": "すべての競合が解決されました。マージをコミットして、originのコミットを{branch}に取り込んでください。",
+  "gitconflicts_settled_other": "すべての競合が解決されました。マージをコミットして完了してください。"
 }

@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "Para um branch de revisão",
   "gitactivity_synced_heading": "Último commit sincronizado",
   "gitactivity_recent_heading": "Atividade recente",
+  "gitactivity_today": "Hoje",
+  "gitactivity_yesterday": "Ontem",
   "gitactivity_none": "Nada foi executado ainda.",
   "gitactivity_stopped": "Interrompido em arquivos alterados dos dois lados.",
   "gitactivity_outcome_ok": "Concluído",
@@ -1265,17 +1267,16 @@
   "gitconflicts_abort": "Cancelar mesclagem",
   "gitconflicts_abort_origin": "O branch volta ao estado de antes da mesclagem com o origin. As escolhas feitas nos arquivos são perdidas.",
   "gitconflicts_abort_project": "O branch volta ao estado de antes da mesclagem com as versões do projeto. As escolhas feitas nos arquivos são perdidas.",
+  "gitconflicts_abort_other": "O branch volta ao estado de antes do início desta mesclagem. As escolhas feitas nos arquivos são perdidas.",
   "gitconflicts_abort_title": "Cancelar a mesclagem?",
   "gitconflicts_aborting": "Cancelando…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_for_lines": "Para as linhas em conflito:",
-  "gitconflicts_keep_branch": "Manter a do branch",
-  "gitconflicts_keep_origin": "Manter a do origin",
-  "gitconflicts_keep_project": "Manter a do projeto",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projeto",
-  "gitconflicts_resolve": "Resolver…",
-  "gitconflicts_lead": "Abra um arquivo para resolver as linhas em conflito dele.",
+  "gitconflicts_incoming": "Entrante",
+  "gitconflicts_lead": "Abra um arquivo para resolvê-lo.",
+  "gitconflicts_heading": "Alterações em conflito",
+  "gitconflicts_resolve_row": "Resolver",
   "gitconflicts_remaining": [
     {
       "declarations": [
@@ -1519,23 +1520,12 @@
   "gitstatus_refresh": "Verificar novamente",
   "gitsync_up_to_date": "Atualizado",
   "gitsync_pull_first": "Faça push para o repositório primeiro",
-  "gitsync_checked": "Verificado {when}",
+  "gitsync_outgoing": "Alterações enviadas",
+  "gitsync_incoming": "Alterações recebidas",
+  "gitsync_origin_heading": "Origin",
+  "gitsync_checking_changes": "Verificando alterações…",
+  "gitsync_last_checked": "Última verificação {when}",
   "gitsync_check_needed": "Verifique novamente para ver o que seria transferido.",
-  "gitsync_files_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Arquivos alterados ({count})",
-        "countPlural=*": "Arquivos alterados ({count})"
-      }
-    }
-  ],
   "gitsync_name_needed": "Informe um nome de versão para enviar estes arquivos.",
   "gitsync_version_name": "Novo nome da versão",
   "gitsync_versions_label": [
@@ -1588,12 +1578,14 @@
     }
   ],
   "gitweb_activity_untitled": "Alterações de um repositório",
-  "gitweb_address_label": "Endereço do repositório, SSH ou caminho local",
   "gitweb_browse": "Procurar…",
   "gitweb_changed_files": "O projeto alterou estes arquivos desde a última leitura do repositório:",
   "gitweb_conflict_files": "Arquivos que mudaram nos dois lados",
   "gitweb_connect": "Conectar",
-  "gitweb_connect_lead": "Conecte este projeto a um repositório Git online ou neste computador e, depois, faça push para o repositório ou pull dele quando quiser. O LibrePaper nunca pede a sua senha: o Git entra como já faz neste computador, por exemplo com a sua chave SSH.",
+  "gitweb_connect_title": "Conectar um repositório",
+  "gitweb_repository_label": "Repositório",
+  "gitweb_address_placeholder": "URL ou caminho local",
+  "gitweb_connect_note": "O Git entra como já faz neste computador; o LibrePaper nunca pede a sua senha.",
   "gitweb_copy_address": "Copiar endereço do repositório",
   "gitweb_copy_path": "Copiar caminho da pasta",
   "gitweb_disconnect": "Desconectar",
@@ -1613,7 +1605,7 @@
   "gitweb_retry_transfer": "Tentar novamente a transferência interrompida",
   "gitweb_reveal": "Mostrar pasta",
   "gitweb_sign_in_busy": "Entrando…",
-  "gitweb_signin_lead": "Entre para que o aplicativo de desktop possa acessar este projeto.",
+  "gitweb_signin_lead": "Entre no LibrePaper para usar o Git com este projeto.",
   "gitweb_status_missing": "Pasta não encontrada",
   "gitweb_status_sign_in": "É preciso entrar",
   "gitweb_suggestion_refusal": "Uma sugestão pendente em {path} impede {action}. Aceite ou rejeite a sugestão e tente novamente.",
@@ -1650,7 +1642,7 @@
   "gitweb_unlink_connect": "Desvincular e conectar aqui",
   "gitweb_unlink_title": "Desvincular e conectar aqui?",
   "gitweb_view_history": "Ver histórico",
-  "gitweb_tab_sync": "Sincronização",
+  "gitweb_tab_changes": "Alterações",
   "gitweb_tab_activity": "Atividade",
   "gitweb_tab_repository": "Repositório",
   "gitweb_tab_merge_open": "Há uma mesclagem em aberto",
@@ -3666,8 +3658,9 @@
   "desktop_step_cell_labeled": "Célula {done} de {total}: {label}",
   "desktop_step_percent": "{percent}% concluído",
   "desktop_step_percent_labeled": "{percent}% concluído: {label}",
-  "gitconflicts_merge_project": "Projeto → {branch}",
-  "gitconflicts_merge_origin": "Origin → {branch}",
+  "gitconflicts_title_project": "Mesclando as versões do projeto em {branch}",
+  "gitconflicts_title_origin": "Mesclando os commits do origin em {branch}",
+  "gitconflicts_title_other": "Há uma mesclagem em andamento em {branch}",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3685,5 +3678,7 @@
   ],
   "gitconflicts_commit": "Fazer commit da mesclagem",
   "gitconflicts_committing": "Fazendo commit…",
-  "gitconflicts_all_settled": "Todos os arquivos foram resolvidos. Faça commit da mesclagem para concluir."
+  "gitconflicts_settled_project": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para trazer as versões do projeto para {branch}.",
+  "gitconflicts_settled_origin": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para trazer os commits do origin para {branch}.",
+  "gitconflicts_settled_other": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para concluir."
 }

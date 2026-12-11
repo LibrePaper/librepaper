@@ -8,7 +8,7 @@
   // project, the branch and origin. That state belongs to
   // lib/reader/web-connection.svelte.js; this draws it.
   //
-  // A connection that can be used has three tabs: Sync (or, while a merge is
+  // A connection that can be used has three tabs: Changes (or, while a merge is
   // open, the conflicts), Activity and Repository. Every other state (the
   // browser, not connected, the first sync, and a connection that cannot be
   // used yet) is one view under a strip that only says Git.
@@ -78,6 +78,10 @@
   let unlinking = $state(false);
   // What Connect last tried, for Unlink and connect here to try again.
   let attempt = $state(null);
+  // The refusal for a repository linked to another project stands in for the
+  // form's actions until the person unlinks, cancels, or picks another one.
+  let linkedDismissed = $state(false);
+  const linkedShown = $derived(Boolean(link?.linkedTo) && !linkedDismissed && Boolean(attempt));
   // Relative times ("just now") are read again every half minute while the panel is open.
   let now = $state(Date.now());
   let tab = $state("sync");
@@ -118,6 +122,31 @@
     untrack(() => { void connection.check(); });
   });
 
+  // While the panel is open and the connection can be used, the repository is
+  // checked every five minutes, so incoming changes appear without a click. A
+  // check only reads and never applies anything. Nothing runs while a transfer
+  // is busy or a merge is open. When the window comes back after more than five
+  // minutes away, one check runs at once.
+  $effect(() => {
+    if (!open || !usable || merging) return;
+    const every = 5 * 60_000;
+    let hiddenAt = 0;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible" && !link?.busy) void connection.check();
+    }, every);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+      const away = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = 0;
+      if (away > every && !link?.busy) void connection.check();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  });
+
   // The activity log is read each time its tab opens.
   $effect(() => {
     if (!ready || !tabbed || tab !== "activity") return;
@@ -149,7 +178,7 @@
   const openLink = $derived(`librepaper://open?url=${encodeURIComponent(globalThis.location ? location.origin + location.pathname + location.search : "")}`);
 
   const tabs = $derived([
-    { id: "sync", label: m.gitweb_tab_sync(), dot: merging ? m.gitweb_tab_merge_open() : undefined },
+    { id: "sync", label: m.gitweb_tab_changes(), dot: merging ? m.gitweb_tab_merge_open() : undefined },
     { id: "activity", label: m.gitweb_tab_activity() },
     { id: "repository", label: m.gitweb_tab_repository() },
   ]);
@@ -198,6 +227,7 @@
     failure = input.problem;
     if (failure) return;
     attempt = input;
+    linkedDismissed = false;
     if (input.kind === "local") await connection.connectLocal(input.value);
     else await connection.connect(input.value);
     if (connection.state.status?.connected) address = "";
@@ -217,7 +247,7 @@
     if (busy) return;
     failure = "";
     const path = await connection.choose();
-    if (path) address = path;
+    if (path) { address = path; linkedDismissed = true; }
   }
 </script>
 
@@ -236,29 +266,30 @@
 
 {#snippet connectForm()}
   <form class="git-form" onsubmit={connect}>
-    <label class="panel-meta" for="git-web-address">{m.gitweb_address_label()}</label>
+    <h3 class="git-connect-title">{m.gitweb_connect_title()}</h3>
+    <label class="panel-meta" for="git-web-address">{m.gitweb_repository_label()}</label>
     <div class="git-field-row">
-      <input id="git-web-address" class="input git-input" type="text" placeholder="git@github.com:owner/repo.git" autocomplete="off" spellcheck="false"
-             bind:value={address} disabled={busy} oninput={() => { failure = ""; }} />
-      <button type="button" class="btn btn-sm lp-control-tonal-brand git-browse" disabled={busy} onclick={browse}>
-        <Icon name="folder" size={14} />
-        {link.busy === "choose" ? m.common_choosing() : m.gitweb_browse()}
-      </button>
+      <input id="git-web-address" class="input git-input" type="text" placeholder={m.gitweb_address_placeholder()} autocomplete="off" spellcheck="false"
+             bind:value={address} disabled={busy} oninput={() => { failure = ""; linkedDismissed = true; }} />
+      <IconButton icon="folder-open" tone="tonal" label={link.busy === "choose" ? m.common_choosing() : m.gitweb_browse()}
+                  disabled={busy} onclick={browse} />
     </div>
-    {#if link.linkedTo}
+    {#if linkedShown}
       <p class="git-lead" role="alert">
         {m.gitweb_linked_lead()}
         <a href={link.linkedTo} target="_blank" rel="noopener noreferrer">{link.linkedTo}</a>
       </p>
       <div class="git-row">
-        <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={busy || !attempt} onclick={() => (unlinking = true)}>{m.gitweb_unlink_connect()}</button>
+        <button type="button" class="btn btn-sm lp-control-brand" disabled={busy} onclick={() => (unlinking = true)}>{m.gitweb_unlink_connect()}</button>
+        <button type="button" class="btn btn-sm" disabled={busy} onclick={() => (linkedDismissed = true)}>{m.common_cancel()}</button>
       </div>
-    {:else if failure || link.problem}{@render errorLine(failure || link.problem)}{/if}
-    <div class="git-row">
-      <button type="submit" class="btn btn-sm lp-control-brand" disabled={busy || !address.trim()}>
+    {:else}
+      {#if failure || (link.problem && !link.linkedTo)}{@render errorLine(failure || link.problem)}{/if}
+      <button type="submit" class="btn btn-sm lp-control-brand git-connect" disabled={busy || !address.trim()}>
         {link.busy === "connect" || link.busy === "connect-local" ? m.common_connecting() : m.gitweb_connect()}
       </button>
-    </div>
+      <p class="panel-meta git-connect-note">{m.gitweb_connect_note()}</p>
+    {/if}
   </form>
 {/snippet}
 
@@ -307,9 +338,12 @@
 
 <!-- The refresh button rides in the strip, on the Sync tab. -->
 {#snippet refresh()}
-  <IconButton icon="refresh-cw" tone="plain" size="btn-icon-sm"
-              label={link.busy === "check" ? m.gitstatus_checking() : m.gitstatus_refresh()}
-              disabled={busy} onclick={() => { void connection.check(); if (tabbed && tab === "activity") void connection.loadActivity(); }} />
+  <!-- The wrapper has no box of its own, so the button stays where the strip put it. -->
+  <span class="git-refresh" class:git-checking={link.busy === "check"}>
+    <IconButton icon="refresh-cw" tone="plain" size="btn-icon-sm"
+                label={link.busy === "check" ? m.gitstatus_checking() : m.gitstatus_refresh()}
+                disabled={busy} onclick={() => { void connection.check(); if (tabbed && tab === "activity") void connection.loadActivity(); }} />
+  </span>
   {#if !missing}
     <IconButton icon="folder-open" tone="plain" size="btn-icon-sm" label={m.gitweb_reveal()}
                 disabled={busy} onclick={() => connection.reveal()} />
@@ -347,7 +381,6 @@
       <p class="panel-muted" role="status">{m.common_loading()}</p>
     {:else if !status?.connected}
       {#if status}
-        <p class="git-lead">{m.gitweb_connect_lead()}</p>
         {#if !status.signed_in}{@render signIn()}{/if}
         {@render connectForm()}
       {:else if failure || link.problem}
@@ -422,7 +455,15 @@
   .git-field-row { display: flex; gap: calc(var(--spacing) * 2); align-items: center; }
   .git-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); margin-top: calc(var(--spacing) * 2); }
   .git-input { flex: 1 1 auto; min-width: 0; }
-  .git-browse { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); flex: none; }
+  .git-connect-title { margin: 0; font-size: inherit; font-weight: 500; }
+  .git-connect { width: 100%; }
+  .git-connect-note { margin: 0; overflow-wrap: anywhere; }
+  .git-refresh { display: contents; }
+  .git-refresh.git-checking :global(svg) { transform-origin: 50% 50%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .git-refresh.git-checking :global(svg) { animation: git-spin 1s linear infinite; }
+  }
+  @keyframes git-spin { to { transform: rotate(360deg); } }
   .git-error { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1.5); margin: calc(var(--spacing) * 2) 0 0; font-size: var(--panel-meta-size); overflow-wrap: anywhere; }
   .git-summary-block { margin-top: calc(var(--spacing) * 3); }
   .git-summary { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1.5); margin: 0; overflow-wrap: anywhere; }

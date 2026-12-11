@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "To a review branch",
   "gitactivity_synced_heading": "Last synced commit",
   "gitactivity_recent_heading": "Recent activity",
+  "gitactivity_today": "Today",
+  "gitactivity_yesterday": "Yesterday",
   "gitactivity_none": "Nothing has run yet.",
   "gitactivity_stopped": "Stopped on files changed on both sides.",
   "gitactivity_outcome_ok": "Succeeded",
@@ -1265,17 +1267,16 @@
   "gitconflicts_abort": "Abort merge",
   "gitconflicts_abort_origin": "The branch goes back to how it was before origin was merged in. Choices you made on files are lost.",
   "gitconflicts_abort_project": "The branch goes back to how it was before the project's versions were merged in. Choices you made on files are lost.",
+  "gitconflicts_abort_other": "The branch goes back to how it was before this merge started. Choices you made on files are lost.",
   "gitconflicts_abort_title": "Abort the merge?",
   "gitconflicts_aborting": "Aborting…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_for_lines": "For the conflicting lines:",
-  "gitconflicts_keep_branch": "Keep the branch's",
-  "gitconflicts_keep_origin": "Keep origin's",
-  "gitconflicts_keep_project": "Keep the project's",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Project",
-  "gitconflicts_resolve": "Resolve…",
-  "gitconflicts_lead": "Open a file to settle its conflicting lines.",
+  "gitconflicts_incoming": "Incoming",
+  "gitconflicts_lead": "Open a file to resolve it.",
+  "gitconflicts_heading": "Conflicting changes",
+  "gitconflicts_resolve_row": "Resolve",
   "gitconflicts_remaining": [
     {
       "declarations": [
@@ -1519,23 +1520,12 @@
   "gitstatus_refresh": "Check again",
   "gitsync_up_to_date": "Up to date",
   "gitsync_pull_first": "Push to repository first",
-  "gitsync_checked": "Checked {when}",
+  "gitsync_outgoing": "Outgoing changes",
+  "gitsync_incoming": "Incoming changes",
+  "gitsync_origin_heading": "Origin",
+  "gitsync_checking_changes": "Checking for changes…",
+  "gitsync_last_checked": "Last checked {when}",
   "gitsync_check_needed": "Check again to see what would move.",
-  "gitsync_files_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Files changed ({count})",
-        "countPlural=*": "Files changed ({count})"
-      }
-    }
-  ],
   "gitsync_name_needed": "Enter a version name to pull these files.",
   "gitsync_version_name": "New version name",
   "gitsync_versions_label": [
@@ -1588,12 +1578,14 @@
     }
   ],
   "gitweb_activity_untitled": "Changes from a repository",
-  "gitweb_address_label": "Repository URL, SSH, or local path",
   "gitweb_browse": "Browse…",
   "gitweb_changed_files": "The project changed these files since the repository was last read:",
   "gitweb_conflict_files": "Files that changed on both sides",
   "gitweb_connect": "Connect",
-  "gitweb_connect_lead": "Link this project to a Git repository online or on this computer, then push to the repository or pull from it when you choose. LibrePaper never asks for your password: Git signs in the way it already does on this computer, for example with your SSH key.",
+  "gitweb_connect_title": "Connect a repository",
+  "gitweb_repository_label": "Repository",
+  "gitweb_address_placeholder": "URL or local path",
+  "gitweb_connect_note": "Git signs in the way it already does on this computer; LibrePaper never asks for your password.",
   "gitweb_copy_address": "Copy repository address",
   "gitweb_copy_path": "Copy folder path",
   "gitweb_disconnect": "Disconnect",
@@ -1613,7 +1605,7 @@
   "gitweb_retry_transfer": "Retry interrupted transfer",
   "gitweb_reveal": "Reveal folder",
   "gitweb_sign_in_busy": "Signing in…",
-  "gitweb_signin_lead": "Sign in so the desktop app can reach this project.",
+  "gitweb_signin_lead": "Sign in to LibrePaper to use Git with this project.",
   "gitweb_status_missing": "Folder missing",
   "gitweb_status_sign_in": "Sign-in needed",
   "gitweb_suggestion_refusal": "A pending suggestion in {path} stops {action}. Accept or reject it, then try again.",
@@ -1650,7 +1642,7 @@
   "gitweb_unlink_connect": "Unlink and connect here",
   "gitweb_unlink_title": "Unlink and connect here?",
   "gitweb_view_history": "View history",
-  "gitweb_tab_sync": "Sync",
+  "gitweb_tab_changes": "Changes",
   "gitweb_tab_activity": "Activity",
   "gitweb_tab_repository": "Repository",
   "gitweb_tab_merge_open": "A merge is open",
@@ -3666,8 +3658,9 @@
   "desktop_step_cell_labeled": "Cell {done} of {total}: {label}",
   "desktop_step_percent": "{percent}% done",
   "desktop_step_percent_labeled": "{percent}% done: {label}",
-  "gitconflicts_merge_project": "Project → {branch}",
-  "gitconflicts_merge_origin": "Origin → {branch}",
+  "gitconflicts_title_project": "Merging the project's versions into {branch}",
+  "gitconflicts_title_origin": "Merging origin's commits into {branch}",
+  "gitconflicts_title_other": "A merge into {branch} is in progress",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3685,5 +3678,7 @@
   ],
   "gitconflicts_commit": "Commit merge",
   "gitconflicts_committing": "Committing…",
-  "gitconflicts_all_settled": "Every file is settled. Commit the merge to finish."
+  "gitconflicts_settled_project": "All conflicts are resolved. Commit the merge to bring the project's versions into {branch}.",
+  "gitconflicts_settled_origin": "All conflicts are resolved. Commit the merge to bring origin's commits into {branch}.",
+  "gitconflicts_settled_other": "All conflicts are resolved. Commit the merge to finish it."
 }

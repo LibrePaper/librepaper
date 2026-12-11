@@ -1249,6 +1249,8 @@
   "gitactions_to_review": "In einen Review-Branch",
   "gitactivity_synced_heading": "Letzter synchronisierter Commit",
   "gitactivity_recent_heading": "Neueste Aktivität",
+  "gitactivity_today": "Heute",
+  "gitactivity_yesterday": "Gestern",
   "gitactivity_none": "Noch nichts ausgeführt.",
   "gitactivity_stopped": "Angehalten, weil Dateien auf beiden Seiten geändert wurden.",
   "gitactivity_outcome_ok": "Erfolgreich",
@@ -1265,17 +1267,16 @@
   "gitconflicts_abort": "Zusammenführung abbrechen",
   "gitconflicts_abort_origin": "Der Branch kehrt in den Zustand zurück, bevor origin zusammengeführt wurde. Ihre Entscheidungen zu einzelnen Dateien gehen verloren.",
   "gitconflicts_abort_project": "Der Branch kehrt in den Zustand zurück, bevor die Versionen des Projekts zusammengeführt wurden. Ihre Entscheidungen zu einzelnen Dateien gehen verloren.",
+  "gitconflicts_abort_other": "Der Branch kehrt in den Zustand zurück, bevor diese Zusammenführung begonnen wurde. Ihre Entscheidungen zu einzelnen Dateien gehen verloren.",
   "gitconflicts_abort_title": "Zusammenführung abbrechen?",
   "gitconflicts_aborting": "Wird abgebrochen…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_for_lines": "Für die widersprüchlichen Zeilen:",
-  "gitconflicts_keep_branch": "Die des Branches behalten",
-  "gitconflicts_keep_origin": "Die von origin behalten",
-  "gitconflicts_keep_project": "Die des Projekts behalten",
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projekt",
-  "gitconflicts_resolve": "Beheben…",
-  "gitconflicts_lead": "Öffnen Sie eine Datei, um ihre widersprüchlichen Zeilen zu klären.",
+  "gitconflicts_incoming": "Eingehend",
+  "gitconflicts_lead": "Öffnen Sie eine Datei, um sie zu beheben.",
+  "gitconflicts_heading": "Widersprüchliche Änderungen",
+  "gitconflicts_resolve_row": "Beheben",
   "gitconflicts_remaining": [
     {
       "declarations": [
@@ -1519,23 +1520,12 @@
   "gitstatus_refresh": "Erneut prüfen",
   "gitsync_up_to_date": "Auf dem neuesten Stand",
   "gitsync_pull_first": "Zuerst in das Repository pushen",
-  "gitsync_checked": "Geprüft {when}",
+  "gitsync_outgoing": "Ausgehende Änderungen",
+  "gitsync_incoming": "Eingehende Änderungen",
+  "gitsync_origin_heading": "Origin",
+  "gitsync_checking_changes": "Änderungen werden geprüft…",
+  "gitsync_last_checked": "Zuletzt geprüft {when}",
   "gitsync_check_needed": "Erneut prüfen, um zu sehen, was übertragen würde.",
-  "gitsync_files_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Geänderte Dateien ({count})",
-        "countPlural=*": "Geänderte Dateien ({count})"
-      }
-    }
-  ],
   "gitsync_name_needed": "Geben Sie einen Versionsnamen ein, um diese Dateien zu senden.",
   "gitsync_version_name": "Neuer Versionsname",
   "gitsync_versions_label": [
@@ -1588,12 +1578,14 @@
     }
   ],
   "gitweb_activity_untitled": "Änderungen aus einem Repository",
-  "gitweb_address_label": "Repository-URL, SSH oder lokaler Pfad",
   "gitweb_browse": "Durchsuchen…",
   "gitweb_changed_files": "Das Projekt hat diese Dateien geändert, seit das Repository zuletzt gelesen wurde:",
   "gitweb_conflict_files": "Auf beiden Seiten geänderte Dateien",
   "gitweb_connect": "Verbinden",
-  "gitweb_connect_lead": "Verknüpfen Sie dieses Projekt mit einem Git-Repository online oder auf diesem Computer und pushen Sie dann in das Repository oder pullen Sie daraus, wann Sie möchten. LibrePaper fragt nie nach Ihrem Passwort: Git meldet sich so an, wie es das auf diesem Computer bereits tut, zum Beispiel mit Ihrem SSH-Schlüssel.",
+  "gitweb_connect_title": "Ein Repository verbinden",
+  "gitweb_repository_label": "Repository",
+  "gitweb_address_placeholder": "URL oder lokaler Pfad",
+  "gitweb_connect_note": "Git meldet sich wie bisher auf diesem Computer an; LibrePaper fragt nie nach Ihrem Passwort.",
   "gitweb_copy_address": "Repository-Adresse kopieren",
   "gitweb_copy_path": "Ordnerpfad kopieren",
   "gitweb_disconnect": "Trennen",
@@ -1613,7 +1605,7 @@
   "gitweb_retry_transfer": "Unterbrochene Übertragung wiederholen",
   "gitweb_reveal": "Ordner anzeigen",
   "gitweb_sign_in_busy": "Anmeldung läuft…",
-  "gitweb_signin_lead": "Melden Sie sich an, damit die Desktop-App dieses Projekt erreichen kann.",
+  "gitweb_signin_lead": "Melden Sie sich bei LibrePaper an, um Git mit diesem Projekt zu verwenden.",
   "gitweb_status_missing": "Ordner fehlt",
   "gitweb_status_sign_in": "Anmeldung erforderlich",
   "gitweb_suggestion_refusal": "Ein ausstehender Vorschlag in {path} verhindert {action}. Nehmen Sie ihn an oder lehnen Sie ihn ab und versuchen Sie es dann erneut.",
@@ -1650,7 +1642,7 @@
   "gitweb_unlink_connect": "Verknüpfung lösen und hier verbinden",
   "gitweb_unlink_title": "Verknüpfung lösen und hier verbinden?",
   "gitweb_view_history": "Verlauf anzeigen",
-  "gitweb_tab_sync": "Synchronisieren",
+  "gitweb_tab_changes": "Änderungen",
   "gitweb_tab_activity": "Aktivität",
   "gitweb_tab_repository": "Repository",
   "gitweb_tab_merge_open": "Eine Zusammenführung ist offen",
@@ -3666,8 +3658,9 @@
   "desktop_step_cell_labeled": "Zelle {done} von {total}: {label}",
   "desktop_step_percent": "{percent} % erledigt",
   "desktop_step_percent_labeled": "{percent} % erledigt: {label}",
-  "gitconflicts_merge_project": "Projekt → {branch}",
-  "gitconflicts_merge_origin": "Origin → {branch}",
+  "gitconflicts_title_project": "Die Versionen des Projekts werden in {branch} zusammengeführt",
+  "gitconflicts_title_origin": "Die Commits von origin werden in {branch} zusammengeführt",
+  "gitconflicts_title_other": "In {branch} läuft eine Zusammenführung",
   "gitconflicts_count": [
     {
       "declarations": [
@@ -3685,5 +3678,7 @@
   ],
   "gitconflicts_commit": "Zusammenführung committen",
   "gitconflicts_committing": "Wird committet…",
-  "gitconflicts_all_settled": "Alle Dateien sind geklärt. Committen Sie die Zusammenführung, um sie abzuschließen."
+  "gitconflicts_settled_project": "Alle Konflikte sind gelöst. Committen Sie die Zusammenführung, um die Versionen des Projekts in {branch} zu übernehmen.",
+  "gitconflicts_settled_origin": "Alle Konflikte sind gelöst. Committen Sie die Zusammenführung, um die Commits von origin in {branch} zu übernehmen.",
+  "gitconflicts_settled_other": "Alle Konflikte sind gelöst. Committen Sie die Zusammenführung, um sie abzuschließen."
 }
