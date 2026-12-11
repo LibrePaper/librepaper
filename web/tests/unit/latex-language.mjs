@@ -135,6 +135,47 @@ test("verbatim bodies hold no commands or math", () => {
   assert.equal(nodes(tree, "Verb").length, 2);
 });
 
+test("a knitr chunk is an opaque body", () => {
+  const doc = "Intro\n<<plot, echo=FALSE>>=\ndf$x %>% summary()\n  @ % done\nafter $y$ text\n";
+  const tree = parse(doc);
+  assert.deepEqual(errors(tree), []);
+  assert.equal(nodes(tree, "KnitrChunk").length, 1);
+  const [open] = nodes(tree, "ChunkOpen");
+  const [body] = nodes(tree, "ChunkBody");
+  const [close] = nodes(tree, "ChunkClose");
+  assert.equal(doc.slice(open.from, open.to), "<<plot, echo=FALSE>>=");
+  assert.equal(doc.slice(body.from, body.to), "\ndf$x %>% summary()\n");
+  assert.equal(doc.slice(close.from, close.to), "  @ % done");
+  const math = nodes(tree, "InlineMath");
+  assert.equal(math.length, 1);
+  assert.equal(doc.slice(math[0].from, math[0].to), "$y$");
+  assert.equal(nodes(tree, "Comment").length, 0);
+});
+
+test("an unterminated knitr chunk runs to the end, and an empty one has a body of one newline", () => {
+  const open = "<<a>>=\nx <- 1 $ % \\end{document}";
+  const tree = parse(open);
+  assert.deepEqual(errors(tree), []);
+  assert.equal(nodes(tree, "ChunkClose").length, 0);
+  assert.equal(nodes(tree, "InlineMath").length, 0);
+  const [body] = nodes(tree, "ChunkBody");
+  assert.equal(body.to, open.length);
+  assert.equal(nodes(tree, "ChunkOpen").length, 1);
+  const empty = "<<a>>=\n@\n$x$";
+  const emptyTree = parse(empty);
+  assert.equal(nodes(emptyTree, "ChunkClose").length, 1);
+  assert.equal(nodes(emptyTree, "InlineMath").length, 1);
+});
+
+test("<< is ordinary text unless a line opens a chunk", () => {
+  for (const doc of ["<<a>>\n$x$", "say <<a>>= here\n$x$", "<<\n$x$", "a\n<<b\nc>>=\n$x$"]) {
+    const tree = parse(doc);
+    assert.deepEqual(errors(tree), [], doc);
+    assert.equal(nodes(tree, "KnitrChunk").length, 0, doc);
+    assert.equal(nodes(tree, "InlineMath").length, 1, doc);
+  }
+});
+
 test("a verbatim body ends only at its own \\end", () => {
   const doc = "\\begin{verbatim*}\n\\end{verbatim}\n\\end{verbatim*}\nafter $x$";
   const tree = parse(doc);

@@ -11,10 +11,12 @@ import {
   ListingBeginKw, EndKw, Verb, ParenOpen, ParenClose, BracketOpen, BracketClose,
   DollarOpen, DollarClose, DisplayDollar, StrayDollar, OptOpen, OptClose, Text,
   VerbBody, EnvName, Environment, MathEnvironment, InnerEnvironment, VerbatimEnvironment, OpenBrace, CloseBrace, ImplicitClose, UrlArg, Ligature, Tie, OpenBracket, CloseBracket,
+  ChunkOpen, ChunkBody, ChunkClose,
 } from "./parser.terms.js";
 
 const BACKSLASH = 92, PERCENT = 37, DOLLAR = 36, LBRACE = 123, RBRACE = 125;
 const LBRACKET = 91, RBRACKET = 93, NEWLINE = 10, STAR = 42, SPACE = 32, TAB = 9;
+const LESS = 60, GREATER = 62, EQUALS = 61, AT = 64, CR = 13;
 const TILDE = 126, BACKTICK = 96, QUOTE = 39, HYPHEN = 45;
 
 const SECTIONS = new Set([
@@ -298,6 +300,7 @@ function textToken(input, stack) {
   if (closeBracket && atParagraphBreak(input)) return input.acceptToken(ImplicitClose, 0);
 
   const textMode = stack.canShift(Ligature);
+  const chunkAllowed = stack.canShift(ChunkOpen);
   if (textMode && textMarkToken(input, stack)) return;
 
   let length = 0;
@@ -308,9 +311,72 @@ function textToken(input, stack) {
     if ((inlineClose || closeBracket) && ch === NEWLINE && atParagraphBreak(input)) break;
     input.advance();
     length++;
+    // A knitr chunk header starts the next line: end the text so the chunk token can begin there.
+    if (ch === NEWLINE && chunkAllowed && chunkHeaderEnd(input) >= 0) break;
   }
   if (length) input.acceptToken(Text);
 }
+
+/**
+ * The offset of the end of the line (its newline, or the end of the input) when the line at
+ * `offset` is a knitr chunk header, `^\s*<<(.*)>>=.*$`, else -1.
+ */
+function chunkHeaderEnd(input, offset = 0) {
+  let i = offset;
+  while (input.peek(i) === SPACE || input.peek(i) === TAB) i++;
+  if (input.peek(i) !== LESS || input.peek(i + 1) !== LESS) return -1;
+  i += 2;
+  let found = false;
+  for (let ch = input.peek(i); ch >= 0 && ch !== NEWLINE; ch = input.peek(++i)) {
+    if (ch === GREATER && input.peek(i + 1) === GREATER && input.peek(i + 2) === EQUALS) found = true;
+  }
+  return found ? i : -1;
+}
+
+/** Whether the line at `offset` closes a chunk, `^\s*@\s*(%.*)?$`. */
+function chunkCloserAt(input, offset) {
+  let i = offset;
+  while (input.peek(i) === SPACE || input.peek(i) === TAB) i++;
+  if (input.peek(i) !== AT) return false;
+  i++;
+  while (input.peek(i) === SPACE || input.peek(i) === TAB || input.peek(i) === CR) i++;
+  const ch = input.peek(i);
+  return ch < 0 || ch === NEWLINE || ch === PERCENT;
+}
+
+/** True when the input position starts a line. */
+function atLineStart(input) {
+  return input.pos === 0 || input.read(input.pos - 1, input.pos) === "\n";
+}
+
+/**
+ * The parts of a knitr chunk (an .Rnw file): the header line, the body (from the newline after
+ * the header through the newline before the closing line, or to the end of the input), and the
+ * closing `@` line. Nothing in between is read as LaTeX.
+ */
+export const chunkTokens = new ExternalTokenizer((input, stack) => {
+  const ch = input.next;
+  if (stack.canShift(ChunkBody) && ch === NEWLINE) {
+    let length = 0;
+    for (;;) {
+      input.advance();
+      length++;
+      if (chunkCloserAt(input, 0)) break;
+      while (input.next >= 0 && input.next !== NEWLINE) { input.advance(); length++; }
+      if (input.next < 0) break;
+    }
+    return input.acceptToken(ChunkBody, length);
+  }
+  if (stack.canShift(ChunkClose) && !stack.canShift(ChunkOpen) && chunkCloserAt(input, 0)) {
+    let length = 0;
+    while (input.next >= 0 && input.next !== NEWLINE) { input.advance(); length++; }
+    return input.acceptToken(ChunkClose, length);
+  }
+  if (stack.canShift(ChunkOpen) && (ch === LESS || ch === SPACE || ch === TAB) && atLineStart(input)) {
+    const end = chunkHeaderEnd(input);
+    if (end >= 0) input.acceptToken(ChunkOpen, end);
+  }
+}, { contextual: true });
 
 /** Everything except verbatim bodies, comments and braces. */
 export const latexTokens = new ExternalTokenizer((input, stack) => {

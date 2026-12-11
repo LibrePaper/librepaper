@@ -29,7 +29,7 @@
 @top Document { item* }
 
 item {
-  Comment | Command | Environment | MathEnvironment | VerbatimEnvironment |
+  Comment | Command | Environment | MathEnvironment | VerbatimEnvironment | KnitrChunk |
   InlineMath | DisplayMath | Group | Verb | Text |
   Ligature | Tie | OpenBracket | CloseBracket
 }
@@ -79,6 +79,12 @@ VerbatimEnvironment {
   ListingBeginEnv OptionalArgument? Group? VerbBody? EndEnv
 }
 
+// A knitr chunk of an .Rnw file: `<<options>>=` on a line of its own, R code, and a
+// line holding only `@`. The code is one opaque token, like a verbatim body, so its
+// `$` and `%` are not math or comments. An unterminated chunk runs to the end of the
+// document; a chunk at the very end has no body.
+KnitrChunk { ChunkOpen ChunkBody? ChunkClose? }
+
 InlineMath {
   DollarOpen mathItem* (DollarClose | ImplicitClose) |
   ParenOpen mathItem* (ParenClose | ImplicitClose)
@@ -90,6 +96,8 @@ DisplayMath {
 }
 
 @external tokens verbatimBody from "./tokens.js" { VerbBody }
+
+@external tokens chunkTokens from "./tokens.js" { ChunkOpen, ChunkBody, ChunkClose }
 
 @external tokens latexTokens from "./tokens.js" {
   ControlSequence,
