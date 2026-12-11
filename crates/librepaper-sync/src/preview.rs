@@ -8,7 +8,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::client::Snapshot;
-use crate::files::inside;
+use crate::files::{inside, other_spelling};
 use crate::git::Git;
 use crate::walk::{scan, Scan};
 use crate::{Client, Error, Kind, Link, Rules};
@@ -72,9 +72,14 @@ fn plan(dir: &Path, web: &Snapshot, here: &Scan, rules: &Rules) -> Preview {
             }
             Some(_) => preview.different.push(path.clone()),
             None if here.excludes(path) => preview.excluded.push(path.clone()),
-            None if left_out.contains(path) => match unreadable(dir, path, record.kind) {
-                Some(why) => preview.blocked.push((path.clone(), why)),
-                None => preview.excluded.push(path.clone()),
+            None if left_out.contains(path) => match other_spelling(dir, path) {
+                Some(found) if here.files.contains_key(&found) => preview
+                    .blocked
+                    .push((path.clone(), format!("this folder holds it as {found}"))),
+                _ => match unreadable(dir, path, record.kind) {
+                    Some(why) => preview.blocked.push((path.clone(), why)),
+                    None => preview.excluded.push(path.clone()),
+                },
             },
             None => preview.project_only.push(path.clone()),
         }
