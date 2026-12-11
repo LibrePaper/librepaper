@@ -17,9 +17,21 @@
   // Keys of the rows the person has opened. A row's key is its time and action,
   // so a new entry at the top leaves the other rows where they are.
   let opened = $state.raw(new Set());
-  // Entries come newest first, so a row's place counted from the oldest stays
-  // the same when a new one arrives at the top; `at` alone is only to the second.
-  const keyOf = (entry, index) => `${entries.length - index}|${entry.at}`;
+  // A row's key is its time and action, plus how many earlier rows share both:
+  // `at` is only to the second. Counted from the oldest, it stays the same when
+  // a new row arrives at the top or the oldest drops out of the log.
+  const keys = $derived.by(() => {
+    const seen = new Map();
+    const out = new Array(entries.length);
+    for (let index = entries.length - 1; index >= 0; index--) {
+      const base = `${entries[index].at}|${entries[index].action}`;
+      const count = seen.get(base) ?? 0;
+      seen.set(base, count + 1);
+      out[index] = `${base}|${count}`;
+    }
+    return out;
+  });
+  const keyOf = (entry, index) => keys[index];
   const allOpen = $derived(entries.every((entry, index) => opened.has(keyOf(entry, index))));
 
   function setOpen(key, isOpen) {
