@@ -2136,22 +2136,26 @@
   // set by a transfer this page ran, so there is none to skip at the start.
   // (The connection is declared further down, so it cannot be read here.)
   let gitStopSeen = 0;
-  // A transfer that stops at conflicts opens the first conflicted file.
+  // A transfer that stops at conflicts opens the first conflicted file, once
+  // the transfer itself is over: the workspace reads the file through the
+  // connection, which runs one action at a time and drops a second one.
   $effect(() => {
-    const at = webConnection?.state?.stopped?.at ?? 0;
-    if (!at || at === gitStopSeen) return;
+    const state = webConnection?.state;
+    const at = state?.stopped?.at ?? 0;
+    if (!at || at === gitStopSeen || state.busy) return;
     gitStopSeen = at;
-    const first = webConnection.state.stopped.paths?.[0];
+    const first = state.stopped.paths?.[0];
     if (first) untrack(() => openGitConflict(first));
   });
-  // A file that is settled moves on to the next conflicted file, and the
-  // workspace closes when none is left. A merge aborted or committed elsewhere
-  // leaves nothing to resolve here.
+  // A file that is settled moves on to the next conflicted file, once its save
+  // is over (for the same reason), and the workspace closes when none is left.
+  // A merge aborted or committed elsewhere leaves nothing to resolve here.
   $effect(() => {
     if (!gitConflictPath) return;
-    const conflicts = webConnection?.state?.status?.merging?.conflicts;
+    const state = webConnection?.state;
+    const conflicts = state?.status?.merging?.conflicts;
     if (!Array.isArray(conflicts) || !conflicts.length) untrack(closeGitConflict);
-    else if (!conflicts.includes(gitConflictPath)) untrack(() => openGitConflict(conflicts[0]));
+    else if (!conflicts.includes(gitConflictPath) && !state.busy) untrack(() => openGitConflict(conflicts[0]));
   });
   // The Git icon in the rail says when changes wait without the panel being
   // open. Each check is one `git fetch` with the person's own credentials, so

@@ -166,14 +166,17 @@
     if (!view || !read) return;
     saveError = "";
     const text = view.state.doc.toString();
-    if (!(await connection.saveConflict(read.path, crlf ? text.replace(/\n/g, "\r\n") : text))) {
+    // The file being saved, kept by name: the reader may open the next file
+    // while this waits, and `read` is then the next file's, or not here yet.
+    const saved = read.path;
+    if (!(await connection.saveConflict(saved, crlf ? text.replace(/\n/g, "\r\n") : text))) {
       saveError = connection?.state?.problem || m.common_desktop_app_failed();
       return;
     }
     // A settled file leaves the conflicts, and the reader opens the next
     // conflicted file or closes the workspace when none is left. This closes
     // only when the file is still listed as conflicted, so the two do not race.
-    if (connection?.state?.status?.merging?.conflicts?.includes(read.path)) onclose?.();
+    if (connection?.state?.status?.merging?.conflicts?.includes(saved)) onclose?.();
   }
 </script>
 
