@@ -19,6 +19,11 @@ use crate::Error;
 /// How many pushed versions a state remembers until a pull meets them.
 const MAX_PUSHED: usize = 200;
 
+/// The server's limits for a source change: a longer version name or author
+/// is refused.
+const MESSAGE_MAX_CHARS: usize = 200;
+const AUTHOR_MAX_CHARS: usize = 100;
+
 #[derive(Clone, Debug)]
 pub struct PushOptions {
     /// What the version is called in the project's history.
@@ -226,10 +231,14 @@ enum Sent {
     },
     /// A definitive refusal: the change was not made.
     Refused(PushOutcome),
+    /// The server answered that it did not write the change and never will as sent.
+    Rejected(Error),
 }
 
-/// Posts a source change and reads the answer. An answer that is neither an
-/// acceptance nor a known refusal is an error, and settles nothing.
+/// Posts a source change and reads the answer. A 4xx answer that is not 408 or
+/// 429 is a rejection: the server will not take the change as sent. Any other
+/// answer that is neither an acceptance nor a known refusal is an error, and
+/// settles nothing.
 async fn send(client: &Client, slug: &str, body: &Value) -> Result<Sent, Error> {
     let (status, reply) = client.source_change(slug, body).await?;
     match status {
@@ -250,8 +259,10 @@ async fn send(client: &Client, slug: &str, body: &Value) -> Result<Sent, Error> 
                         .to_string(),
                 }));
             }
-            _ => return Err(refusal(status, &reply)),
+            _ => return Ok(Sent::Rejected(refusal(status, &reply))),
         },
+        408 | 429 => return Err(refusal(status, &reply)),
+        400..=499 => return Ok(Sent::Rejected(refusal(status, &reply))),
         _ => return Err(refusal(status, &reply)),
     }
     let label = reply.get("label");
@@ -271,7 +282,9 @@ async fn send(client: &Client, slug: &str, body: &Value) -> Result<Sent, Error> 
 
 /// Posts the request a pending push holds and settles the state by what the
 /// server said. Only the effects saved with the request are applied. A
-/// refusal clears the attempt and leaves the baseline where it was; an error
+/// refusal clears the attempt and leaves the baseline where it was; a
+/// definitive rejection clears the attempt too and is returned as the error.
+/// Only an answer that settles nothing (no answer, a server error, 408, 429)
 /// keeps the attempt, key and effects, for the next push. `renamed` is how
 /// many of the files are renames, which the summary counts once.
 async fn settle_pending(
@@ -284,9 +297,18 @@ async fn settle_pending(
     let slug = state.link.slug.clone();
     match send(client, &slug, &pending.request).await? {
         Sent::Refused(outcome) => {
+            // The project is not what was recorded, so the next pull reads it.
+            if matches!(outcome, PushOutcome::Refused { .. }) {
+                state.web_head = None;
+            }
             state.pending = None;
             store.save(state)?;
             Ok(outcome)
+        }
+        Sent::Rejected(error) => {
+            state.pending = None;
+            store.save(state)?;
+            Err(error)
         }
         Sent::Accepted { sha, sequence } => {
             state.files.extend(pending.upsert_files.clone());
@@ -377,7 +399,7 @@ pub async fn push(
     // The commit a push from a commit reads. The pending push records this
     // one, not whatever HEAD is once the network has answered.
     let (found, source_commit) = scan_source(dir, &rules, git.as_ref(), options)?;
-    let changes = compare(dir, &state.files, &found);
+    let changes = local_changes(dir, &state, &found);
     if changes.is_empty() {
         return Ok(settled.unwrap_or(PushOutcome::Nothing));
     }
@@ -390,6 +412,9 @@ pub async fn push(
     // against is read from the project, and must still be what was recorded.
     let (bases, moved) = read_bases(client, &slug, &state, &found, &changes).await?;
     if !moved.is_empty() {
+        // The project is not what was recorded, so the next pull reads it.
+        state.web_head = None;
+        store.save(&state)?;
         return Ok(PushOutcome::Refused { paths: moved });
     }
 
@@ -406,14 +431,17 @@ pub async fn push(
         for (path, file) in &plan.uploads {
             upload(client, &slug, path, file).await?;
         }
-        let mut sync = json!({"provider": "cli", "message": options.message});
+        let mut sync = json!({
+            "provider": "cli",
+            "message": capped(&options.message, MESSAGE_MAX_CHARS),
+        });
         if let Some(author) = options
             .author
             .as_deref()
             .map(str::trim)
             .filter(|author| !author.is_empty())
         {
-            sync["author"] = json!(author);
+            sync["author"] = json!(capped(author, AUTHOR_MAX_CHARS));
         }
         let request_key = librepaper_base::util::new_request_key();
         let request = plan.body(&request_key, sync);
@@ -546,7 +574,7 @@ pub async fn plan(
         settle(git, &mut state);
     }
     let (found, _) = scan_source(dir, &rules, git.as_ref(), options)?;
-    let changes = compare(dir, &state.files, &found);
+    let changes = local_changes(dir, &state, &found);
     if changes.is_empty() {
         return Ok(Vec::new());
     }
@@ -600,6 +628,25 @@ pub async fn plan(
     }
     planned.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(planned)
+}
+
+/// What the directory changed since the baseline. A deletion is counted only
+/// for a path this directory once took in or sent: a record alone does not
+/// show the directory ever held the file.
+fn local_changes(dir: &Path, state: &State, found: &Scan) -> LocalChanges {
+    let mut changes = compare(dir, &state.files, found);
+    changes.deleted.retain(|path| state.synced.contains(path));
+    changes
+}
+
+/// `text` cut to `max` characters, the last one an ellipsis when it was cut.
+fn capped(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let mut cut: String = text.chars().take(max.saturating_sub(1)).collect();
+    cut.push('…');
+    cut
 }
 
 /// Whether a refusal is an older server's answer to a body it could not
@@ -705,7 +752,7 @@ pub fn changes_here(
 ) -> Result<usize, Error> {
     let git = Git::toplevel(dir);
     let found = scan(dir, rules, git.as_ref(), exclude)?;
-    Ok(compare(dir, &state.files, &found).count())
+    Ok(local_changes(dir, state, &found).count())
 }
 
 /// Whether the project has something this directory has not taken in: a named
@@ -1315,6 +1362,7 @@ mod tests {
             ("a.tex".to_string(), record(Kind::Text, b"one\n")),
             ("gone.tex".to_string(), record(Kind::Text, b"bye\n")),
         ]);
+        state.synced = state.files.keys().cloned().collect();
         store.save(&state).unwrap();
         write(dir.path(), "a.tex", b"two\n");
         write(dir.path(), "new.tex", b"fresh\n");
@@ -1443,6 +1491,117 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_refusal_for_good_clears_the_pending_push() {
+        let server = Fake::start().await;
+        server.script(vec![
+            Answer::Reply(
+                400,
+                json!({"error": "sync.message must be 1 to 200 characters"}),
+            ),
+            accepted("l1", 1),
+        ]);
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        write(dir.path(), "b.tex", b"two\n");
+        let client = server.client();
+        let refused = push(&client, dir.path(), &store, &options(None)).await;
+        assert!(
+            matches!(&refused, Err(Error::Http { status: 400, .. })),
+            "{refused:?}"
+        );
+        assert!(store.load().unwrap().unwrap().pending.is_none());
+
+        let outcome = push(&client, dir.path(), &store, &options(None)).await;
+        assert!(
+            matches!(outcome, Ok(PushOutcome::Pushed { .. })),
+            "{outcome:?}"
+        );
+        let posted = server.posted();
+        assert_eq!(posted.len(), 2);
+        assert_ne!(posted[1]["operation"], posted[0]["operation"]);
+    }
+
+    #[tokio::test]
+    async fn a_long_name_and_author_are_cut_to_what_the_server_takes() {
+        let server = Fake::start().await;
+        server.script(vec![accepted("l1", 1)]);
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        write(dir.path(), "b.tex", b"two\n");
+        let options = PushOptions {
+            message: "x".repeat(300),
+            author: Some("y".repeat(150)),
+            ..options(None)
+        };
+        let sent = push(&server.client(), dir.path(), &store, &options).await;
+        assert!(matches!(sent, Ok(PushOutcome::Pushed { .. })), "{sent:?}");
+        let posted = server.posted();
+        assert_eq!(
+            posted[0]["sync"]["message"].as_str().unwrap().chars().count(),
+            200
+        );
+        assert_eq!(
+            posted[0]["sync"]["author"].as_str().unwrap().chars().count(),
+            100
+        );
+    }
+
+    #[tokio::test]
+    async fn a_recorded_path_never_synced_is_not_sent_as_a_deletion() {
+        let server = Fake::start().await;
+        server.script(vec![accepted("l1", 1)]);
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let mut state = store.load().unwrap().unwrap();
+        state.files = BTreeMap::from([
+            ("a.tex".to_string(), record(Kind::Text, b"one\n")),
+            ("ghost.tex".to_string(), record(Kind::Text, b"ghost\n")),
+        ]);
+        state.synced = ["a.tex".to_string()].into_iter().collect();
+        store.save(&state).unwrap();
+        let client = server.client();
+
+        let quiet = push(&client, dir.path(), &store, &options(None)).await;
+        assert!(matches!(quiet, Ok(PushOutcome::Nothing)), "{quiet:?}");
+        assert!(server.posted().is_empty());
+
+        state.synced.insert("ghost.tex".to_string());
+        store.save(&state).unwrap();
+        let sent = push(&client, dir.path(), &store, &options(None)).await;
+        assert!(matches!(sent, Ok(PushOutcome::Pushed { .. })), "{sent:?}");
+        let posted = server.posted();
+        assert_eq!(posted[0]["change"]["delete"][0]["path"], "ghost.tex");
+    }
+
+    #[tokio::test]
+    async fn a_refused_push_clears_the_recorded_head() {
+        let server = Fake::start().await;
+        server.set_current(fake::files(&[("a.tex", "elsewhere\n")]));
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let mut state = store.load().unwrap().unwrap();
+        state.files = BTreeMap::from([("a.tex".to_string(), record(Kind::Text, b"one\n"))]);
+        state.synced = state.files.keys().cloned().collect();
+        state.web_head = Some("h1".into());
+        store.save(&state).unwrap();
+        write(dir.path(), "a.tex", b"two\n");
+
+        let outcome = push(&server.client(), dir.path(), &store, &options(None)).await;
+        assert_eq!(
+            outcome.unwrap(),
+            PushOutcome::Refused {
+                paths: vec!["a.tex".into()]
+            }
+        );
+        assert_eq!(store.load().unwrap().unwrap().web_head, None);
+        assert!(server.posted().is_empty());
+    }
+
+    #[tokio::test]
     async fn a_server_that_refuses_the_rename_key_gets_the_push_once_more_without_it() {
         let server = Fake::start().await;
         server.script(vec![
@@ -1454,6 +1613,7 @@ mod tests {
         };
         let mut state = store.load().unwrap().unwrap();
         state.files = BTreeMap::from([("a.tex".to_string(), record(Kind::Text, b"one\n"))]);
+        state.synced = state.files.keys().cloned().collect();
         store.save(&state).unwrap();
         std::fs::rename(dir.path().join("a.tex"), dir.path().join("b.tex")).unwrap();
 
@@ -1489,6 +1649,7 @@ mod tests {
         };
         let mut state = store.load().unwrap().unwrap();
         state.files = BTreeMap::from([("a.tex".to_string(), record(Kind::Text, b"one\n"))]);
+        state.synced = state.files.keys().cloned().collect();
         store.save(&state).unwrap();
         std::fs::rename(dir.path().join("a.tex"), dir.path().join("b.tex")).unwrap();
 
@@ -1747,6 +1908,7 @@ mod tests {
             ("a.tex".to_string(), record(Kind::Text, b"one\n")),
             ("b.tex".to_string(), record(Kind::Text, b"two\n")),
         ]);
+        state.synced = state.files.keys().cloned().collect();
         store.save(&state).unwrap();
         std::fs::remove_file(dir.path().join("b.tex")).unwrap();
         commit_all(&git, "Drop b");
