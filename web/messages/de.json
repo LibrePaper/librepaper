@@ -1272,8 +1272,6 @@
   "gitconflicts_abort_title": "Zusammenführung abbrechen?",
   "gitconflicts_aborting": "Wird abgebrochen…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_origin": "Origin",
-  "gitconflicts_project": "Projekt",
   "gitconflicts_incoming": "Eingehend",
   "gitconflicts_lead": "Öffnen Sie eine Datei, um sie zu beheben.",
   "gitconflicts_heading": "Widersprüchliche Änderungen",
@@ -1360,7 +1358,7 @@
     }
   ],
   "gitfirstsync_finish": "Erste Synchronisierung abschließen",
-  "gitfirstsync_finish_lead": "Die Konflikte sind geklärt. Schließen Sie die erste Synchronisierung ab, um das Ergebnis an das Projekt zu senden.",
+  "gitfirstsync_finish_lead": "Die erste Synchronisierung wurde nicht abgeschlossen. Sie können es erneut versuchen, um das Ergebnis an das Projekt zu senden.",
   "gitfirstsync_keep_merge": "Zeile für Zeile zusammenführen",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1496,6 +1494,8 @@
   "gitconflictworkspace_none": "Keine Konflikte mehr. Speichern Sie, um diese Datei abzuschließen.",
   "gitconflictworkspace_use_both": "Beide verwenden",
   "gitconflictworkspace_use_side": "{label} verwenden",
+  "gitconflictworkspace_side_project": "die Version des Projekts",
+  "gitconflictworkspace_side_repository": "die Version des Repositorys",
   "gitsigninhelp_copy_command": "{command} kopieren",
   "gitsigninhelp_dismiss": "Schließen",
   "gitsigninhelp_read_more": "Mehr erfahren",
@@ -3658,8 +3658,7 @@
   "desktop_step_cell_labeled": "Zelle {done} von {total}: {label}",
   "desktop_step_percent": "{percent} % erledigt",
   "desktop_step_percent_labeled": "{percent} % erledigt: {label}",
-  "gitconflicts_title_project": "Die Versionen des Projekts werden in {branch} zusammengeführt",
-  "gitconflicts_title_origin": "Die Commits von origin werden in {branch} zusammengeführt",
+  "gitconflicts_title_both": "Das Projekt und das Repository haben dieselben Zeilen geändert.",
   "gitconflicts_title_other": "In {branch} läuft eine Zusammenführung",
   "gitconflicts_count": [
     {
@@ -3677,8 +3676,10 @@
     }
   ],
   "gitconflicts_commit": "Zusammenführung committen",
+  "gitconflicts_commit_first_sync": "Zusammenführung committen und erste Synchronisierung abschließen",
+  "gitconflicts_commit_push": "Zusammenführung committen und In das Repository pushen",
+  "gitconflicts_commit_pull": "Zusammenführung committen und Aus dem Repository pullen",
   "gitconflicts_committing": "Wird committet…",
-  "gitconflicts_settled_project": "Alle Konflikte sind gelöst. Committen Sie die Zusammenführung, um die Versionen des Projekts in {branch} zu übernehmen.",
-  "gitconflicts_settled_origin": "Alle Konflikte sind gelöst. Committen Sie die Zusammenführung, um die Commits von origin in {branch} zu übernehmen.",
+  "gitconflicts_settled_both": "Alle Dateien sind gelöst.",
   "gitconflicts_settled_other": "Alle Konflikte sind gelöst. Committen Sie die Zusammenführung, um sie abzuschließen."
 }

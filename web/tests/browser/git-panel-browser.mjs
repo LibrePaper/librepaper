@@ -355,7 +355,7 @@ window.gitPanelCheck = async () => {
   const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };
   await mountWeb({ connection: merging }, { desktop: true, onconflict: (path) => window.scene.calls.push(["openConflict", path]) });
   await flush();
-  check(text().includes("Merging origin's commits into main") && !panel().querySelector(".unread"), "a merge names itself, and the one view has no tab dot: " + text());
+  check(text().includes("The project and the repository changed the same lines.") && !panel().querySelector(".unread"), "a merge names both sides the same way, and the one view has no tab dot: " + text());
   check(text().includes("2 conflicts") && text().includes("1 conflict") && !button("Push to repository") && !button("Pull from repository"), "while merging, the transfers are replaced by the files to settle: " + text());
   check(button("Commit merge").disabled, "Commit merge waits until every file is settled");
   const row = (path) => [...panel().querySelectorAll("button.git-file")].find((node) => node.textContent.includes(path)) ?? null;
@@ -370,8 +370,19 @@ window.gitPanelCheck = async () => {
   await mountWeb({ connection: { ...connectedStatus, merging: { side: "repository", conflicts: [], ready: true, hunks: {} } } }, { desktop: true, onconflict: (path) => window.scene.calls.push(["openConflict", path]) });
   await flush();
   check(!button("Commit merge").disabled, "after the last file the merge can be committed: " + text());
+  check(text().includes("Every file is settled.") && !text().includes("Open a file to resolve it."), "with no file left, the panel says every file is settled: " + text());
   await press("Commit merge");
   check(calls("commitConnection").length === 1 && text().includes("The merge is committed."), "Commit merge commits and says so: " + text());
+
+  // A stopped push to the repository is finished by a push, so the button says so; a merge waiting for a first sync says it finishes the first sync.
+  const stoppedMerge = { side: "repository", conflicts: ["intro.tex"], ready: false, hunks: { "intro.tex": 1 } };
+  await mountWeb({ connection: connectedStatus, pullAnswer: { stopped: "conflicts", status: { ...connectedStatus, merging: stoppedMerge }, steps: [] } }, { desktop: true });
+  await flush();
+  await press("Push to repository");
+  check(button("Commit merge and push") && button("Commit merge and push").disabled && text().includes("The project and the repository changed the same lines."), "a stopped push to the repository is finished by Commit merge and push, which waits for the files: " + text());
+  await mountWeb({ connection: { ...connectedStatus, first_sync: true, merging: stoppedMerge } }, { desktop: true });
+  await flush();
+  check(button("Commit merge and finish the first sync") && button("Commit merge and finish the first sync").disabled, "a merge that waits for a first sync is committed as Commit merge and finish the first sync: " + text());
 
   // Not signed in and no session on this page: the panel asks for the sign-in, and Sign in opens the approval page.
   await mountWeb({ session: false, connection: { connected: true, features: 2, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });

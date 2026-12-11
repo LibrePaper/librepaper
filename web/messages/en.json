@@ -1272,8 +1272,6 @@
   "gitconflicts_abort_title": "Abort the merge?",
   "gitconflicts_aborting": "Aborting…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_origin": "Origin",
-  "gitconflicts_project": "Project",
   "gitconflicts_incoming": "Incoming",
   "gitconflicts_lead": "Open a file to resolve it.",
   "gitconflicts_heading": "Conflicting changes",
@@ -1360,7 +1358,7 @@
     }
   ],
   "gitfirstsync_finish": "Finish first sync",
-  "gitfirstsync_finish_lead": "The conflicts are settled. Finish the first sync to send the result to the project.",
+  "gitfirstsync_finish_lead": "The first sync did not finish. You can try it again to send the result to the project.",
   "gitfirstsync_keep_merge": "Merge line by line",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1496,6 +1494,8 @@
   "gitconflictworkspace_none": "No conflicts left. Save to finish this file.",
   "gitconflictworkspace_use_both": "Use both",
   "gitconflictworkspace_use_side": "Use {label}",
+  "gitconflictworkspace_side_project": "the project's",
+  "gitconflictworkspace_side_repository": "the repository's",
   "gitsigninhelp_copy_command": "Copy {command}",
   "gitsigninhelp_dismiss": "Dismiss",
   "gitsigninhelp_read_more": "Read more",
@@ -3658,8 +3658,7 @@
   "desktop_step_cell_labeled": "Cell {done} of {total}: {label}",
   "desktop_step_percent": "{percent}% done",
   "desktop_step_percent_labeled": "{percent}% done: {label}",
-  "gitconflicts_title_project": "Merging the project's versions into {branch}",
-  "gitconflicts_title_origin": "Merging origin's commits into {branch}",
+  "gitconflicts_title_both": "The project and the repository changed the same lines.",
   "gitconflicts_title_other": "A merge into {branch} is in progress",
   "gitconflicts_count": [
     {
@@ -3677,8 +3676,10 @@
     }
   ],
   "gitconflicts_commit": "Commit merge",
+  "gitconflicts_commit_first_sync": "Commit merge and finish the first sync",
+  "gitconflicts_commit_push": "Commit merge and push",
+  "gitconflicts_commit_pull": "Commit merge and pull",
   "gitconflicts_committing": "Committing…",
-  "gitconflicts_settled_project": "All conflicts are resolved. Commit the merge to bring the project's versions into {branch}.",
-  "gitconflicts_settled_origin": "All conflicts are resolved. Commit the merge to bring origin's commits into {branch}.",
+  "gitconflicts_settled_both": "Every file is settled.",
   "gitconflicts_settled_other": "All conflicts are resolved. Commit the merge to finish it."
 }

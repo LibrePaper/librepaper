@@ -1272,8 +1272,6 @@
   "gitconflicts_abort_title": "中止合并？",
   "gitconflicts_aborting": "正在中止…",
   "gitconflicts_branch": "分支",
-  "gitconflicts_origin": "origin",
-  "gitconflicts_project": "项目",
   "gitconflicts_incoming": "传入",
   "gitconflicts_lead": "打开文件以解决冲突。",
   "gitconflicts_heading": "冲突的更改",
@@ -1360,7 +1358,7 @@
     }
   ],
   "gitfirstsync_finish": "完成首次同步",
-  "gitfirstsync_finish_lead": "冲突已处理完毕。请完成首次同步，将结果发送到项目。",
+  "gitfirstsync_finish_lead": "首次同步未能完成。可以再试一次，将结果发送到项目。",
   "gitfirstsync_keep_merge": "逐行合并",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1496,6 +1494,8 @@
   "gitconflictworkspace_none": "冲突已全部解决。保存此文件即可完成。",
   "gitconflictworkspace_use_both": "两者都保留",
   "gitconflictworkspace_use_side": "使用 {label}",
+  "gitconflictworkspace_side_project": "项目的版本",
+  "gitconflictworkspace_side_repository": "仓库的版本",
   "gitsigninhelp_copy_command": "复制 {command}",
   "gitsigninhelp_dismiss": "关闭",
   "gitsigninhelp_read_more": "了解更多",
@@ -3643,8 +3643,7 @@
   "desktop_step_cell_labeled": "第 {done} 个单元格，共 {total} 个：{label}",
   "desktop_step_percent": "已完成 {percent}%",
   "desktop_step_percent_labeled": "已完成 {percent}%：{label}",
-  "gitconflicts_title_project": "正在将项目版本合并到{branch}",
-  "gitconflicts_title_origin": "正在将 origin 的 commit 合并到{branch}",
+  "gitconflicts_title_both": "项目和仓库修改了相同的行。",
   "gitconflicts_title_other": "{branch} 中的合并正在进行",
   "gitconflicts_count": [
     {
@@ -3662,8 +3661,10 @@
     }
   ],
   "gitconflicts_commit": "创建合并 commit",
+  "gitconflicts_commit_first_sync": "创建合并 commit 并完成首次同步",
+  "gitconflicts_commit_push": "创建合并 commit 并 push 到仓库",
+  "gitconflicts_commit_pull": "创建合并 commit 并从仓库 pull",
   "gitconflicts_committing": "正在创建 commit…",
-  "gitconflicts_settled_project": "所有冲突已解决。创建合并 commit 即可将项目版本合并到{branch}。",
-  "gitconflicts_settled_origin": "所有冲突已解决。创建合并 commit 即可将 origin 的 commit 合并到{branch}。",
+  "gitconflicts_settled_both": "所有文件都已解决。",
   "gitconflicts_settled_other": "所有冲突已解决。创建合并 commit 即可完成。"
 }

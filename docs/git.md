@@ -36,7 +36,7 @@ After you connect a remote, pick the repository branch from the **Branch** list 
 - **For files on both sides: keep the project's** takes the project's version of each.
 - **Merge line by line** keeps both sides' changes and stops on lines that conflict. See [Conflicts](#conflicts).
 
-None is preselected. Click **Do the first sync** once you have chosen. Nothing is deleted on either side. A file that is on one side only is copied to the other. If you merged line by line and settled conflicts, click **Finish first sync** after you commit the merge.
+None is preselected. Click **Do the first sync** once you have chosen. Nothing is deleted on either side. A file that is on one side only is copied to the other. If you merged line by line and settled conflicts, committing the merge finishes the first sync by itself. **Finish first sync** appears only when that step failed; click it to run the first sync again.
 
 ### Sync
 
@@ -52,12 +52,12 @@ With a local folder, pulling and pushing refuse while tracked files have uncommi
 
 ### Conflicts
 
-When **Push to repository** or **Sync with origin** meets a file that changed on both sides, the merge stops and the panel shows the files that conflict. Pulling and pushing wait until you settle it.
+When **Push to repository**, **Sync with origin** or the first sync meets a file that changed on both sides, the merge stops and the editor area opens the first conflicted file. The panel lists the files that conflict. Pulling and pushing wait until you settle it.
 
-Remotes and local folders get the same conflict tools. Each conflicted file is one row in the panel. Click the row to open the file in the editor area, with both sides:
+Remotes and local folders get the same conflict tools. Each conflicted file is one row in the panel, and clicking the row opens that file in the editor area. The two sides are the project's version and the repository's version:
 
-- Keep one side's version of the conflicting lines (the project's, origin's or the branch's), or pick lines or edit the result by hand. **Use both** keeps both sides' lines. Save when no conflict is left.
-- **Commit merge** finishes the merge once every file is settled.
+- Keep one side's version of the conflicting lines, or pick lines or edit the result by hand. **Use both** keeps both sides' lines. Saving a file settles it and opens the next conflicted file, until none is left.
+- **Commit merge** waits until every file is settled. Then it commits the merge and finishes what stopped: it pushes to the repository, pulls from it, or finishes the first sync, and its label says which. If that step fails, the error shows in the panel and you can run it again from its button.
 - **Abort merge** cancels the merge and puts the branch back to how it was before the merge. Choices you made on files are lost. It asks first.
 - The folder icon in the panel's header opens the clone (or your local folder) in your file manager, if you prefer your own tools.
 

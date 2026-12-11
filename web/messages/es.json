@@ -1272,8 +1272,6 @@
   "gitconflicts_abort_title": "¿Cancelar la fusión?",
   "gitconflicts_aborting": "Cancelando…",
   "gitconflicts_branch": "Rama",
-  "gitconflicts_origin": "Origin",
-  "gitconflicts_project": "Proyecto",
   "gitconflicts_incoming": "Entrante",
   "gitconflicts_lead": "Abra un archivo para resolverlo.",
   "gitconflicts_heading": "Cambios en conflicto",
@@ -1360,7 +1358,7 @@
     }
   ],
   "gitfirstsync_finish": "Terminar la primera sincronización",
-  "gitfirstsync_finish_lead": "Los conflictos están resueltos. Termine la primera sincronización para enviar el resultado al proyecto.",
+  "gitfirstsync_finish_lead": "La primera sincronización no terminó. Puede volver a intentarlo para enviar el resultado al proyecto.",
   "gitfirstsync_keep_merge": "Fusionar línea por línea",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1496,6 +1494,8 @@
   "gitconflictworkspace_none": "No quedan conflictos. Guarde para terminar este archivo.",
   "gitconflictworkspace_use_both": "Usar ambas",
   "gitconflictworkspace_use_side": "Usar {label}",
+  "gitconflictworkspace_side_project": "la versión del proyecto",
+  "gitconflictworkspace_side_repository": "la versión del repositorio",
   "gitsigninhelp_copy_command": "Copiar {command}",
   "gitsigninhelp_dismiss": "Descartar",
   "gitsigninhelp_read_more": "Leer más",
@@ -3658,8 +3658,7 @@
   "desktop_step_cell_labeled": "Celda {done} de {total}: {label}",
   "desktop_step_percent": "{percent} % completado",
   "desktop_step_percent_labeled": "{percent} % completado: {label}",
-  "gitconflicts_title_project": "Fusionando las versiones del proyecto en {branch}",
-  "gitconflicts_title_origin": "Fusionando los commits de origin en {branch}",
+  "gitconflicts_title_both": "El proyecto y el repositorio cambiaron las mismas líneas.",
   "gitconflicts_title_other": "Hay una fusión en curso en {branch}",
   "gitconflicts_count": [
     {
@@ -3677,8 +3676,10 @@
     }
   ],
   "gitconflicts_commit": "Hacer commit de la fusión",
+  "gitconflicts_commit_first_sync": "Hacer commit de la fusión y terminar la primera sincronización",
+  "gitconflicts_commit_push": "Hacer commit de la fusión y hacer push al repositorio",
+  "gitconflicts_commit_pull": "Hacer commit de la fusión y hacer pull desde el repositorio",
   "gitconflicts_committing": "Haciendo commit…",
-  "gitconflicts_settled_project": "Todos los conflictos están resueltos. Haga commit de la fusión para llevar las versiones del proyecto a {branch}.",
-  "gitconflicts_settled_origin": "Todos los conflictos están resueltos. Haga commit de la fusión para llevar los commits de origin a {branch}.",
+  "gitconflicts_settled_both": "Todos los archivos están resueltos.",
   "gitconflicts_settled_other": "Todos los conflictos están resueltos. Haga commit de la fusión para terminar."
 }

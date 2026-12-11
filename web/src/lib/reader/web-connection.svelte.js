@@ -54,7 +54,10 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
 
 /** `check` is the last `connections/check` answer and `steps` the commands the last transfer ran, failed or not.
  * `linkedTo` is the other project a refused Connect found the repository linked to, and `compareUrl` the page that opens a pull request after a review push.
- * @typedef {{ loaded: boolean, status: any, check: any, checkedAt: number, steps: Step[], linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string }} WebConnectionState */
+ * `stopped` is set when a transfer stopped at conflicts: when (`at`, a timestamp, new for each stop) and which paths conflicted. `resume` names
+ * that transfer, which `commitMerge` runs again once the merge is committed; a first sync still pending is finished with "merge" instead.
+ * `stopped` is cleared by a commit, `resume` by an abort or a commit; both by a new connection.
+ * @typedef {{ loaded: boolean, status: any, check: any, checkedAt: number, steps: Step[], linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string, stopped: { at: number, paths: string[] } | null, resume: "pull-project" | "push-project" | "sync-origin" | "first-sync" | null }} WebConnectionState */
 
 /** `flush` settles the editor's own edits on the server before a transfer reads
  * the project. `signedIn` is asked each time Sign in is pressed and each time a
@@ -65,7 +68,7 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
  * @param {{ api?: typeof routes, project: string, flush?: () => Promise<void>, signedIn?: () => boolean | Promise<boolean>, approve?: (userCode: string) => Promise<void>, open?: (url: string) => void, origin?: string, wait?: (ms: number) => Promise<void> }} options */
 export function createWebConnection({ api = routes, project, flush = async () => {}, signedIn = () => true, approve = async () => {}, open = realOpen, origin = globalThis.location?.origin ?? "", wait = realWait }) {
   /** @type {WebConnectionState} */
-  let current = $state.raw({ loaded: false, status: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "" });
+  let current = $state.raw({ loaded: false, status: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "", stopped: null, resume: null });
   let generation = 0;
   let closed = false;
   // The address last typed into Connect, which names the remote until the
@@ -73,6 +76,9 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   let address = "";
   // Repeats the last action, for Try again.
   let again = /** @type {(() => Promise<void>) | null} */ (null);
+  // Repeats the transfer that stopped at conflicts, with the same arguments,
+  // once the merge is committed. It is the closure behind `state.resume`.
+  let repeat = /** @type {(() => Promise<void>) | null} */ (null);
   // Whether the quiet sign-in was tried on this connection and has not yet
   // succeeded, so it is not tried again.
   let quietTried = false;
@@ -202,8 +208,11 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   }
 
   /// What a new connection or a disconnect leaves behind: no summary, no
-  /// refusal, nothing fetched.
-  const fresh = (/** @type {any} */ status) => set({ status, result: null, last: null, refusal: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [] });
+  /// refusal, nothing fetched, no stopped transfer to resume.
+  const fresh = (/** @type {any} */ status) => {
+    repeat = null;
+    set({ status, result: null, last: null, refusal: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], stopped: null, resume: null });
+  };
 
   /// Reads the activity log. It is not an action: it runs while another one is
   /// busy, and a failure leaves the list as it was.
@@ -288,9 +297,11 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// Runs one transfer. The ones that read the project settle the editor's own
   /// edits first. The commands it ran are kept, and the check is read again
-  /// after it finishes. A conflict stop is an answer carrying the merge status.
+  /// after it finishes. A conflict stop is an answer carrying the merge status:
+  /// it sets `stopped` with the conflicted paths, and keeps `resumeWith`, this
+  /// same transfer with the same arguments, to run once the merge is committed.
   /// `say` turns the answer into the summary line and `last`.
-  function transfer(/** @type {WebConnectionState["busy"]} */ name, /** @type {LastOperation["action"]} */ action, /** @type {"pull" | "push"} */ side, /** @type {boolean} */ reads, /** @type {() => Promise<any>} */ call, /** @type {(answer: any) => { result: string, last: LastOperation }} */ say) {
+  function transfer(/** @type {WebConnectionState["busy"]} */ name, /** @type {LastOperation["action"]} */ action, /** @type {"pull" | "push"} */ side, /** @type {boolean} */ reads, /** @type {() => Promise<any>} */ call, /** @type {(answer: any) => { result: string, last: LastOperation }} */ say, /** @type {() => Promise<void>} */ resumeWith) {
     return run(name, logged(async () => {
       set({ refusal: null, result: null, interrupted: "", steps: [], compareUrl: "" });
       if (reads) await flush();
@@ -316,7 +327,9 @@ export function createWebConnection({ api = routes, project, flush = async () =>
       }
       set({ steps: Array.isArray(answer.steps) ? answer.steps : [] });
       if (answer.stopped) {
-        set({ status: statusOf(answer), result: null, last: null });
+        const stoppedStatus = statusOf(answer);
+        repeat = resumeWith;
+        set({ status: stoppedStatus, result: null, last: null, stopped: { at: Date.now(), paths: paths(stoppedStatus?.merging?.conflicts) }, resume: /** @type {WebConnectionState["resume"]} */ (name) });
         return;
       }
       const { result, last } = say(answer);
@@ -335,14 +348,14 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     const merged = answer.merged;
     const result = merged === "merged" ? m.web_connection_pulled_project_merged() : merged === "fast-forward" ? m.web_connection_pulled_project_fast_forward() : m.web_connection_pulled_project_up_to_date();
     return { result, last: finished("pull-project", answer, 0, merged === "up-to-date") };
-  });
+  }, () => pullProject());
 
   /// Sends the branch's changes to the project as a version, and nothing else.
   /// `message` names the version; without it the commit summary does.
   const pushProject = (/** @type {string} */ message = "") => transfer("push-project", "push-project", "push", true, () => api.pushProjectConnection(project, message), (answer) => {
     const files = Number(answer.pushed?.files) || 0;
     return { result: files ? m.web_connection_pushed_project_files({ count: files }) : m.web_connection_pushed_project_nothing(), last: finished("push-project", answer, files, files === 0) };
-  });
+  }, () => pushProject(message));
 
   /// Merges origin into the branch and pushes the branch to origin, or to the
   /// review branch with `target` "review".
@@ -350,7 +363,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     const pushed = answer.pushed === "pushed";
     const result = !pushed ? m.web_connection_origin_up_to_date() : target === "review" ? m.web_connection_origin_review_pushed() : m.web_connection_origin_pushed();
     return { result, last: finished("sync-origin", answer, 0, !pushed) };
-  });
+  }, () => syncOrigin(target));
 
   /// Does the first sync, keeping the repository's files, the project's, or
   /// merging line by line. After conflicts are settled it is called again with
@@ -358,11 +371,13 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   const firstSync = (/** @type {"repository" | "project" | "merge"} */ keep, /** @type {string} */ branch = "") => transfer("first-sync", "first-sync", "push", true, () => api.firstSyncConnection(project, keep, branch), (answer) => {
     const files = Number(answer.pushed?.files) || 0;
     return { result: files ? m.web_connection_first_sync_files({ count: files }) : m.web_connection_first_sync_done(), last: finished("first-sync", answer, files, files === 0) };
-  });
+  }, () => firstSync("merge"));
 
-  /// Abandons the merge that stopped at conflicts.
+  /// Abandons the merge that stopped at conflicts, and the transfer it was
+  /// going to resume.
   const abortMerge = () => run("abort", logged(async () => {
-    set({ refusal: null, result: null });
+    repeat = null;
+    set({ refusal: null, result: null, stopped: null, resume: null });
     const status = await api.abortConnection(project);
     set({ status, result: m.web_connection_aborted(), last: finished("abort", { status }, 0, false) });
     try {
@@ -374,17 +389,36 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// Commits the merge once every conflict is settled. The desktop app refuses
   /// while a conflict is left, and answers a hook or signing failure as it
-  /// came; the merge stays open then, so this can be pressed again.
-  const commitMerge = () => run("commit", logged(async () => {
-    set({ refusal: null, result: null });
-    const status = await api.commitConnection(project);
-    set({ status, result: MERGED, last: finished("merge", { status }, 0, false) });
-    try {
-      await loadCheck();
-    } catch {
-      // The merge is committed; the next check shows the rest.
+  /// came; the merge stays open then, so this can be pressed again. A commit
+  /// that worked then finishes what stopped: a first sync that is still
+  /// pending is finished with "merge", otherwise the kept transfer runs again.
+  /// Both run after the commit's own action is over, since `run` is not
+  /// re-entrant. A failed commit or a merge still open keeps the resume.
+  const commitMerge = async () => {
+    /** @type {any} */
+    let after = null;
+    await run("commit", logged(async () => {
+      set({ refusal: null, result: null });
+      const status = await api.commitConnection(project);
+      after = status;
+      set({ status, result: MERGED, last: finished("merge", { status }, 0, false), stopped: null });
+      try {
+        await loadCheck();
+      } catch {
+        // The merge is committed; the next check shows the rest.
+      }
+    }), "merge");
+    if (!after || after.merging || closed) return;
+    const next = repeat;
+    repeat = null;
+    if (after.first_sync === true) {
+      set({ resume: null });
+      await firstSync("merge");
+    } else if (next) {
+      set({ resume: null });
+      await next();
     }
-  }), "merge");
+  };
 
   /// Settles the interrupted send to the project and nothing else. It does not
   /// restart the pull or push that was stopped, because that one is refused
