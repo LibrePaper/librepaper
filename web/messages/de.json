@@ -1408,7 +1408,7 @@
       }
     }
   ],
-  "gitfirstsync_lead": "Dieses Repository und dieses Projekt wurden noch nie synchronisiert. Nichts wird gelöscht: Eine Datei, die nur auf einer Seite vorhanden ist, wird der anderen Seite hinzugefügt.",
+  "gitfirstsync_lead": "Erste Synchronisierung: Eine Datei, die nur auf einer Seite vorhanden ist, wird auf die andere Seite kopiert. Nichts wird gelöscht.",
   "gitfirstsync_local_branch": "Synchronisiert {branch}, den Branch, der in diesem Ordner ausgecheckt ist.",
   "gitfirstsync_local_only": [
     {
@@ -1440,7 +1440,7 @@
       }
     }
   ],
-  "gitfirstsync_unread": "Der Vergleich konnte nicht gelesen werden.",
+  "gitfirstsync_unread": "Der Vergleich ist fehlgeschlagen. Prüfen Sie erneut oder sehen Sie sich den Fehler unten an.",
   "gitlist_added": "Hinzugefügt",
   "gitlist_deleted": "Gelöscht",
   "gitlist_modified": "Geändert",

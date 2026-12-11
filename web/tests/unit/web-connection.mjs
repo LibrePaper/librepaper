@@ -51,7 +51,7 @@ const merging = { ...connected, merging: { side: "repository", conflicts: ["a.te
   const { api, calls } = routes({ connectRepository: connected });
   const web = createWebConnection({ api, project });
   await web.connect("  https://github.com/you/paper.git  ");
-  assert.deepEqual(calls, [["connectRepository", project, "https://github.com/you/paper.git", { unlink: false }]]);
+  assert.deepEqual(calls, [["connectRepository", project, "https://github.com/you/paper.git", { unlink: false }], ["checkConnection", project]]);
   assert.deepEqual(web.state.status, connected);
   assert.equal(web.state.busy, "");
 }
@@ -80,7 +80,7 @@ const merging = { ...connected, merging: { side: "repository", conflicts: ["a.te
   assert.equal(web.state.problem, "");
   linked = false;
   await web.connect("https://github.com/you/paper.git", { unlink: true });
-  assert.deepEqual(calls.at(-1), ["connectRepository", project, "https://github.com/you/paper.git", { unlink: true }]);
+  assert.deepEqual(calls.at(-2), ["connectRepository", project, "https://github.com/you/paper.git", { unlink: true }]);
   assert.equal(web.state.linkedTo, "");
   assert.deepEqual(web.state.status, connected);
 
@@ -90,7 +90,7 @@ const merging = { ...connected, merging: { side: "repository", conflicts: ["a.te
   assert.equal(local.state.linkedTo, other);
   linked = false;
   await local.connectLocal("/x", { unlink: true });
-  assert.deepEqual(calls.at(-1), ["connectLocalRepository", project, "/x", { unlink: true }]);
+  assert.deepEqual(calls.at(-2), ["connectLocalRepository", project, "/x", { unlink: true }]);
   assert.equal(local.state.linkedTo, "");
 }
 
@@ -100,7 +100,7 @@ const merging = { ...connected, merging: { side: "repository", conflicts: ["a.te
   const { api, calls } = routes({ connectLocalRepository: local });
   const web = createWebConnection({ api, project });
   await web.connectLocal();
-  assert.deepEqual(calls, [["connectLocalRepository", project, "", { unlink: false }]]);
+  assert.deepEqual(calls, [["connectLocalRepository", project, "", { unlink: false }], ["checkConnection", project]]);
   assert.deepEqual(web.state.status, local);
   assert.equal(web.state.problem, "");
   assert.equal(web.state.busy, "");
@@ -113,7 +113,7 @@ const merging = { ...connected, merging: { side: "repository", conflicts: ["a.te
   const { api, calls } = routes({ connectLocalRepository: local });
   const web = createWebConnection({ api, project });
   await web.connectLocal("/x");
-  assert.deepEqual(calls, [["connectLocalRepository", project, "/x", { unlink: false }]]);
+  assert.deepEqual(calls, [["connectLocalRepository", project, "/x", { unlink: false }], ["checkConnection", project]]);
   assert.deepEqual(web.state.status, local);
   assert.equal(web.state.busy, "");
 }
@@ -189,6 +189,37 @@ const summary = (/** @type {any} */ last) => {
 
 const checked = { status: connected, first_sync: null, project: { versions: [], versions_total: 0, files: [] }, branch: null, origin: null, steps: [] };
 const step = (command, ok = true, detail) => ({ command, ok, ...(detail ? { detail } : {}) });
+
+// A new connection reads the comparison once it is made, so the first sync has one to show.
+{
+  const { api, calls } = routes({ connectRepository: connected, checkConnection: checked });
+  const web = createWebConnection({ api, project });
+  await web.connect("https://github.com/you/paper.git");
+  assert.equal(calls.filter(([name]) => name === "checkConnection").length, 1);
+  assert.equal(web.state.check, checked);
+  assert.equal(web.state.busy, "");
+}
+
+// A local connection reads the comparison too.
+{
+  const local = { connected: true, local: true, signed_in: true, path: "/x", branch: "main", merging: null };
+  const { api, calls } = routes({ connectLocalRepository: local, checkConnection: checked });
+  const web = createWebConnection({ api, project });
+  await web.connectLocal("/x");
+  assert.equal(calls.filter(([name]) => name === "checkConnection").length, 1);
+  assert.equal(web.state.check, checked);
+  assert.equal(web.state.busy, "");
+}
+
+// A refused connect (the repository is linked to another project) reads no comparison.
+{
+  const other = "https://app.example/docs/other";
+  const { api, calls } = routes({ connectRepository: refused(409, { reason: "linked", linked_to: other }, "linked"), checkConnection: checked });
+  const web = createWebConnection({ api, project });
+  await web.connect("https://github.com/you/paper.git");
+  assert.equal(web.state.linkedTo, other);
+  assert.equal(calls.some(([name]) => name === "checkConnection"), false);
+}
 
 // Check reads what the project, the branch and origin hold, and keeps the answer and its status.
 {
@@ -823,8 +854,8 @@ for (const [action, call, body, refusal] of [
   assert.notEqual(web.state.check, null);
   await web.connect("https://github.com/you/paper.git");
   assert.equal(web.state.last, null);
-  assert.equal(web.state.check, null);
   assert.deepEqual(web.state.steps, []);
+  assert.deepEqual(web.state.check, checked, "the comparison of the new connection is read");
 }
 
 // The background work a refresh or an action starts is done when no action is busy.
@@ -872,7 +903,7 @@ const quietSignIn = {
   await idle(web);
   session = true;
   await web.connect("https://github.com/you/paper.git");
-  assert.deepEqual(calls.slice(1), [["loginConnection", project], ["loginConnectionComplete", project, "auth-1"], ["connectRepository", project, "https://github.com/you/paper.git", { unlink: false }]]);
+  assert.deepEqual(calls.slice(1), [["loginConnection", project], ["loginConnectionComplete", project, "auth-1"], ["connectRepository", project, "https://github.com/you/paper.git", { unlink: false }], ["checkConnection", project]]);
   assert.equal(web.state.status.connected, true);
 }
 

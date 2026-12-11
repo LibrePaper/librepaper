@@ -1408,7 +1408,7 @@
       }
     }
   ],
-  "gitfirstsync_lead": "Ce dépôt et ce projet ne se sont jamais synchronisés. Rien n’est supprimé : un fichier présent d’un seul côté est ajouté à l’autre.",
+  "gitfirstsync_lead": "Première synchronisation : un fichier présent d’un seul côté est copié de l’autre. Rien n’est supprimé.",
   "gitfirstsync_local_branch": "Synchronise {branch}, la branche extraite dans ce dossier.",
   "gitfirstsync_local_only": [
     {
@@ -1440,7 +1440,7 @@
       }
     }
   ],
-  "gitfirstsync_unread": "La comparaison n’a pas pu être lue.",
+  "gitfirstsync_unread": "La comparaison a échoué. Vérifiez à nouveau, ou consultez l’erreur ci-dessous.",
   "gitlist_added": "Ajouté",
   "gitlist_deleted": "Supprimé",
   "gitlist_modified": "Modifié",

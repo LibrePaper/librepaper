@@ -1408,7 +1408,7 @@
       }
     }
   ],
-  "gitfirstsync_lead": "このリポジトリとこのプロジェクトは、まだ一度も同期されていません。何も削除されません。片側にだけあるファイルは、もう一方に追加されます。",
+  "gitfirstsync_lead": "初回同期：片側にだけあるファイルは、もう一方にコピーされます。何も削除されません。",
   "gitfirstsync_local_branch": "{branch} を同期します。このフォルダーでチェックアウトしているブランチです。",
   "gitfirstsync_local_only": [
     {
@@ -1440,7 +1440,7 @@
       }
     }
   ],
-  "gitfirstsync_unread": "比較結果を読み取れませんでした。",
+  "gitfirstsync_unread": "比較に失敗しました。もう一度確認するか、下のエラーを確認してください。",
   "gitlist_added": "追加",
   "gitlist_deleted": "削除",
   "gitlist_modified": "変更",

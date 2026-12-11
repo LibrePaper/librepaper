@@ -238,9 +238,9 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// Connects the project to a repository the desktop app clones. With
   /// `unlink`, a link to another project is dropped first.
-  const connect = (/** @type {string} */ url, { unlink = false } = {}) => {
+  const connect = async (/** @type {string} */ url, { unlink = false } = {}) => {
     address = url.trim();
-    return run("connect", logged(async () => {
+    await run("connect", logged(async () => {
       set({ linkedTo: "" });
       if (current.status?.signed_in === false) await quietSignIn();
       try {
@@ -249,15 +249,16 @@ export function createWebConnection({ api = routes, project, flush = async () =>
         if (!linkedElsewhere(error)) throw error;
       }
     }));
+    await checkUsable();
   };
 
   /// Connects the project to a git repository on this computer, at the folder
   /// `choose` picked, or in the desktop app's own folder dialog when no path is
   /// given. A cancelled dialog answers the status as it was, so the panel stays
   /// as it was.
-  const connectLocal = (/** @type {string} */ path = "", { unlink = false } = {}) => {
+  const connectLocal = async (/** @type {string} */ path = "", { unlink = false } = {}) => {
     address = path;
-    return run("connect-local", logged(async () => {
+    await run("connect-local", logged(async () => {
       set({ linkedTo: "" });
       if (current.status?.signed_in === false) await quietSignIn();
       try {
@@ -266,7 +267,17 @@ export function createWebConnection({ api = routes, project, flush = async () =>
         if (!linkedElsewhere(error)) throw error;
       }
     }));
+    await checkUsable();
   };
+
+  /// Reads the comparison once a connection that can be used is made. The
+  /// panel's own check waits for the page's first read to arrive, and by then
+  /// the connect is still busy, so that check would be a no-op and no comparison
+  /// would ever be read for a new connection.
+  async function checkUsable() {
+    const status = current.status;
+    if (status?.connected && status?.signed_in !== false && !current.problem && !current.linkedTo) await check();
+  }
 
   /// Asks the desktop app's folder chooser for a repository folder and resolves
   /// to the path picked, or "" when the chooser was cancelled or failed. A

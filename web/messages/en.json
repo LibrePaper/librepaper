@@ -1408,7 +1408,7 @@
       }
     }
   ],
-  "gitfirstsync_lead": "This repository and this project have never been synced. Nothing is deleted: a file on one side only is added to the other.",
+  "gitfirstsync_lead": "First sync: a file that is on one side only is copied to the other. Nothing is deleted.",
   "gitfirstsync_local_branch": "Syncs {branch}, the branch checked out in this folder.",
   "gitfirstsync_local_only": [
     {
@@ -1440,7 +1440,7 @@
       }
     }
   ],
-  "gitfirstsync_unread": "The comparison could not be read.",
+  "gitfirstsync_unread": "The comparison failed. Check again, or see the error below.",
   "gitlist_added": "Added",
   "gitlist_deleted": "Deleted",
   "gitlist_modified": "Modified",

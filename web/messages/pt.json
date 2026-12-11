@@ -1408,7 +1408,7 @@
       }
     }
   ],
-  "gitfirstsync_lead": "Este repositório e este projeto nunca foram sincronizados. Nada é excluído: um arquivo que existe em apenas um dos lados é adicionado ao outro.",
+  "gitfirstsync_lead": "Primeira sincronização: um arquivo que existe em apenas um dos lados é copiado para o outro. Nada é excluído.",
   "gitfirstsync_local_branch": "Sincroniza {branch}, o branch extraído nesta pasta.",
   "gitfirstsync_local_only": [
     {
@@ -1440,7 +1440,7 @@
       }
     }
   ],
-  "gitfirstsync_unread": "Não foi possível ler a comparação.",
+  "gitfirstsync_unread": "A comparação falhou. Verifique novamente ou veja o erro abaixo.",
   "gitlist_added": "Adicionado",
   "gitlist_deleted": "Excluído",
   "gitlist_modified": "Modificado",

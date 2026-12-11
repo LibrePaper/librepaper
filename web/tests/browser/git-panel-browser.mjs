@@ -494,8 +494,8 @@ window.gitPanelCheck = async () => {
   check(panel().querySelectorAll(".git-entry").length === 5 && !button("Show all") && button("Expand all"), "Show all reveals every entry, and then Expand all shows: " + text());
   await widths("with the whole recent activity");
 
-  // A first sync: the Branch select leads the screen, and with nothing different there is no keep choice.
-  // Picking another branch checks it, with that branch's name.
+  // A first sync: the Branch select leads the screen. With nothing different there is no keep choice, and nothing
+  // to decide, so the lead is not shown. Picking another branch checks it, with that branch's name.
   const firstStatus = { connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null, first_sync: true };
   const firstCheck = { status: firstStatus, first_sync: { preview: { equal: ["a.tex"], local_only: [], project_only: ["b.tex"], different: [], excluded: [], blocked: [] }, branches: ["main", "draft"], branch: "main" }, project: null, branch: null, origin: null };
   await mountWeb({ connection: firstStatus, checkAnswer: firstCheck }, { desktop: true });
@@ -503,7 +503,7 @@ window.gitPanelCheck = async () => {
   const select = base().querySelector("#git-first-branch");
   const lead = base().querySelector(".git-lead");
   check(select && field("Branch") === select && [...select.options].map((node) => node.value).join("|") === "main|draft", "a Branch select lists origin's branches: " + text());
-  check(lead && (select.compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING), "the Branch select comes before the lead text: " + text());
+  check(!lead, "with nothing to decide the lead is not shown: " + text());
   check(!base().querySelector('input[type="radio"]') && !text().includes("Where a file differs"), "no keep choice shows when nothing differs: " + text());
   const checksBefore = calls("checkConnection").length;
   select.value = "draft";

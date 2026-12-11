@@ -3,11 +3,11 @@
   // It leads with the repository branch to compare and sync (origin's branches,
   // or the checked-out branch of a folder), then shows how the two compare, and
   // asks which version to keep only where a file differs. Nothing is deleted on
-  // either side: a file on one side only is added to the other.
+  // either side: a file on one side only is added to the other. When nothing
+  // differs on both sides there is nothing to decide, so the first sync runs by
+  // itself, and the choice shows again only if that run fails.
   import { untrack } from "svelte";
   import { m } from "../../../lib/paraglide/messages.js";
-  import Icon from "../../Icon.svelte";
-  import Modal from "../../Modal.svelte";
   import GitList from "./GitList.svelte";
 
   let { connection, link, check = null, local = false, finish = false } = $props();
@@ -37,8 +37,29 @@
     if (name && name !== first?.branch) void connection.check(name);
   }
 
-  let disconnecting = $state(false);
-  let alsoUnlink = $state(false);
+  // The comparison is read once by the effect below when none is on screen and
+  // nothing failed, and the automatic first sync starts once per mount.
+  let tried = false;
+  let autoStarted = false;
+
+  // Nothing is left to decide when no file differs on both sides and no entry
+  // is blocked, and there is at most one branch to sync. A first sync that
+  // failed is not run again by itself: its own failure shows the choice.
+  const autoSync = $derived(Boolean(first) && !finish && !busy && !checking && !refusal && Boolean(preview)
+    && preview.different.length === 0 && blocked.length === 0 && branches.length <= 1
+    && !(link.last && !link.last.ok && link.last.action === "first-sync"));
+
+  $effect(() => {
+    if (first || finish || link.busy || link.problem || link.check || tried) return;
+    tried = true;
+    untrack(() => { void connection.check(); });
+  });
+
+  $effect(() => {
+    if (!autoSync || autoStarted) return;
+    autoStarted = true;
+    untrack(() => { void connection.firstSync("merge", branches.length ? (first.branch || branches[0]) : undefined); });
+  });
 
   // The files that differ come first, the identical ones last: they are the
   // least to decide. Each label carries its own count.
@@ -93,7 +114,9 @@
     {/if}
   {/if}
 
-  <p class="panel-muted git-lead">{m.gitfirstsync_lead()}</p>
+  {#if finish || (first && (differs || blocked.length > 0 || link.busy === "first-sync"))}
+    <p class="panel-muted git-lead">{m.gitfirstsync_lead()}</p>
+  {/if}
 
   {#if finish}
     <div class="git-box" role="status">
@@ -105,12 +128,16 @@
       </div>
     </div>
   {:else if !first}
-    <p class="panel-muted" role="status">{link.busy === "check" ? m.gitfirstsync_checking() : m.gitfirstsync_unread()}</p>
-    {#if link.busy !== "check"}
+    {#if checking || (!link.problem && !link.check)}
+      <p class="panel-muted" role="status">{m.gitfirstsync_checking()}</p>
+    {:else if !busy}
+      <p class="panel-muted" role="status">{m.gitfirstsync_unread()}</p>
       <div class="git-row">
-        <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={busy} onclick={() => connection.check()}>{m.gitfirstsync_check_again()}</button>
+        <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={() => connection.check()}>{m.gitfirstsync_check_again()}</button>
       </div>
     {/if}
+  {:else if link.busy === "first-sync"}
+    <p class="panel-muted git-checking" role="status">{m.gitfirstsync_busy()}</p>
   {:else}
     <div class="git-groups" aria-busy={checking}>
       {#each others as group (group.id)}
@@ -152,29 +179,13 @@
     <div class="git-row">
       <button type="button" class="btn btn-sm lp-control-brand git-confirm" disabled={busy || (differs && !keep) || !settled || (branches.length > 0 && !branch)}
               onclick={() => connection.firstSync(keep || "merge", branches.length ? branch : undefined)}>
-        {link.busy === "first-sync" ? m.gitfirstsync_busy() : m.gitfirstsync_confirm()}
+        {m.gitfirstsync_confirm()}
       </button>
     </div>
   {/if}
 
   {@render refused()}
-
-  <div class="git-foot">
-    <button type="button" class="git-action git-disconnect" disabled={busy} onclick={() => (disconnecting = true)}>
-      <Icon name="link-off" size={14} />
-      {link.busy === "disconnect" ? m.gitweb_disconnecting() : m.gitweb_disconnect()}
-    </button>
-  </div>
 </div>
-
-<Modal bind:open={disconnecting}
-       title={m.gitweb_disconnect_title()}
-       description={local ? m.gitweb_disconnect_local_body() : m.gitweb_disconnect_remote_body()}
-       confirm={{ label: m.gitweb_disconnect(), tone: "error", onclick: () => { disconnecting = false; connection.disconnect({ unlink: local && alsoUnlink }); alsoUnlink = false; } }}>
-  {#if local}
-    <label class="git-check"><input type="checkbox" bind:checked={alsoUnlink} />{m.gitweb_disconnect_unlink()}</label>
-  {/if}
-</Modal>
 
 <style>
   .git-lead { margin: calc(var(--spacing) * 1.5) 0 0; overflow-wrap: anywhere; }
@@ -199,17 +210,10 @@
   .git-refusal p { margin: 0 0 calc(var(--spacing) * 1.5); }
   .git-paths { margin: 0 0 calc(var(--spacing) * 2); padding: 0; list-style: none; font-size: var(--panel-meta-size); }
   .git-paths li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .git-foot { margin-top: calc(var(--spacing) * 4); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
-  .git-action { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; font: inherit; cursor: pointer; }
-  .git-action:hover:not(:disabled) { background: var(--color-row-hover); }
-  .git-action:disabled { opacity: .5; cursor: default; }
-  .git-disconnect { color: var(--color-error-text); font-size: var(--panel-meta-size); }
-  .git-check { display: flex; align-items: center; gap: calc(var(--spacing) * 2); }
   .git-box { margin-top: calc(var(--spacing) * 3); padding: calc(var(--spacing) * 2); border-radius: var(--radius-base); background: var(--color-row-hover); overflow-wrap: anywhere; }
   .git-box p { margin: 0; }
   @media (max-width: 767px) {
     .git-select { font-size: 1rem; }
     .git-first .btn { min-height: 2.75rem; }
-    .git-action { min-height: 2.75rem; }
   }
 </style>
