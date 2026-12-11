@@ -21,6 +21,7 @@ export const nav = [
     pages: [
       { path: "notebooks/quarto", label: "Quarto" },
       { path: "notebooks/calepin", label: "Calepin" },
+      { path: "notebooks/knitr", label: "knitr" },
     ],
   },
   { path: "bibliography", label: "Bibliography" },
