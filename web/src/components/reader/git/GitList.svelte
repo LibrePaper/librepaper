@@ -3,12 +3,13 @@
   // project's versions, origin's commits) and files, with the kind of change
   // when there is one. A path with no kind is just listed. `limit` shows that
   // many entries of each list, with a button that shows the rest; 0 shows all.
+  // With `onopen`, each file is a button that calls it with the path.
   import { since } from "../../../lib/dates.js";
   import { m } from "../../../lib/paraglide/messages.js";
   import Icon from "../../Icon.svelte";
 
   // `sha` is off for the project's versions, which are named rather than numbered.
-  let { commits = [], total = 0, files = [], remoteWeb = "", sha = true, limit = 0 } = $props();
+  let { commits = [], total = 0, files = [], remoteWeb = "", sha = true, limit = 0, onopen = null } = $props();
 
   // The one-letter marks are git's own (A, M, D, R); the tooltip says the word.
   const MARK = { added: "A", modified: "M", deleted: "D", renamed: "R" };
@@ -47,14 +48,24 @@
   {/if}
   {#if hidden}<p class="panel-meta git-more">{m.gitlist_more_commits({ count: hidden })}</p>{/if}
 {/if}
+{#snippet fileRow(entry)}
+  <span class="git-file-icon"><Icon name="file" size={14} /></span>
+  <span class="git-path-text" data-tip-wait="long" data-tip={entry.path}>{entry.path}</span>
+  {#if entry.change}
+    <span class="git-mark-letter git-mark-{entry.change}" data-tip={NAME[entry.change]?.() ?? ""}>{MARK[entry.change] ?? ""}<span class="sr-only"> {NAME[entry.change]?.() ?? ""}</span></span>
+  {/if}
+{/snippet}
+
 {#if entries.length}
   <ul class="git-items">
     {#each shownEntries as entry (entry.path)}
       <li class="git-file">
-        <span class="git-file-icon"><Icon name="file" size={14} /></span>
-        <span class="git-path-text" data-tip-wait="long" data-tip={entry.path}>{entry.path}</span>
-        {#if entry.change}
-          <span class="git-mark-letter git-mark-{entry.change}" data-tip={NAME[entry.change]?.() ?? ""}>{MARK[entry.change] ?? ""}<span class="sr-only"> {NAME[entry.change]?.() ?? ""}</span></span>
+        {#if onopen}
+          <button type="button" class="git-file-row" aria-label={m.gitlist_open_changes({ path: entry.path })} onclick={() => onopen(entry.path)}>
+            {@render fileRow(entry)}
+          </button>
+        {:else}
+          <div class="git-file-row">{@render fileRow(entry)}</div>
         {/if}
       </li>
     {/each}
@@ -70,6 +81,10 @@
   .git-sha { flex: none; font-family: var(--font-mono, monospace); }
   .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-items li.git-file { align-items: center; }
+  .git-file-row { display: flex; flex: 1 1 auto; align-items: center; gap: calc(var(--spacing) * 1.5); min-width: 0; }
+  /* A row that opens its file is a button with no chrome: the text stays where it was, and hover shows the row. */
+  button.git-file-row { margin-inline: calc(var(--spacing) * -1); padding-inline: calc(var(--spacing) * 1); border: 0; border-radius: .25rem; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  button.git-file-row:hover { background: var(--color-row-hover); }
   .git-file-icon { display: inline-flex; flex: none; color: var(--panel-muted); }
   .git-mark-letter { flex: none; margin-inline-start: auto; padding-inline-start: calc(var(--spacing) * 1); font-family: var(--font-mono, monospace); font-weight: 600; }
   .git-mark-added { color: var(--color-success-text); }
@@ -82,6 +97,7 @@
   .git-more-button:hover { background: var(--color-row-hover); }
   @media (max-width: 767px) {
     .git-more-button { min-height: 2.75rem; }
+    button.git-file-row { min-height: 2.75rem; }
   }
   a { color: var(--color-link); }
 </style>

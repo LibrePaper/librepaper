@@ -22,7 +22,7 @@ The project behaves like a Git remote that cannot merge. Its named versions arri
 
 Open a project in the [desktop app](desktop-app.html) and choose the Git panel. Type the repository's address into the **Repository** field and click **Connect**. The address can be an `https://` URL, an SSH address such as `git@github.com:owner/repo.git`, or a folder on your computer. For a folder, click the folder button beside the field (labelled **Browse…**), choose it, and click **Connect**. A path you type is confirmed in the folder chooser before it connects.
 
-For a remote address, LibrePaper keeps a copy of the repository in a folder on this computer. The first time a project connects to a remote, the desktop app asks you in a dialog to allow it. That allowance covers this project and this address only.
+For a remote address, LibrePaper keeps a copy of the repository in a folder on this computer. The first time a project connects to a remote, the desktop app asks you in a dialog, with Allow and Cancel buttons, to allow it. That allowance covers this project and this address only.
 
 If the repository is already linked to another LibrePaper project, the panel says so and links to that project. Click **Unlink and connect here** to remove the other project's link from the repository. That deletes its `refs/librepaper/` references and nothing else. The other project and your files stay as they are.
 
@@ -36,42 +36,41 @@ After you connect a remote, pick the repository branch from the **Branch** list 
 - **For files on both sides: keep the project's** takes the project's version of each.
 - **Merge line by line** keeps both sides' changes and stops on lines that conflict. See [Conflicts](#conflicts).
 
-None is preselected. Click **Do the first sync** once you have chosen. Nothing is deleted on either side. A file that is on one side only is copied to the other. If you merged line by line and settled conflicts, click **Finish first sync** after you commit the merge.
+None is preselected. Click **Do the first sync** once you have chosen. Nothing is deleted on either side. A file that is on one side only is copied to the other. If you merged line by line and settled conflicts, committing the merge finishes the first sync by itself. **Finish first sync** appears only when that step failed; click it to run the first sync again.
 
 ### Sync
 
-After the first sync, the first tab, **Changes**, shows the branch and each direction that has something to move. Every direction has the same header and the same button, and lists its files (or commits) above it, with the count on the header. The first five entries show, with **Show more** for the rest. A button runs when you click it; nothing asks for confirmation first.
+After the first sync, the panel has two sections: **Incoming changes**, then **Outgoing changes**. A section shows only when it has something to move or something to say. Each lists its commits and files, with the count on its header; the first few show, with **Show more** for the rest. A button runs when you click it; nothing asks for confirmation first. Clicking a file in either list shows its changes in the editor area.
 
-- **Push to repository** (outgoing changes) brings the project's new versions into the branch, and into the repository's history as commits. The versions are listed when there is more than one.
-- **Pull from repository** (incoming changes) sends the branch's files to the project as one named version. The **New version name** field sits above its button; it starts as the commit summary, and the field appears only when there are files to send. Only committed files are sent.
-- **Sync with origin** merges what origin has into the branch, then pushes the branch to origin. It only appears for a remote and only when origin has commits to exchange. Use its menu to push to the branch, or to a review branch named `librepaper/` and the project's name. A review push never forces anything. After it, click **Open pull request** to start the pull request on your host.
+- **Pull from repository** (incoming changes) brings the repository's changes into the project as one named version. For a remote, the app fetches from the host first, so origin's new commits appear in the list. The **New version name** field sits above its button; it starts as the commit summary, or as the subject of origin's newest commit, and the field appears only when there are files to bring in.
+- **Push to repository** (outgoing changes) sends the project's versions to the repository: for a remote, all the way to the host. The versions are listed when there is more than one. For a remote, the arrow beside the button pushes to a review branch named `librepaper/` and the project's name instead of the branch. A review push never forces anything. After it, click **Open pull request** to start the pull request on your host.
 
-When nothing moves in any direction, the tab shows **Up to date** with a check mark, and the time of the last check at the bottom as **Last checked**. After a check that failed, no time is shown. The refresh button in the tab strip checks again, and while the panel is open the repository is checked every few minutes on its own, so incoming changes appear without a click. A check only reads and never applies anything; it waits while a transfer runs or a merge is open. Until a comparison is loaded, a button stays disabled with **Check again to see what would move.** under it. If the project changed a file since your last **Push to repository**, **Pull from repository** refuses and offers **Push to repository first**. A pending suggestion in a file also stops a pull or a push until you accept or reject it.
+When nothing moves in either section, the panel shows **Up to date** with a check mark, and the time of the last check at the bottom as **Last checked**. After a check that failed, no time is shown. The refresh button in the panel's header checks again. The app checks the repository about every 15 minutes in the background, and every 5 minutes while the panel is open, so incoming changes appear without a click. A check only reads and never applies anything; it waits while a transfer runs or a merge is open. Until a comparison is loaded, a button stays disabled with **Check again to see what would move.** under it. If the project changed a file since your last **Push to repository**, **Pull from repository** refuses and offers **Push to repository first**. A pending suggestion in a file also stops a pull or a push until you accept or reject it. The Git icon in the rail carries a count when something waits.
 
-With a local folder, pulling and pushing refuse while tracked files have uncommitted changes.
+With a local folder, pulling and pushing refuse while tracked files have uncommitted changes. **Pull from repository** also refuses when the project changed a file that the repository changed too, and offers **Push to repository first**.
 
 ### Conflicts
 
-When **Push to repository** or **Sync with origin** meets a file that changed on both sides, the merge stops and the Changes tab shows the files that conflict. The tab carries a dot while the merge is open, and pulling and pushing wait until you settle it.
+When **Pull from repository**, **Push to repository** or the first sync meets a file that changed on both sides, the merge stops and the editor area opens the first conflicted file. The panel lists the files that conflict. Pulling and pushing wait until you settle it.
 
-Remotes and local folders get the same conflict tools. Each conflicted file is one row in the Sync tab. Click the row to open the file in the editor area, with both sides:
+Remotes and local folders get the same conflict tools. Each conflicted file is one row in the panel, and clicking the row opens that file in the editor area. The two sides are the project's version and the repository's version:
 
-- Keep one side's version of the conflicting lines (the project's, origin's or the branch's), or pick lines or edit the result by hand. **Use both** keeps both sides' lines. Save when no conflict is left.
-- **Commit merge** finishes the merge once every file is settled.
+- Keep one side's version of the conflicting lines, or pick lines or edit the result by hand. **Use both** keeps both sides' lines. Saving a file settles it and opens the next conflicted file, until none is left.
+- **Commit merge** waits until every file is settled. Then it commits the merge and finishes what stopped: it pushes to the repository, pulls from it, or finishes the first sync, and its label says which. If that step fails, the error shows in the panel and you can run it again from its button.
 - **Abort merge** cancels the merge and puts the branch back to how it was before the merge. Choices you made on files are lost. It asks first.
-- The folder icon in the tab strip opens the clone (or your local folder) in your file manager, if you prefer your own tools.
+- The folder icon in the panel's header opens the clone (or your local folder) in your file manager, if you prefer your own tools.
 
 For a local folder, you can also settle the files in your own editor and commit the merge there, then pull or push again. The panel picks up the result either way.
 
-### Activity
+### One view
 
-The **Activity** tab shows the **Last synced commit** and the **Recent activity**. Each entry names the action, whether it worked, and when. Open one to see what it did, including each Git command it ran and the error of a failed one. The last 20 entries are kept with the connection. **View project history** opens the project's History.
+The panel is one view with no tabs. Its header shows **Git** and three controls: refresh checks the repository again, the folder icon reveals a local folder in your file manager, and the menu offers **Open on the host** (for a remote), **Copy repository address** (or **Copy folder path**), **Switch branch…** (for a remote, see below), and **Disconnect…**, which asks first.
 
-### Repository
+Under the header, the repository's name, its folder or address, and its branch. When something blocks the connection, a bordered card comes next with the step that fixes it: an update of the desktop app, a sign-in, a missing folder (with **Disconnect**), or an interrupted transfer (with **Retry interrupted transfer**). While the card shows, no other section is shown below it.
 
-The **Repository** tab shows the repository's name, its folder or address with a copy button, and the branch. For a remote, the name opens it on the host's website. A problem, such as a missing folder or a sign-in that is needed, appears at the top with the step that fixes it. **Disconnect** is at the bottom. The folder icon in the panel's tab strip reveals a local folder in your file manager.
+Then come the incoming and outgoing changes, or the conflicts while a merge is open. At the bottom, **Recent activity** lists the last three transfers, and **Show all** shows the rest. Each entry names the action, whether it worked, and when. Open one to see what it did, including each Git command it ran and the error of a failed one. The last 20 entries are kept with the connection. The last synced commit is one line at the end of that section. **View project history** opens the project's History.
 
-A remote syncs the branch you chose in the first sync. A local folder syncs the branch checked out there, and it must stay checked out. To use another branch with a remote, disconnect and connect again.
+A remote syncs the branch you chose in the first sync. A local folder syncs the branch checked out there, and it must stay checked out. For a remote, the menu's **Switch branch…** (shown when the repository has more than one branch) changes which branch the project is compared with. Nothing is pulled or pushed until you do it.
 
 **Disconnect** asks first. For a remote, it deletes LibrePaper's copy of the repository on this computer. For a local folder, the folder is left alone, and you can tick **Also remove the link from the repository** to delete the `refs/librepaper/` references too. The repository and the project stay as they are either way. Each computer connects on its own.
 

@@ -22,15 +22,17 @@
   // repository that the app did not start.
   const source = $derived(merging?.side === "project" ? "project" : status.local ? "other" : "origin");
   const branch = $derived(status.branch || m.gitconflicts_branch());
-  const title = $derived(
-    source === "project" ? m.gitconflicts_title_project({ branch })
-    : source === "origin" ? m.gitconflicts_title_origin({ branch })
-    : m.gitconflicts_title_other({ branch })
-  );
-  const settled = $derived(
-    source === "project" ? m.gitconflicts_settled_project({ branch })
-    : source === "origin" ? m.gitconflicts_settled_origin({ branch })
-    : m.gitconflicts_settled_other({ branch })
+  // Both sides of a merge the app started are named the same way: the project
+  // and the repository. Only a local repository's own merge is named by branch.
+  const title = $derived(source === "other" ? m.gitconflicts_title_other({ branch }) : m.gitconflicts_title_both());
+  const settled = $derived(source === "other" ? m.gitconflicts_settled_other({ branch }) : m.gitconflicts_settled_both());
+  // The finishing button says what it does: it finishes a first sync that
+  // waits, or sends the pull or push that the conflicts stopped.
+  const finishLabel = $derived(
+    status.first_sync === true || link.resume === "first-sync" ? m.gitconflicts_commit_first_sync()
+    : link.resume === "to-repository" ? m.gitconflicts_commit_push()
+    : link.resume === "to-project" ? m.gitconflicts_commit_pull()
+    : m.gitconflicts_commit()
   );
 
   let aborting = $state(false);
@@ -64,7 +66,7 @@
 
   <div class="git-commit">
     <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !merging?.ready} onclick={() => connection.commitMerge()}>
-      {#if link.busy === "commit"}<span class="spinner" aria-hidden="true"></span>{/if}{link.busy === "commit" ? m.gitconflicts_committing() : m.gitconflicts_commit()}
+      {#if link.busy === "commit"}<span class="spinner" aria-hidden="true"></span>{/if}{link.busy === "commit" ? m.gitconflicts_committing() : finishLabel}
     </button>
   </div>
 

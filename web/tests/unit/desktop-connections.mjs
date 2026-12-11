@@ -3,9 +3,9 @@
 // refusal arrives.
 import assert from "node:assert/strict";
 import * as client from "../../src/lib/desktop/client.js";
-import { abortConnection, activityConnection, commitConnection, checkConnection, chooseLocalRepository, connectionStatus, connectLocalRepository, connectRepository, disconnectConnection, firstSyncConnection, loginConnection, loginConnectionComplete, pullConnection, pullProjectConnection, pushConnection, pushProjectConnection, readConflictConnection, resolveConnection, retryConnection, revealConnection, saveConflictConnection, syncOriginConnection } from "../../src/lib/desktop/connections.js";
+import { abortConnection, activityConnection, commitConnection, checkConnection, chooseLocalRepository, connectionStatus, connectLocalRepository, connectRepository, disconnectConnection, firstSyncConnection, loginConnection, loginConnectionComplete, pullConnection, pushConnection, readConflictConnection, readFileConnection, resolveConnection, retryConnection, revealConnection, saveConflictConnection, switchBranchConnection, toProjectConnection, toRepositoryConnection, panelSupported } from "../../src/lib/desktop/connections.js";
 
-globalThis.window = { __LIBREPAPER_DESKTOP__: { base: "lp-local://localhost/", version: "3.4.0", protocol: { oldest: 3, current: "3.4.0" } } };
+globalThis.window = { __LIBREPAPER_DESKTOP__: { base: "lp-local://localhost/", version: "3.5.0", protocol: { oldest: 3, current: "3.5.0" } } };
 client._testing.reset();
 
 function response(status, body) {
@@ -145,24 +145,29 @@ assert.deepEqual(last().body, { project, keep: "merge" });
 await firstSyncConnection(project, "project", "dev");
 assert.deepEqual(last().body, { project, keep: "project", branch: "dev" });
 
-answer = () => response(200, { status: connected, merged: "fast-forward", steps: [] });
-assert.equal((await pullProjectConnection(project)).merged, "fast-forward");
-ends("project/pull");
+answer = () => response(200, { status: connected, merged: "fast-forward", merged_project: true, steps: [] });
+assert.equal((await toProjectConnection(project)).merged_project, true);
+ends("to-project");
 assert.deepEqual(last().body, { project });
-
-answer = () => response(200, { status: connected, pushed: { files: 1 }, steps: [] });
-await pushProjectConnection(project);
-ends("project/push");
-assert.deepEqual(last().body, { project });
-await pushProjectConnection(project, "Fix intro");
+await toProjectConnection(project, "Fix intro");
 assert.deepEqual(last().body, { project, message: "Fix intro" });
 
-answer = () => response(200, { status: connected, pushed: "pushed", compare_url: null, steps: [] });
-await syncOriginConnection(project);
-ends("origin/sync");
+answer = () => response(200, { status: connected, merged: "up-to-date", pushed: "pushed", target: "branch", compare_url: null, steps: [] });
+await toRepositoryConnection(project);
+ends("to-repository");
 assert.deepEqual(last().body, { project, target: "branch" });
-await syncOriginConnection(project, "review");
+await toRepositoryConnection(project, "review");
 assert.deepEqual(last().body, { project, target: "review" });
+
+answer = () => response(200, { path: "a.tex", side: "outgoing", old: "a", new: "b", binary: false, too_large: false });
+assert.equal((await readFileConnection(project, "a.tex", "outgoing")).side, "outgoing");
+ends("file");
+assert.deepEqual(last().body, { project, path: "a.tex", side: "outgoing" });
+
+answer = () => response(200, { status: connected });
+await switchBranchConnection(project, "dev");
+ends("branch");
+assert.deepEqual(last().body, { project, branch: "dev" });
 
 answer = () => response(200, connected);
 await abortConnection(project);
@@ -217,5 +222,16 @@ assert.deepEqual(last().body, { project });
 // A refusal because another project holds the link names it.
 answer = () => response(409, { reason: "linked", linked_to: "https://app.example/docs/other", error: "linked" });
 await assert.rejects(connectRepository(project, "https://github.com/you/paper.git"), (error) => error.body.linked_to === "https://app.example/docs/other");
+
+// The panel's routes need a desktop app at 3.5.0; outside the app there is nothing to be older.
+{
+  assert.equal(panelSupported(), true);
+  window.__LIBREPAPER_DESKTOP__ = { base: "lp-local://localhost/", version: "3.4.0", protocol: { oldest: 3, current: "3.4.0" } };
+  assert.equal(panelSupported(), false);
+  window.__LIBREPAPER_DESKTOP__ = { base: "lp-local://localhost/", version: "3.5.0", protocol: { oldest: 3, current: "3.5.0" } };
+  assert.equal(panelSupported(), true);
+  delete window.__LIBREPAPER_DESKTOP__;
+  assert.equal(panelSupported(), true);
+}
 
 console.log("desktop-connections: connection routes, bodies and refusals");

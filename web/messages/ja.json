@@ -1236,13 +1236,12 @@
   "gitactions_push": "リポジトリからプル",
   "gitactions_push_busy": "リポジトリからプル中…",
   "gitactions_push_tip": "ブランチのファイルを、名前付きバージョンとして1つにまとめてプロジェクトに送信します",
+  "gitactions_push_review_tip": "git pullを実行してから、レビューブランチにgit pushするのと同じです",
+  "gitactions_push_remote_tip": "git pullを実行してから、git pushするのと同じです",
   "gitactions_reason_dirty": "先にコミットしてください。",
   "gitactions_review_moved": "origin上のレビューブランチ{review}に、このコピーにないコミットがあります。originで削除するか、マージしてから、もう一度お試しください。",
   "gitactions_sync": "originと同期",
-  "gitactions_sync_busy": "originと同期中…",
   "gitactions_sync_choose": "プッシュ先を選択",
-  "gitactions_sync_review_tip": "git pullを実行してから、レビューブランチにgit pushするのと同じです",
-  "gitactions_sync_tip": "git pullを実行してから、git pushするのと同じです",
   "gitactions_target_branch": "{branch}にプッシュします",
   "gitactions_target_review": "レビューブランチ{review}にプッシュします",
   "gitactions_to_branch": "{branch}へ",
@@ -1252,17 +1251,20 @@
   "gitactivity_today": "今日",
   "gitactivity_yesterday": "昨日",
   "gitactivity_none": "まだ何も実行されていません。",
+  "gitactivity_show_all": "すべて表示",
   "gitactivity_stopped": "両側で変更されたファイルがあるため、停止しました。",
   "gitactivity_outcome_ok": "成功",
   "gitactivity_outcome_stopped": "要解決",
   "gitactivity_outcome_failed": "失敗",
   "gitactivity_aborted": "マージは中止されました。",
+  "gitactivity_pushed_review": "リポジトリに送信しました。レビューブランチがプッシュされました。",
+  "gitactivity_pushed": "リポジトリに送信しました。ブランチがプッシュされました。",
   "gitactivity_committed": "マージはコミットされました。",
   "gitactivity_connected": "リポジトリが接続されました。",
   "gitactivity_view_history": "プロジェクトの履歴を表示",
   "gitrepository_repository": "リポジトリ",
   "gitrepository_branch_local": "このブランチはチェックアウトされたままにしてください。",
-  "gitrepository_branch_url": "別のブランチを使うには、接続を解除してから、もう一度接続してください。",
+  "gitrepository_branch_url": "別のブランチを使うには、メニューの「ブランチを切り替え」を選んでください。",
   "gitrepository_missing_help": "フォルダーを元の場所に戻して更新するか、切断して新しい場所を接続してください。",
   "gitconflicts_abort": "マージを中止",
   "gitconflicts_abort_origin": "ブランチは、originがマージされる前の状態に戻ります。ファイルで行った選択は失われます。",
@@ -1271,8 +1273,6 @@
   "gitconflicts_abort_title": "マージを中止しますか？",
   "gitconflicts_aborting": "中止中…",
   "gitconflicts_branch": "ブランチ",
-  "gitconflicts_origin": "origin",
-  "gitconflicts_project": "プロジェクト",
   "gitconflicts_incoming": "取り込み側",
   "gitconflicts_lead": "ファイルを開いて解決します。",
   "gitconflicts_heading": "競合する変更",
@@ -1359,7 +1359,7 @@
     }
   ],
   "gitfirstsync_finish": "最初の同期を完了",
-  "gitfirstsync_finish_lead": "競合は解決されました。最初の同期を完了して、結果をプロジェクトに送信してください。",
+  "gitfirstsync_finish_lead": "最初の同期は完了しませんでした。もう一度試して、結果をプロジェクトに送信できます。",
   "gitfirstsync_keep_merge": "行単位でマージ",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1460,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "名前の変更",
+  "gitlist_open_changes": "{path} の変更を表示",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1495,11 +1496,22 @@
   "gitconflictworkspace_none": "競合は残っていません。このファイルを完了するには保存してください。",
   "gitconflictworkspace_use_both": "両方を使う",
   "gitconflictworkspace_use_side": "{label}を使う",
+  "gitconflictworkspace_side_project": "プロジェクトの版",
+  "gitconflictworkspace_side_repository": "リポジトリの版",
+  "gitfileworkspace_says_incoming": "{path}: プロジェクトが受け取る内容",
+  "gitfileworkspace_says_outgoing": "{path}: リポジトリが受け取る内容",
+  "gitfileworkspace_project": "プロジェクトの版",
+  "gitfileworkspace_repository": "リポジトリの版",
+  "gitfileworkspace_too_large": "このファイルは大きすぎて表示できません。",
+  "gitfileworkspace_binary": "このファイルはテキストではないため、変更を表示できません。",
+  "gitfileworkspace_added": "このファイルは新規です。",
+  "gitfileworkspace_removed": "このファイルは削除されます。",
+  "gitfileworkspace_editor_failed": "変更を表示できませんでした。接続を確認して、もう一度お試しください。",
+  "gitfileworkspace_same": "両方の内容は同じです。",
   "gitsigninhelp_copy_command": "{command}をコピー",
   "gitsigninhelp_dismiss": "閉じる",
   "gitsigninhelp_read_more": "詳細を読む",
   "gitstatus_checking": "確認中…",
-  "gitstatus_incoming": "受信",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1515,15 +1527,12 @@
       }
     }
   ],
-  "gitstatus_never": "まだ同期されていません",
   "gitstatus_no_upstream": "origin：このブランチにはまだアップストリームがありません",
-  "gitstatus_outgoing": "送信",
   "gitstatus_refresh": "再確認",
   "gitsync_up_to_date": "最新です",
   "gitsync_pull_first": "先にリポジトリにプッシュしてください",
   "gitsync_outgoing": "送信する変更",
   "gitsync_incoming": "受信する変更",
-  "gitsync_origin_heading": "origin",
   "gitsync_checking_changes": "変更を確認中…",
   "gitsync_last_checked": "最終確認 {when}",
   "gitsync_check_needed": "もう一度確認して、移動される内容を確かめてください。",
@@ -1562,7 +1571,6 @@
   "gitweb_a_file": "ファイル",
   "gitweb_action_pull": "リポジトリへのプッシュ中",
   "gitweb_action_push": "リポジトリからのプル中",
-  "gitweb_action_sync": "originと同期中",
   "gitweb_activity_more_commits": [
     {
       "declarations": [
@@ -1590,6 +1598,7 @@
   "gitweb_copy_path": "フォルダーのパスをコピー",
   "gitweb_disconnect": "接続を解除",
   "gitweb_disconnect_local_body": "LibrePaperは、このプロジェクトとこのフォルダーの接続を解除します。フォルダー、そのリポジトリ、プロジェクトはそのまま残ります。",
+  "gitweb_disconnect_menu": "接続を解除…",
   "gitweb_disconnect_remote_body": "LibrePaperは、このプロジェクトとリポジトリの接続を解除し、このコンピューター上のリポジトリのコピーを削除します。リポジトリとプロジェクトはそのまま残ります。",
   "gitweb_disconnect_title": "Gitリポジトリの接続を解除しますか？",
   "gitweb_disconnect_unlink": "リポジトリからもリンクを削除する",
@@ -1599,7 +1608,9 @@
   "gitweb_interrupted_wait": "プルとプッシュは、状態が落ち着くまで待機します。",
   "gitweb_last_activity": "最近のアクティビティ",
   "gitweb_linked_lead": "このリポジトリは、すでに別のLibrePaperプロジェクトにリンクされています：",
+  "gitweb_more": "その他の操作",
   "gitweb_open_desktop": "Gitで変更を送信・取得するには、このプロジェクトをLibrePaperデスクトップアプリで開いてください。",
+  "gitweb_open_host": "ホストで開く",
   "gitweb_push_problem": "リポジトリから最後に送信された変更を読み取れませんでした。",
   "gitweb_retry_busy": "再試行中…",
   "gitweb_retry_transfer": "中断した転送を再試行",
@@ -1638,14 +1649,15 @@
   "gitweb_summary_send_plain": "リポジトリからプルしました · {when}",
   "gitweb_summary_sync": "originと同期しました · {when}",
   "gitweb_summary_sync_failed": "originと同期できませんでした",
+  "gitweb_switch_menu": "ブランチを切り替え…",
+  "gitweb_switch_title": "ブランチを切り替え",
+  "gitweb_switch_body": "その後、プロジェクトは選んだブランチと比べられます。実行するまで、プルもプッシュもされません。",
+  "gitweb_switch_label": "ブランチ",
+  "gitweb_switch_confirm": "切り替え",
   "gitweb_unlink_body": "LibrePaperは、このリポジトリから他のプロジェクトのリンク（refs/librepaper/の参照）を削除し、このリポジトリをこのプロジェクトに接続します。他のプロジェクトとお使いのファイルはそのまま残ります。",
   "gitweb_unlink_connect": "リンクを解除してここに接続",
   "gitweb_unlink_title": "リンクを解除してここに接続しますか？",
   "gitweb_view_history": "履歴を表示",
-  "gitweb_tab_changes": "変更",
-  "gitweb_tab_activity": "アクティビティ",
-  "gitweb_tab_repository": "リポジトリ",
-  "gitweb_tab_merge_open": "マージが開いています",
   "history_all_short": "すべて",
   "history_authors": "作成者",
   "history_authors_agent": "エージェント：{name}",
@@ -2805,6 +2817,8 @@
   "readerb_edit_find": "検索…",
   "readerb_edit_replace": "置換…",
   "readerb_edits_unsaved": "最新の編集がまだサーバーに届いていません。保存されてからもう一度お試しください。",
+  "readerb_git_merging": "Git：マージが進行中です",
+  "readerb_git_says": "Git：プル待ち{incoming}件、プッシュ待ち{outgoing}件",
   "readerb_preparing_export": "{format}を準備中です。",
   "readerb_quit_failed": "デスクトップアプリを終了できませんでした。",
   "readerb_run_failed": "実行に失敗しました。診断のログを確認してください。",
@@ -3430,6 +3444,7 @@
   "wait_stage_packages": "LaTeXパッケージを取得中",
   "wait_stage_preparing": "プレビューを準備中",
   "web_connection_aborted": "マージは中止されました。ブランチは元の状態に戻っています。",
+  "web_connection_branch_switched": "現在のブランチは {branch} です。",
   "web_connection_code_not_approved": "コードが時間内に承認されませんでした。もう一度サインインして、新しいコードを取得してください。",
   "web_connection_desktop_read_failed": "デスクトップアプリが接続を読み取れませんでした。",
   "web_connection_first_sync_done": "最初の同期が完了しました。プロジェクトとブランチの内容が一致しています。",
@@ -3472,6 +3487,7 @@
     }
   ],
   "web_connection_pushed_project_nothing": "リポジトリからプルしました：送信する新しい変更はありません。",
+  "web_connection_repository_up_to_date": "リポジトリは最新です。",
   "web_connection_retry_files": [
     {
       "declarations": [
@@ -3643,8 +3659,7 @@
   "desktop_step_cell_labeled": "セル {done} / {total}: {label}",
   "desktop_step_percent": "{percent}% 完了",
   "desktop_step_percent_labeled": "{percent}% 完了: {label}",
-  "gitconflicts_title_project": "プロジェクトの変更を{branch}にマージしています",
-  "gitconflicts_title_origin": "originのコミットを{branch}にマージしています",
+  "gitconflicts_title_both": "プロジェクトとリポジトリで同じ行が変更されました。",
   "gitconflicts_title_other": "{branch}へのマージが進行中です",
   "gitconflicts_count": [
     {
@@ -3662,8 +3677,10 @@
     }
   ],
   "gitconflicts_commit": "マージをコミット",
+  "gitconflicts_commit_first_sync": "マージをコミットして最初の同期を完了",
+  "gitconflicts_commit_push": "マージをコミットしてリポジトリにプッシュ",
+  "gitconflicts_commit_pull": "マージをコミットしてリポジトリからプル",
   "gitconflicts_committing": "コミット中…",
-  "gitconflicts_settled_project": "すべての競合が解決されました。マージをコミットして、プロジェクトの変更を{branch}に取り込んでください。",
-  "gitconflicts_settled_origin": "すべての競合が解決されました。マージをコミットして、originのコミットを{branch}に取り込んでください。",
+  "gitconflicts_settled_both": "すべてのファイルが解決されました。",
   "gitconflicts_settled_other": "すべての競合が解決されました。マージをコミットして完了してください。"
 }

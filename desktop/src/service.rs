@@ -35,6 +35,8 @@ pub struct Forward {
     pub origin: String,
     pub content_type: Option<HeaderValue>,
     pub body: Vec<u8>,
+    /// The id of an ask the person allowed, sent as `X-LibrePaper-Shell-Answer`.
+    pub shell_answer: Option<String>,
 }
 
 pub struct Service {
@@ -121,7 +123,7 @@ impl Service {
     // In either case the endpoint is read again and the request is sent once
     // more. A reset mid-request is retried only for GET and HEAD, since another
     // request may already have changed state. Any other 401 is relayed as it is.
-    pub async fn forward(&self, request: Forward) -> Result<Response<Vec<u8>>, String> {
+    pub async fn forward(&self, request: &Forward) -> Result<Response<Vec<u8>>, String> {
         let mut endpoint = self.current().await?;
         let mut retried = false;
         loop {
@@ -138,7 +140,7 @@ impl Service {
                     );
                 }
             }
-            match self.send(&endpoint, &request).await {
+            match self.send(&endpoint, request).await {
                 Ok(res)
                     if res.status() == StatusCode::UNAUTHORIZED
                         && !retried
@@ -182,9 +184,14 @@ impl Service {
             .request(request.method.clone(), url)
             .bearer_auth(&endpoint.token)
             .header("X-LibrePaper-Origin", request.origin.as_str())
+            // Tells the service this shell can show an Allow and Cancel dialog.
+            .header("X-LibrePaper-Shell-Ask", "1")
             .body(request.body.clone());
         if let Some(content_type) = &request.content_type {
             builder = builder.header(header::CONTENT_TYPE, content_type.clone());
+        }
+        if let Some(answer) = &request.shell_answer {
+            builder = builder.header("X-LibrePaper-Shell-Answer", answer.as_str());
         }
         builder.send().await
     }

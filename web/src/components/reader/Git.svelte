@@ -21,9 +21,12 @@
     onhistory = null,
     // Opens a conflicted file in the main area: `(path) => void`.
     onconflict = null,
+    // Opens a file's changes from the Incoming or Outgoing list in the main
+    // area: `(path, side) => void`.
+    onfile = null,
   } = $props();
 </script>
 
 <section class="panel panel-tabbed git-panel" aria-label={m.panels_git()}>
-  <GitWeb {web} {slug} {linkKey} {open} {desktop} {connection} {onhistory} {onconflict} />
+  <GitWeb {web} {slug} {linkKey} {open} {desktop} {connection} {onhistory} {onconflict} {onfile} />
 </section>

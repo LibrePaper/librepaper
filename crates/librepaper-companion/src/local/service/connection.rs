@@ -718,6 +718,19 @@ pub(super) async fn handle_connect(
     if let Err(response) = authenticate(inner, headers, origin) {
         return response;
     }
+    // Read before the body is consumed. Only the exact values count.
+    let header = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+    let shell = ShellAsk {
+        can_ask: header("x-librepaper-shell-ask") == Some("1"),
+        answer: header("x-librepaper-shell-answer")
+            .filter(|id| {
+                id.len() == 32
+                    && id
+                        .bytes()
+                        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+            })
+            .map(str::to_owned),
+    };
     let body = match read_json_body::<ConnectBody>(request).await {
         Ok(body) => body,
         Err(response) => return response,
@@ -736,19 +749,47 @@ pub(super) async fn handle_connect(
             origin,
             &body.project,
             "connect",
-            run_connect(inner, &connection, &url, body.unlink),
+            run_connect_asking(inner, &connection, &url, body.unlink, &shell),
         )
         .await,
     )
 }
 
+/// What the shell said about a request. It sends `X-LibrePaper-Shell-Ask: 1`
+/// when it can show an Allow and Cancel dialog, and
+/// `X-LibrePaper-Shell-Answer: <id>` when the person allowed an earlier ask.
+#[derive(Default)]
+pub(super) struct ShellAsk {
+    can_ask: bool,
+    answer: Option<String>,
+}
+
+/// How long an ask the shell has been shown stays answerable.
+const ASK_TTL: Duration = Duration::from_secs(5 * 60);
+
+/// The most asks kept at once. The oldest is dropped past this.
+const MAX_ASKS: usize = 32;
+
 /// Clones `url` into the connection and keeps the project's state in the
 /// clone, then answers the status. A connection that fails leaves no folder.
+/// Tests use this form; `handle_connect` passes what the shell said.
+#[cfg(test)]
 pub(super) async fn run_connect(
     inner: &Inner,
     connection: &Connection,
     url: &str,
     unlink: bool,
+) -> Result<Value, Failure> {
+    run_connect_asking(inner, connection, url, unlink, &ShellAsk::default()).await
+}
+
+/// `run_connect` for a request that came with the shell's headers.
+pub(super) async fn run_connect_asking(
+    inner: &Inner,
+    connection: &Connection,
+    url: &str,
+    unlink: bool,
+    shell: &ShellAsk,
 ) -> Result<Value, Failure> {
     let _hold = inner.connections.claim(&connection.key)?;
     if connection.connected() {
@@ -758,7 +799,7 @@ pub(super) async fn run_connect(
             "this project is already connected to a repository",
         ));
     }
-    allow_remote(inner, connection, url).await?;
+    allow_remote(inner, connection, url, shell).await?;
     let made = clone_for(inner, connection, url, unlink).await;
     if made.is_err() {
         let _ = std::fs::remove_dir_all(&connection.dir);
@@ -816,16 +857,78 @@ fn remote_refused(error: &str) -> Failure {
 /// naming both, and keeps the answer. Nothing runs against the remote before
 /// this returns, and a refusal stores nothing. A remote the project already
 /// holds a grant for is not asked about again.
-async fn allow_remote(inner: &Inner, connection: &Connection, url: &str) -> Result<(), Failure> {
+///
+/// A shell that can ask gets a 403 "ask" instead of the approver: it shows the
+/// dialog and retries with the id. The page cannot answer for the person,
+/// because only the shell can add the answer header.
+async fn allow_remote(
+    inner: &Inner,
+    connection: &Connection,
+    url: &str,
+    shell: &ShellAsk,
+) -> Result<(), Failure> {
     let project = project_url(&connection.link);
     let grants = RemoteGrants::new(&inner.state_home);
     if grants.allows(&project, url) {
         return Ok(());
     }
     let question = format!(
-        "Allow {project} to fetch from and push to the Git remote {} with your own credentials?{CHOOSE_FOLDER_SUFFIX}",
+        "Allow {project} to fetch from and push to the Git remote {} with your own credentials?",
         validate::display_url(url)
     );
+    // Expired asks are dropped whenever the map is touched.
+    let answered = {
+        let mut asks = inner.asks.lock().unwrap();
+        asks.retain(|_, ask| ask.expires > Instant::now());
+        match shell.answer.as_deref() {
+            Some(id)
+                if asks
+                    .get(id)
+                    .is_some_and(|ask| ask.project == project && ask.url == url) =>
+            {
+                asks.remove(id);
+                true
+            }
+            _ => false,
+        }
+    };
+    if answered {
+        return grants
+            .allow(&project, url)
+            .map_err(|error| refuse(500, &format!("could not keep the permission: {error}")));
+    }
+    if shell.can_ask {
+        let id = hex::encode(rand::random::<[u8; 16]>());
+        {
+            let mut asks = inner.asks.lock().unwrap();
+            if asks.len() >= MAX_ASKS {
+                let oldest = asks
+                    .iter()
+                    .min_by_key(|(_, ask)| ask.expires)
+                    .map(|(id, _)| id.clone());
+                if let Some(oldest) = oldest {
+                    asks.remove(&oldest);
+                }
+            }
+            asks.insert(
+                id.clone(),
+                PendingAsk {
+                    project: project.clone(),
+                    url: url.to_owned(),
+                    expires: Instant::now() + ASK_TTL,
+                },
+            );
+        }
+        return Err((
+            403,
+            json!({
+                "reason": "ask",
+                "ask": id,
+                "question": question,
+                "error": "The Git remote needs your permission.",
+            }),
+        ));
+    }
     let allowed = {
         let Ok(_dialog) = inner.folder_dialog.try_lock() else {
             return Err((
@@ -835,7 +938,7 @@ async fn allow_remote(inner: &Inner, connection: &Connection, url: &str) -> Resu
         };
         inner
             .approver
-            .approve(&question)
+            .approve(&format!("{question}{CHOOSE_FOLDER_SUFFIX}"))
             .await
             .map_err(|why| refuse(400, &why))?
     };
@@ -1788,17 +1891,7 @@ async fn pull_from_project(
     if merge_stopped(&outcome)? {
         return stopped(inner, &connection).await;
     }
-    let merged = match outcome {
-        PullOutcome::Repository {
-            merge: MergeOutcome::FastForward,
-            ..
-        } => "fast-forward",
-        PullOutcome::Repository {
-            merge: MergeOutcome::Merged,
-            ..
-        } => "merged",
-        _ => "up-to-date",
-    };
+    let merged = merged_kind(&outcome);
     Ok(json!({"status": status_of(inner, &connection).await?, "merged": merged}))
 }
 
@@ -1890,11 +1983,7 @@ async fn sync_with_origin(
     project: &str,
     target: Option<&str>,
 ) -> Result<Value, Failure> {
-    let review = match target {
-        None | Some("branch") => false,
-        Some("review") => true,
-        Some(_) => return Err(refuse(400, "target names where to push: branch or review")),
-    };
+    let review = parse_target(target)?;
     let connection = open_connection(inner, origin, project)?;
     let _hold = inner.connections.claim(&connection.key)?;
     let repo = require_connected(inner, &connection).await?;
@@ -1922,11 +2011,37 @@ async fn sync_with_origin(
             "target": "branch",
         }));
     }
-    let base = checked_out(&repo).await?;
+    let (pushed, compare) = push_review(&connection, &repo).await?;
+    Ok(json!({
+        "status": status_of(inner, &connection).await?,
+        "pushed": pushed,
+        "compare_url": compare,
+        "target": "review",
+    }))
+}
+
+/// The target of a transfer to the origin: `false` for the branch, `true` for
+/// a review branch.
+fn parse_target(target: Option<&str>) -> Result<bool, Failure> {
+    match target {
+        None | Some("branch") => Ok(false),
+        Some("review") => Ok(true),
+        Some(_) => Err(refuse(400, "target names where to push: branch or review")),
+    }
+}
+
+/// Sends the checked-out branch of `repo` to the review branch of the link on
+/// the origin. Answers "pushed" or "up-to-date", and the compare link when the
+/// origin's web address is known.
+async fn push_review(
+    connection: &Connection,
+    repo: &Path,
+) -> Result<(&'static str, Option<String>), Failure> {
+    let base = checked_out(repo).await?;
     let head = review_branch(&connection.link);
     let refspec = format!("HEAD:refs/heads/{head}");
     let output = run(
-        &repo,
+        repo,
         Limit::Transport,
         &["push", "--", "origin", refspec.as_str()],
     )
@@ -1954,11 +2069,173 @@ async fn sync_with_origin(
         .url
         .as_deref()
         .and_then(remote_web);
+    Ok((pushed, compare_url(web.as_deref(), &base, &head)))
+}
+
+/// What a web pull's merge did to the branch, as the answers name it.
+fn merged_kind(outcome: &PullOutcome) -> &'static str {
+    match outcome {
+        PullOutcome::Repository {
+            merge: MergeOutcome::FastForward,
+            ..
+        } => "fast-forward",
+        PullOutcome::Repository {
+            merge: MergeOutcome::Merged,
+            ..
+        } => "merged",
+        _ => "up-to-date",
+    }
+}
+
+/// Takes the project's versions into the branch, then sends the branch to the
+/// origin, or to a review branch on it, in one step. A repository of the
+/// person's own stops at the merge: it has no origin to send to.
+pub(super) async fn handle_to_repository(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<SyncBody>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "to-repository",
+            to_repository(inner, origin, &body.project, body.target.as_deref()),
+        )
+        .await,
+    )
+}
+
+async fn to_repository(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    target: Option<&str>,
+) -> Result<Value, Failure> {
+    let review = parse_target(target)?;
+    let connection = open_connection(inner, origin, project)?;
+    if review && connection.local_root().is_some() {
+        return Err(local_refusal(
+            "A repository of your own has no origin to send a review branch to. Use git.",
+        ));
+    }
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = ready_for_transfer(inner, &connection).await?;
+    refuse_uncommitted(&connection, &repo).await?;
+    if connection.local_root().is_none() {
+        require_remote_allowed(inner, &connection)?;
+    }
+    let pulled = web_pull(inner, &connection).await?;
+    if merge_stopped(&pulled)? {
+        return stopped(inner, &connection).await;
+    }
+    let merged = merged_kind(&pulled);
+    if connection.local_root().is_some() {
+        return Ok(json!({
+            "status": status_of(inner, &connection).await?,
+            "merged": merged,
+            "pushed": Value::Null,
+            "target": "branch",
+            "compare_url": Value::Null,
+        }));
+    }
+    let fetched = pull_remote(&repo).await?;
+    if fetched["status"] == "conflicts" {
+        return stopped(inner, &connection).await;
+    }
+    let (pushed, compare_url) = if review {
+        let (pushed, compare) = push_review(&connection, &repo).await?;
+        (json!(pushed), json!(compare))
+    } else {
+        let pushed = run_push(&repo).await?;
+        (pushed["status"].clone(), Value::Null)
+    };
+    Ok(json!({
+        "status": status_of(inner, &connection).await?,
+        "merged": merged,
+        "pushed": pushed,
+        "target": if review { "review" } else { "branch" },
+        "compare_url": compare_url,
+    }))
+}
+
+/// Sends the branch to the project as one version, named `message` when given.
+/// When the project changed a file this push touches, a remote connection
+/// merges the project's versions and sends again. A repository of the person's
+/// own keeps the refusal: its folder is never changed by this route.
+pub(super) async fn handle_to_project(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<PushBody>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(
+        activity::recorded(
+            inner,
+            origin,
+            &body.project,
+            "to-project",
+            to_project(inner, origin, &body.project, body.message.as_deref()),
+        )
+        .await,
+    )
+}
+
+async fn to_project(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    message: Option<&str>,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, project)?;
+    let _hold = inner.connections.claim(&connection.key)?;
+    let repo = ready_for_transfer(inner, &connection).await?;
+    refuse_uncommitted(&connection, &repo).await?;
+    let is_remote = connection.local_root().is_none();
+    if is_remote {
+        require_remote_allowed(inner, &connection)?;
+        let fetched = pull_remote(&repo).await?;
+        if fetched["status"] == "conflicts" {
+            return stopped(inner, &connection).await;
+        }
+    }
+    let mut outcome = web_push_named(inner, &connection, message).await?;
+    let mut merged_project = false;
+    if is_remote && matches!(outcome, PushOutcome::Refused { .. }) {
+        let pulled = web_pull(inner, &connection).await?;
+        if merge_stopped(&pulled)? {
+            return stopped(inner, &connection).await;
+        }
+        merged_project = matches!(
+            pulled,
+            PullOutcome::Repository {
+                merge: MergeOutcome::FastForward | MergeOutcome::Merged,
+                ..
+            }
+        );
+        outcome = web_push_named(inner, &connection, message).await?;
+    }
+    if let Some(refusal) = pushed_refusal(&outcome) {
+        return Err(refusal);
+    }
+    let pushed = match outcome {
+        PushOutcome::Pushed { files, .. } => json!({"files": files}),
+        _ => json!({"nothing": true}),
+    };
     Ok(json!({
         "status": status_of(inner, &connection).await?,
         "pushed": pushed,
-        "compare_url": compare_url(web.as_deref(), &base, &head),
-        "target": "review",
+        "merged_project": merged_project,
     }))
 }
 
@@ -2721,6 +2998,158 @@ pub(in crate::local::service) mod tests {
         assert!(!connection.dir.exists());
     }
 
+    fn shell_asking(answer: Option<&str>) -> ShellAsk {
+        ShellAsk {
+            can_ask: true,
+            answer: answer.map(str::to_owned),
+        }
+    }
+
+    /// The id of the ask a refused shell request was given.
+    fn ask_id(body: &Value) -> String {
+        assert_eq!(body["reason"], json!("ask"), "{body}");
+        body["ask"].as_str().unwrap().to_owned()
+    }
+
+    #[tokio::test]
+    async fn a_shell_that_can_ask_is_asked_before_the_approver() {
+        let (fixture, approver) = asking(true).await;
+        let connection = fixture.connection(PROJECT);
+        let url = "https://127.0.0.1:1/never.git";
+        let (status, body) =
+            run_connect_asking(&fixture.inner, &connection, url, false, &shell_asking(None))
+                .await
+                .unwrap_err();
+        assert_eq!(status, 403, "{body}");
+        let id = ask_id(&body);
+        assert_eq!(id.len(), 32, "{id}");
+        let question = body["question"].as_str().unwrap();
+        assert!(question.contains(PROJECT), "{question}");
+        assert!(!question.contains("Choose any folder"), "{question}");
+        assert!(approver.asked.lock().unwrap().is_empty());
+        assert!(!RemoteGrants::new(&fixture.inner.state_home).allows(PROJECT, url));
+        assert!(!connection.dir.exists());
+    }
+
+    #[tokio::test]
+    async fn an_answered_ask_connects_and_keeps_the_grant() {
+        if !git_ready().await {
+            return;
+        }
+        // The approver refuses, so only the answer can let this connect.
+        let (fixture, approver) = asking(false).await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        let (_, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            text(&bare),
+            false,
+            &shell_asking(None),
+        )
+        .await
+        .unwrap_err();
+        let id = ask_id(&body);
+        let status = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            text(&bare),
+            false,
+            &shell_asking(Some(&id)),
+        )
+        .await
+        .unwrap();
+        assert_eq!(status["connected"], json!(true), "{status}");
+        assert!(approver.asked.lock().unwrap().is_empty());
+        assert!(RemoteGrants::new(&fixture.inner.state_home).allows(PROJECT, text(&bare)));
+    }
+
+    #[tokio::test]
+    async fn an_ask_answers_only_its_own_remote() {
+        let (fixture, _approver) = asking(true).await;
+        let connection = fixture.connection(PROJECT);
+        let first = "https://127.0.0.1:1/one.git";
+        let other = "https://127.0.0.1:1/two.git";
+        let (_, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            first,
+            false,
+            &shell_asking(None),
+        )
+        .await
+        .unwrap_err();
+        let id = ask_id(&body);
+        let (status, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            other,
+            false,
+            &shell_asking(Some(&id)),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(status, 403, "{body}");
+        ask_id(&body);
+        assert!(!RemoteGrants::new(&fixture.inner.state_home).allows(PROJECT, other));
+    }
+
+    #[tokio::test]
+    async fn an_expired_ask_is_refused_again() {
+        let (fixture, _approver) = asking(true).await;
+        let connection = fixture.connection(PROJECT);
+        let url = "https://127.0.0.1:1/never.git";
+        let (_, body) =
+            run_connect_asking(&fixture.inner, &connection, url, false, &shell_asking(None))
+                .await
+                .unwrap_err();
+        let id = ask_id(&body);
+        fixture.inner.asks.lock().unwrap().insert(
+            id.clone(),
+            PendingAsk {
+                project: PROJECT.to_owned(),
+                url: url.to_owned(),
+                expires: Instant::now() - Duration::from_secs(1),
+            },
+        );
+        let (status, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            url,
+            false,
+            &shell_asking(Some(&id)),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(status, 403, "{body}");
+        ask_id(&body);
+        assert!(!RemoteGrants::new(&fixture.inner.state_home).allows(PROJECT, url));
+    }
+
+    #[tokio::test]
+    async fn without_a_shell_that_can_ask_the_approver_is_asked() {
+        let (fixture, approver) = asking(false).await;
+        let connection = fixture.connection(PROJECT);
+        let url = "https://127.0.0.1:1/never.git";
+        let (status, body) = run_connect_asking(
+            &fixture.inner,
+            &connection,
+            url,
+            false,
+            &ShellAsk::default(),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            (status, &body["reason"]),
+            (403, &json!("remote-not-allowed")),
+            "{body}"
+        );
+        let asked = approver.asked.lock().unwrap().clone();
+        assert_eq!(asked.len(), 1, "{asked:?}");
+        assert!(asked[0].ends_with(CHOOSE_FOLDER_SUFFIX), "{asked:?}");
+    }
+
     #[tokio::test]
     async fn fetch_and_push_on_an_ungranted_remote_are_refused() {
         if !git_ready().await {
@@ -3204,6 +3633,7 @@ pub(in crate::local::service) mod tests {
         versions: Vec<(i64, Tree)>,
         current: Tree,
         posted: usize,
+        last_post: String,
     }
 
     /// A project server that holds one named version and answers the reads
@@ -3224,6 +3654,7 @@ pub(in crate::local::service) mod tests {
                 versions: vec![(1, tree.clone())],
                 current: tree,
                 posted: 0,
+                last_post: String::new(),
             }));
             let app = axum::Router::new()
                 .fallback(site_reply)
@@ -3243,6 +3674,24 @@ pub(in crate::local::service) mod tests {
         pub(in crate::local::service) fn posted(&self) -> usize {
             self.data.lock().unwrap().posted
         }
+
+        /// The body of the last version the project received.
+        pub(in crate::local::service) fn last_post(&self) -> String {
+            self.data.lock().unwrap().last_post.clone()
+        }
+
+        /// Makes `files` the project's newest named version, as an edit made in
+        /// the project would.
+        pub(in crate::local::service) fn publish(&self, files: &[(&str, &str)]) {
+            let tree: Tree = files
+                .iter()
+                .map(|(path, text)| (path.to_string(), text.to_string()))
+                .collect();
+            let mut data = self.data.lock().unwrap();
+            let sequence = data.versions.len() as i64 + 1;
+            data.versions.push((sequence, tree.clone()));
+            data.current = tree;
+        }
     }
 
     impl Drop for Site {
@@ -3255,10 +3704,13 @@ pub(in crate::local::service) mod tests {
         axum::extract::State(data): axum::extract::State<Arc<std::sync::Mutex<SiteData>>>,
         method: Method,
         uri: axum::http::Uri,
-        _body: axum::body::Bytes,
+        body: axum::body::Bytes,
     ) -> (StatusCode, axum::Json<Value>) {
         let mut data = data.lock().unwrap();
         let path = uri.path().to_owned();
+        if method == Method::POST && path.ends_with("/source-change") {
+            data.last_post = String::from_utf8_lossy(&body).into_owned();
+        }
         let projection = |tree: &Tree| Projection {
             files: tree
                 .iter()
@@ -4456,5 +4908,272 @@ pub(in crate::local::service) mod tests {
         assert_eq!(status["connected"], json!(false), "{status}");
         assert!(!connection.dir.exists());
         assert!(repo.join("main.tex").exists());
+    }
+
+    /// Sets `main.tex` of the bare remote to `body`, as a commit on its `main`.
+    fn seed_main(scratch: &Path, bare: &Path, body: &str) {
+        plain_git(scratch, &["clone", text(bare), "reseed"]);
+        let clone = scratch.join("reseed");
+        std::fs::write(clone.join("main.tex"), body).unwrap();
+        plain_git(&clone, &["commit", "-am", "Lines"]);
+        plain_git(&clone, &["push", "origin", "main"]);
+    }
+
+    /// A commit of someone else that adds `extra.tex`, pushed to the bare
+    /// remote's `main`.
+    fn push_elsewhere(scratch: &Path, bare: &Path) {
+        plain_git(scratch, &["clone", text(bare), "elsewhere"]);
+        let clone = scratch.join("elsewhere");
+        std::fs::write(clone.join("extra.tex"), "more\n").unwrap();
+        plain_git(&clone, &["add", "-A"]);
+        plain_git(&clone, &["commit", "-m", "Elsewhere"]);
+        plain_git(&clone, &["push", "origin", "main"]);
+    }
+
+    /// A remote connection on `site` to `bare`, connected and through its
+    /// first sync, so the project and the repository hold the same files.
+    async fn synced_remote(fixture: &Fixture, site: &Site, bare: &Path) -> Connection {
+        let connection = fixture.connection_on(site);
+        run_connect(&fixture.inner, &connection, text(bare), false)
+            .await
+            .unwrap();
+        pull_from_repository(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+        connection
+    }
+
+    #[tokio::test]
+    async fn to_repository_sends_a_new_project_version_to_the_remote_branch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+        site.publish(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]);
+
+        let body = to_repository(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert_eq!(body["target"], json!("branch"), "{body}");
+        assert_eq!(body["pushed"], json!("pushed"), "{body}");
+        assert_eq!(body["compare_url"], Value::Null, "{body}");
+        assert_eq!(plain_git(&bare, &["show", "main:extra.tex"]), "more");
+        assert!(connection.repo().join("extra.tex").exists());
+    }
+
+    #[tokio::test]
+    async fn to_repository_to_review_sends_the_branch_to_the_review_branch() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+        site.publish(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]);
+
+        let body = to_repository(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("review"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(body["target"], json!("review"), "{body}");
+        assert_eq!(body["pushed"], json!("pushed"), "{body}");
+        let review = format!("refs/heads/librepaper/{}", connection.link.slug);
+        plain_git(&bare, &["rev-parse", "--verify", review.as_str()]);
+    }
+
+    #[tokio::test]
+    async fn to_repository_stops_at_the_merge_when_both_sides_changed_one_line() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+        site.publish(&[("main.tex", "theirs\n")]);
+        std::fs::write(connection.repo().join("main.tex"), "mine\n").unwrap();
+        plain_git(&connection.repo(), &["commit", "-am", "Mine"]);
+
+        let body = to_repository(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert_eq!(body["stopped"], json!("conflicts"), "{body}");
+        assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn to_repository_on_a_local_repository_merges_and_answers_pushed_null() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        pull_from_repository(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+
+        let (status, body) = to_repository(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("review"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!((status, &body["reason"]), (409, &json!("local")), "{body}");
+        let (status, _) = to_repository(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("elsewhere"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(status, 400);
+
+        site.publish(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]);
+        let body = activity::recorded(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            "to-repository",
+            to_repository(&fixture.inner, Some(&site.url), &site.project(), None),
+        )
+        .await
+        .unwrap();
+        assert_ne!(body["merged"], json!("up-to-date"), "{body}");
+        assert_eq!(body["pushed"], Value::Null, "{body}");
+        assert_eq!(body["target"], json!("branch"), "{body}");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("extra.tex")).unwrap(),
+            "more\n"
+        );
+        assert_eq!(site.posted(), 0);
+
+        let log = activity::entries(&connection.dir);
+        assert_eq!(log[0]["action"], json!("to-repository"), "{log:?}");
+        assert_eq!(log[0]["ok"], json!(true), "{log:?}");
+        assert_eq!(log[0]["summary"]["target"], json!("branch"), "{log:?}");
+    }
+
+    #[tokio::test]
+    async fn to_project_sends_a_commit_from_the_remote_with_the_given_message() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+        push_elsewhere(fixture.scratch.path(), &bare);
+
+        let body = to_project(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("Sent from the remote"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(body["merged_project"], json!(false), "{body}");
+        assert!(body["pushed"]["files"].is_number(), "{body}");
+        assert_eq!(site.posted(), 1);
+        assert!(site.last_post().contains("Sent from the remote"));
+        assert!(connection.repo().join("extra.tex").exists());
+    }
+
+    #[tokio::test]
+    async fn to_project_merges_a_file_the_project_also_changed_on_other_lines() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let lines = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n";
+        seed_main(fixture.scratch.path(), &bare, lines);
+        let site = Site::start(&[("main.tex", lines)]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+        let first_line = lines.replace("one\n", "ONE\n");
+        site.publish(&[("main.tex", first_line.as_str())]);
+        std::fs::write(
+            connection.repo().join("main.tex"),
+            lines.replace("ten\n", "TEN\n"),
+        )
+        .unwrap();
+        plain_git(&connection.repo(), &["commit", "-am", "Ten"]);
+
+        let body = to_project(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            Some("Both lines"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(body["merged_project"], json!(true), "{body}");
+        assert!(body["pushed"]["files"].is_number(), "{body}");
+        assert_eq!(site.posted(), 1);
+        let merged = std::fs::read_to_string(connection.repo().join("main.tex")).unwrap();
+        assert!(
+            merged.starts_with("ONE\n") && merged.ends_with("TEN\n"),
+            "{merged}"
+        );
+    }
+
+    #[tokio::test]
+    async fn to_project_on_a_local_repository_keeps_the_refusal_for_a_changed_file() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        pull_from_repository(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+        std::fs::write(repo.join("main.tex"), "mine\n").unwrap();
+        plain_git(&repo, &["commit", "-am", "Mine"]);
+        site.publish(&[("main.tex", "theirs\n")]);
+
+        let (status, body) = activity::recorded(
+            &fixture.inner,
+            Some(&site.url),
+            &site.project(),
+            "to-project",
+            to_project(&fixture.inner, Some(&site.url), &site.project(), None),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            (status, &body["reason"]),
+            (409, &json!("changed")),
+            "{body}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "mine\n"
+        );
+        assert_eq!(site.posted(), 0);
+
+        let log = activity::entries(&connection.dir);
+        assert_eq!(log[0]["action"], json!("to-project"), "{log:?}");
+        assert_eq!(log[0]["ok"], json!(false), "{log:?}");
     }
 }

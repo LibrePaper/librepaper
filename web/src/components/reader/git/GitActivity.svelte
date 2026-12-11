@@ -1,20 +1,26 @@
 <script>
-  // The Activity tab: the last commit the project and the branch agree on, then
-  // the connection's recent transfers, newest first, grouped by the local day
-  // they ran on. A row opens to what the transfer did: a sentence, the error if
-  // it failed, and the commands it ran. Expand all and Collapse all open or
-  // close every row at once.
-  // The panel reads the log again whenever the tab opens.
+  // The Recent activity section of the Git panel: the connection's recent
+  // transfers, newest first, grouped by the local day they ran on, and at the
+  // end the last commit the project and the branch agree on, as one line. A row opens to what the transfer did: a
+  // sentence, the error if it failed, and the commands it ran. Expand all and
+  // Collapse all open or close every row at once. With `recent`, only the newest
+  // that many show until Show all is pressed.
+  // The panel reads the log again whenever the connection changes.
   import { day, since } from "../../../lib/dates.js";
   import { locale } from "../../../lib/locale.js";
   import { m } from "../../../lib/paraglide/messages.js";
   import Icon from "../../Icon.svelte";
   import GitSteps from "./GitSteps.svelte";
 
-  let { status, entries = [], now = Date.now(), onhistory = null } = $props();
+  let { status, entries = [], now = Date.now(), onhistory = null, recent = 0 } = $props();
 
   const synced = $derived(status?.synced ?? null);
   const web = $derived(status?.remote_web || "");
+  // Show all reveals the rest for as long as this component lives.
+  let showAll = $state(false);
+  const complete = $derived(!recent || showAll || entries.length <= recent);
+  // The newest entries come first, so the shown ones are the first few.
+  const visible = $derived(complete ? entries : entries.slice(0, recent));
 
   // Keys of the rows the person has opened. A row's key is its time and action,
   // so a new entry at the top leaves the other rows where they are.
@@ -48,7 +54,11 @@
     opened = allOpen ? new Set() : new Set(entries.map((entry, index) => keyOf(entry, index)));
   }
 
+  // Entries from before the two-party panel keep their names: pull-project and
+  // push-project are to-repository and to-project under the old verbs.
   const NAME = {
+    "to-repository": () => m.gitactions_pull(),
+    "to-project": () => m.gitactions_push(),
     "pull-project": () => m.gitactions_pull(),
     "push-project": () => m.gitactions_push(),
     "sync-origin": () => m.gitactions_sync(),
@@ -60,6 +70,8 @@
 
   // Which way the transfer moved the project's files, shown before the name.
   const DIRECTION = {
+    "to-repository": "arrow-up",
+    "to-project": "arrow-down",
     "pull-project": "arrow-up",
     "push-project": "arrow-down",
     "sync-origin": "arrow-up-down",
@@ -75,7 +87,7 @@
     const today = day(now);
     const yesterday = day(new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate() - 1));
     const out = [];
-    entries.forEach((entry, index) => {
+    visible.forEach((entry, index) => {
       const key = day(entry.at);
       let group = out[out.length - 1];
       if (!group || group.key !== key) {
@@ -97,14 +109,17 @@
   // What a transfer did, in one sentence, from the small fields of its answer.
   function sentence(entry) {
     const done = entry.summary ?? {};
-    if (entry.action === "pull-project") {
-      return done.stopped === "conflicts" ? m.gitactivity_stopped()
-        : done.merged === "merged" ? m.web_connection_pulled_project_merged()
+    if (entry.action === "to-repository" || entry.action === "pull-project") {
+      if (done.stopped === "conflicts") return m.gitactivity_stopped();
+      if (entry.action === "to-repository" && done.pushed === "pushed") {
+        return done.target === "review" ? m.gitactivity_pushed_review() : m.gitactivity_pushed();
+      }
+      return done.merged === "merged" ? m.web_connection_pulled_project_merged()
         : done.merged === "fast-forward" ? m.web_connection_pulled_project_fast_forward()
         : m.web_connection_pulled_project_up_to_date();
     }
-    if (entry.action === "push-project") {
-      const files = Number(done.pushed?.files) || 0;
+    if (entry.action === "to-project" || entry.action === "push-project") {
+      const files = Number(done.files ?? done.pushed?.files) || 0;
       return files ? m.web_connection_pushed_project_files({ count: files }) : m.web_connection_pushed_project_nothing();
     }
     if (entry.action === "sync-origin") {
@@ -119,32 +134,14 @@
 </script>
 
 <div class="git-activity">
-  <section aria-labelledby="git-activity-synced">
-    <h3 id="git-activity-synced" class="panel-section-title">{m.gitactivity_synced_heading()}</h3>
-    {#if synced}
-      <p class="git-synced">
-        {#if web}
-          <a class="git-sha" href="{web}/commit/{synced.commit}" target="_blank" rel="noopener noreferrer">{synced.short}</a>
-        {:else}
-          <span class="git-sha">{synced.short}</span>
-        {/if}
-        <span class="git-subject" data-tip-wait="long" data-tip={synced.subject}>{synced.subject}</span>
-      </p>
-      <p class="panel-meta git-when">{since(synced.when)}</p>
-    {:else}
-      <p class="panel-meta git-when">{m.gitstatus_never()}</p>
-    {/if}
-  </section>
-
-  <section class="git-recent" aria-labelledby="git-activity-recent">
-    <div class="git-recent-head">
-      <h3 id="git-activity-recent" class="panel-section-title">{m.gitactivity_recent_heading()}</h3>
-      {#if entries.length > 1}
+  <section class="git-recent" aria-label={m.gitactivity_recent_heading()}>
+    {#if complete && entries.length > 1}
+      <div class="git-recent-head">
         <button type="button" class="panel-meta git-toggle" onclick={toggleAll}>
           {allOpen ? m.common_collapse_all() : m.common_expand_all()}
         </button>
-      {/if}
-    </div>
+      </div>
+    {/if}
     {#if entries.length}
       {#each groups as group (group.key)}
         <h4 class="panel-meta git-day">{group.label}</h4>
@@ -172,10 +169,25 @@
           {/each}
         </ul>
       {/each}
+      {#if !complete}
+        <button type="button" class="git-action git-show-all" onclick={() => (showAll = true)}>{m.gitactivity_show_all()}</button>
+      {/if}
     {:else}
       <p class="panel-meta git-when">{m.gitactivity_none()}</p>
     {/if}
   </section>
+
+  {#if synced}
+    <p class="panel-meta git-synced">
+      <span class="git-synced-label">{m.gitactivity_synced_heading()}</span>
+      {#if web}
+        <a class="git-sha" href="{web}/commit/{synced.commit}" target="_blank" rel="noopener noreferrer">{synced.short}</a>
+      {:else}
+        <span class="git-sha">{synced.short}</span>
+      {/if}
+      <span class="git-subject" data-tip-wait="long" data-tip={synced.subject}>{synced.subject}</span>
+    </p>
+  {/if}
 
   {#if onhistory}
     <div class="git-foot">
@@ -185,13 +197,14 @@
 </div>
 
 <style>
-  .git-recent { margin-top: calc(var(--spacing) * 3); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
-  .git-synced { display: flex; align-items: baseline; gap: calc(var(--spacing) * 2); min-width: 0; margin: calc(var(--spacing) * 1.5) 0 0; }
+  .git-recent { margin-top: calc(var(--spacing) * 1); }
+  .git-synced { display: flex; align-items: baseline; gap: calc(var(--spacing) * 2); min-width: 0; margin: calc(var(--spacing) * 3) 0 0; }
+  .git-synced-label { flex: none; }
   .git-sha { flex: none; font-family: var(--font-mono, monospace); }
   .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-when { margin: calc(var(--spacing) * 1) 0 0; }
-  .git-recent-head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); }
-  .git-recent-head .panel-section-title { margin-block: 0; }
+  .git-recent-head { display: flex; justify-content: flex-end; }
+  .git-show-all { margin-top: calc(var(--spacing) * 2); }
   .git-toggle { flex: none; display: inline-flex; align-items: center; padding: .15rem .35rem; margin-inline-end: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-toggle:hover { background: var(--color-row-hover); }
   .git-day { margin: calc(var(--spacing) * 3) 0 0; font-weight: 500; }

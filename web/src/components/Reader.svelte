@@ -95,6 +95,7 @@
   import PreviewControls from "./PreviewControls.svelte";
   import { onPageZoom } from "../lib/desktop/zoom.js";
   import { agentWaitingBadge } from "../lib/agent-permission.js";
+  import { gitBadge } from "../lib/reader/git-badge.js";
   import Grip from "./Grip.svelte";
   import DesktopOnly from "./DesktopOnly.svelte";
   import DesktopMismatch from "./DesktopMismatch.svelte";
@@ -1787,6 +1788,7 @@
     history: lazyComponent(() => import("./reader/History.svelte")),
     historyWorkspace: lazyComponent(() => import("./reader/HistoryWorkspace.svelte")),
     gitConflictWorkspace: lazyComponent(() => import("./reader/git/GitConflictWorkspace.svelte")),
+    gitFileWorkspace: lazyComponent(() => import("./reader/git/GitFileWorkspace.svelte")),
     settings: lazyComponent(() => import("./settings/SettingsDialog.svelte")),
     commandPalette: lazyComponent(() => import("./CommandPalette.svelte")),
     symbols: lazyComponent(() => import("./SymbolPalette.svelte")),
@@ -2073,6 +2075,8 @@
   // The layout a document-only view had before the workspace needed the source pane.
   let gitConflictLayout = "";
   async function openGitConflict(path) {
+    // A conflict replaces a file view that is open.
+    if (gitFile) leaveGitFile();
     if (comparison.kind) endComparison();
     gitConflictPath = path;
     lazy.gitConflictWorkspace.load().catch(() => {});
@@ -2092,11 +2096,100 @@
     gitConflictLayout = "";
     if (compact) arrangement.showMobileView("sidebar");
   }
+  // A file from the Git panel's Incoming or Outgoing list, shown read-only in
+  // the editor area in place of the source. Opening another file replaces it;
+  // closing clears it. Ignored while a conflict is open.
+  let gitFile = $state(null);
+  let gitFileLayout = "";
+  async function openGitFile(path, side) {
+    if (gitConflictPath) return;
+    if (comparison.kind) endComparison();
+    gitFile = { path, side };
+    lazy.gitFileWorkspace.load().catch(() => {});
+    if (!compact && layout === "document") {
+      gitFileLayout = layout;
+      arrangement.state.layout = "split";
+    }
+    await startEditing();
+    if (gitFile?.path !== path || gitFile?.side !== side) return;
+    arrangement.showMobileView("source");
+  }
+  // Clears the file view and gives back the layout it took, without moving the
+  // phone's view: a conflict that replaces it sets its own.
+  function leaveGitFile() {
+    gitFile = null;
+    if (gitFileLayout && !compact && layout === "split") arrangement.state.layout = gitFileLayout;
+    gitFileLayout = "";
+  }
+  function closeGitFile() {
+    leaveGitFile();
+    if (compact) arrangement.showMobileView("sidebar");
+  }
+  // The file view ends when there is no connection status any more, and when a
+  // merge opens: the conflict workspace takes over then.
+  $effect(() => {
+    if (!gitFile) return;
+    const status = webConnection?.state?.status;
+    if (!status || status.merging) untrack(closeGitFile);
+  });
+  // The time of the last stop this page opened a file for. A stop is only ever
+  // set by a transfer this page ran, so there is none to skip at the start.
+  // (The connection is declared further down, so it cannot be read here.)
+  let gitStopSeen = 0;
+  // A transfer that stops at conflicts opens the first conflicted file, once
+  // the transfer itself is over: the workspace reads the file through the
+  // connection, which runs one action at a time and drops a second one.
+  $effect(() => {
+    const state = webConnection?.state;
+    const at = state?.stopped?.at ?? 0;
+    if (!at || at === gitStopSeen || state.busy) return;
+    gitStopSeen = at;
+    const first = state.stopped.paths?.[0];
+    if (first) untrack(() => openGitConflict(first));
+  });
+  // A file that is settled moves on to the next conflicted file, once its save
+  // is over (for the same reason), and the workspace closes when none is left.
   // A merge aborted or committed elsewhere leaves nothing to resolve here.
   $effect(() => {
     if (!gitConflictPath) return;
-    const conflicts = webConnection?.state?.status?.merging?.conflicts;
-    if (!Array.isArray(conflicts) || !conflicts.includes(gitConflictPath)) untrack(closeGitConflict);
+    const state = webConnection?.state;
+    const conflicts = state?.status?.merging?.conflicts;
+    if (!Array.isArray(conflicts) || !conflicts.length) untrack(closeGitConflict);
+    else if (!conflicts.includes(gitConflictPath) && !state.busy) untrack(() => openGitConflict(conflicts[0]));
+  });
+  // The Git icon in the rail says when changes wait without the panel being
+  // open. Each check is one `git fetch` with the person's own credentials, so
+  // it runs about 20 seconds after load and then every 15 minutes, and only
+  // while the page is visible and the Git panel is not open (the panel checks
+  // on its own when it is). The state is read inside the timers, not in the
+  // effect body, so the effect does not re-run on every state change.
+  $effect(() => {
+    if (!hasDesktop || !webConnection) return;
+    const connection = webConnection;
+    const background = async () => {
+      if (document.visibilityState !== "visible") return;
+      if (panel === "git" && shown.comments) return;
+      if (connection.state.busy) return;
+      try {
+        await connection.refresh();
+        const { state } = connection;
+        const status = state.status;
+        if (!state.loaded || !status?.connected || !status.signed_in || status.missing || status.first_sync || status.merging) return;
+        if (state.interrupted || connection.supported === false) return;
+        void connection.check("", { quiet: true });
+      } catch {
+        // A background check that fails stays quiet; the panel shows failures when opened.
+      }
+    };
+    let interval;
+    const first = setTimeout(() => {
+      void background();
+      interval = setInterval(() => void background(), 15 * 60 * 1000);
+    }, 20 * 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(interval);
+    };
   });
   function endComparison() {
     if (comparison.kind === "history") historySource.close();
@@ -2468,7 +2561,23 @@
   // screen reader, counts to print under the icon, a dot to mark it. Written
   // here because this is where a diagnostic and a tracked change mean
   // something; the rail draws whatever it is handed.
+  const gitWaits = $derived(gitBadge(webConnection?.state ?? null));
   const badges = $derived({
+    git: webConnection
+      ? {
+          says: gitWaits.merging
+            ? m.readerb_git_merging()
+            : gitWaits.incoming || gitWaits.outgoing
+              ? m.readerb_git_says({ incoming: gitWaits.incoming, outgoing: gitWaits.outgoing })
+              : "",
+          // An arrow tells the two numbers apart: down to pull, up to push.
+          counts: [
+            gitWaits.incoming ? { tone: "neutral", of: `↓${gitWaits.incoming}` } : null,
+            gitWaits.outgoing ? { tone: "neutral", of: `↑${gitWaits.outgoing}` } : null,
+          ].filter(Boolean),
+          dot: gitWaits.merging,
+        }
+      : {},
     diagnostics: {
       says: diagnosticBadge ? m.readerb_diagnostics_says({ badge: diagnosticBadge }) : "",
       counts: diagnostics.length
@@ -5491,7 +5600,8 @@
     <Git open={panel === "git" && shown.comments}
       web={webGit} slug={SLUG} linkKey={KEY} desktop={hasDesktop}
       connection={webConnection} onhistory={() => void openPanel("history")}
-      onconflict={(path) => openGitConflict(path)} />
+      onconflict={(path) => openGitConflict(path)}
+      onfile={(path, side) => openGitFile(path, side)} />
     {/if}
     </PanelBoundary>
   {/snippet}
@@ -5588,13 +5698,18 @@
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
            a PDF through the browser's own viewer, which shows the first page
            without this application carrying a PDF renderer of its own. -->
-      {#if comparing && !gitConflictPath}
+      {#if comparing && !gitConflictPath && !gitFile}
         <ComparisonBar says={comparisonSays} onclose={() => { endComparison(); if (compact) arrangement.showMobileView("sidebar"); }} />
       {/if}
       {#if gitConflictPath}
         {#if lazy.gitConflictWorkspace.component}
           {@const GitConflictWorkspace = lazy.gitConflictWorkspace.component}
           <GitConflictWorkspace connection={webConnection} path={gitConflictPath} onclose={closeGitConflict} />
+        {/if}
+      {:else if gitFile}
+        {#if lazy.gitFileWorkspace.component}
+          {@const GitFileWorkspace = lazy.gitFileWorkspace.component}
+          <GitFileWorkspace connection={webConnection} path={gitFile.path} side={gitFile.side} onclose={closeGitFile} />
         {/if}
       {:else if comparing === "history"}
         {#if lazy.historyWorkspace.component}

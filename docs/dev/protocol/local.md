@@ -25,6 +25,7 @@ For the full rules, see [SPEC-wire.md](../../../SPEC-wire.md).
 | `3.2.0` | `0.0.72` | 2026-11-11 | Run directory routes; `notices` on the job status |
 | `3.3.0` | `0.0.80` | 2026-11-16 | `run-directory/has`; `wanted` on job requests; `options.refresh_cache` on Quarto jobs; Typst jobs run through Calepin and return `results`. Shipped in 0.0.75 and 0.0.78 without a bump |
 | `3.4.0` | unreleased | | `connections/...` routes for the Git panel: `check`, `first-sync`, `project/pull`, `project/push`, `origin/sync`, `abort`, `commit`, `activity`, `conflict/read`, `conflict/save`, `reveal`; `resolve` takes `incoming` and `current` and keeps one side's conflicting hunks only; `unlink` on connect, connect-local and disconnect; new status fields |
+| `3.5.0` | unreleased | | `connections/to-repository` and `connections/to-project` (end-to-end transfers, `target` and `message`); `connections/file`; `connections/branch`; `origin.incoming_files` and `origin.outgoing_files` and a top-level `branches` in the `connections/check` answer |
 
 ## Git connection routes (3.4.0)
 
@@ -36,7 +37,10 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
   send), `origin` (incoming and outgoing commits) and `steps`. After the first sync, an origin that
   cannot be fetched does not fail the check: `origin` is `{error}`, the failure's JSON body
   (with its `reason` and `message`), and the other sides are still answered. Before the first
-  sync it fails the check.
+  sync it fails the check. `origin` also carries `incoming_files` and `outgoing_files`, lists of
+  `{path, change}` from the diffs against `@{upstream}` (with no upstream, every file of the
+  branch is outgoing). The answer's top-level `branches` lists origin's branches, `[]` for a
+  local connection.
 - `connections/first-sync` `{keep: "repository" | "project" | "merge", branch?}`: merges the
   project into the repository, sends the result to the project, then to origin. Nothing is
   deleted. Conflicts answer `stopped: "conflicts"`; call it again with `keep: "merge"` to finish.
@@ -52,6 +56,21 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
   connections only. `save` refuses text with conflict markers (`markers`).
 - `connections/reveal`: opens the repository folder in the file manager.
 
+Routes added in 3.5.0 (called with `since: "3.5.0"`):
+
+- `connections/to-repository` and `connections/to-project`: end-to-end transfers, taking
+  `target` and `message`.
+- `connections/file` `{project, path, side}`, `side` `"incoming"` or `"outgoing"`: reads both
+  sides of one file for a diff and changes nothing. Answers `{path, side, old, new, binary,
+  too_large}`, where `old` and `new` are the file's text or `null` when absent on that side.
+  A side over 1 MiB answers `too_large: true` with both texts `null`; a side with a NUL in its
+  first 8000 bytes, or that is not UTF-8, answers `binary: true` with both texts `null`. A `path`
+  that is empty, absolute, has a `..` part or a NUL is refused with 400 and reason `path`.
+- `connections/branch` `{project, branch}`: URL connections only, after the first sync. Fetches
+  origin and switches the clone to `branch`, so the next check compares it. Answers
+  `{status}`. A local connection is refused with 409 `local`, a branch origin does not have with
+  400 `branch`.
+
 Changed routes:
 
 - `connections/resolve` also accepts `keep: "incoming"` and `"current"`, and every value now
@@ -61,6 +80,15 @@ Changed routes:
   unless `unlink` is true. Disconnect ignores it for URL connections.
 - The `merging` status gains `ready` (no conflicts left) and `hunks` (conflict blocks per file).
   The status also gains `remote_web`, `review_branch` and `clone_path`.
+
+Allowing a new remote through the desktop shell: the shell adds `X-LibrePaper-Shell-Ask: 1` to
+every request it forwards to the helper, which means it can show an Allow and Cancel dialog. When
+a connect needs the person's permission for a remote the project holds no grant for, the helper
+answers 403 with `{"reason": "ask", "ask": "<id>", "question": "...", "error": "..."}` and keeps
+`<id>` as a pending ask for five minutes. The shell shows the question and, on Allow, sends the
+same request again with `X-LibrePaper-Shell-Answer: <id>`; the helper then keeps the grant. A
+request without the ask header gets the folder chooser instead, as before. Only the shell can add
+these headers, so the page never sees the `ask` body and cannot answer for the person.
 
 ## Run directory (3.2.0)
 

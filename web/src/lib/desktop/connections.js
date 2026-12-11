@@ -4,15 +4,17 @@
 // sends. A refusal is a `Refused` error carrying `status` and the parsed
 // `body`, which is where a pull says which paths changed and a sign-in
 // failure says what git reported.
-import { send } from "./client.js";
+import { desktop, send } from "./client.js";
+import { rangeOf, sinceMet } from "./negotiate.js";
 
 /// What the desktop app answers to `login/complete` while the code it handed
 /// out has not been approved yet. Any other 400 means the sign-in expired.
 export const LOGIN_PENDING = "sign in and approve the code, then retry";
 
-/// The wire version that introduced the Git panel's one-way routes, the
-/// `unlink` option and the incoming/current choices of `resolve`.
-const PANEL_SINCE = "3.4.0";
+/// The wire version of the Git panel's end-to-end routes: to-repository and
+/// to-project, the file and branch routes, and the incoming and outgoing lists
+/// of the check.
+const PANEL_SINCE = "3.5.0";
 
 const route = (step = "") => `connections${step ? `/${step}` : ""}`;
 
@@ -121,7 +123,9 @@ export async function disconnectConnection(project, { unlink = false } = {}) {
  * repository the app cloned that waits for its first sync: it switches the
  * clone to that branch and answers the first sync for it.
  * @param {string} project @param {string} [branch]
- * @returns {Promise<{ status: object, first_sync: null | { preview: { project_only: string[], local_only: string[], different: string[], equal: string[], blocked: { path: string, reason: string }[], excluded: string[] }, branches: string[], branch: string }, project: null | { versions: Commit[], versions_total: number, files: Change[] }, branch: null | { files: Change[], message: string, author: string | null }, origin: null | { upstream: boolean, incoming: Commit[], incoming_total: number, outgoing: Commit[], outgoing_total: number }, steps: Step[] }>} */
+ * `branches` names the branches of the repository. `origin.incoming_files` and
+ * `origin.outgoing_files` list the files each side would move.
+ * @returns {Promise<{ status: object, branches: string[], first_sync: null | { preview: { project_only: string[], local_only: string[], different: string[], equal: string[], blocked: { path: string, reason: string }[], excluded: string[] }, branches: string[], branch: string }, project: null | { versions: Commit[], versions_total: number, files: Change[] }, branch: null | { files: Change[], message: string, author: string | null }, origin: null | { upstream: boolean, incoming: Commit[], incoming_total: number, incoming_files: Change[], outgoing: Commit[], outgoing_total: number, outgoing_files: Change[] }, steps: Step[] }>} */
 export async function checkConnection(project, branch = "") {
   const response = await send("POST", route("check"), { jsonBody: branch ? { project, branch } : { project }, since: PANEL_SINCE });
   return response.json();
@@ -138,30 +142,49 @@ export async function firstSyncConnection(project, keep, branch = "") {
   return response.json();
 }
 
-/** Brings the project's versions into the branch, and nothing else.
- * @param {string} project
- * @returns {Promise<{ status: object, merged: "up-to-date" | "fast-forward" | "merged", steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
-export async function pullProjectConnection(project) {
-  const response = await send("POST", route("project/pull"), { jsonBody: { project }, since: PANEL_SINCE });
+/** Pull from repository: sends the branch's changes to the project as one
+ * version. For a remote the desktop app merges origin first, and merges the
+ * project's versions when the project changed a file the version touches. A
+ * local folder is refused instead, with the paths that changed.
+ * @param {string} project @param {string} [message] the name of the version sent to the project
+ * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, merged_project: boolean, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
+export async function toProjectConnection(project, message = "") {
+  const response = await send("POST", route("to-project"), { jsonBody: message ? { project, message } : { project }, since: PANEL_SINCE });
   return response.json();
 }
 
-/** Sends the branch's changes to the project as a named version, and nothing
- * else. `message` replaces the default name.
- * @param {string} project @param {string} [message]
- * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, steps: Step[] }>} */
-export async function pushProjectConnection(project, message = "") {
-  const response = await send("POST", route("project/push"), { jsonBody: message ? { project, message } : { project }, since: PANEL_SINCE });
-  return response.json();
-}
-
-/** Merges origin into the branch and pushes the branch, to origin's branch or
- * to the review branch. A review push answers `compare_url` for the pull request.
+/** Merges the project's versions into the branch and, for a remote, merges
+ * origin and pushes: to the branch, or to a review branch. A review push
+ * answers `compare_url` for the pull request.
  * @param {string} project @param {"branch" | "review"} [target]
- * @returns {Promise<{ status: object, pushed: "pushed" | "up-to-date", compare_url: string | null, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
-export async function syncOriginConnection(project, target = "branch") {
-  const response = await send("POST", route("origin/sync"), { jsonBody: { project, target }, since: PANEL_SINCE });
+ * @returns {Promise<{ status: object, merged: "fast-forward" | "merged" | "up-to-date", pushed: "pushed" | "up-to-date" | null, target: "branch" | "review", compare_url: string | null, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
+export async function toRepositoryConnection(project, target = "branch") {
+  const response = await send("POST", route("to-repository"), { jsonBody: { project, target }, since: PANEL_SINCE });
   return response.json();
+}
+
+/** Reads one file of a move, as the project or the repository would change it.
+ * @param {string} project @param {string} path @param {"incoming" | "outgoing"} side
+ * @returns {Promise<{ path: string, side: "incoming" | "outgoing", old: string | null, new: string | null, binary: boolean, too_large: boolean }>} */
+export async function readFileConnection(project, path, side) {
+  const response = await send("POST", route("file"), { jsonBody: { project, path, side }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Switches the repository's branch.
+ * @param {string} project @param {string} branch
+ * @returns {Promise<{ status: object }>} */
+export async function switchBranchConnection(project, branch) {
+  const response = await send("POST", route("branch"), { jsonBody: { project, branch }, since: PANEL_SINCE });
+  return response.json();
+}
+
+/** Whether the desktop app has the Git panel's routes. Outside the desktop app
+ * there is no app to be older than the panel, so it is true.
+ * @returns {boolean} */
+export function panelSupported() {
+  const shell = desktop();
+  return !shell || sinceMet(rangeOf(shell), PANEL_SINCE);
 }
 
 /** Abandons the merge that stopped at conflicts. Answers the status.
@@ -182,7 +205,7 @@ export async function commitConnection(project) {
 
 /** The connection's recent transfers, newest first, up to twenty.
  * @param {string} project
- * @returns {Promise<{ entries: { action: "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "connect", ok: boolean, at: string, summary: object, error?: string, steps: { command: string, ok: boolean, detail?: string }[] }[] }>} */
+ * @returns {Promise<{ entries: { action: "to-repository" | "to-project" | "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "connect", ok: boolean, at: string, summary: object, error?: string, steps: { command: string, ok: boolean, detail?: string }[] }[] }>} */
 export async function activityConnection(project) {
   const response = await send("POST", route("activity"), { jsonBody: { project }, since: PANEL_SINCE });
   return response.json();

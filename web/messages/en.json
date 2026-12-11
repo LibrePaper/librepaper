@@ -1236,13 +1236,12 @@
   "gitactions_push": "Pull from repository",
   "gitactions_push_busy": "Pulling from repository…",
   "gitactions_push_tip": "Sends the branch's files to the project as one named version",
+  "gitactions_push_review_tip": "Like git pull, then git push to the review branch",
+  "gitactions_push_remote_tip": "Like git pull, then git push",
   "gitactions_reason_dirty": "Commit your changes first.",
   "gitactions_review_moved": "The review branch {review} on origin has commits this copy does not have. Delete it on origin or merge it, then try again.",
   "gitactions_sync": "Sync with origin",
-  "gitactions_sync_busy": "Syncing with origin…",
   "gitactions_sync_choose": "Choose where to push",
-  "gitactions_sync_review_tip": "Like git pull, then git push to the review branch",
-  "gitactions_sync_tip": "Like git pull, then git push",
   "gitactions_target_branch": "Pushes to {branch}",
   "gitactions_target_review": "Pushes to the review branch {review}",
   "gitactions_to_branch": "To {branch}",
@@ -1252,17 +1251,20 @@
   "gitactivity_today": "Today",
   "gitactivity_yesterday": "Yesterday",
   "gitactivity_none": "Nothing has run yet.",
+  "gitactivity_show_all": "Show all",
   "gitactivity_stopped": "Stopped on files changed on both sides.",
   "gitactivity_outcome_ok": "Succeeded",
   "gitactivity_outcome_stopped": "Needs resolution",
   "gitactivity_outcome_failed": "Failed",
   "gitactivity_aborted": "The merge was aborted.",
+  "gitactivity_pushed_review": "Pushed to the repository: the review branch was pushed.",
+  "gitactivity_pushed": "Pushed to the repository: the branch was pushed.",
   "gitactivity_committed": "The merge was committed.",
   "gitactivity_connected": "The repository was connected.",
   "gitactivity_view_history": "View project history",
   "gitrepository_repository": "Repository",
   "gitrepository_branch_local": "This branch must stay checked out.",
-  "gitrepository_branch_url": "To use another branch, disconnect and connect again.",
+  "gitrepository_branch_url": "To use another branch, choose Switch branch in the menu.",
   "gitrepository_missing_help": "Put the folder back where it was and press refresh, or disconnect and connect its new location.",
   "gitconflicts_abort": "Abort merge",
   "gitconflicts_abort_origin": "The branch goes back to how it was before origin was merged in. Choices you made on files are lost.",
@@ -1271,8 +1273,6 @@
   "gitconflicts_abort_title": "Abort the merge?",
   "gitconflicts_aborting": "Aborting…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_origin": "Origin",
-  "gitconflicts_project": "Project",
   "gitconflicts_incoming": "Incoming",
   "gitconflicts_lead": "Open a file to resolve it.",
   "gitconflicts_heading": "Conflicting changes",
@@ -1359,7 +1359,7 @@
     }
   ],
   "gitfirstsync_finish": "Finish first sync",
-  "gitfirstsync_finish_lead": "The conflicts are settled. Finish the first sync to send the result to the project.",
+  "gitfirstsync_finish_lead": "The first sync did not finish. You can try it again to send the result to the project.",
   "gitfirstsync_keep_merge": "Merge line by line",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1460,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "Renamed",
+  "gitlist_open_changes": "Show the changes to {path}",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1495,11 +1496,22 @@
   "gitconflictworkspace_none": "No conflicts left. Save to finish this file.",
   "gitconflictworkspace_use_both": "Use both",
   "gitconflictworkspace_use_side": "Use {label}",
+  "gitconflictworkspace_side_project": "the project's",
+  "gitconflictworkspace_side_repository": "the repository's",
+  "gitfileworkspace_says_incoming": "{path}: what the project would receive",
+  "gitfileworkspace_says_outgoing": "{path}: what the repository would receive",
+  "gitfileworkspace_project": "The project's version",
+  "gitfileworkspace_repository": "The repository's version",
+  "gitfileworkspace_too_large": "This file is too large to show.",
+  "gitfileworkspace_binary": "This file is not text, so its changes cannot be shown.",
+  "gitfileworkspace_added": "This file is new.",
+  "gitfileworkspace_removed": "This file would be removed.",
+  "gitfileworkspace_editor_failed": "The changes could not be shown. Check your connection and try again.",
+  "gitfileworkspace_same": "Both sides are the same.",
   "gitsigninhelp_copy_command": "Copy {command}",
   "gitsigninhelp_dismiss": "Dismiss",
   "gitsigninhelp_read_more": "Read more",
   "gitstatus_checking": "Checking…",
-  "gitstatus_incoming": "Incoming",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1515,15 +1527,12 @@
       }
     }
   ],
-  "gitstatus_never": "Not synced yet",
   "gitstatus_no_upstream": "Origin: the branch has no upstream yet",
-  "gitstatus_outgoing": "Outgoing",
   "gitstatus_refresh": "Check again",
   "gitsync_up_to_date": "Up to date",
   "gitsync_pull_first": "Push to repository first",
   "gitsync_outgoing": "Outgoing changes",
   "gitsync_incoming": "Incoming changes",
-  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Checking for changes…",
   "gitsync_last_checked": "Last checked {when}",
   "gitsync_check_needed": "Check again to see what would move.",
@@ -1562,7 +1571,6 @@
   "gitweb_a_file": "a file",
   "gitweb_action_pull": "pushing to the repository",
   "gitweb_action_push": "pulling from the repository",
-  "gitweb_action_sync": "syncing with origin",
   "gitweb_activity_more_commits": [
     {
       "declarations": [
@@ -1590,6 +1598,7 @@
   "gitweb_copy_path": "Copy folder path",
   "gitweb_disconnect": "Disconnect",
   "gitweb_disconnect_local_body": "LibrePaper will stop connecting this project to this folder. The folder, its repository and the project stay as they are.",
+  "gitweb_disconnect_menu": "Disconnect…",
   "gitweb_disconnect_remote_body": "LibrePaper will stop connecting this project to the repository and delete its copy of the repository on this computer. The repository and the project stay as they are.",
   "gitweb_disconnect_title": "Disconnect Git repository?",
   "gitweb_disconnect_unlink": "Also remove the link from the repository",
@@ -1599,7 +1608,9 @@
   "gitweb_interrupted_wait": "Pulling and pushing wait until it is settled.",
   "gitweb_last_activity": "Last activity",
   "gitweb_linked_lead": "This repository is already linked to another LibrePaper project:",
+  "gitweb_more": "More actions",
   "gitweb_open_desktop": "To send and get changes with git, open this project in the LibrePaper desktop app.",
+  "gitweb_open_host": "Open on the host",
   "gitweb_push_problem": "The last change sent from a repository could not be read.",
   "gitweb_retry_busy": "Retrying…",
   "gitweb_retry_transfer": "Retry interrupted transfer",
@@ -1638,14 +1649,15 @@
   "gitweb_summary_send_plain": "Pulled from the repository · {when}",
   "gitweb_summary_sync": "Synced with origin · {when}",
   "gitweb_summary_sync_failed": "Syncing with origin failed",
+  "gitweb_switch_menu": "Switch branch…",
+  "gitweb_switch_title": "Switch branch",
+  "gitweb_switch_body": "The project is then compared with the branch you pick. Nothing is pulled or pushed until you do it.",
+  "gitweb_switch_label": "Branch",
+  "gitweb_switch_confirm": "Switch",
   "gitweb_unlink_body": "LibrePaper will remove the other project's link from this repository (its refs/librepaper/ references) and connect the repository to this project. The other project and your files stay as they are.",
   "gitweb_unlink_connect": "Unlink and connect here",
   "gitweb_unlink_title": "Unlink and connect here?",
   "gitweb_view_history": "View history",
-  "gitweb_tab_changes": "Changes",
-  "gitweb_tab_activity": "Activity",
-  "gitweb_tab_repository": "Repository",
-  "gitweb_tab_merge_open": "A merge is open",
   "history_all_short": "All",
   "history_authors": "Authors",
   "history_authors_agent": "Agent: {name}",
@@ -2820,6 +2832,8 @@
   "readerb_edit_find": "Find…",
   "readerb_edit_replace": "Replace…",
   "readerb_edits_unsaved": "Your latest edits have not reached the server yet. Try again once they are saved.",
+  "readerb_git_merging": "Git: a merge is open",
+  "readerb_git_says": "Git: {incoming} to pull, {outgoing} to push",
   "readerb_preparing_export": "Preparing the {format}.",
   "readerb_quit_failed": "The desktop app could not quit.",
   "readerb_run_failed": "The run failed. See the log in Diagnostics.",
@@ -3445,6 +3459,7 @@
   "wait_stage_packages": "Fetching LaTeX packages",
   "wait_stage_preparing": "Preparing the preview",
   "web_connection_aborted": "The merge was aborted. The branch is as it was before.",
+  "web_connection_branch_switched": "Now on {branch}.",
   "web_connection_code_not_approved": "The code was not approved in time. Sign in again to get a new one.",
   "web_connection_desktop_read_failed": "The desktop app could not read the connection.",
   "web_connection_first_sync_done": "The first sync is done. The project and the branch now agree.",
@@ -3487,6 +3502,7 @@
     }
   ],
   "web_connection_pushed_project_nothing": "Pulled from repository: nothing new to send.",
+  "web_connection_repository_up_to_date": "The repository is up to date.",
   "web_connection_retry_files": [
     {
       "declarations": [
@@ -3658,8 +3674,7 @@
   "desktop_step_cell_labeled": "Cell {done} of {total}: {label}",
   "desktop_step_percent": "{percent}% done",
   "desktop_step_percent_labeled": "{percent}% done: {label}",
-  "gitconflicts_title_project": "Merging the project's versions into {branch}",
-  "gitconflicts_title_origin": "Merging origin's commits into {branch}",
+  "gitconflicts_title_both": "The project and the repository changed the same lines.",
   "gitconflicts_title_other": "A merge into {branch} is in progress",
   "gitconflicts_count": [
     {
@@ -3677,8 +3692,10 @@
     }
   ],
   "gitconflicts_commit": "Commit merge",
+  "gitconflicts_commit_first_sync": "Commit merge and finish the first sync",
+  "gitconflicts_commit_push": "Commit merge and push",
+  "gitconflicts_commit_pull": "Commit merge and pull",
   "gitconflicts_committing": "Committing…",
-  "gitconflicts_settled_project": "All conflicts are resolved. Commit the merge to bring the project's versions into {branch}.",
-  "gitconflicts_settled_origin": "All conflicts are resolved. Commit the merge to bring origin's commits into {branch}.",
+  "gitconflicts_settled_both": "Every file is settled.",
   "gitconflicts_settled_other": "All conflicts are resolved. Commit the merge to finish it."
 }

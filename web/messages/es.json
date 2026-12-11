@@ -1236,13 +1236,12 @@
   "gitactions_push": "Hacer pull desde el repositorio",
   "gitactions_push_busy": "Haciendo pull desde el repositorio…",
   "gitactions_push_tip": "Envía los archivos de la rama al proyecto como una versión con nombre",
+  "gitactions_push_review_tip": "Como git pull y luego git push a la rama de revisión",
+  "gitactions_push_remote_tip": "Como git pull y luego git push",
   "gitactions_reason_dirty": "Primero haga commit de sus cambios.",
   "gitactions_review_moved": "La rama de revisión {review} en origin tiene commits que esta copia no tiene. Elimínela en origin o fusiónela, y luego vuelva a intentarlo.",
   "gitactions_sync": "Sincronizar con origin",
-  "gitactions_sync_busy": "Sincronizando con origin…",
   "gitactions_sync_choose": "Elija dónde hacer push",
-  "gitactions_sync_review_tip": "Como git pull y luego git push a la rama de revisión",
-  "gitactions_sync_tip": "Como git pull y luego git push",
   "gitactions_target_branch": "Hace push a {branch}",
   "gitactions_target_review": "Hace push a la rama de revisión {review}",
   "gitactions_to_branch": "A {branch}",
@@ -1252,17 +1251,20 @@
   "gitactivity_today": "Hoy",
   "gitactivity_yesterday": "Ayer",
   "gitactivity_none": "Todavía no se ha ejecutado nada.",
+  "gitactivity_show_all": "Mostrar todo",
   "gitactivity_stopped": "Se detuvo por archivos cambiados en ambos lados.",
   "gitactivity_outcome_ok": "Completado",
   "gitactivity_outcome_stopped": "Requiere resolución",
   "gitactivity_outcome_failed": "Falló",
   "gitactivity_aborted": "Se canceló la fusión.",
+  "gitactivity_pushed_review": "Enviado al repositorio: se hizo push de la rama de revisión.",
+  "gitactivity_pushed": "Enviado al repositorio: se hizo push de la rama.",
   "gitactivity_committed": "Se hizo commit de la fusión.",
   "gitactivity_connected": "Se conectó el repositorio.",
   "gitactivity_view_history": "Ver historial del proyecto",
   "gitrepository_repository": "Repositorio",
   "gitrepository_branch_local": "Esta rama debe seguir activa.",
-  "gitrepository_branch_url": "Para usar otra rama, desconecte y vuelva a conectar.",
+  "gitrepository_branch_url": "Para usar otra rama, elija Cambiar de rama en el menú.",
   "gitrepository_missing_help": "Vuelva a poner la carpeta donde estaba y actualice, o desconecte y conecte su nueva ubicación.",
   "gitconflicts_abort": "Cancelar fusión",
   "gitconflicts_abort_origin": "La rama vuelve a como estaba antes de fusionar origin. Se pierden las decisiones que tomó sobre los archivos.",
@@ -1271,8 +1273,6 @@
   "gitconflicts_abort_title": "¿Cancelar la fusión?",
   "gitconflicts_aborting": "Cancelando…",
   "gitconflicts_branch": "Rama",
-  "gitconflicts_origin": "Origin",
-  "gitconflicts_project": "Proyecto",
   "gitconflicts_incoming": "Entrante",
   "gitconflicts_lead": "Abra un archivo para resolverlo.",
   "gitconflicts_heading": "Cambios en conflicto",
@@ -1359,7 +1359,7 @@
     }
   ],
   "gitfirstsync_finish": "Terminar la primera sincronización",
-  "gitfirstsync_finish_lead": "Los conflictos están resueltos. Termine la primera sincronización para enviar el resultado al proyecto.",
+  "gitfirstsync_finish_lead": "La primera sincronización no terminó. Puede volver a intentarlo para enviar el resultado al proyecto.",
   "gitfirstsync_keep_merge": "Fusionar línea por línea",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1460,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "Renombrado",
+  "gitlist_open_changes": "Mostrar los cambios en {path}",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1495,11 +1496,22 @@
   "gitconflictworkspace_none": "No quedan conflictos. Guarde para terminar este archivo.",
   "gitconflictworkspace_use_both": "Usar ambas",
   "gitconflictworkspace_use_side": "Usar {label}",
+  "gitconflictworkspace_side_project": "la versión del proyecto",
+  "gitconflictworkspace_side_repository": "la versión del repositorio",
+  "gitfileworkspace_says_incoming": "{path}: lo que recibiría el proyecto",
+  "gitfileworkspace_says_outgoing": "{path}: lo que recibiría el repositorio",
+  "gitfileworkspace_project": "La versión del proyecto",
+  "gitfileworkspace_repository": "La versión del repositorio",
+  "gitfileworkspace_too_large": "Este archivo es demasiado grande para mostrarlo.",
+  "gitfileworkspace_binary": "Este archivo no es de texto, así que sus cambios no se pueden mostrar.",
+  "gitfileworkspace_added": "Este archivo es nuevo.",
+  "gitfileworkspace_removed": "Este archivo se eliminaría.",
+  "gitfileworkspace_editor_failed": "No se pudieron mostrar los cambios. Revise su conexión e inténtelo de nuevo.",
+  "gitfileworkspace_same": "Ambas versiones son iguales.",
   "gitsigninhelp_copy_command": "Copiar {command}",
   "gitsigninhelp_dismiss": "Descartar",
   "gitsigninhelp_read_more": "Leer más",
   "gitstatus_checking": "Comprobando…",
-  "gitstatus_incoming": "Entrantes",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1515,15 +1527,12 @@
       }
     }
   ],
-  "gitstatus_never": "Todavía no se ha sincronizado",
   "gitstatus_no_upstream": "Origin: la rama todavía no tiene upstream",
-  "gitstatus_outgoing": "Salientes",
   "gitstatus_refresh": "Comprobar de nuevo",
   "gitsync_up_to_date": "Al día",
   "gitsync_pull_first": "Hacer push al repositorio primero",
   "gitsync_outgoing": "Cambios salientes",
   "gitsync_incoming": "Cambios entrantes",
-  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Comprobando cambios…",
   "gitsync_last_checked": "Última comprobación {when}",
   "gitsync_check_needed": "Compruebe de nuevo para ver qué se transferiría.",
@@ -1562,7 +1571,6 @@
   "gitweb_a_file": "un archivo",
   "gitweb_action_pull": "haciendo push al repositorio",
   "gitweb_action_push": "haciendo pull desde el repositorio",
-  "gitweb_action_sync": "sincronizando con origin",
   "gitweb_activity_more_commits": [
     {
       "declarations": [
@@ -1590,6 +1598,7 @@
   "gitweb_copy_path": "Copiar la ruta de la carpeta",
   "gitweb_disconnect": "Desconectar",
   "gitweb_disconnect_local_body": "LibrePaper dejará de conectar este proyecto con esta carpeta. La carpeta, su repositorio y el proyecto se quedan como están.",
+  "gitweb_disconnect_menu": "Desconectar…",
   "gitweb_disconnect_remote_body": "LibrePaper dejará de conectar este proyecto con el repositorio y borrará su copia del repositorio en este equipo. El repositorio y el proyecto se quedan como están.",
   "gitweb_disconnect_title": "¿Desconectar el repositorio de Git?",
   "gitweb_disconnect_unlink": "Quitar también el vínculo del repositorio",
@@ -1599,7 +1608,9 @@
   "gitweb_interrupted_wait": "El pull y el push quedan en espera hasta que se resuelva.",
   "gitweb_last_activity": "Última actividad",
   "gitweb_linked_lead": "Este repositorio ya está vinculado a otro proyecto de LibrePaper:",
+  "gitweb_more": "Más acciones",
   "gitweb_open_desktop": "Para enviar y obtener cambios con git, abra este proyecto en la aplicación de escritorio de LibrePaper.",
+  "gitweb_open_host": "Abrir en el alojamiento",
   "gitweb_push_problem": "No se pudo leer el último cambio enviado desde un repositorio.",
   "gitweb_retry_busy": "Reintentando…",
   "gitweb_retry_transfer": "Reintentar la transferencia interrumpida",
@@ -1638,14 +1649,15 @@
   "gitweb_summary_send_plain": "Se hizo pull desde el repositorio · {when}",
   "gitweb_summary_sync": "Sincronizado con origin · {when}",
   "gitweb_summary_sync_failed": "Falló la sincronización con origin",
+  "gitweb_switch_menu": "Cambiar de rama…",
+  "gitweb_switch_title": "Cambiar de rama",
+  "gitweb_switch_body": "Luego el proyecto se compara con la rama que elija. No se obtiene ni se envía nada hasta que lo haga.",
+  "gitweb_switch_label": "Rama",
+  "gitweb_switch_confirm": "Cambiar",
   "gitweb_unlink_body": "LibrePaper quitará el vínculo del otro proyecto con este repositorio (sus referencias refs/librepaper/) y conectará el repositorio a este proyecto. El otro proyecto y sus archivos se quedan como están.",
   "gitweb_unlink_connect": "Desvincular y conectar aquí",
   "gitweb_unlink_title": "¿Desvincular y conectar aquí?",
   "gitweb_view_history": "Ver historial",
-  "gitweb_tab_changes": "Cambios",
-  "gitweb_tab_activity": "Actividad",
-  "gitweb_tab_repository": "Repositorio",
-  "gitweb_tab_merge_open": "Hay una fusión abierta",
   "history_all_short": "Todo",
   "history_authors": "Autores",
   "history_authors_agent": "Agente: {name}",
@@ -2820,6 +2832,8 @@
   "readerb_edit_find": "Buscar…",
   "readerb_edit_replace": "Reemplazar…",
   "readerb_edits_unsaved": "Sus últimas ediciones aún no han llegado al servidor. Inténtelo de nuevo cuando se hayan guardado.",
+  "readerb_git_merging": "Git: hay una fusión abierta",
+  "readerb_git_says": "Git: {incoming} para hacer pull, {outgoing} para hacer push",
   "readerb_preparing_export": "Preparando el {format}.",
   "readerb_quit_failed": "La aplicación de escritorio no pudo cerrarse.",
   "readerb_run_failed": "La ejecución falló. Consulte el registro en Diagnósticos.",
@@ -3445,6 +3459,7 @@
   "wait_stage_packages": "Obteniendo paquetes de LaTeX",
   "wait_stage_preparing": "Preparando la vista previa",
   "web_connection_aborted": "Se canceló la fusión. La rama está como estaba antes.",
+  "web_connection_branch_switched": "Ahora estás en la rama {branch}.",
   "web_connection_code_not_approved": "El código no se aprobó a tiempo. Inicie sesión de nuevo para obtener uno nuevo.",
   "web_connection_desktop_read_failed": "La aplicación de escritorio no pudo leer la conexión.",
   "web_connection_first_sync_done": "La primera sincronización está hecha. El proyecto y la rama ahora coinciden.",
@@ -3487,6 +3502,7 @@
     }
   ],
   "web_connection_pushed_project_nothing": "Se hizo pull desde el repositorio: nada nuevo que enviar.",
+  "web_connection_repository_up_to_date": "El repositorio está actualizado.",
   "web_connection_retry_files": [
     {
       "declarations": [
@@ -3658,8 +3674,7 @@
   "desktop_step_cell_labeled": "Celda {done} de {total}: {label}",
   "desktop_step_percent": "{percent} % completado",
   "desktop_step_percent_labeled": "{percent} % completado: {label}",
-  "gitconflicts_title_project": "Fusionando las versiones del proyecto en {branch}",
-  "gitconflicts_title_origin": "Fusionando los commits de origin en {branch}",
+  "gitconflicts_title_both": "El proyecto y el repositorio cambiaron las mismas líneas.",
   "gitconflicts_title_other": "Hay una fusión en curso en {branch}",
   "gitconflicts_count": [
     {
@@ -3677,8 +3692,10 @@
     }
   ],
   "gitconflicts_commit": "Hacer commit de la fusión",
+  "gitconflicts_commit_first_sync": "Hacer commit de la fusión y terminar la primera sincronización",
+  "gitconflicts_commit_push": "Hacer commit de la fusión y hacer push al repositorio",
+  "gitconflicts_commit_pull": "Hacer commit de la fusión y hacer pull desde el repositorio",
   "gitconflicts_committing": "Haciendo commit…",
-  "gitconflicts_settled_project": "Todos los conflictos están resueltos. Haga commit de la fusión para llevar las versiones del proyecto a {branch}.",
-  "gitconflicts_settled_origin": "Todos los conflictos están resueltos. Haga commit de la fusión para llevar los commits de origin a {branch}.",
+  "gitconflicts_settled_both": "Todos los archivos están resueltos.",
   "gitconflicts_settled_other": "Todos los conflictos están resueltos. Haga commit de la fusión para terminar."
 }

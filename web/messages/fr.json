@@ -1236,13 +1236,12 @@
   "gitactions_push": "Obtenir du dépôt",
   "gitactions_push_busy": "Obtention depuis le dépôt…",
   "gitactions_push_tip": "Envoie les fichiers de la branche au projet, en une seule version nommée",
+  "gitactions_push_review_tip": "Comme git pull, puis git push vers la branche de revue",
+  "gitactions_push_remote_tip": "Comme git pull, puis git push",
   "gitactions_reason_dirty": "Créez d’abord un commit de vos modifications.",
   "gitactions_review_moved": "La branche de revue {review} sur origin contient des commits absents de cette copie. Supprimez-la sur origin ou fusionnez-la, puis réessayez.",
   "gitactions_sync": "Synchroniser avec origin",
-  "gitactions_sync_busy": "Synchronisation avec origin…",
   "gitactions_sync_choose": "Choisir où envoyer",
-  "gitactions_sync_review_tip": "Comme git pull, puis git push vers la branche de revue",
-  "gitactions_sync_tip": "Comme git pull, puis git push",
   "gitactions_target_branch": "Envoie vers {branch}",
   "gitactions_target_review": "Envoie vers la branche de revue {review}",
   "gitactions_to_branch": "Vers {branch}",
@@ -1252,17 +1251,20 @@
   "gitactivity_today": "Aujourd’hui",
   "gitactivity_yesterday": "Hier",
   "gitactivity_none": "Aucune opération n’a encore été effectuée.",
+  "gitactivity_show_all": "Tout afficher",
   "gitactivity_stopped": "Arrêtée : des fichiers ont changé des deux côtés.",
   "gitactivity_outcome_ok": "Réussi",
   "gitactivity_outcome_stopped": "À résoudre",
   "gitactivity_outcome_failed": "Échec",
   "gitactivity_aborted": "La fusion a été annulée.",
+  "gitactivity_pushed_review": "Envoyé au dépôt : la branche de revue a été envoyée.",
+  "gitactivity_pushed": "Envoyé au dépôt : la branche a été envoyée.",
   "gitactivity_committed": "Le commit de fusion a été créé.",
   "gitactivity_connected": "Le dépôt a été connecté.",
   "gitactivity_view_history": "Voir l’historique du projet",
   "gitrepository_repository": "Dépôt",
   "gitrepository_branch_local": "Cette branche doit rester active.",
-  "gitrepository_branch_url": "Pour utiliser une autre branche, déconnectez le dépôt puis reconnectez-le.",
+  "gitrepository_branch_url": "Pour utiliser une autre branche, choisissez Changer de branche dans le menu.",
   "gitrepository_missing_help": "Remettez le dossier là où il était et actualisez, ou déconnectez-le et connectez son nouvel emplacement.",
   "gitconflicts_abort": "Annuler la fusion",
   "gitconflicts_abort_origin": "La branche revient à son état d’avant la fusion avec origin. Les choix faits sur les fichiers sont perdus.",
@@ -1271,8 +1273,6 @@
   "gitconflicts_abort_title": "Annuler la fusion?",
   "gitconflicts_aborting": "Annulation…",
   "gitconflicts_branch": "Branche",
-  "gitconflicts_origin": "Origin",
-  "gitconflicts_project": "Projet",
   "gitconflicts_incoming": "Entrant",
   "gitconflicts_lead": "Ouvrez un fichier pour le résoudre.",
   "gitconflicts_heading": "Modifications en conflit",
@@ -1359,7 +1359,7 @@
     }
   ],
   "gitfirstsync_finish": "Terminer la première synchronisation",
-  "gitfirstsync_finish_lead": "Les conflits sont réglés. Terminez la première synchronisation pour envoyer le résultat au projet.",
+  "gitfirstsync_finish_lead": "La première synchronisation n’a pas abouti. Vous pouvez la relancer pour envoyer le résultat au projet.",
   "gitfirstsync_keep_merge": "Fusionner ligne par ligne",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1460,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "Renommé",
+  "gitlist_open_changes": "Afficher les modifications de {path}",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1495,11 +1496,22 @@
   "gitconflictworkspace_none": "Aucun conflit restant. Enregistrez pour terminer ce fichier.",
   "gitconflictworkspace_use_both": "Garder les deux",
   "gitconflictworkspace_use_side": "Utiliser {label}",
+  "gitconflictworkspace_side_project": "la version du projet",
+  "gitconflictworkspace_side_repository": "la version du dépôt",
+  "gitfileworkspace_says_incoming": "{path} : ce que le projet recevrait",
+  "gitfileworkspace_says_outgoing": "{path} : ce que le dépôt recevrait",
+  "gitfileworkspace_project": "La version du projet",
+  "gitfileworkspace_repository": "La version du dépôt",
+  "gitfileworkspace_too_large": "Ce fichier est trop volumineux pour être affiché.",
+  "gitfileworkspace_binary": "Ce fichier n'est pas du texte, ses modifications ne peuvent donc pas être affichées.",
+  "gitfileworkspace_added": "Ce fichier est nouveau.",
+  "gitfileworkspace_removed": "Ce fichier serait supprimé.",
+  "gitfileworkspace_editor_failed": "Les modifications n'ont pas pu être affichées. Vérifiez votre connexion et réessayez.",
+  "gitfileworkspace_same": "Les deux versions sont identiques.",
   "gitsigninhelp_copy_command": "Copier {command}",
   "gitsigninhelp_dismiss": "Ignorer",
   "gitsigninhelp_read_more": "En savoir plus",
   "gitstatus_checking": "Vérification…",
-  "gitstatus_incoming": "Entrant",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1515,15 +1527,12 @@
       }
     }
   ],
-  "gitstatus_never": "Pas encore synchronisé",
   "gitstatus_no_upstream": "Origin : la branche ne suit pas encore de branche distante",
-  "gitstatus_outgoing": "Sortant",
   "gitstatus_refresh": "Vérifier à nouveau",
   "gitsync_up_to_date": "À jour",
   "gitsync_pull_first": "Envoyer d’abord au dépôt",
   "gitsync_outgoing": "Modifications sortantes",
   "gitsync_incoming": "Modifications entrantes",
-  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Vérification des modifications…",
   "gitsync_last_checked": "Dernière vérification {when}",
   "gitsync_check_needed": "Vérifiez à nouveau pour voir ce qui serait transféré.",
@@ -1562,7 +1571,6 @@
   "gitweb_a_file": "un fichier",
   "gitweb_action_pull": "l’envoi vers le dépôt",
   "gitweb_action_push": "l’obtention depuis le dépôt",
-  "gitweb_action_sync": "synchronisation avec origin",
   "gitweb_activity_more_commits": [
     {
       "declarations": [
@@ -1590,6 +1598,7 @@
   "gitweb_copy_path": "Copier le chemin du dossier",
   "gitweb_disconnect": "Déconnecter",
   "gitweb_disconnect_local_body": "LibrePaper cessera de connecter ce projet à ce dossier. Le dossier, son dépôt et le projet restent tels qu’ils sont.",
+  "gitweb_disconnect_menu": "Déconnecter…",
   "gitweb_disconnect_remote_body": "LibrePaper cessera de connecter ce projet au dépôt et supprimera sa copie du dépôt sur cet ordinateur. Le dépôt et le projet restent tels qu’ils sont.",
   "gitweb_disconnect_title": "Déconnecter le dépôt Git?",
   "gitweb_disconnect_unlink": "Supprimer aussi le lien du dépôt",
@@ -1599,7 +1608,9 @@
   "gitweb_interrupted_wait": "L’obtention et l’envoi attendent que tout soit réglé.",
   "gitweb_last_activity": "Dernière activité",
   "gitweb_linked_lead": "Ce dépôt est déjà lié à un autre projet LibrePaper :",
+  "gitweb_more": "Plus d’actions",
   "gitweb_open_desktop": "Pour envoyer et obtenir des modifications avec git, ouvrez ce projet dans l’application de bureau LibrePaper.",
+  "gitweb_open_host": "Ouvrir chez l’hébergeur",
   "gitweb_push_problem": "La dernière modification envoyée depuis un dépôt n’a pas pu être lue.",
   "gitweb_retry_busy": "Nouvelle tentative…",
   "gitweb_retry_transfer": "Réessayer le transfert interrompu",
@@ -1638,14 +1649,15 @@
   "gitweb_summary_send_plain": "Obtenu depuis le dépôt · {when}",
   "gitweb_summary_sync": "Synchronisé avec origin · {when}",
   "gitweb_summary_sync_failed": "La synchronisation avec origin a échoué",
+  "gitweb_switch_menu": "Changer de branche…",
+  "gitweb_switch_title": "Changer de branche",
+  "gitweb_switch_body": "Le projet est ensuite comparé à la branche choisie. Rien n’est obtenu ni envoyé tant que vous ne le faites pas.",
+  "gitweb_switch_label": "Branche",
+  "gitweb_switch_confirm": "Changer",
   "gitweb_unlink_body": "LibrePaper supprimera le lien de l’autre projet dans ce dépôt (ses références refs/librepaper/) et reliera le dépôt à ce projet. L’autre projet et vos fichiers restent tels quels.",
   "gitweb_unlink_connect": "Délier et connecter ici",
   "gitweb_unlink_title": "Délier et connecter ici?",
   "gitweb_view_history": "Voir l’historique",
-  "gitweb_tab_changes": "Modifications",
-  "gitweb_tab_activity": "Activité",
-  "gitweb_tab_repository": "Dépôt",
-  "gitweb_tab_merge_open": "Une fusion est en cours",
   "history_all_short": "Tout",
   "history_authors": "Auteurs",
   "history_authors_agent": "Agent : {name}",
@@ -2820,6 +2832,8 @@
   "readerb_edit_find": "Rechercher…",
   "readerb_edit_replace": "Remplacer…",
   "readerb_edits_unsaved": "Vos dernières modifications n’ont pas encore atteint le serveur. Réessayez une fois qu’elles sont enregistrées.",
+  "readerb_git_merging": "Git : une fusion est en cours",
+  "readerb_git_says": "Git : {incoming} à obtenir, {outgoing} à envoyer",
   "readerb_preparing_export": "Préparation du {format}.",
   "readerb_quit_failed": "L’application de bureau n’a pas pu se fermer.",
   "readerb_run_failed": "L’exécution a échoué. Consultez le journal dans Diagnostics.",
@@ -3445,6 +3459,7 @@
   "wait_stage_packages": "Récupération des paquets LaTeX",
   "wait_stage_preparing": "Préparation de l’aperçu",
   "web_connection_aborted": "La fusion a été annulée. La branche est revenue à son état précédent.",
+  "web_connection_branch_switched": "Vous êtes maintenant sur la branche {branch}.",
   "web_connection_code_not_approved": "Le code n’a pas été approuvé à temps. Connectez-vous de nouveau pour en obtenir un nouveau.",
   "web_connection_desktop_read_failed": "L’application de bureau n’a pas pu lire la connexion.",
   "web_connection_first_sync_done": "La première synchronisation est terminée. Le projet et la branche concordent désormais.",
@@ -3487,6 +3502,7 @@
     }
   ],
   "web_connection_pushed_project_nothing": "Obtention depuis le dépôt : rien de nouveau à envoyer.",
+  "web_connection_repository_up_to_date": "Le dépôt est à jour.",
   "web_connection_retry_files": [
     {
       "declarations": [
@@ -3658,8 +3674,7 @@
   "desktop_step_cell_labeled": "Cellule {done} sur {total} : {label}",
   "desktop_step_percent": "{percent} % effectué",
   "desktop_step_percent_labeled": "{percent} % effectué : {label}",
-  "gitconflicts_title_project": "Fusion des versions du projet dans {branch}",
-  "gitconflicts_title_origin": "Fusion des commits d’origin dans {branch}",
+  "gitconflicts_title_both": "Le projet et le dépôt ont modifié les mêmes lignes.",
   "gitconflicts_title_other": "Une fusion dans {branch} est en cours",
   "gitconflicts_count": [
     {
@@ -3677,8 +3692,10 @@
     }
   ],
   "gitconflicts_commit": "Créer le commit de fusion",
+  "gitconflicts_commit_first_sync": "Créer le commit de fusion et terminer la première synchronisation",
+  "gitconflicts_commit_push": "Créer le commit de fusion et envoyer au dépôt",
+  "gitconflicts_commit_pull": "Créer le commit de fusion et obtenir du dépôt",
   "gitconflicts_committing": "Création du commit…",
-  "gitconflicts_settled_project": "Tous les conflits sont résolus. Créez le commit de fusion pour porter les versions du projet dans {branch}.",
-  "gitconflicts_settled_origin": "Tous les conflits sont résolus. Créez le commit de fusion pour porter les commits d’origin dans {branch}.",
+  "gitconflicts_settled_both": "Tous les fichiers sont réglés.",
   "gitconflicts_settled_other": "Tous les conflits sont résolus. Créez le commit de fusion pour terminer."
 }

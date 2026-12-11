@@ -27,11 +27,14 @@
   const problem = $derived(read ? "" : connection?.state?.problem || "");
   // Why the last Save was refused, until the next edit or a successful save.
   let saveError = $state("");
-  // Who the incoming side is: the project, origin, or (a merge a local
-  // repository started on its own) no named source.
+  // Who the incoming side is: the project, the repository (origin's commits on
+  // a remote connection), or (a merge a local repository started on its own)
+  // no named source. The two named sides swap places: the project's versions
+  // are incoming when the project's were merged in, and the repository's when
+  // the repository's were.
   const source = $derived(read?.side === "project" ? "project" : connection?.state?.status?.local ? "other" : "origin");
-  const incomingLabel = $derived(source === "project" ? m.gitconflicts_project() : source === "origin" ? m.gitconflicts_origin() : m.gitconflicts_incoming());
-  const currentLabel = $derived(connection?.state?.status?.branch || m.gitconflicts_branch());
+  const incomingLabel = $derived(source === "project" ? m.gitconflictworkspace_side_project() : source === "origin" ? m.gitconflictworkspace_side_repository() : m.gitconflicts_incoming());
+  const currentLabel = $derived(source === "project" ? m.gitconflictworkspace_side_repository() : source === "origin" ? m.gitconflictworkspace_side_project() : connection?.state?.status?.branch || m.gitconflicts_branch());
 
   // Read the file again whenever the path changes; the editor below rebuilds
   // once the text is here.
@@ -163,8 +166,17 @@
     if (!view || !read) return;
     saveError = "";
     const text = view.state.doc.toString();
-    if (await connection.saveConflict(read.path, crlf ? text.replace(/\n/g, "\r\n") : text)) onclose?.();
-    else saveError = connection?.state?.problem || m.common_desktop_app_failed();
+    // The file being saved, kept by name: the reader may open the next file
+    // while this waits, and `read` is then the next file's, or not here yet.
+    const saved = read.path;
+    if (!(await connection.saveConflict(saved, crlf ? text.replace(/\n/g, "\r\n") : text))) {
+      saveError = connection?.state?.problem || m.common_desktop_app_failed();
+      return;
+    }
+    // A settled file leaves the conflicts, and the reader opens the next
+    // conflicted file or closes the workspace when none is left. This closes
+    // only when the file is still listed as conflicted, so the two do not race.
+    if (connection?.state?.status?.merging?.conflicts?.includes(saved)) onclose?.();
   }
 </script>
 

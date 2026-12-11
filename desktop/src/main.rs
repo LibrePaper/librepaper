@@ -1231,6 +1231,7 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
         origin: origin.clone(),
         content_type: parts.headers.get(header::CONTENT_TYPE).cloned(),
         body,
+        shell_answer: None,
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -1263,13 +1264,91 @@ fn serve(app: &AppHandle, label: String, request: Request<Vec<u8>>, responder: U
                 return responder.respond(with_origin(res, &origin));
             }
         }
-        let service = app.state::<Service>();
-        let res = match service.forward(forward).await {
+        let res = match forward_asking(&app, forward).await {
             Ok(res) => res,
             Err(detail) => unavailable(&detail),
         };
         responder.respond(with_origin(res, &origin));
     });
+}
+
+// The helper refuses a Git remote the person has not allowed yet with a 403
+// "ask". This shell shows that question in a dialog and, on Allow, sends the
+// same request once more with the id as X-LibrePaper-Shell-Answer. The page
+// cannot answer for the person, because only the shell can add that header, so
+// the "ask" body is never relayed to the page. One dialog is open at a time,
+// and an "ask" answer to the retry is relayed as a refusal.
+static ASK_OPEN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+async fn forward_asking(
+    app: &AppHandle,
+    mut forward: Forward,
+) -> Result<Response<Vec<u8>>, String> {
+    let service = app.state::<Service>();
+    let first = service.forward(&forward).await?;
+    let Some((ask, question)) = ask_of(&first) else {
+        return Ok(first);
+    };
+    let Ok(_open) = ASK_OPEN.try_lock() else {
+        return Ok(json_error(
+            StatusCode::CONFLICT,
+            "A dialog is already open on this computer.",
+        ));
+    };
+    let asked = app.clone();
+    let allowed = tauri::async_runtime::spawn_blocking(move || {
+        asked
+            .dialog()
+            .message(question)
+            .title("LibrePaper")
+            .kind(MessageDialogKind::Info)
+            .buttons(MessageDialogButtons::OkCancelCustom(
+                "Allow".into(),
+                "Cancel".into(),
+            ))
+            .blocking_show()
+    })
+    .await
+    .unwrap_or(false);
+    if !allowed {
+        return Ok(remote_refused_response());
+    }
+    forward.shell_answer = Some(ask);
+    let second = service.forward(&forward).await?;
+    if ask_of(&second).is_some() {
+        return Ok(remote_refused_response());
+    }
+    Ok(second)
+}
+
+// The id and question of a 403 "ask" answer from the helper, or None.
+fn ask_of(res: &Response<Vec<u8>>) -> Option<(String, String)> {
+    if res.status() != StatusCode::FORBIDDEN {
+        return None;
+    }
+    let body: serde_json::Value = serde_json::from_slice(res.body()).ok()?;
+    if body["reason"].as_str() != Some("ask") {
+        return None;
+    }
+    Some((
+        body["ask"].as_str()?.to_owned(),
+        body["question"].as_str()?.to_owned(),
+    ))
+}
+
+// The refusal the page gets when the person does not allow the Git remote.
+fn remote_refused_response() -> Response<Vec<u8>> {
+    let body = serde_json::json!({
+        "reason": "remote-not-allowed",
+        "error": "The Git remote was not allowed on this computer.",
+    })
+    .to_string()
+    .into_bytes();
+    Response::builder()
+        .status(StatusCode::FORBIDDEN)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(body)
+        .expect("the refusal response is valid")
 }
 
 #[derive(serde::Deserialize)]

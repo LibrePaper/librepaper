@@ -1236,13 +1236,12 @@
   "gitactions_push": "Fazer pull do repositório",
   "gitactions_push_busy": "Fazendo pull do repositório…",
   "gitactions_push_tip": "Envia os arquivos do branch ao projeto como uma versão nomeada",
+  "gitactions_push_review_tip": "Como git pull e, depois, git push para o branch de revisão",
+  "gitactions_push_remote_tip": "Como git pull e, depois, git push",
   "gitactions_reason_dirty": "Faça commit das suas alterações primeiro.",
   "gitactions_review_moved": "O branch de revisão {review} no origin tem commits que esta cópia não tem. Exclua-o no origin ou mescle-o e tente novamente.",
   "gitactions_sync": "Sincronizar com o origin",
-  "gitactions_sync_busy": "Sincronizando com o origin…",
   "gitactions_sync_choose": "Escolha para onde enviar",
-  "gitactions_sync_review_tip": "Como git pull e, depois, git push para o branch de revisão",
-  "gitactions_sync_tip": "Como git pull e, depois, git push",
   "gitactions_target_branch": "Envia para {branch}",
   "gitactions_target_review": "Envia para o branch de revisão {review}",
   "gitactions_to_branch": "Para {branch}",
@@ -1252,17 +1251,20 @@
   "gitactivity_today": "Hoje",
   "gitactivity_yesterday": "Ontem",
   "gitactivity_none": "Nada foi executado ainda.",
+  "gitactivity_show_all": "Mostrar tudo",
   "gitactivity_stopped": "Interrompido em arquivos alterados dos dois lados.",
   "gitactivity_outcome_ok": "Concluído",
   "gitactivity_outcome_stopped": "Precisa de resolução",
   "gitactivity_outcome_failed": "Falhou",
   "gitactivity_aborted": "A mesclagem foi cancelada.",
+  "gitactivity_pushed_review": "Enviado ao repositório: o branch de revisão foi enviado.",
+  "gitactivity_pushed": "Enviado ao repositório: o branch foi enviado.",
   "gitactivity_committed": "A mesclagem recebeu commit.",
   "gitactivity_connected": "O repositório foi conectado.",
   "gitactivity_view_history": "Ver histórico do projeto",
   "gitrepository_repository": "Repositório",
   "gitrepository_branch_local": "Este branch precisa continuar ativo.",
-  "gitrepository_branch_url": "Para usar outro branch, desconecte e conecte novamente.",
+  "gitrepository_branch_url": "Para usar outro branch, escolha Trocar de branch no menu.",
   "gitrepository_missing_help": "Coloque a pasta de volta onde estava e atualize, ou desconecte e conecte o novo local dela.",
   "gitconflicts_abort": "Cancelar mesclagem",
   "gitconflicts_abort_origin": "O branch volta ao estado de antes da mesclagem com o origin. As escolhas feitas nos arquivos são perdidas.",
@@ -1271,8 +1273,6 @@
   "gitconflicts_abort_title": "Cancelar a mesclagem?",
   "gitconflicts_aborting": "Cancelando…",
   "gitconflicts_branch": "Branch",
-  "gitconflicts_origin": "Origin",
-  "gitconflicts_project": "Projeto",
   "gitconflicts_incoming": "Entrante",
   "gitconflicts_lead": "Abra um arquivo para resolvê-lo.",
   "gitconflicts_heading": "Alterações em conflito",
@@ -1359,7 +1359,7 @@
     }
   ],
   "gitfirstsync_finish": "Concluir a primeira sincronização",
-  "gitfirstsync_finish_lead": "Os conflitos foram resolvidos. Conclua a primeira sincronização para enviar o resultado ao projeto.",
+  "gitfirstsync_finish_lead": "A primeira sincronização não foi concluída. Você pode tentar de novo para enviar o resultado ao projeto.",
   "gitfirstsync_keep_merge": "Mesclar linha por linha",
   "gitfirstsync_keep_merge_help": [
     {
@@ -1460,6 +1460,7 @@
     }
   ],
   "gitlist_renamed": "Renomeado",
+  "gitlist_open_changes": "Mostrar as alterações em {path}",
   "gitlist_show_more": [
     {
       "declarations": [
@@ -1495,11 +1496,22 @@
   "gitconflictworkspace_none": "Nenhum conflito restante. Salve para concluir este arquivo.",
   "gitconflictworkspace_use_both": "Usar as duas",
   "gitconflictworkspace_use_side": "Usar {label}",
+  "gitconflictworkspace_side_project": "a versão do projeto",
+  "gitconflictworkspace_side_repository": "a versão do repositório",
+  "gitfileworkspace_says_incoming": "{path}: o que o projeto receberia",
+  "gitfileworkspace_says_outgoing": "{path}: o que o repositório receberia",
+  "gitfileworkspace_project": "A versão do projeto",
+  "gitfileworkspace_repository": "A versão do repositório",
+  "gitfileworkspace_too_large": "Este arquivo é grande demais para ser exibido.",
+  "gitfileworkspace_binary": "Este arquivo não é texto, por isso suas alterações não podem ser exibidas.",
+  "gitfileworkspace_added": "Este arquivo é novo.",
+  "gitfileworkspace_removed": "Este arquivo seria removido.",
+  "gitfileworkspace_editor_failed": "Não foi possível exibir as alterações. Verifique sua conexão e tente novamente.",
+  "gitfileworkspace_same": "Os dois lados são iguais.",
   "gitsigninhelp_copy_command": "Copiar {command}",
   "gitsigninhelp_dismiss": "Dispensar",
   "gitsigninhelp_read_more": "Saiba mais",
   "gitstatus_checking": "Verificando…",
-  "gitstatus_incoming": "Recebidos",
   "gitstatus_local_changes": [
     {
       "declarations": [
@@ -1515,15 +1527,12 @@
       }
     }
   ],
-  "gitstatus_never": "Ainda não sincronizado",
   "gitstatus_no_upstream": "Origin: o branch ainda não tem upstream",
-  "gitstatus_outgoing": "Enviados",
   "gitstatus_refresh": "Verificar novamente",
   "gitsync_up_to_date": "Atualizado",
   "gitsync_pull_first": "Faça push para o repositório primeiro",
   "gitsync_outgoing": "Alterações enviadas",
   "gitsync_incoming": "Alterações recebidas",
-  "gitsync_origin_heading": "Origin",
   "gitsync_checking_changes": "Verificando alterações…",
   "gitsync_last_checked": "Última verificação {when}",
   "gitsync_check_needed": "Verifique novamente para ver o que seria transferido.",
@@ -1562,7 +1571,6 @@
   "gitweb_a_file": "um arquivo",
   "gitweb_action_pull": "fazendo push para o repositório",
   "gitweb_action_push": "fazendo pull do repositório",
-  "gitweb_action_sync": "sincronizando com o origin",
   "gitweb_activity_more_commits": [
     {
       "declarations": [
@@ -1590,6 +1598,7 @@
   "gitweb_copy_path": "Copiar caminho da pasta",
   "gitweb_disconnect": "Desconectar",
   "gitweb_disconnect_local_body": "O LibrePaper vai parar de conectar este projeto a esta pasta. A pasta, o repositório e o projeto permanecem como estão.",
+  "gitweb_disconnect_menu": "Desconectar…",
   "gitweb_disconnect_remote_body": "O LibrePaper vai parar de conectar este projeto ao repositório e vai apagar a cópia do repositório neste computador. O repositório e o projeto permanecem como estão.",
   "gitweb_disconnect_title": "Desconectar o repositório Git?",
   "gitweb_disconnect_unlink": "Remover também o vínculo do repositório",
@@ -1599,7 +1608,9 @@
   "gitweb_interrupted_wait": "O pull e o push aguardam até que isso seja resolvido.",
   "gitweb_last_activity": "Última atividade",
   "gitweb_linked_lead": "Este repositório já está vinculado a outro projeto do LibrePaper:",
+  "gitweb_more": "Mais ações",
   "gitweb_open_desktop": "Para enviar e obter alterações com o Git, abra este projeto no aplicativo de desktop do LibrePaper.",
+  "gitweb_open_host": "Abrir no servidor",
   "gitweb_push_problem": "Não foi possível ler a última alteração enviada de um repositório.",
   "gitweb_retry_busy": "Tentando novamente…",
   "gitweb_retry_transfer": "Tentar novamente a transferência interrompida",
@@ -1638,14 +1649,15 @@
   "gitweb_summary_send_plain": "Pull do repositório feito · {when}",
   "gitweb_summary_sync": "Sincronizado com o origin · {when}",
   "gitweb_summary_sync_failed": "A sincronização com o origin falhou",
+  "gitweb_switch_menu": "Trocar de branch…",
+  "gitweb_switch_title": "Trocar de branch",
+  "gitweb_switch_body": "Depois, o projeto é comparado com o branch escolhido. Nada é baixado nem enviado até você fazer isso.",
+  "gitweb_switch_label": "Branch",
+  "gitweb_switch_confirm": "Trocar",
   "gitweb_unlink_body": "O LibrePaper vai remover o vínculo do outro projeto com este repositório (as referências refs/librepaper/) e conectar o repositório a este projeto. O outro projeto e os seus arquivos permanecem como estão.",
   "gitweb_unlink_connect": "Desvincular e conectar aqui",
   "gitweb_unlink_title": "Desvincular e conectar aqui?",
   "gitweb_view_history": "Ver histórico",
-  "gitweb_tab_changes": "Alterações",
-  "gitweb_tab_activity": "Atividade",
-  "gitweb_tab_repository": "Repositório",
-  "gitweb_tab_merge_open": "Há uma mesclagem em aberto",
   "history_all_short": "Tudo",
   "history_authors": "Autores",
   "history_authors_agent": "Agente: {name}",
@@ -2820,6 +2832,8 @@
   "readerb_edit_find": "Localizar…",
   "readerb_edit_replace": "Substituir…",
   "readerb_edits_unsaved": "Suas últimas edições ainda não chegaram ao servidor. Tente novamente quando elas forem salvas.",
+  "readerb_git_merging": "Git: há uma mesclagem aberta",
+  "readerb_git_says": "Git: {incoming} para fazer pull, {outgoing} para fazer push",
   "readerb_preparing_export": "Preparando o {format}.",
   "readerb_quit_failed": "Não foi possível encerrar o aplicativo de desktop.",
   "readerb_run_failed": "A execução falhou. Veja o registro em Diagnósticos.",
@@ -3445,6 +3459,7 @@
   "wait_stage_packages": "Buscando pacotes LaTeX",
   "wait_stage_preparing": "Preparando a pré-visualização",
   "web_connection_aborted": "A mesclagem foi cancelada. O branch está como estava antes.",
+  "web_connection_branch_switched": "Agora no branch {branch}.",
   "web_connection_code_not_approved": "O código não foi aprovado a tempo. Entre novamente para obter um novo.",
   "web_connection_desktop_read_failed": "O aplicativo de desktop não conseguiu ler a conexão.",
   "web_connection_first_sync_done": "A primeira sincronização foi feita. O projeto e o branch agora estão iguais.",
@@ -3487,6 +3502,7 @@
     }
   ],
   "web_connection_pushed_project_nothing": "Pull do repositório feito: nada novo para enviar.",
+  "web_connection_repository_up_to_date": "O repositório está atualizado.",
   "web_connection_retry_files": [
     {
       "declarations": [
@@ -3658,8 +3674,7 @@
   "desktop_step_cell_labeled": "Célula {done} de {total}: {label}",
   "desktop_step_percent": "{percent}% concluído",
   "desktop_step_percent_labeled": "{percent}% concluído: {label}",
-  "gitconflicts_title_project": "Mesclando as versões do projeto em {branch}",
-  "gitconflicts_title_origin": "Mesclando os commits do origin em {branch}",
+  "gitconflicts_title_both": "O projeto e o repositório alteraram as mesmas linhas.",
   "gitconflicts_title_other": "Há uma mesclagem em andamento em {branch}",
   "gitconflicts_count": [
     {
@@ -3677,8 +3692,10 @@
     }
   ],
   "gitconflicts_commit": "Fazer commit da mesclagem",
+  "gitconflicts_commit_first_sync": "Fazer commit da mesclagem e concluir a primeira sincronização",
+  "gitconflicts_commit_push": "Fazer commit da mesclagem e fazer push para o repositório",
+  "gitconflicts_commit_pull": "Fazer commit da mesclagem e fazer pull do repositório",
   "gitconflicts_committing": "Fazendo commit…",
-  "gitconflicts_settled_project": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para trazer as versões do projeto para {branch}.",
-  "gitconflicts_settled_origin": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para trazer os commits do origin para {branch}.",
+  "gitconflicts_settled_both": "Todos os arquivos foram resolvidos.",
   "gitconflicts_settled_other": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para concluir."
 }
