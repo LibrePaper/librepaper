@@ -1251,6 +1251,9 @@
   "gitactivity_recent_heading": "最近活动",
   "gitactivity_none": "尚未运行任何操作。",
   "gitactivity_stopped": "因两侧都有文件被修改而停止。",
+  "gitactivity_outcome_ok": "成功",
+  "gitactivity_outcome_stopped": "需要处理",
+  "gitactivity_outcome_failed": "失败",
   "gitactivity_aborted": "合并已中止。",
   "gitactivity_committed": "合并已创建 commit。",
   "gitactivity_connected": "仓库已关联。",
@@ -1258,6 +1261,7 @@
   "gitrepository_repository": "仓库",
   "gitrepository_branch_local": "此分支必须保持检出状态。",
   "gitrepository_branch_url": "要使用其他分支，请断开连接后重新连接。",
+  "gitrepository_missing_help": "把文件夹放回原处后点击刷新，或断开连接后连接其新位置。",
   "gitconflicts_abort": "中止合并",
   "gitconflicts_abort_origin": "分支将恢复到合并 origin 之前的状态。你对文件做出的选择将丢失。",
   "gitconflicts_abort_project": "分支将恢复到合并项目版本之前的状态。你对文件做出的选择将丢失。",
@@ -1271,6 +1275,22 @@
   "gitconflicts_origin": "origin",
   "gitconflicts_project": "项目",
   "gitconflicts_resolve": "解决…",
+  "gitconflicts_lead": "打开文件以处理其中的冲突行。",
+  "gitconflicts_remaining": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "还剩 {count} 个文件",
+        "countPlural=*": "还剩 {count} 个文件"
+      }
+    }
+  ],
   "gitfirstsync_blocked": [
     {
       "declarations": [

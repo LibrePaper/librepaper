@@ -1251,6 +1251,9 @@
   "gitactivity_recent_heading": "Recent activity",
   "gitactivity_none": "Nothing has run yet.",
   "gitactivity_stopped": "Stopped on files changed on both sides.",
+  "gitactivity_outcome_ok": "Succeeded",
+  "gitactivity_outcome_stopped": "Needs resolution",
+  "gitactivity_outcome_failed": "Failed",
   "gitactivity_aborted": "The merge was aborted.",
   "gitactivity_committed": "The merge was committed.",
   "gitactivity_connected": "The repository was connected.",
@@ -1258,6 +1261,7 @@
   "gitrepository_repository": "Repository",
   "gitrepository_branch_local": "This branch must stay checked out.",
   "gitrepository_branch_url": "To use another branch, disconnect and connect again.",
+  "gitrepository_missing_help": "Put the folder back where it was and press refresh, or disconnect and connect its new location.",
   "gitconflicts_abort": "Abort merge",
   "gitconflicts_abort_origin": "The branch goes back to how it was before origin was merged in. Choices you made on files are lost.",
   "gitconflicts_abort_project": "The branch goes back to how it was before the project's versions were merged in. Choices you made on files are lost.",
@@ -1271,6 +1275,22 @@
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Project",
   "gitconflicts_resolve": "Resolve…",
+  "gitconflicts_lead": "Open a file to settle its conflicting lines.",
+  "gitconflicts_remaining": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file left",
+        "countPlural=*": "{count} files left"
+      }
+    }
+  ],
   "gitfirstsync_blocked": [
     {
       "declarations": [

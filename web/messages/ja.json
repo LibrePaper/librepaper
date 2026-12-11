@@ -1251,6 +1251,9 @@
   "gitactivity_recent_heading": "最近のアクティビティ",
   "gitactivity_none": "まだ何も実行されていません。",
   "gitactivity_stopped": "両側で変更されたファイルがあるため、停止しました。",
+  "gitactivity_outcome_ok": "成功",
+  "gitactivity_outcome_stopped": "要解決",
+  "gitactivity_outcome_failed": "失敗",
   "gitactivity_aborted": "マージは中止されました。",
   "gitactivity_committed": "マージはコミットされました。",
   "gitactivity_connected": "リポジトリが接続されました。",
@@ -1258,6 +1261,7 @@
   "gitrepository_repository": "リポジトリ",
   "gitrepository_branch_local": "このブランチはチェックアウトされたままにしてください。",
   "gitrepository_branch_url": "別のブランチを使うには、接続を解除してから、もう一度接続してください。",
+  "gitrepository_missing_help": "フォルダーを元の場所に戻して更新するか、切断して新しい場所を接続してください。",
   "gitconflicts_abort": "マージを中止",
   "gitconflicts_abort_origin": "ブランチは、originがマージされる前の状態に戻ります。ファイルで行った選択は失われます。",
   "gitconflicts_abort_project": "ブランチは、プロジェクトの変更がマージされる前の状態に戻ります。ファイルで行った選択は失われます。",
@@ -1271,6 +1275,22 @@
   "gitconflicts_origin": "origin",
   "gitconflicts_project": "プロジェクト",
   "gitconflicts_resolve": "解決…",
+  "gitconflicts_lead": "ファイルを開いて、競合している行を解決します。",
+  "gitconflicts_remaining": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "残り{count}ファイル",
+        "countPlural=*": "残り{count}ファイル"
+      }
+    }
+  ],
   "gitfirstsync_blocked": [
     {
       "declarations": [

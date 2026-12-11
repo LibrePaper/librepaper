@@ -1251,6 +1251,9 @@
   "gitactivity_recent_heading": "Actividad reciente",
   "gitactivity_none": "Todavía no se ha ejecutado nada.",
   "gitactivity_stopped": "Se detuvo por archivos cambiados en ambos lados.",
+  "gitactivity_outcome_ok": "Completado",
+  "gitactivity_outcome_stopped": "Requiere resolución",
+  "gitactivity_outcome_failed": "Falló",
   "gitactivity_aborted": "Se canceló la fusión.",
   "gitactivity_committed": "Se hizo commit de la fusión.",
   "gitactivity_connected": "Se conectó el repositorio.",
@@ -1258,6 +1261,7 @@
   "gitrepository_repository": "Repositorio",
   "gitrepository_branch_local": "Esta rama debe seguir activa.",
   "gitrepository_branch_url": "Para usar otra rama, desconecte y vuelva a conectar.",
+  "gitrepository_missing_help": "Vuelva a poner la carpeta donde estaba y actualice, o desconecte y conecte su nueva ubicación.",
   "gitconflicts_abort": "Cancelar fusión",
   "gitconflicts_abort_origin": "La rama vuelve a como estaba antes de fusionar origin. Se pierden las decisiones que tomó sobre los archivos.",
   "gitconflicts_abort_project": "La rama vuelve a como estaba antes de fusionar las versiones del proyecto. Se pierden las decisiones que tomó sobre los archivos.",
@@ -1271,6 +1275,22 @@
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Proyecto",
   "gitconflicts_resolve": "Resolver…",
+  "gitconflicts_lead": "Abra un archivo para resolver sus líneas en conflicto.",
+  "gitconflicts_remaining": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Queda {count} archivo",
+        "countPlural=*": "Quedan {count} archivos"
+      }
+    }
+  ],
   "gitfirstsync_blocked": [
     {
       "declarations": [

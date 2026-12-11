@@ -1251,6 +1251,9 @@
   "gitactivity_recent_heading": "Atividade recente",
   "gitactivity_none": "Nada foi executado ainda.",
   "gitactivity_stopped": "Interrompido em arquivos alterados dos dois lados.",
+  "gitactivity_outcome_ok": "Concluído",
+  "gitactivity_outcome_stopped": "Precisa de resolução",
+  "gitactivity_outcome_failed": "Falhou",
   "gitactivity_aborted": "A mesclagem foi cancelada.",
   "gitactivity_committed": "A mesclagem recebeu commit.",
   "gitactivity_connected": "O repositório foi conectado.",
@@ -1258,6 +1261,7 @@
   "gitrepository_repository": "Repositório",
   "gitrepository_branch_local": "Este branch precisa continuar ativo.",
   "gitrepository_branch_url": "Para usar outro branch, desconecte e conecte novamente.",
+  "gitrepository_missing_help": "Coloque a pasta de volta onde estava e atualize, ou desconecte e conecte o novo local dela.",
   "gitconflicts_abort": "Cancelar mesclagem",
   "gitconflicts_abort_origin": "O branch volta ao estado de antes da mesclagem com o origin. As escolhas feitas nos arquivos são perdidas.",
   "gitconflicts_abort_project": "O branch volta ao estado de antes da mesclagem com as versões do projeto. As escolhas feitas nos arquivos são perdidas.",
@@ -1271,6 +1275,22 @@
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projeto",
   "gitconflicts_resolve": "Resolver…",
+  "gitconflicts_lead": "Abra um arquivo para resolver as linhas em conflito dele.",
+  "gitconflicts_remaining": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Resta {count} arquivo",
+        "countPlural=*": "Restam {count} arquivos"
+      }
+    }
+  ],
   "gitfirstsync_blocked": [
     {
       "declarations": [

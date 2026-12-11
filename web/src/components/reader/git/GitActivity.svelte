@@ -14,10 +14,11 @@
   const synced = $derived(status?.synced ?? null);
   const web = $derived(status?.remote_web || "");
 
-  // Keys of the rows the person has opened. Each row is keyed as its #each is.
+  // Keys of the rows the person has opened. A row's key is its time and action,
+  // so a new entry at the top leaves the other rows where they are.
   let opened = $state.raw(new Set());
-  const keyOf = (entry, index) => entry.at + index;
-  const allCollapsed = $derived(entries.every((entry, index) => !opened.has(keyOf(entry, index))));
+  const keyOf = (entry) => `${entry.at}|${entry.action}`;
+  const allOpen = $derived(entries.every((entry) => opened.has(keyOf(entry))));
 
   function setOpen(key, isOpen) {
     if (opened.has(key) === isOpen) return;
@@ -28,7 +29,7 @@
   }
 
   function toggleAll() {
-    opened = allCollapsed ? new Set(entries.map(keyOf)) : new Set();
+    opened = allOpen ? new Set() : new Set(entries.map(keyOf));
   }
 
   const NAME = {
@@ -40,6 +41,10 @@
     commit: () => m.gitconflicts_commit(),
     connect: () => m.gitweb_connect(),
   };
+
+  // A transfer that stopped on conflicts is neither a success nor a failure.
+  const stopped = (entry) => entry.ok && entry.summary?.stopped === "conflicts";
+  const outcome = (entry) => (!entry.ok ? m.gitactivity_outcome_failed() : stopped(entry) ? m.gitactivity_outcome_stopped() : m.gitactivity_outcome_ok());
 
   // What a transfer did, in one sentence, from the small fields of its answer.
   function sentence(entry) {
@@ -88,20 +93,21 @@
       <h3 id="git-activity-recent" class="panel-section-title">{m.gitactivity_recent_heading()}</h3>
       {#if entries.length > 1}
         <button type="button" class="panel-meta git-toggle" onclick={toggleAll}>
-          {allCollapsed ? m.common_expand_all() : m.common_collapse_all()}
+          {allOpen ? m.common_collapse_all() : m.common_expand_all()}
         </button>
       {/if}
     </div>
     {#if entries.length}
       <ul class="git-entries">
-        {#each entries as entry, index (keyOf(entry, index))}
+        {#each entries as entry (keyOf(entry))}
           <li>
-            <details class="git-entry" open={opened.has(keyOf(entry, index))} ontoggle={(event) => setOpen(keyOf(entry, index), event.currentTarget.open)}>
+            <details class="git-entry" open={opened.has(keyOf(entry))} ontoggle={(event) => setOpen(keyOf(entry), event.currentTarget.open)}>
               <summary>
                 <span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
-                <span class="git-entry-mark" class:git-ok={entry.ok} class:lp-text-error={!entry.ok}>
-                  <Icon name={entry.ok ? "check" : "triangle-alert"} size={14} />
+                <span class="git-entry-mark" class:git-ok={entry.ok && !stopped(entry)} class:lp-text-warning={stopped(entry)} class:lp-text-error={!entry.ok}>
+                  <span aria-hidden="true"><Icon name={entry.ok && !stopped(entry) ? "check" : "triangle-alert"} size={14} /></span>
                 </span>
+                <span class="sr-only">{outcome(entry)}</span>
                 <span class="git-entry-name">{NAME[entry.action]?.() ?? entry.action}</span>
                 <span class="panel-meta git-entry-when">{(void now, since(entry.at))}</span>
               </summary>
@@ -140,6 +146,7 @@
   .git-entry summary { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding-block: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; }
   .git-entry summary::-webkit-details-marker { display: none; }
   .git-chev { flex: none; display: inline-flex; transition: transform .15s; }
+  @media (prefers-reduced-motion: reduce) { .git-chev { transition: none; } }
   details[open] > summary .git-chev { transform: rotate(90deg); }
   .git-entry-mark { flex: none; }
   .git-ok { color: var(--color-success-text); }
