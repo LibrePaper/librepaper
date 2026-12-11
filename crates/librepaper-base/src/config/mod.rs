@@ -316,6 +316,7 @@ impl Default for Configuration {
             pending_scratch_bytes: default_pending_scratch_bytes(DEFAULT_LOG_QUOTA_BYTES),
             text_extensions: [
                 ".tex",
+                ".rnw",
                 ".typ",
                 ".md",
                 ".markdown",
@@ -405,6 +406,7 @@ impl Default for Configuration {
                 ".org",
                 ".typ",
                 ".tex",
+                ".rnw",
             ]
             .map(String::from)
             .to_vec(),

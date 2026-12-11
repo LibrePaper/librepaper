@@ -21,6 +21,7 @@ pub enum Format {
     Typst,
     Markdown,
     Quarto,
+    Knitr,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -37,8 +38,9 @@ impl Format {
             "typst" => Ok(Self::Typst),
             "markdown" => Ok(Self::Markdown),
             "quarto" => Ok(Self::Quarto),
+            "knitr" => Ok(Self::Knitr),
             _ => Err(format!(
-                "unknown format: {value} (supported: latex, typst, markdown, quarto)"
+                "unknown format: {value} (supported: latex, typst, markdown, quarto, knitr)"
             )),
         }
     }
@@ -49,6 +51,7 @@ impl Format {
             Self::Typst => "typst",
             Self::Markdown => "markdown",
             Self::Quarto => "quarto",
+            Self::Knitr => "knitr",
         }
     }
 }
@@ -156,6 +159,14 @@ const QUARTO_HTML: &[&str] = &[
 ];
 const QUARTO_PDF: &[&str] = &["quarto", "render", "{input}", "--to", "pdf"];
 const QUARTO_DOCX: &[&str] = &["quarto", "render", "{input}", "--to", "docx"];
+// knitr weaves the .Rnw into {stem}.tex, then latexmk builds it as a LaTeX
+// record would. One argument vector, so the two steps run in one Rscript.
+// The R code holds no braces: every {...} in a record is a placeholder.
+const KNITR_PDF: &[&str] = &[
+    "Rscript",
+    "-e",
+    "knitr::knit('{input}', output = '{stem}.tex', quiet = TRUE); quit(status = system2('latexmk', c('-pdf', '-cd', '-synctex=1', '-interaction=nonstopmode', '-file-line-error', '{stem}.tex')))",
+];
 
 /// The built-in defaults. A record the user never edited is not written to
 /// disk, so a later release can change a row here.
@@ -194,6 +205,7 @@ const DEFAULTS: &[(Format, Output, &[&str], &str)] = &[
     (Format::Markdown, Output::Html, QUARTO_HTML, "{stem}.html"),
     (Format::Markdown, Output::Pdf, QUARTO_PDF, "{stem}.pdf"),
     (Format::Markdown, Output::Docx, QUARTO_DOCX, "{stem}.docx"),
+    (Format::Knitr, Output::Pdf, KNITR_PDF, "{stem}.pdf"),
 ];
 
 /// The built-in record for `key`, if there is one.
@@ -344,6 +356,26 @@ mod tests {
     }
 
     #[test]
+    fn knitr_has_a_pdf_record_and_no_html_one() {
+        Key::parse("knitr.pdf").unwrap();
+        assert!(Key::parse("knitr.html").is_err());
+    }
+
+    #[test]
+    fn knitr_expands_to_a_weave_and_a_latexmk_build() {
+        let expanded = default_record(Key::parse("knitr.pdf").unwrap())
+            .unwrap()
+            .expand("chapters/paper.Rnw")
+            .unwrap();
+        assert_eq!(expanded.command[0], "Rscript");
+        assert!(expanded.command[2].contains(
+            "knitr::knit('chapters/paper.Rnw', output = 'chapters/paper.tex'"
+        ));
+        assert!(expanded.command[2].contains("'chapters/paper.tex'))"));
+        assert_eq!(expanded.result, "chapters/paper.pdf");
+    }
+
+    #[test]
     fn the_default_table_holds_exactly_the_documented_records() {
         let names: Vec<String> = Key::all().iter().map(Key::to_string).collect();
         assert_eq!(
@@ -358,6 +390,7 @@ mod tests {
                 "quarto.pdf",
                 "quarto.html",
                 "quarto.docx",
+                "knitr.pdf",
             ]
         );
         let latex = default_record(Key::parse("latex.pdf").unwrap()).unwrap();

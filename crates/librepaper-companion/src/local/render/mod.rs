@@ -184,9 +184,9 @@ async fn run_with(
             )
         }
     };
-    // Quarto and Typst (through Calepin) run code from the document, so both
-    // need the Run directory and its links.
-    let runs_code = matches!(key.format, Format::Quarto | Format::Typst);
+    // Quarto, Typst (through Calepin) and knitr run code from the document, so
+    // all three need the Run directory and its links.
+    let runs_code = matches!(key.format, Format::Quarto | Format::Typst | Format::Knitr);
     let run_dir = run_dir_override.or_else(|| binding.run_dir.clone());
     if runs_code && run_dir.is_none() {
         return failed(&request, "Choose a Run directory before running code.");
@@ -213,8 +213,8 @@ async fn run_with(
             Ok(found) => notices = found,
             Err(error) => return failed(&request, &error),
         }
-        // Calepin has no such option: its chunks run in the document's folder
-        // inside the workspace, where the links above are.
+        // Calepin and knitr have no such option: their chunks run in the
+        // document's folder inside the workspace, where the links above are.
         if key.format == Format::Quarto {
             expanded.command.push("--execute-dir".into());
             expanded
