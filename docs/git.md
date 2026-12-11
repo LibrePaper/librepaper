@@ -204,6 +204,10 @@ These stay out:
 - build outputs the project does not accept, such as `.aux` and `.log`. A rendered PDF is accepted as a figure, so add it to `.gitignore` to keep it out;
 - comments, suggestions and chat, which live only in the web project. Pending suggestions are left out of pulled text.
 
+A file that stays out is never deleted or overwritten on either side. When the project holds a file at a path the repository keeps out, both copies stay as they are.
+
+Names that differ only in upper and lower case, such as `Fig/plot.pdf` and `fig/plot.pdf`, are one file on macOS and Windows. When the project and the repository spell a name differently, the sync stops and names both spellings. Rename one so they match, then sync again.
+
 A project holds up to 200 files. Your server may set other limits.
 
 For a Quarto project, the repository can also be the [Run directory](notebooks/quarto.html#git-tutorial) your code runs in. Scripts such as `.R` and `.py` are not accepted by the project, so they stay in the repository.

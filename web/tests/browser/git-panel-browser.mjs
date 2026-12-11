@@ -356,6 +356,23 @@ window.gitPanelCheck = async () => {
   await press("Disconnect", dialog());
   check(calls("disconnectConnection").length === 1 && field("Repository") !== null, "the confirm disconnects and shows the connect form: " + text());
 
+  // The dialog lists what only the copy holds, and a folder of the person's own lists nothing.
+  await mountWeb({ connection: { ...connectedStatus, unpushed: 2, local_changes: ["intro.tex"] } }, { desktop: true });
+  await flush();
+  await press("Disconnect repository…");
+  check(dialog() && dialog().textContent.includes("This copy holds work that is nowhere else") && dialog().textContent.includes("2 commits that are not on the remote") && dialog().textContent.includes("1 file with changes that are not committed") && !dialog().textContent.includes("A merge that is not finished"), "Disconnect lists the work only the copy holds: " + (dialog()?.textContent ?? ""));
+  await press("Cancel", dialog());
+  await mountWeb({ connection: connectedStatus }, { desktop: true });
+  await flush();
+  await press("Disconnect repository…");
+  check(dialog() && !dialog().textContent.includes("This copy holds work that is nowhere else"), "Disconnect lists nothing when the copy holds no work of its own: " + (dialog()?.textContent ?? ""));
+  await press("Cancel", dialog());
+  await mountWeb({ connection: { ...localStatus, unpushed: 2, local_changes: ["intro.tex"] } }, { desktop: true });
+  await flush();
+  await press("Disconnect repository…");
+  check(dialog() && !dialog().textContent.includes("This copy holds work that is nowhere else"), "Disconnect lists nothing for a local folder, which is never deleted: " + (dialog()?.textContent ?? ""));
+  await press("Cancel", dialog());
+
   // Switch branch is offered for a remote whose check lists two branches. Cancel switches nothing; Switch with dev calls the switch with dev.
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check, branches: ["main", "dev"] } }, { desktop: true });
   await flush();
