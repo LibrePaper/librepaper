@@ -1,6 +1,6 @@
 // Browser regression check for the Git panel of a web project: the last push,
 // and in the desktop app the connection to a repository: the connect form and
-// its refusals, Pull and Push with the version name, the merge settled file by
+// its refusals, Pull from repository and Push to repository with the version name, the merge settled file by
 // file, and the sign-in.
 //
 // The panel is drawn from 260 to 600 px wide without sideways scrolling.
@@ -74,8 +74,12 @@ const connectionApi = {
     return structuredClone(scene().connection);
   },
   revealConnection: async () => { record("revealConnection"); return { ok: true }; },
-  pullProjectConnection: async () => { record("pullProjectConnection"); return settle(scene().pullAnswer); },
-  pushProjectConnection: async (project, message) => { record("pushProjectConnection", message); return settle(scene().pushAnswer); },
+  // Push to repository sends the project's versions to the repository; Pull from repository brings the repository's changes into the project as one version.
+  toRepositoryConnection: async (project, target) => { record("toRepositoryConnection", target); return settle(scene().pullAnswer); },
+  toProjectConnection: async (project, message) => { record("toProjectConnection", message); return settle(scene().pushAnswer); },
+  readFileConnection: async (project, path, side) => { record("readFileConnection", path, side); return { ok: true }; },
+  switchBranchConnection: async (project, branch) => { record("switchBranchConnection", branch); return structuredClone(scene().connection); },
+  panelSupported: () => scene().panelSupported !== false,
   retryConnection: async () => { record("retryConnection"); return settle(scene().retryAnswer); },
   resolveConnection: async (project, path, keep) => {
     record("resolveConnection", path, keep);
@@ -282,7 +286,7 @@ window.gitPanelCheck = async () => {
   await press("Browse…");
   check(field("Repository").value === "/home/you/paper", "the chosen path is in the field before connecting");
   await press("Connect");
-  check(button("Push to repository") && button("Pull from repository") && !button("Sync with origin") && field("Repository") === null, "a connected folder offers the two buttons and no origin: " + text());
+  check(button("Push to repository") && button("Pull from repository") && !text().includes("Sync with origin") && field("Repository") === null, "a connected folder offers the two buttons and no origin: " + text());
   check(text().includes("~/paper") && panel().querySelector(".git-location-text")?.getAttribute("data-tip") === "/home/you/paper" && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out.", "the header shows the name, the folder shortened to ~/ and the branch rule: " + text());
   await openMenu();
   check(menuItem("Copy folder path") && !menuItem("Open on the host") && menuItem("Disconnect…") && !menuItem("Copy repository address"), "a local folder's menu copies the folder path and offers Disconnect, with no host: " + (menu()?.textContent ?? "no menu open"));
@@ -307,14 +311,14 @@ window.gitPanelCheck = async () => {
     pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true });
   await flush();
   check(panel().querySelectorAll('[role="tab"]').length === 1, "a connected project has one view and no tabs: " + text());
-  check(button("Push to repository").getAttribute("data-tip") === "Like git fetch librepaper, then git merge librepaper/main" && button("Pull from repository").getAttribute("data-tip") === "Sends the branch's files to the project as one named version", "and each action says what it does");
+  check(button("Push to repository").getAttribute("data-tip") === "Like git pull, then git push" && button("Pull from repository").getAttribute("data-tip") === "Sends the branch's files to the project as one named version", "and each action says what it does");
   await widths("with a connected repository");
 
   await press("Push to repository");
-  check(calls("pullProjectConnection").length === 1 && text().includes("Nothing new in the project"), "Push to repository pulls at once and says so: " + text());
+  check(calls("toRepositoryConnection").length === 1 && text().includes("Nothing new in the project"), "Push to repository sends at once and says so: " + text());
 
   // Recent activity reads the log: the last synced commit and the recent transfers.
-  check(calls("activityConnection").length >= 1 && text().includes("Recent activity") && text().includes("Last synced commit") && text().includes("Push to repository"), "Recent activity lists the recent transfers: " + text());
+  check(calls("activityConnection").length >= 1 && text().includes("Recent activity") && text().includes("Push to repository") && !panel().querySelector(".git-synced"), "Recent activity lists the recent transfers, and no synced line while nothing is synced: " + text());
   check(panel().querySelectorAll(".git-day").length >= 1 && panel().querySelectorAll(".git-direction").length >= 1, "Recent activity groups rows by day and marks each with a direction icon: " + text());
   base().querySelector(".git-entry summary").click(); await flush();
   check(text().includes("git fetch origin"), "a transfer opens to its commands: " + text());
@@ -332,11 +336,11 @@ window.gitPanelCheck = async () => {
   check(text().includes(interrupted) && button("Retry interrupted transfer"), "an interrupted send offers a retry: " + text());
   check(base().querySelector(".git-callout")?.contains(button("Retry interrupted transfer")), "the interrupted transfer is a card with its Retry button: " + text());
   await press("Retry interrupted transfer");
-  check(calls("retryConnection").length === 1 && calls("pullProjectConnection").length === 1, "the retry runs the send alone: " + JSON.stringify(window.scene.calls));
+  check(calls("retryConnection").length === 1 && calls("toRepositoryConnection").length === 1, "the retry runs the send alone: " + JSON.stringify(window.scene.calls));
   check(text().includes("Finished the interrupted transfer") && !button("Retry interrupted transfer"), "and says it finished: " + text());
   check(base().querySelector("#git-version-name").value === "Update main", "the version name starts as the commit summary");
   await press("Pull from repository");
-  check(calls("flush").length === 2 && calls("pushProjectConnection").length === 1 && calls("pushProjectConnection")[0][1] === "Update main" && text().includes("Pulled main from the repository"), "each transfer settles the editor first; a push then sends and says so: " + text());
+  check(calls("flush").length === 2 && calls("toProjectConnection").length === 1 && calls("toProjectConnection")[0][1] === "Update main" && text().includes("Pulled main from the repository"), "each transfer settles the editor first; a push then sends and says so: " + text());
 
   // Disconnect is in the header's menu and asks first in a dialog; Cancel keeps the connection, and only its confirm disconnects.
   // Skeleton keeps a closed dialog in the page, hidden; only an open one counts.
@@ -398,6 +402,58 @@ window.gitPanelCheck = async () => {
   await flush();
   check(calls("loginConnection").length === 1 && calls("approve")[0][1] === "ABCD-EFGH" && calls("loginConnectionComplete").length === 1, "a page with a session signs the desktop app in quietly: " + JSON.stringify(window.scene.calls));
   check(button("Push to repository") && !button("Sign in") && !text().includes("Sign-in needed") && !text().includes("Sign in to LibrePaper to use Git with this project."), "the repository is shown with no Sign in button: " + text());
+
+  // The sync view: Incoming changes comes before Outgoing changes, and has no branch line of its own.
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true, onfile: (path, side) => window.scene.calls.push(["openFile", path, side]) });
+  await flush();
+  const incomingSection = panel().querySelector('section[aria-label="Incoming changes"]');
+  const outgoingSection = panel().querySelector('section[aria-label="Outgoing changes"]');
+  check(incomingSection && outgoingSection && (incomingSection.compareDocumentPosition(outgoingSection) & Node.DOCUMENT_POSITION_FOLLOWING), "Incoming changes comes before Outgoing changes: " + text());
+  check(!panel().querySelector(".git-sync .git-branch"), "the sync view has no branch line of its own");
+
+  // A file row is a button under its section; clicking it calls onfile with its path and side.
+  const fileRow = (path) => [...panel().querySelectorAll("button.git-file-row")].find((node) => node.textContent.includes(path)) ?? null;
+  check(fileRow("main.tex") && fileRow("main.tex").closest("section")?.getAttribute("aria-label") === "Incoming changes" && fileRow("intro.tex") && fileRow("intro.tex").closest("section")?.getAttribute("aria-label") === "Outgoing changes", "each file row is a button under its section: " + text());
+  fileRow("main.tex").click(); await flush();
+  fileRow("intro.tex").click(); await flush();
+  check(JSON.stringify(calls("openFile")) === JSON.stringify([["openFile", "main.tex", "incoming"], ["openFile", "intro.tex", "outgoing"]]), "a file row calls onfile with its path and side: " + JSON.stringify(calls("openFile")));
+  await widths("with both sections");
+
+  // A remote's incoming files, from origin, are listed under Incoming, and Pull from repository is on.
+  const remoteOrigin = { upstream: "origin/main", incoming: [], incoming_total: 0, outgoing: [], outgoing_total: 0, incoming_files: [{ path: "chapters/new.tex", change: "added" }], outgoing_files: [] };
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, project: null, branch: { files: [], message: "Update main", author: "Ann" }, origin: remoteOrigin, steps: [] } }, { desktop: true });
+  await flush();
+  const remoteIncoming = panel().querySelector('section[aria-label="Incoming changes"]');
+  check(remoteIncoming && remoteIncoming.textContent.includes("chapters/new.tex") && button("Pull from repository") && !button("Pull from repository").disabled, "origin's incoming files are listed under Incoming, and Pull from repository is on: " + text());
+
+  // Push to repository's chevron picks a review branch, and that target is passed on.
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check, origin: remoteOrigin }, pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] } }, { desktop: true });
+  await flush();
+  await press("Choose where to push");
+  await press("To a review branch");
+  await press("Push to repository");
+  check(calls("toRepositoryConnection").length === 1 && calls("toRepositoryConnection")[0][1] === "review", "the review target is passed to toRepositoryConnection: " + JSON.stringify(calls("toRepositoryConnection")));
+
+  // A local folder's Push to repository is a plain button, with no chevron.
+  await mountWeb({ connection: localStatus, afterConnect: localStatus, checkAnswer: { status: localStatus, ...waiting.check } }, { desktop: true });
+  await flush();
+  check(button("Push to repository") && !button("Choose where to push"), "a local folder's Push to repository has no chevron: " + text());
+
+  // An app that does not support the panel shows the outdated card and no sections.
+  await mountWeb({ connection: connectedStatus, panelSupported: false, checkAnswer: { status: connectedStatus, ...waiting.check } }, { desktop: true });
+  await flush();
+  check(text().includes("Update the LibrePaper desktop app to use this.") && !button("Push to repository") && !panel().querySelector(".git-section"), "an app that is not supported shows the outdated card: " + text());
+
+  // The last synced commit is one line at the end of Recent activity, after the transfers.
+  const synced = { ...connectedStatus, synced: { commit: "c1c1c1c1c1c1", short: "c1c1c1c", subject: "Reword intro" } };
+  await mountWeb({ connection: synced, afterConnect: synced, checkAnswer: { status: synced, ...waiting.check }, activity: [{ action: "to-repository", ok: true, at: minutesAgo(3), summary: { pushed: "pushed", target: "review" }, steps: [] }] }, { desktop: true });
+  await flush();
+  const syncedLine = panel().querySelector(".git-synced");
+  const recent = panel().querySelector(".git-recent");
+  check(syncedLine && syncedLine.textContent.includes("Last synced commit") && syncedLine.textContent.includes("c1c1c1c") && syncedLine.textContent.includes("Reword intro") && !headings().includes("Last synced commit"), "the last synced commit is one line, not a heading: " + text());
+  check(recent && (recent.compareDocumentPosition(syncedLine) & Node.DOCUMENT_POSITION_FOLLOWING), "the synced line comes after the transfers: " + text());
+  base().querySelector(".git-entry summary").click(); await flush();
+  check(text().includes("Pushed to the repository: the review branch was pushed."), "a to-repository transfer to a review branch says so: " + text());
 
   // Recent activity shows the newest three entries; Show all reveals the rest, and only then does Expand all show.
   const older = (index) => ({ action: "pull-project", ok: true, at: minutesAgo(10 + index * 5), summary: { merged: "up-to-date" }, steps: [] });
