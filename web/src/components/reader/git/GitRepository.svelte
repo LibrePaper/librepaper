@@ -21,8 +21,10 @@
   const remoteWeb = $derived(status.remote_web || "");
   // A problem that has its own fix in the callout; the sign-in help and the link error follow it.
   const problem = $derived(missing || !status.signed_in || outdated || Boolean(link.problem));
-  // A local path shows as ~/... when it is in the person's home folder. The full path stays in the tooltip and on the copy button.
-  const shown = $derived(local ? identity.full.replace(/^\/(?:home|Users)\/[^/]+\//, "~/") : identity.full);
+  // A local path shows as ~/... when it is in the person's home folder (not the shared /Users/Shared). The full path stays in the tooltip and on the copy button.
+  const shown = $derived(local ? identity.full.replace(/^\/(?:home\/[^/]+|Users\/(?!Shared\/)[^/]+)\//, "~/") : identity.full);
+  // A folder that is gone has no link to remove from the repository itself.
+  const canUnlink = $derived(local && !missing);
 
   let disconnecting = $state(false);
   let alsoUnlink = $state(false);
@@ -51,6 +53,7 @@
       {#if missing}
         <p class="git-health lp-text-warning" role="alert"><Icon name="triangle-alert" size={14} /><span>{m.gitweb_status_missing()}</span></p>
         <p class="git-note">{m.gitweb_folder_gone()}</p>
+        <p class="git-note">{m.gitrepository_missing_help()}</p>
         <button type="button" class="btn btn-sm lp-control-tonal-brand git-fix" disabled={busy} onclick={() => (disconnecting = true)}>{m.gitweb_disconnect()}</button>
       {:else if !status.signed_in}
         <p class="git-health lp-text-warning" role="alert"><Icon name="triangle-alert" size={14} /><span>{m.gitweb_status_sign_in()}</span></p>
@@ -105,8 +108,8 @@
 <Modal bind:open={disconnecting}
        title={m.gitweb_disconnect_title()}
        description={local ? m.gitweb_disconnect_local_body() : m.gitweb_disconnect_remote_body()}
-       confirm={{ label: m.gitweb_disconnect(), tone: "error", onclick: () => { disconnecting = false; connection.disconnect({ unlink: local && alsoUnlink }); alsoUnlink = false; } }}>
-  {#if local}
+       confirm={{ label: m.gitweb_disconnect(), tone: "error", onclick: () => { disconnecting = false; connection.disconnect({ unlink: canUnlink && alsoUnlink }); alsoUnlink = false; } }}>
+  {#if canUnlink}
     <label class="git-check"><input type="checkbox" bind:checked={alsoUnlink} />{m.gitweb_disconnect_unlink()}</label>
   {/if}
 </Modal>

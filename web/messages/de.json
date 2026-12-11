@@ -1251,6 +1251,9 @@
   "gitactivity_recent_heading": "Neueste Aktivität",
   "gitactivity_none": "Noch nichts ausgeführt.",
   "gitactivity_stopped": "Angehalten, weil Dateien auf beiden Seiten geändert wurden.",
+  "gitactivity_outcome_ok": "Erfolgreich",
+  "gitactivity_outcome_stopped": "Klärung nötig",
+  "gitactivity_outcome_failed": "Fehlgeschlagen",
   "gitactivity_aborted": "Die Zusammenführung wurde abgebrochen.",
   "gitactivity_committed": "Die Zusammenführung wurde committet.",
   "gitactivity_connected": "Das Repository wurde verbunden.",
@@ -1258,6 +1261,7 @@
   "gitrepository_repository": "Repository",
   "gitrepository_branch_local": "Dieser Branch muss ausgecheckt bleiben.",
   "gitrepository_branch_url": "Um einen anderen Branch zu verwenden, trennen Sie die Verbindung und verbinden Sie sie erneut.",
+  "gitrepository_missing_help": "Legen Sie den Ordner wieder dorthin, wo er war, und aktualisieren Sie die Ansicht, oder trennen Sie die Verbindung und verbinden Sie den neuen Speicherort.",
   "gitconflicts_abort": "Zusammenführung abbrechen",
   "gitconflicts_abort_origin": "Der Branch kehrt in den Zustand zurück, bevor origin zusammengeführt wurde. Ihre Entscheidungen zu einzelnen Dateien gehen verloren.",
   "gitconflicts_abort_project": "Der Branch kehrt in den Zustand zurück, bevor die Versionen des Projekts zusammengeführt wurden. Ihre Entscheidungen zu einzelnen Dateien gehen verloren.",
@@ -1271,6 +1275,22 @@
   "gitconflicts_origin": "Origin",
   "gitconflicts_project": "Projekt",
   "gitconflicts_resolve": "Beheben…",
+  "gitconflicts_lead": "Öffnen Sie eine Datei, um ihre widersprüchlichen Zeilen zu klären.",
+  "gitconflicts_remaining": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei übrig",
+        "countPlural=*": "{count} Dateien übrig"
+      }
+    }
+  ],
   "gitfirstsync_blocked": [
     {
       "declarations": [
