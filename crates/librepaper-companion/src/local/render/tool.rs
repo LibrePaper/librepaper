@@ -161,11 +161,13 @@ const QUARTO_PDF: &[&str] = &["quarto", "render", "{input}", "--to", "pdf"];
 const QUARTO_DOCX: &[&str] = &["quarto", "render", "{input}", "--to", "docx"];
 // knitr weaves the .Rnw into {stem}.tex, then latexmk builds it as a LaTeX
 // record would. One argument vector, so the two steps run in one Rscript.
-// The R code holds no braces: every {...} in a record is a placeholder.
+// Both run in the document's folder, where knitr writes the figures the .tex
+// names, so a document in a subfolder finds them too. The R code holds no
+// braces: every {...} in a record is a placeholder.
 const KNITR_PDF: &[&str] = &[
     "Rscript",
     "-e",
-    "knitr::knit('{input}', output = '{stem}.tex', quiet = TRUE); quit(status = system2('latexmk', c('-pdf', '-cd', '-synctex=1', '-interaction=nonstopmode', '-file-line-error', '{stem}.tex')))",
+    "setwd(dirname('{input}')); knitr::knit(basename('{input}'), quiet = TRUE); quit(status = system2('latexmk', c('-pdf', '-synctex=1', '-interaction=nonstopmode', '-file-line-error', paste0(basename('{stem}'), '.tex'))))",
 ];
 
 /// The built-in defaults. A record the user never edited is not written to
@@ -368,10 +370,10 @@ mod tests {
             .expand("chapters/paper.Rnw")
             .unwrap();
         assert_eq!(expanded.command[0], "Rscript");
-        assert!(expanded.command[2].contains(
-            "knitr::knit('chapters/paper.Rnw', output = 'chapters/paper.tex'"
-        ));
-        assert!(expanded.command[2].contains("'chapters/paper.tex'))"));
+        let script = &expanded.command[2];
+        assert!(script.starts_with("setwd(dirname('chapters/paper.Rnw')); "));
+        assert!(script.contains("knitr::knit(basename('chapters/paper.Rnw'), quiet = TRUE)"));
+        assert!(script.contains("paste0(basename('chapters/paper'), '.tex')"));
         assert_eq!(expanded.result, "chapters/paper.pdf");
     }
 
