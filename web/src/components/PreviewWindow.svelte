@@ -103,7 +103,11 @@
 {#snippet previewControls()}
   {#if viewerView}
     <PreviewControls view={viewerView} tool={viewerTool} dark={darkNow} {findAsk}
-      send={(message) => preview?.tell(message)}
+      send={(message) => {
+        // The inversion is also a preference, which the editor keeps.
+        if (message.type === "viewer-invert") link?.frame({ type: "viewer-invert-chosen", invert: message.invert });
+        return preview?.tell(message);
+      }}
       onmode={(nextMode) => {
         // Optimistic, so the select does not snap back while the page is redrawn.
         viewerView = { ...viewerView, mode: nextMode };

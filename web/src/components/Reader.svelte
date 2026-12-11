@@ -883,8 +883,11 @@
           densitySent = true;
           if (pageZoom !== 1 || pageZoomChanged) tell({ type: "viewer-density", zoom: pageZoom });
         }
-        // The window's own controls toggle inversion without going through this window's controls.
-        if (popout && message.drawn && typeof message.invert === "boolean" && invertSent && message.invert !== invertPages) {
+        break;
+      // The preview window's own controls toggled the inversion: remember it
+      // here, as this window's controls do.
+      case "viewer-invert-chosen":
+        if (popout && typeof message.invert === "boolean") {
           invertPages = message.invert;
           write(PDF_INVERT, message.invert);
         }

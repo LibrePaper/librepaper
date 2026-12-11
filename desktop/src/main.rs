@@ -1618,7 +1618,10 @@ fn save_pdf(app: &AppHandle, name: &str, body: &[u8], open: bool) -> Result<(), 
                 "The PDF is open in another program that locks it. Close it there and try again.",
             )
         } else {
-            json_error(StatusCode::INTERNAL_SERVER_ERROR, "Could not replace the PDF.")
+            json_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not replace the PDF.",
+            )
         });
     }
     if open {
