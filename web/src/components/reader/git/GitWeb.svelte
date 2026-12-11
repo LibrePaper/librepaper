@@ -165,9 +165,13 @@
 
   // The activity log is read when the connection can be used and is past the
   // first sync, and again whenever a transfer finishes.
+  // The time is read through a derived value: the state object is replaced on
+  // every change, the log's own included, and an effect that read it would
+  // run again each time it loaded.
+  const lastAt = $derived(link?.last?.at ?? 0);
   $effect(() => {
     if (!ready || firstSync) return;
-    void link?.last?.at;
+    void lastAt;
     untrack(() => { void connection.loadActivity(); });
   });
 

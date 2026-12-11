@@ -376,7 +376,7 @@ window.gitPanelCheck = async () => {
 
   // A stopped push to the repository is finished by a push, so the button says so; a merge waiting for a first sync says it finishes the first sync.
   const stoppedMerge = { side: "repository", conflicts: ["intro.tex"], ready: false, hunks: { "intro.tex": 1 } };
-  await mountWeb({ connection: connectedStatus, pullAnswer: { stopped: "conflicts", status: { ...connectedStatus, merging: stoppedMerge }, steps: [] } }, { desktop: true });
+  await mountWeb({ connection: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, pullAnswer: { stopped: "conflicts", status: { ...connectedStatus, merging: stoppedMerge }, steps: [] } }, { desktop: true });
   await flush();
   await press("Push to repository");
   check(button("Commit merge and push") && button("Commit merge and push").disabled && text().includes("The project and the repository changed the same lines."), "a stopped push to the repository is finished by Commit merge and push, which waits for the files: " + text());
