@@ -417,6 +417,91 @@ for (const [merged, line] of [["up-to-date", "Pushed to repository: nothing new.
   assert.equal(reads.length, 3);
 }
 
+// A transfer that stops at conflicts keeps the paths and the transfer to resume; committing runs that transfer once.
+{
+  let pulls = 0;
+  const { api, calls } = routes({
+    pullProjectConnection: () => {
+      pulls += 1;
+      return pulls === 1 ? { stopped: "conflicts", status: merging, steps: [] } : { status: connected, merged: "merged", steps: [] };
+    },
+    commitConnection: connected,
+    checkConnection: checked,
+  });
+  const web = createWebConnection({ api, project });
+  await web.pullProject();
+  assert.deepEqual(web.state.stopped.paths, ["a.tex", "b.tex"]);
+  assert.equal(typeof web.state.stopped.at, "number");
+  assert.equal(web.state.resume, "pull-project");
+  assert.equal(calls.some(([name]) => name === "checkConnection"), false, "a stop reads no check");
+  await web.commitMerge();
+  assert.deepEqual(calls.map(([name]) => name), ["pullProjectConnection", "commitConnection", "checkConnection", "pullProjectConnection", "checkConnection"]);
+  assert.equal(pulls, 2, "the kept transfer runs once after the commit");
+  assert.equal(web.state.stopped, null);
+  assert.equal(web.state.resume, null);
+  assert.equal(web.state.busy, "");
+}
+
+// Committing a merge that a first sync stopped finishes the first sync with "merge".
+{
+  const { api, calls } = routes({
+    firstSyncConnection: (_project, keep) => (keep === "merge" ? { status: connected, pushed: { nothing: true }, origin: null, steps: [] } : { stopped: "conflicts", status: { ...merging, first_sync: true }, steps: [] }),
+    commitConnection: { ...connected, first_sync: true },
+    checkConnection: checked,
+  });
+  const web = createWebConnection({ api, project });
+  await web.firstSync("project");
+  assert.equal(web.state.resume, "first-sync");
+  await web.commitMerge();
+  assert.deepEqual(calls.map(([name]) => name), ["firstSyncConnection", "commitConnection", "checkConnection", "firstSyncConnection", "checkConnection"]);
+  assert.deepEqual(calls[3], ["firstSyncConnection", project, "merge", ""]);
+  assert.equal(web.state.resume, null);
+  assert.equal(web.state.stopped, null);
+}
+
+// Aborting clears the stop and the transfer to resume, so a later commit runs nothing.
+{
+  let pulls = 0;
+  const { api } = routes({
+    pullProjectConnection: () => {
+      pulls += 1;
+      return { stopped: "conflicts", status: merging, steps: [] };
+    },
+    abortConnection: connected,
+    commitConnection: connected,
+    checkConnection: checked,
+  });
+  const web = createWebConnection({ api, project });
+  await web.pullProject();
+  assert.notEqual(web.state.stopped, null);
+  await web.abortMerge();
+  assert.equal(web.state.stopped, null);
+  assert.equal(web.state.resume, null);
+  await web.commitMerge();
+  assert.equal(pulls, 1, "nothing is resumed after an abort");
+}
+
+// A commit that is refused keeps the stop and the transfer to resume.
+{
+  let pulls = 0;
+  const { api } = routes({
+    pullProjectConnection: () => {
+      pulls += 1;
+      return { stopped: "conflicts", status: merging, steps: [] };
+    },
+    commitConnection: refused(409, { reason: "conflicts", paths: ["a.tex"], error: "Conflicts are left." }),
+    checkConnection: checked,
+    activityConnection: { entries: [] },
+  });
+  const web = createWebConnection({ api, project });
+  await web.pullProject();
+  await web.commitMerge();
+  assert.equal(web.state.problem, "Conflicts are left.");
+  assert.equal(web.state.resume, "pull-project");
+  assert.deepEqual(web.state.stopped.paths, ["a.tex", "b.tex"]);
+  assert.equal(pulls, 1, "the kept transfer waits for the commit");
+}
+
 // Reading and saving a conflicted file are busy with "conflict"; reading answers the file, saving answers whether it was saved.
 {
   let web;
@@ -813,4 +898,4 @@ const quietSignIn = {
   assert.equal(web.state.result, "Pushed to repository: the project's versions were merged into the branch.");
 }
 
-console.log("web-connection: connect, check, one-way transfers, conflicts, refusals, interrupted sends, sign-in and disconnect");
+console.log("web-connection: connect, check, one-way transfers, conflicts, stopped transfers resumed after a commit, refusals, interrupted sends, sign-in and disconnect");
