@@ -159,7 +159,7 @@ const button = (label, where = base()) => [...where.querySelectorAll("button")].
 const press = async (label, where = base()) => { const node = button(label, where); check(node, "missing button " + label + ": " + text(where)); node.click(); await flush(); };
 const type = async (node, value) => { check(node, "missing field"); node.value = value; node.dispatchEvent(new Event("input", { bubbles: true })); await flush(); };
 const field = (label, where = base()) => [...where.querySelectorAll("label")].find((node) => node.textContent.trim().startsWith(label))?.control ?? null;
-// The repository footer's text actions are links (Open on the host, Git documentation) or buttons.
+// The repository footer's text actions are links (Open on the host) or buttons (Switch branch).
 const anchor = (label, where = base()) => [...where.querySelectorAll("a")].find((node) => node.textContent.trim() === label) ?? null;
 // The strip's tabs are Sync and History; a tab's trigger id is git-tab-<name>.
 const openTab = async (name) => { const node = document.getElementById("git-tab-" + name); check(node, "missing the " + name + " tab: " + text()); node.click(); await flush(); };
@@ -285,7 +285,7 @@ window.gitPanelCheck = async () => {
   // Connecting reads the comparison at once: a folder with nothing to move is up to date.
   check(calls("checkConnection").length >= 1 && text().includes("Up to date") && !text().includes("Sync with origin") && field("Repository") === null, "a connected folder reads its comparison at once and shows no origin: " + text());
   check(!panel().querySelector(".git-repo-full") && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out.", "the identity line shows the name and the branch rule, and the footer shows no folder path: " + text());
-  check(!panel().querySelector(".git-repo button:not(.git-action)") && !anchor("Open on the host") && button("Disconnect repository…"), "a local folder's footer has no copy button and offers Disconnect repository, with no host: " + text());
+  check(!panel().querySelector(".git-repo") && button("Disconnect repository…"), "a local folder with no host has no repository footer, and still offers Disconnect repository in the strip: " + text());
   await widths("with a local repository");
 
   // A folder that is gone shows its card with Disconnect, and the footer's Disconnect repository.
@@ -313,7 +313,10 @@ window.gitPanelCheck = async () => {
   check(calls("toRepositoryConnection").length === 1 && !base().querySelector(".git-summary"), "Push sends at once, and a success leaves no summary line in the Sync tab: " + text());
 
   // The Sync tab says when the project last synced, from the newest entry that synced.
-  check(calls("activityConnection").length >= 1 && base().querySelector("#git-pane-sync .git-synced")?.textContent.includes("Last synced"), "the Sync tab says when the project last synced: " + text());
+  check(calls("activityConnection").length >= 1 && base().querySelector("#git-pane-sync .git-identity .git-synced")?.textContent.includes("Last synced"), "the Sync tab says when the project last synced, under the repository name: " + text());
+  // The strip's ? icon is the Git documentation, in a new tab; the footer has no docs link.
+  const stripDocs = base().querySelector('a[aria-label="Git documentation"]');
+  check(stripDocs && stripDocs.getAttribute("href") === "https://librepaper.org/git.html" && stripDocs.target === "_blank" && !panel().querySelector('.git-repo a[href="https://librepaper.org/git.html"]'), "the strip's ? icon links the Git documentation, and the footer has no docs link: " + text());
 
   // The History tab lists the transfers by day, each with a direction icon, and opens to its commands under Technical details.
   await openTab("history");
@@ -501,7 +504,7 @@ window.gitPanelCheck = async () => {
   check(select && field("Branch") === select && [...select.options].map((node) => node.value).join("|") === "main|draft", "a Branch select lists origin's branches: " + text());
   check(!lead, "with nothing to decide the lead is not shown: " + text());
   check(!base().querySelector('input[type="radio"]') && !text().includes("Where a file differs"), "no keep choice shows when nothing differs: " + text());
-  check(base().querySelectorAll(".git-repo").length === 1 && button("Disconnect repository…") && !button("Disconnect"), "the first sync has no footer of its own: the repository footer alone carries Disconnect: " + text());
+  check(base().querySelectorAll(".git-repo").length === (anchor("Open on the host") ? 1 : 0) && button("Disconnect repository…") && !button("Disconnect"), "the first sync's repository footer shows only the host link, and Disconnect repository is in the strip: " + text());
   const checksBefore = calls("checkConnection").length;
   select.value = "draft";
   select.dispatchEvent(new Event("change", { bubbles: true }));

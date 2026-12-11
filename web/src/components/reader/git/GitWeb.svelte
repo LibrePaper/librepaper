@@ -10,15 +10,15 @@
   // belongs to lib/reader/web-connection.svelte.js; this draws it.
   //
   // A connection that is linked shows two tabs under a strip that says Git. The
-  // Sync tab has the identity (the repository's name and branch), what blocks the
-  // connection (if anything), the sync (or the conflicts while a merge is open),
-  // the failure of the last transfer, and when the project last synced. The
-  // History tab has the connection's activity log. Both tabs end in the
-  // repository footer: Open on the host, Switch branch (for a remote with more
-  // than one branch), the Git documentation, and Disconnect. The strip holds
-  // refresh and reveal folder. The browser, not
-  // connected, and loading states are one titled view with the documentation
-  // link, as before.
+  // Sync tab has the identity (the repository's name, with when the project last
+  // synced under it, and its branch), what blocks the connection (if anything),
+  // the sync (or the conflicts while a merge is open), and the failure of the
+  // last transfer. The History tab has the connection's activity log. Both tabs
+  // end in the repository footer, which holds Open on the host and Switch branch
+  // (for a remote with more than one branch) and is shown only when one of them
+  // is. The strip holds refresh, reveal folder, the Git documentation, and
+  // disconnect. The browser, not connected, and loading states are one titled
+  // view with the documentation link, as before.
   import { untrack } from "svelte";
   import { Tabs } from "@skeletonlabs/skeleton-svelte";
   import { since } from "../../../lib/dates.js";
@@ -91,6 +91,10 @@
   });
   // The repository's name links to the host, from the status or the identity.
   const hostLink = $derived(identity ? (status.remote_web || identity.href || "") : "");
+  // Switch branch is offered for a remote repository with more than one branch, when nothing is in the way.
+  const showSwitch = $derived(!local && usable && !firstSync && !merging && (check?.branches?.length ?? 0) > 1);
+  // The repository footer is shown only when it has an action: Open on the host or Switch branch.
+  const footerActions = $derived(Boolean(hostLink) || showSwitch);
   // A folder that is gone has no link to remove from the repository itself.
   const canUnlink = $derived(local && !missing);
 
@@ -385,7 +389,7 @@
   </footer>
 {/snippet}
 
-<!-- The strip's trailing controls: refresh, reveal the folder, and disconnect. -->
+<!-- The strip's trailing controls: refresh, reveal the folder, the Git documentation, and disconnect. -->
 {#snippet stripActions()}
   <!-- The wrapper has no box of its own, so the button stays where the strip put it. -->
   <span class="git-refresh" class:git-checking={link.busy === "check"}>
@@ -398,18 +402,22 @@
   {/if}
   <IconButton icon="link-off" tone="plain" size="btn-icon-sm" label={m.gitweb_disconnect_repository()}
               disabled={busy} onclick={() => (disconnecting = true)} />
+  <IconButton icon="circle-help" tone="plain" size="btn-icon-sm" label={m.gitweb_git_documentation()} href={DOCS} external />
 {/snippet}
 
-<!-- The repository's name, linked to the host, and its branch on the right. -->
+<!-- The repository's name, linked to the host, with when the project last synced under it, and its branch on the right. -->
 {#snippet identityLine()}
   <section class="git-identity" aria-label={m.gitrepository_repository()}>
     <div class="git-identity-main">
-      <Icon name={identity.icon} size={18} />
-      {#if hostLink}
-        <a class="git-name" href={hostLink} target="_blank" rel="noopener noreferrer" data-tip-wait="long" data-tip={identity.name}>{identity.name}</a>
-      {:else}
-        <span class="git-name" data-tip-wait="long" data-tip={identity.name}>{identity.name}</span>
-      {/if}
+      <Icon name={identity.icon} size={16} />
+      <div class="git-identity-text">
+        {#if hostLink}
+          <a class="git-name" href={hostLink} target="_blank" rel="noopener noreferrer" data-tip-wait="long" data-tip={identity.name}>{identity.name}</a>
+        {:else}
+          <span class="git-name" data-tip-wait="long" data-tip={identity.name}>{identity.name}</span>
+        {/if}
+        {#if lastSynced}<span class="panel-meta git-synced">{lastSynced}</span>{/if}
+      </div>
     </div>
     {#if status.branch}
       <span class="git-branch panel-meta" data-tip-wait="long" data-tip={local ? m.gitrepository_branch_local() : m.gitrepository_branch_url()}>
@@ -419,20 +427,22 @@
   </section>
 {/snippet}
 
-<!-- The actions on the repository: open the host, switch branch, and the Git docs. -->
+<!-- The actions on the repository: open the host and switch branch. The footer is
+     not rendered when neither applies; the Git documentation is in the strip. -->
 {#snippet repoFooter()}
-  <footer class="git-repo">
-    <div class="git-repo-actions">
-      {#if hostLink}
-        <a class="git-action" href={hostLink} target="_blank" rel="noopener noreferrer">{m.gitweb_open_host()}</a>
-      {/if}
-      {#if !local && usable && !firstSync && !merging && (check?.branches?.length ?? 0) > 1}
-        <button type="button" class="git-action" disabled={busy}
-                onclick={() => { picked = status?.branch ?? ""; switching = true; }}>{m.gitweb_switch_menu()}</button>
-      {/if}
-      <a class="git-action" href={DOCS} target="_blank" rel="noopener noreferrer">{m.gitweb_git_documentation()}</a>
-    </div>
-  </footer>
+  {#if footerActions}
+    <footer class="git-repo">
+      <div class="git-repo-actions">
+        {#if hostLink}
+          <a class="git-action" href={hostLink} target="_blank" rel="noopener noreferrer">{m.gitweb_open_host()}</a>
+        {/if}
+        {#if showSwitch}
+          <button type="button" class="git-action" disabled={busy}
+                  onclick={() => { picked = status?.branch ?? ""; switching = true; }}>{m.gitweb_switch_menu()}</button>
+        {/if}
+      </div>
+    </footer>
+  {/if}
 {/snippet}
 
 <!-- The one card for what blocks the connection, with the fix for it. -->
@@ -521,7 +531,6 @@
                bind:target bind:versionName bind:versionEdited />
     {/if}
     {@render notices()}
-    {#if lastSynced}<p class="panel-meta git-synced">{lastSynced}</p>{/if}
   {/if}
   {@render repoFooter()}
 {/snippet}
@@ -588,7 +597,7 @@
   .git-summary-block { margin-top: calc(var(--spacing) * 3); }
   .git-summary { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1.5); margin: 0; overflow-wrap: anywhere; }
   .git-mark { flex: none; }
-  .git-synced { margin: calc(var(--spacing) * 3) 0 0; overflow-wrap: anywhere; }
+  .git-synced { margin: 0; overflow-wrap: anywhere; }
   .git-details { margin-top: calc(var(--spacing) * 1); }
   .git-details summary { cursor: pointer; color: var(--color-link); }
   .git-details p { margin: calc(var(--spacing) * 1) 0 0; overflow-wrap: anywhere; }
@@ -596,9 +605,10 @@
   .git-health { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1.5); margin: 0; overflow-wrap: anywhere; }
   .git-note { margin: 0; overflow-wrap: anywhere; }
   .git-fix { justify-self: start; }
-  .git-identity { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 3); margin-top: calc(var(--spacing) * 2); margin-bottom: calc(var(--spacing) * 3); min-width: 0; }
-  .git-identity-main { display: flex; align-items: center; gap: calc(var(--spacing) * 3); flex: 1 1 auto; min-width: 0; }
-  .git-name { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-identity { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(var(--spacing) * 3); margin-top: calc(var(--spacing) * 2); margin-bottom: calc(var(--spacing) * 3); min-width: 0; }
+  .git-identity-main { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 2); flex: 1 1 auto; min-width: 0; }
+  .git-identity-text { display: flex; flex-direction: column; min-width: 0; }
+  .git-name { display: block; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-branch { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1); flex: 0 1 auto; min-width: 0; max-width: 45%; font-family: var(--font-mono, monospace); }
   .git-branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-check { display: flex; align-items: center; gap: calc(var(--spacing) * 2); }
