@@ -1116,8 +1116,10 @@ async fn choose_and_connect(
 
 /// Connects the project to the repository at a path the person typed. The
 /// path must name an existing absolute folder. A folder the person picked
-/// through Browse for this project is connected without a second dialog;
-/// any other is confirmed in the chooser, which opens at it.
+/// through Browse for this project is connected without a second dialog, and
+/// stays picked until a connection to it is made, so a refused connection that
+/// is retried with `unlink` needs no second dialog either. Any other folder is
+/// confirmed in the chooser, which opens at it.
 async fn connect_typed(
     inner: &Inner,
     connection: &Connection,
@@ -1145,17 +1147,16 @@ async fn connect_typed(
     let canonical = plain_path(&typed.canonicalize().map_err(|_| missing())?);
     refuse_if_connected(connection)?;
 
-    let browsed = {
-        let mut picked = inner.picked.lock().await;
-        if picked.get(&connection.key) == Some(&canonical) {
-            picked.remove(&connection.key);
-            true
-        } else {
-            false
-        }
-    };
+    let browsed = inner.picked.lock().await.get(&connection.key) == Some(&canonical);
     if browsed {
-        return connect_local(inner, connection, &canonical, unlink).await;
+        let made = connect_local(inner, connection, &canonical, unlink).await;
+        if made.is_ok() {
+            let mut picked = inner.picked.lock().await;
+            if picked.get(&connection.key) == Some(&canonical) {
+                picked.remove(&connection.key);
+            }
+        }
+        return made;
     }
     let Some(chosen) = pick_folder(inner, CONFIRM_TITLE, Some(canonical.as_path())).await? else {
         return status_of(inner, connection).await;
@@ -1165,8 +1166,8 @@ async fn connect_typed(
 
 /// Asks for a repository on this computer without connecting to it, and
 /// answers the folder chosen. The folder is kept for the project, so a typed
-/// path to it connects without a second dialog. A cancelled chooser answers
-/// `cancelled`.
+/// path to it connects without a second dialog, until a connection to it is
+/// made. A cancelled chooser answers `cancelled`.
 pub(super) async fn handle_choose_local(
     inner: &Arc<Inner>,
     headers: &HeaderMap,
@@ -3984,7 +3985,7 @@ pub(in crate::local::service) mod tests {
             "{body}"
         );
         assert!(!connection.connected());
-        assert!(!fixture
+        assert!(fixture
             .inner
             .picked
             .lock()
@@ -4711,6 +4712,58 @@ pub(in crate::local::service) mod tests {
             .unwrap();
         assert_eq!(plain_git(&repo, &["for-each-ref", "refs/librepaper/"]), "");
         assert!(!connection.connected());
+    }
+
+    #[tokio::test]
+    async fn a_picked_repository_linked_elsewhere_unlinks_without_a_second_dialog() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let other = Link::parse("https://paper.example/docs/other").unwrap();
+        store_for(&repo, &fixture.inner.state_home)
+            .save(&State::new(other))
+            .unwrap();
+        let connection = fixture.connection(PROJECT);
+        fixture
+            .inner
+            .picked
+            .lock()
+            .await
+            .insert(connection.key.clone(), repo.clone());
+
+        let (status, body) = fixture
+            .send(
+                Method::POST,
+                "connections/local",
+                Some(json!({"project": PROJECT, "path": text(&repo)})),
+            )
+            .await;
+        assert_eq!((status, &body["reason"]), (409, &json!("linked")), "{body}");
+        assert!(!connection.connected());
+        assert!(fixture
+            .inner
+            .picked
+            .lock()
+            .await
+            .contains_key(&connection.key));
+
+        let (status, body) = fixture
+            .send(
+                Method::POST,
+                "connections/local",
+                Some(json!({"project": PROJECT, "path": text(&repo), "unlink": true})),
+            )
+            .await;
+        assert_eq!((status, &body["connected"]), (200, &json!(true)), "{body}");
+        assert_eq!(connection.repo(), repo);
+        assert!(!fixture
+            .inner
+            .picked
+            .lock()
+            .await
+            .contains_key(&connection.key));
     }
 
     #[cfg(unix)]
