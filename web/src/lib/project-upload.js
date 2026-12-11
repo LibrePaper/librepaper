@@ -12,7 +12,9 @@ const editorial = new Set([".qmd", ".md", ".bib", ".csl", ".yml", ".yaml", ".css
 const generatedFolders = new Set(["_freeze", "_site", "_book", "site_libs", "node_modules", "renv", "venv", "env"]);
 const hidden = (path) => path.split("/").some((part) => part.startsWith(".") || part === "__MACOSX");
 const renderable = (config, path) => (config.extensions || []).some((ext) => path.toLowerCase().endsWith(ext.toLowerCase()));
-const renderedOutput = (path, quartoStems) => ([".md", ".html", ".htm", ".ipynb", ".pdf", ".docx", ".tex"].includes(extension(path)) && quartoStems.has(stem(path))) || path.split("/").some((part) => generatedFolders.has(part) || part.endsWith("_files") || part.endsWith("_cache"));
+// A knitr document's `.tex` and `.pdf` beside it, with the same stem, are what a knitr run writes.
+const knitrOutput = (path, knitrStems) => [".tex", ".pdf"].includes(extension(path)) && knitrStems.has(stem(path));
+const renderedOutput = (path, quartoStems, knitrStems = new Set()) => ([".md", ".html", ".htm", ".ipynb", ".pdf", ".docx", ".tex"].includes(extension(path)) && quartoStems.has(stem(path))) || knitrOutput(path, knitrStems) || path.split("/").some((part) => generatedFolders.has(part) || part.endsWith("_files") || part.endsWith("_cache"));
 
 export function archiveProject(entries, config) {
   const skipped = entries.filter((entry) => hidden(entry.path)).map((entry) => entry.path);
@@ -44,9 +46,10 @@ export function archiveProject(entries, config) {
   if (!candidates.length) throw new Error(m.project_upload_no_documents());
   // Only the documents are read to find the file it opens on, not the output beside them.
   const quartoStems = new Set(files.filter((file) => extension(file.path) === ".qmd").map((file) => stem(file.path)));
+  const knitrStems = new Set(files.filter((file) => extension(file.path) === ".rnw").map((file) => stem(file.path)));
   const texts = {};
   for (const file of files) {
-    if (candidates.includes(file.path) && !renderedOutput(file.path, quartoStems)) texts[file.path] = new TextDecoder().decode(file.bytes);
+    if (candidates.includes(file.path) && !renderedOutput(file.path, quartoStems, knitrStems)) texts[file.path] = new TextDecoder().decode(file.bytes);
   }
   const opening = openingFile(texts) ?? "";
   return { files, candidates, opening, skipped, include, root: prefix.replace(/\/$/, "") };
@@ -56,6 +59,7 @@ export function archiveSelection(project, opening, config) {
   if (!project.candidates.includes(opening)) throw new Error(m.project_upload_no_opening());
   const quarto = extension(opening) === ".qmd";
   const quartoStems = new Set(project.files.filter((file) => extension(file.path) === ".qmd").map((file) => stem(file.path)));
+  const knitrStems = new Set(project.files.filter((file) => extension(file.path) === ".rnw").map((file) => stem(file.path)));
   const skipped = [...project.skipped];
   const files = [];
   if (quarto) {
@@ -67,10 +71,10 @@ export function archiveSelection(project, opening, config) {
   }
   for (const file of project.files) {
     const ext = extension(file.path);
-    const generated = renderedOutput(file.path, quartoStems);
+    const generated = renderedOutput(file.path, quartoStems, knitrStems);
     const excluded = quarto
       ? !project.include.includes(file.path) && (generated || !(editorial.has(ext) || renderable(config, file.path)))
-      : file.path === `${stem(opening)}.pdf`;
+      : file.path === `${stem(opening)}.pdf` || knitrOutput(file.path, knitrStems);
     const derived = (config.derived_extensions || []).some((suffix) => file.path.toLowerCase().endsWith(suffix));
     if (file.path !== opening && (excluded || derived)) {
       skipped.push(file.path);

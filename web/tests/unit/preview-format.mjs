@@ -18,6 +18,8 @@ for (const path of [
 assert.equal(previewFormatOf("x.md"), "markdown", "Markdown previews as Markdown");
 assert.equal(previewFormatOf("x.tex"), "latex", "LaTeX previews as LaTeX");
 assert.equal(previewFormatOf("x.typ"), "typst", "Typst previews as Typst");
+assert.equal(formatOf("paper.Rnw"), "latex", "a knitr document is a LaTeX document");
+assert.equal(sourceFormatOf("paper.Rnw"), "latex", "a knitr document is LaTeX source");
 
 // --- only the empty path has no preview -----------------------------------------
 // The server's allowlist, not this function, decides which files exist, so any
