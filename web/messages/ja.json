@@ -1556,7 +1556,6 @@
   "gitweb_last_activity": "最近のアクティビティ",
   "gitweb_linked_lead": "このリポジトリは、すでに別のLibrePaperプロジェクトにリンクされています：",
   "gitweb_open_desktop": "Gitで変更を送信・取得するには、このプロジェクトをLibrePaperデスクトップアプリで開いてください。",
-  "gitweb_open_host": "ホストで開く",
   "gitweb_push_problem": "リポジトリから最後に送信された変更を読み取れませんでした。",
   "gitweb_retry_busy": "再試行中…",
   "gitweb_retry_transfer": "中断した転送を再試行",

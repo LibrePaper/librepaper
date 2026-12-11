@@ -5,8 +5,8 @@
   // (Disconnect), a sign-in (Sign in), an outdated app, or a failed connection.
   // Nothing is shown about a healthy connection. Then one identity card: the
   // repository's name, its folder or address with the one copy button, the
-  // branch (its tooltip says what a branch change means), and Open on the host for
-  // a remote. At the bottom, a quiet Disconnect behind a confirmation; disconnect
+  // branch (its tooltip says what a branch change means), the name linking to the
+  // host for a remote. At the bottom, a quiet Disconnect behind a confirmation; disconnect
   // from a local repository can also take the link out of the repository itself.
   // Reveal folder is an icon in the panel's tab strip (GitWeb.svelte).
   import { m } from "../../../lib/paraglide/messages.js";
@@ -45,7 +45,7 @@
   }
 </script>
 
-<div class="git-repo" aria-label={m.gitrepository_repository()}>
+<section class="git-repo" aria-label={m.gitrepository_repository()}>
   {#if problem}
     <div class="git-callout">
       {#if missing}
@@ -90,9 +90,6 @@
           <Icon name="git-branch" size={14} /><span class="git-branch-name">{status.branch}</span>
         </p>
       {/if}
-      {#if remoteWeb}
-        <a class="btn btn-sm lp-control-tonal-brand git-open" href={remoteWeb} target="_blank" rel="noopener noreferrer">{m.gitweb_open_host()}</a>
-      {/if}
     </div>
   </div>
 
@@ -103,7 +100,7 @@
       </button>
     </div>
   {/if}
-</div>
+</section>
 
 <Modal bind:open={disconnecting}
        title={m.gitweb_disconnect_title()}
@@ -127,7 +124,6 @@
   .git-location-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-branch { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); min-width: 0; margin: 0; font-family: var(--font-mono, monospace); }
   .git-branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .git-open { align-self: flex-start; }
   .git-foot { padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
   .git-disconnect { padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; color: var(--color-error-text); font: inherit; font-size: var(--panel-meta-size); cursor: pointer; }
   .git-disconnect:hover:not(:disabled) { background: var(--color-row-hover); }

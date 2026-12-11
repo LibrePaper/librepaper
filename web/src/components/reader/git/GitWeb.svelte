@@ -394,7 +394,7 @@
     </Tabs.Content>
   </PanelTabs>
 {:else}
-  <PanelTabs id="git" title={m.panels_git()}>
+  <PanelTabs id="git" title={m.panels_git()} actions={linked && !missing ? refresh : undefined}>
     <div class="git-body">{@render single()}</div>
   </PanelTabs>
 {/if}

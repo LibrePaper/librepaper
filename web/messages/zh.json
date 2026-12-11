@@ -1556,7 +1556,6 @@
   "gitweb_last_activity": "最近活动",
   "gitweb_linked_lead": "此仓库已关联到另一个 LibrePaper 项目：",
   "gitweb_open_desktop": "要用 git 发送和获取修改，请在 LibrePaper 桌面应用中打开此项目。",
-  "gitweb_open_host": "在托管平台上打开",
   "gitweb_push_problem": "无法读取最近一次从仓库发送的修改。",
   "gitweb_retry_busy": "正在重试…",
   "gitweb_retry_transfer": "重试中断的传输",

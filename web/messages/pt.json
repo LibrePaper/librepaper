@@ -1556,7 +1556,6 @@
   "gitweb_last_activity": "Última atividade",
   "gitweb_linked_lead": "Este repositório já está vinculado a outro projeto do LibrePaper:",
   "gitweb_open_desktop": "Para enviar e obter alterações com o Git, abra este projeto no aplicativo de desktop do LibrePaper.",
-  "gitweb_open_host": "Abrir no host",
   "gitweb_push_problem": "Não foi possível ler a última alteração enviada de um repositório.",
   "gitweb_retry_busy": "Tentando novamente…",
   "gitweb_retry_transfer": "Tentar novamente a transferência interrompida",

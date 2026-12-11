@@ -70,7 +70,7 @@ The **Activity** tab shows the **Last synced commit** and the **Recent activity*
 
 ### Repository
 
-The **Repository** tab shows the repository's name, its folder or address with a copy button, and the branch. For a remote, **Open on the host** opens it on the host's website. A problem, such as a missing folder or a sign-in that is needed, appears at the top with the step that fixes it. **Disconnect** is at the bottom. The folder icon in the panel's tab strip reveals a local folder in your file manager.
+The **Repository** tab shows the repository's name, its folder or address with a copy button, and the branch. For a remote, the name opens it on the host's website. A problem, such as a missing folder or a sign-in that is needed, appears at the top with the step that fixes it. **Disconnect** is at the bottom. The folder icon in the panel's tab strip reveals a local folder in your file manager.
 
 A remote syncs the branch you chose in the first sync. A local folder syncs the branch checked out there, and it must stay checked out. To use another branch with a remote, disconnect and connect again.
 
