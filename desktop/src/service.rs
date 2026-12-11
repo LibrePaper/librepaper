@@ -29,12 +29,15 @@ pub struct Endpoint {
     instance: String,
 }
 
+#[derive(Clone)]
 pub struct Forward {
     pub method: Method,
     pub path: String,
     pub origin: String,
     pub content_type: Option<HeaderValue>,
     pub body: Vec<u8>,
+    /// The id of an ask the person allowed, sent as `X-LibrePaper-Shell-Answer`.
+    pub shell_answer: Option<String>,
 }
 
 pub struct Service {
@@ -182,9 +185,14 @@ impl Service {
             .request(request.method.clone(), url)
             .bearer_auth(&endpoint.token)
             .header("X-LibrePaper-Origin", request.origin.as_str())
+            // Tells the service this shell can show an Allow and Cancel dialog.
+            .header("X-LibrePaper-Shell-Ask", "1")
             .body(request.body.clone());
         if let Some(content_type) = &request.content_type {
             builder = builder.header(header::CONTENT_TYPE, content_type.clone());
+        }
+        if let Some(answer) = &request.shell_answer {
+            builder = builder.header("X-LibrePaper-Shell-Answer", answer.as_str());
         }
         builder.send().await
     }
