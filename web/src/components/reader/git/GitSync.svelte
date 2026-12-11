@@ -58,13 +58,11 @@
 
   let menu = $state(false);
 
-  // When the check last came in. A failed run (a problem is set) is not shown as
+  // When the comparison came in, kept by the connection. A failed run (a problem is set) is not shown as
   // the last check, so the line is left out until a check succeeds.
-  let checkedAt = $state(0);
-  $effect(() => { if (link.check) checkedAt = Date.now(); });
   const checked = $derived.by(() => {
     void now;
-    return checkedAt ? since(new Date(checkedAt).toISOString()) : "";
+    return link.checkedAt ? since(new Date(link.checkedAt).toISOString()) : "";
   });
   const checkFailed = $derived(Boolean(link.problem) || Boolean(originError));
 

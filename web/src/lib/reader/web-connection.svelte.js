@@ -54,7 +54,7 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
 
 /** `check` is the last `connections/check` answer and `steps` the commands the last transfer ran, failed or not.
  * `linkedTo` is the other project a refused Connect found the repository linked to, and `compareUrl` the page that opens a pull request after a review push.
- * @typedef {{ loaded: boolean, status: any, check: any, steps: Step[], linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string }} WebConnectionState */
+ * @typedef {{ loaded: boolean, status: any, check: any, checkedAt: number, steps: Step[], linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string }} WebConnectionState */
 
 /** `flush` settles the editor's own edits on the server before a transfer reads
  * the project. `signedIn` is asked each time Sign in is pressed and each time a
@@ -65,7 +65,7 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
  * @param {{ api?: typeof routes, project: string, flush?: () => Promise<void>, signedIn?: () => boolean | Promise<boolean>, approve?: (userCode: string) => Promise<void>, open?: (url: string) => void, origin?: string, wait?: (ms: number) => Promise<void> }} options */
 export function createWebConnection({ api = routes, project, flush = async () => {}, signedIn = () => true, approve = async () => {}, open = realOpen, origin = globalThis.location?.origin ?? "", wait = realWait }) {
   /** @type {WebConnectionState} */
-  let current = $state.raw({ loaded: false, status: null, check: null, steps: [], linkedTo: "", compareUrl: "", activity: [], busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "" });
+  let current = $state.raw({ loaded: false, status: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "" });
   let generation = 0;
   let closed = false;
   // The address last typed into Connect, which names the remote until the
@@ -203,7 +203,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// What a new connection or a disconnect leaves behind: no summary, no
   /// refusal, nothing fetched.
-  const fresh = (/** @type {any} */ status) => set({ status, result: null, last: null, refusal: null, check: null, steps: [], linkedTo: "", compareUrl: "", activity: [] });
+  const fresh = (/** @type {any} */ status) => set({ status, result: null, last: null, refusal: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [] });
 
   /// Reads the activity log. It is not an action: it runs while another one is
   /// busy, and a failure leaves the list as it was.
@@ -280,7 +280,10 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// Reads the check and keeps the status it carries.
   async function loadCheck(/** @type {string} */ branch = "") {
     const answer = await (branch ? api.checkConnection(project, branch) : api.checkConnection(project));
-    set(answer?.status ? { check: answer, status: answer.status } : { check: answer });
+    // When the comparison arrived, for Last checked: a tab that mounts later
+    // must not stamp an older comparison as new.
+    const checkedAt = Date.now();
+    set(answer?.status ? { check: answer, status: answer.status, checkedAt } : { check: answer, checkedAt });
   }
 
   /// Runs one transfer. The ones that read the project settle the editor's own
