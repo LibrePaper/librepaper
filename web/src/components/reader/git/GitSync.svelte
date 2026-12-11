@@ -1,16 +1,16 @@
 <script>
   // The work area of the Git panel: two sections, Incoming changes first, then Outgoing changes.
-  // Incoming is what the project would receive: Pull from repository brings it
-  // in as one named version. Outgoing is what the repository would receive: Push
-  // to repository sends the project's versions to it. For a remote, the comparison
-  // already includes origin's commits and files, and Push to repository goes all
+  // Incoming is what the project would receive: Pull brings it in as one named
+  // version. Outgoing is what the repository would receive: Push sends the
+  // project's versions to it. Each section's button sits in its heading row, and
+  // a disabled reason is said under the section's list. For a remote, the
+  // comparison already includes origin's commits and files, and Push goes all
   // the way to the host. Its chevron pushes to a review branch instead, after
   // which Open pull request appears. A section shows only when it has something,
   // or when it needs saying. When nothing moves in either, the tab says Up to
-  // date. A refused transfer is said under the section it belongs to, with the
-  // one action that fixes it. A file row shows its changes in the editor area,
-  // through onfile.
-  import { since } from "../../../lib/dates.js";
+  // date, with both buttons disabled. A refused transfer is said under the
+  // section it belongs to, with the one action that fixes it. A file row shows
+  // its changes in the editor area, through onfile.
   import { m } from "../../../lib/paraglide/messages.js";
   import { gitMoves } from "../../../lib/reader/git-moves.js";
   import Icon from "../../Icon.svelte";
@@ -62,14 +62,6 @@
 
   let menu = $state(false);
 
-  // When the comparison came in, kept by the connection. A failed run (a problem is set) is not shown as
-  // the last check, so the line is left out until a check succeeds.
-  const checked = $derived.by(() => {
-    void now;
-    return link.checkedAt ? since(new Date(link.checkedAt).toISOString()) : "";
-  });
-  const checkFailed = $derived(Boolean(link.problem) || Boolean(originError));
-
   // What a refused transfer is called in the sentence about a pending suggestion.
   const ACTION = {
     "to-repository": m.gitweb_action_pull(), "to-project": m.gitweb_action_push(),
@@ -90,12 +82,12 @@
   // A local folder's button shows only when there is something to move, or the comparison is missing.
   const incomingButton = $derived(dirty || !check || moves.incoming.length > 0 || Boolean(originError));
   const outgoingButton = $derived(!local || dirty || !check || moves.outgoing.length > 0);
-  // Nothing moves and nothing needs saying: the tab shows one Up to date line.
+  // Nothing moves and nothing needs saying: the tab shows one Up to date status, with both buttons off.
   const upToDate = $derived(Boolean(check) && !dirty && !refusal && !incomingShown && !outgoingShown);
   // The first check, with no comparison yet, shows only that it is running.
   const checkingFirst = $derived(!check && link.busy === "check");
 
-  // Why a button is off, or "" when it is on. It is said under the button.
+  // Why a button is off, or "" when it is on. It is said under the section's list.
   // Nothing is sent or fetched without the comparison behind it.
   const waiting = $derived(link.busy === "check" ? m.gitstatus_checking() : m.gitsync_check_needed());
   const reasons = $derived({
@@ -111,15 +103,18 @@
 </script>
 
 {#snippet head(icon, label, count)}
-  <p class="git-head"><span class="git-head-icon"><Icon name={icon} size={14} /></span><span>{label}</span>{#if count !== undefined}<span class="panel-meta git-count">{count}</span>{/if}</p>
+  <span class="git-head-icon"><Icon name={icon} size={14} /></span><span>{label}</span>{#if count !== undefined}<span class="panel-meta git-count">{count}</span>{/if}
 {/snippet}
 
 {#snippet transfer(icon, label, busyLabel, name, tip, reason, onclick)}
-  <button type="button" class="btn btn-sm lp-control-tonal-brand git-transfer" disabled={busy || Boolean(reason)}
+  <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={busy || Boolean(reason)}
           data-tip={reason ? undefined : tip} onclick={onclick}>
     {#if link.busy === name}<span class="spinner" aria-hidden="true"></span>{:else}<Icon name={icon} size={14} />{/if}
     <span>{link.busy === name ? busyLabel : label}</span>
   </button>
+{/snippet}
+
+{#snippet reasonLine(reason)}
   {#if reason && !dirty && reason !== originMessage}<p class="panel-meta git-reason">{reason}</p>{/if}
 {/snippet}
 
@@ -146,7 +141,14 @@
   {:else}
     {#if incomingShown}
       <section class="git-group" aria-label={m.gitsync_incoming()}>
-        {@render head("arrow-down", m.gitsync_incoming(), check ? moves.incoming.length : undefined)}
+        <div class="git-head">
+          {@render head("arrow-down", m.gitsync_incoming(), check ? moves.incoming.length : undefined)}
+          {#if incomingButton}
+            <div class="git-actions">
+              {@render transfer("arrow-down", m.gitsync_pull(), m.gitactions_push_busy(), "to-project", m.gitactions_push_tip(), reasons.incoming, pullFromRepository)}
+            </div>
+          {/if}
+        </div>
         {#if origin?.upstream && origin.incoming.length}
           <GitList commits={origin.incoming} total={origin.incoming_total} remoteWeb={web} limit={3} />
         {/if}
@@ -157,9 +159,7 @@
                  bind:value={versionName} oninput={() => (versionEdited = true)} />
           {#if plan?.author}<p class="panel-meta git-author">{m.gitpreview_author({ author: plan.author })}</p>{/if}
         {/if}
-        {#if incomingButton}
-          {@render transfer("arrow-down", m.gitactions_push(), m.gitactions_push_busy(), "to-project", m.gitactions_push_tip(), reasons.incoming, pullFromRepository)}
-        {/if}
+        {@render reasonLine(reasons.incoming)}
         {#if refusal?.reason === "changed"}
           <div class="git-refusal" role="alert">
             <p>{m.gitweb_changed_files()}</p>
@@ -174,7 +174,22 @@
 
     {#if outgoingShown}
       <section class="git-group" aria-label={m.gitsync_outgoing()}>
-        {@render head("arrow-up", m.gitsync_outgoing(), check ? moves.outgoing.length : undefined)}
+        <div class="git-head">
+          {@render head("arrow-up", m.gitsync_outgoing(), check ? moves.outgoing.length : undefined)}
+          {#if local}
+            {#if outgoingButton}
+              <div class="git-actions">
+                {@render transfer("arrow-up", m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", m.gitactions_pull_tip(), reasons.outgoing, pushToRepository)}
+              </div>
+            {/if}
+          {:else}
+            <div class="git-actions">
+              {@render transfer("arrow-up", m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, pushToRepository)}
+              <IconButton icon="chevron-down" size="btn-icon-sm" label={m.gitactions_sync_choose()} expanded={menu}
+                          disabled={busy} onclick={() => (menu = !menu)} />
+            </div>
+          {/if}
+        </div>
         {#if project?.versions_total}
           {#if project.versions_total > 1}<p class="panel-meta git-sub">{m.gitsync_versions_label({ count: project.versions_total })}</p>{/if}
           <GitList commits={project.versions} total={project.versions_total} sha={false} limit={5} />
@@ -186,18 +201,8 @@
         {#if origin && !origin.upstream}
           <p class="panel-meta git-plain">{m.gitstatus_no_upstream()}</p>
         {/if}
-        {#if local}
-          {#if outgoingButton}
-            {@render transfer("arrow-up", m.gitactions_pull(), m.gitactions_pull_busy(), "to-repository", m.gitactions_pull_tip(), reasons.outgoing, pushToRepository)}
-          {/if}
-        {:else}
-          <div class="git-split">
-            <div class="git-split-main">
-              {@render transfer("arrow-up", m.gitactions_pull(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, pushToRepository)}
-            </div>
-            <IconButton icon="chevron-down" size="btn-icon-sm" label={m.gitactions_sync_choose()} expanded={menu}
-                        disabled={busy} onclick={() => (menu = !menu)} />
-          </div>
+        {@render reasonLine(reasons.outgoing)}
+        {#if !local}
           {#if menu}
             <div class="git-menu" role="menu">
               <button type="button" role="menuitemradio" aria-checked={target === "branch"} class="git-action"
@@ -230,7 +235,12 @@
 
     {#if upToDate}
       <div class="git-uptodate" role="status">
-        <p><span class="git-ok"><Icon name="check" size={14} /></span><span>{m.gitsync_up_to_date()}</span></p>
+        <p class="git-uptodate-title"><span class="git-ok"><Icon name="check" size={14} /></span><span>{m.gitsync_up_to_date()}</span></p>
+        <p class="panel-meta git-uptodate-note">{m.gitsync_nothing_to_move()}</p>
+        <div class="git-actions">
+          <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled><Icon name="arrow-down" size={14} /><span>{m.gitsync_pull()}</span></button>
+          <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled><Icon name="arrow-up" size={14} /><span>{m.gitsync_push()}</span></button>
+        </div>
       </div>
     {/if}
   {/if}
@@ -243,33 +253,28 @@
   {:else if refusal?.reason === "first-sync"}
     <p class="git-refusal lp-text-warning" role="alert">{m.gitactions_first_sync_refusal()}</p>
   {/if}
-
-  {#if checked && !checkFailed}<p class="panel-meta git-checked">{m.gitsync_last_checked({ when: checked })}</p>{/if}
 </div>
 
 <style>
   .git-sync { display: grid; grid-template-columns: minmax(0, 1fr); }
   .git-warning { margin-top: calc(var(--spacing) * 2); font-size: var(--panel-meta-size); }
   .git-warning p { margin: 0; display: flex; gap: calc(var(--spacing) * 1.5); align-items: flex-start; }
-  .git-group { padding-block: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
-  .git-head { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); min-width: 0; margin: 0 0 calc(var(--spacing) * 1); font-weight: 500; }
+  .git-group { padding-block: calc(var(--spacing) * 2); border-top: 1px solid var(--color-divider); }
+  .git-head { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; margin: 0; font-weight: 500; }
   .git-head-icon { display: inline-flex; flex: none; color: var(--panel-muted); }
-  .git-count { margin-inline-start: auto; }
+  .git-actions { display: flex; align-items: center; gap: calc(var(--spacing) * 1); margin-inline-start: auto; }
   .git-version { margin-top: calc(var(--spacing) * 2); }
   .git-author { margin: calc(var(--spacing) * 1.5) 0 0; overflow-wrap: anywhere; }
   .git-sub { margin: calc(var(--spacing) * 1.5) 0 0; }
   .git-plain { margin: calc(var(--spacing) * 2) 0 0; }
-  .git-transfer { display: flex; align-items: center; justify-content: flex-start; gap: calc(var(--spacing) * 1.5); width: 100%; margin-top: calc(var(--spacing) * 2); }
-  .git-transfer .spinner { margin-right: 0; }
+  .git-sync .btn { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); }
+  .git-sync .btn .spinner { margin-right: 0; }
   .git-reason, .git-target { margin: calc(var(--spacing) * 1) 0 0; overflow-wrap: anywhere; }
-  .git-uptodate { display: flex; justify-content: center; padding-block: calc(var(--spacing) * 3); }
-  .git-uptodate p { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); margin: 0; }
+  .git-uptodate { padding-block: calc(var(--spacing) * 2); }
+  .git-uptodate-title { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); margin: 0; }
+  .git-uptodate-note { margin: calc(var(--spacing) * 1) 0 0; }
+  .git-uptodate .git-actions { margin: calc(var(--spacing) * 2) 0 0; }
   .git-ok { display: inline-flex; color: var(--color-success-text); }
-  .git-checked { margin: calc(var(--spacing) * 2) 0 0; }
-  /* The top margin sits on the row, so the button and the chevron share it. */
-  .git-split { display: flex; align-items: center; gap: calc(var(--spacing) * 1); margin-top: calc(var(--spacing) * 2); }
-  .git-split-main { flex: 1 1 0; min-width: 0; }
-  .git-split-main .git-transfer { margin-top: 0; }
   .git-menu { display: grid; margin-top: calc(var(--spacing) * 1); padding: calc(var(--spacing) * 1); border-radius: var(--radius-base); background: var(--color-row-hover); }
   .git-action { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding: .15rem .35rem; border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; text-align: start; cursor: pointer; }
   .git-action:hover:not(:disabled) { background: var(--color-row-hover); }
