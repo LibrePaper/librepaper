@@ -74,7 +74,7 @@ assert.match(readerSource, /\["markdown", "quarto"\]\.includes\(displayedFormat\
 assert.match(readerSource, /const quartoPdfOffered = \$derived\(buildsHere \|\| displayedFormat !== "quarto"\)/);
 assert.match(readerSource, /const markdownOutput = \$derived\(quartoPdfOffered && buildPreferences\.output === "pdf"/);
 assert.match(readerSource, /const frameLoaded = \(\) => \{[\s\S]*?framePreview\.markReady\(\)[\s\S]*?replayPreview\(\)/);
-assert.match(readerSource, /<Preview[\s\S]*?onload=\{frameLoaded\}/);
+assert.match(readerSource, /<Preview[\s\S]*?onload=\{\(\) => \{ if \(!popout\) frameLoaded\(\); \}\}/);
 assert.doesNotMatch(readerSource, /toastDone\("(?:Quarto |Calepin )?Preview ready"/);
 assert.doesNotMatch(readerSource, /say\(error\.message \|\| "could not render", true\)/);
 assert.doesNotMatch(readerSource, /nothing to jump to here/);
