@@ -799,6 +799,8 @@ pub(super) async fn run_connect_asking(
             "this project is already connected to a repository",
         ));
     }
+    std::fs::create_dir_all(&inner.state_home)
+        .map_err(|error| refuse(500, &format!("could not prepare the connection: {error}")))?;
     let authorized_url = super::git::effective_url(&inner.state_home, url).await?;
     allow_remote(inner, connection, &authorized_url, shell).await?;
     let made = clone_for(inner, connection, url, &authorized_url, unlink).await;
@@ -963,25 +965,27 @@ pub(super) async fn require_remote_allowed(
     let grants = RemoteGrants::new(&inner.state_home);
     let project = project_url(&connection.link);
     let repo = connection.repo();
+    let Some(recorded) = recorded.as_deref() else {
+        return Err(remote_refused(
+            "This Git remote was not allowed on this computer. Disconnect, then connect again.",
+        ));
+    };
+    if !grants.allows(&project, recorded) {
+        return Err(remote_refused(
+            "This Git remote was not allowed on this computer. Disconnect, then connect again.",
+        ));
+    }
     // Managed transfers always use origin. A recorded URL alone is not proof
     // that Git's effective fetch and push destinations still point there.
     for push in [false, true] {
         let urls = super::git::origin_urls(&repo, push).await?;
         for url in urls {
-            if !grants.allows(&project, &url) {
+            if url != recorded || !grants.allows(&project, &url) {
                 return Err(remote_refused(
                     "This Git remote was not allowed on this computer. Disconnect, then connect again.",
                 ));
             }
         }
-    }
-    if !recorded
-        .as_deref()
-        .is_some_and(|url| grants.allows(&project, url))
-    {
-        return Err(remote_refused(
-            "This Git remote was not allowed on this computer. Disconnect, then connect again.",
-        ));
     }
     Ok(())
 }
@@ -1008,6 +1012,14 @@ async fn clone_for(
     .await?;
     if !cloned.success() {
         return Err(remote_failure(&cloned));
+    }
+    for push in [false, true] {
+        let urls = super::git::origin_urls(&partial, push).await?;
+        if urls.iter().any(|found| found != authorized_url) {
+            return Err(remote_refused(
+                "Git resolved the repository to a different remote than the one allowed.",
+            ));
+        }
     }
     // The state is there only when the repository was kept with LibrePaper
     // before. A fetch that matches nothing succeeds, so a failure here is the
@@ -1372,17 +1384,12 @@ pub(super) async fn connect_local(
 /// repository, has nothing to give, so the first push can make the branch.
 /// The fetch runs first so that a remote out of reach still says so.
 pub(super) async fn pull_remote(repo: &Path) -> Result<Value, Failure> {
+    let upstream = super::git::require_origin_upstream(repo).await?;
     let fetched = run(repo, Limit::Transport, &["fetch", "origin"]).await?;
     if !fetched.success() {
         return Err(remote_failure(&fetched));
     }
-    let upstream = run(
-        repo,
-        Limit::Local,
-        &["rev-parse", "-q", "--verify", "@{upstream}"],
-    )
-    .await?;
-    if !upstream.success() {
+    if upstream.is_none() {
         return Ok(json!({"status": protocol::PullOutcome::UpToDate, "conflicts": []}));
     }
     run_pull(repo).await
