@@ -119,12 +119,9 @@ impl Scan {
         dir: &Path,
         paths: impl IntoIterator<Item = &'a String>,
     ) -> BTreeSet<String> {
-        let paths: Vec<&String> = paths
-            .into_iter()
-            .filter(|path| !self.files.contains_key(path.as_str()))
-            .collect();
         paths
             .into_iter()
+            .filter(|path| !self.files.contains_key(path.as_str()))
             .filter(|path| match &self.committed {
                 Some(held) => held.contains(path.as_str()),
                 None => inside(dir, path).is_ok_and(|target| may_exist(&target)),

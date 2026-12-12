@@ -269,6 +269,8 @@ async fn send(client: &Client, slug: &str, body: &Value) -> Result<Sent, Error> 
     Ok(Sent::Accepted { sha, sequence })
 }
 
+// The server rejects these before applying the operation. Older clients
+// may already have saved one. Other HTTP errors remain ambiguous.
 fn is_sync_validation_refusal(error: &Error) -> bool {
     matches!(error, Error::Http { status: 400, detail }
         if detail == "sync.message must be 1 to 200 characters"
@@ -349,7 +351,9 @@ fn renames_in(pending: &PendingPush) -> usize {
 fn validate_sync_metadata(options: &PushOptions) -> Result<(), Error> {
     let message_len = options.message.chars().count();
     if options.message.trim().is_empty() || !(1..=200).contains(&message_len) {
-        return Err(Error::Invalid("a push message must be 1 to 200 characters".into()));
+        return Err(Error::Invalid(
+            "a push message must be 1 to 200 characters".into(),
+        ));
     }
     if options
         .author
@@ -357,7 +361,9 @@ fn validate_sync_metadata(options: &PushOptions) -> Result<(), Error> {
         .map(str::trim)
         .is_some_and(|author| author.chars().count() > 100)
     {
-        return Err(Error::Invalid("a push author must be at most 100 characters".into()));
+        return Err(Error::Invalid(
+            "a push author must be at most 100 characters".into(),
+        ));
     }
     Ok(())
 }
@@ -745,6 +751,8 @@ fn sync_changes(
     from_commit: bool,
 ) -> Result<LocalChanges, Error> {
     let mut changes = compare(dir, &state.files, found);
+    // A promoted Git fetch records every web hash, even for paths the
+    // local scan excluded. Only an imported or sent path can be deleted.
     if state.head.is_some() {
         changes.deleted.retain(|path| state.synced.contains(path));
     }
@@ -1207,6 +1215,13 @@ mod tests {
         state.head = Some(first);
         let summary = commit_summary(git.dir(), &state).unwrap();
         assert_eq!(summary.message, "Third and 1 more");
+
+        write(dir.path(), "a.tex", b"4\n");
+        commit_all(&git, &"é".repeat(201));
+        assert_eq!(
+            commit_summary(git.dir(), &state).unwrap().message,
+            "é".repeat(200)
+        );
     }
 
     #[test]
@@ -1939,16 +1954,31 @@ mod tests {
         };
         let rejected = push(&server.client(), dir.path(), &store, &too_long).await;
         assert!(rejected.is_err(), "{rejected:?}");
+        let long_author = PushOptions {
+            author: Some("é".repeat(101)),
+            ..options(Some("main"))
+        };
+        assert!(matches!(
+            push(&server.client(), dir.path(), &store, &long_author).await,
+            Err(Error::Invalid(_))
+        ));
+        assert!(store.load().unwrap().unwrap().pending.is_none());
 
         let corrected = PushOptions {
             message: "Edits".into(),
             ..too_long
         };
         let retried = push(&server.client(), dir.path(), &store, &corrected).await;
-        assert!(matches!(retried, Ok(PushOutcome::Pushed { .. })), "{retried:?}");
+        assert!(
+            matches!(retried, Ok(PushOutcome::Pushed { .. })),
+            "{retried:?}"
+        );
         let posted = server.posted();
         assert_eq!(posted.len(), 1, "actual requests: {posted:?}");
-        assert_eq!(posted[0]["sync"]["message"], "Edits", "actual request: {posted:?}");
+        assert_eq!(
+            posted[0]["sync"]["message"], "Edits",
+            "actual request: {posted:?}"
+        );
     }
 
     #[tokio::test]
@@ -1990,7 +2020,10 @@ mod tests {
         let server = Fake::start().await;
         server.script(vec![
             Answer::Reply(500, json!({"error": "ambiguous"})),
-            Answer::Reply(400, json!({"error": "sync.message must be 1 to 200 characters"})),
+            Answer::Reply(
+                400,
+                json!({"error": "sync.message must be 1 to 200 characters"}),
+            ),
             accepted("l2", 2),
         ]);
         let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
@@ -1998,7 +2031,10 @@ mod tests {
         };
         let client = server.client();
         let failed = push(&client, dir.path(), &store, &options(Some("main"))).await;
-        assert!(matches!(failed, Err(Error::Http { status: 500, .. })), "{failed:?}");
+        assert!(
+            matches!(failed, Err(Error::Http { status: 500, .. })),
+            "{failed:?}"
+        );
 
         let mut state = store.load().unwrap().unwrap();
         let pending = state.pending.as_mut().unwrap();
@@ -2006,11 +2042,17 @@ mod tests {
         store.save(&state).unwrap();
 
         let refused = push(&client, dir.path(), &store, &options(Some("main"))).await;
-        assert!(matches!(refused, Err(Error::Http { status: 400, .. })), "{refused:?}");
+        assert!(
+            matches!(refused, Err(Error::Http { status: 400, .. })),
+            "{refused:?}"
+        );
         assert!(store.load().unwrap().unwrap().pending.is_none());
 
         let retried = push(&client, dir.path(), &store, &options(Some("main"))).await;
-        assert!(matches!(retried, Ok(PushOutcome::Pushed { .. })), "{retried:?}");
+        assert!(
+            matches!(retried, Ok(PushOutcome::Pushed { .. })),
+            "{retried:?}"
+        );
         assert_eq!(server.posted().len(), 3);
     }
 

@@ -547,7 +547,11 @@ fn said(output: &crate::git::Output) -> String {
 
 fn merge_fetched(git: &Git) -> Result<MergeOutcome, Error> {
     let before = git.rev("HEAD");
-    let mut output = git.output(&["merge", "--no-edit", "--no-overwrite-ignore", MAIN_REF], None, &[])?;
+    let mut output = git.output(
+        &["merge", "--no-edit", "--no-overwrite-ignore", MAIN_REF],
+        None,
+        &[],
+    )?;
     if !output.status.success() && said(&output).contains("unrelated histories") {
         // The repository and the project describe the same project, so the
         // first merge joins their histories. Git still reports each file that
@@ -1783,7 +1787,10 @@ mod tests {
         write(&git, "extra.tex", unique);
 
         let merged = pull(&fake.client(), git.dir(), &store, &PullOptions::default()).await;
-        assert!(merged.is_err(), "merge should refuse to overwrite ignored data: {merged:?}");
+        assert!(
+            merged.is_err(),
+            "merge should refuse to overwrite ignored data: {merged:?}"
+        );
         let contents = std::fs::read_to_string(git.dir().join("extra.tex")).unwrap();
         assert_eq!(contents, unique, "merge outcome: {merged:?}");
     }

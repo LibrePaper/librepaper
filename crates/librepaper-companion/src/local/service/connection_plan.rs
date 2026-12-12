@@ -796,7 +796,12 @@ async fn first_sync(
             );
             fetched?;
             if has_ref(&repo, "refs/librepaper/main").await? {
-                let mut args = vec!["merge", "--no-edit", "--allow-unrelated-histories", "--no-overwrite-ignore"];
+                let mut args = vec![
+                    "merge",
+                    "--no-edit",
+                    "--allow-unrelated-histories",
+                    "--no-overwrite-ignore",
+                ];
                 match body.keep {
                     Keep::Repository => args.extend(["-X", "ours"]),
                     Keep::Project => args.extend(["-X", "theirs"]),
@@ -900,13 +905,25 @@ async fn switch_branch(
     }
     let local = format!("refs/heads/{branch}");
     if has_ref(repo, &local).await? {
-        must(repo, Limit::Local, &["switch", "--no-overwrite-ignore", branch]).await?;
+        must(
+            repo,
+            Limit::Local,
+            &["switch", "--no-overwrite-ignore", branch],
+        )
+        .await?;
     } else {
         let remote = format!("origin/{branch}");
         must(
             repo,
             Limit::Local,
-            &["switch", "--no-overwrite-ignore", "-c", branch, "--track", remote.as_str()],
+            &[
+                "switch",
+                "--no-overwrite-ignore",
+                "-c",
+                branch,
+                "--track",
+                remote.as_str(),
+            ],
         )
         .await?;
     }
@@ -1021,8 +1038,25 @@ mod tests {
         )
         .await
         .unwrap();
-        assert_eq!(site.posted(), 0, "outcome: {outcome}; post: {}", site.last_post());
-        assert!(site.last_post().is_empty(), "outcome: {outcome}; post: {}", site.last_post());
+        assert_eq!(
+            site.posted(),
+            0,
+            "outcome: {outcome}; post: {}",
+            site.last_post()
+        );
+        assert_eq!(
+            std::fs::read_to_string(repo.join("extra.tex")).unwrap(),
+            "local extra\n"
+        );
+        // Removing the ignored copy later must not turn a file that
+        // never entered the branch into a committed deletion.
+        std::fs::remove_file(repo.join("extra.tex")).unwrap();
+        std::fs::write(repo.join(".git/info/exclude"), "").unwrap();
+        assert!(matches!(
+            web_push(&fixture.inner, &connection).await.unwrap(),
+            PushOutcome::Nothing
+        ));
+        assert_eq!(site.posted(), 0);
     }
 
     #[tokio::test]
