@@ -54,7 +54,7 @@ test("an origin that failed to answer is ignored", () => {
     branch: { files: [file("b.tex")] },
     origin: { error: "the remote did not answer", incoming_files: [file("c.tex")], outgoing_files: [file("d.tex")] },
   };
-  assert.deepEqual(gitMoves(check, false), { known: true, incoming: [file("b.tex")], outgoing: [file("a.tex")] });
+  assert.deepEqual(gitMoves(check, false), { known: false, incoming: [], outgoing: [] });
 });
 
 test("a first sync is not known, though its files are listed", () => {

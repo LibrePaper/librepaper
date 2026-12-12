@@ -22,7 +22,7 @@ The project behaves like a Git remote that cannot merge. Its named versions arri
 
 Open a project in the [desktop app](desktop-app.html) and choose the Git panel. Type the repository's address into the **Repository** field and click **Connect**. The address can be an `https://` URL, an SSH address such as `git@github.com:owner/repo.git`, or a folder on your computer. For a folder, click the folder button beside the field (labelled **Browse…**), choose it, and click **Connect**. A path you type is confirmed in the folder chooser before it connects.
 
-For a remote address, LibrePaper keeps a copy of the repository in a folder on this computer. The first time a project connects to a remote, the desktop app asks you in a dialog, with Allow and Cancel buttons, to allow it. That allowance covers this project and this address only.
+For a remote address, LibrePaper keeps a copy of the repository in a folder on this computer. The first time a project connects to a remote, the desktop app asks you in a dialog, with Allow and Cancel buttons, to allow it. The grant is saved on this computer and covers this project and this exact remote address. Later fetches and pushes use that grant without asking again; another project or remote address needs its own approval. Git still uses your SSH key or credential helper to authenticate with the host.
 
 If the repository is already linked to another LibrePaper project, the panel says so and links to that project. Click **Unlink and connect here** to remove the other project's link from the repository. That deletes its `refs/librepaper/` references and nothing else. The other project and your files stay as they are.
 
@@ -139,6 +139,8 @@ librepaper push     # send your commits to the project
 
 Pull fetches each named version as a commit on `refs/librepaper/main`, which is a ref LibrePaper keeps, not a branch you check out. It adds the project's current state as one more commit if it has unnamed edits, then merges the result into your branch. If the merge conflicts, resolve it the usual Git way and commit. Pull refuses to start while tracked project files have uncommitted changes. `--no-merge` fetches without merging, and skips that check.
 
+Before merging, LibrePaper checks that the incoming tree will not overwrite an ignored, untracked file in the repository. If one would be replaced, the pull stops and names the path; move or rename that local file before trying again. In a sparse checkout, a working-tree push leaves paths marked `skip-worktree` out of deletion detection, so directories omitted by the sparse pattern stay on the project.
+
 Push sends every new, changed and deleted file in one request. The project accepts all of them or none. The version takes its name from your latest commit subject, followed by "and N more" if several commits went out together. It is credited to that commit's author. Generated messages are truncated to 200 characters and authors to 100. Values supplied with `--message` or `--author` must fit those limits. Push is refused if a file you changed was also changed on the web since your last pull. Pull, then push again.
 
 A text file renamed with its text unchanged is sent as a rename, so its comments stay on it.
@@ -155,7 +157,7 @@ The commands also work in a folder that is not a Git repository. Pull writes the
 
 ### If a push is interrupted
 
-Run `librepaper push` again. Push saves the request before it sends it, so the retry finishes the earlier send first and then sends anything new. Until it succeeds, `pull` refuses to start.
+Run `librepaper push` again. Push saves the request before it sends it, so the retry finishes the earlier send first and then sends anything new. Until it succeeds, `pull` refuses to start. In the desktop Git panel, **Retry interrupted transfer** only settles the pending send; it does not repeat the pull or push that stopped. Start that transfer again afterwards.
 
 ## GitHub Action
 
@@ -194,7 +196,7 @@ Keep `branch` equal to the `ref` that `actions/checkout` uses. The first run lin
 
 Hourly is a good default. A run with nothing new costs one small request. On a private repository, hourly uses about 730 of GitHub Free's 2,000 monthly minutes. Every 15 minutes would exceed them. Public repositories run free. To sync immediately, click **Run workflow** in the Actions tab. To sync only during working hours, use a cron line such as `"*/30 8-20 * * 1-5"` (times are UTC).
 
-The Action never merges text or force-pushes. When both sides changed a file, it commits the web's version to a `librepaper/sync` branch and opens a pull request titled "LibrePaper changed files you also changed". The run then fails on purpose so it shows red. Merge the pull request, and the next push sends the result to the project.
+The Action never merges text, force-pushes your branch, or bypasses branch protection. It does force-update only its own bookkeeping refs under `refs/librepaper/*`, which keep sync state between runners. When both sides changed a file, it commits the web's version to a `librepaper/sync` branch and opens a pull request titled "LibrePaper changed files you also changed". The run then fails on purpose so it shows red. Merge the pull request, and the next push sends the result to the project.
 
 If someone advances `librepaper/sync` manually, the Action stops rather than replacing that branch. Check repository permissions and the branch. Merge any manual work into the target branch through a pull request, then retire `librepaper/sync` before running the Action again.
 

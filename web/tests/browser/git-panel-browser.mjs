@@ -90,8 +90,8 @@ const connectionApi = {
   switchBranchConnection: async (project, branch) => { record("switchBranchConnection", branch); scene().connection = { ...scene().connection, branch }; return structuredClone(scene().connection); },
   panelSupported: () => scene().panelSupported !== false,
   retryConnection: async () => { record("retryConnection"); return settle(scene().retryAnswer); },
-  resolveConnection: async (project, path, keep) => {
-    record("resolveConnection", path, keep);
+  resolveConnection: async (project, path, keep, revision) => {
+    record("resolveConnection", path, keep, revision);
     const left = scene().connection.merging.conflicts.filter((entry) => entry !== path);
     scene().connection = { ...scene().connection, merging: { side: "repository", conflicts: left, ready: left.length === 0, hunks: scene().connection.merging.hunks } };
     return structuredClone(scene().connection);
@@ -300,6 +300,14 @@ window.gitPanelCheck = async () => {
   check(text().includes("intro.tex") && text().includes("chapters/outline.tex"), "a local merge lists the files: " + text());
   check(button("Commit merge") && button("Commit merge").disabled && button("Abort merge") && base().querySelector("button[aria-label='Reveal folder']"), "a local merge offers Commit merge (waiting for the files), Abort merge, and the folder icon: " + text());
   await widths("with a local merge");
+
+  // A remote error keeps the failure visible and does not enable either transfer.
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus,
+    checkAnswer: { ...waiting.check, status: connectedStatus, origin: { error: { error: "The origin could not be reached." } } } }, { desktop: true });
+  await flush();
+  check(text().includes("The origin could not be reached.") && !text().includes("Up to date")
+    && button("Pull")?.disabled && button("Push")?.disabled,
+  "an origin check failure stays visible and disables both transfers: " + text());
 
   // Connected and signed in: getting changes imports what came in, and sending changes sends the project's changes.
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, activity: [{ action: "pull-project", ok: true, at: minutesAgo(3), summary: { merged: "merged" }, steps: [{ command: "git fetch origin", ok: true }] }],

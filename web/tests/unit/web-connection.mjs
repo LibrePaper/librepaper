@@ -285,13 +285,13 @@ for (const [merged, line] of [["up-to-date", "The repository is up to date."], [
   assert.equal(web.state.result, null);
   assert.equal(web.state.steps.length, 1);
   assert.equal(calls.some(([name]) => name === "checkConnection"), false);
-  await web.resolve("a.tex", "incoming");
+  await web.resolve("a.tex", "incoming", "revision-1");
   assert.deepEqual(web.state.status.merging.conflicts, ["b.tex"]);
   assert.equal(web.state.result, null, "the merge is not done while a file is left");
   await web.resolve("b.tex", "current");
   assert.equal(web.state.status.merging, null);
   assert.equal(web.state.result, null, "settling the last file does not announce the merge as done");
-  assert.deepEqual(calls.slice(1), [["resolveConnection", project, "a.tex", "incoming"], ["resolveConnection", project, "b.tex", "current"]]);
+  assert.deepEqual(calls.slice(1), [["resolveConnection", project, "a.tex", "incoming", "revision-1"], ["resolveConnection", project, "b.tex", "current"]]);
 }
 
 // Pull from repository flushes first, sends the version name, and says what it sent.
@@ -954,16 +954,33 @@ const quietSignIn = {
   assert.equal(web.state.resume, null);
 }
 
-// A quiet check that fails leaves the problem, the last operation and the result as they were.
+// A quiet check failure is visible and clears the comparison it could not refresh.
 {
-  const { api } = routes({ connectRepository: refused(500, {}, "The clone failed."), checkConnection: refused(500, {}, "no network") });
+  let offline = false;
+  const { api } = routes({ checkConnection: () => {
+    if (offline) throw refused(500, {}, "no network");
+    return checked;
+  } });
   const web = createWebConnection({ api, project });
-  await web.connect("https://github.com/you/paper.git");
+  await web.check();
+  assert.equal(web.state.check, checked);
+  assert.ok(web.state.checkedAt > 0);
+  offline = true;
   await web.check("", { quiet: true });
-  assert.equal(web.state.problem, "The clone failed.");
-  assert.equal(web.state.last, null);
-  assert.equal(web.state.result, null);
+  assert.equal(web.state.check, null);
+  assert.equal(web.state.checkedAt, 0);
+  assert.equal(web.state.problem, "no network");
   assert.equal(web.state.busy, "");
+}
+
+// A successful background check does not erase an unrelated transfer failure.
+{
+  const { api } = routes({ toProjectConnection: refused(500, {}, "transfer failed"), checkConnection: checked });
+  const web = createWebConnection({ api, project });
+  await web.pullRepository();
+  assert.equal(web.state.problem, "transfer failed");
+  await web.check("", { quiet: true });
+  assert.equal(web.state.problem, "transfer failed");
 }
 
 // A quiet check is a no-op while another action is busy.

@@ -91,7 +91,7 @@
   const incomingButton = $derived(dirty || !check || moves.incoming.length > 0 || Boolean(originError));
   const outgoingButton = $derived(!local || dirty || !check || moves.outgoing.length > 0);
   // Nothing moves and nothing needs saying: the tab shows one Up to date status, with both buttons off.
-  const upToDate = $derived(Boolean(check) && !dirty && !refusal && !incomingShown && !outgoingShown);
+  const upToDate = $derived(moves.known && !originError && !dirty && !refusal && !incomingShown && !outgoingShown);
   // The first check, with no comparison yet, shows only that it is running.
   const checkingFirst = $derived(!check && link.busy === "check");
 
@@ -149,7 +149,7 @@
     {#if incomingShown}
       <section class="git-group" aria-label={m.gitsync_incoming()}>
         <div class="git-head">
-          {@render head("arrow-down", m.gitsync_incoming(), check ? moves.incoming.length : undefined)}
+          {@render head("arrow-down", m.gitsync_incoming(), moves.known ? moves.incoming.length : undefined)}
           {#if incomingButton}
             <div class="git-actions">
               {@render transfer("arrow-down", m.gitsync_pull(), m.gitactions_push_busy(), "to-project", pullTip, reasons.incoming, pullFromRepository)}
@@ -182,7 +182,7 @@
     {#if outgoingShown}
       <section class="git-group" aria-label={m.gitsync_outgoing()}>
         <div class="git-head">
-          {@render head("arrow-up", m.gitsync_outgoing(), check ? moves.outgoing.length : undefined)}
+          {@render head("arrow-up", m.gitsync_outgoing(), moves.known ? moves.outgoing.length : undefined)}
           {#if local}
             {#if outgoingButton}
               <div class="git-actions">
