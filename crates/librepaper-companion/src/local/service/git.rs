@@ -295,7 +295,12 @@ pub(super) async fn require_origin_upstream(root: &Path) -> Result<Option<String
 
 /// The attached branch at the time an operation begins.
 pub(super) async fn branch_name(root: &Path) -> Result<String, Failure> {
-    let output = run(root, Limit::Local, &["symbolic-ref", "--short", "-q", "HEAD"]).await?;
+    let output = run(
+        root,
+        Limit::Local,
+        &["symbolic-ref", "--short", "-q", "HEAD"],
+    )
+    .await?;
     if output.success() {
         Ok(output.text())
     } else if output.code == 1 {
@@ -473,7 +478,9 @@ pub(super) async fn run_push_for_branch(
     require_repository(root)?;
     require_same_branch(root, expected_branch).await?;
     let status = read_status(root).await?;
-    let Some(branch) = status.branch.clone() else { return Err(detached()) };
+    let Some(branch) = status.branch.clone() else {
+        return Err(detached());
+    };
     if branch != expected_branch {
         return Err(refuse_because(
             409,

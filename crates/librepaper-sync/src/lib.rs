@@ -37,8 +37,8 @@ pub use link::Link;
 pub use preview::{preview, Preview};
 pub use pull::{pull, MergeOutcome, PullOptions, PullOutcome, VersionCommit};
 pub use push::{
-    changes_here, commit_summary, plan, publish, push, retry_pending, web_changed, CommitSummary, PlannedChange,
-    PushOptions, PushOutcome,
+    changes_here, commit_summary, plan, publish, push, retry_pending, web_changed, CommitSummary,
+    PlannedChange, PushOptions, PushOutcome,
 };
 pub use rules::Rules;
 pub use state::{

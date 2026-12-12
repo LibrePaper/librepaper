@@ -608,13 +608,12 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
         };
         (project_exists.then_some(PROJECT_REF), new_rev)
     } else {
-        let new_rev = if project_exists
-            && differs(&repo, &format!("HEAD...{PROJECT_REF}"), path).await?
-        {
-            Some(PROJECT_REF)
-        } else {
-            Some("HEAD")
-        };
+        let new_rev =
+            if project_exists && differs(&repo, &format!("HEAD...{PROJECT_REF}"), path).await? {
+                Some(PROJECT_REF)
+            } else {
+                Some("HEAD")
+            };
         (
             if local {
                 Some("HEAD")
@@ -643,14 +642,8 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
             "too_large": true,
         }));
     }
-    let old = match old_size {
-        Some(_) => blob_at(&repo, old_entry.as_ref().map(|(object, _)| object.as_str())).await?,
-        None => None,
-    };
-    let new = match new_size {
-        Some(_) => blob_at(&repo, new_entry.as_ref().map(|(object, _)| object.as_str())).await?,
-        None => None,
-    };
+    let old = blob_at(&repo, old_entry.as_ref().map(|(object, _)| object.as_str())).await?;
+    let new = blob_at(&repo, new_entry.as_ref().map(|(object, _)| object.as_str())).await?;
     let binary = [old.as_ref(), new.as_ref()]
         .into_iter()
         .flatten()
@@ -731,7 +724,7 @@ async fn tree_blob(
     Ok(None)
 }
 
-/// The file at `rev`, or none when the tree has no blob at `path`.
+/// Read the blob that passed the size check, if present.
 async fn blob_at(repo: &Path, object: Option<&str>) -> Result<Option<Vec<u8>>, Failure> {
     let Some(object) = object else {
         return Ok(None);

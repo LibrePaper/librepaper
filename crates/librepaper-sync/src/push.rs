@@ -161,7 +161,8 @@ fn plan_change<'a>(
     let renamed_to = |path: &String| renames.iter().any(|(_, to)| to == path);
     for (from, to) in &renames {
         let expect = &recorded[from].sha;
-        plan.rename.push(json!({"from": from, "to": to, "expect": expect}));
+        plan.rename
+            .push(json!({"from": from, "to": to, "expect": expect}));
     }
     for path in changes.added.iter().filter(|path| !renamed_to(path)) {
         let file = &found.files[path];
@@ -273,7 +274,13 @@ async fn send(client: &Client, slug: &str, body: &Value) -> Result<Sent, Error> 
 // The server rejects these before applying the operation. Older clients
 // may already have saved one. Other HTTP errors remain ambiguous.
 fn is_sync_validation_refusal(error: &Error) -> bool {
-    matches!(error, Error::Http { status: 400 | 413 | 422, .. })
+    matches!(
+        error,
+        Error::Http {
+            status: 400 | 413 | 422,
+            ..
+        }
+    )
 }
 
 /// Posts the request a pending push holds and settles the state by what the
@@ -928,7 +935,9 @@ mod tests {
             commit: None,
         };
         assert_eq!(
-            renames_in(&pending(json!({"rename_checked": [{"from": "a", "to": "b"}]}))),
+            renames_in(&pending(
+                json!({"rename_checked": [{"from": "a", "to": "b"}]})
+            )),
             1
         );
         assert_eq!(
@@ -1054,7 +1063,10 @@ mod tests {
         let changes = compare(dir.path(), &recorded, &found);
         let plan = plan_change(&recorded, &found, &changes, &BTreeMap::new(), true);
         let old_hash = record(Kind::Text, b"same\n").sha;
-        assert_eq!(plan.rename, [json!({"from": "old.tex", "to": "new.tex", "expect": old_hash})]);
+        assert_eq!(
+            plan.rename,
+            [json!({"from": "old.tex", "to": "new.tex", "expect": old_hash})]
+        );
         assert!(plan.create.is_empty());
         assert!(plan.delete.is_empty());
         assert!(plan.dependencies.is_empty());
@@ -1528,8 +1540,8 @@ mod tests {
         assert_eq!(listed, [("gone.tex", "deleted")]);
 
         let working_tree = plan(&server.client(), dir.path(), &store, &options(None))
-        .await
-        .unwrap();
+            .await
+            .unwrap();
         let working_listed: Vec<(&str, &str)> = working_tree
             .iter()
             .map(|item| (item.path.as_str(), item.change.as_str()))
@@ -1608,7 +1620,9 @@ mod tests {
         ));
         let posted = server.posted();
         assert_eq!(posted.len(), 4);
-        assert!(posted.iter().all(|body| body["change"]["create"][0]["path"] == "a.tex"));
+        assert!(posted
+            .iter()
+            .all(|body| body["change"]["create"][0]["path"] == "a.tex"));
         let state = store.load().unwrap().unwrap();
         assert!(state.pending.is_none());
         assert!(!state.files.contains_key("b.tex"));
@@ -2214,7 +2228,10 @@ mod tests {
             return;
         };
         let outcome = push(&server.client(), dir.path(), &store, &options(None)).await;
-        assert!(matches!(outcome, Err(Error::Http { status: 413, .. })), "{outcome:?}");
+        assert!(
+            matches!(outcome, Err(Error::Http { status: 413, .. })),
+            "{outcome:?}"
+        );
         assert!(store.load().unwrap().unwrap().pending.is_none());
     }
 

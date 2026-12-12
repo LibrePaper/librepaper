@@ -38,8 +38,7 @@ use crate::local::remote_grants::RemoteGrants;
 use librepaper_base::http::Credentials;
 use librepaper_sync::{
     commit_summary, current_branch, pull, push, retry_pending, store_for, web_changed, Client,
-    Error, Link,
-    MergeOutcome, PullOptions, PullOutcome, PushOptions, PushOutcome, State,
+    Error, Link, MergeOutcome, PullOptions, PullOutcome, PushOptions, PushOutcome, State,
 };
 
 /// The folder of every connection, under the state home.
@@ -1384,6 +1383,7 @@ pub(super) async fn connect_local(
 /// them. A remote that does not have the branch yet, such as a new empty
 /// repository, has nothing to give, so the first push can make the branch.
 /// The fetch runs first so that a remote out of reach still says so.
+#[cfg(test)]
 pub(super) async fn pull_remote(repo: &Path) -> Result<Value, Failure> {
     let branch = super::git::branch_name(repo).await?;
     pull_remote_on_branch(repo, &branch).await
@@ -1791,10 +1791,8 @@ async fn push_to_repository(
     }))
 }
 
-/// Settles a web push that was posted and never confirmed, and sends whatever
-/// the clone changed since. It runs only the project side of a transfer: a
-/// pull would be refused while the push is pending, so no pull or fetch comes
-/// first.
+/// Settles only the saved web push. Any work that appeared since the
+/// interrupted send waits for a new transfer.
 pub(super) async fn handle_retry(
     inner: &Arc<Inner>,
     headers: &HeaderMap,
@@ -2639,7 +2637,12 @@ fn replace_worktree_file(repo: &Path, relative: &str, bytes: &[u8]) -> Result<()
         replacement
             .as_file()
             .set_permissions(permissions)
-            .map_err(|error| refuse(500, &format!("could not preserve file permissions: {error}")))?;
+            .map_err(|error| {
+                refuse(
+                    500,
+                    &format!("could not preserve file permissions: {error}"),
+                )
+            })?;
     }
     std::io::Write::write_all(replacement.as_file_mut(), bytes)
         .map_err(|error| refuse(500, &format!("could not write the file: {error}")))?;
@@ -2975,7 +2978,10 @@ async fn refuse_managed_clone_disconnect(
 }
 
 /// A local unlink drops the refs needed to resume an interrupted send.
-pub(super) async fn refuse_pending_disconnect(repo: &Path, state_home: &Path) -> Result<(), Failure> {
+pub(super) async fn refuse_pending_disconnect(
+    repo: &Path,
+    state_home: &Path,
+) -> Result<(), Failure> {
     let state = store_for(repo, state_home)
         .load()
         .map_err(|error| failed(&error))?;
@@ -3248,7 +3254,9 @@ pub(in crate::local::service) mod tests {
         let grants = RemoteGrants::new(&fixture.inner.state_home);
         assert!(grants.allows(PROJECT, text(&bare)));
         // Allowed remotes are not asked about on a later pull or push.
-        assert!(require_remote_allowed(&fixture.inner, &connection).await.is_ok());
+        assert!(require_remote_allowed(&fixture.inner, &connection)
+            .await
+            .is_ok());
     }
 
     #[tokio::test]
@@ -3274,7 +3282,10 @@ pub(in crate::local::service) mod tests {
         let (status, body) = require_remote_allowed(&fixture.inner, &connection)
             .await
             .unwrap_err();
-        assert_eq!((status, &body["reason"]), (403, &json!("remote-not-allowed")));
+        assert_eq!(
+            (status, &body["reason"]),
+            (403, &json!("remote-not-allowed"))
+        );
     }
 
     #[tokio::test]
@@ -4830,7 +4841,10 @@ pub(in crate::local::service) mod tests {
             "{}",
             failure.1
         );
-        assert_eq!(std::fs::read_to_string(repo.join("main.tex")).unwrap(), manual);
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            manual
+        );
     }
 
     #[tokio::test]
