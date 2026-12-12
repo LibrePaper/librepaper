@@ -292,13 +292,41 @@ async fn current_branch_of(repo: &Path) -> Result<String, Failure> {
 
 /// Whether `reference` names an object in the repository.
 async fn has_ref(repo: &Path, reference: &str) -> Result<bool, Failure> {
-    Ok(run(
+    let output = run(
         repo,
         Limit::Local,
         &["rev-parse", "-q", "--verify", reference],
     )
-    .await?
-    .success())
+    .await?;
+    match output.code {
+        0 => Ok(true),
+        1 => Ok(false),
+        _ => Err(super::git::declined(&output)),
+    }
+}
+
+/// Whether the current branch has a configured upstream. An empty upstream
+/// field is the normal no-upstream case; any command failure is an error.
+async fn has_upstream(repo: &Path) -> Result<bool, Failure> {
+    let branch = current_branch_of(repo).await?;
+    if branch.is_empty() {
+        return Ok(false);
+    }
+    let reference = format!("refs/heads/{branch}");
+    let listed = run(
+        repo,
+        Limit::Local,
+        &[
+            "for-each-ref",
+            "--format=%(upstream)",
+            reference.as_str(),
+        ],
+    )
+    .await?;
+    if !listed.success() {
+        return Err(super::git::declined(&listed));
+    }
+    Ok(!listed.text().is_empty())
 }
 
 /* --------------------------------------------------------------- check */
@@ -354,7 +382,7 @@ async fn check(
         // origin side only; the project's side does not need it.
         let mut origin_error: Option<Value> = None;
         if !local {
-            require_remote_allowed(inner, &connection)?;
+            require_remote_allowed(inner, &connection).await?;
             let fetched = run(&repo, Limit::Transport, &["fetch", "origin"]).await?;
             if !fetched.success() {
                 let failure = super::git::remote_failure(&fetched);
@@ -446,29 +474,27 @@ async fn project_changes(repo: &Path) -> Result<Value, Failure> {
         &["diff", "--name-status", "-z", triple.as_str()],
     )
     .await?;
-    let files = if diff.success() {
-        name_status(&diff.stdout)
-    } else {
-        Vec::new()
-    };
+    if !diff.success() {
+        return Err(super::git::declined(&diff));
+    }
+    let files = name_status(&diff.stdout);
     Ok(json!({"versions": versions, "versions_total": total, "files": files}))
 }
 
 /// The files a `git diff --name-status -z` answers, or none when it fails.
 async fn name_status_of(repo: &Path, args: &[&str]) -> Result<Vec<Value>, Failure> {
     let diff = run(repo, Limit::Local, args).await?;
-    Ok(if diff.success() {
-        name_status(&diff.stdout)
-    } else {
-        Vec::new()
-    })
+    if !diff.success() {
+        return Err(super::git::declined(&diff));
+    }
+    Ok(name_status(&diff.stdout))
 }
 
 /// What origin has that the branch lacks, and the other way round. Without an
 /// upstream nothing comes in, and every file of the branch goes out: the first
 /// push creates the branch.
 async fn origin_changes(repo: &Path) -> Result<Value, Failure> {
-    if !has_ref(repo, "@{upstream}").await? {
+    if !has_upstream(repo).await? {
         let outgoing_files =
             name_status_of(repo, &["diff", "--name-status", "-z", EMPTY_TREE, "HEAD"]).await?;
         return Ok(json!({
@@ -662,7 +688,11 @@ async fn differs(repo: &Path, range: &str, path: &str) -> Result<bool, Failure> 
         &["diff", "--quiet", range, "--", pathspec.as_str()],
     )
     .await?;
-    Ok(diff.code == 1)
+    match diff.code {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => Err(super::git::declined(&diff)),
+    }
 }
 
 /// Whether a NUL sits in the first bytes, or the file is not UTF-8.
@@ -717,8 +747,9 @@ async fn change_branch(
             return Err(merging(inner, &connection).await);
         }
         refuse_first_sync(inner, &connection)?;
+        super::connection::refuse_pending_disconnect(&repo, &inner.state_home).await?;
         refuse_uncommitted(&connection, &repo).await?;
-        require_remote_allowed(inner, &connection)?;
+        require_remote_allowed(inner, &connection).await?;
         // A branch pushed since the last fetch is not known until origin is
         // fetched again.
         let fetched = run(&repo, Limit::Transport, &["fetch", "origin"]).await?;
@@ -780,7 +811,7 @@ async fn first_sync(
         }
         refuse_uncommitted(&connection, &repo).await?;
         if !local {
-            require_remote_allowed(inner, &connection)?;
+            require_remote_allowed(inner, &connection).await?;
             if let Some(branch) = &body.branch {
                 switch_branch(inner, &repo, &mut state, branch).await?;
             }
@@ -890,6 +921,13 @@ async fn switch_branch(
     state: &mut State,
     branch: &str,
 ) -> Result<(), Failure> {
+    if state.pending.is_some() {
+        return Err(refuse_because(
+            409,
+            "pending",
+            "A send to the project is still pending. Retry it before changing the connection.",
+        ));
+    }
     if current_branch_of(repo).await? == branch {
         return Ok(());
     }
@@ -1470,6 +1508,50 @@ mod tests {
             (400, &json!("branch")),
             "{}",
             refused.1
+        );
+    }
+
+    #[tokio::test]
+    async fn a_failed_file_comparison_is_an_error() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _connection, repo, _site) = synced_url().await;
+        let failure = differs(&repo, "HEAD...missing-reference", "main.tex")
+            .await
+            .unwrap_err();
+        assert_eq!(failure.0, 422, "{}", failure.1);
+    }
+
+    #[tokio::test]
+    async fn a_pending_push_refuses_branch_switching() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _connection, repo, site) = synced_url().await;
+        let store = store_for(&repo, &fixture.inner.state_home);
+        let mut state = store.load().unwrap().unwrap();
+        state.pending = Some(librepaper_sync::PendingPush {
+            request_key: "key".into(),
+            actor: "actor".into(),
+            request: json!({}),
+            upsert_files: Default::default(),
+            deleted_paths: Vec::new(),
+            commit: None,
+        });
+        store.save(&state).unwrap();
+        let body = BranchBody {
+            project: site.project(),
+            branch: "main".to_owned(),
+        };
+        let failure = change_branch(&fixture.inner, Some(&site.url), &body)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (failure.0, &failure.1["reason"]),
+            (409, &json!("pending")),
+            "{}",
+            failure.1
         );
     }
 

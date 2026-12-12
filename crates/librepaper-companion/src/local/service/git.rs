@@ -221,6 +221,78 @@ async fn read_remotes(root: &Path) -> Result<Vec<(String, String)>, Failure> {
     Ok(remotes)
 }
 
+/// The effective URLs Git will use for origin. `remote get-url` applies
+/// `insteadOf`, and `--push` additionally applies push URLs and rewrites.
+pub(super) async fn origin_urls(root: &Path, push: bool) -> Result<Vec<String>, Failure> {
+    let mut args = vec!["remote", "get-url", "--all"];
+    if push {
+        args.push("--push");
+    }
+    args.push("origin");
+    let output = run(root, Limit::Local, &args).await?;
+    if !output.success() {
+        return Err(declined(&output));
+    }
+    let urls: Vec<String> = output.text().lines().map(str::to_owned).collect();
+    if urls.is_empty() {
+        return Err(no_remote());
+    }
+    Ok(urls)
+}
+
+/// Resolves Git URL rewrite rules without contacting the remote.
+pub(super) async fn effective_url(root: &Path, url: &str) -> Result<String, Failure> {
+    let output = run(root, Limit::Local, &["ls-remote", "--get-url", "--", url]).await?;
+    if !output.success() {
+        return Err(declined(&output));
+    }
+    let resolved = output.text();
+    if resolved.is_empty() {
+        return Err(declined(&output));
+    }
+    Ok(resolved)
+}
+
+/// The configured upstream for the current branch, constrained to origin and
+/// a branch destination. No upstream is valid before a branch's first push.
+pub(super) async fn require_origin_upstream(root: &Path) -> Result<Option<String>, Failure> {
+    let status = read_status(root).await?;
+    let branch = status.branch.as_deref().ok_or_else(detached)?;
+    let remote_key = format!("branch.{branch}.remote");
+    let remote = run(root, Limit::Local, &["config", "--get", &remote_key]).await?;
+    let merge_key = format!("branch.{branch}.merge");
+    let merge = run(root, Limit::Local, &["config", "--get", &merge_key]).await?;
+    if remote.code == 1 && merge.code == 1 && status.upstream.is_none() {
+        return Ok(None);
+    }
+    if !remote.success() {
+        return Err(declined(&remote));
+    }
+    if remote.text() != "origin" {
+        return Err(refuse_because(
+            409,
+            "upstream",
+            "The branch must follow origin before LibrePaper can transfer it.",
+        ));
+    }
+    if !merge.success() {
+        return Err(declined(&merge));
+    }
+    let destination = merge.text();
+    if !destination.starts_with("refs/heads/") {
+        return Err(refuse_because(
+            409,
+            "upstream",
+            "The branch must follow a branch on origin before LibrePaper can transfer it.",
+        ));
+    }
+    let valid = run(root, Limit::Local, &["check-ref-format", &destination]).await?;
+    if !valid.success() {
+        return Err(declined(&valid));
+    }
+    Ok(Some(destination))
+}
+
 /// Whether a merge was started and not finished.
 pub(super) async fn merge_in_progress(root: &Path) -> Result<bool, Failure> {
     let output = run(
@@ -235,7 +307,11 @@ pub(super) async fn merge_in_progress(root: &Path) -> Result<bool, Failure> {
 /// The commit `HEAD` names, or `None` before the first commit.
 async fn head_id(root: &Path) -> Result<Option<String>, Failure> {
     let output = run(root, Limit::Local, &["rev-parse", "-q", "--verify", "HEAD"]).await?;
-    Ok(output.success().then(|| output.text()))
+    match output.code {
+        0 => Ok(Some(output.text())),
+        1 => Ok(None),
+        _ => Err(declined(&output)),
+    }
 }
 
 /// The files with unresolved conflicts.
@@ -268,28 +344,13 @@ pub(super) async fn check_merge_ignored(root: &Path, incoming: &str) -> Result<(
         .map_err(|error| refuse(422, &error.to_string()))
 }
 
-/// The remote a fetch, a pull or a push talks to: the one the branch follows,
-/// else `origin`, else the first one.
-async fn pick_remote(
-    root: &Path,
-    status: &Status,
-    remotes: &[(String, String)],
-) -> Result<String, Failure> {
-    if remotes.is_empty() {
-        return Err(no_remote());
-    }
-    if let (Some(branch), Some(_)) = (&status.branch, &status.upstream) {
-        let key = format!("branch.{branch}.remote");
-        let configured = run(root, Limit::Local, &["config", "--get", &key]).await?;
-        let name = configured.text();
-        if configured.success() && remotes.iter().any(|(known, _)| *known == name) {
-            return Ok(name);
-        }
-    }
-    if let Some((name, _)) = remotes.iter().find(|(name, _)| name == "origin") {
-        return Ok(name.clone());
-    }
-    Ok(remotes[0].0.clone())
+/// The remote a managed push is allowed to talk to.
+fn pick_remote(remotes: &[(String, String)]) -> Result<String, Failure> {
+    remotes
+        .iter()
+        .find(|(name, _)| name == "origin")
+        .map(|(name, _)| name.clone())
+        .ok_or_else(no_remote)
 }
 
 /// Directories and files the project never lists, besides anything hidden.
@@ -382,16 +443,10 @@ pub(super) async fn run_push(root: &Path) -> Result<Value, Failure> {
         return Err(detached());
     };
     let remotes = read_remotes(root).await?;
-    let remote = pick_remote(root, &status, &remotes).await?;
-    let mut destination = format!("refs/heads/{branch}");
-    if status.upstream.is_some() {
-        let key = format!("branch.{branch}.merge");
-        let configured = run(root, Limit::Local, &["config", "--get", &key]).await?;
-        let merged = configured.text();
-        if configured.success() && !merged.is_empty() {
-            destination = merged;
-        }
-    }
+    let remote = pick_remote(&remotes)?;
+    let destination = require_origin_upstream(root)
+        .await?
+        .unwrap_or_else(|| format!("refs/heads/{branch}"));
     let refspec = format!("refs/heads/{branch}:{destination}");
     let mut args = vec!["push"];
     if status.upstream.is_none() {
