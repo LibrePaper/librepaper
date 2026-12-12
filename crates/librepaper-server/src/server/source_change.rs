@@ -30,7 +30,7 @@ struct ChangeInput {
     delete: Vec<DeleteFile>,
     #[serde(default)]
     put_binary: Vec<PutBinary>,
-    #[serde(default)]
+    #[serde(default, alias = "rename_checked")]
     rename: Vec<RenameFile>,
 }
 
@@ -100,6 +100,17 @@ impl Server {
         let invalid = |why: &str| write_json(400, &json!({"error": why}));
         if input.sync.provider != "cli" {
             return invalid("sync.provider must be cli");
+        }
+        if input
+            .change
+            .rename
+            .iter()
+            .any(|rename| rename.expect.is_none())
+        {
+            // A legacy path-only rename cannot be safely distinguished from
+            // a concurrent edit. Make it a parse-style refusal so clients
+            // with the checked-rename fallback can retry as delete/create.
+            return invalid("the change is malformed");
         }
         if !within(&input.sync.message, SOURCE_MESSAGE_MAX_CHARS) {
             return invalid("sync.message must be 1 to 200 characters");

@@ -119,6 +119,11 @@ pub struct DeleteFile {
 pub struct RenameFile {
     pub from: String,
     pub to: String,
+    /// Sync renames name the source contents they were planned against.
+    /// Other callers may omit this because their rename is checked against
+    /// the exact tree they read.
+    #[serde(default)]
+    pub expect: Option<String>,
 }
 
 /// A binary file that is already uploaded as an asset, named by its digest.
@@ -357,6 +362,19 @@ pub fn validate_source_change(
                 .any(|dependency| dependency.path == path && !dependency.file_hash.is_empty());
             if !hashed {
                 unhashed.insert(path);
+            }
+        }
+        for file in &change.rename {
+            let expected = file.expect.as_deref().ok_or_else(|| {
+                AgentError::Invalid(format!("a file hash is required for: {}", file.from))
+            })?;
+            let actual = tree
+                .files
+                .get(&file.from)
+                .map(|source| librepaper_base::digest::Digest::of(source.text.as_bytes()).to_hex())
+                .or_else(|| tree.assets.get(&file.from).cloned());
+            if actual.as_deref() != Some(expected) {
+                changed.insert(file.from.clone());
             }
         }
         if !unhashed.is_empty() {
@@ -1599,6 +1617,7 @@ mod tests {
         RenameFile {
             from: from.into(),
             to: to.into(),
+            expect: None,
         }
     }
 
@@ -1638,6 +1657,33 @@ mod tests {
         across.rename.push(rename("notes.md", "notes.png"));
         assert!(matches!(
             validate(&tree, &across),
+            Err(AgentError::Invalid(_))
+        ));
+    }
+
+    #[test]
+    fn sync_rename_requires_the_recorded_source_hash_at_apply_time() {
+        let tree = tree_with_asset();
+        let mut change = sync_change(&tree);
+        change.rename.push(RenameFile {
+            from: "notes.md".into(),
+            to: "ideas.md".into(),
+            expect: Some(librepaper_base::digest::Digest::of(b"red blue").to_hex()),
+        });
+        assert_eq!(validate_for(&tree, &change, &sync(), 100), Ok(()));
+
+        // A concurrent edit between planning and command evaluation makes the
+        // rename stale, even though the path itself still exists.
+        let mut edited = tree_with_files([("paper.md", "one two"), ("notes.md", "red green")]);
+        edited.assets.insert("fig.png".into(), sha('a'));
+        assert_eq!(
+            validate_for(&edited, &change, &sync(), 100),
+            Err(AgentError::Changed(vec!["notes.md".into()]))
+        );
+
+        change.rename[0].expect = None;
+        assert!(matches!(
+            validate_for(&tree, &change, &sync(), 100),
             Err(AgentError::Invalid(_))
         ));
     }
