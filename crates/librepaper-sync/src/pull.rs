@@ -547,7 +547,7 @@ fn said(output: &crate::git::Output) -> String {
 
 fn merge_fetched(git: &Git) -> Result<MergeOutcome, Error> {
     let before = git.rev("HEAD");
-    let mut output = git.output(&["merge", "--no-edit", MAIN_REF], None, &[])?;
+    let mut output = git.output(&["merge", "--no-edit", "--no-overwrite-ignore", MAIN_REF], None, &[])?;
     if !output.status.success() && said(&output).contains("unrelated histories") {
         // The repository and the project describe the same project, so the
         // first merge joins their histories. Git still reports each file that
@@ -557,6 +557,7 @@ fn merge_fetched(git: &Git) -> Result<MergeOutcome, Error> {
                 "merge",
                 "--no-edit",
                 "--allow-unrelated-histories",
+                "--no-overwrite-ignore",
                 MAIN_REF,
             ],
             None,
@@ -1758,6 +1759,33 @@ mod tests {
             .await
             .unwrap();
         Some((fake, dir, git, store))
+    }
+
+    #[tokio::test]
+    async fn merge_refuses_to_overwrite_a_newly_ignored_file() {
+        let Some((fake, _dir, git, store)) = pulled_once().await else {
+            return;
+        };
+        pull(&fake.client(), git.dir(), &store, &PullOptions::default())
+            .await
+            .unwrap();
+        let site = fake::files(&[("a.tex", "one\n"), ("extra.tex", "from site\n")]);
+        fake.name(2, site.clone());
+        fake.set_current(site);
+        fake.set_head(Some("h2"));
+
+        let fetched = pull(&fake.client(), git.dir(), &store, &fetch_only())
+            .await
+            .unwrap();
+        assert_eq!(versions_of(fetched), ["Version 2"]);
+        std::fs::write(git.dir().join(".git/info/exclude"), "extra.tex\n").unwrap();
+        let unique = "local ignored content\n";
+        write(&git, "extra.tex", unique);
+
+        let merged = pull(&fake.client(), git.dir(), &store, &PullOptions::default()).await;
+        assert!(merged.is_err(), "merge should refuse to overwrite ignored data: {merged:?}");
+        let contents = std::fs::read_to_string(git.dir().join("extra.tex")).unwrap();
+        assert_eq!(contents, unique, "merge outcome: {merged:?}");
     }
 
     #[tokio::test]

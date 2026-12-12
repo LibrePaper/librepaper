@@ -11,6 +11,7 @@ use librepaper_base::git_env;
 use librepaper_base::process::{supervise_blocking, Ending, Keep, Limits};
 
 use crate::Error;
+use librepaper_base::paths::nfc;
 
 /// Commands that only touch the work tree and its repository. Sync runs no
 /// command that talks to a remote: it reads and writes the local repository,
@@ -258,6 +259,25 @@ impl Git {
                 .collect()),
             _ => Err(Error::Git(complaint(&args, &output))),
         }
+    }
+
+    /// Paths hidden by sparse checkout's skip-worktree bit. A missing sparse
+    /// path is outside a working-tree push, not a deletion.
+    pub(crate) fn skip_worktree(&self, paths: &[String]) -> Result<BTreeSet<String>, Error> {
+        if paths.is_empty() {
+            return Ok(BTreeSet::new());
+        }
+        let out = self.read(&["ls-files", "-t", "-z"])?;
+        let wanted: BTreeSet<String> = paths.iter().map(|path| nfc(path)).collect();
+        Ok(out
+            .split(|byte| *byte == 0)
+            .filter_map(|entry| {
+                let (&tag, path) = entry.split_first()?;
+                (tag == b'S' && path.first() == Some(&b' '))
+                    .then(|| nfc(String::from_utf8_lossy(&path[1..]).as_ref()))
+            })
+            .filter(|path| wanted.contains(path))
+            .collect())
     }
 
     pub(crate) fn unset_librepaper(&self, paths: &[String]) -> Result<BTreeSet<String>, Error> {

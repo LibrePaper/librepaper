@@ -796,7 +796,7 @@ async fn first_sync(
             );
             fetched?;
             if has_ref(&repo, "refs/librepaper/main").await? {
-                let mut args = vec!["merge", "--no-edit", "--allow-unrelated-histories"];
+                let mut args = vec!["merge", "--no-edit", "--allow-unrelated-histories", "--no-overwrite-ignore"];
                 match body.keep {
                     Keep::Repository => args.extend(["-X", "ours"]),
                     Keep::Project => args.extend(["-X", "theirs"]),
@@ -900,13 +900,13 @@ async fn switch_branch(
     }
     let local = format!("refs/heads/{branch}");
     if has_ref(repo, &local).await? {
-        must(repo, Limit::Local, &["switch", branch]).await?;
+        must(repo, Limit::Local, &["switch", "--no-overwrite-ignore", branch]).await?;
     } else {
         let remote = format!("origin/{branch}");
         must(
             repo,
             Limit::Local,
-            &["switch", "-c", branch, "--track", remote.as_str()],
+            &["switch", "--no-overwrite-ignore", "-c", branch, "--track", remote.as_str()],
         )
         .await?;
     }
@@ -989,6 +989,40 @@ mod tests {
         assert_eq!(body["origin"], Value::Null, "{body}");
         assert!(body["steps"].is_array(), "{body}");
         assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn ignored_local_file_is_not_deleted_during_first_sync() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        std::fs::write(repo.join(".git/info/exclude"), "extra.tex\n").unwrap();
+        std::fs::write(repo.join("extra.tex"), "local extra\n").unwrap();
+        let site = Site::start(&[("main.tex", "hello\n"), ("extra.tex", "project extra\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+
+        let checked = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        let preview = &checked["first_sync"]["preview"];
+        assert_eq!(preview["excluded"], json!(["extra.tex"]), "{checked}");
+        assert_eq!(preview["different"], json!([]), "{checked}");
+        assert_eq!(preview["blocked"], json!([]), "{checked}");
+
+        let outcome = first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Merge),
+        )
+        .await
+        .unwrap();
+        assert_eq!(site.posted(), 0, "outcome: {outcome}; post: {}", site.last_post());
+        assert!(site.last_post().is_empty(), "outcome: {outcome}; post: {}", site.last_post());
     }
 
     #[tokio::test]

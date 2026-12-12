@@ -269,6 +269,12 @@ async fn send(client: &Client, slug: &str, body: &Value) -> Result<Sent, Error> 
     Ok(Sent::Accepted { sha, sequence })
 }
 
+fn is_sync_validation_refusal(error: &Error) -> bool {
+    matches!(error, Error::Http { status: 400, detail }
+        if detail == "sync.message must be 1 to 200 characters"
+            || detail == "sync.author must be 1 to 100 characters")
+}
+
 /// Posts the request a pending push holds and settles the state by what the
 /// server said. Only the effects saved with the request are applied. A
 /// refusal clears the attempt and leaves the baseline where it was; an error
@@ -282,7 +288,15 @@ async fn settle_pending(
     renamed: usize,
 ) -> Result<PushOutcome, Error> {
     let slug = state.link.slug.clone();
-    match send(client, &slug, &pending.request).await? {
+    let sent = match send(client, &slug, &pending.request).await {
+        Err(error) if is_sync_validation_refusal(&error) => {
+            state.pending = None;
+            store.save(state)?;
+            return Err(error);
+        }
+        result => result?,
+    };
+    match sent {
         Sent::Refused(outcome) => {
             state.pending = None;
             store.save(state)?;
@@ -332,6 +346,22 @@ fn renames_in(pending: &PendingPush) -> usize {
         .map_or(0, Vec::len)
 }
 
+fn validate_sync_metadata(options: &PushOptions) -> Result<(), Error> {
+    let message_len = options.message.chars().count();
+    if options.message.trim().is_empty() || !(1..=200).contains(&message_len) {
+        return Err(Error::Invalid("a push message must be 1 to 200 characters".into()));
+    }
+    if options
+        .author
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|author| author.chars().count() > 100)
+    {
+        return Err(Error::Invalid("a push author must be at most 100 characters".into()));
+    }
+    Ok(())
+}
+
 /// Sends the directory's changes to the project as one named version. A push
 /// that was posted and never settled is settled first, from the request and
 /// effects saved before it was posted; files changed since are new work for
@@ -342,17 +372,15 @@ pub async fn push(
     store: &dyn StateStore,
     options: &PushOptions,
 ) -> Result<PushOutcome, Error> {
-    if options.message.trim().is_empty() {
-        return Err(Error::Invalid("a push needs a message".into()));
-    }
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
     let git = store.repository().map(Git::at);
     // A merge that stopped with conflicts leaves markers in the files.
-    if git
-        .as_ref()
-        .is_some_and(|git| git.succeeds(&["rev-parse", "-q", "--verify", "MERGE_HEAD"]))
-    {
-        return Err(Error::Merging);
+    if let Some(git) = &git {
+        if git.succeeds(&["rev-parse", "-q", "--verify", "MERGE_HEAD"])
+            || !git.unmerged()?.is_empty()
+        {
+            return Err(Error::Merging);
+        }
     }
     if state.pin_branch(store.repository(), options.branch.as_deref())? {
         store.save(&state)?;
@@ -377,10 +405,17 @@ pub async fn push(
     // The commit a push from a commit reads. The pending push records this
     // one, not whatever HEAD is once the network has answered.
     let (found, source_commit) = scan_source(dir, &rules, git.as_ref(), options)?;
-    let changes = compare(dir, &state.files, &found);
+    let changes = sync_changes(
+        dir,
+        &state,
+        &found,
+        git.as_ref(),
+        options.from_commit.is_some(),
+    )?;
     if changes.is_empty() {
         return Ok(settled.unwrap_or(PushOutcome::Nothing));
     }
+    validate_sync_metadata(options)?;
     if !changes.added.is_empty() && found.files.len() > rules.max_files {
         return Err(too_many(&rules, found.files.len()));
     }
@@ -534,11 +569,12 @@ pub async fn plan(
 ) -> Result<Vec<PlannedChange>, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
     let git = store.repository().map(Git::at);
-    if git
-        .as_ref()
-        .is_some_and(|git| git.succeeds(&["rev-parse", "-q", "--verify", "MERGE_HEAD"]))
-    {
-        return Err(Error::Merging);
+    if let Some(git) = &git {
+        if git.succeeds(&["rev-parse", "-q", "--verify", "MERGE_HEAD"])
+            || !git.unmerged()?.is_empty()
+        {
+            return Err(Error::Merging);
+        }
     }
     state.pin_branch(store.repository(), options.branch.as_deref())?;
     let rules = client.rules().await?;
@@ -546,10 +582,17 @@ pub async fn plan(
         settle(git, &mut state);
     }
     let (found, _) = scan_source(dir, &rules, git.as_ref(), options)?;
-    let changes = compare(dir, &state.files, &found);
+    let changes = sync_changes(
+        dir,
+        &state,
+        &found,
+        git.as_ref(),
+        options.from_commit.is_some(),
+    )?;
     if changes.is_empty() {
         return Ok(Vec::new());
     }
+    validate_sync_metadata(options)?;
     if !changes.added.is_empty() && found.files.len() > rules.max_files {
         return Err(too_many(&rules, found.files.len()));
     }
@@ -694,6 +737,26 @@ pub async fn publish(
     Ok(link)
 }
 
+fn sync_changes(
+    dir: &Path,
+    state: &State,
+    found: &Scan,
+    git: Option<&Git>,
+    from_commit: bool,
+) -> Result<LocalChanges, Error> {
+    let mut changes = compare(dir, &state.files, found);
+    if state.head.is_some() {
+        changes.deleted.retain(|path| state.synced.contains(path));
+    }
+    if !from_commit {
+        if let Some(git) = git {
+            let sparse = git.skip_worktree(&changes.deleted)?;
+            changes.deleted.retain(|path| !sparse.contains(path));
+        }
+    }
+    Ok(changes)
+}
+
 /// How many synced files differ from what the project last agreed on. Reads
 /// the directory and nothing else. Paths in `exclude` (see `PushOptions`) are
 /// not counted.
@@ -705,7 +768,8 @@ pub fn changes_here(
 ) -> Result<usize, Error> {
     let git = Git::toplevel(dir);
     let found = scan(dir, rules, git.as_ref(), exclude)?;
-    Ok(compare(dir, &state.files, &found).count())
+    let changes = sync_changes(dir, state, &found, git.as_ref(), false)?;
+    Ok(changes.count())
 }
 
 /// Whether the project has something this directory has not taken in: a named
@@ -757,6 +821,10 @@ pub struct CommitSummary {
     pub author: String,
 }
 
+fn take_chars(value: &str, max: usize) -> String {
+    value.chars().take(max).collect()
+}
+
 pub fn commit_summary(dir: &Path, state: &State) -> Option<CommitSummary> {
     let git = Git::toplevel(dir)?;
     let subject = git.line(&["log", "-1", "--format=%s"]).ok()?;
@@ -775,7 +843,10 @@ pub fn commit_summary(dir: &Path, state: &State) -> Option<CommitSummary> {
         Some(count) if count > 1 => format!("{subject} and {} more", count - 1),
         _ => subject,
     };
-    Some(CommitSummary { message, author })
+    Some(CommitSummary {
+        message: take_chars(&message, 200),
+        author: take_chars(&author, 100),
+    })
 }
 
 #[cfg(test)]
@@ -1823,6 +1894,124 @@ mod tests {
         let mut paths: Vec<String> = created(&server).into_iter().map(|item| item.0).collect();
         paths.sort();
         assert_eq!(paths, ["a.tex", "untracked.tex"]);
+    }
+
+    #[tokio::test]
+    async fn sparse_paths_are_not_deleted_by_working_tree_push() {
+        let server = Fake::start().await;
+        server.script(vec![accepted("l1", 1)]);
+        let Some((dir, git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        write(dir.path(), "dir/chapter.tex", b"chapter\n");
+        commit_all(&git, "Add chapter");
+        let mut state = store.load().unwrap().unwrap();
+        state.files = BTreeMap::from([
+            ("a.tex".into(), record(Kind::Text, b"one\n")),
+            ("dir/chapter.tex".into(), record(Kind::Text, b"chapter\n")),
+        ]);
+        store.save(&state).unwrap();
+
+        git.run(&["sparse-checkout", "init", "--cone"], None, &[])
+            .unwrap();
+        git.run(&["sparse-checkout", "set", "--cone", "other"], None, &[])
+            .unwrap();
+        assert!(!dir.path().join("dir/chapter.tex").exists());
+
+        let sent = push(&server.client(), dir.path(), &store, &options(Some("main"))).await;
+        let posted = server.posted();
+        assert!(
+            matches!(sent, Ok(PushOutcome::Nothing)) && posted.is_empty(),
+            "sparse checkout should not post a deletion; actual requests: {posted:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn invalid_message_is_rejected_before_saving_a_push() {
+        let server = Fake::start().await;
+        server.script(vec![accepted("l1", 1)]);
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let too_long = PushOptions {
+            message: "x".repeat(201),
+            ..options(Some("main"))
+        };
+        let rejected = push(&server.client(), dir.path(), &store, &too_long).await;
+        assert!(rejected.is_err(), "{rejected:?}");
+
+        let corrected = PushOptions {
+            message: "Edits".into(),
+            ..too_long
+        };
+        let retried = push(&server.client(), dir.path(), &store, &corrected).await;
+        assert!(matches!(retried, Ok(PushOutcome::Pushed { .. })), "{retried:?}");
+        let posted = server.posted();
+        assert_eq!(posted.len(), 1, "actual requests: {posted:?}");
+        assert_eq!(posted[0]["sync"]["message"], "Edits", "actual request: {posted:?}");
+    }
+
+    #[tokio::test]
+    async fn an_unmerged_index_blocks_push_without_merge_head() {
+        let server = Fake::start().await;
+        server.set_current(fake::files(&[("a.tex", "one\n")]));
+        let Some((dir, git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let mut state = store.load().unwrap().unwrap();
+        state.files = BTreeMap::from([("a.tex".into(), record(Kind::Text, b"one\n"))]);
+        store.save(&state).unwrap();
+
+        git.run(&["branch", "side"], None, &[]).unwrap();
+        write(dir.path(), "a.tex", b"main change\n");
+        commit_all(&git, "Main change");
+        git.run(&["checkout", "-q", "side"], None, &[]).unwrap();
+        write(dir.path(), "a.tex", b"side change\n");
+        commit_all(&git, "Side change");
+        git.run(&["checkout", "-q", "main"], None, &[]).unwrap();
+        assert!(!git
+            .output(&["cherry-pick", "side"], None, &[])
+            .unwrap()
+            .status
+            .success());
+        assert!(!git.succeeds(&["rev-parse", "-q", "--verify", "MERGE_HEAD"]));
+        assert!(!git.unmerged().unwrap().is_empty());
+
+        let sent = push(&server.client(), dir.path(), &store, &options(Some("main"))).await;
+        let posted = server.posted();
+        assert!(
+            matches!(sent, Err(Error::Merging)) && posted.is_empty(),
+            "push should refuse an unmerged index; outcome: {sent:?}; actual posted payloads: {posted:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_legacy_validation_refusal_clears_pending_so_the_request_can_be_rebuilt() {
+        let server = Fake::start().await;
+        server.script(vec![
+            Answer::Reply(500, json!({"error": "ambiguous"})),
+            Answer::Reply(400, json!({"error": "sync.message must be 1 to 200 characters"})),
+            accepted("l2", 2),
+        ]);
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let client = server.client();
+        let failed = push(&client, dir.path(), &store, &options(Some("main"))).await;
+        assert!(matches!(failed, Err(Error::Http { status: 500, .. })), "{failed:?}");
+
+        let mut state = store.load().unwrap().unwrap();
+        let pending = state.pending.as_mut().unwrap();
+        pending.request["sync"]["message"] = json!("x".repeat(201));
+        store.save(&state).unwrap();
+
+        let refused = push(&client, dir.path(), &store, &options(Some("main"))).await;
+        assert!(matches!(refused, Err(Error::Http { status: 400, .. })), "{refused:?}");
+        assert!(store.load().unwrap().unwrap().pending.is_none());
+
+        let retried = push(&client, dir.path(), &store, &options(Some("main"))).await;
+        assert!(matches!(retried, Ok(PushOutcome::Pushed { .. })), "{retried:?}");
+        assert_eq!(server.posted().len(), 3);
     }
 
     #[tokio::test]
