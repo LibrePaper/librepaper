@@ -24,8 +24,8 @@ For the full rules, see [SPEC-wire.md](../../../SPEC-wire.md).
 | `3.1.0` | `0.0.66` | 2026-11-04 | Version published in the page global; lenient decoding of non-confirmed request bodies |
 | `3.2.0` | `0.0.72` | 2026-11-11 | Run directory routes; `notices` on the job status |
 | `3.3.0` | `0.0.80` | 2026-11-16 | `run-directory/has`; `wanted` on job requests; `options.refresh_cache` on Quarto jobs; Typst jobs run through Calepin and return `results`. Shipped in 0.0.75 and 0.0.78 without a bump |
-| `3.4.0` | unreleased | | `connections/...` routes for the Git panel: `check`, `first-sync`, `project/pull`, `project/push`, `origin/sync`, `abort`, `commit`, `retry`, `activity`, `conflict/read`, `conflict/save`, `reveal`; `resolve` takes `incoming` and `current` and keeps one side's conflicting hunks only; `unlink` on connect, connect-local and disconnect; new status fields |
-| `3.5.0` | unreleased | | `connections/to-repository` and `connections/to-project` (end-to-end transfers, `target` and `message`); `connections/file`; `connections/branch`; `origin.incoming_files` and `origin.outgoing_files` and a top-level `branches` in the `connections/check` answer |
+| `3.4.0` | `0.0.97` | 2026-12-10 | `connections/...` routes for the Git panel: `check`, `first-sync`, `project/pull`, `project/push`, `origin/sync`, `abort`, `commit`, `retry`, `activity`, `conflict/read`, `conflict/save`, `reveal`; `resolve` takes `incoming` and `current` and keeps one side's conflicting hunks only; `unlink` on connect, connect-local and disconnect; new status fields |
+| `3.5.0` | `0.0.98` | 2026-12-12 | `connections/to-repository` and `connections/to-project` (end-to-end transfers, `target` and `message`); `connections/file`; `connections/branch`; `origin.incoming_files` and `origin.outgoing_files` and a top-level `branches` in the `connections/check` answer |
 
 ## Git connection routes (3.4.0)
 

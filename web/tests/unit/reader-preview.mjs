@@ -128,9 +128,10 @@ assert.match(readerSource, /sourceFormat === "typst" && runResults\?\.calepin &&
 assert.match(readerSource, /case "viewer-state":[\s\S]*?viewerView = message\.drawn[\s\S]*?: null;/);
 assert.match(readerSource, /tell\(\{ type: "viewer-scale", mode \}\)/);
 assert.match(readerSource, /tell\(\{ type: "viewer-tool", tool: next \}\)/);
-// No PDF in the frame, no paged controls in the header: that is what keeps
-// the row honest for a flowing document, which has none of them.
-assert.match(readerSource, /\{#snippet previewControls\(\)\}\s*\{#if viewerView \|\| previewDownloads\.length\}/);
+// Preview controls are shown for viewer state, downloads, or an available
+// popout. Only non-compact PDF previews offer the popout.
+assert.match(readerSource, /const popoutAvailable = \$derived\(!compact && framePath === "pdf"\)/);
+assert.match(readerSource, /\{#snippet previewControls\(\)\}\s*\{#if viewerView \|\| previewDownloads\.length \|\| popoutAvailable\}/);
 const viewerSource = englishSource(await readFile(new URL("../../src/entries/viewer.js", import.meta.url), "utf8"));
 // Nothing of the frame's own is drawn over the page any more.
 assert.doesNotMatch(viewerSource, /createToolbar/);

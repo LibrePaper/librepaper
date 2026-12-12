@@ -1,7 +1,7 @@
 // These tests drive the built shell, and a stale build tests code that is no longer there.
 // Fail loudly when web/dist is older than its inputs instead of testing old code.
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const WEB = fileURLToPath(new URL("../../", import.meta.url));
@@ -13,8 +13,10 @@ const INPUT_FILES = ["vite.config.js", "vite.frame.config.js"];
 // Paraglide's output is generated from messages/ and project.inlang, which are
 // inputs above. `bun run check` and `check:types` regenerate it, so counting it
 // made a fresh build look stale in the middle of `make check`. The Makefile
-// leaves it out of the build's inputs for the same reason.
-const NOT_INPUTS = [join(WEB, "src", "site"), join(WEB, "src", "lib", "paraglide")];
+// leaves it out of the build's inputs for the same reason. Inlang's cache is
+// also generated during test-time compilation, so it is not a build input.
+const NOT_INPUTS = [join(WEB, "src", "site"), join(WEB, "src", "lib", "paraglide"), join(WEB, "project.inlang", "cache")];
+const isNotInput = (file) => NOT_INPUTS.some((skip) => file === skip || file.startsWith(skip + sep));
 
 export function assertFreshDist(label) {
   const built = OUTPUTS.map((path) => join(WEB, path))
@@ -38,7 +40,7 @@ export function assertFreshDist(label) {
     if (!existsSync(root)) continue;
     for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
       const file = join(entry.parentPath, entry.name);
-      if (entry.isDirectory() || NOT_INPUTS.some((skip) => file.startsWith(skip))) continue;
+      if (entry.isDirectory() || isNotInput(file)) continue;
       consider(file);
     }
   }

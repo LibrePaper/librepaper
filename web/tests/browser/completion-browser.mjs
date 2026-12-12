@@ -172,9 +172,14 @@ try {
   const httpPort = server.address().port;
   browser = spawn(requireChromiumExecutable(), ["--headless=new", "--no-sandbox", "--disable-gpu", "--user-data-dir=" + profile, "--remote-debugging-port=" + port, "about:blank"], { stdio: "ignore", detached: true });
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  let info;
-  for (let attempt = 0; attempt < 100; attempt++) { try { info = await fetch("http://127.0.0.1:" + port + "/json").then((r) => r.json()); break; } catch { await wait(50); } }
-  const page = info?.find((target) => target.type === "page");
+  let page;
+  for (let attempt = 0; attempt < 100 && !page; attempt++) {
+    try {
+      const info = await fetch("http://127.0.0.1:" + port + "/json").then((r) => r.json());
+      page = info.find((target) => target.type === "page" && target.webSocketDebuggerUrl);
+    } catch {}
+    if (!page) await wait(50);
+  }
   if (!page) throw new Error("Chromium did not expose a page target");
   socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { socket.addEventListener("open", resolve, { once: true }); socket.addEventListener("error", reject, { once: true }); });

@@ -33,7 +33,6 @@ document.body.innerHTML = \`
   </div>
   <div id="reference" class="card lp-control-neutral px-2 py-1 text-xs shadow-lg" style="display: inline-block">Reference</div>
   <dialog id="dialog"><button id="inside" data-tip="Inside the dialog">Inside</button></dialog>\`;
-document.getElementById("dialog").showModal();
 `);
 
 let http, tab;
@@ -64,11 +63,6 @@ try {
   await tab.resize(1000, 700);
   await tab.navigate(`${origin}/`);
   await until("harness mounted", () => tab.evaluate(`!!document.getElementById("plain")`), 20000);
-
-  // The modal dialog makes the page behind it inert for the pointer, so the
-  // page's own triggers are tested with it closed, and it is opened again for
-  // the last check.
-  await tab.evaluate(`document.getElementById("dialog").close()`);
 
   assert.equal(await visible(), false, "no tip before hovering");
 

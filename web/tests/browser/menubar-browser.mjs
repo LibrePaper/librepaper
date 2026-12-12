@@ -80,7 +80,13 @@ try {
   b = await browser("chromium", join(temp, "profile"), 19000 + Math.floor(Math.random() * 1000));
   await b.resize(1400, 900);
   await b.navigate(`http://127.0.0.1:${serverHttp.address().port}/docs/paper`);
-  await until("the bar", () => b.evaluate('["file", "edit", "insert", "view"].every(id => document.querySelector(`[data-menubar="${id}"]`))'), 10000);
+  // Edit and Insert appear disabled while the source editor starts.
+  await until("the bar to be enabled", () => b.evaluate(`
+    ["file", "edit", "insert", "view"].every(id => {
+      const item = document.querySelector('[data-menubar="' + id + '"]');
+      return item && !item.disabled && item.dataset.disabled !== "true";
+    })
+  `), 30000);
 
   const flush = () => b.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
   const centre = (name) => b.evaluate(`(() => { const r = document.querySelector('[data-menubar=${JSON.stringify(name)}]').getBoundingClientRect(); return {x: r.left + r.width/2, y: r.top + r.height/2}; })()`);
@@ -102,6 +108,10 @@ try {
     await flush();
   };
   const opened = () => b.evaluate('[...document.querySelectorAll("[data-menubar]")].filter(node => node.dataset.state === "open").map(node => node.dataset.menubar)');
+  const waitForOpen = (name) => until(`${name} menu opens`, async () => {
+    const menus = await opened();
+    return menus.length === 1 && menus[0] === name;
+  }, 5000);
 
   assert.deepEqual(await opened(), [], "the bar is closed until something asks for it");
 
@@ -116,11 +126,14 @@ try {
   // The whole point of a bar: with one menu open, the next one is a slide
   // away, and only one is ever open.
   await point("edit");
+  await waitForOpen("edit");
   assert.deepEqual(await opened(), ["edit"], "sliding onto Edit moves the menu there");
 
   await key("ArrowRight", "ArrowRight", 39);
+  await waitForOpen("insert");
   assert.deepEqual(await opened(), ["insert"], "the right arrow walks the row");
   await key("ArrowLeft", "ArrowLeft", 37);
+  await waitForOpen("edit");
   assert.deepEqual(await opened(), ["edit"], "and the left arrow walks back");
 
   await key("Escape", "Escape", 27);
