@@ -289,7 +289,13 @@ fn is_sync_validation_refusal(error: &Error) -> bool {
 fn is_operation_validation_refusal(error: &Error, request: &Value) -> bool {
     matches!(error, Error::Http { status: 400, detail }
         if (detail.contains("sync.message must be") && request["sync"]["message"].as_str().is_some_and(|value| value.trim().is_empty() || value.chars().count() > 200))
-            || (detail.contains("sync.author must be") && request["sync"]["author"].as_str().is_some_and(|value| value.trim().is_empty() || value.chars().count() > 100)))
+            || (detail.contains("sync.author must be") && request["sync"]["author"].as_str().is_some_and(|value| value.trim().is_empty() || value.chars().count() > 100))
+            || (detail == "the change is malformed: a legacy sync rename requires a source hash"
+                && request["change"]["rename"].as_array().is_some_and(|renames| {
+                    renames.iter().any(|rename| {
+                        matches!(rename.get("expect"), None | Some(Value::Null))
+                    })
+                })))
 }
 
 /// Posts the request a pending push holds and settles the state by what the
@@ -1679,6 +1685,52 @@ mod tests {
         assert!(state.pending.is_none());
         assert!(!state.files.contains_key("b.tex"));
         assert!(dir.path().join("b.tex").exists());
+    }
+
+    #[tokio::test]
+    async fn a_receipt_checked_hashless_rename_refusal_clears_only_that_pending_key() {
+        let server = Fake::start().await;
+        server.script(vec![
+            Answer::Reply(
+                400,
+                json!({"error": "the change is malformed: a legacy sync rename requires a source hash"}),
+            ),
+            Answer::Reply(400, json!({"error": "the change is malformed"})),
+        ]);
+        let Some((_dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let client = server.client();
+        let pending = PendingPush {
+            request_key: "legacy-rename".into(),
+            actor: client.actor().await.unwrap(),
+            request: json!({
+                "operation": "legacy-rename",
+                "change": {"rename": [{"from": "a.tex", "to": "b.tex"}]},
+                "sync": {"provider": "cli", "message": "Rename"}
+            }),
+            upsert_files: BTreeMap::new(),
+            deleted_paths: Vec::new(),
+            commit: None,
+        };
+        let mut state = store.load().unwrap().unwrap();
+        state.pending = Some(pending.clone());
+        store.save(&state).unwrap();
+
+        assert!(matches!(
+            retry_pending(&client, &store).await,
+            Err(Error::Http { status: 400, .. })
+        ));
+        assert!(store.load().unwrap().unwrap().pending.is_none());
+
+        let mut state = store.load().unwrap().unwrap();
+        state.pending = Some(pending);
+        store.save(&state).unwrap();
+        assert!(matches!(
+            retry_pending(&client, &store).await,
+            Err(Error::Http { status: 400, .. })
+        ));
+        assert!(store.load().unwrap().unwrap().pending.is_some());
     }
 
     #[tokio::test]
