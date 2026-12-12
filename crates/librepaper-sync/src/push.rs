@@ -283,6 +283,15 @@ fn is_sync_validation_refusal(error: &Error) -> bool {
     )
 }
 
+// These responses identify validation of fields in this specific operation.
+// A generic status such as 413 can be produced before the server looks up the
+// operation key, so it cannot settle a replay whose first response was lost.
+fn is_operation_validation_refusal(error: &Error) -> bool {
+    matches!(error, Error::Http { status: 400, detail }
+        if detail.contains("sync.message must be")
+            || detail.contains("sync.author must be"))
+}
+
 /// Posts the request a pending push holds and settles the state by what the
 /// server said. Only the effects saved with the request are applied. A
 /// refusal clears the attempt and leaves the baseline where it was; an error
@@ -294,10 +303,14 @@ async fn settle_pending(
     state: &mut State,
     pending: &PendingPush,
     renamed: usize,
+    replay: bool,
 ) -> Result<PushOutcome, Error> {
     let slug = state.link.slug.clone();
     let sent = match send(client, &slug, &pending.request).await {
-        Err(error) if is_sync_validation_refusal(&error) => {
+        Err(error)
+            if is_sync_validation_refusal(&error)
+                && (!replay || is_operation_validation_refusal(&error)) =>
+        {
             state.pending = None;
             store.save(state)?;
             return Err(error);
@@ -405,7 +418,7 @@ pub async fn push(
             return Err(Error::PendingActor);
         }
         let resumed = renames_in(&pending);
-        match settle_pending(client, store, &mut state, &pending, resumed).await? {
+        match settle_pending(client, store, &mut state, &pending, resumed, true).await? {
             outcome @ PushOutcome::Pushed { .. } => settled = Some(outcome),
             refused => return Ok(refused),
         }
@@ -498,7 +511,7 @@ pub async fn push(
         state.pending = Some(pending.clone());
         store.save(&state)?;
         let renamed = plan.rename.len();
-        match settle_pending(client, store, &mut state, &pending, renamed).await {
+        match settle_pending(client, store, &mut state, &pending, renamed, false).await {
             Err(error) if pair_renames && !plan.rename.is_empty() && refuses_rename(&error) => {
                 state.pending = None;
                 store.save(&state)?;
@@ -526,7 +539,7 @@ pub async fn retry_pending(
         return Err(Error::PendingActor);
     }
     let resumed = renames_in(&pending);
-    settle_pending(client, store, &mut state, &pending, resumed)
+    settle_pending(client, store, &mut state, &pending, resumed, true)
         .await
         .map(Some)
 }
@@ -1593,6 +1606,42 @@ mod tests {
         let labels: Vec<&str> = state.pushed.iter().map(|p| p.label.as_str()).collect();
         assert_eq!(labels, ["l1", "l2"]);
         assert!(state.files.contains_key("a.tex") && state.files.contains_key("b.tex"));
+    }
+
+    #[tokio::test]
+    async fn a_payload_limit_on_replay_keeps_the_key_after_a_lost_acceptance() {
+        let server = Fake::start().await;
+        server.script(vec![
+            Answer::Drop,
+            Answer::Drop,
+            Answer::Drop,
+            Answer::Reply(413, json!({"error": "too large"})),
+            accepted("l1", 1),
+        ]);
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let client = server.client();
+        let lost = push(&client, dir.path(), &store, &options(Some("main"))).await;
+        assert!(matches!(lost, Err(Error::Network(_))), "{lost:?}");
+        let key = store.load().unwrap().unwrap().pending.unwrap().request_key;
+
+        let limited = retry_pending(&client, &store).await;
+        assert!(
+            matches!(limited, Err(Error::Http { status: 413, .. })),
+            "{limited:?}"
+        );
+        assert_eq!(store.load().unwrap().unwrap().pending.unwrap().request_key, key);
+
+        let replayed = retry_pending(&client, &store).await;
+        assert!(
+            matches!(replayed, Ok(Some(PushOutcome::Pushed { label_sha, .. })) if label_sha == "l1"),
+            "{replayed:?}"
+        );
+        let posted = server.posted();
+        assert_eq!(posted.len(), 5);
+        assert!(posted.iter().all(|body| body["operation"] == key.as_str()));
+        assert!(store.load().unwrap().unwrap().pending.is_none());
     }
 
     #[tokio::test]
