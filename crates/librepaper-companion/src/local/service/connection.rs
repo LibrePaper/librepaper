@@ -3216,9 +3216,8 @@ async fn refuse_managed_clone_disconnect(
         }
     }
 
-    // Fetching made the advertised objects available without updating refs;
-    // use a fresh view of exact live names and tips after the fetch.
-    let advertised = super::git::run_pinned(
+    // Only use the validated tips if the remote still advertises them.
+    let current = super::git::run_pinned(
         &repo,
         Limit::Transport,
         &url,
@@ -3226,23 +3225,17 @@ async fn refuse_managed_clone_disconnect(
         &["ls-remote", "origin"],
     )
     .await?;
-    if !advertised.success() {
-        return Err(remote_failure(&advertised));
+    if !current.success() {
+        return Err(remote_failure(&current));
     }
-
-    // Only live refs at the approved origin count as published. Keep the
-    // unpeeled tag object for exact tag checks and the peeled commit for
-    // reachability checks below.
-    let mut live = std::collections::BTreeMap::<Vec<u8>, Vec<u8>>::new();
-    for line in advertised.stdout.split(|byte| *byte == b'\n') {
-        let Some(tab) = line.iter().position(|byte| *byte == b'\t') else {
-            continue;
-        };
-        if tab == 0 || tab + 1 == line.len() {
-            continue;
-        }
-        live.insert(line[tab + 1..].to_vec(), line[..tab].to_vec());
+    if current.stdout != advertised.stdout {
+        return Err(refuse_because(
+            409,
+            "origin-changed",
+            "The remote changed during the check. Try disconnecting again.",
+        ));
     }
+    let live = advertised_refs;
 
     let local_tags = must(
         &repo,
@@ -3381,8 +3374,8 @@ async fn refuse_managed_clone_worktree(repo: &Path) -> Result<(), Failure> {
         if entry.len() < 3 || entry[1] != b' ' {
             continue;
         }
-        if matches!(entry[0], b'h' | b's' | b'S')
-            && tracked_worktree_path_exists(repo, &entry[2..])
+        if entry[0] == b'h'
+            || (matches!(entry[0], b's' | b'S') && tracked_worktree_path_exists(repo, &entry[2..]))
         {
             return Err(refuse_because(
                 409,
@@ -3397,44 +3390,34 @@ async fn refuse_managed_clone_worktree(repo: &Path) -> Result<(), Failure> {
 /// Tests a Git path without following symlinks; unrepresentable or
 /// inaccessible paths are treated as present so disconnect fails closed.
 fn tracked_worktree_path_exists(repo: &Path, path: &[u8]) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        let mut current = repo.to_path_buf();
-        for part in path.split(|byte| *byte == b'/') {
-            if part.is_empty() || part == b"." || part == b".." {
-                return true;
-            }
-            current.push(std::ffi::OsStr::from_bytes(part));
-            match std::fs::symlink_metadata(&current) {
-                Ok(metadata) if metadata.file_type().is_symlink() => return true,
-                Ok(_) => {}
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => return false,
-                Err(_) => return true,
-            }
-        }
-        return true;
-    }
-    #[cfg(not(unix))]
-    {
-        let Ok(path) = std::str::from_utf8(path) else {
+    let mut current = repo.to_path_buf();
+    for part in path.split(|byte| *byte == b'/') {
+        if part.is_empty() || part == b"." || part == b".." {
             return true;
-        };
-        let mut current = repo.to_path_buf();
-        for part in path.split('/') {
-            if part.is_empty() || part == "." || part == ".." || part.contains('\\') {
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            current.push(std::ffi::OsStr::from_bytes(part));
+        }
+        #[cfg(not(unix))]
+        {
+            let Ok(name) = std::str::from_utf8(part) else {
+                return true;
+            };
+            if name.contains(['\\', ':']) {
                 return true;
             }
-            current.push(part);
-            match std::fs::symlink_metadata(&current) {
-                Ok(metadata) if metadata.file_type().is_symlink() => return true,
-                Ok(_) => {}
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => return false,
-                Err(_) => return true,
-            }
+            current.push(name);
         }
-        true
+        match std::fs::symlink_metadata(&current) {
+            Ok(metadata) if metadata.file_type().is_symlink() => return true,
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return false,
+            Err(_) => return true,
+        }
     }
+    true
 }
 
 /// A local unlink drops the refs needed to resume an interrupted send.
@@ -4468,7 +4451,10 @@ pub(in crate::local::service) mod tests {
         let repo = connection.repo();
         let old_tracking = plain_git(&repo, &["rev-parse", "refs/remotes/origin/main"]);
         let collaborator = fixture.scratch.path().join("collaborator");
-        plain_git(fixture.scratch.path(), &["clone", text(&bare), "collaborator"]);
+        plain_git(
+            fixture.scratch.path(),
+            &["clone", text(&bare), "collaborator"],
+        );
         std::fs::write(collaborator.join("main.tex"), "collaborator advance\n").unwrap();
         plain_git(&collaborator, &["commit", "-am", "Collaborator advance"]);
         plain_git(&collaborator, &["push", "origin", "main"]);

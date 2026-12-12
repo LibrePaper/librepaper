@@ -78,7 +78,7 @@ A remote syncs the branch you chose in the first sync. A local folder syncs the 
 
 **Disconnect repository…** asks first. For a remote, it deletes LibrePaper's copy of the repository on this computer. For a local folder, the folder is left alone, and you can tick **Also remove the link from the repository** to delete the `refs/librepaper/` references too. The repository and the project stay as they are either way. Each computer connects on its own.
 
-Before deleting a managed clone, LibrePaper checks the approved remote for unpublished commits and tags. It keeps the clone if the remote is unreachable, if any work is unpublished, or if the clone has local changes, ignored files or an open merge. Removing a local folder's link is refused while a send is pending.
+Before deleting a managed clone, LibrePaper checks the approved remote for unpublished commits and tags. It keeps the clone if the remote is unreachable, if any work is unpublished, or if the clone has local changes, ignored files or an open merge. Git can hide edits on paths marked `assume-unchanged` or `skip-worktree`. LibrePaper also keeps the clone when it finds an `assume-unchanged` path or a `skip-worktree` file still on disk. Removing a local folder's link is refused while a send is pending.
 
 If a transfer was interrupted, the panel offers **Retry interrupted transfer**. Pulling and pushing wait until it is settled.
 

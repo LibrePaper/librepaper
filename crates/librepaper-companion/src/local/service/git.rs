@@ -112,12 +112,7 @@ pub(super) async fn fetch_branch_head(
     Ok(oid)
 }
 
-async fn fetch_object(
-    root: &Path,
-    url: &str,
-    source_ref: &str,
-    oid: &str,
-) -> Result<(), Failure> {
+async fn fetch_object(root: &Path, url: &str, source_ref: &str, oid: &str) -> Result<(), Failure> {
     let output = run_pinned(
         root,
         Limit::Transport,
@@ -178,7 +173,13 @@ pub(super) async fn adopt_live_unborn_origin(
     let ignored = run(
         root,
         Limit::Local,
-        &["ls-files", "--others", "--ignored", "--exclude-standard", "-z"],
+        &[
+            "ls-files",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "-z",
+        ],
     )
     .await?;
     if !ignored.success() {
@@ -191,8 +192,6 @@ pub(super) async fn adopt_live_unborn_origin(
             "The empty branch has ignored files. Move them before joining the origin branch.",
         ));
     }
-    check_merge_ignored(root, &oid).await?;
-    require_same_branch(root, expected_branch).await?;
     run_pull(root, expected_branch, &oid).await?;
     if let Some(branch) = destination.strip_prefix("refs/heads/") {
         let tracking = format!("refs/remotes/origin/{branch}");
@@ -683,7 +682,12 @@ pub(super) async fn head_id(root: &Path) -> Result<Option<String>, Failure> {
 
 pub(super) async fn commit_id(root: &Path, reference: &str) -> Result<Option<String>, Failure> {
     let spec = format!("{reference}^{{commit}}");
-    let output = run(root, Limit::Local, &["rev-parse", "-q", "--verify", spec.as_str()]).await?;
+    let output = run(
+        root,
+        Limit::Local,
+        &["rev-parse", "-q", "--verify", spec.as_str()],
+    )
+    .await?;
     match output.code {
         0 => Ok(Some(output.text())),
         1 => Ok(None),

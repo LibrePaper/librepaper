@@ -553,7 +553,12 @@ async fn origin_changes(repo: &Path, url: &str) -> Result<Value, Failure> {
     .await?;
     let outgoing_files = name_status_of(
         repo,
-        &["diff", "--name-status", "-z", reverse_compare_range.as_str()],
+        &[
+            "diff",
+            "--name-status",
+            "-z",
+            reverse_compare_range.as_str(),
+        ],
     )
     .await?;
     Ok(json!({
@@ -1235,7 +1240,10 @@ mod tests {
             return;
         }
         let fixture = Fixture::new().await;
-        plain_git(fixture.scratch.path(), &["init", "--bare", "-b", "main", "empty.git"]);
+        plain_git(
+            fixture.scratch.path(),
+            &["init", "--bare", "-b", "main", "empty.git"],
+        );
         let bare = fixture.scratch.path().join("empty.git");
         let site = Site::start(&[("project.tex", "project\n")]).await;
         let connection = fixture.connection_on(&site);
@@ -1255,7 +1263,10 @@ mod tests {
         std::fs::write(&ignored, "keep this ignored file\n").unwrap();
         let blocked = check(&fixture.inner, Some(&site.url), &site.project(), None).await;
         assert!(blocked.is_err());
-        assert_eq!(std::fs::read_to_string(&ignored).unwrap(), "keep this ignored file\n");
+        assert_eq!(
+            std::fs::read_to_string(&ignored).unwrap(),
+            "keep this ignored file\n"
+        );
         assert!(super::super::git::head_id(&repo).await.unwrap().is_none());
 
         std::fs::remove_file(&ignored).unwrap();
@@ -1275,7 +1286,10 @@ mod tests {
         )
         .await
         .unwrap();
-        assert_eq!(std::fs::read_to_string(repo.join("remote.tex")).unwrap(), "origin\n");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("remote.tex")).unwrap(),
+            "origin\n"
+        );
         assert_eq!(synced["origin"], json!("pushed"), "{synced}");
     }
 

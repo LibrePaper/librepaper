@@ -365,15 +365,11 @@ pub fn validate_source_change(
             }
         }
         for file in &change.rename {
-            let expected = file
-                .expect
-                .as_deref()
-                .ok_or_else(|| {
-                    AgentError::Invalid(
-                        "the change is malformed: a legacy sync rename requires a source hash"
-                            .into(),
-                    )
-                })?;
+            let expected = file.expect.as_deref().ok_or_else(|| {
+                AgentError::Invalid(
+                    "the change is malformed: a legacy sync rename requires a source hash".into(),
+                )
+            })?;
             let actual = tree
                 .files
                 .get(&file.from)

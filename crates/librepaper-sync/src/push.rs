@@ -288,14 +288,14 @@ fn is_sync_validation_refusal(error: &Error) -> bool {
 // operation key, so it cannot settle a replay whose first response was lost.
 fn is_operation_validation_refusal(error: &Error, request: &Value) -> bool {
     matches!(error, Error::Http { status: 400, detail }
-        if (detail.contains("sync.message must be") && request["sync"]["message"].as_str().is_some_and(|value| value.trim().is_empty() || value.chars().count() > 200))
-            || (detail.contains("sync.author must be") && request["sync"]["author"].as_str().is_some_and(|value| value.trim().is_empty() || value.chars().count() > 100))
-            || (detail == "the change is malformed: a legacy sync rename requires a source hash"
-                && request["change"]["rename"].as_array().is_some_and(|renames| {
-                    renames.iter().any(|rename| {
-                        matches!(rename.get("expect"), None | Some(Value::Null))
-                    })
-                })))
+    if (detail.contains("sync.message must be") && request["sync"]["message"].as_str().is_some_and(|value| value.trim().is_empty() || value.chars().count() > 200))
+        || (detail.contains("sync.author must be") && request["sync"]["author"].as_str().is_some_and(|value| value.trim().is_empty() || value.chars().count() > 100))
+        || (detail == "the change is malformed: a legacy sync rename requires a source hash"
+            && request["change"]["rename"].as_array().is_some_and(|renames| {
+                renames.iter().any(|rename| {
+                    matches!(rename.get("expect"), None | Some(Value::Null))
+                })
+            })))
 }
 
 /// Posts the request a pending push holds and settles the state by what the
