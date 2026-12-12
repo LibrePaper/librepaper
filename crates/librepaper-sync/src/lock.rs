@@ -43,8 +43,9 @@ pub fn lock_repository(dir: &Path) -> Result<Option<SyncLock>, Error> {
             String::from_utf8_lossy(&output.stderr).trim().to_string(),
         ));
     }
-    let common = String::from_utf8(output.stdout)
-        .map_err(|error| Error::Invalid(format!("Git returned an unreadable common dir: {error}")))?;
+    let common = String::from_utf8(output.stdout).map_err(|error| {
+        Error::Invalid(format!("Git returned an unreadable common dir: {error}"))
+    })?;
     let common = Path::new(common.trim_end_matches(['\r', '\n']));
     let common = if common.is_absolute() {
         common.to_path_buf()

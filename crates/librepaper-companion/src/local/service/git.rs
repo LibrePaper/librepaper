@@ -12,6 +12,7 @@
 //! reason `network`, `auth` or `not-found` and the redacted words of Git as
 //! `detail`. Any other refusal by Git is a 422 with its words as `error`.
 
+use super::connection::must;
 use super::*;
 
 use crate::local::git::status::{self, Status};
@@ -59,7 +60,10 @@ pub(super) async fn run_pinned(
             "This remote URL cannot be pinned safely. Change the remote URL, then reconnect.",
         ));
     }
-    let synthetic = format!("librepaper-pinned-{}://origin", librepaper_base::util::new_request_key());
+    let synthetic = format!(
+        "librepaper-pinned-{}://origin",
+        librepaper_base::util::new_request_key()
+    );
     let instead_of = format!("url.{url}.insteadOf={synthetic}");
     let push_instead_of = format!("url.{url}.pushInsteadOf={synthetic}");
     let mut owned = vec![
@@ -83,7 +87,7 @@ pub(super) async fn run_pinned(
     Ok(output)
 }
 
-/// Fetches with `remote.origin.fetch` refspecs while pinning the connection
+/// Fetches branch heads into the origin tracking namespace while pinning the connection
 /// to the URL the person approved.
 pub(super) async fn fetch_origin_pinned(root: &Path, url: &str) -> Result<Output, Failure> {
     let args = [
@@ -147,7 +151,10 @@ pub(super) async fn live_branch_tip(
     }
     let listing = output.text();
     let Some((oid, name)) = listing.trim().split_once('\t') else {
-        return Err(refuse(500, "Git returned an invalid remote branch listing."));
+        return Err(refuse(
+            500,
+            "Git returned an invalid remote branch listing.",
+        ));
     };
     if name != source_ref {
         return Err(refuse(500, "Git returned a different remote branch."));
@@ -157,10 +164,7 @@ pub(super) async fn live_branch_tip(
 
 /// Whether the configured tracking branch is an initial unborn origin branch,
 /// rather than a branch whose tracking ref used to exist and was deleted.
-pub(super) async fn fresh_unborn_origin_branch(
-    root: &Path,
-    url: &str,
-) -> Result<bool, Failure> {
+pub(super) async fn fresh_unborn_origin_branch(root: &Path, url: &str) -> Result<bool, Failure> {
     let Some(destination) = require_origin_upstream(root).await? else {
         return Ok(false);
     };
@@ -498,7 +502,7 @@ pub(super) async fn merge_in_progress(root: &Path) -> Result<bool, Failure> {
 }
 
 /// The commit `HEAD` names, or `None` before the first commit.
-async fn head_id(root: &Path) -> Result<Option<String>, Failure> {
+pub(super) async fn head_id(root: &Path) -> Result<Option<String>, Failure> {
     let output = run(root, Limit::Local, &["rev-parse", "-q", "--verify", "HEAD"]).await?;
     match output.code {
         0 => Ok(Some(output.text())),
@@ -670,7 +674,13 @@ pub(super) async fn run_push_for_branch(
                 let ancestry = run(
                     root,
                     Limit::Local,
-                    &["merge-base", "--is-ancestor", tip.as_str(), source_oid.as_str()],
+                    &[
+                        "--no-replace-objects",
+                        "merge-base",
+                        "--is-ancestor",
+                        tip.as_str(),
+                        source_oid.as_str(),
+                    ],
                 )
                 .await?;
                 match ancestry.code {
@@ -713,8 +723,12 @@ pub(super) async fn run_push_for_branch(
         if was_untracked {
             let remote_key = format!("branch.{branch}.remote");
             let merge_key = format!("branch.{branch}.merge");
-            must(root, Limit::Local, &["config", "--replace-all", &remote_key, "origin"])
-                .await?;
+            must(
+                root,
+                Limit::Local,
+                &["config", "--replace-all", &remote_key, "origin"],
+            )
+            .await?;
             must(
                 root,
                 Limit::Local,

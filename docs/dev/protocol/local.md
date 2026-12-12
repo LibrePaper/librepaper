@@ -48,7 +48,8 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
 - `connections/project/push` `{message?}`: branch to project only. Refuses with `changed`
   when the project changed a file since the last pull.
 - `connections/origin/sync` `{target?: "branch" | "review"}`: URL connections only. Merges
-  origin, then pushes. A review push answers `compare_url`; it never forces.
+  the exact commit fetched from the approved origin, then pushes. A branch update requires
+  a fast-forward from the live tip and a lease on that tip. A review push answers `compare_url`.
 - `connections/abort` and `connections/commit` work with local folders and managed clones.
   `commit` answers 409 `conflicts` with `paths` while any are left.
 - `connections/retry`: settles only the send to the project that was interrupted. It does not
@@ -58,7 +59,8 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
   work with local folders and managed clones. `read` returns a revision bound to the merge
   commits and current file bytes. `save` requires that revision and refuses conflict markers
   (`markers`) or a stale revision (`stale-conflict`). After a stale refusal, read again and
-  reapply edits.
+  reapply edits. For a whole-file choice, the `binary`, `not-text` and `too-large` errors
+  include a `revision`. Send it with `keep` to `connections/resolve`.
 - `connections/reveal`: opens the repository folder in the file manager.
 
 Routes added in 3.5.0 (called with `since: "3.5.0"`):
@@ -83,7 +85,8 @@ Changed routes:
   require it. Legacy `project` and `repository` choices commit the last resolution automatically.
 - `connections` (connect), `connections/local` and `connections/disconnect` accept `unlink`.
   Connecting a repository linked to another project answers 409 `linked` with `linked_to`
-  unless `unlink` is true. Disconnect ignores it for URL connections.
+  unless `unlink` is true. Disconnect ignores it for URL connections. It checks live refs
+  at the approved remote and preserves the clone if publication cannot be verified.
 - The `merging` status gains `ready` (no conflicts left) and `hunks` (conflict blocks per file).
   The status also gains `remote_web`, `review_branch` and `clone_path`.
 

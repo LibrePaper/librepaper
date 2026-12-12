@@ -58,6 +58,7 @@ When **Pull**, **Push** or the first sync meets a file that changed on both side
 Remotes and local folders get the same conflict tools. Each conflicted file is one row in the panel, and clicking the row opens that file in the editor area. The two sides are the project's version and the repository's version:
 
 - Keep one side's version of the conflicting lines, or pick lines or edit the result by hand. **Use both** keeps both sides' lines. Saving a file settles it and opens the next conflicted file, until none is left.
+- For binary files, symbolic links and files too large for the editor, choose which side to keep for the whole file.
 - If the file or merge changes after the conflict opens but before you save, saving is refused. Copy your edits, reopen the conflict to compare the versions, then reapply your edits.
 - **Commit merge** waits until every file is settled. Then it commits the merge and finishes what stopped: it pushes to the repository, pulls from it, or finishes the first sync, and its label says which. If that step fails, the error shows in the panel and you can run it again from its button.
 - **Abort merge** cancels the merge and puts the branch back to how it was before the merge. Choices you made on files are lost. It asks first.
@@ -77,7 +78,7 @@ A remote syncs the branch you chose in the first sync. A local folder syncs the 
 
 **Disconnect repository…** asks first. For a remote, it deletes LibrePaper's copy of the repository on this computer. For a local folder, the folder is left alone, and you can tick **Also remove the link from the repository** to delete the `refs/librepaper/` references too. The repository and the project stay as they are either way. Each computer connects on its own.
 
-Disconnecting a managed remote clone is refused while it has local changes, including ignored files, unpublished commits or an open merge. Removing a local folder's link is refused while a send is pending.
+Before deleting a managed clone, LibrePaper checks the approved remote for unpublished commits and tags. It keeps the clone if the remote is unreachable, if any work is unpublished, or if the clone has local changes, ignored files or an open merge. Removing a local folder's link is refused while a send is pending.
 
 If a transfer was interrupted, the panel offers **Retry interrupted transfer**. Pulling and pushing wait until it is settled.
 

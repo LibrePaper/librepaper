@@ -82,13 +82,7 @@ pub fn check_merge_ignored(dir: &Path, incoming_commit: &str) -> Result<(), Erro
     if ignored.is_empty() {
         return Ok(());
     }
-    let tree = git.read(&[
-        "ls-tree",
-        "-r",
-        "-z",
-        "--name-only",
-        incoming_commit,
-    ])?;
+    let tree = git.read(&["ls-tree", "-r", "-z", "--name-only", incoming_commit])?;
     let mut incoming: BTreeSet<Vec<u8>> = tree
         .split(|byte| *byte == 0)
         .filter(|path| !path.is_empty())
@@ -136,9 +130,7 @@ pub fn check_merge_ignored(dir: &Path, incoming_commit: &str) -> Result<(), Erro
                     .filter(|path| !path.is_empty())
                     .map(<[u8]>::to_vec)
                     .collect();
-                incoming.retain(|path| {
-                    changed.contains(path) && differs_from_head.contains(path)
-                });
+                incoming.retain(|path| changed.contains(path) && differs_from_head.contains(path));
             }
         } else if base.status.code() != Some(1) {
             return Err(Error::Git(complaint(

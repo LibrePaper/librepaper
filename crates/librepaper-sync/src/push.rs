@@ -1694,13 +1694,22 @@ mod tests {
         let first_token = server.client_as("lpt_project_token_one");
         let same_token = server.client_as("lpt_project_token_one");
         let other_token = server.client_as("lpt_project_token_two");
-        assert_eq!(first_token.actor().await.unwrap(), same_token.actor().await.unwrap());
-        assert_ne!(first_token.actor().await.unwrap(), other_token.actor().await.unwrap());
+        assert_eq!(
+            first_token.actor().await.unwrap(),
+            same_token.actor().await.unwrap()
+        );
+        assert_ne!(
+            first_token.actor().await.unwrap(),
+            other_token.actor().await.unwrap()
+        );
 
         // The fake /api/me reports the same owner for both project tokens.
         let first_account = server.client_as("acct:person:old");
         let rotated_account = server.client_as("acct:person:rotated");
-        assert_eq!(first_account.actor().await.unwrap(), rotated_account.actor().await.unwrap());
+        assert_eq!(
+            first_account.actor().await.unwrap(),
+            rotated_account.actor().await.unwrap()
+        );
     }
 
     #[tokio::test]

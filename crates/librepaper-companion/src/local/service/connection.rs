@@ -111,10 +111,11 @@ pub(super) fn claim_connection<'a>(
     connection: &Connection,
 ) -> Result<ConnectionHold<'a>, Failure> {
     let busy = inner.connections.claim(&connection.key)?;
-    let sync = librepaper_sync::lock_repository(&connection.repo()).map_err(|error| match error {
-        Error::SyncBusy => refuse_because(409, "busy", &error.to_string()),
-        _ => failed(&error),
-    })?;
+    let sync =
+        librepaper_sync::lock_repository(&connection.repo()).map_err(|error| match error {
+            Error::SyncBusy => refuse_because(409, "busy", &error.to_string()),
+            _ => failed(&error),
+        })?;
     Ok(ConnectionHold {
         _busy: busy,
         _sync: sync,
@@ -857,7 +858,7 @@ pub(super) async fn run_connect_asking(
     unlink: bool,
     shell: &ShellAsk,
 ) -> Result<Value, Failure> {
-    let _hold = claim_connection(inner, &connection)?;
+    let _hold = inner.connections.claim(&connection.key)?;
     if connection.connected() {
         return Err(refuse_because(
             409,
@@ -1373,7 +1374,7 @@ pub(super) async fn connect_local(
     chosen: &Path,
     unlink: bool,
 ) -> Result<Value, Failure> {
-    let _hold = claim_connection(inner, &connection)?;
+    let _hold = inner.connections.claim(&connection.key)?;
     refuse_if_connected(connection)?;
     let not_repository = || {
         refuse_because(
@@ -2523,8 +2524,12 @@ async fn stage_bytes(repo: &Path, stage: u8, path: &str) -> Result<Option<Vec<u8
     if !stage_exists(repo, stage, path).await? {
         return Ok(None);
     }
-    let output = run(repo, Limit::Local, &["cat-file", "blob", &format!(":{stage}:{path}")])
-        .await?;
+    let output = run(
+        repo,
+        Limit::Local,
+        &["cat-file", "blob", &format!(":{stage}:{path}")],
+    )
+    .await?;
     if output.success() {
         return Ok(Some(output.stdout));
     }
@@ -2599,13 +2604,6 @@ async fn conflict_needs_whole_file(
             .is_some_and(|size| size > MAX_CONFLICT_BYTES)
         {
             return Ok(true);
-        }
-    }
-    for stage in 1..=3 {
-        if let Some(bytes) = stage_bytes(repo, stage, path).await? {
-            if bytes.contains(&0) || std::str::from_utf8(&bytes).is_err() {
-                return Ok(true);
-            }
         }
     }
     Ok(false)
@@ -2690,12 +2688,13 @@ async fn read_conflict(
         )
     };
     let text = |bytes: Option<Vec<u8>>| -> Result<Option<String>, Failure> {
-        bytes.map(|bytes| {
-            if bytes.contains(&0) {
-                return Err(binary());
-            }
-            String::from_utf8(bytes).map_err(|_| binary())
-        })
+        bytes
+            .map(|bytes| {
+                if bytes.contains(&0) {
+                    return Err(binary());
+                }
+                String::from_utf8(bytes).map_err(|_| binary())
+            })
             .transpose()
     };
     let base = text(stage_bytes(&repo, 1, &body.path).await?)?;
@@ -2757,8 +2756,9 @@ async fn conflict_revision(repo: &Path, path: &str) -> Result<(Option<Vec<u8>>, 
             }
         }
         ConflictLeaf::Symlink(link) => {
-            let target = std::fs::read_link(link)
-                .map_err(|error| refuse(500, &format!("could not read the symbolic link: {error}")))?;
+            let target = std::fs::read_link(link).map_err(|error| {
+                refuse(500, &format!("could not read the symbolic link: {error}"))
+            })?;
             (
                 None,
                 2,
@@ -2976,22 +2976,7 @@ async fn resolve(
         ));
     }
     let expected = body.revision.as_deref();
-    if let Some(expected) = expected {
-        let (_, revision) = conflict_revision(&repo, &body.path).await?;
-        if expected != revision.as_str() {
-            return Err(refuse_because(
-                409,
-                "stale-conflict",
-                "This file or merge changed after it was opened. Reopen the conflict and apply your choice again.",
-            ));
-        }
-    } else if local {
-        return Err(refuse_because(
-            409,
-            "conflict-revision-required",
-            "Reopen the conflict before choosing a side so local edits are preserved.",
-        ));
-    }
+    check_conflict_revision(&repo, &body.path, expected).await?;
     let whole_file_only = conflict_needs_whole_file(&repo, &body.path, &leaf).await?;
     let incoming = match keep {
         "incoming" => true,
@@ -3191,13 +3176,7 @@ async fn refuse_managed_clone_disconnect(
         &repo,
         Limit::Transport,
         &url,
-        &[
-            "ls-remote",
-            "--heads",
-            "--tags",
-            "--",
-            "@APPROVED_ORIGIN@",
-        ],
+        &["ls-remote", "--heads", "--tags", "--", "@APPROVED_ORIGIN@"],
         &["ls-remote", "origin"],
     )
     .await?;
@@ -3222,7 +3201,11 @@ async fn refuse_managed_clone_disconnect(
     let local_tags = must(
         &repo,
         Limit::Local,
-        &["for-each-ref", "--format=%(refname)%09%(objectname)", "refs/tags"],
+        &[
+            "for-each-ref",
+            "--format=%(refname)%09%(objectname)",
+            "refs/tags",
+        ],
     )
     .await?;
     for line in local_tags.stdout.split(|byte| *byte == b'\n') {
@@ -3233,7 +3216,10 @@ async fn refuse_managed_clone_disconnect(
             continue;
         }
         let name = &line[..tab];
-        if !live.get(name).is_some_and(|oid| oid.as_slice() == &line[tab + 1..]) {
+        if live
+            .get(name)
+            .is_none_or(|oid| oid.as_slice() != &line[tab + 1..])
+        {
             return Err(refuse_because(
                 409,
                 "unpublished-tags",
@@ -3258,8 +3244,12 @@ async fn refuse_managed_clone_disconnect(
         .await?
         .success()
     {
-        let head = run(&repo, Limit::Local, &["rev-parse", "--verify", "--quiet", "HEAD"])
-            .await?;
+        let head = run(
+            &repo,
+            Limit::Local,
+            &["rev-parse", "--verify", "--quiet", "HEAD"],
+        )
+        .await?;
         if head.success() && !head.stdout.is_empty() {
             local_tips.push(head.text());
         }
@@ -3269,17 +3259,14 @@ async fn refuse_managed_clone_disconnect(
     // ref. Stale refs and other remotes can make objects locally reachable,
     // but never count as publication: only hashes also advertised by the
     // approved remote are used as exclusions below.
-    let local_commits: std::collections::BTreeSet<Vec<u8>> = must(
-        &repo,
-        Limit::Local,
-        &["rev-list", "--all", "HEAD"],
-    )
-    .await?
-    .stdout
-    .split(|byte| *byte == b'\n')
-    .filter(|oid| !oid.is_empty())
-    .map(<[u8]>::to_vec)
-    .collect();
+    let local_commits: std::collections::BTreeSet<Vec<u8>> =
+        must(&repo, Limit::Local, &["rev-list", "--all"])
+            .await?
+            .stdout
+            .split(|byte| *byte == b'\n')
+            .filter(|oid| !oid.is_empty())
+            .map(<[u8]>::to_vec)
+            .collect();
     let mut remote_tips = std::collections::BTreeSet::new();
     for (name, oid) in &live {
         if !(name.starts_with(b"refs/heads/") || name.starts_with(b"refs/tags/")) {
@@ -3297,7 +3284,11 @@ async fn refuse_managed_clone_disconnect(
             revisions.push("--not");
             revisions.extend(remote_tips.iter().map(String::as_str));
         }
-        if !must(&repo, Limit::Local, &revisions).await?.stdout.is_empty() {
+        if !must(&repo, Limit::Local, &revisions)
+            .await?
+            .stdout
+            .is_empty()
+        {
             return Err(refuse_because(
                 409,
                 "unpublished-commits",
@@ -3921,7 +3912,9 @@ pub(in crate::local::service) mod tests {
             .await
             .unwrap();
 
-        let branch = super::super::git::branch_name(&connection.repo()).await.unwrap();
+        let branch = super::super::git::branch_name(&connection.repo())
+            .await
+            .unwrap();
         let pulled = pull_remote_on_branch(&fixture.inner, &connection, &branch)
             .await
             .unwrap();
@@ -3946,21 +3939,20 @@ pub(in crate::local::service) mod tests {
             .unwrap();
 
         plain_git(&bare, &["update-ref", "-d", "refs/heads/main"]);
-        let branch = super::super::git::branch_name(&connection.repo()).await.unwrap();
+        let branch = super::super::git::branch_name(&connection.repo())
+            .await
+            .unwrap();
         assert!(pull_remote_on_branch(&fixture.inner, &connection, &branch)
             .await
             .is_err());
         let url = require_remote_allowed(&fixture.inner, &connection)
             .await
             .unwrap();
-        assert!(super::super::git::run_push_for_branch(
-            &connection.repo(),
-            &branch,
-            &url,
-            false,
-        )
-        .await
-        .is_err());
+        assert!(
+            super::super::git::run_push_for_branch(&connection.repo(), &branch, &url, false,)
+                .await
+                .is_err()
+        );
         assert!(std::process::Command::new("git")
             .arg("--git-dir")
             .arg(&bare)
@@ -4280,7 +4272,10 @@ pub(in crate::local::service) mod tests {
             "{failure}"
         );
         assert!(connection.connected());
-        assert_eq!(plain_git(&repo, &["tag", "--list", "local-release"]), "local-release");
+        assert_eq!(
+            plain_git(&repo, &["tag", "--list", "local-release"]),
+            "local-release"
+        );
     }
 
     #[tokio::test]
@@ -4331,7 +4326,10 @@ pub(in crate::local::service) mod tests {
             "{failure}"
         );
         assert!(connection.connected());
-        assert_eq!(plain_git(&repo, &["log", "-1", "--format=%s"]), "Detached work");
+        assert_eq!(
+            plain_git(&repo, &["log", "-1", "--format=%s"]),
+            "Detached work"
+        );
     }
 
     #[tokio::test]
