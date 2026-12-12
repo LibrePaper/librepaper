@@ -23,7 +23,7 @@
   // saved with it again.
   let crlf = false;
 
-  const busy = $derived(connection?.state?.busy === "conflict");
+  const busy = $derived(["conflict", "resolve"].includes(connection?.state?.busy));
   const problem = $derived(read ? "" : connection?.state?.problem || "");
   // Why the last Save was refused, until the next edit or a successful save.
   let saveError = $state("");
@@ -32,7 +32,8 @@
   // no named source. The two named sides swap places: the project's versions
   // are incoming when the project's were merged in, and the repository's when
   // the repository's were.
-  const source = $derived(read?.side === "project" ? "project" : connection?.state?.status?.local ? "other" : "origin");
+  const side = $derived(read?.side ?? connection?.state?.status?.merging?.side);
+  const source = $derived(side === "project" ? "project" : connection?.state?.status?.local ? "other" : "origin");
   const incomingLabel = $derived(source === "project" ? m.gitconflictworkspace_side_project() : source === "origin" ? m.gitconflictworkspace_side_repository() : m.gitconflicts_incoming());
   const currentLabel = $derived(source === "project" ? m.gitconflictworkspace_side_repository() : source === "origin" ? m.gitconflictworkspace_side_project() : connection?.state?.status?.branch || m.gitconflicts_branch());
 
@@ -126,7 +127,7 @@
   }
 
   $effect(() => {
-    if (!host || !read) return;
+    if (!host || !read || read.wholeFile) return;
     const labels = untrack(() => ({ current: currentLabel, incoming: incomingLabel }));
     const original = untrack(() => read.merged);
     crlf = original.includes("\r\n");
@@ -179,19 +180,41 @@
     // only when the file is still listed as conflicted, so the two do not race.
     if (connection?.state?.status?.merging?.conflicts?.includes(saved)) onclose?.();
   }
+
+  /** @param {"current" | "incoming"} keep */
+  async function resolveWhole(keep) {
+    if (!read?.wholeFile || !read.revision || busy) return;
+    saveError = "";
+    const saved = read.path;
+    if (!(await connection.resolve(saved, keep, read.revision))) {
+      saveError = connection?.state?.problem || m.common_desktop_app_failed();
+      return;
+    }
+    if (connection?.state?.status?.merging?.conflicts?.includes(saved)) onclose?.();
+  }
 </script>
 
 <div class="git-conflict-workspace">
   <div class="git-conflict-header">
     <p class="git-conflict-path" data-tip={path}>{path}</p>
-    <p class="git-conflict-count" role="status">
+    {#if !read?.wholeFile}<p class="git-conflict-count" role="status">
       {#if read}{remaining > 0 ? m.gitconflictworkspace_count({ count: remaining }) : m.gitconflictworkspace_none()}{/if}
-    </p>
+    </p>{/if}
     <button type="button" class="btn btn-sm" onclick={() => onclose?.()}>{m.common_cancel()}</button>
-    <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={!read || remaining > 0 || busy} onclick={save}>{m.common_save()}</button>
+    {#if read && !read.wholeFile}<button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={remaining > 0 || busy} onclick={save}>{m.common_save()}</button>{/if}
   </div>
   {#if problem || saveError}<p class="git-conflict-problem" role="alert">{saveError || problem}</p>{/if}
-  <div class="git-conflict-host" bind:this={host}></div>
+  {#if read?.wholeFile}
+    <div class="git-conflict-whole-file">
+      <p class="git-conflict-problem" role="status">{read.explanation}</p>
+      <div class="git-conflict-whole-actions">
+        <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={busy} onclick={() => resolveWhole("current")}>{m.gitconflictworkspace_use_side({ label: currentLabel })}</button>
+        <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={busy} onclick={() => resolveWhole("incoming")}>{m.gitconflictworkspace_use_side({ label: incomingLabel })}</button>
+      </div>
+    </div>
+  {:else}
+    <div class="git-conflict-host" bind:this={host}></div>
+  {/if}
 </div>
 
 <style>
@@ -201,6 +224,8 @@
   .git-conflict-count { margin: 0; font-size: var(--text-sm); white-space: nowrap; }
   .git-conflict-problem { margin: 0; padding: calc(var(--spacing) * 2); color: var(--color-error); }
   .git-conflict-host { min-height: 0; overflow: hidden; }
+  .git-conflict-whole-file { min-height: 0; overflow: auto; padding: calc(var(--spacing) * 2); }
+  .git-conflict-whole-actions { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 2); }
   .git-conflict-host :global(.cm-editor) { height: 100%; }
   .git-conflict-host :global(.cm-scroller) { overflow: auto; }
   .git-conflict-host :global(.git-conflict-bar) { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 2); padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2); }

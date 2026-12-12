@@ -510,18 +510,38 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// Keeps one side of the lines that conflict in a file during a merge:
   /// `incoming` is the side being merged in, `current` is the branch.
-  const resolve = (/** @type {string} */ path, /** @type {"incoming" | "current"} */ keep, /** @type {string} */ revision) => run("resolve", async () => {
-    settled(revision
-      ? await api.resolveConnection(project, path, keep, revision)
-      : await api.resolveConnection(project, path, keep));
-  }, "merge");
+  const resolve = async (/** @type {string} */ path, /** @type {"incoming" | "current"} */ keep, /** @type {string} */ revision) => {
+    let resolved = false;
+    await run("resolve", async () => {
+      settled(revision
+        ? await api.resolveConnection(project, path, keep, revision)
+        : await api.resolveConnection(project, path, keep));
+      resolved = true;
+    }, "merge");
+    return resolved;
+  };
 
-  /// Reads a conflicted file's sides for the conflict editor. Resolves to null
-  /// when the file cannot be read, with the reason in `problem`.
+  /// Reads a conflicted file for the editor. Some unreadable files can still
+  /// be settled as a whole when the refusal includes its current revision.
   const readConflict = async (/** @type {string} */ path) => {
     let answer = /** @type {any} */ (null);
     await run("conflict", async () => {
-      answer = await api.readConflictConnection(project, path);
+      try {
+        answer = await api.readConflictConnection(project, path);
+      } catch (error) {
+        const reason = error?.body?.reason;
+        const revision = error?.body?.revision;
+        if (["binary", "too-large", "not-text"].includes(reason) && typeof revision === "string" && revision) {
+          answer = {
+            path,
+            revision,
+            wholeFile: true,
+            explanation: reason === "too-large" ? m.gitfileworkspace_too_large() : m.gitfileworkspace_binary(),
+          };
+          return;
+        }
+        throw error;
+      }
     });
     return answer;
   };

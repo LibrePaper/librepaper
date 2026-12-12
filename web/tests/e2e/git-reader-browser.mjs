@@ -26,7 +26,7 @@ if (!deployment || deployment.unavailable) {
 // ---------------------------------------------------- the stand-in desktop app
 
 const conflict = "Intro\n<<<<<<< HEAD\nthe repository's line\n=======\nthe project's line\n>>>>>>> refs/librepaper/main\nEnd\n";
-const app = { merging: null, pushed: false, calls: [], savedConflictRevisions: [] };
+const app = { merging: null, pushed: false, calls: [], savedConflictRevisions: [], resolvedConflictRevisions: [] };
 const status = () => ({ connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: app.merging, first_sync: false });
 const quiet = { upstream: true, incoming: [], incoming_total: 0, outgoing: [], outgoing_total: 0, incoming_files: [], outgoing_files: [] };
 const check = () => ({
@@ -46,12 +46,18 @@ const answers = {
       app.pushed = true;
       return { status: status(), merged: "up-to-date", pushed: "pushed", target: "branch", compare_url: null, steps: [] };
     }
-    app.merging = { side: "project", conflicts: ["a.md", "b.md"], ready: false, hunks: { "a.md": 1, "b.md": 1 } };
+    app.merging = { side: "project", conflicts: ["a.md", "b.md", "binary.bin"], ready: false, hunks: { "a.md": 1, "b.md": 1 } };
     return { stopped: "conflicts", status: status(), steps: [] };
   },
   "POST connections/conflict/read": (body) => ({ path: body.path, side: "project", base: "", current: "", incoming: "", merged: conflict, revision: `revision:${body.path}` }),
   "POST connections/conflict/save": (body) => {
     app.savedConflictRevisions.push(body.revision);
+    const conflicts = app.merging.conflicts.filter((path) => path !== body.path);
+    app.merging = { ...app.merging, conflicts, ready: conflicts.length === 0 };
+    return status();
+  },
+  "POST connections/resolve": (body) => {
+    app.resolvedConflictRevisions.push(body.revision);
     const conflicts = app.merging.conflicts.filter((path) => path !== body.path);
     app.merging = { ...app.merging, conflicts, ready: conflicts.length === 0 };
     return status();
@@ -78,6 +84,10 @@ const local = createServer((request, response) => {
     const answer = answers[route];
     response.setHeader("Content-Type", "application/json");
     if (!answer) { response.statusCode = 404; return response.end(JSON.stringify({ error: "not found" })); }
+    if (route === "POST connections/conflict/read" && body.path === "binary.bin") {
+      response.statusCode = 400;
+      return response.end(JSON.stringify({ reason: "binary", error: "This file is not text. Keep one side of it.", revision: "revision:binary.bin" }));
+    }
     response.end(JSON.stringify(answer(body)));
   });
 });
@@ -150,7 +160,11 @@ async function main() {
   await click("Push", byWords("Push", 'document.getElementById("git-pane-sync")'));
   await settle("a.md");
   await settle("b.md");
-  await until("the conflict view to close", () => page.evaluate('!document.querySelector(".git-conflict-workspace")'));
+  await until("the whole-file conflict", () => page.evaluate('Boolean(document.querySelector(".git-conflict-whole-file"))'));
+  assert.equal(await page.evaluate('Boolean(document.querySelector(".git-conflict-workspace .cm-editor"))'), false, "a whole-file conflict has no editor");
+  assert.equal(await page.evaluate('[...document.querySelectorAll(".git-conflict-workspace button")].some((node) => node.textContent.trim() === "Save")'), false, "a whole-file conflict has no Save button");
+  await click("Use the project's whole file", byWords("Use the project's", 'document.querySelector(".git-conflict-workspace")'));
+  await until("the whole-file conflict to settle", () => page.evaluate('!document.querySelector(".git-conflict-workspace")'));
 
   // The one button commits the merge and sends the push that stopped.
   await until("Commit merge and push", () => page.evaluate(`(() => { const node = ${byWords("Commit merge and push")}; return Boolean(node) && !node.disabled; })()`));
@@ -158,6 +172,7 @@ async function main() {
   await until("the push to finish", async () => called("POST connections/to-repository") === 2 && (await has("Up to date")));
   assert.equal(called("POST connections/commit"), 1, "the merge was committed once");
   assert.deepEqual(app.savedConflictRevisions, ["revision:a.md", "revision:b.md"], "each save carries the revision returned for that file");
+  assert.deepEqual(app.resolvedConflictRevisions, ["revision:binary.bin"], "the whole-file choice carries its revision");
   await until("the rail to clear", () => page.evaluate('document.querySelectorAll(".rail-count.neutral").length === 0'));
   assert.equal(await errors(), "[]", "nothing threw along the way");
   console.log("git reader: badge, file changes, conflicts one after the other, and the commit that finishes the push");
