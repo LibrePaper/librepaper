@@ -5,8 +5,8 @@
 //! `crate::local::git` finds Git, makes it non-interactive and bounds it.
 //!
 //! LibrePaper never merges text, never holds a forge credential and never
-//! forces anything. A pull merges the already-fetched upstream: a conflicting
-//! one leaves the merge in progress with markers in the files. A push never
+//! permits a non-fast-forward push. A pull merges the exact fetched upstream:
+//! a conflicting one leaves the merge in progress with markers in the files. A push never
 //! pulls; a branch that fell behind is a 409 with the reason `behind`. A
 //! network failure, missing credential or missing repository is a 502 with the
 //! reason `network`, `auth` or `not-found` and the redacted words of Git as
@@ -41,6 +41,168 @@ pub(super) async fn run(root: &Path, limit: Limit, args: &[&str]) -> Result<Outp
         .map_err(|error| run_failure(error, limit))?;
     note_step(args, &output);
     Ok(output)
+}
+
+/// Runs a command against the approved effective URL through a one-command
+/// synthetic address. The destination and its config never enter step logs.
+pub(super) async fn run_pinned(
+    root: &Path,
+    limit: Limit,
+    url: &str,
+    args: &[&str],
+    safe_args: &[&str],
+) -> Result<Output, Failure> {
+    if url.contains('=') {
+        return Err(refuse_because(
+            409,
+            "remote-url",
+            "This remote URL cannot be pinned safely. Change the remote URL, then reconnect.",
+        ));
+    }
+    let synthetic = format!("librepaper-pinned-{}://origin", librepaper_base::util::new_request_key());
+    let instead_of = format!("url.{url}.insteadOf={synthetic}");
+    let push_instead_of = format!("url.{url}.pushInsteadOf={synthetic}");
+    let mut owned = vec![
+        "-c".to_owned(),
+        instead_of,
+        "-c".to_owned(),
+        push_instead_of,
+    ];
+    owned.extend(args.iter().map(|arg| {
+        if *arg == "@APPROVED_ORIGIN@" {
+            synthetic.clone()
+        } else {
+            (*arg).to_owned()
+        }
+    }));
+    let pinned_args: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let output = git::run(root, limit, &pinned_args)
+        .await
+        .map_err(|error| run_failure(error, limit))?;
+    note_step(safe_args, &output);
+    Ok(output)
+}
+
+/// Fetches with `remote.origin.fetch` refspecs while pinning the connection
+/// to the URL the person approved.
+pub(super) async fn fetch_origin_pinned(root: &Path, url: &str) -> Result<Output, Failure> {
+    let args = [
+        "fetch",
+        "--",
+        "@APPROVED_ORIGIN@",
+        "+refs/heads/*:refs/remotes/origin/*",
+    ];
+    run_pinned(root, Limit::Transport, url, &args, &["fetch", "origin"]).await
+}
+
+/// Fetches one advertised branch into FETCH_HEAD, so the caller can merge its
+/// exact fetched object rather than a possibly stale tracking ref.
+pub(super) async fn fetch_branch_head(
+    root: &Path,
+    url: &str,
+    source_ref: &str,
+) -> Result<String, Failure> {
+    let output = run_pinned(
+        root,
+        Limit::Transport,
+        url,
+        &["fetch", "--no-tags", "--", "@APPROVED_ORIGIN@", source_ref],
+        &["fetch", "origin", source_ref],
+    )
+    .await?;
+    if !output.success() {
+        return Err(remote_failure(&output));
+    }
+    must(root, Limit::Local, &["rev-parse", "--verify", "FETCH_HEAD"])
+        .await
+        .map(|output| output.text())
+}
+
+/// The live tip of one origin branch; a deleted ref is distinct from outage.
+pub(super) async fn live_branch_tip(
+    root: &Path,
+    url: &str,
+    source_ref: &str,
+) -> Result<Option<String>, Failure> {
+    let output = run_pinned(
+        root,
+        Limit::Transport,
+        url,
+        &[
+            "ls-remote",
+            "--heads",
+            "--exit-code",
+            "--",
+            "@APPROVED_ORIGIN@",
+            source_ref,
+        ],
+        &["ls-remote", "origin", source_ref],
+    )
+    .await?;
+    if output.code == 2 {
+        return Ok(None);
+    }
+    if !output.success() {
+        return Err(remote_failure(&output));
+    }
+    let listing = output.text();
+    let Some((oid, name)) = listing.trim().split_once('\t') else {
+        return Err(refuse(500, "Git returned an invalid remote branch listing."));
+    };
+    if name != source_ref {
+        return Err(refuse(500, "Git returned a different remote branch."));
+    }
+    Ok(Some(oid.to_owned()))
+}
+
+/// Whether the configured tracking branch is an initial unborn origin branch,
+/// rather than a branch whose tracking ref used to exist and was deleted.
+pub(super) async fn fresh_unborn_origin_branch(
+    root: &Path,
+    url: &str,
+) -> Result<bool, Failure> {
+    let Some(destination) = require_origin_upstream(root).await? else {
+        return Ok(false);
+    };
+    if head_id(root).await?.is_some() {
+        return Ok(false);
+    }
+    let Some(branch) = destination.strip_prefix("refs/heads/") else {
+        return Ok(false);
+    };
+    let tracking = format!("refs/remotes/origin/{branch}");
+    let prior = run(
+        root,
+        Limit::Local,
+        &["rev-parse", "-q", "--verify", tracking.as_str()],
+    )
+    .await?;
+    match prior.code {
+        0 => Ok(false),
+        1 => Ok(live_branch_tip(root, url, &destination).await?.is_none()),
+        _ => Err(declined(&prior)),
+    }
+}
+
+/// Pushes an explicit refspec to the approved effective URL without changing
+/// which remote name the branch follows.
+pub(super) async fn push_pinned(
+    root: &Path,
+    url: &str,
+    refspec: &str,
+    lease: Option<&str>,
+) -> Result<Output, Failure> {
+    let mut args = vec!["push"];
+    if let Some(lease) = lease {
+        args.push(lease);
+    }
+    args.extend(["--", "@APPROVED_ORIGIN@", refspec]);
+    let mut safe = vec!["push", "origin"];
+    if let Some(lease) = lease {
+        safe.push(lease);
+    }
+    safe.push(refspec);
+    run_pinned(root, Limit::Transport, url, &args, &safe).await
 }
 
 /// The commands the steps log shows: the ones that change the repository or
@@ -420,10 +582,14 @@ fn dirty_paths(status: &Status) -> Vec<String> {
 
 /* ----------------------------------------------------------------- pull */
 
-/// Merges the upstream fetched and verified by `pull_remote`. The project's
+/// Merges the upstream fetched and verified by `pull_remote_on_branch`. The project's
 /// tracked files must be committed first, and a merge in progress must be
 /// finished. `--no-overwrite-ignore` protects ignored files from being replaced.
-pub(super) async fn run_pull(root: &Path, expected_branch: &str) -> Result<Value, Failure> {
+pub(super) async fn run_pull(
+    root: &Path,
+    expected_branch: &str,
+    upstream_oid: &str,
+) -> Result<Value, Failure> {
     require_repository(root)?;
     require_same_branch(root, expected_branch).await?;
     let status = read_status(root).await?;
@@ -438,10 +604,10 @@ pub(super) async fn run_pull(root: &Path, expected_branch: &str) -> Result<Value
     if !dirty.is_empty() {
         return Err(ConflictReply::Dirty { paths: dirty }.reply());
     }
-    check_merge_ignored(root, "@{upstream}").await?;
+    check_merge_ignored(root, upstream_oid).await?;
     let before = head_id(root).await?;
     require_same_branch(root, expected_branch).await?;
-    let args = ["merge", "--no-edit", "--no-overwrite-ignore", "@{upstream}"];
+    let args = ["merge", "--no-edit", "--no-overwrite-ignore", upstream_oid];
     let output = run(root, Limit::Local, &args).await?;
     if output.success() {
         let after = head_id(root).await?;
@@ -463,8 +629,9 @@ pub(super) async fn run_pull(root: &Path, expected_branch: &str) -> Result<Value
 
 /* ----------------------------------------------------------------- push */
 
-/// `git push` of the captured branch, never forced and never after a pull. The
-/// push names one refspec: the local branch, to the branch on the remote that
+/// Pushes the captured commit only when it contains the live origin tip. The
+/// lease closes the check-to-push race without allowing a non-fast-forward.
+/// The push names one refspec: the captured commit, to the branch on the remote that
 /// `branch.<name>.merge` names. A branch with no upstream goes to the branch of
 /// its own name. The repository's `push.default` and `remote.<name>.push`
 /// settings do not choose what goes. The first push of a branch sets its
@@ -474,6 +641,8 @@ pub(super) async fn run_pull(root: &Path, expected_branch: &str) -> Result<Value
 pub(super) async fn run_push_for_branch(
     root: &Path,
     expected_branch: &str,
+    approved_url: &str,
+    allow_initial_missing: bool,
 ) -> Result<Value, Failure> {
     require_repository(root)?;
     require_same_branch(root, expected_branch).await?;
@@ -488,20 +657,80 @@ pub(super) async fn run_push_for_branch(
             "The repository switched branches during the transfer. Check the repository state, then retry.",
         ));
     }
+    let source_oid = must(root, Limit::Local, &["rev-parse", "--verify", "HEAD"])
+        .await?
+        .text();
     let remotes = read_remotes(root).await?;
     let remote = pick_remote(&remotes)?;
-    let destination = require_origin_upstream(root)
-        .await?
-        .unwrap_or_else(|| format!("refs/heads/{branch}"));
-    let refspec = format!("refs/heads/{branch}:{destination}");
-    let mut args = vec!["push"];
-    if status.upstream.is_none() {
-        args.push("-u");
-    }
-    args.extend(["--", remote.as_str(), refspec.as_str()]);
+    let configured_destination = require_origin_upstream(root).await?;
+    let was_untracked = configured_destination.is_none();
+    let (destination, lease) = if let Some(destination) = configured_destination {
+        match live_branch_tip(root, approved_url, &destination).await? {
+            Some(tip) => {
+                let ancestry = run(
+                    root,
+                    Limit::Local,
+                    &["merge-base", "--is-ancestor", tip.as_str(), source_oid.as_str()],
+                )
+                .await?;
+                match ancestry.code {
+                    0 => {}
+                    1 => {
+                        return Err(refuse_because(
+                            409,
+                            "behind",
+                            "The live origin branch has commits this copy does not have. Pull first.",
+                        ));
+                    }
+                    _ => return Err(declined(&ancestry)),
+                }
+                let lease = format!("--force-with-lease={destination}:{tip}");
+                (destination, Some(lease))
+            }
+            None if allow_initial_missing => (destination, None),
+            None => {
+                return Err(refuse_because(
+                    409,
+                    "upstream-deleted",
+                    "The origin branch this repository follows was deleted. Choose a new upstream before pushing.",
+                ));
+            }
+        }
+    } else {
+        (format!("refs/heads/{branch}"), None)
+    };
+    let refspec = format!("{source_oid}:{destination}");
     require_same_branch(root, expected_branch).await?;
-    let output = run(root, Limit::Transport, &args).await?;
+    if head_id(root).await?.as_deref() != Some(source_oid.as_str()) {
+        return Err(refuse_because(
+            409,
+            "branch-changed",
+            "The branch tip changed during the transfer. Check the repository state, then retry.",
+        ));
+    }
+    let output = push_pinned(root, approved_url, &refspec, lease.as_deref()).await?;
     if output.success() {
+        if was_untracked {
+            let remote_key = format!("branch.{branch}.remote");
+            let merge_key = format!("branch.{branch}.merge");
+            must(root, Limit::Local, &["config", "--replace-all", &remote_key, "origin"])
+                .await?;
+            must(
+                root,
+                Limit::Local,
+                &["config", "--replace-all", &merge_key, &destination],
+            )
+            .await?;
+        }
+        if let Some(branch) = destination.strip_prefix("refs/heads/") {
+            let tracking = format!("refs/remotes/origin/{branch}");
+            must(
+                root,
+                Limit::Local,
+                &["update-ref", tracking.as_str(), source_oid.as_str()],
+            )
+            .await?;
+        }
         let state = if output
             .said()
             .to_lowercase()

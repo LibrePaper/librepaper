@@ -388,8 +388,8 @@ async fn check(
         // origin side only; the project's side does not need it.
         let mut origin_error: Option<Value> = None;
         if !local {
-            require_remote_allowed(inner, &connection).await?;
-            let fetched = run(&repo, Limit::Transport, &["fetch", "origin"]).await?;
+            let url = require_remote_allowed(inner, &connection).await?;
+            let fetched = super::git::fetch_origin_pinned(&repo, &url).await?;
             if !fetched.success() {
                 let failure = super::git::remote_failure(&fetched);
                 if first {
@@ -807,10 +807,10 @@ async fn change_branch(
         refuse_first_sync(inner, &connection)?;
         super::connection::refuse_pending_disconnect(&repo, &inner.state_home).await?;
         refuse_uncommitted(&connection, &repo).await?;
-        require_remote_allowed(inner, &connection).await?;
+        let url = require_remote_allowed(inner, &connection).await?;
         // A branch pushed since the last fetch is not known until origin is
         // fetched again.
-        let fetched = run(&repo, Limit::Transport, &["fetch", "origin"]).await?;
+        let fetched = super::git::fetch_origin_pinned(&repo, &url).await?;
         if !fetched.success() {
             return Err(super::git::remote_failure(&fetched));
         }
@@ -868,12 +868,16 @@ async fn first_sync(
             return Err(merging(inner, &connection).await);
         }
         refuse_uncommitted(&connection, &repo).await?;
-        if !local {
-            require_remote_allowed(inner, &connection).await?;
+        let allow_initial_origin = if !local {
+            let _ = require_remote_allowed(inner, &connection).await?;
             if let Some(branch) = &body.branch {
                 switch_branch(inner, &repo, &mut state, branch).await?;
             }
-        }
+            let url = require_remote_allowed(inner, &connection).await?;
+            state.head.is_none() && super::git::fresh_unborn_origin_branch(&repo, &url).await?
+        } else {
+            false
+        };
         let transfer_branch = super::git::branch_name(&repo).await?;
 
         // The project's commit is merged into the branch, unless it already
@@ -944,7 +948,10 @@ async fn first_sync(
             Value::Null
         } else {
             super::git::require_same_branch(&repo, &transfer_branch).await?;
-            super::git::run_push_for_branch(&repo, &transfer_branch).await?["status"].clone()
+            let url = require_remote_allowed(inner, &connection).await?;
+            super::git::run_push_for_branch(&repo, &transfer_branch, &url, allow_initial_origin)
+                .await?["status"]
+                .clone()
         };
         Ok(json!({
             "status": status_of(inner, &connection).await?,

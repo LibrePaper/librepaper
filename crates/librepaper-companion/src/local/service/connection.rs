@@ -869,7 +869,7 @@ pub(super) async fn run_connect_asking(
         .map_err(|error| refuse(500, &format!("could not prepare the connection: {error}")))?;
     let authorized_url = super::git::effective_url(&inner.state_home, url).await?;
     allow_remote(inner, connection, &authorized_url, shell).await?;
-    let made = clone_for(inner, connection, url, &authorized_url, unlink).await;
+    let made = clone_for(inner, connection, &authorized_url, unlink).await;
     if made.is_err() {
         let _ = std::fs::remove_dir_all(&connection.dir);
     }
@@ -1026,7 +1026,7 @@ async fn allow_remote(
 pub(super) async fn require_remote_allowed(
     inner: &Inner,
     connection: &Connection,
-) -> Result<(), Failure> {
+) -> Result<String, Failure> {
     let recorded = read_record(&connection.dir)?.url;
     let grants = RemoteGrants::new(&inner.state_home);
     let project = project_url(&connection.link);
@@ -1053,7 +1053,7 @@ pub(super) async fn require_remote_allowed(
             }
         }
     }
-    Ok(())
+    Ok(recorded.to_owned())
 }
 
 /// The clone behind `run_connect`. The clone is made under `PARTIAL` and
@@ -1061,7 +1061,6 @@ pub(super) async fn require_remote_allowed(
 async fn clone_for(
     inner: &Inner,
     connection: &Connection,
-    url: &str,
     authorized_url: &str,
     unlink: bool,
 ) -> Result<(), Failure> {
@@ -1070,15 +1069,23 @@ async fn clone_for(
     std::fs::create_dir_all(&connection.dir).map_err(unwritable)?;
     let partial = connection.dir.join(PARTIAL);
     let _ = std::fs::remove_dir_all(&partial);
-    let cloned = run(
+    let cloned = super::git::run_pinned(
         &connection.dir,
         Limit::Transport,
-        &["clone", "--", url, PARTIAL],
+        authorized_url,
+        &["clone", "--", "@APPROVED_ORIGIN@", PARTIAL],
+        &["clone", "origin", PARTIAL],
     )
     .await?;
     if !cloned.success() {
         return Err(remote_failure(&cloned));
     }
+    must(
+        &partial,
+        Limit::Local,
+        &["remote", "set-url", "origin", authorized_url],
+    )
+    .await?;
     for push in [false, true] {
         let urls = super::git::origin_urls(&partial, push).await?;
         if urls.iter().any(|found| found != authorized_url) {
@@ -1091,10 +1098,17 @@ async fn clone_for(
     // before. A fetch that matches nothing succeeds, so a failure here is the
     // network or the credential, and the state it would have read could link
     // the repository to another project.
-    let fetched = run(
+    let fetched = super::git::run_pinned(
         &partial,
         Limit::Transport,
-        &["fetch", "--", url, "+refs/librepaper/*:refs/librepaper/*"],
+        authorized_url,
+        &[
+            "fetch",
+            "--",
+            "@APPROVED_ORIGIN@",
+            "+refs/librepaper/*:refs/librepaper/*",
+        ],
+        &["fetch", "origin", "+refs/librepaper/*:refs/librepaper/*"],
     )
     .await?;
     if !fetched.success() {
@@ -1450,28 +1464,31 @@ pub(super) async fn connect_local(
 /// them. A remote that does not have the branch yet, such as a new empty
 /// repository, has nothing to give, so the first push can make the branch.
 /// The fetch runs first so that a remote out of reach still says so.
-#[cfg(test)]
-pub(super) async fn pull_remote(repo: &Path) -> Result<Value, Failure> {
-    let branch = super::git::branch_name(repo).await?;
-    pull_remote_on_branch(repo, &branch).await
-}
-
 pub(super) async fn pull_remote_on_branch(
-    repo: &Path,
+    inner: &Inner,
+    connection: &Connection,
     expected_branch: &str,
 ) -> Result<Value, Failure> {
-    super::git::require_same_branch(repo, expected_branch).await?;
-    let upstream = super::git::require_origin_upstream(repo).await?;
-    let fetched = run(repo, Limit::Transport, &["fetch", "origin"]).await?;
+    let repo = connection.repo();
+    super::git::require_same_branch(&repo, expected_branch).await?;
+    let url = require_remote_allowed(inner, connection).await?;
+    let upstream = super::git::require_origin_upstream(&repo).await?;
+    let fetched = super::git::fetch_origin_pinned(&repo, &url).await?;
     if !fetched.success() {
         return Err(remote_failure(&fetched));
     }
-    super::git::require_same_branch(repo, expected_branch).await?;
-    // A fresh clone can already track a branch with no commits.
-    if upstream.is_none() || !super::connection_plan::has_ref(repo, "@{upstream}").await? {
+    super::git::require_same_branch(&repo, expected_branch).await?;
+    // An unborn first push has no configured destination. A configured origin
+    // branch that vanished is refused by the fresh exact-ref fetch below.
+    let Some(upstream) = upstream else {
+        return Ok(json!({"status": protocol::PullOutcome::UpToDate, "conflicts": []}));
+    };
+    let url = require_remote_allowed(inner, connection).await?;
+    if super::git::fresh_unborn_origin_branch(&repo, &url).await? {
         return Ok(json!({"status": protocol::PullOutcome::UpToDate, "conflicts": []}));
     }
-    run_pull(repo, expected_branch).await
+    let oid = super::git::fetch_branch_head(&repo, &url, &upstream).await?;
+    run_pull(&repo, expected_branch, &oid).await
 }
 
 /// The branch to hand the sync crate. The app's own clone syncs whatever it
@@ -1776,7 +1793,7 @@ async fn pull_from_repository(
     if connection.local_root().is_none() {
         require_remote_allowed(inner, &connection).await?;
         let branch = super::git::branch_name(&repo).await?;
-        let fetched = pull_remote_on_branch(&repo, &branch).await?;
+        let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
         if fetched["status"] == "conflicts" {
             return stopped(inner, &connection).await;
         }
@@ -1847,12 +1864,13 @@ async fn push_to_repository(
         }));
     }
     let branch = super::git::branch_name(&repo).await?;
-    let fetched = pull_remote_on_branch(&repo, &branch).await?;
+    let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
     }
     super::git::require_same_branch(&repo, &branch).await?;
-    let pushed = super::git::run_push_for_branch(&repo, &branch).await?;
+    let url = require_remote_allowed(inner, &connection).await?;
+    let pushed = super::git::run_push_for_branch(&repo, &branch, &url, false).await?;
     Ok(json!({
         "status": status_of(inner, &connection).await?,
         "pushed": pushed["status"].clone(),
@@ -2128,12 +2146,13 @@ async fn sync_with_origin(
     refuse_uncommitted(&connection, &repo).await?;
     require_remote_allowed(inner, &connection).await?;
     let branch = super::git::branch_name(&repo).await?;
-    let fetched = pull_remote_on_branch(&repo, &branch).await?;
+    let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
     }
     if !review {
-        let pushed = super::git::run_push_for_branch(&repo, &branch).await?;
+        let url = require_remote_allowed(inner, &connection).await?;
+        let pushed = super::git::run_push_for_branch(&repo, &branch, &url, false).await?;
         return Ok(json!({
             "status": status_of(inner, &connection).await?,
             "pushed": pushed["status"].clone(),
@@ -2141,7 +2160,7 @@ async fn sync_with_origin(
             "target": "branch",
         }));
     }
-    let (pushed, compare) = push_review(&connection, &repo, &branch).await?;
+    let (pushed, compare) = push_review(inner, &connection, &repo, &branch).await?;
     Ok(json!({
         "status": status_of(inner, &connection).await?,
         "pushed": pushed,
@@ -2164,20 +2183,27 @@ fn parse_target(target: Option<&str>) -> Result<bool, Failure> {
 /// the origin. Answers "pushed" or "up-to-date", and the compare link when the
 /// origin's web address is known.
 async fn push_review(
+    inner: &Inner,
     connection: &Connection,
     repo: &Path,
     expected_branch: &str,
 ) -> Result<(&'static str, Option<String>), Failure> {
     let base = checked_out(repo).await?;
     let head = review_branch(&connection.link);
-    let refspec = format!("refs/heads/{expected_branch}:refs/heads/{head}");
+    let source = must(repo, Limit::Local, &["rev-parse", "--verify", "HEAD"])
+        .await?
+        .text();
+    let refspec = format!("{source}:refs/heads/{head}");
+    let url = require_remote_allowed(inner, connection).await?;
     super::git::require_same_branch(repo, expected_branch).await?;
-    let output = run(
-        repo,
-        Limit::Transport,
-        &["push", "--", "origin", refspec.as_str()],
-    )
-    .await?;
+    if super::git::head_id(repo).await?.as_deref() != Some(source.as_str()) {
+        return Err(refuse_because(
+            409,
+            "branch-changed",
+            "The branch tip changed during the transfer. Check the repository state, then retry.",
+        ));
+    }
+    let output = super::git::push_pinned(repo, &url, &refspec, None).await?;
     if !output.success() {
         if remote::behind(&output.said()) {
             return Err(refuse_because(
@@ -2278,15 +2304,16 @@ async fn to_repository(
         }));
     }
     let branch = super::git::branch_name(&repo).await?;
-    let fetched = pull_remote_on_branch(&repo, &branch).await?;
+    let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
     }
     let (pushed, compare_url) = if review {
-        let (pushed, compare) = push_review(&connection, &repo, &branch).await?;
+        let (pushed, compare) = push_review(inner, &connection, &repo, &branch).await?;
         (json!(pushed), json!(compare))
     } else {
-        let pushed = super::git::run_push_for_branch(&repo, &branch).await?;
+        let url = require_remote_allowed(inner, &connection).await?;
+        let pushed = super::git::run_push_for_branch(&repo, &branch, &url, false).await?;
         (pushed["status"].clone(), Value::Null)
     };
     Ok(json!({
@@ -2338,7 +2365,7 @@ async fn to_project(
     let transfer_branch = super::git::branch_name(&repo).await?;
     if is_remote {
         require_remote_allowed(inner, &connection).await?;
-        let fetched = pull_remote_on_branch(&repo, &transfer_branch).await?;
+        let fetched = pull_remote_on_branch(inner, &connection, &transfer_branch).await?;
         if fetched["status"] == "conflicts" {
             return stopped(inner, &connection).await;
         }
@@ -3894,11 +3921,54 @@ pub(in crate::local::service) mod tests {
             .await
             .unwrap();
 
-        let pulled = pull_remote(&connection.repo()).await.unwrap();
+        let branch = super::super::git::branch_name(&connection.repo()).await.unwrap();
+        let pulled = pull_remote_on_branch(&fixture.inner, &connection, &branch)
+            .await
+            .unwrap();
         assert_eq!(pulled["status"], json!("up-to-date"), "{pulled}");
 
         std::fs::remove_dir_all(&empty).unwrap();
-        assert!(pull_remote(&connection.repo()).await.is_err());
+        assert!(pull_remote_on_branch(&fixture.inner, &connection, &branch)
+            .await
+            .is_err());
+    }
+
+    #[tokio::test]
+    async fn a_deleted_origin_branch_is_not_merged_from_tracking_or_recreated() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+
+        plain_git(&bare, &["update-ref", "-d", "refs/heads/main"]);
+        let branch = super::super::git::branch_name(&connection.repo()).await.unwrap();
+        assert!(pull_remote_on_branch(&fixture.inner, &connection, &branch)
+            .await
+            .is_err());
+        let url = require_remote_allowed(&fixture.inner, &connection)
+            .await
+            .unwrap();
+        assert!(super::super::git::run_push_for_branch(
+            &connection.repo(),
+            &branch,
+            &url,
+            false,
+        )
+        .await
+        .is_err());
+        assert!(std::process::Command::new("git")
+            .arg("--git-dir")
+            .arg(&bare)
+            .args(["show-ref", "--verify", "--quiet", "refs/heads/main"])
+            .status()
+            .unwrap()
+            .code()
+            .is_some_and(|code| code != 0));
     }
 
     #[tokio::test]
