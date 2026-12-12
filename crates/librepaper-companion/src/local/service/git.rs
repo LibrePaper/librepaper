@@ -262,12 +262,10 @@ pub(super) async fn conflicted_paths(root: &Path) -> Result<Vec<String>, Failure
 pub(super) async fn check_merge_ignored(root: &Path, incoming: &str) -> Result<(), Failure> {
     let root = root.to_path_buf();
     let incoming = incoming.to_owned();
-    tokio::task::spawn_blocking(move || {
-        librepaper_sync::check_merge_ignored(&root, &incoming)
-    })
-    .await
-    .map_err(|_| refuse(500, "the merge safety check stopped"))?
-    .map_err(|error| refuse(422, &error.to_string()))
+    tokio::task::spawn_blocking(move || librepaper_sync::check_merge_ignored(&root, &incoming))
+        .await
+        .map_err(|_| refuse(500, "the merge safety check stopped"))?
+        .map_err(|error| refuse(422, &error.to_string()))
 }
 
 /// The remote a fetch, a pull or a push talks to: the one the branch follows,

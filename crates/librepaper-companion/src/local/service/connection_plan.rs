@@ -808,6 +808,7 @@ async fn first_sync(
                     Keep::Merge => {}
                 }
                 args.push("refs/librepaper/main");
+                super::git::check_merge_ignored(&repo, "refs/librepaper/main").await?;
                 let merged = run(&repo, Limit::Local, &args).await?;
                 if !merged.success() {
                     if !super::git::conflicted_paths(&repo).await?.is_empty() {
@@ -1512,8 +1513,16 @@ mod tests {
         )
         .await;
 
-        assert!(outcome.is_err(), "the ignored file must block first sync");
-        assert_eq!(std::fs::read_to_string(repo.join("extra.tex")).unwrap(), local);
+        let (status, refusal) = outcome.unwrap_err();
+        assert_eq!(status, 422, "{refusal}");
+        assert!(
+            refusal["error"].as_str().unwrap().contains("extra.tex"),
+            "{refusal}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(repo.join("extra.tex")).unwrap(),
+            local
+        );
         assert_eq!(site.posted(), 0);
     }
 }
