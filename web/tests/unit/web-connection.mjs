@@ -285,10 +285,10 @@ for (const [merged, line] of [["up-to-date", "The repository is up to date."], [
   assert.equal(web.state.result, null);
   assert.equal(web.state.steps.length, 1);
   assert.equal(calls.some(([name]) => name === "checkConnection"), false);
-  await web.resolve("a.tex", "incoming", "revision-1");
+  assert.equal(await web.resolve("a.tex", "incoming", "revision-1"), true);
   assert.deepEqual(web.state.status.merging.conflicts, ["b.tex"]);
   assert.equal(web.state.result, null, "the merge is not done while a file is left");
-  await web.resolve("b.tex", "current");
+  assert.equal(await web.resolve("b.tex", "current"), true);
   assert.equal(web.state.status.merging, null);
   assert.equal(web.state.result, null, "settling the last file does not announce the merge as done");
   assert.deepEqual(calls.slice(1), [["resolveConnection", project, "a.tex", "incoming", "revision-1"], ["resolveConnection", project, "b.tex", "current"]]);
@@ -551,18 +551,50 @@ for (const [merged, line] of [["up-to-date", "The repository is up to date."], [
   assert.equal(web.state.result, null, "saving the last file does not announce the merge as done");
 }
 
-// A conflict that cannot be read or saved answers null or false and says why.
+// Whole-file refusals can be settled by side only when the server included a revision.
 {
   const { api } = routes({
-    readConflictConnection: refused(400, { reason: "binary", error: "The file is not text." }),
+    readConflictConnection: refused(400, { reason: "binary", error: "The file is not text.", revision: "r2" }),
     saveConflictConnection: refused(400, { reason: "markers", error: "Conflict markers are still in the text." }),
   });
   const web = createWebConnection({ api, project });
-  assert.equal(await web.readConflict("a.png"), null);
-  assert.equal(web.state.problem, "The file is not text.");
+  assert.deepEqual(await web.readConflict("a.png"), {
+    path: "a.png", revision: "r2", wholeFile: true, explanation: "This file is not text, so its changes cannot be shown.",
+  });
+  assert.equal(web.state.problem, "");
   assert.equal(await web.saveConflict("a.tex", "<<<<<<< x", "r1"), false);
   assert.equal(web.state.problem, "Conflict markers are still in the text.");
   assert.equal(web.state.busy, "");
+}
+
+// Without a revision, or for another refusal reason, a conflict read stays an error.
+for (const body of [
+  { reason: "binary", error: "The file is not text." },
+  { reason: "changed", error: "The file changed.", revision: "r2" },
+]) {
+  const { api } = routes({ readConflictConnection: refused(409, body) });
+  const web = createWebConnection({ api, project });
+  assert.equal(await web.readConflict("a.png"), null);
+  assert.equal(web.state.problem, body.error);
+}
+
+for (const [reason, explanation] of [
+  ["too-large", "This file is too large to show."],
+  ["not-text", "This file is not text, so its changes cannot be shown."],
+]) {
+  const { api } = routes({ readConflictConnection: refused(400, { reason, error: "server detail", revision: "r3" }) });
+  const web = createWebConnection({ api, project });
+  assert.deepEqual(await web.readConflict("a.bin"), {
+    path: "a.bin", revision: "r3", wholeFile: true, explanation,
+  });
+}
+
+// A failed whole-file choice keeps the refusal visible and reports failure to its caller.
+{
+  const { api } = routes({ resolveConnection: refused(409, { reason: "changed", error: "The file changed." }) });
+  const web = createWebConnection({ api, project });
+  assert.equal(await web.resolve("a.bin", "incoming", "r2"), false);
+  assert.equal(web.state.problem, "The file changed.");
 }
 
 // Reveal opens the folder while the panel is busy with "reveal".
