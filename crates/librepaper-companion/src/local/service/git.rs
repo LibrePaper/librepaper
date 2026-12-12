@@ -99,27 +99,90 @@ pub(super) async fn fetch_origin_pinned(root: &Path, url: &str) -> Result<Output
     run_pinned(root, Limit::Transport, url, &args, &["fetch", "origin"]).await
 }
 
-/// Fetches one advertised branch into FETCH_HEAD, so the caller can merge its
-/// exact fetched object rather than a possibly stale tracking ref.
+/// Fetches the exact live branch object without sharing FETCH_HEAD, so the
+/// caller can merge its verified object rather than a stale tracking ref.
 pub(super) async fn fetch_branch_head(
     root: &Path,
     url: &str,
     source_ref: &str,
 ) -> Result<String, Failure> {
+    let Some(oid) = live_branch_tip(root, url, source_ref).await? else {
+        return Err(refuse_because(
+            409,
+            "upstream-deleted",
+            "The origin branch this repository follows was deleted. Choose a new upstream before pulling.",
+        ));
+    };
     let output = run_pinned(
         root,
         Limit::Transport,
         url,
-        &["fetch", "--no-tags", "--", "@APPROVED_ORIGIN@", source_ref],
+        &[
+            "fetch",
+            "--no-tags",
+            "--no-write-fetch-head",
+            "--",
+            "@APPROVED_ORIGIN@",
+            oid.as_str(),
+        ],
         &["fetch", "origin", source_ref],
     )
     .await?;
     if !output.success() {
         return Err(remote_failure(&output));
     }
-    must(root, Limit::Local, &["rev-parse", "--verify", "FETCH_HEAD"])
-        .await
-        .map(|output| output.text())
+    let commit_spec = format!("{oid}^{{commit}}");
+    let exists = run(root, Limit::Local, &["cat-file", "-e", commit_spec.as_str()]).await?;
+    if !exists.success() {
+        return Err(declined(&exists));
+    }
+    Ok(oid)
+}
+
+const INITIAL_CREATE_KEY: &str = "librepaper.initialCreate";
+
+pub(super) async fn remember_initial_origin_creation(
+    root: &Path,
+    destination: &str,
+) -> Result<(), Failure> {
+    let branch = branch_name(root).await?;
+    let value = format!("{branch} {destination}");
+    must(root, Limit::Local, &["config", "--local", "--replace-all", INITIAL_CREATE_KEY, &value]).await?;
+    Ok(())
+}
+
+async fn clear_initial_origin_creation(root: &Path) -> Result<(), Failure> {
+    let existing = run(root, Limit::Local, &["config", "--local", "--get", INITIAL_CREATE_KEY]).await?;
+    if existing.code == 1 {
+        return Ok(());
+    }
+    if !existing.success() {
+        return Err(declined(&existing));
+    }
+    let output = run(root, Limit::Local, &["config", "--local", "--unset-all", INITIAL_CREATE_KEY]).await?;
+    if !output.success() {
+        return Err(declined(&output));
+    }
+    Ok(())
+}
+
+pub(super) async fn initial_origin_creation_allowed(
+    root: &Path,
+    destination: &str,
+) -> Result<bool, Failure> {
+    let branch = branch_name(root).await?;
+    let expected = format!("{branch} {destination}");
+    let stored = run(root, Limit::Local, &["config", "--local", "--get", INITIAL_CREATE_KEY]).await?;
+    let tracking = format!("refs/remotes/origin/{}", destination.trim_start_matches("refs/heads/"));
+    let prior = run(root, Limit::Local, &["rev-parse", "-q", "--verify", tracking.as_str()]).await?;
+    if prior.code == 0 {
+        clear_initial_origin_creation(root).await?;
+        return Ok(false);
+    }
+    if prior.code != 1 {
+        return Err(declined(&prior));
+    }
+    Ok(stored.success() && stored.text().trim() == expected)
 }
 
 /// The live tip of one origin branch; a deleted ref is distinct from outage.
@@ -164,13 +227,7 @@ pub(super) async fn live_branch_tip(
 
 /// Whether the configured tracking branch is an initial unborn origin branch,
 /// rather than a branch whose tracking ref used to exist and was deleted.
-pub(super) async fn fresh_unborn_origin_branch(root: &Path, url: &str) -> Result<bool, Failure> {
-    let Some(destination) = require_origin_upstream(root).await? else {
-        return Ok(false);
-    };
-    if head_id(root).await?.is_some() {
-        return Ok(false);
-    }
+async fn no_tracking_ref(root: &Path, destination: &str) -> Result<bool, Failure> {
     let Some(branch) = destination.strip_prefix("refs/heads/") else {
         return Ok(false);
     };
@@ -183,9 +240,25 @@ pub(super) async fn fresh_unborn_origin_branch(root: &Path, url: &str) -> Result
     .await?;
     match prior.code {
         0 => Ok(false),
-        1 => Ok(live_branch_tip(root, url, &destination).await?.is_none()),
+        1 => Ok(true),
         _ => Err(declined(&prior)),
     }
+}
+
+pub(super) async fn initial_origin_creation_is_valid(
+    root: &Path,
+    url: &str,
+    destination: &str,
+) -> Result<bool, Failure> {
+    let fresh_unborn = head_id(root).await?.is_none() && no_tracking_ref(root, destination).await?;
+    if !fresh_unborn && !initial_origin_creation_allowed(root, destination).await? {
+        return Ok(false);
+    }
+    if live_branch_tip(root, url, destination).await?.is_some() {
+        clear_initial_origin_creation(root).await?;
+        return Ok(false);
+    }
+    Ok(true)
 }
 
 /// Pushes an explicit refspec to the approved effective URL without changing
@@ -646,7 +719,6 @@ pub(super) async fn run_push_for_branch(
     root: &Path,
     expected_branch: &str,
     approved_url: &str,
-    allow_initial_missing: bool,
 ) -> Result<Value, Failure> {
     require_repository(root)?;
     require_same_branch(root, expected_branch).await?;
@@ -671,6 +743,7 @@ pub(super) async fn run_push_for_branch(
     let (destination, lease) = if let Some(destination) = configured_destination {
         match live_branch_tip(root, approved_url, &destination).await? {
             Some(tip) => {
+                clear_initial_origin_creation(root).await?;
                 let ancestry = run(
                     root,
                     Limit::Local,
@@ -697,7 +770,10 @@ pub(super) async fn run_push_for_branch(
                 let lease = format!("--force-with-lease={destination}:{tip}");
                 (destination, Some(lease))
             }
-            None if allow_initial_missing => (destination, None),
+            None if initial_origin_creation_allowed(root, &destination).await? =>
+            {
+                (destination, Some(format!("--force-with-lease={destination}:")))
+            }
             None => {
                 return Err(refuse_because(
                     409,
@@ -745,6 +821,7 @@ pub(super) async fn run_push_for_branch(
             )
             .await?;
         }
+        clear_initial_origin_creation(root).await?;
         let state = if output
             .said()
             .to_lowercase()

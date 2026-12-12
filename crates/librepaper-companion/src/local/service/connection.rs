@@ -1485,7 +1485,7 @@ pub(super) async fn pull_remote_on_branch(
         return Ok(json!({"status": protocol::PullOutcome::UpToDate, "conflicts": []}));
     };
     let url = require_remote_allowed(inner, connection).await?;
-    if super::git::fresh_unborn_origin_branch(&repo, &url).await? {
+    if super::git::initial_origin_creation_is_valid(&repo, &url, &upstream).await? {
         return Ok(json!({"status": protocol::PullOutcome::UpToDate, "conflicts": []}));
     }
     let oid = super::git::fetch_branch_head(&repo, &url, &upstream).await?;
@@ -1871,7 +1871,7 @@ async fn push_to_repository(
     }
     super::git::require_same_branch(&repo, &branch).await?;
     let url = require_remote_allowed(inner, &connection).await?;
-    let pushed = super::git::run_push_for_branch(&repo, &branch, &url, false).await?;
+    let pushed = super::git::run_push_for_branch(&repo, &branch, &url).await?;
     Ok(json!({
         "status": status_of(inner, &connection).await?,
         "pushed": pushed["status"].clone(),
@@ -2153,7 +2153,7 @@ async fn sync_with_origin(
     }
     if !review {
         let url = require_remote_allowed(inner, &connection).await?;
-        let pushed = super::git::run_push_for_branch(&repo, &branch, &url, false).await?;
+        let pushed = super::git::run_push_for_branch(&repo, &branch, &url).await?;
         return Ok(json!({
             "status": status_of(inner, &connection).await?,
             "pushed": pushed["status"].clone(),
@@ -2314,7 +2314,7 @@ async fn to_repository(
         (json!(pushed), json!(compare))
     } else {
         let url = require_remote_allowed(inner, &connection).await?;
-        let pushed = super::git::run_push_for_branch(&repo, &branch, &url, false).await?;
+        let pushed = super::git::run_push_for_branch(&repo, &branch, &url).await?;
         (pushed["status"].clone(), Value::Null)
     };
     Ok(json!({
@@ -3949,7 +3949,7 @@ pub(in crate::local::service) mod tests {
             .await
             .unwrap();
         assert!(
-            super::super::git::run_push_for_branch(&connection.repo(), &branch, &url, false,)
+            super::super::git::run_push_for_branch(&connection.repo(), &branch, &url)
                 .await
                 .is_err()
         );

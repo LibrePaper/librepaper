@@ -305,12 +305,6 @@ pub(super) async fn has_ref(repo: &Path, reference: &str) -> Result<bool, Failur
     }
 }
 
-/// Whether the current branch has a configured upstream. An empty upstream
-/// field is the normal no-upstream case; any command failure is an error.
-async fn has_upstream(repo: &Path) -> Result<bool, Failure> {
-    Ok(upstream_ref(repo).await?.is_some())
-}
-
 /// The checked-out branch's existing upstream ref, if it resolves to an object.
 async fn upstream_ref(repo: &Path) -> Result<Option<String>, Failure> {
     let branch = current_branch_of(repo).await?;
@@ -387,8 +381,10 @@ async fn check(
         // After the first sync an unreachable origin costs the answer its
         // origin side only; the project's side does not need it.
         let mut origin_error: Option<Value> = None;
+        let mut approved_url = None;
         if !local {
             let url = require_remote_allowed(inner, &connection).await?;
+            approved_url = Some(url.clone());
             let fetched = super::git::fetch_origin_pinned(&repo, &url).await?;
             if !fetched.success() {
                 let failure = super::git::remote_failure(&fetched);
@@ -446,7 +442,15 @@ async fn check(
         } else if let Some(error) = origin_error {
             json!({"error": error})
         } else {
-            origin_changes(&repo).await?
+            match origin_changes(
+                &repo,
+                approved_url.as_deref().expect("remote URL captured"),
+            )
+            .await
+            {
+                Ok(changes) => changes,
+                Err((_, error)) => json!({"error": error}),
+            }
         };
         let branches = if local {
             Vec::new()
@@ -499,19 +503,28 @@ async fn name_status_of(repo: &Path, args: &[&str]) -> Result<Vec<Value>, Failur
 /// What origin has that the branch lacks, and the other way round. Without an
 /// upstream nothing comes in, and every file of the branch goes out: the first
 /// push creates the branch.
-async fn origin_changes(repo: &Path) -> Result<Value, Failure> {
-    if !has_upstream(repo).await? {
-        let outgoing_files =
-            name_status_of(repo, &["diff", "--name-status", "-z", EMPTY_TREE, "HEAD"]).await?;
-        return Ok(json!({
-            "upstream": false,
-            "incoming": [],
-            "incoming_total": 0,
-            "outgoing": [],
-            "outgoing_total": 0,
-            "incoming_files": [],
-            "outgoing_files": outgoing_files,
-        }));
+async fn origin_changes(repo: &Path, url: &str) -> Result<Value, Failure> {
+    if super::git::head_id(repo).await?.is_none() {
+        let Some(upstream) = super::git::require_origin_upstream(repo).await? else {
+            return Ok(empty_origin_comparison(false));
+        };
+        if super::git::initial_origin_creation_is_valid(repo, url, &upstream).await? {
+            return Ok(empty_origin_comparison(true));
+        }
+        return Err(refuse_because(
+            409,
+            "upstream-deleted",
+            "The origin branch this repository follows was deleted. Choose a new upstream before comparing.",
+        ));
+    }
+    let Some(upstream) = super::git::require_origin_upstream(repo).await? else {
+        return untracked_origin_comparison(repo).await;
+    };
+    if super::git::live_branch_tip(repo, url, &upstream).await?.is_none() {
+        if super::git::initial_origin_creation_allowed(repo, &upstream).await? {
+            return untracked_origin_comparison(repo).await;
+        }
+        return Err(refuse_because(409, "upstream-deleted", "The origin branch this repository follows was deleted. Choose a new upstream before comparing."));
     }
     let (incoming, incoming_total) = commits(repo, "HEAD..@{upstream}").await?;
     let (outgoing, outgoing_total) = commits(repo, "@{upstream}..HEAD").await?;
@@ -528,6 +541,26 @@ async fn origin_changes(repo: &Path) -> Result<Value, Failure> {
         "incoming_files": incoming_files,
         "outgoing_files": outgoing_files,
     }))
+}
+
+async fn untracked_origin_comparison(repo: &Path) -> Result<Value, Failure> {
+    let outgoing_files =
+        name_status_of(repo, &["diff", "--name-status", "-z", EMPTY_TREE, "HEAD"]).await?;
+    Ok(json!({
+        "upstream": false,
+        "incoming": [], "incoming_total": 0,
+        "outgoing": [], "outgoing_total": 0,
+        "incoming_files": [], "outgoing_files": outgoing_files,
+    }))
+}
+
+fn empty_origin_comparison(upstream: bool) -> Value {
+    json!({
+        "upstream": upstream,
+        "incoming": [], "incoming_total": 0,
+        "outgoing": [], "outgoing_total": 0,
+        "incoming_files": [], "outgoing_files": [],
+    })
 }
 
 /* ---------------------------------------------------------------- file */
@@ -874,10 +907,20 @@ async fn first_sync(
                 switch_branch(inner, &repo, &mut state, branch).await?;
             }
             let url = require_remote_allowed(inner, &connection).await?;
-            state.head.is_none() && super::git::fresh_unborn_origin_branch(&repo, &url).await?
+            if let Some(upstream) = super::git::require_origin_upstream(&repo).await? {
+                super::git::initial_origin_creation_is_valid(&repo, &url, &upstream).await?
+            } else {
+                false
+            }
         } else {
             false
         };
+        if allow_initial_origin {
+            let destination = super::git::require_origin_upstream(&repo)
+                .await?
+                .ok_or_else(|| refuse(409, "The initial origin branch is not configured."))?;
+            super::git::remember_initial_origin_creation(&repo, &destination).await?;
+        }
         let transfer_branch = super::git::branch_name(&repo).await?;
 
         // The project's commit is merged into the branch, unless it already
@@ -949,7 +992,7 @@ async fn first_sync(
         } else {
             super::git::require_same_branch(&repo, &transfer_branch).await?;
             let url = require_remote_allowed(inner, &connection).await?;
-            super::git::run_push_for_branch(&repo, &transfer_branch, &url, allow_initial_origin)
+            super::git::run_push_for_branch(&repo, &transfer_branch, &url)
                 .await?["status"]
                 .clone()
         };
@@ -1120,6 +1163,91 @@ mod tests {
         assert_eq!(body["origin"], Value::Null, "{body}");
         assert!(body["steps"].is_array(), "{body}");
         assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn an_empty_origin_has_an_empty_check_and_accepts_its_first_sync() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        plain_git(fixture.scratch.path(), &["init", "--bare", "-b", "main", "empty.git"]);
+        let bare = fixture.scratch.path().join("empty.git");
+        let site = Site::start(&[("main.tex", "project\n")]).await;
+        let connection = fixture.connection_on(&site);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        let url = require_remote_allowed(&fixture.inner, &connection)
+            .await
+            .unwrap();
+        let comparison = origin_changes(&repo, &url).await.unwrap();
+        assert_eq!(comparison["incoming"], json!([]), "{comparison}");
+        assert_eq!(comparison["outgoing_files"], json!([]), "{comparison}");
+
+        let checked = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert!(checked["first_sync"].is_object(), "{checked}");
+        let synced = first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Merge),
+        )
+        .await
+        .unwrap();
+        assert_eq!(synced["origin"], json!("pushed"), "{synced}");
+        assert!(std::process::Command::new("git")
+            .arg("--git-dir")
+            .arg(&bare)
+            .args(["show-ref", "--verify", "--quiet", "refs/heads/main"])
+            .status()
+            .unwrap()
+            .success());
+    }
+
+    #[tokio::test]
+    async fn an_initial_push_retry_keeps_its_verified_creation_intent() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        plain_git(fixture.scratch.path(), &["init", "--bare", "-b", "main", "empty.git"]);
+        let bare = fixture.scratch.path().join("empty.git");
+        let site = Site::start(&[("main.tex", "project\n")]).await;
+        let connection = fixture.connection_on(&site);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        std::fs::write(repo.join("main.tex"), "first commit\n").unwrap();
+        plain_git(&repo, &["add", "main.tex"]);
+        plain_git(&repo, &["commit", "-m", "Initial"]);
+        super::super::git::remember_initial_origin_creation(&repo, "refs/heads/main")
+            .await
+            .unwrap();
+        let branch = super::super::git::branch_name(&repo).await.unwrap();
+        let url = require_remote_allowed(&fixture.inner, &connection)
+            .await
+            .unwrap();
+
+        let moved = fixture.scratch.path().join("moved.git");
+        std::fs::rename(&bare, &moved).unwrap();
+        assert!(super::super::git::run_push_for_branch(&repo, &branch, &url)
+            .await
+            .is_err());
+        std::fs::rename(&moved, &bare).unwrap();
+        super::super::git::run_push_for_branch(&repo, &branch, &url)
+            .await
+            .unwrap();
+        assert!(std::process::Command::new("git")
+            .arg("--git-dir")
+            .arg(&bare)
+            .args(["show-ref", "--verify", "--quiet", "refs/heads/main"])
+            .status()
+            .unwrap()
+            .success());
     }
 
     #[tokio::test]
@@ -1442,6 +1570,21 @@ mod tests {
             "{body}"
         );
         assert_eq!(body["branches"], json!(["main"]), "{body}");
+    }
+
+    #[tokio::test]
+    async fn a_deleted_upstream_is_shown_as_an_origin_error() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _connection, _repo, site) = synced_url().await;
+        let bare = fixture.scratch.path().join("paper.git");
+        plain_git(&bare, &["update-ref", "-d", "refs/heads/main"]);
+        let body = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert_eq!(body["origin"]["error"]["reason"], json!("upstream-deleted"));
+        assert!(body["project"].is_object(), "{body}");
     }
 
     /// A local repository whose project version, on a branch of its own, changes
