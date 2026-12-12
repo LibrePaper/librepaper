@@ -436,7 +436,7 @@ pub async fn push(
         return Ok(PushOutcome::Refused { paths: moved });
     }
 
-    // An older server cannot parse the `rename` key and answers the body as
+    // An older server cannot parse the `rename_checked` key and answers the body as
     // malformed. That push is sent once more as the delete and the create it
     // was before, with a new request key, since the refused one was never
     // recorded.
@@ -510,12 +510,7 @@ pub async fn retry_pending(
     store: &dyn StateStore,
 ) -> Result<Option<PushOutcome>, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
-    if let Some(repository) = store.repository() {
-        let checked_out = Git::at(repository).branch()?;
-        if state.pin_branch(Some(repository), Some(&checked_out))? {
-            store.save(&state)?;
-        }
-    }
+    state.pin_branch(store.repository(), None)?;
     let Some(pending) = state.pending.clone() else {
         return Ok(None);
     };

@@ -319,9 +319,11 @@ async fn pull_repository(
             return Ok(unchanged(found.trimmed));
         }
     }
-    // Saved before git merges, so a merge that stops for a person is not
-    // fetched a second time.
-    store.save(&state)?;
+    // A new fetch already saved both refs together. Persist any other
+    // state changes before a merge can stop for conflict resolution.
+    if versions.is_empty() {
+        store.save(&state)?;
+    }
 
     let merge = if options.merge {
         recheck_branch(&git, &mut state)?;
@@ -346,8 +348,7 @@ async fn pull_repository(
 /// Refuse to merge a fetched tree if the caller switched branches while the
 /// network reads were in progress.
 fn recheck_branch(git: &Git, state: &mut State) -> Result<(), Error> {
-    let checked_out = git.branch()?;
-    state.pin_branch(Some(git.dir()), Some(&checked_out))?;
+    state.pin_branch(Some(git.dir()), None)?;
     Ok(())
 }
 
