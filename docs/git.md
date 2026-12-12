@@ -58,7 +58,7 @@ When **Pull**, **Push** or the first sync meets a file that changed on both side
 Remotes and local folders get the same conflict tools. Each conflicted file is one row in the panel, and clicking the row opens that file in the editor area. The two sides are the project's version and the repository's version:
 
 - Keep one side's version of the conflicting lines, or pick lines or edit the result by hand. **Use both** keeps both sides' lines. Saving a file settles it and opens the next conflicted file, until none is left.
-- If a file changes again after you settle it, it reopens in the conflict list.
+- If the file or merge changes after the conflict opens but before you save, saving is refused. Copy your edits, reopen the conflict to compare the versions, then reapply your edits.
 - **Commit merge** waits until every file is settled. Then it commits the merge and finishes what stopped: it pushes to the repository, pulls from it, or finishes the first sync, and its label says which. If that step fails, the error shows in the panel and you can run it again from its button.
 - **Abort merge** cancels the merge and puts the branch back to how it was before the merge. Choices you made on files are lost. It asks first.
 - The folder icon in the panel's header opens the clone (or your local folder) in your file manager, if you prefer your own tools.
@@ -77,7 +77,7 @@ A remote syncs the branch you chose in the first sync. A local folder syncs the 
 
 **Disconnect repository…** asks first. For a remote, it deletes LibrePaper's copy of the repository on this computer. For a local folder, the folder is left alone, and you can tick **Also remove the link from the repository** to delete the `refs/librepaper/` references too. The repository and the project stay as they are either way. Each computer connects on its own.
 
-Disconnect is refused while the branch has unpushed commits or local changes, a merge is open, or a transfer is pending. Retry an interrupted transfer first; removing the link from a local repository is refused while a transfer is interrupted too.
+Disconnecting a managed remote clone is refused while it has local changes, including ignored files, unpublished commits or an open merge. Removing a local folder's link is refused while a send is pending.
 
 If a transfer was interrupted, the panel offers **Retry interrupted transfer**. Pulling and pushing wait until it is settled.
 
@@ -139,7 +139,7 @@ librepaper push     # send your commits to the project
 
 Pull fetches each named version as a commit on `refs/librepaper/main`, which is a ref LibrePaper keeps, not a branch you check out. It adds the project's current state as one more commit if it has unnamed edits, then merges the result into your branch. If the merge conflicts, resolve it the usual Git way and commit. Pull refuses to start while tracked project files have uncommitted changes. `--no-merge` fetches without merging, and skips that check.
 
-Push sends every new, changed and deleted file in one request. The project accepts all of them or none. The version takes its name from your latest commit subject, followed by "and N more" if several commits went out together. It is credited to that commit's author. Override these with `--message` and `--author`; messages can be up to 200 characters and authors up to 100. Push is refused if a file you changed was also changed on the web since your last pull. Pull, then push again.
+Push sends every new, changed and deleted file in one request. The project accepts all of them or none. The version takes its name from your latest commit subject, followed by "and N more" if several commits went out together. It is credited to that commit's author. Generated messages are truncated to 200 characters and authors to 100. Values supplied with `--message` or `--author` must fit those limits. Push is refused if a file you changed was also changed on the web since your last pull. Pull, then push again.
 
 A text file renamed with its text unchanged is sent as a rename, so its comments stay on it.
 
@@ -196,7 +196,7 @@ Hourly is a good default. A run with nothing new costs one small request. On a p
 
 The Action never merges text or force-pushes. When both sides changed a file, it commits the web's version to a `librepaper/sync` branch and opens a pull request titled "LibrePaper changed files you also changed". The run then fails on purpose so it shows red. Merge the pull request, and the next push sends the result to the project.
 
-If someone advances `librepaper/sync` manually, the Action stops rather than replacing that branch. Check repository permissions and the branch; merge any manual work into the target branch through a pull request, then retire `librepaper/sync` before running the Action again.
+If someone advances `librepaper/sync` manually, the Action stops rather than replacing that branch. Check repository permissions and the branch. Merge any manual work into the target branch through a pull request, then retire `librepaper/sync` before running the Action again.
 
 Anyone who can push to the repository can change the project this way. Each change is a named version under the Git author, visible and restorable in History. To stop the Action, delete its token in the Agent panel.
 
