@@ -23,7 +23,7 @@ use super::*;
 
 use super::git::{
     conflicted_paths, declined, merge_in_progress, refuse_because, remote_failure, run, run_pull,
-    run_push, SYNC_MESSAGE,
+    SYNC_MESSAGE,
 };
 use super::steps;
 use super::sync::{
@@ -1384,15 +1384,25 @@ pub(super) async fn connect_local(
 /// repository, has nothing to give, so the first push can make the branch.
 /// The fetch runs first so that a remote out of reach still says so.
 pub(super) async fn pull_remote(repo: &Path) -> Result<Value, Failure> {
+    let branch = super::git::branch_name(repo).await?;
+    pull_remote_on_branch(repo, &branch).await
+}
+
+pub(super) async fn pull_remote_on_branch(
+    repo: &Path,
+    expected_branch: &str,
+) -> Result<Value, Failure> {
+    super::git::require_same_branch(repo, expected_branch).await?;
     let upstream = super::git::require_origin_upstream(repo).await?;
     let fetched = run(repo, Limit::Transport, &["fetch", "origin"]).await?;
     if !fetched.success() {
         return Err(remote_failure(&fetched));
     }
+    super::git::require_same_branch(repo, expected_branch).await?;
     if upstream.is_none() {
         return Ok(json!({"status": protocol::PullOutcome::UpToDate, "conflicts": []}));
     }
-    run_pull(repo).await
+    run_pull(repo, expected_branch).await
 }
 
 /// The branch to hand the sync crate. The app's own clone syncs whatever it
@@ -1675,15 +1685,24 @@ async fn pull_from_repository(
         return Err(merging(inner, &connection).await);
     }
     refuse_uncommitted(&connection, &repo).await?;
+    let mut transfer_branch = None;
     if connection.local_root().is_none() {
         require_remote_allowed(inner, &connection).await?;
-        let fetched = pull_remote(&repo).await?;
+        let branch = super::git::branch_name(&repo).await?;
+        let fetched = pull_remote_on_branch(&repo, &branch).await?;
         if fetched["status"] == "conflicts" {
             return stopped(inner, &connection).await;
         }
+        transfer_branch = Some(branch);
+    }
+    if let Some(branch) = &transfer_branch {
+        super::git::require_same_branch(&repo, branch).await?;
     }
     if merge_stopped(&web_pull(inner, &connection).await?)? {
         return stopped(inner, &connection).await;
+    }
+    if let Some(branch) = &transfer_branch {
+        super::git::require_same_branch(&repo, branch).await?;
     }
     let outcome = web_push(inner, &connection).await?;
     if let Some(refusal) = pushed_refusal(&outcome) {
@@ -1740,11 +1759,13 @@ async fn push_to_repository(
             "pulled": !matches!(pulled, PullOutcome::UpToDate),
         }));
     }
-    let fetched = pull_remote(&repo).await?;
+    let branch = super::git::branch_name(&repo).await?;
+    let fetched = pull_remote_on_branch(&repo, &branch).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
     }
-    let pushed = run_push(&repo).await?;
+    super::git::require_same_branch(&repo, &branch).await?;
+    let pushed = super::git::run_push_for_branch(&repo, &branch).await?;
     Ok(json!({
         "status": status_of(inner, &connection).await?,
         "pushed": pushed["status"].clone(),
@@ -2022,12 +2043,13 @@ async fn sync_with_origin(
     refuse_first_sync(inner, &connection)?;
     refuse_uncommitted(&connection, &repo).await?;
     require_remote_allowed(inner, &connection).await?;
-    let fetched = pull_remote(&repo).await?;
+    let branch = super::git::branch_name(&repo).await?;
+    let fetched = pull_remote_on_branch(&repo, &branch).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
     }
     if !review {
-        let pushed = run_push(&repo).await?;
+        let pushed = super::git::run_push_for_branch(&repo, &branch).await?;
         return Ok(json!({
             "status": status_of(inner, &connection).await?,
             "pushed": pushed["status"].clone(),
@@ -2035,7 +2057,7 @@ async fn sync_with_origin(
             "target": "branch",
         }));
     }
-    let (pushed, compare) = push_review(&connection, &repo).await?;
+    let (pushed, compare) = push_review(&connection, &repo, &branch).await?;
     Ok(json!({
         "status": status_of(inner, &connection).await?,
         "pushed": pushed,
@@ -2060,10 +2082,12 @@ fn parse_target(target: Option<&str>) -> Result<bool, Failure> {
 async fn push_review(
     connection: &Connection,
     repo: &Path,
+    expected_branch: &str,
 ) -> Result<(&'static str, Option<String>), Failure> {
     let base = checked_out(repo).await?;
     let head = review_branch(&connection.link);
-    let refspec = format!("HEAD:refs/heads/{head}");
+    let refspec = format!("refs/heads/{expected_branch}:refs/heads/{head}");
+    super::git::require_same_branch(repo, expected_branch).await?;
     let output = run(
         repo,
         Limit::Transport,
@@ -2169,15 +2193,16 @@ async fn to_repository(
             "compare_url": Value::Null,
         }));
     }
-    let fetched = pull_remote(&repo).await?;
+    let branch = super::git::branch_name(&repo).await?;
+    let fetched = pull_remote_on_branch(&repo, &branch).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
     }
     let (pushed, compare_url) = if review {
-        let (pushed, compare) = push_review(&connection, &repo).await?;
+        let (pushed, compare) = push_review(&connection, &repo, &branch).await?;
         (json!(pushed), json!(compare))
     } else {
-        let pushed = run_push(&repo).await?;
+        let pushed = super::git::run_push_for_branch(&repo, &branch).await?;
         (pushed["status"].clone(), Value::Null)
     };
     Ok(json!({
@@ -2226,16 +2251,19 @@ async fn to_project(
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
     let is_remote = connection.local_root().is_none();
+    let transfer_branch = super::git::branch_name(&repo).await?;
     if is_remote {
         require_remote_allowed(inner, &connection).await?;
-        let fetched = pull_remote(&repo).await?;
+        let fetched = pull_remote_on_branch(&repo, &transfer_branch).await?;
         if fetched["status"] == "conflicts" {
             return stopped(inner, &connection).await;
         }
     }
+    super::git::require_same_branch(&repo, &transfer_branch).await?;
     let mut outcome = web_push_named(inner, &connection, message).await?;
     let mut merged_project = false;
     if is_remote && matches!(outcome, PushOutcome::Refused { .. }) {
+        super::git::require_same_branch(&repo, &transfer_branch).await?;
         let pulled = web_pull(inner, &connection).await?;
         if merge_stopped(&pulled)? {
             return stopped(inner, &connection).await;
@@ -2247,6 +2275,7 @@ async fn to_project(
                 ..
             }
         );
+        super::git::require_same_branch(&repo, &transfer_branch).await?;
         outcome = web_push_named(inner, &connection, message).await?;
     }
     if let Some(refusal) = pushed_refusal(&outcome) {
