@@ -1400,7 +1400,8 @@ pub(super) async fn pull_remote_on_branch(
         return Err(remote_failure(&fetched));
     }
     super::git::require_same_branch(repo, expected_branch).await?;
-    if upstream.is_none() {
+    // A fresh clone can already track a branch with no commits.
+    if upstream.is_none() || !super::connection_plan::has_ref(repo, "@{upstream}").await? {
         return Ok(json!({"status": protocol::PullOutcome::UpToDate, "conflicts": []}));
     }
     run_pull(repo, expected_branch).await

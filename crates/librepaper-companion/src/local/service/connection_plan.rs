@@ -291,7 +291,7 @@ async fn current_branch_of(repo: &Path) -> Result<String, Failure> {
 }
 
 /// Whether `reference` names an object in the repository.
-async fn has_ref(repo: &Path, reference: &str) -> Result<bool, Failure> {
+pub(super) async fn has_ref(repo: &Path, reference: &str) -> Result<bool, Failure> {
     let output = run(
         repo,
         Limit::Local,
@@ -1393,14 +1393,23 @@ mod tests {
             return;
         }
         let (fixture, _connection, repo, site) = synced_url().await;
-        let missing = fixture.scratch.path().join("gone.git");
-        plain_git(&repo, &["remote", "set-url", "origin", text(&missing)]);
+        // Move the fixture away without changing the approved address.
+        let moved = fixture.scratch.path().join("moved.git");
+        std::fs::rename(fixture.scratch.path().join("paper.git"), &moved).unwrap();
         let body = check(&fixture.inner, Some(&site.url), &site.project(), None)
             .await
             .unwrap();
         assert!(body["origin"]["error"].is_object(), "{body}");
         assert!(body["project"].is_object(), "{body}");
         assert!(body["branch"].is_object(), "{body}");
+
+        // A new destination must be refused even if the same repository is there.
+        plain_git(&repo, &["remote", "set-url", "origin", text(&moved)]);
+        let (code, failure) = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap_err();
+        assert_eq!(code, 403);
+        assert_eq!(failure["reason"], "remote-not-allowed");
     }
 
     #[tokio::test]
