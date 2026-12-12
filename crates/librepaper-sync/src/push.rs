@@ -404,6 +404,7 @@ pub async fn push(
         }
     }
     let rules = client.rules().await?;
+    state.pin_branch(store.repository(), None)?;
     if let Some(git) = &git {
         if settle(git, &mut state) {
             store.save(&state)?;
@@ -486,6 +487,7 @@ pub async fn push(
         };
         // Saved before the post, so an answer that never arrives can be settled
         // by the next push. When the save fails nothing has been sent.
+        state.pin_branch(store.repository(), None)?;
         state.pending = Some(pending.clone());
         store.save(&state)?;
         let renamed = plan.rename.len();
@@ -612,6 +614,7 @@ pub async fn plan(
     }
     state.pin_branch(store.repository(), options.branch.as_deref())?;
     let rules = client.rules().await?;
+    state.pin_branch(store.repository(), None)?;
     if let Some(git) = &git {
         settle(git, &mut state);
     }
