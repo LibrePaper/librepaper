@@ -32,6 +32,7 @@ mod walk;
 pub use client::Client;
 pub use error::Error;
 pub use files::{FileRecord, Kind};
+pub use git::check_merge_ignored;
 pub use link::Link;
 pub use preview::{preview, Preview};
 pub use pull::{pull, MergeOutcome, PullOptions, PullOutcome, VersionCommit};

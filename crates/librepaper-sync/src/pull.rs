@@ -546,6 +546,7 @@ fn said(output: &crate::git::Output) -> String {
 }
 
 fn merge_fetched(git: &Git) -> Result<MergeOutcome, Error> {
+    crate::check_merge_ignored(git.dir(), MAIN_REF)?;
     let before = git.rev("HEAD");
     let mut output = git.output(&["merge", "--no-edit", "--no-overwrite-ignore", MAIN_REF], None, &[])?;
     if !output.status.success() && said(&output).contains("unrelated histories") {
@@ -1783,9 +1784,46 @@ mod tests {
         write(&git, "extra.tex", unique);
 
         let merged = pull(&fake.client(), git.dir(), &store, &PullOptions::default()).await;
-        assert!(merged.is_err(), "merge should refuse to overwrite ignored data: {merged:?}");
+        assert!(
+            matches!(&merged, Err(Error::Git(message)) if message.contains("extra.tex")),
+            "merge should name and refuse the ignored path: {merged:?}"
+        );
         let contents = std::fs::read_to_string(git.dir().join("extra.tex")).unwrap();
         assert_eq!(contents, unique, "merge outcome: {merged:?}");
+    }
+
+    #[tokio::test]
+    async fn a_diverged_head_cannot_overwrite_a_newly_ignored_file() {
+        let Some((fake, _dir, git, store)) = pulled_once().await else {
+            return;
+        };
+        pull(&fake.client(), git.dir(), &store, &PullOptions::default())
+            .await
+            .unwrap();
+        let site = fake::files(&[("a.tex", "one\n"), ("extra.tex", "from site\n")]);
+        fake.name(2, site.clone());
+        fake.set_current(site);
+        fake.set_head(Some("h2"));
+        let fetched = pull(&fake.client(), git.dir(), &store, &fetch_only())
+            .await
+            .unwrap();
+        assert_eq!(versions_of(fetched), ["Version 2"]);
+
+        std::fs::write(git.dir().join(".git/info/exclude"), "extra.tex\n").unwrap();
+        let unique = "local ignored content\n";
+        write(&git, "extra.tex", unique);
+        write(&git, "independent.tex", "local commit\n");
+        commit_all(&git, "Independent local change");
+
+        let merged = pull(&fake.client(), git.dir(), &store, &PullOptions::default()).await;
+        assert!(
+            matches!(&merged, Err(Error::Git(message)) if message.contains("extra.tex")),
+            "non-fast-forward merge should name and refuse the ignored path: {merged:?}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(git.dir().join("extra.tex")).unwrap(),
+            unique
+        );
     }
 
     #[tokio::test]

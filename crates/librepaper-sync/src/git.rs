@@ -67,6 +67,59 @@ pub(crate) struct Output {
     pub(crate) stderr: Vec<u8>,
 }
 
+/// Refuses a merge that would replace an ignored, untracked file in `dir`.
+/// Git's `--no-overwrite-ignore` does not protect these files in every merge
+/// shape, so check the incoming tree explicitly before merging.
+pub fn check_merge_ignored(dir: &Path, incoming: &str) -> Result<(), Error> {
+    let git = Git::at(dir);
+    let ignored = git.read(&[
+        "ls-files",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "-z",
+    ])?;
+    if ignored.is_empty() {
+        return Ok(());
+    }
+    let tree = git.read(&["ls-tree", "-r", "-z", "--name-only", incoming])?;
+    let incoming: BTreeSet<Vec<u8>> = tree
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| path.to_vec())
+        .collect();
+    let ignored: BTreeSet<Vec<u8>> = ignored
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| path.to_vec())
+        .collect();
+    if let Some(path) = ignored.iter().find(|path| path_collides(path, &incoming)) {
+        return Err(Error::Git(format!(
+            "merge would overwrite ignored untracked path {}",
+            String::from_utf8_lossy(path)
+        )));
+    }
+    Ok(())
+}
+
+/// Whether a path equals, contains, or sits below a path in the sorted set.
+fn path_collides(path: &[u8], paths: &BTreeSet<Vec<u8>>) -> bool {
+    if paths.contains(path) {
+        return true;
+    }
+    for (index, byte) in path.iter().enumerate() {
+        if *byte == b'/' && paths.contains(&path[..index]) {
+            return true;
+        }
+    }
+    let mut descendants = path.to_vec();
+    descendants.push(b'/');
+    paths
+        .range(descendants.clone()..)
+        .next()
+        .is_some_and(|other| other.starts_with(&descendants))
+}
+
 /// A git work tree, addressed by its top-level directory.
 #[derive(Clone, Debug)]
 pub(crate) struct Git {
@@ -318,7 +371,7 @@ fn supervised(
 ) -> Result<Output, Error> {
     let run = supervise_blocking(
         command,
-        stdin.map(<[u8]>::to_vec),
+        stdin.map(|path| path.to_vec()),
         Limits {
             timeout: Some(bounds.timeout),
             cancel: None,
