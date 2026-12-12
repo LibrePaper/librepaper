@@ -3169,6 +3169,67 @@ async fn refuse_managed_clone_disconnect(
         return Err(remote_failure(&advertised));
     }
 
+    // Fetch the advertised object IDs directly, without writing FETCH_HEAD or
+    // refs. A later query below means a moved or newly advertised tip that
+    // was not fetched cannot be mistaken for a locally verified commit.
+    let mut advertised_refs = std::collections::BTreeMap::<Vec<u8>, Vec<u8>>::new();
+    for line in advertised.stdout.split(|byte| *byte == b'\n') {
+        let Some(tab) = line.iter().position(|byte| *byte == b'\t') else {
+            continue;
+        };
+        if tab == 0 || tab + 1 == line.len() {
+            continue;
+        }
+        advertised_refs.insert(line[tab + 1..].to_vec(), line[..tab].to_vec());
+    }
+    let mut fetch_oids = std::collections::BTreeSet::<String>::new();
+    for (name, oid) in &advertised_refs {
+        if !(name.starts_with(b"refs/heads/") || name.starts_with(b"refs/tags/"))
+            || name.ends_with(b"^{}")
+        {
+            continue;
+        }
+        if !matches!(oid.len(), 40 | 64) || !oid.iter().all(u8::is_ascii_hexdigit) {
+            return Err(refuse(502, "The remote returned invalid ref data."));
+        }
+        fetch_oids.insert(String::from_utf8_lossy(oid).into_owned());
+    }
+    if !fetch_oids.is_empty() {
+        let mut fetch_args = vec![
+            "fetch",
+            "--no-write-fetch-head",
+            "--no-tags",
+            "--",
+            "@APPROVED_ORIGIN@",
+        ];
+        fetch_args.extend(fetch_oids.iter().map(String::as_str));
+        let fetched = super::git::run_pinned(
+            &repo,
+            Limit::Transport,
+            &url,
+            &fetch_args,
+            &["fetch", "origin"],
+        )
+        .await?;
+        if !fetched.success() {
+            return Err(remote_failure(&fetched));
+        }
+    }
+
+    // Fetching made the advertised objects available without updating refs;
+    // use a fresh view of exact live names and tips after the fetch.
+    let advertised = super::git::run_pinned(
+        &repo,
+        Limit::Transport,
+        &url,
+        &["ls-remote", "--heads", "--tags", "--", "@APPROVED_ORIGIN@"],
+        &["ls-remote", "origin"],
+    )
+    .await?;
+    if !advertised.success() {
+        return Err(remote_failure(&advertised));
+    }
+
     // Only live refs at the approved origin count as published. Keep the
     // unpeeled tag object for exact tag checks and the peeled commit for
     // reachability checks below.
@@ -3240,26 +3301,14 @@ async fn refuse_managed_clone_disconnect(
         }
     }
 
-    // Build the set once rather than starting Git once for every advertised
-    // ref. Stale refs and other remotes can make objects locally reachable,
-    // but never count as publication: only hashes also advertised by the
-    // approved remote are used as exclusions below.
-    let local_commits: std::collections::BTreeSet<Vec<u8>> =
-        must(&repo, Limit::Local, &["rev-list", "--all"])
-            .await?
-            .stdout
-            .split(|byte| *byte == b'\n')
-            .filter(|oid| !oid.is_empty())
-            .map(<[u8]>::to_vec)
-            .collect();
+    // These are the current advertised tips fetched above, not stale local
+    // tracking refs. An unavailable tip makes rev-list fail closed below.
     let mut remote_tips = std::collections::BTreeSet::new();
     for (name, oid) in &live {
         if !(name.starts_with(b"refs/heads/") || name.starts_with(b"refs/tags/")) {
             continue;
         }
-        if local_commits.contains(oid) {
-            remote_tips.insert(String::from_utf8_lossy(oid).into_owned());
-        }
+        remote_tips.insert(String::from_utf8_lossy(oid).into_owned());
     }
 
     if !local_tips.is_empty() {
@@ -3327,7 +3376,65 @@ async fn refuse_managed_clone_worktree(repo: &Path) -> Result<(), Failure> {
             "This repository has local or ignored files. Copy or commit anything you need, then disconnect again.",
         ));
     }
+    let index = must(repo, Limit::Local, &["ls-files", "-v", "-z"]).await?;
+    for entry in index.stdout.split(|byte| *byte == 0) {
+        if entry.len() < 3 || entry[1] != b' ' {
+            continue;
+        }
+        if matches!(entry[0], b'h' | b's' | b'S')
+            && tracked_worktree_path_exists(repo, &entry[2..])
+        {
+            return Err(refuse_because(
+                409,
+                "local-changes",
+                "This repository has local or ignored files. Copy or commit anything you need, then disconnect again.",
+            ));
+        }
+    }
     Ok(())
+}
+
+/// Tests a Git path without following symlinks; unrepresentable or
+/// inaccessible paths are treated as present so disconnect fails closed.
+fn tracked_worktree_path_exists(repo: &Path, path: &[u8]) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let mut current = repo.to_path_buf();
+        for part in path.split(|byte| *byte == b'/') {
+            if part.is_empty() || part == b"." || part == b".." {
+                return true;
+            }
+            current.push(std::ffi::OsStr::from_bytes(part));
+            match std::fs::symlink_metadata(&current) {
+                Ok(metadata) if metadata.file_type().is_symlink() => return true,
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => return false,
+                Err(_) => return true,
+            }
+        }
+        return true;
+    }
+    #[cfg(not(unix))]
+    {
+        let Ok(path) = std::str::from_utf8(path) else {
+            return true;
+        };
+        let mut current = repo.to_path_buf();
+        for part in path.split('/') {
+            if part.is_empty() || part == "." || part == ".." || part.contains('\\') {
+                return true;
+            }
+            current.push(part);
+            match std::fs::symlink_metadata(&current) {
+                Ok(metadata) if metadata.file_type().is_symlink() => return true,
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => return false,
+                Err(_) => return true,
+            }
+        }
+        true
+    }
 }
 
 /// A local unlink drops the refs needed to resume an interrupted send.
@@ -4234,6 +4341,36 @@ pub(in crate::local::service) mod tests {
     }
 
     #[tokio::test]
+    async fn disconnect_keeps_a_managed_clone_with_assume_unchanged_edits() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        plain_git(&repo, &["update-index", "--assume-unchanged", "main.tex"]);
+        std::fs::write(repo.join("main.tex"), "hidden local edit\n").unwrap();
+
+        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("local-changes")),
+            "{failure}"
+        );
+        assert!(connection.connected());
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "hidden local edit\n"
+        );
+    }
+
+    #[tokio::test]
     async fn disconnect_keeps_commits_from_a_branch_deleted_on_the_approved_remote() {
         if !git_ready().await {
             return;
@@ -4315,6 +4452,39 @@ pub(in crate::local::service) mod tests {
             .unwrap();
         assert_eq!(status["connected"], json!(false), "{status}");
         assert!(!connection.dir.exists());
+    }
+
+    #[tokio::test]
+    async fn disconnect_accepts_a_collaborator_advance_without_moving_tracking_refs() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        let old_tracking = plain_git(&repo, &["rev-parse", "refs/remotes/origin/main"]);
+        let collaborator = fixture.scratch.path().join("collaborator");
+        plain_git(fixture.scratch.path(), &["clone", text(&bare), "collaborator"]);
+        std::fs::write(collaborator.join("main.tex"), "collaborator advance\n").unwrap();
+        plain_git(&collaborator, &["commit", "-am", "Collaborator advance"]);
+        plain_git(&collaborator, &["push", "origin", "main"]);
+
+        refuse_managed_clone_disconnect(&fixture.inner, &connection)
+            .await
+            .unwrap();
+        assert_eq!(
+            plain_git(&repo, &["rev-parse", "refs/remotes/origin/main"]),
+            old_tracking,
+            "the guard fetches objects without moving tracking refs"
+        );
+        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
+            .await
+            .unwrap();
+        assert_eq!(status["connected"], json!(false), "{status}");
     }
 
     #[tokio::test]
