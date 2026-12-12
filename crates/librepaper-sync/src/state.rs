@@ -209,6 +209,12 @@ impl State {
 pub trait StateStore: Send + Sync {
     fn load(&self) -> Result<Option<State>, Error>;
     fn save(&self, state: &State) -> Result<(), Error>;
+    /// Saves the state that describes a fetched commit. Stores without git
+    /// refs save it as ordinary state; the ref store overrides this to advance
+    /// the fetched commit and state in one ref transaction.
+    fn save_fetch(&self, state: &State) -> Result<(), Error> {
+        self.save(state)
+    }
     fn clear(&self) -> Result<(), Error>;
 
     /// The top of the git work tree the state lives in. `pull` and `push`
@@ -257,6 +263,30 @@ impl StateStore for GitRefStore {
             .text(&["hash-object", "-w", "--stdin"], Some(&json), &[])?;
         self.git
             .run(&["update-ref", STATE_REF, blob.as_str()], None, &[])?;
+        Ok(())
+    }
+
+    fn save_fetch(&self, state: &State) -> Result<(), Error> {
+        let fetched = state
+            .fetched
+            .as_ref()
+            .ok_or_else(|| Error::State("a fetched ref has no saved fetch state".into()))?;
+        let json = state.to_json()?;
+        let blob = self
+            .git
+            .text(&["hash-object", "-w", "--stdin"], Some(&json), &[])?;
+        let transaction = format!(
+            "start\nupdate {} {}\nupdate {} {}\nprepare\ncommit\n",
+            crate::chain::MAIN_REF,
+            fetched.commit,
+            STATE_REF,
+            blob
+        );
+        self.git.run(
+            &["update-ref", "--stdin"],
+            Some(transaction.as_bytes()),
+            &[],
+        )?;
         Ok(())
     }
 
@@ -342,7 +372,7 @@ pub fn store_for(dir: &Path, state_home: &Path) -> Box<dyn StateStore> {
 mod tests {
     use super::*;
     use crate::files::Kind;
-    use crate::git::testing::repository;
+    use crate::git::testing::{commit_all, repository};
 
     fn sample() -> State {
         let mut state =
@@ -428,6 +458,35 @@ mod tests {
         assert_eq!(store.load().unwrap(), Some(changed));
         store.clear().unwrap();
         assert_eq!(store.load().unwrap(), None);
+    }
+
+    #[test]
+    fn a_fetch_saves_its_main_ref_and_state_in_one_transaction() {
+        let Some((dir, git)) = repository() else {
+            return;
+        };
+        std::fs::write(dir.path().join("base.tex"), "base\n").unwrap();
+        let commit = commit_all(&git, "Base");
+        let store = GitRefStore::open(dir.path()).unwrap();
+        let baseline = sample();
+        store.save(&baseline).unwrap();
+
+        let mut fetched = baseline.clone();
+        fetched.fetched = Some(Fetched {
+            commit: "a".repeat(40),
+            files: BTreeMap::new(),
+        });
+        assert!(store.save_fetch(&fetched).is_err());
+        assert_eq!(store.load().unwrap(), Some(baseline));
+        assert!(git.rev(crate::chain::MAIN_REF).is_none());
+
+        fetched.fetched.as_mut().unwrap().commit = commit.clone();
+        store.save_fetch(&fetched).unwrap();
+        assert_eq!(
+            git.rev(crate::chain::MAIN_REF).as_deref(),
+            Some(commit.as_str())
+        );
+        assert_eq!(store.load().unwrap(), Some(fetched));
     }
 
     #[test]
