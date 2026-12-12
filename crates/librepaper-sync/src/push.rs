@@ -756,6 +756,19 @@ fn sync_changes(
     if state.head.is_some() {
         changes.deleted.retain(|path| state.synced.contains(path));
     }
+    // A commit scan can name a previously synced path as deleted even when
+    // the current checkout leaves that path out of sync. Check exclusions
+    // against deletion candidates directly: ignored and -librepaper paths
+    // need not be present in the selected commit to carry those rules.
+    if from_commit {
+        if let Some(git) = git {
+            let ignored = git.ignored(&changes.deleted)?;
+            let unset = git.unset_librepaper(&changes.deleted)?;
+            changes
+                .deleted
+                .retain(|path| !ignored.contains(path) && !unset.contains(path));
+        }
+    }
     if !from_commit {
         if let Some(git) = git {
             let sparse = git.skip_worktree(&changes.deleted)?;
@@ -1423,6 +1436,50 @@ mod tests {
         );
         assert!(server.posted().is_empty());
         assert_eq!(store.load().unwrap().unwrap(), state);
+    }
+
+    #[tokio::test]
+    async fn a_plan_from_an_older_commit_leaves_excluded_missing_paths_out_but_lists_deletions() {
+        let server = Fake::start().await;
+        server.set_current(fake::files(&[("a.tex", "one\n"), ("gone.tex", "bye\n")]));
+        let Some((dir, git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        write(dir.path(), "private.tex", b"secret\n");
+        write(dir.path(), "gone.tex", b"bye\n");
+        commit_all(&git, "Add synced paths");
+
+        let mut state = store.load().unwrap().unwrap();
+        state.files = BTreeMap::from([
+            ("a.tex".to_string(), record(Kind::Text, b"one\n")),
+            ("private.tex".to_string(), record(Kind::Text, b"secret\n")),
+            ("gone.tex".to_string(), record(Kind::Text, b"bye\n")),
+        ]);
+        state.synced.extend(state.files.keys().cloned());
+        store.save(&state).unwrap();
+
+        // The selected commit drops both paths. The private file remains in
+        // the directory, but the current attributes leave it out of sync.
+        write(dir.path(), ".gitattributes", b"private.tex -librepaper\n");
+        git.run(&["rm", "--cached", "-q", "private.tex"], None, &[])
+            .unwrap();
+        std::fs::remove_file(dir.path().join("gone.tex")).unwrap();
+        commit_all(&git, "Exclude private and delete gone");
+
+        let selected = commit_all(&git, "Later commit");
+        let options = PushOptions {
+            from_commit: Some(selected),
+            ..options(Some("main"))
+        };
+        let planned = plan(&server.client(), dir.path(), &store, &options)
+            .await
+            .unwrap();
+        let listed: Vec<(&str, &str)> = planned
+            .iter()
+            .map(|item| (item.path.as_str(), item.change.as_str()))
+            .collect();
+        assert_eq!(listed, [("gone.tex", "deleted")]);
+        assert!(server.posted().is_empty());
     }
 
     #[tokio::test]
