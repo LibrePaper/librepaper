@@ -187,7 +187,13 @@ fn query<'a>(target: &'a str, key: &str) -> Option<&'a str> {
 }
 
 /// The answer to one request, or `None` to close the connection without one.
-fn reply(data: &mut Data, method: &str, target: &str, sent: &[u8]) -> Option<(u16, Value)> {
+fn reply(
+    data: &mut Data,
+    method: &str,
+    target: &str,
+    sent: &[u8],
+    principal: &str,
+) -> Option<(u16, Value)> {
     let path = target.split('?').next().unwrap_or("");
     if method == "POST" && path.ends_with("/source-change") {
         data.posted
@@ -209,6 +215,13 @@ fn reply(data: &mut Data, method: &str, target: &str, sent: &[u8]) -> Option<(u1
     }
     if path == "/api/config" {
         return Some((200, json!({})));
+    }
+    if path == "/api/me" {
+        let account = principal
+            .strip_prefix("acct:")
+            .and_then(|account| account.split_once(':').map(|(account, _)| account))
+            .unwrap_or(principal);
+        return Some((200, json!({"id": account})));
     }
     if path.ends_with("/history/head") {
         let (Some(head), true) = (&data.head, data.head_check) else {
@@ -322,13 +335,32 @@ async fn answer(mut stream: TcpStream, data: Arc<Mutex<Data>>) {
     let target = parts.next().unwrap_or("/").to_string();
     // Decided under the lock and acted on after it: a guard must not be held
     // across the write.
+    let principal = text
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.eq_ignore_ascii_case("authorization").then(|| {
+                value
+                    .trim()
+                    .strip_prefix("Bearer ")
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+        })
+        .unwrap_or_default();
     let answer = {
         let mut data = data.lock().unwrap();
         data.requests.push(target.clone());
         if data.oversize_asset && target.contains("/assets/") {
             None
         } else {
-            Some(reply(&mut data, &method, &target, &request[end..]))
+            Some(reply(
+                &mut data,
+                &method,
+                &target,
+                &request[end..],
+                &principal,
+            ))
         }
     };
     let Some(answer) = answer else {

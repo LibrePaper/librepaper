@@ -273,9 +273,7 @@ async fn send(client: &Client, slug: &str, body: &Value) -> Result<Sent, Error> 
 // The server rejects these before applying the operation. Older clients
 // may already have saved one. Other HTTP errors remain ambiguous.
 fn is_sync_validation_refusal(error: &Error) -> bool {
-    matches!(error, Error::Http { status: 400, detail }
-        if detail == "sync.message must be 1 to 200 characters"
-            || detail == "sync.author must be 1 to 100 characters")
+    matches!(error, Error::Http { status: 400 | 413 | 422, .. })
 }
 
 /// Posts the request a pending push holds and settles the state by what the
@@ -395,7 +393,8 @@ pub async fn push(
     }
     let mut settled = None;
     if let Some(pending) = state.pending.clone() {
-        if pending.actor != client.actor() {
+        let actor = client.actor().await?;
+        if pending.actor != actor && pending.actor != client.legacy_actor() {
             return Err(Error::PendingActor);
         }
         let resumed = renames_in(&pending);
@@ -477,7 +476,7 @@ pub async fn push(
             .collect();
         let pending = PendingPush {
             request_key,
-            actor: client.actor(),
+            actor: client.actor().await?,
             request,
             upsert_files,
             deleted_paths: changes.deleted.clone(),
@@ -499,6 +498,33 @@ pub async fn push(
             outcome => return outcome,
         }
     }
+}
+
+/// Settles a saved push without reading or sending any newer local work.
+/// Desktop recovery uses this so pressing Retry cannot publish a second
+/// version from a checkout that changed after the interrupted request.
+pub async fn retry_pending(
+    client: &Client,
+    store: &dyn StateStore,
+) -> Result<Option<PushOutcome>, Error> {
+    let mut state = store.load()?.ok_or(Error::NotLinked)?;
+    if let Some(repository) = store.repository() {
+        let checked_out = Git::at(repository).branch()?;
+        if state.pin_branch(Some(repository), Some(&checked_out))? {
+            store.save(&state)?;
+        }
+    }
+    let Some(pending) = state.pending.clone() else {
+        return Ok(None);
+    };
+    let actor = client.actor().await?;
+    if pending.actor != actor && pending.actor != client.legacy_actor() {
+        return Err(Error::PendingActor);
+    }
+    let resumed = renames_in(&pending);
+    settle_pending(client, store, &mut state, &pending, resumed)
+        .await
+        .map(Some)
 }
 
 /// Reads the files a push or its plan looks at: the working tree, or the
@@ -1560,6 +1586,38 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn retry_pending_settles_only_the_saved_request() {
+        let server = Fake::start().await;
+        server.script(vec![
+            Answer::Drop,
+            Answer::Drop,
+            Answer::Drop,
+            accepted("l1", 1),
+        ]);
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let client = server.client();
+        assert!(matches!(
+            push(&client, dir.path(), &store, &options(None)).await,
+            Err(Error::Network(_))
+        ));
+        write(dir.path(), "b.tex", b"newer work\n");
+
+        assert!(matches!(
+            retry_pending(&client, &store).await,
+            Ok(Some(PushOutcome::Pushed { .. }))
+        ));
+        let posted = server.posted();
+        assert_eq!(posted.len(), 4);
+        assert!(posted.iter().all(|body| body["change"]["create"][0]["path"] == "a.tex"));
+        let state = store.load().unwrap().unwrap();
+        assert!(state.pending.is_none());
+        assert!(!state.files.contains_key("b.tex"));
+        assert!(dir.path().join("b.tex").exists());
+    }
+
+    #[tokio::test]
     async fn a_refusal_clears_the_attempt_without_moving_the_baseline() {
         let server = Fake::start().await;
         server.script(vec![Answer::Reply(
@@ -1592,7 +1650,7 @@ mod tests {
         let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
             return;
         };
-        let client = server.client();
+        let client = server.client_as("acct:person:old");
         let failed = push(&client, dir.path(), &store, &options(None)).await;
         assert!(
             matches!(failed, Err(Error::Http { status: 500, .. })),
@@ -1601,12 +1659,13 @@ mod tests {
         let pending = store.load().unwrap().unwrap().pending.unwrap();
         assert!(!pending.actor.contains("lp_token"));
 
-        let other = server.client_as("lp_other");
+        let other = server.client_as("acct:other:token");
         let outcome = push(&other, dir.path(), &store, &options(None)).await;
         assert!(matches!(outcome, Err(Error::PendingActor)), "{outcome:?}");
         assert_eq!(server.posted().len(), 1);
 
-        let outcome = push(&client, dir.path(), &store, &options(None)).await;
+        let rotated = server.client_as("acct:person:rotated");
+        let outcome = push(&rotated, dir.path(), &store, &options(None)).await;
         assert!(
             matches!(outcome, Ok(PushOutcome::Pushed { .. })),
             "{outcome:?}"
@@ -2147,6 +2206,18 @@ mod tests {
             "{retried:?}"
         );
         assert_eq!(server.posted().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn a_payload_too_large_refusal_clears_the_pending_request() {
+        let server = Fake::start().await;
+        server.script(vec![Answer::Reply(413, json!({"error": "too large"}))]);
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let outcome = push(&server.client(), dir.path(), &store, &options(None)).await;
+        assert!(matches!(outcome, Err(Error::Http { status: 413, .. })), "{outcome:?}");
+        assert!(store.load().unwrap().unwrap().pending.is_none());
     }
 
     #[tokio::test]

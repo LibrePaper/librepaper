@@ -144,7 +144,29 @@ impl Client {
 
     /// A fingerprint of the sign-in that is safe to store: it names the
     /// credential without revealing it.
-    pub(crate) fn actor(&self) -> String {
+    pub(crate) async fn actor(&self) -> Result<String, Error> {
+        // Signed-in accounts survive credential rotation. `/api/me` returns
+        // the stable account id; project tokens have no account id and remain
+        // distinct by their credential fingerprint below.
+        let (status, raw) = self.call(Method::GET, "/api/me", &[], None, QUICK).await?;
+        let value = decode(&raw);
+        if (200..300).contains(&status) {
+            if let Some(id) = value
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|id| !id.is_empty())
+            {
+                return Ok(format!("account:{}", Digest::of(id.as_bytes()).to_hex()));
+            }
+        } else if status >= 500 {
+            return Err(refusal(status, &value));
+        }
+        Ok(self.legacy_actor())
+    }
+
+    /// The credential fingerprint saved by older sync versions. It remains
+    /// accepted when settling their pending request after an upgrade.
+    pub(crate) fn legacy_actor(&self) -> String {
         let secret = format!("{}\n{}", self.credentials.token, self.credentials.key);
         let digest = Digest::of(secret.as_bytes()).to_hex();
         format!("sha256:{digest}")

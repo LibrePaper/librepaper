@@ -37,7 +37,8 @@ use crate::local::remote_grants::RemoteGrants;
 
 use librepaper_base::http::Credentials;
 use librepaper_sync::{
-    commit_summary, current_branch, pull, push, store_for, web_changed, Client, Error, Link,
+    commit_summary, current_branch, pull, push, retry_pending, store_for, web_changed, Client,
+    Error, Link,
     MergeOutcome, PullOptions, PullOutcome, PushOptions, PushOutcome, State,
 };
 
@@ -1569,6 +1570,24 @@ pub(super) async fn web_push_named(
     Ok(outcome)
 }
 
+/// Settles only the send already recorded in state. Recovery from the desktop
+/// panel must not turn into a fresh push of newer local changes.
+async fn web_retry_pending(
+    inner: &Inner,
+    connection: &Connection,
+) -> Result<Option<PushOutcome>, Failure> {
+    let client = Arc::new(client_for(inner, &connection.link.site)?);
+    let (root, state_home) = (connection.repo(), inner.state_home.clone());
+    let handle = tokio::runtime::Handle::current();
+    tokio::task::spawn_blocking(move || {
+        let store = store_for(&root, &state_home);
+        handle.block_on(retry_pending(&client, store.as_ref()))
+    })
+    .await
+    .map_err(|_| refuse(500, "the retry stopped"))?
+    .map_err(|error| failed(&error))
+}
+
 /// Adds what a web push did to the steps log, as a pseudo command.
 fn note_web_push(sent: &Result<(PushOutcome, String), Error>) {
     match sent {
@@ -1760,13 +1779,13 @@ async fn retry_interrupted(
         return Err(merging(inner, &connection).await);
     }
     refuse_uncommitted(&connection, &repo).await?;
-    let outcome = web_push(inner, &connection).await?;
-    if let Some(refusal) = pushed_refusal(&outcome) {
+    let outcome = web_retry_pending(inner, &connection).await?;
+    if let Some(refusal) = outcome.as_ref().and_then(pushed_refusal) {
         return Err(refusal);
     }
     let pushed = match outcome {
-        PushOutcome::Pushed { files, .. } => json!({"files": files}),
-        _ => json!({"nothing": true}),
+        Some(PushOutcome::Pushed { files, .. }) => json!({"files": files}),
+        Some(_) | None => json!({"nothing": true}),
     };
     Ok(json!({"status": status_of(inner, &connection).await?, "pushed": pushed}))
 }
