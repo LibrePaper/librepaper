@@ -7,9 +7,14 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'sync.sh');
+const gitEnvironment = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
 
 function git(directory, ...args) {
-  const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8' });
+  const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8', env: gitEnvironment });
   assert.equal(result.status, 0, `git ${args.join(' ')} failed: ${result.stderr}`);
   return result.stdout.trim();
 }
@@ -77,17 +82,17 @@ esac
   return { root, repo, mocks, project, remoteSync, ghLog };
 }
 
-async function run(fixture) {
+function run(fixture) {
   return spawnSync('bash', [script], {
     cwd: fixture.repo,
     encoding: 'utf8',
     env: {
-      ...process.env,
+      ...gitEnvironment,
       PATH: `${fixture.mocks}:${process.env.PATH}`,
       GH_LOG: fixture.ghLog,
       PROJECT: 'https://example.invalid/docs/test',
       LIBREPAPER_TOKEN: 'test-token',
-      LIBREPAPER_VERSION: 'v0.0.97',
+      LIBREPAPER_VERSION: 'test-release',
       BRANCH: 'main',
       GITHUB_EVENT_NAME: 'schedule',
     },
@@ -98,7 +103,7 @@ test('preserves a manually advanced sync branch and explains recovery on diverge
   const fixture = await setup({ divergent: true });
   t.after(() => rm(fixture.root, { recursive: true, force: true }));
 
-  const result = await run(fixture);
+  const result = run(fixture);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /check origin permissions and inspect the remote branch/i);
   assert.match(result.stderr, /merge that work into main through a pull request/i);
@@ -110,7 +115,7 @@ test('pushes the project version and keeps the existing pull request comment beh
   const fixture = await setup({ divergent: false });
   t.after(() => rm(fixture.root, { recursive: true, force: true }));
 
-  const result = await run(fixture);
+  const result = run(fixture);
   assert.notEqual(result.status, 0); // The mocked pull reports the conflict that opens the PR.
   assert.equal(git(fixture.repo, 'ls-remote', 'origin', 'refs/heads/librepaper/sync').split('\t')[0], fixture.project);
   assert.match(await readFile(fixture.ghLog, 'utf8'), /pr comment 7/);

@@ -7,8 +7,8 @@
 //! LibrePaper never merges text, never holds a forge credential and never
 //! forces anything. A pull merges the already-fetched upstream: a conflicting
 //! one leaves the merge in progress with markers in the files. A push never
-//! pulls; a branch that fell behind is a 409 with the reason `behind`. A failure of the
-//! network, a missing credential or a missing repository is a 502 with the
+//! pulls; a branch that fell behind is a 409 with the reason `behind`. A
+//! network failure, missing credential or missing repository is a 502 with the
 //! reason `network`, `auth` or `not-found` and the redacted words of Git as
 //! `detail`. Any other refusal by Git is a 422 with its words as `error`.
 
@@ -337,7 +337,7 @@ pub(super) async fn run_pull(root: &Path) -> Result<Value, Failure> {
     }
     let before = head_id(root).await?;
     let args = ["merge", "--no-edit", "--no-overwrite-ignore", "@{upstream}"];
-    let output = run(root, Limit::Transport, &args).await?;
+    let output = run(root, Limit::Local, &args).await?;
     if output.success() {
         let after = head_id(root).await?;
         let state = if after == before {
@@ -353,7 +353,7 @@ pub(super) async fn run_pull(root: &Path) -> Result<Value, Failure> {
     if !conflicts.is_empty() {
         return Ok(json!({"status": protocol::PullOutcome::Conflicts, "conflicts": conflicts}));
     }
-    Err(remote_failure(&output))
+    Err(declined(&output))
 }
 
 /* ----------------------------------------------------------------- push */
