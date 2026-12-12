@@ -642,13 +642,16 @@ for (const [action, call, body, refusal] of [
   assert.deepEqual(web.state.steps, steps);
 }
 
-// A check that fails after a transfer does not undo it.
+// A check that fails after a transfer keeps the transfer result and exposes the stale comparison.
 {
   const { api } = routes({ toProjectConnection: { status: connected, pushed: { files: 1 }, steps: [] }, checkConnection: refused(500, {}, "no network") });
   const web = createWebConnection({ api, project });
   await web.pullRepository();
   assert.equal(web.state.result, "Pulled from repository: 1 file was sent to the project.");
-  assert.equal(web.state.problem, "");
+  assert.equal(web.state.problem, "no network");
+  assert.deepEqual(summary(web.state.last), { action: "to-project", ok: true, files: 1, nothing: false, branch: "main", detail: "" });
+  assert.equal(web.state.check, null);
+  assert.equal(web.state.checkedAt, 0);
 }
 
 // A git failure to sign in fills the sign-in help, and Try again repeats the pull.
