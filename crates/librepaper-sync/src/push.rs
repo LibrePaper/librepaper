@@ -286,10 +286,10 @@ fn is_sync_validation_refusal(error: &Error) -> bool {
 // These responses identify validation of fields in this specific operation.
 // A generic status such as 413 can be produced before the server looks up the
 // operation key, so it cannot settle a replay whose first response was lost.
-fn is_operation_validation_refusal(error: &Error) -> bool {
+fn is_operation_validation_refusal(error: &Error, request: &Value) -> bool {
     matches!(error, Error::Http { status: 400, detail }
-        if detail.contains("sync.message must be")
-            || detail.contains("sync.author must be"))
+        if (detail.contains("sync.message must be") && request["sync"]["message"].as_str().is_some_and(|value| value.trim().is_empty() || value.chars().count() > 200))
+            || (detail.contains("sync.author must be") && request["sync"]["author"].as_str().is_some_and(|value| value.trim().is_empty() || value.chars().count() > 100)))
 }
 
 /// Posts the request a pending push holds and settles the state by what the
@@ -309,7 +309,7 @@ async fn settle_pending(
     let sent = match send(client, &slug, &pending.request).await {
         Err(error)
             if is_sync_validation_refusal(&error)
-                && (!replay || is_operation_validation_refusal(&error)) =>
+                && (!replay || is_operation_validation_refusal(&error, &pending.request)) =>
         {
             state.pending = None;
             store.save(state)?;
@@ -1613,8 +1613,8 @@ mod tests {
         let server = Fake::start().await;
         server.script(vec![
             Answer::Drop,
-            Answer::Drop,
-            Answer::Drop,
+            // Both an automatic retry and a later explicit retry hit the limit.
+            Answer::Reply(413, json!({"error": "too large"})),
             Answer::Reply(413, json!({"error": "too large"})),
             accepted("l1", 1),
         ]);
@@ -1631,15 +1631,18 @@ mod tests {
             matches!(limited, Err(Error::Http { status: 413, .. })),
             "{limited:?}"
         );
-        assert_eq!(store.load().unwrap().unwrap().pending.unwrap().request_key, key);
+        assert_eq!(
+            store.load().unwrap().unwrap().pending.unwrap().request_key,
+            key
+        );
 
         let replayed = retry_pending(&client, &store).await;
         assert!(
-            matches!(replayed, Ok(Some(PushOutcome::Pushed { label_sha, .. })) if label_sha == "l1"),
+            matches!(&replayed, Ok(Some(PushOutcome::Pushed { label_sha, .. })) if label_sha == "l1"),
             "{replayed:?}"
         );
         let posted = server.posted();
-        assert_eq!(posted.len(), 5);
+        assert_eq!(posted.len(), 4);
         assert!(posted.iter().all(|body| body["operation"] == key.as_str()));
         assert!(store.load().unwrap().unwrap().pending.is_none());
     }

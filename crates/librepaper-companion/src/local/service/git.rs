@@ -132,7 +132,12 @@ pub(super) async fn fetch_branch_head(
         return Err(remote_failure(&output));
     }
     let commit_spec = format!("{oid}^{{commit}}");
-    let exists = run(root, Limit::Local, &["cat-file", "-e", commit_spec.as_str()]).await?;
+    let exists = run(
+        root,
+        Limit::Local,
+        &["cat-file", "-e", commit_spec.as_str()],
+    )
+    .await?;
     if !exists.success() {
         return Err(declined(&exists));
     }
@@ -147,19 +152,40 @@ pub(super) async fn remember_initial_origin_creation(
 ) -> Result<(), Failure> {
     let branch = branch_name(root).await?;
     let value = format!("{branch} {destination}");
-    must(root, Limit::Local, &["config", "--local", "--replace-all", INITIAL_CREATE_KEY, &value]).await?;
+    must(
+        root,
+        Limit::Local,
+        &[
+            "config",
+            "--local",
+            "--replace-all",
+            INITIAL_CREATE_KEY,
+            &value,
+        ],
+    )
+    .await?;
     Ok(())
 }
 
 async fn clear_initial_origin_creation(root: &Path) -> Result<(), Failure> {
-    let existing = run(root, Limit::Local, &["config", "--local", "--get", INITIAL_CREATE_KEY]).await?;
+    let existing = run(
+        root,
+        Limit::Local,
+        &["config", "--local", "--get", INITIAL_CREATE_KEY],
+    )
+    .await?;
     if existing.code == 1 {
         return Ok(());
     }
     if !existing.success() {
         return Err(declined(&existing));
     }
-    let output = run(root, Limit::Local, &["config", "--local", "--unset-all", INITIAL_CREATE_KEY]).await?;
+    let output = run(
+        root,
+        Limit::Local,
+        &["config", "--local", "--unset-all", INITIAL_CREATE_KEY],
+    )
+    .await?;
     if !output.success() {
         return Err(declined(&output));
     }
@@ -172,17 +198,26 @@ pub(super) async fn initial_origin_creation_allowed(
 ) -> Result<bool, Failure> {
     let branch = branch_name(root).await?;
     let expected = format!("{branch} {destination}");
-    let stored = run(root, Limit::Local, &["config", "--local", "--get", INITIAL_CREATE_KEY]).await?;
-    let tracking = format!("refs/remotes/origin/{}", destination.trim_start_matches("refs/heads/"));
-    let prior = run(root, Limit::Local, &["rev-parse", "-q", "--verify", tracking.as_str()]).await?;
-    if prior.code == 0 {
+    let stored = run(
+        root,
+        Limit::Local,
+        &["config", "--local", "--get", INITIAL_CREATE_KEY],
+    )
+    .await?;
+    if stored.code == 1 {
+        return Ok(false);
+    }
+    if !stored.success() {
+        return Err(declined(&stored));
+    }
+    if stored.text() != expected {
+        return Ok(false);
+    }
+    if !no_tracking_ref(root, destination).await? {
         clear_initial_origin_creation(root).await?;
         return Ok(false);
     }
-    if prior.code != 1 {
-        return Err(declined(&prior));
-    }
-    Ok(stored.success() && stored.text().trim() == expected)
+    Ok(true)
 }
 
 /// The live tip of one origin branch; a deleted ref is distinct from outage.
@@ -770,9 +805,9 @@ pub(super) async fn run_push_for_branch(
                 let lease = format!("--force-with-lease={destination}:{tip}");
                 (destination, Some(lease))
             }
-            None if initial_origin_creation_allowed(root, &destination).await? =>
-            {
-                (destination, Some(format!("--force-with-lease={destination}:")))
+            None if initial_origin_creation_allowed(root, &destination).await? => {
+                let lease = format!("--force-with-lease={destination}:");
+                (destination, Some(lease))
             }
             None => {
                 return Err(refuse_because(

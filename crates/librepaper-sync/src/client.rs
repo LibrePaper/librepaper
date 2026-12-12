@@ -423,19 +423,29 @@ impl Client {
         let target = self
             .base()?
             .join(&format!("/api/documents/{slug}/source-change"));
+        // A validation error after a lost response cannot prove that the
+        // first POST was rejected. Preserve the key for receipt replay.
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let lost = AtomicBool::new(false);
         let sent = RETRY
             .run(
                 || async {
                     match post_json_as(&target, body, &self.credentials, BULK).await {
                         Ok((503, reply)) if retryable(&reply) => Err(Unanswered::Busy(reply)),
                         Ok(reply) => Ok(reply),
-                        Err(error) => Err(Unanswered::Network(error)),
+                        Err(error) => {
+                            lost.store(true, Ordering::Relaxed);
+                            Err(Unanswered::Network(error))
+                        }
                     }
                 },
                 |_| true,
             )
             .await;
         match sent {
+            Ok((400 | 413 | 422, _)) if lost.load(Ordering::Relaxed) => Err(Error::Network(
+                "The original push response was lost and its retry was rejected. Retry the pending push to confirm the result.".into(),
+            )),
             Ok(reply) => Ok(reply),
             Err(Unanswered::Busy(reply)) => Ok((503, reply)),
             Err(Unanswered::Network(error)) => Err(Error::Network(error)),

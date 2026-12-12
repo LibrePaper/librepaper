@@ -1852,25 +1852,22 @@ async fn push_to_repository(
     }
     refuse_uncommitted(&connection, &repo).await?;
     let branch = if connection.local_root().is_none() {
-        Some(super::git::branch_name(&repo).await?)
+        let branch = super::git::branch_name(&repo).await?;
+        require_remote_allowed(inner, &connection).await?;
+        Some(branch)
     } else {
         None
     };
-    if branch.is_some() {
-        require_remote_allowed(inner, &connection).await?;
-    }
     let pulled = web_pull(inner, &connection).await?;
     if merge_stopped(&pulled)? {
         return stopped(inner, &connection).await;
     }
-    if connection.local_root().is_some() {
+    let Some(branch) = branch else {
         return Ok(json!({
             "status": status_of(inner, &connection).await?,
             "pulled": !matches!(pulled, PullOutcome::UpToDate),
         }));
-    }
-    let branch = branch.ok_or_else(|| refuse(500, "the managed branch was not captured"))?;
-    super::git::require_same_branch(&repo, &branch).await?;
+    };
     let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
@@ -2294,19 +2291,18 @@ async fn to_repository(
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
     let branch = if connection.local_root().is_none() {
-        Some(super::git::branch_name(&repo).await?)
+        let branch = super::git::branch_name(&repo).await?;
+        require_remote_allowed(inner, &connection).await?;
+        Some(branch)
     } else {
         None
     };
-    if branch.is_some() {
-        require_remote_allowed(inner, &connection).await?;
-    }
     let pulled = web_pull(inner, &connection).await?;
     if merge_stopped(&pulled)? {
         return stopped(inner, &connection).await;
     }
     let merged = merged_kind(&pulled);
-    if connection.local_root().is_some() {
+    let Some(branch) = branch else {
         return Ok(json!({
             "status": status_of(inner, &connection).await?,
             "merged": merged,
@@ -2314,9 +2310,7 @@ async fn to_repository(
             "target": "branch",
             "compare_url": Value::Null,
         }));
-    }
-    let branch = branch.ok_or_else(|| refuse(500, "the managed branch was not captured"))?;
-    super::git::require_same_branch(&repo, &branch).await?;
+    };
     let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
@@ -3308,7 +3302,7 @@ async fn refuse_managed_clone_disconnect(
 
 /// Checks merge and worktree state, including ignored files.
 async fn refuse_managed_clone_worktree(repo: &Path) -> Result<(), Failure> {
-    if merge_in_progress(&repo).await? {
+    if merge_in_progress(repo).await? {
         return Err(refuse_because(
             409,
             "open-merge",
@@ -3316,7 +3310,7 @@ async fn refuse_managed_clone_worktree(repo: &Path) -> Result<(), Failure> {
         ));
     }
     let changes = must(
-        &repo,
+        repo,
         Limit::Local,
         &[
             "status",

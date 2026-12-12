@@ -437,20 +437,16 @@ async fn check(
                 .collect();
             branch_side = json!({"files": files, "message": message, "author": author});
         }
-        let origin_side = if local {
-            Value::Null
-        } else if let Some(error) = origin_error {
+        let origin_side = if let Some(error) = origin_error {
             json!({"error": error})
-        } else {
-            match origin_changes(
-                &repo,
-                approved_url.as_deref().expect("remote URL captured"),
-            )
-            .await
-            {
+        } else if let Some(url) = approved_url {
+            match origin_changes(&repo, &url).await {
                 Ok(changes) => changes,
+                Err(failure) if first => return Err(failure),
                 Err((_, error)) => json!({"error": error}),
             }
+        } else {
+            Value::Null
         };
         let branches = if local {
             Vec::new()
@@ -520,7 +516,10 @@ async fn origin_changes(repo: &Path, url: &str) -> Result<Value, Failure> {
     let Some(upstream) = super::git::require_origin_upstream(repo).await? else {
         return untracked_origin_comparison(repo).await;
     };
-    if super::git::live_branch_tip(repo, url, &upstream).await?.is_none() {
+    if super::git::live_branch_tip(repo, url, &upstream)
+        .await?
+        .is_none()
+    {
         if super::git::initial_origin_creation_allowed(repo, &upstream).await? {
             return untracked_origin_comparison(repo).await;
         }
@@ -901,27 +900,22 @@ async fn first_sync(
             return Err(merging(inner, &connection).await);
         }
         refuse_uncommitted(&connection, &repo).await?;
-        let allow_initial_origin = if !local {
-            let _ = require_remote_allowed(inner, &connection).await?;
+        if !local {
+            require_remote_allowed(inner, &connection).await?;
             if let Some(branch) = &body.branch {
                 switch_branch(inner, &repo, &mut state, branch).await?;
             }
-            let url = require_remote_allowed(inner, &connection).await?;
-            if let Some(upstream) = super::git::require_origin_upstream(&repo).await? {
-                super::git::initial_origin_creation_is_valid(&repo, &url, &upstream).await?
-            } else {
-                false
-            }
-        } else {
-            false
-        };
-        if allow_initial_origin {
-            let destination = super::git::require_origin_upstream(&repo)
-                .await?
-                .ok_or_else(|| refuse(409, "The initial origin branch is not configured."))?;
-            super::git::remember_initial_origin_creation(&repo, &destination).await?;
         }
         let transfer_branch = super::git::branch_name(&repo).await?;
+        if !local {
+            let url = require_remote_allowed(inner, &connection).await?;
+            if let Some(upstream) = super::git::require_origin_upstream(&repo).await? {
+                if super::git::initial_origin_creation_is_valid(&repo, &url, &upstream).await? {
+                    super::git::require_same_branch(&repo, &transfer_branch).await?;
+                    super::git::remember_initial_origin_creation(&repo, &upstream).await?;
+                }
+            }
+        }
 
         // The project's commit is merged into the branch, unless it already
         // is: a merge the person resolved is finished by this same call.
@@ -992,9 +986,7 @@ async fn first_sync(
         } else {
             super::git::require_same_branch(&repo, &transfer_branch).await?;
             let url = require_remote_allowed(inner, &connection).await?;
-            super::git::run_push_for_branch(&repo, &transfer_branch, &url)
-                .await?["status"]
-                .clone()
+            super::git::run_push_for_branch(&repo, &transfer_branch, &url).await?["status"].clone()
         };
         Ok(json!({
             "status": status_of(inner, &connection).await?,
@@ -1171,7 +1163,10 @@ mod tests {
             return;
         }
         let fixture = Fixture::new().await;
-        plain_git(fixture.scratch.path(), &["init", "--bare", "-b", "main", "empty.git"]);
+        plain_git(
+            fixture.scratch.path(),
+            &["init", "--bare", "-b", "main", "empty.git"],
+        );
         let bare = fixture.scratch.path().join("empty.git");
         let site = Site::start(&[("main.tex", "project\n")]).await;
         let connection = fixture.connection_on(&site);
@@ -1213,7 +1208,10 @@ mod tests {
             return;
         }
         let fixture = Fixture::new().await;
-        plain_git(fixture.scratch.path(), &["init", "--bare", "-b", "main", "empty.git"]);
+        plain_git(
+            fixture.scratch.path(),
+            &["init", "--bare", "-b", "main", "empty.git"],
+        );
         let bare = fixture.scratch.path().join("empty.git");
         let site = Site::start(&[("main.tex", "project\n")]).await;
         let connection = fixture.connection_on(&site);
