@@ -49,15 +49,16 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
   when the project changed a file since the last pull.
 - `connections/origin/sync` `{target?: "branch" | "review"}`: URL connections only. Merges
   origin, then pushes. A review push answers `compare_url`; it never forces.
-- `connections/abort`, `connections/commit`: URL connections only. `commit` answers 409
-  `conflicts` with `paths` while any are left. `resolve` and `conflict/save` no longer commit.
+- `connections/abort` and `connections/commit` work with local folders and managed clones.
+  `commit` answers 409 `conflicts` with `paths` while any are left.
 - `connections/retry`: settles only the send to the project that was interrupted. It does not
-  repeat the pull or push that stopped; start that transfer again after the pending send settles.
+  repeat the original transfer. Start that transfer again after the pending send settles.
 - `connections/activity`: the newest 20 entries of the connection's log, newest first.
-- `connections/conflict/read` `{path}` and `connections/conflict/save` `{path, text, revision}`: URL
-  connections only. `read` returns a revision bound to the merge commits and the current file
-  bytes. `save` requires that revision and refuses text with conflict markers (`markers`) or a
-  stale revision (`stale-conflict`); read again and reapply edits after a stale refusal.
+- `connections/conflict/read` `{path}` and `connections/conflict/save` `{path, text, revision}`
+  work with local folders and managed clones. `read` returns a revision bound to the merge
+  commits and current file bytes. `save` requires that revision and refuses conflict markers
+  (`markers`) or a stale revision (`stale-conflict`). After a stale refusal, read again and
+  reapply edits.
 - `connections/reveal`: opens the repository folder in the file manager.
 
 Routes added in 3.5.0 (called with `since: "3.5.0"`):
@@ -77,8 +78,9 @@ Routes added in 3.5.0 (called with `since: "3.5.0"`):
 
 Changed routes:
 
-- `connections/resolve` also accepts `keep: "incoming"` and `"current"`, and every value now
-  applies to the conflicting hunks only, not the whole file.
+- `connections/resolve` also accepts `keep: "incoming"` and `"current"` for conflicting
+  hunks. Pass the `revision` from `connections/conflict/read` with the choice. Local folders
+  require it. Legacy `project` and `repository` choices commit the last resolution automatically.
 - `connections` (connect), `connections/local` and `connections/disconnect` accept `unlink`.
   Connecting a repository linked to another project answers 409 `linked` with `linked_to`
   unless `unlink` is true. Disconnect ignores it for URL connections.
