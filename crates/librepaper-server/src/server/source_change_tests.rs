@@ -341,6 +341,52 @@ async fn a_push_writes_a_named_label_with_the_author_and_the_account() {
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn checked_sync_renames_are_conditional_and_hashless_renames_are_malformed() {
+    let Some(d) = deployment("sync-rename-precondition").await else {
+        return;
+    };
+    let owner = owner_bearer(&d);
+
+    let checked = json!({
+        "operation": operation(),
+        "change": {
+            "rename_checked": [{ "from": "paper.md", "to": "notes.md", "expect": sha(SOURCE) }]
+        },
+        "sync": sync_block("Rename paper"),
+    });
+    let (status, value) = source_change(&d, &owner, &checked).await;
+    assert_eq!(status, 200, "{value}");
+    assert!(has_file(&d, "notes.md").await);
+    assert!(!has_file(&d, "paper.md").await);
+
+    let stale = json!({
+        "operation": operation(),
+        "change": {
+            "rename_checked": [{ "from": "notes.md", "to": "stale.md", "expect": sha("different") }]
+        },
+        "sync": sync_block("Stale rename"),
+    });
+    let (status, value) = source_change(&d, &owner, &stale).await;
+    assert_eq!(status, 409, "{value}");
+    assert_eq!(value["reason"], "changed");
+    assert_eq!(value["paths"], json!(["notes.md"]));
+    assert!(has_file(&d, "notes.md").await);
+    assert!(!has_file(&d, "stale.md").await);
+
+    let hashless = json!({
+        "operation": operation(),
+        "change": { "rename": [{ "from": "notes.md", "to": "other.md" }] },
+        "sync": sync_block("Hashless rename"),
+    });
+    let (status, value) = source_change(&d, &owner, &hashless).await;
+    assert_eq!(status, 400, "{value}");
+    assert_eq!(value["error"], "the change is malformed");
+    assert!(has_file(&d, "notes.md").await);
+    assert!(!has_file(&d, "other.md").await);
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
 async fn a_replayed_push_returns_the_first_label() {
     let Some(d) = deployment("sync-push-replay").await else {
         return;
