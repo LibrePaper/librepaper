@@ -4,13 +4,10 @@
 
 use super::*;
 
-use std::fs::File;
-use std::process::Command;
-
 use librepaper_sync::{
-    commit_summary, preview, publish, pull as pull_files, push as push_files, store_for, Client,
-    Link, MergeOutcome, Preview, PullOptions, PullOutcome, PushOptions, PushOutcome, State,
-    StateStore,
+    commit_summary, lock_repository, preview, publish, pull as pull_files, push as push_files,
+    store_for, Client, Link, MergeOutcome, Preview, PullOptions, PullOutcome, PushOptions,
+    PushOutcome, State, StateStore, SyncLock,
 };
 
 /// The sign-in to use, when it is not the one `login` stored.
@@ -88,61 +85,12 @@ struct Workspace {
     dir: PathBuf,
     store: Box<dyn StateStore>,
     state: Option<State>,
-    _lock: Option<File>,
-}
-
-/// Locks a repository's shared git directory before its sync state is read.
-/// Worktrees use the same common directory, so two CLI runs cannot both load
-/// stale state and publish concurrent writes.
-fn lock_repository(dir: &Path) -> Result<Option<File>, String> {
-    // Like store_for, treat a subdirectory of a larger repository as
-    // a plain folder. Never acquire a lock in the enclosing repository.
-    if !dir
-        .join(".git")
-        .try_exists()
-        .map_err(|error| error.to_string())?
-    {
-        return Ok(None);
-    }
-    let mut command = Command::new("git");
-    librepaper_base::git_env::scrub(&mut command, true);
-    let output = command
-        .arg("-C")
-        .arg(dir)
-        .args(["rev-parse", "--git-common-dir"])
-        .output()
-        .map_err(|error| format!("could not find the Git directory: {error}"))?;
-    if !output.status.success() {
-        return Err("could not find the shared Git directory for sync".into());
-    }
-    let common_dir = String::from_utf8(output.stdout)
-        .map_err(|error| format!("Git returned an unreadable common directory: {error}"))?;
-    let common_dir = PathBuf::from(common_dir.trim_end_matches(['\r', '\n']));
-    let common_dir = if common_dir.is_absolute() {
-        common_dir
-    } else {
-        dir.join(common_dir)
-    };
-    let file = File::options()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(common_dir.join("librepaper-sync.lock"))
-        .map_err(|error| format!("could not open the repository sync lock: {error}"))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
-        Err(std::fs::TryLockError::WouldBlock) => {
-            Err("another LibrePaper sync is already running in this repository".into())
-        }
-        Err(std::fs::TryLockError::Error(error)) => {
-            Err(format!("could not lock the repository sync state: {error}"))
-        }
-    }
+    _lock: Option<SyncLock>,
 }
 
 fn open(dir: &Path) -> Result<Workspace, String> {
     let dir = std::fs::canonicalize(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
-    let lock = lock_repository(&dir)?;
+    let lock = lock_repository(&dir).map_err(|error| error.to_string())?;
     let store = store_for(&dir, &state_home());
     let state = store.load().map_err(|error| error.to_string())?;
     Ok(Workspace {
@@ -487,6 +435,7 @@ fn show_push(outcome: &PushOutcome, message: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::Command;
 
     #[test]
     fn a_repository_sync_lock_refuses_a_second_cli_writer() {
@@ -503,9 +452,7 @@ mod tests {
         assert!(lock_repository(&nested).unwrap().is_none());
         let first = lock_repository(dir.path()).unwrap().unwrap();
         let second = lock_repository(dir.path());
-        assert!(second
-            .unwrap_err()
-            .contains("another LibrePaper sync is already running"));
+        assert!(matches!(second, Err(librepaper_sync::Error::SyncBusy)));
         drop(first);
         assert!(lock_repository(dir.path()).unwrap().is_some());
     }

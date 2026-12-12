@@ -10,9 +10,9 @@ use super::*;
 use std::path::Component;
 
 use super::connection::{
-    merge_stopped, merging, must, open_connection, open_merge, pushed_refusal, refuse_first_sync,
-    refuse_uncommitted, require_connected, require_remote_allowed, status_of, stopped, sync_branch,
-    web_pull, web_push, Connection,
+    claim_connection, merge_stopped, merging, must, open_connection, open_merge, pushed_refusal,
+    refuse_first_sync, refuse_uncommitted, require_connected, require_remote_allowed, status_of,
+    stopped, sync_branch, web_pull, web_push, Connection,
 };
 use super::git::{refuse_because, run, SYNC_MESSAGE};
 use super::steps;
@@ -369,7 +369,7 @@ async fn check(
 ) -> Result<Value, Failure> {
     with_steps(async {
         let connection = open_connection(inner, origin, project)?;
-        let _hold = inner.connections.claim(&connection.key)?;
+        let _hold = claim_connection(inner, &connection)?;
         let repo = require_connected(inner, &connection).await?;
         let local = connection.local_root().is_some();
         if open_merge(&connection, &repo).await? {
@@ -792,7 +792,7 @@ async fn change_branch(
 ) -> Result<Value, Failure> {
     with_steps(async {
         let connection = open_connection(inner, origin, &body.project)?;
-        let _hold = inner.connections.claim(&connection.key)?;
+        let _hold = claim_connection(inner, &connection)?;
         let repo = require_connected(inner, &connection).await?;
         if connection.local_root().is_some() {
             return Err(refuse_because(
@@ -853,7 +853,7 @@ async fn first_sync(
 ) -> Result<Value, Failure> {
     with_steps(async {
         let connection = open_connection(inner, origin, &body.project)?;
-        let _hold = inner.connections.claim(&connection.key)?;
+        let _hold = claim_connection(inner, &connection)?;
         let repo = require_connected(inner, &connection).await?;
         let local = connection.local_root().is_some();
         let mut state = load_state(inner, &repo)?;

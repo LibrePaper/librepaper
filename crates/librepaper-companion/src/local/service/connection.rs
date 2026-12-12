@@ -35,6 +35,7 @@ use crate::local::credentials;
 use crate::local::git::{remote, validate, Limit, Output};
 use crate::local::remote_grants::RemoteGrants;
 
+use librepaper_base::digest::Digest;
 use librepaper_base::http::Credentials;
 use librepaper_sync::{
     commit_summary, current_branch, pull, push, retry_pending, store_for, web_changed, Client,
@@ -96,6 +97,28 @@ impl Drop for Hold<'_> {
     fn drop(&mut self) {
         self.busy.keys().remove(&self.key);
     }
+}
+
+/// Holds the in-process project claim and, for a repository, the shared sync
+/// lock used by CLI commands and other desktop processes.
+pub(super) struct ConnectionHold<'a> {
+    _busy: Hold<'a>,
+    _sync: Option<librepaper_sync::SyncLock>,
+}
+
+pub(super) fn claim_connection<'a>(
+    inner: &'a Inner,
+    connection: &Connection,
+) -> Result<ConnectionHold<'a>, Failure> {
+    let busy = inner.connections.claim(&connection.key)?;
+    let sync = librepaper_sync::lock_repository(&connection.repo()).map_err(|error| match error {
+        Error::SyncBusy => refuse_because(409, "busy", &error.to_string()),
+        _ => failed(&error),
+    })?;
+    Ok(ConnectionHold {
+        _busy: busy,
+        _sync: sync,
+    })
 }
 
 /// The connection to one project: its key, its link and its folder. The folder
@@ -584,6 +607,49 @@ fn plain_worktree_file(repo: &Path, path: &str) -> bool {
     true
 }
 
+enum ConflictLeaf {
+    File(PathBuf),
+    Symlink(PathBuf),
+    Missing,
+}
+
+/// A conflicted leaf may itself be a symlink, but an ancestor may never be
+/// one: every read and later git mutation must remain inside the worktree.
+fn conflict_leaf(repo: &Path, path: &str) -> Result<ConflictLeaf, Failure> {
+    let parts: Vec<_> = Path::new(path).components().collect();
+    if parts.is_empty()
+        || !parts
+            .iter()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+    {
+        return Err(not_text());
+    }
+    let mut at = repo.to_path_buf();
+    for (index, part) in parts.iter().enumerate() {
+        at.push(part);
+        let metadata = match std::fs::symlink_metadata(&at) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(ConflictLeaf::Missing);
+            }
+            Err(error) => return Err(refuse(500, &format!("could not inspect the file: {error}"))),
+        };
+        if index + 1 == parts.len() {
+            if metadata.file_type().is_symlink() {
+                return Ok(ConflictLeaf::Symlink(at));
+            }
+            if metadata.file_type().is_file() {
+                return Ok(ConflictLeaf::File(at));
+            }
+            return Err(not_text());
+        }
+        if metadata.file_type().is_symlink() || !metadata.file_type().is_dir() {
+            return Err(not_text());
+        }
+    }
+    Ok(ConflictLeaf::Missing)
+}
+
 /// The refusal for a conflicted file the page cannot edit as text, such as a
 /// symlink.
 fn not_text() -> Failure {
@@ -791,7 +857,7 @@ pub(super) async fn run_connect_asking(
     unlink: bool,
     shell: &ShellAsk,
 ) -> Result<Value, Failure> {
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     if connection.connected() {
         return Err(refuse_because(
             409,
@@ -1293,7 +1359,7 @@ pub(super) async fn connect_local(
     chosen: &Path,
     unlink: bool,
 ) -> Result<Value, Failure> {
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     refuse_if_connected(connection)?;
     let not_repository = || {
         refuse_because(
@@ -1306,6 +1372,7 @@ pub(super) async fn connect_local(
     if !is_repository_top(&root).await? {
         return Err(not_repository());
     }
+    let _sync_lock = librepaper_sync::lock_repository(&root).map_err(|error| failed(&error))?;
     let branch = run(
         &root,
         Limit::Local,
@@ -1699,7 +1766,7 @@ async fn pull_from_repository(
     project: &str,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
@@ -1760,7 +1827,7 @@ async fn push_to_repository(
     project: &str,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
@@ -1816,12 +1883,11 @@ async fn retry_interrupted(
     project: &str,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
-    refuse_uncommitted(&connection, &repo).await?;
     let outcome = web_retry_pending(inner, &connection).await?;
     if let Some(refusal) = outcome.as_ref().and_then(pushed_refusal) {
         return Err(refusal);
@@ -1947,7 +2013,7 @@ async fn pull_from_project(
     project: &str,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
     let outcome = web_pull(inner, &connection).await?;
@@ -1995,7 +2061,7 @@ async fn push_to_project(
     message: Option<&str>,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
     let outcome = web_push_named(inner, &connection, message).await?;
@@ -2048,7 +2114,7 @@ async fn sync_with_origin(
 ) -> Result<Value, Failure> {
     let review = parse_target(target)?;
     let connection = open_connection(inner, origin, project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
     if connection.local_root().is_some() {
         return Err(local_refusal(
@@ -2191,7 +2257,7 @@ async fn to_repository(
             "A repository of your own has no origin to send a review branch to. Use git.",
         ));
     }
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
     if connection.local_root().is_none() {
@@ -2265,7 +2331,7 @@ async fn to_project(
     message: Option<&str>,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
     let is_remote = connection.local_root().is_none();
@@ -2337,7 +2403,7 @@ pub(super) async fn handle_abort(
 
 async fn abort_merge(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
     require_open_merge(&repo).await?;
     must(&repo, Limit::Local, &["merge", "--abort"]).await?;
@@ -2373,7 +2439,7 @@ async fn commit_merge(
     project: &str,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
     require_open_merge(&repo).await?;
     commit_settled(&repo).await?;
@@ -2427,15 +2493,19 @@ async fn require_conflict(repo: &Path, path: &str) -> Result<(), Failure> {
 /// A file's content at one stage of the merge: 1 the common base, 2 the
 /// branch, 3 the side merged in. `None` when that stage has no such file.
 async fn stage_bytes(repo: &Path, stage: u8, path: &str) -> Result<Option<Vec<u8>>, Failure> {
-    let output = run(
-        repo,
-        Limit::Local,
-        &["cat-file", "blob", &format!(":{stage}:{path}")],
-    )
-    .await?;
+    if !stage_exists(repo, stage, path).await? {
+        return Ok(None);
+    }
+    let output = run(repo, Limit::Local, &["cat-file", "blob", &format!(":{stage}:{path}")])
+        .await?;
     if output.success() {
         return Ok(Some(output.stdout));
     }
+    Err(declined(&output))
+}
+
+/// Checks a conflict stage from the index metadata without loading its blob.
+async fn stage_exists(repo: &Path, stage: u8, path: &str) -> Result<bool, Failure> {
     let pathspec = literal(path);
     let unmerged = run(
         repo,
@@ -2446,7 +2516,7 @@ async fn stage_bytes(repo: &Path, stage: u8, path: &str) -> Result<Option<Vec<u8
     if !unmerged.success() {
         return Err(declined(&unmerged));
     }
-    let has_stage = String::from_utf8_lossy(&unmerged.stdout)
+    Ok(String::from_utf8_lossy(&unmerged.stdout)
         .split('\0')
         .filter_map(|entry| entry.split_once('\t'))
         .any(|(metadata, found_path)| {
@@ -2456,12 +2526,62 @@ async fn stage_bytes(repo: &Path, stage: u8, path: &str) -> Result<Option<Vec<u8
                     .nth(2)
                     .and_then(|value| value.parse::<u8>().ok())
                     == Some(stage)
-        });
-    if has_stage {
-        Err(declined(&output))
-    } else {
-        Ok(None)
+        }))
+}
+
+async fn stage_size(repo: &Path, stage: u8, path: &str) -> Result<Option<u64>, Failure> {
+    if !stage_exists(repo, stage, path).await? {
+        return Ok(None);
     }
+    let spec = format!(":{stage}:{path}");
+    let output = run(repo, Limit::Local, &["cat-file", "-s", &spec]).await?;
+    if !output.success() {
+        return Err(declined(&output));
+    }
+    output
+        .text()
+        .parse::<u64>()
+        .map(Some)
+        .map_err(|_| refuse(500, "Git returned an invalid conflict stage size"))
+}
+
+async fn conflict_needs_whole_file(
+    repo: &Path,
+    path: &str,
+    leaf: &ConflictLeaf,
+) -> Result<bool, Failure> {
+    match leaf {
+        ConflictLeaf::Symlink(_) => return Ok(true),
+        ConflictLeaf::File(file) => {
+            let metadata = std::fs::symlink_metadata(file)
+                .map_err(|error| refuse(500, &format!("could not inspect the file: {error}")))?;
+            if metadata.len() > MAX_CONFLICT_BYTES {
+                return Ok(true);
+            }
+            let bytes = std::fs::read(file)
+                .map_err(|error| refuse(500, &format!("could not read the file: {error}")))?;
+            if bytes.contains(&0) || std::str::from_utf8(&bytes).is_err() {
+                return Ok(true);
+            }
+        }
+        ConflictLeaf::Missing => {}
+    }
+    for stage in 1..=3 {
+        if stage_size(repo, stage, path)
+            .await?
+            .is_some_and(|size| size > MAX_CONFLICT_BYTES)
+        {
+            return Ok(true);
+        }
+    }
+    for stage in 1..=3 {
+        if let Some(bytes) = stage_bytes(repo, stage, path).await? {
+            if bytes.contains(&0) || std::str::from_utf8(&bytes).is_err() {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 /// The largest conflicted file the page edits as text. The save route takes a
@@ -2494,31 +2614,66 @@ async fn read_conflict(
     body: &ConflictReadBody,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, &body.project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
     require_open_merge(&repo).await?;
     require_conflict(&repo, &body.path).await?;
-    if !plain_worktree_file(&repo, &body.path) {
-        return Err(not_text());
+    let leaf = conflict_leaf(&repo, &body.path)?;
+    let (merged_bytes, revision) = conflict_revision(&repo, &body.path).await?;
+    if matches!(&leaf, ConflictLeaf::Symlink(_)) {
+        return Err(whole_file_only(
+            409,
+            "not-text",
+            "This file is a symbolic link. Keep one side of it.",
+            &revision,
+        ));
     }
-    if std::fs::metadata(repo.join(&body.path)).is_ok_and(|found| found.len() > MAX_CONFLICT_BYTES)
-    {
-        return Err(refuse_because(
+    let too_large = match &leaf {
+        ConflictLeaf::File(path) => std::fs::symlink_metadata(path)
+            .is_ok_and(|metadata| metadata.len() > MAX_CONFLICT_BYTES),
+        _ => false,
+    };
+    if too_large {
+        return Err(whole_file_only(
             413,
             "too-large",
             "This file is too large to edit here. Keep one side for the whole file.",
+            &revision,
         ));
     }
-    let binary = || refuse_because(400, "binary", "This file is not text. Keep one side of it.");
+    for stage in 1..=3 {
+        if stage_size(&repo, stage, &body.path)
+            .await?
+            .is_some_and(|size| size > MAX_CONFLICT_BYTES)
+        {
+            return Err(whole_file_only(
+                413,
+                "too-large",
+                "A version of this file is too large to edit here. Keep one side for the whole file.",
+                &revision,
+            ));
+        }
+    }
+    let binary = || {
+        whole_file_only(
+            400,
+            "binary",
+            "This file is not text. Keep one side of it.",
+            &revision,
+        )
+    };
     let text = |bytes: Option<Vec<u8>>| -> Result<Option<String>, Failure> {
-        bytes
-            .map(|bytes| String::from_utf8(bytes).map_err(|_| binary()))
+        bytes.map(|bytes| {
+            if bytes.contains(&0) {
+                return Err(binary());
+            }
+            String::from_utf8(bytes).map_err(|_| binary())
+        })
             .transpose()
     };
     let base = text(stage_bytes(&repo, 1, &body.path).await?)?;
     let current = text(stage_bytes(&repo, 2, &body.path).await?)?;
     let incoming = text(stage_bytes(&repo, 3, &body.path).await?)?;
-    let (merged_bytes, revision) = conflict_revision(&repo, &body.path).await?;
     let merged = text(merged_bytes)?.unwrap_or_default();
     Ok(json!({
         "path": body.path,
@@ -2531,30 +2686,89 @@ async fn read_conflict(
     }))
 }
 
+fn whole_file_only(status: u16, reason: &str, message: &str, revision: &str) -> Failure {
+    (
+        status,
+        json!({
+            "reason": reason,
+            "error": message,
+            "whole_file_only": true,
+            "revision": revision,
+        }),
+    )
+}
+
 /// Binds a conflict edit to both its exact worktree bytes and merge commits.
 async fn conflict_revision(repo: &Path, path: &str) -> Result<(Option<Vec<u8>>, String), Failure> {
     let merge = must(repo, Limit::Local, &["rev-parse", "HEAD", "MERGE_HEAD"]).await?;
-    // Read after the Git command so no subprocess runs between checking
-    // the worktree bytes and replacing the file. Missing differs from empty.
-    let bytes = match std::fs::read(repo.join(path)) {
-        Ok(bytes) => Some(bytes),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => return Err(refuse(500, &format!("could not read the file: {error}"))),
+    let pathspec = literal(path);
+    let stages = run(
+        repo,
+        Limit::Local,
+        &["ls-files", "-u", "-z", "--", pathspec.as_str()],
+    )
+    .await?;
+    if !stages.success() {
+        return Err(declined(&stages));
+    }
+    let leaf = conflict_leaf(repo, path)?;
+    let (bytes, kind, content_digest) = match leaf {
+        ConflictLeaf::File(file) => {
+            let metadata = std::fs::symlink_metadata(&file)
+                .map_err(|error| refuse(500, &format!("could not inspect the file: {error}")))?;
+            if metadata.len() > MAX_CONFLICT_BYTES {
+                let handle = std::fs::File::open(&file)
+                    .map_err(|error| refuse(500, &format!("could not read the file: {error}")))?;
+                let digest = Digest::of_reader(handle)
+                    .map_err(|error| refuse(500, &format!("could not read the file: {error}")))?;
+                (None, 1, digest.to_hex())
+            } else {
+                let bytes = std::fs::read(&file)
+                    .map_err(|error| refuse(500, &format!("could not read the file: {error}")))?;
+                let digest = Digest::of(&bytes).to_hex();
+                (Some(bytes), 1, digest)
+            }
+        }
+        ConflictLeaf::Symlink(link) => {
+            let target = std::fs::read_link(link)
+                .map_err(|error| refuse(500, &format!("could not read the symbolic link: {error}")))?;
+            (
+                None,
+                2,
+                Digest::of(target.as_os_str().as_encoded_bytes()).to_hex(),
+            )
+        }
+        ConflictLeaf::Missing => (None, 0, String::new()),
     };
     let mut identity = merge.text().into_bytes();
     identity.push(0);
+    identity.extend_from_slice(&stages.stdout);
+    identity.push(0);
     identity.extend_from_slice(path.as_bytes());
     identity.push(0);
-    if let Some(bytes) = &bytes {
-        identity.push(1);
-        identity.extend_from_slice(bytes);
+    identity.push(kind);
+    identity.extend_from_slice(content_digest.as_bytes());
+    Ok((bytes, Digest::of(&identity).to_hex()))
+}
+
+async fn check_conflict_revision(
+    repo: &Path,
+    path: &str,
+    expected: Option<&str>,
+) -> Result<(), Failure> {
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    let (_, actual) = conflict_revision(repo, path).await?;
+    if actual == expected {
+        Ok(())
     } else {
-        identity.push(0);
+        Err(refuse_because(
+            409,
+            "stale-conflict",
+            "This file or merge changed after it was opened. Reopen the conflict and apply your choice again.",
+        ))
     }
-    Ok((
-        bytes,
-        librepaper_base::digest::Digest::of(&identity).to_hex(),
-    ))
 }
 
 #[derive(serde::Deserialize)]
@@ -2597,7 +2811,7 @@ async fn save_conflict(
     body: &ConflictSaveBody,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, &body.project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
     require_open_merge(&repo).await?;
     require_conflict(&repo, &body.path).await?;
@@ -2714,7 +2928,7 @@ async fn resolve(
     body: &ResolveBody,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, &body.project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
     require_open_merge(&repo).await?;
     let keep = body.keep.as_str();
@@ -2726,20 +2940,18 @@ async fn resolve(
     }
     require_conflict(&repo, &body.path).await?;
     let local = connection.local_root().is_some();
-    let plain = plain_worktree_file(&repo, &body.path);
-    if local && !plain {
+    let leaf = conflict_leaf(&repo, &body.path)?;
+    if local && body.revision.is_none() {
         return Err(refuse_because(
             409,
             "conflict-revision-required",
             "Reopen the conflict before choosing a side so local edits are preserved.",
         ));
     }
-    if let Some(expected) = &body.revision {
-        if !plain {
-            return Err(not_text());
-        }
+    let expected = body.revision.as_deref();
+    if let Some(expected) = expected {
         let (_, revision) = conflict_revision(&repo, &body.path).await?;
-        if expected != &revision {
+        if expected != revision.as_str() {
             return Err(refuse_because(
                 409,
                 "stale-conflict",
@@ -2753,6 +2965,7 @@ async fn resolve(
             "Reopen the conflict before choosing a side so local edits are preserved.",
         ));
     }
+    let whole_file_only = conflict_needs_whole_file(&repo, &body.path, &leaf).await?;
     let incoming = match keep {
         "incoming" => true,
         "current" => false,
@@ -2764,16 +2977,20 @@ async fn resolve(
         ("--ours", 2)
     };
     // The side that deleted the file has no entry at its stage.
-    let present = stage_bytes(&repo, stage, &body.path).await?.is_some();
+    let present = stage_exists(&repo, stage, &body.path).await?;
     if !present {
+        check_conflict_revision(&repo, &body.path, expected).await?;
         must(
             &repo,
             Limit::Local,
             &["rm", "-q", "--", &literal(&body.path)],
         )
         .await?;
-    } else if !merge_hunks(&connection, &repo, &body.path, incoming).await? {
+    } else if whole_file_only
+        || !merge_hunks(&connection, &repo, &body.path, incoming, expected).await?
+    {
         // One side deleted the file, or it is not text: the whole file goes.
+        check_conflict_revision(&repo, &body.path, expected).await?;
         let path = literal(&body.path);
         must(&repo, Limit::Local, &["checkout", flag, "--", &path]).await?;
         must(&repo, Limit::Local, &["add", "--", &path]).await?;
@@ -2793,6 +3010,7 @@ async fn merge_hunks(
     repo: &Path,
     path: &str,
     incoming: bool,
+    expected_revision: Option<&str>,
 ) -> Result<bool, Failure> {
     if !plain_worktree_file(repo, path) {
         return Ok(false);
@@ -2842,6 +3060,7 @@ async fn merge_hunks(
     if !merged.success() {
         return Err(declined(&merged));
     }
+    check_conflict_revision(repo, path, expected_revision).await?;
     replace_worktree_file(repo, path, &merged.stdout)?;
     must(repo, Limit::Local, &["add", "--", &literal(path)]).await?;
     Ok(true)
@@ -2884,7 +3103,7 @@ async fn disconnect(
     unlink: bool,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let _hold = inner.connections.claim(&connection.key)?;
+    let _hold = claim_connection(inner, &connection)?;
     if let Some(root) = connection.local_root() {
         // The refs of a repository that was relinked to another project are
         // that project's, so they stay. The record is forgotten either way.
@@ -4515,9 +4734,6 @@ pub(in crate::local::service) mod tests {
             push_to_repository(&fixture.inner, origin, &project)
                 .await
                 .unwrap_err(),
-            retry_interrupted(&fixture.inner, origin, &project)
-                .await
-                .unwrap_err(),
         ] {
             assert_eq!(
                 (failure.0, &failure.1["reason"], &failure.1["paths"]),
@@ -4527,6 +4743,59 @@ pub(in crate::local::service) mod tests {
             );
         }
         assert_eq!(site.posted(), posted);
+    }
+
+    #[tokio::test]
+    async fn retrying_a_pending_push_preserves_newer_uncommitted_edits() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        pull_from_repository(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+
+        let store = store_for(&repo, &fixture.inner.state_home);
+        let mut state = store.load().unwrap().unwrap();
+        state.pending = Some(librepaper_sync::PendingPush {
+            request_key: "interrupted-key".into(),
+            actor: format!("sha256:{}", Digest::of(b"lp_token\n").to_hex()),
+            request: json!({
+                "operation": "interrupted-key",
+                "change": {"dependencies": [], "patches": [], "create": [], "delete": [], "put_binary": []},
+                "sync": {"provider": "cli", "message": "saved push"}
+            }),
+            upsert_files: [(
+                "main.tex".to_owned(),
+                librepaper_sync::FileRecord {
+                    kind: librepaper_sync::Kind::Text,
+                    sha: Digest::of(b"hello\n").to_hex(),
+                },
+            )]
+            .into_iter()
+            .collect(),
+            deleted_paths: Vec::new(),
+            commit: None,
+        });
+        store.save(&state).unwrap();
+        std::fs::write(repo.join("main.tex"), "newer local edit\n").unwrap();
+
+        let result = retry_interrupted(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+        assert_eq!(result["pushed"]["files"], json!(1), "{result}");
+        assert_eq!(site.posted(), 1);
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "newer local edit\n"
+        );
+        assert!(store.load().unwrap().unwrap().pending.is_none());
     }
 
     #[tokio::test]
@@ -4985,6 +5254,31 @@ pub(in crate::local::service) mod tests {
     }
 
     #[tokio::test]
+    async fn a_local_transfer_waits_for_the_shared_cli_sync_lock() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        let _lock = librepaper_sync::lock_repository(&repo).unwrap().unwrap();
+
+        let failure = pull_from_repository(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (failure.0, &failure.1["reason"]),
+            (409, &json!("busy")),
+            "{}",
+            failure.1
+        );
+    }
+
+    #[tokio::test]
     async fn unlink_refuses_to_drop_refs_while_a_push_is_pending() {
         if !git_ready().await {
             return;
@@ -5345,6 +5639,8 @@ pub(in crate::local::service) mod tests {
             .await
             .unwrap_err();
         assert_eq!((status, &failure["reason"]), (409, &json!("not-text")));
+        assert_eq!(failure["whole_file_only"], json!(true));
+        let revision = failure["revision"].as_str().unwrap().to_owned();
 
         let save = ConflictSaveBody {
             project: PROJECT.to_string(),
@@ -5366,7 +5662,7 @@ pub(in crate::local::service) mod tests {
             project: PROJECT.to_string(),
             path: "link.tex".to_string(),
             keep: "incoming".to_string(),
-            revision: None,
+            revision: Some(revision),
         };
         let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
         assert_eq!(status["merging"]["ready"], json!(true), "{status}");
@@ -5375,6 +5671,54 @@ pub(in crate::local::service) mod tests {
             Path::new("theirs")
         );
         assert_eq!(std::fs::read_to_string(&outside).unwrap(), "outside\n");
+    }
+
+    #[tokio::test]
+    async fn a_binary_conflict_returns_a_revision_for_a_whole_file_choice() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        plain_git(&repo, &["switch", "-c", "side"]);
+        std::fs::write(repo.join("main.tex"), b"theirs\0\n").unwrap();
+        plain_git(&repo, &["commit", "-am", "Theirs"]);
+        plain_git(&repo, &["switch", "main"]);
+        std::fs::write(repo.join("main.tex"), b"ours\0\n").unwrap();
+        plain_git(&repo, &["commit", "-am", "Ours"]);
+        assert!(!plain_git_output(&repo, &["merge", "side"]).status.success());
+
+        let connection = fixture.connection(PROJECT);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        let opened = read_conflict(
+            &fixture.inner,
+            Some(PAGE),
+            &ConflictReadBody {
+                project: PROJECT.to_string(),
+                path: "main.tex".to_string(),
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(opened.1["reason"], json!("binary"));
+        assert_eq!(opened.1["whole_file_only"], json!(true));
+        let revision = opened.1["revision"].as_str().unwrap().to_owned();
+
+        resolve(
+            &fixture.inner,
+            Some(PAGE),
+            &ResolveBody {
+                project: PROJECT.to_string(),
+                path: "main.tex".to_string(),
+                keep: "incoming".to_string(),
+                revision: Some(revision),
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(std::fs::read(repo.join("main.tex")).unwrap(), b"theirs\0\n");
     }
 
     #[test]
