@@ -2363,7 +2363,35 @@ async fn stage_bytes(repo: &Path, stage: u8, path: &str) -> Result<Option<Vec<u8
         &["cat-file", "blob", &format!(":{stage}:{path}")],
     )
     .await?;
-    Ok(output.success().then_some(output.stdout))
+    if output.success() {
+        return Ok(Some(output.stdout));
+    }
+    let pathspec = literal(path);
+    let unmerged = run(
+        repo,
+        Limit::Local,
+        &["ls-files", "-u", "-z", "--", pathspec.as_str()],
+    )
+    .await?;
+    if !unmerged.success() {
+        return Err(declined(&unmerged));
+    }
+    let has_stage = String::from_utf8_lossy(&unmerged.stdout)
+        .split('\0')
+        .filter_map(|entry| entry.split_once('\t'))
+        .any(|(metadata, found_path)| {
+            found_path == path
+                && metadata
+                    .split_whitespace()
+                    .nth(2)
+                    .and_then(|value| value.parse::<u8>().ok())
+                    == Some(stage)
+        });
+    if has_stage {
+        Err(declined(&output))
+    } else {
+        Ok(None)
+    }
 }
 
 /// The largest conflicted file the page edits as text. The save route takes a
@@ -2506,7 +2534,6 @@ async fn save_conflict(
     if !plain_worktree_file(&repo, &body.path) {
         return Err(not_text());
     }
-    let path = repo.join(&body.path);
     if has_markers(&body.text) {
         return Err(refuse_because(
             400,
@@ -2514,26 +2541,6 @@ async fn save_conflict(
             "The text still has conflict markers. Remove them first.",
         ));
     }
-    let permissions = match std::fs::metadata(&path) {
-        Ok(metadata) => Some(metadata.permissions()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => return Err(refuse(500, &format!("could not inspect the file: {error}"))),
-    };
-    let mut replacement = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(repo.as_path()))
-        .map_err(|error| refuse(500, &format!("could not prepare the file: {error}")))?;
-    if let Some(permissions) = permissions {
-        replacement
-            .as_file()
-            .set_permissions(permissions)
-            .map_err(|error| {
-                refuse(
-                    500,
-                    &format!("could not preserve file permissions: {error}"),
-                )
-            })?;
-    }
-    std::io::Write::write_all(replacement.as_file_mut(), body.text.as_bytes())
-        .map_err(|error| refuse(500, &format!("could not write the file: {error}")))?;
     let (_, revision) = conflict_revision(&repo, &body.path).await?;
     if revision != body.revision {
         return Err(refuse_because(
@@ -2542,11 +2549,33 @@ async fn save_conflict(
             "This file or merge changed after it was opened. Reopen the conflict and apply your edits again.",
         ));
     }
+    replace_worktree_file(&repo, &body.path, body.text.as_bytes())?;
+    must(&repo, Limit::Local, &["add", "--", &literal(&body.path)]).await?;
+    status_of(inner, &connection).await
+}
+
+/// Replaces a worktree file atomically and preserves its mode when present.
+fn replace_worktree_file(repo: &Path, relative: &str, bytes: &[u8]) -> Result<(), Failure> {
+    let path = repo.join(relative);
+    let permissions = match std::fs::metadata(&path) {
+        Ok(metadata) => Some(metadata.permissions()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(refuse(500, &format!("could not inspect the file: {error}"))),
+    };
+    let mut replacement = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(repo))
+        .map_err(|error| refuse(500, &format!("could not prepare the file: {error}")))?;
+    if let Some(permissions) = permissions {
+        replacement
+            .as_file()
+            .set_permissions(permissions)
+            .map_err(|error| refuse(500, &format!("could not preserve file permissions: {error}")))?;
+    }
+    std::io::Write::write_all(replacement.as_file_mut(), bytes)
+        .map_err(|error| refuse(500, &format!("could not write the file: {error}")))?;
     replacement
         .persist(&path)
         .map_err(|error| refuse(500, &format!("could not replace the file: {error}")))?;
-    must(&repo, Limit::Local, &["add", "--", &literal(&body.path)]).await?;
-    status_of(inner, &connection).await
+    Ok(())
 }
 
 /// Opens the repository's folder in the system file manager.
@@ -2578,6 +2607,8 @@ struct ResolveBody {
     project: String,
     path: String,
     keep: String,
+    #[serde(default)]
+    revision: Option<String>,
 }
 
 /// Keeps one side of the conflicting hunks of a file, `keep` naming `project`
@@ -2619,6 +2650,34 @@ async fn resolve(
         ));
     }
     require_conflict(&repo, &body.path).await?;
+    let local = connection.local_root().is_some();
+    let plain = plain_worktree_file(&repo, &body.path);
+    if local && !plain {
+        return Err(refuse_because(
+            409,
+            "conflict-revision-required",
+            "Reopen the conflict before choosing a side so local edits are preserved.",
+        ));
+    }
+    if let Some(expected) = &body.revision {
+        if !plain {
+            return Err(not_text());
+        }
+        let (_, revision) = conflict_revision(&repo, &body.path).await?;
+        if expected != &revision {
+            return Err(refuse_because(
+                409,
+                "stale-conflict",
+                "This file or merge changed after it was opened. Reopen the conflict and apply your choice again.",
+            ));
+        }
+    } else if local {
+        return Err(refuse_because(
+            409,
+            "conflict-revision-required",
+            "Reopen the conflict before choosing a side so local edits are preserved.",
+        ));
+    }
     let incoming = match keep {
         "incoming" => true,
         "current" => false,
@@ -2630,13 +2689,7 @@ async fn resolve(
         ("--ours", 2)
     };
     // The side that deleted the file has no entry at its stage.
-    let present = run(
-        &repo,
-        Limit::Local,
-        &["cat-file", "-e", &format!(":{stage}:{}", body.path)],
-    )
-    .await?
-    .success();
+    let present = stage_bytes(&repo, stage, &body.path).await?.is_some();
     if !present {
         must(
             &repo,
@@ -2676,6 +2729,12 @@ async fn merge_hunks(
         return Ok(false);
     };
     let base = stage_bytes(repo, 1, path).await?.unwrap_or_default();
+    if [current.as_slice(), other.as_slice(), base.as_slice()]
+        .iter()
+        .any(|bytes| bytes.contains(&0) || std::str::from_utf8(bytes).is_err())
+    {
+        return Ok(false);
+    }
     let unwritable =
         |error: std::io::Error| refuse(500, &format!("could not prepare the merge: {error}"));
     let scratch = connection.dir.join(MERGE_SCRATCH);
@@ -2706,10 +2765,9 @@ async fn merge_hunks(
     let _ = std::fs::remove_dir_all(&scratch);
     let merged = merged?;
     if !merged.success() {
-        return Ok(false);
+        return Err(declined(&merged));
     }
-    std::fs::write(repo.join(path), &merged.stdout)
-        .map_err(|error| refuse(500, &format!("could not write the file: {error}")))?;
+    replace_worktree_file(repo, path, &merged.stdout)?;
     must(repo, Limit::Local, &["add", "--", &literal(path)]).await?;
     Ok(true)
 }
@@ -3460,6 +3518,7 @@ pub(in crate::local::service) mod tests {
             project: PROJECT.to_string(),
             path: "main.tex".to_string(),
             keep: "incoming".to_string(),
+            revision: None,
         };
         let (status, failure) = resolve(&fixture.inner, Some(PAGE), &body)
             .await
@@ -3562,6 +3621,7 @@ pub(in crate::local::service) mod tests {
             project: PROJECT.to_string(),
             path: "main.tex".to_string(),
             keep: "incoming".to_string(),
+            revision: None,
         };
         resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
         assert!(commit_merge(&fixture.inner, Some(PAGE), PROJECT)
@@ -4583,11 +4643,19 @@ pub(in crate::local::service) mod tests {
         }
         let fixture = Fixture::new().await;
         let (repo, site) = local_merge_stopped(&fixture).await;
+        let read = ConflictReadBody {
+            project: site.project(),
+            path: "main.tex".to_string(),
+        };
+        let opened = read_conflict(&fixture.inner, Some(&site.url), &read)
+            .await
+            .unwrap();
 
         let body = ResolveBody {
             project: site.project(),
             path: "main.tex".to_string(),
             keep: "current".to_string(),
+            revision: Some(opened["revision"].as_str().unwrap().to_owned()),
         };
         let status = resolve(&fixture.inner, Some(&site.url), &body)
             .await
@@ -4608,6 +4676,64 @@ pub(in crate::local::service) mod tests {
             std::fs::read_to_string(repo.join("main.tex")).unwrap(),
             "mine\n"
         );
+    }
+
+    #[tokio::test]
+    async fn local_side_choice_requires_a_current_conflict_revision() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let (repo, site) = local_merge_stopped(&fixture).await;
+        let opened = read_conflict(
+            &fixture.inner,
+            Some(&site.url),
+            &ConflictReadBody {
+                project: site.project(),
+                path: "main.tex".to_string(),
+            },
+        )
+        .await
+        .unwrap();
+        let missing_revision = resolve(
+            &fixture.inner,
+            Some(&site.url),
+            &ResolveBody {
+                project: site.project(),
+                path: "main.tex".to_string(),
+                keep: "current".to_string(),
+                revision: None,
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            (missing_revision.0, &missing_revision.1["reason"]),
+            (409, &json!("conflict-revision-required")),
+            "{}",
+            missing_revision.1
+        );
+        let manual = "manual edit from the repository\n";
+        std::fs::write(repo.join("main.tex"), manual).unwrap();
+        let failure = resolve(
+            &fixture.inner,
+            Some(&site.url),
+            &ResolveBody {
+                project: site.project(),
+                path: "main.tex".to_string(),
+                keep: "current".to_string(),
+                revision: Some(opened["revision"].as_str().unwrap().to_owned()),
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            (failure.0, &failure.1["reason"]),
+            (409, &json!("stale-conflict")),
+            "{}",
+            failure.1
+        );
+        assert_eq!(std::fs::read_to_string(repo.join("main.tex")).unwrap(), manual);
     }
 
     #[tokio::test]
@@ -4930,6 +5056,7 @@ pub(in crate::local::service) mod tests {
             project: PROJECT.to_string(),
             path: "main.tex".to_string(),
             keep: "incoming".to_string(),
+            revision: None,
         };
         let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
         assert_eq!(status["merging"]["ready"], json!(true), "{status}");
@@ -5127,6 +5254,7 @@ pub(in crate::local::service) mod tests {
             project: PROJECT.to_string(),
             path: "link.tex".to_string(),
             keep: "incoming".to_string(),
+            revision: None,
         };
         let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
         assert_eq!(status["merging"]["ready"], json!(true), "{status}");
@@ -5221,6 +5349,7 @@ pub(in crate::local::service) mod tests {
             project: PROJECT.to_string(),
             path: "main.tex".to_string(),
             keep: "project".to_string(),
+            revision: None,
         };
         let status = resolve(&fixture.inner, Some(PAGE), &body).await.unwrap();
         assert_eq!(status["merging"], Value::Null, "{status}");
