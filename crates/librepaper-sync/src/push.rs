@@ -1689,6 +1689,21 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn project_token_pending_work_is_token_scoped_but_accounts_survive_rotation() {
+        let server = Fake::start().await;
+        let first_token = server.client_as("lpt_project_token_one");
+        let same_token = server.client_as("lpt_project_token_one");
+        let other_token = server.client_as("lpt_project_token_two");
+        assert_eq!(first_token.actor().await.unwrap(), same_token.actor().await.unwrap());
+        assert_ne!(first_token.actor().await.unwrap(), other_token.actor().await.unwrap());
+
+        // The fake /api/me reports the same owner for both project tokens.
+        let first_account = server.client_as("acct:person:old");
+        let rotated_account = server.client_as("acct:person:rotated");
+        assert_eq!(first_account.actor().await.unwrap(), rotated_account.actor().await.unwrap());
+    }
+
+    #[tokio::test]
     async fn a_server_that_refuses_the_rename_key_gets_the_push_once_more_without_it() {
         let server = Fake::start().await;
         server.script(vec![

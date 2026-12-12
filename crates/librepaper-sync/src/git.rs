@@ -70,7 +70,7 @@ pub(crate) struct Output {
 /// Refuses a merge that would replace an ignored, untracked file in `dir`.
 /// Git's `--no-overwrite-ignore` does not protect these files in every merge
 /// shape, so check the incoming tree explicitly before merging.
-pub fn check_merge_ignored(dir: &Path, incoming: &str) -> Result<(), Error> {
+pub fn check_merge_ignored(dir: &Path, incoming_commit: &str) -> Result<(), Error> {
     let git = Git::at(dir);
     let ignored = git.read(&[
         "ls-files",
@@ -82,12 +82,71 @@ pub fn check_merge_ignored(dir: &Path, incoming: &str) -> Result<(), Error> {
     if ignored.is_empty() {
         return Ok(());
     }
-    let tree = git.read(&["ls-tree", "-r", "-z", "--name-only", incoming])?;
-    let incoming: BTreeSet<Vec<u8>> = tree
+    let tree = git.read(&[
+        "ls-tree",
+        "-r",
+        "-z",
+        "--name-only",
+        incoming_commit,
+    ])?;
+    let mut incoming: BTreeSet<Vec<u8>> = tree
         .split(|byte| *byte == 0)
         .filter(|path| !path.is_empty())
         .map(<[u8]>::to_vec)
         .collect();
+    // A related merge only writes paths changed on the incoming side since
+    // the merge base, and skips paths whose incoming state already matches
+    // HEAD. With unrelated histories there is no reliable merge base, so
+    // retain the conservative full-tree check.
+    if git.rev("HEAD").is_some() {
+        let base = git.output(&["merge-base", "--all", "HEAD", incoming_commit], None, &[])?;
+        if base.status.success() {
+            let bases: Vec<_> = base
+                .stdout
+                .split(|byte| *byte == b'\n')
+                .filter(|line| !line.is_empty())
+                .collect();
+            // Criss-cross histories can have several best bases. Without a
+            // single base, retain the conservative full-tree check.
+            if bases.len() == 1 {
+                let base = String::from_utf8_lossy(bases[0]).trim().to_string();
+                let changed = git.read(&[
+                    "diff",
+                    "--name-only",
+                    "--no-renames",
+                    "-z",
+                    &base,
+                    incoming_commit,
+                ])?;
+                let changed: BTreeSet<Vec<u8>> = changed
+                    .split(|byte| *byte == 0)
+                    .filter(|path| !path.is_empty())
+                    .map(<[u8]>::to_vec)
+                    .collect();
+                let differs_from_head = git.read(&[
+                    "diff",
+                    "--name-only",
+                    "--no-renames",
+                    "-z",
+                    "HEAD",
+                    incoming_commit,
+                ])?;
+                let differs_from_head: BTreeSet<Vec<u8>> = differs_from_head
+                    .split(|byte| *byte == 0)
+                    .filter(|path| !path.is_empty())
+                    .map(<[u8]>::to_vec)
+                    .collect();
+                incoming.retain(|path| {
+                    changed.contains(path) && differs_from_head.contains(path)
+                });
+            }
+        } else if base.status.code() != Some(1) {
+            return Err(Error::Git(complaint(
+                &["merge-base", "--all", "HEAD", incoming_commit],
+                &base,
+            )));
+        }
+    }
     let mut ignored = ignored
         .split(|byte| *byte == 0)
         .filter(|path| !path.is_empty());
@@ -624,5 +683,29 @@ mod tests {
             .unset_librepaper(&["a.tex".to_string(), "secret/b.tex".to_string()])
             .unwrap();
         assert_eq!(unset.into_iter().collect::<Vec<_>>(), ["secret/b.tex"]);
+    }
+
+    #[test]
+    fn ignored_files_unchanged_upstream_do_not_block_other_merge_edits() {
+        let Some((dir, git)) = repository() else {
+            return;
+        };
+        identify(&git);
+        std::fs::write(dir.path().join("cached.tex"), "base\n").unwrap();
+        std::fs::write(dir.path().join("upstream.tex"), "base\n").unwrap();
+        let base = commit_all(&git, "base");
+        git.run(&["branch", "incoming"], None, &[]).unwrap();
+
+        std::fs::remove_file(dir.path().join("cached.tex")).unwrap();
+        commit_all(&git, "delete cached locally");
+        git.run(&["checkout", "incoming"], None, &[]).unwrap();
+        std::fs::write(dir.path().join("upstream.tex"), "incoming edit\n").unwrap();
+        let incoming = commit_all(&git, "edit another file upstream");
+        git.run(&["checkout", "-"], None, &[]).unwrap();
+
+        std::fs::write(dir.path().join(".gitignore"), "cached.tex\n").unwrap();
+        std::fs::write(dir.path().join("cached.tex"), "local ignored copy\n").unwrap();
+        assert!(git.is_ancestor(&base, &incoming));
+        check_merge_ignored(dir.path(), &incoming).unwrap();
     }
 }

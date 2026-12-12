@@ -217,6 +217,11 @@ fn reply(
         return Some((200, json!({})));
     }
     if path == "/api/me" {
+        if principal.starts_with(librepaper_base::auth::AGENT_TOKEN_PREFIX) {
+            // Like the real endpoint, a project token appears as its owner's
+            // account here; actor() must still keep its pending work token-scoped.
+            return Some((200, json!({"id": "token-owner"})));
+        }
         let account = principal
             .strip_prefix("acct:")
             .and_then(|account| account.split_once(':').map(|(account, _)| account))

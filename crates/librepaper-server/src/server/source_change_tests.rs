@@ -347,8 +347,9 @@ async fn checked_sync_renames_are_conditional_and_hashless_renames_are_malformed
     };
     let owner = owner_bearer(&d);
 
+    let rename_operation = operation();
     let checked = json!({
-        "operation": operation(),
+        "operation": rename_operation.clone(),
         "change": {
             "rename_checked": [{ "from": "paper.md", "to": "notes.md", "expect": sha(SOURCE) }]
         },
@@ -358,6 +359,19 @@ async fn checked_sync_renames_are_conditional_and_hashless_renames_are_malformed
     assert_eq!(status, 200, "{value}");
     assert!(has_file(&d, "notes.md").await);
     assert!(!has_file(&d, "paper.md").await);
+
+    // An old client may replay its original path-only body after the server
+    // accepted it but its response was lost. Receipt replay runs before the
+    // new hashless-rename validation.
+    let legacy_replay = json!({
+        "operation": rename_operation,
+        "change": { "rename": [{ "from": "paper.md", "to": "notes.md" }] },
+        "sync": sync_block("Rename paper"),
+    });
+    let (status, replay) = source_change(&d, &owner, &legacy_replay).await;
+    assert_eq!(status, 200, "{replay}");
+    assert_eq!(replay["receipt"]["replay"], true);
+    assert_eq!(replay["label"], value["label"]);
 
     let stale = json!({
         "operation": operation(),
@@ -492,6 +506,36 @@ async fn a_push_touching_a_pending_suggestion_is_refused() {
     let (status, value) = source_change(&d, &owner, &body).await;
     assert_eq!(status, 200, "{value}");
     assert!(source_of(&d).await.contains("SUGGESTED"));
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_sync_rename_checks_the_unsuggested_source_and_keeps_its_suggestion() {
+    let Some(d) = deployment("sync-rename-suggestion").await else {
+        return;
+    };
+    let owner = owner_bearer(&d);
+    suggest(&d).await;
+    let body = json!({
+        "operation": operation(),
+        "change": {
+            "rename_checked": [{ "from": "paper.md", "to": "renamed.md", "expect": sha(SOURCE) }]
+        },
+        "sync": sync_block("Rename paper"),
+    });
+
+    let (status, value) = source_change(&d, &owner, &body).await;
+    assert_eq!(status, 200, "{value}");
+    assert!(!has_file(&d, "paper.md").await);
+    assert!(has_file(&d, "renamed.md").await);
+
+    let (_, clean, _) = project(&d, &owner, "unsuggested=1").await;
+    assert_eq!(clean["texts"]["renamed.md"], SOURCE);
+    let (_, plain, _) = project(&d, &owner, "").await;
+    assert!(plain["texts"]["renamed.md"]
+        .as_str()
+        .unwrap()
+        .contains("SUGGESTED"));
 }
 
 #[tokio::test]
