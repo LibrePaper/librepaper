@@ -260,6 +260,26 @@ impl Git {
         }
     }
 
+    /// Paths hidden by sparse checkout's skip-worktree bit. A missing sparse
+    /// path is outside a working-tree push, not a deletion.
+    pub(crate) fn skip_worktree(&self, paths: &[String]) -> Result<BTreeSet<String>, Error> {
+        if paths.is_empty() {
+            return Ok(BTreeSet::new());
+        }
+        let out = self.read(&["ls-files", "-v", "-z"])?;
+        let wanted: BTreeSet<&str> = paths.iter().map(String::as_str).collect();
+        Ok(out
+            .split(|byte| *byte == 0)
+            .filter_map(|entry| {
+                let (&tag, path) = entry.split_first()?;
+                (tag == b'S' && path.first() == Some(&b' ')).then(|| {
+                    String::from_utf8_lossy(&path[1..]).into_owned()
+                })
+            })
+            .filter(|path| wanted.contains(path.as_str()))
+            .collect())
+    }
+
     pub(crate) fn unset_librepaper(&self, paths: &[String]) -> Result<BTreeSet<String>, Error> {
         if paths.is_empty() {
             return Ok(BTreeSet::new());
