@@ -3115,7 +3115,7 @@ async fn disconnect(
             unlink_refs(&root).await?;
         }
     } else if connection.dir.join(REPOSITORY).exists() {
-        refuse_managed_clone_disconnect(&connection, &inner.state_home).await?;
+        refuse_managed_clone_disconnect(inner, &connection).await?;
     }
     if let Err(error) = connection.forget() {
         return Err(refuse(
@@ -3129,11 +3129,11 @@ async fn disconnect(
 /// Refuses to discard a managed clone while it contains work that exists only
 /// on this computer, including ignored files and commits on any local branch.
 async fn refuse_managed_clone_disconnect(
+    inner: &Inner,
     connection: &Connection,
-    state_home: &Path,
 ) -> Result<(), Failure> {
     let repo = connection.repo();
-    refuse_pending_disconnect(&repo, state_home).await?;
+    refuse_pending_disconnect(&repo, &inner.state_home).await?;
     if merge_in_progress(&repo).await? {
         return Err(refuse_because(
             409,
@@ -3159,25 +3159,124 @@ async fn refuse_managed_clone_disconnect(
             "This repository has local or ignored files. Copy or commit anything you need, then disconnect again.",
         ));
     }
-    let mut revisions = vec!["rev-list", "--max-count=1", "--branches"];
-    // Branches include an attached HEAD and allow an unborn branch.
+    let url = require_remote_allowed(inner, connection).await?;
+    let advertised = super::git::run_pinned(
+        &repo,
+        Limit::Transport,
+        &url,
+        &[
+            "ls-remote",
+            "--heads",
+            "--tags",
+            "--",
+            "@APPROVED_ORIGIN@",
+        ],
+        &["ls-remote", "origin"],
+    )
+    .await?;
+    if !advertised.success() {
+        return Err(remote_failure(&advertised));
+    }
+
+    // Only live refs at the approved origin count as published. Keep the
+    // unpeeled tag object for exact tag checks and the peeled commit for
+    // reachability checks below.
+    let mut live = std::collections::BTreeMap::<Vec<u8>, Vec<u8>>::new();
+    for line in advertised.stdout.split(|byte| *byte == b'\n') {
+        let Some(tab) = line.iter().position(|byte| *byte == b'\t') else {
+            continue;
+        };
+        if tab == 0 || tab + 1 == line.len() {
+            continue;
+        }
+        live.insert(line[tab + 1..].to_vec(), line[..tab].to_vec());
+    }
+
+    let local_tags = must(
+        &repo,
+        Limit::Local,
+        &["for-each-ref", "--format=%(refname)%09%(objectname)", "refs/tags"],
+    )
+    .await?;
+    for line in local_tags.stdout.split(|byte| *byte == b'\n') {
+        let Some(tab) = line.iter().position(|byte| *byte == b'\t') else {
+            continue;
+        };
+        if tab == 0 || tab + 1 == line.len() {
+            continue;
+        }
+        let name = &line[..tab];
+        if !live.get(name).is_some_and(|oid| oid.as_slice() == &line[tab + 1..]) {
+            return Err(refuse_because(
+                409,
+                "unpublished-tags",
+                "This repository has tags that are not published by the approved remote. Push or save them elsewhere before disconnecting.",
+            ));
+        }
+    }
+
+    let local_branches = must(
+        &repo,
+        Limit::Local,
+        &["for-each-ref", "--format=%(objectname)", "refs/heads"],
+    )
+    .await?;
+    let mut local_tips: Vec<String> = local_branches
+        .stdout
+        .split(|byte| *byte == b'\n')
+        .filter(|oid| !oid.is_empty())
+        .map(|oid| String::from_utf8_lossy(oid).into_owned())
+        .collect();
     if !run(&repo, Limit::Local, &["symbolic-ref", "-q", "HEAD"])
         .await?
         .success()
     {
-        revisions.push("HEAD");
+        let head = run(&repo, Limit::Local, &["rev-parse", "--verify", "--quiet", "HEAD"])
+            .await?;
+        if head.success() && !head.stdout.is_empty() {
+            local_tips.push(head.text());
+        }
     }
-    revisions.extend(["--not", "--remotes"]);
-    if !must(&repo, Limit::Local, &revisions)
-        .await?
-        .stdout
-        .is_empty()
-    {
-        return Err(refuse_because(
-            409,
-            "unpublished-commits",
-            "This repository has commits outside the remote branches. Push them or save them elsewhere before disconnecting.",
-        ));
+
+    // Build the set once rather than starting Git once for every advertised
+    // ref. Stale refs and other remotes can make objects locally reachable,
+    // but never count as publication: only hashes also advertised by the
+    // approved remote are used as exclusions below.
+    let local_commits: std::collections::BTreeSet<Vec<u8>> = must(
+        &repo,
+        Limit::Local,
+        &["rev-list", "--all", "HEAD"],
+    )
+    .await?
+    .stdout
+    .split(|byte| *byte == b'\n')
+    .filter(|oid| !oid.is_empty())
+    .map(<[u8]>::to_vec)
+    .collect();
+    let mut remote_tips = std::collections::BTreeSet::new();
+    for (name, oid) in &live {
+        if !(name.starts_with(b"refs/heads/") || name.starts_with(b"refs/tags/")) {
+            continue;
+        }
+        if local_commits.contains(oid) {
+            remote_tips.insert(String::from_utf8_lossy(oid).into_owned());
+        }
+    }
+
+    if !local_tips.is_empty() {
+        let mut revisions = vec!["rev-list", "--max-count=1"];
+        revisions.extend(local_tips.iter().map(String::as_str));
+        if !remote_tips.is_empty() {
+            revisions.push("--not");
+            revisions.extend(remote_tips.iter().map(String::as_str));
+        }
+        if !must(&repo, Limit::Local, &revisions).await?.stdout.is_empty() {
+            return Err(refuse_because(
+                409,
+                "unpublished-commits",
+                "This repository has commits outside the refs published by the approved remote. Push them or save them elsewhere before disconnecting.",
+            ));
+        }
     }
     if !must(
         &repo,
@@ -4054,6 +4153,115 @@ pub(in crate::local::service) mod tests {
             plain_git(&repo, &["log", "-1", "--format=%s"]),
             "Keep this local commit"
         );
+    }
+
+    #[tokio::test]
+    async fn disconnect_keeps_commits_from_a_branch_deleted_on_the_approved_remote() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        plain_git(&repo, &["checkout", "-b", "topic"]);
+        std::fs::write(repo.join("topic.tex"), "local topic\n").unwrap();
+        plain_git(&repo, &["add", "topic.tex"]);
+        plain_git(&repo, &["commit", "-m", "Topic work"]);
+        plain_git(&repo, &["push", "-u", "origin", "topic"]);
+        plain_git(&repo, &["fetch", "origin"]);
+        plain_git(&bare, &["update-ref", "-d", "refs/heads/topic"]);
+
+        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("unpublished-commits")),
+            "{failure}"
+        );
+        assert!(connection.connected());
+        assert!(repo.join("topic.tex").exists());
+    }
+
+    #[tokio::test]
+    async fn disconnect_keeps_unpublished_tags() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        plain_git(&repo, &["tag", "local-release"]);
+
+        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("unpublished-tags")),
+            "{failure}"
+        );
+        assert!(connection.connected());
+        assert_eq!(plain_git(&repo, &["tag", "--list", "local-release"]), "local-release");
+    }
+
+    #[tokio::test]
+    async fn disconnect_accepts_a_commit_published_only_by_a_peeled_remote_tag() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        plain_git(&repo, &["tag", "-a", "release", "-m", "Release"]);
+        plain_git(&repo, &["push", "origin", "refs/tags/release"]);
+        plain_git(&bare, &["update-ref", "-d", "refs/heads/main"]);
+
+        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
+            .await
+            .unwrap();
+        assert_eq!(status["connected"], json!(false), "{status}");
+        assert!(!connection.dir.exists());
+    }
+
+    #[tokio::test]
+    async fn disconnect_keeps_commits_on_a_detached_head() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        plain_git(&repo, &["checkout", "--detach"]);
+        std::fs::write(repo.join("main.tex"), "detached work\n").unwrap();
+        plain_git(&repo, &["commit", "-am", "Detached work"]);
+
+        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("unpublished-commits")),
+            "{failure}"
+        );
+        assert!(connection.connected());
+        assert_eq!(plain_git(&repo, &["log", "-1", "--format=%s"]), "Detached work");
     }
 
     #[tokio::test]
