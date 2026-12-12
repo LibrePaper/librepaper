@@ -2420,18 +2420,8 @@ async fn read_conflict(
     let base = text(stage_bytes(&repo, 1, &body.path).await?)?;
     let current = text(stage_bytes(&repo, 2, &body.path).await?)?;
     let incoming = text(stage_bytes(&repo, 3, &body.path).await?)?;
-    let merged_bytes = match std::fs::read(repo.join(&body.path)) {
-        Ok(bytes) => Some(bytes),
-        // A side that deleted the file leaves nothing to show.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => return Err(refuse(500, &format!("could not read the file: {error}"))),
-    };
-    let merged = match merged_bytes.as_ref().cloned().map(String::from_utf8).transpose() {
-        Ok(Some(text)) => text,
-        Ok(None) => String::new(),
-        Err(_) => return Err(binary()),
-    };
-    let revision = conflict_revision(&repo, &body.path, merged_bytes.as_deref()).await?;
+    let (merged_bytes, revision) = conflict_revision(&repo, &body.path).await?;
+    let merged = text(merged_bytes)?.unwrap_or_default();
     Ok(json!({
         "path": body.path,
         "side": merge_side(&repo).await?,
@@ -2444,19 +2434,29 @@ async fn read_conflict(
 }
 
 /// Binds a conflict edit to both its exact worktree bytes and merge commits.
-async fn conflict_revision(repo: &Path, path: &str, bytes: Option<&[u8]>) -> Result<String, Failure> {
+async fn conflict_revision(repo: &Path, path: &str) -> Result<(Option<Vec<u8>>, String), Failure> {
     let merge = must(repo, Limit::Local, &["rev-parse", "HEAD", "MERGE_HEAD"]).await?;
+    // Read after the Git command so no subprocess runs between checking
+    // the worktree bytes and replacing the file. Missing differs from empty.
+    let bytes = match std::fs::read(repo.join(path)) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(refuse(500, &format!("could not read the file: {error}"))),
+    };
     let mut identity = merge.text().into_bytes();
     identity.push(0);
     identity.extend_from_slice(path.as_bytes());
     identity.push(0);
-    if let Some(bytes) = bytes {
+    if let Some(bytes) = &bytes {
         identity.push(1);
         identity.extend_from_slice(bytes);
     } else {
         identity.push(0);
     }
-    Ok(librepaper_base::digest::Digest::of(&identity).to_hex())
+    Ok((
+        bytes,
+        librepaper_base::digest::Digest::of(&identity).to_hex(),
+    ))
 }
 
 #[derive(serde::Deserialize)]
@@ -2525,16 +2525,17 @@ async fn save_conflict(
         replacement
             .as_file()
             .set_permissions(permissions)
-            .map_err(|error| refuse(500, &format!("could not preserve file permissions: {error}")))?;
+            .map_err(|error| {
+                refuse(
+                    500,
+                    &format!("could not preserve file permissions: {error}"),
+                )
+            })?;
     }
     std::io::Write::write_all(replacement.as_file_mut(), body.text.as_bytes())
         .map_err(|error| refuse(500, &format!("could not write the file: {error}")))?;
-    let latest_bytes = match std::fs::read(&path) {
-        Ok(bytes) => Some(bytes),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => return Err(refuse(500, &format!("could not reread the file: {error}"))),
-    };
-    if conflict_revision(&repo, &body.path, latest_bytes.as_deref()).await? != body.revision {
+    let (_, revision) = conflict_revision(&repo, &body.path).await?;
+    if revision != body.revision {
         return Err(refuse_because(
             409,
             "stale-conflict",
@@ -2788,42 +2789,57 @@ async fn refuse_managed_clone_disconnect(
             "This repository has an unfinished merge. Finish or abort it, then disconnect again.",
         ));
     }
-    let changes = run(
+    let changes = must(
         &repo,
         Limit::Local,
-        &["status", "--porcelain", "--untracked-files=all", "--ignored=matching"],
+        &[
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+            "--ignored=matching",
+        ],
     )
     .await?;
-    if !changes.success() {
-        return Err(declined(&changes));
-    }
-    if !changes.text().trim().is_empty() {
+    if !changes.stdout.is_empty() {
         return Err(refuse_because(
             409,
             "local-changes",
             "This repository has local or ignored files. Copy or commit anything you need, then disconnect again.",
         ));
     }
-    let unpublished = must(&repo, Limit::Local, &["rev-list", "--max-count=1", "--branches", "--glob=refs/stas[h]", "--not", "--remotes"]).await?;
-    let detached = !run(&repo, Limit::Local, &["symbolic-ref", "-q", "HEAD"]).await?.success();
-    if !unpublished.text().trim().is_empty() {
-        return Err(refuse_because(
-            409,
-            "unpublished-commits",
-            "This repository has commits on a local branch that are not published to a remote. Push them or save them elsewhere, then disconnect again.",
-        ));
+    let mut revisions = vec!["rev-list", "--max-count=1", "--branches"];
+    // Branches include an attached HEAD and allow an unborn branch.
+    if !run(&repo, Limit::Local, &["symbolic-ref", "-q", "HEAD"])
+        .await?
+        .success()
+    {
+        revisions.push("HEAD");
     }
-    if detached
-        && !must(&repo, Limit::Local, &["rev-list", "--max-count=1", "HEAD", "--not", "--remotes"])
-            .await?
-            .text()
-            .trim()
-            .is_empty()
+    revisions.extend(["--not", "--remotes"]);
+    if !must(&repo, Limit::Local, &revisions)
+        .await?
+        .stdout
+        .is_empty()
     {
         return Err(refuse_because(
             409,
             "unpublished-commits",
-            "This detached checkout has commits that are not published to a remote. Push them or save them elsewhere, then disconnect again.",
+            "This repository has commits outside the remote branches. Push them or save them elsewhere before disconnecting.",
+        ));
+    }
+    if !must(
+        &repo,
+        Limit::Local,
+        &["for-each-ref", "--count=1", "refs/stash"],
+    )
+    .await?
+    .stdout
+    .is_empty()
+    {
+        return Err(refuse_because(
+            409,
+            "local-changes",
+            "This repository has stashed changes. Save them elsewhere before disconnecting.",
         ));
     }
     Ok(())
@@ -3609,9 +3625,16 @@ pub(in crate::local::service) mod tests {
         let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap_err();
-        assert_eq!((status, &failure["reason"]), (409, &json!("local-changes")), "{failure}");
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("local-changes")),
+            "{failure}"
+        );
         assert!(connection.connected());
-        assert_eq!(std::fs::read_to_string(repo.join("main.tex")).unwrap(), "local changes\n");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "local changes\n"
+        );
 
         plain_git(&repo, &["checkout", "--", "main.tex"]);
         std::fs::write(repo.join(".git/info/exclude"), "local-only.tex\n").unwrap();
@@ -3619,7 +3642,11 @@ pub(in crate::local::service) mod tests {
         let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap_err();
-        assert_eq!((status, &failure["reason"]), (409, &json!("local-changes")), "{failure}");
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("local-changes")),
+            "{failure}"
+        );
         assert!(repo.join("local-only.tex").exists());
         std::fs::remove_file(repo.join("local-only.tex")).unwrap();
         std::fs::remove_file(repo.join(".git/info/exclude")).unwrap();
@@ -3629,9 +3656,16 @@ pub(in crate::local::service) mod tests {
         let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap_err();
-        assert_eq!((status, &failure["reason"]), (409, &json!("unpublished-commits")), "{failure}");
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("unpublished-commits")),
+            "{failure}"
+        );
         assert!(connection.connected());
-        assert_eq!(plain_git(&repo, &["log", "-1", "--format=%s"]), "Keep this local commit");
+        assert_eq!(
+            plain_git(&repo, &["log", "-1", "--format=%s"]),
+            "Keep this local commit"
+        );
     }
 
     #[tokio::test]
@@ -3657,7 +3691,11 @@ pub(in crate::local::service) mod tests {
         let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap_err();
-        assert_eq!((status, &failure["reason"]), (409, &json!("open-merge")), "{failure}");
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("open-merge")),
+            "{failure}"
+        );
         assert!(connection.connected());
         assert!(repo.join(".git/MERGE_HEAD").exists());
     }
@@ -4592,8 +4630,15 @@ pub(in crate::local::service) mod tests {
         let (status, failure) = save_conflict(&fixture.inner, Some(&site.url), &save)
             .await
             .unwrap_err();
-        assert_eq!((status, &failure["reason"]), (409, &json!("stale-conflict")), "{failure}");
-        assert_eq!(std::fs::read_to_string(repo.join("main.tex")).unwrap(), manual);
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("stale-conflict")),
+            "{failure}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            manual
+        );
     }
 
     #[cfg(unix)]
@@ -4624,7 +4669,10 @@ pub(in crate::local::service) mod tests {
             .await
             .unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), save.text);
-        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o640);
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
     }
 
     #[tokio::test]
@@ -4718,7 +4766,11 @@ pub(in crate::local::service) mod tests {
         let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, true)
             .await
             .unwrap_err();
-        assert_eq!((status, &failure["reason"]), (409, &json!("pending")), "{failure}");
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("pending")),
+            "{failure}"
+        );
         assert!(connection.connected());
         assert!(!plain_git(&repo, &["for-each-ref", "refs/librepaper/"]).is_empty());
     }
