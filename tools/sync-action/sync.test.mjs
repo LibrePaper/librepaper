@@ -66,6 +66,10 @@ done
 mkdir -p "$destination/librepaper-x86_64-unknown-linux-musl"
 cat > "$destination/librepaper-x86_64-unknown-linux-musl/librepaper" <<'CLI'
 #!/bin/sh
+if [ "$1" = push ]; then
+  printf '%s\\n' "$@" > "$CLI_LOG"
+  exit 0
+fi
 echo 'conflict while syncing' >&2
 exit 1
 CLI
@@ -79,10 +83,11 @@ esac
 `);
   for (const name of ['curl', 'tar', 'gh']) await chmod(join(mocks, name), 0o755);
   const ghLog = join(root, 'gh.log');
-  return { root, repo, mocks, project, remoteSync, ghLog };
+  const cliLog = join(root, 'cli.log');
+  return { root, repo, mocks, project, remoteSync, ghLog, cliLog };
 }
 
-function run(fixture) {
+function run(fixture, event = 'schedule') {
   return spawnSync('bash', [script], {
     cwd: fixture.repo,
     encoding: 'utf8',
@@ -90,11 +95,12 @@ function run(fixture) {
       ...gitEnvironment,
       PATH: `${fixture.mocks}:${process.env.PATH}`,
       GH_LOG: fixture.ghLog,
+      CLI_LOG: fixture.cliLog,
       PROJECT: 'https://example.invalid/docs/test',
       LIBREPAPER_TOKEN: 'test-token',
       LIBREPAPER_VERSION: 'test-release',
       BRANCH: 'main',
-      GITHUB_EVENT_NAME: 'schedule',
+      GITHUB_EVENT_NAME: event,
     },
   });
 }
@@ -119,4 +125,15 @@ test('pushes the project version and keeps the existing pull request comment beh
   assert.notEqual(result.status, 0); // The mocked pull reports the conflict that opens the PR.
   assert.equal(git(fixture.repo, 'ls-remote', 'origin', 'refs/heads/librepaper/sync').split('\t')[0], fixture.project);
   assert.match(await readFile(fixture.ghLog, 'utf8'), /pr comment 7/);
+});
+
+test('push events let the CLI derive bounded message and author values', async (t) => {
+  const fixture = await setup({ divergent: false });
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+
+  const result = run(fixture, 'push');
+  assert.equal(result.status, 0, result.stderr);
+  const args = await readFile(fixture.cliLog, 'utf8');
+  assert.match(args, /^push\n/);
+  assert.doesNotMatch(args, /--message|--author/);
 });

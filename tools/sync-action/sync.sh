@@ -170,9 +170,9 @@ fi
 status=0
 case "${GITHUB_EVENT_NAME:-}" in
 push)
-  # The checked-out commit is the one pushed. Its subject and author name the version.
-  run_cli push "$PROJECT" --branch "$BRANCH" --message "$(git log -1 --format=%s)" \
-    --author "$(git log -1 --format=%an)" || status=$?
+  # The checked-out commit is the one pushed. The CLI derives the version
+  # message and author from it, applying its normal length limits.
+  run_cli push "$PROJECT" --branch "$BRANCH" || status=$?
   if [[ $status -eq 0 ]]; then
     exit 0
   fi
