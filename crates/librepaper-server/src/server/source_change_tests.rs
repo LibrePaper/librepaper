@@ -341,7 +341,7 @@ async fn a_push_writes_a_named_label_with_the_author_and_the_account() {
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
-async fn checked_sync_renames_are_conditional_and_hashless_renames_are_malformed() {
+async fn checked_sync_renames_are_conditional_and_hashless_renames_are_operation_scoped() {
     let Some(d) = deployment("sync-rename-precondition").await else {
         return;
     };
@@ -394,7 +394,10 @@ async fn checked_sync_renames_are_conditional_and_hashless_renames_are_malformed
     });
     let (status, value) = source_change(&d, &owner, &hashless).await;
     assert_eq!(status, 400, "{value}");
-    assert_eq!(value["error"], "the change is malformed");
+    assert_eq!(
+        value["error"],
+        "the change is malformed: a legacy sync rename requires a source hash"
+    );
     assert!(has_file(&d, "notes.md").await);
     assert!(!has_file(&d, "other.md").await);
 }
