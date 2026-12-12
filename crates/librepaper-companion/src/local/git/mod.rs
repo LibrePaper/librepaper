@@ -226,6 +226,17 @@ pub(crate) async fn run_input(
     args: &[&str],
     stdin: Option<Vec<u8>>,
 ) -> Result<Output, RunError> {
+    run_input_with_env(dir, limit, args, stdin, &[]).await
+}
+
+/// As `run_input`, with additional child-only environment values.
+pub(crate) async fn run_input_with_env(
+    dir: &Path,
+    limit: Limit,
+    args: &[&str],
+    stdin: Option<Vec<u8>>,
+    env: &[(&str, &str)],
+) -> Result<Output, RunError> {
     let exe = match locate().await {
         Found::Ready { exe, .. } => exe,
         Found::Missing => return Err(RunError::Missing),
@@ -236,6 +247,7 @@ pub(crate) async fn run_input(
         batch_ssh(&exe, dir, &mut command).await;
     }
     command.args(args);
+    command.envs(env.iter().copied());
     let timeout = match limit {
         Limit::Local => LOCAL_TIMEOUT,
         Limit::Transport => TRANSPORT_TIMEOUT,

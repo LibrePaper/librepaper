@@ -381,10 +381,8 @@ async fn check(
         // After the first sync an unreachable origin costs the answer its
         // origin side only; the project's side does not need it.
         let mut origin_error: Option<Value> = None;
-        let mut approved_url = None;
         if !local {
             let url = require_remote_allowed(inner, &connection).await?;
-            approved_url = Some(url.clone());
             let fetched = super::git::fetch_origin_pinned(&repo, &url).await?;
             if !fetched.success() {
                 let failure = super::git::remote_failure(&fetched);
@@ -400,6 +398,10 @@ async fn check(
                 .filter(|branch| first && !branch.is_empty());
             if let Some(branch) = chosen {
                 switch_branch(inner, &repo, &mut state, branch).await?;
+            }
+            if first {
+                let target = super::git::branch_name(&repo).await?;
+                super::git::adopt_live_unborn_origin(&repo, &url, &target).await?;
             }
         }
         // A first sync reads the project directly. Fetching its versions
@@ -439,7 +441,8 @@ async fn check(
         }
         let origin_side = if let Some(error) = origin_error {
             json!({"error": error})
-        } else if let Some(url) = approved_url {
+        } else if !local {
+            let url = require_remote_allowed(inner, &connection).await?;
             match origin_changes(&repo, &url).await {
                 Ok(changes) => changes,
                 Err(failure) if first => return Err(failure),
@@ -516,21 +519,43 @@ async fn origin_changes(repo: &Path, url: &str) -> Result<Value, Failure> {
     let Some(upstream) = super::git::require_origin_upstream(repo).await? else {
         return untracked_origin_comparison(repo).await;
     };
-    if super::git::live_branch_tip(repo, url, &upstream)
-        .await?
-        .is_none()
-    {
+    let Some(live_oid) = super::git::live_branch_tip(repo, url, &upstream).await? else {
         if super::git::initial_origin_creation_allowed(repo, &upstream).await? {
             return untracked_origin_comparison(repo).await;
         }
-        return Err(refuse_because(409, "upstream-deleted", "The origin branch this repository follows was deleted. Choose a new upstream before comparing."));
+        return Err(refuse_because(
+            409,
+            "upstream-deleted",
+            "The origin branch this repository follows was deleted. Choose a new upstream before comparing.",
+        ));
+    };
+    let tracking = format!(
+        "refs/remotes/origin/{}",
+        upstream.trim_start_matches("refs/heads/")
+    );
+    if super::git::commit_id(repo, &tracking).await?.as_deref() != Some(live_oid.as_str()) {
+        return Err(refuse_because(
+            409,
+            "origin-changed",
+            "The origin branch changed while it was being compared. Refresh and try again.",
+        ));
     }
-    let (incoming, incoming_total) = commits(repo, "HEAD..@{upstream}").await?;
-    let (outgoing, outgoing_total) = commits(repo, "@{upstream}..HEAD").await?;
-    let incoming_files =
-        name_status_of(repo, &["diff", "--name-status", "-z", "HEAD...@{upstream}"]).await?;
-    let outgoing_files =
-        name_status_of(repo, &["diff", "--name-status", "-z", "@{upstream}...HEAD"]).await?;
+    let incoming_range = format!("HEAD..{live_oid}");
+    let outgoing_range = format!("{live_oid}..HEAD");
+    let compare_range = format!("HEAD...{live_oid}");
+    let reverse_compare_range = format!("{live_oid}...HEAD");
+    let (incoming, incoming_total) = commits(repo, &incoming_range).await?;
+    let (outgoing, outgoing_total) = commits(repo, &outgoing_range).await?;
+    let incoming_files = name_status_of(
+        repo,
+        &["diff", "--name-status", "-z", compare_range.as_str()],
+    )
+    .await?;
+    let outgoing_files = name_status_of(
+        repo,
+        &["diff", "--name-status", "-z", reverse_compare_range.as_str()],
+    )
+    .await?;
     Ok(json!({
         "upstream": true,
         "incoming": incoming,
@@ -901,10 +926,12 @@ async fn first_sync(
         }
         refuse_uncommitted(&connection, &repo).await?;
         if !local {
-            require_remote_allowed(inner, &connection).await?;
+            let url = require_remote_allowed(inner, &connection).await?;
             if let Some(branch) = &body.branch {
                 switch_branch(inner, &repo, &mut state, branch).await?;
             }
+            let branch = super::git::branch_name(&repo).await?;
+            super::git::adopt_live_unborn_origin(&repo, &url, &branch).await?;
         }
         let transfer_branch = super::git::branch_name(&repo).await?;
         if !local {
@@ -1200,6 +1227,79 @@ mod tests {
             .status()
             .unwrap()
             .success());
+    }
+
+    #[tokio::test]
+    async fn an_origin_branch_that_appears_after_an_empty_clone_is_adopted_safely() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        plain_git(fixture.scratch.path(), &["init", "--bare", "-b", "main", "empty.git"]);
+        let bare = fixture.scratch.path().join("empty.git");
+        let site = Site::start(&[("project.tex", "project\n")]).await;
+        let connection = fixture.connection_on(&site);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let seed = fixture.scratch.path().join("seed");
+        plain_git(fixture.scratch.path(), &["clone", text(&bare), "seed"]);
+        std::fs::write(seed.join("remote.tex"), "origin\n").unwrap();
+        plain_git(&seed, &["add", "remote.tex"]);
+        plain_git(&seed, &["commit", "-m", "Origin appeared"]);
+        plain_git(&seed, &["push", "origin", "HEAD:refs/heads/main"]);
+
+        let repo = connection.repo();
+        let ignored = repo.join("remote.tex");
+        std::fs::write(repo.join(".git/info/exclude"), "remote.tex\n").unwrap();
+        std::fs::write(&ignored, "keep this ignored file\n").unwrap();
+        let blocked = check(&fixture.inner, Some(&site.url), &site.project(), None).await;
+        assert!(blocked.is_err());
+        assert_eq!(std::fs::read_to_string(&ignored).unwrap(), "keep this ignored file\n");
+        assert!(super::super::git::head_id(&repo).await.unwrap().is_none());
+
+        std::fs::remove_file(&ignored).unwrap();
+        std::fs::write(repo.join(".git/info/exclude"), "").unwrap();
+        let checked = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        assert!(checked["first_sync"].is_object(), "{checked}");
+        assert_eq!(
+            super::super::git::head_id(&repo).await.unwrap(),
+            Some(plain_git(&seed, &["rev-parse", "HEAD"])),
+        );
+        let synced = first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Merge),
+        )
+        .await
+        .unwrap();
+        assert_eq!(std::fs::read_to_string(repo.join("remote.tex")).unwrap(), "origin\n");
+        assert_eq!(synced["origin"], json!("pushed"), "{synced}");
+    }
+
+    #[tokio::test]
+    async fn pinned_transport_accepts_equals_in_the_approved_url() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = fixture.scratch.path().join("paper=approved.git");
+        plain_git(
+            fixture.scratch.path(),
+            &["init", "--bare", "-b", "main", "paper=approved.git"],
+        );
+        let output = super::super::git::run_pinned(
+            fixture.scratch.path(),
+            Limit::Transport,
+            text(&bare),
+            &["ls-remote", "--", "@APPROVED_ORIGIN@"],
+            &["ls-remote", "origin"],
+        )
+        .await
+        .unwrap();
+        assert!(output.success(), "{}", output.said());
     }
 
     #[tokio::test]
@@ -1583,6 +1683,26 @@ mod tests {
             .unwrap();
         assert_eq!(body["origin"]["error"]["reason"], json!("upstream-deleted"));
         assert!(body["project"].is_object(), "{body}");
+    }
+
+    #[tokio::test]
+    async fn origin_comparison_refuses_a_live_tip_newer_than_tracking() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, connection, repo, _site) = synced_url().await;
+        let seed = fixture.scratch.path().join("seed");
+        plain_git(&seed, &["fetch", "origin"]);
+        plain_git(&seed, &["merge", "--ff-only", "origin/main"]);
+        std::fs::write(seed.join("later.tex"), "later\n").unwrap();
+        plain_git(&seed, &["add", "later.tex"]);
+        plain_git(&seed, &["commit", "-m", "Later"]);
+        plain_git(&seed, &["push", "origin", "main"]);
+        let url = require_remote_allowed(&fixture.inner, &connection)
+            .await
+            .unwrap();
+        let failure = origin_changes(&repo, &url).await.unwrap_err();
+        assert_eq!(failure.1["reason"], json!("origin-changed"));
     }
 
     /// A local repository whose project version, on a branch of its own, changes
