@@ -93,8 +93,10 @@ run_cli() {
 # Branch the latest web version for a person to merge, then open a pull
 # request, or comment on the one that is already open.
 open_sync_pr() {
-  git branch -f librepaper/sync refs/librepaper/main
-  git push --quiet -f origin librepaper/sync
+  if ! git push --quiet origin refs/librepaper/main:refs/heads/librepaper/sync; then
+    echo "::error::could not update librepaper/sync. Check origin permissions and inspect the remote branch. If it contains manual work, merge that work into $BRANCH through a pull request, then retire librepaper/sync before re-running this workflow." >&2
+    return 1
+  fi
   local number
   number=$(gh pr list --head librepaper/sync --state open --json number --jq '.[0].number // empty')
   if [[ -n "$number" ]]; then
