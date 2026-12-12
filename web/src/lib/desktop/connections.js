@@ -214,7 +214,7 @@ export async function activityConnection(project) {
 /** Reads a conflicted file's three sides and the file with its markers. A file
  * that is not text is refused with a 400 `binary`.
  * @param {string} project @param {string} path
- * @returns {Promise<{ path: string, side: "project" | "repository", base: string | null, current: string | null, incoming: string | null, merged: string }>} */
+ * @returns {Promise<{ path: string, side: "project" | "repository", base: string | null, current: string | null, incoming: string | null, merged: string, revision: string }>} */
 export async function readConflictConnection(project, path) {
   const response = await send("POST", route("conflict/read"), { jsonBody: { project, path }, since: PANEL_SINCE });
   return response.json();
@@ -222,9 +222,9 @@ export async function readConflictConnection(project, path) {
 
 /** Saves a conflicted file as the person edited it. Text that still has
  * conflict markers is refused with a 400 `markers`. Answers the status.
- * @param {string} project @param {string} path @param {string} text */
-export async function saveConflictConnection(project, path, text) {
-  const response = await send("POST", route("conflict/save"), { jsonBody: { project, path, text }, since: PANEL_SINCE });
+ * @param {string} project @param {string} path @param {string} text @param {string} revision */
+export async function saveConflictConnection(project, path, text, revision) {
+  const response = await send("POST", route("conflict/save"), { jsonBody: { project, path, text, revision }, since: PANEL_SINCE });
   return response.json();
 }
 

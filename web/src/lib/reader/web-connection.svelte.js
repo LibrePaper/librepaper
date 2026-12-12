@@ -507,10 +507,11 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   };
 
   /// Saves a conflicted file as edited. Resolves to whether it was saved.
-  const saveConflict = async (/** @type {string} */ path, /** @type {string} */ text) => {
+  const saveConflict = async (/** @type {string} */ path, /** @type {string} */ text, /** @type {string} */ revision) => {
     let saved = false;
     await run("conflict", async () => {
-      settled(await api.saveConflictConnection(project, path, text));
+      if (!revision) throw new Error(m.desktopmismatch_feature_outdated());
+      settled(await api.saveConflictConnection(project, path, text, revision));
       saved = true;
     });
     return saved;

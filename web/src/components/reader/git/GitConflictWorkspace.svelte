@@ -169,7 +169,8 @@
     // The file being saved, kept by name: the reader may open the next file
     // while this waits, and `read` is then the next file's, or not here yet.
     const saved = read.path;
-    if (!(await connection.saveConflict(saved, crlf ? text.replace(/\n/g, "\r\n") : text))) {
+    const revision = read.revision;
+    if (!(await connection.saveConflict(saved, crlf ? text.replace(/\n/g, "\r\n") : text, revision))) {
       saveError = connection?.state?.problem || m.common_desktop_app_failed();
       return;
     }
