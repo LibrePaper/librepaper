@@ -799,8 +799,9 @@ pub(super) async fn run_connect_asking(
             "this project is already connected to a repository",
         ));
     }
-    allow_remote(inner, connection, url, shell).await?;
-    let made = clone_for(inner, connection, url, unlink).await;
+    let authorized_url = super::git::effective_url(&inner.state_home, url).await?;
+    allow_remote(inner, connection, &authorized_url, shell).await?;
+    let made = clone_for(inner, connection, url, &authorized_url, unlink).await;
     if made.is_err() {
         let _ = std::fs::remove_dir_all(&connection.dir);
     }
@@ -954,21 +955,35 @@ async fn allow_remote(
 
 /// Refuses a network operation on the clone's remote unless the person
 /// allowed it when connecting. It never asks.
-pub(super) fn require_remote_allowed(
+pub(super) async fn require_remote_allowed(
     inner: &Inner,
     connection: &Connection,
 ) -> Result<(), Failure> {
-    let url = read_record(&connection.dir)?.url;
-    let allowed = url.is_some_and(|url| {
-        RemoteGrants::new(&inner.state_home).allows(&project_url(&connection.link), &url)
-    });
-    if allowed {
-        Ok(())
-    } else {
-        Err(remote_refused(
-            "This Git remote was not allowed on this computer. Disconnect, then connect again.",
-        ))
+    let recorded = read_record(&connection.dir)?.url;
+    let grants = RemoteGrants::new(&inner.state_home);
+    let project = project_url(&connection.link);
+    let repo = connection.repo();
+    // Managed transfers always use origin. A recorded URL alone is not proof
+    // that Git's effective fetch and push destinations still point there.
+    for push in [false, true] {
+        let urls = super::git::origin_urls(&repo, push).await?;
+        for url in urls {
+            if !grants.allows(&project, &url) {
+                return Err(remote_refused(
+                    "This Git remote was not allowed on this computer. Disconnect, then connect again.",
+                ));
+            }
+        }
     }
+    if !recorded
+        .as_deref()
+        .is_some_and(|url| grants.allows(&project, url))
+    {
+        return Err(remote_refused(
+            "This Git remote was not allowed on this computer. Disconnect, then connect again.",
+        ));
+    }
+    Ok(())
 }
 
 /// The clone behind `run_connect`. The clone is made under `PARTIAL` and
@@ -977,6 +992,7 @@ async fn clone_for(
     inner: &Inner,
     connection: &Connection,
     url: &str,
+    authorized_url: &str,
     unlink: bool,
 ) -> Result<(), Failure> {
     let unwritable =
@@ -1030,7 +1046,7 @@ async fn clone_for(
 
     let record = Record {
         project: project_url(&connection.link),
-        url: Some(url.to_owned()),
+        url: Some(authorized_url.to_owned()),
         root: None,
     };
     let bytes =
@@ -1653,7 +1669,7 @@ async fn pull_from_repository(
     }
     refuse_uncommitted(&connection, &repo).await?;
     if connection.local_root().is_none() {
-        require_remote_allowed(inner, &connection)?;
+        require_remote_allowed(inner, &connection).await?;
         let fetched = pull_remote(&repo).await?;
         if fetched["status"] == "conflicts" {
             return stopped(inner, &connection).await;
@@ -1705,7 +1721,7 @@ async fn push_to_repository(
     }
     refuse_uncommitted(&connection, &repo).await?;
     if connection.local_root().is_none() {
-        require_remote_allowed(inner, &connection)?;
+        require_remote_allowed(inner, &connection).await?;
     }
     let pulled = web_pull(inner, &connection).await?;
     if merge_stopped(&pulled)? {
@@ -1998,7 +2014,7 @@ async fn sync_with_origin(
     }
     refuse_first_sync(inner, &connection)?;
     refuse_uncommitted(&connection, &repo).await?;
-    require_remote_allowed(inner, &connection)?;
+    require_remote_allowed(inner, &connection).await?;
     let fetched = pull_remote(&repo).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
@@ -2130,7 +2146,7 @@ async fn to_repository(
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
     if connection.local_root().is_none() {
-        require_remote_allowed(inner, &connection)?;
+        require_remote_allowed(inner, &connection).await?;
     }
     let pulled = web_pull(inner, &connection).await?;
     if merge_stopped(&pulled)? {
@@ -2204,7 +2220,7 @@ async fn to_project(
     refuse_uncommitted(&connection, &repo).await?;
     let is_remote = connection.local_root().is_none();
     if is_remote {
-        require_remote_allowed(inner, &connection)?;
+        require_remote_allowed(inner, &connection).await?;
         let fetched = pull_remote(&repo).await?;
         if fetched["status"] == "conflicts" {
             return stopped(inner, &connection).await;
@@ -2846,7 +2862,7 @@ async fn refuse_managed_clone_disconnect(
 }
 
 /// A local unlink drops the refs needed to resume an interrupted send.
-async fn refuse_pending_disconnect(repo: &Path, state_home: &Path) -> Result<(), Failure> {
+pub(super) async fn refuse_pending_disconnect(repo: &Path, state_home: &Path) -> Result<(), Failure> {
     let state = store_for(repo, state_home)
         .load()
         .map_err(|error| failed(&error))?;
@@ -2854,7 +2870,7 @@ async fn refuse_pending_disconnect(repo: &Path, state_home: &Path) -> Result<(),
         return Err(refuse_because(
             409,
             "pending",
-            "A send to the project is still pending. Retry it before disconnecting or unlinking.",
+            "A send to the project is still pending. Retry it before changing the connection.",
         ));
     }
     Ok(())
@@ -3119,7 +3135,33 @@ pub(in crate::local::service) mod tests {
         let grants = RemoteGrants::new(&fixture.inner.state_home);
         assert!(grants.allows(PROJECT, text(&bare)));
         // Allowed remotes are not asked about on a later pull or push.
-        assert!(require_remote_allowed(&fixture.inner, &connection).is_ok());
+        assert!(require_remote_allowed(&fixture.inner, &connection).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn an_unapproved_effective_push_url_is_refused() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, _) = asking(true).await;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        plain_git(
+            &connection.repo(),
+            &[
+                "config",
+                "--add",
+                "remote.origin.pushurl",
+                "file:///tmp/unapproved-librepaper.git",
+            ],
+        );
+        let (status, body) = require_remote_allowed(&fixture.inner, &connection)
+            .await
+            .unwrap_err();
+        assert_eq!((status, &body["reason"]), (403, &json!("remote-not-allowed")));
     }
 
     #[tokio::test]
