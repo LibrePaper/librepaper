@@ -88,10 +88,11 @@ impl Plan<'_> {
             "put_binary": self.put_binary,
         });
         // Only a push with a rename carries the key: an older server refuses
-        // a field it does not know, and sends without renames must keep
-        // working on it.
+        // this checked field, and sends without renames must keep working on
+        // it. The distinct name prevents an older server from silently
+        // ignoring the hash nested in a legacy `rename` payload.
         if !self.rename.is_empty() {
-            change["rename"] = json!(self.rename);
+            change["rename_checked"] = json!(self.rename);
         }
         json!({
             "operation": operation,
@@ -343,8 +344,9 @@ async fn settle_pending(
 /// How many renames a pending push carries. Each one is a file in both the
 /// upserts and the deletes, and counts once.
 fn renames_in(pending: &PendingPush) -> usize {
-    pending.request["change"]["rename"]
+    pending.request["change"]["rename_checked"]
         .as_array()
+        .or_else(|| pending.request["change"]["rename"].as_array())
         .map_or(0, Vec::len)
 }
 
@@ -881,6 +883,26 @@ mod tests {
     }
 
     #[test]
+    fn pending_rename_count_reads_checked_and_legacy_payloads() {
+        let pending = |change| PendingPush {
+            request_key: "op".into(),
+            actor: "actor".into(),
+            request: json!({"change": change}),
+            upsert_files: BTreeMap::new(),
+            deleted_paths: Vec::new(),
+            commit: None,
+        };
+        assert_eq!(
+            renames_in(&pending(json!({"rename_checked": [{"from": "a", "to": "b"}]}))),
+            1
+        );
+        assert_eq!(
+            renames_in(&pending(json!({"rename": [{"from": "a", "to": "b"}]}))),
+            1
+        );
+    }
+
+    #[test]
     fn a_push_is_patches_creates_deletes_and_assets_with_the_hashes_they_expect() {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "edited.tex", b"alpha\nBETA\ngamma\n");
@@ -1003,7 +1025,7 @@ mod tests {
         assert!(plan.dependencies.is_empty());
         let body = plan.body("v2.1.0", json!({}));
         assert_eq!(
-            body["change"]["rename"],
+            body["change"]["rename_checked"],
             json!([{"from": "old.tex", "to": "new.tex", "expect": record(Kind::Text, b"same\n").sha}])
         );
 
@@ -1068,7 +1090,7 @@ mod tests {
         let changes = compare(dir.path(), &recorded, &found);
         let plan = plan_change(&recorded, &found, &changes, &BTreeMap::new(), true);
         let body = plan.body("v2.1.0", json!({}));
-        assert!(body["change"].get("rename").is_none());
+        assert!(body["change"].get("rename_checked").is_none());
     }
 
     #[test]
@@ -1554,14 +1576,14 @@ mod tests {
         let posted = server.posted();
         assert_eq!(posted.len(), 2);
         assert_eq!(
-            posted[0]["change"]["rename"],
+            posted[0]["change"]["rename_checked"],
             json!([{
                 "from": "a.tex",
                 "to": "b.tex",
                 "expect": record(Kind::Text, b"one\n").sha,
             }])
         );
-        assert!(posted[1]["change"].get("rename").is_none());
+        assert!(posted[1]["change"].get("rename_checked").is_none());
         assert_eq!(posted[1]["change"]["create"][0]["path"], "b.tex");
         assert_eq!(posted[1]["change"]["delete"][0]["path"], "a.tex");
         assert_ne!(posted[1]["operation"], posted[0]["operation"]);
