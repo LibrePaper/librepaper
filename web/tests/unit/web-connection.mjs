@@ -537,16 +537,16 @@ for (const [merged, line] of [["up-to-date", "The repository is up to date."], [
 {
   let web;
   const busy = [];
-  const file = { path: "a.tex", side: "repository", base: null, current: "a", incoming: "b", merged: "<<<<<<<" };
+  const file = { path: "a.tex", side: "repository", base: null, current: "a", incoming: "b", merged: "<<<<<<<", revision: "r1" };
   const { api, calls } = routes({
     readConflictConnection: () => { busy.push(web.state.busy); return file; },
     saveConflictConnection: () => { busy.push(web.state.busy); return { ...connected, merging: null }; },
   });
   web = createWebConnection({ api, project });
   assert.equal(await web.readConflict("a.tex"), file);
-  assert.equal(await web.saveConflict("a.tex", "ab"), true);
+  assert.equal(await web.saveConflict("a.tex", "ab", "r1"), true);
   assert.deepEqual(busy, ["conflict", "conflict"]);
-  assert.deepEqual(calls, [["readConflictConnection", project, "a.tex"], ["saveConflictConnection", project, "a.tex", "ab"]]);
+  assert.deepEqual(calls, [["readConflictConnection", project, "a.tex"], ["saveConflictConnection", project, "a.tex", "ab", "r1"]]);
   assert.equal(web.state.status.merging, null);
   assert.equal(web.state.result, null, "saving the last file does not announce the merge as done");
 }
@@ -560,7 +560,7 @@ for (const [merged, line] of [["up-to-date", "The repository is up to date."], [
   const web = createWebConnection({ api, project });
   assert.equal(await web.readConflict("a.png"), null);
   assert.equal(web.state.problem, "The file is not text.");
-  assert.equal(await web.saveConflict("a.tex", "<<<<<<< x"), false);
+  assert.equal(await web.saveConflict("a.tex", "<<<<<<< x", "r1"), false);
   assert.equal(web.state.problem, "Conflict markers are still in the text.");
   assert.equal(web.state.busy, "");
 }

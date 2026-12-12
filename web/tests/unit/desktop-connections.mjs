@@ -187,7 +187,7 @@ assert.equal((await activityConnection(project)).entries[0].action, "commit");
 ends("activity");
 assert.deepEqual(last().body, { project });
 
-answer = () => response(200, { path: "a.tex", side: "repository", base: null, current: "a", incoming: "b", merged: "x" });
+answer = () => response(200, { path: "a.tex", side: "repository", base: null, current: "a", incoming: "b", merged: "x", revision: "r1" });
 assert.equal((await readConflictConnection(project, "a.tex")).path, "a.tex");
 ends("conflict/read");
 assert.deepEqual(last().body, { project, path: "a.tex" });
@@ -195,11 +195,11 @@ answer = () => response(400, { reason: "binary", error: "not text" });
 await assert.rejects(readConflictConnection(project, "a.png"), (error) => error.status === 400 && error.body.reason === "binary");
 
 answer = () => response(200, connected);
-await saveConflictConnection(project, "a.tex", "merged text");
+await saveConflictConnection(project, "a.tex", "merged text", "r1");
 ends("conflict/save");
-assert.deepEqual(last().body, { project, path: "a.tex", text: "merged text" });
+assert.deepEqual(last().body, { project, path: "a.tex", text: "merged text", revision: "r1" });
 answer = () => response(400, { reason: "markers", error: "markers left" });
-await assert.rejects(saveConflictConnection(project, "a.tex", "<<<<<<< x"), (error) => error.body.reason === "markers");
+await assert.rejects(saveConflictConnection(project, "a.tex", "<<<<<<< x", "r1"), (error) => error.body.reason === "markers");
 
 answer = () => response(200, { ok: true });
 assert.deepEqual(await revealConnection(project), { ok: true });

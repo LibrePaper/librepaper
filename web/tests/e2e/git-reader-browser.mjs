@@ -26,7 +26,7 @@ if (!deployment || deployment.unavailable) {
 // ---------------------------------------------------- the stand-in desktop app
 
 const conflict = "Intro\n<<<<<<< HEAD\nthe repository's line\n=======\nthe project's line\n>>>>>>> refs/librepaper/main\nEnd\n";
-const app = { merging: null, pushed: false, calls: [] };
+const app = { merging: null, pushed: false, calls: [], savedConflictRevisions: [] };
 const status = () => ({ connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: app.merging, first_sync: false });
 const quiet = { upstream: true, incoming: [], incoming_total: 0, outgoing: [], outgoing_total: 0, incoming_files: [], outgoing_files: [] };
 const check = () => ({
@@ -49,8 +49,9 @@ const answers = {
     app.merging = { side: "project", conflicts: ["a.md", "b.md"], ready: false, hunks: { "a.md": 1, "b.md": 1 } };
     return { stopped: "conflicts", status: status(), steps: [] };
   },
-  "POST connections/conflict/read": (body) => ({ path: body.path, side: "project", base: "", current: "", incoming: "", merged: conflict }),
+  "POST connections/conflict/read": (body) => ({ path: body.path, side: "project", base: "", current: "", incoming: "", merged: conflict, revision: `revision:${body.path}` }),
   "POST connections/conflict/save": (body) => {
+    app.savedConflictRevisions.push(body.revision);
     const conflicts = app.merging.conflicts.filter((path) => path !== body.path);
     app.merging = { ...app.merging, conflicts, ready: conflicts.length === 0 };
     return status();
@@ -156,6 +157,7 @@ async function main() {
   await click("Commit merge and push", byWords("Commit merge and push"));
   await until("the push to finish", async () => called("POST connections/to-repository") === 2 && (await has("Up to date")));
   assert.equal(called("POST connections/commit"), 1, "the merge was committed once");
+  assert.deepEqual(app.savedConflictRevisions, ["revision:a.md", "revision:b.md"], "each save carries the revision returned for that file");
   await until("the rail to clear", () => page.evaluate('document.querySelectorAll(".rail-count.neutral").length === 0'));
   assert.equal(await errors(), "[]", "nothing threw along the way");
   console.log("git reader: badge, file changes, conflicts one after the other, and the commit that finishes the push");
