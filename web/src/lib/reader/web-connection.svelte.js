@@ -72,6 +72,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   let current = $state.raw({ loaded: false, status: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "", stopped: null, resume: null });
   let generation = 0;
   let closed = false;
+  let checkProblem = false;
   // The address last typed into Connect, which names the remote until the
   // status knows it.
   let address = "";
@@ -119,6 +120,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     if (current.busy || closed) return;
     again = () => run(name, work, action);
     generation += 1;
+    checkProblem = false;
     set({ busy: name, problem: "", signInHelp: null });
     try {
       try {
@@ -212,6 +214,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// refusal, nothing fetched, no stopped transfer to resume.
   const fresh = (/** @type {any} */ status) => {
     repeat = null;
+    checkProblem = false;
     set({ status, result: null, last: null, refusal: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], stopped: null, resume: null });
   };
 
@@ -295,7 +298,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// branch. Every transfer's list is built from it. With `branch`, a
   /// clone that waits for its first sync is switched to it first.
   /// With `quiet`, a background check: it is a no-op while another action is
-  /// busy, and a failure leaves the panel as it was, with no error in it.
+  /// busy, and a failure is kept visible without keeping a stale comparison.
   const check = async (/** @type {string} */ branch = "", { quiet = false } = {}) => {
     if (!quiet) return run("check", () => loadCheck(branch));
     if (current.busy || closed) return;
@@ -303,7 +306,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     try {
       await loadCheck(branch);
     } catch {
-      // The check is a convenience; the panel keeps what it showed.
+      // loadCheck clears the old comparison and keeps the failure visible.
     } finally {
       set({ busy: "" });
     }
@@ -311,11 +314,26 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// Reads the check and keeps the status it carries.
   async function loadCheck(/** @type {string} */ branch = "") {
-    const answer = await (branch ? api.checkConnection(project, branch) : api.checkConnection(project));
+    let answer;
+    try {
+      answer = await (branch ? api.checkConnection(project, branch) : api.checkConnection(project));
+    } catch (error) {
+      checkProblem = true;
+      set({ check: null, checkedAt: 0, problem: error?.message || m.common_desktop_app_failed() });
+      throw error;
+    }
     // When the comparison arrived, for Last checked: a tab that mounts later
     // must not stamp an older comparison as new.
     const checkedAt = Date.now();
-    set(answer?.status ? { check: answer, status: answer.status, checkedAt } : { check: answer, checkedAt });
+    const patch = answer?.status
+      ? { check: answer, status: answer.status, checkedAt }
+      : { check: answer, checkedAt };
+    if (checkProblem) {
+      checkProblem = false;
+      set({ ...patch, problem: "" });
+    } else {
+      set(patch);
+    }
   }
 
   /// Runs one transfer. The ones that read the project settle the editor's own
@@ -492,8 +510,10 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// Keeps one side of the lines that conflict in a file during a merge:
   /// `incoming` is the side being merged in, `current` is the branch.
-  const resolve = (/** @type {string} */ path, /** @type {"incoming" | "current"} */ keep) => run("resolve", async () => {
-    settled(await api.resolveConnection(project, path, keep));
+  const resolve = (/** @type {string} */ path, /** @type {"incoming" | "current"} */ keep, /** @type {string} */ revision) => run("resolve", async () => {
+    settled(revision
+      ? await api.resolveConnection(project, path, keep, revision)
+      : await api.resolveConnection(project, path, keep));
   }, "merge");
 
   /// Reads a conflicted file's sides for the conflict editor. Resolves to null

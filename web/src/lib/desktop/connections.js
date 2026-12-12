@@ -97,10 +97,11 @@ export async function retryConnection(project) {
 /** Keeps one side of the lines that conflict in a file during a merge.
  * `incoming` is the side being merged in and `current` is the branch; the
  * older `project` and `repository` keep their meaning.
- * @param {string} project @param {string} path @param {"project" | "repository" | "incoming" | "current"} keep */
-export async function resolveConnection(project, path, keep) {
-  const body = { jsonBody: { project, path, keep } };
-  const response = await send("POST", route("resolve"), keep === "incoming" || keep === "current" ? { ...body, since: PANEL_SINCE } : body);
+ * @param {string} project @param {string} path @param {"project" | "repository" | "incoming" | "current"} keep @param {string} [revision] */
+export async function resolveConnection(project, path, keep, revision) {
+  const jsonBody = { project, path, keep, ...(revision ? { revision } : {}) };
+  const needsPanel = keep === "incoming" || keep === "current" || Boolean(revision);
+  const response = await send("POST", route("resolve"), needsPanel ? { jsonBody, since: PANEL_SINCE } : { jsonBody });
   return response.json();
 }
 

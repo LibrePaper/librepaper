@@ -27,6 +27,12 @@ const union = (first, second) => {
  * @param {boolean} local whether the repository is a folder on this computer
  * @returns {{ known: boolean, incoming: { path: string, change: string }[], outgoing: { path: string, change: string }[] }} */
 export function gitMoves(check, local) {
+  // A failed remote fetch leaves no trustworthy comparison for this check.
+  // In particular, do not turn the project and local branch sides into an
+  // apparently complete comparison while origin's state is unknown.
+  if (!local && check?.origin && typeof check.origin === "object" && "error" in check.origin) {
+    return { known: false, incoming: [], outgoing: [] };
+  }
   const known = Boolean(check) && !check.first_sync && Boolean(check.project || check.branch);
   // An origin that failed to answer says nothing about the remote's files.
   const origin = !local && check?.origin && typeof check.origin === "object" && !("error" in check.origin) ? check.origin : null;

@@ -210,6 +210,8 @@ assert.deepEqual(last().body, { project });
 answer = () => response(200, connected);
 await resolveConnection(project, "a.tex", "incoming");
 assert.deepEqual(last().body, { project, path: "a.tex", keep: "incoming" });
+await resolveConnection(project, "a.tex", "incoming", "revision-1");
+assert.deepEqual(last().body, { project, path: "a.tex", keep: "incoming", revision: "revision-1" });
 await connectRepository(project, "https://github.com/you/paper.git", { unlink: true });
 assert.deepEqual(last().body, { project, url: "https://github.com/you/paper.git", unlink: true });
 await connectLocalRepository(project, "/home/me/paper", { unlink: true });

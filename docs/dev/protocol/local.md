@@ -24,7 +24,7 @@ For the full rules, see [SPEC-wire.md](../../../SPEC-wire.md).
 | `3.1.0` | `0.0.66` | 2026-11-04 | Version published in the page global; lenient decoding of non-confirmed request bodies |
 | `3.2.0` | `0.0.72` | 2026-11-11 | Run directory routes; `notices` on the job status |
 | `3.3.0` | `0.0.80` | 2026-11-16 | `run-directory/has`; `wanted` on job requests; `options.refresh_cache` on Quarto jobs; Typst jobs run through Calepin and return `results`. Shipped in 0.0.75 and 0.0.78 without a bump |
-| `3.4.0` | unreleased | | `connections/...` routes for the Git panel: `check`, `first-sync`, `project/pull`, `project/push`, `origin/sync`, `abort`, `commit`, `activity`, `conflict/read`, `conflict/save`, `reveal`; `resolve` takes `incoming` and `current` and keeps one side's conflicting hunks only; `unlink` on connect, connect-local and disconnect; new status fields |
+| `3.4.0` | unreleased | | `connections/...` routes for the Git panel: `check`, `first-sync`, `project/pull`, `project/push`, `origin/sync`, `abort`, `commit`, `retry`, `activity`, `conflict/read`, `conflict/save`, `reveal`; `resolve` takes `incoming` and `current` and keeps one side's conflicting hunks only; `unlink` on connect, connect-local and disconnect; new status fields |
 | `3.5.0` | unreleased | | `connections/to-repository` and `connections/to-project` (end-to-end transfers, `target` and `message`); `connections/file`; `connections/branch`; `origin.incoming_files` and `origin.outgoing_files` and a top-level `branches` in the `connections/check` answer |
 
 ## Git connection routes (3.4.0)
@@ -51,9 +51,13 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
   origin, then pushes. A review push answers `compare_url`; it never forces.
 - `connections/abort`, `connections/commit`: URL connections only. `commit` answers 409
   `conflicts` with `paths` while any are left. `resolve` and `conflict/save` no longer commit.
+- `connections/retry`: settles only the send to the project that was interrupted. It does not
+  repeat the pull or push that stopped; start that transfer again after the pending send settles.
 - `connections/activity`: the newest 20 entries of the connection's log, newest first.
-- `connections/conflict/read` `{path}` and `connections/conflict/save` `{path, text}`: URL
-  connections only. `save` refuses text with conflict markers (`markers`).
+- `connections/conflict/read` `{path}` and `connections/conflict/save` `{path, text, revision}`: URL
+  connections only. `read` returns a revision bound to the merge commits and the current file
+  bytes. `save` requires that revision and refuses text with conflict markers (`markers`) or a
+  stale revision (`stale-conflict`); read again and reapply edits after a stale refusal.
 - `connections/reveal`: opens the repository folder in the file manager.
 
 Routes added in 3.5.0 (called with `since: "3.5.0"`):
