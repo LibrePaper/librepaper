@@ -758,6 +758,17 @@ fn sync_changes(
     if state.head.is_some() {
         changes.deleted.retain(|path| state.synced.contains(path));
     }
+    // A scan can name a previously synced path as deleted even when the
+    // current checkout leaves that path out of sync. Check exclusions against
+    // deletion candidates directly: ignored and -librepaper paths need not
+    // be present in the selected commit or on disk to carry those rules.
+    if let Some(git) = git {
+        let ignored = git.ignored(&changes.deleted)?;
+        let unset = git.unset_librepaper(&changes.deleted)?;
+        changes
+            .deleted
+            .retain(|path| !ignored.contains(path) && !unset.contains(path));
+    }
     if !from_commit {
         if let Some(git) = git {
             let sparse = git.skip_worktree(&changes.deleted)?;
@@ -1446,6 +1457,61 @@ mod tests {
         );
         assert!(server.posted().is_empty());
         assert_eq!(store.load().unwrap().unwrap(), state);
+    }
+
+    #[tokio::test]
+    async fn a_plan_from_an_older_commit_leaves_excluded_missing_paths_out_but_lists_deletions() {
+        let server = Fake::start().await;
+        server.set_current(fake::files(&[("a.tex", "one\n"), ("gone.tex", "bye\n")]));
+        let Some((dir, git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let older = git.rev("HEAD").unwrap();
+        write(dir.path(), "private.tex", b"secret\n");
+        write(dir.path(), "ignored.tex", b"local\n");
+        write(dir.path(), "gone.tex", b"bye\n");
+        commit_all(&git, "Add synced paths");
+
+        let mut state = store.load().unwrap().unwrap();
+        state.files = BTreeMap::from([
+            ("a.tex".to_string(), record(Kind::Text, b"one\n")),
+            ("private.tex".to_string(), record(Kind::Text, b"secret\n")),
+            ("ignored.tex".to_string(), record(Kind::Text, b"local\n")),
+            ("gone.tex".to_string(), record(Kind::Text, b"bye\n")),
+        ]);
+        state.synced.extend(state.files.keys().cloned());
+        store.save(&state).unwrap();
+
+        // The selected older commit predates both files. Current attributes
+        // still leave private.tex out of sync, while gone.tex is an intended
+        // deletion. The working tree has the same intended deletions.
+        write(dir.path(), ".gitattributes", b"private.tex -librepaper\n");
+        write(dir.path(), ".gitignore", b"ignored.tex\n");
+        std::fs::remove_file(dir.path().join("private.tex")).unwrap();
+        std::fs::remove_file(dir.path().join("ignored.tex")).unwrap();
+        std::fs::remove_file(dir.path().join("gone.tex")).unwrap();
+        let commit_options = PushOptions {
+            from_commit: Some(older),
+            ..options(Some("main"))
+        };
+        let planned = plan(&server.client(), dir.path(), &store, &commit_options)
+            .await
+            .unwrap();
+        let listed: Vec<(&str, &str)> = planned
+            .iter()
+            .map(|item| (item.path.as_str(), item.change.as_str()))
+            .collect();
+        assert_eq!(listed, [("gone.tex", "deleted")]);
+
+        let working_tree = plan(&server.client(), dir.path(), &store, &options(None))
+        .await
+        .unwrap();
+        let working_listed: Vec<(&str, &str)> = working_tree
+            .iter()
+            .map(|item| (item.path.as_str(), item.change.as_str()))
+            .collect();
+        assert_eq!(working_listed, [("gone.tex", "deleted")]);
+        assert!(server.posted().is_empty());
     }
 
     #[tokio::test]
