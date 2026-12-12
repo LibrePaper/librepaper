@@ -1851,7 +1851,12 @@ async fn push_to_repository(
         return Err(merging(inner, &connection).await);
     }
     refuse_uncommitted(&connection, &repo).await?;
-    if connection.local_root().is_none() {
+    let branch = if connection.local_root().is_none() {
+        Some(super::git::branch_name(&repo).await?)
+    } else {
+        None
+    };
+    if branch.is_some() {
         require_remote_allowed(inner, &connection).await?;
     }
     let pulled = web_pull(inner, &connection).await?;
@@ -1864,7 +1869,8 @@ async fn push_to_repository(
             "pulled": !matches!(pulled, PullOutcome::UpToDate),
         }));
     }
-    let branch = super::git::branch_name(&repo).await?;
+    let branch = branch.ok_or_else(|| refuse(500, "the managed branch was not captured"))?;
+    super::git::require_same_branch(&repo, &branch).await?;
     let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
@@ -2287,7 +2293,12 @@ async fn to_repository(
     let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
-    if connection.local_root().is_none() {
+    let branch = if connection.local_root().is_none() {
+        Some(super::git::branch_name(&repo).await?)
+    } else {
+        None
+    };
+    if branch.is_some() {
         require_remote_allowed(inner, &connection).await?;
     }
     let pulled = web_pull(inner, &connection).await?;
@@ -2304,11 +2315,13 @@ async fn to_repository(
             "compare_url": Value::Null,
         }));
     }
-    let branch = super::git::branch_name(&repo).await?;
+    let branch = branch.ok_or_else(|| refuse(500, "the managed branch was not captured"))?;
+    super::git::require_same_branch(&repo, &branch).await?;
     let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
     }
+    super::git::require_same_branch(&repo, &branch).await?;
     let (pushed, compare_url) = if review {
         let (pushed, compare) = push_review(inner, &connection, &repo, &branch).await?;
         (json!(pushed), json!(compare))
@@ -3146,31 +3159,9 @@ async fn refuse_managed_clone_disconnect(
 ) -> Result<(), Failure> {
     let repo = connection.repo();
     refuse_pending_disconnect(&repo, &inner.state_home).await?;
-    if merge_in_progress(&repo).await? {
-        return Err(refuse_because(
-            409,
-            "open-merge",
-            "This repository has an unfinished merge. Finish or abort it, then disconnect again.",
-        ));
-    }
-    let changes = must(
-        &repo,
-        Limit::Local,
-        &[
-            "status",
-            "--porcelain",
-            "--untracked-files=all",
-            "--ignored=matching",
-        ],
-    )
-    .await?;
-    if !changes.stdout.is_empty() {
-        return Err(refuse_because(
-            409,
-            "local-changes",
-            "This repository has local or ignored files. Copy or commit anything you need, then disconnect again.",
-        ));
-    }
+    // Preserve the established refusal order for work already present, and
+    // repeat this check after the live query to catch edits made while it ran.
+    refuse_managed_clone_worktree(&repo).await?;
     let url = require_remote_allowed(inner, connection).await?;
     let advertised = super::git::run_pinned(
         &repo,
@@ -3309,6 +3300,37 @@ async fn refuse_managed_clone_disconnect(
             409,
             "local-changes",
             "This repository has stashed changes. Save them elsewhere before disconnecting.",
+        ));
+    }
+
+    refuse_managed_clone_worktree(&repo).await
+}
+
+/// Checks merge and worktree state, including ignored files.
+async fn refuse_managed_clone_worktree(repo: &Path) -> Result<(), Failure> {
+    if merge_in_progress(&repo).await? {
+        return Err(refuse_because(
+            409,
+            "open-merge",
+            "This repository has an unfinished merge. Finish or abort it, then disconnect again.",
+        ));
+    }
+    let changes = must(
+        &repo,
+        Limit::Local,
+        &[
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+            "--ignored=matching",
+        ],
+    )
+    .await?;
+    if !changes.stdout.is_empty() {
+        return Err(refuse_because(
+            409,
+            "local-changes",
+            "This repository has local or ignored files. Copy or commit anything you need, then disconnect again.",
         ));
     }
     Ok(())
