@@ -1593,7 +1593,7 @@ mod tests {
         if !git_ready().await {
             return;
         }
-        let (fixture, _connection, repo, _site) = synced_url().await;
+        let (_fixture, _connection, repo, _site) = synced_url().await;
         let failure = differs(&repo, "HEAD...missing-reference", "main.tex")
             .await
             .unwrap_err();
