@@ -5,9 +5,9 @@
 //! `crate::local::git` finds Git, makes it non-interactive and bounds it.
 //!
 //! LibrePaper never merges text, never holds a forge credential and never
-//! forces anything. A pull is `git pull --no-rebase`: a conflicting one leaves
-//! the merge in progress with markers in the files. A push never pulls; a
-//! branch that fell behind is a 409 with the reason `behind`. A failure of the
+//! forces anything. A pull merges the already-fetched upstream: a conflicting
+//! one leaves the merge in progress with markers in the files. A push never
+//! pulls; a branch that fell behind is a 409 with the reason `behind`. A failure of the
 //! network, a missing credential or a missing repository is a 502 with the
 //! reason `network`, `auth` or `not-found` and the redacted words of Git as
 //! `detail`. Any other refusal by Git is a 422 with its words as `error`.
@@ -318,10 +318,9 @@ fn dirty_paths(status: &Status) -> Vec<String> {
 
 /* ----------------------------------------------------------------- pull */
 
-/// `git pull --no-rebase`. The project's tracked files must be committed
-/// first, and a merge in progress must be finished. A branch with no upstream
-/// pulls the branch of that name from its remote, and finds nothing to pull
-/// when the remote has none.
+/// Merges the upstream fetched and verified by `pull_remote`. The project's
+/// tracked files must be committed first, and a merge in progress must be
+/// finished. `--no-overwrite-ignore` protects ignored files from being replaced.
 pub(super) async fn run_pull(root: &Path) -> Result<Value, Failure> {
     require_repository(root)?;
     let status = read_status(root).await?;
@@ -336,19 +335,8 @@ pub(super) async fn run_pull(root: &Path) -> Result<Value, Failure> {
     if !dirty.is_empty() {
         return Err(ConflictReply::Dirty { paths: dirty }.reply());
     }
-    let named = match (&status.upstream, &status.branch) {
-        (Some(_), _) => None,
-        (None, Some(branch)) => {
-            let remotes = read_remotes(root).await?;
-            Some((pick_remote(root, &status, &remotes).await?, branch.clone()))
-        }
-        (None, None) => return Err(detached()),
-    };
     let before = head_id(root).await?;
-    let mut args = vec!["pull", "--no-rebase", "--no-edit"];
-    if let Some((remote, branch)) = &named {
-        args.extend([remote.as_str(), branch.as_str()]);
-    }
+    let args = ["merge", "--no-edit", "--no-overwrite-ignore", "@{upstream}"];
     let output = run(root, Limit::Transport, &args).await?;
     if output.success() {
         let after = head_id(root).await?;
@@ -364,9 +352,6 @@ pub(super) async fn run_pull(root: &Path) -> Result<Value, Failure> {
     let conflicts = conflicted_paths(root).await?;
     if !conflicts.is_empty() {
         return Ok(json!({"status": protocol::PullOutcome::Conflicts, "conflicts": conflicts}));
-    }
-    if named.is_some() && output.said().contains("couldn't find remote ref") {
-        return Ok(json!({"status": protocol::PullOutcome::UpToDate, "conflicts": []}));
     }
     Err(remote_failure(&output))
 }
