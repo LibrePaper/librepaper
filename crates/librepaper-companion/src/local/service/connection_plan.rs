@@ -1492,4 +1492,28 @@ mod tests {
             refused.1
         );
     }
+
+    #[tokio::test]
+    async fn first_sync_does_not_overwrite_an_ignored_file_after_fetch() {
+        if !git_ready().await {
+            return;
+        }
+        let (fixture, repo, site) = unsynced().await;
+        let connection = fixture.connection_on(&site);
+        web_fetch(&fixture.inner, &connection).await.unwrap();
+
+        std::fs::write(repo.join(".git/info/exclude"), "extra.tex\n").unwrap();
+        let local = "ignored local copy\n";
+        std::fs::write(repo.join("extra.tex"), local).unwrap();
+        let outcome = first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Repository),
+        )
+        .await;
+
+        assert!(outcome.is_err(), "the ignored file must block first sync");
+        assert_eq!(std::fs::read_to_string(repo.join("extra.tex")).unwrap(), local);
+        assert_eq!(site.posted(), 0);
+    }
 }

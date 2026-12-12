@@ -3702,9 +3702,15 @@ pub(in crate::local::service) mod tests {
 
     #[tokio::test]
     async fn a_second_operation_on_a_connection_waits_for_the_first() {
+        if !git_ready().await {
+            return;
+        }
         let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
         let connection = fixture.connection(PROJECT);
-        std::fs::create_dir_all(connection.repo()).unwrap();
+        run_connect(&fixture.inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
         let running = fixture.inner.connections.claim(&connection.key).unwrap();
 
         let (status, body) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
