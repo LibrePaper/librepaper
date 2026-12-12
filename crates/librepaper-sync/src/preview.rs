@@ -63,7 +63,7 @@ fn plan(dir: &Path, web: &Snapshot, here: &Scan, rules: &Rules) -> Preview {
             }
         })
         .collect();
-    let left_out = here.left_out(dir, allowed.iter().copied());
+    let left_out = here.left_out(dir, allowed.iter().copied())?;
     for path in allowed {
         let record = &web.files[path];
         match here.files.get(path) {
