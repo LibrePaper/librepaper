@@ -79,7 +79,6 @@ pub(crate) struct Scan {
     committed: Option<BTreeSet<String>>,
     /// The paths the scan was asked to leave out, in the server's spelling.
     exclude: Vec<String>,
-    git: Option<Git>,
 }
 
 impl Scan {
@@ -119,25 +118,19 @@ impl Scan {
         &self,
         dir: &Path,
         paths: impl IntoIterator<Item = &'a String>,
-    ) -> Result<BTreeSet<String>, Error> {
+    ) -> BTreeSet<String> {
         let paths: Vec<&String> = paths
             .into_iter()
             .filter(|path| !self.files.contains_key(path.as_str()))
             .collect();
-        let candidates: Vec<String> = paths.iter().map(|path| (*path).clone()).collect();
-        let mut hidden_by_git = BTreeSet::new();
-        if let Some(git) = &self.git {
-            hidden_by_git = git.ignored(&candidates)?;
-        }
-        Ok(paths
+        paths
             .into_iter()
             .filter(|path| match &self.committed {
                 Some(held) => held.contains(path.as_str()),
-                None => hidden_by_git.contains(path.as_str())
-                    || inside(dir, path).is_ok_and(|target| may_exist(&target)),
+                None => inside(dir, path).is_ok_and(|target| may_exist(&target)),
             })
             .cloned()
-            .collect())
+            .collect()
     }
 }
 
@@ -270,7 +263,6 @@ pub(crate) fn scan(
         files,
         exclude,
         committed: None,
-        git: git.cloned(),
     })
 }
 
@@ -389,7 +381,6 @@ pub(crate) fn scan_commit(
         files,
         exclude,
         committed: Some(committed),
-        git: Some(git.clone()),
     })
 }
 
@@ -424,18 +415,7 @@ pub(crate) fn compare(
             Some(_) => {}
         }
     }
-    let mut left_out = scan.left_out(dir, recorded.keys()).unwrap_or_else(|_| recorded.keys().cloned().collect());
-    // Sparse paths are absent from disk by design. Keep them out of working
-    // tree deletion inference while allowing pulls to update their index blobs.
-    if scan.committed.is_none() {
-        if let Some(git) = &scan.git {
-            let candidates: Vec<String> = recorded.keys().cloned().collect();
-            match git.skip_worktree(&candidates) {
-                Ok(skipped) => left_out.extend(skipped),
-                Err(_) => left_out.extend(candidates),
-            }
-        }
-    }
+    let left_out = scan.left_out(dir, recorded.keys());
     for path in recorded.keys() {
         // An excluded path is outside the sync whether or not it is still on
         // disk: a render output cleaned away is not a deletion to send.
@@ -586,7 +566,7 @@ mod tests {
             .map(|path| path.to_string())
             .collect();
         assert_eq!(
-            scan.left_out(root, &asked).unwrap()
+            scan.left_out(root, &asked)
                 .iter()
                 .map(String::as_str)
                 .collect::<Vec<_>>(),
@@ -699,7 +679,7 @@ mod tests {
         .iter()
         .map(|path| path.to_string())
         .collect();
-        let left_out = scan.left_out(root, &asked).unwrap();
+        let left_out = scan.left_out(root, &asked);
         assert_eq!(
             left_out.iter().map(String::as_str).collect::<Vec<_>>(),
             ["build/out.tex", "latin.tex", "refs.bib"],
@@ -707,7 +687,7 @@ mod tests {
         );
         // A path that climbs out of the directory is never probed.
         assert!(scan
-            .left_out(root, &["../secret.tex".to_string()]).unwrap()
+            .left_out(root, &["../secret.tex".to_string()])
             .is_empty());
     }
 
@@ -797,7 +777,7 @@ mod tests {
 
         let asked = ["locked/inner.tex".to_string(), "locked/new.tex".to_string()];
         assert_eq!(
-            scan.left_out(root, &asked).unwrap()
+            scan.left_out(root, &asked)
                 .iter()
                 .map(String::as_str)
                 .collect::<Vec<_>>(),
@@ -824,7 +804,7 @@ mod tests {
             ("vanished/gone.tex".to_string(), record("gone\n")),
         ]);
         let scan = scan(root, &Rules::default(), None, &[]).unwrap();
-        assert!(scan.left_out(root, recorded.keys()).unwrap().is_empty());
+        assert!(scan.left_out(root, recorded.keys()).is_empty());
         let changes = compare(root, &recorded, &scan);
         assert_eq!(changes.deleted, ["kept/gone.tex", "vanished/gone.tex"]);
         assert_eq!(changes.count(), 2);

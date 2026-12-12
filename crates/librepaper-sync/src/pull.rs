@@ -360,7 +360,7 @@ async fn fetch(
     // `-librepaper`, not UTF-8, unreadable). The chain neither writes nor
     // removes them, so a merge cannot overwrite or delete what the person
     // excluded. Each snapshot adds its own below.
-    let mut excluded = local.left_out(git.dir(), &known)?;
+    let mut excluded = local.left_out(git.dir(), &known);
     excluded.extend(known.iter().filter(|path| local.excludes(path)).cloned());
     // The chain goes on from what was fetched last; a repository that has
     // fetched nothing yet starts from the commit it was published at.
@@ -488,7 +488,7 @@ fn leave_excluded_out(
     excluded: &mut BTreeSet<String>,
 ) -> BTreeMap<String, FileRecord> {
     let held = snapshot.files.clone();
-    excluded.extend(local.left_out(dir, snapshot.files.keys())?);
+    excluded.extend(local.left_out(dir, snapshot.files.keys()));
     excluded.extend(
         snapshot
             .files
@@ -717,7 +717,7 @@ async fn pull_folder(
     web.retain_synced(rules);
     let here = scan(dir, rules, None, &options.exclude)?;
     leave_out(&mut web, &here);
-    let excluded = here.left_out(dir, web.files.keys())?;
+    let excluded = here.left_out(dir, web.files.keys());
     let hashes: BTreeMap<String, String> = here
         .files
         .iter()
@@ -1105,7 +1105,7 @@ mod tests {
             ("new.tex", "1"),
         ]);
         let here = scan(root, &Rules::default(), None, &[]).unwrap();
-        let excluded = here.left_out(root, web.keys()).unwrap();
+        let excluded = here.left_out(root, web.keys());
         assert_eq!(
             excluded.iter().map(String::as_str).collect::<Vec<_>>(),
             ["build/out.tex", "latin.tex"]
@@ -1147,7 +1147,7 @@ mod tests {
         };
         let here = scan(root, &Rules::default(), None, &[]).unwrap();
         assert!(here.files.keys().all(|path| path == "main.tex"));
-        let excluded = here.left_out(root, web.keys()).unwrap();
+        let excluded = here.left_out(root, web.keys());
         assert_eq!(
             excluded.iter().map(String::as_str).collect::<Vec<_>>(),
             ["locked/inner.tex", "locked/new.tex"]
@@ -1235,7 +1235,7 @@ mod tests {
         let kept: Vec<&str> = web.texts.keys().map(String::as_str).collect();
         assert_eq!(kept, ["main.tex", "new.tex"]);
 
-        let excluded = here.left_out(root, web.files.keys()).unwrap();
+        let excluded = here.left_out(root, web.files.keys());
         let local: BTreeMap<String, String> = here
             .files
             .iter()
@@ -1762,14 +1762,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn ignored_file_after_fetch_is_not_deleted() {
+    async fn merge_refuses_to_overwrite_a_newly_ignored_file() {
         let Some((fake, _dir, git, store)) = pulled_once().await else {
             return;
         };
         pull(&fake.client(), git.dir(), &store, &PullOptions::default())
             .await
             .unwrap();
-        std::fs::write(git.dir().join(".git/info/exclude"), "extra.tex\n").unwrap();
         let site = fake::files(&[("a.tex", "one\n"), ("extra.tex", "from site\n")]);
         fake.name(2, site.clone());
         fake.set_current(site);
@@ -1779,10 +1778,12 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(versions_of(fetched), ["Version 2"]);
+        std::fs::write(git.dir().join(".git/info/exclude"), "extra.tex\n").unwrap();
         let unique = "local ignored content\n";
         write(&git, "extra.tex", unique);
 
         let merged = pull(&fake.client(), git.dir(), &store, &PullOptions::default()).await;
+        assert!(merged.is_err(), "merge should refuse to overwrite ignored data: {merged:?}");
         let contents = std::fs::read_to_string(git.dir().join("extra.tex")).unwrap();
         assert_eq!(contents, unique, "merge outcome: {merged:?}");
     }

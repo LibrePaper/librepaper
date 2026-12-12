@@ -346,6 +346,22 @@ fn renames_in(pending: &PendingPush) -> usize {
         .map_or(0, Vec::len)
 }
 
+fn validate_sync_metadata(options: &PushOptions) -> Result<(), Error> {
+    let message_len = options.message.chars().count();
+    if options.message.trim().is_empty() || !(1..=200).contains(&message_len) {
+        return Err(Error::Invalid("a push message must be 1 to 200 characters".into()));
+    }
+    if options
+        .author
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|author| author.chars().count() > 100)
+    {
+        return Err(Error::Invalid("a push author must be at most 100 characters".into()));
+    }
+    Ok(())
+}
+
 /// Sends the directory's changes to the project as one named version. A push
 /// that was posted and never settled is settled first, from the request and
 /// effects saved before it was posted; files changed since are new work for
@@ -389,17 +405,17 @@ pub async fn push(
     // The commit a push from a commit reads. The pending push records this
     // one, not whatever HEAD is once the network has answered.
     let (found, source_commit) = scan_source(dir, &rules, git.as_ref(), options)?;
-    let changes = compare(dir, &state.files, &found);
+    let changes = sync_changes(
+        dir,
+        &state,
+        &found,
+        git.as_ref(),
+        options.from_commit.is_some(),
+    )?;
     if changes.is_empty() {
         return Ok(settled.unwrap_or(PushOutcome::Nothing));
     }
-    let message_len = options.message.chars().count();
-    if options.message.trim().is_empty() || !(1..=200).contains(&message_len) {
-        return Err(Error::Invalid("a push message must be 1 to 200 characters".into()));
-    }
-    if options.author.as_deref().map(str::trim).is_some_and(|author| author.chars().count() > 100) {
-        return Err(Error::Invalid("a push author must be at most 100 characters".into()));
-    }
+    validate_sync_metadata(options)?;
     if !changes.added.is_empty() && found.files.len() > rules.max_files {
         return Err(too_many(&rules, found.files.len()));
     }
@@ -566,10 +582,17 @@ pub async fn plan(
         settle(git, &mut state);
     }
     let (found, _) = scan_source(dir, &rules, git.as_ref(), options)?;
-    let changes = compare(dir, &state.files, &found);
+    let changes = sync_changes(
+        dir,
+        &state,
+        &found,
+        git.as_ref(),
+        options.from_commit.is_some(),
+    )?;
     if changes.is_empty() {
         return Ok(Vec::new());
     }
+    validate_sync_metadata(options)?;
     if !changes.added.is_empty() && found.files.len() > rules.max_files {
         return Err(too_many(&rules, found.files.len()));
     }
@@ -714,6 +737,26 @@ pub async fn publish(
     Ok(link)
 }
 
+fn sync_changes(
+    dir: &Path,
+    state: &State,
+    found: &Scan,
+    git: Option<&Git>,
+    from_commit: bool,
+) -> Result<LocalChanges, Error> {
+    let mut changes = compare(dir, &state.files, found);
+    if state.head.is_some() {
+        changes.deleted.retain(|path| state.synced.contains(path));
+    }
+    if !from_commit {
+        if let Some(git) = git {
+            let sparse = git.skip_worktree(&changes.deleted)?;
+            changes.deleted.retain(|path| !sparse.contains(path));
+        }
+    }
+    Ok(changes)
+}
+
 /// How many synced files differ from what the project last agreed on. Reads
 /// the directory and nothing else. Paths in `exclude` (see `PushOptions`) are
 /// not counted.
@@ -725,7 +768,8 @@ pub fn changes_here(
 ) -> Result<usize, Error> {
     let git = Git::toplevel(dir);
     let found = scan(dir, rules, git.as_ref(), exclude)?;
-    Ok(compare(dir, &state.files, &found).count())
+    let changes = sync_changes(dir, state, &found, git.as_ref(), false)?;
+    Ok(changes.count())
 }
 
 /// Whether the project has something this directory has not taken in: a named
@@ -777,6 +821,10 @@ pub struct CommitSummary {
     pub author: String,
 }
 
+fn take_chars(value: &str, max: usize) -> String {
+    value.chars().take(max).collect()
+}
+
 pub fn commit_summary(dir: &Path, state: &State) -> Option<CommitSummary> {
     let git = Git::toplevel(dir)?;
     let subject = git.line(&["log", "-1", "--format=%s"]).ok()?;
@@ -795,7 +843,10 @@ pub fn commit_summary(dir: &Path, state: &State) -> Option<CommitSummary> {
         Some(count) if count > 1 => format!("{subject} and {} more", count - 1),
         _ => subject,
     };
-    Some(CommitSummary { message, author })
+    Some(CommitSummary {
+        message: take_chars(&message, 200),
+        author: take_chars(&author, 100),
+    })
 }
 
 #[cfg(test)]

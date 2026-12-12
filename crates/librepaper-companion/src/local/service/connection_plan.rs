@@ -900,13 +900,13 @@ async fn switch_branch(
     }
     let local = format!("refs/heads/{branch}");
     if has_ref(repo, &local).await? {
-        must(repo, Limit::Local, &["switch", branch]).await?;
+        must(repo, Limit::Local, &["switch", "--no-overwrite-ignore", branch]).await?;
     } else {
         let remote = format!("origin/{branch}");
         must(
             repo,
             Limit::Local,
-            &["switch", "-c", branch, "--track", remote.as_str()],
+            &["switch", "--no-overwrite-ignore", "-c", branch, "--track", remote.as_str()],
         )
         .await?;
     }
