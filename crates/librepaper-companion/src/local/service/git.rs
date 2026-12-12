@@ -53,25 +53,13 @@ pub(super) async fn run_pinned(
     args: &[&str],
     safe_args: &[&str],
 ) -> Result<Output, Failure> {
-    if url.contains('=') {
-        return Err(refuse_because(
-            409,
-            "remote-url",
-            "This remote URL cannot be pinned safely. Change the remote URL, then reconnect.",
-        ));
-    }
     let synthetic = format!(
         "librepaper-pinned-{}://origin",
         librepaper_base::util::new_request_key()
     );
-    let instead_of = format!("url.{url}.insteadOf={synthetic}");
-    let push_instead_of = format!("url.{url}.pushInsteadOf={synthetic}");
-    let mut owned = vec![
-        "-c".to_owned(),
-        instead_of,
-        "-c".to_owned(),
-        push_instead_of,
-    ];
+    let instead_of_key = format!("url.{url}.insteadOf");
+    let push_instead_of_key = format!("url.{url}.pushInsteadOf");
+    let mut owned = Vec::new();
     owned.extend(args.iter().map(|arg| {
         if *arg == "@APPROVED_ORIGIN@" {
             synthetic.clone()
@@ -80,7 +68,14 @@ pub(super) async fn run_pinned(
         }
     }));
     let pinned_args: Vec<&str> = owned.iter().map(String::as_str).collect();
-    let output = git::run(root, limit, &pinned_args)
+    let env = [
+        ("GIT_CONFIG_COUNT", "2"),
+        ("GIT_CONFIG_KEY_0", instead_of_key.as_str()),
+        ("GIT_CONFIG_VALUE_0", synthetic.as_str()),
+        ("GIT_CONFIG_KEY_1", push_instead_of_key.as_str()),
+        ("GIT_CONFIG_VALUE_1", synthetic.as_str()),
+    ];
+    let output = git::run_input_with_env(root, limit, &pinned_args, None, &env)
         .await
         .map_err(|error| run_failure(error, limit))?;
     note_step(safe_args, &output);
@@ -113,6 +108,16 @@ pub(super) async fn fetch_branch_head(
             "The origin branch this repository follows was deleted. Choose a new upstream before pulling.",
         ));
     };
+    fetch_object(root, url, source_ref, &oid).await?;
+    Ok(oid)
+}
+
+async fn fetch_object(
+    root: &Path,
+    url: &str,
+    source_ref: &str,
+    oid: &str,
+) -> Result<(), Failure> {
     let output = run_pinned(
         root,
         Limit::Transport,
@@ -123,7 +128,7 @@ pub(super) async fn fetch_branch_head(
             "--no-write-fetch-head",
             "--",
             "@APPROVED_ORIGIN@",
-            oid.as_str(),
+            oid,
         ],
         &["fetch", "origin", source_ref],
     )
@@ -141,7 +146,64 @@ pub(super) async fn fetch_branch_head(
     if !exists.success() {
         return Err(declined(&exists));
     }
-    Ok(oid)
+    Ok(())
+}
+
+/// If an empty clone's origin branch appeared after clone, safely adopt that
+/// exact live commit so the preview and first sync start from it.
+pub(super) async fn adopt_live_unborn_origin(
+    root: &Path,
+    url: &str,
+    expected_branch: &str,
+) -> Result<bool, Failure> {
+    require_same_branch(root, expected_branch).await?;
+    if head_id(root).await?.is_some() {
+        return Ok(false);
+    }
+    let Some(destination) = require_origin_upstream(root).await? else {
+        return Ok(false);
+    };
+    let Some(oid) = live_branch_tip(root, url, &destination).await? else {
+        return Ok(false);
+    };
+    fetch_object(root, url, &destination, &oid).await?;
+    let status = read_status(root).await?;
+    if !status.changes.is_empty() {
+        return Err(refuse_because(
+            409,
+            "unborn-worktree-dirty",
+            "The empty branch has local changes. Save or move them before joining the origin branch.",
+        ));
+    }
+    let ignored = run(
+        root,
+        Limit::Local,
+        &["ls-files", "--others", "--ignored", "--exclude-standard", "-z"],
+    )
+    .await?;
+    if !ignored.success() {
+        return Err(declined(&ignored));
+    }
+    if !ignored.stdout.is_empty() {
+        return Err(refuse_because(
+            409,
+            "unborn-worktree-dirty",
+            "The empty branch has ignored files. Move them before joining the origin branch.",
+        ));
+    }
+    check_merge_ignored(root, &oid).await?;
+    require_same_branch(root, expected_branch).await?;
+    run_pull(root, expected_branch, &oid).await?;
+    if let Some(branch) = destination.strip_prefix("refs/heads/") {
+        let tracking = format!("refs/remotes/origin/{branch}");
+        must(
+            root,
+            Limit::Local,
+            &["update-ref", tracking.as_str(), oid.as_str()],
+        )
+        .await?;
+    }
+    Ok(true)
 }
 
 const INITIAL_CREATE_KEY: &str = "librepaper.initialCreate";
@@ -612,6 +674,16 @@ pub(super) async fn merge_in_progress(root: &Path) -> Result<bool, Failure> {
 /// The commit `HEAD` names, or `None` before the first commit.
 pub(super) async fn head_id(root: &Path) -> Result<Option<String>, Failure> {
     let output = run(root, Limit::Local, &["rev-parse", "-q", "--verify", "HEAD"]).await?;
+    match output.code {
+        0 => Ok(Some(output.text())),
+        1 => Ok(None),
+        _ => Err(declined(&output)),
+    }
+}
+
+pub(super) async fn commit_id(root: &Path, reference: &str) -> Result<Option<String>, Failure> {
+    let spec = format!("{reference}^{{commit}}");
+    let output = run(root, Limit::Local, &["rev-parse", "-q", "--verify", spec.as_str()]).await?;
     match output.code {
         0 => Ok(Some(output.text())),
         1 => Ok(None),
