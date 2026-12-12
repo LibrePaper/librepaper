@@ -302,7 +302,16 @@ async fn pull_repository(
 
     let mut versions = Vec::new();
     if !nothing_new {
-        versions = fetch(client, &git, &mut state, &found, &rules, &options.exclude).await?;
+        versions = fetch(
+            client,
+            &git,
+            store,
+            &mut state,
+            &found,
+            &rules,
+            &options.exclude,
+        )
+        .await?;
         if versions.is_empty() && state.fetched.is_none() {
             // The project as it stands is what the branch already has. The
             // head it was read at is recorded, so the next pull can skip it.
@@ -315,6 +324,7 @@ async fn pull_repository(
     store.save(&state)?;
 
     let merge = if options.merge {
+        recheck_branch(&git, &mut state)?;
         merge_fetched(&git)?
     } else {
         MergeOutcome::Skipped
@@ -333,11 +343,20 @@ async fn pull_repository(
     })
 }
 
+/// Refuse to merge a fetched tree if the caller switched branches while the
+/// network reads were in progress.
+fn recheck_branch(git: &Git, state: &mut State) -> Result<(), Error> {
+    let checked_out = git.branch()?;
+    state.pin_branch(Some(git.dir()), Some(&checked_out))?;
+    Ok(())
+}
+
 /// Chains each version onto `refs/librepaper/main` and records the newest as
 /// fetched. Answers the commits it made.
 async fn fetch(
     client: &Client,
     git: &Git,
+    store: &dyn StateStore,
     state: &mut State,
     found: &Discovery,
     rules: &Rules,
@@ -464,13 +483,13 @@ async fn fetch(
     if commits.is_empty() {
         return Ok(commits);
     }
-    git.run(&["update-ref", MAIN_REF, tip.as_str()], None, &[])?;
     state.pulled = pulled;
     state.fetched = Some(Fetched {
         commit: tip,
         files: held,
     });
     state.pushed.retain(|pushed| !taken.contains(&pushed.label));
+    store.save_fetch(state)?;
     Ok(commits)
 }
 
@@ -868,6 +887,26 @@ mod tests {
     use super::*;
     use crate::git::testing::{commit_all, identify, repository};
     use crate::walk::compare;
+
+    #[test]
+    fn branch_recheck_refuses_a_branch_switch_before_merge() {
+        let Some((dir, git)) = repository() else {
+            return;
+        };
+        let bound = git.branch().unwrap();
+        let mut state = State::new(
+            crate::link::Link::parse("https://app.librepaper.org/docs/paper-abc").unwrap(),
+        );
+        state.branch = Some(bound);
+        git.run(&["symbolic-ref", "HEAD", "refs/heads/switched"], None, &[])
+            .unwrap();
+
+        assert!(matches!(
+            recheck_branch(&git, &mut state),
+            Err(Error::BranchMismatch { .. })
+        ));
+        drop(dir);
+    }
 
     fn label(sequence: i64) -> LabelRow {
         LabelRow {

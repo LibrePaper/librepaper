@@ -124,10 +124,12 @@ fn lock_repository(dir: &Path) -> Result<Option<File>, String> {
         .map_err(|error| format!("could not open the repository sync lock: {error}"))?;
     match file.try_lock() {
         Ok(()) => Ok(Some(file)),
-        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Err(
+        Err(std::fs::TryLockError::WouldBlock) => Err(
             "another LibrePaper sync is already running in this repository".into(),
         ),
-        Err(error) => Err(format!("could not lock the repository sync state: {error}")),
+        Err(std::fs::TryLockError::Error(error)) => {
+            Err(format!("could not lock the repository sync state: {error}"))
+        }
     }
 }
 
