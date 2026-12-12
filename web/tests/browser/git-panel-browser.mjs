@@ -65,7 +65,7 @@ const connectionApi = {
   },
   checkConnection: async (project, branch) => {
     record("checkConnection", branch);
-    return structuredClone(scene().checkAnswer ?? { status: scene().connection, project: null, branch: null, origin: null, steps: [] });
+    return structuredClone(scene().checkAnswer ?? { status: scene().connection, project: { files: [] }, branch: { files: [] }, origin: null, steps: [] });
   },
   activityConnection: async () => { record("activityConnection"); return { entries: structuredClone(scene().activity ?? []) }; },
   commitConnection: async () => {
@@ -453,7 +453,7 @@ window.gitPanelCheck = async () => {
 
   // A remote's incoming files, from origin, are listed under Incoming, and Pull is on.
   const remoteOrigin = { upstream: "origin/main", incoming: [], incoming_total: 0, outgoing: [], outgoing_total: 0, incoming_files: [{ path: "chapters/new.tex", change: "added" }], outgoing_files: [] };
-  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, project: null, branch: { files: [], message: "Update main", author: "Ann" }, origin: remoteOrigin, steps: [] } }, { desktop: true });
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, project: { files: [] }, branch: { files: [], message: "Update main", author: "Ann" }, origin: remoteOrigin, steps: [] } }, { desktop: true });
   await flush();
   const remoteIncoming = panel().querySelector('section[aria-label="Incoming changes"]');
   check(remoteIncoming && remoteIncoming.textContent.includes("chapters/new.tex") && button("Pull") && !button("Pull").disabled, "origin's incoming files are listed under Incoming, and Pull is on: " + text());
