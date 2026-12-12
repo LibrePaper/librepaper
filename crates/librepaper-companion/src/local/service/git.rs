@@ -258,6 +258,18 @@ pub(super) async fn conflicted_paths(root: &Path) -> Result<Vec<String>, Failure
     Ok(paths)
 }
 
+/// Refuses a merge that would overwrite ignored untracked files.
+pub(super) async fn check_merge_ignored(root: &Path, incoming: &str) -> Result<(), Failure> {
+    let root = root.to_path_buf();
+    let incoming = incoming.to_owned();
+    tokio::task::spawn_blocking(move || {
+        librepaper_sync::check_merge_ignored(&root, &incoming)
+    })
+    .await
+    .map_err(|_| refuse(500, "the merge safety check stopped"))?
+    .map_err(|error| refuse(422, &error.to_string()))
+}
+
 /// The remote a fetch, a pull or a push talks to: the one the branch follows,
 /// else `origin`, else the first one.
 async fn pick_remote(
@@ -335,6 +347,7 @@ pub(super) async fn run_pull(root: &Path) -> Result<Value, Failure> {
     if !dirty.is_empty() {
         return Err(ConflictReply::Dirty { paths: dirty }.reply());
     }
+    check_merge_ignored(root, "@{upstream}").await?;
     let before = head_id(root).await?;
     let args = ["merge", "--no-edit", "--no-overwrite-ignore", "@{upstream}"];
     let output = run(root, Limit::Local, &args).await?;
