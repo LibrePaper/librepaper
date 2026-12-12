@@ -145,9 +145,17 @@ impl Client {
     /// A fingerprint of the sign-in that is safe to store: it names the
     /// credential without revealing it.
     pub(crate) async fn actor(&self) -> Result<String, Error> {
-        // Signed-in accounts survive credential rotation. `/api/me` returns
-        // the stable account id; project tokens have no account id and remain
-        // distinct by their credential fingerprint below.
+        // Project tokens authenticate as their owner's account at `/api/me`,
+        // but a pending push belongs to the individual token. Keep token
+        // retries scoped to that credential; ordinary account credentials
+        // use the stable account id so a rotated sign-in can settle them.
+        if self
+            .credentials
+            .token
+            .starts_with(librepaper_base::auth::AGENT_TOKEN_PREFIX)
+        {
+            return Ok(self.legacy_actor());
+        }
         let (status, raw) = self.call(Method::GET, "/api/me", &[], None, QUICK).await?;
         let value = decode(&raw);
         if (200..300).contains(&status) {

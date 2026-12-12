@@ -365,9 +365,10 @@ pub fn validate_source_change(
             }
         }
         for file in &change.rename {
-            let expected = file.expect.as_deref().ok_or_else(|| {
-                AgentError::Invalid(format!("a file hash is required for: {}", file.from))
-            })?;
+            let expected = file
+                .expect
+                .as_deref()
+                .ok_or_else(|| AgentError::Invalid("the change is malformed".into()))?;
             let actual = tree
                 .files
                 .get(&file.from)
@@ -862,6 +863,7 @@ impl SourceChangeCommand<'_> {
             .map(|patch| patch.path.as_str())
             .chain(change.dependencies.iter().map(|d| d.path.as_str()))
             .chain(change.delete.iter().map(|file| file.path.as_str()))
+            .chain(change.rename.iter().map(|file| file.from.as_str()))
             .collect();
         let mut projected: BTreeMap<String, track::Unsuggested> = BTreeMap::new();
         let mut missing = Vec::new();
