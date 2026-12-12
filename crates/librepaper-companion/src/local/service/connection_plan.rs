@@ -14,7 +14,7 @@ use super::connection::{
     refuse_uncommitted, require_connected, require_remote_allowed, status_of, stopped, sync_branch,
     web_pull, web_push, Connection,
 };
-use super::git::{refuse_because, run, run_push, SYNC_MESSAGE};
+use super::git::{refuse_because, run, SYNC_MESSAGE};
 use super::steps;
 use super::sync::{answer, client_for, failed, refuse, Failure};
 
@@ -283,11 +283,11 @@ async fn current_branch_of(repo: &Path) -> Result<String, Failure> {
         &["symbolic-ref", "--short", "-q", "HEAD"],
     )
     .await?;
-    Ok(if named.success() {
-        named.text()
-    } else {
-        String::new()
-    })
+    match named.code {
+        0 => Ok(named.text()),
+        1 => Ok(String::new()),
+        _ => Err(super::git::declined(&named)),
+    }
 }
 
 /// Whether `reference` names an object in the repository.
@@ -308,25 +308,31 @@ async fn has_ref(repo: &Path, reference: &str) -> Result<bool, Failure> {
 /// Whether the current branch has a configured upstream. An empty upstream
 /// field is the normal no-upstream case; any command failure is an error.
 async fn has_upstream(repo: &Path) -> Result<bool, Failure> {
+    Ok(upstream_ref(repo).await?.is_some())
+}
+
+/// The checked-out branch's existing upstream ref, if it resolves to an object.
+async fn upstream_ref(repo: &Path) -> Result<Option<String>, Failure> {
     let branch = current_branch_of(repo).await?;
     if branch.is_empty() {
-        return Ok(false);
+        return Ok(None);
     }
     let reference = format!("refs/heads/{branch}");
     let listed = run(
         repo,
         Limit::Local,
-        &[
-            "for-each-ref",
-            "--format=%(upstream)",
-            reference.as_str(),
-        ],
+        &["for-each-ref", "--format=%(upstream)", reference.as_str()],
     )
     .await?;
     if !listed.success() {
         return Err(super::git::declined(&listed));
     }
-    Ok(!listed.text().is_empty())
+    let upstream = listed.text();
+    if upstream.is_empty() || !has_ref(repo, &upstream).await? {
+        Ok(None)
+    } else {
+        Ok(Some(upstream))
+    }
 }
 
 /* --------------------------------------------------------------- check */
@@ -583,28 +589,46 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
     }
     let local = connection.local_root().is_some();
     let path = body.path.as_str();
-    // A side that has no such file names a revision that lacks it, so a
-    // missing upstream or project version reads as absent. Git cannot compare
-    // against a missing revision, and `differs` is then false.
-    let (old_rev, new_rev) = if incoming {
-        let new_rev = if !local && differs(&repo, "HEAD...@{upstream}", path).await? {
-            "@{upstream}"
-        } else {
-            "HEAD"
-        };
-        (PROJECT_REF, new_rev)
+    let project_exists = has_ref(&repo, PROJECT_REF).await?;
+    let upstream = if local {
+        None
     } else {
-        let old_rev = if local { "HEAD" } else { "@{upstream}" };
-        let new_rev = if differs(&repo, "HEAD...refs/librepaper/main", path).await? {
-            PROJECT_REF
+        upstream_ref(&repo).await?
+    };
+    let (old_rev, new_rev): (Option<&str>, Option<&str>) = if incoming {
+        let new_rev = if let Some(upstream) = &upstream {
+            let range = format!("HEAD...{upstream}");
+            if differs(&repo, &range, path).await? {
+                Some(upstream.as_str())
+            } else {
+                Some("HEAD")
+            }
         } else {
-            "HEAD"
+            Some("HEAD")
         };
-        (old_rev, new_rev)
+        (project_exists.then_some(PROJECT_REF), new_rev)
+    } else {
+        let new_rev = if project_exists
+            && differs(&repo, &format!("HEAD...{PROJECT_REF}"), path).await?
+        {
+            Some(PROJECT_REF)
+        } else {
+            Some("HEAD")
+        };
+        (
+            if local {
+                Some("HEAD")
+            } else {
+                upstream.as_deref()
+            },
+            new_rev,
+        )
     };
     // Sizes first, so a huge file is never read into memory.
-    let old_size = size_at(&repo, old_rev, path).await?;
-    let new_size = size_at(&repo, new_rev, path).await?;
+    let old_entry = tree_blob(&repo, old_rev, path).await?;
+    let new_entry = tree_blob(&repo, new_rev, path).await?;
+    let old_size = old_entry.as_ref().map(|(_, size)| *size);
+    let new_size = new_entry.as_ref().map(|(_, size)| *size);
     let too_large = [old_size, new_size]
         .into_iter()
         .flatten()
@@ -620,11 +644,11 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
         }));
     }
     let old = match old_size {
-        Some(_) => blob_at(&repo, old_rev, path).await?,
+        Some(_) => blob_at(&repo, old_entry.as_ref().map(|(object, _)| object.as_str())).await?,
         None => None,
     };
     let new = match new_size {
-        Some(_) => blob_at(&repo, new_rev, path).await?,
+        Some(_) => blob_at(&repo, new_entry.as_ref().map(|(object, _)| object.as_str())).await?,
         None => None,
     };
     let binary = [old.as_ref(), new.as_ref()]
@@ -660,26 +684,67 @@ fn unsafe_path(path: &str) -> bool {
         || parts.components().any(|part| part == Component::ParentDir)
 }
 
-/// The size in bytes of the file at `rev`, or none when `rev` has no such file.
-async fn size_at(repo: &Path, rev: &str, path: &str) -> Result<Option<usize>, Failure> {
-    let spec = format!("{rev}:{path}");
-    let size = run(repo, Limit::Local, &["cat-file", "-s", spec.as_str()]).await?;
-    Ok(if size.success() {
-        size.text().parse::<usize>().ok()
-    } else {
-        None
-    })
+/// The blob object and its byte size, or none when the tree has no such file.
+async fn tree_blob(
+    repo: &Path,
+    rev: Option<&str>,
+    path: &str,
+) -> Result<Option<(String, usize)>, Failure> {
+    let Some(rev) = rev else {
+        return Ok(None);
+    };
+    let pathspec = format!(":(literal){path}");
+    let listed = run(
+        repo,
+        Limit::Local,
+        &["ls-tree", "-z", "--full-tree", rev, "--", pathspec.as_str()],
+    )
+    .await?;
+    if !listed.success() {
+        return Err(super::git::declined(&listed));
+    }
+    for entry in String::from_utf8_lossy(&listed.stdout).split('\0') {
+        let Some((metadata, found_path)) = entry.split_once('\t') else {
+            continue;
+        };
+        if found_path != path {
+            continue;
+        }
+        let mut fields = metadata.split_whitespace();
+        let _mode = fields.next();
+        let kind = fields.next();
+        let object = fields.next();
+        if kind == Some("blob") {
+            let Some(object) = object.map(str::to_owned) else {
+                return Err(refuse(500, "Git returned an incomplete tree entry."));
+            };
+            let size = run(repo, Limit::Local, &["cat-file", "-s", object.as_str()]).await?;
+            if !size.success() {
+                return Err(super::git::declined(&size));
+            }
+            let size = size.text().parse::<usize>().map_err(|error| {
+                refuse(500, &format!("Git returned an invalid file size: {error}"))
+            })?;
+            return Ok(Some((object, size)));
+        }
+    }
+    Ok(None)
 }
 
-/// The file at `rev`, or none when `rev` has no such file.
-async fn blob_at(repo: &Path, rev: &str, path: &str) -> Result<Option<Vec<u8>>, Failure> {
-    let spec = format!("{rev}:{path}");
-    let blob = run(repo, Limit::Local, &["cat-file", "blob", spec.as_str()]).await?;
-    Ok(blob.success().then_some(blob.stdout))
+/// The file at `rev`, or none when the tree has no blob at `path`.
+async fn blob_at(repo: &Path, object: Option<&str>) -> Result<Option<Vec<u8>>, Failure> {
+    let Some(object) = object else {
+        return Ok(None);
+    };
+    let blob = run(repo, Limit::Local, &["cat-file", "blob", object]).await?;
+    if !blob.success() {
+        return Err(super::git::declined(&blob));
+    }
+    Ok(Some(blob.stdout))
 }
 
 /// Whether `path` differs between the two sides of `range`, as
-/// `git diff --quiet` says (exit 1). A side git cannot resolve counts as equal.
+/// `git diff --quiet` says (exit 1). Invalid comparisons are refusals.
 async fn differs(repo: &Path, range: &str, path: &str) -> Result<bool, Failure> {
     let pathspec = format!(":(literal){path}");
     let diff = run(
@@ -816,6 +881,7 @@ async fn first_sync(
                 switch_branch(inner, &repo, &mut state, branch).await?;
             }
         }
+        let transfer_branch = super::git::branch_name(&repo).await?;
 
         // The project's commit is merged into the branch, unless it already
         // is: a merge the person resolved is finished by this same call.
@@ -826,6 +892,7 @@ async fn first_sync(
                 &fetched,
             );
             fetched?;
+            super::git::require_same_branch(&repo, &transfer_branch).await?;
             if has_ref(&repo, "refs/librepaper/main").await? {
                 let mut args = vec![
                     "merge",
@@ -840,6 +907,7 @@ async fn first_sync(
                 }
                 args.push("refs/librepaper/main");
                 super::git::check_merge_ignored(&repo, "refs/librepaper/main").await?;
+                super::git::require_same_branch(&repo, &transfer_branch).await?;
                 let merged = run(&repo, Limit::Local, &args).await?;
                 if !merged.success() {
                     if !super::git::conflicted_paths(&repo).await?.is_empty() {
@@ -851,6 +919,7 @@ async fn first_sync(
         }
 
         // The web pull finds the fetch merged and records it as the baseline.
+        super::git::require_same_branch(&repo, &transfer_branch).await?;
         let promoted = web_pull(inner, &connection).await;
         note_result(
             "librepaper record the project's versions as merged",
@@ -860,6 +929,7 @@ async fn first_sync(
             return stopped(inner, &connection).await;
         }
 
+        super::git::require_same_branch(&repo, &transfer_branch).await?;
         let sent = web_push(inner, &connection).await;
         let command = match &sent {
             Ok(PushOutcome::Pushed { files, .. }) => {
@@ -880,7 +950,8 @@ async fn first_sync(
         let origin_result = if local {
             Value::Null
         } else {
-            run_push(&repo).await?["status"].clone()
+            super::git::require_same_branch(&repo, &transfer_branch).await?;
+            super::git::run_push_for_branch(&repo, &transfer_branch).await?["status"].clone()
         };
         Ok(json!({
             "status": status_of(inner, &connection).await?,
@@ -896,7 +967,7 @@ async fn fetched_is_merged(repo: &Path, state: &State) -> Result<bool, Failure> 
     let Some(fetched) = &state.fetched else {
         return Ok(false);
     };
-    Ok(run(
+    let result = run(
         repo,
         Limit::Local,
         &[
@@ -906,8 +977,12 @@ async fn fetched_is_merged(repo: &Path, state: &State) -> Result<bool, Failure> 
             "HEAD",
         ],
     )
-    .await?
-    .success())
+    .await?;
+    match result.code {
+        0 => Ok(true),
+        1 => Ok(false),
+        _ => Err(super::git::declined(&result)),
+    }
 }
 
 /// Checks out `branch` of origin when it is not the checked-out one. A state
@@ -1494,6 +1569,15 @@ mod tests {
         assert_eq!(
             plain_git(&repo, &["symbolic-ref", "--short", "HEAD"]),
             "feature"
+        );
+        let changed = super::super::git::require_same_branch(&repo, "main")
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (changed.0, &changed.1["reason"]),
+            (409, &json!("branch-changed")),
+            "{}",
+            changed.1
         );
 
         let missing = BranchBody {

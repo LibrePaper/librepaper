@@ -293,6 +293,32 @@ pub(super) async fn require_origin_upstream(root: &Path) -> Result<Option<String
     Ok(Some(destination))
 }
 
+/// The attached branch at the time an operation begins.
+pub(super) async fn branch_name(root: &Path) -> Result<String, Failure> {
+    let output = run(root, Limit::Local, &["symbolic-ref", "--short", "-q", "HEAD"]).await?;
+    if output.success() {
+        Ok(output.text())
+    } else if output.code == 1 {
+        Err(detached())
+    } else {
+        Err(declined(&output))
+    }
+}
+
+/// Refuses to continue a transfer after another process switches branches.
+pub(super) async fn require_same_branch(root: &Path, expected: &str) -> Result<(), Failure> {
+    let found = branch_name(root).await?;
+    if found == expected {
+        Ok(())
+    } else {
+        Err(refuse_because(
+            409,
+            "branch-changed",
+            "The repository switched branches during the transfer. Check the repository state, then retry.",
+        ))
+    }
+}
+
 /// Whether a merge was started and not finished.
 pub(super) async fn merge_in_progress(root: &Path) -> Result<bool, Failure> {
     let output = run(
@@ -392,8 +418,9 @@ fn dirty_paths(status: &Status) -> Vec<String> {
 /// Merges the upstream fetched and verified by `pull_remote`. The project's
 /// tracked files must be committed first, and a merge in progress must be
 /// finished. `--no-overwrite-ignore` protects ignored files from being replaced.
-pub(super) async fn run_pull(root: &Path) -> Result<Value, Failure> {
+pub(super) async fn run_pull(root: &Path, expected_branch: &str) -> Result<Value, Failure> {
     require_repository(root)?;
+    require_same_branch(root, expected_branch).await?;
     let status = read_status(root).await?;
     if merge_in_progress(root).await? {
         return Err(ConflictReply::Merging {
@@ -408,6 +435,7 @@ pub(super) async fn run_pull(root: &Path) -> Result<Value, Failure> {
     }
     check_merge_ignored(root, "@{upstream}").await?;
     let before = head_id(root).await?;
+    require_same_branch(root, expected_branch).await?;
     let args = ["merge", "--no-edit", "--no-overwrite-ignore", "@{upstream}"];
     let output = run(root, Limit::Local, &args).await?;
     if output.success() {
@@ -430,18 +458,29 @@ pub(super) async fn run_pull(root: &Path) -> Result<Value, Failure> {
 
 /* ----------------------------------------------------------------- push */
 
-/// `git push` of the current branch, never forced and never after a pull. The
+/// `git push` of the captured branch, never forced and never after a pull. The
 /// push names one refspec: the local branch, to the branch on the remote that
 /// `branch.<name>.merge` names. A branch with no upstream goes to the branch of
 /// its own name. The repository's `push.default` and `remote.<name>.push`
 /// settings do not choose what goes. The first push of a branch sets its
 /// upstream.
-pub(super) async fn run_push(root: &Path) -> Result<Value, Failure> {
+/// Pushes only while the branch captured before the preceding pull remains
+/// checked out.
+pub(super) async fn run_push_for_branch(
+    root: &Path,
+    expected_branch: &str,
+) -> Result<Value, Failure> {
     require_repository(root)?;
+    require_same_branch(root, expected_branch).await?;
     let status = read_status(root).await?;
-    let Some(branch) = status.branch.clone() else {
-        return Err(detached());
-    };
+    let Some(branch) = status.branch.clone() else { return Err(detached()) };
+    if branch != expected_branch {
+        return Err(refuse_because(
+            409,
+            "branch-changed",
+            "The repository switched branches during the transfer. Check the repository state, then retry.",
+        ));
+    }
     let remotes = read_remotes(root).await?;
     let remote = pick_remote(&remotes)?;
     let destination = require_origin_upstream(root)
@@ -453,6 +492,7 @@ pub(super) async fn run_push(root: &Path) -> Result<Value, Failure> {
         args.push("-u");
     }
     args.extend(["--", remote.as_str(), refspec.as_str()]);
+    require_same_branch(root, expected_branch).await?;
     let output = run(root, Limit::Transport, &args).await?;
     if output.success() {
         let state = if output
