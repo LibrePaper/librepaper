@@ -22,6 +22,7 @@ mod fake;
 mod files;
 mod git;
 mod link;
+mod lock;
 mod preview;
 mod pull;
 mod push;
@@ -34,6 +35,7 @@ pub use error::Error;
 pub use files::{FileRecord, Kind};
 pub use git::check_merge_ignored;
 pub use link::Link;
+pub use lock::{lock_repository, SyncLock};
 pub use preview::{preview, Preview};
 pub use pull::{pull, MergeOutcome, PullOptions, PullOutcome, VersionCommit};
 pub use push::{

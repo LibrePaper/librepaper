@@ -31,6 +31,9 @@ pub enum Error {
     /// A branch was named for a directory that is not a repository.
     #[error("a branch applies only to a git repository, and this directory is a plain folder")]
     BranchNeedsRepository,
+    /// Another CLI or desktop operation holds this repository's sync lock.
+    #[error("another LibrePaper sync is already running in this repository")]
+    SyncBusy,
     /// A web push was sent and its outcome is not known yet.
     #[error("an earlier push was interrupted before its outcome was known; run `librepaper push` to settle it first")]
     PendingPush,

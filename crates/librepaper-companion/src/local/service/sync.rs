@@ -70,6 +70,7 @@ pub(super) fn failed(error: &Error) -> Failure {
             error: error.to_string(),
         }
         .reply(),
+        Error::SyncBusy => refuse(409, "another git operation is running for this repository"),
         Error::OtherProject { .. } => refuse(409, &error.to_string()),
         Error::BranchNeedsRepository | Error::Link(_) | Error::Rules(_) | Error::Invalid(_) => {
             refuse(400, &error.to_string())
