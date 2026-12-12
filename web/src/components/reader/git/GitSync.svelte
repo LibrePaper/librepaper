@@ -171,7 +171,7 @@
           <div class="git-refusal" role="alert">
             <p>{m.gitweb_changed_files()}</p>
             <ul class="git-paths">{#each refusal.paths as path (path)}<li data-tip-wait="long" data-tip={path}>{path}</li>{/each}</ul>
-            <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !project} onclick={pushToRepository}>{m.gitsync_pull_first()}</button>
+            <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || Boolean(reasons.outgoing)} data-tip={reasons.outgoing || undefined} onclick={pushToRepository}>{m.gitsync_pull_first()}</button>
           </div>
         {:else if suggestionOn("incoming")}
           <p class="git-refusal lp-text-warning" role="alert">{m.gitweb_suggestion_refusal({ path: refusal.path || m.gitweb_a_file(), action: ACTION[refusal.action] })}</p>
