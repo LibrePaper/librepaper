@@ -136,7 +136,7 @@ function isTitleBlock(html) {
 }
 
 // `open` is the fold layer's "show all source" flag: with it, a header drawn over a preamble shows its source too.
-function build(state, path, imageUrl, adapter, project, revision = () => "", open = false) {
+function build(state, path, imageUrl, adapter, project, revision = () => "", open = false, quartoResults = null) {
   const renderer = currentPaperRenderer(adapter.module);
   if (!renderer) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open };
   // A renderer that compiles in the project (Typst) is told which one before it draws.
@@ -146,7 +146,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   let whole = null;
   if (adapter.renderedBlocks) {
     try {
-      whole = adapter.renderedBlocks(text, renderer, path());
+      whole = adapter.renderedBlocks(text, renderer, path(), { quartoResults: quartoResults?.(path()) ?? null });
     } catch {
       whole = null;
     }
@@ -243,9 +243,9 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   return { decorations: Decoration.set(marks, true), rendered, gaps, taken: taken.length ? taken : NO_RANGES, open };
 }
 
-function paperField(path, imageUrl, adapter, project, revision) {
+function paperField(path, imageUrl, adapter, project, revision, quartoResults) {
   return StateField.define({
-    create: (state) => build(state, path, imageUrl, adapter, project, revision, foldsAllOpen(state)),
+    create: (state) => build(state, path, imageUrl, adapter, project, revision, foldsAllOpen(state), quartoResults),
     update(value, transaction) {
       // The show-all flag lives in its own field, so reading it here does not cycle
       // through the fold layer, which reads this field's taken ranges.
@@ -257,7 +257,7 @@ function paperField(path, imageUrl, adapter, project, revision) {
         transaction.selection ||
         transaction.effects.some((effect) => effect.is(refreshPaper))
       ) {
-        return build(transaction.state, path, imageUrl, adapter, project, revision, open);
+        return build(transaction.state, path, imageUrl, adapter, project, revision, open, quartoResults);
       }
       return value;
     },
@@ -348,14 +348,15 @@ function stepInto(field, direction) {
 /// `assetUrl(path)` a fetchable URL for an asset or null.
 /// `resultsFiles()` returns the files of the last run (or null): a figure that is not a project file is drawn from them, and one that is in neither is drawn as a placeholder.
 /// `resultsRevision()` names the last run's results; a widget drawn for another revision is drawn again.
+/// `quartoResults(path)` returns the saved results of the last run of the file at `path` (`{ cells, inlines, note }`), or null; a Quarto file's cell outputs are drawn under their cards.
 /// `dark` puts `lp-dark` on the editor, which the house stylesheet answers.
 /// `openInclude(name)` opens the file a fold's include names; without it the include fold has no button.
 /// The paper field finds the folds from the text and says which ones it draws (its taken ranges); the fold layer leaves those ranges alone.
-export function paperVisual({ format = "markdown", path = () => "", imageUrl = null, resultsFiles = null, resultsRevision = () => "", dark = false, project = null, openInclude = null } = {}) {
+export function paperVisual({ format = "markdown", path = () => "", imageUrl = null, resultsFiles = null, resultsRevision = () => "", quartoResults = null, dark = false, project = null, openInclude = null } = {}) {
   const adapter = paperFormat(format);
   if (!adapter) return [];
   const figureUrl = imageUrl || resultsFiles ? (/** @type {string} */ file) => figureUrlFor(imageUrl ?? (() => null), resultsFiles, file) : null;
-  const field = paperField(path, figureUrl, adapter, project, resultsRevision);
+  const field = paperField(path, figureUrl, adapter, project, resultsRevision, quartoResults);
   return [
     caretParked,
     field,

@@ -6,7 +6,8 @@
 // a note when the code is not in the document) over the code, without options.
 // A card is collapsed to its caption bar and a line count when its code is not
 // in the document or `code-fold` hides it; the code itself is one click away
-// in the source.
+// in the source. The saved output of a chunk, which the module folds into the
+// chunk's blocks, is kept under its card: a collapsed card keeps it too.
 
 import { parseQuarto, scalar } from "../engines/quarto.js";
 import { m } from "../paraglide/messages.js";
@@ -142,10 +143,21 @@ function cardHtml(cell, language, defaults, metadata, raw, renderer) {
   return `<div class="code-filename lp-paper-cell-head${quiet}">${caption}</div>${body}`;
 }
 
+// The output a chunk's blocks carry: the module puts each cell's output in a
+// `cell-outputs` container, always as the last thing of the cell. The HTML from
+// that container's start to the end of the joined blocks, or "" when there is none.
+const OUTPUTS_START = /<div\b[^>]*\bclass="cell-outputs\b/;
+function outputsOf(insideHtml) {
+  const match = OUTPUTS_START.exec(insideHtml);
+  return match ? insideHtml.slice(match.index) : "";
+}
+
 /**
  * The blocks of a Quarto or Markdown source with every executable chunk drawn
- * as a code card. A chunk's blocks are replaced by one CodeCell block; a chunk
- * that a block straddles is left as it was, and so is a chunk that fails.
+ * as a code card. A chunk's blocks are replaced by one CodeCell block whose
+ * HTML is the card followed by the chunk's saved output, if the module folded
+ * one into those blocks; a chunk that a block straddles is left as it was, and
+ * so is a chunk that fails.
  * @param {string} text
  * @param {PaperBlock[] | null} blocks the blocks the module renders, or null
  * @param {{ render: (markdown: string) => string }} renderer
@@ -174,7 +186,8 @@ export function withCodeCells(text, blocks, renderer, path) {
       // A block that runs past the chunk's edge belongs to the chunk's neighbour; this chunk is left alone.
       if (inside.length !== touching.length) continue;
       const language = languageOf(text, range.from, cell.language);
-      const html = cardHtml(cell, language, defaults, parsed.metadata, parsed.frontMatter?.raw, renderer);
+      const card = cardHtml(cell, language, defaults, parsed.metadata, parsed.frontMatter?.raw, renderer);
+      const html = card + outputsOf(inside.map((block) => block.html ?? "").join(""));
       for (const block of inside) replaced.add(block);
       cards.push({ kind: "CodeCell", from: range.from, to: range.to, render: true, html });
     } catch {

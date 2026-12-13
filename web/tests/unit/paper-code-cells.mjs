@@ -175,3 +175,34 @@ for (const value of ["true # hide code", "TRUE"]) {
   const [card] = withCodeCells(text, [], renderer, "a.qmd");
   assert.ok(card.html.includes("lp-paper-cell-collapsed"), value);
 }
+
+// A chunk's saved output, which the module folds into the chunk's block, is kept under its card.
+{
+  const text = "```{r}\nx <- 1\n```\n";
+  const baseline = withCodeCells(text, [], renderer, "a.qmd")[0].html;
+  const output = '<div class="cell-outputs"><p>out</p></div>';
+  const blocks = [{ from: 0, to: text.length - 1, kind: "Block", render: true, html: `<pre><code>x &lt;- 1</code></pre>${output}` }];
+  const [card] = withCodeCells(text, blocks, renderer, "a.qmd");
+  assert.equal(card.html, baseline + output);
+}
+
+// A collapsed card (echo: false) keeps its output after the caption bar.
+{
+  const text = "```{r}\n#| echo: false\nx\n```\n";
+  const baseline = withCodeCells(text, [], renderer, "a.qmd")[0].html;
+  const output = '<div class="cell-outputs"><p>out</p></div>';
+  const blocks = [{ from: 0, to: text.length - 1, kind: "Block", render: true, html: `<pre><code>x</code></pre>${output}` }];
+  const [card] = withCodeCells(text, blocks, renderer, "a.qmd");
+  assert.ok(card.html.startsWith('<div class="code-filename lp-paper-cell-head lp-paper-cell-quiet lp-paper-cell-collapsed">'));
+  assert.equal(card.html, baseline + output);
+}
+
+// A chunk with no output in its blocks is drawn exactly as before.
+{
+  const text = "```{r}\nx <- 1\n```\n";
+  const baseline = withCodeCells(text, [], renderer, "a.qmd")[0].html;
+  const blocks = [{ from: 0, to: text.length - 1, kind: "Block", render: true, html: "<pre><code>x &lt;- 1</code></pre>" }];
+  const [card] = withCodeCells(text, blocks, renderer, "a.qmd");
+  assert.equal(card.html, baseline);
+  assert.ok(!card.html.includes("cell-outputs"));
+}

@@ -304,6 +304,8 @@
     searchQuery = null,
     // A getter for the files of the last run (or null); figures that are not project files are drawn from them.
     resultsFiles = null,
+    // A getter from a file's path to the saved Quarto results of its last run, or null.
+    quartoResults = null,
     // Names which run those files are of; when it changes, figure widgets draw again.
     resultsRevision = "",
     analyze = analyzeBibliography,
@@ -2004,7 +2006,7 @@
     if (!on) return [];
     if (/\.(md|markdown|qmd|org|typ)$/i.test(path)) {
       const format = /\.org$/i.test(path) ? "org" : /\.qmd$/i.test(path) ? "quarto" : /\.typ$/i.test(path) ? "typst" : "markdown";
-      return paperVisual({ format, path: () => path, imageUrl: untrack(() => imageUrl), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, resultsRevision: () => untrack(() => resultsRevision), dark: mode() === "dark", project: format === "typst" ? () => paperProject(path) : null, openInclude: (name) => openIncluded(path, name) });
+      return paperVisual({ format, path: () => path, imageUrl: untrack(() => imageUrl), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, resultsRevision: () => untrack(() => resultsRevision), quartoResults: format === "quarto" ? (p) => untrack(() => quartoResults)?.(p) ?? null : null, dark: mode() === "dark", project: format === "typst" ? () => paperProject(path) : null, openInclude: (name) => openIncluded(path, name) });
     }
     return visualMarkup(formatOf(path), { path: () => path, imageUrl: untrack(() => imageUrl), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, dark: mode() === "dark", openInclude: (name) => openIncluded(path, name) });
   }

@@ -78,3 +78,14 @@ const renderer = await createPaperRenderer(bytes);
   assert.match(both, /\.lp-dark :scope \{ --ink: #fff \}/);
   assert.match(both, /\.lp-dark :scope \{ --a: 1 \}/);
 }
+
+// A Quarto document's saved outputs, passed as the sidecar, are folded into the
+// block of the cell they were made from; without a sidecar they are not.
+{
+  const source = "Intro\n\n```{r}\nx <- 1\n```\n";
+  const sidecar = JSON.stringify({ outputs: [{ line: 3, html: "<p>saved</p>", stale: false }], note: "", strings: {} });
+  const withOutput = renderer.renderBlocks(source, "main.qmd", sidecar);
+  assert.ok(withOutput.some((block) => block.html.includes("saved")));
+  const without = renderer.renderBlocks(source, "main.qmd");
+  assert.ok(!without.some((block) => block.html.includes("saved")));
+}

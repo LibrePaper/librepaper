@@ -8,6 +8,7 @@
 
 import { blockSource, splitBlocks } from "./blocks.js";
 import { withCodeCells } from "./code-cells.js";
+import { quartoSidecarSync } from "../engines/quarto.js";
 import { orgBlockSource, splitOrgBlocks } from "./org-blocks.js";
 import { splitTypstBlocks, typstBlockSource, typstFramePrefix, typstPreamble } from "./typst-blocks.js";
 import { loadOrgSyntax } from "../org-language/module.js";
@@ -19,7 +20,7 @@ import { markdownFolds, orgFolds, typstFolds } from "../visual/fold-finders.js";
  *   module: "markdown" | "org" | "typst",
  *   splitBlocks: (text: string) => import("./blocks.js").PaperBlock[] | null,
  *   blockSource: (text: string, block: import("./blocks.js").PaperBlock, blocks: import("./blocks.js").PaperBlock[], files?: Record<string, string> | null, path?: string) => string,
- *   renderedBlocks?: (text: string, renderer: import("./renderer.js").PaperRenderer, path: string) => import("./blocks.js").PaperBlock[] | null,
+ *   renderedBlocks?: (text: string, renderer: import("./renderer.js").PaperRenderer, path: string, extras?: { quartoResults?: any }) => import("./blocks.js").PaperBlock[] | null,
  *   ready: () => Promise<void>,
  *   prepare?: (text: string, renderer: any, project: any, onUpdate: () => void) => void,
  *   folds: (text: string) => import("../visual/folds.js").Fold[],
@@ -51,13 +52,15 @@ function lineRanges(text) {
 /**
  * The blocks the module renders for a whole document, as paper blocks with
  * their HTML set. Null when the module cannot render the document whole.
+ * `sidecar` is the saved Run outputs as JSON, or "" for none.
  * @param {string} text
  * @param {import("./renderer.js").PaperRenderer} renderer
  * @param {string} path the main file's project path; its name selects the dialect
+ * @param {string} [sidecar]
  * @returns {import("./blocks.js").PaperBlock[] | null}
  */
-export function renderedBlocksOf(text, renderer, path) {
-  const rendered = renderer.renderBlocks?.(text, path) ?? null;
+export function renderedBlocksOf(text, renderer, path, sidecar = "") {
+  const rendered = renderer.renderBlocks?.(text, path, sidecar) ?? null;
   if (!rendered) return null;
   const lines = lineRanges(text);
   const blocks = [];
@@ -85,7 +88,18 @@ const formats = {
     // No fallback: a Quarto file is drawn whole by the module or not at all.
     splitBlocks: () => null,
     blockSource: () => "",
-    renderedBlocks: (text, renderer, path) => withCodeCells(text, renderedBlocksOf(text, renderer, path), renderer, path),
+    // The saved Run outputs go to the module as its sidecar, so each cell's output is folded into its block.
+    renderedBlocks: (text, renderer, path, extras) => {
+      let sidecar = "";
+      if (extras?.quartoResults) {
+        try {
+          sidecar = JSON.stringify(quartoSidecarSync(text, { path, results: extras.quartoResults }));
+        } catch {
+          sidecar = "";
+        }
+      }
+      return withCodeCells(text, renderedBlocksOf(text, renderer, path, sidecar), renderer, path);
+    },
     ready: () => Promise.resolve(),
     folds: markdownFolds,
   },

@@ -6,6 +6,7 @@
 import { verifiedModuleBytes } from "../renderer-wasm.js";
 import { createTypstPaperRenderer } from "./typst-renderer.js";
 import { withoutSourcepos } from "../sourcepos.js";
+import { QUARTO_SIDECAR } from "../engines/quarto.js";
 
 // Enough for a screenful of blocks and their recent edits, without holding a
 // whole long document's worth of HTML.
@@ -20,7 +21,7 @@ const decoder = new TextDecoder();
  * @typedef {{ fromLine: number, toLine: number, html: string }} RenderedBlock
  * @typedef {{
  *   render: (markdown: string) => string,
- *   renderBlocks?: (source: string, main: string) => RenderedBlock[] | null,
+ *   renderBlocks?: (source: string, main: string, sidecar?: string) => RenderedBlock[] | null,
  *   mathCss?: string,
  *   setProject?: (project: any) => void,
  *   prepare?: (project: any, preamble: string, onUpdate: () => void) => Promise<boolean>,
@@ -60,19 +61,38 @@ function compilePage(wasm, markdown) {
 
 /**
  * The top-level blocks the module renders for a whole document, or null when
- * the module has no `compile_blocks` export or the compile fails.
+ * the module has no `compile_blocks` export or the compile fails. A non-empty
+ * `sidecar` (the saved Run outputs, as JSON) is added under QUARTO_SIDECAR, so
+ * the module folds each cell's output into that cell's block.
  * @param {WebAssembly.Exports & Record<string, any>} wasm
  * @param {string} source
  * @param {string} main the main file's name; a `.qmd` name selects Quarto
+ * @param {string} [sidecar]
  * @returns {RenderedBlock[] | null}
  */
-function compileBlocks(wasm, source, main) {
+function compileBlocks(wasm, source, main, sidecar = "") {
   if (typeof wasm.compile_blocks !== "function") return null;
+  // A sidecar from an earlier call must not linger in the module's file map.
+  if (typeof wasm.clear_files === "function") wasm.clear_files();
   const mainBytes = encoder.encode(main);
   const mainPointer = wasm.alloc(mainBytes.length);
   new Uint8Array(wasm.memory.buffer, mainPointer, mainBytes.length).set(mainBytes);
   wasm.set_main(mainPointer, mainBytes.length);
   if (typeof wasm.dealloc === "function") wasm.dealloc(mainPointer, mainBytes.length);
+
+  if (sidecar && typeof wasm.add_file === "function") {
+    const pathBytes = encoder.encode(QUARTO_SIDECAR);
+    const pathPointer = wasm.alloc(pathBytes.length);
+    new Uint8Array(wasm.memory.buffer, pathPointer, pathBytes.length).set(pathBytes);
+    const bodyBytes = encoder.encode(sidecar);
+    const bodyPointer = wasm.alloc(bodyBytes.length);
+    new Uint8Array(wasm.memory.buffer, bodyPointer, bodyBytes.length).set(bodyBytes);
+    wasm.add_file(pathPointer, pathBytes.length, bodyPointer, bodyBytes.length);
+    if (typeof wasm.dealloc === "function") {
+      wasm.dealloc(pathPointer, pathBytes.length);
+      wasm.dealloc(bodyPointer, bodyBytes.length);
+    }
+  }
 
   const bytes = encoder.encode(source);
   const sourcePointer = wasm.alloc(bytes.length);
@@ -144,15 +164,17 @@ export async function createPaperRenderer(bytes) {
   /**
    * The document's top-level blocks as the module renders them whole, or null
    * when the module cannot (no `compile_blocks` export). `main` is the file's
-   * name; a `.qmd` name selects Quarto.
+   * name; a `.qmd` name selects Quarto. `sidecar` is the saved Run outputs as
+   * JSON, or "" for none.
    * @param {string} source
    * @param {string} main
+   * @param {string} [sidecar]
    * @returns {RenderedBlock[] | null}
    */
-  function renderBlocks(source, main) {
-    const key = main + "\0" + source;
+  function renderBlocks(source, main, sidecar = "") {
+    const key = main + "\0" + sidecar + "\0" + source;
     if (lastBlocks && lastBlocks.key === key) return lastBlocks.blocks;
-    const blocks = compileBlocks(wasm, source, main);
+    const blocks = compileBlocks(wasm, source, main, sidecar);
     lastBlocks = { key, blocks };
     return blocks;
   }

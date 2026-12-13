@@ -2439,6 +2439,14 @@
     return results && main && results.path === main ? results.files ?? null : null;
   }
 
+  /// The saved Quarto results of the last run, only when that run was of `path`:
+  /// the cells' outputs the paper layer draws under their code cards.
+  function quartoResultsFor(path) {
+    const results = runResults;
+    if (!results || !path || results.path !== path || !results.cells) return null;
+    return { cells: results.cells, inlines: results.inlines ?? null, note: results.note };
+  }
+
   /// A loadable URL for a figure in the open project, for the editor's visual markup.
   async function figureUrlFor(path) {
     const digest = treeNow().digests?.[path];
@@ -5860,7 +5868,7 @@
                          onmenuselect={() => setTimeout(() => { if (!document.activeElement?.closest?.("#composer")) editor?.focus?.(); }, 60)} collapsed={compact && barHidden} />
         {/if}
         <PanelBoundary name="the source editor">
-        <Editor bind:this={editor} searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} imageUrl={figureUrlFor} resultsFiles={() => resultsFilesFor(previewPath)} resultsRevision={runResults && runResults.path === previewPath ? `${runResults.path}|${runResults.updatedAt}` : ""} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
+        <Editor bind:this={editor} searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} imageUrl={figureUrlFor} resultsFiles={() => resultsFilesFor(previewPath)} resultsRevision={runResults && runResults.path === previewPath ? `${runResults.path}|${runResults.updatedAt}` : ""} quartoResults={(path) => quartoResultsFor(path)} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
                   oncomment={(id) => focusAnnotation(comments.find((item) => String(item.id) === String(id))?.id, { focus: false })}
