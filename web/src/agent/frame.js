@@ -405,6 +405,17 @@ import { morphChildren } from "./morph.js";
   // The next correction a long locate has queued (see the "locate" message).
   let locateSettle = 0;
 
+  // When the reader last scrolled the preview by hand. Caret-following stays
+  // quiet for a while after that, so a keystroke does not pull the page back
+  // from the passage the reader is reading.
+  const FOLLOW_PAUSE_MS = 2500;
+  let readerScrolledAt = -Infinity;
+  // A scroll event alone does not say who scrolled: the browser also scrolls
+  // when a repaint changes heights above the view (scroll anchoring, blocks
+  // drawn under content-visibility). So a scroll counts as the reader's only
+  // while a pointer is held, which covers dragging the scrollbar.
+  let pointerHeld = false;
+
   let landingTimer = 0;
   function flashLanding(pieces) {
     if (!globalThis.CSS?.highlights || typeof Highlight !== "function") return;
@@ -955,6 +966,9 @@ import { morphChildren } from "./morph.js";
     // the editor works out which offset a caret in the source corresponds to,
     // and this end knows which node holds it.
     if (message.type === "locate") {
+      // Automatic caret-following waits while the reader is reading elsewhere.
+      // An explicit "Show in preview" always goes through.
+      if (!message.flash && performance.now() - readerScrolledAt < FOLLOW_PAUSE_MS) return;
       // A newer jump, or a new page, ends the corrections an earlier long jump
       // still has queued, so they cannot pull the preview back to its passage.
       cancelAnimationFrame(locateSettle);
@@ -1321,6 +1335,7 @@ import { morphChildren } from "./morph.js";
     scrollOffsets.set(key, top);
     const delta = top - previous;
     if (delta === 0) return;
+    if (pointerHeld) readerScrolledAt = performance.now();
 
     pendingScrollDelta += delta;
     pendingScrollTop = top;
@@ -1340,6 +1355,26 @@ import { morphChildren } from "./morph.js";
     }
   }
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+
+  // Gestures that move the page are the reader's, whether or not they end up
+  // scrolling anything (a wheel at the bottom of the page still counts).
+  for (const type of ["wheel", "touchmove"]) {
+    document.addEventListener(type, () => {
+      readerScrolledAt = performance.now();
+    }, { passive: true });
+  }
+  addEventListener("pointerdown", () => { pointerHeld = true; }, { capture: true, passive: true });
+  for (const type of ["pointerup", "pointercancel"]) {
+    addEventListener(type, () => { pointerHeld = false; }, { capture: true, passive: true });
+  }
+  // Keys that scroll the page, unless they are typed into a field.
+  const SCROLL_KEYS = new Set(["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"]);
+  document.addEventListener("keydown", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const editable = target && ((target instanceof HTMLElement && target.isContentEditable) || target.closest("input,textarea,select,[contenteditable]"));
+    if (editable) return;
+    if (SCROLL_KEYS.has(event.key) || event.key === " ") readerScrolledAt = performance.now();
+  });
 
   // The agent is injected before </body>, so the markup has parsed by the time
   // it runs -- but a document that builds itself in JavaScript has not. Its own
