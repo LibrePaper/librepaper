@@ -6,6 +6,7 @@
 // It deliberately does not execute code, filters, shortcodes, or JavaScript.
 
 import { sha256, sha256Bytes } from "../results-hash.js";
+import { sha256HexSync } from "../sha256-sync.js";
 import { m } from "../paraglide/messages.js";
 
 export { sha256, sha256Bytes };
@@ -456,9 +457,14 @@ export function expandedInlines(source, options = {}) {
   return walkDocument(source, options).inlines;
 }
 
-// Identity of an inline value: its engine and expression as the record holds them.
+// The bytes an inline value's identity is computed from: its engine and expression as the record holds them.
+export function inlineFingerprintText(record) {
+  return `${record.language}\n${record.expression}`;
+}
+
+// Identity of an inline value: the digest of its fingerprint text.
 export async function inlineFingerprint(record) {
-  return sha256(`${record.language}\n${record.expression}`);
+  return sha256(inlineFingerprintText(record));
 }
 
 // Pair saved outputs with the cells of the document. A result whose
@@ -504,7 +510,8 @@ export const QUARTO_SIDECAR = ".librepaper/quarto.json";
 // saved entry for that file and fingerprint. Every saved entry takes a slot,
 // even an empty one, so a silent occurrence keeps its place; only the emitted
 // entry is skipped when the consumed html is empty. The main file's key is "".
-async function matchInlines(records, saved) {
+// Each record must already carry its `fingerprint` (see inlineFingerprint).
+function matchInlines(records, saved) {
   const keyOf = (file, fingerprint) => JSON.stringify([file, fingerprint]);
   const queues = new Map();
   for (const entry of Array.isArray(saved) ? saved : []) {
@@ -515,7 +522,7 @@ async function matchInlines(records, saved) {
   }
   const out = [];
   for (const record of records) {
-    const queue = queues.get(keyOf(record.main ? "" : record.file, await inlineFingerprint(record)));
+    const queue = queues.get(keyOf(record.main ? "" : record.file, record.fingerprint));
     if (!queue?.length) continue;
     const html = queue.shift();
     if (!html) continue;
@@ -526,11 +533,10 @@ async function matchInlines(records, saved) {
   return out;
 }
 
-/** @param {string} source @param {{path?: string, results?: any, strings?: Record<string, string>, files?: any}} [options] */
-export async function quartoSidecar(source, { path = "main.qmd", results = null, strings, files = null } = {}) {
-  const cells = expandedCells(source, { path, files });
-  const hashes = await Promise.all(cells.map((cell) => cellFingerprint(cell)));
-  cells.forEach((cell, index) => { cell.source_sha256 = hashes[index]; });
+// The sidecar from cells carrying `source_sha256` and inline records carrying
+// `fingerprint`. Shared by the async and the synchronous entry points so both
+// produce the same object for the same document.
+function sidecarOf(cells, inlines, { results, strings }) {
   const matched = matchResults(results, cells);
   const ordered = [];
   for (const [cell, output] of matched) {
@@ -541,10 +547,10 @@ export async function quartoSidecar(source, { path = "main.qmd", results = null,
     ordered.push({ entry, order: cells.indexOf(cell) });
   }
   const outputs = ordered.sort((a, b) => a.order - b.order).map((item) => item.entry);
-  const inlines = await matchInlines(expandedInlines(source, { path, files }), results?.inlines);
+  const placedInlines = matchInlines(inlines, results?.inlines);
   return {
     outputs,
-    ...(inlines.length ? { inlines } : {}),
+    ...(placedInlines.length ? { inlines: placedInlines } : {}),
     note: typeof results?.note === "string" ? results.note.trim() : "",
     strings: strings ?? {
       output_stale: m.quarto_output_stale(),
@@ -558,6 +564,24 @@ export async function quartoSidecar(source, { path = "main.qmd", results = null,
       abstract: m.insert_abstract(),
     },
   };
+}
+
+/** @param {string} source @param {{path?: string, results?: any, strings?: Record<string, string>, files?: any}} [options] */
+export async function quartoSidecar(source, { path = "main.qmd", results = null, strings, files = null } = {}) {
+  const { cells, inlines } = walkDocument(source, { path, files });
+  const hashes = await Promise.all(cells.map((cell) => cellFingerprint(cell)));
+  cells.forEach((cell, index) => { cell.source_sha256 = hashes[index]; });
+  const inlineHashes = await Promise.all(inlines.map((record) => inlineFingerprint(record)));
+  inlines.forEach((record, index) => { record.fingerprint = inlineHashes[index]; });
+  return sidecarOf(cells, inlines, { results, strings });
+}
+
+/** The same sidecar as quartoSidecar, computed synchronously for visual mode. @param {string} source @param {{path?: string, results?: any, strings?: Record<string, string>, files?: any}} [options] */
+export function quartoSidecarSync(source, { path = "main.qmd", results = null, strings, files = null } = {}) {
+  const { cells, inlines } = walkDocument(source, { path, files });
+  for (const cell of cells) cell.source_sha256 = sha256HexSync(cellFingerprintText(cell));
+  for (const record of inlines) record.fingerprint = sha256HexSync(inlineFingerprintText(record));
+  return sidecarOf(cells, inlines, { results, strings });
 }
 
 // The untagged form of `data-sourcepos`: " data-sourcepos=\"L:C-L:C\"", with the
@@ -675,10 +699,14 @@ export async function parameterSha256(parameters = {}) {
   return sha256Bytes(parameterMaterial(parameters));
 }
 
+// Keep this byte protocol aligned with the native collector: language, the
+// raw info attributes, and the exact body separated by NUL bytes.
+export function cellFingerprintText(cell) {
+  return `${cell.language}\0${String(cell.info || "")}\0${cell.rawCode ?? cell.code ?? ""}`;
+}
+
 export async function cellFingerprint(cell) {
-  // Keep this byte protocol aligned with the native collector: language, the
-  // raw info attributes, and the exact body separated by NUL bytes.
-  return sha256(`${cell.language}\0${String(cell.info || "")}\0${cell.rawCode ?? cell.code ?? ""}`);
+  return sha256(cellFingerprintText(cell));
 }
 
 export async function contextFingerprint(parsed, { main = parsed.path, format = "html", profiles = [], parameters = {}, parametersSha256 = null, includes = parsed.includes || [], dependencies = [] } = {}) {
@@ -696,7 +724,7 @@ export async function contextFingerprint(parsed, { main = parsed.path, format = 
   const unlabelledOccurrences = new Map();
   for (const cell of parsed.cells) {
     const rawCode = cell.rawCode ?? cell.code ?? "";
-    const sourceDigest = await sha256(`${cell.language}\0${String(cell.info || "")}\0${rawCode}`);
+    const sourceDigest = await sha256(cellFingerprintText(cell));
     let id = cell.id;
     if (!cell.label) {
       const base = `${cell.path || parsed.path}#cell-${sourceDigest.slice(0, 16)}`;
