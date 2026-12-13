@@ -54,8 +54,8 @@ Some things are not linked into the combined folder, so Markdown cannot use them
 ## Tutorial
 
 1. Install the [LibrePaper desktop app](../desktop-app.html), Quarto, and R or Python. A web page cannot run code.
-2. Open your Quarto document and press **Run code** at the top of the editor. The first time, LibrePaper asks for a Run directory: the suggested `~/LibrePaper/<project>`, or a folder you already have.
-3. Put your data and scripts in the Run directory, such as `data/survey.csv`, and read them with `read.csv("data/survey.csv")`. Then press **Run code** again.
+2. Put your data and scripts in a folder on your computer, such as `data/survey.csv`, and read them in code with paths from the top of that folder: `read.csv("data/survey.csv")`. This folder becomes your Run directory.
+3. Open your Quarto document and press **Run code** at the top of the editor. The first time, LibrePaper asks for a Run directory: choose your folder, or accept the suggested `~/LibrePaper/<project>` and move your files there.
 
 A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for a whole server; the button is then not shown.
 
@@ -173,4 +173,4 @@ A coauthor whose data lives elsewhere sets `HARVEST_DATA=/path/to/their/data` in
 
 Quarto runs as you. It can read your files, use your packages and reach the internet. LibrePaper does not limit it. Code runs when you press **Run code**, and when you download the document as HTML, PDF or DOCX while a Run directory is set. Every editor can change the code, so press **Run code** only on documents whose editors you trust.
 
-Agents connected to this project can run its code chunks in your Run directory while the LibrePaper window is open. Code you share through Dropbox or Git runs on every coauthor's computer, so share scripts only with people you trust.
+Agents connected to this project can run its code chunks in your Run directory while the LibrePaper window is open.
