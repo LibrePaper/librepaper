@@ -2440,11 +2440,12 @@
   }
 
   /// The saved Quarto results of the last run, only when that run was of `path`:
-  /// the cells' outputs the paper layer draws under their code cards.
+  /// the cells' outputs the paper layer draws under their code cards. The run's
+  /// own object is returned, not a copy, so the layer can tell an unchanged run
+  /// by identity; it reads only `cells`, `inlines` and `note`.
   function quartoResultsFor(path) {
     const results = runResults;
-    if (!results || !path || results.path !== path || !results.cells) return null;
-    return { cells: results.cells, inlines: results.inlines ?? null, note: results.note };
+    return results && path && results.path === path && results.cells ? results : null;
   }
 
   /// A loadable URL for a figure in the open project, for the editor's visual markup.

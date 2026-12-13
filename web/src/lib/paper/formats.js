@@ -73,6 +73,32 @@ export function renderedBlocksOf(text, renderer, path, sidecar = "") {
   return blocks;
 }
 
+// The layer rebuilds on every caret move, not only on edits; the last sidecar
+// is kept so a move does not walk and hash every cell again.
+/** @type {{ text: string, path: string, results: any, sidecar: string } | null} */
+let lastSidecar = null;
+
+/**
+ * The saved Run outputs of a Quarto source as the module's sidecar JSON, or ""
+ * when there are none or they cannot be placed.
+ * @param {string} text
+ * @param {string} path
+ * @param {any} results `{ cells, inlines, note }`, or null
+ * @returns {string}
+ */
+function sidecarFor(text, path, results) {
+  if (!results) return "";
+  if (lastSidecar && lastSidecar.text === text && lastSidecar.path === path && lastSidecar.results === results) return lastSidecar.sidecar;
+  let sidecar = "";
+  try {
+    sidecar = JSON.stringify(quartoSidecarSync(text, { path, results }));
+  } catch {
+    sidecar = "";
+  }
+  lastSidecar = { text, path, results, sidecar };
+  return sidecar;
+}
+
 /** @type {Record<string, PaperFormat>} */
 const formats = {
   markdown: {
@@ -89,17 +115,8 @@ const formats = {
     splitBlocks: () => null,
     blockSource: () => "",
     // The saved Run outputs go to the module as its sidecar, so each cell's output is folded into its block.
-    renderedBlocks: (text, renderer, path, extras) => {
-      let sidecar = "";
-      if (extras?.quartoResults) {
-        try {
-          sidecar = JSON.stringify(quartoSidecarSync(text, { path, results: extras.quartoResults }));
-        } catch {
-          sidecar = "";
-        }
-      }
-      return withCodeCells(text, renderedBlocksOf(text, renderer, path, sidecar), renderer, path);
-    },
+    renderedBlocks: (text, renderer, path, extras) =>
+      withCodeCells(text, renderedBlocksOf(text, renderer, path, sidecarFor(text, path, extras?.quartoResults ?? null)), renderer, path),
     ready: () => Promise.resolve(),
     folds: markdownFolds,
   },

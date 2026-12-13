@@ -99,6 +99,9 @@ function compileBlocks(wasm, source, main, sidecar = "") {
   new Uint8Array(wasm.memory.buffer, sourcePointer, bytes.length).set(bytes);
   const length = wasm.compile_blocks(sourcePointer, bytes.length);
   if (typeof wasm.dealloc === "function") wasm.dealloc(sourcePointer, bytes.length);
+  // The sidecar is for this document only: `render` compiles single blocks
+  // (a code card's code) in the same module, and would draw its note again.
+  if (sidecar && typeof wasm.clear_files === "function") wasm.clear_files();
   if (wasm.ok() === 0 || length === 0) return null;
   // Read the buffer only now: compile_blocks may have grown memory.
   const json = decoder.decode(new Uint8Array(wasm.memory.buffer, wasm.output_ptr(), length));

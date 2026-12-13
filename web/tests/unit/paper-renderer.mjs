@@ -89,3 +89,12 @@ const renderer = await createPaperRenderer(bytes);
   const without = renderer.renderBlocks(source, "main.qmd");
   assert.ok(!without.some((block) => block.html.includes("saved")));
 }
+
+// The sidecar does not outlive its document: a single block rendered after it
+// (a code card's code) carries no results note.
+{
+  const source = "Intro\n\n```{r}\nx <- 1\n```\n";
+  const sidecar = JSON.stringify({ outputs: [{ line: 3, html: "<p>saved</p>", stale: false }], note: "NOTE-FROM-RUN", strings: {} });
+  assert.ok(renderer.renderBlocks(source, "main.qmd", sidecar).some((block) => block.html.includes("NOTE-FROM-RUN")));
+  assert.ok(!renderer.render("```r\nx <- 1\n```\n").includes("NOTE-FROM-RUN"));
+}
