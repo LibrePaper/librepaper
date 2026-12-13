@@ -8,10 +8,8 @@ title: "Quarto"
 
 **Where things live**
 
-- The document (`.qmd`, `.bib`, images and `_quarto.yml`) is in the LibrePaper project, on the server. Everyone you invite can read it.
-- Your data and scripts stay in your **Run directory**, a folder on your computer. It is never uploaded. Each coauthor picks their own copy.
-- Code runs on your computer, in the desktop app, only when you press **Run code**. The browser never runs code.
-- The server keeps only the results you choose to publish. See [Publish results](#publish-results).
+- **Your document** is in LibrePaper. Everyone you invite can read it.
+- **Your data and scripts** stay on your computer, in a folder called the Run directory. Your code runs there, never on the server.
 
 </div>
 
