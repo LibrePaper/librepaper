@@ -4,26 +4,13 @@ title: "Quarto"
 
 [Quarto](https://quarto.org) turns a Markdown file with R, Python or Julia code into a report, slides or a PDF. LibrePaper also supports [Calepin](calepin.html), a notebook engine for Typst documents.
 
-<div class="callout">
-
-**Documents** (`.qmd`, `.bib`, `_quarto.yml`): in the LibrePaper directory, on the server. Everyone you invite can read it.
-
-**Data and scripts**: on your computer, in your Run directory. Your code runs there, never on the server.
-
-</div>
+![Documents (.qmd, .bib, _quarto.yml) live in the LibrePaper directory on the server, where everyone you invite can read them. Data and scripts stay in your Run directory on your computer, where your code runs.](../images/quarto-where-things-live.svg)
 
 ## How a run works
 
 When you press **Run code**, the desktop app writes the files of the LibrePaper directory into a working folder, then links each entry of your Run directory into it at the same relative path. The top of the Run directory lines up with the top of the LibrePaper directory.
 
-```
-LibrePaper directory     Run directory
-(server)                 (your computer)
-├── sections/            ├── data/
-│   └── paper.qmd        │   └── survey.csv
-└── figures/             └── R/
-    └── map.png              └── helpers.R
-```
+![The LibrePaper directory's files are copied and the Run directory's files are linked into one folder that Quarto sees: sections/paper.qmd, figures/map.png, data/survey.csv and R/helpers.R. Code runs in the Run directory.](../images/quarto-how-a-run-works.svg)
 
 Quarto sees one combined folder with `sections/`, `figures/`, `data/` and `R/`. When a path exists in both places, the LibrePaper directory's copy wins for Markdown, and LibrePaper reports the clash. Identical copies are not reported.
 
@@ -81,15 +68,7 @@ Published results include the figures your code drew. They count against the doc
 
 A team shares its scripts and data through a Dropbox folder that everyone on the team has. Any sync service works the same way.
 
-```
-harvest/
-├── R/
-│   └── helpers.R
-├── data/
-│   └── survey.csv
-└── figures/
-    └── map.png
-```
+![The harvest folder holds R/helpers.R, data/survey.csv and figures/map.png.](../images/quarto-dropbox-folder.svg)
 
 1. One person puts the scripts and data in a Dropbox folder, shares it, and makes the Quarto project in LibrePaper, inviting the team. Leave the `.qmd` out of the folder: LibrePaper already shares the document.
 2. Each person opens the document, presses **Run code** and chooses their own copy of `harvest` when asked. This is done once per computer.
