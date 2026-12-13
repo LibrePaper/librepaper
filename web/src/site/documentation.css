@@ -300,6 +300,21 @@
   margin-top: --spacing(3);
 }
 
+.prose .callout {
+  border: 1px solid var(--color-divider);
+  border-left: 3px solid var(--color-brand);
+  background: var(--color-subtle);
+  border-radius: var(--radius-base);
+  padding: --spacing(3) --spacing(4);
+  margin: --spacing(5) 0;
+}
+.prose .callout > :first-child {
+  margin-top: 0;
+}
+.prose .callout > :last-child {
+  margin-bottom: 0;
+}
+
 /* Inline code, and the block that must not inherit its decoration. */
 .prose code {
   background: var(--color-subtle);

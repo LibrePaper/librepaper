@@ -4,4 +4,4 @@
 | --- | --- | --- |
 | Browser client | Edit, collaborate, and render an execution-free Markdown draft | No installation; does not run code |
 | Desktop app | Run installed Quarto, R, and Python | Full local toolchain; requires the desktop app |
-| Server | Synchronize source, history, and shared assets | Stable shared state; performs no execution or storage of generated output |
+| Server | Synchronize source, history, and shared assets | Stable shared state; runs no code and stores only the results you publish |
