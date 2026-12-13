@@ -6,7 +6,7 @@ title: "Quarto"
 
 <div class="callout">
 
-**Documents** (`.qmd`, `.bib`, `_quarto.yml`): in LibrePaper, readable by everyone you invite.
+**Documents** (`.qmd`, `.bib`, `_quarto.yml`): in the LibrePaper directory, on the server. Everyone you invite can read it.
 
 **Data and scripts**: on your computer, in your Run directory. Your code runs there, never on the server.
 
@@ -14,19 +14,20 @@ title: "Quarto"
 
 ## How a run works
 
-When you press **Run code**, the desktop app writes the project's files into a working folder, then links each entry of your Run directory into it at the same relative path. The top of the Run directory lines up with the top of the project.
+When you press **Run code**, the desktop app writes the files of the LibrePaper directory into a working folder, then links each entry of your Run directory into it at the same relative path. The top of the Run directory lines up with the top of the LibrePaper directory.
 
 ```
-Project (server)         Run directory (your computer)
+LibrePaper directory     Run directory
+(server)                 (your computer)
 ├── sections/            ├── data/
 │   └── paper.qmd        │   └── survey.csv
 └── figures/             └── R/
     └── map.png              └── helpers.R
 ```
 
-Quarto sees one combined folder with `sections/`, `figures/`, `data/` and `R/`. When a path exists in both places, the project copy wins for Markdown, and LibrePaper reports the clash. Identical copies are not reported.
+Quarto sees one combined folder with `sections/`, `figures/`, `data/` and `R/`. When a path exists in both places, the LibrePaper directory's copy wins for Markdown, and LibrePaper reports the clash. Identical copies are not reported.
 
-Your code runs with the Run directory itself as its working folder, so it sees only the Run directory, never project files. Markdown is resolved from the `.qmd`'s folder in the combined folder, so it sees both.
+Your code runs with the Run directory itself as its working folder, so it sees only the Run directory, never the LibrePaper directory. Markdown is resolved from the `.qmd`'s folder in the combined folder, so it sees both.
 
 Downloading the document as HTML, PDF or DOCX also runs the code when a Run directory is set.
 
@@ -34,7 +35,7 @@ Downloading the document as HTML, PDF or DOCX also runs the code when a Run dire
 
 Code paths start at the top of the Run directory. Markdown paths (images, links and `{{< include >}}`) start at the folder of the `.qmd`, as usual.
 
-For a `.qmd` at the top of the project, the two are the same. For `sections/paper.qmd`, they differ:
+For a `.qmd` at the top of the LibrePaper directory, the two are the same. For `sections/paper.qmd`, they differ:
 
 ````markdown
 ```{r}
@@ -44,7 +45,7 @@ survey <- read.csv("data/survey.csv")
 ![Where we sampled](../figures/map.png)
 ````
 
-The code reads `data/survey.csv` from the top of the Run directory. The image `figures/map.png` is in the project, so Markdown reaches it with `../figures/map.png`.
+The code reads `data/survey.csv` from the top of the Run directory. The image `figures/map.png` is in the LibrePaper directory, so Markdown reaches it with `../figures/map.png`.
 
 Some things are not linked into the combined folder, so Markdown cannot use them from the Run directory: hidden files and folders, `_quarto.yml` and similar Quarto config, and folders Quarto generates (`*_files`, `*_cache`, `_freeze`, `_site`).
 
@@ -141,7 +142,7 @@ Scripts uploaded before this rule are hidden, but **File → Download** still in
 
 | The figure | Where it is | What to expect |
 |---|---|---|
-| A picture you upload, such as a diagram or a logo | The LibrePaper project | Use `![](img/diagram.png)` in Markdown. Code cannot read it. |
+| A picture you upload, such as a diagram or a logo | The LibrePaper directory | Use `![](img/diagram.png)` in Markdown. Code cannot read it. |
 | A file already in your Run directory | Your computer | Markdown and code can both use it. Coauthors need their own copy. |
 | A plot your code draws in a cell | Your run's output | It appears under the cell. There is no file to manage. Published results carry it to collaborators. |
 
