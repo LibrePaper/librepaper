@@ -6,10 +6,9 @@ title: "Quarto"
 
 <div class="callout">
 
-**Where things live**
+**Documents** (`.qmd`, `.bib`, `_quarto.yml`): in LibrePaper, readable by everyone you invite.
 
-- **Your document** is in LibrePaper. Everyone you invite can read it.
-- **Your data and scripts** stay on your computer, in a folder called the Run directory. Your code runs there, never on the server.
+**Data and scripts**: on your computer, in your Run directory. Your code runs there, never on the server.
 
 </div>
 
