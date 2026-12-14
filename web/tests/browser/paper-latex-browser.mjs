@@ -32,7 +32,7 @@ if (!mirrorInput) {
   process.exit(0);
 }
 const mirrorUrl = mirrorInput.replace(/\/?$/, "/");
-if (!/^https:\/\//i.test(mirrorUrl)) throw new Error("LATEXML_MIRROR_URL must use HTTPS");
+if (!/^https:\/\//i.test(mirrorUrl) && !/^http:\/\/127\.0\.0\.1[:/]/.test(mirrorUrl)) throw new Error("LATEXML_MIRROR_URL must use HTTPS");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
