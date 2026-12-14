@@ -2,7 +2,7 @@
 #show: setup
 
 #let cw = 244pt
-#let ch = 172pt
+#let ch = 168pt
 #let arrow-cell(label) = box(width: cw, height: 30pt, {
   place(center + horizon, arrow())
   place(center + horizon, dx: 34pt, small(label))

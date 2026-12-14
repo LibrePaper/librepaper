@@ -49,13 +49,16 @@
 
 #let card(w, h, fill, stroke, body) = block(width: w, height: h, inset: 10pt, radius: 6pt, fill: fill, stroke: stroke, align(left, body))
 // A source card: header, tree, footer pinned to the bottom when the height is fixed.
-#let source(w, h, fill, stroke, ic, col, title, where, items, foot) = card(w, h, fill, stroke, {
-  head(ic, col, title, where)
+#let source(w, ht, fill, stroke, ic, col, title, where, items, foot) = card(w, ht, fill, stroke, {
+  icon(ic, col)
+  h(5pt)
+  text(weight: "bold", title)
+  linebreak()
+  small(foot)
+  linebreak()
+  small(where)
   v(6pt)
   tree(items)
-  v(1fr, weak: true)
-  v(6pt)
-  small(foot)
 })
 
 #let lp-tree = (
