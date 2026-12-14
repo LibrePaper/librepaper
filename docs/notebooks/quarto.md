@@ -95,14 +95,6 @@ To share a file from an upload anyway, list it in `.librepaper-share.json` at th
 
 Scripts uploaded before this rule are hidden, but **File → Download** still includes them. For Git, see [What syncs](../git.html#what-syncs).
 
-## Figures
-
-| The figure | Where it is | What to expect |
-|---|---|---|
-| A picture you upload, such as a diagram or a logo | The LibrePaper directory | Use `![](img/diagram.png)` in Markdown. Code cannot read it. |
-| A file already in your Run directory | Your computer | Markdown and code can both use it. Coauthors need their own copy. |
-| A plot your code draws in a cell | Your run's output | It appears under the cell. There is no file to manage. Published results carry it to collaborators. |
-
 ## Troubleshooting
 
 **Quarto is not found.** **Settings → Tools** shows Quarto as Not found when the desktop app cannot run it. The app looks on PATH and in the copy that Positron or RStudio bundles. See [How the app finds your tools](../desktop-app.html#how-the-app-finds-your-tools) for the folders and for how to point the app at another Quarto. Press **Rescan** after installing.
