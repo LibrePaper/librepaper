@@ -41,7 +41,7 @@ We surveyed `r nrow(survey)` farms [@smith2020].
 
 Your code runs on your computer, with the Run directory as its working directory. Each press runs the whole document once; **Stop** ends a run. Nothing runs while you type. To pick another folder, open the menu beside **Run code** and choose **Run directory**.
 
-Previews: HTML, RevealJS slides and PDF. DOCX is download only. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds).
+Previews: HTML, RevealJS slides and PDF, one document at a time (not websites or books). DOCX is download only. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds).
 
 ## Referencing files
 
