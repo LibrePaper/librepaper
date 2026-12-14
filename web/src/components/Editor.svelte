@@ -66,33 +66,71 @@
     return spellcheckExtension(prose);
   };
 
-  // Loro merges nearby commits by default. A handled Vim key starts a new
-  // command boundary; the first local edit after it consumes that boundary
-  // only after the Loro sync plugin has committed the edit.
-  // Plain insert-mode keystrokes fall through to CodeMirror, so they keep
-  // grouping under Loro's normal one-second interval.
+  // Vim undo follows Vim's rule: one `u` undoes a whole change, the operator's
+  // delete and everything typed in the insert session that follows it.
+  // Loro merges nearby commits by default, so the merge interval is set per key:
+  // - A key pressed outside insert mode (normal and operator-pending, so `c`,
+  //   `i`, `a`, `o` and the operator's motion) sets a boundary before Vim acts
+  //   on it. The next local edit commits with interval 0 and starts a new item.
+  //   The boundary is set at the start of the key ("inputEvent"), not after it
+  //   ("vim-keypress"): by then `i` or the motion ending `ciw` has already
+  //   switched the mode, so a check at that point would miss `i`.
+  // - A key pressed in insert mode sets no boundary, so `ciw` + typing keeps
+  //   the typed text in the item the delete started.
+  // - While an insert session is open the interval is the largest safe integer,
+  //   so everything typed merges into that item however slowly it is typed.
+  //   The first edit after a boundary still commits with 0, so `i` + text
+  //   starts its own item.
+  // - Otherwise the interval is Loro's one second, so ordinary typing groups.
+  // The first local edit after a boundary consumes it, and only after the Loro
+  // sync plugin has committed that edit. Remote or sync transactions do not count.
+  // The mode comes from "vim-mode-change", which Vim fires on each transition.
+  // Reading `cm.state.vim.insertMode` at key time would also work, but the
+  // flag avoids depending on Vim's internal state.
+  const MERGE_NONE = 0;
+  const MERGE_GROUPED = 1000;
+  const MERGE_SESSION = Number.MAX_SAFE_INTEGER;
   const vimUndoBoundaries = vimPrec.lowest(ViewPlugin.fromClass(class {
     constructor(view) {
       this.view = view;
-      this.manager = view.state.field(vimUndoManagerField, false);
       this.cm = view.cm;
+      this.manager = view.state.field(vimUndoManagerField, false);
+      this.inserting = this.cm?.state.vim?.insertMode === true;
       this.pendingBoundary = true;
-      this.manager?.setMergeInterval(0);
-      this.onKeypress = () => {
+      this.apply();
+      this.onInput = (event) => {
+        if (event.type !== "handleKey") return;
         this.adoptManager();
+        if (this.inserting) return;
         this.pendingBoundary = true;
-        this.manager?.setMergeInterval(0);
+        this.apply();
       };
-      this.cm?.on("vim-keypress", this.onKeypress);
+      this.onMode = (event) => {
+        this.inserting = event.mode === "insert" || event.mode === "replace";
+        this.apply();
+      };
+      this.cm?.on("inputEvent", this.onInput);
+      this.cm?.on("vim-mode-change", this.onMode);
+    }
+
+    // The interval the manager should have right now: a pending boundary wins,
+    // then an open insert session, then the normal grouping.
+    mergeInterval() {
+      if (this.pendingBoundary) return MERGE_NONE;
+      return this.inserting ? MERGE_SESSION : MERGE_GROUPED;
+    }
+
+    apply() {
+      this.manager?.setMergeInterval(this.mergeInterval());
     }
 
     adoptManager() {
       const manager = this.view.state.field(vimUndoManagerField, false);
       if (manager === this.manager) return;
-      this.manager?.setMergeInterval(1000);
+      this.manager?.setMergeInterval(MERGE_GROUPED);
       this.manager = manager;
       this.pendingBoundary = true;
-      this.manager?.setMergeInterval(0);
+      this.apply();
     }
 
     update(update) {
@@ -102,14 +140,15 @@
         transaction.docChanged && transaction.annotation(loroSyncAnnotation) === undefined
       );
       if (localEdit) {
-        this.manager.setMergeInterval(1000);
         this.pendingBoundary = false;
+        this.apply();
       }
     }
 
     destroy() {
-      this.cm?.off("vim-keypress", this.onKeypress);
-      this.manager?.setMergeInterval(1000);
+      this.cm?.off("inputEvent", this.onInput);
+      this.cm?.off("vim-mode-change", this.onMode);
+      this.manager?.setMergeInterval(MERGE_GROUPED);
     }
   }));
 
