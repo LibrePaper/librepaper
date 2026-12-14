@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   latexBlockKey,
+  latexCounters,
   latexFragment,
   latexMarkedDocument,
   latexPreamble,
@@ -146,7 +147,7 @@ const article = [
   );
   assert.equal(
     latexFragment(article, after, blocks),
-    "\\documentclass{article}\n\\newcommand{\\T}{\\mathrm{T}}\n\n\\begin{document}\n\\newcommand{\\R}{\\mathbb{R}}\nSecond paragraph uses $\\R$.\n\\end{document}\n",
+    "\\documentclass{article}\n\\newcommand{\\T}{\\mathrm{T}}\n\n\\begin{document}\n\\setcounter{section}{1}\n\\newcommand{\\R}{\\mathbb{R}}\nSecond paragraph uses $\\R$.\n\\end{document}\n",
   );
   const before = blocks.find(
     (block) => block.kind === "Paragraph" && article.slice(block.from, block.to).startsWith("First paragraph"),
@@ -275,4 +276,109 @@ const article = [
   const laterEdit = article.replace("A statement.", "A claim.");
   const withLater = secondOf(laterEdit);
   assert.equal(latexBlockKey(laterEdit, withLater.block, withLater.blocks), key);
+}
+
+// Numbers: a fragment sets the counters to their values before the block.
+{
+  const doc = (body, head = "\\documentclass{article}") => `${head}\n\\begin{document}\n${body}\n\\end{document}`;
+  const fragmentOf = (text, start) => {
+    const blocks = splitLatexBlocks(text);
+    const block = blocks.find((b) => b.kind !== "Preamble" && text.slice(b.from, b.to).startsWith(start));
+    return { blocks, block, fragment: latexFragment(text, block, blocks) };
+  };
+
+  // The third section is drawn as 3.
+  const sections = doc("\\section{One}\n\n\\section{Two}\n\n\\section{Three}");
+  assert.ok(fragmentOf(sections, "\\section{Three}").fragment.includes("\\setcounter{section}{2}\n"));
+  assert.ok(!fragmentOf(sections, "\\section{One}").fragment.includes("\\setcounter"));
+
+  // Equations, align rows without \nonumber, and starred forms.
+  const equations = doc(
+    [
+      "\\begin{equation}a\\end{equation}",
+      "\\begin{equation*}b\\end{equation*}",
+      "\\begin{align}\nc &= 1 \\\\\nd &= 2 \\nonumber \\\\\ne &= 3\n\\end{align}",
+      "\\begin{align*}\nf &= 1 \\\\\ng &= 2\n\\end{align*}",
+      "\\begin{equation}h\\end{equation}",
+      "\\begin{equation}i\\end{equation}",
+      "\\begin{equation}j\\end{equation}",
+    ].join("\n\n"),
+  );
+  {
+    const blocks = splitLatexBlocks(equations);
+    const scan = latexCounters(equations, blocks);
+    assert.equal(latexCounters(equations, blocks), scan);
+    const at = (start) => blocks.findIndex((b) => equations.slice(b.from, b.to).startsWith(start));
+    assert.equal(scan.before[at("\\begin{align}")].equation, 1);
+    assert.equal(scan.before[at("\\begin{align*}")].equation, 3);
+    assert.equal(scan.before[at("\\begin{equation}h")].equation, 3);
+    assert.equal(scan.before[at("\\begin{equation}j")].equation, 5);
+  }
+  assert.ok(fragmentOf(equations, "\\begin{equation}j").fragment.includes("\\setcounter{equation}{5}\n"));
+  assert.ok(fragmentOf(equations, "\\begin{equation}h").fragment.includes("\\setcounter{equation}{3}\n"));
+  assert.ok(!fragmentOf(equations, "\\begin{equation*}b").fragment.includes("\\setcounter{equation}{2}"));
+
+  // A starred section does not count.
+  const starred = doc("\\section{One}\n\n\\section*{Unnumbered}\n\n\\section{Two}");
+  assert.ok(fragmentOf(starred, "\\section{Two}").fragment.includes("\\setcounter{section}{1}\n"));
+
+  // Report chapters reset sections and equations.
+  const report = doc(
+    "\\chapter{A}\n\n\\section{S}\n\n\\begin{equation}x\\end{equation}\n\n\\chapter{B}\n\n\\section{T}",
+    "\\documentclass{report}",
+  );
+  {
+    const { fragment } = fragmentOf(report, "\\section{T}");
+    assert.ok(fragment.includes("\\setcounter{chapter}{2}\n"));
+    assert.ok(!fragment.includes("\\setcounter{section}"));
+    assert.ok(!fragment.includes("\\setcounter{equation}"));
+  }
+
+  // An appendix section is drawn after \appendix.
+  const appendix = doc("\\section{One}\n\n\\appendix\n\n\\section{Extra}\n\n\\section{More}");
+  {
+    const { fragment } = fragmentOf(appendix, "\\section{More}");
+    assert.ok(fragment.includes("\\begin{document}\n\\appendix\n\\setcounter{section}{1}\n"));
+    assert.ok(!fragmentOf(appendix, "\\section{One}").fragment.includes("\\appendix"));
+  }
+
+  // References to labels in other blocks are written out.
+  const refs = doc(
+    [
+      "\\section{One}",
+      "\\section{Two}\\label{sec:b}",
+      "\\begin{equation}a\\end{equation}",
+      "\\begin{equation}b\\end{equation}",
+      "\\begin{equation}c\\end{equation}",
+      "\\begin{equation}d\\end{equation}",
+      "\\begin{equation}x\\label{eq:x}\\end{equation}",
+      "See \\ref{sec:b}, \\eqref{eq:x}, \\cref{sec:b}, \\Cref{eq:x}, \\ref{nope} and \\cref{sec:b,eq:x}.",
+      "\\begin{equation}y\\label{eq:y} \\ref{eq:y} \\ref{sec:b}\\end{equation}",
+    ].join("\n\n"),
+  );
+  {
+    const { fragment } = fragmentOf(refs, "See ");
+    assert.ok(fragment.includes("See {2}, ({5}), Sec.~{2}, Equation~{5}, \\ref{nope} and \\cref{sec:b,eq:x}."));
+    // A label inside the same block is left alone.
+    const own = fragmentOf(refs, "\\begin{equation}y").fragment;
+    assert.ok(own.includes("\\ref{eq:y} {2}"));
+  }
+
+  // The key follows the numbers: an inserted earlier section changes it, an edited later block does not.
+  const keyOf = (text, start) => {
+    const { blocks, block } = fragmentOf(text, start);
+    return latexBlockKey(text, block, blocks);
+  };
+  const base = doc("\\section{One}\n\n\\section{Two}\n\n\\section{Three}");
+  const inserted = doc("\\section{One}\n\n\\section{New}\n\n\\section{Two}\n\n\\section{Three}");
+  assert.notEqual(keyOf(base, "\\section{Three}"), keyOf(inserted, "\\section{Three}"));
+  const later = doc("\\section{One}\n\n\\section{Two}\n\n\\section{Three}\n\n\\section{Four}");
+  assert.equal(keyOf(base, "\\section{Three}"), keyOf(later, "\\section{Three}"));
+  const edited = base.replace("\\section{Three}", "\\section{Three}\n\nAfter.");
+  assert.equal(keyOf(base, "\\section{Three}"), keyOf(edited, "\\section{Three}"));
+
+  // The whole-document compile numbers itself.
+  const marked = latexMarkedDocument(equations, splitLatexBlocks(equations)).source;
+  assert.ok(!marked.includes("\\setcounter"));
+  assert.ok(!latexMarkedDocument(appendix, splitLatexBlocks(appendix)).source.includes("\\setcounter"));
 }

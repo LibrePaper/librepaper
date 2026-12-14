@@ -396,8 +396,299 @@ export function latexPreamble(text, blocks) {
 }
 
 /**
- * The LaTeX that draws one block: the preamble, the definitions before the
- * block, and the block. A paragraph that mixes a \newcommand with prose is not
+ * @typedef {{ before: Record<string, number>[], appendix: boolean[], labels: Map<string, { text: string, kind: string }>, preludes: string[], preludeKeys: string[], bodies: (string | null)[] }} CounterScan
+ */
+
+/**
+ * The scans of one split, by its blocks array and then by document class.
+ * @type {WeakMap<PaperBlock[], Map<string, CounterScan>>}
+ */
+const counterScans = new WeakMap();
+
+/** @type {{ text: string, name: string } | null} the last class read, by its preamble text */
+let lastClass = null;
+
+const COUNTER_ORDER = [
+  "part",
+  "chapter",
+  "section",
+  "subsection",
+  "subsubsection",
+  "equation",
+  "figure",
+  "table",
+  "footnote",
+];
+
+// Classes with \chapter, where equations, figures and tables are numbered "chapter.n".
+const CHAPTER_CLASSES = new Set(["book", "report", "memoir", "scrbook", "scrreprt", "amsbook"]);
+
+// Displays that take one number, and displays that number each row.
+const ONE_NUMBER = new Set(["equation", "multline", "eqnarray"]);
+const ROW_NUMBERS = new Set(["align", "gather", "flalign", "alignat"]);
+
+// The text a \cref (short) or a \Cref and \autoref (long) puts before a number.
+const PREFIXES = {
+  Section: ["Sec.", "Section"],
+  Chapter: ["Chapter", "Chapter"],
+  Equation: ["Eq.", "Equation"],
+  Figure: ["Fig.", "Figure"],
+  Table: ["Table", "Table"],
+  Appendix: ["Appendix", "Appendix"],
+};
+
+const REFERENCE = /\\(ref|eqref|cref|Cref|autoref)\{([^{},]*)\}/g;
+const LABEL = /\\label\{([^{}]*)\}/g;
+const NO_NUMBER = /\\(?:nonumber|notag)(?![A-Za-z])/;
+
+// One event of the scan: a numbered sectional command, \appendix or \footnote,
+// the start of an environment, or a label.
+const EVENT =
+  /\\(part|chapter|section|subsection|subsubsection)(\*?)(?![A-Za-z])|\\(appendix|footnote)(?![A-Za-z])|\\begin\{([A-Za-z]+\*?)\}|\\label\{([^{}]*)\}/g;
+
+/**
+ * The document class named in a preamble, or "article".
+ * @param {string} head
+ * @returns {string}
+ */
+function documentClass(head) {
+  if (lastClass !== null && lastClass.text === head) return lastClass.name;
+  const match = /^[ \t]*\\documentclass(?:\[[^\]]*\])?\{([^}]*)\}/m.exec(head);
+  const name = match === null ? "article" : match[1].trim();
+  lastClass = { text: head, name };
+  return name;
+}
+
+/**
+ * A block's text without what TeX does not read as code: verbatim content, \verb
+ * and comments.
+ * @param {string} raw
+ */
+function codeOf(raw) {
+  return raw
+    .replace(/\\begin\{(verbatim|lstlisting)\}[\s\S]*?\\end\{\1\}/g, "")
+    .replace(/\\verb(?![A-Za-z])\*?(.).*?\1/g, "")
+    .replace(/((?:^|[^\\])(?:\\\\)*)%.*$/gm, "$1");
+}
+
+/**
+ * The rows of an align-like display, split at its top-level \\ separators. A \\
+ * inside braces or a nested environment (aligned, cases) does not split. Empty
+ * rows, such as the one after a trailing \\, are dropped.
+ * @param {string} content
+ * @returns {string[]}
+ */
+function displayRows(content) {
+  /** @type {string[]} */
+  const rows = [];
+  const token = /\\\\|\\(?:begin|end)\{[^{}]*\}|\\[^A-Za-z]|[{}]/g;
+  let depth = 0;
+  let from = 0;
+  for (let match = token.exec(content); match !== null; match = token.exec(content)) {
+    const found = match[0];
+    if (found === "{" || found.startsWith("\\begin")) depth++;
+    else if (found === "}" || found.startsWith("\\end")) depth = Math.max(0, depth - 1);
+    else if (found === "\\\\" && depth === 0) {
+      rows.push(content.slice(from, match.index));
+      from = match.index + 2;
+    }
+  }
+  rows.push(content.slice(from));
+  return rows.filter((row) => row.trim() !== "");
+}
+
+/** @param {number} n */
+function letter(n) {
+  return n >= 1 && n <= 26 ? String.fromCharCode(64 + n) : String(n);
+}
+
+/**
+ * The counters before each block, and the display text of every label, by one
+ * pass over the body. See latexCounters.
+ * @param {string} text
+ * @param {PaperBlock[]} blocks
+ * @param {string} className
+ * @returns {CounterScan}
+ */
+function scanCounters(text, blocks, className) {
+  const chapters = CHAPTER_CLASSES.has(className);
+  const levels = chapters ? ["chapter", "section", "subsection", "subsubsection"] : ["section", "subsection", "subsubsection"];
+  /** @type {Record<string, number>} */
+  const c = Object.fromEntries(COUNTER_ORDER.map((name) => [name, 0]));
+  let appendix = false;
+  /** @type {{ text: string, kind: string } | null} the innermost numbered sectional unit */
+  let unit = null;
+  /** @type {Map<string, { text: string, kind: string }>} */
+  const labels = new Map();
+  const before = [];
+  const appendixBefore = [];
+
+  /** The number of a counter that is numbered within the chapter, as shown. @param {number} n */
+  const within = (n) => (chapters ? `${appendix ? letter(c.chapter) : c.chapter}.${n}` : String(n));
+  /** @param {string} level */
+  const unitText = (level) =>
+    levels
+      .slice(0, levels.indexOf(level) + 1)
+      .map((name, i) => (i === 0 && appendix ? letter(c[name]) : String(c[name])))
+      .join(".");
+  /**
+   * @param {string} key
+   * @param {string} shown
+   * @param {string} kind
+   */
+  const addLabel = (key, shown, kind) => {
+    if (!labels.has(key)) labels.set(key, { text: shown, kind });
+  };
+  /** @param {string} content @param {(key: string, at: number) => void} each */
+  const eachLabel = (content, each) => {
+    for (const match of content.matchAll(LABEL)) each(match[1], match.index);
+  };
+
+  blocks.forEach((block, index) => {
+    before[index] = { ...c };
+    appendixBefore[index] = appendix;
+    if (block.kind === "Preamble" || block.kind === "End") return;
+    const code = codeOf(text.slice(block.from, block.to));
+    EVENT.lastIndex = 0;
+    for (let match = EVENT.exec(code); match !== null; match = EVENT.exec(code)) {
+      const [, sectional, star, command, environment, label] = match;
+      if (sectional !== undefined) {
+        if (star === "*") continue;
+        if (sectional === "part") {
+          c.part++;
+          continue;
+        }
+        if (sectional === "chapter" && !chapters) continue;
+        c[sectional]++;
+        for (let k = levels.indexOf(sectional) + 1; k < levels.length; k++) c[levels[k]] = 0;
+        if (sectional === "chapter") c.equation = c.figure = c.table = c.footnote = 0;
+        unit = {
+          text: unitText(sectional),
+          kind: appendix ? "Appendix" : sectional === "chapter" ? "Chapter" : "Section",
+        };
+      } else if (command === "appendix") {
+        appendix = true;
+        for (const name of levels) c[name] = 0;
+        unit = null;
+      } else if (command === "footnote") {
+        c.footnote++;
+      } else if (label !== undefined) {
+        if (unit !== null) addLabel(label, unit.text, unit.kind);
+      } else if (environment !== undefined) {
+        const name = environment.replace(/\*$/, "");
+        const starred = environment !== name;
+        const isFloat = name === "figure" || name === "table";
+        const isOne = !starred && ONE_NUMBER.has(name);
+        const isRows = !starred && ROW_NUMBERS.has(name);
+        if (!isFloat && !isOne && !isRows) continue;
+        const close = `\\end{${environment}}`;
+        const end = code.indexOf(close, EVENT.lastIndex);
+        const content = code.slice(EVENT.lastIndex, end === -1 ? code.length : end);
+        EVENT.lastIndex = end === -1 ? code.length : end + close.length;
+        if (isOne) {
+          if (!NO_NUMBER.test(content)) c.equation++;
+          eachLabel(content, (key) => addLabel(key, within(c.equation), "Equation"));
+        } else if (isRows) {
+          for (const row of displayRows(content.replace(/^\s*\{\d+\}/, ""))) {
+            if (!NO_NUMBER.test(row)) c.equation++;
+            eachLabel(row, (key) => addLabel(key, within(c.equation), "Equation"));
+          }
+        } else {
+          const counter = name;
+          const captions = [...content.matchAll(/\\caption(?![A-Za-z])/g)].map((m) => m.index);
+          const base = c[counter];
+          c[counter] += captions.length;
+          const kind = counter === "figure" ? "Figure" : "Table";
+          eachLabel(content, (key, at) => {
+            if (captions.length === 0) {
+              if (unit !== null) addLabel(key, unit.text, unit.kind);
+              return;
+            }
+            const passed = captions.filter((position) => position < at).length;
+            addLabel(key, within(base + Math.max(1, passed)), kind);
+          });
+        }
+      }
+    }
+  });
+
+  const preludes = [];
+  const preludeKeys = [];
+  const bodies = [];
+  blocks.forEach((block, index) => {
+    let prelude = appendixBefore[index] ? "\\appendix\n" : "";
+    for (const name of COUNTER_ORDER) {
+      if (before[index][name] !== 0) prelude += `\\setcounter{${name}}{${before[index][name]}}\n`;
+    }
+    preludes.push(prelude);
+    preludeKeys.push(hashText(prelude));
+    bodies.push(block.kind === "Preamble" || block.kind === "End" ? null : substituteReferences(text.slice(block.from, block.to), labels));
+  });
+  return { before, appendix: appendixBefore, labels, preludes, preludeKeys, bodies };
+}
+
+/**
+ * A block's text with the references to labels outside it written out as their
+ * numbers. Null when nothing changes.
+ * @param {string} body
+ * @param {Map<string, { text: string, kind: string }>} labels
+ * @returns {string | null}
+ */
+function substituteReferences(body, labels) {
+  if (!body.includes("ref{")) return null;
+  const local = new Set([...body.matchAll(LABEL)].map((match) => match[1]));
+  const result = body.replace(REFERENCE, (all, command, key) => {
+    const label = labels.get(key);
+    if (label === undefined || local.has(key)) return all;
+    const shown = `{${label.text}}`;
+    if (command === "ref") return shown;
+    if (command === "eqref") return `(${shown})`;
+    return `${PREFIXES[/** @type {keyof typeof PREFIXES} */ (label.kind)][command === "cref" ? 0 : 1]}~${shown}`;
+  });
+  return result === body ? null : result;
+}
+
+/**
+ * What the fragment of each block must say about numbers, because LaTeXML sees
+ * only that block. A heuristic scan of the body, not a TeX engine, in plain loops.
+ * It returns, per block, `before`: the counters at its start (part, chapter,
+ * section, subsection, subsubsection, equation, figure, table, footnote) and
+ * whether \appendix came before it; and `labels`: the display text and kind of
+ * every \label in the whole document. Comments and verbatim are ignored, starred
+ * forms do not count, and the standard resets apply (a chapter resets section
+ * and, in book-like classes, equation, figure, table and footnote; a section
+ * resets subsection; and so on). It also gives each block's `preludes` (the
+ * \appendix and \setcounter lines) and `bodies` (the block's text with
+ * references to outside labels written out, or null when unchanged).
+ *
+ * Not covered: \setcounter, \addtocounter and \numberwithin in the body, custom
+ * theorem and list counters, subequations, subfigures (their captions count as
+ * figures), \tag, eqnarray rows (counted once), and files included from a main
+ * file, which start at zero. The scan is kept per blocks array and class.
+ * @param {string} text
+ * @param {PaperBlock[]} blocks the result of splitLatexBlocks(text)
+ * @param {string} [preamble] the preamble to use instead, for the document class
+ * @returns {CounterScan}
+ */
+export function latexCounters(text, blocks, preamble) {
+  const className = documentClass(preamble ?? latexPreamble(text, blocks));
+  let byClass = counterScans.get(blocks);
+  if (byClass === undefined) {
+    byClass = new Map();
+    counterScans.set(blocks, byClass);
+  }
+  let scan = byClass.get(className);
+  if (scan === undefined) {
+    scan = scanCounters(text, blocks, className);
+    byClass.set(className, scan);
+  }
+  return scan;
+}
+
+/**
+ * The LaTeX that draws one block: the preamble, the counters set to their values
+ * before the block (see latexCounters), the definitions before the block, and
+ * the block with its references to outside labels written out as numbers. A paragraph that mixes a \newcommand with prose is not
  * one of those definitions, which is a known gap.
  *
  * latexBlockKey relies on this same preamble and definitions rule. If the rule
@@ -411,12 +702,15 @@ export function latexPreamble(text, blocks) {
 export function latexFragment(text, block, blocks, preamble) {
   const head = preamble ?? latexPreamble(text, blocks);
   const body = head === "" ? FALLBACK_PREAMBLE : head;
-  const before = blocks.slice(0, blocks.indexOf(block));
+  const index = blocks.indexOf(block);
+  const scan = latexCounters(text, blocks, preamble);
+  const before = blocks.slice(0, index);
   const definitions = before
     .filter((other) => other.kind === "Definitions")
     .map((other) => text.slice(other.from, other.to))
     .join("\n");
-  return `${body}\n\\begin{document}\n${definitions}\n${text.slice(block.from, block.to)}\n\\end{document}\n`;
+  const own = scan.bodies[index] ?? text.slice(block.from, block.to);
+  return `${body}\n\\begin{document}\n${scan.preludes[index] ?? ""}${definitions}\n${own}\n\\end{document}\n`;
 }
 
 /**
@@ -458,8 +752,9 @@ function definitionHashesOf(text, blocks) {
 /**
  * A short key for the LaTeX that latexFragment would build for one block. It
  * changes exactly when that fragment would change: the preamble, the
- * definitions before the block, or the block's own text. A later block's
- * change does not change it. Hashes are used for the first two parts, so
+ * definitions before the block, the counters before it, the references it
+ * writes out as numbers, or the block's own text. A later block's change does
+ * not change it. Hashes are used for the first two parts, so
  * a preamble or the definitions are not walked once per block.
  * @param {string} text
  * @param {PaperBlock} block
@@ -469,8 +764,11 @@ function definitionHashesOf(text, blocks) {
  */
 export function latexBlockKey(text, block, blocks, preamble) {
   const head = preamble ?? latexPreamble(text, blocks);
-  const definitions = definitionHashesOf(text, blocks)[blocks.indexOf(block)];
-  return `${preambleHash(head)}:${definitions}:${text.slice(block.from, block.to)}`;
+  const index = blocks.indexOf(block);
+  const definitions = definitionHashesOf(text, blocks)[index];
+  const scan = latexCounters(text, blocks, preamble);
+  const own = scan.bodies[index] ?? text.slice(block.from, block.to);
+  return `${preambleHash(head)}:${definitions}:${scan.preludeKeys[index] ?? ""}:${own}`;
 }
 
 /**
