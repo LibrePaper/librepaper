@@ -73,10 +73,12 @@ Mark the folder as available offline, or your code may wait for a file Dropbox k
 
 ### Git
 
+For everything Git can do with a LibrePaper project, see the [Git guide](../git.html).
+
 1. Each coauthor clones the repository and chooses the clone as the Run directory.
 2. Change scripts, commit and push as usual; coauthors run `git pull`. LibrePaper reads the folder as it is on disk, whatever branch is checked out.
 
-To write the `.qmd` in RStudio, Positron or VS Code too, connect the project to the same repository in the [Git panel](../git.html#the-git-panel) and use **Send project changes** and **Get repository changes**, or `librepaper pull` and `librepaper push` from a terminal.
+To write the `.qmd` in RStudio, Positron or VS Code too, [connect the project to the same repository](../git.html#connect-a-repository) in the Git panel and use **Send project changes** and **Get repository changes**, or `librepaper pull` and `librepaper push` from a terminal.
 
 ## Troubleshooting
 
