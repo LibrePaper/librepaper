@@ -15,18 +15,6 @@ LibrePaper separates the files you share with collaborators from the files your 
 <img src="../images/quarto-directories.svg" alt="The LibrePaper directory on the server holds paper.qmd, references.bib, _quarto.yml and figures/map.png, shared with collaborators. The Run directory on your computer holds data/survey.csv and R/helpers.R, stored locally. The desktop app copies the first and links the second into one rendering environment on your computer, which Quarto renders to HTML, PDF or DOCX.">
 </picture>
 
-## Run code locally
-
-1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
-2. Put your data and scripts in a folder. This is your Run directory.
-3. Press **Run code** and choose that folder.
-
-<img src="../images/quarto-run-code.png" width="320" alt="The editor toolbar with the Visual mode switch and the Run code button, with its menu arrow beside it.">
-
-Each press runs the whole document once, and each cell's output appears under it. **Stop** ends a run. Output fades when its code changes, and **Run code** shows how many cells changed. To pick another folder, open the menu beside **Run code** and choose **Run directory**.
-
-Downloading the document as HTML, PDF or DOCX also runs your code. You can preview HTML, RevealJS slides and PDF, one document at a time (not websites or books).
-
 ### Relative paths
 
 Write paths from the top of the project, as if both directories were one folder. One exception: code looks for files in the Run directory only. Markdown can show `figures/map.png`, but code cannot open it, so keep any file your code reads in the Run directory.
@@ -48,6 +36,18 @@ We surveyed `r nrow(survey)` farms [@smith2020].
 ````
 
 For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
+
+## Run code locally
+
+1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
+2. Put your data and scripts in a folder. This is your Run directory.
+3. Press **Run code** and choose that folder.
+
+<img src="../images/quarto-run-code.png" width="320" alt="The editor toolbar with the Visual mode switch and the Run code button, with its menu arrow beside it.">
+
+Each press runs the whole document once, and each cell's output appears under it. **Stop** ends a run. Output fades when its code changes, and **Run code** shows how many cells changed. To pick another folder, open the menu beside **Run code** and choose **Run directory**.
+
+Downloading the document as HTML, PDF or DOCX also runs your code. You can preview HTML, RevealJS slides and PDF, one document at a time (not websites or books).
 
 ## Edit text on the web
 
