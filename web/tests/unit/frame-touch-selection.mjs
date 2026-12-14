@@ -31,7 +31,7 @@ function harness({ pointerEvents = true } = {}) {
   };
   const clearTimeout = (id) => timers.delete(id);
   const install = new Function(
-    "document", "post", "captureSelection", "setTimeout", "clearTimeout", "PointerEvent",
+    "document", "post", "captureSelection", "setTimeout", "clearTimeout", "PointerEvent", "addEventListener",
     `${selectionHandling}\nreturn true;`,
   );
   install(
@@ -41,6 +41,8 @@ function harness({ pointerEvents = true } = {}) {
     setTimeout,
     clearTimeout,
     pointerEvents ? function PointerEvent() {} : undefined,
+    // The window's own listeners (the held-pointer flag) are not under test.
+    () => {},
   );
   const installed = listeners;
   const fire = (type, event = {}) => installed.get(type)?.({ pointerType: "touch", ...event });

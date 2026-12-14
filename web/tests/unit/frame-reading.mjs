@@ -46,10 +46,10 @@ function harness({ table = null, caret = () => null, pdf = null, scrollingElemen
   globalThis.librepaperViewer = pdf ? { pointFromClient: () => pdf } : undefined;
   const requestAnimationFrame = (callback) => frames.push(callback);
   const build = new Function(
-    "document", "Element", "Node", "requestAnimationFrame", "post", "tableArgument",
-    `let table = tableArgument;\n${offsets}\n${scrolling}\nfunction handleReading(message) {\n${reply}\n}\nreturn handleReading;`,
+    "document", "Element", "Node", "requestAnimationFrame", "post", "tableArgument", "addEventListener",
+    `let table = tableArgument;\nlet pointerHeld = false, readerScrolledAt = -Infinity;\n${offsets}\n${scrolling}\nfunction handleReading(message) {\n${reply}\n}\nreturn handleReading;`,
   );
-  const handleReading = build(document, Element, Node, requestAnimationFrame, (message) => posts.push(message), table);
+  const handleReading = build(document, Element, Node, requestAnimationFrame, (message) => posts.push(message), table, () => {});
   return {
     posts,
     handleReading,
