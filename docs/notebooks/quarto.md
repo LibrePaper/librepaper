@@ -35,17 +35,13 @@ We surveyed `r nrow(survey)` farms [@smith2020].
 
 ## Running your code
 
-Select a Run directory and press **Run code**. The desktop app assembles the rendering environment, and your code runs on your computer with the Run directory as its working directory. You use your own data, scripts, packages and computing environment without uploading them.
+1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
+2. Put your data and scripts in a folder. This is your Run directory.
+3. Press **Run code** and choose that folder.
 
-1. Install the [LibrePaper desktop app](../desktop-app.html), Quarto, and R or Python. A web page cannot run code.
-2. Put your data and scripts in a folder on your computer, such as `data/survey.csv`. This folder becomes your Run directory.
-3. Open your Quarto document and press **Run code** at the top of the editor. The first time, LibrePaper asks for a Run directory: choose your folder, or accept the suggested `~/LibrePaper/<project>` and move your files there.
+Your code runs on your computer, with the Run directory as its working directory. Each press runs the whole document once; **Stop** ends a run. Nothing runs while you type. To pick another folder, open the menu beside **Run code** and choose **Run directory**.
 
-A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for a whole server; the button is then not shown.
-
-Each press of **Run code** runs the whole document once. **Stop** ends a run. Nothing runs when a document opens or while you type. To change the folder, open the menu beside **Run code** and choose **Run directory**, which shows the current folder's name.
-
-You can preview HTML, RevealJS slides or PDF. Word (DOCX) is download only. LibrePaper handles one document, not whole websites or books.
+Previews: HTML, RevealJS slides and PDF. DOCX is download only. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds).
 
 ## Referencing files
 
