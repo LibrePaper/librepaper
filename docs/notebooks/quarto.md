@@ -29,12 +29,7 @@ Previews: HTML, RevealJS slides and PDF, one document at a time (not websites or
 
 ## Example: relative paths
 
-The tops of the two directories line up, so you write relative paths as if they were one folder. Code and Markdown resolve them differently:
-
-- **Code** paths start at the top of the Run directory. Code reads your data and scripts, not files from the LibrePaper directory.
-- **Markdown** paths start at the document's folder in the rendering environment, so they can use files from either directory.
-
-In `paper.qmd`, the code reads `R/helpers.R` and `data/survey.csv` from the Run directory, and the Markdown shows `figures/map.png` from the LibrePaper directory:
+Write paths from the top of the project, as if both directories were one folder. One exception: code runs in the Run directory, so it can only read files from there.
 
 ````markdown
 ---
