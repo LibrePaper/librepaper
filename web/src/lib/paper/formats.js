@@ -11,7 +11,7 @@ import { withCodeCells } from "./code-cells.js";
 import { quartoSidecarSync } from "../engines/quarto.js";
 import { orgBlockSource, splitOrgBlocks } from "./org-blocks.js";
 import { splitTypstBlocks, typstBlockSource, typstFramePrefix, typstPreamble } from "./typst-blocks.js";
-import { latexFragment, latexMarkedDocument, splitLatexBlocks, splitMarkedHtml } from "./latex-blocks.js";
+import { latexBlockKey, latexFragment, latexMarkedDocument, splitLatexBlocks, splitMarkedHtml } from "./latex-blocks.js";
 import { loadOrgSyntax } from "../org-language/module.js";
 import { loadTypstSyntax } from "../typst-language/module.js";
 import { latexFolds, markdownFolds, orgFolds, typstFolds } from "../visual/fold-finders.js";
@@ -119,14 +119,16 @@ function latexPrepare() {
     const first = drawn.find((block) => edit >= block.from && edit <= block.to);
     const ordered = first ? [first, ...drawn.filter((block) => block !== first)] : drawn;
     // A TitleBlock's fragment asks for the page's title header, not its body.
-    const fragments = ordered.map((block) => {
-      const source = latexFragment(text, block, blocks);
-      return { key: source, source, title: block.kind === "TitleBlock" };
-    });
+    // The source is built only when the renderer compiles a miss, not for every block drawn.
+    const fragments = ordered.map((block) => ({
+      key: latexBlockKey(text, block, blocks),
+      source: () => latexFragment(text, block, blocks),
+      title: block.kind === "TitleBlock",
+    }));
     const { source, markers } = latexMarkedDocument(text, blocks);
     const whole = {
       source,
-      split: (/** @type {string} */ html) => new Map([...splitMarkedHtml(html, markers)].map(([block, cut]) => [latexFragment(text, block, blocks), cut])),
+      split: (/** @type {string} */ html) => new Map([...splitMarkedHtml(html, markers)].map(([block, cut]) => [latexBlockKey(text, block, blocks), cut])),
     };
     // Figures are not sent yet: the project gives digests, not bytes, so a
     // figure compiles as missing until the assets are fetched here.
@@ -190,8 +192,8 @@ const formats = {
   latex: {
     module: "latex",
     splitBlocks: splitLatexBlocks,
-    // The fragment is a whole compilable source; the renderer keys its cache by it.
-    blockSource: (text, block, blocks) => latexFragment(text, block, blocks),
+    // The key is short and changes exactly when the block's fragment would; the renderer keys its cache by it.
+    blockSource: (text, block, blocks) => latexBlockKey(text, block, blocks),
     // The LaTeX tokenizer reads the shared Lezer parse synchronously, so there is nothing to load.
     ready: () => Promise.resolve(),
     folds: latexFolds,

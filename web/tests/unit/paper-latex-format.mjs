@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { paperFormat } from "../../src/lib/paper/formats.js";
-import { latexFragment, splitLatexBlocks } from "../../src/lib/paper/latex-blocks.js";
+import { latexBlockKey, latexFragment, splitLatexBlocks } from "../../src/lib/paper/latex-blocks.js";
 
 const format = paperFormat("latex");
 assert.ok(format);
@@ -27,9 +27,11 @@ function run(text) {
   assert.equal(job.tree.texts["other.tex"], "x");
   assert.equal(job.tree.main, "main.tex");
   assert.deepEqual(job.fragments.map((item) => item.key).sort(), drawn.map((block) => format.blockSource(first, block, blocks)).sort());
-  for (const item of job.fragments) assert.equal(item.key, item.source);
+  // The source is lazy: a function that builds the whole fragment, called only on a miss.
+  for (const item of job.fragments) assert.equal(typeof item.source, "function");
+  job.fragments.forEach((item, index) => assert.equal(item.source(), latexFragment(first, drawn[index], blocks)));
   // The first call has no earlier text, so the blocks stay in document order.
-  assert.deepEqual(job.fragments.map((item) => item.key), drawn.map((block) => latexFragment(first, block, blocks)));
+  assert.deepEqual(job.fragments.map((item) => item.key), drawn.map((block) => latexBlockKey(first, block, blocks)));
 }
 
 // The whole document's split maps each block's HTML to its fragment key.
@@ -50,7 +52,7 @@ function run(text) {
   const job = run(edited);
   const blocks = splitLatexBlocks(edited);
   const target = blocks.find((block) => block.render && edited.slice(block.from, block.to).includes("Beta"));
-  assert.equal(job.fragments[0].key, latexFragment(edited, target, blocks));
+  assert.equal(job.fragments[0].key, latexBlockKey(edited, target, blocks));
 }
 
 // The TitleBlock's fragment asks for the title header; the other fragments do not.
@@ -58,7 +60,7 @@ function run(text) {
   const text = "\\documentclass{article}\n\\title{T}\n\\begin{document}\n\\maketitle\n\nAlpha.\n\\end{document}\n";
   const job = run(text);
   const blocks = splitLatexBlocks(text);
-  const titleKey = latexFragment(text, blocks.find((block) => block.kind === "TitleBlock"), blocks);
+  const titleKey = latexBlockKey(text, blocks.find((block) => block.kind === "TitleBlock"), blocks);
   const titleItem = job.fragments.find((item) => item.key === titleKey);
   assert.equal(titleItem.title, true);
   for (const item of job.fragments) if (item !== titleItem) assert.notEqual(item.title, true);

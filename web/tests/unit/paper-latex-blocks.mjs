@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  latexBlockKey,
   latexFragment,
   latexMarkedDocument,
   latexPreamble,
@@ -239,4 +240,39 @@ const article = [
   assert.equal(slices.get(title), titleHtml);
   assert.equal(slices.get(paragraph), '<div class="ltx_para"><p class="ltx_p">Body.</p></div>');
   assert.ok(!slices.get(paragraph).includes("ltx_authors"));
+}
+
+// latexBlockKey: the same for the same inputs, short, and it changes exactly when
+// the block's fragment would change. The split is memoized by its text.
+{
+  const secondOf = (text) => {
+    const blocks = splitLatexBlocks(text);
+    return { blocks, block: blocks.find((block) => block.kind === "Paragraph" && text.slice(block.from, block.to).startsWith("Second paragraph")) };
+  };
+  const { blocks, block } = secondOf(article);
+  assert.equal(splitLatexBlocks(article), blocks);
+  const key = latexBlockKey(article, block, blocks);
+  assert.equal(latexBlockKey(article, block, blocks), key);
+  assert.equal(latexBlockKey(article, block, blocks, latexPreamble(article, blocks)), key);
+  assert.ok(key.length < 200 + (block.to - block.from));
+
+  // The preamble changes: the key changes.
+  const preambleEdit = article.replace("\\newcommand{\\T}{\\mathrm{T}}", "\\newcommand{\\T}{\\mathrm{U}}");
+  const withPreamble = secondOf(preambleEdit);
+  assert.notEqual(latexBlockKey(preambleEdit, withPreamble.block, withPreamble.blocks), key);
+
+  // A Definitions block before the block changes: the key changes.
+  const definitionEdit = article.replace("\\newcommand{\\R}{\\mathbb{R}}", "\\newcommand{\\R}{\\mathbb{Q}}");
+  const withDefinition = secondOf(definitionEdit);
+  assert.notEqual(latexBlockKey(definitionEdit, withDefinition.block, withDefinition.blocks), key);
+
+  // The block's own text changes: the key changes.
+  const textEdit = article.replace("Second paragraph uses", "Second paragraph now uses");
+  const withText = secondOf(textEdit);
+  assert.notEqual(latexBlockKey(textEdit, withText.block, withText.blocks), key);
+
+  // A later block changes: the key does not.
+  const laterEdit = article.replace("A statement.", "A claim.");
+  const withLater = secondOf(laterEdit);
+  assert.equal(latexBlockKey(laterEdit, withLater.block, withLater.blocks), key);
 }

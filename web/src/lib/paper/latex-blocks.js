@@ -6,8 +6,22 @@
 
 import { lineStart } from "./blocks.js";
 import { latexmlTitle } from "./latex-renderer.js";
+import { hashText } from "./typst-renderer.js";
 
 /** @typedef {{ from: number, to: number, kind: string, render: boolean, name?: string }} PaperBlock */
+
+/** @type {{ text: string, blocks: PaperBlock[] } | null} the last split, by its text */
+let lastSplit = null;
+
+/** @type {{ text: string, hash: string } | null} the last preamble hashed, by its text */
+let lastPreamble = null;
+
+/**
+ * The hashes of the definitions before each block of one split, keyed by the
+ * split's blocks array. `hashes[i]` hashes the definitions before block i.
+ * @type {WeakMap<PaperBlock[], string[]>}
+ */
+const definitionHashes = new WeakMap();
 
 // Commands that define or set something up, and so draw nothing.
 const DEFINITION_COMMANDS = new Set([
@@ -300,9 +314,22 @@ function splitChunk(blocks, infos, first, last) {
  * environment or an open brace does not separate. A text without a preamble,
  * as an included chapter file, is all body.
  * @param {string} text
+ * The last split is kept, so a text split again returns the same array.
  * @returns {PaperBlock[]}
  */
 export function splitLatexBlocks(text) {
+  if (lastSplit && lastSplit.text === text) return lastSplit.blocks;
+  const blocks = splitLatexText(text);
+  lastSplit = { text, blocks };
+  return blocks;
+}
+
+/**
+ * The work of splitLatexBlocks, without the memo.
+ * @param {string} text
+ * @returns {PaperBlock[]}
+ */
+function splitLatexText(text) {
   const lines = splitLines(text);
   const infos = [];
   let state = freshState();
@@ -372,6 +399,9 @@ export function latexPreamble(text, blocks) {
  * The LaTeX that draws one block: the preamble, the definitions before the
  * block, and the block. A paragraph that mixes a \newcommand with prose is not
  * one of those definitions, which is a known gap.
+ *
+ * latexBlockKey relies on this same preamble and definitions rule. If the rule
+ * changes here, change it there too, or the cache keys go stale.
  * @param {string} text
  * @param {PaperBlock} block
  * @param {PaperBlock[]} blocks the result of splitLatexBlocks(text)
@@ -387,6 +417,60 @@ export function latexFragment(text, block, blocks, preamble) {
     .map((other) => text.slice(other.from, other.to))
     .join("\n");
   return `${body}\n\\begin{document}\n${definitions}\n${text.slice(block.from, block.to)}\n\\end{document}\n`;
+}
+
+/**
+ * The hash of the preamble, computed once per distinct preamble string.
+ * @param {string} head
+ * @returns {string}
+ */
+function preambleHash(head) {
+  if (lastPreamble === null || lastPreamble.text !== head) lastPreamble = { text: head, hash: hashText(head) };
+  return lastPreamble.hash;
+}
+
+/**
+ * For each block of a split, the hash of the definitions before it. One pass
+ * over the blocks: at each Definitions block the running concatenation is
+ * hashed, and each block takes the latest value before it. The concatenation
+ * joins the definitions as latexFragment does.
+ * @param {string} text
+ * @param {PaperBlock[]} blocks
+ * @returns {string[]}
+ */
+function definitionHashesOf(text, blocks) {
+  const cached = definitionHashes.get(blocks);
+  if (cached) return cached;
+  const hashes = [];
+  /** @type {string[]} */
+  const definitions = [];
+  let current = hashText("");
+  for (const other of blocks) {
+    hashes.push(current);
+    if (other.kind !== "Definitions") continue;
+    definitions.push(text.slice(other.from, other.to));
+    current = hashText(definitions.join("\n"));
+  }
+  definitionHashes.set(blocks, hashes);
+  return hashes;
+}
+
+/**
+ * A short key for the LaTeX that latexFragment would build for one block. It
+ * changes exactly when that fragment would change: the preamble, the
+ * definitions before the block, or the block's own text. A later block's
+ * change does not change it. Hashes are used for the first two parts, so
+ * a preamble or the definitions are not walked once per block.
+ * @param {string} text
+ * @param {PaperBlock} block
+ * @param {PaperBlock[]} blocks the result of splitLatexBlocks(text)
+ * @param {string} [preamble] the preamble to use instead, as for latexFragment
+ * @returns {string}
+ */
+export function latexBlockKey(text, block, blocks, preamble) {
+  const head = preamble ?? latexPreamble(text, blocks);
+  const definitions = definitionHashesOf(text, blocks)[blocks.indexOf(block)];
+  return `${preambleHash(head)}:${definitions}:${text.slice(block.from, block.to)}`;
 }
 
 /**

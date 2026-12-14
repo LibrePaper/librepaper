@@ -6,8 +6,6 @@
 import { verifiedModuleBytes } from "../renderer-wasm.js";
 import { createTypstPaperRenderer } from "./typst-renderer.js";
 import { createLatexPaperRenderer } from "./latex-renderer.js";
-import { createHtmlCompiler } from "../latex/html.js";
-import * as latex from "../latex.js";
 import { withoutSourcepos } from "../sourcepos.js";
 import { QUARTO_SIDECAR } from "../engines/quarto.js";
 
@@ -191,14 +189,17 @@ export async function createPaperRenderer(bytes) {
 /**
  * The LaTeX renderer. It has no wasm module: LaTeXML compiles in the HTML
  * compiler's own engine. The compiler is a dedicated instance, so the paper
- * layer's compiles never supersede the preview's.
+ * layer's compiles never supersede the preview's. The compiler is imported
+ * here, not at the top, so the LaTeX compiler loads only when a LaTeX file is
+ * opened.
  * @returns {Promise<PaperRenderer>}
  */
-function loadLatexRenderer() {
+async function loadLatexRenderer() {
+  const [{ createHtmlCompiler }, latex] = await Promise.all([import("../latex/html.js"), import("../latex.js")]);
   const compiler = createHtmlCompiler();
-  return Promise.resolve(/** @type {PaperRenderer} */ (/** @type {unknown} */ (createLatexPaperRenderer({
+  return /** @type {PaperRenderer} */ (/** @type {unknown} */ (createLatexPaperRenderer({
     compile: (tree) => compiler.compile(tree, { base: latex.at(), settings: latex.settings() }),
-  }))));
+  })));
 }
 
 /**

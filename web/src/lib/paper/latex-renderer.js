@@ -89,9 +89,10 @@ export function latexmlBody(html) {
 /**
  * @typedef {{ main: string, texts: Record<string, string>, assets: Record<string, Uint8Array> }} LatexTree
  * @typedef {{ html: string, diagnostics?: { severity?: string }[] }} LatexResult
- * @typedef {{ tree: LatexTree, fragments: { key: string, source: string, title?: boolean }[], whole: { source: string, split: (html: string) => Map<string, string> } | null }} LatexJob
+ * @typedef {{ tree: LatexTree, fragments: { key: string, source: string | (() => string), title?: boolean }[], whole: { source: string, split: (html: string) => Map<string, string> } | null }} LatexJob
  * A fragment with `title` stores the page's title header (`latexmlTitle`), not
- * its body: that is the TitleBlock, drawn as the document header.
+ * its body: that is the TitleBlock, drawn as the document header. A fragment's
+ * `source` may be a function, which is called only when that fragment compiles.
  */
 
 /**
@@ -193,7 +194,7 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
     for (const { key, source, title } of misses) {
       if (cache.has(key)) continue;
       try {
-        const result = await compileSource(job.tree, source);
+        const result = await compileSource(job.tree, typeof source === "function" ? source() : source);
         compiled = true;
         // A failed compile keeps the block as source, and the empty entry stops
         // the same source being compiled again on every keystroke elsewhere.
