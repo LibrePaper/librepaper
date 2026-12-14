@@ -65,9 +65,9 @@ Each coauthor needs the scripts and data in their own Run directory. Keep them i
 
 ### Dropbox or another sync service
 
-1. Put the scripts and data in a Dropbox folder and share it with the team. Leave the `.qmd` out: LibrePaper already shares it.
-2. Each person chooses their own copy of the folder as the Run directory.
-3. Edit scripts in any editor. Dropbox sends the changes, and each person's next run uses them.
+1. Share a Dropbox folder with your scripts and data (not the `.qmd`).
+2. Each person picks their copy as the Run directory.
+3. Edits sync; the next run uses them.
 
 Mark the folder as available offline, or your code may wait for a file Dropbox keeps online only.
 
@@ -75,8 +75,8 @@ Mark the folder as available offline, or your code may wait for a file Dropbox k
 
 For everything Git can do with a LibrePaper project, see the [Git guide](../git.html).
 
-1. Each coauthor clones the repository and chooses the clone as the Run directory.
-2. Change scripts, commit and push as usual; coauthors run `git pull`. LibrePaper reads the folder as it is on disk, whatever branch is checked out.
+1. Each person picks their clone as the Run directory.
+2. Commit, push and pull as usual. Runs use the files on disk, whatever the branch.
 
 To write the `.qmd` in RStudio, Positron or VS Code too, [connect the project to the same repository](../git.html#connect-a-repository) in the Git panel and use **Send project changes** and **Get repository changes**, or `librepaper pull` and `librepaper push` from a terminal.
 
