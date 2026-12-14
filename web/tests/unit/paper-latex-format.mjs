@@ -128,3 +128,45 @@ function run(text) {
   assert.equal(jobs.length, 2);
   assert.deepEqual(jobs[1].tree.assets, {});
 }
+
+// Dependencies: inputs and the bibliography are part of a block's key.
+{
+  const text = "\\documentclass{article}\n\\begin{document}\n\n\\input{sec}\n\n\\citep{a} cited.\n\nPlain words.\n\\end{document}\n";
+  const blocks = splitLatexBlocks(text);
+  const body = (needle) => blocks.find((block) => block.render && text.slice(block.from, block.to).includes(needle));
+  const input = body("\\input{sec}");
+  const cite = body("\\citep");
+  const plain = body("Plain");
+  assert.ok(input && cite && plain);
+  const keyOf = (block, files) => format.blockSource(text, block, blocks, files, "main.tex");
+  const base = { "main.tex": text, "refs.bib": "@book{a}" };
+
+  const missing = keyOf(input, base);
+  const present = keyOf(input, { ...base, "sec.tex": "one" });
+  assert.notEqual(present, missing);
+  assert.notEqual(keyOf(input, { ...base, "sec.tex": "two" }), present);
+  assert.equal(keyOf(input, { ...base, "sec.tex": "one" }), present);
+
+  // A nested input is followed.
+  const nested = { ...base, "sec.tex": "\\input{sub}", "sub.tex": "a" };
+  assert.notEqual(keyOf(input, { ...nested, "sub.tex": "b" }), keyOf(input, nested));
+
+  // A cite follows the bibliography; a block without one does not.
+  assert.notEqual(keyOf(cite, { ...base, "refs.bib": "@book{b}" }), keyOf(cite, base));
+  assert.equal(keyOf(plain, { ...base, "refs.bib": "@book{b}" }), keyOf(plain, base));
+
+  // Without files the key is the plain one.
+  assert.equal(format.blockSource(text, input, blocks, null, "main.tex"), latexBlockKey(text, input, blocks));
+  assert.equal(format.blockSource(text, cite, blocks), latexBlockKey(text, cite, blocks));
+
+  // Prepare's fragment keys agree with blockSource for the same files.
+  const files = { ...base, "sec.tex": "one" };
+  const jobs = [];
+  format.prepare(text, { render: () => "", prepare: (job) => jobs.push(job) }, { main: "main.tex", texts: files }, () => {});
+  const drawn = blocks.filter((block) => block.render);
+  assert.deepEqual(jobs[0].fragments.map((item) => item.key).sort(), drawn.map((block) => keyOf(block, files)).sort());
+  const markers = [...jobs[0].whole.source.matchAll(/LPBLOCK\d+X/g)].map((match) => match[0]);
+  const html = markers.map((marker) => `<div class="ltx_para"><p class="ltx_p">${marker}</p></div><div class="ltx_para"><p class="ltx_p">x</p></div>`).join("");
+  const keys = new Set(jobs[0].fragments.map((item) => item.key));
+  for (const key of jobs[0].whole.split(`<article class="ltx_document">${html}</article>`).keys()) assert.ok(keys.has(key));
+}

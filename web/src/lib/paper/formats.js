@@ -166,16 +166,113 @@ function latexFigurePaths(text, main, assets) {
 // replaced when bytes arrive, while the blocks without figures keep theirs.
 let figureState = "";
 
+// What a piece of LaTeX text pulls in: the names it \input's and whether it cites.
+// Scanned once per distinct text; the map is cleared when it grows large.
+/** @type {Map<string, { inputs: string[], cites: boolean }>} */
+const scans = new Map();
+
+/** @param {string} text */
+function scanLatex(text) {
+  const hit = scans.get(text);
+  if (hit) return hit;
+  const body = text.replace(/(?<!\\)%.*/g, "");
+  /** @type {string[]} */
+  const inputs = [];
+  for (const match of body.matchAll(/\\(?:input|include|subfile)\s*\{([^{}]*)\}/g)) inputs.push(match[1].trim());
+  for (const match of body.matchAll(/\\input[ \t]+([^\s{}\\]+)/g)) inputs.push(match[1]);
+  for (const match of body.matchAll(/\\(?:sub)?import\*?\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g)) inputs.push(`${match[1].trim()}/${match[2].trim()}`);
+  const cites = /\\(?:cite|citep|citet|citeauthor|citeyear|nocite|autocite|parencite|textcite|footcite|fullcite)\*?\s*[[{]/.test(body);
+  const scan = { inputs: inputs.filter(Boolean), cites };
+  if (scans.size > 3000) scans.clear();
+  scans.set(text, scan);
+  return scan;
+}
+
+// A project file's hash, recomputed only when its text differs from the last one seen.
+/** @type {Map<string, { text: string, hash: string }>} */
+const fileHashes = new Map();
+
+/**
+ * @param {string} path
+ * @param {string} text
+ */
+function fileHash(path, text) {
+  const held = fileHashes.get(path);
+  if (held && held.text === text) return held.hash;
+  const hash = hashText(text);
+  fileHashes.set(path, { text, hash });
+  return hash;
+}
+
+const MAX_INPUT_DEPTH = 8;
+
+/**
+ * The files a piece of LaTeX text pulls in, followed recursively, and whether it or they cite.
+ * @param {string} text
+ * @param {Record<string, string>} files
+ * @param {string} path the open file's project path
+ * @returns {{ deps: string[], cites: boolean }}
+ */
+function latexDependencies(text, files, path) {
+  /** @type {Set<string>} */
+  const deps = new Set();
+  const seen = new Set();
+  let cites = false;
+  /** @param {string} body @param {string} base @param {number} depth */
+  const visit = (body, base, depth) => {
+    const scan = scanLatex(body);
+    if (scan.cites) cites = true;
+    if (depth >= MAX_INPUT_DEPTH) return;
+    for (const name of scan.inputs) {
+      let found = "";
+      search: for (const dir of base ? [base, ""] : [""]) {
+        for (const extension of ["", ".tex"]) {
+          const candidate = normalizePath(dir + name + extension);
+          if (Object.prototype.hasOwnProperty.call(files, candidate)) {
+            found = candidate;
+            break search;
+          }
+        }
+      }
+      if (!found) {
+        deps.add(`${normalizePath(base + name + ".tex")}=-`);
+        continue;
+      }
+      if (seen.has(found)) continue;
+      seen.add(found);
+      deps.add(`${found}=${fileHash(found, files[found])}`);
+      visit(files[found], directoryOf(found), depth + 1);
+    }
+  };
+  visit(text, directoryOf(path), 0);
+  return { deps: [...deps], cites };
+}
+
 /**
  * The cache key of a LaTeX block: its fragment key, plus the figure state when
- * the block's own text includes a graphic.
+ * the block's own text includes a graphic, plus the contents of the files it
+ * inputs and, when it cites, of the bibliography files.
  * @param {string} text
  * @param {import("./blocks.js").PaperBlock} block
  * @param {import("./blocks.js").PaperBlock[]} blocks
+ * @param {Record<string, string> | null} [files] the project's texts
+ * @param {string} [path] the open file's project path
  */
-function latexKey(text, block, blocks) {
-  const key = latexBlockKey(text, block, blocks);
-  return figureState && text.slice(block.from, block.to).includes("\\includegraphics") ? `${key}|${figureState}` : key;
+function latexKey(text, block, blocks, files, path = "") {
+  const own = text.slice(block.from, block.to);
+  let key = latexBlockKey(text, block, blocks);
+  if (figureState && own.includes("\\includegraphics")) key = `${key}|${figureState}`;
+  if (!files) return key;
+  const { deps, cites } = latexDependencies(own, files, path);
+  if (deps.length) key += `|in:${hashText(deps.sort().join("\n"))}`;
+  if (cites) {
+    const bibs = Object.keys(files)
+      .filter((name) => /\.(?:bib|bbl)$/.test(name))
+      .sort()
+      .map((name) => `${name}=${fileHash(name, files[name])}`);
+    key += `|bib:${hashText(bibs.join("\n"))}`;
+  }
+  return key;
 }
 
 /**
@@ -219,14 +316,14 @@ function latexPrepare() {
     // A TitleBlock's fragment asks for the page's title header, not its body.
     // The source is built only when the renderer compiles a miss, not for every block drawn.
     const fragments = ordered.map((block) => ({
-      key: latexKey(text, block, blocks),
+      key: latexKey(text, block, blocks, project.texts, project.main),
       source: () => latexFragment(text, block, blocks),
       title: block.kind === "TitleBlock",
     }));
     const { source, markers } = latexMarkedDocument(text, blocks);
     const whole = {
       source,
-      split: (/** @type {string} */ html) => new Map([...splitMarkedHtml(html, markers)].map(([block, cut]) => [latexKey(text, block, blocks), cut])),
+      split: (/** @type {string} */ html) => new Map([...splitMarkedHtml(html, markers)].map(([block, cut]) => [latexKey(text, block, blocks, project.texts, project.main), cut])),
     };
     const digests = project.assets || {};
     const paths = latexFigurePaths(text, project.main, digests);
@@ -365,7 +462,7 @@ const formats = {
     module: "latex",
     splitBlocks: splitLatexBlocks,
     // The key is short and changes exactly when the block's fragment would; the renderer keys its cache by it.
-    blockSource: (text, block, blocks) => latexKey(text, block, blocks),
+    blockSource: (text, block, blocks, files, path) => latexKey(text, block, blocks, files, path),
     // The LaTeX tokenizer reads the shared Lezer parse synchronously, so there is nothing to load.
     ready: () => Promise.resolve(),
     folds: latexFolds,
