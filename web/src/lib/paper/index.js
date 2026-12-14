@@ -25,6 +25,8 @@ import { flatten, paperOverlays, renderedOffset } from "./overlays.js";
 import { alignText, normalizeSpace, sourcePoint } from "./align.js";
 import { figureUrlFor, placeholderUrl } from "../missing-figures.js";
 import { markdownTree } from "../source-trees.js";
+import { changeMarksField, setChangeMarks } from "../change-marks.js";
+import { commentMarksField, setCommentMarks } from "../source-comment-marks.js";
 
 const refreshPaper = StateEffect.define();
 
@@ -169,9 +171,20 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
         } else {
           const delimiters = node.getChildren("LinkMark");
           if (delimiters.length >= 4 && text[delimiters[2].from] === "(") {
-            hidden(delimiters[0].from, delimiters[0].to);
-            hidden(delimiters[1].from, node.to);
-            if (delimiters[0].to < delimiters[1].from) marks.push(Decoration.mark({ class: "cm-lp-paper-link" }).range(delimiters[0].to, delimiters[1].from));
+            // A replacement would also conceal comments and tracked edits in the destination.
+            let annotated = false;
+            for (const field of [commentMarksField, changeMarksField]) {
+              state.field(field, false)?.between(node.from, node.to, () => {
+                annotated = true;
+                return false;
+              });
+            }
+            const multiline = /[\r\n]/.test(text.slice(node.from, node.to));
+            if (!annotated && !multiline) {
+              hidden(delimiters[0].from, delimiters[0].to);
+              hidden(delimiters[1].from, node.to);
+              if (delimiters[0].to < delimiters[1].from) marks.push(Decoration.mark({ class: "cm-lp-paper-link" }).range(delimiters[0].to, delimiters[1].from));
+            }
           }
         }
       }
@@ -312,7 +325,7 @@ function paperField(path, imageUrl, adapter, project, revision, quartoResults) {
         toggled ||
         transaction.docChanged ||
         transaction.selection ||
-        transaction.effects.some((effect) => effect.is(refreshPaper))
+        transaction.effects.some((effect) => effect.is(refreshPaper) || effect.is(setChangeMarks) || effect.is(setCommentMarks))
       ) {
         return build(transaction.state, path, imageUrl, adapter, project, revision, open, quartoResults);
       }

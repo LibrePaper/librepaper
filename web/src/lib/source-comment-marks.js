@@ -16,6 +16,19 @@ import { StateEffect, StateField } from "@codemirror/state";
 /** @type {import("@codemirror/state").StateEffectType<CommentMark[]>} */
 export const setCommentMarks = StateEffect.define();
 
+export const commentMarksField = StateField.define({
+  create: () => Decoration.none,
+  update(value, transaction) {
+    if (transaction.docChanged) value = value.map(transaction.changes);
+    for (const effect of transaction.effects) {
+      if (!effect.is(setCommentMarks)) continue;
+      value = marksFor(transaction.state, effect.value || []);
+    }
+    return value;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
 const COLOR = /^#[0-9a-f]{6}$/i;
 
 /// The decorations for one file's marks. An entry with nothing to cover is
@@ -55,18 +68,6 @@ function marksFor(state, list) {
 /// `onselect(id)` is called with the comment id when a mark is clicked.
 /** @param {{ onselect?: (id: string) => void }} [options] */
 export function commentMarks({ onselect } = {}) {
-  const field = StateField.define({
-    create: () => Decoration.none,
-    update(value, transaction) {
-      if (transaction.docChanged) value = value.map(transaction.changes);
-      for (const effect of transaction.effects) {
-        if (!effect.is(setCommentMarks)) continue;
-        value = marksFor(transaction.state, effect.value || []);
-      }
-      return value;
-    },
-    provide: (f) => EditorView.decorations.from(f),
-  });
   const clicks = EditorView.domEventHandlers({
     click(event) {
       const node = /** @type {HTMLElement | null} */ (/** @type {Element | null} */ (event.target)?.closest?.("[data-comment-id]"));
@@ -76,7 +77,7 @@ export function commentMarks({ onselect } = {}) {
       return false;
     },
   });
-  return [field, clicks, commentMarkTheme];
+  return [commentMarksField, clicks, commentMarkTheme];
 }
 
 /// How the marks look (included in `commentMarks`). The colours are the app's own tokens, so light and

@@ -50,6 +50,12 @@ const sample = [
   "x",
   "",
   "End.",
+  "",
+  "A paragraph has a [multiline link](https://example.org/multiline\n\"title\").",
+  "",
+  "Following multiline paragraph.",
+  "",
+  "Final paragraph.",
 ].join("\n");
 
 // Runs in the page. It refers only to names the generated entry defines
@@ -102,8 +108,6 @@ async function overlayCheck() {
   view.dispatch({ selection: { anchor: view.state.doc.length } });
   await settle();
   const spacingAfter = paperWith("First paragraph")?.getBoundingClientRect().height ?? null;
-  view.dispatch({ selection: { anchor: source.indexOf("Caret paragraph") } });
-  await settle();
   const yBeforeShort = paperWith("End.")?.getBoundingClientRect().y ?? null;
   view.dispatch({ selection: { anchor: source.indexOf("x\n") } });
   await settle();
@@ -113,6 +117,19 @@ async function overlayCheck() {
   await settle();
   const indentLine = Array.from(document.querySelectorAll(".cm-editor .cm-line")).find((node) => node.textContent.includes("Two-space indented paragraph"));
   const indentedParagraph = { active: Boolean(indentLine), endMarked: Boolean(indentLine?.classList.contains("cm-lp-paper-paragraph-end")), rendered: Boolean(paperWith("Two-space indented paragraph")) };
+  const nextMultilineYBefore = paperWith("Following multiline paragraph")?.getBoundingClientRect().y ?? null;
+  view.dispatch({ selection: { anchor: source.indexOf("A paragraph has") } });
+  await settle();
+  const multilineLine = Array.from(document.querySelectorAll(".cm-editor .cm-line")).find((node) => node.textContent.includes("title"));
+  const multilineLink = {
+    lineHeight: parseFloat(getComputedStyle(multilineLine).lineHeight),
+    sourceLine: multilineLine?.innerText ?? null,
+    sourceKeepsNewline: view.state.doc.toString().includes("example.org/multiline\n\"title\""),
+    nextYBefore: nextMultilineYBefore,
+    nextYAfter: paperWith("Following multiline paragraph")?.getBoundingClientRect().y ?? null,
+  };
+  view.dispatch({ selection: { anchor: view.state.doc.length } });
+  await settle();
 
   const emphasisAt = source.indexOf("emphasis");
   const insertionAt = source.indexOf("tracked insertion");
@@ -121,7 +138,10 @@ async function overlayCheck() {
     effects: [
       setCommentMarks.of([{ id: "c1", from: emphasisAt, to: emphasisAt + "emphasis".length, highlight: true, color: "#ffcc00", selected: false }]),
       setChangeMarks.of({
-        changes: [{ id: "ch1", who: "ada", author: "Ada", from: insertionAt, to: insertionAt + "tracked insertion".length }],
+        changes: [
+          { id: "ch1", who: "ada", author: "Ada", from: insertionAt, to: insertionAt + "tracked insertion".length },
+          { id: "ch2", who: "ada", author: "Ada", from: source.indexOf("example.org/x"), to: source.indexOf("example.org/x") + "example.org/x".length },
+        ],
         gaps: [{ id: "g1", at: gapAt, fragments: [{ change: "ch1", text: "deleted " }] }],
         me: { who: "bob" },
         selected: null,
@@ -143,8 +163,19 @@ async function overlayCheck() {
     docUnchanged: view.state.doc.toString() === source,
   };
 
+  view.dispatch({ selection: { anchor: emphasisAt } });
+  await settle();
+  const urlInsertion = {
+    text: Array.from(document.querySelectorAll(".cm-editor .cm-line"))
+      .find((node) => node.textContent.includes("First paragraph"))
+      ?.querySelector(".change-added[data-change='ch2']")?.textContent ?? null,
+    sourceRetained: view.state.doc.toString() === source,
+  };
+  view.dispatch({ selection: { anchor: view.state.doc.length } });
+  await settle();
+
   // A click on the painted comment selects the comment, and the block stays drawn.
-  const painted = first.querySelector(".cm-comment-mark-highlight");
+  const painted = paperWith("First paragraph").querySelector(".cm-comment-mark-highlight");
   const headBefore = view.state.selection.main.head;
   painted.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
   painted.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 0 }));
@@ -207,7 +238,7 @@ async function overlayCheck() {
     commentText: paperWith("First paragraph")?.querySelector(".cm-comment-mark-highlight")?.textContent ?? null,
     marks: paperWith("First paragraph")?.querySelectorAll("[data-lp-overlay]").length ?? -1,
   };
-  return { renderedMarkdown, away, click, typing, sourceView, back, wordClick, markdownViews, markdownEdit, editUsedActiveCaret, renderedSpacing, spacingAfter, yBeforeShort, shortParagraph, indentedParagraph };
+  return { renderedMarkdown, away, click, typing, sourceView, back, wordClick, markdownViews, markdownEdit, editUsedActiveCaret, renderedSpacing, spacingAfter, yBeforeShort, shortParagraph, indentedParagraph, multilineLink, urlInsertion };
 }
 
 const pageSource = [
@@ -396,6 +427,9 @@ try {
   assert.ok(Math.abs(result.shortParagraph.nextY - result.yBeforeShort) <= 1, "activating the one-character paragraph shifted the next paragraph");
   assert.equal(result.indentedParagraph.active, true, "the two-space indented paragraph did not become active source");
   assert.equal(result.indentedParagraph.endMarked, true, "the indented paragraph has no paragraph-end marker");
+  assert.ok(result.multilineLink.sourceLine?.includes("title"), "the multiline link title's last line is not active source");
+  assert.equal(result.multilineLink.sourceKeepsNewline, true, "the multiline link title lost its source line break");
+  assert.ok(Math.abs(result.multilineLink.nextYAfter - result.multilineLink.nextYBefore - result.multilineLink.lineHeight) <= 1, "multiline source should add exactly one line");
   console.log("paper-overlays-browser: Markdown syntax follows the caret and edits preserve source");
 
   assert.equal(result.away.rendered, true, "the paper view drew no rendered block");
@@ -406,6 +440,8 @@ try {
 
   assert.equal(result.away.changeText, "tracked insertion", "the tracked insertion was not painted over its words");
   assert.equal(result.away.removedText, "deleted ", "the text a change removed was not painted at its gap");
+  assert.equal(result.urlInsertion.text, "example.org/x", "a tracked insertion in the URL disappeared while another construct in its paragraph was active");
+  assert.equal(result.urlInsertion.sourceRetained, true, "showing the URL insertion changed the source");
   assert.equal(result.away.docUnchanged, true, "painting changed the document");
   assert.equal(result.away.firstText.includes("*"), false, "the rendered block shows its markup");
   console.log("paper-overlays-browser: a tracked insertion and the removed text are painted");

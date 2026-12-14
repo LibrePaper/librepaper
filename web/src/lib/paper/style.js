@@ -7,15 +7,25 @@
 // satisfies `matches`, or null. Only plain lengths are taken.
 function pageMargin(pageCss, matches) {
   const length = /^(?:0|-?[\d.]+(?:px|r?em))$/;
+  const declaration = /(?<![\w-])margin:\s*([^;}]+)/.exec(pageDeclarations(pageCss, matches));
+  if (!declaration) return null;
+  const values = declaration[1].trim().split(/\s+/);
+  return values.every((value) => length.test(value)) ? values : null;
+}
+
+// The active CodeMirror marks sit outside `.cm-lp-paper`, so they cannot
+// inherit the custom properties declared on the scoped page root. Reuse the
+// page's custom-property declarations on the editor, including its dark mode.
+function pageDeclarations(pageCss, matches) {
   for (const rule of pageCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selectors = rule[1].split(",").map((selector) => selector.trim());
-    if (!matches(selectors)) continue;
-    const declaration = /(?<![\w-])margin:\s*([^;}]+)/.exec(rule[2]);
-    if (!declaration) continue;
-    const values = declaration[1].trim().split(/\s+/);
-    return values.every((value) => length.test(value)) ? values : null;
+    if (matches(selectors)) return rule[2].trim();
   }
-  return null;
+  return "";
+}
+
+function pageCustomProperties(declarations) {
+  return declarations.split(";").filter((value) => value.trim().startsWith("--")).join(";");
 }
 
 /**
@@ -42,6 +52,9 @@ export function paperStylesheet(pageCss) {
     const defined = new RegExp(`${name}\\s*:\\s*([^;}]+)`).exec(pageCss);
     return defined ? defined[1].trim() : whole;
   });
+  const rootProperties = pageCustomProperties(pageDeclarations(pageCss, (selectors) => selectors.includes(":root")));
+  const darkProperties = pageCustomProperties(pageDeclarations(pageCss, (selectors) => selectors.includes(".lp-dark")));
+  const inlineDeclarations = (selector) => pageDeclarations(pageCss, (selectors) => selectors.includes(selector));
   // In the preview a heading's top margin collapses with the paragraph margin
   // above it. Here each block keeps its margins inside, so a heading that opens
   // a block takes only the part of its margin the paragraph above does not give.
@@ -70,10 +83,12 @@ export function paperStylesheet(pageCss) {
       : "",
     ".cm-editor.cm-lp-paper-editor .cm-line { padding-inline: 0; }",
     paragraphBottom ? `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-paragraph-end { padding-bottom: calc(${paragraphBottom}); }` : "",
-    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-emphasis { font-style: italic; }",
-    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-strong { font-weight: 700; }",
-    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-inline-code { font-family: var(--lp-mono, monospace); }",
-    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-link { color: var(--color-link, inherit); text-decoration: underline; text-underline-offset: .12em; }",
+    rootProperties ? `.cm-editor.cm-lp-paper-editor {\n${rootProperties}\n}` : "",
+    darkProperties ? `.lp-dark .cm-editor.cm-lp-paper-editor, .cm-editor.cm-lp-paper-editor.lp-dark {\n${darkProperties}\n}` : "",
+    `.cm-editor.cm-lp-paper-editor .cm-lp-paper-emphasis { ${inlineDeclarations("em")} }`,
+    `.cm-editor.cm-lp-paper-editor .cm-lp-paper-strong { ${inlineDeclarations("strong")} }`,
+    `.cm-editor.cm-lp-paper-editor .cm-lp-paper-inline-code { ${inlineDeclarations("code")} }`,
+    `.cm-editor.cm-lp-paper-editor .cm-lp-paper-link { ${inlineDeclarations("a")} }`,
     // A blank source line between two drawn blocks is collapsed here: the
     // widgets' own margins give the gap the preview has.
     ".cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-gap { height: 0; padding: 0; font-size: 0; line-height: 0; overflow: hidden; }",

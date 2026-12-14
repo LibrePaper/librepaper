@@ -111,20 +111,22 @@ function marksFor(state, changes, gaps, me, selected) {
 
 /// The editor extension. `setChangeMarks` carries `{changes, gaps, me, selected}`,
 /// where `changes` and `gaps` are `resolveFile` for the file on screen.
+export const changeMarksField = StateField.define({
+  create: () => Decoration.none,
+  update(value, transaction) {
+    if (transaction.docChanged) value = value.map(transaction.changes);
+    for (const effect of transaction.effects) {
+      if (!effect.is(setChangeMarks)) continue;
+      const { changes = [], gaps = [], me = null, selected = null } = effect.value || {};
+      value = marksFor(transaction.state, changes, gaps, me, selected);
+    }
+    return value;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
 export function changeMarks() {
-  return StateField.define({
-    create: () => Decoration.none,
-    update(value, transaction) {
-      if (transaction.docChanged) value = value.map(transaction.changes);
-      for (const effect of transaction.effects) {
-        if (!effect.is(setChangeMarks)) continue;
-        const { changes = [], gaps = [], me = null, selected = null } = effect.value || {};
-        value = marksFor(transaction.state, changes, gaps, me, selected);
-      }
-      return value;
-    },
-    provide: (field) => EditorView.decorations.from(field),
-  });
+  return changeMarksField;
 }
 
 /// The id of the tracked change a node sits in, or null. A mark carries its
