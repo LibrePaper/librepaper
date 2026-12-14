@@ -11,7 +11,7 @@
 #align(center, stack(dir: ttb,
   grid(columns: (cw, cw), column-gutter: 20pt,
     source(cw, ch, tint, 0.75pt + brand, "cloud", brand, "LibrePaper directory", "On the server", lp-tree, [Shared with collaborators]),
-    source(cw, ch, neutral, 0.75pt + border, "laptop", muted, "Run directory", "On your computer", run-tree, [Stored locally]),
+    source(cw, ch, neutral, 0.75pt + border, "laptop", muted, "Run directory", "On your computer", run-tree, [Not uploaded]),
   ),
   grid(columns: (cw, cw), column-gutter: 20pt, arrow-cell("Copied"), arrow-cell("Linked")),
   env-card(340pt),
