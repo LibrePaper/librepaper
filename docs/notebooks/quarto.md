@@ -2,7 +2,7 @@
 title: "Quarto"
 ---
 
-Write and collaborate on executable documents with [Quarto](https://quarto.org). LibrePaper shares your document with collaborators while your R, Python or Julia code runs on your own computer. Your data, scripts and computing environment stay local.
+Edit [Quarto](https://quarto.org) documents live with your coauthors. Run R and Python locally, with your own data and packages.
 
 Working with Typst instead? See [Calepin](calepin.html).
 
