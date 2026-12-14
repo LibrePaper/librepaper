@@ -11,7 +11,7 @@
 // rendered DOM.
 import { Prec, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
-import { caretParked, isExternal, resolveImagePath, revealingSelection, stepIntoBlocksPlugin } from "../visual-markup/markup.ts";
+import { caretParked, getLanguage, isExternal, resolveImagePath, revealingSelection, stepIntoBlocksPlugin } from "../visual-markup/markup.ts";
 import "../visual-markup/visual-markup.css";
 import { loadKatex } from "../katex.js";
 import { applyNumbering, displaySources, typeset, untypeset } from "../math.js";
@@ -27,6 +27,7 @@ import { figureUrlFor, placeholderUrl } from "../missing-figures.js";
 import { markdownTree } from "../source-trees.js";
 import { changeMarksField, setChangeMarks } from "../change-marks.js";
 import { commentMarksField, setCommentMarks } from "../source-comment-marks.js";
+import { INLINE_CLASSES, inlineSpecs } from "./inline.js";
 
 const refreshPaper = StateEffect.define();
 
@@ -130,70 +131,65 @@ class PaperWidget extends WidgetType {
   }
 }
 
+// A block drawn as one paragraph and nothing else. Org's renderer wraps each block in a section.
+const LONE_PARAGRAPH = /^\s*(?:<section(?:\s[^>]*)?>\s*)?<p(?:\s[^>]*)?>[\s\S]*<\/p>\s*(?:<\/section>\s*)?$/i;
+
 function touches(ranges, block) {
   return ranges.some((range) => range.from <= block.to && range.to >= block.from);
 }
 
-// In an otherwise ordinary Markdown paragraph, show the rendered typography
-// while keeping its original text editable. Only syntax markers are replaced.
+// In an otherwise ordinary paragraph, show the rendered typography while keeping
+// its original text editable. Only the syntax markers of inline markup are replaced.
 function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
-  if (adapter.module !== "markdown") return { marks: [], paragraphs: [] };
-  const { tree } = markdownTree(text);
   const marks = [];
   const paragraphs = [];
   // A replacement would also conceal comments and tracked changes on the markup.
-  const annotated = (node) => {
+  const annotated = (token) => {
     let found = false;
     for (const field of [commentMarksField, changeMarksField]) {
-      state.field(field, false)?.between(node.from, node.to, () => {
+      state.field(field, false)?.between(token.from, token.to, () => {
         found = true;
         return false;
       });
     }
     return found;
   };
-  const hidden = (from, to) => {
-    if (from >= to) return;
-    marks.push(Decoration.replace({}).range(from, to));
+  // Markdown's Lezer tree says whether the paragraph is a top-level one of its own; it is parsed only when needed.
+  let tree;
+  const treeOf = () => {
+    if (tree === undefined) tree = adapter.module === "markdown" ? markdownTree(text).tree : null;
+    return tree;
   };
   for (const block of blocks) {
-    if (!touches(ranges, block) || !/^\s*<p(?:\s[^>]*)?>[\s\S]*<\/p>\s*$/i.test(htmls.get(block) ?? "")) continue;
-    let probe = block.from;
-    while (probe < block.to && /[\t ]/.test(text[probe])) probe++;
-    let node = tree.resolveInner(Math.min(probe, tree.length), 1);
-    while (node && node.name !== "Paragraph") node = node.parent;
-    if (!node || node.parent?.name !== "Document" || node.from < block.from || node.to > block.to) continue;
+    if (!touches(ranges, block) || !LONE_PARAGRAPH.test(htmls.get(block) ?? "")) continue;
+    const parsed = treeOf();
+    if (parsed) {
+      let probe = block.from;
+      while (probe < block.to && /[\t ]/.test(text[probe])) probe++;
+      let node = parsed.resolveInner(Math.min(probe, parsed.length), 1);
+      while (node && node.name !== "Paragraph") node = node.parent;
+      if (!node || node.parent?.name !== "Document" || node.from < block.from || node.to > block.to) continue;
+    }
+    // Only this paragraph is tokenized. Inline markup does not cross a paragraph
+    // boundary, so the slice tokenizes the same as the whole document would for
+    // it. The one exception is a Markdown reference link `[text][ref]`, which is
+    // still recognised as a link without its definition, so nothing changes for it.
+    const slice = text.slice(block.from, block.to);
+    const found = getLanguage(adapter.module)?.tokenize(slice);
+    if (!found) continue;
     paragraphs.push(block);
     marks.push(Decoration.line({ class: "cm-lp-paper-paragraph-end" }).range(state.doc.lineAt(block.to).from));
-    const visit = (node) => {
-      if (["Emphasis", "StrongEmphasis", "InlineCode", "Link"].includes(node.name) && !touches(ranges, node) && !annotated(node)) {
-        if (node.name === "Emphasis" || node.name === "StrongEmphasis") {
-          const delimiters = node.getChildren("EmphasisMark");
-          for (const delimiter of delimiters) hidden(delimiter.from, delimiter.to);
-          const start = delimiters[0]?.to;
-          const end = delimiters.at(-1)?.from;
-          if (start < end) marks.push(Decoration.mark({ class: node.name === "StrongEmphasis" ? "cm-lp-paper-strong" : "cm-lp-paper-emphasis" }).range(start, end));
-        } else if (node.name === "InlineCode") {
-          const delimiters = node.getChildren("CodeMark");
-          for (const delimiter of delimiters) hidden(delimiter.from, delimiter.to);
-          const start = delimiters[0]?.to;
-          const end = delimiters.at(-1)?.from;
-          if (start < end) marks.push(Decoration.mark({ class: "cm-lp-paper-inline-code" }).range(start, end));
-        } else {
-          const delimiters = node.getChildren("LinkMark");
-          if (delimiters.length >= 4 && text[delimiters[2].from] === "(") {
-            const multiline = /[\r\n]/.test(text.slice(node.from, node.to));
-            if (!multiline) {
-              hidden(delimiters[0].from, delimiters[0].to);
-              hidden(delimiters[1].from, node.to);
-              if (delimiters[0].to < delimiters[1].from) marks.push(Decoration.mark({ class: "cm-lp-paper-link" }).range(delimiters[0].to, delimiters[1].from));
-            }
-          }
-        }
-      }
-      for (let child = node.firstChild; child; child = child.nextSibling) visit(child);
-    };
-    visit(node);
+    // Tokens come back in slice coordinates; the callbacks shift them to document offsets.
+    const specs = inlineSpecs(found, adapter.module, { from: 0, to: slice.length }, {
+      revealed: (token) => touches(ranges, { from: token.from + block.from, to: token.to + block.from }),
+      annotated: (token) => annotated({ from: token.from + block.from, to: token.to + block.from }),
+      text: slice,
+      offset: block.from,
+    });
+    for (const spec of specs) {
+      if (spec.type === "hide") marks.push(Decoration.replace({}).range(spec.from, spec.to));
+      else marks.push(Decoration.mark({ class: INLINE_CLASSES[spec.kind] }).range(spec.from, spec.to));
+    }
   }
   return { marks, paragraphs };
 }

@@ -91,6 +91,11 @@ export function paperStylesheet(pageCss) {
     `.cm-editor.cm-lp-paper-editor .cm-lp-paper-strong { ${inlineDeclarations("strong")} }`,
     `.cm-editor.cm-lp-paper-editor .cm-lp-paper-inline-code { ${inlineDeclarations("code")} }`,
     `.cm-editor.cm-lp-paper-editor .cm-lp-paper-link { ${inlineDeclarations("a")} }`,
+    // The house page has no rule for these spans in every format, so each has a plain fallback.
+    `.cm-editor.cm-lp-paper-editor .cm-lp-paper-strike { ${inlineDeclarations("del") || "text-decoration: line-through;"} }`,
+    `.cm-editor.cm-lp-paper-editor .cm-lp-paper-underline { ${inlineDeclarations("u") || "text-decoration: underline;"} }`,
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-sub { font-size: smaller; vertical-align: sub; }",
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-sup { font-size: smaller; vertical-align: super; }",
     // Syntax highlighting adds spans inside the marks. Let the house style reach the text.
     ".cm-editor.cm-lp-paper-editor .cm-lp-paper-strong span { font-weight: inherit; }",
     ".cm-editor.cm-lp-paper-editor :is(.cm-lp-paper-link, .cm-lp-paper-inline-code) span { color: inherit; }",

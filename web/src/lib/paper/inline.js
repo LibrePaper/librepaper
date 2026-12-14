@@ -1,0 +1,81 @@
+// The inline markup of a paragraph that the paper layer draws in place: the
+// markers of bold, italic, code and the other styled spans are hidden and the
+// text between them is styled. The functions take tokens from the visual-markup
+// languages, so every format that tokenizes its inline markup gets the same
+// treatment. Nothing here touches CodeMirror.
+
+// Per language: the token name that means each inline kind. A token is read
+// only when its kind is in `kinds` and its name is in `names`, so a name shared
+// by two token kinds (Typst's raw `inline` and the command names) stays apart.
+const LANGUAGES = {
+  markdown: {
+    names: { strong: "strong", emph: "emph", strike: "strike", sub: "sub", sup: "sup", code: "code", href: "link" },
+  },
+  org: {
+    names: { strong: "strong", emph: "emph", strike: "strike", code: "code", href: "link", span: "underline" },
+    // Org's span is underline only with the class the parser sets.
+    accept: { span: (token) => token.meta?.classes === "underline" },
+  },
+  typst: {
+    names: { strong: "strong", emph: "emph", inline: "code", link: "link" },
+    kinds: { inline: "raw" },
+    // A link with no trailing content block has its URL in the parentheses, not visible text.
+    accept: { link: (token) => token.meta?.raw !== "true" },
+  },
+};
+
+// The CSS class of each inline kind.
+export const INLINE_CLASSES = {
+  strong: "cm-lp-paper-strong",
+  emph: "cm-lp-paper-emphasis",
+  code: "cm-lp-paper-inline-code",
+  link: "cm-lp-paper-link",
+  strike: "cm-lp-paper-strike",
+  sub: "cm-lp-paper-sub",
+  sup: "cm-lp-paper-sup",
+  underline: "cm-lp-paper-underline",
+};
+
+// The normalized kind of a token in a language, or null when the token is not a styled span.
+export function inlineKind(language, token) {
+  const rules = LANGUAGES[language];
+  if (!rules || !token) return null;
+  const name = Object.hasOwn(rules.names, token.name) ? token.name : null;
+  if (name === null) return null;
+  if (rules.kinds?.[name] && rules.kinds[name] !== token.kind) return null;
+  if (rules.accept?.[name] && !rules.accept[name](token)) return null;
+  return rules.names[name];
+}
+
+// The hide and mark ranges for the styled tokens that lie inside `paragraph`.
+// `revealed(token)` is true when the caret touches the token, so its markers
+// show; `annotated(token)` is true when a comment or tracked change sits on it.
+// A token whose hidden markers span a newline stays source, as a multiline link does.
+// The tokens, `paragraph` and `text` are in the coordinates of `text`, which may be
+// a slice of the document; `offset` is added to every range emitted. The
+// `revealed` and `annotated` callbacks receive the tokens in those same slice
+// coordinates, so the caller shifts them back to document offsets.
+export function inlineSpecs(tokens, language, paragraph, { revealed, annotated, text, offset = 0 }) {
+  const specs = [];
+  const visit = (token) => {
+    if (token.to < paragraph.from || token.from > paragraph.to) return;
+    const inside = token.from >= paragraph.from && token.to <= paragraph.to;
+    const kind = inside ? inlineKind(language, token) : null;
+    if (kind && token.body && !revealed(token) && !annotated(token)) {
+      const body = token.body;
+      const hidden = [
+        { from: token.from, to: body.from },
+        { from: body.to, to: token.to },
+      ].filter((range) => range.from < range.to);
+      const multiline = hidden.some((range) => /[\r\n]/.test(text.slice(range.from, range.to)));
+      if (!multiline) {
+        for (const range of hidden) specs.push({ type: "hide", from: range.from + offset, to: range.to + offset });
+        if (body.from < body.to) specs.push({ type: "mark", from: body.from + offset, to: body.to + offset, kind });
+      }
+    }
+    // The children are styled whether or not their parent is: bold inside an italic word, or inside a revealed span.
+    for (const child of token.children ?? []) visit(child);
+  };
+  for (const token of tokens) visit(token);
+  return specs;
+}

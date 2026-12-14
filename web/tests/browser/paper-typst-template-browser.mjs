@@ -49,6 +49,8 @@ const sample = [
   "",
   "First paragraph.",
   "",
+  "Some *bold words* and _italic words_ and `code` here.",
+  "",
   "= A section",
   "",
   "#align(center)[Centred words.]",
@@ -115,6 +117,48 @@ async function templateCheck() {
   return { drawn: Boolean(drawn), away, inside, back };
 }
 
+// Runs in the page. It refers only to names the generated entry defines
+// (view, tick), so its source is copied into the entry as it stands.
+async function inlineCheck() {
+  const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+  const settle = async () => {
+    await tick();
+    await wait(300);
+  };
+  const poll = async (test) => {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      if (test()) return true;
+      await wait(100);
+    }
+    return false;
+  };
+  const editor = view.dom;
+  const source = view.state.doc.toString();
+  const paragraphLine = () => Array.from(editor.querySelectorAll(".cm-content .cm-line"))
+    .find((node) => node.textContent.includes("bold words")) ?? null;
+  const styled = (line, kind) => Array.from(line?.querySelectorAll(".cm-lp-paper-" + kind) ?? [], (node) => node.innerText);
+
+  // The caret sits two letters into "Some", away from every marker. Typst's syntax loads asynchronously, so the spans are waited for.
+  view.dispatch({ selection: { anchor: source.indexOf("Some") + 2 } });
+  await settle();
+  await poll(() => styled(paragraphLine(), "strong").length > 0);
+  const away = {
+    visible: paragraphLine()?.innerText ?? null,
+    strong: styled(paragraphLine(), "strong"),
+    emphasis: styled(paragraphLine(), "emphasis"),
+    code: styled(paragraphLine(), "inline-code"),
+  };
+
+  // The caret moves into "bold words": its markers show again, and the italic span keeps its class.
+  view.dispatch({ selection: { anchor: source.indexOf("bold words") + 2 } });
+  await settle();
+  const inside = {
+    visible: paragraphLine()?.innerText ?? null,
+    emphasis: styled(paragraphLine(), "emphasis"),
+  };
+  return { away, inside };
+}
+
 const pageSource = [
   `import ${JSON.stringify(join(root, "web/src/styles/app.css"))};`,
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
@@ -142,6 +186,7 @@ const pageSource = [
   `const view = EditorView.findFromDOM(document.querySelector("#typst-host .cm-editor"));`,
   `view.dispatch({ selection: { anchor: view.state.doc.length } });`,
   `window.templateCheck = ${templateCheck.toString()};`,
+  `window.inlineCheck = ${inlineCheck.toString()};`,
   `window.templateCheckReady = true;`,
   "",
 ].join("\n");
@@ -271,6 +316,8 @@ try {
   assert.equal(ready, true, "The Editor did not mount in Chromium");
 
   const result = await evaluate("templateCheck()");
+  // The inline markup of a body paragraph, checked after the template checks.
+  const inline = await evaluate("inlineCheck()");
 
   assert.equal(result.drawn, true, "the paper view drew no title block for the template's header");
   console.log("paper-typst-template-browser: the template's header is drawn as a title block");
@@ -297,6 +344,16 @@ try {
   assert.equal(result.inside.headerGone, true, "the title block is still drawn while the caret is in the preamble");
   assert.equal(result.back.redrawn, true, "the title block was not drawn again after the caret left the preamble");
   console.log("paper-typst-template-browser: the caret in the preamble shows its source, and the header is drawn again when it leaves");
+
+  // Typst inline markup in a body paragraph: the markers of the caret paragraph are hidden, except the one the caret touches.
+  assert.ok(inline.away.strong.includes("bold words"), "typst: the bold span has no strong class with the caret away from it");
+  assert.ok(inline.away.emphasis.includes("italic words"), "typst: the italic span has no emphasis class with the caret away from it");
+  assert.ok(inline.away.code.includes("code"), "typst: the raw span has no inline-code class with the caret away from it");
+  assert.equal(inline.away.visible.includes("*bold"), false, "typst: the bold marker is visible with the caret away from it");
+  assert.equal(inline.away.visible.includes("_italic"), false, "typst: the italic marker is visible with the caret away from it");
+  assert.ok(inline.inside.visible.includes("*bold words*"), "typst: the caret in bold does not show the bold markers");
+  assert.ok(inline.inside.emphasis.includes("italic words"), "typst: the italic span lost its class while the caret was in the bold span");
+  console.log("paper-typst-template-browser: typst: inline markup in a paragraph hides its markers, and the caret shows them again");
 
   assert.equal(errors.length, 0, ["Browser errors or exceptions during the paper Typst template check:", ...errors].join("\n"));
   console.log("paper-typst-template-browser: no browser errors or exceptions");

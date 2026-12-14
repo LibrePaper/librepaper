@@ -46,6 +46,8 @@ const samples = {
     "",
     "Welcome to LibrePaper.",
     "",
+    "Some *bold words* and /italic words/ and ~code~ here.",
+    "",
     "* First section",
     "",
     "Body text.",
@@ -147,6 +149,48 @@ async function titleCheck(name) {
   return { drawn: Boolean(drawn), away, inside, back, click, bare };
 }
 
+// Runs in the page. It refers only to names the generated entry defines
+// (views, tick), so its source is copied into the entry as it stands.
+async function inlineCheck() {
+  const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+  const settle = async () => {
+    await tick();
+    await wait(300);
+  };
+  const poll = async (test) => {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      if (test()) return true;
+      await wait(100);
+    }
+    return false;
+  };
+  const view = views.org;
+  const source = view.state.doc.toString();
+  const paragraphLine = () => Array.from(view.dom.querySelectorAll(".cm-content .cm-line"))
+    .find((node) => node.textContent.includes("bold words")) ?? null;
+  const styled = (line, kind) => Array.from(line?.querySelectorAll(".cm-lp-paper-" + kind) ?? [], (node) => node.innerText);
+
+  // The caret sits two letters into "Some", away from every marker, so the paragraph shows its spans with their markers hidden.
+  view.dispatch({ selection: { anchor: source.indexOf("Some") + 2 } });
+  await settle();
+  await poll(() => styled(paragraphLine(), "strong").length > 0);
+  const away = {
+    visible: paragraphLine()?.innerText ?? null,
+    strong: styled(paragraphLine(), "strong"),
+    emphasis: styled(paragraphLine(), "emphasis"),
+    code: styled(paragraphLine(), "inline-code"),
+  };
+
+  // The caret moves into "bold words": its markers show again, and the italic span keeps its class.
+  view.dispatch({ selection: { anchor: source.indexOf("bold words") + 2 } });
+  await settle();
+  const inside = {
+    visible: paragraphLine()?.innerText ?? null,
+    emphasis: styled(paragraphLine(), "emphasis"),
+  };
+  return { away, inside };
+}
+
 const pageSource = [
   `import ${JSON.stringify(join(root, "web/src/styles/app.css"))};`,
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
@@ -188,6 +232,7 @@ const pageSource = [
   `views.org.dispatch({ selection: { anchor: views.org.state.doc.length } });`,
   `views.quarto.dispatch({ selection: { anchor: views.quarto.state.doc.length } });`,
   `window.titleCheck = ${titleCheck.toString()};`,
+  `window.inlineCheck = ${inlineCheck.toString()};`,
   `window.titleCheckReady = true;`,
   "",
 ].join("\n");
@@ -320,6 +365,8 @@ try {
     org: await evaluate('titleCheck("org")'),
     quarto: await evaluate('titleCheck("quarto")'),
   };
+  // The Org paragraph with inline markup, checked after the title checks.
+  const inline = await evaluate("inlineCheck()");
   const expected = {
     org: { title: "Learn LibrePaper with Org", author: "LibrePaper", detail: "#+BIBLIOGRAPHY" },
     quarto: { title: "A Quarto Paper", author: "Ada", detail: "bibliography" },
@@ -353,6 +400,16 @@ try {
     assert.equal(result.bare.wrapped, false, `${name}: the title block is still wrapped under a pill though the header has no other lines`);
     console.log(`paper-title-block-browser: ${name}: without other header lines the title block is drawn alone`);
   }
+
+  // Org inline markup in a paragraph: the markers of the caret paragraph are hidden, except the one the caret touches.
+  assert.ok(inline.away.strong.includes("bold words"), "org: the bold span has no strong class with the caret away from it");
+  assert.ok(inline.away.emphasis.includes("italic words"), "org: the italic span has no emphasis class with the caret away from it");
+  assert.ok(inline.away.code.includes("code"), "org: the verbatim span has no inline-code class with the caret away from it");
+  assert.equal(inline.away.visible.includes("*bold"), false, "org: the bold marker is visible with the caret away from it");
+  assert.equal(inline.away.visible.includes("/italic"), false, "org: the italic marker is visible with the caret away from it");
+  assert.ok(inline.inside.visible.includes("*bold words*"), "org: the caret in bold does not show the bold markers");
+  assert.ok(inline.inside.emphasis.includes("italic words"), "org: the italic span lost its class while the caret was in the bold span");
+  console.log("paper-title-block-browser: org: inline markup in a paragraph hides its markers, and the caret shows them again");
 
   assert.equal(errors.length, 0, ["Browser errors or exceptions during the paper title block check:", ...errors].join("\n"));
   console.log("paper-title-block-browser: no browser errors or exceptions");
