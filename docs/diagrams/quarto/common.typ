@@ -72,15 +72,10 @@
 // One listing, in the source cards' order: LibrePaper-directory files in brand colour.
 #let env-tree = lp-tree.map(((l, n, f, c)) => (l, n, f, brand)) + run-tree
 
-#let note(ic, body) = grid(columns: (14pt + 6pt, 1fr), align: top, icon(ic, muted), small(body))
 
 #let env-body(w) = {
   head("folder-open", muted, "Rendering environment", "Assembled on your computer")
-  v(2pt)
-  stack(spacing: 6pt,
-    note("file-text")[Markdown: paths start at the document's folder],
-    note("terminal")[Code: runs with the Run directory as its working directory])
-  v(4pt)
+  v(6pt)
   tree(env-tree)
 }
 
