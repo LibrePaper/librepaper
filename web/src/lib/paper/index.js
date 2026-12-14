@@ -24,6 +24,7 @@ import HOUSE_CSS from "../house-css.js";
 import { flatten, paperOverlays, renderedOffset } from "./overlays.js";
 import { alignText, normalizeSpace, sourcePoint } from "./align.js";
 import { figureUrlFor, placeholderUrl } from "../missing-figures.js";
+import { markdownTree } from "../source-trees.js";
 
 const refreshPaper = StateEffect.define();
 
@@ -131,6 +132,55 @@ function touches(ranges, block) {
   return ranges.some((range) => range.from <= block.to && range.to >= block.from);
 }
 
+// In an otherwise ordinary Markdown paragraph, show the rendered typography
+// while keeping its original text editable. Only syntax markers are replaced.
+function paragraphMarks(state, text, blocks, ranges) {
+  if (!blocks.some((block) => block.kind === "Paragraph" && !block.render)) return [];
+  const { tree } = markdownTree(text);
+  const marks = [];
+  const hidden = (from, to, owner) => {
+    if (from >= to || touches(ranges, owner)) return;
+    marks.push(Decoration.replace({}).range(from, to));
+  };
+  tree.iterate({
+    enter(ref) {
+      if (ref.name !== "Paragraph") return;
+      const block = blocks.find((candidate) => candidate.kind === "Paragraph" && candidate.from <= ref.from && candidate.to >= ref.to);
+      if (!block || block.render) return false;
+      const visit = (node) => {
+        if (["Emphasis", "StrongEmphasis", "InlineCode", "Link"].includes(node.name)) {
+          if (touches(ranges, node)) return;
+          if (node.name === "Emphasis" || node.name === "StrongEmphasis") {
+            const delimiters = node.getChildren("EmphasisMark");
+            for (const delimiter of delimiters) hidden(delimiter.from, delimiter.to, node);
+            const start = delimiters[0]?.to;
+            const end = delimiters.at(-1)?.from;
+            if (start < end) marks.push(Decoration.mark({ class: node.name === "StrongEmphasis" ? "cm-lp-paper-strong" : "cm-lp-paper-emphasis" }).range(start, end));
+          } else if (node.name === "InlineCode") {
+            const delimiters = node.getChildren("CodeMark");
+            for (const delimiter of delimiters) hidden(delimiter.from, delimiter.to, node);
+            const start = delimiters[0]?.to;
+            const end = delimiters.at(-1)?.from;
+            if (start < end) marks.push(Decoration.mark({ class: "cm-lp-paper-inline-code" }).range(start, end));
+          } else {
+            const delimiters = node.getChildren("LinkMark");
+            if (delimiters.length >= 4 && text[delimiters[2].from] === "(") {
+              hidden(delimiters[0].from, delimiters[0].to, node);
+              hidden(delimiters[1].from, node.to, node);
+              if (delimiters[0].to < delimiters[1].from) marks.push(Decoration.mark({ class: "cm-lp-paper-link" }).range(delimiters[0].to, delimiters[1].from));
+              return;
+            }
+          }
+        }
+        for (let child = node.firstChild; child; child = child.nextSibling) visit(child);
+      };
+      visit(ref.node);
+      return false;
+    },
+  });
+  return marks;
+}
+
 // A header's HTML is a title block when the renderer draws the header as one.
 function isTitleBlock(html) {
   return /^\s*<header class="title-block[" ]/.test(html);
@@ -196,6 +246,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   const ranges = revealingSelection(state);
   const taken = [];
   const marks = [];
+  marks.push(...paragraphMarks(state, text, blocks, ranges));
   const rendered = [];
   for (const block of layout) {
     if (!htmls.has(block) || touches(ranges, block)) continue;
@@ -229,6 +280,9 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   // Blank source lines between two drawn blocks would add a full line to the preview's spacing, so they are collapsed.
   // The collapsed lines are kept too: a keyboard move passes over them as if they were not there.
   const drawn = new Set(rendered);
+  // Inline-styled paragraphs keep their source lines, but their separating
+  // blank line is collapsed just like the gap beside a rendered block.
+  for (const block of blocks) if (block.kind === "Paragraph" && !block.render) drawn.add(block);
   const gaps = new Set();
   for (let i = 0; i + 1 < layout.length; i++) {
     if (!drawn.has(layout[i]) || !drawn.has(layout[i + 1])) continue;

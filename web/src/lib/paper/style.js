@@ -69,6 +69,10 @@ export function paperStylesheet(pageCss) {
 }`
       : "",
     ".cm-editor.cm-lp-paper-editor .cm-line { padding-inline: 0; }",
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-emphasis { font-style: italic; }",
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-strong { font-weight: 700; }",
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-inline-code { font-family: var(--lp-mono, monospace); }",
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-link { color: var(--color-link, inherit); text-decoration: underline; text-underline-offset: .12em; }",
     // A blank source line between two drawn blocks is collapsed here: the
     // widgets' own margins give the gap the preview has.
     ".cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-gap { height: 0; padding: 0; font-size: 0; line-height: 0; overflow: hidden; }",
