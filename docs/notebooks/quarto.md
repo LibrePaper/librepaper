@@ -47,15 +47,13 @@ For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
 Each press runs the whole document once, and each cell's output appears under it. **Stop** ends a run. Output fades when its code changes, and **Run code** shows how many cells changed. To pick another folder, open the menu beside **Run code** and choose **Run directory**.
 
-Downloading the document as HTML, PDF or DOCX also runs your code. You can preview HTML, RevealJS slides and PDF, one document at a time (not websites or books).
+Downloading the document as HTML, PDF or DOCX also runs your code. You can preview HTML, RevealJS slides and PDF, one document at a time (not websites or books). A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for a whole server.
 
 ### Publish results
 
 **Publish results** is a tick box in the menu beside **Run code**, on by default. While it is on, each run to HTML sends its output (tables, figures, printed values) to the server, so collaborators see it under each cell. Inline values are not published.
 
 Your data files are not uploaded, but published results show what your code made from them. They count against the document owner's storage; delete them under **Settings → Account → Account storage → Storage by document → Delete shared results**.
-
-A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for a whole server.
 
 ## Edit text on the web
 
