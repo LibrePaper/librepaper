@@ -29,7 +29,7 @@ Downloading the document as HTML, PDF or DOCX also runs your code. You can previ
 
 ### Relative paths
 
-Write paths from the top of the project, as if both directories were one folder. One exception: code runs in the Run directory, so its relative paths reach only the files there.
+Write paths from the top of the project, as if both directories were one folder. One exception: code looks for files in the Run directory only. Markdown can show `figures/map.png`, but code cannot open it, so keep any file your code reads in the Run directory.
 
 ````markdown
 ---
