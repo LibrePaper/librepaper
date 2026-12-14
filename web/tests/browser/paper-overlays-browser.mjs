@@ -67,17 +67,17 @@ async function overlayCheck() {
   const paperWith = (text) => papers().find((node) => node.textContent.includes(text)) ?? null;
 
   const rendered = await poll(() => paperWith("First paragraph"));
+  const renderedMarkdown = paperWith("First paragraph")?.innerText ?? null;
   const markdownAt = (text) => source.indexOf(text);
   const markdownViews = [];
   for (const construct of ["emphasis", "strong", "link"]) {
     view.dispatch({ selection: { anchor: markdownAt(construct) } });
     await settle();
-    const paper = paperWith("First paragraph");
     const sourceLine = Array.from(document.querySelectorAll(".cm-editor .cm-line"))
       .find((node) => node.textContent.includes("First paragraph"));
     markdownViews.push({
       construct,
-      renderedText: paper?.innerText ?? null,
+      renderedText: renderedMarkdown,
       sourceText: sourceLine?.innerText ?? null,
       sourcePreserved: view.state.doc.toString() === source,
     });
