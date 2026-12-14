@@ -78,23 +78,6 @@ Mark the folder as available offline, or your code may wait for a file Dropbox k
 
 To write the `.qmd` in RStudio, Positron or VS Code too, connect the project to the same repository in the [Git panel](../git.html#the-git-panel) and use **Send project changes** and **Get repository changes**, or `librepaper pull` and `librepaper push` from a terminal.
 
-## What goes into the project
-
-The project is what the server keeps and everyone you invite can read. Scripts and most data stay out of it.
-
-| Way in | What goes in | What stays out |
-|---|---|---|
-| Upload of a folder or zip | `.qmd`, `.md`, `.bib`, `.csl`, `.yml`, `.css`, images and `.lua` filters | Scripts (`.R`, `.py`, `.jl`), data such as `.csv`, rendered output and generated folders |
-| Git sync | Files the project accepts, including data such as `.csv` | Scripts, and files excluded with `.gitignore` or the `-librepaper` attribute |
-
-To share a file from an upload anyway, list it in `.librepaper-share.json` at the top of the folder:
-
-```json
-{"include": ["data/public.csv"]}
-```
-
-Scripts uploaded before this rule are hidden, but **File → Download** still includes them. For Git, see [What syncs](../git.html#what-syncs).
-
 ## Troubleshooting
 
 **Quarto is not found.** **Settings → Tools** shows Quarto as Not found when the desktop app cannot run it. The app looks on PATH and in the copy that Positron or RStudio bundles. See [How the app finds your tools](../desktop-app.html#how-the-app-finds-your-tools) for the folders and for how to point the app at another Quarto. Press **Rescan** after installing.
@@ -124,9 +107,6 @@ Agents connected to this project can run its code chunks in your Run directory w
 
 ## Technical details
 
-<details>
-<summary>Assembly, conflicting files and nested documents</summary>
-
 ### How the rendering environment is assembled
 
 The desktop app writes the files of the LibrePaper directory into the document's rendering environment, then links each entry of the Run directory into it at the same relative path, so the tops of the two directories line up. The rendering environment persists between runs, so Quarto's caches and `_freeze` survive.
@@ -151,4 +131,19 @@ survey <- read.csv("data/survey.csv")
 ![Map](../figures/map.png)
 ````
 
-</details>
+### What goes into the project
+
+The project is what the server keeps and everyone you invite can read. Scripts and most data stay out of it.
+
+| Way in | What goes in | What stays out |
+|---|---|---|
+| Upload of a folder or zip | `.qmd`, `.md`, `.bib`, `.csl`, `.yml`, `.css`, images and `.lua` filters | Scripts (`.R`, `.py`, `.jl`), data such as `.csv`, rendered output and generated folders |
+| Git sync | Files the project accepts, including data such as `.csv` | Scripts, and files excluded with `.gitignore` or the `-librepaper` attribute |
+
+To share a file from an upload anyway, list it in `.librepaper-share.json` at the top of the folder:
+
+```json
+{"include": ["data/public.csv"]}
+```
+
+Scripts uploaded before this rule are hidden, but **File → Download** still includes them. For Git, see [What syncs](../git.html#what-syncs).
