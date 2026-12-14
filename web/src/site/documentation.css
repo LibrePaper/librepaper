@@ -259,6 +259,12 @@
   margin-bottom: --spacing(2);
   font-size: var(--text-base);
 }
+/* A page's one-line summary, set under the title in the page's own markdown. */
+.prose .lead {
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: 1.4;
+}
 /* The first heading on a page has the page's own title above it already. */
 .prose > :first-child {
   margin-top: 0;

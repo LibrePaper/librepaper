@@ -2,7 +2,9 @@
 title: "Quarto"
 ---
 
-Edit [Quarto](https://quarto.org) documents live with your coauthors. Run R and Python locally, with your own data and packages.
+<p class="lead">Edit Quarto documents live with your coauthors. Run R and Python locally, with your own data and packages.</p>
+
+Everyone you invite works on the same [Quarto](https://quarto.org) document in the browser: changes appear for all editors as they type, and the preview updates instantly. When you press **Run code**, the desktop app runs the code chunks on your computer, with your own R or Python installation, your packages and your data. Nothing in your Run directory is uploaded.
 
 Working with Typst instead? See [Calepin](calepin.html).
 
