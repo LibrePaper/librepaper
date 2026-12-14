@@ -11,6 +11,7 @@ import { withCodeCells } from "./code-cells.js";
 import { quartoSidecarSync } from "../engines/quarto.js";
 import { orgBlockSource, splitOrgBlocks } from "./org-blocks.js";
 import { splitTypstBlocks, typstBlockSource, typstFramePrefix, typstPreamble } from "./typst-blocks.js";
+import { hashText } from "./typst-renderer.js";
 import { latexBlockKey, latexFragment, latexMarkedDocument, splitLatexBlocks, splitMarkedHtml } from "./latex-blocks.js";
 import { loadOrgSyntax } from "../org-language/module.js";
 import { loadTypstSyntax } from "../typst-language/module.js";
@@ -23,7 +24,7 @@ import { latexFolds, markdownFolds, orgFolds, typstFolds } from "../visual/fold-
  *   blockSource: (text: string, block: import("./blocks.js").PaperBlock, blocks: import("./blocks.js").PaperBlock[], files?: Record<string, string> | null, path?: string) => string,
  *   renderedBlocks?: (text: string, renderer: import("./renderer.js").PaperRenderer, path: string, extras?: { quartoResults?: any }) => import("./blocks.js").PaperBlock[] | null,
  *   ready: () => Promise<void>,
- *   prepare?: (text: string, renderer: any, project: any, onUpdate: () => void) => void,
+ *   prepare?: (text: string, renderer: any, project: any, onUpdate: () => void, again?: boolean) => void,
  *   folds: (text: string) => import("../visual/folds.js").Fold[],
  *   framePrefix?: (text: string, block: import("./blocks.js").PaperBlock, blocks: import("./blocks.js").PaperBlock[], files: Record<string, string> | null, path: string) => string | null,
  *   header?: (text: string, blocks: import("./blocks.js").PaperBlock[], folds: import("../visual/folds.js").Fold[], renderer: import("./renderer.js").PaperRenderer, files: Record<string, string> | null, path: string) => (import("./blocks.js").PaperBlock & { html: string }) | null,
@@ -100,41 +101,155 @@ function sidecarFor(text, path, results) {
   return sidecar;
 }
 
+const FIGURE_EXTENSIONS = ["", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf"];
+
+/** @param {string} path the directory of a project path, with a trailing slash or "" */
+const directoryOf = (path) => path.slice(0, path.lastIndexOf("/") + 1);
+
+/** @param {string} path a project path, with "." and ".." segments folded */
+function normalizePath(path) {
+  /** @type {string[]} */
+  const parts = [];
+  for (const part of path.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === ".." && parts.length) parts.pop();
+    else parts.push(part);
+  }
+  return parts.join("/");
+}
+
+/**
+ * The project asset paths the document's \includegraphics calls name. A name
+ * is tried as written and with each image extension, relative to the main
+ * file's directory and to each \graphicspath directory.
+ * @param {string} text
+ * @param {string} main the main file's project path
+ * @param {Record<string, string>} assets path -> digest
+ * @returns {string[]}
+ */
+function latexFigurePaths(text, main, assets) {
+  const base = directoryOf(main);
+  const dirs = [base];
+  for (const list of text.matchAll(/\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}/g)) {
+    for (const dir of list[1].matchAll(/\{([^{}]*)\}/g)) dirs.push(normalizePath(base + dir[1]) + (dir[1] ? "/" : ""));
+  }
+  const found = new Set();
+  for (const call of text.matchAll(/\\includegraphics\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g)) {
+    const name = call[1].trim();
+    if (!name) continue;
+    search: for (const dir of dirs) {
+      for (const extension of FIGURE_EXTENSIONS) {
+        const path = normalizePath(dir + name + extension);
+        if (Object.prototype.hasOwnProperty.call(assets, path)) {
+          found.add(path);
+          break search;
+        }
+      }
+    }
+  }
+  return [...found];
+}
+
+// Which figure bytes the adapter holds, as a hash of the sorted path:digest
+// pairs. A block that names a figure puts it in its key, so its cached HTML is
+// replaced when bytes arrive, while the blocks without figures keep theirs.
+let figureState = "";
+
+/**
+ * The cache key of a LaTeX block: its fragment key, plus the figure state when
+ * the block's own text includes a graphic.
+ * @param {string} text
+ * @param {import("./blocks.js").PaperBlock} block
+ * @param {import("./blocks.js").PaperBlock[]} blocks
+ */
+function latexKey(text, block, blocks) {
+  const key = latexBlockKey(text, block, blocks);
+  return figureState && text.slice(block.from, block.to).includes("\\includegraphics") ? `${key}|${figureState}` : key;
+}
+
 /**
  * The LaTeX adapter's `prepare`. It remembers the text of the previous call,
  * so the block the user is editing compiles before the rest.
+ *
+ * Figures: the project holds digests, so the adapter finds the files the text
+ * names (\includegraphics, \graphicspath), keeps their bytes in a cache keyed
+ * by path and digest, and puts them in the tree's assets. Prepare never waits
+ * for them: it compiles at once with the bytes it has. When bytes are missing
+ * or an image was replaced, it fetches them in the background, changes the
+ * figure state (so only the blocks that name a figure get new keys) and
+ * prepares again; the renderer is not cleared, so the other blocks keep their
+ * HTML and a running compile is not thrown away. A digest that fetched nothing is remembered and not asked for again.
  * @returns {PaperFormat["prepare"]}
  */
 function latexPrepare() {
   let previous = "";
-  return (text, renderer, project, onUpdate) => {
+  let edit = 0;
+  // The latest call, which a late figure fetch prepares again with.
+  let latest = /** @type {any[] | null} */ (null);
+  /** @type {Map<string, { sha: string, bytes: Uint8Array }>} */
+  const held = new Map();
+  /** @type {Set<string>} path + digest pairs that are fetching or fetched nothing */
+  const tried = new Set();
+  /** @type {PaperFormat["prepare"]} */
+  const prepare = (text, renderer, project, onUpdate, again = false) => {
     const blocks = splitLatexBlocks(text);
     if (!blocks || !renderer.prepare) return;
-    // The first offset where the text differs from the previous one.
-    let edit = 0;
-    const limit = Math.min(text.length, previous.length);
-    while (edit < limit && text[edit] === previous[edit]) edit++;
-    previous = text;
+    if (!again) {
+      latest = [text, renderer, project, onUpdate];
+      // The first offset where the text differs from the previous one.
+      edit = 0;
+      const limit = Math.min(text.length, previous.length);
+      while (edit < limit && text[edit] === previous[edit]) edit++;
+      previous = text;
+    }
     const drawn = blocks.filter((block) => block.render);
     const first = drawn.find((block) => edit >= block.from && edit <= block.to);
     const ordered = first ? [first, ...drawn.filter((block) => block !== first)] : drawn;
     // A TitleBlock's fragment asks for the page's title header, not its body.
     // The source is built only when the renderer compiles a miss, not for every block drawn.
     const fragments = ordered.map((block) => ({
-      key: latexBlockKey(text, block, blocks),
+      key: latexKey(text, block, blocks),
       source: () => latexFragment(text, block, blocks),
       title: block.kind === "TitleBlock",
     }));
     const { source, markers } = latexMarkedDocument(text, blocks);
     const whole = {
       source,
-      split: (/** @type {string} */ html) => new Map([...splitMarkedHtml(html, markers)].map(([block, cut]) => [latexBlockKey(text, block, blocks), cut])),
+      split: (/** @type {string} */ html) => new Map([...splitMarkedHtml(html, markers)].map(([block, cut]) => [latexKey(text, block, blocks), cut])),
     };
-    // Figures are not sent yet: the project gives digests, not bytes, so a
-    // figure compiles as missing until the assets are fetched here.
-    const tree = { main: project.main, texts: { ...project.texts, [project.main]: text }, assets: {} };
+    const digests = project.assets || {};
+    const paths = latexFigurePaths(text, project.main, digests);
+    /** @type {Record<string, Uint8Array>} */
+    const assets = {};
+    /** @type {Record<string, string>} */
+    const wanted = {};
+    for (const path of paths) {
+      const have = held.get(path);
+      if (have) assets[path] = have.bytes;
+      if ((!have || have.sha !== digests[path]) && !tried.has(path + "\0" + digests[path])) wanted[path] = digests[path];
+    }
+    const tree = { main: project.main, texts: { ...project.texts, [project.main]: text }, assets };
     renderer.prepare({ tree, fragments, whole }, onUpdate);
+    if (!Object.keys(wanted).length || !project.figureBytes) return;
+    for (const [path, sha] of Object.entries(wanted)) tried.add(path + "\0" + sha);
+    Promise.resolve(project.figureBytes(wanted)).then(
+      (bytes) => {
+        let changed = false;
+        for (const [path, sha] of Object.entries(wanted)) {
+          if (!bytes?.[path]) continue;
+          held.set(path, { sha, bytes: bytes[path] });
+          changed = true;
+        }
+        if (!changed || !latest) return;
+        figureState = hashText([...held].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, have]) => `${path}:${have.sha}`).join("\n"));
+        // The newest text, which may have moved on while the bytes were fetched.
+        const [now, ...rest] = latest;
+        prepare(now, rest[0], rest[1], rest[2], true);
+      },
+      () => {},
+    );
   };
+  return prepare;
 }
 
 /** @type {Record<string, PaperFormat>} */
@@ -193,7 +308,7 @@ const formats = {
     module: "latex",
     splitBlocks: splitLatexBlocks,
     // The key is short and changes exactly when the block's fragment would; the renderer keys its cache by it.
-    blockSource: (text, block, blocks) => latexBlockKey(text, block, blocks),
+    blockSource: (text, block, blocks) => latexKey(text, block, blocks),
     // The LaTeX tokenizer reads the shared Lezer parse synchronously, so there is nothing to load.
     ready: () => Promise.resolve(),
     folds: latexFolds,

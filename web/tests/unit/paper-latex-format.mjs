@@ -65,3 +65,66 @@ function run(text) {
   assert.equal(titleItem.title, true);
   for (const item of job.fragments) if (item !== titleItem) assert.notEqual(item.title, true);
 }
+
+// Figures: bytes are fetched in the background, then the renderer is cleared and prepared again.
+{
+  const text = "\\documentclass{article}\n\\graphicspath{{fig/}}\n\\begin{document}\n\n\\includegraphics{a}\n\\end{document}\n";
+  const bytes = new Uint8Array([1]);
+  let fetches = 0;
+  let resolveFetch;
+  const figureProject = {
+    main: "main.tex",
+    texts: { "main.tex": text },
+    assets: { "fig/a.png": "sha1" },
+    figureBytes: (digests) => {
+      fetches++;
+      assert.deepEqual(digests, { "fig/a.png": "sha1" });
+      return new Promise((resolve) => (resolveFetch = resolve));
+    },
+  };
+  const jobs = [];
+  let cleared = 0;
+  const renderer = { render: () => "", prepare: (job) => jobs.push(job), clear: () => { cleared++; jobs.length = jobs.length; } };
+  const figureFormat = paperFormat("latex");
+  figureFormat.prepare(text, renderer, figureProject, () => {});
+  assert.equal(jobs.length, 1);
+  assert.deepEqual(jobs[0].tree.assets, {});
+  assert.equal(fetches, 1);
+  const figureBlocks = splitLatexBlocks(text);
+  const withFigure = figureBlocks.find((block) => block.render && text.slice(block.from, block.to).includes("includegraphics"));
+  const without = figureBlocks.find((block) => block.render && block !== withFigure);
+  const keyBefore = figureFormat.blockSource(text, withFigure, figureBlocks);
+  const plainBefore = without && figureFormat.blockSource(text, without, figureBlocks);
+  resolveFetch({ "fig/a.png": bytes });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // Only the figure block's key changed, and nothing was cleared.
+  assert.equal(cleared, 0);
+  assert.notEqual(figureFormat.blockSource(text, withFigure, figureBlocks), keyBefore);
+  if (without) assert.equal(figureFormat.blockSource(text, without, figureBlocks), plainBefore);
+  assert.ok(jobs[1].fragments.some((item) => item.key === figureFormat.blockSource(text, withFigure, figureBlocks)));
+  assert.equal(jobs.length, 2);
+  assert.equal(jobs[1].tree.assets["fig/a.png"], bytes);
+  // The bytes are held for this digest: no second fetch.
+  figureFormat.prepare(text, renderer, figureProject, () => {});
+  assert.equal(fetches, 1);
+  assert.equal(jobs[2].tree.assets["fig/a.png"], bytes);
+}
+
+// A fetch that returns nothing is not retried and does not loop.
+{
+  const text = "\\documentclass{article}\n\\begin{document}\n\n\\includegraphics{fig/b.png}\n\\end{document}\n";
+  let fetches = 0;
+  const failing = { main: "main.tex", texts: { "main.tex": text }, assets: { "fig/b.png": "sha2" }, figureBytes: () => (fetches++, Promise.resolve({})) };
+  let cleared = 0;
+  const jobs = [];
+  const renderer = { render: () => "", prepare: (job) => jobs.push(job), clear: () => cleared++ };
+  const failFormat = paperFormat("latex");
+  failFormat.prepare(text, renderer, failing, () => {});
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  failFormat.prepare(text, renderer, failing, () => {});
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(fetches, 1);
+  assert.equal(cleared, 0);
+  assert.equal(jobs.length, 2);
+  assert.deepEqual(jobs[1].tree.assets, {});
+}

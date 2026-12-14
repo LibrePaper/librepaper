@@ -123,6 +123,9 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
   let compiled = false;
   // Counts prepare calls, so a running job can tell that a newer one exists.
   let generation = 0;
+  // Counts clears only: a compile that started before a clear holds results
+  // for the old inputs (say, before a figure arrived) and must not be cached.
+  let epoch = 0;
 
   /** @param {string} key @param {string} html */
   function store(key, html) {
@@ -168,6 +171,7 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
 
   /** @param {{ job: LatexJob, onUpdate: () => void }} entry @param {number} mine */
   async function work({ job, onUpdate }, mine) {
+    const era = epoch;
     const seen = new Set();
     const misses = job.fragments.filter((item) => {
       if (cache.has(item.key) || seen.has(item.key)) return false;
@@ -178,6 +182,7 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
     if (job.whole && (misses.length > WHOLE_MISSES || !compiled)) {
       try {
         const result = await compileSource(job.tree, job.whole.source);
+        if (era !== epoch) return;
         compiled = true;
         if (!failed(result)) {
           for (const [key, html] of job.whole.split(result.html)) store(key, html);
@@ -196,13 +201,14 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
       if (cache.has(key)) continue;
       try {
         const result = await compileSource(job.tree, typeof source === "function" ? source() : source);
+        if (era !== epoch) return;
         compiled = true;
         // A failed compile keeps the block as source, and the empty entry stops
         // the same source being compiled again on every keystroke elsewhere.
         store(key, failed(result) ? "" : title ? latexmlTitle(result.html) : latexmlBody(result.html));
         onUpdate();
       } catch (error) {
-        if (superseded(error)) return;
+        if (superseded(error) || era !== epoch) return;
         store(key, "");
         warn(error);
       }
@@ -253,6 +259,7 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
   // The project changed: nothing cached or scheduled applies to the new one.
   function clear() {
     cache.clear();
+    epoch++;
     compiled = false;
     pending = null;
     queued = null;

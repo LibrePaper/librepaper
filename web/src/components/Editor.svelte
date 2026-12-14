@@ -300,6 +300,8 @@
     // A suggester's typing is always tracked: tracking starts on and cannot be stopped.
     suggestOnly = false,
     visual = false, imageUrl = null,
+    // (digests) => Promise of path -> bytes, for formats that compile figures in the paper view (or null).
+    figureBytes = null,
     // { query, caseSensitive, wholeWord, regex } | null: the search whose matches are marked.
     searchQuery = null,
     // A getter for the files of the last run (or null); figures that are not project files are drawn from them.
@@ -2163,7 +2165,7 @@
     const tree = session.doc ? treeForDoc(session.doc) : { texts: {}, digests: {} };
     const texts = {};
     for (const [file, text] of Object.entries(tree.texts)) texts[file] = String(text ?? "");
-    return { main: path, texts, assets: { ...tree.digests }, assetUrl: (file) => untrack(() => imageUrl)?.(file) ?? null, resultsFiles: () => untrack(() => resultsFiles)?.() ?? null };
+    return { main: path, texts, assets: { ...tree.digests }, assetUrl: (file) => untrack(() => imageUrl)?.(file) ?? null, figureBytes: (digests) => untrack(() => figureBytes)?.(digests) ?? Promise.resolve({}), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null };
   }
   function addTextToDoc(doc, path, body = "") {
     const files = doc.getMap("files"), paths = doc.getMap("paths");
