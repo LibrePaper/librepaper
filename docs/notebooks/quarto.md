@@ -15,7 +15,26 @@ LibrePaper separates the files you share with collaborators from the files your 
 <img src="../images/quarto-directories.svg" alt="The LibrePaper directory on the server holds paper.qmd, references.bib, _quarto.yml and figures/map.png, shared with collaborators. The Run directory on your computer holds data/survey.csv and R/helpers.R, stored locally. The desktop app copies the first and links the second into one rendering environment on your computer, which Quarto renders to HTML, PDF or DOCX.">
 </picture>
 
-The tops of the two directories line up, so you write relative paths as if they were one folder. In `paper.qmd`, the code reads `R/helpers.R` and `data/survey.csv` from the Run directory, and the Markdown shows `figures/map.png` from the LibrePaper directory:
+## Running your code
+
+1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
+2. Put your data and scripts in a folder. This is your Run directory.
+3. Press **Run code** and choose that folder.
+
+<img src="../images/quarto-run-code.png" width="320" alt="The editor toolbar with the Visual mode switch and the Run code button, with its menu arrow beside it.">
+
+Your code runs on your computer, with the Run directory as its working directory. Each press runs the whole document once; **Stop** ends a run. Nothing runs while you type. To pick another folder, open the menu beside **Run code** and choose **Run directory**.
+
+Previews: HTML, RevealJS slides and PDF, one document at a time (not websites or books). DOCX is download only. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds).
+
+## Example: relative paths
+
+The tops of the two directories line up, so you write relative paths as if they were one folder. Code and Markdown resolve them differently:
+
+- **Code** paths start at the top of the Run directory. Code reads your data and scripts, not files from the LibrePaper directory.
+- **Markdown** paths start at the document's folder in the rendering environment, so they can use files from either directory.
+
+In `paper.qmd`, the code reads `R/helpers.R` and `data/survey.csv` from the Run directory, and the Markdown shows `figures/map.png` from the LibrePaper directory:
 
 ````markdown
 ---
@@ -32,25 +51,6 @@ We surveyed `r nrow(survey)` farms [@smith2020].
 
 ![Where we sampled](figures/map.png)
 ````
-
-## Running your code
-
-1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
-2. Put your data and scripts in a folder. This is your Run directory.
-3. Press **Run code** and choose that folder.
-
-<img src="../images/quarto-run-code.png" width="320" alt="The editor toolbar with the Visual mode switch and the Run code button, with its menu arrow beside it.">
-
-Your code runs on your computer, with the Run directory as its working directory. Each press runs the whole document once; **Stop** ends a run. Nothing runs while you type. To pick another folder, open the menu beside **Run code** and choose **Run directory**.
-
-Previews: HTML, RevealJS slides and PDF, one document at a time (not websites or books). DOCX is download only. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds).
-
-## Referencing files
-
-Code and Markdown resolve relative paths differently.
-
-- **Code** paths start at the top of the Run directory. Code reads your data and scripts, not files from the LibrePaper directory.
-- **Markdown** paths start at the document's folder in the rendering environment, so they can use files from either directory.
 
 For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
@@ -82,7 +82,7 @@ A team shares its scripts and data through a Dropbox folder that everyone on the
 
 1. One person puts the scripts and data in a Dropbox folder, shares it, and makes the Quarto project in LibrePaper, inviting the team. Leave the `.qmd` out of the folder: LibrePaper already shares the document.
 2. Each person opens the document, presses **Run code** and chooses their own copy of `harvest` when asked. This is done once per computer.
-3. Write code paths from the top of that folder. Write Markdown paths from the `.qmd`'s folder; they are the same when the `.qmd` is at the top of the project (see [Referencing files](#referencing-files)).
+3. Write code paths from the top of that folder. Write Markdown paths from the `.qmd`'s folder; they are the same when the `.qmd` is at the top of the project (see [Example: relative paths](#example-relative-paths)).
 
 ````markdown
 ```{r}
@@ -139,7 +139,7 @@ Scripts uploaded before this rule are hidden, but **File → Download** still in
 
 **Quarto is not found.** **Settings → Tools** shows Quarto as Not found when the desktop app cannot run it. The app looks on PATH and in the copy that Positron or RStudio bundles. See [How the app finds your tools](../desktop-app.html#how-the-app-finds-your-tools) for the folders and for how to point the app at another Quarto. Press **Rescan** after installing.
 
-**Code cannot find a file.** Relative paths in code start at the top of the Run directory, and the project's files are not at those paths. LibrePaper says so when a run fails for that reason. An image that code reads, such as one loaded with `knitr::include_graphics()`, must be in the Run directory. See [Referencing files](#referencing-files).
+**Code cannot find a file.** Relative paths in code start at the top of the Run directory, and the project's files are not at those paths. LibrePaper says so when a run fails for that reason. An image that code reads, such as one loaded with `knitr::include_graphics()`, must be in the Run directory. See [Example: relative paths](#example-relative-paths).
 
 **Output is stale after data changed.** With `cache: true`, Quarto reuses a cell's output until its code changes, and does not notice a data file that changed. Choose **Run without cache** in the menu beside **Run code** to recompute every cached cell once. With R (knitr), make the cache follow the file by adding `#| cache.extra: !expr tools::md5sum("data/survey.csv")` to the cell.
 
