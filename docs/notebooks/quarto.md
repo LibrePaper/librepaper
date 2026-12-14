@@ -6,7 +6,7 @@ Write and collaborate on executable documents with [Quarto](https://quarto.org).
 
 Working with Typst instead? See [Calepin](calepin.html).
 
-## Two directories, one document
+## Two directories, one rendering environment
 
 LibrePaper separates the files you share with collaborators from the files your code uses. When you run a document, the desktop app brings them together on your computer.
 
