@@ -121,3 +121,17 @@ export function mapPoint(map, position) {
   for (let i = Math.min(position, map.length) - 1; i >= 0; i--) if (map[i] >= 0) return map[i] + 1;
   return null;
 }
+
+/**
+ * The source offset a rendered index lands at: before the first aligned
+ * source character at or after it, else after the last aligned one. The
+ * inverse of mapPoint. Null when nothing is aligned.
+ * @param {Int32Array} map
+ * @param {number} index an offset into the rendered text
+ * @returns {number | null}
+ */
+export function sourcePoint(map, index) {
+  for (let i = 0; i < map.length; i++) if (map[i] >= index) return i;
+  for (let i = map.length - 1; i >= 0; i--) if (map[i] >= 0) return i + 1;
+  return null;
+}

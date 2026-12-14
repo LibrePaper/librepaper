@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { alignText, mapPoint, mapRange, normalizeSpace } from "../../src/lib/paper/align.js";
+import { alignText, mapPoint, mapRange, normalizeSpace, sourcePoint } from "../../src/lib/paper/align.js";
 
 // The map of a source against what its rendering shows, with whitespace normalized the way the painter does.
 const align = (source, rendered) => ({
@@ -60,6 +60,20 @@ const range = (aligned, from, to) => mapRange(aligned.map, aligned.source, from,
   assert.equal(mapPoint(map, 4), 3);
   assert.equal(mapPoint(map, 7), 5);
   assert.equal(mapPoint(new Int32Array([-1, -1]), 1), null);
+}
+
+// A rendered index lands before the next aligned source character, or after the last one.
+{
+  const { map } = align("Some *emph* word", "Some emph word");
+  assert.equal(sourcePoint(map, 5), 6);
+  assert.equal(sourcePoint(map, 14), 16);
+  assert.equal(sourcePoint(new Int32Array([-1, -1]), 0), null);
+}
+
+// A heading: the rendered start is the first character of the title, past the marker.
+{
+  const { map } = align("# Title", "Title");
+  assert.equal(sourcePoint(map, 0), 2);
 }
 
 // Texts that are too long, or too different, are not aligned.

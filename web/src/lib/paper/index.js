@@ -21,7 +21,8 @@ import { currentPaperRenderer, loadPaperRenderer } from "./renderer.js";
 import { paperFormat } from "./formats.js";
 import { paperStylesheet } from "./style.js";
 import HOUSE_CSS from "../house-css.js";
-import { paperOverlays } from "./overlays.js";
+import { flatten, paperOverlays, renderedOffset } from "./overlays.js";
+import { alignText, normalizeSpace, sourcePoint } from "./align.js";
 import { figureUrlFor, placeholderUrl } from "../missing-figures.js";
 
 const refreshPaper = StateEffect.define();
@@ -313,6 +314,30 @@ function loaderFor(adapter, project) {
   });
 }
 
+// The source offset of the character a click landed on in a drawn block, or null when the click is not on its text.
+function clickedSourceOffset(view, block, div, event) {
+  try {
+    let node;
+    let offset;
+    const caret = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+    if (caret) ({ offsetNode: node, offset } = caret);
+    else {
+      const range = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+      if (!range) return null;
+      ({ startContainer: node, startOffset: offset } = range);
+    }
+    if (!node || !div.contains(node)) return null;
+    const index = renderedOffset(div, node, offset);
+    if (index === null) return null;
+    const map = alignText(normalizeSpace(view.state.sliceDoc(block.from, block.to)), normalizeSpace(flatten(div).text));
+    if (!map) return null;
+    const at = sourcePoint(map, index);
+    return at === null ? null : block.from + at;
+  } catch {
+    return null;
+  }
+}
+
 function stepInto(field, direction) {
   return (view) => {
     const selection = view.state.selection;
@@ -395,6 +420,9 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
         } catch {
           return false;
         }
+        // The caret goes to the source of the character clicked; a click that cannot be placed goes to the block's start.
+        const block = view.state.field(field, false)?.rendered.find((candidate) => candidate.from === pos);
+        if (block) pos = clickedSourceOffset(view, block, div, event) ?? pos;
         event.preventDefault();
         view.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
         view.focus();

@@ -105,7 +105,7 @@ function texOf(element) {
  * formula that counts as its TeX. Painted widgets (removed text, carets) are
  * not part of it; painted wrappers are looked through.
  */
-function flatten(root) {
+export function flatten(root) {
   /** @type {{ node: Node, unit: boolean, start: number, length: number }[]} */
   const segments = [];
   let text = "";
@@ -133,6 +133,33 @@ function flatten(root) {
   };
   walk(root);
   return { segments, text };
+}
+
+/**
+ * The index into `flatten(root).text` of the DOM point (node, offset), or null
+ * when the point is not inside `root`. A point in a text segment is that
+ * segment's offset; a point in a formula is the start of its TeX; any other
+ * point (an element, a painted widget) is the start of the first segment that
+ * comes at or after it in the document, or the end of the text.
+ * @param {Element} root
+ * @param {Node} node
+ * @param {number} offset
+ * @returns {number | null}
+ */
+export function renderedOffset(root, node, offset) {
+  if (!root.contains(node)) return null;
+  const { segments, text } = flatten(root);
+  for (const segment of segments) {
+    if (segment.unit) {
+      if (segment.node.contains(node)) return segment.start;
+    } else if (segment.node === node) {
+      return segment.start + Math.min(offset, segment.length);
+    }
+  }
+  const range = document.createRange();
+  range.setStart(node, offset);
+  const next = segments.find((segment) => range.comparePoint(segment.node, 0) >= 0);
+  return next ? next.start : text.length;
 }
 
 /** Takes the painted spans and widgets out again and joins the text nodes they split. */

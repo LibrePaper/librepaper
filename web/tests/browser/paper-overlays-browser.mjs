@@ -118,6 +118,29 @@ async function overlayCheck() {
   view.dispatch({ changes: { from: source.length, to: source.length + 1 } });
   await settle();
 
+  // A click on a word of a drawn block puts the caret on that word's source, not at the block's start.
+  const word = paperWith("First paragraph");
+  word.scrollIntoView({ block: "center" });
+  const point = (() => {
+    const walker = document.createTreeWalker(word, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.data.indexOf("paragraph");
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + "paragraph".length);
+      const box = range.getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }
+    return null;
+  })();
+  word.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, clientX: point?.x ?? 0, clientY: point?.y ?? 0 }));
+  await settle();
+  const wordClick = {
+    head: view.state.selection.main.head,
+    expected: source.indexOf("paragraph"),
+  };
+
   // The caret enters the first block: its source shows the mark itself, and no painted copy remains there.
   view.dispatch({ selection: { anchor: emphasisAt } });
   await settle();
@@ -137,7 +160,7 @@ async function overlayCheck() {
     commentText: paperWith("First paragraph")?.querySelector(".cm-comment-mark-highlight")?.textContent ?? null,
     marks: paperWith("First paragraph")?.querySelectorAll("[data-lp-overlay]").length ?? -1,
   };
-  return { away, click, typing, sourceView, back };
+  return { away, click, typing, sourceView, back, wordClick };
 }
 
 const pageSource = [
@@ -314,6 +337,13 @@ try {
 
   assert.equal(result.typing.kept, true, "the paintings in another block were lost when the caret's block was edited");
   assert.equal(result.typing.text, "tracked insertion");
+
+  // A click in the middle of the word lands between two of its letters.
+  assert.ok(
+    result.wordClick.head > result.wordClick.expected && result.wordClick.head < result.wordClick.expected + "paragraph".length,
+    `a click on a word of a rendered block did not put the caret in that word's source (head ${result.wordClick.head}, word at ${result.wordClick.expected})`,
+  );
+  console.log("paper-overlays-browser: a click on a rendered word puts the caret on its source");
 
   assert.equal(result.sourceView.firstIsSource, true, "the block holding the caret is not shown as source");
   assert.equal(result.sourceView.mark, "emphasis", "the source does not show the comment mark");
