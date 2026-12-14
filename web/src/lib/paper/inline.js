@@ -47,19 +47,29 @@ export function inlineKind(language, token) {
   return rules.names[name];
 }
 
-// The hide and mark ranges for the styled tokens that lie inside `paragraph`.
+// The hide and mark ranges for the styled tokens that lie inside `paragraph`,
+// and a widget range for each inline math token there, drawn in place of its source.
 // `revealed(token)` is true when the caret touches the token, so its markers
 // show; `annotated(token)` is true when a comment or tracked change sits on it.
 // A token whose hidden markers span a newline stays source, as a multiline link does.
 // The tokens, `paragraph` and `text` are in the coordinates of `text`, which may be
 // a slice of the document; `offset` is added to every range emitted. The
 // `revealed` and `annotated` callbacks receive the tokens in those same slice
-// coordinates, so the caller shifts them back to document offsets.
+// coordinates, so the caller shifts them back to document offsets. A widget spec
+// carries its `token` in slice coordinates, because the widget reads its text from the slice.
 export function inlineSpecs(tokens, language, paragraph, { revealed, annotated, text, offset = 0 }) {
   const specs = [];
   const visit = (token) => {
     if (token.to < paragraph.from || token.from > paragraph.to) return;
     const inside = token.from >= paragraph.from && token.to <= paragraph.to;
+    // Inline math is drawn by its widget, not styled; its children are never visited.
+    if (token.kind === "math") {
+      const source = text.slice(token.from, token.to);
+      if (inside && !token.display && token.body && !revealed(token) && !annotated(token) && !/[\r\n]/.test(source)) {
+        specs.push({ type: "widget", widget: "math", from: token.from + offset, to: token.to + offset, token });
+      }
+      return;
+    }
     const kind = inside ? inlineKind(language, token) : null;
     if (kind && token.body && !revealed(token) && !annotated(token)) {
       const body = token.body;
