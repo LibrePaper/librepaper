@@ -310,6 +310,7 @@ export const COMMANDS = [
   { id: "compile", label: m.common_compile_now(), category: m.common_preview(), scope: "preview", menu: "file", keys: ["Mod+Alt+B"], available: (c) => Boolean(c.compilable), note: m.commands_note_compiled_document() },
   { id: "lock-preview", label: m.common_lock_preview_on_file(), category: m.common_preview(), scope: "preview", menu: "view", keys: [], available: (c) => Boolean(c.canLockPreview) },
   { id: "unlock-preview", label: m.common_unlock_the_preview(), category: m.common_preview(), scope: "preview", menu: "view", keys: [], available: (c) => Boolean(c.previewLocked) },
+  { id: "preview-window", label: m.common_open_preview_window(), category: m.common_preview(), scope: "preview", menu: "view", keys: [], available: (c) => Boolean(c.previewWindow) },
 
   // The project. None of these is bound to anything: they are here so the
   // palette can offer them by name and so the one list stays the one list.

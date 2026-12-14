@@ -4319,6 +4319,7 @@
     if (value === "preview-latex-html") return void setLatexOutput("html");
     if (value === "lock-preview") return lockPreview(openFile);
     if (value === "unlock-preview") return unlockPreview();
+    if (value === "preview-window") return openPreviewWindow();
     if (value === "preview-typst-pdf") return void setTypstOutput("pdf");
     if (value === "preview-typst-html") return void setTypstOutput("html");
     return chose(value);
@@ -5186,12 +5187,17 @@
   // test decides who is offered their export.
   const canExportComments = $derived(tabs.some((tab) => tab.id === "collaboration"));
 
+  // The preview window takes either preview: the PDF viewer or the flowing
+  // (HTML) preview. A phone still has no room for one.
+  const popoutAvailable = $derived(!compact);
+
   const commandContext = $derived({
     mayEdit, suggestOnly, editing, compact,
     panels: tabs.filter((tab) => !tab.disabled).map((tab) => tab.id),
     preview: shown.document,
     compilable: mayEdit && sourceFormat === "latex" && compilesHere,
     canLockPreview,
+    previewWindow: popoutAvailable,
     previewLocked: Boolean(lockedPath),
     downloads: {
       pdf: exportable.pdf.ok,
@@ -5215,9 +5221,6 @@
   // this and the keyboard refuses a chord by this, so a greyed item and a dead
   // key are the same answer rather than two rules that can disagree in public.
   const can = $derived(availability(commandContext));
-  // The preview window is offered for the PDF viewer only: a flowing (HTML)
-  // preview has no window of its own, and a phone has no room for one.
-  const popoutAvailable = $derived(!compact && framePath === "pdf");
   // What the preview band offers to save: the File menu's exports, in its order.
   const previewDownloads = $derived([
     can["download-pdf"] && { format: "pdf", label: m.common_download_pdf() },
@@ -5297,7 +5300,7 @@
     if (id === "layout-cycle") return cycleLayout();
     if (LAYOUT_COMMANDS.includes(id)) return chose(id);
     if (id === "visual-markup") return setVisual(!visual);
-    if (id === "lock-preview" || id === "unlock-preview") return chooseViewCommand(id);
+    if (id === "lock-preview" || id === "unlock-preview" || id === "preview-window") return chooseViewCommand(id);
     if (TEXT_SIZE_COMMANDS.includes(id)) return changeTextSize(id);
     return chooseFileCommand(id);
   }

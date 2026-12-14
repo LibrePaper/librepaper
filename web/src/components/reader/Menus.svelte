@@ -152,6 +152,7 @@
 {#snippet viewItems()}
   <Menu.Item value="lock-preview" class="menuitem" disabled={!can["lock-preview"]} data-tip-place="right" data-tip={tipFor("lock-preview")}>{labelOf("lock-preview")}</Menu.Item>
   {#if can["unlock-preview"]}<Menu.Item value="unlock-preview" class="menuitem">{labelOf("unlock-preview")}</Menu.Item>{/if}
+  <Menu.Item value="preview-window" class="menuitem" disabled={!can["preview-window"]}>{labelOf("preview-window")}</Menu.Item>
   <hr class="hr my-1" />
   {@render previewItems()}
   <hr class="hr my-1" />

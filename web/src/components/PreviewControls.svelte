@@ -194,7 +194,7 @@
     {#snippet end()}
       {#if busy}<span class="preview-busy" role="status" aria-label={m.common_compiling()}><span class="spinner"></span></span>{/if}
       {#if typeof onpopout === "function"}
-        <IconButton icon="square-arrow-out-up-right" label={m.previewcontrols_open_window()} tone="plain" size="btn-icon-sm"
+        <IconButton icon="square-arrow-out-up-right" label={m.common_open_preview_window()} tone="plain" size="btn-icon-sm"
                     onclick={() => onpopout()} />
       {/if}
       {#if downloads.length === 1}
