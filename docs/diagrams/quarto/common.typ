@@ -76,12 +76,12 @@
 
 #let env-body(w) = {
   head("folder-open", muted, "Rendering environment", "Assembled on your computer")
-  v(6pt)
+  v(2pt)
+  stack(spacing: 6pt,
+    note("file-text")[Markdown: paths start at the document's folder],
+    note("terminal")[Code: runs with the Run directory as its working directory])
+  v(4pt)
   tree(env-tree)
-  v(6pt)
-  note("file-text")[Markdown: paths start at the document's folder]
-  v(3pt)
-  note("terminal")[Code: runs with the Run directory as its working directory]
 }
 
 #let env-card(w) = block(width: w, inset: 10pt, radius: 6pt, stroke: (paint: border, thickness: 0.75pt, dash: "dashed"), align(left, env-body(w)))
