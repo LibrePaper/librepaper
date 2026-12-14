@@ -39,7 +39,7 @@ const digest = createHash("sha256").update(markdownBytes).digest("hex");
 const sample = [
   "# Title",
   "",
-  "First paragraph with *emphasis* and a [link](https://example.org/x) here.",
+  "First paragraph with *emphasis*, **strong**, and a [link](https://example.org/x) here.",
   "",
   "Second paragraph has a tracked insertion here.",
   "",
@@ -67,6 +67,28 @@ async function overlayCheck() {
   const paperWith = (text) => papers().find((node) => node.textContent.includes(text)) ?? null;
 
   const rendered = await poll(() => paperWith("First paragraph"));
+  const markdownAt = (text) => source.indexOf(text);
+  const markdownViews = [];
+  for (const construct of ["emphasis", "strong", "link"]) {
+    view.dispatch({ selection: { anchor: markdownAt(construct) } });
+    await settle();
+    const paper = paperWith("First paragraph");
+    const sourceLine = Array.from(document.querySelectorAll(".cm-editor .cm-line"))
+      .find((node) => node.textContent.includes("First paragraph"));
+    markdownViews.push({
+      construct,
+      renderedText: paper?.innerText ?? null,
+      sourceText: sourceLine?.innerText ?? null,
+      sourcePreserved: view.state.doc.toString() === source,
+    });
+  }
+  const editAt = markdownAt("emphasis") + "emphasis".length;
+  view.dispatch({ changes: { from: editAt, insert: "!" } });
+  const markdownEdit = view.state.doc.toString() === source.slice(0, editAt) + "!" + source.slice(editAt);
+  view.dispatch({ changes: { from: editAt, to: editAt + 1 } });
+  view.dispatch({ selection: { anchor: view.state.doc.length } });
+  await settle();
+
   const emphasisAt = source.indexOf("emphasis");
   const insertionAt = source.indexOf("tracked insertion");
   const gapAt = source.indexOf("Second paragraph has a ") + "Second paragraph has a ".length;
@@ -160,7 +182,7 @@ async function overlayCheck() {
     commentText: paperWith("First paragraph")?.querySelector(".cm-comment-mark-highlight")?.textContent ?? null,
     marks: paperWith("First paragraph")?.querySelectorAll("[data-lp-overlay]").length ?? -1,
   };
-  return { away, click, typing, sourceView, back, wordClick };
+  return { away, click, typing, sourceView, back, wordClick, markdownViews, markdownEdit };
 }
 
 const pageSource = [
@@ -317,6 +339,24 @@ try {
   assert.equal(ready, true, "Editor did not mount in Chromium");
 
   const result = await evaluate("overlayCheck()");
+
+  assert.equal(result.markdownViews.length, 3);
+  for (const view of result.markdownViews) {
+    assert.equal(view.sourcePreserved, true, `moving the caret changed the Markdown source at ${view.construct}`);
+    assert.ok(view.renderedText?.includes("emphasis") && view.renderedText.includes("strong") && view.renderedText.includes("link"));
+    assert.equal(view.renderedText.includes("https://example.org/x"), false, "the rendered paragraph exposes a link destination");
+    const syntax = {
+      emphasis: "*emphasis*",
+      strong: "**strong**",
+      link: "[link](https://example.org/x)",
+    };
+    for (const [construct, marker] of Object.entries(syntax)) {
+      assert.equal(view.sourceText?.includes(marker), construct === view.construct,
+        `active paragraph syntax visibility is wrong for ${construct} with caret on ${view.construct}`);
+    }
+  }
+  assert.equal(result.markdownEdit, true, "editing active Markdown did not preserve its source text");
+  console.log("paper-overlays-browser: Markdown syntax follows the caret and edits preserve source");
 
   assert.equal(result.away.rendered, true, "the paper view drew no rendered block");
   assert.equal(result.away.commentText, "emphasis", "the comment mark was not painted over the word it covers");
