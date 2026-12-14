@@ -15,23 +15,7 @@ LibrePaper separates the files you share with collaborators from the files your 
 <img src="../images/quarto-directories.svg" alt="The LibrePaper directory on the server holds paper.qmd, references.bib, _quarto.yml and figures/map.png, shared with collaborators. The Run directory on your computer holds data/survey.csv and R/helpers.R, stored locally. The desktop app copies the first and links the second into one rendering environment on your computer, which Quarto renders to HTML, PDF or DOCX.">
 </picture>
 
-## Running your code
-
-Select a Run directory and press **Run code**. The desktop app assembles the rendering environment, and your code runs on your computer with the Run directory as its working directory. You use your own data, scripts, packages and computing environment without uploading them.
-
-1. Install the [LibrePaper desktop app](../desktop-app.html), Quarto, and R or Python. A web page cannot run code.
-2. Put your data and scripts in a folder on your computer, such as `data/survey.csv`. This folder becomes your Run directory.
-3. Open your Quarto document and press **Run code** at the top of the editor. The first time, LibrePaper asks for a Run directory: choose your folder, or accept the suggested `~/LibrePaper/<project>` and move your files there.
-
-A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for a whole server; the button is then not shown.
-
-Each press of **Run code** runs the whole document once. **Stop** ends a run. Nothing runs when a document opens or while you type. To change the folder, open the menu beside **Run code** and choose **Run directory**, which shows the current folder's name.
-
-You can preview HTML, RevealJS slides or PDF. Word (DOCX) is download only. LibrePaper handles one document, not whole websites or books.
-
-## Referencing files
-
-Code and Markdown resolve relative paths differently. Here is `paper.qmd` from the diagram:
+The tops of the two directories line up, so you write relative paths as if they were one folder. In `paper.qmd`, the code reads `R/helpers.R` and `data/survey.csv` from the Run directory, and the Markdown shows `figures/map.png` from the LibrePaper directory:
 
 ````markdown
 ---
@@ -49,8 +33,26 @@ We surveyed `r nrow(survey)` farms [@smith2020].
 ![Where we sampled](figures/map.png)
 ````
 
-- **Code** paths start at the top of the Run directory: `R/helpers.R` and `data/survey.csv` are read from there.
-- **Markdown** paths start at the document's folder in the rendering environment, so they can reach files from either directory: `figures/map.png` comes from the LibrePaper directory.
+## Running your code
+
+Select a Run directory and press **Run code**. The desktop app assembles the rendering environment, and your code runs on your computer with the Run directory as its working directory. You use your own data, scripts, packages and computing environment without uploading them.
+
+1. Install the [LibrePaper desktop app](../desktop-app.html), Quarto, and R or Python. A web page cannot run code.
+2. Put your data and scripts in a folder on your computer, such as `data/survey.csv`. This folder becomes your Run directory.
+3. Open your Quarto document and press **Run code** at the top of the editor. The first time, LibrePaper asks for a Run directory: choose your folder, or accept the suggested `~/LibrePaper/<project>` and move your files there.
+
+A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for a whole server; the button is then not shown.
+
+Each press of **Run code** runs the whole document once. **Stop** ends a run. Nothing runs when a document opens or while you type. To change the folder, open the menu beside **Run code** and choose **Run directory**, which shows the current folder's name.
+
+You can preview HTML, RevealJS slides or PDF. Word (DOCX) is download only. LibrePaper handles one document, not whole websites or books.
+
+## Referencing files
+
+Code and Markdown resolve relative paths differently.
+
+- **Code** paths start at the top of the Run directory. Code reads your data and scripts, not files from the LibrePaper directory.
+- **Markdown** paths start at the document's folder in the rendering environment, so they can use files from either directory.
 
 For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
