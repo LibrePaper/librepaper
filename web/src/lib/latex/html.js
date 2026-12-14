@@ -299,7 +299,9 @@ export function createHtmlCompiler({
     if (current !== epoch) throw superseded();
     target.setMainFile(tree.main);
     const convertStep = steps.begin({ kind: "convert", label: m.latex_step_convert(), detail: "LaTeXML" });
-    const result = await target.run("compilelatex");
+    // `warm` is opt-in: the engine reuses a digested preamble only when asked.
+    // Absent by default, so the request is unchanged for every other caller.
+    const result = await target.run("compilelatex", options.warm === true ? { warm: true } : {});
     if (current !== epoch) throw superseded();
     // A WASM trap can leave Rust's thread-local state borrowed or incomplete.
     // Document errors are reusable; a failed runtime needs a fresh worker.

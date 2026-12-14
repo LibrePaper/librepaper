@@ -198,7 +198,8 @@ async function loadLatexRenderer() {
   const [{ createHtmlCompiler }, latex] = await Promise.all([import("../latex/html.js"), import("../latex.js")]);
   const compiler = createHtmlCompiler();
   return /** @type {PaperRenderer} */ (/** @type {unknown} */ (createLatexPaperRenderer({
-    compile: (tree) => compiler.compile(tree, { base: latex.at(), settings: latex.settings() }),
+    // Fragments share one preamble, so the engine may reuse its digest.
+    compile: (tree) => compiler.compile(tree, { base: latex.at(), settings: latex.settings(), warm: true }),
   })));
 }
 

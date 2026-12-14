@@ -276,11 +276,10 @@
   import { harperAvailable } from "../lib/harper/client.js";
   import { isEnglishDocument } from "../lib/harper/language.js";
   import { untrack } from "svelte";
-  import { visualMarkup, factsUpdate } from "../lib/visual-markup/index.js";
   import { hasFoldLayer, toggleAllFolds } from "../lib/visual/folds.js";
   import { VISUAL_FORMATS } from "../lib/visual-markup/formats.js";
+  import "../lib/visual-markup/markup.css";
   import { applyFormat, formatState } from "../lib/visual-markup/formatting.js";
-  import { documentFacts } from "../lib/visual-markup/facts.js";
   import { paperVisual } from "../lib/paper/index.js";
   import { m } from "../lib/paraglide/messages.js";
   import { report } from "../lib/crash.js";
@@ -779,15 +778,9 @@
       onbibliography?.({ entries: [], diagnostics: [{ severity: "warning", message: m.editor_bibliography_unavailable({ reason: error?.message || m.editor_parser_not_loaded() }), file: request.main, line: 0 }] }, request);
     });
   }
-  // The document facts of the visual layer (reference numbers, citations,
-  // macros, and so on) count the whole project, so they follow the same changes
-  // the bibliography does: any edit to any text, local or remote, and any file
-  // switch. They also read the parsed bibliography, so they run again when it
-  // arrives.
-  let factsTimer = null;
+  // The project index follows any edit to any text, local or remote, any file
+  // switch, and the parsed bibliography arriving.
   function scheduleFacts() {
-    clearTimeout(factsTimer);
-    factsTimer = setTimeout(refreshFacts, 300);
     clearTimeout(indexTimer);
     indexDirty = true;
     indexTimer = setTimeout(refreshIndex, 300);
@@ -819,25 +812,6 @@
       if (liveIndex.refresh({ texts, files: Object.keys(tree.files), bibliography })) {
         queueMicrotask(() => view?.dispatch({ effects: indexChanged.of(null) }));
       }
-    });
-  }
-  // Sets the document facts on a view. Reconfiguring the visual layer empties
-  // them, so this runs again after each reconfigure with `fresh` set. Otherwise
-  // unchanged facts are not sent: each update redraws the whole document.
-  const sentFacts = new WeakMap(); // view -> the facts it was last sent, as JSON
-  // JSON has no Map, so the facts' maps are sent as their entries.
-  const factsJson = (_key, value) => (value instanceof Map ? [...value] : value);
-  function refreshFacts(target = view, id = showing, fresh = false) {
-    untrack(() => {
-      const path = pathOfDoc(session.doc, id);
-      const format = formatOf(path);
-      // Only LaTeX is drawn by the visual-markup layer, which reads these facts; the paper view computes its own.
-      if (!target || !visual || format !== "latex") return;
-      const facts = documentFacts(treeForDoc(session.doc).texts, entry || path, path, bibliographyEntries());
-      const sent = JSON.stringify(facts, factsJson);
-      if (!fresh && sentFacts.get(target) === sent) return;
-      sentFacts.set(target, sent);
-      target.dispatch({ effects: factsUpdate(facts) });
     });
   }
   function scheduleBibliography() {
@@ -2003,14 +1977,14 @@
 
   // The visual layer for a file, or nothing where it draws no such format. The
   // colours depend on the page's mode, so this is read again on a theme change.
-  // Markdown, Quarto, Org, Typst and LaTeX files are drawn by the paper layer.
+  // Markdown, Quarto, Org, Typst and LaTeX files are drawn by the paper layer; formats.js says which file is which.
   function visualOn(on, path) {
     if (!on) return [];
-    if (/\.(md|markdown|qmd|org|typ|tex)$/i.test(path)) {
-      const format = /\.org$/i.test(path) ? "org" : /\.qmd$/i.test(path) ? "quarto" : /\.typ$/i.test(path) ? "typst" : /\.tex$/i.test(path) ? "latex" : "markdown";
+    const format = documentFormat(path);
+    if (format && format !== "html") {
       return paperVisual({ format, path: () => path, imageUrl: untrack(() => imageUrl), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, resultsRevision: () => untrack(() => resultsRevision), quartoResults: format === "quarto" ? (p) => untrack(() => quartoResults)?.(p) ?? null : null, dark: mode() === "dark", project: format === "typst" || format === "latex" ? () => paperProject(path) : null, openInclude: (name) => openIncluded(path, name) });
     }
-    return visualMarkup(formatOf(path), { path: () => path, imageUrl: untrack(() => imageUrl), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, dark: mode() === "dark", openInclude: (name) => openIncluded(path, name) });
+    return [];
   }
   // The source-code chrome for a file. It is dropped only where the visual layer draws the file,
   // the same test visualOn applies, so a .bib or .py file keeps its line numbers in visual mode.
@@ -2043,7 +2017,6 @@
         chromeCompartment.reconfigure(chromeOn(untrack(() => visual), path)),
       ],
     });
-    refreshFacts(target, id, true);
     reportFormat(target, path);
   }
 
@@ -2350,13 +2323,11 @@
         scheduleAuthorship();
       }));
       refreshBibliography();
-      refreshFacts(view, showing, true);
       refreshIndex();
       view.focus();
       return () => {
         bibliographyGeneration += 1;
         clearTimeout(bibliographyTimer);
-        clearTimeout(factsTimer);
         clearTimeout(indexTimer);
         clearTimeout(authorshipTimer);
         cancelIdlePrune();

@@ -93,16 +93,15 @@ const formats = {
 };
 
 // Runs in the page. It refers only to names the generated entry defines
-// (EditorView, EditorState, visualMarkup, applyFormat, formatState), so its
+// (EditorView, EditorState, applyFormat, formatState), so its
 // source is copied into the entry as it stands. It drives the editor and
 // returns one snapshot per step; the Node side decides what each one must say.
-// visualMarkup draws LaTeX only; Markdown, Org and Typst mount a plain view, as in the paper view, where the
-// toolbar reads the source instead of the layer's tokens.
+// Every format mounts a plain view, as in the paper view, where the toolbar reads the source instead of the layer's tokens.
 async function formatCheck(format, sample) {
   let view = null;
   const mount = () => {
     view = new EditorView({
-      state: EditorState.create({ doc: sample, extensions: [visualMarkup(format)] }),
+      state: EditorState.create({ doc: sample, extensions: [] }),
       parent: document.body,
     });
   };
@@ -166,7 +165,6 @@ const source = [
   `import ${JSON.stringify(join(root, "web/src/styles/app.css"))};`,
   `import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};`,
   `import { EditorState } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/state/dist/index.js"))};`,
-  `import { visualMarkup } from ${JSON.stringify(join(root, "web/src/lib/visual-markup/index.js"))};`,
   `import { applyFormat, formatState } from ${JSON.stringify(join(root, "web/src/lib/visual-markup/formatting.js"))};`,
   `window.formatCheck = ${formatCheck.toString()};`,
   `window.formatCheckReady = true;`,
