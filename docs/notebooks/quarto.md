@@ -78,6 +78,12 @@ Make the folder available offline.
 
 To edit the `.qmd` in your own editor too, [connect the project to the repository](../git.html#connect-a-repository). See the [Git guide](../git.html).
 
+## Safety
+
+Quarto runs as you. It can read anything your user account can, use your packages and reach the internet. The Run directory is its working directory, not a sandbox, and LibrePaper does not limit it. Code runs when you press **Run code**, and when you download the document as HTML, PDF or DOCX while a Run directory is set. Every editor can change the code, so press **Run code** only on documents whose editors you trust.
+
+Agents connected to this project can run its code chunks in your Run directory while the LibrePaper window is open.
+
 ## Troubleshooting
 
 **Quarto is not found.** **Settings → Tools** shows Quarto as Not found when the desktop app cannot run it. The app looks on PATH and in the copy that Positron or RStudio bundles. See [How the app finds your tools](../desktop-app.html#how-the-app-finds-your-tools) for the folders and for how to point the app at another Quarto. Press **Rescan** after installing.
@@ -98,12 +104,6 @@ survey <- read.csv(file.path(data_root, "survey.csv"))
 A coauthor whose data lives elsewhere sets `HARVEST_DATA=/path/to/their/data` in their own `~/.Renviron`. Everyone else uses `data`.
 
 **Windows network drives.** Links fail on a network drive. See [Technical details](#technical-details).
-
-## Safety
-
-Quarto runs as you. It can read anything your user account can, use your packages and reach the internet. The Run directory is its working directory, not a sandbox, and LibrePaper does not limit it. Code runs when you press **Run code**, and when you download the document as HTML, PDF or DOCX while a Run directory is set. Every editor can change the code, so press **Run code** only on documents whose editors you trust.
-
-Agents connected to this project can run its code chunks in your Run directory while the LibrePaper window is open.
 
 ## Technical details
 
