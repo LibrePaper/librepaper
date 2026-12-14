@@ -196,7 +196,7 @@ const header = '<h1 class="ltx_title ltx_title_document">T</h1>\n<div class="ltx
 const bodyHtml = '<div class="ltx_para"><p class="ltx_p">Hi</p></div>';
 {
   assert.equal(latexmlBody(page(`${header}\n${bodyHtml}`)), bodyHtml);
-  assert.equal(latexmlTitle(page(`${header}\n${bodyHtml}`)), header);
+  assert.equal(latexmlTitle(page(`${header}\n${bodyHtml}`)), `<header class="title-block">${header}</header>`);
   assert.equal(latexmlTitle(page(bodyHtml)), "");
   assert.equal(latexmlTitle(page('<div class="ltx_authors">A</div>')), "", "no h1, no title");
 }
@@ -209,7 +209,7 @@ const bodyHtml = '<div class="ltx_para"><p class="ltx_p">Hi</p></div>';
   await tick();
   calls[0].resolve(ok(page(`${header}\n${bodyHtml}`)));
   await tick();
-  assert.equal(renderer.render("t"), header);
+  assert.equal(renderer.render("t"), `<header class="title-block">${header}</header>`);
 }
 
 console.log("ok");

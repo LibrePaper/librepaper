@@ -525,9 +525,17 @@ export function splitMarkedHtml(html, markers) {
   const paragraphs = [...html.matchAll(/<div\b[^>]*\bclass="ltx_para\b[^>]*>/g)].map((match) => match.index);
   /** @type {{ block: PaperBlock, cut: number, end: number }[]} */
   const found = [];
+  /** @type {PaperBlock | null} */
+  let title = null;
   for (const { marker, block } of markers) {
     const at = html.indexOf(marker);
     if (at === -1) continue;
+    // The title block's HTML is the page header, wherever its marker landed (LaTeXML
+    // puts a marker before \maketitle in the title page's own wrapper, not a paragraph).
+    if (block.kind === "TitleBlock") {
+      title = block;
+      continue;
+    }
     let cut = -1;
     for (const start of paragraphs) {
       if (start > at) break;
@@ -536,7 +544,10 @@ export function splitMarkedHtml(html, markers) {
     if (cut === -1) continue;
     found.push({ block, cut, end: elementEnd(html, cut, at + marker.length) });
   }
-  if (found.length === 0) return new Map();
+  /** @type {Map<PaperBlock, string>} */
+  const slices = new Map();
+  if (title) slices.set(title, latexmlTitle(html));
+  if (found.length === 0) return slices;
   found.sort((a, b) => a.cut - b.cut);
 
   const lastEnd = found[found.length - 1].end;
@@ -544,13 +555,7 @@ export function splitMarkedHtml(html, markers) {
   if (stop === -1) stop = html.indexOf("</body>", lastEnd);
   if (stop === -1) stop = html.length;
 
-  /** @type {Map<PaperBlock, string>} */
-  const slices = new Map();
   found.forEach((entry, i) => {
-    if (entry.block.kind === "TitleBlock") {
-      slices.set(entry.block, latexmlTitle(html));
-      return;
-    }
     const next = i + 1 < found.length ? found[i + 1].cut : stop;
     slices.set(entry.block, html.slice(entry.end, next).trim());
   });

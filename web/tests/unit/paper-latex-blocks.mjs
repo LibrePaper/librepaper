@@ -237,7 +237,7 @@ const article = [
     { marker: "LPBLOCK0001X", block: title },
     { marker: "LPBLOCK0002X", block: paragraph },
   ]);
-  assert.equal(slices.get(title), titleHtml);
+  assert.equal(slices.get(title), `<header class="title-block">${titleHtml}</header>`);
   assert.equal(slices.get(paragraph), '<div class="ltx_para"><p class="ltx_p">Body.</p></div>');
   assert.ok(!slices.get(paragraph).includes("ltx_authors"));
 }

@@ -53,7 +53,8 @@ function headerRanges(html) {
 export function latexmlTitle(html) {
   const ranges = headerRanges(html);
   if (!ranges.some((range) => range.title)) return "";
-  return ranges.map(({ start, end }) => html.slice(start, end)).join("\n");
+  // Wrapped as the other formats' title blocks are, so the paper layer and the house style treat it as one.
+  return '<header class="title-block">' + ranges.map(({ start, end }) => html.slice(start, end)).join("\n") + "</header>";
 }
 
 /**
