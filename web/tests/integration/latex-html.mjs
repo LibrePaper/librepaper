@@ -34,9 +34,9 @@ function harness(options = {}) {
         async mkdir() {},
         async writeFile(path, content) { engine.files[path] = content; },
         setMainFile(path) { engine.main = path; },
-        async run(cmd) {
+        async run(cmd, extra = {}) {
           const files = { ...engine.files };
-          engine.runs.push({ cmd, files });
+          engine.runs.push({ cmd, files, extra });
           return options.run ? options.run(engine, files) : { ok: true, html: `<p>${files[engine.main]}</p>`, diagnostics: [], log: "", phaseTimings: { compile: 2 }, bundleStats: { memoHits: 3 } };
         },
         terminate() { engine.dead = true; },
@@ -243,6 +243,16 @@ trapped.cancel();
 const footer = '<footer class="ltx_page_footer">\n<div class="ltx_page_logo">Generated  by <a href="http://dlmf.nist.gov/LaTeXML/">LaTeXML <img alt="Mascot Sammy" src="data:image/png;base64,AA=="></a>\n</div></footer>';
 const footed = harness({ run: () => ({ ok: true, status: 0, html: `<div class="ltx_page_main"><p>body</p></div>${footer}` }) });
 assert.equal((await footed.compile(tree("x"), { base })).html, '<div class="ltx_page_main"><p>body</p></div>', "the LaTeXML page footer is removed from the preview");
+footed.cancel();
+
+// `warm` is opt-in: it reaches the compilelatex message only when asked.
+const fast = harness();
+await fast.compile(tree("fragment one"), { base, warm: true });
+await fast.compile(tree("fragment two"), { base });
+assert.equal(fast.instances[0].runs[0].cmd, "compilelatex");
+assert.deepEqual(fast.instances[0].runs[0].extra, { warm: true }, "warm: true reaches the compilelatex message");
+assert.deepEqual(fast.instances[0].runs[1].extra, {}, "the compilelatex message carries no warm field by default");
+fast.cancel();
 
 console.log("latex-html: warm resources, snapshots, queued edits, cancellation, deadlines, paths and failures passed");
 
