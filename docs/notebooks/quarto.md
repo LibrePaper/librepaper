@@ -15,7 +15,7 @@ LibrePaper separates the files you share with collaborators from the files your 
 <img src="../images/quarto-directories.svg" alt="The LibrePaper directory on the server holds paper.qmd, references.bib, _quarto.yml and figures/map.png, shared with collaborators. The Run directory on your computer holds data/survey.csv and R/helpers.R, stored locally. The desktop app copies the first and links the second into one rendering environment on your computer, which Quarto renders to HTML, PDF or DOCX.">
 </picture>
 
-## Running your code
+## Run code locally
 
 1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
 2. Put your data and scripts in a folder. This is your Run directory.
@@ -23,11 +23,11 @@ LibrePaper separates the files you share with collaborators from the files your 
 
 <img src="../images/quarto-run-code.png" width="320" alt="The editor toolbar with the Visual mode switch and the Run code button, with its menu arrow beside it.">
 
-Your code runs on your computer, with the Run directory as its working directory. Each press runs the whole document once; **Stop** ends a run. Nothing runs while you type. To pick another folder, open the menu beside **Run code** and choose **Run directory**.
+Each press runs the whole document once, and each cell's output appears under it. **Stop** ends a run. Output fades when its code changes, and **Run code** shows how many cells changed. To pick another folder, open the menu beside **Run code** and choose **Run directory**.
 
-Previews: HTML, RevealJS slides and PDF, one document at a time (not websites or books). DOCX is download only. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds).
+Downloading the document as HTML, PDF or DOCX also runs your code. You can preview HTML, RevealJS slides and PDF, one document at a time (not websites or books).
 
-## Example: relative paths
+### Relative paths
 
 Write paths from the top of the project, as if both directories were one folder. One exception: code runs in the Run directory, so its relative paths reach only the files there.
 
@@ -49,25 +49,17 @@ We surveyed `r nrow(survey)` farms [@smith2020].
 
 For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
-## Rendering and exporting
+## Edit text on the web
 
-When a Run directory is set, downloading the document as HTML, PDF or DOCX also runs your code on your computer.
-
-## What collaborators see
-
-Readers without the desktop app see the browser draft: your code without output. No code runs in it. Once someone publishes results, the published output appears under each cell.
-
-After a run to HTML, each cell's output sits under it. Output is faded once that cell's code changes, and **Run code** shows how many cells have changed.
-
-If a run's output cannot be matched to the code cells, such as inline values like `` `r mean(x)` ``, the run's own page is shown until your next edit. A run to PDF is shown as the PDF until your next edit.
+Everyone you invite edits the document in the browser, with or without the desktop app. The browser shows a draft: text, math and code, with no code run. Under each cell it shows the results someone last published.
 
 ### Publish results
 
-**Publish results** is a tick box in the menu beside **Run code**. It is on by default, and each person sets it for each project. Only runs to HTML publish results.
+**Publish results** is a tick box in the menu beside **Run code**, on by default. While it is on, each run to HTML sends its output (tables, figures, printed values) to the server, so collaborators see it under each cell. Inline values are not published.
 
-While it is on, each run sends the output of your last run (tables, figures, printed values) to the server, replacing the previous results. Collaborators see it under each code cell in their own browser draft, even without your data or the desktop app. Inline values are not published.
+Your data files are not uploaded, but published results show what your code made from them. They count against the document owner's storage; delete them under **Settings → Account → Account storage → Storage by document → Delete shared results**.
 
-Your data files are not uploaded, but published results include the figures, tables and printed values your code produced from them. They count against the document owner's storage. To delete them, go to **Settings → Account → Account storage**, then **Storage by document**, and choose **Delete shared results**.
+A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for a whole server.
 
 ## Dropbox tutorial
 
@@ -77,7 +69,7 @@ A team shares its scripts and data through a Dropbox folder that everyone on the
 
 1. One person puts the scripts and data in a Dropbox folder, shares it, and makes the Quarto project in LibrePaper, inviting the team. Leave the `.qmd` out of the folder: LibrePaper already shares the document.
 2. Each person opens the document, presses **Run code** and chooses their own copy of `harvest` when asked. This is done once per computer.
-3. Write code paths from the top of that folder. Write Markdown paths from the `.qmd`'s folder; they are the same when the `.qmd` is at the top of the project (see [Example: relative paths](#example-relative-paths)).
+3. Write paths from the top of that folder (see [Relative paths](#relative-paths)).
 
 ````markdown
 ```{r}
@@ -134,7 +126,7 @@ Scripts uploaded before this rule are hidden, but **File → Download** still in
 
 **Quarto is not found.** **Settings → Tools** shows Quarto as Not found when the desktop app cannot run it. The app looks on PATH and in the copy that Positron or RStudio bundles. See [How the app finds your tools](../desktop-app.html#how-the-app-finds-your-tools) for the folders and for how to point the app at another Quarto. Press **Rescan** after installing.
 
-**Code cannot find a file.** Relative paths in code start at the top of the Run directory, and the project's files are not at those paths. LibrePaper says so when a run fails for that reason. An image that code reads, such as one loaded with `knitr::include_graphics()`, must be in the Run directory. See [Example: relative paths](#example-relative-paths).
+**Code cannot find a file.** Relative paths in code start at the top of the Run directory, and the project's files are not at those paths. LibrePaper says so when a run fails for that reason. An image that code reads, such as one loaded with `knitr::include_graphics()`, must be in the Run directory. See [Relative paths](#relative-paths).
 
 **Output is stale after data changed.** With `cache: true`, Quarto reuses a cell's output until its code changes, and does not notice a data file that changed. Choose **Run without cache** in the menu beside **Run code** to recompute every cached cell once. With R (knitr), make the cache follow the file by adding `#| cache.extra: !expr tools::md5sum("data/survey.csv")` to the cell.
 
