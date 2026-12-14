@@ -7,7 +7,8 @@
 // satisfies `matches`, or null. Only plain lengths are taken.
 function pageMargin(pageCss, matches) {
   const length = /^(?:0|-?[\d.]+(?:px|r?em))$/;
-  const declaration = /(?<![\w-])margin:\s*([^;}]+)/.exec(pageDeclarations(pageCss, matches));
+  const margin = /(?<![\w-])margin:\s*([^;}]+)/;
+  const declaration = margin.exec(pageDeclarations(pageCss, (selectors, body) => matches(selectors) && margin.test(body)));
   if (!declaration) return null;
   const values = declaration[1].trim().split(/\s+/);
   return values.every((value) => length.test(value)) ? values : null;
@@ -19,7 +20,7 @@ function pageMargin(pageCss, matches) {
 function pageDeclarations(pageCss, matches) {
   for (const rule of pageCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selectors = rule[1].split(",").map((selector) => selector.trim());
-    if (matches(selectors)) return rule[2].trim();
+    if (matches(selectors, rule[2])) return rule[2].trim();
   }
   return "";
 }
@@ -85,10 +86,14 @@ export function paperStylesheet(pageCss) {
     paragraphBottom ? `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-paragraph-end { padding-bottom: calc(${paragraphBottom}); }` : "",
     rootProperties ? `.cm-editor.cm-lp-paper-editor {\n${rootProperties}\n}` : "",
     darkProperties ? `.lp-dark .cm-editor.cm-lp-paper-editor, .cm-editor.cm-lp-paper-editor.lp-dark {\n${darkProperties}\n}` : "",
+    ".cm-editor.cm-lp-paper-editor, .lp-dark .cm-editor.cm-lp-paper-editor, .cm-editor.cm-lp-paper-editor.lp-dark { --lp-paper: var(--color-shell); --lp-ink: var(--color-text); }",
     `.cm-editor.cm-lp-paper-editor .cm-lp-paper-emphasis { ${inlineDeclarations("em")} }`,
     `.cm-editor.cm-lp-paper-editor .cm-lp-paper-strong { ${inlineDeclarations("strong")} }`,
     `.cm-editor.cm-lp-paper-editor .cm-lp-paper-inline-code { ${inlineDeclarations("code")} }`,
     `.cm-editor.cm-lp-paper-editor .cm-lp-paper-link { ${inlineDeclarations("a")} }`,
+    // Syntax highlighting adds spans inside the marks. Let the house style reach the text.
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-strong span { font-weight: inherit; }",
+    ".cm-editor.cm-lp-paper-editor :is(.cm-lp-paper-link, .cm-lp-paper-inline-code) span { color: inherit; }",
     // A blank source line between two drawn blocks is collapsed here: the
     // widgets' own margins give the gap the preview has.
     ".cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-gap { height: 0; padding: 0; font-size: 0; line-height: 0; overflow: hidden; }",

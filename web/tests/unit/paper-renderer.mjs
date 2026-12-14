@@ -98,3 +98,9 @@ const renderer = await createPaperRenderer(bytes);
   assert.ok(renderer.renderBlocks(source, "main.qmd", sidecar).some((block) => block.html.includes("NOTE-FROM-RUN")));
   assert.ok(!renderer.render("```r\nx <- 1\n```\n").includes("NOTE-FROM-RUN"));
 }
+
+// Grouped typography precedes individual heading margins in the house stylesheet.
+{
+  const css = paperStylesheet("body { font: 18px/1.6 serif; } p { margin: 0 0 1em } h1,h2 { font-weight: bold } h2 { margin: 2em 0 }");
+  assert.ok(css.includes("h2:first-child { margin-top: max(0px, calc(2em - 1 * 18px))"));
+}

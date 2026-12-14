@@ -141,6 +141,17 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
   const { tree } = markdownTree(text);
   const marks = [];
   const paragraphs = [];
+  // A replacement would also conceal comments and tracked changes on the markup.
+  const annotated = (node) => {
+    let found = false;
+    for (const field of [commentMarksField, changeMarksField]) {
+      state.field(field, false)?.between(node.from, node.to, () => {
+        found = true;
+        return false;
+      });
+    }
+    return found;
+  };
   const hidden = (from, to) => {
     if (from >= to) return;
     marks.push(Decoration.replace({}).range(from, to));
@@ -155,7 +166,7 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
     paragraphs.push(block);
     marks.push(Decoration.line({ class: "cm-lp-paper-paragraph-end" }).range(state.doc.lineAt(block.to).from));
     const visit = (node) => {
-      if (["Emphasis", "StrongEmphasis", "InlineCode", "Link"].includes(node.name) && !touches(ranges, node)) {
+      if (["Emphasis", "StrongEmphasis", "InlineCode", "Link"].includes(node.name) && !touches(ranges, node) && !annotated(node)) {
         if (node.name === "Emphasis" || node.name === "StrongEmphasis") {
           const delimiters = node.getChildren("EmphasisMark");
           for (const delimiter of delimiters) hidden(delimiter.from, delimiter.to);
@@ -171,16 +182,8 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
         } else {
           const delimiters = node.getChildren("LinkMark");
           if (delimiters.length >= 4 && text[delimiters[2].from] === "(") {
-            // A replacement would also conceal comments and tracked edits in the destination.
-            let annotated = false;
-            for (const field of [commentMarksField, changeMarksField]) {
-              state.field(field, false)?.between(node.from, node.to, () => {
-                annotated = true;
-                return false;
-              });
-            }
             const multiline = /[\r\n]/.test(text.slice(node.from, node.to));
-            if (!annotated && !multiline) {
+            if (!multiline) {
               hidden(delimiters[0].from, delimiters[0].to);
               hidden(delimiters[1].from, node.to);
               if (delimiters[0].to < delimiters[1].from) marks.push(Decoration.mark({ class: "cm-lp-paper-link" }).range(delimiters[0].to, delimiters[1].from));

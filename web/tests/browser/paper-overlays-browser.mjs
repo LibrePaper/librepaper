@@ -80,6 +80,22 @@ async function overlayCheck() {
 
   const rendered = await poll(() => paperWith("First paragraph"));
   const renderedMarkdown = paperWith("First paragraph")?.innerText ?? null;
+  const wordStyle = (root, word) => {
+    if (!root) return null;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.data.includes(word)) continue;
+      const style = getComputedStyle(node.parentElement);
+      return { color: style.color, fontWeight: style.fontWeight, fontStyle: style.fontStyle };
+    }
+    return null;
+  };
+  const renderedBlock = paperWith("First paragraph");
+  const renderedStyles = {
+    strong: wordStyle(renderedBlock, "strong"),
+    codeword: wordStyle(renderedBlock, "codeword"),
+    link: wordStyle(renderedBlock, "link"),
+  };
   const renderedSpacing = paperWith("First paragraph")?.getBoundingClientRect().height ?? null;
   const markdownAt = (text) => source.indexOf(text);
   const markdownViews = [];
@@ -96,6 +112,12 @@ async function overlayCheck() {
       strong: styled("strong"),
       links: styled("link"),
       code: styled("inline-code"),
+      activeStyles: construct === "outer" ? {
+        strong: wordStyle(sourceLine, "strong"),
+        codeword: wordStyle(sourceLine, "codeword"),
+        link: wordStyle(sourceLine, "link"),
+      } : null,
+      renderedStyles,
       sourcePreserved: view.state.doc.toString() === source,
     });
   }
@@ -141,6 +163,7 @@ async function overlayCheck() {
         changes: [
           { id: "ch1", who: "ada", author: "Ada", from: insertionAt, to: insertionAt + "tracked insertion".length },
           { id: "ch2", who: "ada", author: "Ada", from: source.indexOf("example.org/x"), to: source.indexOf("example.org/x") + "example.org/x".length },
+          { id: "ch3", who: "ada", author: "Ada", from: source.indexOf("**strong**"), to: source.indexOf("**strong**") + 2 },
         ],
         gaps: [{ id: "g1", at: gapAt, fragments: [{ change: "ch1", text: "deleted " }] }],
         me: { who: "bob" },
@@ -169,6 +192,9 @@ async function overlayCheck() {
     text: Array.from(document.querySelectorAll(".cm-editor .cm-line"))
       .find((node) => node.textContent.includes("First paragraph"))
       ?.querySelector(".change-added[data-change='ch2']")?.textContent ?? null,
+    strongMarker: Array.from(document.querySelectorAll(".cm-editor .cm-line"))
+      .find((node) => node.textContent.includes("First paragraph"))
+      ?.querySelector(".change-added[data-change='ch3']")?.textContent ?? null,
     sourceRetained: view.state.doc.toString() === source,
   };
   view.dispatch({ selection: { anchor: view.state.doc.length } });
@@ -417,6 +443,10 @@ try {
     if (view.construct !== "link") assert.ok(view.links.includes("link"));
     if (view.construct !== "codeword") assert.ok(view.code.includes("codeword"));
   }
+  const outerView = result.markdownViews.find((view) => view.construct === "outer");
+  assert.equal(outerView.activeStyles.strong.fontWeight, outerView.renderedStyles.strong.fontWeight, "strong styling changed when another construct was active");
+  assert.equal(outerView.activeStyles.codeword.color, outerView.renderedStyles.codeword.color, "inline code color changed when another construct was active");
+  assert.equal(outerView.activeStyles.link.color, outerView.renderedStyles.link.color, "link color changed when another construct was active");
   assert.equal(result.markdownEdit, true, "editing active Markdown did not preserve its source text");
   assert.equal(result.editUsedActiveCaret, true, "the edit did not start at the active caret");
   assert.ok(result.renderedSpacing !== null && result.spacingAfter !== null);
@@ -441,6 +471,7 @@ try {
   assert.equal(result.away.changeText, "tracked insertion", "the tracked insertion was not painted over its words");
   assert.equal(result.away.removedText, "deleted ", "the text a change removed was not painted at its gap");
   assert.equal(result.urlInsertion.text, "example.org/x", "a tracked insertion in the URL disappeared while another construct in its paragraph was active");
+  assert.equal(result.urlInsertion.strongMarker, "**", "a tracked insertion on the strong opening marker disappeared while another construct in its paragraph was active");
   assert.equal(result.urlInsertion.sourceRetained, true, "showing the URL insertion changed the source");
   assert.equal(result.away.docUnchanged, true, "painting changed the document");
   assert.equal(result.away.firstText.includes("*"), false, "the rendered block shows its markup");
