@@ -24,7 +24,6 @@ import HOUSE_CSS from "../house-css.js";
 import { flatten, paperOverlays, renderedOffset } from "./overlays.js";
 import { alignText, normalizeSpace, sourcePoint } from "./align.js";
 import { figureUrlFor, placeholderUrl } from "../missing-figures.js";
-import { markdownTree } from "../source-trees.js";
 import { changeMarksField, setChangeMarks } from "../change-marks.js";
 import { commentMarksField, setCommentMarks } from "../source-comment-marks.js";
 import { INLINE_CLASSES, inlineSpecs } from "./inline.js";
@@ -131,10 +130,6 @@ class PaperWidget extends WidgetType {
   }
 }
 
-// A block drawn as one paragraph and nothing else. Org's renderer wraps each block in a section;
-// LaTeXML wraps a paragraph as <div class="ltx_para"><p class="ltx_p">…</p></div>.
-const LONE_PARAGRAPH = /^\s*(?:<section(?:\s[^>]*)?>\s*)?(?:<div\s[^>]*\bltx_para\b[^>]*>\s*)?<p(?:\s[^>]*)?>[\s\S]*<\/p>\s*(?:<\/div>\s*)?(?:<\/section>\s*)?$/i;
-
 function touches(ranges, block) {
   return ranges.some((range) => range.from <= block.to && range.to >= block.from);
 }
@@ -157,22 +152,10 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
     }
     return found;
   };
-  // Markdown's Lezer tree says whether the paragraph is a top-level one of its own; it is parsed only when needed.
-  let tree;
-  const treeOf = () => {
-    if (tree === undefined) tree = adapter.module === "markdown" ? markdownTree(text).tree : null;
-    return tree;
-  };
   for (const block of blocks) {
-    if (!touches(ranges, block) || !LONE_PARAGRAPH.test(htmls.get(block) ?? "")) continue;
-    const parsed = treeOf();
-    if (parsed) {
-      let probe = block.from;
-      while (probe < block.to && /[\t ]/.test(text[probe])) probe++;
-      let node = parsed.resolveInner(Math.min(probe, parsed.length), 1);
-      while (node && node.name !== "Paragraph") node = node.parent;
-      if (!node || node.parent?.name !== "Document" || node.from < block.from || node.to > block.to) continue;
-    }
+    if (!touches(ranges, block) || !adapter.loneParagraph.test(htmls.get(block) ?? "")) continue;
+    // The format may know better than the HTML whether the block is a paragraph of its own.
+    if (adapter.paragraphOnly && !adapter.paragraphOnly(text, block)) continue;
     // Only this paragraph is tokenized. Inline markup does not cross a paragraph
     // boundary, so the slice tokenizes the same as the whole document would for
     // it. The one exception is a Markdown reference link `[text][ref]`, which is
@@ -259,8 +242,8 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   if (header) htmls.set(header, header.html);
   // The blocks to lay out: the header stands in for the blocks under it.
   const layout = header ? [header, ...blocks.filter((block) => block.to < header.from || block.from > header.to)] : blocks;
-  // Display math is numbered across the document as the preview numbers it. Typst's math is not KaTeX's, so it is left alone.
-  const numbering = adapter.module !== "typst" && adapter.module !== "latex" ? numberBlocks(htmls) : null;
+  // Display math is numbered across the document as the preview numbers it, for the formats whose math is KaTeX's.
+  const numbering = adapter.numbersMath ? numberBlocks(htmls) : null;
   // A parked caret (the layer just turned on) reveals nothing, as in the LaTeX layer.
   const ranges = revealingSelection(state);
   const taken = [];
@@ -373,11 +356,12 @@ function loaderFor(adapter, project) {
           style.textContent = paperStylesheet(HOUSE_CSS);
           document.head.appendChild(style);
         }
-        // The Markdown page stylesheet does not cover Typst's MathML, so Typst brings its own rules.
-        if (adapter.module === "typst" && renderer.mathCss && !document.head.querySelector("style[data-librepaper-paper-typst]")) {
+        // A format whose output the house stylesheet does not cover brings its own rules, injected once per id.
+        const extra = adapter.headStyle?.(renderer) ?? null;
+        if (extra && !document.head.querySelector(`style[data-librepaper-paper-${extra.id}]`)) {
           const style = document.createElement("style");
-          style.setAttribute("data-librepaper-paper-typst", "");
-          style.textContent = renderer.mathCss;
+          style.setAttribute(`data-librepaper-paper-${extra.id}`, "");
+          style.textContent = extra.css;
           document.head.appendChild(style);
         }
         prepare();

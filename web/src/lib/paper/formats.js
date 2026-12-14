@@ -15,6 +15,7 @@ import { hashText } from "./typst-renderer.js";
 import { latexBlockKey, latexFragment, latexMarkedDocument, splitLatexBlocks, splitMarkedHtml } from "./latex-blocks.js";
 import { loadOrgSyntax } from "../org-language/module.js";
 import { loadTypstSyntax } from "../typst-language/module.js";
+import { markdownTree } from "../source-trees.js";
 import { latexFolds, markdownFolds, orgFolds, typstFolds } from "../visual/fold-finders.js";
 
 /**
@@ -28,7 +29,17 @@ import { latexFolds, markdownFolds, orgFolds, typstFolds } from "../visual/fold-
  *   folds: (text: string) => import("../visual/folds.js").Fold[],
  *   framePrefix?: (text: string, block: import("./blocks.js").PaperBlock, blocks: import("./blocks.js").PaperBlock[], files: Record<string, string> | null, path: string) => string | null,
  *   header?: (text: string, blocks: import("./blocks.js").PaperBlock[], folds: import("../visual/folds.js").Fold[], renderer: import("./renderer.js").PaperRenderer, files: Record<string, string> | null, path: string) => (import("./blocks.js").PaperBlock & { html: string }) | null,
+ *   numbersMath: boolean,
+ *   loneParagraph: RegExp,
+ *   paragraphOnly?: (text: string, block: import("./blocks.js").PaperBlock) => boolean,
+ *   headStyle?: (renderer: import("./renderer.js").PaperRenderer) => { id: string, css: string } | null,
  * }} PaperFormat
+ *
+ * Fields beyond the blocks and rendering:
+ * - numbersMath: display math is numbered across the document for KaTeX output. False where the renderer numbers its own math (Typst, LaTeX).
+ * - loneParagraph: matches a block's HTML when it is one paragraph and nothing else, so its inline markup may be drawn in place.
+ * - paragraphOnly: a further source check that the block is a paragraph of its own; absent, every block passes.
+ * - headStyle: CSS the house stylesheet does not cover; the core injects it once per `id`.
  */
 
 /**
@@ -252,6 +263,39 @@ function latexPrepare() {
   return prepare;
 }
 
+/**
+ * A regex for a block's HTML that is one <p> inside the format's wrapper.
+ * @param {string} open the wrapper's opening pattern, "" for none
+ * @param {string} close the wrapper's closing pattern, "" for none
+ */
+const loneParagraphIn = (open = "", close = "") => new RegExp(`^\\s*${open}<p(?:\\s[^>]*)?>[\\s\\S]*<\\/p>\\s*${close}$`, "i");
+
+// The simple form: a <p> and nothing else.
+const PLAIN_PARAGRAPH = loneParagraphIn();
+// Org's renderer wraps each block in a section.
+const ORG_PARAGRAPH = loneParagraphIn("(?:<section(?:\\s[^>]*)?>\\s*)?", "(?:<\\/section>\\s*)?");
+// LaTeXML wraps a paragraph as <div class="ltx_para"><p class="ltx_p">…</p></div>, maybe inside a section.
+const LATEX_PARAGRAPH = loneParagraphIn(
+  "(?:<section(?:\\s[^>]*)?>\\s*)?(?:<div\\s[^>]*\\bltx_para\\b[^>]*>\\s*)?",
+  "(?:<\\/div>\\s*)?(?:<\\/section>\\s*)?",
+);
+
+// Markdown's Lezer tree says whether the block is a top-level paragraph of its own. The last parse is kept, as the layer asks once per block.
+/** @type {{ text: string, tree: any } | null} */
+let parsed = null;
+
+/** @type {NonNullable<PaperFormat["paragraphOnly"]>} */
+function markdownParagraphOnly(text, block) {
+  if (!parsed || parsed.text !== text) parsed = { text, tree: markdownTree(text).tree };
+  const tree = parsed.tree;
+  if (!tree) return true;
+  let probe = block.from;
+  while (probe < block.to && /[\t ]/.test(text[probe])) probe++;
+  let node = tree.resolveInner(Math.min(probe, tree.length), 1);
+  while (node && node.name !== "Paragraph") node = node.parent;
+  return !(!node || node.parent?.name !== "Document" || node.from < block.from || node.to > block.to);
+}
+
 /** @type {Record<string, PaperFormat>} */
 const formats = {
   markdown: {
@@ -261,6 +305,9 @@ const formats = {
     renderedBlocks: (text, renderer, path) => withCodeCells(text, renderedBlocksOf(text, renderer, path), renderer, path),
     ready: () => Promise.resolve(),
     folds: markdownFolds,
+    numbersMath: true,
+    loneParagraph: PLAIN_PARAGRAPH,
+    paragraphOnly: markdownParagraphOnly,
   },
   quarto: {
     module: "markdown",
@@ -272,6 +319,10 @@ const formats = {
       withCodeCells(text, renderedBlocksOf(text, renderer, path, sidecarFor(text, path, extras?.quartoResults ?? null)), renderer, path),
     ready: () => Promise.resolve(),
     folds: markdownFolds,
+    numbersMath: true,
+    loneParagraph: PLAIN_PARAGRAPH,
+    // Quarto's module is Markdown's, so it passed the same tree check.
+    paragraphOnly: markdownParagraphOnly,
   },
   org: {
     module: "org",
@@ -279,6 +330,8 @@ const formats = {
     blockSource: orgBlockSource,
     ready: () => loadOrgSyntax().then(() => {}),
     folds: orgFolds,
+    numbersMath: true,
+    loneParagraph: ORG_PARAGRAPH,
   },
   typst: {
     module: "typst",
@@ -286,6 +339,10 @@ const formats = {
     blockSource: typstBlockSource,
     ready: () => loadTypstSyntax().then(() => {}),
     folds: typstFolds,
+    numbersMath: false,
+    loneParagraph: PLAIN_PARAGRAPH,
+    // The page stylesheet does not cover Typst's MathML, so Typst brings its own rules.
+    headStyle: (renderer) => (renderer.mathCss ? { id: "typst", css: renderer.mathCss } : null),
     framePrefix: (text, block, blocks, files, path) => typstFramePrefix(text, block.from, blocks, files, path),
     // What the document's template writes before the body is the header's title block, drawn under the Preamble pill.
     header(text, blocks, folds, renderer, files, path) {
@@ -312,6 +369,8 @@ const formats = {
     // The LaTeX tokenizer reads the shared Lezer parse synchronously, so there is nothing to load.
     ready: () => Promise.resolve(),
     folds: latexFolds,
+    numbersMath: false,
+    loneParagraph: LATEX_PARAGRAPH,
     // Compiles in the background and asks for a redraw as each block's HTML arrives.
     prepare: latexPrepare(),
   },
