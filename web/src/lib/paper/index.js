@@ -134,19 +134,21 @@ function touches(ranges, block) {
 
 // In an otherwise ordinary Markdown paragraph, show the rendered typography
 // while keeping its original text editable. Only syntax markers are replaced.
-function paragraphMarks(state, text, blocks, ranges) {
-  if (!blocks.some((block) => block.kind === "Paragraph" && !block.render)) return [];
+function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
+  if (adapter.module !== "markdown") return { marks: [], paragraphs: [] };
   const { tree } = markdownTree(text);
   const marks = [];
+  const paragraphs = [];
   const hidden = (from, to, owner) => {
     if (from >= to || touches(ranges, owner)) return;
     marks.push(Decoration.replace({}).range(from, to));
   };
-  tree.iterate({
-    enter(ref) {
-      if (ref.name !== "Paragraph") return;
-      const block = blocks.find((candidate) => candidate.kind === "Paragraph" && candidate.from <= ref.from && candidate.to >= ref.to);
-      if (!block || block.render) return false;
+  for (const block of blocks) {
+      if (!touches(ranges, block) || !/^\s*<p(?:\s[^>]*)?>[\s\S]*<\/p>\s*$/i.test(htmls.get(block) ?? "")) continue;
+      let node = tree.resolveInner(Math.min(block.from + 1, tree.length), 1);
+      while (node && node.name !== "Paragraph") node = node.parent;
+      if (!node || node.from < block.from || node.to > block.to) continue;
+      paragraphs.push(block);
       const visit = (node) => {
         if (["Emphasis", "StrongEmphasis", "InlineCode", "Link"].includes(node.name)) {
           if (touches(ranges, node)) return;
@@ -174,11 +176,9 @@ function paragraphMarks(state, text, blocks, ranges) {
         }
         for (let child = node.firstChild; child; child = child.nextSibling) visit(child);
       };
-      visit(ref.node);
-      return false;
-    },
-  });
-  return marks;
+      visit(node);
+  }
+  return { marks, paragraphs };
 }
 
 // A header's HTML is a title block when the renderer draws the header as one.
@@ -246,7 +246,8 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   const ranges = revealingSelection(state);
   const taken = [];
   const marks = [];
-  marks.push(...paragraphMarks(state, text, blocks, ranges));
+  const inlineParagraphs = paragraphMarks(state, text, blocks, htmls, adapter, ranges);
+  marks.push(...inlineParagraphs.marks);
   const rendered = [];
   for (const block of layout) {
     if (!htmls.has(block) || touches(ranges, block)) continue;
@@ -282,7 +283,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   const drawn = new Set(rendered);
   // Inline-styled paragraphs keep their source lines, but their separating
   // blank line is collapsed just like the gap beside a rendered block.
-  for (const block of blocks) if (block.kind === "Paragraph" && !block.render) drawn.add(block);
+  for (const block of inlineParagraphs.paragraphs) drawn.add(block);
   const gaps = new Set();
   for (let i = 0; i + 1 < layout.length; i++) {
     if (!drawn.has(layout[i]) || !drawn.has(layout[i + 1])) continue;
