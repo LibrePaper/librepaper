@@ -2,7 +2,7 @@
 title: "Quarto"
 ---
 
-<p class="lead">Edit Quarto documents live with your coauthors. Run R and Python locally, with your own data and packages.</p>
+<p class="lead">Edit Quarto documents live with your coauthors.<br>Run R and Python locally, with your own data and packages.</p>
 
 Everyone you invite works on the same [Quarto](https://quarto.org) document, in the browser or in the desktop app: changes appear for all editors as they type, and the preview updates instantly. When you press **Run code**, the desktop app runs the code chunks on your computer, with your own R or Python installation, your packages and your data.
 
