@@ -31,24 +31,26 @@ You can preview HTML, RevealJS slides or PDF. Word (DOCX) is download only. Libr
 
 ## Referencing files
 
-Code and Markdown resolve relative paths differently.
+Code and Markdown resolve relative paths differently. Here is `paper.qmd` from the diagram:
 
-### Code
+````markdown
+---
+title: "Harvest survey"
+bibliography: references.bib
+---
 
-Relative paths in code start at the top of the Run directory.
-
-```r
-survey <- read.csv("data/survey.csv")
+```{r}
 source("R/helpers.R")
+survey <- read.csv("data/survey.csv")
 ```
 
-### Markdown
+We surveyed `r nrow(survey)` farms [@smith2020].
 
-Relative paths in Markdown start at the document's folder in the rendering environment, so they can reach files from either directory.
+![Where we sampled](figures/map.png)
+````
 
-```markdown
-![Map](figures/map.png)
-```
+- **Code** paths start at the top of the Run directory: `R/helpers.R` and `data/survey.csv` are read from there.
+- **Markdown** paths start at the document's folder in the rendering environment, so they can reach files from either directory: `figures/map.png` comes from the LibrePaper directory.
 
 For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
