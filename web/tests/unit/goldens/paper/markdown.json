@@ -1,0 +1,206 @@
+{
+  "format": "markdown",
+  "main": "librepaper.md",
+  "blocks": [
+    {
+      "kind": "Block",
+      "from": 62,
+      "to": 94,
+      "render": true,
+      "firstLine": "# Learn LibrePaper with Markdown",
+      "drawn": true,
+      "lone": false,
+      "sha": "63e63fc7e3bf620f"
+    },
+    {
+      "kind": "Block",
+      "from": 96,
+      "to": 139,
+      "render": true,
+      "firstLine": "![The LibrePaper icon](librepaper-icon.png)",
+      "drawn": true,
+      "lone": true,
+      "sha": "17e9f863edd11292"
+    },
+    {
+      "kind": "Block",
+      "from": 141,
+      "to": 199,
+      "render": true,
+      "firstLine": "*The LibrePaper icon, loaded as a relative project asset.*",
+      "drawn": true,
+      "lone": true,
+      "sha": "db2e35d3bfa8217d"
+    },
+    {
+      "kind": "Block",
+      "from": 201,
+      "to": 368,
+      "render": true,
+      "firstLine": "Welcome to LibrePaper. Edit this sentence in the browser and",
+      "drawn": true,
+      "lone": true,
+      "sha": "084775e8bbdcd774"
+    },
+    {
+      "kind": "Block",
+      "from": 370,
+      "to": 620,
+      "render": true,
+      "firstLine": "This project holds the same tutorial in every format LibrePa",
+      "drawn": true,
+      "lone": true,
+      "sha": "4534337a8c42ea37"
+    },
+    {
+      "kind": "Block",
+      "from": 622,
+      "to": 643,
+      "render": true,
+      "firstLine": "## Source and preview",
+      "drawn": true,
+      "lone": false,
+      "sha": "0da0b2ef12e73bbc"
+    },
+    {
+      "kind": "Block",
+      "from": 645,
+      "to": 901,
+      "render": true,
+      "firstLine": "This file is Markdown. LibrePaper renders it to HTML in the ",
+      "drawn": true,
+      "lone": true,
+      "sha": "ca966eb32cd2fa20"
+    },
+    {
+      "kind": "Block",
+      "from": 903,
+      "to": 932,
+      "render": true,
+      "firstLine": "## A small scientific example",
+      "drawn": true,
+      "lone": false,
+      "sha": "6b70943b637d76be"
+    },
+    {
+      "kind": "Block",
+      "from": 934,
+      "to": 991,
+      "render": true,
+      "firstLine": "For a sample of size $n$, the standard error of a mean is",
+      "drawn": true,
+      "lone": true,
+      "sha": "0e8c02c1917c2c05"
+    },
+    {
+      "kind": "Block",
+      "from": 993,
+      "to": 1023,
+      "render": true,
+      "firstLine": "$$",
+      "drawn": true,
+      "lone": true,
+      "sha": "53e56d30a91d5ede"
+    },
+    {
+      "kind": "Block",
+      "from": 1025,
+      "to": 1258,
+      "render": true,
+      "firstLine": "A formula is a rule a machine can be made to follow, the poi",
+      "drawn": true,
+      "lone": true,
+      "sha": "c657f675787c50c5"
+    },
+    {
+      "kind": "Block",
+      "from": 1260,
+      "to": 1417,
+      "render": true,
+      "firstLine": "[Read the rendering guide in this project](sections/renderin",
+      "drawn": true,
+      "lone": true,
+      "sha": "1e1c4fe72e21104a"
+    },
+    {
+      "kind": "Block",
+      "from": 1419,
+      "to": 1566,
+      "render": true,
+      "firstLine": "The icon above is a relative project asset. Change the capti",
+      "drawn": true,
+      "lone": true,
+      "sha": "251d7294df6bd759"
+    },
+    {
+      "kind": "Block",
+      "from": 1568,
+      "to": 1589,
+      "render": true,
+      "firstLine": "## What Markdown adds",
+      "drawn": true,
+      "lone": false,
+      "sha": "d99b3102df567863"
+    },
+    {
+      "kind": "Block",
+      "from": 1591,
+      "to": 1713,
+      "render": true,
+      "firstLine": "Markdown keeps prose close to the source. It also supports f",
+      "drawn": true,
+      "lone": true,
+      "sha": "cbfa0628e60e7444"
+    },
+    {
+      "kind": "Block",
+      "from": 1715,
+      "to": 1743,
+      "render": true,
+      "firstLine": "```r",
+      "drawn": true,
+      "lone": false,
+      "sha": "d6fc6a62b2a8e9c0"
+    },
+    {
+      "kind": "Block",
+      "from": 1745,
+      "to": 1812,
+      "render": true,
+      "firstLine": "Try changing the four values and leave a comment on this par",
+      "drawn": true,
+      "lone": true,
+      "sha": "e3d84fc48ceb0130"
+    },
+    {
+      "kind": "Block",
+      "from": 1814,
+      "to": 1843,
+      "render": true,
+      "firstLine": "## Working with other clients",
+      "drawn": true,
+      "lone": false,
+      "sha": "ca82e066d00fe1df"
+    },
+    {
+      "kind": "Block",
+      "from": 1845,
+      "to": 2102,
+      "render": true,
+      "firstLine": "The browser editor is enough for writing and reading. A one-",
+      "drawn": true,
+      "lone": true,
+      "sha": "97d7a18f75fb1088"
+    },
+    {
+      "kind": "Block",
+      "from": 2104,
+      "to": 2117,
+      "render": true,
+      "firstLine": "## References",
+      "drawn": true,
+      "lone": false,
+      "sha": "cf6c40ef87fbb25d"
+    }
+  ]
+}

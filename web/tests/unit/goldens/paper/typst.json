@@ -1,0 +1,190 @@
+{
+  "format": "typst",
+  "main": "librepaper.typ",
+  "blocks": [
+    {
+      "kind": "Heading",
+      "from": 0,
+      "to": 29,
+      "render": true,
+      "firstLine": "= Learn LibrePaper with Typst",
+      "drawn": true,
+      "lone": false,
+      "sha": "55072b02d3a8055f"
+    },
+    {
+      "kind": "FuncCall",
+      "from": 31,
+      "to": 149,
+      "render": true,
+      "firstLine": "#figure(image(\"librepaper-icon.png\", width: 24%), caption: [",
+      "drawn": true,
+      "lone": false,
+      "sha": "2cc0cb1c5a0b3467"
+    },
+    {
+      "kind": "Text",
+      "from": 151,
+      "to": 315,
+      "render": true,
+      "firstLine": "Welcome to LibrePaper. Edit this sentence in the browser and",
+      "drawn": true,
+      "lone": true,
+      "sha": "4305feb900aac440"
+    },
+    {
+      "kind": "Heading",
+      "from": 317,
+      "to": 338,
+      "render": true,
+      "firstLine": "== Source and preview",
+      "drawn": true,
+      "lone": false,
+      "sha": "e441d855430ec5a5"
+    },
+    {
+      "kind": "Text",
+      "from": 340,
+      "to": 623,
+      "render": true,
+      "firstLine": "This file is Typst. LibrePaper's pinned compiler runs in a b",
+      "drawn": true,
+      "lone": true,
+      "sha": "6d4c91e634eb4d9a"
+    },
+    {
+      "kind": "Heading",
+      "from": 625,
+      "to": 654,
+      "render": true,
+      "firstLine": "== A small scientific example",
+      "drawn": true,
+      "lone": false,
+      "sha": "a6b956c5c4dbec01"
+    },
+    {
+      "kind": "Text",
+      "from": 656,
+      "to": 713,
+      "render": true,
+      "firstLine": "For a sample of size $n$, the standard error of a mean is",
+      "drawn": true,
+      "lone": true,
+      "sha": "ebcee58db39dc287"
+    },
+    {
+      "kind": "Equation",
+      "from": 715,
+      "to": 737,
+      "render": true,
+      "firstLine": "$ \"SE\" = s / sqrt(n) $",
+      "drawn": true,
+      "lone": false,
+      "sha": "e6df1c8d773e7b7a"
+    },
+    {
+      "kind": "Text",
+      "from": 739,
+      "to": 970,
+      "render": true,
+      "firstLine": "A formula is a rule a machine can be made to follow, the poi",
+      "drawn": true,
+      "lone": true,
+      "sha": "5efb91de3c1e918b"
+    },
+    {
+      "kind": "ModuleInclude",
+      "from": 972,
+      "to": 1005,
+      "render": false,
+      "firstLine": "#include \"sections/rendering.typ\""
+    },
+    {
+      "kind": "Text",
+      "from": 1007,
+      "to": 1152,
+      "render": true,
+      "firstLine": "The icon above is a relative project asset. Change its width",
+      "drawn": true,
+      "lone": true,
+      "sha": "5e7748c10fea4cc4"
+    },
+    {
+      "kind": "Heading",
+      "from": 1154,
+      "to": 1172,
+      "render": true,
+      "firstLine": "== What Typst adds",
+      "drawn": true,
+      "lone": false,
+      "sha": "060cd342af070d91"
+    },
+    {
+      "kind": "Text",
+      "from": 1174,
+      "to": 1298,
+      "render": true,
+      "firstLine": "Typst combines markup, math, and scripting in one compact so",
+      "drawn": true,
+      "lone": true,
+      "sha": "6e177d2a3a6a9c55"
+    },
+    {
+      "kind": "LetBinding",
+      "from": 1300,
+      "to": 1356,
+      "render": false,
+      "firstLine": "#let estimate(value, unit: \"\") = [estimate: #value#unit]"
+    },
+    {
+      "kind": "FuncCall",
+      "from": 1358,
+      "to": 1373,
+      "render": true,
+      "firstLine": "#estimate(0.42)",
+      "drawn": true,
+      "lone": true,
+      "sha": "6dabe4ebcecf6be3"
+    },
+    {
+      "kind": "Text",
+      "from": 1375,
+      "to": 1601,
+      "render": true,
+      "firstLine": "Try changing the estimate and leave a comment on this paragr",
+      "drawn": true,
+      "lone": true,
+      "sha": "bfe3e04d2b099fac"
+    },
+    {
+      "kind": "Heading",
+      "from": 1603,
+      "to": 1632,
+      "render": true,
+      "firstLine": "== Working with other clients",
+      "drawn": true,
+      "lone": false,
+      "sha": "54a5e8f708d6918b"
+    },
+    {
+      "kind": "Text",
+      "from": 1634,
+      "to": 2094,
+      "render": true,
+      "firstLine": "A document previews as HTML by default; choose Typst PDF pre",
+      "drawn": true,
+      "lone": true,
+      "sha": "4a7e04cb9038f244"
+    },
+    {
+      "kind": "FuncCall",
+      "from": 2096,
+      "to": 2172,
+      "render": true,
+      "firstLine": "#bibliography(\"references.bib\", style: \"american-psychologic",
+      "drawn": true,
+      "lone": false,
+      "sha": "0d887be3515c38ab"
+    }
+  ]
+}
