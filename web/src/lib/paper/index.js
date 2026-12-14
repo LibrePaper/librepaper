@@ -145,14 +145,15 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
   };
   for (const block of blocks) {
     if (!touches(ranges, block) || !/^\s*<p(?:\s[^>]*)?>[\s\S]*<\/p>\s*$/i.test(htmls.get(block) ?? "")) continue;
-    let node = tree.resolveInner(Math.min(block.from + 1, tree.length), 1);
+    let probe = block.from;
+    while (probe < block.to && /[\t ]/.test(text[probe])) probe++;
+    let node = tree.resolveInner(Math.min(probe, tree.length), 1);
     while (node && node.name !== "Paragraph") node = node.parent;
     if (!node || node.parent?.name !== "Document" || node.from < block.from || node.to > block.to) continue;
     paragraphs.push(block);
     marks.push(Decoration.line({ class: "cm-lp-paper-paragraph-end" }).range(state.doc.lineAt(block.to).from));
     const visit = (node) => {
-      if (["Emphasis", "StrongEmphasis", "InlineCode", "Link"].includes(node.name)) {
-        if (touches(ranges, node)) return;
+      if (["Emphasis", "StrongEmphasis", "InlineCode", "Link"].includes(node.name) && !touches(ranges, node)) {
         if (node.name === "Emphasis" || node.name === "StrongEmphasis") {
           const delimiters = node.getChildren("EmphasisMark");
           for (const delimiter of delimiters) hidden(delimiter.from, delimiter.to);
@@ -171,7 +172,6 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
             hidden(delimiters[0].from, delimiters[0].to);
             hidden(delimiters[1].from, node.to);
             if (delimiters[0].to < delimiters[1].from) marks.push(Decoration.mark({ class: "cm-lp-paper-link" }).range(delimiters[0].to, delimiters[1].from));
-            return;
           }
         }
       }

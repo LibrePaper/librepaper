@@ -39,11 +39,17 @@ const digest = createHash("sha256").update(markdownBytes).digest("hex");
 const sample = [
   "# Title",
   "",
-  "First paragraph with *emphasis*, **strong**, and a [link](https://example.org/x) here.",
+  "First paragraph with *emphasis*, **strong**, a [link](https://example.org/x), `codeword`, [**important**](https://example.org/important), and *outer **inner** end*.",
   "",
   "Second paragraph has a tracked insertion here.",
   "",
   "Caret paragraph.",
+  "",
+  "  Two-space indented paragraph.",
+  "",
+  "x",
+  "",
+  "End.",
 ].join("\n");
 
 // Runs in the page. It refers only to names the generated entry defines
@@ -68,26 +74,45 @@ async function overlayCheck() {
 
   const rendered = await poll(() => paperWith("First paragraph"));
   const renderedMarkdown = paperWith("First paragraph")?.innerText ?? null;
+  const renderedSpacing = paperWith("First paragraph")?.getBoundingClientRect().height ?? null;
   const markdownAt = (text) => source.indexOf(text);
   const markdownViews = [];
-  for (const construct of ["emphasis", "strong", "link"]) {
+  for (const construct of ["emphasis", "strong", "link", "codeword", "important", "outer", "inner"]) {
     view.dispatch({ selection: { anchor: markdownAt(construct) } });
     await settle();
     const sourceLine = Array.from(document.querySelectorAll(".cm-editor .cm-line"))
       .find((node) => node.textContent.includes("First paragraph"));
+    const styled = (kind) => Array.from(sourceLine.querySelectorAll(".cm-lp-paper-" + kind), (node) => node.innerText);
     markdownViews.push({
       construct,
-      renderedText: renderedMarkdown,
-      sourceText: sourceLine?.innerText ?? null,
+      sourceText: sourceLine.innerText,
+      emphasis: styled("emphasis"),
+      strong: styled("strong"),
+      links: styled("link"),
+      code: styled("inline-code"),
       sourcePreserved: view.state.doc.toString() === source,
     });
   }
   const editAt = markdownAt("emphasis") + "emphasis".length;
-  view.dispatch({ changes: { from: editAt, insert: "!" } });
+  view.dispatch({ selection: { anchor: editAt } });
+  const editUsedActiveCaret = view.state.selection.main.head === editAt;
+  view.dispatch({ changes: { from: view.state.selection.main.head, insert: "!" } });
   const markdownEdit = view.state.doc.toString() === source.slice(0, editAt) + "!" + source.slice(editAt);
   view.dispatch({ changes: { from: editAt, to: editAt + 1 } });
   view.dispatch({ selection: { anchor: view.state.doc.length } });
   await settle();
+  const spacingAfter = paperWith("First paragraph")?.getBoundingClientRect().height ?? null;
+  view.dispatch({ selection: { anchor: source.indexOf("Caret paragraph") } });
+  await settle();
+  const yBeforeShort = paperWith("End.")?.getBoundingClientRect().y ?? null;
+  view.dispatch({ selection: { anchor: source.indexOf("x\n") } });
+  await settle();
+  const shortLine = Array.from(document.querySelectorAll(".cm-editor .cm-line")).find((node) => node.textContent === "x");
+  const shortParagraph = { active: Boolean(shortLine), endMarked: Boolean(shortLine?.classList.contains("cm-lp-paper-paragraph-end")), nextY: paperWith("End.")?.getBoundingClientRect().y ?? null };
+  view.dispatch({ selection: { anchor: source.indexOf("Two-space indented") } });
+  await settle();
+  const indentLine = Array.from(document.querySelectorAll(".cm-editor .cm-line")).find((node) => node.textContent.includes("Two-space indented paragraph"));
+  const indentedParagraph = { active: Boolean(indentLine), endMarked: Boolean(indentLine?.classList.contains("cm-lp-paper-paragraph-end")), rendered: Boolean(paperWith("Two-space indented paragraph")) };
 
   const emphasisAt = source.indexOf("emphasis");
   const insertionAt = source.indexOf("tracked insertion");
@@ -182,7 +207,7 @@ async function overlayCheck() {
     commentText: paperWith("First paragraph")?.querySelector(".cm-comment-mark-highlight")?.textContent ?? null,
     marks: paperWith("First paragraph")?.querySelectorAll("[data-lp-overlay]").length ?? -1,
   };
-  return { away, click, typing, sourceView, back, wordClick, markdownViews, markdownEdit };
+  return { renderedMarkdown, away, click, typing, sourceView, back, wordClick, markdownViews, markdownEdit, editUsedActiveCaret, renderedSpacing, spacingAfter, yBeforeShort, shortParagraph, indentedParagraph };
 }
 
 const pageSource = [
@@ -340,22 +365,37 @@ try {
 
   const result = await evaluate("overlayCheck()");
 
-  assert.equal(result.markdownViews.length, 3);
+  assert.ok(result.renderedMarkdown?.includes("important"));
+  const syntax = {
+    emphasis: "*emphasis*", strong: "**strong**", link: "[link](https://example.org/x)",
+    codeword: "`codeword`", important: "[**important**](https://example.org/important)",
+    outer: "*outer", inner: "**inner**",
+  };
+  assert.equal(result.markdownViews.length, Object.keys(syntax).length);
   for (const view of result.markdownViews) {
-    assert.equal(view.sourcePreserved, true, `moving the caret changed the Markdown source at ${view.construct}`);
-    assert.ok(view.renderedText?.includes("emphasis") && view.renderedText.includes("strong") && view.renderedText.includes("link"));
-    assert.equal(view.renderedText.includes("https://example.org/x"), false, "the rendered paragraph exposes a link destination");
-    const syntax = {
-      emphasis: "*emphasis*",
-      strong: "**strong**",
-      link: "[link](https://example.org/x)",
-    };
-    for (const [construct, marker] of Object.entries(syntax)) {
-      assert.equal(view.sourceText?.includes(marker), construct === view.construct,
-        `active paragraph syntax visibility is wrong for ${construct} with caret on ${view.construct}`);
+    assert.equal(view.sourcePreserved, true);
+    for (const [word, marker] of Object.entries(syntax)) {
+      assert.ok(view.sourceText.includes(word), word + " disappeared");
+      const active = word === view.construct || (word === "outer" && view.construct === "inner");
+      assert.equal(view.sourceText.includes(marker), active, word + " syntax with caret on " + view.construct);
     }
+    if (view.construct !== "emphasis") assert.ok(view.emphasis.includes("emphasis"));
+    if (view.construct !== "strong") assert.ok(view.strong.includes("strong"));
+    if (view.construct !== "inner") assert.ok(view.strong.includes("inner"));
+    if (view.construct !== "important") assert.ok(view.strong.includes("important") && view.links.includes("important"));
+    if (view.construct !== "link") assert.ok(view.links.includes("link"));
+    if (view.construct !== "codeword") assert.ok(view.code.includes("codeword"));
   }
   assert.equal(result.markdownEdit, true, "editing active Markdown did not preserve its source text");
+  assert.equal(result.editUsedActiveCaret, true, "the edit did not start at the active caret");
+  assert.ok(result.renderedSpacing !== null && result.spacingAfter !== null);
+  assert.ok(Math.abs(result.renderedSpacing - result.spacingAfter) <= 1, "paragraph spacing changed after editing and restoring source");
+  assert.equal(result.shortParagraph.active, true, "the one-character paragraph did not become active source");
+  assert.equal(result.shortParagraph.endMarked, true, "the one-character paragraph has no paragraph-end marker");
+  assert.ok(result.shortParagraph.nextY !== null && result.yBeforeShort !== null);
+  assert.ok(Math.abs(result.shortParagraph.nextY - result.yBeforeShort) <= 1, "activating the one-character paragraph shifted the next paragraph");
+  assert.equal(result.indentedParagraph.active, true, "the two-space indented paragraph did not become active source");
+  assert.equal(result.indentedParagraph.endMarked, true, "the indented paragraph has no paragraph-end marker");
   console.log("paper-overlays-browser: Markdown syntax follows the caret and edits preserve source");
 
   assert.equal(result.away.rendered, true, "the paper view drew no rendered block");
