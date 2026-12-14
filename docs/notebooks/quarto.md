@@ -37,6 +37,10 @@ We surveyed `r nrow(survey)` farms [@smith2020].
 
 For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
+## Edit text
+
+Everyone you invite edits the document in the browser, with or without the desktop app. The browser shows a draft: text, math and code, with no code run. Under each cell it shows the results someone last [published](#publish-results).
+
 ## Run code locally
 
 1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
@@ -54,10 +58,6 @@ Downloading the document as HTML, PDF or DOCX also runs your code. You can previ
 **Publish results** is a tick box in the menu beside **Run code**, on by default. While it is on, each run to HTML sends its output (tables, figures, printed values) to the server, so collaborators see it under each cell. Inline values are not published.
 
 Your data files are not uploaded, but published results show what your code made from them. They count against the document owner's storage; delete them under **Settings → Account → Account storage → Storage by document → Delete shared results**.
-
-## Edit text on the web
-
-Everyone you invite edits the document in the browser, with or without the desktop app. The browser shows a draft: text, math and code, with no code run. Under each cell it shows the results someone last [published](#publish-results).
 
 ## Dropbox tutorial
 
