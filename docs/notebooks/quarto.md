@@ -29,7 +29,7 @@ Previews: HTML, RevealJS slides and PDF, one document at a time (not websites or
 
 ## Example: relative paths
 
-Write paths from the top of the project, as if both directories were one folder. One exception: code runs in the Run directory, so it can only read files from there.
+Write paths from the top of the project, as if both directories were one folder. One exception: code runs in the Run directory, so its relative paths reach only the files there.
 
 ````markdown
 ---
