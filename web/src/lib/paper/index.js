@@ -139,44 +139,45 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
   const { tree } = markdownTree(text);
   const marks = [];
   const paragraphs = [];
-  const hidden = (from, to, owner) => {
-    if (from >= to || touches(ranges, owner)) return;
+  const hidden = (from, to) => {
+    if (from >= to) return;
     marks.push(Decoration.replace({}).range(from, to));
   };
   for (const block of blocks) {
-      if (!touches(ranges, block) || !/^\s*<p(?:\s[^>]*)?>[\s\S]*<\/p>\s*$/i.test(htmls.get(block) ?? "")) continue;
-      let node = tree.resolveInner(Math.min(block.from + 1, tree.length), 1);
-      while (node && node.name !== "Paragraph") node = node.parent;
-      if (!node || node.from < block.from || node.to > block.to) continue;
-      paragraphs.push(block);
-      const visit = (node) => {
-        if (["Emphasis", "StrongEmphasis", "InlineCode", "Link"].includes(node.name)) {
-          if (touches(ranges, node)) return;
-          if (node.name === "Emphasis" || node.name === "StrongEmphasis") {
-            const delimiters = node.getChildren("EmphasisMark");
-            for (const delimiter of delimiters) hidden(delimiter.from, delimiter.to, node);
-            const start = delimiters[0]?.to;
-            const end = delimiters.at(-1)?.from;
-            if (start < end) marks.push(Decoration.mark({ class: node.name === "StrongEmphasis" ? "cm-lp-paper-strong" : "cm-lp-paper-emphasis" }).range(start, end));
-          } else if (node.name === "InlineCode") {
-            const delimiters = node.getChildren("CodeMark");
-            for (const delimiter of delimiters) hidden(delimiter.from, delimiter.to, node);
-            const start = delimiters[0]?.to;
-            const end = delimiters.at(-1)?.from;
-            if (start < end) marks.push(Decoration.mark({ class: "cm-lp-paper-inline-code" }).range(start, end));
-          } else {
-            const delimiters = node.getChildren("LinkMark");
-            if (delimiters.length >= 4 && text[delimiters[2].from] === "(") {
-              hidden(delimiters[0].from, delimiters[0].to, node);
-              hidden(delimiters[1].from, node.to, node);
-              if (delimiters[0].to < delimiters[1].from) marks.push(Decoration.mark({ class: "cm-lp-paper-link" }).range(delimiters[0].to, delimiters[1].from));
-              return;
-            }
+    if (!touches(ranges, block) || !/^\s*<p(?:\s[^>]*)?>[\s\S]*<\/p>\s*$/i.test(htmls.get(block) ?? "")) continue;
+    let node = tree.resolveInner(Math.min(block.from + 1, tree.length), 1);
+    while (node && node.name !== "Paragraph") node = node.parent;
+    if (!node || node.parent?.name !== "Document" || node.from < block.from || node.to > block.to) continue;
+    paragraphs.push(block);
+    marks.push(Decoration.line({ class: "cm-lp-paper-paragraph-end" }).range(state.doc.lineAt(block.to).from));
+    const visit = (node) => {
+      if (["Emphasis", "StrongEmphasis", "InlineCode", "Link"].includes(node.name)) {
+        if (touches(ranges, node)) return;
+        if (node.name === "Emphasis" || node.name === "StrongEmphasis") {
+          const delimiters = node.getChildren("EmphasisMark");
+          for (const delimiter of delimiters) hidden(delimiter.from, delimiter.to);
+          const start = delimiters[0]?.to;
+          const end = delimiters.at(-1)?.from;
+          if (start < end) marks.push(Decoration.mark({ class: node.name === "StrongEmphasis" ? "cm-lp-paper-strong" : "cm-lp-paper-emphasis" }).range(start, end));
+        } else if (node.name === "InlineCode") {
+          const delimiters = node.getChildren("CodeMark");
+          for (const delimiter of delimiters) hidden(delimiter.from, delimiter.to);
+          const start = delimiters[0]?.to;
+          const end = delimiters.at(-1)?.from;
+          if (start < end) marks.push(Decoration.mark({ class: "cm-lp-paper-inline-code" }).range(start, end));
+        } else {
+          const delimiters = node.getChildren("LinkMark");
+          if (delimiters.length >= 4 && text[delimiters[2].from] === "(") {
+            hidden(delimiters[0].from, delimiters[0].to);
+            hidden(delimiters[1].from, node.to);
+            if (delimiters[0].to < delimiters[1].from) marks.push(Decoration.mark({ class: "cm-lp-paper-link" }).range(delimiters[0].to, delimiters[1].from));
+            return;
           }
         }
-        for (let child = node.firstChild; child; child = child.nextSibling) visit(child);
-      };
-      visit(node);
+      }
+      for (let child = node.firstChild; child; child = child.nextSibling) visit(child);
+    };
+    visit(node);
   }
   return { marks, paragraphs };
 }
@@ -246,7 +247,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   const ranges = revealingSelection(state);
   const taken = [];
   const marks = [];
-  const inlineParagraphs = paragraphMarks(state, text, blocks, htmls, adapter, ranges);
+  const inlineParagraphs = paragraphMarks(state, text, layout, htmls, adapter, ranges);
   marks.push(...inlineParagraphs.marks);
   const rendered = [];
   for (const block of layout) {
