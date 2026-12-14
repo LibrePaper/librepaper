@@ -5,6 +5,9 @@
 
 import { verifiedModuleBytes } from "../renderer-wasm.js";
 import { createTypstPaperRenderer } from "./typst-renderer.js";
+import { createLatexPaperRenderer } from "./latex-renderer.js";
+import { createHtmlCompiler } from "../latex/html.js";
+import * as latex from "../latex.js";
 import { withoutSourcepos } from "../sourcepos.js";
 import { QUARTO_SIDECAR } from "../engines/quarto.js";
 
@@ -186,19 +189,37 @@ export async function createPaperRenderer(bytes) {
 }
 
 /**
+ * The LaTeX renderer. It has no wasm module: LaTeXML compiles in the HTML
+ * compiler's own engine. The compiler is a dedicated instance, so the paper
+ * layer's compiles never supersede the preview's.
+ * @returns {Promise<PaperRenderer>}
+ */
+function loadLatexRenderer() {
+  const compiler = createHtmlCompiler();
+  return Promise.resolve(/** @type {PaperRenderer} */ (/** @type {unknown} */ (createLatexPaperRenderer({
+    compile: (tree) => compiler.compile(tree, { base: latex.at(), settings: latex.settings() }),
+  }))));
+}
+
+/**
  * The renderer of one module, loaded once per key. A failed load is forgotten
  * for that key, so the next call tries again. Rejects when no module URL is
  * configured for the key.
- * @param {string} [key] the module's name in LIBREPAPER_MODULES: "markdown", "org" or "typst"
+ * @param {string} [key] the module's name in LIBREPAPER_MODULES: "markdown", "org", "typst" or "latex"
  * @returns {Promise<PaperRenderer>}
  */
 export function loadPaperRenderer(key = "markdown") {
   const pending = loading.get(key);
   if (pending) return pending;
-  const url = globalThis.LIBREPAPER_MODULES?.[key];
-  if (!url) return Promise.reject(new Error(`no ${key} renderer URL`));
-  const attempt = verifiedModuleBytes(url)
-    .then((bytes) => /** @type {Promise<PaperRenderer>} */ (key === "typst" ? createTypstPaperRenderer(bytes) : createPaperRenderer(bytes)))
+  let started;
+  if (key === "latex") started = loadLatexRenderer();
+  else {
+    const url = globalThis.LIBREPAPER_MODULES?.[key];
+    if (!url) return Promise.reject(new Error(`no ${key} renderer URL`));
+    started = verifiedModuleBytes(url)
+      .then((bytes) => /** @type {Promise<PaperRenderer>} */ (key === "typst" ? createTypstPaperRenderer(bytes) : createPaperRenderer(bytes)));
+  }
+  const attempt = started
     .then((renderer) => {
       current.set(key, renderer);
       return renderer;
@@ -213,7 +234,7 @@ export function loadPaperRenderer(key = "markdown") {
 /**
  * The renderer of one module if it has loaded, else null. Synchronous, so a
  * view can draw at once when the module is already in place.
- * @param {string} [key] "markdown" or "org"
+ * @param {string} [key] "markdown", "org", "typst" or "latex"
  * @returns {PaperRenderer | null}
  */
 export function currentPaperRenderer(key = "markdown") {

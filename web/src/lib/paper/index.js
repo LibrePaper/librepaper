@@ -131,8 +131,9 @@ class PaperWidget extends WidgetType {
   }
 }
 
-// A block drawn as one paragraph and nothing else. Org's renderer wraps each block in a section.
-const LONE_PARAGRAPH = /^\s*(?:<section(?:\s[^>]*)?>\s*)?<p(?:\s[^>]*)?>[\s\S]*<\/p>\s*(?:<\/section>\s*)?$/i;
+// A block drawn as one paragraph and nothing else. Org's renderer wraps each block in a section;
+// LaTeXML wraps a paragraph as <div class="ltx_para"><p class="ltx_p">…</p></div>.
+const LONE_PARAGRAPH = /^\s*(?:<section(?:\s[^>]*)?>\s*)?(?:<div\s[^>]*\bltx_para\b[^>]*>\s*)?<p(?:\s[^>]*)?>[\s\S]*<\/p>\s*(?:<\/div>\s*)?(?:<\/section>\s*)?$/i;
 
 function touches(ranges, block) {
   return ranges.some((range) => range.from <= block.to && range.to >= block.from);
@@ -208,7 +209,7 @@ function isTitleBlock(html) {
 function build(state, path, imageUrl, adapter, project, revision = () => "", open = false, quartoResults = null) {
   const renderer = currentPaperRenderer(adapter.module);
   if (!renderer) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open };
-  // A renderer that compiles in the project (Typst) is told which one before it draws.
+  // A renderer that compiles in the project (Typst, LaTeX) is told which one before it draws.
   if (project && renderer.setProject) renderer.setProject(project());
   const text = state.doc.toString();
   // The whole document rendered at once when the format can; null falls back to drawing each block alone.
@@ -259,7 +260,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   // The blocks to lay out: the header stands in for the blocks under it.
   const layout = header ? [header, ...blocks.filter((block) => block.to < header.from || block.from > header.to)] : blocks;
   // Display math is numbered across the document as the preview numbers it. Typst's math is not KaTeX's, so it is left alone.
-  const numbering = adapter.module !== "typst" ? numberBlocks(htmls) : null;
+  const numbering = adapter.module !== "typst" && adapter.module !== "latex" ? numberBlocks(htmls) : null;
   // A parked caret (the layer just turned on) reveals nothing, as in the LaTeX layer.
   const ranges = revealingSelection(state);
   const taken = [];

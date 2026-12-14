@@ -22,6 +22,21 @@ const LANGUAGES = {
     // A link with no trailing content block has its URL in the parentheses, not visible text.
     accept: { link: (token) => token.meta?.raw !== "true" },
   },
+  latex: {
+    // A command's arguments are in `args`, and its `body` is the last one; `body` below names the visible range per command.
+    names: { textbf: "strong", textit: "emph", emph: "emph", texttt: "code", underline: "underline", sout: "strike", href: "link" },
+    kinds: { textbf: "command", textit: "command", emph: "command", texttt: "command", underline: "command", sout: "command", href: "command" },
+    body: {
+      textbf: (token) => token.args?.[0],
+      textit: (token) => token.args?.[0],
+      emph: (token) => token.args?.[0],
+      texttt: (token) => token.args?.[0],
+      underline: (token) => token.args?.[0],
+      sout: (token) => token.args?.[0],
+      // The second argument is the link text; the first is the URL.
+      href: (token) => token.args?.[1],
+    },
+  },
 };
 
 // The CSS class of each inline kind.
@@ -71,8 +86,8 @@ export function inlineSpecs(tokens, language, paragraph, { revealed, annotated, 
       return;
     }
     const kind = inside ? inlineKind(language, token) : null;
-    if (kind && token.body && !revealed(token) && !annotated(token)) {
-      const body = token.body;
+    const body = kind ? (LANGUAGES[language].body?.[token.name]?.(token) ?? token.body) : null;
+    if (kind && body && !revealed(token) && !annotated(token)) {
       const hidden = [
         { from: token.from, to: body.from },
         { from: body.to, to: token.to },

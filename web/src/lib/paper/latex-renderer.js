@@ -4,10 +4,64 @@
 // cache; `render` only reads it, and `onUpdate` asks the view to draw again.
 
 /**
+ * The position after the close tag that matches the div opening at `start`,
+ * counting nested divs. -1 when the div never closes.
+ * @param {string} html
+ * @param {number} start
+ * @returns {number}
+ */
+function divEnd(html, start) {
+  const tag = /<(\/?)div\b[^>]*>/gi;
+  tag.lastIndex = start;
+  let depth = 0;
+  for (let match = tag.exec(html); match !== null; match = tag.exec(html)) {
+    depth += match[1] === "/" ? -1 : 1;
+    if (depth === 0) return match.index + match[0].length;
+  }
+  return -1;
+}
+
+/**
+ * Where LaTeXML's title header sits in a page: the `ltx_title_document` h1,
+ * then the `ltx_authors` and `ltx_dates` divs, in page order. LaTeXML writes
+ * the header from the preamble's \title, \author and \date, so it can appear
+ * whether or not the source has \maketitle. A div runs to its matching close,
+ * because the authors hold nested divs and spans.
+ * @param {string} html
+ * @returns {{ start: number, end: number, title: boolean }[]}
+ */
+function headerRanges(html) {
+  /** @type {{ start: number, end: number, title: boolean }[]} */
+  const ranges = [];
+  const title = /<h1\b[^>]*\bltx_title_document\b[^>]*>[\s\S]*?<\/h1\s*>/i.exec(html);
+  if (title) ranges.push({ start: title.index, end: title.index + title[0].length, title: true });
+  for (const name of ["ltx_authors", "ltx_dates"]) {
+    const open = new RegExp(`<div\\b[^>]*\\bclass\\s*=\\s*["'][^"']*\\b${name}\\b[^"']*["'][^>]*>`, "i").exec(html);
+    if (!open) continue;
+    const end = divEnd(html, open.index);
+    if (end !== -1) ranges.push({ start: open.index, end, title: false });
+  }
+  return ranges.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * The title header of a LaTeXML page: the title h1, the authors div and the
+ * dates div, concatenated in page order. "" when the page has no title h1.
+ * @param {string} html
+ * @returns {string}
+ */
+export function latexmlTitle(html) {
+  const ranges = headerRanges(html);
+  if (!ranges.some((range) => range.title)) return "";
+  return ranges.map(({ start, end }) => html.slice(start, end)).join("\n");
+}
+
+/**
  * The part of LaTeXML's page a block is drawn from: the inside of the
- * `ltx_document` article, else of the body. The page's own title header, its
- * styles and its scripts are dropped, because the app styles the document and
- * the paper view must not bring a second stylesheet along.
+ * `ltx_document` article, else of the body. The page's own title header (see
+ * `latexmlTitle`), its styles and its scripts are dropped, because the app
+ * styles the document and the paper view must not bring a second stylesheet
+ * along.
  * @param {string} html
  * @returns {string}
  */
@@ -26,17 +80,18 @@ export function latexmlBody(html) {
       inner = html.slice(start, end > start ? end : html.length);
     }
   }
-  return inner
-    .replace(/<style\b[\s\S]*?<\/style\s*>/gi, "")
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, "")
-    .replace(/<h1\b[^>]*\bltx_title_document\b[^>]*>[\s\S]*?<\/h1\s*>/i, "")
-    .trim();
+  let body = inner.replace(/<style\b[\s\S]*?<\/style\s*>/gi, "").replace(/<script\b[\s\S]*?<\/script\s*>/gi, "");
+  // Removed from the last to the first, so the earlier offsets stay valid.
+  for (const { start, end } of headerRanges(body).reverse()) body = body.slice(0, start) + body.slice(end);
+  return body.trim();
 }
 
 /**
  * @typedef {{ main: string, texts: Record<string, string>, assets: Record<string, Uint8Array> }} LatexTree
  * @typedef {{ html: string, diagnostics?: { severity?: string }[] }} LatexResult
- * @typedef {{ tree: LatexTree, fragments: { key: string, source: string }[], whole: { source: string, split: (html: string) => Map<string, string> } | null }} LatexJob
+ * @typedef {{ tree: LatexTree, fragments: { key: string, source: string, title?: boolean }[], whole: { source: string, split: (html: string) => Map<string, string> } | null }} LatexJob
+ * A fragment with `title` stores the page's title header (`latexmlTitle`), not
+ * its body: that is the TitleBlock, drawn as the document header.
  */
 
 /**
@@ -135,14 +190,14 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
       }
       if (mine !== generation) return;
     }
-    for (const { key, source } of misses) {
+    for (const { key, source, title } of misses) {
       if (cache.has(key)) continue;
       try {
         const result = await compileSource(job.tree, source);
         compiled = true;
         // A failed compile keeps the block as source, and the empty entry stops
         // the same source being compiled again on every keystroke elsewhere.
-        store(key, failed(result) ? "" : latexmlBody(result.html));
+        store(key, failed(result) ? "" : title ? latexmlTitle(result.html) : latexmlBody(result.html));
         onUpdate();
       } catch (error) {
         if (superseded(error)) return;

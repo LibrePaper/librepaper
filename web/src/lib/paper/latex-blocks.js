@@ -5,6 +5,7 @@
 // itself. This file is string code only, with no DOM and no editor state.
 
 import { lineStart } from "./blocks.js";
+import { latexmlTitle } from "./latex-renderer.js";
 
 /** @typedef {{ from: number, to: number, kind: string, render: boolean, name?: string }} PaperBlock */
 
@@ -424,7 +425,9 @@ export function latexMarkedDocument(text, blocks) {
  * marker's element starts at the nearest ltx_para div before the marker and
  * ends at its matching close. A block's HTML runs from its marker element to
  * the next marker's element, or, for the last block, to the end of the article
- * or body. The HTML before the first marker is dropped.
+ * or body. The HTML before the first marker is dropped. LaTeXML writes the title
+ * header before the first marker, so that is where a TitleBlock (\maketitle)
+ * gets its HTML: the header, not the text between its marker and the next.
  *
  * A slice can hold unbalanced tags, for example a section opened in one block
  * and closed in a later one. That is acceptable, because the browser balances
@@ -460,6 +463,10 @@ export function splitMarkedHtml(html, markers) {
   /** @type {Map<PaperBlock, string>} */
   const slices = new Map();
   found.forEach((entry, i) => {
+    if (entry.block.kind === "TitleBlock") {
+      slices.set(entry.block, latexmlTitle(html));
+      return;
+    }
     const next = i + 1 < found.length ? found[i + 1].cut : stop;
     slices.set(entry.block, html.slice(entry.end, next).trim());
   });

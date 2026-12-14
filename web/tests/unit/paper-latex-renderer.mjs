@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createLatexPaperRenderer, latexmlBody } from "../../src/lib/paper/latex-renderer.js";
+import { createLatexPaperRenderer, latexmlBody, latexmlTitle } from "../../src/lib/paper/latex-renderer.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -189,6 +189,27 @@ const sources = (calls) => calls.map((call) => call.tree.texts["main.tex"]);
   const html = '<html><head><style>h{}</style></head><body><script>1</script><article class="ltx_document x"><style>p{}</style><h1 class="ltx_title ltx_title_document">T</h1><p>Hi</p><script>2</script></article></body></html>';
   assert.equal(latexmlBody(html), "<p>Hi</p>");
   assert.equal(latexmlBody("<body><style>a{}</style><p>B</p></body>"), "<p>B</p>");
+}
+
+// The title header (title, authors with nested divs, dates) is dropped from the body and returned by latexmlTitle.
+const header = '<h1 class="ltx_title ltx_title_document">T</h1>\n<div class="ltx_authors"><span class="ltx_creator"><div class="ltx_role">Ann</div></span></div>\n<div class="ltx_dates">2026</div>';
+const bodyHtml = '<div class="ltx_para"><p class="ltx_p">Hi</p></div>';
+{
+  assert.equal(latexmlBody(page(`${header}\n${bodyHtml}`)), bodyHtml);
+  assert.equal(latexmlTitle(page(`${header}\n${bodyHtml}`)), header);
+  assert.equal(latexmlTitle(page(bodyHtml)), "");
+  assert.equal(latexmlTitle(page('<div class="ltx_authors">A</div>')), "", "no h1, no title");
+}
+
+// A fragment with title: true stores the page's title header, not its body.
+{
+  const { calls, fire, renderer } = setup();
+  renderer.prepare({ tree, fragments: [{ key: "t", source: "st", title: true }], whole: null });
+  fire();
+  await tick();
+  calls[0].resolve(ok(page(`${header}\n${bodyHtml}`)));
+  await tick();
+  assert.equal(renderer.render("t"), header);
 }
 
 console.log("ok");

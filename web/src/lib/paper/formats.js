@@ -11,13 +11,14 @@ import { withCodeCells } from "./code-cells.js";
 import { quartoSidecarSync } from "../engines/quarto.js";
 import { orgBlockSource, splitOrgBlocks } from "./org-blocks.js";
 import { splitTypstBlocks, typstBlockSource, typstFramePrefix, typstPreamble } from "./typst-blocks.js";
+import { latexFragment, latexMarkedDocument, splitLatexBlocks, splitMarkedHtml } from "./latex-blocks.js";
 import { loadOrgSyntax } from "../org-language/module.js";
 import { loadTypstSyntax } from "../typst-language/module.js";
-import { markdownFolds, orgFolds, typstFolds } from "../visual/fold-finders.js";
+import { latexFolds, markdownFolds, orgFolds, typstFolds } from "../visual/fold-finders.js";
 
 /**
  * @typedef {{
- *   module: "markdown" | "org" | "typst",
+ *   module: "markdown" | "org" | "typst" | "latex",
  *   splitBlocks: (text: string) => import("./blocks.js").PaperBlock[] | null,
  *   blockSource: (text: string, block: import("./blocks.js").PaperBlock, blocks: import("./blocks.js").PaperBlock[], files?: Record<string, string> | null, path?: string) => string,
  *   renderedBlocks?: (text: string, renderer: import("./renderer.js").PaperRenderer, path: string, extras?: { quartoResults?: any }) => import("./blocks.js").PaperBlock[] | null,
@@ -99,6 +100,41 @@ function sidecarFor(text, path, results) {
   return sidecar;
 }
 
+/**
+ * The LaTeX adapter's `prepare`. It remembers the text of the previous call,
+ * so the block the user is editing compiles before the rest.
+ * @returns {PaperFormat["prepare"]}
+ */
+function latexPrepare() {
+  let previous = "";
+  return (text, renderer, project, onUpdate) => {
+    const blocks = splitLatexBlocks(text);
+    if (!blocks || !renderer.prepare) return;
+    // The first offset where the text differs from the previous one.
+    let edit = 0;
+    const limit = Math.min(text.length, previous.length);
+    while (edit < limit && text[edit] === previous[edit]) edit++;
+    previous = text;
+    const drawn = blocks.filter((block) => block.render);
+    const first = drawn.find((block) => edit >= block.from && edit <= block.to);
+    const ordered = first ? [first, ...drawn.filter((block) => block !== first)] : drawn;
+    // A TitleBlock's fragment asks for the page's title header, not its body.
+    const fragments = ordered.map((block) => {
+      const source = latexFragment(text, block, blocks);
+      return { key: source, source, title: block.kind === "TitleBlock" };
+    });
+    const { source, markers } = latexMarkedDocument(text, blocks);
+    const whole = {
+      source,
+      split: (/** @type {string} */ html) => new Map([...splitMarkedHtml(html, markers)].map(([block, cut]) => [latexFragment(text, block, blocks), cut])),
+    };
+    // Figures are not sent yet: the project gives digests, not bytes, so a
+    // figure compiles as missing until the assets are fetched here.
+    const tree = { main: project.main, texts: { ...project.texts, [project.main]: text }, assets: {} };
+    renderer.prepare({ tree, fragments, whole }, onUpdate);
+  };
+}
+
 /** @type {Record<string, PaperFormat>} */
 const formats = {
   markdown: {
@@ -151,10 +187,21 @@ const formats = {
       renderer.prepare({ ...project, texts: { ...project.texts, [project.main]: text } }, typstPreamble(text, blocks), onUpdate);
     },
   },
+  latex: {
+    module: "latex",
+    splitBlocks: splitLatexBlocks,
+    // The fragment is a whole compilable source; the renderer keys its cache by it.
+    blockSource: (text, block, blocks) => latexFragment(text, block, blocks),
+    // The LaTeX tokenizer reads the shared Lezer parse synchronously, so there is nothing to load.
+    ready: () => Promise.resolve(),
+    folds: latexFolds,
+    // Compiles in the background and asks for a redraw as each block's HTML arrives.
+    prepare: latexPrepare(),
+  },
 };
 
 /** The names of the formats the paper layer draws. */
-export const PAPER_FORMATS = new Set(["markdown", "quarto", "org", "typst"]);
+export const PAPER_FORMATS = new Set(["markdown", "quarto", "org", "typst", "latex"]);
 
 /**
  * The adapter for a format, or null when the paper layer does not draw it.

@@ -2001,12 +2001,12 @@
 
   // The visual layer for a file, or nothing where it draws no such format. The
   // colours depend on the page's mode, so this is read again on a theme change.
-  // Markdown, Quarto, Org and Typst files are drawn by the paper layer; LaTeX by the visual-markup layer.
+  // Markdown, Quarto, Org, Typst and LaTeX files are drawn by the paper layer.
   function visualOn(on, path) {
     if (!on) return [];
-    if (/\.(md|markdown|qmd|org|typ)$/i.test(path)) {
-      const format = /\.org$/i.test(path) ? "org" : /\.qmd$/i.test(path) ? "quarto" : /\.typ$/i.test(path) ? "typst" : "markdown";
-      return paperVisual({ format, path: () => path, imageUrl: untrack(() => imageUrl), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, resultsRevision: () => untrack(() => resultsRevision), quartoResults: format === "quarto" ? (p) => untrack(() => quartoResults)?.(p) ?? null : null, dark: mode() === "dark", project: format === "typst" ? () => paperProject(path) : null, openInclude: (name) => openIncluded(path, name) });
+    if (/\.(md|markdown|qmd|org|typ|tex)$/i.test(path)) {
+      const format = /\.org$/i.test(path) ? "org" : /\.qmd$/i.test(path) ? "quarto" : /\.typ$/i.test(path) ? "typst" : /\.tex$/i.test(path) ? "latex" : "markdown";
+      return paperVisual({ format, path: () => path, imageUrl: untrack(() => imageUrl), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, resultsRevision: () => untrack(() => resultsRevision), quartoResults: format === "quarto" ? (p) => untrack(() => quartoResults)?.(p) ?? null : null, dark: mode() === "dark", project: format === "typst" || format === "latex" ? () => paperProject(path) : null, openInclude: (name) => openIncluded(path, name) });
     }
     return visualMarkup(formatOf(path), { path: () => path, imageUrl: untrack(() => imageUrl), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, dark: mode() === "dark", openInclude: (name) => openIncluded(path, name) });
   }

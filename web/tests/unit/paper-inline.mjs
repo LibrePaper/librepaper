@@ -137,3 +137,25 @@ const none = () => false;
   assert.equal(inlineKind("typst", { kind: "command", name: "link", meta: {} }), "link");
   assert.equal(inlineKind("latex", { kind: "command", name: "strong" }), null);
 }
+
+// LaTeX commands carry their arguments in `args`; the visible one is marked.
+{
+  const text = "\\textbf{x}";
+  const tokens = [{ kind: "command", name: "textbf", from: 0, to: 10, body: { from: 8, to: 9 }, args: [{ from: 8, to: 9 }] }];
+  const specs = inlineSpecs(tokens, "latex", { from: 0, to: 10 }, { revealed: none, annotated: none, text });
+  assert.deepEqual(specs, [
+    { type: "hide", from: 0, to: 8 },
+    { type: "hide", from: 9, to: 10 },
+    { type: "mark", from: 8, to: 9, kind: "strong" },
+  ]);
+}
+{
+  const text = "\\href{u}{t}";
+  const tokens = [{ kind: "command", name: "href", from: 0, to: 12, body: { from: 10, to: 11 }, args: [{ from: 6, to: 7 }, { from: 10, to: 11 }] }];
+  const specs = inlineSpecs(tokens, "latex", { from: 0, to: 12 }, { revealed: none, annotated: none, text });
+  assert.deepEqual(specs, [
+    { type: "hide", from: 0, to: 10 },
+    { type: "hide", from: 11, to: 12 },
+    { type: "mark", from: 10, to: 11, kind: "link" },
+  ]);
+}

@@ -217,3 +217,26 @@ const article = [
   assert.equal(slices.get(second), lines[9]);
   assert.equal(slices.has(missing), false);
 }
+
+// A TitleBlock's HTML is the title header, which sits before the first marker,
+// and the block after it keeps only its own text.
+{
+  const titleHtml = '<h1 class="ltx_title ltx_title_document">T</h1>\n<div class="ltx_authors">A</div>\n<div class="ltx_dates">D</div>';
+  const html = [
+    '<article class="ltx_document">',
+    titleHtml,
+    '<div class="ltx_para" id="p0"><p class="ltx_p">LPBLOCK0001X</p></div>',
+    '<div class="ltx_para" id="p1"><p class="ltx_p">LPBLOCK0002X</p></div>',
+    '<div class="ltx_para"><p class="ltx_p">Body.</p></div>',
+    "</article>",
+  ].join("\n");
+  const title = { from: 0, to: 0, kind: "TitleBlock", render: true };
+  const paragraph = { from: 0, to: 0, kind: "Paragraph", render: true };
+  const slices = splitMarkedHtml(html, [
+    { marker: "LPBLOCK0001X", block: title },
+    { marker: "LPBLOCK0002X", block: paragraph },
+  ]);
+  assert.equal(slices.get(title), titleHtml);
+  assert.equal(slices.get(paragraph), '<div class="ltx_para"><p class="ltx_p">Body.</p></div>');
+  assert.ok(!slices.get(paragraph).includes("ltx_authors"));
+}
