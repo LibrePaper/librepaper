@@ -1,0 +1,219 @@
+import assert from "node:assert/strict";
+import {
+  latexFragment,
+  latexMarkedDocument,
+  latexPreamble,
+  splitLatexBlocks,
+  splitMarkedHtml,
+} from "../../src/lib/paper/latex-blocks.js";
+
+const slicesOf = (text, blocks) => blocks.map((block) => text.slice(block.from, block.to));
+
+// A small article: a preamble with a definition, a title, a heading that runs
+// straight into prose, paragraphs, a definition between paragraphs, a theorem
+// with a blank line inside, a display equation, a comment, and the end.
+const article = [
+  "\\documentclass{article}",
+  "\\newcommand{\\T}{\\mathrm{T}}",
+  "\\begin{document}",
+  "\\maketitle",
+  "",
+  "\\section{Intro}",
+  "Intro prose line.",
+  "",
+  "First paragraph.",
+  "",
+  "\\newcommand{\\R}{\\mathbb{R}}",
+  "",
+  "Second paragraph uses $\\R$.",
+  "",
+  "\\begin{theorem}",
+  "A statement.",
+  "",
+  "More of the statement.",
+  "\\end{theorem}",
+  "",
+  "\\begin{equation}",
+  "x = \\R",
+  "\\end{equation}",
+  "",
+  "% A comment-only block.",
+  "",
+  "\\end{document}",
+].join("\n");
+
+// The kinds of a small document, in order: the preamble, the title, the heading
+// split from its prose, the paragraphs, the definition, the environments, the
+// comment, and the end.
+{
+  const blocks = splitLatexBlocks(article);
+  assert.deepEqual(
+    blocks.map((block) => block.kind),
+    [
+      "Preamble",
+      "TitleBlock",
+      "Heading",
+      "Paragraph",
+      "Paragraph",
+      "Definitions",
+      "Paragraph",
+      "Environment",
+      "Math",
+      "Comment",
+      "End",
+    ],
+  );
+  for (let i = 1; i < blocks.length; i++) assert.ok(blocks[i].from >= blocks[i - 1].to);
+  assert.equal(blocks.find((block) => block.kind === "Environment").name, "theorem");
+}
+
+// An environment with a blank line inside is one block, and so is a bibliography.
+{
+  const text = "\\begin{theorem}\nA statement.\n\nMore of the statement.\n\\end{theorem}\n\nAfter.";
+  const blocks = splitLatexBlocks(text);
+  assert.deepEqual(blocks.map((block) => block.kind), ["Environment", "Paragraph"]);
+  assert.equal(blocks[0].name, "theorem");
+  assert.deepEqual(slicesOf(text, blocks), [
+    "\\begin{theorem}\nA statement.\n\nMore of the statement.\n\\end{theorem}",
+    "After.",
+  ]);
+}
+{
+  const text = "\\begin{thebibliography}{9}\n\\bibitem{a} A.\n\n\\bibitem{b} B.\n\\end{thebibliography}";
+  const blocks = splitLatexBlocks(text);
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].name, "thebibliography");
+}
+
+// An escaped percent is a literal, so the open brace after it keeps the paragraph open.
+{
+  const text = "Rate 5\\% { open here\n\nnext";
+  const blocks = splitLatexBlocks(text);
+  assert.equal(blocks.length, 1);
+  assert.equal(text.slice(blocks[0].from, blocks[0].to), text);
+}
+
+// An unescaped percent comments out the rest of its line, braces included.
+{
+  const text = "x % a brace { is hidden\n\nnext";
+  assert.deepEqual(slicesOf(text, splitLatexBlocks(text)), ["x % a brace { is hidden", "next"]);
+}
+
+// A comment cannot open an environment, so the blank line after it still separates.
+{
+  const blocks = splitLatexBlocks("% \\begin{itemize}\n\nnext");
+  assert.deepEqual(blocks.map((block) => block.kind), ["Comment", "Paragraph"]);
+}
+
+// Braces inside \verb are text, and so is an unmatched \end inside verbatim.
+{
+  const text = "\\verb|{| text\n\nnext";
+  assert.deepEqual(slicesOf(text, splitLatexBlocks(text)), ["\\verb|{| text", "next"]);
+}
+{
+  const text = "\\begin{verbatim}\n{ \\end{x}\n\\end{verbatim}\n\nnext";
+  const blocks = splitLatexBlocks(text);
+  assert.deepEqual(blocks.map((block) => block.kind), ["Environment", "Paragraph"]);
+  assert.equal(blocks[0].name, "verbatim");
+  assert.equal(text.slice(blocks[0].from, blocks[0].to), "\\begin{verbatim}\n{ \\end{x}\n\\end{verbatim}");
+}
+
+// Display math written as \[...\] or $$...$$ is a Math block.
+{
+  const blocks = splitLatexBlocks("\\[\nx^2\n\\]\n\n$$y$$");
+  assert.deepEqual(blocks.map((block) => block.kind), ["Math", "Math"]);
+}
+
+// A file with no preamble, as an included chapter, gives only body blocks.
+{
+  const text = "First.\n\nSecond.";
+  const blocks = splitLatexBlocks(text);
+  assert.deepEqual(blocks.map((block) => block.kind), ["Paragraph", "Paragraph"]);
+  assert.equal(latexPreamble(text, blocks), "");
+  assert.equal(
+    latexFragment(text, blocks[1], blocks),
+    "\\documentclass{article}\n\n\\begin{document}\n\nSecond.\n\\end{document}\n",
+  );
+}
+
+// The fragment for the paragraph after the body definition includes it, and the
+// fragment for the paragraph before it does not.
+{
+  const blocks = splitLatexBlocks(article);
+  const after = blocks.find(
+    (block) => block.kind === "Paragraph" && article.slice(block.from, block.to).startsWith("Second paragraph"),
+  );
+  assert.equal(
+    latexFragment(article, after, blocks),
+    "\\documentclass{article}\n\\newcommand{\\T}{\\mathrm{T}}\n\n\\begin{document}\n\\newcommand{\\R}{\\mathbb{R}}\nSecond paragraph uses $\\R$.\n\\end{document}\n",
+  );
+  const before = blocks.find(
+    (block) => block.kind === "Paragraph" && article.slice(block.from, block.to).startsWith("First paragraph"),
+  );
+  assert.ok(!latexFragment(article, before, blocks).includes("\\newcommand{\\R}"));
+}
+
+// The marked document puts a marker before each drawn block only, and keeps the definitions.
+{
+  const blocks = splitLatexBlocks(article);
+  const { source, markers } = latexMarkedDocument(article, blocks);
+  assert.deepEqual(markers.map((entry) => entry.marker), [
+    "LPBLOCK0001X",
+    "LPBLOCK0002X",
+    "LPBLOCK0003X",
+    "LPBLOCK0004X",
+    "LPBLOCK0006X",
+    "LPBLOCK0007X",
+    "LPBLOCK0008X",
+  ]);
+  assert.deepEqual(markers.map((entry) => entry.block.kind), [
+    "TitleBlock",
+    "Heading",
+    "Paragraph",
+    "Paragraph",
+    "Paragraph",
+    "Environment",
+    "Math",
+  ]);
+  assert.ok(source.startsWith("\\documentclass{article}\n\\newcommand{\\T}{\\mathrm{T}}\n\\begin{document}\n"));
+  assert.ok(source.includes("\n\n\\par\\noindent LPBLOCK0001X\\par\n\n"));
+  assert.ok(!source.includes("LPBLOCK0005X"));
+  assert.ok(source.includes("\\newcommand{\\R}{\\mathbb{R}}"));
+  assert.ok(source.endsWith("\\end{document}\n"));
+}
+
+// The HTML is cut at each marker element. The heading's section is opened in one
+// block and closed in the next, which the browser balances.
+{
+  const lines = [
+    "<article>",
+    "<h1>Title</h1>",
+    '<div class="ltx_para" id="p0"><p class="ltx_p">LPBLOCK0001X</p></div>',
+    '<section class="ltx_section"><h2 class="ltx_title">Intro</h2>',
+    '<div class="ltx_para" id="p1"><p class="ltx_p">Intro prose.</p></div>',
+    '<div class="ltx_para" id="p2"><p class="ltx_p">LPBLOCK0003X</p></div>',
+    '<p class="ltx_p">First paragraph.</p>',
+    "</section>",
+    '<div class="ltx_para" id="p3"><p class="ltx_p">LPBLOCK0004X</p></div>',
+    '<div class="ltx_para" id="p4"><p class="ltx_p">Second.</p></div>',
+    "</article>",
+    "</body>",
+    "</html>",
+  ];
+  const html = lines.join("\n");
+  const heading = { from: 0, to: 0, kind: "Heading", render: true };
+  const paragraph = { from: 0, to: 0, kind: "Paragraph", render: true };
+  const second = { from: 0, to: 0, kind: "Paragraph", render: true };
+  const missing = { from: 0, to: 0, kind: "Paragraph", render: true };
+  const slices = splitMarkedHtml(html, [
+    { marker: "LPBLOCK0001X", block: heading },
+    { marker: "LPBLOCK0003X", block: paragraph },
+    { marker: "LPBLOCK0004X", block: second },
+    { marker: "LPBLOCK0009X", block: missing },
+  ]);
+  assert.equal(slices.size, 3);
+  assert.equal(slices.get(heading), [lines[3], lines[4]].join("\n"));
+  assert.equal(slices.get(paragraph), [lines[6], lines[7]].join("\n"));
+  assert.equal(slices.get(second), lines[9]);
+  assert.equal(slices.has(missing), false);
+}
