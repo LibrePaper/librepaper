@@ -8,7 +8,7 @@ function setup() {
   const calls = [];
   const compile = (tree) => new Promise((resolve, reject) => calls.push({ tree, resolve, reject }));
   const timers = [];
-  const setTimer = (fn) => timers.push({ fn, live: true }) - 1;
+  const setTimer = (fn, ms) => timers.push({ fn, ms, live: true }) - 1;
   const clearTimer = (id) => { if (timers[id]) timers[id].live = false; };
   const fire = () => {
     const live = timers.filter((item) => item.live);
@@ -16,8 +16,10 @@ function setup() {
     live[0].live = false;
     live[0].fn();
   };
-  const renderer = createLatexPaperRenderer({ compile, setTimer, clearTimer });
-  return { calls, timers, fire, renderer };
+  // A fake clock: a test moves `clock.t` forward while a compile is pending.
+  const clock = { t: 0 };
+  const renderer = createLatexPaperRenderer({ compile, setTimer, clearTimer, now: () => clock.t });
+  return { calls, clock, timers, fire, renderer };
 }
 
 const page = (inner) => `<html><head><style>x{}</style></head><body><article class="ltx_document ltx_authors_1line">${inner}</article></body></html>`;
@@ -210,6 +212,68 @@ const bodyHtml = '<div class="ltx_para"><p class="ltx_p">Hi</p></div>';
   calls[0].resolve(ok(page(`${header}\n${bodyHtml}`)));
   await tick();
   assert.equal(renderer.render("t"), `<header class="title-block">${header}</header>`);
+}
+
+// Before any compile is timed, the wait is the full delay.
+{
+  const { timers, renderer } = setup();
+  renderer.prepare({ tree, fragments: [{ key: "a", source: "sa" }], whole: null });
+  assert.equal(timers[timers.length - 1].ms, 300);
+}
+
+// Fast fragment compiles (50 ms) shorten the wait to about their duration.
+{
+  const { calls, clock, timers, fire, renderer } = setup();
+  renderer.prepare({ tree, fragments: [{ key: "a", source: "sa" }], whole: null });
+  fire();
+  await tick();
+  clock.t += 50;
+  calls[0].resolve(ok(page("A")));
+  await tick();
+  renderer.prepare({ tree, fragments: [{ key: "b", source: "sb" }], whole: null });
+  const wait = timers[timers.length - 1].ms;
+  assert.ok(wait >= 40 && wait < 100, `fast compiles wait ${wait}`);
+}
+
+// Slow fragment compiles (1200 ms) keep the wait at the full delay.
+{
+  const { calls, clock, timers, fire, renderer } = setup();
+  renderer.prepare({ tree, fragments: [{ key: "a", source: "sa" }], whole: null });
+  fire();
+  await tick();
+  clock.t += 1200;
+  calls[0].resolve(ok(page("A")));
+  await tick();
+  renderer.prepare({ tree, fragments: [{ key: "b", source: "sb" }], whole: null });
+  assert.equal(timers[timers.length - 1].ms, 300);
+}
+
+// A whole-document compile does not move the estimate.
+{
+  const { calls, clock, timers, fire, renderer } = setup();
+  renderer.prepare({ tree, fragments: [{ key: "a", source: "sa" }], whole: null });
+  fire();
+  await tick();
+  clock.t += 50;
+  calls[0].resolve(ok(page("A")));
+  await tick();
+  // Four misses exceed WHOLE_MISSES, so this job compiles the whole document.
+  const keys = ["w1", "w2", "w3", "w4"];
+  renderer.prepare({
+    tree,
+    fragments: keys.map((key) => ({ key, source: `s${key}` })),
+    whole: { source: "WHOLE", split: () => new Map(keys.map((key) => [key, `<p>${key}</p>`])) },
+  });
+  fire();
+  await tick();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].tree.texts["main.tex"], "WHOLE");
+  clock.t += 1200;
+  calls[1].resolve(ok(page("whole")));
+  await tick();
+  renderer.prepare({ tree, fragments: [{ key: "z", source: "sz" }], whole: null });
+  const wait = timers[timers.length - 1].ms;
+  assert.ok(wait >= 40 && wait < 100, `whole compile moved the wait to ${wait}`);
 }
 
 console.log("ok");

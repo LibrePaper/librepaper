@@ -97,15 +97,26 @@ export function latexmlBody(html) {
  */
 
 /**
+ * The wait before a job compiles is adaptive. While no fragment compile has
+ * been timed it is `delay`. After that it is the smoothed duration of fragment
+ * compiles (an exponential moving average, alpha 0.3, seeded by the first
+ * timed compile), clamped to `[minDelay, delay]`. Slow compiles (about 1 s)
+ * therefore wait the full `delay`, so a compile does not start mid-typing and
+ * block the one the user needs; fast compiles (tens of ms) start after
+ * `minDelay`. Only fragment compiles are timed: a whole-document compile, and a
+ * failed or superseded fragment compile, leave the estimate unchanged.
+ *
  * @param {{
  *   compile: (tree: LatexTree) => Promise<LatexResult>,
  *   setTimer?: (fn: () => void, ms: number) => any,
  *   clearTimer?: (id: any) => void,
  *   delay?: number,
+ *   minDelay?: number,
  *   limit?: number,
+ *   now?: () => number,
  * }} options
  */
-export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clearTimer = clearTimeout, delay = 300, limit = 500 }) {
+export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clearTimer = clearTimeout, delay = 300, minDelay = 40, limit = 500, now = () => performance.now() }) {
   // Keyed by the fragment source. A Map keeps insertion order, so the first
   // key is the least recently used: a hit is deleted and set again.
   /** @type {Map<string, string>} */
@@ -114,6 +125,9 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
   // Past this many misses one whole-document compile is cheaper than that
   // many fragment compiles, each of which pays the preamble again.
   const WHOLE_MISSES = 3;
+  // Smoothed duration of a fragment compile in ms, unset until one is timed.
+  const ALPHA = 0.3;
+  let estimate = /** @type {number | null} */ (null);
 
   let timer = /** @type {any} */ (null);
   let pending = /** @type {{ job: LatexJob, onUpdate: () => void } | null} */ (null);
@@ -169,6 +183,16 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
   /** @param {LatexResult} result */
   const failed = (result) => !result?.html;
 
+  /** @param {number} ms */
+  function observe(ms) {
+    estimate = estimate === null ? ms : ALPHA * ms + (1 - ALPHA) * estimate;
+  }
+
+  // The wait before a job compiles. See the notes on createLatexPaperRenderer.
+  function wait() {
+    return estimate === null ? delay : Math.min(delay, Math.max(minDelay, estimate));
+  }
+
   /** @param {{ job: LatexJob, onUpdate: () => void }} entry @param {number} mine */
   async function work({ job, onUpdate }, mine) {
     const era = epoch;
@@ -200,9 +224,12 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
     for (const { key, source, title } of misses) {
       if (cache.has(key)) continue;
       try {
-        const result = await compileSource(job.tree, typeof source === "function" ? source() : source);
+        const text = typeof source === "function" ? source() : source;
+        const started = now();
+        const result = await compileSource(job.tree, text);
         if (era !== epoch) return;
         compiled = true;
+        if (!failed(result)) observe(now() - started);
         // A failed compile keeps the block as source, and the empty entry stops
         // the same source being compiled again on every keystroke elsewhere.
         store(key, failed(result) ? "" : title ? latexmlTitle(result.html) : latexmlBody(result.html));
@@ -253,7 +280,7 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
     pending = { job, onUpdate };
     queued = null;
     if (timer !== null) clearTimer(timer);
-    timer = setTimer(fire, delay);
+    timer = setTimer(fire, wait());
   }
 
   // The project changed: nothing cached or scheduled applies to the new one.
