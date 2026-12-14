@@ -650,16 +650,19 @@ async fn a_record_over_the_quota_is_refused_with_the_storage_reason() {
     };
     let served = serve(deployment).await;
     let owner = served.owner.clone();
-    // Leave the owner 100 bytes of room.
+    // Leave the owner 100 bytes of room. The padding goes on the chat bytes,
+    // which only clearing the chat resets: a background compaction recounts
+    // the update bytes from the stored rows and would wipe it out.
     let usage = served.storage().await["usage"]["chargedBytes"]
         .as_i64()
         .unwrap();
-    sqlx::query("UPDATE documents SET uncompacted_update_bytes = uncompacted_update_bytes + $1 WHERE slug=$2")
+    let padded = sqlx::query("UPDATE documents SET chat_bytes = chat_bytes + $1 WHERE slug=$2")
         .bind(50 * 1024 * 1024 - 100 - usage)
         .bind(&served.deployment_slug)
         .execute(served.catalog.pool())
         .await
         .unwrap();
+    assert_eq!(padded.rows_affected(), 1);
 
     // Past the pre-read bound.
     let big = format!("{SVG}<!--{}-->", "x".repeat(3 * 1024 * 1024));
