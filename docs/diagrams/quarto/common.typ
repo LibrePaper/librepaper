@@ -59,12 +59,12 @@
 })
 
 #let lp-tree = (
-  t(0, "project/", folder: true), t(1, "paper.qmd"), t(1, "references.bib"),
-  t(1, "_quarto.yml"), t(1, "figures/", folder: true), t(2, "map.png"),
+  t(0, "paper.qmd"), t(0, "references.bib"), t(0, "_quarto.yml"),
+  t(0, "figures/", folder: true), t(1, "map.png"),
 )
 #let run-tree = (
-  t(0, "analysis/", folder: true), t(1, "data/", folder: true), t(2, "survey.csv"),
-  t(1, "R/", folder: true), t(2, "helpers.R"),
+  t(0, "data/", folder: true), t(1, "survey.csv"),
+  t(0, "R/", folder: true), t(1, "helpers.R"),
 )
 #let env-lp = (
   t(0, "paper.qmd", col: brand), t(0, "references.bib", col: brand), t(0, "_quarto.yml", col: brand),
