@@ -97,6 +97,30 @@ const none = () => false;
   ]);
 }
 
+// Inline math becomes one widget spec over its whole token, shifted by the offset; the token stays in slice coordinates.
+{
+  const slice = "The $x^2$ here.";
+  const token = { kind: "math", from: 4, to: 10, display: false, body: { from: 5, to: 9 }, meta: { open: "$", close: "$" } };
+  const specs = inlineSpecs([token], "markdown", { from: 0, to: slice.length }, { revealed: none, annotated: none, text: slice, offset: 20 });
+  assert.deepEqual(specs, [{ type: "widget", widget: "math", from: 24, to: 30, token }]);
+}
+
+// Display math is drawn as a block by its own renderer, so it gets no inline widget.
+{
+  const text = "$$x^2$$";
+  const tokens = [{ kind: "math", from: 0, to: 7, display: true, body: { from: 2, to: 5 } }];
+  const specs = inlineSpecs(tokens, "markdown", { from: 0, to: 7 }, { revealed: none, annotated: none, text });
+  assert.deepEqual(specs, []);
+}
+
+// Revealed inline math keeps its source: the caret inside it shows the TeX.
+{
+  const text = "$x^2$";
+  const tokens = [{ kind: "math", from: 0, to: 5, display: false, body: { from: 1, to: 4 } }];
+  const specs = inlineSpecs(tokens, "markdown", { from: 0, to: 5 }, { revealed: () => true, annotated: none, text });
+  assert.deepEqual(specs, []);
+}
+
 // Each language names its inline kinds in its own way.
 {
   assert.equal(inlineKind("markdown", { kind: "command", name: "strike" }), "strike");

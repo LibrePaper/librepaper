@@ -45,6 +45,8 @@ const sample = [
   "",
   "Caret paragraph.",
   "",
+  "The area is $\\pi r^2$ here.",
+  "",
   "  Two-space indented paragraph.",
   "",
   "x",
@@ -150,6 +152,22 @@ async function overlayCheck() {
     nextYBefore: nextMultilineYBefore,
     nextYAfter: paperWith("Following multiline paragraph")?.getBoundingClientRect().y ?? null,
   };
+  view.dispatch({ selection: { anchor: view.state.doc.length } });
+  await settle();
+
+  // Inline math is drawn as its widget while the caret is away from it, and shows its source when the caret is inside it.
+  const mathAt = source.indexOf("$\\pi");
+  const mathLineText = () => Array.from(document.querySelectorAll(".cm-editor .cm-line"))
+    .find((node) => node.textContent.includes("The area is"))?.innerText ?? null;
+  view.dispatch({ selection: { anchor: source.indexOf("The area is") + 2 } });
+  await settle();
+  const mathAway = {
+    widgets: view.contentDOM.querySelectorAll(".cm-lv-math-inline").length,
+    lineText: mathLineText(),
+  };
+  view.dispatch({ selection: { anchor: mathAt + 3 } });
+  await settle();
+  const mathInside = { lineText: mathLineText() };
   view.dispatch({ selection: { anchor: view.state.doc.length } });
   await settle();
 
@@ -264,7 +282,7 @@ async function overlayCheck() {
     commentText: paperWith("First paragraph")?.querySelector(".cm-comment-mark-highlight")?.textContent ?? null,
     marks: paperWith("First paragraph")?.querySelectorAll("[data-lp-overlay]").length ?? -1,
   };
-  return { renderedMarkdown, away, click, typing, sourceView, back, wordClick, markdownViews, markdownEdit, editUsedActiveCaret, renderedSpacing, spacingAfter, yBeforeShort, shortParagraph, indentedParagraph, multilineLink, urlInsertion };
+  return { renderedMarkdown, away, click, typing, sourceView, back, wordClick, markdownViews, markdownEdit, editUsedActiveCaret, renderedSpacing, spacingAfter, yBeforeShort, shortParagraph, indentedParagraph, multilineLink, urlInsertion, mathAway, mathInside };
 }
 
 const pageSource = [
@@ -461,6 +479,12 @@ try {
   assert.equal(result.multilineLink.sourceKeepsNewline, true, "the multiline link title lost its source line break");
   assert.ok(Math.abs(result.multilineLink.nextYAfter - result.multilineLink.nextYBefore - result.multilineLink.lineHeight) <= 1, "multiline source should add exactly one line");
   console.log("paper-overlays-browser: Markdown syntax follows the caret and edits preserve source");
+
+  assert.ok(result.mathAway.widgets > 0, "inline math with the caret away was not drawn in the paragraph");
+  assert.ok(Boolean(result.mathAway.lineText?.includes("The area is")), "the math paragraph line is missing");
+  assert.equal(result.mathAway.lineText.includes("$\\pi"), false, "inline math with the caret away still shows its source");
+  assert.ok(result.mathInside.lineText?.includes("$\\pi r^2$"), "inline math with the caret inside did not show its source");
+  console.log("paper-overlays-browser: inline math is drawn with the caret away and shows its source with the caret inside");
 
   assert.equal(result.away.rendered, true, "the paper view drew no rendered block");
   assert.equal(result.away.commentText, "emphasis", "the comment mark was not painted over the word it covers");

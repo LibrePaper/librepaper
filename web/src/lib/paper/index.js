@@ -11,7 +11,7 @@
 // rendered DOM.
 import { Prec, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
-import { caretParked, getLanguage, isExternal, resolveImagePath, revealingSelection, stepIntoBlocksPlugin } from "../visual-markup/markup.ts";
+import { caretParked, createWidget, getLanguage, isExternal, resolveImagePath, revealingSelection, stepIntoBlocksPlugin } from "../visual-markup/markup.ts";
 import "../visual-markup/visual-markup.css";
 import { loadKatex } from "../katex.js";
 import { applyNumbering, displaySources, typeset, untypeset } from "../math.js";
@@ -143,6 +143,8 @@ function touches(ranges, block) {
 function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
   const marks = [];
   const paragraphs = [];
+  // The language's tokenizer, and the context its inline widgets (math) are made with.
+  const language = getLanguage(adapter.module);
   // A replacement would also conceal comments and tracked changes on the markup.
   const annotated = (token) => {
     let found = false;
@@ -175,7 +177,7 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
     // it. The one exception is a Markdown reference link `[text][ref]`, which is
     // still recognised as a link without its definition, so nothing changes for it.
     const slice = text.slice(block.from, block.to);
-    const found = getLanguage(adapter.module)?.tokenize(slice);
+    const found = language?.tokenize(slice);
     if (!found) continue;
     paragraphs.push(block);
     marks.push(Decoration.line({ class: "cm-lp-paper-paragraph-end" }).range(state.doc.lineAt(block.to).from));
@@ -188,7 +190,10 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
     });
     for (const spec of specs) {
       if (spec.type === "hide") marks.push(Decoration.replace({}).range(spec.from, spec.to));
-      else marks.push(Decoration.mark({ class: INLINE_CLASSES[spec.kind] }).range(spec.from, spec.to));
+      else if (spec.type === "widget") {
+        const widget = createWidget("math", { token: spec.token, source: slice, state, language });
+        if (widget) marks.push(Decoration.replace({ widget }).range(spec.from, spec.to));
+      } else marks.push(Decoration.mark({ class: INLINE_CLASSES[spec.kind] }).range(spec.from, spec.to));
     }
   }
   return { marks, paragraphs };
