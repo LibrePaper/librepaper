@@ -69,15 +69,8 @@
   t(0, "data/", folder: true), t(1, "survey.csv"),
   t(0, "R/", folder: true), t(1, "helpers.R"),
 )
-// One listing, as Quarto sees it: LibrePaper-directory files in brand colour.
-#let env-tree = (
-  t(0, "_quarto.yml", col: brand),
-  t(0, "data/", folder: true), t(1, "survey.csv"),
-  t(0, "figures/", folder: true, col: brand), t(1, "map.png", col: brand),
-  t(0, "paper.qmd", col: brand),
-  t(0, "R/", folder: true), t(1, "helpers.R"),
-  t(0, "references.bib", col: brand),
-)
+// One listing, in the source cards' order: LibrePaper-directory files in brand colour.
+#let env-tree = lp-tree.map(((l, n, f, c)) => (l, n, f, brand)) + run-tree
 
 #let note(ic, body) = grid(columns: (14pt + 6pt, 1fr), align: top, icon(ic, muted), small(body))
 
