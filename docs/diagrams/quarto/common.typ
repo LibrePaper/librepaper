@@ -69,13 +69,14 @@
   t(0, "data/", folder: true), t(1, "survey.csv"),
   t(0, "R/", folder: true), t(1, "helpers.R"),
 )
-#let env-lp = (
-  t(0, "paper.qmd", col: brand), t(0, "references.bib", col: brand), t(0, "_quarto.yml", col: brand),
-  t(0, "figures/", folder: true, col: brand), t(1, "map.png", col: brand),
-)
-#let env-run = (
+// One listing, as Quarto sees it: LibrePaper-directory files in brand colour.
+#let env-tree = (
+  t(0, "_quarto.yml", col: brand),
   t(0, "data/", folder: true), t(1, "survey.csv"),
+  t(0, "figures/", folder: true, col: brand), t(1, "map.png", col: brand),
+  t(0, "paper.qmd", col: brand),
   t(0, "R/", folder: true), t(1, "helpers.R"),
+  t(0, "references.bib", col: brand),
 )
 
 #let note(ic, body) = grid(columns: (14pt + 6pt, 1fr), align: top, icon(ic, muted), small(body))
@@ -83,7 +84,7 @@
 #let env-body(w) = {
   head("folder-open", muted, "Rendering environment", "Assembled on your computer")
   v(6pt)
-  grid(columns: (1fr, 1fr), column-gutter: 12pt, tree(env-lp), tree(env-run))
+  tree(env-tree)
   v(6pt)
   note("file-text")[Markdown: paths start at the document's folder]
   v(3pt)

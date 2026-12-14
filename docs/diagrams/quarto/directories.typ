@@ -14,7 +14,7 @@
     source(cw, ch, neutral, 0.75pt + border, "laptop", muted, "Run directory", "On your computer", run-tree, [Stored locally]),
   ),
   grid(columns: (cw, cw), column-gutter: 20pt, arrow-cell("Copied"), arrow-cell("Linked")),
-  env-card(2 * cw + 20pt),
+  env-card(340pt),
   box(height: 28pt, align(center + horizon, arrow(len: 22pt))),
   outputs,
 ))
