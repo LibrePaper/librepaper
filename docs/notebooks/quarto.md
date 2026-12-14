@@ -61,7 +61,7 @@ Everyone you invite edits the document in the browser, with or without the deskt
 
 ## Sync code and data
 
-Each coauthor needs the scripts and data in their own Run directory. Keep them in a shared folder or a Git repository, and have each person choose their copy as the Run directory once, the first time they press **Run code**. Because paths start at the top of that folder ([Relative paths](#relative-paths)), nobody writes a path to their own computer into the paper.
+Each coauthor needs their own copy of the scripts and data. Share them with Dropbox or Git.
 
 ### Dropbox or another sync service
 
@@ -69,16 +69,14 @@ Each coauthor needs the scripts and data in their own Run directory. Keep them i
 2. Each person picks their copy as the Run directory.
 3. Edits sync; the next run uses them.
 
-Mark the folder as available offline, or your code may wait for a file Dropbox keeps online only.
+Make the folder available offline.
 
 ### Git
-
-For everything Git can do with a LibrePaper project, see the [Git guide](../git.html).
 
 1. Each person picks their clone as the Run directory.
 2. Commit, push and pull as usual. Runs use the files on disk, whatever the branch.
 
-To write the `.qmd` in RStudio, Positron or VS Code too, [connect the project to the same repository](../git.html#connect-a-repository) in the Git panel and use **Send project changes** and **Get repository changes**, or `librepaper pull` and `librepaper push` from a terminal.
+To edit the `.qmd` in your own editor too, [connect the project to the repository](../git.html#connect-a-repository). See the [Git guide](../git.html).
 
 ## Troubleshooting
 
