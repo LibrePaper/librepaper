@@ -59,41 +59,24 @@ Your data files are not uploaded, but published results show what your code made
 
 Everyone you invite edits the document in the browser, with or without the desktop app. The browser shows a draft: text, math and code, with no code run. Under each cell it shows the results someone last [published](#publish-results).
 
-## Dropbox tutorial
+## Sync code and data
 
-A team shares its scripts and data through a Dropbox folder that everyone on the team has. That folder is each person's Run directory. Any sync service works the same way.
+Each coauthor needs the scripts and data in their own Run directory. Keep them in a shared folder or a Git repository, and have each person choose their copy as the Run directory once, the first time they press **Run code**. Because paths start at the top of that folder ([Relative paths](#relative-paths)), nobody writes a path to their own computer into the paper.
 
-![The harvest folder holds R/helpers.R, data/survey.csv and figures/map.png.](../images/quarto-dropbox-folder.svg)
+### Dropbox or another sync service
 
-1. One person puts the scripts and data in a Dropbox folder, shares it, and makes the Quarto project in LibrePaper, inviting the team. Leave the `.qmd` out of the folder: LibrePaper already shares the document.
-2. Each person opens the document, presses **Run code** and chooses their own copy of `harvest` when asked. This is done once per computer.
-3. Write paths from the top of that folder (see [Relative paths](#relative-paths)).
+1. Put the scripts and data in a Dropbox folder and share it with the team. Leave the `.qmd` out: LibrePaper already shares it.
+2. Each person chooses their own copy of the folder as the Run directory.
+3. Edit scripts in any editor. Dropbox sends the changes, and each person's next run uses them.
 
-````markdown
-```{r}
-source("R/helpers.R")
-survey <- read.csv("data/survey.csv")
-```
+Mark the folder as available offline, or your code may wait for a file Dropbox keeps online only.
 
-![Where we sampled](figures/map.png)
-````
+### Git
 
-4. Edit the scripts in any editor. Dropbox sends the changes, and each person's next run uses them.
+1. Each coauthor clones the repository and chooses the clone as the Run directory.
+2. Change scripts, commit and push as usual; coauthors run `git pull`. LibrePaper reads the folder as it is on disk, whatever branch is checked out.
 
-Nobody writes a path to their own computer into the paper. Mark the folder as available offline, or your code may wait for a file Dropbox keeps online only.
-
-## Git tutorial
-
-The scripts and data are in a Git repository, and each coauthor has a clone.
-
-1. Clone the repository, or use the clone you already have.
-2. Open the document, press **Run code** and choose your clone when asked.
-3. Write code paths from the top of the repository, such as `source("R/helpers.R")`.
-4. Change scripts, commit and push as usual. Coauthors run `git pull`. LibrePaper reads the folder as it is on disk, whatever branch is checked out.
-
-### The paper in your own editor
-
-To write the `.qmd` in RStudio, Positron or VS Code, connect the project to the same repository in the [Git panel](../git.html#the-git-panel) and use **Send project changes** and **Get repository changes**. The `librepaper pull` and `librepaper push` commands do the same from a terminal.
+To write the `.qmd` in RStudio, Positron or VS Code too, connect the project to the same repository in the [Git panel](../git.html#the-git-panel) and use **Send project changes** and **Get repository changes**, or `librepaper pull` and `librepaper push` from a terminal.
 
 ## What goes into the project
 

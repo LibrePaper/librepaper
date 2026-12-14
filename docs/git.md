@@ -216,7 +216,7 @@ These stay out:
 
 A project holds up to 200 files. Your server may set other limits.
 
-For a Quarto project, the repository can also be the [Run directory](notebooks/quarto.html#git-tutorial) your code runs in. Scripts such as `.R` and `.py` are not accepted by the project, so they stay in the repository.
+For a Quarto project, the repository can also be the [Run directory](notebooks/quarto.html#git) your code runs in. Scripts such as `.R` and `.py` are not accepted by the project, so they stay in the repository.
 
 ### Versions and commits
 

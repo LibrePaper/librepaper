@@ -3,7 +3,6 @@ Regenerate each one from the repository root:
 
 - `directories.typ` to `docs/images/quarto-directories.svg`
 - `directories-narrow.typ` to `docs/images/quarto-directories-narrow.svg`
-- `dropbox-folder.typ` to `docs/images/quarto-dropbox-folder.svg`
 
 For example: `typst compile --format svg docs/diagrams/quarto/directories.typ docs/images/quarto-directories.svg`
 
