@@ -2,6 +2,9 @@ import { TableAdapter, TableCellRange } from '../../core/language';
 import { Range, Token } from '../../core/tokens';
 
 export const table: TableAdapter = {
+  ranges(source, token) {
+    return tableRanges(source, token);
+  },
   parse(source, token) {
     return tableRanges(source, token).map(row =>
       row.map(cell => source.slice(cell.from, cell.to).trim())

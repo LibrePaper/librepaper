@@ -84,6 +84,7 @@ export interface TableCellRange extends Range {
 export interface TableAdapter {
   parse(source: string, token: Token): string[][];
   serialize(cells: string[][], token: Token, source: string): string;
+  ranges?(source: string, token: Token): TableCellRange[][];
   locate?(source: string, token: Token, pos: number): CellPosition | null;
   editable?(source: string, token: Token): boolean;
 }

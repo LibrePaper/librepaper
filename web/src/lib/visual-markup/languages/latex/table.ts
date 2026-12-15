@@ -13,6 +13,12 @@ const ROW_COMMANDS = new Set([
 const META_COMMANDS = new Set(['caption', 'caption*', 'label']);
 
 export const table: TableAdapter = {
+  ranges(source, token) {
+    return tableRanges(source, token).map(row => row.map(cell => ({
+      ...cell,
+      ...trimRange(source, cell),
+    })));
+  },
   parse(source, token) {
     return tableRanges(source, token).map(row =>
       row.map(cell => source.slice(cell.from, cell.to).trim())

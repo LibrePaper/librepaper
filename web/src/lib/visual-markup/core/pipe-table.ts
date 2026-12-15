@@ -8,6 +8,14 @@ type Row = { kind: 'cells'; cells: string[] } | { kind: 'rule'; align?: Array<'l
 // caption, an Org #+TBLFM line) is left as written.
 export function pipeTableAdapter(flavor: 'org' | 'markdown'): TableAdapter {
   return {
+    ranges(source, token) {
+      const block = pipeBlock(source.slice(token.from, token.to));
+      if (!block) return [];
+      const base = token.from + block.from;
+      return tableLines(block.text).filter(line => !line.rule).map((line, row) =>
+        line.cells.map((cell, col) => ({ from: base + cell.from, to: base + cell.to, row, column: col }))
+      );
+    },
     parse(source, token) {
       const block = pipeBlock(source.slice(token.from, token.to));
       if (!block) return [];

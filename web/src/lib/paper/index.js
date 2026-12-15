@@ -20,6 +20,7 @@ import { foldLayer, foldPill, foldsAllOpen, mergeFolds, refreshFolds, showAllFol
 import { currentPaperRenderer, loadPaperRenderer } from "./renderer.js";
 import { paperFormat } from "./formats.js";
 import { paperStylesheet } from "./style.js";
+import { startCellEdit } from "./table-cells.js";
 import HOUSE_CSS from "../house-css.js";
 import { flatten, paperOverlays, renderedOffset } from "./overlays.js";
 import { alignText, normalizeSpace, sourcePoint } from "./align.js";
@@ -44,8 +45,43 @@ const NO_SPACES = new Map();
 // The HTML a just-typed paragraph is styled by until its first compile lands; it is never drawn as a widget.
 const EMPTY_PARAGRAPH = "<p></p>";
 
+// A source/HTML key avoids parsing rendered HTML again for every caret move.
+const objectKindCache = new Map();
+
 const LATEX_LAYOUT = /^\\(?:end\{document\}|frontmatter|mainmatter|backmatter|newpage|clearpage|vspace\*?\{[-+]?[\d.]+(?:pt|mm|cm|in|em|ex)\})\s*$/;
 const BLANK = /^\s*$/;
+
+// Only block level rendered objects get a source overlay. Short equations and
+// ordinary inline code remain part of their surrounding prose.
+export function isPaperObject(kind, html, format = "", source = "") {
+  if (!html || !/<(?:figure|table|svg|canvas|pre|math|img)\b|data-math-style=.display|katex-display|MathJax_Display|ltx_equation|class=["'][^"']*\bmath\b/i.test(html)) return null;
+  const cached = objectKindCache.get(html);
+  if (cached && cached.format === format && cached.kind === kind && cached.source === source) return cached.result;
+  const equationSource = /\\(?:begin\{(?:align\*?|equation\*?|gather\*?|multline\*?)\}|\[)|\$\$/.test(source) || (format === "typst" && /^\s*\$[\s\S]*\n[\s\S]*\$\s*$/.test(source));
+  const equationLines = source.split("\n").map((line) => line.trim()).filter((line) => line && !/^\\(?:begin|end)\{/.test(line) && !/^(?:\\[\]]|\$\$|\$)\s*$/.test(line));
+  const multilineMath = equationSource && equationLines.length > 1;
+  const root = document.createElement("div");
+  root.innerHTML = html;
+  const has = (selector) => !!root.querySelector(selector);
+  let result = null;
+  const table = root.querySelector("table");
+  if (table && !has(".ltx_equation, .ltx_equationgroup, .katex-display, .MathJax_Display")) result = "table";
+  const figure = root.querySelector("figure");
+  if (!result && figure && !figure.closest("p")) result = "figure";
+  const paragraph = root.querySelector(":scope > p:only-child");
+  if (!result && paragraph?.querySelector("img") && !paragraph.textContent.trim()) result = "figure";
+  if (!result && root.querySelector(":scope > svg, :scope > canvas")) result = "diagram";
+  const displayMath = has("[data-math-style=display], .katex-display, .MathJax_Display, .ltx_equation, .ltx_equationgroup, math[display='block'], .math.display, .math-display, .typst-math-display");
+  if (!result && multilineMath && (displayMath || format === "typst")) result = "math";
+  if (has("pre")) {
+    // Quarto output cards and executable cells keep their existing interaction.
+    if (has(".lp-paper-cell, .cell, .cell-output, [data-executable]")) result = null;
+    else if (!result && (/```|~~~|\\begin\{verbatim\}|#\+begin_src/i.test(source) || root.querySelector("pre").textContent.includes("\n"))) result = "code";
+  }
+  if (objectKindCache.size >= 64) objectKindCache.clear();
+  objectKindCache.set(html, { format, kind, source, result });
+  return result;
+}
 
 // A blank line whose neighbours are blank too: an empty paragraph, or the room for one. The end of the text counts as blank.
 function isSlot(doc, line) {
@@ -83,7 +119,7 @@ function numberBlocks(htmls) {
 
 class PaperWidget extends WidgetType {
   // `others` is non-null only for a header's title block: the text its Preamble pill shows.
-  constructor(html, from, path, imageUrl, math = null, others = null, revision = "") {
+  constructor(html, from, path, imageUrl, math = null, others = null, revision = "", objectKind = null, selected = false) {
     super();
     this.revision = revision;
     this.html = html;
@@ -92,22 +128,29 @@ class PaperWidget extends WidgetType {
     this.imageUrl = imageUrl;
     this.math = math;
     this.others = others;
+    this.objectKind = objectKind;
+    this.selected = selected;
     // Compared as text, so that a renumbering redraws the block.
     this.mathKey = math ? JSON.stringify([math.tex, math.keys, [...math.labels]]) : "";
   }
 
   eq(other) {
-    return other.html === this.html && other.mathKey === this.mathKey && other.others === this.others && other.revision === this.revision;
+    return other.html === this.html && other.mathKey === this.mathKey && other.others === this.others && other.revision === this.revision && other.objectKind === this.objectKind && other.selected === this.selected;
   }
 
   toDOM(view) {
     const div = document.createElement("div");
     div.className = "cm-lp-paper";
     div.innerHTML = this.html;
+    if (this.objectKind) {
+      div.classList.add("cm-lp-paper-object");
+      if (this.selected) div.classList.add("cm-lp-paper-object-selected");
+      div.dataset.lpObjectKind = this.objectKind;
+    }
     const paragraph = div.querySelector(":scope > p:only-child");
     const figure = div.querySelector("figure") || (paragraph?.querySelector("img") && !paragraph.textContent.trim());
     if (figure) div.classList.add("cm-lp-paper-has-figure");
-    if (figure && view.state.facet(EditorView.editable) && !view.state.readOnly) {
+    if (this.objectKind && view.state.facet(EditorView.editable) && !view.state.readOnly) {
       const edit = document.createElement("button");
       edit.type = "button";
       edit.className = "cm-lp-figure-edit";
@@ -305,7 +348,7 @@ function isTitleBlock(html) {
 // `known` is the previous build's known blocks (see known.js), moved through the edits since.
 function build(state, path, imageUrl, adapter, project, revision = () => "", open = false, quartoResults = null, known = NO_KNOWN) {
   const renderer = currentPaperRenderer(adapter.module);
-  if (!renderer) return { decorations: Decoration.none, rendered: [], gaps: new Set(), spaces: NO_SPACES, taken: NO_RANGES, open, known, layout: NO_RANGES, styled: NO_RANGES, joins: Decoration.none };
+  if (!renderer) return { decorations: Decoration.none, rendered: [], objects: NO_RANGES, gaps: new Set(), spaces: NO_SPACES, taken: NO_RANGES, open, known, layout: NO_RANGES, styled: NO_RANGES, joins: Decoration.none };
   // A renderer that compiles in the project (Typst, LaTeX) is told which one before it draws.
   if (project && renderer.setProject) renderer.setProject(project());
   const text = state.doc.toString();
@@ -319,7 +362,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
     }
   }
   const blocks = whole ?? adapter.splitBlocks(text);
-  if (!blocks) return { decorations: Decoration.none, rendered: [], gaps: new Set(), spaces: NO_SPACES, taken: NO_RANGES, open, known, layout: NO_RANGES, styled: NO_RANGES, joins: Decoration.none };
+  if (!blocks) return { decorations: Decoration.none, rendered: [], objects: NO_RANGES, gaps: new Set(), spaces: NO_SPACES, taken: NO_RANGES, open, known, layout: NO_RANGES, styled: NO_RANGES, joins: Decoration.none };
   // Every block the renderer draws, the selected ones too, so that numbers do not move when the caret enters an equation.
   const htmls = new Map();
   // The blocks whose HTML is pending and that are drawn with an older HTML, as source text, until the new one arrives.
@@ -382,9 +425,16 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   const layout = header ? [header, ...blocks.filter((block) => block.to < header.from || block.from > header.to)] : blocks;
   // Display math is numbered across the document as the preview numbers it, for the formats whose math is KaTeX's.
   const numbering = adapter.numbersMath ? numberBlocks(htmls) : null;
+  const objectKinds = new Map();
+  for (const block of layout) {
+    const html = htmls.get(block) || "";
+    const source = text.slice(block.from, block.to);
+    const objectKind = isPaperObject(block.kind, html, adapter.module, source);
+    if (objectKind) objectKinds.set(block, objectKind);
+  }
   const taken = [];
   const marks = [];
-  const inlineParagraphs = paragraphMarks(state, text, layout, htmls, adapter, ranges, stale);
+  const inlineParagraphs = paragraphMarks(state, text, objectKinds.size ? layout.filter(block => !objectKinds.has(block)) : layout, htmls, adapter, ranges, stale);
   marks.push(...inlineParagraphs.marks);
   const rendered = [];
   const gaps = new Set();
@@ -412,6 +462,15 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
     }
     if (!htmls.has(block)) continue;
     if (touches(ranges, block)) {
+      const objectKind = objectKinds.get(block);
+      if (objectKind && objectKind !== "code") {
+        rendered.push(block);
+        marks.push(Decoration.replace({
+          widget: new PaperWidget(htmls.get(block), block.from, path, imageUrl, numbering?.get(block) ?? null, null, revision(), objectKind, true),
+          block: true,
+        }).range(block.from, block.to));
+        continue;
+      }
       const heading = headingSource(text, block, adapter.module);
       if (!heading) continue;
       activeHeadings.add(block);
@@ -458,7 +517,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
     rendered.push(block);
     marks.push(
       Decoration.replace({
-        widget: new PaperWidget(html, block.from, path, imageUrl, numbering?.get(block) ?? null, others, revision()),
+        widget: new PaperWidget(html, block.from, path, imageUrl, numbering?.get(block) ?? null, others, revision(), objectKinds.get(block) ?? null, false),
         block: true,
       }).range(block.from, block.to),
     );
@@ -501,7 +560,8 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   }
   // The laid-out blocks and the styled paragraphs of a format with joins, for the vertical steps; the joins are atomic, so the caret skips them.
   const styled = adapter.joins && inlineParagraphs.paragraphs.length ? inlineParagraphs.paragraphs : NO_RANGES;
-  return { decorations: Decoration.set(marks, true), rendered, gaps, spaces, taken: taken.length ? taken : NO_RANGES, open, known: nextKnown, layout, styled, joins: Decoration.set(inlineParagraphs.joins, true) };
+  const objects = rendered.filter((block) => objectKinds.has(block) && objectKinds.get(block) !== "code").map(({ from, to }) => ({ from, to }));
+  return { decorations: Decoration.set(marks, true), rendered, objects, gaps, spaces, taken: taken.length ? taken : NO_RANGES, open, known: nextKnown, layout, styled, joins: Decoration.set(inlineParagraphs.joins, true) };
 }
 
 function paperField(path, imageUrl, adapter, project, revision, quartoResults) {
@@ -524,6 +584,33 @@ function paperField(path, imageUrl, adapter, project, revision, quartoResults) {
       return value;
     },
     provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
+  });
+}
+
+function objectEnterPlugin(field, editSource) {
+  return ViewPlugin.fromClass(class {
+    constructor(view) {
+      this.view = view;
+      this.onKeyDown = (event) => {
+        if (event.target !== view.contentDOM || event.isComposing) return;
+        if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey || !view.state.selection.main.empty) return;
+        const pos = view.state.selection.main.head;
+        const object = view.state.field(field, false)?.objects.find(({ from, to }) => from <= pos && pos <= to);
+        if (!object) return;
+        const div = [...view.dom.querySelectorAll(".cm-lp-paper-object")].find((candidate) => {
+          try { return view.posAtDOM(candidate) === object.from; } catch { return false; }
+        });
+        if (!(div instanceof HTMLElement)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        editSource(view, div);
+      };
+      view.dom.addEventListener("keydown", this.onKeyDown, true);
+    }
+    destroy() {
+      this.view.dom.removeEventListener("keydown", this.onKeyDown, true);
+    }
   });
 }
 
@@ -761,12 +848,14 @@ function stepInto(field, direction) {
     const { doc } = view.state;
     // "The line" is the whole styled paragraph when the caret is in one.
     const head = selection.main.head;
-    const styled = view.state.field(field).styled.find((block) => block.from <= head && head <= block.to);
-    const unit = styled ?? doc.lineAt(head);
+    const value = view.state.field(field);
+    const object = value.objects?.find((block) => block.from <= head && head <= block.to);
+    const styled = value.styled.find((block) => block.from <= head && head <= block.to);
+    const unit = object ?? styled ?? doc.lineAt(head);
     // Inside a wrapped line, the default motion moves between its rows.
     const moved = view.moveVertically(selection.main, direction > 0);
-    if (moved.head >= unit.from && moved.head <= unit.to && moved.head !== head) return false;
-    const rendered = view.state.field(field).rendered;
+    if (!object && moved.head >= unit.from && moved.head <= unit.to && moved.head !== head) return false;
+    const rendered = value.rendered;
     if (direction > 0) {
       const end = doc.lineAt(unit.to);
       if (end.number >= doc.lines) return false;
@@ -820,12 +909,16 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
     const originalDocument = view.state.doc;
     const dialog = document.createElement("dialog");
     dialog.className = "cm-lp-figure-source-dialog";
-    dialog.setAttribute("aria-label", m.common_figure());
+    const kind = div.dataset.lpObjectKind || "figure";
+    const label = ({ figure: m.common_figure, table: m.common_table, diagram: m.common_diagram, math: m.common_math, code: m.common_listing })[kind]();
+    dialog.setAttribute("aria-label", label);
     const form = document.createElement("form");
     form.className = "cm-lp-figure-source-form";
     const textarea = document.createElement("textarea");
     textarea.className = "cm-lp-figure-source-editor";
-    textarea.setAttribute("aria-label", m.common_figure());
+    textarea.dataset.lpObjectSource = kind;
+    if (kind === "code") textarea.classList.add("cm-lp-code-source-dialog");
+    textarea.setAttribute("aria-label", label);
     textarea.spellcheck = false;
     textarea.value = original;
     const actions = document.createElement("div");
@@ -838,7 +931,7 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
     apply.textContent = m.common_save();
     const changed = document.createElement("p");
     changed.className = "cm-lp-figure-source-changed";
-    changed.textContent = m.common_item_changed({ path: m.common_figure() });
+    changed.textContent = m.common_item_changed({ path: label });
     changed.hidden = true;
     activeFigureEdit = { document: originalDocument, apply, changed };
     actions.append(cancel, apply);
@@ -870,16 +963,19 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
   // A styled paragraph of a format with joins is one line for the step keys: a step leaves it from its first or last row, to the block beside it.
   const unit = (state, pos) => {
     const value = state.field(field, false);
+    const object = value?.objects?.find((block) => block.from <= pos && pos <= block.to);
     const paragraph = value?.styled.find((block) => block.from <= pos && pos <= block.to);
-    if (!paragraph) return null;
-    const index = value.layout.findIndex((block) => block.from === paragraph.from);
+    const block = object ?? paragraph;
+    if (!block) return null;
+    const index = value.layout.findIndex((candidate) => candidate.from === block.from || candidate.from <= block.from && block.from <= candidate.to);
     const previous = value.layout[index - 1];
     const next = value.layout[index + 1];
     return {
-      from: paragraph.from,
-      to: paragraph.to,
+      from: block.from,
+      to: block.to,
       before: previous ? { from: previous.from, to: previous.to } : null,
       after: next ? { from: next.from, to: next.to } : null,
+      atomic: Boolean(object),
     };
   };
   // A step that lands on a blank line between two blocks goes on into the block beside it.
@@ -891,6 +987,7 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
   return [
     caretParked,
     field,
+    objectEnterPlugin(field, editFigureSource),
     EditorView.updateListener.of((update) => {
       if (!activeFigureEdit) return;
       if (update.state.doc !== activeFigureEdit.document) {
@@ -918,13 +1015,20 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
       class: `cm-lp-visual cm-lp-paper-editor${adapter.module === "typst" ? " cm-lp-paper-typst" : ""}${dark ? " lp-dark" : ""}`,
     }),
     EditorView.domEventHandlers({
+      beforeinput(event, view) {
+        if (!(event instanceof InputEvent) || !/^(?:insert|delete)/.test(event.inputType) || !view.state.selection.main.empty) return false;
+        const pos = view.state.selection.main.head;
+        if (!view.state.field(field, false)?.objects.some((object) => object.from <= pos && pos <= object.to)) return false;
+        event.preventDefault();
+        return true;
+      },
       click(event, view) {
         const target = event.target;
         if (!(target instanceof Element)) return false;
-        const button = target.closest(".cm-lp-figure-edit");
+        const button = target.closest(".cm-lp-paper-object .cm-lp-figure-edit");
         if (!button) return false;
         const div = button.closest(".cm-lp-paper");
-        if (!div) return false;
+        if (!(div instanceof HTMLElement)) return false;
         event.preventDefault();
         editFigureSource(view, div);
         return true;
@@ -937,7 +1041,13 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
           return true;
         }
         const div = target.closest(".cm-lp-paper");
-        if (!div) return false;
+        if (!(div instanceof HTMLElement)) return false;
+        let block = null;
+        try {
+          const start = view.posAtDOM(div);
+          block = view.state.field(field, false)?.rendered.find((candidate) => candidate.from === start) ?? null;
+        } catch { /* A detached widget has no source block. */ }
+        if (block && div.dataset.lpObjectKind === "table" && startCellEdit(view, div, target, adapter.module, block)) return true;
         // A painted comment or tracked change answers a click as it does in the source:
         // the same click reaches the editor's handlers. The caret stays out of the block,
         // so the block stays drawn.
@@ -948,13 +1058,14 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
           return true;
         }
         // Include the whitespace around a standalone figure in its hit area.
-        if (div.classList.contains("cm-lp-paper-has-figure") && div instanceof HTMLElement) {
+        if (div.classList.contains("cm-lp-paper-object") && div.dataset.lpObjectKind !== "code" && div instanceof HTMLElement) {
           event.preventDefault();
           if (event.detail > 1) {
             editFigureSource(view, div);
           } else if (document.activeElement !== div) {
             div.tabIndex = -1;
-            div.classList.add("cm-lp-paper-figure-selected");
+            div.classList.add("cm-lp-paper-object-selected");
+            if (div.dataset.lpObjectKind === "figure") div.classList.add("cm-lp-paper-figure-selected");
             // Handle keys on the object before the editor acts on its previous caret.
             const onKey = (key) => {
               key.stopPropagation();
@@ -962,11 +1073,11 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
               key.preventDefault();
               if (key.key === "Enter") editFigureSource(view, div);
               else if (key.key === "Escape") view.focus();
-              else if (key.key.startsWith("Arrow")) {
+              else if (key.key.startsWith("Arrow") || key.key === "j" || key.key === "k") {
                 const start = view.posAtDOM(div);
                 const layout = view.state.field(field).layout;
                 const index = layout.findIndex((block) => block.from === start);
-                const forward = key.key === "ArrowDown" || key.key === "ArrowRight";
+                const forward = key.key === "ArrowDown" || key.key === "ArrowRight" || key.key === "j";
                 const next = layout[index + (forward ? 1 : -1)];
                 if (next) {
                   view.dispatch({ selection: { anchor: forward ? next.from : next.to }, scrollIntoView: true });
@@ -976,7 +1087,7 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
             };
             div.addEventListener("keydown", onKey);
             div.addEventListener("blur", () => {
-              div.classList.remove("cm-lp-paper-figure-selected");
+              div.classList.remove("cm-lp-paper-object-selected", "cm-lp-paper-figure-selected");
               div.removeEventListener("keydown", onKey);
             }, { once: true });
             div.focus({ preventScroll: true });
@@ -993,6 +1104,14 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
     }),
     Prec.high(
       keymap.of([
+        { key: "Backspace", run(view) {
+          const { from, to } = view.state.selection.main;
+          return from === to && !!view.state.field(field, false)?.objects.some((object) => object.from <= from && from <= object.to);
+        } },
+        { key: "Delete", run(view) {
+          const { from, to } = view.state.selection.main;
+          return from === to && !!view.state.field(field, false)?.objects.some((object) => object.from <= from && from <= object.to);
+        } },
         { key: "ArrowDown", run: stepInto(field, 1) },
         { key: "ArrowUp", run: stepInto(field, -1) },
         ...(adapter.joins ? paragraphKeys(field) : []),

@@ -130,11 +130,13 @@ export function paperStylesheet(pageCss) {
   // A code card's caption bar sits on its code (the house's file-name bar). A card whose code is not in the
   // document is dashed, so it reads as not part of the document while staying readable. These rules sit
   // outside the @scope and win over the page's on specificity (two classes against one).
-  const cellStyle = `.cm-lp-paper.cm-lp-paper-figure-selected {
+  const cellStyle = `.cm-lp-paper.cm-lp-paper-object-selected,
+.cm-lp-paper.cm-lp-paper-figure-selected {
   outline: 2px solid var(--color-focus, currentColor);
   outline-offset: 3px;
 }
-.cm-lp-paper.cm-lp-paper-has-figure { position: relative; }
+.cm-lp-paper.cm-lp-paper-has-figure,
+.cm-lp-paper.cm-lp-paper-object { position: relative; }
 .cm-lp-paper .cm-lp-figure-edit {
   position: absolute;
   z-index: 1;
@@ -182,6 +184,7 @@ export function paperStylesheet(pageCss) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.cm-lp-figure-source-editor.cm-lp-code-source-dialog { min-height: min(30rem, 60vh); max-height: 70vh; }
 .cm-lp-figure-source-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .cm-lp-figure-source-actions button {
   padding: 0.45rem 0.8rem;

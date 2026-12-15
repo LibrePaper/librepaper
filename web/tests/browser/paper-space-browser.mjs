@@ -310,6 +310,100 @@ try {
     assert.ok((await state()).line.startsWith("Beta"), `${keys}: one up key did not reach Beta`);
     console.log(`paper-space-browser: ${keys}: one key crosses four blank lines both ways`);
 
+    const structuredObjects = [
+      "\\documentclass{article}",
+      "\\usepackage{amsmath}",
+      "\\begin{document}",
+      "Before the structured objects.",
+      "\\begin{table}",
+      "\\centering",
+      "\\caption{A standalone data table.}",
+      "\\begin{tabular}{cc}",
+      "Group & Estimate \\\\",
+      "A & 1.2 \\\\",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\begin{align}",
+      "x &= y + z \\\\",
+      "u &= v + w",
+      "\\end{align}",
+      "Short formula $a=b$ stays inline.",
+      "After the structured objects.",
+      "\\end{document}",
+    ].join("\n");
+    await evaluate(`(() => { const text = ${JSON.stringify(structuredObjects)}; view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } }); })()`);
+    await wait(3000);
+    const tableAnchor = await evaluate(`(() => { const node = document.querySelector('[data-lp-object-kind="table"]'); if (!node) return null; node.scrollIntoView({block:"center"}); const table = node.querySelector(".ltx_table"); const caption = node.querySelector(".ltx_caption"); const rect = (caption ?? table ?? node).getBoundingClientRect(); return {x:Math.round(caption ? rect.left + rect.width / 2 : rect.left + 4), y:Math.round(rect.top + rect.height / 2), top: Math.round(node.getBoundingClientRect().top)}; })()`);
+    assert.ok(tableAnchor, `${keys}: table did not render`);
+    await normal();
+    await click(tableAnchor.x, tableAnchor.y);
+    await key(vim ? "j" : "ArrowDown");
+    assert.ok(await evaluate(`Boolean(document.querySelector('[data-lp-object-kind="table"] .ltx_table'))`),
+      `${keys}: navigating from the table replaced its rendered content with source`);
+    const tableAfterNavigation = await evaluate(`(() => document.querySelector('[data-lp-object-kind="table"]')?.getBoundingClientRect().top ?? null)()`);
+    assert.ok(tableAfterNavigation !== null && Math.abs(tableAfterNavigation - tableAnchor.top) <= 2,
+      `${keys}: navigating from the table shifted its page position`);
+    await key("Enter");
+    assert.equal(await evaluate(`Boolean(document.querySelector("textarea[data-lp-object-source]"))`), true,
+      `${keys}: Enter after object navigation did not open the selected object's source`);
+    await key("Escape");
+    assert.equal(await evaluate(`Boolean(document.querySelector("dialog.cm-lp-figure-source-dialog"))`), false,
+      `${keys}: Escape after object navigation did not close the source editor`);
+    for (const [label, content, replacement] of [
+      ["table", "A standalone data table.", "A revised data table."],
+      ["multiline equation", "x = y + z", "x &= y + z"],
+    ]) {
+      const objectSelector = label === "table" ? '[data-lp-object-kind="table"]' : '[data-lp-object-kind="math"]';
+      const anchor = await evaluate(`(() => { const node = document.querySelector(${JSON.stringify(objectSelector)}); if (!node) return null; node.scrollIntoView({block:"center"}); const target = node.querySelector(${JSON.stringify(label === "table" ? ".ltx_caption" : ".ltx_equation")}) ?? node.querySelector(${JSON.stringify(label === "table" ? ".ltx_table" : ".ltx_equation")}) ?? node; const rect = target.getBoundingClientRect(); return { x: Math.round(${label === "table" ? 'node.querySelector(".ltx_caption") ? rect.left + rect.width / 2 : rect.left + 4' : "rect.left + rect.width / 2"}), y: Math.round(rect.top + rect.height / 2), top: Math.round(node.getBoundingClientRect().top), after: [...document.querySelectorAll(".cm-lp-paper")].find(candidate => candidate.textContent.includes("After the structured objects."))?.getBoundingClientRect().top ?? null }; })()`);
+      assert.ok(anchor, `${label} did not render as an object`);
+      await click(anchor.x, anchor.y);
+      const selected = await evaluate(`(() => document.querySelector(".cm-lp-paper-object-selected" + ${JSON.stringify(objectSelector)})?.outerHTML ?? null)()`);
+      assert.ok(selected, `clicking the ${label} did not select its rendered object`);
+      const afterSelect = await evaluate(`(() => [...document.querySelectorAll(".cm-lp-paper")].find(node => node.textContent.includes("After the structured objects."))?.getBoundingClientRect().top ?? null)()`);
+      assert.ok(afterSelect !== null && Math.abs(afterSelect - anchor.after) <= 2, `selecting the ${label} shifted the following paragraph`);
+      const edit = await evaluate(`(() => { const node = document.querySelector(".cm-lp-paper-object-selected" + ${JSON.stringify(objectSelector)}); const button = node?.querySelector(".cm-lp-figure-edit"); if (!button) return null; const rect = button.getBoundingClientRect(); return {x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2)}; })()`);
+      assert.ok(edit, `the selected ${label} has no discoverable Edit control`);
+      const sourceBefore = (await state()).doc;
+      await click(edit.x, edit.y);
+      assert.equal(await evaluate(`Boolean(document.querySelector("dialog.cm-lp-figure-source-dialog textarea.cm-lp-figure-source-editor"))`), true,
+        `Edit did not open the ${label} source`);
+      const followingWhileOpen = await evaluate(`(() => [...document.querySelectorAll(".cm-lp-paper")].find(node => node.textContent.includes("After the structured objects."))?.getBoundingClientRect().top ?? null)()`);
+      assert.ok(followingWhileOpen !== null && Math.abs(followingWhileOpen - anchor.after) <= 2, `opening the ${label} editor shifted the page`);
+      await evaluate(`(() => { const editor = document.querySelector("textarea.cm-lp-figure-source-editor"); editor.value = editor.value.replace(${JSON.stringify(label === "table" ? content : replacement)}, ${JSON.stringify(label === "table" ? replacement : "x &= y - z")}); editor.dispatchEvent(new Event("input", {bubbles:true})); })()`);
+      await evaluate(`document.querySelector("dialog.cm-lp-figure-source-dialog button[type=button]")?.click()`);
+      await wait(150);
+      assert.equal((await state()).doc, sourceBefore, `cancelling the ${label} editor changed the source`);
+      assert.ok(await evaluate(`Boolean(document.querySelector(${JSON.stringify(objectSelector)}))`),
+        `cancelling the ${label} editor did not preserve its rendering`);
+    }
+    const shortFormula = await evaluate(`(() => [...document.querySelectorAll(".cm-lp-paper")].find(node => node.textContent.includes("Short formula"))?.closest(".cm-lp-paper-object") ?? null)()`);
+    assert.equal(shortFormula, null, "a short inline formula should remain part of its paragraph");
+    const tableEdit = await evaluate(`(() => { const node = document.querySelector('[data-lp-object-kind="table"]'); if (!node) return null; const caption = node.querySelector(".ltx_caption"); const rect = (caption ?? node.querySelector(".ltx_table") ?? node).getBoundingClientRect(); return {x:Math.round(caption ? rect.left + rect.width / 2 : rect.left + 4), y:Math.round(rect.top + rect.height / 2)}; })()`);
+    assert.ok(tableEdit, `${keys}: table disappeared before its save interaction`);
+    await click(tableEdit.x, tableEdit.y);
+    await key("Enter");
+    assert.equal(await evaluate(`Boolean(document.querySelector("textarea[data-lp-object-source]"))`), true,
+      `${keys}: Enter on the selected table did not open its source editor`);
+    await evaluate(`(() => { const editor = document.querySelector("textarea[data-lp-object-source]"); editor.value = editor.value.replace("A standalone data table.", "Saved data table."); editor.dispatchEvent(new Event("input", {bubbles:true})); })()`);
+    await evaluate(`document.querySelector("dialog.cm-lp-figure-source-dialog button[type=submit]")?.click()`);
+    await wait(1000);
+    assert.ok((await state()).doc.includes("Saved data table."), `${keys}: saving the table source did not update its caption`);
+    assert.ok(await evaluate(`Boolean([...document.querySelectorAll(".cm-lp-paper")].some(node => node.textContent.includes("Saved data table.")))`),
+      `${keys}: saving the table did not preserve rendered presentation`);
+    const cellPoint = await evaluate(`(() => { const cell = [...document.querySelectorAll('[data-lp-object-kind="table"] td, [data-lp-object-kind="table"] th')].find(node => node.textContent.trim() === "1.2"); if (!cell) return null; const rect = cell.getBoundingClientRect(); return {x:Math.round(rect.left + rect.width / 2), y:Math.round(rect.top + rect.height / 2)}; })()`);
+    assert.ok(cellPoint, `${keys}: table cell did not render`);
+    const beforeCellEdit = (await state()).doc;
+    await click(cellPoint.x, cellPoint.y);
+    assert.equal(await evaluate(`Boolean(document.querySelector("input.cm-lp-table-cell-editor"))`), true,
+      `${keys}: clicking a simple table cell did not start direct cell editing`);
+    await send("Input.insertText", { text: "1.5" });
+    await key("Enter");
+    await wait(300);
+    assert.equal((await state()).doc, beforeCellEdit.replace("1.2", "1.5"),
+      `${keys}: cell editing changed source outside the selected cell`);
+    await evaluate("reset()");
+    console.log("paper-space-browser: tables and multiline equations keep their place and open a source dialog on Edit");
+
     if (vim) {
       // } lands on a separator line, which takes no height.
       await place("Beta short.", 11);
@@ -557,6 +651,8 @@ try {
     assert.ok(environmentAfterParagraphEdit?.includes("Nested item."), "editing adjacent prose replaced the rendered environment");
     await evaluate("reset()");
     console.log("paper-space-browser: environments stay separately rendered beside edited paragraphs without blank lines");
+
+
 
     const figurePoint = await evaluate(`(() => {
       const node = [...document.querySelectorAll(".cm-lp-paper")].find((candidate) => candidate.textContent.includes("A standalone figure caption."));

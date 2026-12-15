@@ -271,7 +271,7 @@ type Range = { from: number; to: number };
 export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => false, unit, gap }: {
   enabled?: (state: EditorState) => boolean;
   hidden?: (state: EditorState, line: { from: number }, before: EditorState) => boolean;
-  unit?: (state: EditorState, pos: number) => { from: number; to: number; before: Range | null; after: Range | null } | null;
+  unit?: (state: EditorState, pos: number) => { from: number; to: number; before: Range | null; after: Range | null; atomic?: boolean } | null;
   gap?: (state: EditorState, pos: number, forward: boolean) => Range | null;
 } = {}) {
   return ViewPlugin.fromClass(
@@ -433,13 +433,15 @@ export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => fals
         const head = state.selection.main.head;
         const range = unit?.(state, head);
         if (range) {
-          const moved = this.view.moveVertically(EditorSelection.cursor(head, state.selection.main.assoc || undefined, undefined, this.goal), forward);
-          this.goal = moved.goalColumn;
-          if (moved.head >= range.from && moved.head <= range.to && moved.head !== head) {
-            this.placed = moved.head;
-            this.x = null;
-            this.view.dispatch({ selection: { anchor: moved.head }, scrollIntoView: true, userEvent: 'select.step' });
-            return true;
+          if (!range.atomic) {
+            const moved = this.view.moveVertically(EditorSelection.cursor(head, state.selection.main.assoc || undefined, undefined, this.goal), forward);
+            this.goal = moved.goalColumn;
+            if (moved.head >= range.from && moved.head <= range.to && moved.head !== head) {
+              this.placed = moved.head;
+              this.x = null;
+              this.view.dispatch({ selection: { anchor: moved.head }, scrollIntoView: true, userEvent: 'select.step' });
+              return true;
+            }
           }
           const target = forward ? range.after : range.before;
           if (!target) return false;
