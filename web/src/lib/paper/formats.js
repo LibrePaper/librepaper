@@ -12,7 +12,7 @@ import { quartoSidecarSync } from "../engines/quarto.js";
 import { orgBlockSource, splitOrgBlocks } from "./org-blocks.js";
 import { splitTypstBlocks, typstBlockSource, typstFramePrefix, typstPreamble } from "./typst-blocks.js";
 import { hashText } from "./typst-renderer.js";
-import { latexBlockKey, latexFragment, latexMarkedDocument, splitLatexBlocks, splitMarkedHtml } from "./latex-blocks.js";
+import { latexBlockKey, latexFragment, latexJoins, latexMarkedDocument, splitLatexBlocks, splitMarkedHtml } from "./latex-blocks.js";
 import { loadOrgSyntax } from "../org-language/module.js";
 import { loadTypstSyntax } from "../typst-language/module.js";
 import { markdownTree } from "../source-trees.js";
@@ -33,6 +33,7 @@ import { latexFolds, markdownFolds, orgFolds, typstFolds } from "../visual/fold-
  *   loneParagraph: RegExp,
  *   paragraphOnly?: (text: string, block: import("./blocks.js").PaperBlock) => boolean,
  *   headStyle?: (renderer: import("./renderer.js").PaperRenderer) => { id: string, css: string } | null,
+ *   joins?: (source: string) => { from: number, to: number }[],
  * }} PaperFormat
  *
  * Fields beyond the blocks and rendering:
@@ -40,6 +41,7 @@ import { latexFolds, markdownFolds, orgFolds, typstFolds } from "../visual/fold-
  * - loneParagraph: matches a block's HTML when it is one paragraph and nothing else, so its inline markup may be drawn in place.
  * - paragraphOnly: a further source check that the block is a paragraph of its own; absent, every block passes.
  * - headStyle: CSS the house stylesheet does not cover; the core injects it once per `id`.
+ * - joins: the line breaks of a paragraph's source that read as a space, in the source's own offsets; the layer draws them as spaces, so the paragraph wraps as its drawn block does.
  */
 
 /**
@@ -468,6 +470,7 @@ const formats = {
     folds: latexFolds,
     numbersMath: false,
     loneParagraph: LATEX_PARAGRAPH,
+    joins: latexJoins,
     // Compiles in the background and asks for a redraw as each block's HTML arrives.
     prepare: latexPrepare(),
   },

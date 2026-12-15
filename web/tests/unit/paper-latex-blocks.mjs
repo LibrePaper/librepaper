@@ -3,6 +3,7 @@ import {
   latexBlockKey,
   latexCounters,
   latexFragment,
+  latexJoins,
   latexMarkedDocument,
   latexPreamble,
   splitLatexBlocks,
@@ -381,4 +382,34 @@ const article = [
   const marked = latexMarkedDocument(equations, splitLatexBlocks(equations)).source;
   assert.ok(!marked.includes("\\setcounter"));
   assert.ok(!latexMarkedDocument(appendix, splitLatexBlocks(appendix)).source.includes("\\setcounter"));
+}
+
+// latexJoins: the breaks inside a paragraph that read as a space. Each range is
+// checked by the text it covers; a kept break is not in the list at all.
+{
+  const breaksOf = (text) => latexJoins(text).map(({ from, to }) => text.slice(from, to));
+  // Plain prose joins at every break.
+  assert.deepEqual(breaksOf("A line of\nprose that\nwraps."), ["\n", "\n"]);
+  // Trailing blanks and the next line's indentation are inside the range.
+  assert.deepEqual(breaksOf("One  \n   two"), ["  \n   "]);
+  // A carriage return before the break is part of it.
+  assert.deepEqual(breaksOf("One\r\ntwo"), ["\r\n"]);
+  // A trailing comment, or a comment line, keeps its breaks.
+  assert.deepEqual(breaksOf("Some words % a note\nmore words"), []);
+  assert.deepEqual(breaksOf("Words here\n% a comment line\nmore words"), []);
+  // An escaped percent, or one in \verb, is text, so the break joins.
+  assert.deepEqual(breaksOf("Save 50\\%\nof the time"), ["\n"]);
+  assert.deepEqual(breaksOf("Use \\verb|%| here\nnext"), ["\n"]);
+  // A forced break keeps its line break, with or without an optional length.
+  assert.deepEqual(breaksOf("First line\\\\\nsecond"), []);
+  assert.deepEqual(breaksOf("First line\\\\[2pt]\nsecond"), []);
+  // An environment in the text keeps the breaks around its lines.
+  assert.deepEqual(breaksOf("A sentence with\n\\begin{center}\ninside\n\\end{center}\nafter it."), []);
+  // Display math, \[ ... \] or $$ ... $$, keeps the breaks in and around it.
+  assert.deepEqual(breaksOf("Before math\n\\[\nx = 1\n\\]\nafter"), []);
+  assert.deepEqual(breaksOf("Before math\n$$\nx = 1\n$$\nafter"), []);
+  // An item starts a new line of its own.
+  assert.deepEqual(breaksOf("Lead in\n\\item first"), []);
+  // A command that spans two lines is one paragraph line, so its break joins.
+  assert.deepEqual(breaksOf("A \\emph{word\nspans} here"), ["\n"]);
 }

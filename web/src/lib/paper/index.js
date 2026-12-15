@@ -134,6 +134,24 @@ class PaperWidget extends WidgetType {
   }
 }
 
+// A line break inside a LaTeX paragraph, drawn as a space so the line can wrap there.
+class SpaceWidget extends WidgetType {
+  toDOM() {
+    const span = document.createElement("span");
+    span.className = "cm-lp-paper-join";
+    span.textContent = " ";
+    return span;
+  }
+
+  eq() {
+    return true;
+  }
+
+  ignoreEvent() {
+    return false;
+  }
+}
+
 function touches(ranges, block) {
   return ranges.some((range) => range.from <= block.to && range.to >= block.from);
 }
@@ -144,6 +162,9 @@ function touches(ranges, block) {
 function paragraphMarks(state, text, blocks, htmls, adapter, ranges, stale) {
   const marks = [];
   const paragraphs = [];
+  // The paragraphs with a line break drawn as a space, and the breaks' decorations.
+  const joined = [];
+  const joins = [];
   // The language's tokenizer, and the context its inline widgets (math) are made with.
   const language = getLanguage(adapter.module);
   // A replacement would also conceal comments and tracked changes on the markup.
@@ -169,7 +190,6 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges, stale) {
     const found = language?.tokenize(slice);
     if (!found) continue;
     paragraphs.push(block);
-    marks.push(Decoration.line({ class: "cm-lp-paper-paragraph-end" }).range(state.doc.lineAt(block.to).from));
     // Tokens come back in slice coordinates; the callbacks shift them to document offsets.
     const specs = inlineSpecs(found, adapter.module, { from: 0, to: slice.length }, {
       revealed: (token) => touches(ranges, { from: token.from + block.from, to: token.to + block.from }),
@@ -177,6 +197,20 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges, stale) {
       text: slice,
       offset: block.from,
     });
+    // A line break is drawn as a space, unless a hidden or widget range of this paragraph covers it.
+    const breaks = (adapter.joins?.(slice) ?? [])
+      .map(({ from, to }) => ({ from: from + block.from, to: to + block.from }))
+      .filter((join) => !specs.some((spec) => (spec.type === "hide" || spec.type === "widget") && spec.from < join.to && spec.to > join.from));
+    const spaces = breaks.map((join) => Decoration.replace({ widget: new SpaceWidget() }).range(join.from, join.to));
+    marks.push(...spaces);
+    joins.push(...spaces);
+    if (breaks.length) joined.push({ from: block.from, to: block.to });
+    // The paragraph's last visual line starts at the source line where its last join ends, walking back over joined lines.
+    const doc = state.doc;
+    const firstLine = doc.lineAt(block.from).number;
+    let last = doc.lineAt(block.to);
+    while (last.number > firstLine && breaks.some((join) => doc.lineAt(join.to).number === last.number)) last = doc.line(last.number - 1);
+    marks.push(Decoration.line({ class: "cm-lp-paper-paragraph-end" }).range(last.from));
     for (const spec of specs) {
       if (spec.type === "hide") marks.push(Decoration.replace({}).range(spec.from, spec.to));
       else if (spec.type === "widget") {
@@ -185,7 +219,7 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges, stale) {
       } else marks.push(Decoration.mark({ class: INLINE_CLASSES[spec.kind] }).range(spec.from, spec.to));
     }
   }
-  return { marks, paragraphs };
+  return { marks, paragraphs, joined, joins };
 }
 
 // A header's HTML is a title block when the renderer draws the header as one.
@@ -197,7 +231,7 @@ function isTitleBlock(html) {
 // `known` is the previous build's known blocks (see known.js), moved through the edits since.
 function build(state, path, imageUrl, adapter, project, revision = () => "", open = false, quartoResults = null, known = NO_KNOWN) {
   const renderer = currentPaperRenderer(adapter.module);
-  if (!renderer) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open, known };
+  if (!renderer) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open, known, layout: NO_RANGES, joined: NO_RANGES, joins: Decoration.none };
   // A renderer that compiles in the project (Typst, LaTeX) is told which one before it draws.
   if (project && renderer.setProject) renderer.setProject(project());
   const text = state.doc.toString();
@@ -211,7 +245,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
     }
   }
   const blocks = whole ?? adapter.splitBlocks(text);
-  if (!blocks) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open, known };
+  if (!blocks) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open, known, layout: NO_RANGES, joined: NO_RANGES, joins: Decoration.none };
   // Every block the renderer draws, the selected ones too, so that numbers do not move when the caret enters an equation.
   const htmls = new Map();
   // The blocks whose HTML is pending and that are drawn with an older HTML, as source text, until the new one arrives.
@@ -319,7 +353,9 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
       }
     }
   }
-  return { decorations: Decoration.set(marks, true), rendered, gaps, taken: taken.length ? taken : NO_RANGES, open, known: nextKnown };
+  // The laid-out blocks and the joined paragraphs, for the vertical steps; the joins are atomic, so the caret skips them.
+  const joined = inlineParagraphs.joined.length ? inlineParagraphs.joined : NO_RANGES;
+  return { decorations: Decoration.set(marks, true), rendered, gaps, taken: taken.length ? taken : NO_RANGES, open, known: nextKnown, layout, joined, joins: Decoration.set(inlineParagraphs.joins, true) };
 }
 
 function paperField(path, imageUrl, adapter, project, revision, quartoResults) {
@@ -423,21 +459,26 @@ function stepInto(field, direction) {
     const selection = view.state.selection;
     if (selection.ranges.length !== 1 || !selection.main.empty) return false;
     const { doc } = view.state;
-    const line = doc.lineAt(selection.main.head);
+    // "The line" is the whole joined paragraph when the caret is in one.
+    const head = selection.main.head;
+    const joined = view.state.field(field).joined.find((block) => block.from <= head && head <= block.to);
+    const unit = joined ?? doc.lineAt(head);
     // Inside a wrapped line, the default motion moves between its rows.
     const moved = view.moveVertically(selection.main, direction > 0);
-    if (moved.head >= line.from && moved.head <= line.to && moved.head !== selection.main.head) return false;
+    if (moved.head >= unit.from && moved.head <= unit.to && moved.head !== head) return false;
     const rendered = view.state.field(field).rendered;
     if (direction > 0) {
-      if (line.number >= doc.lines) return false;
-      const next = doc.line(line.number + 1);
+      const end = doc.lineAt(unit.to);
+      if (end.number >= doc.lines) return false;
+      const next = doc.line(end.number + 1);
       const block = rendered.find((candidate) => candidate.from === next.from);
       if (!block) return false;
       view.dispatch({ selection: { anchor: block.from }, scrollIntoView: true });
       return true;
     }
-    if (line.number <= 1) return false;
-    const previous = doc.line(line.number - 1);
+    const start = doc.lineAt(unit.from);
+    if (start.number <= 1) return false;
+    const previous = doc.line(start.number - 1);
     const block = rendered.find((candidate) => candidate.to === previous.to);
     if (!block) return false;
     view.dispatch({ selection: { anchor: doc.lineAt(block.to).from }, scrollIntoView: true });
@@ -462,9 +503,25 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
   if (!adapter) return [];
   const figureUrl = imageUrl || resultsFiles ? (/** @type {string} */ file) => figureUrlFor(imageUrl ?? (() => null), resultsFiles, file) : null;
   const field = paperField(path, figureUrl, adapter, project, resultsRevision, quartoResults);
+  // A joined paragraph is one line for Vim's j and k: a step leaves it from its first or last line, to the block beside it.
+  const unit = (state, pos) => {
+    const value = state.field(field, false);
+    const joined = value?.joined.find((block) => block.from <= pos && pos <= block.to);
+    if (!joined) return null;
+    const index = value.layout.findIndex((block) => block.from === joined.from);
+    const previous = value.layout[index - 1];
+    const next = value.layout[index + 1];
+    return {
+      from: joined.from,
+      to: joined.to,
+      before: previous ? state.doc.lineAt(previous.to).from : null,
+      after: next ? next.from : null,
+    };
+  };
   return [
     caretParked,
     field,
+    EditorView.atomicRanges.of((view) => view.state.field(field, false)?.joins ?? Decoration.none),
     ...foldLayer(adapter.folds, { openInclude, taken: (state) => state.field(field, false)?.taken ?? NO_RANGES }),
     // Vim's j and k bypass the keymap below; this puts the caret on the first line of a skipped block.
     // A line counts as unseen when it is a collapsed gap before or after the move, or when it was drawn as part of a block before the move.
@@ -473,6 +530,7 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
         state.field(field).gaps.has(line.from) ||
         before.field(field).gaps.has(line.from) ||
         before.field(field).rendered.some((block) => block.from <= line.from && line.from <= block.to),
+      unit,
     }),
     loaderFor(adapter, project),
     paperOverlays(field),
