@@ -9,7 +9,7 @@
 // Overlays (comments, tracked changes, authorship, lint underlines, remote
 // carets) cannot reach inside a widget, so overlays.js paints copies into the
 // rendered DOM.
-import { Prec, StateEffect, StateField } from "@codemirror/state";
+import { EditorSelection, Prec, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
 import { caretParked, createWidget, getLanguage, isExternal, resolveImagePath, revealingSelection, stepIntoBlocksPlugin } from "../visual-markup/markup.ts";
 import "../visual-markup/visual-markup.css";
@@ -36,6 +36,19 @@ const NO_RANGES = [];
 
 // The known blocks of a renderer that cannot tell a pending block. Shared, as NO_RANGES is.
 const NO_KNOWN = [];
+
+// The blank lines of a state that draws none between blocks. Shared, as NO_RANGES is.
+const NO_SPACES = new Map();
+
+// The HTML a just-typed paragraph is styled by until its first compile lands; it is never drawn as a widget.
+const EMPTY_PARAGRAPH = "<p></p>";
+
+const BLANK = /^\s*$/;
+
+// A blank line whose neighbours are blank too: an empty paragraph, or the room for one. The end of the text counts as blank.
+function isSlot(doc, line) {
+  return line.number > 1 && BLANK.test(doc.line(line.number - 1).text) && (line.number === doc.lines || BLANK.test(doc.line(line.number + 1).text));
+}
 
 // The TeX of a block's display formulas, by the HTML the block was drawn as, so a selection change does not parse every block again.
 const sourcesByHtml = new Map();
@@ -162,8 +175,7 @@ function touches(ranges, block) {
 function paragraphMarks(state, text, blocks, htmls, adapter, ranges, stale) {
   const marks = [];
   const paragraphs = [];
-  // The paragraphs with a line break drawn as a space, and the breaks' decorations.
-  const joined = [];
+  // The breaks' decorations.
   const joins = [];
   // The language's tokenizer, and the context its inline widgets (math) are made with.
   const language = getLanguage(adapter.module);
@@ -200,11 +212,15 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges, stale) {
     // A line break is drawn as a space, unless a hidden or widget range of this paragraph covers it.
     const breaks = (adapter.joins?.(slice) ?? [])
       .map(({ from, to }) => ({ from: from + block.from, to: to + block.from }))
+      // A caret strictly inside a break is never inside its replaced range: the break ends at the caret.
+      .map((join) => {
+        const head = state.selection.ranges.find((range) => range.head > join.from && range.head < join.to)?.head;
+        return head === undefined ? join : { from: join.from, to: head };
+      })
       .filter((join) => !specs.some((spec) => (spec.type === "hide" || spec.type === "widget") && spec.from < join.to && spec.to > join.from));
     const spaces = breaks.map((join) => Decoration.replace({ widget: new SpaceWidget() }).range(join.from, join.to));
     marks.push(...spaces);
     joins.push(...spaces);
-    if (breaks.length) joined.push({ from: block.from, to: block.to });
     // The paragraph's last visual line starts at the source line where its last join ends, walking back over joined lines.
     const doc = state.doc;
     const firstLine = doc.lineAt(block.from).number;
@@ -219,7 +235,7 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges, stale) {
       } else marks.push(Decoration.mark({ class: INLINE_CLASSES[spec.kind] }).range(spec.from, spec.to));
     }
   }
-  return { marks, paragraphs, joined, joins };
+  return { marks, paragraphs, joins };
 }
 
 // A header's HTML is a title block when the renderer draws the header as one.
@@ -231,7 +247,7 @@ function isTitleBlock(html) {
 // `known` is the previous build's known blocks (see known.js), moved through the edits since.
 function build(state, path, imageUrl, adapter, project, revision = () => "", open = false, quartoResults = null, known = NO_KNOWN) {
   const renderer = currentPaperRenderer(adapter.module);
-  if (!renderer) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open, known, layout: NO_RANGES, joined: NO_RANGES, joins: Decoration.none };
+  if (!renderer) return { decorations: Decoration.none, rendered: [], gaps: new Set(), spaces: NO_SPACES, taken: NO_RANGES, open, known, layout: NO_RANGES, styled: NO_RANGES, joins: Decoration.none };
   // A renderer that compiles in the project (Typst, LaTeX) is told which one before it draws.
   if (project && renderer.setProject) renderer.setProject(project());
   const text = state.doc.toString();
@@ -245,13 +261,15 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
     }
   }
   const blocks = whole ?? adapter.splitBlocks(text);
-  if (!blocks) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open, known, layout: NO_RANGES, joined: NO_RANGES, joins: Decoration.none };
+  if (!blocks) return { decorations: Decoration.none, rendered: [], gaps: new Set(), spaces: NO_SPACES, taken: NO_RANGES, open, known, layout: NO_RANGES, styled: NO_RANGES, joins: Decoration.none };
   // Every block the renderer draws, the selected ones too, so that numbers do not move when the caret enters an equation.
   const htmls = new Map();
   // The blocks whose HTML is pending and that are drawn with an older HTML, as source text, until the new one arrives.
   const stale = new Map();
   // The known blocks of this build; a renderer that cannot tell a pending block keeps the shared empty list.
   const nextKnown = renderer.has ? [] : NO_KNOWN;
+  // A parked caret (the layer just turned on) reveals nothing, as in the LaTeX layer.
+  const ranges = revealingSelection(state);
   // The project's texts and the open path, read once: a Typst block counts what its included files number.
   const files = project ? project().texts : null;
   const openPath = path();
@@ -270,6 +288,11 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
           if (found?.current) html = found.entry.html;
           else if (found) stale.set(block, found.entry.html);
           if (found) nextKnown.push({ from: block.from, to: block.to, kind: block.kind, source: found.entry.source, html: found.entry.html });
+          else if (block.kind === "Paragraph" && touches(ranges, block) && adapter.plainParagraph?.(own)) {
+            // A paragraph just typed has no entry: it is styled as one now, so it does not shift when its compile lands.
+            stale.set(block, EMPTY_PARAGRAPH);
+            nextKnown.push({ from: block.from, to: block.to, kind: block.kind, source: null, html: EMPTY_PARAGRAPH });
+          }
         } else {
           html = renderer.render(source);
           // A template frames every block it is replayed in front of; the frame is drawn once, as the header.
@@ -299,8 +322,6 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   const layout = header ? [header, ...blocks.filter((block) => block.to < header.from || block.from > header.to)] : blocks;
   // Display math is numbered across the document as the preview numbers it, for the formats whose math is KaTeX's.
   const numbering = adapter.numbersMath ? numberBlocks(htmls) : null;
-  // A parked caret (the layer just turned on) reveals nothing, as in the LaTeX layer.
-  const ranges = revealingSelection(state);
   const taken = [];
   const marks = [];
   const inlineParagraphs = paragraphMarks(state, text, layout, htmls, adapter, ranges, stale);
@@ -337,25 +358,40 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   }
   // Blank source lines between two drawn blocks would add a full line to the preview's spacing, so they are collapsed.
   // The collapsed lines are kept too: a keyboard move passes over them as if they were not there.
+  // `spaces` has every such line, the one the caret is on too, with the blocks around it.
+  // The caret's line is a slot (an empty paragraph, full height) or only a separator, which takes no height.
   const drawn = new Set(rendered);
   // Inline-styled paragraphs keep their source lines, but their separating
   // blank line is collapsed just like the gap beside a rendered block.
   for (const block of inlineParagraphs.paragraphs) drawn.add(block);
   const gaps = new Set();
-  for (let i = 0; i + 1 < layout.length; i++) {
-    if (!drawn.has(layout[i]) || !drawn.has(layout[i + 1])) continue;
-    const last = state.doc.lineAt(layout[i + 1].from).number;
+  const spaces = new Map();
+  for (let i = 0; i < layout.length; i++) {
+    if (!drawn.has(layout[i])) continue;
+    // After the last drawn block comes an undrawn block (the end of the document) or nothing.
+    const next = layout[i + 1] ?? null;
+    const between = next !== null && drawn.has(next);
+    const lines = [];
+    const last = next ? state.doc.lineAt(next.from).number : state.doc.lines + 1;
     for (let number = state.doc.lineAt(layout[i].to).number + 1; number < last; number++) {
       const line = state.doc.line(number);
-      if (/^\s*$/.test(line.text) && !touches(ranges, line)) {
+      if (BLANK.test(line.text)) lines.push(line);
+    }
+    // Lines that stay at their height there, unless the caret is on an empty paragraph among them: the lines before it collapse.
+    const slot = between ? null : lines.find((line) => touches(ranges, line) && isSlot(state.doc, line));
+    for (const line of lines) {
+      spaces.set(line.from, { before: layout[i], after: next });
+      const caret = touches(ranges, line);
+      if (between ? !caret : slot && line.number < slot.number) {
         marks.push(Decoration.line({ class: "cm-lp-paper-gap" }).range(line.from));
         gaps.add(line.from);
-      }
+      } else if (caret && isSlot(state.doc, line)) marks.push(Decoration.line({ class: "cm-lp-paper-paragraph-end" }).range(line.from));
+      else if (caret && between) marks.push(Decoration.line({ class: "cm-lp-paper-gap-caret" }).range(line.from));
     }
   }
-  // The laid-out blocks and the joined paragraphs, for the vertical steps; the joins are atomic, so the caret skips them.
-  const joined = inlineParagraphs.joined.length ? inlineParagraphs.joined : NO_RANGES;
-  return { decorations: Decoration.set(marks, true), rendered, gaps, taken: taken.length ? taken : NO_RANGES, open, known: nextKnown, layout, joined, joins: Decoration.set(inlineParagraphs.joins, true) };
+  // The laid-out blocks and the styled paragraphs of a format with joins, for the vertical steps; the joins are atomic, so the caret skips them.
+  const styled = adapter.joins && inlineParagraphs.paragraphs.length ? inlineParagraphs.paragraphs : NO_RANGES;
+  return { decorations: Decoration.set(marks, true), rendered, gaps, spaces, taken: taken.length ? taken : NO_RANGES, open, known: nextKnown, layout, styled, joins: Decoration.set(inlineParagraphs.joins, true) };
 }
 
 function paperField(path, imageUrl, adapter, project, revision, quartoResults) {
@@ -454,15 +490,169 @@ function clickedSourceOffset(view, block, div, event) {
   }
 }
 
+// The source position a press at `point` on a drawn block means: the character clicked, or the block's start when that cannot be placed.
+function blockPosition(view, field, div, point) {
+  let pos;
+  try {
+    pos = view.posAtDOM(div);
+  } catch {
+    return null;
+  }
+  const block = view.state.field(field, false)?.rendered.find((candidate) => candidate.from === pos);
+  return block ? clickedSourceOffset(view, block, div, point) ?? pos : pos;
+}
+
+// The column is centred, so a press beside it lands on the scroller, not on the content: it would drop the focus, or put the caret on a blank line.
+// The content's own padding beside a drawn block is part of that margin.
+// The press is answered as if it were just inside the column, at the same height.
+function marginClicks(field) {
+  return ViewPlugin.define((view) => {
+    const onDown = (event) => {
+      const scroller = view.scrollDOM;
+      const inContent = event.target === view.contentDOM;
+      if ((event.target !== scroller && !inContent) || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      const box = scroller.getBoundingClientRect();
+      if (event.clientX - box.left - scroller.clientLeft >= scroller.clientWidth || event.clientY - box.top - scroller.clientTop >= scroller.clientHeight) return;
+      const column = view.contentDOM.getBoundingClientRect();
+      const padding = getComputedStyle(view.contentDOM);
+      const x = Math.min(Math.max(event.clientX, column.left + parseFloat(padding.paddingLeft) + 1), column.right - parseFloat(padding.paddingRight) - 1);
+      if (inContent && x === event.clientX) return;
+      const y = event.clientY;
+      const div = document.elementFromPoint(x, y)?.closest(".cm-lp-paper");
+      // Beside source text the editor places the caret itself, and a drag from there selects.
+      if (inContent && !div) return;
+      let pos;
+      // The side of a soft wrap the press is on: the end of one row and the start of the next are one position.
+      let assoc = 0;
+      if (div) {
+        // The block's text is not under the point at the column's edge, so the caret goes into the block first and the height is read on its source rows.
+        let start = null;
+        try {
+          start = view.posAtDOM(div);
+        } catch {
+          // The block is gone; the press is left alone.
+        }
+        const block = view.state.field(field, false)?.rendered.find((candidate) => candidate.from === start);
+        if (!block) return;
+        const offset = y - div.getBoundingClientRect().top;
+        view.dispatch({ selection: { anchor: block.from }, userEvent: "select.pointer" });
+        // Reading a position measures the source rows just drawn, which the heights below need.
+        view.coordsAtPos(block.from);
+        const top = view.documentTop + view.lineBlockAt(block.from).top * view.scaleY;
+        ({ pos, assoc } = view.posAndSideAtCoords({ x, y: top + offset }, false));
+        pos = Math.min(Math.max(pos, block.from), block.to);
+      } else ({ pos, assoc } = view.posAndSideAtCoords({ x, y }, false));
+      const space = view.state.field(field, false)?.spaces.get(view.state.doc.lineAt(pos).from);
+      if (space) pos = !space.after || pos - space.before.to <= space.after.from - pos ? space.before.to : space.after.from;
+      event.preventDefault();
+      // The press is answered here, before the editor's own handler on the content.
+      event.stopPropagation();
+      view.dispatch({ selection: EditorSelection.create([EditorSelection.cursor(pos, assoc)]), scrollIntoView: true, userEvent: "select.pointer" });
+      view.focus();
+    };
+    view.scrollDOM.addEventListener("mousedown", onDown, true);
+    return { destroy: () => view.scrollDOM.removeEventListener("mousedown", onDown, true) };
+  });
+}
+
+// Enter, Backspace and Delete at the edges of a paragraph: Enter opens an empty line of its own between blank lines,
+// and Backspace and Delete take the blank lines away again, or close a paragraph up with the block beside it.
+function paragraphKeys(field) {
+  // The state's one empty caret in a writable document, with the field's value; else null and the key is left to the others.
+  const context = (view) => {
+    const { state } = view;
+    const { selection } = state;
+    if (state.readOnly || selection.ranges.length !== 1 || !selection.main.empty) return null;
+    const value = state.field(field, false);
+    return value ? { state, doc: state.doc, head: selection.main.head, value } : null;
+  };
+  const apply = (view, changes, anchor, userEvent) => {
+    view.dispatch({ changes, selection: { anchor }, scrollIntoView: true, userEvent });
+    return true;
+  };
+  // The blank lines between a paragraph and the block beside it become one line break, or one blank line when the block is not a paragraph.
+  const closeUp = (state, from, to, other, userEvent, view, anchor) => {
+    const blanks = state.doc.lineAt(to).number - state.doc.lineAt(from).number - 1;
+    const nl = state.lineBreak;
+    if (other.kind === "Paragraph") return apply(view, { from, to, insert: nl }, anchor(nl.length), userEvent);
+    if (blanks > 1) return apply(view, { from, to, insert: nl + nl }, anchor(nl.length * 2), userEvent);
+    return false;
+  };
+  return [
+    {
+      key: "Enter",
+      run(view) {
+        const c = context(view);
+        if (!c) return false;
+        const { state, doc, head, value } = c;
+        const nl = state.lineBreak;
+        const line = doc.lineAt(head);
+        if (value.spaces.has(line.from)) {
+          // A slot is an empty paragraph already: a second Enter changes nothing.
+          if (isSlot(doc, line)) return true;
+          // A separator becomes a slot.
+          const changes = [];
+          let anchor = line.from;
+          if (line.number > 1 && !BLANK.test(doc.line(line.number - 1).text)) {
+            changes.push({ from: line.from, insert: nl });
+            anchor += nl.length;
+          }
+          if (line.number < doc.lines && !BLANK.test(doc.line(line.number + 1).text)) changes.push({ from: line.to, insert: nl });
+          return apply(view, changes, anchor, "input.type");
+        }
+        const block = value.layout.find((candidate) => candidate.kind === "Paragraph" && candidate.from <= head && head <= candidate.to);
+        if (!block || !BLANK.test(doc.sliceString(head, block.to))) return false;
+        // A blank line before and after the new line: the one after is already there unless the next line is text.
+        const last = doc.lineAt(block.to);
+        const next = last.number < doc.lines ? doc.line(last.number + 1) : null;
+        return apply(view, { from: block.to, insert: nl.repeat(next && !BLANK.test(next.text) ? 3 : 2) }, block.to + nl.length * 2, "input.type");
+      },
+    },
+    {
+      key: "Backspace",
+      run(view) {
+        const c = context(view);
+        if (!c) return false;
+        const { state, doc, head, value } = c;
+        const line = doc.lineAt(head);
+        // A slot goes, and one blank line with it: back to the end of the block before.
+        if (value.spaces.has(line.from) && isSlot(doc, line) && line.number > 2) {
+          const from = doc.line(line.number - 2).to;
+          return apply(view, { from, to: line.to }, from, "delete.backward");
+        }
+        const block = value.layout.find((candidate) => candidate.kind === "Paragraph" && candidate.from === head);
+        if (!block || line.number < 2) return false;
+        const space = value.spaces.get(doc.line(line.number - 1).from);
+        if (!space || space.after !== block) return false;
+        return closeUp(state, space.before.to, block.from, space.before, "delete.backward", view, (length) => space.before.to + length);
+      },
+    },
+    {
+      key: "Delete",
+      run(view) {
+        const c = context(view);
+        if (!c) return false;
+        const { state, doc, head, value } = c;
+        const block = value.layout.find((candidate) => candidate.kind === "Paragraph" && candidate.to === head);
+        const last = doc.lineAt(head);
+        if (!block || last.number >= doc.lines) return false;
+        const space = value.spaces.get(doc.line(last.number + 1).from);
+        if (!space?.after || space.before !== block) return false;
+        return closeUp(state, block.to, space.after.from, space.after, "delete.forward", view, () => head);
+      },
+    },
+  ];
+}
+
 function stepInto(field, direction) {
   return (view) => {
     const selection = view.state.selection;
     if (selection.ranges.length !== 1 || !selection.main.empty) return false;
     const { doc } = view.state;
-    // "The line" is the whole joined paragraph when the caret is in one.
+    // "The line" is the whole styled paragraph when the caret is in one.
     const head = selection.main.head;
-    const joined = view.state.field(field).joined.find((block) => block.from <= head && head <= block.to);
-    const unit = joined ?? doc.lineAt(head);
+    const styled = view.state.field(field).styled.find((block) => block.from <= head && head <= block.to);
+    const unit = styled ?? doc.lineAt(head);
     // Inside a wrapped line, the default motion moves between its rows.
     const moved = view.moveVertically(selection.main, direction > 0);
     if (moved.head >= unit.from && moved.head <= unit.to && moved.head !== head) return false;
@@ -503,20 +693,26 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
   if (!adapter) return [];
   const figureUrl = imageUrl || resultsFiles ? (/** @type {string} */ file) => figureUrlFor(imageUrl ?? (() => null), resultsFiles, file) : null;
   const field = paperField(path, figureUrl, adapter, project, resultsRevision, quartoResults);
-  // A joined paragraph is one line for Vim's j and k: a step leaves it from its first or last line, to the block beside it.
+  // A styled paragraph of a format with joins is one line for the step keys: a step leaves it from its first or last row, to the block beside it.
   const unit = (state, pos) => {
     const value = state.field(field, false);
-    const joined = value?.joined.find((block) => block.from <= pos && pos <= block.to);
-    if (!joined) return null;
-    const index = value.layout.findIndex((block) => block.from === joined.from);
+    const paragraph = value?.styled.find((block) => block.from <= pos && pos <= block.to);
+    if (!paragraph) return null;
+    const index = value.layout.findIndex((block) => block.from === paragraph.from);
     const previous = value.layout[index - 1];
     const next = value.layout[index + 1];
     return {
-      from: joined.from,
-      to: joined.to,
-      before: previous ? state.doc.lineAt(previous.to).from : null,
-      after: next ? next.from : null,
+      from: paragraph.from,
+      to: paragraph.to,
+      before: previous ? { from: previous.from, to: previous.to } : null,
+      after: next ? { from: next.from, to: next.to } : null,
     };
+  };
+  // A step that lands on a blank line between two blocks goes on into the block beside it.
+  const gap = (state, pos, forward) => {
+    const space = state.field(field, false)?.spaces.get(state.doc.lineAt(pos).from);
+    const block = space && (forward ? space.after : space.before);
+    return block ? { from: block.from, to: block.to } : null;
   };
   return [
     caretParked,
@@ -531,7 +727,9 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
         before.field(field).gaps.has(line.from) ||
         before.field(field).rendered.some((block) => block.from <= line.from && line.from <= block.to),
       unit,
+      gap,
     }),
+    marginClicks(field),
     loaderFor(adapter, project),
     paperOverlays(field),
     EditorView.editorAttributes.of({
@@ -552,15 +750,8 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
           painted.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY, detail: 1 }));
           return true;
         }
-        let pos;
-        try {
-          pos = view.posAtDOM(div);
-        } catch {
-          return false;
-        }
-        // The caret goes to the source of the character clicked; a click that cannot be placed goes to the block's start.
-        const block = view.state.field(field, false)?.rendered.find((candidate) => candidate.from === pos);
-        if (block) pos = clickedSourceOffset(view, block, div, event) ?? pos;
+        const pos = blockPosition(view, field, div, event);
+        if (pos === null) return false;
         event.preventDefault();
         view.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
         view.focus();
@@ -571,6 +762,7 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
       keymap.of([
         { key: "ArrowDown", run: stepInto(field, 1) },
         { key: "ArrowUp", run: stepInto(field, -1) },
+        ...(adapter.joins ? paragraphKeys(field) : []),
       ]),
     ),
   ];

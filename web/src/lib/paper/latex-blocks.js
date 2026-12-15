@@ -210,7 +210,8 @@ const FORCED_BREAK = /\\\\\*?(?:\[[^\]]*\])?$|\\(?:newline|linebreak|par)(?![A-Z
  * wraps where the source does not. A break is kept when a line is blank, has a
  * comment, ends in a forced break, is in or touches an environment, verbatim or
  * display math, or is followed by \item. Each range runs from the end of a
- * line's text to the start of the next line's text, with the break between.
+ * line (its trailing blanks stay ordinary text) to the start of the next
+ * line's text, with the break between.
  * @param {string} source one Paragraph block's text
  * @returns {{ from: number, to: number }[]}
  */
@@ -248,11 +249,26 @@ export function latexJoins(source) {
     if (verbatim[i] || verbatim[i + 1] || display[i] || display[i + 1]) continue;
     if (touchesEnvironment(a) || touchesEnvironment(b)) continue;
     if (FORCED_BREAK.test(a.code.trimEnd()) || /^\\item(?![A-Za-z])/.test(b.code.trimStart())) continue;
-    const from = a.start + lines[i].raw.trimEnd().length;
+    const from = a.start + lines[i].raw.length;
     const to = b.start + lines[i + 1].raw.length - lines[i + 1].raw.trimStart().length;
     joins.push({ from, to });
   }
   return joins;
+}
+
+// A line that is one command with its arguments and nothing else, as \newpage or \section{Intro}.
+const LONE_COMMAND = /^\s*\\[A-Za-z]+\*?(?:\[[^\]]*\]|\{[^}]*\})*\s*$/;
+
+/**
+ * Whether a paragraph's source is ordinary prose, so a block just typed can be
+ * drawn as a paragraph before it is compiled: no environment, display math,
+ * \item, \includegraphics, \input or \include, and not a lone command line.
+ * @param {string} source one Paragraph block's text
+ * @returns {boolean}
+ */
+export function latexPlainParagraph(source) {
+  if (/\\(?:begin|end)\{|\\\[|\$\$|\\(?:item|includegraphics|input|include)(?![A-Za-z])/.test(source)) return false;
+  return !LONE_COMMAND.test(source);
 }
 
 /**

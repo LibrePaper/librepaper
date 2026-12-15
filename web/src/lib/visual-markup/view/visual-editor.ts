@@ -263,12 +263,16 @@ const PREFIX_KEYS = new Set(['g', 'z', '[', ']', "'", '`', 'm', '"', '@', 'q', '
 // whether a line drawn as text after the move was not seen before it: a collapsed
 // line, or a line of a block that the move itself revealed (`before` is the state
 // the move started from).
-// `unit(state, pos)` says whether `pos` is in a paragraph that is one line for the step keys: its range, and the caret
-// positions a step up (`before`) and down (`after`) leave it to, null where there is none.
-export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => false, unit = () => null }: {
+// `unit(state, pos)` says whether `pos` is in a paragraph that is one line for the step keys: its range, and the blocks
+// a step up (`before`) and down (`after`) leaves it to, null where there is none.
+// `gap(state, pos, forward)` says whether a line a step landed on only separates two blocks: the block to enter, or null.
+// With either, a step key typed after a Vim count makes that many single steps of the same kind.
+type Range = { from: number; to: number };
+export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => false, unit, gap }: {
   enabled?: (state: EditorState) => boolean;
   hidden?: (state: EditorState, line: { from: number }, before: EditorState) => boolean;
-  unit?: (state: EditorState, pos: number) => { from: number; to: number; before: number | null; after: number | null } | null;
+  unit?: (state: EditorState, pos: number) => { from: number; to: number; before: Range | null; after: Range | null } | null;
+  gap?: (state: EditorState, pos: number, forward: boolean) => Range | null;
 } = {}) {
   return ViewPlugin.fromClass(
     class {
@@ -278,6 +282,11 @@ export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => fals
       // The caret position the last step set, and the goal column that the move gave it.
       placed: number | null = null;
       goal: number | undefined = undefined;
+      // How many single steps the last step key stands for: its count, or 1.
+      steps = 1;
+      // The left of the caret when the last step key went down, and the one the last step into a block kept.
+      keyX: number | null = null;
+      x: number | null = null;
       // A Vim count being typed (digits; a lone 0 is a motion), and whether the last key waits for an argument.
       count = '';
       prefixed = false;
@@ -300,8 +309,11 @@ export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => fals
           this.step = null;
           return;
         }
-        const single = plain && !this.count && Object.hasOwn(STEP_KEYS, event.key);
+        const single = plain && (!this.count || Boolean(unit || gap)) && Object.hasOwn(STEP_KEYS, event.key);
         this.step = single ? STEP_KEYS[event.key] : null;
+        this.steps = this.count ? Math.min(1000, Number(this.count)) : 1;
+        // The layout changes with the move, so the column is read now.
+        if (single) this.keyX = this.view.coordsAtPos(this.view.state.selection.main.head)?.left ?? null;
         this.prefixed = typed && PREFIX_KEYS.has(event.key);
         if (!this.prefixed) this.count = '';
       };
@@ -316,7 +328,10 @@ export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => fals
 
       update(update: ViewUpdate): void {
         // Typed text is not a count: a digit typed in the text leaves no count behind.
-        if (update.docChanged) this.count = '';
+        if (update.docChanged) {
+          this.count = '';
+          this.prefixed = false;
+        }
         if (!update.selectionSet || update.docChanged) return;
         if (!enabled(update.state)) return;
         if (Date.now() - this.keyAt > KEY_WINDOW) return;
@@ -328,13 +343,32 @@ export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => fals
 
         // A step from a joined paragraph is redone by the visual move, which the source-line move does not make.
         if (this.step !== null) {
-          const range = unit(update.startState, before.main.head);
-          if (range) {
-            const forward = this.step;
-            const goal = before.main.head === this.placed ? this.goal : undefined;
-            const landed = after.main.head;
+          const forward = this.step;
+          const landed = after.main.head;
+          const x = this.columnAt(before.main.head);
+          // A count makes that many visible steps from where the key started. The move the key made is undone first.
+          if (this.steps > 1) {
+            if (landed === before.main.head) return;
+            const steps = this.steps;
+            queueMicrotask(() => {
+              if (this.view.state.selection.main.head !== landed) return;
+              this.view.dispatch({ selection: before, scrollIntoView: true, userEvent: 'select.step' });
+              if (before.main.head !== this.placed) this.goal = undefined;
+              for (let i = 0; i < steps && this.stepOnce(forward, x); i++);
+            });
+            return;
+          }
+          if (unit?.(update.startState, before.main.head)) {
             // Dispatching inside an update is not allowed; the step follows at once.
-            queueMicrotask(() => this.stepJoined(before, landed, forward, goal, range));
+            queueMicrotask(() => this.stepJoined(before, landed, forward, x));
+            return;
+          }
+          // A step that lands on a blank line between two blocks goes on into the block beside it.
+          const target = gap?.(update.state, after.main.head, forward);
+          if (target) {
+            queueMicrotask(() => {
+              if (this.view.state.selection.main.head === landed) this.enter(target, forward, x);
+            });
             return;
           }
         }
@@ -361,22 +395,62 @@ export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => fals
         });
       }
 
+      // The column a step key started from: the one the last step into a block kept, when the caret is still where it put it.
+      private columnAt(head: number): number | null {
+        return head === this.placed && this.x !== null ? this.x : this.keyX;
+      }
+
+      // Puts the caret at the start (going down) or end (going up) of a block, which shows its source, then back to column `x`.
+      private enter(range: Range, forward: boolean, x: number | null): void {
+        const anchor = forward ? range.from : range.to;
+        this.placed = anchor;
+        this.x = x;
+        this.view.dispatch({ selection: { anchor }, scrollIntoView: true, userEvent: 'select.step' });
+        if (x === null) return;
+        const caret = this.view.coordsAtPos(anchor);
+        if (!caret) return;
+        const pos = this.view.posAtCoords({ x, y: (caret.top + caret.bottom) / 2 }, false);
+        if (pos === null || pos === anchor || pos < range.from || pos > range.to) return;
+        this.placed = pos;
+        this.view.dispatch({ selection: { anchor: pos }, scrollIntoView: true, userEvent: 'select.step' });
+      }
+
+      // One visible step from the caret: a row within a paragraph, else into the block or the source line beside it. False when nothing moved.
+      private stepOnce(forward: boolean, x: number | null): boolean {
+        const { state } = this.view;
+        const head = state.selection.main.head;
+        const range = unit?.(state, head);
+        if (range) {
+          const moved = this.view.moveVertically(EditorSelection.cursor(head, state.selection.main.assoc || undefined, undefined, this.goal), forward);
+          this.goal = moved.goalColumn;
+          if (moved.head >= range.from && moved.head <= range.to && moved.head !== head) {
+            this.placed = moved.head;
+            this.x = null;
+            this.view.dispatch({ selection: { anchor: moved.head }, scrollIntoView: true, userEvent: 'select.step' });
+            return true;
+          }
+          const target = forward ? range.after : range.before;
+          if (!target) return false;
+          this.enter(target, forward, x);
+          return true;
+        }
+        const number = state.doc.lineAt(head).number + (forward ? 1 : -1);
+        if (number < 1 || number > state.doc.lines) return false;
+        const line = state.doc.line(number);
+        this.enter(gap?.(state, line.from, forward) ?? { from: line.from, to: line.to }, forward, x);
+        return true;
+      }
+
       // Redoes a step that began or ended in a joined paragraph, by where the visual move puts the caret.
-      private stepJoined(before: EditorSelection, landed: number, forward: boolean, goal: number | undefined, range: { from: number; to: number; before: number | null; after: number | null }): void {
+      private stepJoined(before: EditorSelection, landed: number, forward: boolean, x: number | null): void {
         if (this.view.state.selection.main.head !== landed) return;
         // The move may have left the paragraph and drawn it as a widget, so the caret goes back first.
         this.view.dispatch({ selection: before, scrollIntoView: true, userEvent: 'select.step' });
-        const moved = this.view.moveVertically(EditorSelection.cursor(before.main.head, before.main.assoc || undefined, undefined, goal), forward);
-        this.goal = moved.goalColumn;
-        if (moved.head >= range.from && moved.head <= range.to && moved.head !== before.main.head) {
-          this.placed = moved.head;
-          this.view.dispatch({ selection: { anchor: moved.head }, scrollIntoView: true, userEvent: 'select.step' });
-          return;
-        }
-        // The step leaves the paragraph: to the block beside it, or where the key had gone.
-        const anchor = (forward ? range.after : range.before) ?? landed;
-        this.placed = anchor;
-        this.view.dispatch({ selection: { anchor }, scrollIntoView: true, userEvent: 'select.step' });
+        if (before.main.head !== this.placed) this.goal = undefined;
+        // The step may leave the paragraph with nowhere to go: the caret goes where the key had gone.
+        if (this.stepOnce(forward, x)) return;
+        this.placed = landed;
+        this.view.dispatch({ selection: { anchor: landed }, scrollIntoView: true, userEvent: 'select.step' });
       }
     }
   );
