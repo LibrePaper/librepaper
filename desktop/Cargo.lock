@@ -2412,7 +2412,7 @@ dependencies = [
 
 [[package]]
 name = "librepaper-desktop"
-version = "0.0.101"
+version = "0.0.102"
 dependencies = [
  "gtk",
  "hex",
