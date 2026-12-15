@@ -52,7 +52,7 @@ const sample = [
   "",
   "\\section{Intro}",
   "",
-  "First paragraph with \\textbf{bold words} and \\emph{italic words} here.",
+  "First paragraph with \\textbf{bold words} and \\emph{italic words} here. Then $x^2$ follows.",
   "The text carries on over a second source line of the same paragraph,",
   "and wraps in the same way here, so the source is hard wrapped at about",
   "seventy columns the way that many LaTeX sources are written by hand.",
@@ -109,6 +109,8 @@ async function paperCheck() {
     visible: paragraphLine()?.innerText ?? null,
     strong: styled(paragraphLine(), "strong"),
   };
+  // Check 2a: the caret is in the paragraph but outside $x^2$, so the formula is drawn.
+  const mathDrawn = await poll(() => editor.querySelector(".cm-lv-math-inline .katex") !== null, 30);
 
   // Check 2b: the four source lines of the first paragraph show as one line with the
   // caret in it, and the Second paragraph's top is the same as with the caret parked.
@@ -164,6 +166,7 @@ async function paperCheck() {
     first,
     inside,
     joined,
+    mathDrawn,
     edit: { redrawn: Boolean(redrawn) },
     typing: { baseline, samples: typing },
     leaving: { visible: leaving },
@@ -332,6 +335,7 @@ try {
   assert.ok(result.joined.insideTop !== null && result.joined.parkedTop !== null, "the Second paragraph is not drawn in the joined check");
   assert.ok(Math.abs(result.joined.insideTop - result.joined.parkedTop) <= 3, `the Second paragraph moved with the caret in the wrapped paragraph: ${result.joined.insideTop} vs ${result.joined.parkedTop}`);
   assert.equal(result.joined.unchanged, true, "the document text changed in the joined check");
+  assert.equal(result.mathDrawn, true, "the inline math in the caret paragraph is not drawn by KaTeX with the caret outside it");
   console.log("paper-latex-browser: the caret in a paragraph shows its source, with the bold span kept and its command hidden");
 
   assert.equal(result.edit.redrawn, true, 'the edited paragraph was not drawn again with "NEWWORD" within 30 s');

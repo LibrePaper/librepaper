@@ -168,6 +168,17 @@ async function overlayCheck() {
   view.dispatch({ selection: { anchor: mathAt + 3 } });
   await settle();
   const mathInside = { lineText: mathLineText() };
+  view.dispatch({ selection: { anchor: source.indexOf("The area is") + 2 } });
+  await settle();
+  // KaTeX loads late, so the widget may first hold only its source.
+  for (let tries = 0; tries < 50 && !view.contentDOM.querySelector(".cm-lv-math-inline .katex"); tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const mathWidget = view.contentDOM.querySelector(".cm-lv-math-inline");
+  const mathPress = { katex: Boolean(mathWidget?.querySelector(".katex")), from: mathAt, to: mathAt + "$\\pi r^2$".length, head: null };
+  mathWidget?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+  await settle();
+  mathPress.head = view.state.selection.main.head;
   view.dispatch({ selection: { anchor: view.state.doc.length } });
   await settle();
 
@@ -282,7 +293,7 @@ async function overlayCheck() {
     commentText: paperWith("First paragraph")?.querySelector(".cm-comment-mark-highlight")?.textContent ?? null,
     marks: paperWith("First paragraph")?.querySelectorAll("[data-lp-overlay]").length ?? -1,
   };
-  return { renderedMarkdown, away, click, typing, sourceView, back, wordClick, markdownViews, markdownEdit, editUsedActiveCaret, renderedSpacing, spacingAfter, yBeforeShort, shortParagraph, indentedParagraph, multilineLink, urlInsertion, mathAway, mathInside };
+  return { renderedMarkdown, away, click, typing, sourceView, back, wordClick, markdownViews, markdownEdit, editUsedActiveCaret, renderedSpacing, spacingAfter, yBeforeShort, shortParagraph, indentedParagraph, multilineLink, urlInsertion, mathAway, mathInside, mathPress };
 }
 
 const pageSource = [
@@ -484,7 +495,9 @@ try {
   assert.ok(Boolean(result.mathAway.lineText?.includes("The area is")), "the math paragraph line is missing");
   assert.equal(result.mathAway.lineText.includes("$\\pi"), false, "inline math with the caret away still shows its source");
   assert.ok(result.mathInside.lineText?.includes("$\\pi r^2$"), "inline math with the caret inside did not show its source");
-  console.log("paper-overlays-browser: inline math is drawn with the caret away and shows its source with the caret inside");
+  assert.equal(result.mathPress.katex, true, "inline math was not drawn by KaTeX within 5 s");
+  assert.ok(result.mathPress.head >= result.mathPress.from && result.mathPress.head <= result.mathPress.to, "a press on inline math did not put the caret inside its source");
+  console.log("paper-overlays-browser: inline math is drawn with the caret away, shows its source with the caret inside, and a press puts the caret in its source");
 
   assert.equal(result.away.rendered, true, "the paper view drew no rendered block");
   assert.equal(result.away.commentText, "emphasis", "the comment mark was not painted over the word it covers");
