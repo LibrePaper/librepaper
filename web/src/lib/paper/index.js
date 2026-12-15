@@ -1,4 +1,4 @@
-// The visual mode of Markdown, Quarto, Org and Typst files (LaTeX keeps lib/visual-markup).
+// The visual mode of Markdown, Quarto, Org, Typst and LaTeX files.
 // Each top-level block that the selection is not in is drawn as the HTML the
 // renderer produces for it, styled with the preview page's own CSS. The block
 // holding the selection shows its source. The text stays the document; only
@@ -27,11 +27,15 @@ import { figureUrlFor, placeholderUrl } from "../missing-figures.js";
 import { changeMarksField, setChangeMarks } from "../change-marks.js";
 import { commentMarksField, setCommentMarks } from "../source-comment-marks.js";
 import { INLINE_CLASSES, inlineSpecs } from "./inline.js";
+import { mapKnown, recall } from "./known.js";
 
 const refreshPaper = StateEffect.define();
 
 // The taken ranges of a state that draws no block in place of a fold. Shared, so the fold layer's identity check sees no change.
 const NO_RANGES = [];
+
+// The known blocks of a renderer that cannot tell a pending block. Shared, as NO_RANGES is.
+const NO_KNOWN = [];
 
 // The TeX of a block's display formulas, by the HTML the block was drawn as, so a selection change does not parse every block again.
 const sourcesByHtml = new Map();
@@ -136,7 +140,8 @@ function touches(ranges, block) {
 
 // In an otherwise ordinary paragraph, show the rendered typography while keeping
 // its original text editable. Only the syntax markers of inline markup are replaced.
-function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
+// A stale block (its HTML is pending) is styled in place too, so the paragraph the caret left keeps its look.
+function paragraphMarks(state, text, blocks, htmls, adapter, ranges, stale) {
   const marks = [];
   const paragraphs = [];
   // The language's tokenizer, and the context its inline widgets (math) are made with.
@@ -153,7 +158,7 @@ function paragraphMarks(state, text, blocks, htmls, adapter, ranges) {
     return found;
   };
   for (const block of blocks) {
-    if (!touches(ranges, block) || !adapter.loneParagraph.test(htmls.get(block) ?? "")) continue;
+    if (!(touches(ranges, block) || stale.has(block)) || !adapter.loneParagraph.test(htmls.get(block) || stale.get(block) || "")) continue;
     // The format may know better than the HTML whether the block is a paragraph of its own.
     if (adapter.paragraphOnly && !adapter.paragraphOnly(text, block)) continue;
     // Only this paragraph is tokenized. Inline markup does not cross a paragraph
@@ -189,9 +194,10 @@ function isTitleBlock(html) {
 }
 
 // `open` is the fold layer's "show all source" flag: with it, a header drawn over a preamble shows its source too.
-function build(state, path, imageUrl, adapter, project, revision = () => "", open = false, quartoResults = null) {
+// `known` is the previous build's known blocks (see known.js), moved through the edits since.
+function build(state, path, imageUrl, adapter, project, revision = () => "", open = false, quartoResults = null, known = NO_KNOWN) {
   const renderer = currentPaperRenderer(adapter.module);
-  if (!renderer) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open };
+  if (!renderer) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open, known };
   // A renderer that compiles in the project (Typst, LaTeX) is told which one before it draws.
   if (project && renderer.setProject) renderer.setProject(project());
   const text = state.doc.toString();
@@ -205,9 +211,13 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
     }
   }
   const blocks = whole ?? adapter.splitBlocks(text);
-  if (!blocks) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open };
+  if (!blocks) return { decorations: Decoration.none, rendered: [], gaps: new Set(), taken: NO_RANGES, open, known };
   // Every block the renderer draws, the selected ones too, so that numbers do not move when the caret enters an equation.
   const htmls = new Map();
+  // The blocks whose HTML is pending and that are drawn with an older HTML, as source text, until the new one arrives.
+  const stale = new Map();
+  // The known blocks of this build; a renderer that cannot tell a pending block keeps the shared empty list.
+  const nextKnown = renderer.has ? [] : NO_KNOWN;
   // The project's texts and the open path, read once: a Typst block counts what its included files number.
   const files = project ? project().texts : null;
   const openPath = path();
@@ -218,10 +228,21 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
       html = block.html ?? "";
     } else {
       try {
-        html = renderer.render(adapter.blockSource(text, block, blocks, files, openPath));
-        // A template frames every block it is replayed in front of; the frame is drawn once, as the header.
-        const prefix = adapter.framePrefix ? adapter.framePrefix(text, block, blocks, files, openPath) : null;
-        if (prefix !== null && renderer.unframe) html = renderer.unframe(html, prefix);
+        const source = adapter.blockSource(text, block, blocks, files, openPath);
+        const own = renderer.has ? text.slice(block.from, block.to) : "";
+        if (renderer.has && !renderer.has(source)) {
+          // Pending: the block keeps the HTML it was drawn with, if the text is the same or was edited into place.
+          const found = recall(known, block, own);
+          if (found?.current) html = found.entry.html;
+          else if (found) stale.set(block, found.entry.html);
+          if (found) nextKnown.push({ from: block.from, to: block.to, kind: block.kind, source: found.entry.source, html: found.entry.html });
+        } else {
+          html = renderer.render(source);
+          // A template frames every block it is replayed in front of; the frame is drawn once, as the header.
+          const prefix = adapter.framePrefix ? adapter.framePrefix(text, block, blocks, files, openPath) : null;
+          if (prefix !== null && renderer.unframe) html = renderer.unframe(html, prefix);
+          if (renderer.has && html) nextKnown.push({ from: block.from, to: block.to, kind: block.kind, source: own, html });
+        }
       } catch {
         continue;
       }
@@ -248,7 +269,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   const ranges = revealingSelection(state);
   const taken = [];
   const marks = [];
-  const inlineParagraphs = paragraphMarks(state, text, layout, htmls, adapter, ranges);
+  const inlineParagraphs = paragraphMarks(state, text, layout, htmls, adapter, ranges, stale);
   marks.push(...inlineParagraphs.marks);
   const rendered = [];
   for (const block of layout) {
@@ -298,12 +319,12 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
       }
     }
   }
-  return { decorations: Decoration.set(marks, true), rendered, gaps, taken: taken.length ? taken : NO_RANGES, open };
+  return { decorations: Decoration.set(marks, true), rendered, gaps, taken: taken.length ? taken : NO_RANGES, open, known: nextKnown };
 }
 
 function paperField(path, imageUrl, adapter, project, revision, quartoResults) {
   return StateField.define({
-    create: (state) => build(state, path, imageUrl, adapter, project, revision, foldsAllOpen(state), quartoResults),
+    create: (state) => build(state, path, imageUrl, adapter, project, revision, foldsAllOpen(state), quartoResults, []),
     update(value, transaction) {
       // The show-all flag lives in its own field, so reading it here does not cycle
       // through the fold layer, which reads this field's taken ranges.
@@ -315,7 +336,8 @@ function paperField(path, imageUrl, adapter, project, revision, quartoResults) {
         transaction.selection ||
         transaction.effects.some((effect) => effect.is(refreshPaper) || effect.is(setChangeMarks) || effect.is(setCommentMarks))
       ) {
-        return build(transaction.state, path, imageUrl, adapter, project, revision, open, quartoResults);
+        const known = transaction.docChanged ? mapKnown(value.known, (pos, assoc) => transaction.changes.mapPos(pos, assoc)) : value.known;
+        return build(transaction.state, path, imageUrl, adapter, project, revision, open, quartoResults, known);
       }
       return value;
     },

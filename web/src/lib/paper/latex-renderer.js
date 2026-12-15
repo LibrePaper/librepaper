@@ -157,6 +157,12 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
     return html;
   }
 
+  // Unlike render, this does not change the order: asking is not a use.
+  /** @param {string} key */
+  function has(key) {
+    return cache.has(key);
+  }
+
   /** @param {unknown} error */
   function warn(error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -295,5 +301,5 @@ export function createLatexPaperRenderer({ compile, setTimer = setTimeout, clear
     timer = null;
   }
 
-  return { render, prepare, clear };
+  return { render, has, prepare, clear };
 }
