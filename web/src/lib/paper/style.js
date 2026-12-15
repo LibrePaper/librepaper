@@ -74,7 +74,7 @@ export function paperStylesheet(pageCss) {
         .map((level) => {
           const heading = pageMargin(pageCss, (selectors) => selectors.includes(`h${level}`));
           return heading
-            ? `:scope > h${level}:first-child { margin-top: max(0px, calc(${heading[0]} - ${paragraphBottom})); }`
+            ? `:scope > section[class^="ltx_"] > h${level}:first-child, :scope > h${level}:first-child { margin-top: max(0px, calc(${heading[0]} - ${paragraphBottom})); }`
             : "";
         })
         .join("\n")
@@ -93,8 +93,7 @@ export function paperStylesheet(pageCss) {
       const declarations = (headingDeclarations(level) || `font-size: ${[2, 1.5, 1.25, 1.125, 1, 0.875][level - 1]}em; font-weight: 700; margin: 0.83em 0;`).replace(/\bmargin(?=\s*:)/g, "padding");
       const margin = pageMargin(pageCss, (selectors) => selectors.includes(`h${level}`));
       const adjusted = margin && paragraphBottom ? `padding-top: max(0px, calc(${margin[0]} - ${paragraphBottom}));` : "";
-      return `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-heading-${level} { ${declarations} }
-.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-heading-${level}:not(.cm-lp-paper-latex-section) { ${adjusted} }`;
+      return `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-heading-${level} { ${declarations}; ${adjusted} }`;
     }),
     ...[[2, ".ltx_title_section"], [3, ".ltx_title_subsection"], [4, ".ltx_title_subsubsection"]].map(([level, selector]) => {
       const fontSize = latexHeadingFontSize(selector);
@@ -223,6 +222,12 @@ export function paperStylesheet(pageCss) {
 }
 :scope > :first-child { margin-top: 0; }
 ${headingGap}
+:scope figure.ltx_figure > .ltx_inline-block { display: block; margin-bottom: 0.35em; text-align: center; }
+:scope svg.ltx_picture.ltx_centering { display: block; margin-inline: auto; }
+:scope .ltx_foreignobject_content { white-space: nowrap; line-height: 1.2; }
+:scope .ltx_annotated_personname > .ltx_personname { display: inline; }
+:scope .ltx_proof > .ltx_para:last-child::after { content: none; }
+:scope :is(.ltx_equation, .ltx_eqn_table, .ltx_eqn_table_wrapper) { font-size: inherit; }
 :is(ul, ol) { padding-left: 1.75em; }
 ul { list-style: disc; }
 ul ul { list-style: circle; }

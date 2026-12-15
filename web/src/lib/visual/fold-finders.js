@@ -100,7 +100,10 @@ function findLatexPreamble(text, lines) {
     // A commented-out \begin{document} does not end the preamble.
     if (at === -1 || lines[index].text.slice(0, at).includes("%")) continue;
     if (index === 0) return null;
-    const to = lines[index - 1].to;
+    // Include a standalone document opener in the fold. Keep a same-line body
+    // visible when one follows the command.
+    const openerEnd = at + "\\begin{document}".length;
+    const to = withoutComment(lines[index].text.slice(openerEnd)).trim() === "" ? lines[index].to : lines[index - 1].to;
     const { code, commands } = latexCommands(text.slice(0, to));
     if (!commands.some((command) => command.type === "command" && command.name === "documentclass")) return null;
     return { to, detail: summariseLatex(code, commands), next: index };

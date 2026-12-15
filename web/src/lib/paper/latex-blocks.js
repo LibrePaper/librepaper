@@ -439,11 +439,14 @@ function splitLatexText(text) {
   let open = null;
   for (let i = bodyStart; i < bodyEnd; i++) {
     const row = infos[i];
-    if (row.blank && row.depthStart === 0 && row.envStart === 0) {
+    // A title is its own block even beside an abstract or front matter.
+    const title = row.code.trim() === "\\maketitle";
+    if ((row.blank || title) && row.depthStart === 0 && row.envStart === 0) {
       if (open !== null) {
         chunks.push(open);
         open = null;
       }
+      if (title) chunks.push({ first: i, last: i });
       continue;
     }
     if (open === null) {
@@ -921,6 +924,16 @@ export function splitMarkedHtml(html, markers) {
   /** @type {Map<PaperBlock, string>} */
   const slices = new Map();
   if (title) slices.set(title, latexmlTitle(html));
+  // The abstract belongs to the title header in some classes (notably amsart),
+  // where LaTeXML emits it as an ltx_abstract block outside the paragraph
+  // markers. Capture that native element independently of marker position.
+  const abstractOpen = /<div\b[^>]*\bclass="[^"]*\bltx_abstract\b[^"]*"[^>]*>/i.exec(html);
+  if (abstractOpen) {
+    const end = elementEnd(html, abstractOpen.index, abstractOpen.index + abstractOpen[0].length);
+    for (const { block } of markers) {
+      if (block.name === "abstract") slices.set(block, html.slice(abstractOpen.index, end).trim());
+    }
+  }
   if (found.length === 0) return slices;
   found.sort((a, b) => a.cut - b.cut);
 
@@ -931,7 +944,7 @@ export function splitMarkedHtml(html, markers) {
 
   found.forEach((entry, i) => {
     const next = i + 1 < found.length ? found[i + 1].cut : stop;
-    slices.set(entry.block, html.slice(entry.end, next).trim());
+    if (!slices.has(entry.block)) slices.set(entry.block, html.slice(entry.end, next).trim());
   });
   return slices;
 }

@@ -39,6 +39,27 @@ function withNote(format, text) {
   return text.slice(0, at) + note[format] + text.slice(at);
 }
 
+const FIGURE_CAPTION = "Mean treatment effects across 500 simulations. Whiskers show one standard error. The dashed line marks the true effect.";
+const figure = {
+  typst: `#figure(image("simulation.png", width: 80%), caption: [${FIGURE_CAPTION}])\n\n`,
+  latex: `\\begin{figure}[ht]\n  \\centering\n  \\includegraphics[width=1.0\\linewidth]{simulation.png}\n  \\caption{${FIGURE_CAPTION}}\n\\end{figure}\n\n`,
+  markdown: `![${FIGURE_CAPTION}](simulation.png)\n\n*${FIGURE_CAPTION}*\n\n`,
+  html: `<figure>\n  <img src="simulation.png" alt="${FIGURE_CAPTION}" style="max-width:100%;height:auto">\n  <figcaption>${FIGURE_CAPTION}</figcaption>\n</figure>\n\n`,
+};
+
+function withFigure(format, text) {
+  const anchors = {
+    typst: "= Conclusion <sec-conclusion>",
+    latex: "\\section{Conclusion}",
+    markdown: "## Discussion",
+    html: "    <h2>Discussion</h2>",
+  };
+  const anchor = anchors[format];
+  const at = text.indexOf(anchor);
+  if (at < 0) return text;
+  return `${text.slice(0, at)}${figure[format]}${text.slice(at)}`;
+}
+
 /**
  * The sandbox's files from each format's filled template files.
  * `byFormat` is { typst, latex, markdown, html }, each a list of { path, text }.
@@ -55,7 +76,7 @@ export function buildTryFiles(byFormat) {
     const { from, to } = MAINS[format];
     const main = (byFormat[format] ?? []).find((file) => file.path === from);
     if (!main) throw new Error(`the ${format} template has no ${from}`);
-    files.push({ path: to, text: withNote(format, main.text) });
+    files.push({ path: to, text: withNote(format, withFigure(format, main.text)) });
     taken.add(to);
     for (const file of byFormat[format] ?? []) {
       if (file.path === from || taken.has(file.path)) continue;

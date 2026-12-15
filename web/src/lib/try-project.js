@@ -3,7 +3,10 @@
 // try-files.js, which node can test.
 import { fillTemplate } from "./starter.js";
 import { templateFiles } from "./templates.js";
-import { buildTryFiles } from "./try-files.js";
+import { buildTryFiles, TRY_SLUG } from "./try-files.js";
+import simulationUrl from "../assets/simulation.png?url";
+import { authHeaders } from "./api.js";
+import { rememberFigure } from "./figures.js";
 
 export { TRY_DOCUMENT_URL, TRY_SLUG } from "./try-files.js";
 
@@ -24,6 +27,10 @@ export async function tryFiles() {
 
 /** Writes the starter files into an empty session. Returns the main path. */
 export async function seedTryProject(session) {
+  const response = await fetch(simulationUrl);
+  if (!response.ok) throw new Error(`could not load the /try simulation figure (${response.status})`);
+  const sha = await rememberFigure(TRY_SLUG, new Uint8Array(await response.arrayBuffer()), authHeaders(""));
+  session.putAsset("simulation.png", sha);
   for (const { path, text } of await tryFiles()) {
     if (session.idOf(path)) continue;
     session.addText(path, text);

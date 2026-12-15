@@ -82,6 +82,52 @@ const article = [
     "After.",
   ]);
 }
+
+// LaTeXML's native abstract sits in the title header, outside its ltx_para
+// marker. It supplies the abstract slice while paragraph markers remain intact.
+{
+  const text = "\\documentclass{article}\n\\begin{document}\n\\begin{abstract}\nSummary text.\n\\end{abstract}\n\\end{document}";
+  const blocks = splitLatexBlocks(text);
+  const abstract = blocks.find((block) => block.name === "abstract");
+  assert.ok(abstract);
+  assert.equal(text.slice(abstract.from, abstract.to), "\\begin{abstract}\nSummary text.\n\\end{abstract}");
+
+  const following = { from: 0, to: 0, kind: "Paragraph", render: true };
+  const html = [
+    '<article class="ltx_document">',
+    '<header><div class="ltx_abstract"><p>Summary text.</p></div></header>',
+    '<div class="ltx_para"><p>LPBLOCK0002X</p></div>',
+    '<div class="ltx_para"><p>Following paragraph.</p></div>',
+    '</article>',
+  ].join("\n");
+  const slices = splitMarkedHtml(html, [
+    { marker: "LPBLOCK0001X", block: abstract },
+    { marker: "LPBLOCK0002X", block: following },
+  ]);
+  assert.equal(slices.get(abstract), '<div class="ltx_abstract"><p>Summary text.</p></div>');
+  assert.doesNotMatch(slices.get(following), /ltx_abstract|Summary text/);
+
+  const headerOnly = '<article class="ltx_document"><div class="ltx_abstract"><p>Only abstract.</p></div></article>';
+  assert.equal(splitMarkedHtml(headerOnly, [{ marker: "missing", block: abstract }]).get(abstract), '<div class="ltx_abstract"><p>Only abstract.</p></div>');
+  assert.equal(splitMarkedHtml("<article></article>", [{ marker: "missing", block: abstract }]).has(abstract), false);
+}
+
+// A standalone top-level \maketitle gets its own block even when adjacent to
+// frontmatter, an abstract environment, or the table of contents.
+{
+  const book = "\\documentclass{book}\n\\begin{document}\n\\frontmatter\n\\maketitle\n\\tableofcontents\n\\end{document}";
+  const bookBlocks = splitLatexBlocks(book);
+  assert.deepEqual(bookBlocks.map((block) => block.kind), ["Preamble", "Paragraph", "TitleBlock", "Paragraph", "End"]);
+  assert.equal(book.slice(bookBlocks[2].from, bookBlocks[2].to), "\\maketitle");
+
+  const articleText = "\\documentclass{amsart}\n\\begin{document}\n\\begin{abstract}Summary.\\end{abstract}\n\\maketitle\nBody.\n\\end{document}";
+  const articleBlocks = splitLatexBlocks(articleText);
+  assert.deepEqual(articleBlocks.map((block) => block.kind), ["Preamble", "Environment", "TitleBlock", "Paragraph", "End"]);
+  assert.equal(articleText.slice(articleBlocks[2].from, articleBlocks[2].to), "\\maketitle");
+
+  const nested = "\\begin{quote}\n\\maketitle\n\\end{quote}";
+  assert.deepEqual(splitLatexBlocks(nested).map((block) => block.kind), ["Environment"]);
+}
 {
   const text = "\\begin{thebibliography}{9}\n\\bibitem{a} A.\n\n\\bibitem{b} B.\n\\end{thebibliography}";
   const blocks = splitLatexBlocks(text);

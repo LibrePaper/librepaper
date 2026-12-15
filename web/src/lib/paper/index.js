@@ -44,6 +44,7 @@ const NO_SPACES = new Map();
 // The HTML a just-typed paragraph is styled by until its first compile lands; it is never drawn as a widget.
 const EMPTY_PARAGRAPH = "<p></p>";
 
+const LATEX_LAYOUT = /^\\(?:end\{document\}|frontmatter|mainmatter|backmatter|newpage|clearpage|vspace\*?\{[-+]?[\d.]+(?:pt|mm|cm|in|em|ex)\})\s*$/;
 const BLANK = /^\s*$/;
 
 // A blank line whose neighbours are blank too: an empty paragraph, or the room for one. The end of the text counts as blank.
@@ -373,8 +374,18 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   const inlineParagraphs = paragraphMarks(state, text, layout, htmls, adapter, ranges, stale);
   marks.push(...inlineParagraphs.marks);
   const rendered = [];
+  const gaps = new Set();
   const activeHeadings = new Set();
   for (const block of layout) {
+    // Layout commands stay editable in source mode, or when selected.
+    if (adapter.module === "latex" && !open && text[block.from] === "\\" && (block.kind === "End" || block.kind === "Paragraph")) {
+      const line = state.doc.lineAt(block.from);
+      if ((block.kind === "End" || block.to === line.to) && LATEX_LAYOUT.test(line.text) && !touches(ranges, line)) {
+        marks.push(Decoration.line({ class: "cm-lp-paper-gap" }).range(line.from));
+        gaps.add(line.from);
+        continue;
+      }
+    }
     if (!htmls.has(block)) continue;
     if (touches(ranges, block)) {
       const heading = headingSource(text, block, adapter.module);
@@ -385,9 +396,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
       html.innerHTML = htmls.get(block) || stale.get(block) || "";
       const renderedHeading = html.querySelector("h1,h2,h3,h4,h5,h6");
       const level = Number(renderedHeading?.tagName.slice(1)) || heading.level;
-      const wrappedSection = adapter.module === "latex" && renderedHeading?.closest("section");
       const classes = ["cm-lp-paper-heading", `cm-lp-paper-heading-${level}`];
-      if (wrappedSection) classes.push("cm-lp-paper-latex-section");
       if (adapter.module === "latex") classes.push(`cm-lp-paper-latex-heading-level-${heading.level}`);
       marks.push(Decoration.line({ class: classes.join(" ") }).range(line.from));
       // Keep renderer supplied numbering or other heading prefix when the source is shown.
@@ -439,7 +448,6 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   // Inline-styled paragraphs keep their source lines, but their separating
   // blank line is collapsed just like the gap beside a rendered block.
   for (const block of inlineParagraphs.paragraphs) drawn.add(block);
-  const gaps = new Set();
   const spaces = new Map();
   for (let i = 0; i < layout.length; i++) {
     if (!drawn.has(layout[i])) continue;

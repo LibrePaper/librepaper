@@ -49,6 +49,9 @@ const sample = [
   "\\author{Ada Writer}",
   "\\begin{document}",
   "\\maketitle",
+  "\\begin{abstract}",
+  "A short abstract should appear as rendered text after the title.",
+  "\\end{abstract}",
   "",
   "\\section{Intro}",
   "",
@@ -92,11 +95,14 @@ async function paperCheck() {
   view.dispatch({ selection: { anchor: view.state.doc.length } });
   await settle();
   const drawn = await poll(() => titleBlock() !== null
-    && paragraphs().some((node) => node.textContent.includes("Second paragraph stays plain")), 60);
+    && paragraphs().some((node) => node.textContent.includes("Second paragraph stays plain"))
+    && papers().some((node) => node.textContent.includes("A short abstract should appear as rendered text after the title.")), 60);
   const first = {
     paragraph: paragraphs().some((node) => node.textContent.includes("Second paragraph stays plain")),
     author: paragraphs().some((node) => node.textContent.includes("Ada Writer")),
     title: titleBlock()?.textContent ?? null,
+    abstract: papers().some((node) => node.textContent.includes("A short abstract should appear as rendered text after the title.")),
+    rawAbstractControls: ["\\begin{abstract}", "\\end{abstract}", "\\begin{document}"].some((text) => editor.innerText.includes(text)),
   };
 
   // Check 2: the caret two letters into "First" shows the first paragraph's source.
@@ -323,6 +329,8 @@ try {
   const result = await evaluate("paperCheck()");
 
   assert.equal(result.first.paragraph, true, "the paragraph after the title is not drawn as a rendered widget");
+  assert.equal(result.first.abstract, true, "the abstract text is not visible after the title");
+  assert.equal(result.first.rawAbstractControls, false, "raw abstract or document environment controls are visible");
   assert.ok(result.first.title?.includes("Paper Check"), `the title block does not show "Paper Check" (got ${JSON.stringify(result.first.title)})`);
   assert.equal(result.first.author, false, "the author is drawn in a paragraph widget");
   assert.equal(result.drawn, true, "the paper view drew no title block or paragraph widget within 60 s");

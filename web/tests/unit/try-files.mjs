@@ -6,19 +6,19 @@ import { buildTryFiles } from "../../src/lib/try-files.js";
 
 const byFormat = {
   typst: [
-    { path: "main.typ", text: "#import \"x\"\n" },
+    { path: "main.typ", text: "#import \"x\"\n= Conclusion <sec-conclusion>\n" },
     { path: "references.bib", text: "typst bib" },
   ],
   latex: [
-    { path: "main.tex", text: "\\documentclass{article}\n" },
+    { path: "main.tex", text: "\\documentclass{article}\n\\section{Conclusion}\n" },
     { path: "references.bib", text: "latex bib" },
   ],
   markdown: [
-    { path: "main.md", text: "---\nbibliography: references.bib\n---\n\n# Title\n" },
+    { path: "main.md", text: "---\nbibliography: references.bib\n---\n\n# Title\n\n## Discussion\n" },
     { path: "references.bib", text: "markdown bib" },
   ],
   html: [
-    { path: "main.html", text: "<!doctype html>\n" },
+    { path: "main.html", text: "<!doctype html>\n    <h2>Discussion</h2>\n" },
     { path: "chapters/01.html", text: "html chapter" },
   ],
 };
@@ -69,8 +69,23 @@ test("markdown note goes after the front matter", () => {
 });
 
 test("markdown without front matter gets the note at the top", () => {
-  const plain = buildTryFiles({ ...byFormat, markdown: [{ path: "main.md", text: "# Plain\n" }, { path: "references.bib", text: "x" }] });
+  const plain = buildTryFiles({ ...byFormat, markdown: [{ path: "main.md", text: "# Plain\n\n## Discussion\n" }, { path: "references.bib", text: "x" }] });
   assert.match(plain.find((file) => file.path === "markdown.md").text, /^<!-- This is the LibrePaper demo sandbox\./);
+});
+
+test("a shared simulation figure is inserted before each format's final section", () => {
+  const checks = [
+    ["main.typ", '#figure(image("simulation.png"'],
+    ["latex.tex", "\\includegraphics[width=1.0\\linewidth]{simulation.png}"],
+    ["markdown.md", "![Mean treatment effects across 500 simulations"],
+    ["page.html", '<img src="simulation.png" alt="Mean treatment effects across 500 simulations'],
+  ];
+  for (const [path, snippet] of checks) {
+    const text = textOf(path);
+    assert.ok(text.includes(snippet), `${path} uses the shared figure`);
+    const anchor = path === "main.typ" ? "= Conclusion" : path === "latex.tex" ? "\\section{Conclusion}" : path === "markdown.md" ? "## Discussion" : "<h2>Discussion</h2>";
+    assert.ok(text.indexOf(snippet) < text.indexOf(anchor), `${path} places it before the final section`);
+  }
 });
 
 test("a format without its main file is an error", () => {

@@ -5,9 +5,11 @@ import {
   figureReference,
   gather,
   keep,
+  rememberFigure,
   referencedType,
   release,
 } from "../../src/lib/figures.js";
+import { authHeaders } from "../../src/lib/api.js";
 import { ASSET_DATABASE } from "../../src/lib/local-data.js";
 import { markSignedOut } from "../../src/lib/signed-out.js";
 
@@ -151,6 +153,20 @@ async function scenario(route, run, hooks = {}) {
 }
 
 __resetAssetTestState();
+
+// A built-in /try figure is remembered under the same auth-scoped cache key
+// that gather uses, so previewing it does not make a server request.
+{
+  const body = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 3, 4);
+  await scenario(() => { throw new Error("remembered figure should not fetch"); }, async (calls) => {
+    const headers = authHeaders("");
+    const sha = await rememberFigure("try-librepaper", body, headers);
+    const result = await gather("try-librepaper", { "simulation.png": sha }, headers, { urls: false });
+    assert.deepEqual([...result.assets["simulation.png"]], [...body]);
+    assert.deepEqual(result.missing, []);
+    assert.equal(calls.length, 0);
+  });
+}
 
 // Test that gather() creates data URLs for images and blob URLs for PDFs.
 {

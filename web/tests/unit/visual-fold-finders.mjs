@@ -44,10 +44,10 @@ function assertWellFormed(folds, text) {
   ].join("\n");
   const folds = latexFolds(text);
   assertWellFormed(folds, text);
-  // The preamble runs to the line before \begin{document}, and names its class.
+  // The preamble fold includes the document opener, and names its class.
   assert.equal(folds[0].kind, "preamble");
   assert.equal(folds[0].from, 0);
-  assert.equal(text.slice(0, folds[0].to).split("\n").at(-1), "\\title{T}");
+  assert.equal(text.slice(0, folds[0].to).split("\n").at(-1), "\\begin{document}");
   assert.match(folds[0].detail, /article/);
   assert.deepEqual(plain(folds.slice(1), text), [
     { kind: "include", text: "\\input{chapters/one}  % the first", detail: "chapters/one", target: "chapters/one" },
@@ -57,6 +57,14 @@ function assertWellFormed(folds, text) {
   // The verbatim body is text, so its % line is not a comment fold.
   assert.equal(folds.length, 4);
   assert.equal(latexFolds(text), latexFolds(text));
+}
+
+{
+  const text = "\\documentclass{article}\n\\begin{document} inline body\nText.\n\\end{document}";
+  const folds = latexFolds(text);
+  assertWellFormed(folds, text);
+  assert.equal(text.slice(folds[0].from, folds[0].to), "\\documentclass{article}");
+  assert.equal(folds.length, 1, "the document end stays available to paper mode as a collapsed gap");
 }
 
 // ---- Markdown and Quarto --------------------------------------------------

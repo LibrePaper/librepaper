@@ -99,6 +99,15 @@ function scopedKey(slug, sha, headers) {
   return `${scopes.get(fingerprint)}:${sha}`;
 }
 
+/// Keeps a bundled figure in the same scoped memory cache as a fetched one.
+/// The caller records the returned digest in the project's asset map.
+export async function rememberFigure(slug, body, headers = {}) {
+  const content = body instanceof Uint8Array ? body : new Uint8Array(body);
+  const sha = await digestOf(content);
+  bytes.set(scopedKey(slug, sha, headers), content);
+  return sha;
+}
+
 const isDigest = (sha) => /^[0-9a-f]{64}$/.test(sha);
 
 async function digestOf(body) {
