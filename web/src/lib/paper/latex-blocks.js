@@ -98,17 +98,21 @@ function popEnvironment(state, name) {
  * The part of one line that TeX reads as code. A comment is cut, an escaped
  * percent is kept, and the brace depth and environments are updated across the
  * line. A verbatim environment's opening line ends the scan, because the rest
- * of the line is its content.
+ * of the line is its content. `comment` says whether a comment was cut.
  * @param {string} raw
  * @param {{ depth: number, envs: string[], verbatim: string | null }} state
- * @returns {string}
+ * @returns {{ code: string, comment: boolean }}
  */
 function scanCode(raw, state) {
   let code = "";
+  let comment = false;
   let i = 0;
   while (i < raw.length) {
     const ch = raw[i];
-    if (ch === "%") break;
+    if (ch === "%") {
+      comment = true;
+      break;
+    }
     if (ch === "{") state.depth++;
     else if (ch === "}") state.depth = Math.max(0, state.depth - 1);
     if (ch !== "\\") {
@@ -159,7 +163,7 @@ function scanCode(raw, state) {
     code += raw.slice(i, j);
     i = j;
   }
-  return code;
+  return { code, comment };
 }
 
 /**
@@ -176,6 +180,7 @@ function scanLine(line, lineIndex, state) {
     end: line.end,
     blank: line.raw.trim() === "",
     code: "",
+    comment: false,
     depthStart: state.depth,
     envStart: state.envs.length,
     depthEnd: 0,
@@ -188,11 +193,66 @@ function scanLine(line, lineIndex, state) {
       state.verbatim = null;
     }
   } else {
-    row.code = scanCode(line.raw, state);
+    const scanned = scanCode(line.raw, state);
+    row.code = scanned.code;
+    row.comment = scanned.comment;
   }
   row.depthEnd = state.depth;
   row.envEnd = state.envs.length;
   return row;
+}
+
+// A line that ends in a forced break: \\, \\*, \\[2pt], \newline, \linebreak or \par.
+const FORCED_BREAK = /\\\\\*?(?:\[[^\]]*\])?$|\\(?:newline|linebreak|par)(?![A-Za-z])$/;
+
+/**
+ * The line breaks of one paragraph that read as a space, so the drawn paragraph
+ * wraps where the source does not. A break is kept when a line is blank, has a
+ * comment, ends in a forced break, is in or touches an environment, verbatim or
+ * display math, or is followed by \item. Each range runs from the end of a
+ * line's text to the start of the next line's text, with the break between.
+ * @param {string} source one Paragraph block's text
+ * @returns {{ from: number, to: number }[]}
+ */
+export function latexJoins(source) {
+  const lines = splitLines(source);
+  const state = freshState();
+  const rows = [];
+  // Whether a line is in or opens or closes a verbatim environment.
+  const verbatim = [];
+  for (let i = 0; i < lines.length; i++) {
+    const inside = state.verbatim !== null;
+    rows.push(scanLine(lines[i], i, state));
+    verbatim.push(inside || state.verbatim !== null);
+  }
+  // Whether a line lies in or touches display math, \[ ... \] or $$ ... $$, across lines.
+  const display = [];
+  let open = false;
+  for (const row of rows) {
+    let touches = open;
+    for (const [token] of row.code.matchAll(/\\\\|\\\[|\\\]|\$\$/g)) {
+      if (token === "\\\\") continue;
+      touches = true;
+      if (token === "\\[") open = true;
+      else if (token === "\\]") open = false;
+      else open = !open;
+    }
+    display.push(touches);
+  }
+  const touchesEnvironment = (row) => row.envStart !== 0 || row.envEnd !== 0 || /\\(?:begin|end)\{/.test(row.code);
+  const joins = [];
+  for (let i = 0; i + 1 < rows.length; i++) {
+    const a = rows[i];
+    const b = rows[i + 1];
+    if (a.blank || b.blank || a.comment || b.comment) continue;
+    if (verbatim[i] || verbatim[i + 1] || display[i] || display[i + 1]) continue;
+    if (touchesEnvironment(a) || touchesEnvironment(b)) continue;
+    if (FORCED_BREAK.test(a.code.trimEnd()) || /^\\item(?![A-Za-z])/.test(b.code.trimStart())) continue;
+    const from = a.start + lines[i].raw.trimEnd().length;
+    const to = b.start + lines[i + 1].raw.length - lines[i + 1].raw.trimStart().length;
+    joins.push({ from, to });
+  }
+  return joins;
 }
 
 /**

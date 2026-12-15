@@ -3,7 +3,7 @@ import { EditorView, hoverTooltip, Tooltip } from '@codemirror/view';
 import { getLanguage } from '../core/language';
 import { tokenizeOrEmpty } from '../core/tokenize';
 import { Token, tokenAt } from '../core/tokens';
-import { createEditableMath } from './math-field';
+import { drawMath } from './math-field';
 
 export const setMathHoverEnabled = StateEffect.define<boolean>();
 
@@ -34,7 +34,7 @@ function renderTooltip(state: EditorState, token: Token, language: string): Tool
       const dom = document.createElement('div');
       dom.className = 'cm-lv-math-tooltip';
       const syntax = language === 'typst' ? 'typst' : 'latex';
-      dom.appendChild(createEditableMath(content.trim(), Boolean(token.display), syntax));
+      dom.appendChild(drawMath(content.trim(), Boolean(token.display), syntax));
       return { dom };
     }
   };

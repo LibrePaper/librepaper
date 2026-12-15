@@ -51,7 +51,7 @@ export type { WidgetContext, WidgetFactory } from './view/widget-registry';
 export { FigureWidget, ImageWidget, MathWidget, PillWidget, revealOnMousedown } from './view/widgets';
 export { createImageResolver, imageResolver, isExternal, resolveImagePath } from './view/images';
 export type { ImageFetcher, ImageResolver } from './view/images';
-export { createEditableMath, preloadMath } from './view/math-field';
+export { drawMath } from './view/math-field';
 export { applyVariables, createTheme, cssVariables } from './view/theme';
 
 export { refreshVisual, setVisualState, stepIntoBlocksPlugin, visualDefaults, visualExtension, visualTokens, VisualCodeMirrorEditor } from './view/visual-editor';

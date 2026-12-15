@@ -1,5 +1,5 @@
 import { foldedRanges } from '@codemirror/language';
-import { Compartment, EditorState, Extension, Facet, Prec, RangeSet, StateEffect, StateField } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, Extension, Facet, Prec, RangeSet, StateEffect, StateField } from '@codemirror/state';
 import { BlockType, Decoration, DecorationSet, EditorView, keymap, ViewPlugin, ViewUpdate } from '@codemirror/view';
 import { ConfigService, DEFAULT_CONFIG, EditorConfig } from '../core/config';
 import { getLanguage } from '../core/language';
@@ -263,15 +263,21 @@ const PREFIX_KEYS = new Set(['g', 'z', '[', ']', "'", '`', 'm', '"', '@', 'q', '
 // whether a line drawn as text after the move was not seen before it: a collapsed
 // line, or a line of a block that the move itself revealed (`before` is the state
 // the move started from).
-export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => false }: {
+// `unit(state, pos)` says whether `pos` is in a paragraph that is one line for the step keys: its range, and the caret
+// positions a step up (`before`) and down (`after`) leave it to, null where there is none.
+export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => false, unit = () => null }: {
   enabled?: (state: EditorState) => boolean;
   hidden?: (state: EditorState, line: { from: number }, before: EditorState) => boolean;
+  unit?: (state: EditorState, pos: number) => { from: number; to: number; before: number | null; after: number | null } | null;
 } = {}) {
   return ViewPlugin.fromClass(
     class {
       keyAt = 0;
       // The direction of the last key if it was a one-line step, else null.
       step: boolean | null = null;
+      // The caret position the last step set, and the goal column that the move gave it.
+      placed: number | null = null;
+      goal: number | undefined = undefined;
       // A Vim count being typed (digits; a lone 0 is a motion), and whether the last key waits for an argument.
       count = '';
       prefixed = false;
@@ -320,6 +326,19 @@ export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => fals
         const after = update.state.selection;
         if (after.ranges.length !== 1 || !after.main.empty || before.ranges.length !== 1) return;
 
+        // A step from a joined paragraph is redone by the visual move, which the source-line move does not make.
+        if (this.step !== null) {
+          const range = unit(update.startState, before.main.head);
+          if (range) {
+            const forward = this.step;
+            const goal = before.main.head === this.placed ? this.goal : undefined;
+            const landed = after.main.head;
+            // Dispatching inside an update is not allowed; the step follows at once.
+            queueMicrotask(() => this.stepJoined(before, landed, forward, goal, range));
+            return;
+          }
+        }
+
         const doc = update.state.doc;
         const from = doc.lineAt(before.main.head).number;
         const to = doc.lineAt(after.main.head).number;
@@ -340,6 +359,24 @@ export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => fals
           if (this.view.state.selection.main.head !== after.main.head) return;
           this.view.dispatch({ selection: { anchor }, scrollIntoView: true, userEvent: 'select.step' });
         });
+      }
+
+      // Redoes a step that began or ended in a joined paragraph, by where the visual move puts the caret.
+      private stepJoined(before: EditorSelection, landed: number, forward: boolean, goal: number | undefined, range: { from: number; to: number; before: number | null; after: number | null }): void {
+        if (this.view.state.selection.main.head !== landed) return;
+        // The move may have left the paragraph and drawn it as a widget, so the caret goes back first.
+        this.view.dispatch({ selection: before, scrollIntoView: true, userEvent: 'select.step' });
+        const moved = this.view.moveVertically(EditorSelection.cursor(before.main.head, before.main.assoc || undefined, undefined, goal), forward);
+        this.goal = moved.goalColumn;
+        if (moved.head >= range.from && moved.head <= range.to && moved.head !== before.main.head) {
+          this.placed = moved.head;
+          this.view.dispatch({ selection: { anchor: moved.head }, scrollIntoView: true, userEvent: 'select.step' });
+          return;
+        }
+        // The step leaves the paragraph: to the block beside it, or where the key had gone.
+        const anchor = (forward ? range.after : range.before) ?? landed;
+        this.placed = anchor;
+        this.view.dispatch({ selection: { anchor }, scrollIntoView: true, userEvent: 'select.step' });
       }
     }
   );

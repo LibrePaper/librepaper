@@ -99,6 +99,8 @@ export function paperStylesheet(pageCss) {
     // Syntax highlighting adds spans inside the marks. Let the house style reach the text.
     ".cm-editor.cm-lp-paper-editor .cm-lp-paper-strong span { font-weight: inherit; }",
     ".cm-editor.cm-lp-paper-editor :is(.cm-lp-paper-link, .cm-lp-paper-inline-code) span { color: inherit; }",
+    // The space of a joined line break disappears where the row wraps at it, as a space in the drawn block does.
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-join { white-space: normal; }",
     // A blank source line between two drawn blocks is collapsed here: the
     // widgets' own margins give the gap the preview has.
     ".cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-gap { height: 0; padding: 0; font-size: 0; line-height: 0; overflow: hidden; }",

@@ -256,13 +256,3 @@
 .cm-lv-syntax-line {
   line-height: 0.5em;
 }
-
-math-field {
-  border: none;
-  background: none;
-}
-
-math-field.focused {
-  outline: 1px solid var(--lv-primary);
-  border-radius: 3px;
-}

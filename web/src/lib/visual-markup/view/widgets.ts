@@ -1,11 +1,11 @@
 import { EditorView, WidgetType } from '@codemirror/view';
 import type { FigureModel } from '../core/language';
 import { textOf, type Range } from '../core/tokens';
-import { createEditableMath, readEditableMath, type MathSyntax } from './math-field';
+import { drawMath, type MathSyntax } from './math-field';
 import { ImageResolver, imageResolver, isExternal, resolveImagePath } from './images';
 import { typst2tex } from 'tex2typst';
 import { loadKatex } from '../../katex.js';
-import { registerWidget, replaceRange, WidgetContext } from './widget-registry';
+import { registerWidget, WidgetContext } from './widget-registry';
 import { m } from "../../paraglide/messages.js";
 import { iconElement } from '../../icons.js';
 import { placeholderUrl } from '../../missing-figures.js';
@@ -14,8 +14,6 @@ export class MathWidget extends WidgetType {
   private text: string;
   private content: string;
   private display: boolean;
-  private open: string;
-  private close: string;
   private syntax: MathSyntax;
 
   constructor(context: WidgetContext) {
@@ -24,8 +22,6 @@ export class MathWidget extends WidgetType {
     this.text = textOf(source, token);
     this.content = token.body ? textOf(source, token.body) : this.text;
     this.display = Boolean(token.display);
-    this.open = token.meta?.open ?? '$';
-    this.close = token.meta?.close ?? '$';
     this.syntax = context.language.id === 'typst' ? 'typst' : 'latex';
   }
 
@@ -36,33 +32,8 @@ export class MathWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const container = document.createElement(this.display ? 'div' : 'span');
     container.className = `cm-lv-widget cm-lv-math ${this.display ? 'cm-lv-math-display' : 'cm-lv-math-inline'}`;
-
-    const field = () => container.firstElementChild as (HTMLElement & { value?: string }) | null;
-
-    const commit = () => {
-      const element = field();
-      if (!element || element.value === undefined) return;
-      const value = readEditableMath(element, this.syntax);
-      if (value === undefined) return;
-      const content = this.syntax === 'typst' ? (this.display ? ` ${value.trim()} ` : value.trim()) : value;
-      replaceRange(view, container, this.text, `${this.open}${content}${this.close}`);
-    };
-
-    container.addEventListener('click', event => {
-      const element = field();
-      if (!element || element.value === undefined) return;
-      event.stopPropagation();
-      element.focus();
-    });
-
-    container.addEventListener('focusout', event => {
-      if (keepsFocus(event as FocusEvent, container)) return;
-      commit();
-    });
-
-    container.addEventListener('change', commit);
-
-    container.appendChild(createEditableMath(this.content.trim(), this.display, this.syntax));
+    revealOnMousedown(view, container);
+    container.appendChild(drawMath(this.content.trim(), this.display, this.syntax, () => view.requestMeasure()));
     return container;
   }
 
@@ -438,17 +409,6 @@ export class PillWidget extends WidgetType {
 // A caret in the table or a click on the pill shows the source.
 function tableBox(caption: string): PillWidget {
   return new PillWidget(caption ? `Table: ${caption}` : 'Table', m.widgets_show_table_source(), 'cm-lp-table-box');
-}
-
-function keepsFocus(event: FocusEvent, container: HTMLElement): boolean {
-  const target = event.relatedTarget as Node | null;
-  if (!target) return false;
-  if (container.contains(target)) return true;
-
-  const keyboard = (window as unknown as { mathVirtualKeyboard?: { element?: HTMLElement } }).mathVirtualKeyboard;
-  if (keyboard?.element?.contains(target)) return true;
-
-  return Boolean((target as Element).closest?.('.ML__keyboard'));
 }
 
 registerWidget('math', context => new MathWidget(context));
