@@ -134,8 +134,31 @@ export function paperStylesheet(pageCss) {
   outline: 2px solid var(--color-focus, currentColor);
   outline-offset: 3px;
 }
+.cm-lp-paper.cm-lp-paper-has-figure { position: relative; }
+.cm-lp-paper .cm-lp-figure-edit {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text);
+  background: var(--color-shell);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--color-text) 18%, transparent);
+  font: 0.8rem/1.2 var(--lp-sans, sans-serif);
+  cursor: pointer;
+}
+.cm-lp-paper .cm-lp-figure-edit:hover,
+.cm-lp-paper .cm-lp-figure-edit:focus-visible {
+  border-color: var(--color-focus, currentColor);
+  outline: 2px solid var(--color-focus, currentColor);
+  outline-offset: 2px;
+}
 .cm-lp-figure-source-dialog {
-  width: min(48rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  width: min(54rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
   max-width: none;
   margin: auto;
   padding: 0;
@@ -146,14 +169,18 @@ export function paperStylesheet(pageCss) {
   box-shadow: 0 1rem 3rem color-mix(in srgb, var(--color-text) 30%, transparent);
 }
 .cm-lp-figure-source-dialog::backdrop { background: color-mix(in srgb, var(--color-text) 45%, transparent); }
-.cm-lp-figure-source-form { display: grid; gap: 0.75rem; padding: 1rem; }
+.cm-lp-figure-source-form { display: grid; min-width: 0; gap: 1rem; padding: clamp(1.25rem, 4vw, 2rem); }
 .cm-lp-figure-source-editor {
   box-sizing: border-box;
+  min-width: 0;
   width: 100%;
-  min-height: 12rem;
+  min-height: min(16rem, 35vh);
+  max-height: 55vh;
+  padding: 0.9rem 1rem;
   resize: vertical;
   font: 0.9rem/1.5 var(--font-mono, monospace);
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .cm-lp-figure-source-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .cm-lp-figure-source-actions button {
@@ -225,7 +252,6 @@ ${headingGap}
 :scope figure.ltx_figure > .ltx_inline-block { display: block; margin-bottom: 0.35em; text-align: center; }
 :scope svg.ltx_picture.ltx_centering { display: block; margin-inline: auto; }
 :scope .ltx_foreignobject_content { white-space: nowrap; line-height: 1.2; }
-:scope .ltx_annotated_personname > .ltx_personname { display: inline; }
 :scope .ltx_proof > .ltx_para:last-child::after { content: none; }
 :scope :is(.ltx_equation, .ltx_eqn_table, .ltx_eqn_table_wrapper) { font-size: inherit; }
 :is(ul, ol) { padding-left: 1.75em; }

@@ -104,6 +104,17 @@ class PaperWidget extends WidgetType {
     const div = document.createElement("div");
     div.className = "cm-lp-paper";
     div.innerHTML = this.html;
+    const paragraph = div.querySelector(":scope > p:only-child");
+    const figure = div.querySelector("figure") || (paragraph?.querySelector("img") && !paragraph.textContent.trim());
+    if (figure) div.classList.add("cm-lp-paper-has-figure");
+    if (figure && view.state.facet(EditorView.editable) && !view.state.readOnly) {
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "cm-lp-figure-edit";
+      edit.textContent = m.common_edit();
+      edit.setAttribute("aria-label", m.index_edit_in_source());
+      div.append(edit);
+    }
     // The numbers go in before KaTeX is here, so a link to an equation reads its number at once.
     const numbering = this.math ? applyNumbering(div, document, this.math, { ids: false }) : null;
 
@@ -891,9 +902,24 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
       class: dark ? "cm-lp-visual cm-lp-paper-editor lp-dark" : "cm-lp-visual cm-lp-paper-editor",
     }),
     EditorView.domEventHandlers({
+      click(event, view) {
+        const target = event.target;
+        if (!(target instanceof Element)) return false;
+        const button = target.closest(".cm-lp-figure-edit");
+        if (!button) return false;
+        const div = button.closest(".cm-lp-paper");
+        if (!div) return false;
+        event.preventDefault();
+        editFigureSource(view, div);
+        return true;
+      },
       mousedown(event, view) {
         const target = event.target;
         if (!(target instanceof Element)) return false;
+        if (target.closest(".cm-lp-figure-edit")) {
+          event.preventDefault();
+          return true;
+        }
         const div = target.closest(".cm-lp-paper");
         if (!div) return false;
         // A painted comment or tracked change answers a click as it does in the source:
@@ -906,9 +932,7 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
           return true;
         }
         // Include the whitespace around a standalone figure in its hit area.
-        const paragraph = div.querySelector(":scope > p:only-child");
-        const figure = div.querySelector("figure") || (paragraph?.querySelector("img") && !paragraph.textContent.trim());
-        if (figure && div instanceof HTMLElement) {
+        if (div.classList.contains("cm-lp-paper-has-figure") && div instanceof HTMLElement) {
           event.preventDefault();
           if (event.detail > 1) {
             editFigureSource(view, div);

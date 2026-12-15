@@ -497,6 +497,38 @@ try {
     }
     console.log("paper-space-browser: clicks beside the column keep the focus and place the caret");
 
+    const adjacentEnvironmentSource = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "Before paragraph.",
+      "\\begin{quote}",
+      "Quoted text.",
+      "\\begin{itemize}",
+      "\\item Nested item.",
+      "\\end{itemize}",
+      "\\end{quote}",
+      "After paragraph.",
+      "\\end{document}",
+    ].join("\n");
+    await evaluate(`(() => {
+      const text = ${JSON.stringify(adjacentEnvironmentSource)};
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: 0 } });
+    })()`);
+    await wait(3000);
+    const adjacentBlocks = await evaluate(`[...document.querySelectorAll(".cm-lp-paper")].map((node) => node.textContent)`);
+    assert.ok(adjacentBlocks.some((text) => text.includes("Before paragraph.")), "prose before an environment was not rendered separately");
+    assert.ok(adjacentBlocks.some((text) => text.includes("Quoted text.") && text.includes("Nested item.")), "a nested environment was not rendered inside its top-level environment");
+    assert.ok(adjacentBlocks.some((text) => text.includes("After paragraph.")), "prose after an environment was not rendered separately");
+    assert.ok(adjacentBlocks.every((text) => !text.includes("\\begin{quote}")), "the top-level environment was left as raw source");
+    await evaluate('at("Before paragraph.", 7)');
+    await send("Input.insertText", { text: "edited " });
+    assert.ok((await state()).doc.includes("Before edited paragraph."));
+    await wait(2000);
+    const environmentAfterParagraphEdit = await evaluate(`[...document.querySelectorAll(".cm-lp-paper")].find((node) => node.textContent.includes("Quoted text."))?.textContent`);
+    assert.ok(environmentAfterParagraphEdit?.includes("Nested item."), "editing adjacent prose replaced the rendered environment");
+    await evaluate("reset()");
+    console.log("paper-space-browser: environments stay separately rendered beside edited paragraphs without blank lines");
+
     const figurePoint = await evaluate(`(() => {
       const node = [...document.querySelectorAll(".cm-lp-paper")].find((candidate) => candidate.textContent.includes("A standalone figure caption."));
       node.scrollIntoView({ block: "center" });
@@ -515,6 +547,41 @@ try {
       "clicking the figure did not select its rendered block");
     assert.ok(omegaAfterFigureClick && Math.abs(omegaBeforeFigureClick.top - omegaAfterFigureClick.top) <= 2,
       `clicking the figure moved following text: ${JSON.stringify(omegaBeforeFigureClick)} to ${JSON.stringify(omegaAfterFigureClick)}`);
+    const figureEditButton = await evaluate(`(() => {
+      const figure = [...document.querySelectorAll(".cm-lp-paper-figure-selected")].find((node) => node.textContent.includes("A standalone figure caption."));
+      const button = figure?.querySelector(".cm-lp-figure-edit");
+      if (!button) return null;
+      const r = button.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), label: button.getAttribute("aria-label") || button.textContent };
+    })()`);
+    assert.ok(figureEditButton && figureEditButton.label.trim(), "the selected figure does not show a labeled edit button");
+    const documentBeforeFigureEdit = (await state()).doc;
+    await click(figureEditButton.x, figureEditButton.y);
+    assert.equal(await evaluate(`Boolean(document.querySelector("dialog.cm-lp-figure-source-dialog textarea.cm-lp-figure-source-editor"))`), true,
+      "clicking the visible figure edit button did not open its source editor");
+    const unbrokenFigureSource = "x".repeat(2000);
+    await evaluate(`(() => {
+      const editor = document.querySelector("dialog.cm-lp-figure-source-dialog textarea.cm-lp-figure-source-editor");
+      editor.value = "x".repeat(2000);
+      editor.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    const figureEditorLayout = await evaluate(`(() => {
+      const editor = document.querySelector("dialog.cm-lp-figure-source-dialog textarea.cm-lp-figure-source-editor");
+      return { scrollWidth: editor.scrollWidth, clientWidth: editor.clientWidth, value: editor.value };
+    })()`);
+    assert.ok(figureEditorLayout.scrollWidth <= figureEditorLayout.clientWidth + 1,
+      `an unbroken figure source overflowed the editor: ${JSON.stringify(figureEditorLayout)}`);
+    assert.equal(figureEditorLayout.value, unbrokenFigureSource, "the figure source editor altered unbroken content");
+    await evaluate(`document.querySelector("dialog.cm-lp-figure-source-dialog button[type=button]")?.click()`);
+    await wait(150);
+    assert.equal(await evaluate(`Boolean(document.querySelector("dialog.cm-lp-figure-source-dialog"))`), false,
+      "Cancel did not close the figure source editor");
+    assert.equal((await state()).doc, documentBeforeFigureEdit, "cancelling the figure editor changed the source");
+    const omegaAfterFigureCancel = await box("Omega last.");
+    assert.ok(omegaAfterFigureCancel && Math.abs(omegaBeforeFigureClick.top - omegaAfterFigureCancel.top) <= 2,
+      `cancelling the figure editor moved following text: ${JSON.stringify(omegaBeforeFigureClick)} to ${JSON.stringify(omegaAfterFigureCancel)}`);
+    assert.ok(await evaluate(`Boolean([...document.querySelectorAll(".cm-lp-paper")].some((node) => node.textContent.includes("A standalone figure caption.")))`),
+      "cancelling the figure editor did not preserve the rendered figure");
     await click(figurePoint.x, figurePoint.y, 2);
     const figureEditorOpen = await evaluate(`Boolean(document.querySelector("dialog.cm-lp-figure-source-dialog textarea.cm-lp-figure-source-editor"))`);
     assert.equal(figureEditorOpen, true, "double-clicking the figure did not open its source editor");

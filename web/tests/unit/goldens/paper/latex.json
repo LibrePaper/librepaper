@@ -138,9 +138,30 @@
     {
       "kind": "Paragraph",
       "from": 810,
-      "to": 954,
+      "to": 867,
       "render": true,
       "firstLine": "For a sample of size $n$, the standard error of a mean is",
+      "counters": {
+        "part": 0,
+        "chapter": 0,
+        "section": 2,
+        "subsection": 0,
+        "subsubsection": 0,
+        "equation": 0,
+        "figure": 1,
+        "table": 0,
+        "footnote": 0
+      },
+      "appendix": false,
+      "prelude": "\\setcounter{section}{2}\n\\setcounter{figure}{1}\n",
+      "rewritten": false
+    },
+    {
+      "kind": "Math",
+      "from": 868,
+      "to": 954,
+      "render": true,
+      "firstLine": "\\begin{equation}",
       "counters": {
         "part": 0,
         "chapter": 0,

@@ -387,7 +387,8 @@ function splitChunk(blocks, infos, first, last) {
  * whole lines. The preamble up to \begin{document}, and the text from
  * \end{document} on, are blocks of their own and are not drawn. Body blocks
  * are separated by blank lines at top level: a blank line inside an
- * environment or an open brace does not separate. A text without a preamble,
+ * environment or an open brace does not separate. Standalone top-level environments
+ * also split from adjacent prose without a blank line. A text without a preamble,
  * as an included chapter file, is all body.
  * @param {string} text
  * The last split is kept, so a text split again returns the same array.
@@ -434,19 +435,24 @@ function splitLatexText(text) {
   const blocks = [];
   if (documentLine !== -1) emit(blocks, infos[0], infos[documentLine], "Preamble", false);
 
-  /** @type {{ first: number, last: number }[]} */
-  const chunks = [];
   let open = null;
   for (let i = bodyStart; i < bodyEnd; i++) {
     const row = infos[i];
+    const code = row.code.trim();
+    const beginsEnvironment = row.depthStart === 0 && row.envStart === 0 && /^\\begin\{[^{}]+\}/.test(code);
+    const endsEnvironment = row.depthEnd === 0 && row.envEnd === 0 && /\\end\{[^{}]+\}\s*$/.test(code);
+    if (beginsEnvironment && open !== null) {
+      splitChunk(blocks, infos, open.first, open.last);
+      open = null;
+    }
     // A title is its own block even beside an abstract or front matter.
-    const title = row.code.trim() === "\\maketitle";
+    const title = code === "\\maketitle";
     if ((row.blank || title) && row.depthStart === 0 && row.envStart === 0) {
       if (open !== null) {
-        chunks.push(open);
+        splitChunk(blocks, infos, open.first, open.last);
         open = null;
       }
-      if (title) chunks.push({ first: i, last: i });
+      if (title) splitChunk(blocks, infos, i, i);
       continue;
     }
     if (open === null) {
@@ -454,9 +460,12 @@ function splitLatexText(text) {
       open = { first: i, last: i };
     }
     if (!row.blank) open.last = i;
+    if (endsEnvironment && open !== null) {
+      splitChunk(blocks, infos, open.first, open.last);
+      open = null;
+    }
   }
-  if (open !== null) chunks.push(open);
-  for (const chunk of chunks) splitChunk(blocks, infos, chunk.first, chunk.last);
+  if (open !== null) splitChunk(blocks, infos, open.first, open.last);
 
   if (endLine !== -1) blocks.push({ from: infos[endLine].start, to: text.length, kind: "End", render: false });
   return blocks;

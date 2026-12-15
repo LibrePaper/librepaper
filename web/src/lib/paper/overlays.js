@@ -118,7 +118,7 @@ export function flatten(root) {
         text += data;
       } else if (child.nodeType === 1) {
         const element = /** @type {Element} */ (child);
-        if (element.getAttribute("data-lp-overlay") === "widget" || SKIP.has(element.localName)) continue;
+        if (element.matches(".cm-lp-figure-edit") || element.getAttribute("data-lp-overlay") === "widget" || SKIP.has(element.localName)) continue;
         if (element.matches(UNIT)) {
           const tex = texOf(element);
           if (tex) {

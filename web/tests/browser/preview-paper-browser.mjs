@@ -126,6 +126,21 @@ try {
   assert.equal(await page.evaluate('document.querySelector(\'style[data-latexml-css]\').textContent.includes("prefers-color-scheme")'), false);
   console.log("preview-paper-browser: LaTeXML colours follow the paper, not the system");
 
+  // The LaTeX author thanks marker stays beside the name in the shared house stylesheet.
+  const houseCss = readFileSync(join(root, "src/styles/document.css"), "utf8");
+  const authorHtml = `<!doctype html><html><head><style data-lp-house>${houseCss}</style></head><body><div class="ltx_title"><div class="ltx_authors"><span class="ltx_creator ltx_role_author"><span class="ltx_annotated_personname"><span id="author-name" class="ltx_personname">Ada Writer</span><span id="author-thanks" class="ltx_note ltx_note_frontmatter ltx_thanks_note ltx_role_thanks"><sup class="ltx_note_mark">*</sup><span class="ltx_note_outer"><span class="ltx_note_content"><sup class="ltx_note_mark">*</sup>Department of Statistics.</span></span></span></span></span></div></div></body></html>`;
+  await preview(authorHtml, "document");
+  await until("LaTeX author note in preview", () => page.evaluate('document.getElementById("author-thanks") !== null'), 5000);
+  const authorFlow = await page.evaluate(`(() => {
+    const name = document.getElementById("author-name").getBoundingClientRect();
+    const note = document.querySelector("#author-thanks > sup").getBoundingClientRect();
+    return { display: getComputedStyle(document.getElementById("author-name")).display, nameRight: name.right, nameTop: name.top, noteLeft: note.left, noteTop: note.top };
+  })()`);
+  assert.equal(authorFlow.display, "inline", "the author name should remain inline beside its thanks marker");
+  assert.ok(authorFlow.noteLeft >= authorFlow.nameRight - 1 && authorFlow.noteLeft < authorFlow.nameRight + 20 && authorFlow.noteTop < authorFlow.nameTop,
+    `the author thanks marker is not inline and superscripted beside the name: ${JSON.stringify(authorFlow)}`);
+  console.log("preview-paper-browser: LaTeX author thanks marker stays inline in the shared house style");
+
   // Always light: the dark class goes, and the flow preview is white again.
   await theme("dark", "light");
   await until("dark class off", () => page.evaluate('!document.documentElement.classList.contains("librepaper-dark")'), 5000);

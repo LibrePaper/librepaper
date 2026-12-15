@@ -83,6 +83,32 @@ const article = [
   ]);
 }
 
+// Top-level environments keep their own rendered blocks when prose touches
+// either edge, and nested environments remain part of the enclosing block.
+{
+  const text = [
+    "Before paragraph.",
+    "\\begin{quote}",
+    "Quoted text.",
+    "\\begin{itemize}",
+    "\\item Nested item.",
+    "\\end{itemize}",
+    "\\end{quote}",
+    "After paragraph.",
+  ].join("\n");
+  const blocks = splitLatexBlocks(text);
+  assert.deepEqual(blocks.map((block) => [block.kind, block.name]), [
+    ["Paragraph", undefined],
+    ["Environment", "quote"],
+    ["Paragraph", undefined],
+  ]);
+  assert.deepEqual(slicesOf(text, blocks), [
+    "Before paragraph.",
+    "\\begin{quote}\nQuoted text.\n\\begin{itemize}\n\\item Nested item.\n\\end{itemize}\n\\end{quote}",
+    "After paragraph.",
+  ]);
+}
+
 // LaTeXML's native abstract sits in the title header, outside its ltx_para
 // marker. It supplies the abstract slice while paragraph markers remain intact.
 {
