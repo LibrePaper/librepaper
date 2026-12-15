@@ -140,13 +140,13 @@ export function paperStylesheet(pageCss) {
   max-width: none;
   margin: auto;
   padding: 0;
-  border: 1px solid var(--color-border, #888);
+  border: 1px solid var(--color-border);
   border-radius: 0.6rem;
-  color: var(--color-text, #222);
-  background: var(--color-shell, #fff);
-  box-shadow: 0 1rem 3rem #0005;
+  color: var(--color-text);
+  background: var(--color-shell);
+  box-shadow: 0 1rem 3rem color-mix(in srgb, var(--color-text) 30%, transparent);
 }
-.cm-lp-figure-source-dialog::backdrop { background: #0007; }
+.cm-lp-figure-source-dialog::backdrop { background: color-mix(in srgb, var(--color-text) 45%, transparent); }
 .cm-lp-figure-source-form { display: grid; gap: 0.75rem; padding: 1rem; }
 .cm-lp-figure-source-editor {
   box-sizing: border-box;
@@ -159,15 +159,15 @@ export function paperStylesheet(pageCss) {
 .cm-lp-figure-source-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .cm-lp-figure-source-actions button {
   padding: 0.45rem 0.8rem;
-  border: 1px solid var(--color-border, #888);
+  border: 1px solid var(--color-border);
   border-radius: 0.35rem;
   color: inherit;
-  background: var(--color-shell, #fff);
+  background: var(--color-shell);
   cursor: pointer;
 }
-.cm-lp-figure-source-actions button[type="submit"] { color: var(--color-on-accent, #fff); background: var(--color-accent, #245); }
+.cm-lp-figure-source-actions button[type="submit"] { color: var(--color-on-brand); background: var(--color-brand); }
 .cm-lp-figure-source-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
-.cm-lp-figure-source-changed { margin: 0; color: var(--color-danger, #a22); }
+.cm-lp-figure-source-changed { margin: 0; color: var(--color-error-text); }
 .cm-lp-paper .lp-paper-cell-head {
   display: flex;
   align-items: baseline;
