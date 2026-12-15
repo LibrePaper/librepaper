@@ -12,7 +12,7 @@ import { quartoSidecarSync } from "../engines/quarto.js";
 import { orgBlockSource, splitOrgBlocks } from "./org-blocks.js";
 import { splitTypstBlocks, typstBlockSource, typstFramePrefix, typstPreamble } from "./typst-blocks.js";
 import { hashText } from "./typst-renderer.js";
-import { latexBlockKey, latexFragment, latexJoins, latexMarkedDocument, splitLatexBlocks, splitMarkedHtml } from "./latex-blocks.js";
+import { latexBlockKey, latexFragment, latexJoins, latexMarkedDocument, latexPlainParagraph, splitLatexBlocks, splitMarkedHtml } from "./latex-blocks.js";
 import { loadOrgSyntax } from "../org-language/module.js";
 import { loadTypstSyntax } from "../typst-language/module.js";
 import { markdownTree } from "../source-trees.js";
@@ -34,6 +34,7 @@ import { latexFolds, markdownFolds, orgFolds, typstFolds } from "../visual/fold-
  *   paragraphOnly?: (text: string, block: import("./blocks.js").PaperBlock) => boolean,
  *   headStyle?: (renderer: import("./renderer.js").PaperRenderer) => { id: string, css: string } | null,
  *   joins?: (source: string) => { from: number, to: number }[],
+ *   plainParagraph?: (source: string) => boolean,
  * }} PaperFormat
  *
  * Fields beyond the blocks and rendering:
@@ -42,6 +43,7 @@ import { latexFolds, markdownFolds, orgFolds, typstFolds } from "../visual/fold-
  * - paragraphOnly: a further source check that the block is a paragraph of its own; absent, every block passes.
  * - headStyle: CSS the house stylesheet does not cover; the core injects it once per `id`.
  * - joins: the line breaks of a paragraph's source that read as a space, in the source's own offsets; the layer draws them as spaces, so the paragraph wraps as its drawn block does.
+ * - plainParagraph: whether a block's source is ordinary prose, so a paragraph just typed is styled as one before its first compile.
  */
 
 /**
@@ -471,6 +473,7 @@ const formats = {
     numbersMath: false,
     loneParagraph: LATEX_PARAGRAPH,
     joins: latexJoins,
+    plainParagraph: latexPlainParagraph,
     // Compiles in the background and asks for a redraw as each block's HTML arrives.
     prepare: latexPrepare(),
   },

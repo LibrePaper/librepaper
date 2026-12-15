@@ -4,8 +4,9 @@
 
 /**
  * A block drawn earlier: its range in the current text, its kind, the source
- * text its HTML was compiled for, and that HTML.
- * @typedef {{ from: number, to: number, kind: string, source: string, html: string }} KnownBlock
+ * text its HTML was compiled for, and that HTML. A null source is a stand-in
+ * for a block not compiled yet; it is never the source of any block's own text.
+ * @typedef {{ from: number, to: number, kind: string, source: string | null, html: string }} KnownBlock
  */
 
 /** @type {WeakMap<KnownBlock[], Map<string, KnownBlock[]>>} the entries of each list, by their source */

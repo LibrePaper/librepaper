@@ -72,3 +72,12 @@ import { mapKnown, recall } from "../../src/lib/paper/known.js";
 }
 
 console.log("ok");
+
+// An entry with a null source stands in for a block not compiled yet: it is never current.
+{
+  const known = [{ from: 0, to: 4, kind: "Paragraph", source: null, html: "<p></p>" }];
+  const found = recall(known, { from: 0, to: 5, kind: "Paragraph" }, "Text.");
+  assert.equal(found.current, false);
+  assert.equal(found.entry, known[0]);
+  assert.equal(recall(known, { from: 20, to: 25, kind: "Paragraph" }, "Text."), null);
+}

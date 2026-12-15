@@ -104,6 +104,8 @@ export function paperStylesheet(pageCss) {
     // A blank source line between two drawn blocks is collapsed here: the
     // widgets' own margins give the gap the preview has.
     ".cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-gap { height: 0; padding: 0; font-size: 0; line-height: 0; overflow: hidden; }",
+    // The caret's line between two blocks takes no height; the caret is drawn up in the gap between them.
+    ".cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-gap-caret { height: 0; padding: 0; overflow: visible; transform: translateY(-1.35em); }",
   ].join("\n");
   // A code card's caption bar sits on its code (the house's file-name bar). A card whose code is not in the
   // document is dashed, so it reads as not part of the document while staying readable. These rules sit

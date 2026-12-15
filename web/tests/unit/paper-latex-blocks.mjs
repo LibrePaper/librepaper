@@ -4,6 +4,7 @@ import {
   latexCounters,
   latexFragment,
   latexJoins,
+  latexPlainParagraph,
   latexMarkedDocument,
   latexPreamble,
   splitLatexBlocks,
@@ -390,8 +391,9 @@ const article = [
   const breaksOf = (text) => latexJoins(text).map(({ from, to }) => text.slice(from, to));
   // Plain prose joins at every break.
   assert.deepEqual(breaksOf("A line of\nprose that\nwraps."), ["\n", "\n"]);
-  // Trailing blanks and the next line's indentation are inside the range.
-  assert.deepEqual(breaksOf("One  \n   two"), ["  \n   "]);
+  // The next line's indentation is inside the range; trailing blanks are not, so a space typed at the line's end stays before the break.
+  assert.deepEqual(breaksOf("One  \n   two"), ["\n   "]);
+  assert.equal(latexJoins("One  \n   two")[0].from, 5);
   // A carriage return before the break is part of it.
   assert.deepEqual(breaksOf("One\r\ntwo"), ["\r\n"]);
   // A trailing comment, or a comment line, keeps its breaks.
@@ -412,4 +414,19 @@ const article = [
   assert.deepEqual(breaksOf("Lead in\n\\item first"), []);
   // A command that spans two lines is one paragraph line, so its break joins.
   assert.deepEqual(breaksOf("A \\emph{word\nspans} here"), ["\n"]);
+}
+
+// latexPlainParagraph: ordinary prose, which a paragraph just typed may be styled as before it compiles.
+{
+  assert.equal(latexPlainParagraph("Z"), true);
+  assert.equal(latexPlainParagraph("Some \\emph{prose} with $x$ in it\nover two lines."), true);
+  assert.equal(latexPlainParagraph("\\begin{center}\nx\n\\end{center}"), false);
+  assert.equal(latexPlainParagraph("\\[ x \\]"), false);
+  assert.equal(latexPlainParagraph("$$x$$"), false);
+  assert.equal(latexPlainParagraph("\\item one"), false);
+  assert.equal(latexPlainParagraph("\\includegraphics{a}"), false);
+  assert.equal(latexPlainParagraph("\\input{a}"), false);
+  assert.equal(latexPlainParagraph("\\include{a}"), false);
+  assert.equal(latexPlainParagraph("\\newpage"), false);
+  assert.equal(latexPlainParagraph("\\section{Intro}"), false);
 }
