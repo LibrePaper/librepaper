@@ -402,7 +402,52 @@ try {
     assert.equal((await state()).doc, beforeCellEdit.replace("1.2", "1.5"),
       `${keys}: cell editing changed source outside the selected cell`);
     await evaluate("reset()");
-    console.log("paper-space-browser: tables and multiline equations keep their place and open a source dialog on Edit");
+
+    const theoremSource = [
+      "\\documentclass{article}",
+      "\\usepackage{amsthm}",
+      "\\newtheorem{theorem}{Theorem}",
+      "\\newtheorem{keylemma}{Key Lemma}",
+      "\\begin{document}",
+      "Prose before the theorem.",
+      "\\begin{theorem}",
+      "Every even integer is divisible by two.",
+      "\\end{theorem}",
+      "Prose between theorem and proof.",
+      "\\begin{keylemma}",
+      "Every prime greater than two is odd.",
+      "\\end{keylemma}",
+      "Prose between lemma and proof.",
+      "\\begin{proof}",
+      "By definition, the integer is twice another integer.",
+      "\\end{proof}",
+      "Prose after the proof.",
+      "\\end{document}",
+    ].join("\n");
+    await evaluate(`(() => { const text = ${JSON.stringify(theoremSource)}; view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } }); })()`);
+    await wait(3000);
+    assert.ok(await evaluate(`Boolean(document.querySelector('[data-lp-object-kind="theorem"]'))`), `${keys}: theorem was not rendered as a theorem object`);
+    assert.ok(await evaluate(`Boolean(document.querySelector('[data-lp-object-kind="proof"]'))`), `${keys}: proof was not rendered as a proof object`);
+    for (const [kind, marker, source] of [
+      ["theorem", "Every even integer", "\\begin{theorem}\nEvery even integer is divisible by two.\n\\end{theorem}"],
+      ["theorem", "Every prime greater than two", "\\begin{keylemma}\nEvery prime greater than two is odd.\n\\end{keylemma}"],
+      ["proof", "By definition", "\\begin{proof}\nBy definition, the integer is twice another integer.\n\\end{proof}"],
+    ]) {
+      const point = await evaluate(`(() => { const node = [...document.querySelectorAll('[data-lp-object-kind="${kind}"]')].find(candidate => candidate.textContent.includes(${JSON.stringify(marker)})); if (!node) return null; node.scrollIntoView({block:"center"}); const rect = node.getBoundingClientRect(); return {x:Math.round(rect.left + rect.width / 2), y:Math.round(rect.top + rect.height / 2)}; })()`);
+      assert.ok(point, `${keys}: ${kind} object has no visible position`);
+      await normal();
+      await click(point.x, point.y);
+      await key("Enter");
+      const overlaySource = await evaluate(`document.querySelector("textarea[data-lp-object-source]")?.value ?? null`);
+      assert.equal(overlaySource, source, `${keys}: ${kind} overlay did not show its exact LaTeX source`);
+      await key("Escape");
+    }
+    for (const prose of ["Prose before the theorem.", "Prose between theorem and proof.", "Prose after the proof."]) {
+      assert.ok(await evaluate(`Boolean([...document.querySelectorAll(".cm-lp-paper")].some(node => node.textContent.includes(${JSON.stringify(prose)})))`),
+        `${keys}: surrounding prose "${prose}" was not rendered separately`);
+    }
+    await evaluate("reset()");
+    console.log("paper-space-browser: tables, multiline equations, theorem and proof blocks open their exact source without replacing surrounding prose");
 
     if (vim) {
       // } lands on a separator line, which takes no height.

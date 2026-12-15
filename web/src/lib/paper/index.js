@@ -54,25 +54,34 @@ const BLANK = /^\s*$/;
 // Only block level rendered objects get a source overlay. Short equations and
 // ordinary inline code remain part of their surrounding prose.
 export function isPaperObject(kind, html, format = "", source = "") {
-  if (!html || !/<(?:figure|table|svg|canvas|pre|math|img)\b|data-math-style=.display|katex-display|MathJax_Display|ltx_equation|class=["'][^"']*\bmath\b/i.test(html)) return null;
+  if (!html || !/<(?:figure|table|svg|canvas|pre|math|img)\b|data-math-style=.display|katex-display|MathJax_Display|ltx_equation|ltx_theorem|ltx_proof|class=["'][^"']*\bmath\b/i.test(html)) return null;
   const cached = objectKindCache.get(html);
   if (cached && cached.format === format && cached.kind === kind && cached.source === source) return cached.result;
-  const equationSource = /\\(?:begin\{(?:align\*?|equation\*?|gather\*?|multline\*?)\}|\[)|\$\$/.test(source) || (format === "typst" && /^\s*\$[\s\S]*\n[\s\S]*\$\s*$/.test(source));
+  const equationSource = /\\(?:begin\{(?:align\*?|equation\*?|gather\*?|multline\*?)\}|\[)|\$\$/.test(source);
   const equationLines = source.split("\n").map((line) => line.trim()).filter((line) => line && !/^\\(?:begin|end)\{/.test(line) && !/^(?:\\[\]]|\$\$|\$)\s*$/.test(line));
   const multilineMath = equationSource && equationLines.length > 1;
   const root = document.createElement("div");
   root.innerHTML = html;
   const has = (selector) => !!root.querySelector(selector);
   let result = null;
+  if (format === "latex" && kind === "Environment") {
+    // LaTeXML uses the generic ltx_theorem class for both built-in and custom
+    // \newtheorem environments, so source names alone are never enough to
+    // classify an object. This also keeps lists and quotes as ordinary blocks.
+    const candidate = root.querySelectorAll(".ltx_proof, .ltx_theorem, .ltx_theoremgroup, .proof, .theorem, .lemma, .definition, .corollary, .proposition, .example, .remark");
+    const first = [...candidate].find((element) => !element.closest("blockquote, .ltx_quote, ul, ol, .ltx_list"));
+    if (first?.matches(".ltx_proof, .proof")) result = "proof";
+    else if (first) result = "theorem";
+  }
   const table = root.querySelector("table");
-  if (table && !has(".ltx_equation, .ltx_equationgroup, .katex-display, .MathJax_Display")) result = "table";
+  if (!result && table && !has(".ltx_equation, .ltx_equationgroup, .katex-display, .MathJax_Display")) result = "table";
   const figure = root.querySelector("figure");
   if (!result && figure && !figure.closest("p")) result = "figure";
   const paragraph = root.querySelector(":scope > p:only-child");
   if (!result && paragraph?.querySelector("img") && !paragraph.textContent.trim()) result = "figure";
   if (!result && root.querySelector(":scope > svg, :scope > canvas")) result = "diagram";
   const displayMath = has("[data-math-style=display], .katex-display, .MathJax_Display, .ltx_equation, .ltx_equationgroup, math[display='block'], .math.display, .math-display, .typst-math-display");
-  if (!result && multilineMath && (displayMath || format === "typst")) result = "math";
+  if (!result && (format === "typst" ? kind === "DisplayEquation" : multilineMath && displayMath)) result = "math";
   if (has("pre")) {
     // Quarto output cards and executable cells keep their existing interaction.
     if (has(".lp-paper-cell, .cell, .cell-output, [data-executable]")) result = null;
@@ -910,7 +919,7 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
     const dialog = document.createElement("dialog");
     dialog.className = "cm-lp-figure-source-dialog";
     const kind = div.dataset.lpObjectKind || "figure";
-    const label = ({ figure: m.common_figure, table: m.common_table, diagram: m.common_diagram, math: m.common_math, code: m.common_listing })[kind]();
+    const label = ({ figure: m.common_figure, table: m.common_table, diagram: m.common_diagram, math: m.common_math, code: m.common_listing, theorem: m.insert_theorem, proof: m.insert_proof })[kind]();
     dialog.setAttribute("aria-label", label);
     const form = document.createElement("form");
     form.className = "cm-lp-figure-source-form";

@@ -73,7 +73,7 @@
       "sha": "ebcee58db39dc287"
     },
     {
-      "kind": "Equation",
+      "kind": "DisplayEquation",
       "from": 715,
       "to": 737,
       "render": true,

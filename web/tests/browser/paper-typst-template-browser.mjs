@@ -347,6 +347,18 @@ try {
     if (message.result?.exceptionDetails) throw new Error(JSON.stringify(message.result.exceptionDetails));
     return message.result.result.value;
   };
+  const click = async (x, y) => {
+    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+    await wait(200);
+  };
+  const key = async (name) => {
+    const code = name === "Enter" ? 13 : 27;
+    const text = name === "Enter" ? "\r" : undefined;
+    const params = { key: name, code: name, windowsVirtualKeyCode: code };
+    await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", text, ...params });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", ...params });
+    await wait(150);
+  };
 
   await send("Runtime.enable");
   await send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
@@ -422,6 +434,52 @@ try {
   assert.ok(inline.inside.visible.includes("*bold words*"), "typst: the caret in bold does not show the bold markers");
   assert.ok(inline.inside.emphasis.includes("italic words"), "typst: the italic span lost its class while the caret was in the bold span");
   console.log("paper-typst-template-browser: typst: inline markup in a paragraph hides its markers, and the caret shows them again");
+
+  const displayMathSource = [
+    "Before display math.",
+    "$",
+    "x + y",
+    "$ <eq-one>",
+    "Between display formulas.",
+    "",
+    "$",
+    "a &= b " + "\\",
+    "c &= d",
+    "$",
+    "",
+    "Inline $p+q$ stays with prose.",
+    "",
+    "After display math.",
+    "",
+    "",
+  ].join("\n");
+  await evaluate(`(() => { const text = ${JSON.stringify(displayMathSource)}; window.view.dispatch({ changes: { from: 0, to: window.view.state.doc.length, insert: text }, selection: { anchor: text.length - 1 } }); window.view.focus(); })()`);
+  await wait(1800);
+  const mathObjects = await evaluate(`document.querySelectorAll('[data-lp-object-kind="math"]').length`);
+  assert.equal(mathObjects, 2, "Typst standalone display formulas were not rendered as two math objects");
+  assert.equal(await evaluate(`Boolean([...document.querySelectorAll('[data-lp-object-kind="math"]')].some(node => node.textContent.includes("Inline")))`), false,
+    "Typst inline math was promoted to a standalone display object");
+  assert.equal(await evaluate(`Boolean([...document.querySelectorAll(".cm-lp-paper")].some(node => node.textContent.includes("Inline") && node.querySelector("math") && node.textContent.includes("stays with prose")))`), true,
+    "Typst inline math prose was not rendered");
+  assert.equal(await evaluate(`document.querySelectorAll('[data-lp-object-kind="math"]')[1]?.querySelectorAll("mtr").length ?? 0`), 2,
+    "Typst aligned display math did not render as two MathML rows");
+  for (const [index, exactSource] of [
+    [0, "$\nx + y\n$ <eq-one>"],
+    [1, "$\na &= b \\\nc &= d\n$"],
+  ]) {
+    const point = await evaluate(`(() => { const node = document.querySelectorAll('[data-lp-object-kind="math"]')[${index}]; if (!node) return null; node.scrollIntoView({block:"center"}); const rect = node.getBoundingClientRect(); return {x:Math.round(rect.left + rect.width / 2), y:Math.round(rect.top + rect.height / 2)}; })()`);
+    assert.ok(point, `Typst display math ${index + 1} has no visible position`);
+    await click(point.x, point.y);
+    await key("Enter");
+    assert.equal(await evaluate(`document.querySelector("textarea[data-lp-object-source]")?.value ?? null`), exactSource,
+      `Typst display math ${index + 1} overlay did not show its exact source`);
+    await key("Escape");
+  }
+  assert.ok(await evaluate(`Boolean([...document.querySelectorAll(".cm-lp-paper")].some(node => node.textContent.includes("Before display math.")))`),
+    "Typst prose before display math disappeared");
+  assert.ok(await evaluate(`Boolean([...document.querySelectorAll(".cm-lp-paper")].some(node => node.textContent.includes("After display math.")))`),
+    "Typst prose after display math disappeared");
+  console.log("paper-typst-template-browser: standalone single-line and aligned math open exact source while inline math stays in prose");
 
   assert.equal(errors.length, 0, ["Browser errors or exceptions during the paper Typst template check:", ...errors].join("\n"));
   console.log("paper-typst-template-browser: no browser errors or exceptions");

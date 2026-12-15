@@ -72,7 +72,7 @@ if (!existsSync(syntaxWasm)) {
         ["Comment", "// a comment", false],
         ["Heading", "= Intro <sec:intro>", true],
         ["Text", "See @eq-x and $a$.", true],
-        ["Equation", "$ a + b $ <eq-x>", true],
+        ["DisplayEquation", "$ a + b $ <eq-x>", true],
         ["FuncCall", "#figure(table(columns: 1, [x]), caption: [T]) <tab-t>", true],
         ["Heading", "= Next", true],
         ["Text", "Back to @sec:intro, @eq-x and @tab-t.", true],
@@ -82,6 +82,25 @@ if (!existsSync(syntaxWasm)) {
       assert.ok(block.from === 0 || text[block.from - 1] === "\n");
       assert.ok(block.to === text.length || text[block.to] === "\n");
     }
+  }
+
+  // A standalone Typst equation is one block even when neighboring prose has
+  // no blank line; alignment markers, explicit breaks, and its label stay with it.
+  {
+    const source = [
+      "Before with inline $x$ math.",
+      "$",
+      "  x &= y \\",
+      "  z &= w",
+      "$ <eq:aligned>",
+      "After with inline $q$ math.",
+    ].join("\n");
+    const blocks = splitTypstBlocks(source);
+    assert.deepEqual(blocks.map(block => [block.kind, source.slice(block.from, block.to)]), [
+      ["Text", "Before with inline $x$ math."],
+      ["DisplayEquation", "$\n  x &= y \\\n  z &= w\n$ <eq:aligned>"],
+      ["Text", "After with inline $q$ math."],
+    ]);
   }
 
   // The last split is remembered by its text.

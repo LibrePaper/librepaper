@@ -81,6 +81,28 @@ export function splitTypstBlocks(text) {
       flush();
       continue;
     }
+    // Only a display occupying its own lines can be selected independently.
+    if (name === "Equation" && text[node.from] === "$" && text[node.to - 1] === "$") {
+      const lineFrom = lineStart(text, node.from);
+      const mathLineEnd = lineEnd(text, node.to);
+      const delimiterWhitespace = /\s/.test(text[node.from + 1] ?? "") && /\s/.test(text[node.to - 2] ?? "");
+      let label = null;
+      let next = node.nextSibling;
+      while (next && next.name === "Space" && !/[\r\n]/.test(text.slice(next.from, next.to))) next = next.nextSibling;
+      if (next?.name === "Label") label = next;
+      const labelLineEnd = label ? lineEnd(text, label.to) : mathLineEnd;
+      const leading = text.slice(lineFrom, node.from).trim() === "";
+      const mathTail = text.slice(node.to, label ? label.from : mathLineEnd);
+      const trailing = /^\s*$/.test(mathTail) && text.slice(label ? label.to : node.to, labelLineEnd).trim() === "";
+      const standalone = delimiterWhitespace && leading && trailing;
+      if (standalone) {
+        flush();
+        const end = label?.to ?? node.to;
+        emit(node.from, end, "DisplayEquation", true);
+        if (label) node = label;
+        continue;
+      }
+    }
     if (name === "Hash" && node.nextSibling && PREAMBLE.has(node.nextSibling.name)) {
       flush();
       const rule = node.nextSibling;
