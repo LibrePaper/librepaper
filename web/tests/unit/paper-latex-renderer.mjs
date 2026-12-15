@@ -276,4 +276,25 @@ const bodyHtml = '<div class="ltx_para"><p class="ltx_p">Hi</p></div>';
   assert.ok(wait >= 40 && wait < 100, `whole compile moved the wait to ${wait}`);
 }
 
+// `has` tells whether a source is cached, including an empty entry from a failed compile.
+{
+  const { calls, fire, renderer } = setup();
+  const job = { tree, fragments: [{ key: "h1", source: "sh1" }, { key: "h2", source: "sh2" }], whole: null };
+  assert.equal(renderer.has("h1"), false);
+  renderer.prepare(job);
+  fire();
+  await tick();
+  assert.equal(renderer.has("h1"), false, "still pending");
+  calls[0].resolve(ok(page("<p>one</p>")));
+  await tick();
+  assert.equal(renderer.has("h1"), true);
+  calls[1].resolve({ html: "", diagnostics: [{ severity: "error" }] });
+  await tick();
+  assert.equal(renderer.has("h2"), true, "a failed compile is held as empty");
+  assert.equal(renderer.render("h2"), "");
+  renderer.clear();
+  assert.equal(renderer.has("h1"), false, "cleared");
+  assert.equal(renderer.has("h2"), false, "cleared");
+}
+
 console.log("ok");

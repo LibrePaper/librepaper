@@ -115,7 +115,42 @@ async function paperCheck() {
   await settle();
   const redrawn = await poll(() => paragraphs().some((node) => node.textContent.includes("NEWWORD")), 30);
 
-  return { drawn: Boolean(drawn), first, inside, edit: { redrawn: Boolean(redrawn) } };
+  // Check 4: a character typed into the caret paragraph keeps it styled while its
+  // compile is pending, and the paragraph below does not move.
+  const secondTop = () => paragraphs().find((node) => node.textContent.includes("Second paragraph"))?.getBoundingClientRect().top ?? null;
+  const strongCount = () => paragraphLine()?.querySelectorAll(".cm-lp-paper-strong").length ?? 0;
+  // Reads on every animation frame for `milliseconds`, starting now.
+  const frames = (milliseconds, read) => new Promise((resolve) => {
+    const started = performance.now();
+    const samples = [];
+    const frame = () => {
+      samples.push(read());
+      if (performance.now() - started < milliseconds) requestAnimationFrame(frame);
+      else resolve(samples);
+    };
+    requestAnimationFrame(frame);
+  });
+  view.dispatch({ selection: { anchor: view.state.doc.toString().indexOf("First") + 2 } });
+  await settle();
+  await poll(() => strongCount() > 0 && secondTop() !== null, 30);
+  const baseline = secondTop();
+  const caret = view.state.selection.main.head;
+  view.dispatch({ changes: { from: caret, insert: "x" }, selection: { anchor: caret + 1 }, userEvent: "input.type" });
+  const typing = await frames(1200, () => ({ strong: strongCount(), top: secondTop() }));
+
+  // Check 5: the caret leaves the edited paragraph. Its markup stays hidden, so
+  // the text "\textbf{" is never visible while the paragraph is recompiled.
+  view.dispatch({ selection: { anchor: view.state.doc.length } });
+  const leaving = await frames(1500, () => view.dom.innerText.includes("\\textbf{"));
+
+  return {
+    drawn: Boolean(drawn),
+    first,
+    inside,
+    edit: { redrawn: Boolean(redrawn) },
+    typing: { baseline, samples: typing },
+    leaving: { visible: leaving },
+  };
 }
 
 const pageSource = [
@@ -280,6 +315,18 @@ try {
 
   assert.equal(result.edit.redrawn, true, 'the edited paragraph was not drawn again with "NEWWORD" within 30 s');
   console.log("paper-latex-browser: an edited paragraph is recompiled and drawn again");
+
+  assert.ok(result.typing.samples.length > 0, "no frames were sampled while typing");
+  assert.ok(result.typing.samples.every((sample) => sample.strong > 0), `the caret paragraph lost its strong class while typing: ${JSON.stringify(result.typing.samples.map((sample) => sample.strong))}`);
+  assert.notEqual(result.typing.baseline, null, "the Second paragraph widget is not drawn before typing");
+  assert.ok(
+    result.typing.samples.every((sample) => sample.top !== null && Math.abs(sample.top - result.typing.baseline) <= 1),
+    `the Second paragraph moved while typing: ${JSON.stringify(result.typing.samples.map((sample) => sample.top))} from ${result.typing.baseline}`,
+  );
+  console.log("paper-latex-browser: the caret paragraph stays styled and the paragraph below does not move while typing");
+
+  assert.equal(result.leaving.visible.some(Boolean), false, "the \\textbf{ command is visible after the caret left the edited paragraph");
+  console.log("paper-latex-browser: the command stays hidden after the caret leaves the edited paragraph");
 
   assert.equal(errors.length, 0, ["Browser errors or exceptions during the paper LaTeX check:", ...errors].join("\n"));
   console.log("paper-latex-browser: no browser errors or exceptions");

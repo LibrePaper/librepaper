@@ -22,6 +22,7 @@ const decoder = new TextDecoder();
  * @typedef {{ fromLine: number, toLine: number, html: string }} RenderedBlock
  * @typedef {{
  *   render: (markdown: string) => string,
+ *   has?: (source: string) => boolean,
  *   renderBlocks?: (source: string, main: string, sidecar?: string) => RenderedBlock[] | null,
  *   mathCss?: string,
  *   setProject?: (project: any) => void,
