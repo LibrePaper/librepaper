@@ -248,6 +248,41 @@ export function paperStylesheet(pageCss) {
   white-space: normal;
 }
 :scope > :first-child { margin-top: 0; }
+/* Four Typst templates use unclassified elements for their title. */
+:scope:where(.cm-lp-paper-typst *) > header.title-block > div[style*="text-align: center"]:first-child > div:first-child,
+:scope:where(.cm-lp-paper-typst *) > header.title-block > div[style*="text-align: left"] > div > p:first-child > strong,
+:scope:where(.cm-lp-paper-typst *) > header.title-block > p:first-child:not(.title):not(.author),
+:scope:where(.cm-lp-paper-typst *) > div > div:first-child:empty + div[style*="text-align: left"] > div:first-child {
+  font-size: clamp(1.65rem, 1.35rem + 1.4vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -.025em;
+  color: var(--lp-ink);
+}
+:scope:where(.cm-lp-paper-typst *) > header.title-block { margin-bottom: 1rem; padding-bottom: .7rem; }
+:scope:where(.cm-lp-paper-typst *) > header.title-block > p:first-child:not(.title):not(.author) { margin: 0 0 .45em; }
+/* Mosaic nests slide headings in the second content div. */
+:scope:where(.cm-lp-paper-typst *) > div > div:nth-child(2) > :is(h2, h3) { margin-block: .75em .35em; }
+:scope:where(.cm-lp-paper-typst *) > p:has(> span[style*="font-variant-caps"]) {
+  margin: .65rem 0 .3rem;
+  padding-bottom: .2rem;
+  border-bottom: 1px solid var(--lp-rule);
+  font-family: var(--lp-sans);
+  font-size: .95rem;
+  line-height: 1.25;
+}
+:scope:where(.cm-lp-paper-typst *) > p:has(> span[style*="font-variant-caps"]) > span {
+  color: var(--lp-muted);
+  font-weight: 650;
+  letter-spacing: .055em;
+}
+/* Mosaic's title slide has no semantic title classes in its HTML. */
+:scope:where(.cm-lp-paper-typst *) > div > div:first-child:empty + div[style*="text-align: left"] > div:nth-child(2) {
+  margin-top: .35rem;
+  color: var(--lp-muted);
+  font-family: var(--lp-sans);
+  font-size: 1.05rem;
+}
 ${headingGap}
 :scope figure.ltx_figure > .ltx_inline-block { display: block; margin-bottom: 0.35em; text-align: center; }
 :scope svg.ltx_picture.ltx_centering { display: block; margin-inline: auto; }

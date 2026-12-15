@@ -10,7 +10,7 @@ import { blockSource, splitBlocks } from "./blocks.js";
 import { withCodeCells } from "./code-cells.js";
 import { quartoSidecarSync } from "../engines/quarto.js";
 import { orgBlockSource, splitOrgBlocks } from "./org-blocks.js";
-import { splitTypstBlocks, typstBlockSource, typstFramePrefix, typstPreamble } from "./typst-blocks.js";
+import { splitTypstBlocks, splitTypstMarkedHtml, typstBlockSource, typstFramePrefix, typstMarkedDocument, typstPreamble } from "./typst-blocks.js";
 import { hashText } from "./typst-renderer.js";
 import { latexBlockKey, latexFragment, latexJoins, latexMarkedDocument, latexPlainParagraph, splitLatexBlocks, splitMarkedHtml } from "./latex-blocks.js";
 import { loadOrgSyntax } from "../org-language/module.js";
@@ -18,17 +18,90 @@ import { loadTypstSyntax } from "../typst-language/module.js";
 import { markdownTree } from "../source-trees.js";
 import { latexFolds, markdownFolds, orgFolds, typstFolds } from "../visual/fold-finders.js";
 
+/** @type {WeakMap<object, { timer: ReturnType<typeof setTimeout> | null, requested: string, failed: string, cache: { text: string, path: string, version: number, blocks: import("./blocks.js").PaperBlock[], header: string } | null }>} */
+const typstDocuments = new WeakMap();
+
+/** Whether a single full compile supplies facts that independent blocks cannot. */
+function typstNeedsDocument(text, blocks) {
+  if (blocks.some((block) => block.rules?.some(([from, to]) => /^#show\s*:/.test(text.slice(from, to))))) return true;
+  const withoutComments = text.replace(/^\s*\/\/.*$/gm, "");
+  return [...withoutComments.matchAll(/#bibliography\s*\(/g)].length === 1;
+}
+
+function typstDocumentState(renderer) {
+  let state = typstDocuments.get(renderer);
+  if (!state) {
+    state = { timer: null, requested: "", failed: "", cache: null };
+    typstDocuments.set(renderer, state);
+  }
+  return state;
+}
+
+/** The exact whole-document result, or null while it is being refreshed. */
+function readyTypstDocument(text, renderer, path) {
+  const state = typstDocuments.get(renderer);
+  const cache = state?.cache;
+  return cache && cache.text === text && cache.path === path && cache.version === (renderer.renderVersion?.() ?? 0)
+    ? cache
+    : null;
+}
+
+function priorTypstDocument(renderer, path) {
+  const cache = typstDocuments.get(renderer)?.cache;
+  return cache?.path === path ? cache : null;
+}
+
+function deferTypstBlocks(text, renderer, path) {
+  const blocks = splitTypstBlocks(text);
+  if (!blocks || !typstNeedsDocument(text, blocks)) return false;
+  const state = typstDocuments.get(renderer);
+  const key = `${path}\0${renderer.renderVersion?.() ?? 0}\0${text}`;
+  return Boolean(state?.cache?.path === path && state.failed !== key);
+}
+
+/** Schedule a full contextual render after the user pauses typing. */
+function prepareTypstDocument(text, renderer, path, onUpdate, immediate) {
+  const blocks = splitTypstBlocks(text);
+  if (!blocks || !typstNeedsDocument(text, blocks) || !renderer.renderVersion) return;
+  const state = typstDocumentState(renderer);
+  if (state.requested !== `${path}\0${text}`) return;
+  const key = `${path}\0${renderer.renderVersion()}\0${text}`;
+  if (readyTypstDocument(text, renderer, path) || state.failed === key) return;
+  const compile = () => {
+    state.timer = null;
+    if (state.requested !== `${path}\0${text}`) return;
+    const marked = typstMarkedDocument(text, blocks);
+    const html = renderer.render(marked.source);
+    const split = html && splitTypstMarkedHtml(html, marked.markers);
+    if (!split || split.blocks.size !== marked.markers.length) {
+      state.failed = key;
+      onUpdate();
+      return;
+    }
+    const rendered = blocks.map((block) => {
+      const fragment = split.blocks.get(block);
+      return fragment === undefined ? block : { ...block, html: fragment };
+    });
+    state.cache = { text, path, version: renderer.renderVersion(), blocks: rendered, header: split.before };
+    state.failed = "";
+    onUpdate();
+  };
+  if (immediate) compile();
+  else state.timer = setTimeout(compile, 300);
+}
+
 /**
  * @typedef {{
  *   module: "markdown" | "org" | "typst" | "latex",
  *   splitBlocks: (text: string) => import("./blocks.js").PaperBlock[] | null,
  *   blockSource: (text: string, block: import("./blocks.js").PaperBlock, blocks: import("./blocks.js").PaperBlock[], files?: Record<string, string> | null, path?: string) => string,
  *   renderedBlocks?: (text: string, renderer: import("./renderer.js").PaperRenderer, path: string, extras?: { quartoResults?: any }) => import("./blocks.js").PaperBlock[] | null,
+ *   deferBlocks?: (text: string, renderer: any, path: string) => boolean,
  *   ready: () => Promise<void>,
  *   prepare?: (text: string, renderer: any, project: any, onUpdate: () => void, again?: boolean) => void,
  *   folds: (text: string) => import("../visual/folds.js").Fold[],
  *   framePrefix?: (text: string, block: import("./blocks.js").PaperBlock, blocks: import("./blocks.js").PaperBlock[], files: Record<string, string> | null, path: string) => string | null,
- *   header?: (text: string, blocks: import("./blocks.js").PaperBlock[], folds: import("../visual/folds.js").Fold[], renderer: import("./renderer.js").PaperRenderer, files: Record<string, string> | null, path: string) => (import("./blocks.js").PaperBlock & { html: string }) | null,
+ *   header?: (text: string, blocks: import("./blocks.js").PaperBlock[], folds: import("../visual/folds.js").Fold[], renderer: import("./renderer.js").PaperRenderer, files: Record<string, string> | null, path: string, deferred?: boolean) => (import("./blocks.js").PaperBlock & { html: string }) | null,
  *   numbersMath: boolean,
  *   loneParagraph: RegExp,
  *   paragraphOnly?: (text: string, block: import("./blocks.js").PaperBlock) => boolean,
@@ -445,13 +518,21 @@ const formats = {
     // The page stylesheet does not cover Typst's MathML, so Typst brings its own rules.
     headStyle: (renderer) => (renderer.mathCss ? { id: "typst", css: renderer.mathCss } : null),
     framePrefix: (text, block, blocks, files, path) => typstFramePrefix(text, block.from, blocks, files, path),
+    renderedBlocks(text, renderer, path) {
+      return readyTypstDocument(text, renderer, path)?.blocks ?? null;
+    },
+    deferBlocks: deferTypstBlocks,
     // What the document's template writes before the body is the header's title block, drawn under the Preamble pill.
-    header(text, blocks, folds, renderer, files, path) {
+    header(text, blocks, folds, renderer, files, path, deferred) {
       const fold = folds.find((candidate) => candidate.kind === "preamble");
       if (!fold || !renderer.frame) return null;
-      const prefix = typstFramePrefix(text, fold.to + 1, blocks, files, path);
-      if (prefix === null) return null;
-      const before = renderer.frame(prefix)?.before ?? "";
+      const contextual = deferred ? priorTypstDocument(renderer, path) : readyTypstDocument(text, renderer, path);
+      let before = contextual?.header;
+      if (before === undefined) {
+        const prefix = typstFramePrefix(text, fold.to + 1, blocks, files, path);
+        if (prefix === null) return null;
+        before = renderer.frame(prefix)?.before ?? "";
+      }
       if (before.replace(/<[^>]*>/g, "").trim() === "" && !/<(img|svg)\b/.test(before)) return null;
       return { from: fold.from, to: fold.to, kind: "TitleBlock", render: true, html: '<header class="title-block">' + before + "</header>" };
     },
@@ -459,7 +540,14 @@ const formats = {
     prepare(text, renderer, project, onUpdate) {
       const blocks = splitTypstBlocks(text);
       if (!blocks || !renderer.prepare) return;
-      renderer.prepare({ ...project, texts: { ...project.texts, [project.main]: text } }, typstPreamble(text, blocks), onUpdate);
+      const state = typstDocumentState(renderer);
+      if (state.timer) clearTimeout(state.timer);
+      state.timer = null;
+      state.requested = `${project.main}\0${text}`;
+      const document = { ...project, texts: { ...project.texts, [project.main]: text } };
+      renderer.prepare(document, typstPreamble(text, blocks), onUpdate).then((prepared) => {
+        prepareTypstDocument(text, renderer, project.main, onUpdate, prepared || (!state.failed && state.cache?.path !== project.main));
+      });
     },
   },
   latex: {

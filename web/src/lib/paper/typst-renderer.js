@@ -52,6 +52,7 @@ const FRAME_MARK_HTML = '<div id="lp-frame-mark"></div>';
  * @typedef {{ main: string, texts: Record<string, string>, assets?: Record<string, string>, assetUrl?: (path: string) => Promise<string | null> | string | null, resultsFiles?: () => Array<{ path: string, base64?: string }> | null }} PaperProject
  * @typedef {{
  *   render: (source: string) => string,
+ *   renderVersion: () => number,
  *   frame: (prefix: string) => { before: string, after: string } | null,
  *   unframe: (html: string, prefix: string) => string,
  *   mathCss: string,
@@ -326,7 +327,7 @@ export async function createTypstPaperRenderer(bytes, { fetchNeeds = fetchPackag
   }
 
   const mathCss = styleOf(compilePage("$x$"));
-  return { render, frame, unframe, mathCss, setProject, prepare };
+  return { render, renderVersion: () => revision, frame, unframe, mathCss, setProject, prepare };
 }
 
 /** FNV-1a over a string, as hex. @param {string} text */

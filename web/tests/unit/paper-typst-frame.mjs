@@ -1,8 +1,46 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createTypstPaperRenderer } from "../../src/lib/paper/typst-renderer.js";
+import { splitTypstMarkedHtml, typstMarkedDocument } from "../../src/lib/paper/typst-blocks.js";
 
 const typstWasm = new URL("../../wasm/typst.wasm", import.meta.url);
+
+// The marked document keeps context-producing source intact and puts one marker
+// before each rendered block and expanded include.
+{
+  const text = '#show: article.with(title: [A Title])\n\nFirst.\n\n#include "chapter.typ"\n\nLast.';
+  const firstFrom = text.indexOf("First.");
+  const includeFrom = text.indexOf("#include");
+  const lastFrom = text.indexOf("Last.");
+  const blocks = [
+    { from: 0, to: firstFrom, kind: "ShowRule", render: false, rules: [[0, firstFrom - 1]] },
+    { from: firstFrom, to: firstFrom + 6, kind: "Paragraph", render: true },
+    { from: includeFrom, to: text.indexOf("\n", includeFrom), kind: "ModuleInclude", render: false },
+    { from: lastFrom, to: text.length, kind: "Paragraph", render: true },
+  ];
+  const marked = typstMarkedDocument(text, blocks);
+  assert.equal(marked.markers.length, 3);
+  assert.ok(marked.source.includes("#show: article.with(title: [A Title])"));
+  assert.ok(marked.source.includes('#include "chapter.typ"'));
+  assert.ok(marked.source.includes(`id: "mark-${includeFrom}"`));
+}
+
+// A whole-document result keeps front matter ahead of the first block and
+// maps include output to the include marker without losing later blocks.
+{
+  const first = { from: 10, to: 20, kind: "Paragraph", render: true };
+  const include = { from: 30, to: 44, kind: "ModuleInclude", render: false };
+  const last = { from: 50, to: 60, kind: "Paragraph", render: true };
+  const markers = [first, include, last].map((block) => ({ marker: `mark-${block.from}`, block }));
+  const html = '<header>Front matter</header><div id="mark-10"></div><p>First</p><div id="mark-30"></div><h1>Chapter</h1><div id="mark-50"></div><p>Last</p>';
+  const split = splitTypstMarkedHtml(html, markers);
+  assert.equal(split.before, "<header>Front matter</header>");
+  assert.equal(split.blocks.get(first), "<p>First</p>");
+  assert.equal(split.blocks.get(include), "<h1>Chapter</h1>");
+  assert.equal(split.blocks.get(last), "<p>Last</p>");
+  assert.equal(splitTypstMarkedHtml(html, markers.slice(0, 2))?.blocks.size, 2);
+  assert.equal(splitTypstMarkedHtml(html, [...markers, markers[0]]), null);
+}
 
 if (!existsSync(typstWasm)) {
   console.log("typst.wasm is missing; skipping the Typst frame tests");

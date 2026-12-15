@@ -104,3 +104,16 @@ const renderer = await createPaperRenderer(bytes);
   const css = paperStylesheet("body { font: 18px/1.6 serif; } p { margin: 0 0 1em } h1,h2 { font-weight: bold } h2 { margin: 2em 0 }");
   assert.ok(css.includes("h2:first-child { margin-top: max(0px, calc(2em - 1 * 18px))"));
 }
+
+// Typst-only title and spacing rules are anchored to template structure.
+{
+  const css = paperStylesheet(":root { --lp-ink: #111; --lp-muted: #555 } h2 { margin: 2.75rem 0 .7rem }");
+  const typst = css.slice(css.indexOf(":scope:where(.cm-lp-paper-typst *)"));
+  assert.match(typst, /header\.title-block.*font-size: clamp/s);
+  assert.ok(typst.includes("header.title-block > div[style*=\"text-align: left\"] > div > p:first-child > strong"));
+  assert.ok(typst.includes("header.title-block { margin-bottom: 1rem; padding-bottom: .7rem; }"));
+  assert.ok(typst.includes("font-variant-caps"));
+  assert.ok(typst.includes("div:first-child:empty + div[style*=\"text-align: left\"] > div:first-child"));
+  assert.ok(typst.includes("div:nth-child(2) > :is(h2, h3) { margin-block: .75em .35em; }"));
+  assert.doesNotMatch(css, /:scope h2:not\(\.ltx_title\)/);
+}

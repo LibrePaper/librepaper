@@ -43,11 +43,14 @@ const sample = [
   "  align(center, text(17pt, weight: \"bold\", title))",
   "  align(center, authors.join(\", \"))",
   "  block[*Abstract.* #abstract]",
+  "  context [Heading count: #query(heading).len()]",
   "  body",
   "}",
   "#show: article.with(title: [A Typst Paper], authors: (\"Ada\", \"Grace\"), abstract: [Short abstract.])",
   "",
   "First paragraph.",
+  "",
+  "#v(0.5em)",
   "",
   "Some *bold words* and _italic words_ and `code` here.",
   "",
@@ -56,6 +59,8 @@ const sample = [
   "#align(center)[Centred words.]",
   "",
   "Last paragraph.",
+  "",
+  "= Another section",
 ].join("\n");
 
 // Runs in the page. It refers only to names the generated entry defines
@@ -114,7 +119,44 @@ async function templateCheck() {
   await settle();
   const back = { redrawn: Boolean(drawnBlock()) };
 
-  return { drawn: Boolean(drawn), away, inside, back };
+  const layoutFrom = view.state.doc.toString().indexOf("#v(0.5em)");
+  const layoutLine = () => Array.from(editor.querySelectorAll(".cm-content .cm-line"))
+    .find((node) => node.textContent.trim() === "#v(0.5em)") ?? null;
+  const inactiveHeight = layoutLine()?.getBoundingClientRect().height ?? null;
+  view.dispatch({ selection: { anchor: layoutFrom + 3 } });
+  await settle();
+  const activeLayout = {
+    source: layoutLine()?.textContent.trim() ?? null,
+    height: layoutLine()?.getBoundingClientRect().height ?? 0,
+  };
+  const headingCount = papers().map((node) => node.textContent).find((value) => value.includes("Heading count:")) ?? "";
+  const contextState = () => {
+    const rendered = papers().map((node) => node.textContent).join("\n");
+    return {
+      headingCount: rendered.match(/Heading count:\s*\d+/)?.[0] ?? "",
+      titleCount: count(rendered, "A Typst Paper"),
+    };
+  };
+  const firstFrom = view.state.doc.toString().indexOf("First paragraph.");
+  view.dispatch({
+    changes: { from: firstFrom, to: firstFrom, insert: "Edited " },
+    selection: { anchor: firstFrom + "Edited ".length },
+    userEvent: "input.type",
+  });
+  const contextImmediately = contextState();
+  await wait(600);
+  await settle();
+  const contextSettled = contextState();
+  view.dispatch({
+    changes: { from: firstFrom, to: firstFrom + "Edited ".length },
+    selection: { anchor: firstFrom },
+    userEvent: "input.type",
+  });
+
+  return {
+    drawn: Boolean(drawn), away, inside, back, layout: { inactiveHeight, ...activeLayout }, headingCount,
+    contextImmediately, contextSettled,
+  };
 }
 
 // Runs in the page. It refers only to names the generated entry defines
@@ -355,6 +397,14 @@ try {
 
   assert.equal(result.away.first, "First paragraph.", "the first paragraph is not drawn as its block");
   assert.equal(result.away.heading, "A section", "the section heading is not drawn as its block");
+  assert.match(result.headingCount, /Heading count:\s*2/, `the template query did not see both document headings: ${result.headingCount}`);
+  assert.ok(result.layout.inactiveHeight < 1, `inactive #v line did not collapse: ${result.layout.inactiveHeight}`);
+  assert.equal(result.layout.source, "#v(0.5em)", "the selected #v line did not reveal its source");
+  assert.ok(result.layout.height > 1, `selected #v line did not expand for editing: ${result.layout.height}`);
+  for (const [when, context] of [["immediately", result.contextImmediately], ["after rendering", result.contextSettled]]) {
+    assert.match(context.headingCount, /Heading count:\s*2/, `typing changed the whole-document heading query ${when}: ${context.headingCount}`);
+    assert.equal(context.titleCount, 1, `typing duplicated the template title ${when}`);
+  }
   assert.match(result.away.centred ?? "", /text-align: center/, "the aligned content is not drawn centred");
   console.log("paper-typst-template-browser: the body blocks are drawn, and aligned content is drawn");
 

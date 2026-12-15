@@ -101,6 +101,21 @@ export function splitTypstBlocks(text) {
       emit(node.from, node.to, name, true);
       continue;
     }
+    // A standalone vertical-space call is a layout instruction rather than
+    // document content. Keep its source as a block so visual mode can collapse
+    // the line when inactive and reveal it when the caret enters it.
+    if (name === "Hash" && node.nextSibling?.name === "FuncCall") {
+      const call = node.nextSibling;
+      const source = text.slice(node.from, call.to);
+      const start = lineStart(text, node.from);
+      const end = lineEnd(text, call.to);
+      if (/^#v\s*\(.*\)$/.test(source) && text.slice(start, node.from).trim() === "" && text.slice(call.to, end).trim() === "") {
+        flush();
+        emit(node.from, call.to, "Layout", false);
+        node = call;
+        continue;
+      }
+    }
     const content = !TRIVIA.has(name);
     // A `#` and the code it starts are one thing, named by the code.
     const kind = name === "Hash" && node.nextSibling ? node.nextSibling.name : name;
@@ -271,4 +286,60 @@ export function typstPreamble(text, blocks) {
     if (block.rules) for (const [from, to] of block.rules) preamble += text.slice(from, to) + "\n";
   }
   return preamble;
+}
+
+/**
+ * A full Typst document with a marker immediately before every block whose
+ * rendered output belongs in the paper. Includes are marked too because their
+ * output is expanded at the include site.
+ * @param {string} text
+ * @param {PaperBlock[]} blocks
+ * @returns {{ source: string, markers: { marker: string, block: PaperBlock }[] }}
+ */
+export function typstMarkedDocument(text, blocks) {
+  /** @type {string[]} */
+  const parts = [];
+  /** @type {{ marker: string, block: PaperBlock }[]} */
+  const markers = [];
+  let offset = 0;
+  for (const block of blocks) {
+    if (!block.render && block.kind !== "ModuleInclude") continue;
+    const marker = `mark-${block.from}`;
+    markers.push({ marker, block });
+    parts.push(text.slice(offset, block.from));
+    parts.push(`#html.elem("div", attrs: (id: ${JSON.stringify(marker)}))\n`);
+    parts.push(text.slice(block.from, block.to));
+    offset = block.to;
+  }
+  parts.push(text.slice(offset));
+  return { source: parts.join(""), markers };
+}
+
+/**
+ * Split a whole-document HTML result at the empty marker divs. Fragments may
+ * start or end inside a parent element. Browsers balance those when a widget
+ * assigns them to innerHTML.
+ * @param {string} html
+ * @param {{ marker: string, block: PaperBlock }[]} markers
+ * @returns {{ before: string, blocks: Map<PaperBlock, string> } | null} null when a marker was lost or moved
+ */
+export function splitTypstMarkedHtml(html, markers) {
+  /** @type {{ block: PaperBlock, start: number, end: number }[]} */
+  const found = [];
+  let search = 0;
+  for (const { marker, block } of markers) {
+    const needle = `<div id="${marker}"></div>`;
+    const at = html.indexOf(needle, search);
+    if (at === -1) return null;
+    search = at + needle.length;
+    found.push({ block, start: at, end: search });
+  }
+  const blocksBySource = new Map();
+  for (let i = 0; i < found.length; i++) {
+    const from = found[i].end;
+    const to = found[i + 1]?.start ?? html.length;
+    if (to < from) return null;
+    blocksBySource.set(found[i].block, html.slice(from, to).trim());
+  }
+  return { before: html.slice(0, found[0]?.start ?? html.length).trim(), blocks: blocksBySource };
 }

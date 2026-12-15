@@ -44,6 +44,22 @@ if (!existsSync(syntaxWasm)) {
     assert.equal(source.split("Hello").length - 1, 0, source);
   }
 
+  // A standalone vertical-space call is an inactive layout line, but an
+  // inline call remains part of the prose that contains it.
+  {
+    const source = "Before.\n\n#v(0.5em)\n\nAfter.\n\nText #v(0.5em) inline.\n";
+    const blocks = splitTypstBlocks(source);
+    const layout = blocks.find((block) => block.kind === "Layout");
+    assert.ok(layout, JSON.stringify(blocks));
+    assert.equal(layout.render, false);
+    assert.equal(source.slice(layout.from, layout.to), "#v(0.5em)");
+    assert.deepEqual(blocks.filter((block) => block.render).map((block) => source.slice(block.from, block.to)), [
+      "Before.",
+      "After.",
+      "Text #v(0.5em) inline.",
+    ]);
+  }
+
   // Preamble rules and comments stay as source; everything else is drawn, on whole lines.
   {
     const blocks = splitTypstBlocks(text);

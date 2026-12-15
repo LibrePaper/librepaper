@@ -325,22 +325,24 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   // The blocks whose HTML is pending and that are drawn with an older HTML, as source text, until the new one arrives.
   const stale = new Map();
   // The known blocks of this build; a renderer that cannot tell a pending block keeps the shared empty list.
-  const nextKnown = renderer.has ? [] : NO_KNOWN;
+  const nextKnown = renderer.has || adapter.deferBlocks ? [] : NO_KNOWN;
   // A parked caret (the layer just turned on) reveals nothing, as in the LaTeX layer.
   const ranges = revealingSelection(state);
   // The project's texts and the open path, read once: a Typst block counts what its included files number.
   const files = project ? project().texts : null;
   const openPath = path();
+  const deferred = !whole && known.length > 0 && adapter.deferBlocks?.(text, renderer, openPath);
   for (const block of blocks) {
     if (!block.render) continue;
     let html = "";
     if (whole) {
       html = block.html ?? "";
+      if (adapter.deferBlocks && html) nextKnown.push({ from: block.from, to: block.to, kind: block.kind, source: text.slice(block.from, block.to), html });
     } else {
       try {
-        const source = adapter.blockSource(text, block, blocks, files, openPath);
-        const own = renderer.has ? text.slice(block.from, block.to) : "";
-        if (renderer.has && !renderer.has(source)) {
+        const source = deferred ? null : adapter.blockSource(text, block, blocks, files, openPath);
+        const own = deferred || renderer.has ? text.slice(block.from, block.to) : "";
+        if (deferred || (renderer.has && !renderer.has(source))) {
           // Pending: the block keeps the HTML it was drawn with, if the text is the same or was edited into place.
           const found = recall(known, block, own);
           if (found?.current) html = found.entry.html;
@@ -370,7 +372,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   let header = null;
   if (adapter.header && !open) {
     try {
-      header = adapter.header(text, blocks, folds, renderer, files, openPath);
+      header = adapter.header(text, blocks, folds, renderer, files, openPath, deferred);
     } catch {
       header = null;
     }
@@ -388,6 +390,17 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   const gaps = new Set();
   const activeHeadings = new Set();
   for (const block of layout) {
+    // Standalone Typst vertical spacing is source while selected, and a zero-
+    // height line otherwise. This removes implementation spacing without
+    // disturbing edits made directly to the command.
+    if (adapter.module === "typst" && block.kind === "Layout" && !open) {
+      const line = state.doc.lineAt(block.from);
+      if (!touches(ranges, line)) {
+        marks.push(Decoration.line({ class: "cm-lp-paper-gap" }).range(line.from));
+        gaps.add(line.from);
+      }
+      continue;
+    }
     // Layout commands stay editable in source mode, or when selected.
     if (adapter.module === "latex" && !open && text[block.from] === "\\" && (block.kind === "End" || block.kind === "Paragraph")) {
       const line = state.doc.lineAt(block.from);
@@ -455,6 +468,9 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   // `spaces` has every such line, the one the caret is on too, with the blocks around it.
   // The caret's line is a slot (an empty paragraph, full height) or only a separator, which takes no height.
   const drawn = new Set(rendered);
+  if (adapter.module === "typst") for (const block of layout) {
+    if (block.kind === "Layout" && gaps.has(block.from)) drawn.add(block);
+  }
   for (const block of activeHeadings) drawn.add(block);
   // Inline-styled paragraphs keep their source lines, but their separating
   // blank line is collapsed just like the gap beside a rendered block.
@@ -899,7 +915,7 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
     loaderFor(adapter, project),
     paperOverlays(field),
     EditorView.editorAttributes.of({
-      class: dark ? "cm-lp-visual cm-lp-paper-editor lp-dark" : "cm-lp-visual cm-lp-paper-editor",
+      class: `cm-lp-visual cm-lp-paper-editor${adapter.module === "typst" ? " cm-lp-paper-typst" : ""}${dark ? " lp-dark" : ""}`,
     }),
     EditorView.domEventHandlers({
       click(event, view) {
