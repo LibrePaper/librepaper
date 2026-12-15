@@ -81,10 +81,10 @@ export function startCellEdit(view, div, target, format, block) {
     boxSizing: "border-box",
     margin: "0",
     padding: "2px 6px",
-    border: "2px solid var(--lp-accent, #2563eb)",
+    border: "2px solid var(--color-focus, currentColor)",
     borderRadius: "3px",
-    background: "var(--lp-paper, white)",
-    color: "inherit",
+    background: "var(--color-shell)",
+    color: "var(--color-text)",
     font: "inherit",
     lineHeight: "normal",
   });
