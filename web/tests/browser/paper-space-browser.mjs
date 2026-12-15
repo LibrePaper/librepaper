@@ -337,6 +337,35 @@ try {
         assert.ok(counted.line === single.line && Math.abs(counted.head - single.head) <= 1, `2${step} did not land where two ${step} presses land: ${counted.head}, ${single.head}`);
       }
       console.log("paper-space-browser: vim: a count makes that many visible steps");
+
+      // With no blank line around adjacent environments, Vim should traverse their
+      // boundary locally and keep the farther section heading out of the motion.
+      const adjacentMathAndFigure = [
+        "\\documentclass{article}",
+        "\\begin{document}",
+        "\\section{Navigation heading}",
+        ...Array.from({ length: 8 }, (_, i) => `Paragraph ${i + 1} before the display blocks.`),
+        "\\begin{equation}",
+        "x = y + z",
+        "\\end{equation}",
+        "\\begin{figure}",
+        "\\caption{Adjacent figure.}",
+        "\\end{figure}",
+        "After the figure.",
+        "\\end{document}",
+      ].join("\n");
+      await evaluate(`(() => { const text = ${JSON.stringify(adjacentMathAndFigure)}; view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } }); })()`);
+      await wait(3000);
+      assert.ok(await evaluate('document.querySelectorAll(".cm-lp-paper").length >= 2'), "expected rendered blocks");
+      await evaluate(String.raw`at("\\begin{figure}", 0)`);
+      await normal();
+      await key("k");
+      assert.ok((await state()).line.startsWith("\\end{equation}"),
+        `k from the figure begin did not land on the adjacent equation end: ${JSON.stringify(await state())}`);
+      await key("j");
+      assert.ok((await state()).line.startsWith("\\begin{figure}"),
+        `j did not return to the figure begin after crossing adjacent environments: ${JSON.stringify(await state())}`);
+      console.log("paper-space-browser: vim stays local across adjacent equation and figure environments");
       continue;
     }
 

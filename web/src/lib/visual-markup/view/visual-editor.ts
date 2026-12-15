@@ -363,8 +363,20 @@ export function stepIntoBlocksPlugin({ enabled = () => true, hidden = () => fals
             queueMicrotask(() => this.stepJoined(before, landed, forward, x));
             return;
           }
-          // A step that lands on a blank line between two blocks goes on into the block beside it.
-          const target = gap?.(update.state, after.main.head, forward);
+          // Vim can cross several rendered blocks before finding a source line.
+          // Resolve the neighbour where the step started before using the landing gap.
+          const doc = update.startState.doc;
+          const from = doc.lineAt(before.main.head).number;
+          const distance = (doc.lineAt(landed).number - from) * (forward ? 1 : -1);
+          let target: Range | null = null;
+          if (distance > 1) {
+            const adjacent = doc.line(from + (forward ? 1 : -1));
+            target = gap?.(update.startState, adjacent.from, forward) ?? null;
+            if (!target && hidden(update.state, adjacent, update.startState)) {
+              target = { from: adjacent.from, to: adjacent.to };
+            }
+          }
+          target ??= gap?.(update.state, landed, forward) ?? null;
           if (target) {
             queueMicrotask(() => {
               if (this.view.state.selection.main.head === landed) this.enter(target, forward, x);

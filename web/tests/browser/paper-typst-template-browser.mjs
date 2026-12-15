@@ -180,10 +180,11 @@ const pageSource = [
   `createClassComponent({`,
   `  component: Editor,`,
   `  target: host,`,
-  `  props: { session, format: "typst", file, visual: true, paper: true },`,
+  `  props: { session, format: "typst", file, keys: "vim", visual: true, paper: true },`,
   `});`,
   `await tick();`,
   `const view = EditorView.findFromDOM(document.querySelector("#typst-host .cm-editor"));`,
+  `window.view = view;`,
   `view.dispatch({ selection: { anchor: view.state.doc.length } });`,
   `window.templateCheck = ${templateCheck.toString()};`,
   `window.inlineCheck = ${inlineCheck.toString()};`,
@@ -318,6 +319,23 @@ try {
   const result = await evaluate("templateCheck()");
   // The inline markup of a body paragraph, checked after the template checks.
   const inline = await evaluate("inlineCheck()");
+
+  // A Vim k from a rendered heading after a blank separator enters the preceding
+  // visible paragraph. It must not jump to a heading in the preamble or doc start.
+  await evaluate(`(() => {
+    const text = window.view.state.doc.toString();
+    window.view.dispatch({ selection: { anchor: text.indexOf("= A section") + 2 } });
+    window.view.focus();
+  })()`);
+  await wait(500);
+  for (const [type, key, code, windowsVirtualKeyCode] of [
+    ["rawKeyDown", "k", "KeyK", 75],
+    ["keyUp", "k", "KeyK", 75],
+  ]) await send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode });
+  await wait(250);
+  const vimKLine = await evaluate(`window.view.state.doc.lineAt(window.view.state.selection.main.head).text`);
+  assert.ok(vimKLine.includes("Some *bold words*"), `Vim k from a section heading jumped to the wrong line: ${JSON.stringify(vimKLine)}`);
+  console.log("paper-typst-template-browser: Vim k from a heading crosses its blank separator to the previous body block");
 
   assert.equal(result.drawn, true, "the paper view drew no title block for the template's header");
   console.log("paper-typst-template-browser: the template's header is drawn as a title block");
