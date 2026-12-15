@@ -57,6 +57,10 @@ export function paperStylesheet(pageCss) {
   const darkProperties = pageCustomProperties(pageDeclarations(pageCss, (selectors) => selectors.includes(".lp-dark")));
   const inlineDeclarations = (selector) => pageDeclarations(pageCss, (selectors) => selectors.includes(selector));
   const headingDeclarations = (level) => pageDeclarations(pageCss, (selectors, body) => selectors.includes(`h${level}`) && /(?:^|;)\s*font-size\s*:/.test(body));
+  const latexHeadingFontSize = (selector) => {
+    const declarations = inlineDeclarations(selector);
+    return /(?:^|;)\s*font-size\s*:\s*([^;]+)/.exec(declarations)?.[1]?.trim();
+  };
   // In the preview a heading's top margin collapses with the paragraph margin
   // above it. Here each block keeps its margins inside, so a heading that opens
   // a block takes only the part of its margin the paragraph above does not give.
@@ -92,7 +96,14 @@ export function paperStylesheet(pageCss) {
       return `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-heading-${level} { ${declarations} }
 .cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-heading-${level}:not(.cm-lp-paper-latex-section) { ${adjusted} }`;
     }),
+    ...[[2, ".ltx_title_section"], [3, ".ltx_title_subsection"], [4, ".ltx_title_subsubsection"]].map(([level, selector]) => {
+      const fontSize = latexHeadingFontSize(selector);
+      return fontSize ? `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-latex-heading-level-${level} { font-size: ${fontSize}; }` : "";
+    }),
     ".cm-editor.cm-lp-paper-editor .cm-lp-paper-heading-prefix { margin-right: .5em; color: var(--lp-muted); font-weight: 600; }",
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-heading-delimiter { color: var(--lp-muted); }",
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-heading-delimiter span { color: inherit; }",
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-latex-heading-delimiter { font-family: var(--lp-mono, monospace); font-size: .72em; font-weight: 400; }",
     paragraphBottom ? `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-paragraph-end { padding-bottom: calc(${paragraphBottom}); }` : "",
     rootProperties ? `.cm-editor.cm-lp-paper-editor {\n${rootProperties}\n}` : "",
     darkProperties ? `.lp-dark .cm-editor.cm-lp-paper-editor, .cm-editor.cm-lp-paper-editor.lp-dark {\n${darkProperties}\n}` : "",

@@ -368,7 +368,28 @@ try {
     assert.ok(heading, "the rendered Intro heading has no clickable text");
     const gammaBeforeHeadingEdit = await box("Gamma");
     const introBeforeClick = await box("Intro");
+    const renderedTitleSize = await evaluate(`parseFloat(getComputedStyle([...document.querySelectorAll(".cm-lp-paper")].find((node) => node.textContent.includes("Intro")).querySelector("h2")).fontSize)`);
     await click(heading.x, heading.y);
+    const nativeHeading = await evaluate(`(() => {
+      const line = [...document.querySelectorAll(".cm-line.cm-lp-paper-heading")].find((node) => node.textContent.includes("Intro"));
+      const syntax = line?.querySelector(".cm-lp-paper-heading-delimiter");
+      if (!line || !syntax) return null;
+      const title = getComputedStyle(line);
+      const marker = getComputedStyle(syntax);
+      return {
+        text: line.innerText,
+        titleSize: parseFloat(title.fontSize),
+        syntaxSize: parseFloat(marker.fontSize),
+        syntaxColor: marker.color,
+        lineColor: title.color,
+        inline: marker.display === "inline",
+      };
+    })()`);
+    assert.ok(nativeHeading?.text.includes("\\section{") && nativeHeading.text.includes("}"), "the native LaTeX command and braces are not visible inline");
+    assert.ok(nativeHeading.inline, "the native LaTeX command is not inline with its title");
+    assert.equal(nativeHeading.titleSize, renderedTitleSize, "activating the heading changed its title size");
+    assert.ok(nativeHeading.syntaxSize < renderedTitleSize, "the LaTeX command is not smaller than the rendered heading title");
+    assert.notEqual(nativeHeading.syntaxColor, nativeHeading.lineColor, "the LaTeX command is not muted");
     const introAfterClick = await box("Intro");
     assert.ok(introBeforeClick && introAfterClick && Math.abs(introBeforeClick.bottom - introAfterClick.bottom) <= 2,
       `clicking the heading changed its geometry: ${JSON.stringify(introBeforeClick)} to ${JSON.stringify(introAfterClick)}`);
@@ -379,7 +400,19 @@ try {
       "clicking the rendered heading did not place an editable caret in its source");
     assert.ok(gammaBeforeHeadingEdit && gammaAfterHeadingEdit && Math.abs(gammaBeforeHeadingEdit.top - gammaAfterHeadingEdit.top) <= 2,
       `editing the heading moved the following text: ${JSON.stringify(gammaBeforeHeadingEdit)} to ${JSON.stringify(gammaAfterHeadingEdit)}`);
-    console.log("paper-space-browser: clicking and editing a heading preserves the following paper geometry");
+    // Replacing the command through ordinary keyboard input updates its outline level.
+    await evaluate(`(() => { const start = view.state.doc.toString().indexOf("\\\\section{InXtro}"); view.dispatch({ selection: { anchor: start + 1, head: start + 8 } }); view.focus(); })()`);
+    await send("Input.insertText", { text: "subsection" });
+    await wait(1500);
+    assert.match((await state()).doc, /\\subsection\{InXtro\}/, "editing the native command did not update the source");
+    // LaTeXML can use h2 for both levels, with a different class for each.
+    const activeSize = await evaluate(`getComputedStyle(document.querySelector(".cm-line.cm-lp-paper-heading")).fontSize`);
+    assert.ok(parseFloat(activeSize) < renderedTitleSize, "the active subsection still has the section size");
+    await evaluate("at('Beta', 2)");
+    await wait(500);
+    const renderedSize = await evaluate(`getComputedStyle(document.querySelector(".cm-lp-paper .ltx_title_subsection")).fontSize`);
+    assert.equal(activeSize, renderedSize, "the subsection changed size when the caret left");
+    console.log("paper-space-browser: native LaTeX heading syntax stays inline and editing its command changes the level");
 
     // Typing at the end of a hard-wrapped line keeps the words in order.
     await place("as most\n", 7);

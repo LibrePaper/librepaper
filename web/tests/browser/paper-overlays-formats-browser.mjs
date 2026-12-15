@@ -81,6 +81,8 @@ const specs = {
     inserted: "inserted",
     gapBefore: " ends",
     removed: "gone ",
+    headingText: "Title",
+    headingDelimiter: "# ",
     source: [
       "# Title",
       "",
@@ -99,8 +101,12 @@ const specs = {
     inserted: "inserted",
     gapBefore: " ends",
     removed: "gone ",
+    headingText: "Native heading",
+    headingDelimiter: "* ",
     source: [
       "#+TITLE: Overlays",
+      "",
+      "* Native heading",
       "",
       "First paragraph has *kestrel* and the area \\(x^2\\) here.",
       "",
@@ -117,6 +123,8 @@ const specs = {
     inserted: "inserted",
     gapBefore: " ends",
     removed: "gone ",
+    headingText: "Title",
+    headingDelimiter: "= ",
     source: [
       "= Title",
       "",
@@ -246,6 +254,12 @@ async function overlayCheck() {
     await settle();
     record("click", window.commentClicks.length === 1 && window.commentClicks[0] === "c1", `oncomment calls ${JSON.stringify(window.commentClicks)}`);
   }
+  if (spec.headingDelimiter) {
+    view.dispatch({ selection: { anchor: source.indexOf(spec.headingText) + 2 } });
+    await settle();
+    const delimiter = Array.from(document.querySelectorAll(".cm-lp-paper-heading-delimiter"), (node) => node.textContent).join("");
+    record("heading delimiters", delimiter === spec.headingDelimiter, `heading delimiter text ${JSON.stringify(delimiter)}`);
+  }
   return { checks, docUnchanged: view.state.doc.toString() === source };
 }
 
@@ -291,7 +305,7 @@ let browser;
 let socket;
 let errors = [];
 const results = {};
-const checkNames = ["rendered", "comment", "search", "insertion", "removal", "formula", "click", "errors"];
+const checkNames = ["rendered", "comment", "search", "insertion", "removal", "formula", "click", "heading delimiters", "errors"];
 try {
   await build({
     configFile: false,

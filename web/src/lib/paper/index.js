@@ -181,9 +181,8 @@ function touches(ranges, block) {
   return ranges.some((range) => range.from <= block.to && range.to >= block.from);
 }
 
-// Headings stay as source so their words remain directly editable. Their
-// delimiter is hidden while the caret is in the title, and the line gets the
-// same hierarchy as the rendered heading.
+// Headings stay as source so their words and native delimiters remain directly
+// editable, and the line gets the same hierarchy as the rendered heading.
 function headingSource(text, block, language) {
   const source = text.slice(block.from, block.to);
   let match;
@@ -387,7 +386,10 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
       const renderedHeading = html.querySelector("h1,h2,h3,h4,h5,h6");
       const level = Number(renderedHeading?.tagName.slice(1)) || heading.level;
       const wrappedSection = adapter.module === "latex" && renderedHeading?.closest("section");
-      marks.push(Decoration.line({ class: `cm-lp-paper-heading cm-lp-paper-heading-${level}${wrappedSection ? " cm-lp-paper-latex-section" : ""}` }).range(line.from));
+      const classes = ["cm-lp-paper-heading", `cm-lp-paper-heading-${level}`];
+      if (wrappedSection) classes.push("cm-lp-paper-latex-section");
+      if (adapter.module === "latex") classes.push(`cm-lp-paper-latex-heading-level-${heading.level}`);
+      marks.push(Decoration.line({ class: classes.join(" ") }).range(line.from));
       // Keep renderer supplied numbering or other heading prefix when the source is shown.
       const sectionNumber = html.querySelector(".section-number, [data-number], .header-section-number, .ltx_tag");
       const number = sectionNumber?.getAttribute("data-number") || sectionNumber?.textContent?.trim();
@@ -395,10 +397,9 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
         marks.push(Decoration.widget({ widget: new HeadingPrefixWidget(number), side: -1 }).range(block.from));
       }
       for (const delimiter of heading.delimiters ?? [{ from: heading.from, to: heading.to }]) {
-        const revealed = state.selection.ranges.some((range) => range.empty
-          ? range.head > delimiter.from && range.head < delimiter.to
-          : range.from < delimiter.to && range.to > delimiter.from);
-        if (!revealed) marks.push(Decoration.replace({}).range(delimiter.from, delimiter.to));
+        marks.push(Decoration.mark({
+          class: `cm-lp-paper-heading-delimiter${adapter.module === "latex" ? " cm-lp-paper-latex-heading-delimiter" : ""}`,
+        }).range(delimiter.from, delimiter.to));
       }
       continue;
     }
