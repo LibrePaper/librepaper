@@ -28,6 +28,7 @@ import { changeMarksField, setChangeMarks } from "../change-marks.js";
 import { commentMarksField, setCommentMarks } from "../source-comment-marks.js";
 import { INLINE_CLASSES, inlineSpecs } from "./inline.js";
 import { mapKnown, recall } from "./known.js";
+import { m } from "../paraglide/messages.js";
 
 const refreshPaper = StateEffect.define();
 
@@ -165,8 +166,54 @@ class SpaceWidget extends WidgetType {
   }
 }
 
+class HeadingPrefixWidget extends WidgetType {
+  constructor(text) { super(); this.text = text; }
+  toDOM() {
+    const span = document.createElement("span");
+    span.className = "cm-lp-paper-heading-prefix";
+    span.textContent = this.text;
+    return span;
+  }
+  eq(other) { return other.text === this.text; }
+}
+
 function touches(ranges, block) {
   return ranges.some((range) => range.from <= block.to && range.to >= block.from);
+}
+
+// Headings stay as source so their words remain directly editable. Their
+// delimiter is hidden while the caret is in the title, and the line gets the
+// same hierarchy as the rendered heading.
+function headingSource(text, block, language) {
+  const source = text.slice(block.from, block.to);
+  let match;
+  if (language === "markdown") {
+    match = /^( {0,3})(#{1,6})(?:[ \t]+|$)/.exec(source);
+    if (match) return { level: match[2].length, from: block.from, to: block.from + match[0].length };
+    return null;
+  }
+  if (language === "org") {
+    match = /^(\*{1,6})[ \t]+/.exec(source);
+    return match ? { level: match[1].length, from: block.from, to: block.from + match[0].length } : null;
+  }
+  if (language === "typst") {
+    match = /^(={1,6})[ \t]+/.exec(source);
+    return match ? { level: match[1].length, from: block.from, to: block.from + match[0].length } : null;
+  }
+  if (language === "latex") {
+    match = /^\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?(?![A-Za-z])(?:\[[^\]]*\])?\s*\{/.exec(source);
+    if (!match) return null;
+    const level = { part: 1, chapter: 1, section: 2, subsection: 3, subsubsection: 4, paragraph: 5, subparagraph: 6 }[match[1]];
+    let depth = 1;
+    let close = -1;
+    for (let i = match[0].length; i < source.length; i++) {
+      if (source[i] === "\\") { i++; continue; }
+      if (source[i] === "{") depth++;
+      else if (source[i] === "}" && --depth === 0) { close = i; break; }
+    }
+    return { level, delimiters: [{ from: block.from, to: block.from + match[0].length }, ...(close >= 0 ? [{ from: block.from + close, to: block.from + close + 1 }] : [])] };
+  }
+  return null;
 }
 
 // In an otherwise ordinary paragraph, show the rendered typography while keeping
@@ -327,8 +374,34 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   const inlineParagraphs = paragraphMarks(state, text, layout, htmls, adapter, ranges, stale);
   marks.push(...inlineParagraphs.marks);
   const rendered = [];
+  const activeHeadings = new Set();
   for (const block of layout) {
-    if (!htmls.has(block) || touches(ranges, block)) continue;
+    if (!htmls.has(block)) continue;
+    if (touches(ranges, block)) {
+      const heading = headingSource(text, block, adapter.module);
+      if (!heading) continue;
+      activeHeadings.add(block);
+      const line = state.doc.lineAt(block.from);
+      const html = document.createElement("div");
+      html.innerHTML = htmls.get(block) || stale.get(block) || "";
+      const renderedHeading = html.querySelector("h1,h2,h3,h4,h5,h6");
+      const level = Number(renderedHeading?.tagName.slice(1)) || heading.level;
+      const wrappedSection = adapter.module === "latex" && renderedHeading?.closest("section");
+      marks.push(Decoration.line({ class: `cm-lp-paper-heading cm-lp-paper-heading-${level}${wrappedSection ? " cm-lp-paper-latex-section" : ""}` }).range(line.from));
+      // Keep renderer supplied numbering or other heading prefix when the source is shown.
+      const sectionNumber = html.querySelector(".section-number, [data-number], .header-section-number, .ltx_tag");
+      const number = sectionNumber?.getAttribute("data-number") || sectionNumber?.textContent?.trim();
+      if (number) {
+        marks.push(Decoration.widget({ widget: new HeadingPrefixWidget(number), side: -1 }).range(block.from));
+      }
+      for (const delimiter of heading.delimiters ?? [{ from: heading.from, to: heading.to }]) {
+        const revealed = state.selection.ranges.some((range) => range.empty
+          ? range.head > delimiter.from && range.head < delimiter.to
+          : range.from < delimiter.to && range.to > delimiter.from);
+        if (!revealed) marks.push(Decoration.replace({}).range(delimiter.from, delimiter.to));
+      }
+      continue;
+    }
     const html = htmls.get(block);
     if (!html.trim()) continue;
     // A block that overlaps a fold stays source, unless it is a header's title block: that one is drawn under its pill.
@@ -361,6 +434,7 @@ function build(state, path, imageUrl, adapter, project, revision = () => "", ope
   // `spaces` has every such line, the one the caret is on too, with the blocks around it.
   // The caret's line is a slot (an empty paragraph, full height) or only a separator, which takes no height.
   const drawn = new Set(rendered);
+  for (const block of activeHeadings) drawn.add(block);
   // Inline-styled paragraphs keep their source lines, but their separating
   // blank line is collapsed just like the gap beside a rendered block.
   for (const block of inlineParagraphs.paragraphs) drawn.add(block);
@@ -693,6 +767,70 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
   if (!adapter) return [];
   const figureUrl = imageUrl || resultsFiles ? (/** @type {string} */ file) => figureUrlFor(imageUrl ?? (() => null), resultsFiles, file) : null;
   const field = paperField(path, figureUrl, adapter, project, resultsRevision, quartoResults);
+  // Selection is kept on the rendered figure so the first click does not move
+  // the source selection and replace the drawing with markup.
+  let activeFigureEdit = null;
+  const editFigureSource = (view, div) => {
+    if (!view.state.facet(EditorView.editable) || view.state.readOnly) return;
+    let start;
+    try {
+      start = view.posAtDOM(div);
+    } catch {
+      return;
+    }
+    const block = view.state.field(field, false)?.rendered.find((candidate) => candidate.from === start);
+    if (!block) return;
+    const original = view.state.sliceDoc(block.from, block.to);
+    const originalDocument = view.state.doc;
+    const dialog = document.createElement("dialog");
+    dialog.className = "cm-lp-figure-source-dialog";
+    dialog.setAttribute("aria-label", m.common_figure());
+    const form = document.createElement("form");
+    form.className = "cm-lp-figure-source-form";
+    const textarea = document.createElement("textarea");
+    textarea.className = "cm-lp-figure-source-editor";
+    textarea.setAttribute("aria-label", m.common_figure());
+    textarea.spellcheck = false;
+    textarea.value = original;
+    const actions = document.createElement("div");
+    actions.className = "cm-lp-figure-source-actions";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = m.common_cancel();
+    const apply = document.createElement("button");
+    apply.type = "submit";
+    apply.textContent = m.common_save();
+    const changed = document.createElement("p");
+    changed.className = "cm-lp-figure-source-changed";
+    changed.textContent = m.common_item_changed({ path: m.common_figure() });
+    changed.hidden = true;
+    activeFigureEdit = { document: originalDocument, apply, changed };
+    actions.append(cancel, apply);
+    form.append(textarea, changed, actions);
+    dialog.append(form);
+    document.body.append(dialog);
+    const clean = () => {
+      dialog.removeEventListener("close", clean);
+      activeFigureEdit = null;
+      view.focus();
+      dialog.remove();
+    };
+    dialog.addEventListener("close", clean);
+    cancel.addEventListener("click", () => dialog.close());
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!view.state.facet(EditorView.editable) || view.state.readOnly) return;
+      if (view.state.doc !== originalDocument) {
+        apply.disabled = true;
+        changed.hidden = false;
+        return;
+      }
+      view.dispatch({ changes: { from: block.from, to: block.to, insert: textarea.value }, userEvent: "input" });
+      dialog.close();
+    });
+    dialog.showModal();
+    textarea.focus();
+  };
   // A styled paragraph of a format with joins is one line for the step keys: a step leaves it from its first or last row, to the block beside it.
   const unit = (state, pos) => {
     const value = state.field(field, false);
@@ -717,6 +855,14 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
   return [
     caretParked,
     field,
+    EditorView.updateListener.of((update) => {
+      if (!activeFigureEdit) return;
+      if (update.state.doc !== activeFigureEdit.document) {
+        activeFigureEdit.apply.disabled = true;
+        activeFigureEdit.changed.hidden = false;
+      }
+      if (update.state.readOnly) activeFigureEdit.apply.disabled = true;
+    }),
     EditorView.atomicRanges.of((view) => view.state.field(field, false)?.joins ?? Decoration.none),
     ...foldLayer(adapter.folds, { openInclude, taken: (state) => state.field(field, false)?.taken ?? NO_RANGES }),
     // Vim's j and k bypass the keymap below; this puts the caret on the first line of a skipped block.
@@ -748,6 +894,44 @@ export function paperVisual({ format = "markdown", path = () => "", imageUrl = n
         if (painted && div.contains(painted)) {
           event.preventDefault();
           painted.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY, detail: 1 }));
+          return true;
+        }
+        // Include the whitespace around a standalone figure in its hit area.
+        const paragraph = div.querySelector(":scope > p:only-child");
+        const figure = div.querySelector("figure") || (paragraph?.querySelector("img") && !paragraph.textContent.trim());
+        if (figure && div instanceof HTMLElement) {
+          event.preventDefault();
+          if (event.detail > 1) {
+            editFigureSource(view, div);
+          } else if (document.activeElement !== div) {
+            div.tabIndex = -1;
+            div.classList.add("cm-lp-paper-figure-selected");
+            // Handle keys on the object before the editor acts on its previous caret.
+            const onKey = (key) => {
+              key.stopPropagation();
+              if (key.key === "Tab" || key.ctrlKey || key.metaKey) return;
+              key.preventDefault();
+              if (key.key === "Enter") editFigureSource(view, div);
+              else if (key.key === "Escape") view.focus();
+              else if (key.key.startsWith("Arrow")) {
+                const start = view.posAtDOM(div);
+                const layout = view.state.field(field).layout;
+                const index = layout.findIndex((block) => block.from === start);
+                const forward = key.key === "ArrowDown" || key.key === "ArrowRight";
+                const next = layout[index + (forward ? 1 : -1)];
+                if (next) {
+                  view.dispatch({ selection: { anchor: forward ? next.from : next.to }, scrollIntoView: true });
+                  view.focus();
+                }
+              }
+            };
+            div.addEventListener("keydown", onKey);
+            div.addEventListener("blur", () => {
+              div.classList.remove("cm-lp-paper-figure-selected");
+              div.removeEventListener("keydown", onKey);
+            }, { once: true });
+            div.focus({ preventScroll: true });
+          }
           return true;
         }
         const pos = blockPosition(view, field, div, event);

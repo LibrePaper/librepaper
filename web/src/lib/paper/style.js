@@ -56,6 +56,7 @@ export function paperStylesheet(pageCss) {
   const rootProperties = pageCustomProperties(pageDeclarations(pageCss, (selectors) => selectors.includes(":root")));
   const darkProperties = pageCustomProperties(pageDeclarations(pageCss, (selectors) => selectors.includes(".lp-dark")));
   const inlineDeclarations = (selector) => pageDeclarations(pageCss, (selectors) => selectors.includes(selector));
+  const headingDeclarations = (level) => pageDeclarations(pageCss, (selectors, body) => selectors.includes(`h${level}`) && /(?:^|;)\s*font-size\s*:/.test(body));
   // In the preview a heading's top margin collapses with the paragraph margin
   // above it. Here each block keeps its margins inside, so a heading that opens
   // a block takes only the part of its margin the paragraph above does not give.
@@ -83,6 +84,15 @@ export function paperStylesheet(pageCss) {
 }`
       : "",
     ".cm-editor.cm-lp-paper-editor .cm-line { padding-inline: 0; }",
+    `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-heading { ${inlineDeclarations("h1")} }`,
+    ...[1, 2, 3, 4, 5, 6].map((level) => {
+      const declarations = (headingDeclarations(level) || `font-size: ${[2, 1.5, 1.25, 1.125, 1, 0.875][level - 1]}em; font-weight: 700; margin: 0.83em 0;`).replace(/\bmargin(?=\s*:)/g, "padding");
+      const margin = pageMargin(pageCss, (selectors) => selectors.includes(`h${level}`));
+      const adjusted = margin && paragraphBottom ? `padding-top: max(0px, calc(${margin[0]} - ${paragraphBottom}));` : "";
+      return `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-heading-${level} { ${declarations} }
+.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-heading-${level}:not(.cm-lp-paper-latex-section) { ${adjusted} }`;
+    }),
+    ".cm-editor.cm-lp-paper-editor .cm-lp-paper-heading-prefix { margin-right: .5em; color: var(--lp-muted); font-weight: 600; }",
     paragraphBottom ? `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-paragraph-end { padding-bottom: calc(${paragraphBottom}); }` : "",
     rootProperties ? `.cm-editor.cm-lp-paper-editor {\n${rootProperties}\n}` : "",
     darkProperties ? `.lp-dark .cm-editor.cm-lp-paper-editor, .cm-editor.cm-lp-paper-editor.lp-dark {\n${darkProperties}\n}` : "",
@@ -110,7 +120,44 @@ export function paperStylesheet(pageCss) {
   // A code card's caption bar sits on its code (the house's file-name bar). A card whose code is not in the
   // document is dashed, so it reads as not part of the document while staying readable. These rules sit
   // outside the @scope and win over the page's on specificity (two classes against one).
-  const cellStyle = `.cm-lp-paper .lp-paper-cell-head {
+  const cellStyle = `.cm-lp-paper.cm-lp-paper-figure-selected {
+  outline: 2px solid var(--color-focus, currentColor);
+  outline-offset: 3px;
+}
+.cm-lp-figure-source-dialog {
+  width: min(48rem, calc(100vw - 2rem));
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-border, #888);
+  border-radius: 0.6rem;
+  color: var(--color-text, #222);
+  background: var(--color-shell, #fff);
+  box-shadow: 0 1rem 3rem #0005;
+}
+.cm-lp-figure-source-dialog::backdrop { background: #0007; }
+.cm-lp-figure-source-form { display: grid; gap: 0.75rem; padding: 1rem; }
+.cm-lp-figure-source-editor {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 12rem;
+  resize: vertical;
+  font: 0.9rem/1.5 var(--font-mono, monospace);
+  white-space: pre;
+}
+.cm-lp-figure-source-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.cm-lp-figure-source-actions button {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--color-border, #888);
+  border-radius: 0.35rem;
+  color: inherit;
+  background: var(--color-shell, #fff);
+  cursor: pointer;
+}
+.cm-lp-figure-source-actions button[type="submit"] { color: var(--color-on-accent, #fff); background: var(--color-accent, #245); }
+.cm-lp-figure-source-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
+.cm-lp-figure-source-changed { margin: 0; color: var(--color-danger, #a22); }
+.cm-lp-paper .lp-paper-cell-head {
   display: flex;
   align-items: baseline;
   gap: 0.6em;

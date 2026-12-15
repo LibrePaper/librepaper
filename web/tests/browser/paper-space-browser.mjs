@@ -63,6 +63,11 @@ const sample = [
   "E = mc^2",
   "\\end{equation}",
   "",
+  "\\begin{figure}",
+  "\\centering",
+  "\\caption{A standalone figure caption.}",
+  "\\end{figure}",
+  "",
   "Omega last.",
   "",
   "\\end{document}",
@@ -272,8 +277,8 @@ try {
     await send("Input.dispatchKeyEvent", { type: "keyUp", ...params });
     await wait(150);
   };
-  const click = async (x, y) => {
-    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  const click = async (x, y, clickCount = 1) => {
+    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount });
     await wait(300);
   };
   const state = () => evaluate("state()");
@@ -342,6 +347,40 @@ try {
     assert.ok((await state()).line.startsWith("Beta"), `ArrowUp after typing "cat" went to "${(await state()).line}"`);
     console.log("paper-space-browser: ArrowUp after typed text goes to the paragraph above");
 
+    // Clicking and editing a rendered heading keeps the paper geometry below it stable.
+    await place("Beta short.", 4);
+    const heading = await evaluate(`(() => {
+      const block = [...document.querySelectorAll(".cm-lp-paper")].find((node) => node.textContent.includes("Intro"));
+      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const index = node.data.indexOf("Intro");
+        if (index >= 0) {
+          const range = document.createRange();
+          range.setStart(node, index + 2);
+          range.setEnd(node, index + 3);
+          const r = range.getBoundingClientRect();
+          return { x: r.left + r.width / 4, y: r.top + r.height / 2 };
+        }
+      }
+      return null;
+    })()`);
+    assert.ok(heading, "the rendered Intro heading has no clickable text");
+    const gammaBeforeHeadingEdit = await box("Gamma");
+    const introBeforeClick = await box("Intro");
+    await click(heading.x, heading.y);
+    const introAfterClick = await box("Intro");
+    assert.ok(introBeforeClick && introAfterClick && Math.abs(introBeforeClick.bottom - introAfterClick.bottom) <= 2,
+      `clicking the heading changed its geometry: ${JSON.stringify(introBeforeClick)} to ${JSON.stringify(introAfterClick)}`);
+    await key("X");
+    await wait(1500);
+    const gammaAfterHeadingEdit = await box("Gamma");
+    assert.match((await state()).doc, /InXtro/,
+      "clicking the rendered heading did not place an editable caret in its source");
+    assert.ok(gammaBeforeHeadingEdit && gammaAfterHeadingEdit && Math.abs(gammaBeforeHeadingEdit.top - gammaAfterHeadingEdit.top) <= 2,
+      `editing the heading moved the following text: ${JSON.stringify(gammaBeforeHeadingEdit)} to ${JSON.stringify(gammaAfterHeadingEdit)}`);
+    console.log("paper-space-browser: clicking and editing a heading preserves the following paper geometry");
+
     // Typing at the end of a hard-wrapped line keeps the words in order.
     await place("as most\n", 7);
     for (const letter of [" ", "n", "e", "w"]) await key(letter);
@@ -387,6 +426,18 @@ try {
     assert.equal((await state()).doc, await evaluate("original"), "Backspace after Enter at the last paragraph did not restore the text");
     console.log("paper-space-browser: Enter and a letter after the last paragraph make a paragraph of its own and Backspace undoes Enter");
 
+    // A chapter file can end at its last paragraph, with no trailing newline.
+    // Enter at that true EOF must still create an editable paragraph.
+    await evaluate(`(() => { const text = "\\\\section{Chapter}\\n\\nChapter ends here."; view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } }); })()`);
+    await wait(1500);
+    await key("Enter");
+    await key("Z");
+    await wait(1500);
+    assert.match((await state()).doc, /Chapter ends here\.\n\nZ$/,
+      "Enter at chapter EOF did not create a new paragraph at EOF");
+    console.log("paper-space-browser: Enter at chapter EOF creates an editable paragraph");
+    await evaluate("reset()");
+
     // A press beside a row of the wrapped paragraph puts the caret at that row's start (left) or end (right).
     // The second pair is in the content's own padding.
     const content = await evaluate("(() => { const r = view.contentDOM.getBoundingClientRect(); return { left: r.left, right: r.right }; })()");
@@ -412,6 +463,40 @@ try {
       assert.ok(clicked.line.startsWith("Beta"), `a click at x=${x} put the caret on "${clicked.line}"`);
     }
     console.log("paper-space-browser: clicks beside the column keep the focus and place the caret");
+
+    const figurePoint = await evaluate(`(() => {
+      const node = [...document.querySelectorAll(".cm-lp-paper")].find((candidate) => candidate.textContent.includes("A standalone figure caption."));
+      node.scrollIntoView({ block: "center" });
+      const r = node.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    })()`);
+    const figure = await box("A standalone figure caption.");
+    const omegaBeforeFigureClick = await box("Omega last.");
+    assert.ok(figure && omegaBeforeFigureClick, "the rendered figure or following paragraph is missing");
+    await click(figurePoint.x, figurePoint.y);
+    await wait(1500);
+    const omegaAfterFigureClick = await box("Omega last.");
+    assert.ok(await evaluate(`Boolean([...document.querySelectorAll(".cm-lp-paper")].some((node) => node.textContent.includes("A standalone figure caption.")))`),
+      "a single click replaced the rendered figure");
+    assert.ok(await evaluate(`Boolean([...document.querySelectorAll(".cm-lp-paper-figure-selected")].some((node) => node.textContent.includes("A standalone figure caption.")))`),
+      "clicking the figure did not select its rendered block");
+    assert.ok(omegaAfterFigureClick && Math.abs(omegaBeforeFigureClick.top - omegaAfterFigureClick.top) <= 2,
+      `clicking the figure moved following text: ${JSON.stringify(omegaBeforeFigureClick)} to ${JSON.stringify(omegaAfterFigureClick)}`);
+    await click(figurePoint.x, figurePoint.y, 2);
+    const figureEditorOpen = await evaluate(`Boolean(document.querySelector("dialog.cm-lp-figure-source-dialog textarea.cm-lp-figure-source-editor"))`);
+    assert.equal(figureEditorOpen, true, "double-clicking the figure did not open its source editor");
+    await key("Escape");
+    assert.equal(await evaluate(`Boolean(document.querySelector("dialog.cm-lp-figure-source-dialog"))`), false,
+      "Escape did not close the figure source editor");
+    await click(figurePoint.x, figurePoint.y);
+    await key("Enter");
+    assert.equal(await evaluate(`Boolean(document.querySelector("dialog.cm-lp-figure-source-dialog textarea.cm-lp-figure-source-editor"))`), true,
+      "Enter on the selected figure did not open its source editor");
+    await evaluate(`(() => { const editor = document.querySelector("textarea.cm-lp-figure-source-editor"); editor.value = editor.value.replace("A standalone figure caption.", "Saved figure caption."); editor.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    await evaluate(`document.querySelector("dialog.cm-lp-figure-source-dialog button[type=submit]")?.click()`);
+    await wait(1500);
+    assert.ok((await state()).doc.includes("Saved figure caption."), "saving the figure source did not update its caption");
+    console.log("paper-space-browser: figure clicks preserve rendering, double-click edits source, and Enter plus Save updates the caption");
   }
 
   assert.equal(errors.length, 0, ["Browser errors or exceptions during the paper space check:", ...errors].join("\n"));
