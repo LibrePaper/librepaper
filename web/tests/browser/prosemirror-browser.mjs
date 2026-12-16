@@ -1,6 +1,7 @@
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
+import { checkPeerReview } from "../../../tools/pm/peers-browser-cases.mjs";
 import { checkPandocStyles } from "../../../tools/pm/pandoc-styles-browser-cases.mjs";
 import { checkQuartoCells } from "../../../tools/pm/cells-browser-cases.mjs";
 import { checkTables } from "../../../tools/pm/table-browser-cases.mjs";
@@ -84,8 +85,8 @@ const pageSource = [
   `const vimCases = ${JSON.stringify(vimCases)};`,
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
-  `let current;`,
-  `window.mountPaper = async (name, withComments=false, keys="default", useVimCase=false, extraProps={}) => { if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); } const spec=(withComments?commentCases:useVimCase?vimCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,...extraProps}}); await tick(); current={host,session,file,component}; return session.textOf(file).toString(); };`,
+  `let current; let peerCurrent;`,
+  `window.mountPaper = async (name, withComments=false, keys="default", useVimCase=false, extraProps={}) => { window.disposePeerPapers?.(); if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; } const spec=(withComments?commentCases:useVimCase?vimCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,...extraProps}}); await tick(); current={host,session,file,component}; return session.textOf(file).toString(); };`,
   `window.mountCustomPaper = async (format,source,keys="default",extraProps={}) => {
     const saved = samples[format];
     samples[format] = { ...saved, source };
@@ -111,6 +112,37 @@ const pageSource = [
   };`,
   `window.wordAtCaret = () => { const pm=document.querySelector(".pm-paper").pmEditor; const $head=pm.state.doc.resolve(pm.state.selection.head); const text=$head.parent.textContent; const offset=Math.min($head.parentOffset,Math.max(0,text.length-1)); return [...text.matchAll(/[\\p{L}\\p{N}_]+/gu)].find(match => match.index <= offset && offset < match.index+match[0].length)?.[0] ?? ""; };`,
   `window.visibleRowAtCaret = () => { const pm=document.querySelector(".pm-paper").pmEditor; const selection=pm.state.selection; const parent=selection.$head.parent; const tops=new Set(); pm.state.doc.descendants((node,pos) => { if (!node.isText || pm.state.doc.resolve(pos).parent !== parent) return; for(let offset=0;offset<=node.nodeSize;offset++){ try { tops.add(Math.round(pm.coordsAtPos(pos+offset).top)); } catch {} } }); const sorted=[...tops].sort((a,b)=>a-b); const caret=Math.round(pm.coordsAtPos(selection.head).top); let best=0; for(let i=1;i<sorted.length;i++) if(Math.abs(sorted[i]-caret)<Math.abs(sorted[best]-caret)) best=i; return {row:best,top:caret,head:selection.head}; };`,
+  `window.mountPeerPapers = async spec => {
+    if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; }
+    window.disposePeerPapers();
+    const pair = { file: "", left: null, right: null, events: {left: [], right: []} };
+    const forward = (side, message) => {
+      const target = pair[side === "left" ? "right" : "left"];
+      if (!target) return;
+      if (message.type === "doc-update") target.session.apply(message.update);
+      else if (message.type === "doc-presence") target.session.applyPresence(message.update);
+    };
+    pair.left = {session: joinSession({send: message => forward("left",message),mayEdit:true,name:"Reviewer",accountId:"reviewer"})};
+    pair.file = pair.left.session.addText("paper."+spec.ext,spec.source);
+    pair.right = {session: joinSession({send: message => forward("right",message),mayEdit:true,suggestOnly:true,name:"Writer",accountId:"writer"})};
+    pair.right.session.doc.import(pair.left.session.doc.export({mode:"snapshot"}));
+    for (const side of ["left","right"]) {
+      const host=document.createElement("main"); host.dataset.peer=side; host.style.cssText="width:48vw; min-height:70vh; display:inline-block; vertical-align:top;"; document.body.append(host);
+      pair[side].host=host;
+      pair[side].component=createClassComponent({component:Editor,target:host,props:{session:pair[side].session,format:spec.format,file:pair.file,keys:"default",visual:true,imageUrl:async()=>"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,tracking:side==="left",suggestOnly:side==="right",me:side==="left"?{who:"reviewer",author:"Reviewer"}:{who:"writer",author:"Writer"},annotating:true,oncomment:id=>pair.events[side].push(["comment",id]),onchangeselect:id=>pair.events[side].push(["change",id]),onannotate:(verb,selection)=>pair.events[side].push([verb,selection])}});
+    }
+    await tick(); peerCurrent=pair; return spec.source;
+  };`,
+  `window.peerText = side => peerCurrent[side].session.textOf(peerCurrent.file).toString();
+  window.peerChanges = side => listChanges(peerCurrent[side].session.doc);
+  window.peerDecide = (side,id,yes) => (yes?accept:reject)(peerCurrent[side].session.doc,id);
+  window.peerCaretAt = (side,needle,offset=0) => { const pm=peerCurrent[side].host.querySelector(".pm-paper").pmEditor; let target=null; pm.state.doc.descendants((node,pos)=>{if(target==null&&node.isText&&node.text.includes(needle)) target=pos+node.text.indexOf(needle)+offset;}); if(target==null)return false; pm.dispatch(pm.state.tr.setSelection(pm.state.selection.constructor.near(pm.state.doc.resolve(target)))); pm.focus(); return true; };
+  window.peerSelectSource = (side,from,to) => peerCurrent[side].component.selectIn(peerCurrent.file,from,to);
+  window.peerSetComments = (side,marks) => peerCurrent[side].component.setCommentMarks(marks.map(mark=>({...mark,file:peerCurrent.file})));
+  window.peerSetAuthorship = side => { const peer=peerCurrent[side].session.doc.peerIdStr; const name=side==="left"?"Reviewer":"Writer"; peerCurrent[side].component.$set({authorship:{authors:new Map([[peer,{name,accountId:name.toLowerCase(),firstSeen:new Date(),agent:false}]]),only:null}}); };
+  window.peerEvents = (side,clear=false) => { if(clear) peerCurrent.events[side]=[]; return peerCurrent.events[side]; };
+  window.peerLastEvent = side => peerCurrent.events[side].at(-1);`,
+  `window.disposePeerPapers = () => { if (!peerCurrent) return; for (const side of ["left","right"]) { peerCurrent[side].component.$destroy(); peerCurrent[side].session.leave(); peerCurrent[side].host.remove(); } peerCurrent = null; };`,
 ].join("\n");
 writeFileSync(entry, pageSource);
 
@@ -326,6 +358,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkQuartoCells(page);
   await checkPandocStyles(page);
   await checkFrameControls(page);
+  await checkPeerReview(page);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
