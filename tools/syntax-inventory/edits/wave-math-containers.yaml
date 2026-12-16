@@ -1,0 +1,94 @@
+- id: latex.math.cases-env
+  objects: ['$whole']
+
+- id: latex.math.matrix-env
+  objects: ['$whole']
+
+- id: latex.math.bmatrix-env
+  objects: ['$whole']
+
+- id: latex.math.array-in-math
+  objects: ['$whole']
+
+- id: latex.math.binom-command
+  objects: ['$whole']
+
+- id: latex.math.nth-root
+  objects: ['$whole']
+
+- id: latex.math.prod-operator
+  objects: ['$whole']
+
+- id: latex.math.operatorname
+  objects: ['$whole']
+
+- id: latex.math.hat-accent
+  objects: ['$whole']
+
+- id: latex.math.vec-accent
+  objects: ['$whole']
+
+- id: latex.math.mathbf-font
+  objects: ['$whole']
+
+- id: latex.math.mathrm-font
+  objects: ['$whole']
+
+- id: latex.math.mathcal-font
+  objects: ['$whole']
+
+- id: latex.math.mathbb-font
+  objects: ['$whole']
+
+- id: latex.math.boldsymbol-command
+  objects: ['$whole']
+
+- id: typst.math.binom
+  objects: ['$whole']
+
+- id: typst.math.root
+  objects: ['$whole']
+
+- id: typst.math.vec
+  objects: ['$whole']
+
+- id: typst.math.cases
+  objects: ['$whole']
+
+- id: typst.math.attach
+  objects: ['$whole']
+
+- id: typst.math.lr
+  objects: ['$whole']
+
+- id: typst.math.abs
+  objects: ['$whole']
+
+- id: typst.math.mid
+  objects: ['$whole']
+
+- id: typst.math.op
+  objects: ['$whole']
+
+- id: typst.math.hat
+  objects: ['$whole']
+
+- id: typst.math.arrow-vector
+  objects: ['$whole']
+
+- id: typst.math.bold
+  objects: ['$whole']
+
+- id: typst.math.bb
+  objects: ['$whole']
+
+- id: typst.math.cal
+  objects: ['$whole']
+
+- id: typst.math.product
+  objects: ['$whole']
+
+- id: typst.math.proof-block
+  type: [Proof., Let, Then, 'by assumption.']
+  objects: ['$x in A$', '$x in B$', '#h(1fr)', '$square$']
+  hidden: ['#block[', '_', '$']

@@ -15705,6 +15705,597 @@
     "beside": true
   },
   {
+    "id": "latex.math.cases-env",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  f(x) = \\begin{cases}\n    x^2 & \\text{if } x \\geq 0 \\\\\n    -x  & \\text{otherwise}\n  \\end{cases}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  f(x) = \\begin{cases}\n    x^2 & \\text{if } x \\geq 0 \\\\\n    -x  & \\text{otherwise}\n  \\end{cases}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  f(x) = \\begin{cases}\n    x^2 & \\text{if } x \\geq 0 \\\\\n    -x  & \\text{otherwise}\n  \\end{cases}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.matrix-env",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{matrix}\n    a & b \\\\\n    c & d\n  \\end{matrix}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{matrix}\n    a & b \\\\\n    c & d\n  \\end{matrix}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{matrix}\n    a & b \\\\\n    c & d\n  \\end{matrix}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.bmatrix-env",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  B = \\begin{bmatrix}\n    2 & -1 \\\\\n    -1 & 2\n  \\end{bmatrix}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  B = \\begin{bmatrix}\n    2 & -1 \\\\\n    -1 & 2\n  \\end{bmatrix}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  B = \\begin{bmatrix}\n    2 & -1 \\\\\n    -1 & 2\n  \\end{bmatrix}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.array-in-math",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{array}{c|cc}\n    x & 1 & 2 \\\\\n    \\hline\n    f(x) & 3 & 4\n  \\end{array}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{array}{c|cc}\n    x & 1 & 2 \\\\\n    \\hline\n    f(x) & 3 & 4\n  \\end{array}\n\\]",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{array}{c|cc}\n    x & 1 & 2 \\\\\n    \\hline\n    f(x) & 3 & 4\n  \\end{array}\n\\]",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.binom-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n$\\binom{n}{k} = \\frac{n!}{k!(n-k)!}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\binom{n}{k} = \\frac{n!}{k!(n-k)!}$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\binom{n}{k} = \\frac{n!}{k!(n-k)!}$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.nth-root",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\sqrt[3]{x + 1}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\sqrt[3]{x + 1}$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\sqrt[3]{x + 1}$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.prod-operator",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\prod_{k=1}^{n} k = n! \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\prod_{k=1}^{n} k = n! \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\prod_{k=1}^{n} k = n! \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.operatorname",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n$\\operatorname{sech}(x) = \\frac{2}{e^x + e^{-x}}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\operatorname{sech}(x) = \\frac{2}{e^x + e^{-x}}$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\operatorname{sech}(x) = \\frac{2}{e^x + e^{-x}}$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.hat-accent",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\hat{x} + \\hat\\beta$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\hat{x} + \\hat\\beta$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\hat{x} + \\hat\\beta$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.vec-accent",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\vec{v} + \\vec{w}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\vec{v} + \\vec{w}$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\vec{v} + \\vec{w}$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.mathbf-font",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\mathbf{v} = (v_1, v_2)$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\mathbf{v} = (v_1, v_2)$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\mathbf{v} = (v_1, v_2)$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.mathrm-font",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\mathrm{d}x + \\mathrm{e}^{x}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\mathrm{d}x + \\mathrm{e}^{x}$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\mathrm{d}x + \\mathrm{e}^{x}$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.mathcal-font",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\mathcal{L}(f) = \\mathcal{F}\\{f\\}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\mathcal{L}(f) = \\mathcal{F}\\{f\\}$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\mathcal{L}(f) = \\mathcal{F}\\{f\\}$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.mathbb-font",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amssymb}\n\\begin{document}\n\nBefore stays.\n\n$\\mathbb{R}^n \\supset \\mathbb{Z}_{+}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\mathbb{R}^n \\supset \\mathbb{Z}_{+}$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\mathbb{R}^n \\supset \\mathbb{Z}_{+}$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.boldsymbol-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n$\\boldsymbol{\\alpha} + \\boldsymbol{\\beta}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\boldsymbol{\\alpha} + \\boldsymbol{\\beta}$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\boldsymbol{\\alpha} + \\boldsymbol{\\beta}$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.binom",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ binom(n, k) = frac(n!, k! (n - k)!) $\n\nAfter stays.\n",
+    "example": "$ binom(n, k) = frac(n!, k! (n - k)!) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ binom(n, k) = frac(n!, k! (n - k)!) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.root",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ root(3, x + 1) $\n\nAfter stays.\n",
+    "example": "$ root(3, x + 1) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ root(3, x + 1) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.vec",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ vec(1, 2, 3) dot vec(a, b, c) $\n\nAfter stays.\n",
+    "example": "$ vec(1, 2, 3) dot vec(a, b, c) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ vec(1, 2, 3) dot vec(a, b, c) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.cases",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ f(x) = cases(\n  x^2 \"if\" x >= 0,\n  -x \"otherwise\"\n) $\n\nAfter stays.\n",
+    "example": "$ f(x) = cases(\n  x^2 \"if\" x >= 0,\n  -x \"otherwise\"\n) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ f(x) = cases(\n  x^2 \"if\" x >= 0,\n  -x \"otherwise\"\n) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.attach",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ attach(Pi, t: alpha, b: beta) $\n\nAfter stays.\n",
+    "example": "$ attach(Pi, t: alpha, b: beta) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ attach(Pi, t: alpha, b: beta) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.lr",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ lr((x + y)) $\n\nAfter stays.\n",
+    "example": "$ lr((x + y)) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ lr((x + y)) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.abs",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ abs(x - y) <= epsilon $\n\nAfter stays.\n",
+    "example": "$ abs(x - y) <= epsilon $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ abs(x - y) <= epsilon $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.mid",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ { x mid(|) sum_(i=1)^n w_i abs(f_i (x)) < 1 } $\n\nAfter stays.\n",
+    "example": "$ { x mid(|) sum_(i=1)^n w_i abs(f_i (x)) < 1 } $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ { x mid(|) sum_(i=1)^n w_i abs(f_i (x)) < 1 } $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.op",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ op(\"custom\", limits: #true)_(n -> oo) n $\n\nAfter stays.\n",
+    "example": "$ op(\"custom\", limits: #true)_(n -> oo) n $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ op(\"custom\", limits: #true)_(n -> oo) n $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.hat",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ hat(x) + hat(beta) $\n\nAfter stays.\n",
+    "example": "$ hat(x) + hat(beta) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ hat(x) + hat(beta) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.arrow-vector",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ arrow(v) + arrow(w) = dot(x) $\n\nAfter stays.\n",
+    "example": "$ arrow(v) + arrow(w) = dot(x) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ arrow(v) + arrow(w) = dot(x) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.bold",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ bold(x) dot bold(y) = bold(z) $\n\nAfter stays.\n",
+    "example": "$ bold(x) dot bold(y) = bold(z) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ bold(x) dot bold(y) = bold(z) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.bb",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ bb(R)^n supset bb(Z) $\n\nAfter stays.\n",
+    "example": "$ bb(R)^n supset bb(Z) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ bb(R)^n supset bb(Z) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.cal",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ cal(L)(f) = cal(F)(f) $\n\nAfter stays.\n",
+    "example": "$ cal(L)(f) = cal(F)(f) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ cal(L)(f) = cal(F)(f) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.product",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ product_(k=1)^n k = n! $\n\nAfter stays.\n",
+    "example": "$ product_(k=1)^n k = n! $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ product_(k=1)^n k = n! $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.proof-block",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#block[\n  _Proof._ Let $x in A$. Then $x in B$ by assumption.\n  #h(1fr) $square$\n]\n\nAfter stays.\n",
+    "example": "#block[\n  _Proof._ Let $x in A$. Then $x in B$ by assumption.\n  #h(1fr) $square$\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Proof.",
+        "at": 26
+      },
+      {
+        "text": "Let",
+        "at": 34
+      },
+      {
+        "text": "Then",
+        "at": 48
+      },
+      {
+        "text": "by assumption.",
+        "at": 62
+      }
+    ],
+    "objects": [
+      {
+        "text": "$x in A$",
+        "at": 38
+      },
+      {
+        "text": "$x in B$",
+        "at": 53
+      },
+      {
+        "text": "#h(1fr)",
+        "at": 79
+      },
+      {
+        "text": "$square$",
+        "at": 87
+      }
+    ],
+    "hidden": [
+      "#block[",
+      "_",
+      "$"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.outline",
     "format": "latex",
     "context": "block",
