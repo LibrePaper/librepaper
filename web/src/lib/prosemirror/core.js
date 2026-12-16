@@ -647,7 +647,7 @@ export function parse(source, format = "latex") {
   if (format !== "latex" && format !== "typst") throw new Error(`Unsupported prototype format: ${format}`);
   const context = {
     // Theorem declarations win over a user environment of the same name.
-    theorems: format === "latex" ? new Map([...latexEnvironmentDeclarations(source), ...latexTheoremDeclarations(source)]) : new Map(),
+    theorems: format === "latex" ? new Map([["ltgexample", null], ["LTXexample", null], ...latexEnvironmentDeclarations(source), ...latexTheoremDeclarations(source)]) : new Map(),
     typstContainers: format === "typst" ? typstContainerDeclarations(source) : new Map(),
     typstFunctions: format === "typst" ? typstFunctionDeclarations(source) : new Set(),
     latexBookLike: format === "latex" ? latexBookLike(source) : false,

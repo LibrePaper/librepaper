@@ -172,6 +172,7 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   if (!opening) return null;
   const environment = opening[1];
   const builtin = new Set(["abstract", "questions", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption"]);
+  const tutorialExample = environment === "ltgexample" || environment === "LTXexample";
   if (!builtin.has(environment) && !declarations?.has(environment)) return null;
   // A declared environment without a title argument takes no [..] after \begin.
   const untitled = !builtin.has(environment) && declarations.get(environment) === null;
@@ -192,6 +193,11 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   if (labelPrefixMatch) { labelPrefix = labelPrefixMatch[0]; at += labelPrefix.length; }
   const prefixLabel = /\\label\s*\{([^{}]*)\}/.exec(labelPrefix)?.[1] || "";
   const bodySource = source.slice(at, range.closeStart);
+  // These tutorial environments display source examples. Their prose remains
+  // editable, while nested literal/code listings and shell escapes stay opaque.
+  if (tutorialExample && /\\begin\{(?:verbatim\*?|lstlisting|minted|comment|tcblisting|Verbatim)\}|\\(?:input|include|write18|immediate\s*\\write18)\b/.test(bodySource)) {
+    return { type: "raw_block", attrs: { value: source, format: "latex" } };
+  }
   const labelMatch = /\\label\s*\{([^{}]*)\}\s*$/.exec(bodySource);
   const tail = environment === "letter" ? "" : labelMatch?.[0] || "";
   const content = parseBlocks(tail ? bodySource.slice(0, -tail.length) : bodySource);
