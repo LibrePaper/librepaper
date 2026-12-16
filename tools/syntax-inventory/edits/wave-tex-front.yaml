@@ -1,0 +1,40 @@
+- id: latex.classes.report-chapter
+  type: [Background, 'Sampling designs in field ecology vary widely.']
+  hidden: ['\chapter{', '}']
+
+- id: latex.classes.report-chapter-unnumbered
+  type: [Acknowledgments, 'We thank the field teams.']
+  hidden: ['\chapter*{', '}']
+
+- id: latex.classes.book-frontmatter
+  type: [Preface, 'This book grew out of a course.', Introduction, 'Sampling is the start of every study.', 'Index of names']
+  hidden: ['\frontmatter', '\chapter*{', '\mainmatter', '\chapter{', '\backmatter', '}']
+
+- id: latex.classes.book-appendix
+  type: ['Extra data', 'Tables for the robustness checks.']
+  hidden: ['\appendix', '\chapter{', '}']
+
+- id: latex.references.thebibliography
+  type: ['Rainfall matters']
+  objects:
+    - '\cite{smith2020}'
+    - |-
+      \begin{thebibliography}{9}
+      \bibitem{smith2020} Smith, J. (2020). Rainfall and yields. \emph{Journal}.
+      \end{thebibliography}
+
+- id: latex.structure.subsubsection
+  type: ['Sample restrictions', 'We drop counties with missing yields.']
+  hidden: ['\subsubsection{', '}']
+
+- id: latex.structure.chapter
+  type: [Introduction, 'Rainfall shapes harvests in many regions.']
+  hidden: ['\chapter{', '}']
+
+- id: latex.structure.heading-unnumbered
+  type: ['Data notes', 'Station records were checked by hand.']
+  hidden: ['\subsection*{', '}']
+
+- id: latex.structure.acknowledgments
+  type: [Acknowledgments, 'We thank the editor and two referees.']
+  hidden: ['\section*{', '}']

@@ -18233,6 +18233,250 @@
     "beside": true
   },
   {
+    "id": "latex.classes.report-chapter",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{report}\n\\begin{document}\n\nBefore stays.\n\n\\chapter{Background}\nSampling designs in field ecology vary widely.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\chapter{Background}\nSampling designs in field ecology vary widely.",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Background",
+        "at": 65
+      },
+      {
+        "text": "Sampling designs in field ecology vary widely.",
+        "at": 77
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\chapter{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.report-chapter-unnumbered",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{report}\n\\begin{document}\n\nBefore stays.\n\n\\chapter*{Acknowledgments}\nWe thank the field teams.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\chapter*{Acknowledgments}\nWe thank the field teams.",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Acknowledgments",
+        "at": 66
+      },
+      {
+        "text": "We thank the field teams.",
+        "at": 83
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\chapter*{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.book-frontmatter",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{book}\n\\begin{document}\n\nBefore stays.\n\n\\frontmatter\n\\chapter*{Preface}\nThis book grew out of a course.\n\\mainmatter\n\\chapter{Introduction}\nSampling is the start of every study.\n\\backmatter\n\\chapter*{Index of names}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\frontmatter\n\\chapter*{Preface}\nThis book grew out of a course.\n\\mainmatter\n\\chapter{Introduction}\nSampling is the start of every study.\n\\backmatter\n\\chapter*{Index of names}",
+    "offset": 54,
+    "type": [
+      {
+        "text": "Preface",
+        "at": 77
+      },
+      {
+        "text": "This book grew out of a course.",
+        "at": 86
+      },
+      {
+        "text": "Introduction",
+        "at": 139
+      },
+      {
+        "text": "Sampling is the start of every study.",
+        "at": 153
+      },
+      {
+        "text": "Index of names",
+        "at": 213
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\frontmatter",
+      "\\chapter*{",
+      "\\mainmatter",
+      "\\chapter{",
+      "\\backmatter",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.book-appendix",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{book}\n\\begin{document}\n\nBefore stays.\n\n\\appendix\n\\chapter{Extra data}\nTables for the robustness checks.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\appendix\n\\chapter{Extra data}\nTables for the robustness checks.",
+    "offset": 54,
+    "type": [
+      {
+        "text": "Extra data",
+        "at": 73
+      },
+      {
+        "text": "Tables for the robustness checks.",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\appendix",
+      "\\chapter{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.thebibliography",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nRainfall matters \\cite{smith2020}.\n\\begin{thebibliography}{9}\n\\bibitem{smith2020} Smith, J. (2020). Rainfall and yields. \\emph{Journal}.\n\\end{thebibliography}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall matters \\cite{smith2020}.\n\\begin{thebibliography}{9}\n\\bibitem{smith2020} Smith, J. (2020). Rainfall and yields. \\emph{Journal}.\n\\end{thebibliography}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Rainfall matters",
+        "at": 57
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\cite{smith2020}",
+        "at": 74
+      },
+      {
+        "text": "\\begin{thebibliography}{9}\n\\bibitem{smith2020} Smith, J. (2020). Rainfall and yields. \\emph{Journal}.\n\\end{thebibliography}",
+        "at": 92
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.subsubsection",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\subsubsection{Sample restrictions}\nWe drop counties with missing yields.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\subsubsection{Sample restrictions}\nWe drop counties with missing yields.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Sample restrictions",
+        "at": 72
+      },
+      {
+        "text": "We drop counties with missing yields.",
+        "at": 93
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\subsubsection{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.chapter",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{report}\n\\begin{document}\n\nBefore stays.\n\n\\chapter{Introduction}\nRainfall shapes harvests in many regions.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\chapter{Introduction}\nRainfall shapes harvests in many regions.",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 65
+      },
+      {
+        "text": "Rainfall shapes harvests in many regions.",
+        "at": 79
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\chapter{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.heading-unnumbered",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\subsection*{Data notes}\nStation records were checked by hand.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\subsection*{Data notes}\nStation records were checked by hand.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Data notes",
+        "at": 70
+      },
+      {
+        "text": "Station records were checked by hand.",
+        "at": 82
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\subsection*{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.acknowledgments",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\section*{Acknowledgments}\nWe thank the editor and two referees.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\section*{Acknowledgments}\nWe thank the editor and two referees.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Acknowledgments",
+        "at": 67
+      },
+      {
+        "text": "We thank the editor and two referees.",
+        "at": 84
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\section*{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.layout.columns",
     "format": "typst",
     "context": "block",
