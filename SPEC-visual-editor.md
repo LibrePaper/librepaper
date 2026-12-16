@@ -39,6 +39,12 @@ The document column uses the [house style](docs/dev/house-style.md) in every foc
 
 An environment is a container when its editable children can be proven independently. A theorem with one unsupported macro still has editable surrounding prose. A custom declaration such as `\newtheorem{assumption}{Assumption}` needs no LibrePaper configuration. A generated Typst loop may display many paragraphs with a single selectable source owner. No invented edit targets for individual iterations.
 
+### Comments in Visual mode
+
+Hide source comments and review annotations from the manuscript in Visual mode. This includes inline and standalone comments, comment markers, highlights and placeholders. They occupy no space, create no caret stops and stay out of the accessibility reading order, visual search and ordinary copy or cut. Authors can inspect source comments in Source mode and review threads in the Comments panel.
+
+Preserve the exact source bytes, review anchors and spacing implied by each language. Edits on either side must leave the comment intact. If a selection crosses hidden syntax and the planner cannot preserve it unambiguously, keep the source unchanged and offer the edit in Source mode. Respect escaped comment delimiters, literal examples, verbatim content and executable directives such as Quarto cell options.
+
 ### Controls, focus and drafts
 
 - Hover, keyboard focus and touch selection expose the same named actions. Tab reaches them. Escape returns to the originating selection. The common path never requires double-click or hover.
