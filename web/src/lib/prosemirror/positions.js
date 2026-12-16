@@ -6,6 +6,7 @@ import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { blockquoteSourceLines } from "./blockquote.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
+import { markdownTextSourceOffsets } from "./native.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -57,7 +58,9 @@ function makePositionMap(data) {
       const run = literal("visualStart", pos);
       if (run && pos > run.visualStart && pos < run.visualEnd) {
         const offset = pos - run.visualStart;
-        return !run.boundaries || run.boundaries.has(offset) ? run.sourceStart + offset : null;
+        if (run.boundaries && !run.boundaries.has(offset)) return null;
+        const delta = run.sourceOffsets ? run.sourceOffsets[offset] : offset;
+        return delta == null ? null : run.sourceStart + delta;
       }
       return choose(visualPoints, "visual", pos, assoc)?.source ?? null;
     },
@@ -66,6 +69,10 @@ function makePositionMap(data) {
       if (failedSourceAt != null && offset >= failedSourceAt) return null;
       const run = literal("sourceStart", offset);
       if (run && offset >= run.sourceStart && offset <= run.sourceEnd) {
+        if (run.sourceOffsets) {
+          const boundary = run.sourceOffsets.indexOf(offset - run.sourceStart);
+          return boundary >= 0 && (!run.boundaries || run.boundaries.has(boundary)) ? run.visualStart + boundary : null;
+        }
         const delta = offset - run.sourceStart;
         return !run.boundaries || run.boundaries.has(delta) ? run.visualStart + delta : null;
       }
@@ -302,12 +309,21 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       const child = parent.child(index);
       if (isText(child)) {
         const beforeWrappers = sourceCursor;
-        if (!transition(textWrappers(child), visual) || !source.startsWith(child.text, sourceCursor)) return false;
+        if (!transition(textWrappers(child), visual)) return false;
+        const matchedDirectly = source.startsWith(child.text, sourceCursor) &&
+          !((format === "markdown" || format === "quarto") && child.text.includes("\\"));
+        const mappedText = matchedDirectly
+          ? { end: sourceCursor + child.text.length, offsets: null }
+          : format === "markdown" || format === "quarto"
+            ? markdownTextSourceOffsets(source, child.text, sourceCursor)
+            : null;
+        if (!mappedText) return false;
         const textStart = sourceCursor;
         hidden(visual, beforeWrappers, textStart);
         const boundaries = /[^\x20-\x7e]/.test(child.text) ? new Set(graphemeBoundaries(child.text)) : null;
-        textIntervals.push({ visualStart: visual, visualEnd: visual + child.text.length, sourceStart: textStart, sourceEnd: textStart + child.text.length, boundaries });
-        sourceCursor += child.text.length;
+        textIntervals.push({ visualStart: visual, visualEnd: visual + child.text.length, sourceStart: textStart, sourceEnd: mappedText.end, boundaries,
+          ...(mappedText.offsets ? { sourceOffsets: mappedText.offsets } : {}) });
+        sourceCursor = mappedText.end;
         hidden(visual + child.text.length, sourceCursor, sourceCursor);
       } else if (child.isInline) {
         if (!transition(textWrappers(child), visual)) return false;

@@ -8,6 +8,10 @@ import { checkImeComposition } from "../../../tools/pm/ime-browser-cases.mjs";
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
 import { runHeldoutCases } from "../../../tools/pm/heldout-browser.mjs";
 import { runCases as run_a11ycheck } from "../../../tools/pm/a11ycheck.mjs";
+import { runCases as runInteractionStability } from "../../../tools/pm/interaction-stability.mjs";
+import { runCases as runPunctuation } from "../../../tools/pm/punctuation-browser.mjs";
+import { runCases as runTitlePresentation } from "../../../tools/pm/title-presentation.mjs";
+import { runCases as runTouch } from "../../../tools/pm/touch-browser.mjs";
 import { runCases as run_figcase } from "../../../tools/pm/figcase.mjs";
 import { runCases as run_gridcase } from "../../../tools/pm/gridcase.mjs";
 import { runCases as run_vimcase } from "../../../tools/pm/vimcase.mjs";
@@ -34,7 +38,7 @@ import { dirname, join, sep } from "node:path";
 import { rmSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
-import { chromium } from "playwright-core";
+import { chromium, firefox, webkit } from "playwright-core";
 import { loroAlias, contentType } from "../helpers/loro.mjs";
 import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
 
@@ -190,25 +194,66 @@ try {
     response.setHeader("Content-Type", "text/html"); response.end('<link rel="stylesheet" href="/prosemirror-check.css"><script type="module" src="/prosemirror-check.js"></script>');
   });
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-  browser = await chromium.launch({ executablePath: requireChromiumExecutable(), headless: true });
-  const page = await browser.newPage();
-  page.setDefaultTimeout(15000);
-  const errors = [];
-  page.on("pageerror", error => { console.error(error); errors.push(error.message); });
-  const address = server.address();
-  await page.goto(`http://127.0.0.1:${address.port}/`);
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
-  // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
-  // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-  if (process.env.LIBREPAPER_PM_PERF === "1") {
-    const report = await checkPerformance(page, performanceFilters());
-    if (report.records.some(record => record.status !== "ok")) process.exitCode = 1;
+  if (process.env.LIBREPAPER_PM_NATIVE_WEBKIT === "1") {
+    process.env.LIBREPAPER_PM_ORIGIN = `http://127.0.0.1:${server.address().port}/`;
+    await import("../../../tools/pm/native-webkit.mjs");
   } else {
-    await runEditorCases(page);
-    await runHeldoutCases(page);
-    for (const run of [run_a11ycheck, run_figcase, run_gridcase, run_vimcase, runFootnoteCases, runDeclarationCases]) await run(page);
+    const engineName = process.env.LIBREPAPER_PM_PLATFORM || "chromium";
+    const engine = { chromium, firefox, webkit }[engineName];
+    assert(engine, `Unknown LIBREPAPER_PM_PLATFORM: ${engineName}`);
+    browser = process.env.LIBREPAPER_PM_WS ? await engine.connect(process.env.LIBREPAPER_PM_WS) : await engine.launch({ ...(engineName === "chromium" ? { executablePath: requireChromiumExecutable() } : {}), headless: true });
+    const page = await browser.newPage();
+    page.setDefaultTimeout(15000);
+    const errors = [];
+    page.on("pageerror", error => { console.error(error); errors.push(error.message); });
+    const address = server.address();
+    await page.goto(`http://127.0.0.1:${address.port}/`);
+    if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
+    // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
+    // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
+    if (process.env.LIBREPAPER_PM_INTERACTIONS === "1") {
+      await runTitlePresentation(page);
+      await runPunctuation(page);
+      await runTouch(page);
+      await runInteractionStability(page);
+    } else if (process.env.LIBREPAPER_PM_PLATFORM_CASES === "1") {
+      for (const name of ["latex", "typst", "markdown", "quarto"]) {
+        await page.evaluate(name => window.mountPaper(name), name);
+        const spec = samples[name];
+        const paragraph = page.locator(".ProseMirror p").filter({ hasText: spec.phrase });
+        await paragraph.click({ position: { x: 4, y: 8 } });
+        await page.keyboard.press("End");
+        await page.keyboard.type(" platform-edit");
+        assert.equal(await page.evaluate(() => window.currentText()), spec.source.replace(spec.phrase, spec.phrase + " platform-edit"), `${engineName}/${name}: exact source mapping`);
+        await page.keyboard.press("Control+z");
+        assert.equal(await page.evaluate(() => window.currentText()), spec.source, `${engineName}/${name}: undo restores source`);
+        assert(await page.evaluate(() => !!document.activeElement?.closest(".pm-paper")), `${engineName}/${name}: undo restores editor focus`);
+        const editor = page.locator(".ProseMirror");
+        await editor.evaluate(el => {
+          el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "" }));
+          el.dispatchEvent(new CompositionEvent("compositionupdate", { bubbles: true, data: "é" }));
+          el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "é" }));
+          return new Promise(resolve => setTimeout(resolve, 0));
+        });
+        assert(await page.evaluate(() => window.caretAt("Editable", 3)));
+        await page.keyboard.type("followup");
+        await page.waitForFunction(() => window.currentText().includes("followup"));
+        assert((await page.evaluate(() => window.currentText())).includes("Edifollowuptable"), `${engineName}/${name}: edit after composition`);
+        console.log(`${engineName}/${name}: source mapping, undo, focus, composition follow-up`);
+      }
+      await run_a11ycheck(page);
+      await runPunctuation(page);
+      await runTitlePresentation(page);
+    } else if (process.env.LIBREPAPER_PM_PERF === "1") {
+      const report = await checkPerformance(page, performanceFilters());
+      if (report.records.some(record => record.status !== "ok")) process.exitCode = 1;
+    } else {
+      await runEditorCases(page);
+      await runHeldoutCases(page);
+      for (const run of [run_a11ycheck, run_figcase, run_gridcase, run_vimcase, runFootnoteCases, runDeclarationCases]) await run(page);
+    }
+    assert.deepEqual(errors, []);
   }
-  assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
   if (server) await new Promise(resolve => server.close(resolve));

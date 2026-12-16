@@ -407,16 +407,32 @@ function parseTypstTable(raw, format, parseInline, base) {
       if (headerCells) return null;
       const found = [];
       let at = trimmed.start + "table.header".length;
-      while (at < trimmed.end) {
-        while (/[ \t\r\n]/.test(raw[at] || "")) at++;
-        if (at >= trimmed.end) break;
-        if (raw[at] !== "[") return null;
-        const bracketEnd = balancedEnd(raw, at, "[", "]");
-        if (bracketEnd == null || bracketEnd > trimmed.end) return null;
-        const cell = makeBracketCell(at, bracketEnd, true);
-        if (!cell) return null;
-        found.push(cell);
-        at = bracketEnd;
+      while (/[ \t\r\n]/.test(raw[at] || "")) at++;
+      // Typst's function-call form (`table.header([A], [B])`) is common in
+      // authored source; retain support for the adjacent-call form too.
+      if (raw[at] === "(") {
+        const callEnd = balancedEnd(raw, at, "(", ")");
+        if (callEnd !== trimmed.end) return null;
+        const headerArgs = splitTypstArgs(raw, at + 1, callEnd - 1);
+        if (!headerArgs?.length) return null;
+        for (const argument of headerArgs) {
+          const cellRange = trimRange(raw, argument.from, argument.to);
+          const cell = makeBracketCell(cellRange.start, cellRange.end, true);
+          if (!cell) return null;
+          found.push(cell);
+        }
+      } else {
+        while (at < trimmed.end) {
+          while (/[ \t\r\n]/.test(raw[at] || "")) at++;
+          if (at >= trimmed.end) break;
+          if (raw[at] !== "[") return null;
+          const bracketEnd = balancedEnd(raw, at, "[", "]");
+          if (bracketEnd == null || bracketEnd > trimmed.end) return null;
+          const cell = makeBracketCell(at, bracketEnd, true);
+          if (!cell) return null;
+          found.push(cell);
+          at = bracketEnd;
+        }
       }
       if (found.length !== columns) return null;
       headerCells = found;

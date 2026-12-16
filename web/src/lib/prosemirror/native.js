@@ -74,6 +74,32 @@ export function escapeNativeText(value, format) {
   return [...value].map(char => escapes[char] ?? char).join("");
 }
 
+// Keep this aligned with the Markdown-family characters escapeNativeText
+// writes for ordinary prose; do not reinterpret unrelated CommonMark syntax.
+const markdownEscapable = new Set('\\`*_{}[]<>#|');
+
+/** Decode Markdown backslash escapes in prose without normalizing native source. */
+export function decodeMarkdownEscapes(value) {
+  if (!/[\\][\\`*_{}\[\]<>#|]/.test(value)) return value;
+  return value.replace(/\\([\\`*_{}\[\]<>#|])/g, "$1");
+}
+
+/** Map each decoded text boundary to its source offset, or return null if it does not match. */
+export function markdownTextSourceOffsets(source, value, from) {
+  const offsets = [0];
+  let cursor = from;
+  for (const character of value) {
+    if (character.length === 1 && markdownEscapable.has(character) &&
+      source[cursor] === "\\" && source[cursor + 1] === character) cursor += 2;
+    else if (source.startsWith(character, cursor)) cursor += character.length;
+    else return null;
+    // For a surrogate pair, the interior UTF-16 boundary is intentionally
+    // unmappable; grapheme boundary validation rejects it in the position map.
+    for (let part = 1; part <= character.length; part++) offsets.push(part === character.length ? cursor - from : null);
+  }
+  return { end: cursor, offsets };
+}
+
 export function nativeNewline(source) {
   return source.includes("\r\n") ? "\r\n" : "\n";
 }

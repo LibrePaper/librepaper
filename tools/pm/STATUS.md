@@ -10,11 +10,37 @@ This is an evidence summary for the implementation checklist and decision gates 
 
 ## Open gates
 
-- [`edits-known-gaps.json`](edits-known-gaps.json) records no remaining failures across 2,483 syntax-inventory checks. Per-format directly editable prose coverage has not been measured against an independent annotation set. The 95% criterion remains open.
+- [`edits-known-gaps.json`](edits-known-gaps.json) records no remaining failures across 2,483 syntax-inventory checks. The small independent sample below falls short for LaTeX. The 95% criterion remains open.
 - The seeded run exercised 10,000 sequences per format on a narrow family of marked paragraphs. Nested structures, invalid input, broader remote interleavings, held-out projects and writing sessions still need coverage.
-- Browser component checks do not establish behavior on real IMEs, Firefox, WebKit, desktop webviews, mobile devices, screen readers or varied keyboard layouts. Hardware and workload parity with the existing editor also remain to be established.
+- Extended writing sessions, real IMEs, the desktop shell, physical mobile devices, screen readers and varied keyboard layouts remain unverified. Hardware and workload parity with the existing editor also remain to be established.
 - The performance harness measures synchronous `docChanged` dispatch work. Additional main-thread key-event work falls outside that window. The interval from `beforeinput` to the second animation frame approximates paint latency. Display presentation time remains unmeasured. The RAF geometry sample covers the measured scroller and one unaffected paragraph in this Chromium run. `performance.memory` is Chromium-specific when available.
 - Per-format opt-in, rollback and default-selection decisions remain open until every hard gate in [§8](../../SPEC-visual-editor.md) has evidence.
+
+## Additional cross-browser and corpus evidence
+
+- The opt-in platform smoke cases passed for all four formats in Chromium, Firefox and WebKit. They exercised keyboard edits and undo with exact native-source checks, keyboard focus, source-overlay Escape restoration, and a keyboard edit after synthetic composition events. Composition events were dispatched synthetically. Real IME testing remains open. Run `node tools/pm/platforms.mjs` with Chromium and the Playwright Firefox and WebKit binaries installed. The Linux WebKitGTK 2.54.2 MiniBrowser also passed native key input, undo and focus checks in Xvfb. Run `LIBREPAPER_PM_NATIVE_WEBKIT=1 node web/tests/browser/prosemirror-browser.mjs` with WebKitWebDriver on port 4444 or specify `WEBKIT_WEBDRIVER_URL`. The desktop application shell remains untested.
+- Chromium touch emulation at 390 × 844 passed editing, undo, overflow and source dialog checks. The Chromium interaction-stability run passed its heading and figure overlay edits and Vim navigation cases across all four formats. Reproduce with `LIBREPAPER_PM_INTERACTIONS=1 node web/tests/browser/prosemirror-browser.mjs`.
+- Performance report `39bbe758c` includes 24 format/workload records, five trials each, with zero gate violations. Synchronous dispatch medians ranged from 0.5 ms to 5.9 ms. Dispatch p95 values ranged up to 15.5 ms. Estimated second-frame paint p95 ranged from 30.8 ms to 42.2 ms, with zero measured geometry movement. The paint estimate is not display presentation time. Two book-sized trial p95 notes exceeded 16 ms individually, while aggregate records had no violations. Reproduce with `LIBREPAPER_PM_PERF=1 node web/tests/browser/prosemirror-browser.mjs` and pass the log to `tools/pm/performance-report.mjs`.
+- The annotated external-manuscript probe reached 100% for Markdown (2,161/2,161), Typst (1,398/1,398) and Quarto (3,261/3,261). LaTeX reached 68.3% (1,267/1,856): all 589 misses came from the `ltgexample` document environment in the thesis template. Those lines are classified as `doc`, while all probed LaTeX paragraph prose passed. This fixture-specific environment mapping issue accounts for the shortfall; it does not establish a general LaTeX prose coverage rate. The local tutorial sample annotations were 100% in all formats, but are small and are not representative corpus evidence.
+
+The [annotation manifest](manuscript-spans.json) records upstream revisions, licenses and SHA-256 digests. The probe counts Unicode code points on the annotated lines, including spaces and excluding line endings. It requires matching visual text and an exact source replacement for each character. The samples omit markup-heavy lines and cover one external file per format. These results leave the independent 95% gate open.
+
+Run from the repository root with a fresh directory for the external inputs.
+
+```sh
+export CORPUS=$(mktemp -d)
+node --input-type=module <<'JS'
+import fs from "node:fs";
+for (const {file,url} of JSON.parse(fs.readFileSync("tools/pm/manuscript-spans.json", "utf8"))) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error(url);
+  fs.writeFileSync(process.env.CORPUS + "/" + file, new Uint8Array(await response.arrayBuffer()));
+}
+JS
+node tools/pm/manuscript-coverage.mjs "$CORPUS"
+node tools/pm/tutorial-coverage.mjs
+node tools/pm/performance-report.mjs /path/to/saved-browser-log
+```
 
 ## Local Chromium measurements
 
@@ -22,20 +48,20 @@ This is an evidence summary for the implementation checklist and decision gates 
 
 | Workload | Format | Baseline median (ms) | Latest median (ms) | Latest p95 (ms) |
 | --- | --- | ---: | ---: | ---: |
-| book-sized | latex | 39.5 | 4.2 | 14.9 |
-| book-sized | typst | 37.5 | 6 | 16.5 |
-| book-sized | markdown | 35.7 | 2.9 | 13.4 |
-| book-sized | quarto | 39.9 | 3.2 | 15.3 |
-| large-paper-100k | latex | 4.8 | 1.9 | 2.9 |
-| large-paper-100k | typst | 3.7 | 1.5 | 1.9 |
-| large-paper-100k | markdown | 15.6 | 0.8 | 1.8 |
-| large-paper-100k | quarto | 16.9 | 0.7 | 1.3 |
-| long-chapter-1531 | latex | 30.9 | 2.8 | 4.5 |
-| long-chapter-1531 | typst | 30.6 | 2.6 | 4 |
-| long-chapter-1531 | markdown | 30.2 | 1.1 | 1.9 |
-| long-chapter-1531 | quarto | 31.7 | 1.1 | 1.7 |
+| book-sized | latex | 39.5 | 3.8 | 15.5 |
+| book-sized | typst | 37.5 | 5.9 | 14.5 |
+| book-sized | markdown | 35.7 | 2.8 | 13.8 |
+| book-sized | quarto | 39.9 | 3.2 | 12.6 |
+| large-paper-100k | latex | 4.8 | 1.6 | 2.5 |
+| large-paper-100k | typst | 3.7 | 1.4 | 1.8 |
+| large-paper-100k | markdown | 15.6 | 0.6 | 1.2 |
+| large-paper-100k | quarto | 16.9 | 0.6 | 1.2 |
+| long-chapter-1531 | latex | 30.9 | 2.4 | 3.2 |
+| long-chapter-1531 | typst | 30.6 | 2.7 | 5 |
+| long-chapter-1531 | markdown | 30.2 | 0.9 | 1.6 |
+| long-chapter-1531 | quarto | 31.7 | 0.9 | 1.5 |
 
-The baseline used the editor measured by `7a6cd3210`. Revision `b6206857d` advanced the native map after eligible word edits. Revision `9a0a840e0` also suspended hidden Markdown and Quarto parsing. All latest median dispatch times fell below 8 ms. The Typst book p95 was 16.5 ms, above the 16 ms target. The editor still shifts later map entries and falls back to full mapping for projected comments. The fixed typing fixture does not measure entering spaces or markup.
+The baseline used the editor measured by `7a6cd3210`. Revision `b6206857d` advanced the native map after eligible word edits. Revision `9a0a840e0` also suspended hidden Markdown and Quarto parsing. All latest median dispatch times fell below 8 ms. At `39bbe758c` the Typst book p95 was 14.5 ms. The editor still shifts later map entries and falls back to full mapping for projected comments. The fixed typing fixture does not measure entering spaces or markup.
 
 A separate Typst book run at `05a93d8f1` measured 100 edits in five warm trials in Chromium. Synchronous dispatch took 6.0 ms at the median and 14.6 ms at p95. Two individual trials exceeded 16 ms at p95. The estimated input-to-paint p95 was 42.9 ms. The first trial showed zero change in scroll position and target geometry across 48 sampled frames. This single workload leaves the broader latency gate open.
 

@@ -146,6 +146,12 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
   const content = block ? document.createElement("div") : dom;
   dom.className = block ? "pm-raw-frame" : `pm-atom ${className}`;
   if (block) content.className = `pm-atom ${className} pm-raw-block`;
+  const updateLatexPresentation = n => {
+    if (!block || n.attrs.format !== "latex") return;
+    const maketitle = /^\\maketitle\s*$/.test(String(n.attrs.value ?? "").trim());
+    dom.classList.toggle("pm-latex-maketitle", maketitle);
+  };
+  updateLatexPresentation(node);
   content.setAttribute("role", "button");
   content.setAttribute("tabindex", "0");
   content.setAttribute("aria-label", label);
@@ -191,6 +197,7 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
     dom,
     update(next) {
       if (next.type !== node.type) return false;
+      updateLatexPresentation(next);
       const value = sourceOf(next);
       if (fallback.textContent !== value) fallback.textContent = value;
       return true;
@@ -315,14 +322,15 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   dom.append(heading, contentDOM);
   const updateLayout = current => {
     const environment = String(current.attrs.environment || "");
+    const latexAbstract = format === "latex" && environment === "abstract";
     const layout = format === "typst" && ["align", "block", "columns", "quote", "figure", "scope", "rect"].includes(environment);
-    dom.className = `pm-container${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
+    dom.className = `pm-container${latexAbstract ? " pm-latex-abstract" : ""}${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
     dom.dataset.env = environment;
     if (format === "latex" && environment === "cventry") kind.textContent = String(current.attrs.title || environment);
     heading.hidden = layout;
     if (layout && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
     else if (!layout && frameAction.parentNode === dom) heading.insertBefore(frameAction, kind);
-    title.hidden = sourceFrameTitle || ["none", "content-call"].includes(current.attrs.titleMode) || layout || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
+    title.hidden = sourceFrameTitle || ["none", "content-call"].includes(current.attrs.titleMode) || layout || latexAbstract || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
     dom.style.textAlign = "";
     dom.style.width = "";
     dom.style.padding = "";

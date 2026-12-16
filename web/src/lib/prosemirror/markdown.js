@@ -1,5 +1,5 @@
 import { normalizeReferenceLabel, parseLinkAt, parseReferenceDefinition, parseReferenceLinkAt } from "./links.js";
-import { fingerprint, joinBlocks } from "./native.js";
+import { decodeMarkdownEscapes, fingerprint, joinBlocks, markdownTextSourceOffsets } from "./native.js";
 import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./callouts.js";
 import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
@@ -21,7 +21,7 @@ const withSource = (value, raw, format, leading = "", trailing = "") => {
   value.attrs.original = fingerprint(value);
   return value;
 };
-const text = value => value ? { type: "text", text: value } : null;
+const text = (value, format = null) => value ? { type: "text", text: format === "markdown" || format === "quarto" ? decodeMarkdownEscapes(value) : value } : null;
 
 function inline(source, format, context = {}) {
   let spanSequence = 0;
@@ -33,21 +33,27 @@ function inline(source, format, context = {}) {
   const inlineMarkupBasic = (plain) => {
     const items = [];
     let cursor = 0;
-    for (const match of plain.matchAll(pattern)) {
+    // Mask escaped emphasis delimiters without shifting indices. Read the
+    // contents from the original string so math keeps its native spelling.
+    const scan = format !== "org" && plain.includes("\\")
+      ? plain.replace(/\\[\\*_]/g, "  ") : plain;
+    for (const match of scan.matchAll(pattern)) {
       const start = match.index;
-      if (start > cursor) items.push(text(plain.slice(cursor, start)));
+      if (start > cursor) items.push(text(plain.slice(cursor, start), format));
       if (match[1] !== undefined) {
-        items.push(node("math_inline", { value: match[1], originalValue: match[1], format }));
+        const value = plain.slice(start + 1, start + match[0].length - 1);
+        items.push(node("math_inline", { value, originalValue: value, format }));
       } else {
         const slots = format === "org" ? [2, 3, 4] : [2, 3, 4, 5];
         const slot = slots.find(index => match[index] !== undefined);
         const strong = format === "org" ? slot !== 4 : slot === 2 || slot === 3;
         const open = match[0].slice(0, (match[0].length - match[slot].length)/2);
-        items.push({ type: "text", text: match[slot], marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: open } }] });
+        const inner = plain.slice(start + open.length, start + match[0].length - open.length);
+        items.push({ ...text(inner, format), marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: open } }] });
       }
       cursor = start + match[0].length;
     }
-    if (cursor < plain.length) items.push(text(plain.slice(cursor)));
+    if (cursor < plain.length) items.push(text(plain.slice(cursor), format));
     return items.filter(Boolean);
   };
   const emphasisPairs = plain => {
@@ -632,6 +638,30 @@ function inlineOut(value, format) {
   return inlineChildrenOut(value.content || [], format);
 }
 
+function preserveUnchangedInlineSource(value, format, rendered) {
+  const attrs = value.attrs || {};
+  if (!attrs.raw?.includes("\\") || (format !== "markdown" && format !== "quarto")) return rendered;
+  const leading = String(attrs.leading || ""), trailing = String(attrs.trailing || "");
+  const from = leading.length, to = attrs.raw.length - trailing.length;
+  if (to < from) return rendered;
+  const raw = attrs.raw.slice(from, to);
+  const original = inlineChildrenOut(inline(raw, format), format);
+  const mapping = markdownTextSourceOffsets(raw, original, 0);
+  if (!mapping || mapping.end !== raw.length) return rendered;
+
+  let prefix = 0;
+  while (prefix < original.length && prefix < rendered.length && original[prefix] === rendered[prefix]) prefix++;
+  while (prefix > 0 && mapping.offsets[prefix] == null) prefix--;
+  let suffix = 0;
+  while (suffix < original.length - prefix && suffix < rendered.length - prefix &&
+         original[original.length - 1 - suffix] === rendered[rendered.length - 1 - suffix]) suffix++;
+  let oldEnd = original.length - suffix, newEnd = rendered.length - suffix;
+  while (oldEnd < original.length && mapping.offsets[oldEnd] == null) { oldEnd++; newEnd++; }
+
+  return raw.slice(0, mapping.offsets[prefix]) + rendered.slice(prefix, newEnd) +
+    raw.slice(mapping.offsets[oldEnd]);
+}
+
 function renderBlock(value, format) {
   const attrs = value.attrs || {};
   if (value.type === "math_display" && attrs.raw && attrs.originalValue != null) {
@@ -670,7 +700,7 @@ function renderBlock(value, format) {
     const separator = syntax?.[2] || " ";
     rendered = `${marker}${separator}${inlineChildrenOut(children, format)}${format === "org" ? "" : (attrs.optional || "")}`;
   }
-  else if (value.type === "paragraph") rendered = inlineChildrenOut(children, format);
+  else if (value.type === "paragraph") rendered = preserveUnchangedInlineSource(value, format, inlineChildrenOut(children, format));
   else if (value.type === "figure") {
     const caption = inlineChildrenOut(children[0]?.content || [], format);
     rendered = `![${caption}](${attrs.src}${attrs.options || ""})${attrs.graphicsOptions || ""}`;

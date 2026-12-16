@@ -172,6 +172,25 @@ import { Schema } from "prosemirror-model";
 import { samples } from "./samples.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
+test("LaTeX title and abstract preserve the original maketitle command", () => {
+  const source = String.raw`\documentclass{article}
+\title{Editable title}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Abstract prose stays editable.
+\end{abstract}
+\end{document}`;
+  const doc = schema.nodeFromJSON(parse(source, "latex"));
+  assert.equal(doc.firstChild.type.name, "metadata_title");
+  const titleCall = doc.content.content.find(node => node.type.name === "raw_block" && node.attrs.value.trim() === "\\maketitle");
+  assert.ok(titleCall, "the exact maketitle command remains in the document model");
+  const abstract = doc.content.content.find(node => node.type.name === "container" && node.attrs.environment === "abstract");
+  assert.ok(abstract);
+  assert.equal(abstract.textContent, "Abstract prose stays editable.");
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+});
 for (const [format, {source}] of Object.entries(samples)) {
   test(format + " editor transactions retain neighboring native text", () => {
     const doc = schema.nodeFromJSON(parse(source, format));
