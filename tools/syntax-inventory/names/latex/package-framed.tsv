@@ -1,0 +1,21 @@
+name	kind	args
+CustomFBox	command	m m m m m m m
+FirstFrameCommand	command	-
+FrameCommand	command	unknown
+FrameHeightAdjust	command	unknown
+FrameRestore	command	unknown
+FrameRule	length	-
+FrameSep	length	-
+LastFrameCommand	command	-
+MakeFramed	environment	m
+MidFrameCommand	command	-
+OpenFBox	command	m m
+OuterFrameSep	length	-
+TitleBarFrame	command	o{} [#1]#2#3
+framed	environment	unknown
+leftbar	environment	unknown
+oframed	environment	unknown
+shaded	environment	unknown
+shaded*	environment	unknown
+snugshade	environment	unknown
+snugshade*	environment	unknown

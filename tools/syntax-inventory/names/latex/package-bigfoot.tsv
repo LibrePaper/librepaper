@@ -1,0 +1,37 @@
+name	kind	args
+AddAbsoluteCounter	command	m
+DeclareNewFootnote	command	o{plain} [#1]#2 [?
+DefineFootnoteStack	command	m
+Footnote	command	m
+FootnoteMainMinimum	command	unknown
+FootnoteMinimum	command	unknown
+FootnoteSpecific	command	m
+Footnotemark	command	m
+Footnotetext	command	m
+MakePerPage	command	o{\@ne } [#1]#2
+MakeSorted	command	m
+MakeSortedPerPage	command	o{\@ne } [#1]#2
+NoSuffixName	command	unknown
+PopFootnoteMark	command	m
+PushFootnoteMark	command	m
+RestyleFootnote	command	m m
+SelectFootnoteRule	command	o{0} [#1]#2 [?
+SetFootnoteHook	command	m
+SuffixName	command	m
+WithSuffix	command	unknown
+bigfoottolerance	counter-or-register	-
+endminipage	command	unknown
+extrafootnoterule	command	-
+finalfootnotewidowpenalty	counter-or-register	-
+footinsdefault	symbol	-
+footnotecarryratio	command	-
+footnoteclubpenalty	counter-or-register	-
+footnoterulepriority	command	-
+footnotewidowpenalty	counter-or-register	-
+hfootfraction	command	unknown
+newfootnote	command	o{plain} [#1]#2
+next	command	unknown
+theHpage	command	-
+theabspage	command	unknown
+theperpage	command	-
+vtypefraction	command	unknown

@@ -1,0 +1,13 @@
+name	kind	args
+Piautolist	environment	m m
+Pifill	command	m m
+Pifont	command	m
+Piline	command	m m
+Pilist	environment	m m
+Pinumber	command	m m
+Pisymbol	command	m m
+ding	command	unknown
+dingautolist	environment	m
+dingfill	command	m
+dingline	command	m
+dinglist	environment	m

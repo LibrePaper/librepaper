@@ -1,0 +1,26 @@
+name	kind	args
+SSifnumberpart	command	unknown
+SSiftitlepart	command	unknown
+allsectionsfont	command	m
+chapterfont	command	m
+chapternumberfont	command	m
+chaptertitlefont	command	m
+ifcentering	command	unknown
+ifraggedleft	command	m m
+minisecfont	command	m
+nohang	command	unknown
+paragraph	command	s o m
+paragraphfont	command	m
+partfont	command	m
+partnumberfont	command	m
+parttitlefont	command	m
+secdef	command	o m
+section	command	s o m
+sectionfont	command	m
+sectionrule	command	m m m m m
+subparagraph	command	s o m
+subparagraphfont	command	m
+subsection	command	s o m
+subsectionfont	command	m
+subsubsection	command	s o m
+subsubsectionfont	command	m

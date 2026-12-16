@@ -1,0 +1,221 @@
+name	kind	args
+AddtoDoHook	command	m m
+AddtoOneTimeDoHook	command	m m
+AfterAtEndOfClass	command	smo+m
+AfterAtEndOfPackage	command	smo+m
+AfterClass	command	unknown
+AfterFile	command	m
+AfterPackage	command	unknown
+AfterReadingMainAux	command	om
+AfterStartingTOC	command	o{} [#1]#2
+AfterTOCHead	command	o{} [#1]#2
+AtAddToTocList	command	o
+AtEndOfFamilyOptions	command	unknown
+BeforeClass	command	m
+BeforeClosingMainAux	command	om
+BeforeFamilyProcessOptions	command	o{.\@currname .\@currext } [#1]#2#3
+BeforeFile	command	m
+BeforePackage	command	m
+BeforeStartingTOC	command	o{} [#1]#2
+BeforeTOCHead	command	o{} [#1]#2
+ClassInfoNoLine	command	m m
+CloneTOCEntryStyle	command	m m
+DeclareNewTOC	command	o{} [#1]#2
+DeclareOptionX	command	unknown
+DeclareTOCEntryStyle	command	m+O{}+m
+DeclareTOCStyleEntries	command	+omm
+DeclareTOCStyleEntry	command	+omm
+DefineFamily	command	m
+DefineFamilyKey	command	o{.\@currname .\@currext } [#1]#2#3
+DefineFamilyMember	command	o{.\@currname .\@currext } [#1]#2
+ExecuteDoHook	command	m
+ExecuteOptionsX	command	unknown
+FamilyBoolKey	command	o{.\@currname .\@currext } [#1]#2#3#4
+FamilyCSKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyCounterKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyCounterMacroKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyElseValues	command	-
+FamilyExecuteOptions	command	o{.\@currname .\@currext } [#1]#2
+FamilyInverseBoolKey	command	o{.\@currname .\@currext } [#1]#2#3#4
+FamilyKeyState	command	unknown
+FamilyKeyStateNeedValue	command	unknown
+FamilyKeyStateProcessed	command	unknown
+FamilyKeyStateUnknown	command	unknown
+FamilyKeyStateUnknownValue	command	unknown
+FamilyLengthKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyLengthMacroKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyMemberOfKey	command	-
+FamilyNumericalKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyOfKey	command	-
+FamilyOption	command	m m
+FamilyOptions	command	m
+FamilyProcessOptions	command	o{.\@currname .\@currext } [#1]#2
+FamilySetBool	command	m m m m
+FamilySetCounter	command	m m m m
+FamilySetCounterMacro	command	m m m m
+FamilySetInverseBool	command	m m m m
+FamilySetLength	command	m m m m
+FamilySetLengthMacro	command	m m m m
+FamilySetNumerical	command	m m m m m
+FamilySetUseLengthMacro	command	m m m m
+FamilyStringKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyUnknownKeyValue	command	m m m m
+FamilyUseLengthMacroKey	command	o{.\@currname .\@currext } [#1]#2#3
+ForDoHook	command	m m
+IfActiveMkBoth	command	unknown
+IfArgIsEmpty	command	m
+IfLTR	command	unknown
+IfLTXAtLeastTF	command	unknown
+IfRTL	command	unknown
+Ifattoclist	command	m
+Ifdimen	command	m
+Ifdvioutput	command	-
+Ifintnumber	command	m
+Ifiscount	command	m
+Ifiscounter	command	m
+Ifisdefchar	command	m
+Ifisdimen	command	m
+Ifisdimension	command	m
+Ifisdimexpr	command	m
+Ifisglue	command	m
+Ifisglueexpr	command	m
+Ifisinteger	command	m
+Ifislengthprimitive	command	m
+Ifisnumexpr	command	m
+Ifisskip	command	m
+Ifnotundefined	command	m
+Ifnumber	command	m
+Ifpdfoutput	command	-
+Ifpsoutput	command	-
+Ifstr	command	m m
+Ifstrstart	command	m m
+Iftocfeature	command	m m
+Ifundefinedorrelax	command	-
+KOMAScript	command	unknown
+KOMAScriptVersion	command	unknown
+LastTOCLevelWasHigher	command	unknown
+LastTOCLevelWasLower	command	-
+LastTOCLevelWasSame	command	unknown
+PackageInfoNoLine	command	m m
+PreventPackageFromLoading	command	s+om
+ProcessOptionsX	command	unknown
+RelaxFamilyKey	command	o{.\@currname .\@currext } [#1]#2#3
+ReplaceClass	command	m m
+ReplaceInput	command	unknown
+ReplacePackage	command	m m
+ResetPreventPackageFromLoading	command	unknown
+SplitDoHook	command	m m m
+StorePreventPackageFromLoading	command	m
+TOCEntryStyleInitCode	command	sm
+TOCEntryStyleStartInitCode	command	m
+TOCLineLeaderFill	command	o{.} [#1]
+UnPreventPackageFromLoading	command	sm
+UnReplaceClass	command	m
+UnReplaceInput	command	unknown
+UnReplacePackage	command	m m
+XKVcatcodes	command	-
+XKeyValLoaded	command	-
+XKeyValUtilsCatcodes	command	-
+XKeyValUtilsLoaded	command	-
+XdivY	command	m m
+XmodY	command	m m
+addcontentslinetoeachtocfile	command	omm
+addtoeachtocfile	command	o+m
+addtotoclist	command	om
+addxcontentsline	command	mmO{}m
+addxcontentslinetoeachtocfile	command	omom
+boolean	command	m m
+captionabove	command	sO{##3}+m
+captionaboveof	command	smO{##4}+m
+captionbelow	command	sO{##3}+m
+captionbelowof	command	smO{##4}+m
+captionof	command	smo+m
+categoryoftoc	command	-
+defcaptionname	command	unknown
+deftocheading	command	m
+delpresetkeys	command	unknown
+delsavekeys	command	unknown
+doforeachtocfile	command	o+m
+eqdeclaration	command	m
+gdelpresetkeys	command	unknown
+gdelsavekeys	command	unknown
+gpresetkeys	command	unknown
+gsavekeys	command	unknown
+gunpresetkeys	command	unknown
+gunsavekeys	command	unknown
+ifattoclist	command	unknown
+ifdimen	command	unknown
+ifdvioutput	command	unknown
+ifintnumber	command	unknown
+ifiscount	command	unknown
+ifiscounter	command	unknown
+ifisdefchar	command	unknown
+ifisdimen	command	unknown
+ifisdimension	command	unknown
+ifisdimexpr	command	unknown
+ifisglue	command	unknown
+ifisglueexpr	command	unknown
+ifisinteger	command	unknown
+ifislengthprimitive	command	unknown
+ifisnumexpr	command	unknown
+ifisskip	command	unknown
+ifnotundefined	command	unknown
+ifnumber	command	unknown
+ifpdfoutput	command	unknown
+ifpsoutput	command	unknown
+ifstr	command	unknown
+ifstrstart	command	unknown
+ifthenelse	command	m
+iftocfeature	command	unknown
+listofeachtoc	command	o
+listofname	command	unknown
+listoftoc	command	unknown
+makenomenclature	command	[?
+newboolean	command	m
+newcaptionname	command	unknown
+nomAname	command	unknown
+nomGname	command	unknown
+nomXname	command	unknown
+nomZname	command	unknown
+nomenclature	command	unknown
+nomentryend	command	-
+nomeqref	command	m
+nomgroup	command	m
+nomitemsep	length	-
+nomlabel	command	m
+nomlabelwidth	length	-
+nomname	command	unknown
+nomnorefeq	command	-
+nomnorefeqpage	command	unknown
+nomnorefpage	command	-
+nompageref	command	m
+nompostamble	command	-
+nompreamble	command	-
+nomprefix	command	-
+nomrefeq	command	-
+nomrefeqpage	command	unknown
+nomrefpage	command	-
+nonumberline	command	-
+owneroftoc	command	o{\@firstofone } [#1]#2
+pagedeclaration	command	m
+pdfstringdefPreHook	command	unknown
+presetkeys	command	unknown
+printnomenclature	command	[?
+provideboolean	command	m
+providecaptionname	command	unknown
+removefromtoclist	command	om
+renewcaptionname	command	unknown
+rloop	command	#1\repeat
+savekeys	command	unknown
+setboolean	command	m m
+setkeys	command	unknown
+setnomtableformat	command	m
+setrmkeys	command	unknown
+setuptoc	command	m m
+thenomenclature	environment	unknown
+tocbasicautomode	command	unknown
+unpresetkeys	command	unknown
+unsavekeys	command	unknown
+unsettoc	command	m m
+usetocbasicnumberline	command	o{\PackageInfo {tocbasic}{Using my definition of `\string \numberline '}} [#1]
+whiledo	command	m m

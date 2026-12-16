@@ -1,0 +1,64 @@
+name	kind	args
+ArgumentSpecification	command	-
+DeclareFontExtensions	command	m
+DeclareUnicodeEncoding	command	m m
+EncodingAccent	command	m m
+EncodingCommand	command	mO{}O{}m
+EncodingComposite	command	m m m
+EncodingCompositeCommand	command	m m m
+EncodingSymbol	command	m m
+FontspecSetCheckBoolFalse	command	unknown
+FontspecSetCheckBoolTrue	command	unknown
+GetDocumentCommandArgSpec	command	m
+GetDocumentEnvironmentArgSpec	command	m
+IfFontExistsTF	command	m
+IfFontFeatureActiveTF	command	m m m
+ShowDocumentCommandArgSpec	command	m
+ShowDocumentEnvironmentArgSpec	command	m
+UTFencname	command	unknown
+UndeclareAccent	command	m
+UndeclareCommand	command	m
+UndeclareComposite	command	m m
+UndeclareSymbol	command	m
+addfontfeature	command	m
+addfontfeatures	command	m
+aliasfontfeature	command	m m
+aliasfontfeatureoption	command	m m m
+cyrillicencoding	command	unknown
+defaultfontfeatures	command	t+om
+emfontdeclare	command	m
+fontspec	command	O{}mO{}
+hbar	command	unknown
+latinencoding	command	unknown
+liningnums	command	m
+newAATfeature	command	m m m m
+newICUfeature	command	m m m
+newfontface	command	mO{}mO{}
+newfontfamily	command	mO{}mO{}
+newfontfeature	command	m m
+newfontlanguage	command	m m
+newfontscript	command	m m
+newopentypefeature	command	m m m
+oldstylenums	command	m
+providefontface	command	mO{}mO{}
+providefontfamily	command	mO{}mO{}
+renewfontface	command	mO{}mO{}
+renewfontfamily	command	mO{}mO{}
+scitdefault	command	unknown
+scsldefault	command	unknown
+scswdefault	command	unknown
+setboldmathrm	command	O{}mO{}
+setfontface	command	mO{}mO{}
+setfontfamily	command	mO{}mO{}
+setmainfont	command	O{}mO{}
+setmathrm	command	O{}mO{}
+setmathsf	command	O{}mO{}
+setmathtt	command	O{}mO{}
+setmonofont	command	O{}mO{}
+setromanfont	command	O{}mO{}
+setsansfont	command	O{}mO{}
+strong	command	m
+strongenv	command	unknown
+strongfontdeclare	command	m
+strongreset	command	-
+symlegacymaths	symbol	-

@@ -1,0 +1,178 @@
+name	kind	args
+APACSortNoop	command	m
+APACaddressInstitution	command	unknown
+APACaddressInstitutionEqAuth	command	m m
+APACaddressPublisher	command	m m
+APACaddressPublisherEqAuth	command	m m
+APACaddressSchool	command	m m
+APACbVolEdTR	command	m m
+APACbVolEdTRpgs	command	m m m
+APACbibcite	command	m m
+APACciteatitle	command	m
+APACcitebtitle	command	m
+APACemindex	command	unknown
+APACexlab	command	m
+APAChowpublished	command	-
+APACinsertmetastar	command	m
+APACjournalVolNumPages	command	m m m m
+APACltxemindex	command	unknown
+APACmetaprenote	command	unknown
+APACmetastar	command	unknown
+APACmonth	command	m
+APACorigED	command	m
+APACorigEDS	command	m
+APACorigbooknote	command	m m m m m m m m m
+APACorigjournalnote	command	m m m m m m
+APACorigyearnote	command	m m
+APACrefDOI	environment	unknown
+APACrefURL	environment	o{} [#1]
+APACrefURLmsg	environment	-
+APACrefYear	command	m
+APACrefYearMonthDay	command	m m m
+APACrefaetitle	command	m m
+APACrefannotation	environment	unknown
+APACrefatitle	command	m m
+APACrefauthors	environment	unknown
+APACrefauthstyle	command	-
+APACrefbetitle	command	m m
+APACrefbtitle	command	m m
+APACrefnote	command	m
+APACrestoreAtCode	command	unknown
+APACrestorebibitem	command	-
+APACstdindex	command	unknown
+APACtocindex	command	unknown
+APACtypeAddressSchool	command	m m m
+APACyear	command	m
+AX	command	m
+BAP	command	-
+BAastyle	command	-
+BAnd	command	unknown
+BAstyle	command	-
+BAuthor	command	unknown
+BAvailFrom	command	unknown
+BBA	command	-
+BBAA	command	unknown
+BBAB	command	unknown
+BBAY	command	-
+BBC	command	-
+BBCP	command	-
+BBCQ	command	-
+BBN	command	-
+BBOP	command	-
+BBOQ	command	-
+BBYY	command	-
+BCBL	command	-
+BCBT	command	-
+BCHAIR	command	unknown
+BCHAIRS	command	unknown
+BCHAP	command	unknown
+BCHAPS	command	unknown
+BCnt	command	m
+BCntIP	command	m
+BCntND	command	m
+BDBL	command	unknown
+BED	command	unknown
+BEDS	command	unknown
+BEd	command	unknown
+BHBI	command	unknown
+BIP	command	unknown
+BIn	command	unknown
+BMTh	command	unknown
+BMsgPostedTo	command	unknown
+BNUM	command	unknown
+BNUMS	command	unknown
+BOWP	command	unknown
+BOthers	command	m
+BOthersPeriod	command	m
+BPBI	command	unknown
+BPG	command	unknown
+BPGS	command	unknown
+BPhD	command	unknown
+BREPR	command	unknown
+BRetrieved	command	m
+BRetrievedFrom	command	unknown
+BTR	command	unknown
+BTRANS	command	unknown
+BTRANSL	command	unknown
+BTRANSS	command	unknown
+BUMTh	command	unknown
+BUPhD	command	unknown
+BVOL	command	unknown
+BVOLS	command	unknown
+Bby	command	unknown
+Bem	command	unknown
+CardinalNumeric	command	m
+CurrentBib	command	-
+PrintBackRefs	command	-
+PrintOrdinal	command	m
+authorindexname	command	unknown
+bibcite	command	m m
+bibcomputerprogram	command	unknown
+bibcomputerprogramandmanual	command	unknown
+bibcomputerprogrammanual	command	unknown
+bibcomputersoftware	command	unknown
+bibcomputersoftwareandmanual	command	unknown
+bibcomputersoftwaremanual	command	unknown
+bibcorporate	command	-
+bibitemsep	length	-
+biblabelsep	length	-
+bibleftmargin	length	-
+bibliographyprenote	command	-
+bibliographytypesize	command	unknown
+bibmessage	command	unknown
+bibname	command	unknown
+bibnewpage	command	-
+bibnodate	command	unknown
+bibnotype	command	-
+bibparsep	length	-
+bibphant	command	m
+bibprogramminglanguage	command	unknown
+cite	command	<?>
+citeA	command	<?>
+citeNP	command	<?>
+citeauthor	command	<?>
+citeauthorNP	command	<?>
+citeyear	command	<?>
+citeyearNP	command	<?>
+corporateAX	command	m
+definemetaflag	command	m
+doiprefix	command	unknown
+fullcite	command	<?>
+fullciteA	command	<?>
+fullciteNP	command	<?>
+fullciteauthor	command	<?>
+fullciteauthorA	command	<?>
+makehashmacropar	command	unknown
+makehashother	command	unknown
+maskcitations	command	<?> [?
+maskcite	command	<?>
+maskciteA	command	<?>
+maskciteNP	command	<?>
+maskciteauthor	command	<?>
+maskciteauthorNP	command	<?>
+maskciteyear	command	<?>
+maskciteyearNP	command	<?>
+maskedcitationsmsg	command	m
+maskfullcite	command	<?>
+maskfullciteA	command	<?>
+maskfullciteNP	command	<?>
+maskfullciteauthor	command	<?>
+masknocite	command	m
+maskshortcite	command	<?>
+maskshortciteA	command	<?>
+maskshortciteNP	command	<?>
+maskshortciteauthor	command	<?>
+masktext	command	o{}
+nocite	command	m
+nocitemeta	command	m
+onemaskedcitationmsg	command	m
+shortcite	command	<?>
+shortciteA	command	<?>
+shortciteNP	command	<?>
+shortciteauthor	command	<?>
+shortciteauthorA	command	<?>
+theBibCnt	command	unknown
+theHBibCnt	command	unknown
+theHmaskedRefs	command	unknown
+thebibliography	environment	m
+unmaskcitations	command	unknown

@@ -1,0 +1,13 @@
+name	kind	args
+SetSinglespace	command	m
+displayskipstretch	command	-
+doublespace	environment	unknown
+doublespacing	command	unknown
+onehalfspace	environment	unknown
+onehalfspacing	command	unknown
+setdisplayskipstretch	command	m
+setstretch	command	m
+singlespace	environment	unknown
+singlespace*	environment	unknown
+singlespacing	command	unknown
+spacing	environment	m

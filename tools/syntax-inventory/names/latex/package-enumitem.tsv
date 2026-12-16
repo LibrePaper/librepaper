@@ -1,0 +1,22 @@
+name	kind	args
+AddEnumerateCounter	command	*?
+DrawEnumitemLabel	command	unknown
+SetEnumerateShortLabel	command	m m
+SetEnumitemKey	command	m m
+SetEnumitemSize	command	m m
+SetEnumitemValue	command	m m
+SetLabelAlign	command	m m
+description	environment	o{} [#1]
+enumerate	environment	o{} [#1]
+itemize	environment	o{} [#1]
+labelindent	length	-
+newlist	command	unknown
+renewlist	command	unknown
+restartlist	command	m
+setdescription	command	o{0} [#1]
+setdisplayed	command	o{0} [#1]
+setenumerate	command	o{0} [#1]
+setitemize	command	o{0} [#1]
+setlist	command	*?
+setlistdepth	command	unknown
+trivlist	command	unknown

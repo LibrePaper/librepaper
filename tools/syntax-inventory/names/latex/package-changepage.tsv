@@ -1,0 +1,18 @@
+name	kind	args
+adjustwidth	environment	m m
+adjustwidth*	environment	m m
+changepage	command	m m m m m m m m m
+changetext	command	m m m m m
+checkoddpage	command	unknown
+cplabel	command	unknown
+easypagecheck	command	-
+ifoddpage	command	-
+ifstrictpagecheck	command	-
+newpmemlabel	command	m m
+oddpagefalse	command	unknown
+oddpagetrue	command	unknown
+pmemlabel	command	m
+pmemlabelref	command	m
+strictpagecheck	command	-
+strictpagecheckfalse	command	unknown
+strictpagechecktrue	command	unknown

@@ -1,0 +1,338 @@
+name	kind	args
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterPreamble	command	unknown
+ArgumentSpecification	command	-
+AtEndPreamble	command	unknown
+BCPdata	command	m
+CheckHyphenationPatterns	command	m
+DeclareFontExtensions	command	m
+DeclareListParser	command	*?
+DeclareUnicodeEncoding	command	m m
+EncodingAccent	command	m m
+EncodingCommand	command	mO{}O{}m
+EncodingComposite	command	m m m
+EncodingCompositeCommand	command	m m m
+EncodingSymbol	command	m m
+FontspecSetCheckBoolFalse	command	unknown
+FontspecSetCheckBoolTrue	command	unknown
+GetDocumentCommandArgSpec	command	m
+GetDocumentEnvironmentArgSpec	command	m
+IfCharIsAvailableTF	command	m m m
+IfFontExistsTF	command	m
+IfFontFeatureActiveTF	command	m m m
+IfLanguageDefinedF	command	m
+IfLanguageDefinedT	command	m
+IfLanguageDefinedTF	command	m
+IfMainLanguageF	command	m
+IfMainLanguageT	command	m
+IfMainLanguageTF	command	m
+InheritGlossFile	command	m
+InitializeBabelShorthands	command	unknown
+InitializeGlossOptions	command	m m
+Localnumeral	command	unknown
+PolyglossiaSetup	command	m m
+RequireAlephTeX	command	unknown
+RequireBidi	command	unknown
+RequireHINT	command	unknown
+RequireLuaHBTeX	command	unknown
+RequireLuaMetaTeX	command	unknown
+RequireLuaTeX	command	unknown
+RequirePDFTeX	command	unknown
+RequireProte	command	unknown
+RequireTUTeX	command	unknown
+RequireTexpadTeX	command	unknown
+RequireVTeX	command	unknown
+RequireXeTeX	command	unknown
+RequireeTeX	command	unknown
+RequirepTeX	command	unknown
+RequirepTeXng	command	unknown
+RequireupTeX	command	unknown
+SetGlossOptions	command	m m
+SetLanguageAliasValues	command	m m m
+SetLanguageKeys	command	m m
+SetupPolyglossiaLangPatterns	command	m
+ShowDocumentCommandArgSpec	command	m
+ShowDocumentEnvironmentArgSpec	command	m
+TryPatternWithFallback	command	m m
+UTFencname	command	unknown
+UndeclareAccent	command	m
+UndeclareCommand	command	m
+UndeclareComposite	command	m m
+UndeclareSymbol	command	m
+XPGNoPatternsFallback	command	O{nohyphenation}m
+addfontfeature	command	m
+addfontfeatures	command	m
+addto	command	m m
+aliasfontfeature	command	m m
+aliasfontfeatureoption	command	m m m
+appto	command	m m
+apptocmd	command	unknown
+babelname	command	unknown
+boolfalse	command	m
+booltrue	command	m
+captionslatex	command	unknown
+charifavailable	command	m m
+csappto	command	m
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+cyrillicencoding	command	unknown
+datelatex	command	-
+defaultfontfeatures	command	t+om
+defcounter	command	m m
+deflength	command	m m
+dimdef	command	m m
+dimgdef	command	m m
+disablehyphenation	command	unknown
+docsvlist	command	m
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+eappto	command	m m
+emfontdeclare	command	m
+enablehyphenation	command	unknown
+epreto	command	m m
+expandonce	command	m
+fontspec	command	O{}mO{}
+forcsvlist	command	m m
+foreignlanguage	command	O{}m+m
+forlistcsloop	command	m m
+forlistloop	command	m m
+gappto	command	m m
+gluedef	command	m m
+gluegdef	command	m m
+gpreto	command	m m
+gundef	command	m
+hbar	command	unknown
+hyphenrules	environment	unknown
+ifAlephTeX	command	-
+ifHINT	command	-
+ifLuaHBTeX	command	-
+ifLuaMetaTeX	command	-
+ifLuaTeX	command	-
+ifPDFTeX	command	-
+ifProte	command	-
+ifTUTeX	command	-
+ifTexpadTeX	command	-
+ifVTeX	command	-
+ifXeTeX	command	-
+ifalephtex	command	-
+ifbabellanguageloaded	command	m m m
+ifblank	command	m
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifeTeX	command	-
+ifetex	command	-
+ifhint	command	-
+ifinlist	command	m m
+ifinlistcs	command	m m
+iflanguageidloaded	command	m m m m
+iflanguageloaded	command	m m m
+iflanguageoption	command	m m m m m
+ifltxcounter	command	m
+ifluahbtex	command	-
+ifluametatex	command	-
+ifluatex	command	-
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifpTeX	command	-
+ifpTeXng	command	-
+ifpatchable	command	*?
+ifpdf	command	-
+ifpdftex	command	-
+ifprote	command	-
+ifptex	command	-
+ifptexng	command	-
+ifrmnum	command	m
+ifstrempty	command	m
+ifstrequal	command	m m
+iftexpadtex	command	-
+iftoggle	command	m
+iftutex	command	-
+ifundef	command	m
+ifupTeX	command	-
+ifuptex	command	-
+ifvtex	command	-
+ifxetex	command	-
+inheritbabelshorthands	command	m m
+lang	environment	unknown
+languageid	command	m
+languagename	command	unknown
+languageshorthands	command	m
+languagevariant	command	unknown
+latexhyphenmins	command	unknown
+latinAlph	command	m
+latinalph	command	m
+latinencoding	command	unknown
+letcs	command	m m
+liningnums	command	m
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listfigurename	command	unknown
+listgadd	command	m m
+listgremove	command	m m
+listremove	command	m m
+listtablename	command	unknown
+listxadd	command	m m
+localnumeral	command	unknown
+mainbabelname	command	unknown
+mainlanguageid	command	m
+mainlanguagename	command	unknown
+mainlanguagevariant	command	-
+mudef	command	m m
+mugdef	command	m m
+newAATfeature	command	m m m m
+newICUfeature	command	m m m
+newbool	command	m
+newfontface	command	mO{}mO{}
+newfontfamily	command	mO{}mO{}
+newfontfeature	command	m m
+newfontlanguage	command	m m
+newfontscript	command	m m
+newopentypefeature	command	m m m
+newrobustcmd	command	*?
+newtoggle	command	m
+noextrascurrent	command	m
+normalfont	command	unknown
+normalfontlatin	command	unknown
+notblank	command	m
+notbool	command	m
+nottoggle	command	m
+numdef	command	m m
+numgdef	command	m m
+oldstylenums	command	m
+otherlanguage	environment	unknown
+otherlanguage*	environment	unknown
+patchcmd	command	unknown
+pdffalse	command	unknown
+pdftrue	command	unknown
+pghyphenation	command	O{}mm
+preto	command	m m
+pretocmd	command	unknown
+protecting	command	{
+providebool	command	m
+providefontface	command	mO{}mO{}
+providefontfamily	command	mO{}mO{}
+providerobustcmd	command	*?
+providetoggle	command	m
+renewfontface	command	mO{}mO{}
+renewfontfamily	command	mO{}mO{}
+renewrobustcmd	command	*?
+resetdefaultlanguage	command	O{}m
+rmfamily	command	unknown
+rmfamilylatin	command	unknown
+rmntonum	command	m
+robustify	command	m
+scitdefault	command	unknown
+scsldefault	command	unknown
+scswdefault	command	unknown
+selectbackgroundlanguage	command	m
+selectlanguage	command	O{}m
+setboldmathrm	command	O{}mO{}
+setbool	command	m m
+setdefaultlanguage	command	O{}m
+setfontface	command	mO{}mO{}
+setfontfamily	command	mO{}mO{}
+setlanghyphenmins	command	O{}mmm
+setlanguagealias	command	sO{}mm
+setlocalhyphenmins	command	m m m
+setmainfont	command	O{}mO{}
+setmainlanguage	command	O{}m
+setmathrm	command	O{}mO{}
+setmathsf	command	O{}mO{}
+setmathtt	command	O{}mO{}
+setmonofont	command	O{}mO{}
+setotherlanguage	command	O{}m
+setotherlanguages	command	m
+setromanfont	command	O{}mO{}
+setsansfont	command	O{}mO{}
+settoggle	command	m m
+sffamily	command	unknown
+sffamilylatin	command	unknown
+strong	command	m
+strongenv	command	unknown
+strongfontdeclare	command	m
+strongreset	command	-
+symlegacymaths	symbol	-
+textlang	command	O{}m+m
+togglefalse	command	m
+toggletrue	command	m
+tracingpatches	command	unknown
+ttfamily	command	unknown
+ttfamilylatin	command	unknown
+undef	command	m
+unlessboolexpr	command	m m
+usebabelshorthands	command	m
+whileboolexpr	command	m m
+xappto	command	m m
+xifinlist	command	m
+xifinlistcs	command	m
+xpreto	command	m m

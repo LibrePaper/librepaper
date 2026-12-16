@@ -1,0 +1,337 @@
+name	kind	args
+AfterCaptionPackage	command	unknown
+AtBeginCaption	command	unknown
+AtCaptionPackage	command	unknown
+AtCaptionSingleLineCheck	command	unknown
+AtEndCaption	command	unknown
+BottomFloatBoxes	command	unknown
+CADJfalse	command	unknown
+CADJtrue	command	unknown
+CAPTOP	command	unknown
+CenterFloatBoxes	command	unknown
+CommonHeight	command	-
+CommonHeightRow	command	*?
+DeclareCBoxCorners	command	m m m m m
+DeclareCaptionAutoPosition	command	unknown
+DeclareCaptionBox	command	m m
+DeclareCaptionFont	command	unknown
+DeclareCaptionFormat	command	unknown
+DeclareCaptionJustification	command	unknown
+DeclareCaptionLabelFormat	command	m m
+DeclareCaptionLabelSeparator	command	*?
+DeclareCaptionLength	command	m
+DeclareCaptionListFormat	command	m m
+DeclareCaptionOption	command	unknown
+DeclareCaptionOptionNoValue	command	unknown
+DeclareCaptionPosition	command	m m m
+DeclareCaptionSinglelinecheck	command	m m
+DeclareCaptionStyle	command	m
+DeclareCaptionSubType	command	unknown
+DeclareCaptionTextFormat	command	m m
+DeclareCaptionType	command	unknown
+DeclareColorBox	command	m m
+DeclareFNOpt	command	*?
+DeclareFROpt	command	*?
+DeclareFloatFont	command	unknown
+DeclareFloatFootnoterule	command	m m
+DeclareFloatSeparators	command	*?
+DeclareFloatStyle	command	m m
+DeclareFloatVCode	command	m m
+DeclareFtPos	command	m m
+DeclareHtAdj	command	m m
+DeclareMarginSet	command	m m
+DeclareNewFloatType	command	m m
+DeclareObjectSet	command	unknown
+DeclareSCPos	command	m m
+DefaultCommonHeight	command	unknown
+DefineNamedColor	command	unknown
+FBafil	command	-
+FBaskip	command	-
+FBbfil	command	-
+FBbskip	command	-
+FBbuildfalse	command	unknown
+FBbuildtrue	command	unknown
+FBcheight	command	-
+FBfheight	command	-
+FBfootnoterule	command	unknown
+FBifCAPTOP	command	m m
+FBifcapbeside	command	m m
+FBifcaptop	command	m m
+FBiffloatrow	command	m m
+FBleftmargin	command	-
+FBoheight	command	-
+FBrightmargin	command	-
+FCleftmargin	command	-
+FCrightmargin	command	-
+FCwidth	command	-
+FPOScnt	counter-or-register	-
+FRcolorboxdp	command	-
+FRcolorboxht	command	-
+FRcolorboxwd	command	-
+FRifFBOX	command	m m
+FRleftmargin	command	-
+FRrightmargin	command	-
+ForEachCaptionSubType	command	*?
+ForEachCaptionType	command	*?
+IfCaptionOptionCheck	command	m m
+LTleft	length	-
+LTright	length	-
+MPadjustdimen	command	unknown
+MPfshowcommand	command	-
+MPnumerator	counter-or-register	-
+MPreadjustdimen	command	unknown
+MPreciprocaldeterminant	command	unknown
+MPscratchCnt	counter-or-register	-
+MPscratchDim	length	-
+MPspacechar	command	unknown
+OADJfalse	command	unknown
+OADJtrue	command	unknown
+PDFMPformoffset	command	unknown
+PDFcode	command	m
+PSBeginProlog	command	unknown
+PSBoundingBox	command	unknown
+PSEndProlog	command	unknown
+PSEof	command	unknown
+PSExactBoundingBox	command	unknown
+PSHiResBoundingBox	command	unknown
+PSMetaPostSpecial	command	unknown
+PSMetaPostSpecials	command	unknown
+PSPage	command	unknown
+PSclip	command	unknown
+PSclosepath	command	unknown
+PSconcat	command	unknown
+PScurveto	command	unknown
+PSdtransform	command	unknown
+PSfill	command	unknown
+PSfshow	command	unknown
+PSgrestore	command	unknown
+PSgsave	command	unknown
+PSlineto	command	unknown
+PSmoveto	command	unknown
+PSnewpath	command	unknown
+PSnfont	command	unknown
+PSpop	command	unknown
+PSrlineto	command	unknown
+PSscale	command	unknown
+PSsetcmykcolor	command	unknown
+PSsetdash	command	unknown
+PSsetgray	command	unknown
+PSsetlinecap	command	unknown
+PSsetlinejoin	command	unknown
+PSsetlinewidth	command	unknown
+PSsetmiterlimit	command	unknown
+PSsetrgbcolor	command	unknown
+PSshowpage	command	unknown
+PSspecial	command	unknown
+PSstroke	command	unknown
+PStranslate	command	unknown
+PlainFloatBoxes	command	unknown
+RawCaption	command	m
+RawFloats	command	[?
+SetCaptionDefault	command	unknown
+SetCaptionFallback	command	unknown
+TopFloatBoxes	command	unknown
+Xhsize	length	-
+Zhsize	length	-
+blackoutMPgraphic	symbol	-
+bothIfFirst	command	m m
+bothIfSecond	command	m m
+buildFBBOX	command	m m
+capbeside	command	unknown
+capbot	command	unknown
+capsubrowsettings	command	unknown
+captionfont	command	unknown
+captionfootfont	command	unknown
+captionlabel	command	m
+captionlabelfont	command	unknown
+captionmargin	length	-
+captionnewline	command	unknown
+captionsetup	command	*?
+captionsize	command	unknown
+captionskip	command	unknown
+captiontextfont	command	unknown
+captop	command	unknown
+centerfirst	command	unknown
+centerlast	command	unknown
+checkMPpath	command	unknown
+cleanupMPconcat	command	unknown
+clearcaptionsetup	command	*?
+clearfloatsetup	command	m
+convertMPtoPDF	command	unknown
+currentMPboundingbox	symbol	-
+currentPDFresources	command	-
+defineMPtoPDFfallbacks	command	unknown
+definecolor	command	m m m
+deleteMPgraphic	command	m
+doMPadjustdimen	command	unknown
+doMPconcat	command	m m m m
+doMPreadjustdimen	command	unknown
+doMPreciprocal	command	unknown
+docleanupMPargument	command	m
+dododododoflushMPtext	command	unknown
+dodododoflushMPtext	command	unknown
+dododoflushMPtext	command	unknown
+dodoflushMPtext	command	unknown
+doflushMPtext	command	m
+doflushsomeMPpath	command	unknown
+dogMPa	command	m
+dohandleMPfshow	command	unknown
+dohandleMPpath	command	m
+dohandleMPpathA	command	m
+dohandleMPpathB	command	m
+dohandleMPsequence	command	m
+dohandleMPsequenceA	command	m
+dohandleMPsequenceB	command	m
+dohandleMPsequenceC	command	m
+donefalse	command	unknown
+donetrue	command	unknown
+dopackageMPgraphic	command	m
+doprocessMPtoPDFfile	command	m m m
+doresetMPstack	command	unknown
+everyMPshowfont	counter-or-register	-
+everyMPtoPDFconversion	counter-or-register	-
+fcapside	command	[?
+fcolorbox	command	#1{
+ffigbox	command	[?
+figure	environment	unknown
+figure*	environment	unknown
+filFCOhsize	command	unknown
+finishMPgraphic	command	unknown
+finishMPpath	command	unknown
+floatHpenalties	command	-
+floatbox	command	o{} [#1]#2 [?
+floatboxmargins	command	unknown
+floatcapbesidemargins	command	unknown
+floatcapbesidesep	command	unknown
+floatfacing	command	*?
+floatfont	command	-
+floatfoot	command	*?
+floatfootskip	command	unknown
+floatname	command	m m
+floatobjectset	command	-
+floatplacement	command	m m
+floatrow	environment	o{2} [#1]
+floatrowmargins	command	unknown
+floatrowsep	command	unknown
+floatsetup	command	[?
+floatstyle	command	m
+flushconcatMPpath	command	unknown
+flushconcatMPsegment	command	unknown
+flushnormalMPpath	command	unknown
+flushnormalMPsegment	command	unknown
+flushsomeMPpath	command	unknown
+frulemax	command	unknown
+gMPa	command	m
+gMPs	command	m
+getMPPDFobject	command	-
+getMPkeyword	command	unknown
+handleMPbegingraphic	command	unknown
+handleMPboundingbox	command	m m m m m
+handleMPcmykcolor	command	unknown
+handleMPdtransform	command	unknown
+handleMPendgraphic	command	unknown
+handleMPfshow	command	unknown
+handleMPgraphic	command	unknown
+handleMPgraycolor	command	unknown
+handleMPpage	command	m m
+handleMPpath	command	unknown
+handleMPpathconcat	command	unknown
+handleMPpathscale	command	unknown
+handleMPprolog	command	#1EndProlog
+handleMPrgbcolor	command	unknown
+handleMPsetdash	command	unknown
+handleMPspecialcommand	command	unknown
+handleMPspecialcomment	command	unknown
+handleMPspecialscomment	command	unknown
+handleMPspotcolor	command	unknown
+ifCADJ	command	-
+ifFBbuild	command	-
+ifOADJ	command	-
+ifdone	command	-
+ifsinglelinecaption	command	-
+ifskipemptyMPgraphic	command	-
+ignoreMPspecials	command	unknown
+installMPSkeywordN	command	m m
+installMPSkeywordP	command	m m
+installMPSshortcutN	command	m m
+installMPSshortcutP	command	m m
+keepMPspecials	command	unknown
+killfloatstyle	command	unknown
+lastMPmoveX	command	-
+lastMPmoveY	command	-
+lastPDFMPobject	command	-
+letMPargument	command	unknown
+letterpercent	command	-
+listof	command	m m
+makeMPintoPDFobject	counter-or-register	-
+mathcolor	command	omm
+mathcolordate	command	unknown
+mathcolorversion	command	unknown
+mptopdfstoredatcode	symbol	-
+newdimentocommand	command	m m m
+newfloat	command	*?
+newfloatcommand	command	m m [?
+newlengthtocommand	command	-
+newskiptocommand	command	m m m
+next	command	unknown
+noMPtranslate	command	unknown
+nocapbeside	command	unknown
+nofMParguments	counter-or-register	-
+nofMPsegments	counter-or-register	-
+nofilFCOhsize	command	unknown
+nopagecolor	command	unknown
+normalcolor	command	unknown
+obeyMPspecials	command	unknown
+octalMPcharacter	command	m m m
+pagecolor	command	unknown
+presetMPconcat	command	unknown
+presetMPscale	command	unknown
+processMPpath	command	unknown
+processMPtoPDFfile	command	unknown
+renewdimentocommand	command	m m m
+renewfloatcommand	command	m m [?
+renewlengthtocommand	command	-
+renewskiptocommand	command	m m m
+resetMPstack	command	unknown
+restylefloat	command	*?
+sXhsize	length	-
+sZhsize	length	-
+scratchbox	symbol	-
+scratchcounter	counter-or-register	-
+scratchdimen	length	-
+setMPPDFobject	command	m m
+setMPargument	command	unknown
+setMPextensions	command	-
+setMPfshowfont	command	m m
+setMPkeyword	command	m
+setMPsequence	command	m
+setMPspecials	command	unknown
+setfloatmargins	command	*?
+setkeys	command	m m
+showcaptionsetup	command	o{\@firstofone } [#1]#2
+singlelinecaptionfalse	command	unknown
+singlelinecaptiontrue	command	unknown
+skipemptyMPgraphicfalse	command	unknown
+skipemptyMPgraphictrue	command	unknown
+startMPconversion	command	unknown
+startMPresources	command	-
+startMPscanning	command	unknown
+stopMPresources	command	-
+subcaptionlabel	command	m
+subfloatrow	environment	unknown
+subfloatrow*	environment	o{2} [#1]
+subfloatrowsep	command	unknown
+table	environment	unknown
+table*	environment	unknown
+textcolor	command	#1{
+theFBcnt	command	unknown
+theFRobj	command	unknown
+theFRsobj	command	unknown
+theHFBcnt	command	unknown
+theHFRobj	command	unknown
+theHFRsobj	command	unknown
+thisfloatsetup	command	unknown
+ttabbox	command	[?
+twodigitMPoutput	command	unknown
+unprotect	command	unknown
+useFCwidth	command	unknown

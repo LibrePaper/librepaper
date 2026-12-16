@@ -1,0 +1,5 @@
+name	kind	args
+comment	environment	unknown
+verbatim	environment	unknown
+verbatim*	environment	unknown
+verbatiminput	command	*?

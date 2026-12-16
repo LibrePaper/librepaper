@@ -1,0 +1,66 @@
+name	kind	args
+AfterCaptionPackage	command	m
+AtBeginCaption	command	unknown
+AtCaptionPackage	command	m
+AtCaptionSingleLineCheck	command	unknown
+AtEndCaption	command	unknown
+ContinuedFloat	command	-
+DeclareCaptionAutoPosition	command	unknown
+DeclareCaptionBox	command	m m
+DeclareCaptionFont	command	unknown
+DeclareCaptionFormat	command	unknown
+DeclareCaptionJustification	command	unknown
+DeclareCaptionLabelFormat	command	m m
+DeclareCaptionLabelSeparator	command	*?
+DeclareCaptionLength	command	m
+DeclareCaptionListFormat	command	m m
+DeclareCaptionOption	command	unknown
+DeclareCaptionOptionNoValue	command	unknown
+DeclareCaptionPosition	command	m m m
+DeclareCaptionSinglelinecheck	command	m m
+DeclareCaptionStyle	command	m
+DeclareCaptionSubType	command	unknown
+DeclareCaptionTextFormat	command	m m
+DeclareCaptionType	command	unknown
+ForEachCaptionSubType	command	*?
+ForEachCaptionType	command	*?
+IfCaptionOptionCheck	command	m m
+LTcaptype	command	unknown
+SetCaptionDefault	command	unknown
+SetCaptionFallback	command	unknown
+bothIfFirst	command	m m
+bothIfSecond	command	m m
+caption	command	o m
+captionblock	environment	-
+captionbox	command	unknown
+captionfont	command	unknown
+captiongroup	environment	-
+captiongroup*	environment	unknown
+captionlabelfont	command	unknown
+captionlistentry	command	unknown
+captionmargin	length	-
+captionnewline	command	unknown
+captionsetup	command	*?
+captionsize	command	unknown
+captiontext	command	unknown
+captiontextfont	command	unknown
+centerfirst	command	unknown
+centerlast	command	unknown
+clearcaptionsetup	command	*?
+continuedfloat	command	unknown
+flushsubcaptionlistentries	command	unknown
+ifsinglelinecaption	command	-
+memcaptioninfo	command	m m m m
+nextfloat	command	unknown
+phantomcaption	command	unknown
+piccaptiontype	command	m
+setcaptionsubtype	command	unknown
+setcaptiontype	command	unknown
+setkeys	command	m m
+showcaptionsetup	command	o{\@firstofone } [#1]#2
+singlelinecaptionfalse	command	unknown
+singlelinecaptiontrue	command	unknown
+subcaptionsetup	command	unknown
+theContinuedFloat	command	-
+theHcontinuedfloat	command	unknown
+thecontinuedfloat	command	-

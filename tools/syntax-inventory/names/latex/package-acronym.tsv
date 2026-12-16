@@ -1,0 +1,110 @@
+name	kind	args
+Ac	command	unknown
+Acf	command	unknown
+Acfa	command	o{\AC@linebreakpenalty } [#1]#2
+Acfi	command	unknown
+Acfia	command	o{\AC@linebreakpenalty } [#1]#2
+Acfip	command	unknown
+Acfipa	command	o{\AC@linebreakpenalty } [#1]#2
+Acfp	command	unknown
+Acfpa	command	o{\AC@linebreakpenalty } [#1]#2
+Acl	command	unknown
+Aclp	command	unknown
+Aclu	command	unknown
+Aclua	command	m
+Acp	command	unknown
+Iac	command	unknown
+IfBeginWith	command	unknown
+IfDecimal	command	unknown
+IfEndWith	command	unknown
+IfEq	command	unknown
+IfEqCase	command	unknown
+IfInteger	command	unknown
+IfStrEq	command	unknown
+IfStrEqCase	command	unknown
+IfSubStr	command	unknown
+IfSubStrBefore	command	unknown
+IfSubStrBehind	command	unknown
+NoSuffixName	command	unknown
+StrBefore	command	unknown
+StrBehind	command	unknown
+StrBetween	command	unknown
+StrChar	command	unknown
+StrCompare	command	unknown
+StrCount	command	unknown
+StrCut	command	unknown
+StrDel	command	unknown
+StrExpand	command	unknown
+StrFindGroup	command	unknown
+StrGobbleLeft	command	unknown
+StrGobbleRight	command	unknown
+StrLeft	command	unknown
+StrLen	command	unknown
+StrMid	command	unknown
+StrPosition	command	unknown
+StrRemoveBraces	command	unknown
+StrRight	command	unknown
+StrSplit	command	unknown
+StrSubstitute	command	unknown
+SuffixName	command	m
+WithSuffix	command	unknown
+ac	command	unknown
+acf	command	unknown
+acfa	command	o{\AC@linebreakpenalty } [#1]#2
+acffont	command	m
+acfi	command	unknown
+acfia	command	o{\AC@linebreakpenalty } [#1]#2
+acfip	command	unknown
+acfipa	command	o{\AC@linebreakpenalty } [#1]#2
+acfp	command	unknown
+acfpa	command	o{\AC@linebreakpenalty } [#1]#2
+acfsfont	command	m
+acl	command	unknown
+aclabelfont	command	m
+aclp	command	unknown
+aclu	command	unknown
+aclua	command	m
+acp	command	unknown
+acresetall	command	unknown
+acrodef	command	m [?
+acrodefindefinite	command	m m m
+acrodefplural	command	m [?
+acroextra	command	m
+acronym	environment	o{1} [#1]
+acronymused	command	m
+acs	command	unknown
+acsa	command	m
+acsfont	command	m
+acsp	command	unknown
+acspa	command	m
+acsu	command	unknown
+acsua	command	m
+acused	command	m
+comparenormal	command	unknown
+comparestrict	command	unknown
+expandarg	command	unknown
+expandingroups	command	unknown
+exploregroups	command	unknown
+fullexpandarg	command	unknown
+iac	command	unknown
+newacro	command	m [?
+newacroindefinite	command	m m m
+newacroplural	command	m [?
+noexpandarg	command	unknown
+noexpandingroups	command	unknown
+noexploregroups	command	unknown
+normalexpandarg	command	unknown
+restorecomparemode	command	unknown
+restoreexpandmode	command	unknown
+restoreexploremode	command	unknown
+restorexstringcatcode	command	unknown
+savecomparemode	command	unknown
+saveexpandmode	command	unknown
+saveexploremode	command	unknown
+scancs	command	unknown
+setverbdelim	command	m
+tokenize	command	m m
+verbtocs	command	m
+xstringdate	command	unknown
+xstringname	command	unknown
+xstringversion	command	unknown

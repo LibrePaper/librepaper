@@ -1,0 +1,8 @@
+name	kind	args
+marginfont	command	-
+marginnote	command	o m
+marginnotetextwidth	length	-
+marginnotevadjust	length	-
+newmarginnote	command	unknown
+raggedleftmarginnote	command	-
+raggedrightmarginnote	command	-

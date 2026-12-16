@@ -1,0 +1,41 @@
+name	kind	args
+cfoot	command	o{\f@nch@ocf } [#1]#2
+chead	command	o{\f@nch@och } [#1]#2
+fancycenter	command	o{1em} [#1] [?
+fancyfoot	command	o{} [#1]#2
+fancyfootalign	command	m
+fancyfootinit	command	m
+fancyfootoffset	command	o{} [#1]#2
+fancyfootwidth	command	s O{} O{} m
+fancyhdrbox	command	O{cl} o m
+fancyhdrsettoheight	command	m m
+fancyhead	command	o{} [#1]#2
+fancyheadinit	command	m
+fancyheadoffset	command	o{} [#1]#2
+fancyheadwidth	command	s O{} O{} m
+fancyhf	command	o{} [#1]#2
+fancyhfinit	command	m
+fancyhfoffset	command	o{} [#1]#2
+fancyhfwidth	command	s O{} O{} m
+fancypagestyle	command	*?
+fancypagestyleassign	command	m m
+fancyplain	command	m m
+footrule	command	unknown
+footruleskip	command	unknown
+footrulewidth	command	unknown
+headrule	command	unknown
+headruleskip	command	unknown
+headrulewidth	command	unknown
+headwidth	length	-
+ifbotfloat	command	m m
+iffloatpage	command	m m
+iffootnote	command	m m
+iftopfloat	command	m m
+lfoot	command	o{\f@nch@olf } [#1]#2
+lhead	command	o{\f@nch@olh } [#1]#2
+plainfootrulewidth	command	unknown
+plainheadrulewidth	command	unknown
+rfoot	command	o{\f@nch@orf } [#1]#2
+rhead	command	o{\f@nch@orh } [#1]#2
+sectionmark	command	m
+subsectionmark	command	m

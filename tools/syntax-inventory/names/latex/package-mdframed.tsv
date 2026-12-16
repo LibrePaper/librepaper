@@ -1,0 +1,451 @@
+name	kind	args
+AddLineBeginAux	command	m
+AddLineBeginMainAux	command	m
+AddLineBeginPartAux	command	m
+AddToKeyvalOption	command	*?
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterPreamble	command	unknown
+ArgumentSpecification	command	-
+AtEndPreamble	command	unknown
+DeclareBoolOption	command	o{false} [#1]#2
+DeclareComplementaryOption	command	m m
+DeclareDefaultOption	command	unknown
+DeclareListParser	command	*?
+DeclareLocalOptions	command	m
+DeclareStringOption	command	o{} [#1]#2 [?
+DeclareVoidOption	command	m m
+DefineNamedColor	command	m m m m
+DisableKeyvalOption	command	o{} [#1]#2#3
+GetDocumentCommandArgSpec	command	m
+GetDocumentEnvironmentArgSpec	command	m
+MPadjustdimen	command	unknown
+MPfshowcommand	command	-
+MPnumerator	counter-or-register	-
+MPreadjustdimen	command	unknown
+MPreciprocaldeterminant	command	unknown
+MPscratchCnt	counter-or-register	-
+MPscratchDim	length	-
+MPspacechar	command	unknown
+Needspace	command	*?
+PDFMPformoffset	command	unknown
+PDFcode	command	m
+PSBeginProlog	command	unknown
+PSBoundingBox	command	unknown
+PSEndProlog	command	unknown
+PSEof	command	unknown
+PSExactBoundingBox	command	unknown
+PSHiResBoundingBox	command	unknown
+PSMetaPostSpecial	command	unknown
+PSMetaPostSpecials	command	unknown
+PSPage	command	unknown
+PSclip	command	unknown
+PSclosepath	command	unknown
+PSconcat	command	unknown
+PScurveto	command	unknown
+PSdtransform	command	unknown
+PSfill	command	unknown
+PSfshow	command	unknown
+PSgrestore	command	unknown
+PSgsave	command	unknown
+PSlineto	command	unknown
+PSmoveto	command	unknown
+PSnewpath	command	unknown
+PSnfont	command	unknown
+PSpop	command	unknown
+PSrlineto	command	unknown
+PSscale	command	unknown
+PSsetcmykcolor	command	unknown
+PSsetdash	command	unknown
+PSsetgray	command	unknown
+PSsetlinecap	command	unknown
+PSsetlinejoin	command	unknown
+PSsetlinewidth	command	unknown
+PSsetmiterlimit	command	unknown
+PSsetrgbcolor	command	unknown
+PSshowpage	command	unknown
+PSspecial	command	unknown
+PSstroke	command	unknown
+PStranslate	command	unknown
+ProcessKeyvalOptions	command	*?
+ProcessLocalKeyvalOptions	command	*?
+RequireAlephTeX	command	unknown
+RequireHINT	command	unknown
+RequireLuaHBTeX	command	unknown
+RequireLuaMetaTeX	command	unknown
+RequireLuaTeX	command	unknown
+RequirePDFTeX	command	unknown
+RequireProte	command	unknown
+RequireTUTeX	command	unknown
+RequireTexpadTeX	command	unknown
+RequireVTeX	command	unknown
+RequireXeTeX	command	unknown
+RequireeTeX	command	unknown
+RequirepTeX	command	unknown
+RequirepTeXng	command	unknown
+RequireupTeX	command	unknown
+SetupKeyvalOptions	command	unknown
+ShowDocumentCommandArgSpec	command	m
+ShowDocumentEnvironmentArgSpec	command	m
+appto	command	m m
+apptocmd	command	unknown
+blackoutMPgraphic	symbol	-
+boolfalse	command	m
+booltrue	command	m
+checkMPpath	command	unknown
+cleanupMPconcat	command	unknown
+color	command	[?
+colorbox	command	#1{
+csappto	command	m
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+currentMPboundingbox	symbol	-
+currentPDFresources	command	-
+defcounter	command	m m
+defineMPtoPDFfallbacks	command	unknown
+definecolor	command	m m m
+deflength	command	m m
+deleteMPgraphic	command	m
+dimdef	command	m m
+dimgdef	command	m m
+doMPadjustdimen	command	unknown
+doMPconcat	command	m m m m
+doMPreadjustdimen	command	unknown
+doMPreciprocal	command	unknown
+docleanupMPargument	command	m
+docsvlist	command	m
+document	command	unknown
+dododododoflushMPtext	command	unknown
+dodododoflushMPtext	command	unknown
+dododoflushMPtext	command	unknown
+dodoflushMPtext	command	unknown
+doflushMPtext	command	m
+doflushsomeMPpath	command	unknown
+dogMPa	command	m
+dohandleMPfshow	command	unknown
+dohandleMPpath	command	m
+dohandleMPpathA	command	m
+dohandleMPpathB	command	m
+dohandleMPsequence	command	m
+dohandleMPsequenceA	command	m
+dohandleMPsequenceB	command	m
+dohandleMPsequenceC	command	m
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+donefalse	command	unknown
+donetrue	command	unknown
+dopackageMPgraphic	command	m
+doprocessMPtoPDFfile	command	m m m
+doresetMPstack	command	unknown
+eappto	command	m m
+epreto	command	m m
+everyMPshowfont	counter-or-register	-
+everyMPtoPDFconversion	counter-or-register	-
+expandonce	command	m
+fcolorbox	command	#1{
+finishMPgraphic	command	unknown
+finishMPpath	command	unknown
+flushconcatMPpath	command	unknown
+flushconcatMPsegment	command	unknown
+flushnormalMPpath	command	unknown
+flushnormalMPsegment	command	unknown
+flushsomeMPpath	command	unknown
+forcsvlist	command	m m
+forlistcsloop	command	m m
+forlistloop	command	m m
+gMPa	command	m
+gMPs	command	m
+gappto	command	m m
+getMPPDFobject	command	-
+getMPkeyword	command	unknown
+gluedef	command	m m
+gluegdef	command	m m
+gpreto	command	m m
+gundef	command	m
+handleMPbegingraphic	command	unknown
+handleMPboundingbox	command	m m m m m
+handleMPcmykcolor	command	unknown
+handleMPdtransform	command	unknown
+handleMPendgraphic	command	unknown
+handleMPfshow	command	unknown
+handleMPgraphic	command	unknown
+handleMPgraycolor	command	unknown
+handleMPpage	command	m m
+handleMPpath	command	unknown
+handleMPpathconcat	command	unknown
+handleMPpathscale	command	unknown
+handleMPprolog	command	#1EndProlog
+handleMPrgbcolor	command	unknown
+handleMPsetdash	command	unknown
+handleMPspecialcommand	command	unknown
+handleMPspecialcomment	command	unknown
+handleMPspecialscomment	command	unknown
+handleMPspotcolor	command	unknown
+ifAlephTeX	command	-
+ifHINT	command	-
+ifLuaHBTeX	command	-
+ifLuaMetaTeX	command	-
+ifLuaTeX	command	-
+ifPDFTeX	command	-
+ifProte	command	-
+ifTUTeX	command	-
+ifTexpadTeX	command	-
+ifVTeX	command	-
+ifXeTeX	command	-
+ifalephtex	command	-
+ifblank	command	m
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifdone	command	-
+ifeTeX	command	-
+ifetex	command	-
+ifhint	command	-
+ifinlist	command	m m
+ifinlistcs	command	m m
+ifltxcounter	command	m
+ifluahbtex	command	-
+ifluametatex	command	-
+ifluatex	command	-
+ifmdffirstframe	command	-
+ifmdflastframe	command	-
+ifmdfmiddleframe	command	-
+ifmdfsingleframe	command	-
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifpTeX	command	-
+ifpTeXng	command	-
+ifpatchable	command	*?
+ifpdf	command	-
+ifpdftex	command	-
+ifprote	command	-
+ifptex	command	-
+ifptexng	command	-
+ifrmnum	command	m
+ifskipemptyMPgraphic	command	-
+ifstrempty	command	m
+ifstrequal	command	m m
+iftexpadtex	command	-
+iftoggle	command	m
+iftutex	command	-
+ifundef	command	m
+ifupTeX	command	-
+ifuptex	command	-
+ifvtex	command	-
+ifxetex	command	-
+ignoreMPspecials	command	unknown
+installMPSkeywordN	command	m m
+installMPSkeywordP	command	m m
+installMPSshortcutN	command	m m
+installMPSshortcutP	command	m m
+keepMPspecials	command	unknown
+kvsetkeys	command	m m
+kvsetknownkeys	command	unknown
+lastMPmoveX	command	-
+lastMPmoveY	command	-
+lastPDFMPobject	command	-
+letMPargument	command	unknown
+letcs	command	m m
+letterpercent	command	-
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listgadd	command	m m
+listgremove	command	m m
+listremove	command	m m
+listxadd	command	m m
+makeMPintoPDFobject	counter-or-register	-
+mathcolor	command	omm
+mathcolordate	command	unknown
+mathcolorversion	command	unknown
+mdfapptodefinestyle	command	m m
+mdfboundingboxdepth	length	-
+mdfboundingboxheight	length	-
+mdfboundingboxtotalheight	length	-
+mdfboundingboxtotalwidth	length	-
+mdfboundingboxwidth	length	-
+mdfcreateextratikz	command	-
+mdfdefinestyle	command	m m
+mdffirstframefalse	command	unknown
+mdffirstframetrue	command	unknown
+mdffootnoteboxdepth	length	-
+mdffootnoteboxheight	length	-
+mdffootnoteboxtotalheight	length	-
+mdffootnoteboxtotalwidth	length	-
+mdffootnoteboxwidth	length	-
+mdfframedtitleenv	command	m
+mdfframetitleboxdepth	length	-
+mdfframetitleboxheight	length	-
+mdfframetitleboxtotalheight	length	-
+mdfframetitleboxtotalwidth	length	-
+mdfframetitleboxwidth	length	-
+mdflastframefalse	command	unknown
+mdflastframetrue	command	unknown
+mdflength	command	m
+mdfmaindate	command	unknown
+mdfmiddleframefalse	command	unknown
+mdfmiddleframetrue	command	unknown
+mdframed	environment	o{} [#1]
+mdframedOpackagename	command	unknown
+mdframedpackagename	command	unknown
+mdfrevision	command	unknown
+mdfsetup	command	unknown
+mdfsingleframefalse	command	unknown
+mdfsingleframetrue	command	unknown
+mdfsplitboxdepth	length	-
+mdfsplitboxheight	length	-
+mdfsplitboxtotalheight	length	-
+mdfsplitboxtotalwidth	length	-
+mdfsplitboxwidth	length	-
+mdfsubsubtitle	command	unknown
+mdfsubsubtitleheight	length	-
+mdfsubtitle	command	unknown
+mdfsubtitleheight	length	-
+mdftotallinewidth	length	-
+mdtheorem	command	O{} m o m o
+mdversion	command	unknown
+mptopdfstoredatcode	symbol	-
+mudef	command	m m
+mugdef	command	m m
+needspace	command	m
+newbool	command	m
+newmdenv	command	unknown
+newmdtheoremenv	command	O{} m o m o
+newrobustcmd	command	*?
+newtoggle	command	m
+noMPtranslate	command	unknown
+nofMParguments	counter-or-register	-
+nofMPsegments	counter-or-register	-
+nopagecolor	command	unknown
+normalcolor	command	unknown
+notblank	command	m
+notbool	command	m
+nottoggle	command	m
+numdef	command	m m
+numgdef	command	m m
+obeyMPspecials	command	unknown
+octalMPcharacter	command	m m m
+pagecolor	command	unknown
+patchcmd	command	unknown
+pdffalse	command	unknown
+pdftrue	command	unknown
+presetMPconcat	command	unknown
+presetMPscale	command	unknown
+preto	command	m m
+pretocmd	command	unknown
+processMPpath	command	unknown
+processMPtoPDFfile	command	unknown
+protecting	command	{
+providebool	command	m
+providerobustcmd	command	*?
+providetoggle	command	m
+renewmdenv	command	unknown
+renewrobustcmd	command	*?
+resetMPstack	command	unknown
+rmntonum	command	m
+robustify	command	m
+scratchbox	symbol	-
+scratchcounter	counter-or-register	-
+scratchdimen	length	-
+setMPPDFobject	command	m m
+setMPargument	command	unknown
+setMPextensions	command	-
+setMPfshowfont	command	m m
+setMPkeyword	command	m
+setMPsequence	command	m
+setMPspecials	command	unknown
+setbool	command	m m
+setkeys	command	m m
+settoggle	command	m m
+skipemptyMPgraphicfalse	command	unknown
+skipemptyMPgraphictrue	command	unknown
+startMPconversion	command	unknown
+startMPresources	command	-
+startMPscanning	command	unknown
+stopMPresources	command	-
+surroundwithmdframed	command	unknown
+textcolor	command	#1{
+theHabspage	command	unknown
+theHmdfcountframes	command	unknown
+theabspage	command	unknown
+themdfcountframes	command	unknown
+togglefalse	command	m
+toggletrue	command	m
+tracingpatches	command	unknown
+twodigitMPoutput	command	unknown
+undef	command	m
+unlessboolexpr	command	m m
+unprotect	command	unknown
+whileboolexpr	command	m m
+xappto	command	m m
+xifinlist	command	m
+xifinlistcs	command	m
+xpreto	command	m m
+zifrefundefined	command	m

@@ -1,0 +1,25 @@
+name	kind	args
+ADLactivate	command	-
+ADLdrawingmode	command	m
+ADLinactivate	command	-
+ADLnoshorthanded	command	unknown
+ADLnullwide	command	-
+ADLnullwidehline	command	-
+ADLsomewide	command	-
+ADLsomewidehline	command	-
+Array	environment	unknown
+Tabular	environment	unknown
+Tabular*	environment	unknown
+cdashline	command	m [?
+cline	command	m
+dashlinedash	length	-
+dashlinegap	length	-
+endarray	command	unknown
+endtabular	command	unknown
+endtabular*	command	unknown
+hdashline	command	unknown
+hdashlinegap	length	-
+hdashlinewidth	length	-
+hline	command	unknown
+multicolumn	command	m m m
+next	command	unknown

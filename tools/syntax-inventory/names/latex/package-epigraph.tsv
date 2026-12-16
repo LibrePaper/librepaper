@@ -1,0 +1,26 @@
+name	kind	args
+afterepigraphskip	length	-
+beforeepigraphskip	length	-
+cleartoevenpage	command	o{\@empty } [#1]
+cleartooddpage	command	o{\@empty } [#1]
+dropchapter	command	m
+epigraph	command	m m
+epigraphflush	command	unknown
+epigraphhead	command	o{95} [#1]#2
+epigraphnoindent	command	-
+epigraphnoindentfalse	command	unknown
+epigraphnoindenttrue	command	unknown
+epigraphrule	length	-
+epigraphs	environment	unknown
+epigraphsize	command	-
+epigraphwidth	length	-
+flushepinormal	environment	-
+flushleftright	environment	unknown
+ifepigraphnoindent	command	-
+movetoevenpage	command	o{\@empty } [#1]
+movetooddpage	command	o{\@empty } [#1]
+qitem	command	m m
+qitemlabel	command	m
+sourceflush	command	unknown
+textflush	command	unknown
+undodrop	command	unknown

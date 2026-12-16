@@ -1,0 +1,2244 @@
+name	kind	args
+AddToKeyvalOption	command	*?
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterPreamble	command	unknown
+ArgumentSpecification	command	-
+AtBeginClass	command	m m
+AtBeginFile	command	m m
+AtBeginPackage	command	m m
+AtEndClass	command	m m
+AtEndFile	command	m m
+AtEndPackage	command	m m
+AtEndPreamble	command	unknown
+DeclareBoolOption	command	o{false} [#1]#2
+DeclareComplementaryOption	command	m m
+DeclareDefaultOption	command	unknown
+DeclareListParser	command	*?
+DeclareLocalOptions	command	m
+DeclareStringOption	command	o{} [#1]#2 [?
+DeclareVoidOption	command	m m
+DeleteShortVerb	command	m
+DisableKeyvalOption	command	o{} [#1]#2#3
+DisemulatePackage	command	m
+DoubleSpace	environment	unknown
+DoubleSpace*	environment	unknown
+DoubleSpacing	command	*?
+EmulatedPackage	command	m [?
+EmulatedPackageWithOptions	command	m m
+ExplFileDate	command	unknown
+ExplFileDescription	command	unknown
+ExplFileExtension	command	unknown
+ExplFileName	command	unknown
+ExplFileVersion	command	unknown
+FirstFrameCommand	command	-
+FloatBlock	command	unknown
+FloatBlockAllowAbove	command	unknown
+FloatBlockAllowBelow	command	unknown
+FrameCommand	command	unknown
+FrameHeightAdjust	command	unknown
+FrameRestore	command	unknown
+FrameRule	length	-
+FrameSep	length	-
+Ftrimpicbl	command	unknown
+GetDocumentCommandArgSpec	command	m
+GetDocumentEnvironmentArgSpec	command	m
+GetTitleString	command	unknown
+GetTitleStringDisableCommands	command	unknown
+GetTitleStringExpand	command	m
+GetTitleStringNonExpand	command	m
+GetTitleStringSetup	command	unknown
+HUGE	command	unknown
+Huge	command	unknown
+IfRefUndefinedBabel	command	m
+IfRefUndefinedExpandable	command	m
+IfStreamOpen	command	m m m
+KeepFromToc	command	-
+LARGE	command	unknown
+Large	command	unknown
+LastFrameCommand	command	-
+Ltrimpicbl	command	unknown
+Ltrimpicbr	command	unknown
+Ltrimpictl	command	unknown
+Ltrimpictr	command	unknown
+MakeFramed	environment	m
+MakeShortVerb	command	*?
+MarkDeprecated	command	smm
+MemRestoreOrigMakecase	command	unknown
+MidFrameCommand	command	-
+Nameref	command	m
+Needspace	command	*?
+NumToName	command	m
+NumberPoemTitle	command	-
+OnehalfSpace	environment	unknown
+OnehalfSpace*	environment	unknown
+OnehalfSpacing	command	*?
+OrdinalToName	command	m
+PlainPoemTitle	command	-
+PoemTitle	command	*?
+PoemTitlefont	command	unknown
+PoemTitleheadstart	command	unknown
+PoemTitlenumfont	command	unknown
+ProcessKeyvalOptions	command	*?
+ProcessLocalKeyvalOptions	command	*?
+RequireAlephTeX	command	unknown
+RequireAtEndClass	command	m m
+RequireAtEndPackage	command	m m
+RequireHINT	command	unknown
+RequireLuaHBTeX	command	unknown
+RequireLuaMetaTeX	command	unknown
+RequireLuaTeX	command	unknown
+RequirePDFTeX	command	unknown
+RequireProte	command	unknown
+RequireTUTeX	command	unknown
+RequireTexpadTeX	command	unknown
+RequireVTeX	command	unknown
+RequireXeTeX	command	unknown
+RequireeTeX	command	unknown
+RequirepTeX	command	unknown
+RequirepTeXng	command	unknown
+RequireupTeX	command	unknown
+Ruledefootc	command	-
+Ruledefootl	command	-
+Ruledefootr	command	-
+Ruledeheadc	command	-
+Ruledeheadl	command	unknown
+Ruledeheadr	command	-
+Ruledevenfootpl	command	-
+Ruledevenfootpr	command	-
+Ruledevenheadpl	command	-
+Ruledevenheadpr	command	-
+Ruledfootrule	command	unknown
+Ruledfootruleprefix	command	-
+Ruledfootrunwidth	command	unknown
+Ruledfootvplacement	command	-
+Ruledheadrule	command	unknown
+Ruledheadruleprefix	command	-
+Ruledheadrunwidth	command	unknown
+Ruledheadvplacement	command	-
+Ruledoddfootpl	command	-
+Ruledoddfootpr	command	-
+Ruledoddheadpl	command	-
+Ruledoddheadpr	command	-
+Ruledofootc	command	-
+Ruledofootl	command	-
+Ruledofootr	command	-
+Ruledoheadc	command	-
+Ruledoheadl	command	-
+Ruledoheadr	command	-
+Ruledpsfootstrut	command	-
+Ruledpsheadstrut	command	-
+Ruledpshook	command	-
+Sectionformat	command	m m
+SetupKeyvalOptions	command	unknown
+ShowDocumentCommandArgSpec	command	m
+ShowDocumentEnvironmentArgSpec	command	m
+SingleSpace	environment	unknown
+SingleSpace*	environment	unknown
+SingleSpacing	command	*?
+Spacing	environment	m
+UseMathForPositioningText	command	-
+abnormalparskip	command	m
+abovecaptionskip	length	-
+abovecolumnspenalty	counter-or-register	-
+aboverulesep	length	-
+abovetopsep	length	-
+abscolnamefont	command	unknown
+abscoltextfont	command	-
+abslabeldelim	command	m
+absleftindent	length	-
+absnamepos	command	unknown
+absparindent	length	-
+absparsep	length	-
+absrightindent	length	-
+abstitleskip	length	-
+abstract	environment	unknown
+abstractcol	command	-
+abstractintoc	command	-
+abstractname	command	unknown
+abstractnamefont	command	unknown
+abstractnum	command	unknown
+abstractrunin	command	unknown
+abstracttextfont	command	unknown
+addappheadtotoc	command	unknown
+added	command	m
+addlinespace	command	[?
+addperiod	command	m
+addtocounterpageref	command	unknown
+addtocounterref	command	unknown
+addtodef	command	unknown
+addtoiargdef	command	unknown
+addtonotes	command	m
+addtopsmarks	command	m m m
+addtostream	command	m m
+adjustwidth	environment	m m
+adjustwidth*	environment	m m
+afterPoemTitle	command	unknown
+afterPoemTitlenum	command	unknown
+afterPoemTitleskip	length	-
+afterbookskip	command	unknown
+afterchapskip	length	-
+afterchapternum	command	unknown
+afterchaptertitle	command	unknown
+afterepigraphskip	length	-
+afterloftitle	command	-
+afterlottitle	command	-
+afterparaskip	length	-
+afterpartskip	command	unknown
+afterpoemtitleskip	length	-
+aftersecskip	length	-
+aftersubparaskip	length	-
+aftersubsecskip	length	-
+aftersubsubsecskip	length	-
+aftertoctitle	command	-
+aliaspagestyle	command	m m
+alsoname	command	unknown
+altindentfalse	command	unknown
+altindenttrue	command	unknown
+altverse	environment	unknown
+amname	command	unknown
+anappendixfalse	command	unknown
+anappendixtrue	command	unknown
+andnext	command	unknown
+anyptfilebase	command	unknown
+anyptsize	command	unknown
+appendices	environment	unknown
+appendix	command	unknown
+appendixname	command	unknown
+appendixpage	command	*?
+appendixpagename	command	unknown
+appendixrefname	command	-
+appendixtocname	command	unknown
+appto	command	m m
+apptocmd	command	unknown
+array	environment	unknown
+arraybackslash	command	unknown
+arraytostring	command	m m
+artoptfalse	command	unknown
+artopttrue	command	unknown
+atcentercr	command	*?
+atendtheglossaryhook	command	-
+autocols	command	o{0pt} [#1]#2#3#4#5
+autorows	command	o{0pt} [#1]#2#3#4#5
+backmatter	command	unknown
+beforePoemTitleskip	length	-
+beforebookskip	command	unknown
+beforechapskip	length	-
+beforeepigraphskip	length	-
+beforeparaskip	length	-
+beforepartskip	command	unknown
+beforepoemtitleskip	length	-
+beforesecskip	length	-
+beforesubparaskip	length	-
+beforesubsecskip	length	-
+beforesubsubsecskip	length	-
+begintheglossaryhook	command	-
+belowbottomsep	length	-
+belowcaptionskip	length	-
+belowrulesep	length	-
+bf	command	unknown
+bibindent	length	-
+bibintoc	command	-
+bibitemlist	environment	m
+bibitemsep	length	-
+biblistextra	command	unknown
+bibmark	command	unknown
+bibname	command	unknown
+bibsection	command	-
+bicaption	command	o{\@empty } [#1]#2#3#4#5
+bicontcaption	command	m m m
+binding	length	-
+bionenumcaption	command	o{\@empty } [#1]#2#3#4#5#6
+bitwonumcaption	command	o{\@empty } [#1]#2#3#4#5#6
+bktabrule	command	m
+blockdescription	environment	unknown
+blockdescriptionlabel	command	m
+book	command	unknown
+bookblankpage	command	-
+bookname	command	unknown
+booknamefont	command	unknown
+booknamenum	command	-
+booknumberline	command	m
+booknumberlinebox	command	m m
+booknumberlinehook	command	m
+booknumfont	command	unknown
+bookpageend	command	unknown
+bookpagemark	command	m
+bookrefname	command	-
+booktitlefont	command	unknown
+boolfalse	command	m
+booltrue	command	m
+bottomfraction	command	unknown
+bottomrule	command	[?
+bottomsectionpenalty	command	-
+bottomsectionskip	length	-
+bounderrorfalse	command	unknown
+bounderrortrue	command	unknown
+boxedverbatim	environment	unknown
+boxedverbatim*	command	unknown
+boxedverbatiminput	command	*?
+boxverbflag	command	unknown
+bs	command	unknown
+bvbox	command	unknown
+bvboxsep	length	-
+bvcountinsidefalse	command	unknown
+bvcountinsidetrue	command	unknown
+bvcountlinesfalse	command	unknown
+bvcountlinestrue	command	unknown
+bvendofpage	command	m
+bvendrulehook	command	unknown
+bvleftsidehook	command	-
+bvnumbersinside	command	-
+bvnumbersoutside	command	-
+bvnumlength	length	-
+bvperpagefalse	command	unknown
+bvperpagetrue	command	unknown
+bvrightsidehook	command	-
+bvsides	command	unknown
+bvtopandtail	command	unknown
+bvtopmidhook	command	unknown
+bvtopofpage	command	m
+bvtoprulehook	command	unknown
+cal	command	unknown
+calccentering	command	m
+cancelthanksrule	command	unknown
+caption	command	unknown
+captiondelim	command	m
+captionnamefont	command	m
+captionsize	command	-
+captionstyle	command	[?
+captiontitlefinal	command	m
+captiontitlefont	command	m
+captionwidth	command	m
+cardinal	command	m
+centerfloat	command	unknown
+centerlastline	command	unknown
+cftaddnumtitleline	command	m m m m m
+cftaddtitleline	command	m m m m
+cftappendixname	command	-
+cftbeforebookpenalty	command	unknown
+cftbeforebookskip	length	-
+cftbeforechapterpenalty	command	unknown
+cftbeforechapterskip	length	-
+cftbeforefigureskip	length	-
+cftbeforeparagraphskip	length	-
+cftbeforepartpenalty	command	unknown
+cftbeforepartskip	length	-
+cftbeforesectionskip	length	-
+cftbeforesubparagraphskip	length	-
+cftbeforesubsectionskip	length	-
+cftbeforesubsubsectionskip	length	-
+cftbeforetableskip	length	-
+cftbookafterpnum	command	-
+cftbookaftersnum	command	-
+cftbookaftersnumb	command	-
+cftbookbreak	command	unknown
+cftbookdotsep	command	-
+cftbookfillnum	command	m
+cftbookfont	command	unknown
+cftbookformatpnum	command	m
+cftbookformatpnumhook	command	m
+cftbookindent	length	-
+cftbookleader	command	unknown
+cftbookname	command	-
+cftbooknumwidth	length	-
+cftbookpagefont	command	unknown
+cftbookpresnum	command	-
+cftchapterafterpnum	command	-
+cftchapteraftersnum	command	-
+cftchapteraftersnumb	command	-
+cftchapterbreak	command	unknown
+cftchapterdotsep	command	-
+cftchapterfillnum	command	m
+cftchapterfont	command	-
+cftchapterformatpnum	command	m
+cftchapterformatpnumhook	command	m
+cftchapterindent	length	-
+cftchapterleader	command	unknown
+cftchaptername	command	-
+cftchapternumwidth	length	-
+cftchapterpagefont	command	-
+cftchapterpresnum	command	-
+cftdot	command	-
+cftdotfill	command	m
+cftdotsep	command	unknown
+cftfigureafterpnum	command	-
+cftfigureaftersnum	command	-
+cftfigureaftersnumb	command	-
+cftfiguredotsep	command	-
+cftfigurefillnum	command	m
+cftfigurefont	command	-
+cftfigureformatpnum	command	m
+cftfigureformatpnumhook	command	m
+cftfigureindent	length	-
+cftfigureleader	command	unknown
+cftfigurename	command	-
+cftfigurenumwidth	length	-
+cftfigurepagefont	command	-
+cftfigurepresnum	command	-
+cftinsert	command	m
+cftinsertcode	command	m m
+cftinserthook	command	smm
+cftlocalchange	command	m m m
+cftlofafterlisthook	command	-
+cftlofbeforelisthook	command	-
+cftlotafterlisthook	command	-
+cftlotbeforelisthook	command	-
+cftnodots	command	unknown
+cftpagenumbersoff	command	m
+cftpagenumberson	command	m
+cftparagraphafterpnum	command	-
+cftparagraphaftersnum	command	-
+cftparagraphaftersnumb	command	-
+cftparagraphdotsep	command	-
+cftparagraphfillnum	command	m
+cftparagraphfont	command	-
+cftparagraphformatpnum	command	m
+cftparagraphformatpnumhook	command	m
+cftparagraphindent	length	-
+cftparagraphleader	command	unknown
+cftparagraphname	command	-
+cftparagraphnumwidth	length	-
+cftparagraphpagefont	command	-
+cftparagraphpresnum	command	-
+cftparfillskip	command	unknown
+cftparskip	length	-
+cftpartafterpnum	command	-
+cftpartaftersnum	command	-
+cftpartaftersnumb	command	-
+cftpartbreak	command	unknown
+cftpartdotsep	command	-
+cftpartfillnum	command	m
+cftpartfont	command	unknown
+cftpartformatpnum	command	m
+cftpartformatpnumhook	command	m
+cftpartindent	length	-
+cftpartleader	command	unknown
+cftpartname	command	-
+cftpartnumwidth	length	-
+cftpartpagefont	command	unknown
+cftpartpresnum	command	-
+cftsectionafterpnum	command	-
+cftsectionaftersnum	command	-
+cftsectionaftersnumb	command	-
+cftsectiondotsep	command	-
+cftsectionfillnum	command	m
+cftsectionfont	command	-
+cftsectionformatpnum	command	m
+cftsectionformatpnumhook	command	m
+cftsectionindent	length	-
+cftsectionleader	command	unknown
+cftsectionname	command	-
+cftsectionnumwidth	length	-
+cftsectionpagefont	command	-
+cftsectionpresnum	command	-
+cftsetindents	command	m m m
+cftsubparagraphafterpnum	command	-
+cftsubparagraphaftersnum	command	-
+cftsubparagraphaftersnumb	command	-
+cftsubparagraphdotsep	command	-
+cftsubparagraphfillnum	command	m
+cftsubparagraphfont	command	-
+cftsubparagraphformatpnum	command	m
+cftsubparagraphformatpnumhook	command	m
+cftsubparagraphindent	length	-
+cftsubparagraphleader	command	unknown
+cftsubparagraphname	command	-
+cftsubparagraphnumwidth	length	-
+cftsubparagraphpagefont	command	-
+cftsubparagraphpresnum	command	-
+cftsubsectionafterpnum	command	-
+cftsubsectionaftersnum	command	-
+cftsubsectionaftersnumb	command	-
+cftsubsectiondotsep	command	-
+cftsubsectionfillnum	command	m
+cftsubsectionfont	command	-
+cftsubsectionformatpnum	command	m
+cftsubsectionformatpnumhook	command	m
+cftsubsectionindent	length	-
+cftsubsectionleader	command	unknown
+cftsubsectionname	command	-
+cftsubsectionnumwidth	length	-
+cftsubsectionpagefont	command	-
+cftsubsectionpresnum	command	-
+cftsubsubsectionafterpnum	command	-
+cftsubsubsectionaftersnum	command	-
+cftsubsubsectionaftersnumb	command	-
+cftsubsubsectiondotsep	command	-
+cftsubsubsectionfillnum	command	m
+cftsubsubsectionfont	command	-
+cftsubsubsectionformatpnum	command	m
+cftsubsubsectionformatpnumhook	command	m
+cftsubsubsectionindent	length	-
+cftsubsubsectionleader	command	unknown
+cftsubsubsectionname	command	-
+cftsubsubsectionnumwidth	length	-
+cftsubsubsectionpagefont	command	-
+cftsubsubsectionpresnum	command	-
+cfttableafterpnum	command	-
+cfttableaftersnum	command	-
+cfttableaftersnumb	command	-
+cfttabledotsep	command	-
+cfttablefillnum	command	m
+cfttablefont	command	-
+cfttableformatpnum	command	m
+cfttableformatpnumhook	command	m
+cfttableindent	length	-
+cfttableleader	command	unknown
+cfttablename	command	-
+cfttablenumwidth	length	-
+cfttablepagefont	command	-
+cfttablepresnum	command	-
+cfttocafterlisthook	command	-
+cfttocbeforelisthook	command	-
+changecaptionwidth	command	-
+changed	command	m
+changeglossactual	command	o{\jobname } [#1]#2
+changeglossnum	command	o{\jobname } [#1]#2
+changeglossnumformat	command	o{\jobname } [#1]#2
+changeglossref	command	o{\jobname } [#1]#2
+changemarks	command	-
+changemarksfalse	command	unknown
+changemarkstrue	command	unknown
+changepage	command	m m m m m m m m m
+changetext	command	m m m m m
+changetocdepth	command	m
+chapindent	length	-
+chapnamefont	command	unknown
+chapnumfont	command	unknown
+chapter	command	*?
+chapterheadstart	command	unknown
+chaptermark	command	m
+chaptermarksn	command	m
+chaptermarkst	command	m
+chaptername	command	unknown
+chapternamenum	command	-
+chapternumberline	command	m
+chapternumberlinebox	command	m m
+chapternumberlinehook	command	m
+chapterprecis	command	m
+chapterprecishere	command	m
+chapterprecistoc	command	m
+chapterrefname	command	-
+chapterstyle	command	m
+chaptitlefont	command	unknown
+checkandfixthelayout	command	o{classic} [#1]
+checkarrayindex	command	m m
+checkifinteger	command	m
+checkoddpage	command	unknown
+checkthelayout	command	o{classic} [#1]
+citeindexfile	command	-
+cleardoublepage	command	unknown
+clearforchapter	command	-
+clearmark	command	m
+clearplainmark	command	m
+cleartoevenpage	command	o{\@empty } [#1]
+cleartooddpage	command	o{\@empty } [#1]
+cleartorecto	command	unknown
+cleartoverso	command	unknown
+closeinputstream	command	m
+closeoutputstream	command	m
+cmd	command	m
+cmdprint	command	m
+cmidrule	command	[?
+cmidrulekern	length	-
+cmidrulesep	length	-
+cmidrulewidth	length	-
+cntrmodfalse	command	unknown
+cntrmodtrue	command	unknown
+colorchapnum	command	-
+colorchaptitle	command	-
+comment	environment	unknown
+commentsoff	command	m
+commentson	command	m
+companionefootc	command	-
+companionefootl	command	-
+companionefootr	command	-
+companioneheadc	command	-
+companioneheadl	command	unknown
+companioneheadr	command	unknown
+companionevenfootpl	command	-
+companionevenfootpr	command	-
+companionevenheadpl	command	-
+companionevenheadpr	command	-
+companionfootrule	command	unknown
+companionfootruleprefix	command	-
+companionfootrunwidth	command	-
+companionfootvplacement	command	-
+companionheadrule	command	unknown
+companionheadruleprefix	command	-
+companionheadrunwidth	command	-
+companionheadvplacement	command	-
+companionoddfootpl	command	-
+companionoddfootpr	command	-
+companionoddheadpl	command	-
+companionoddheadpr	command	-
+companionofootc	command	-
+companionofootl	command	-
+companionofootr	command	-
+companionoheadc	command	-
+companionoheadl	command	unknown
+companionoheadr	command	unknown
+companionpsfootstrut	command	-
+companionpsheadstrut	command	-
+companionpshook	command	unknown
+contcaption	command	unknown
+contentsname	command	unknown
+continuousmarks	command	unknown
+continuousnotenums	command	unknown
+contsubbottom	command	unknown
+contsubcaption	command	[?
+contsubtop	command	unknown
+copypagestyle	command	m m
+cplabel	command	unknown
+createmark	command	m m m m m
+createplainmark	command	m m m
+crtok	counter-or-register	-
+cs	command	m
+csappto	command	m
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+ctableftskip	length	-
+ctabrightskip	length	-
+ctabsetlines	command	unknown
+ctabular	environment	o{c} [#1]
+ctabular*	environment	[?
+currenttitle	command	unknown
+dblfloatpagefraction	command	unknown
+dbltopfraction	command	unknown
+defaultaddspace	length	-
+defaultlists	command	unknown
+defaultsecnum	command	unknown
+defcounter	command	m m
+deflength	command	m m
+deleted	command	m
+description	environment	unknown
+descriptionlabel	command	m
+dimdef	command	m m
+dimgdef	command	m m
+doccoltocetc	command	unknown
+docsvlist	command	m
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+donemaincaptionfalse	command	unknown
+donemaincaptiontrue	command	unknown
+draftdocfalse	command	unknown
+draftdoctrue	command	unknown
+dropchapter	command	m
+droptitle	length	-
+eappto	command	m m
+easypagecheck	command	-
+emptyefootc	command	-
+emptyefootl	command	-
+emptyefootr	command	-
+emptyeheadc	command	-
+emptyeheadl	command	-
+emptyeheadr	command	-
+emptyevenfootpl	command	-
+emptyevenfootpr	command	-
+emptyevenheadpl	command	-
+emptyevenheadpr	command	-
+emptyfootrule	command	unknown
+emptyfootruleprefix	command	-
+emptyfootrunwidth	command	-
+emptyfootvplacement	command	-
+emptyheadrule	command	unknown
+emptyheadruleprefix	command	-
+emptyheadrunwidth	command	-
+emptyheadvplacement	command	-
+emptyoddfootpl	command	-
+emptyoddfootpr	command	-
+emptyoddheadpl	command	-
+emptyoddheadpr	command	-
+emptyofootc	command	-
+emptyofootl	command	-
+emptyofootr	command	-
+emptyoheadc	command	-
+emptyoheadl	command	-
+emptyoheadr	command	-
+emptypsfootstrut	command	-
+emptypsheadstrut	command	-
+emptypshook	command	-
+emptythanks	command	unknown
+endminipage	command	unknown
+endnoteentryend	command	unknown
+endtabular*	command	unknown
+endtabularx	command	-
+ensureonecol	command	unknown
+enumerate	command	[?
+epigraph	command	m m
+epigraphflush	command	unknown
+epigraphfontsize	command	m
+epigraphforheader	command	o{95} [#1]#2
+epigraphhead	command	o{95} [#1]#2
+epigraphpicture	command	unknown
+epigraphposition	command	m
+epigraphrule	length	-
+epigraphs	environment	unknown
+epigraphsize	command	-
+epigraphsourceposition	command	m
+epigraphtextposition	command	m
+epigraphwidth	length	-
+epreto	command	m m
+everylistparindent	length	-
+expandonce	command	m
+extrafeetendmini	command	unknown
+extrafeetendminihook	command	-
+extrafeetins	command	unknown
+extrafeetinshook	command	-
+extrafeetminihook	command	-
+extrafeetreinshook	command	-
+extrafontsizesfalse	command	unknown
+extrafontsizestrue	command	unknown
+extrarowheight	length	-
+extratabsurround	length	-
+fancybreak	command	*?
+fboxverbatim	environment	unknown
+fcardinal	command	m
+feetabovefloat	command	unknown
+feetatbottom	command	unknown
+feetbelowfloat	command	unknown
+feetbelowragged	command	unknown
+ffirstampfalse	command	unknown
+ffirstamptrue	command	unknown
+figure	environment	unknown
+figure*	environment	unknown
+figurename	command	unknown
+figurerefname	command	-
+firmlist	command	unknown
+firmlists	command	*?
+firsthline	command	unknown
+fixdvipslayout	command	unknown
+fixheaderwidths	command	unknown
+fixpdflayout	command	unknown
+fixthelayout	command	unknown
+flagverse	command	m
+flegfigure	command	-
+flegtable	command	-
+flegtocfigure	command	m
+flegtoctable	command	m
+flexlabelled	environment	m m m m m m
+floatpagefraction	command	unknown
+flushleftright	command	unknown
+fnumbersep	command	-
+footfootmark	command	unknown
+footfudgefiddle	command	unknown
+footinsdim	length	-
+footmarksep	length	-
+footmarkstyle	command	m
+footmarkwidth	length	-
+footnoterule	command	unknown
+footnotesatfoot	command	-
+footnotesinmargin	command	-
+footnotesize	command	unknown
+footparindent	length	-
+footruleheight	command	unknown
+footruleskip	command	unknown
+footscript	command	m
+foottextfont	command	-
+foottopagenote	command	unknown
+forcsvlist	command	m m
+fordinal	command	m
+foremargin	length	-
+forlistcsloop	command	m m
+forlistloop	command	m m
+framed	environment	unknown
+framepichead	command	unknown
+framepichook	command	-
+framepictextfoot	command	unknown
+frontmatter	command	*?
+futurenonspacelet	command	m
+gappto	command	m m
+getarrayelement	command	m m m
+getpagerefnumber	command	m
+getrefbykeydefault	command	m m
+getrefnumber	command	m
+getthelinenumber	command	m m
+glossary	command	[?
+glossarycolsep	length	-
+glossaryintoc	command	-
+glossarymark	command	unknown
+glossaryname	command	unknown
+glossaryrule	length	-
+glossaryspace	command	unknown
+glossitem	command	m m m m
+gluedef	command	m m
+gluegdef	command	m m
+gobm	command	m
+gpreto	command	m m
+gundef	command	m
+hangcaption	command	unknown
+hangfrom	command	m
+hangpara	command	m m
+hangparas	environment	m m
+hangsecnum	command	unknown
+hangsubcaption	command	-
+headdrop	length	-
+headingsefootc	command	-
+headingsefootl	command	-
+headingsefootr	command	-
+headingseheadc	command	-
+headingseheadl	command	-
+headingseheadr	command	unknown
+headingsevenfootpl	command	-
+headingsevenfootpr	command	-
+headingsevenheadpl	command	-
+headingsevenheadpr	command	-
+headingsfootrule	command	unknown
+headingsfootruleprefix	command	-
+headingsfootrunwidth	command	-
+headingsfootvplacement	command	-
+headingsheadrule	command	unknown
+headingsheadruleprefix	command	-
+headingsheadrunwidth	command	-
+headingsheadvplacement	command	-
+headingsoddfootpl	command	-
+headingsoddfootpr	command	-
+headingsoddheadpl	command	-
+headingsoddheadpr	command	-
+headingsofootc	command	-
+headingsofootl	command	-
+headingsofootr	command	-
+headingsoheadc	command	-
+headingsoheadl	command	unknown
+headingsoheadr	command	-
+headingspsfootstrut	command	-
+headingspsheadstrut	command	-
+headingspshook	command	unknown
+headnameref	command	-
+headnamereffalse	command	unknown
+headnamereftrue	command	unknown
+headstyles	command	m
+headwidth	length	-
+heavyrulewidth	length	-
+hideindexmarks	command	-
+hmpunct	command	-
+huge	command	unknown
+hyperlink	command	m m
+hyperpage	command	m
+hyperspindexpage	command	(#1)#2
+idtextinnotes	command	m
+ifAlephTeX	command	-
+ifHINT	command	-
+ifLuaHBTeX	command	-
+ifLuaMetaTeX	command	-
+ifLuaTeX	command	-
+ifPDFTeX	command	-
+ifProte	command	-
+ifTUTeX	command	-
+ifTexpadTeX	command	-
+ifVTeX	command	-
+ifXeTeX	command	-
+ifalephtex	command	-
+ifaltindent	command	-
+ifanappendix	command	-
+ifartopt	command	-
+ifblank	command	m
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifbounderror	command	-
+ifbvcountinside	command	-
+ifbvcountlines	command	-
+ifbvperpage	command	-
+ifchangemarks	command	-
+ifcntrmod	command	-
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifdonemaincaption	command	-
+ifdraftdoc	command	-
+ifeTeX	command	-
+ifetex	command	-
+ifextrafontsizes	command	-
+ifheadnameref	command	-
+ifhint	command	-
+ifinlist	command	m m
+ifinlistcs	command	m m
+ifinteger	command	-
+iflowernumtoname	command	-
+ifltxcounter	command	m
+ifluahbtex	command	-
+ifluametatex	command	-
+ifluatex	command	-
+ifmakeordinal	command	-
+ifmemhyperindex	command	-
+ifmemlandscape	command	-
+ifmempagenotes	command	-
+ifmemtortm	command	-
+ifminusnumber	command	-
+ifmsdoc	command	-
+ifnamesubappendix	command	-
+ifnobibintoc	command	-
+ifnoglossaryintoc	command	-
+ifnoindexintoc	command	-
+ifnotcntrmod	command	-
+ifnotnumtonameallcaps	command	-
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifoddpage	command	-
+ifonecolglossary	command	-
+ifonecolindex	command	-
+ifonlyfloats	command	m m
+ifpTeX	command	-
+ifpTeXng	command	-
+ifpatchable	command	*?
+ifpattern	command	-
+ifpdf	command	-
+ifpdftex	command	-
+ifpriornum	command	-
+ifprote	command	-
+ifptex	command	-
+ifptexng	command	-
+ifraggedbottomsection	command	-
+ifreportnoidxfile	command	-
+ifreversesidepar	command	-
+ifrmnum	command	m
+ifsamename	command	-
+ifscapmargleft	command	-
+ifshowheadfootloc	command	-
+ifshowindexmark	command	-
+ifshowtextblockloc	command	-
+ifshowtrims	command	-
+ifsidebaroneside	command	-
+ifsideparswitch	command	-
+ifstarpattern	command	-
+ifstrempty	command	m
+ifstrequal	command	m m
+ifstrictpagecheck	command	-
+iftexpadtex	command	-
+iftoggle	command	m
+iftutex	command	-
+ifundef	command	m
+ifupTeX	command	-
+ifuptex	command	-
+ifvtex	command	-
+ifxetex	command	-
+ignorenoidxfile	command	-
+iiirdstring	command	unknown
+iindstring	command	unknown
+immediateaddtocontents	command	m m
+indentafterchapter	command	unknown
+indentcaption	command	m
+indentpattern	command	m
+index	command	o{\jobname } [#1]#2
+indexcolsep	length	-
+indexintoc	command	-
+indexmark	command	unknown
+indexmarkstyle	counter-or-register	-
+indexname	command	unknown
+indexrule	length	-
+indexspace	command	unknown
+insertchapterspace	command	unknown
+integerfalse	command	unknown
+integertrue	command	unknown
+iscntrmod	command	m m
+isopage	command	o{9} [#1]
+iststring	command	unknown
+it	command	unknown
+itemize	command	o{\@empty } [#1]
+itemsepi	length	-
+itemsepii	length	-
+itemsepiii	length	-
+justlastraggedleft	command	unknown
+keepthetitle	command	unknown
+killtitle	command	unknown
+kvsetkeys	command	m m
+kvsetknownkeys	command	unknown
+labelenumi	command	unknown
+labelenumii	command	unknown
+labelenumiii	command	unknown
+labelenumiv	command	unknown
+labelitemi	command	-
+labelitemii	command	unknown
+labelitemiii	command	-
+labelitemiv	command	-
+labelled	environment	m
+large	command	unknown
+lasthline	command	unknown
+lastlineparrule	command	unknown
+lastlinerulefill	command	unknown
+lcminusname	command	unknown
+leadpagetoclevel	command	unknown
+leavespergathering	command	m
+leftbar	environment	unknown
+leftcenterright	command	unknown
+leftspringright	command	m m m m
+legend	command	m
+letcountercounter	command	m m
+letcs	command	m m
+lightrulewidth	length	-
+linemodnum	command	unknown
+linenottooshort	command	o{4em} [#1]
+linenumberfont	command	m
+linenumberfrequency	command	m
+linespercol	command	unknown
+list	command	m m
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listfigurename	command	unknown
+listgadd	command	m m
+listgremove	command	m m
+listoffigures	command	*?
+listoftables	command	*?
+listremove	command	m m
+listtablename	command	unknown
+listxadd	command	m m
+lofheadstart	command	-
+lofmark	command	unknown
+loosesubcaptions	command	unknown
+lotheadstart	command	-
+lotmark	command	unknown
+lowermargin	length	-
+lowernumtonamefalse	command	unknown
+lowernumtonametrue	command	unknown
+lxvchars	length	-
+mainmatter	command	*?
+makechapterstyle	command	m m
+makeevenfoot	command	m m m m
+makeevenhead	command	m m m m
+makefootmark	command	m
+makefootmarkhook	command	-
+makefootrule	command	m m m m
+makeglossary	command	o{\jobname } [#1]
+makeheadfootruleprefix	command	m m m
+makeheadfootstrut	command	m m m
+makeheadfootvposition	command	m m m
+makeheadposition	command	m m m m m
+makeheadrule	command	m m m
+makeheadstyles	command	m m
+makeindex	command	o{\jobname } [#1] [?
+makememglossaryhook	command	-
+makememindexhook	command	-
+makeoddfoot	command	m m m m
+makeoddhead	command	m m m m
+makeordinalfalse	command	unknown
+makeordinaltrue	command	unknown
+makepagenote	command	unknown
+makepagestyle	command	m
+makepsmarks	command	m m
+makerunningfootwidth	command	m m
+makerunningheadwidth	command	m m
+makerunningwidth	command	m
+makesidefootmark	command	m
+makesidefootmarkhook	command	-
+makethanksmark	command	unknown
+makethanksmarkhook	command	-
+maketitle	command	unknown
+maketitlehooka	command	-
+maketitlehookb	command	-
+maketitlehookc	command	-
+maketitlehookd	command	-
+marg	command	m
+marginfigure	environment	o{-1.2ex} [#1]
+marginfigureadjustment	command	-
+marginfloatmarginmacro	command	-
+marginparmargin	command	m
+margintable	environment	o{-1.2ex} [#1]
+margintableadjustment	command	-
+maxsecnumdepth	command	m
+maxtocdepth	command	m
+medievalpage	command	o{9} [#1]
+memPD	length	-
+memPoemTitleinfo	command	m m m m
+memPoemTitlestarinfo	command	m m
+memRTLleftskip	command	-
+memRTLmainraggedleft	command	-
+memRTLmainraggedright	command	-
+memRTLraggedleft	command	-
+memRTLraggedright	command	-
+memRTLrightskip	command	-
+memRTLvleftskip	command	-
+memRTLvrightskip	command	-
+memUChead	command	-
+memappchapinfo	command	m m m m
+memappchapstarinfo	command	m m
+memapppageinfo	command	m
+memapppagestarinfo	command	m
+membicaptioninfo	command	m m m m m m
+membionenumcaptioninfo	command	m m m m m m m
+membitwonumcaptioninfo	command	m m m m m m m
+membookinfo	command	m m m
+membookstarinfo	command	m
+memcaptioninfo	command	m m m m
+memchapinfo	command	m m m m
+memchapstarinfo	command	m m
+memcline	command	m m
+memdskips	command	unknown
+memdskipstretch	command	unknown
+memendofchapterhook	command	-
+memfblineboxa	command	m
+memfblineboxtwo	command	m
+memfblistfixparams	command	unknown
+memfontenc	command	unknown
+memfontfamily	command	unknown
+memfontpack	command	unknown
+memglodesc	command	m
+memglonum	command	m
+memgloref	command	m
+memgloterm	command	m
+memgobble	command	m
+memhline	command	o{\arrayrulewidth } [#1]
+memhyperindexfalse	command	unknown
+memhyperindextrue	command	unknown
+memifmacroused	command	m
+memjustarg	command	m
+memlandscapefalse	command	unknown
+memlandscapetrue	command	unknown
+memleadpageinfo	command	m m m
+memleadpagestarinfo	command	m m m
+memlegendinfo	command	m
+memletcmdtxt	command	m m
+memlettxtcmd	command	m m
+memlettxttxt	command	m
+memlistsubcaptions	command	*?
+memnamedlegendinfo	command	m m m
+memoirpostopthook	command	-
+memorigdbs	command	*?
+memorigpar	command	unknown
+mempagenotesfalse	command	unknown
+mempagenotestrue	command	unknown
+mempartinfo	command	m m m
+mempartstarinfo	command	m
+mempnofilewarn	command	unknown
+mempoeminfo	command	m
+mempoemstarinfo	command	m
+mempostaddapppagetotochook	command	-
+mempostaddbooktotochook	command	-
+mempostaddchaptertotochook	command	-
+mempostaddparttotochook	command	-
+mempreaddapppagetotochook	command	-
+mempreaddbooktotochook	command	-
+mempreaddchaptertotochook	command	-
+mempreaddparttotochook	command	-
+memsecinfo	command	m m m m m
+memsecstarinfo	command	m m
+memsetcounter	command	m m
+memsetlengthmax	command	m m m
+memsetlengthmin	command	m m m
+memsetmacrounused	command	m
+memsetmacroused	command	m
+memtortmfalse	command	unknown
+memtortmtrue	command	unknown
+memversion	command	unknown
+memwritetoglo	command	m m m m m
+mergepagefloatstyle	command	m m m
+meta	command	m
+midPoemTitleskip	length	-
+midbicaption	command	m
+midbookskip	command	unknown
+midchapskip	length	-
+midpartskip	command	unknown
+midrule	command	[?
+midsloppy	command	unknown
+midsloppypar	environment	-
+miniscule	command	unknown
+minusname	command	unknown
+minusnumberfalse	command	unknown
+minusnumbertrue	command	unknown
+mit	command	unknown
+morecmidrules	command	unknown
+movetoevenpage	command	o{\@empty } [#1]
+movetooddpage	command	o{\@empty } [#1]
+mpjustification	command	unknown
+msdocfalse	command	unknown
+msdoctrue	command	unknown
+msdoublespacing	command	-
+mssinglespacing	command	-
+mudef	command	m m
+mugdef	command	m m
+multfootsep	command	unknown
+multicolumn	command	m m m
+multiplefootnotemarker	command	unknown
+myheadingsefootc	command	-
+myheadingsefootl	command	-
+myheadingsefootr	command	-
+myheadingseheadc	command	-
+myheadingseheadl	command	-
+myheadingseheadr	command	unknown
+myheadingsevenfootpl	command	-
+myheadingsevenfootpr	command	-
+myheadingsevenheadpl	command	-
+myheadingsevenheadpr	command	-
+myheadingsfootrule	command	unknown
+myheadingsfootruleprefix	command	-
+myheadingsfootrunwidth	command	-
+myheadingsfootvplacement	command	-
+myheadingsheadrule	command	unknown
+myheadingsheadruleprefix	command	-
+myheadingsheadrunwidth	command	-
+myheadingsheadvplacement	command	-
+myheadingsoddfootpl	command	-
+myheadingsoddfootpr	command	-
+myheadingsoddheadpl	command	-
+myheadingsoddheadpr	command	-
+myheadingsofootc	command	-
+myheadingsofootl	command	-
+myheadingsofootr	command	-
+myheadingsoheadc	command	-
+myheadingsoheadl	command	unknown
+myheadingsoheadr	command	-
+myheadingspsfootstrut	command	-
+myheadingspsheadstrut	command	-
+myheadingspshook	command	unknown
+nNamec	command	unknown
+nNamei	command	unknown
+nNameii	command	unknown
+nNameiii	command	unknown
+nNameiv	command	unknown
+nNameix	command	unknown
+nNamel	command	unknown
+nNamelx	command	unknown
+nNamelxx	command	unknown
+nNamelxxx	command	unknown
+nNamem	command	unknown
+nNamemm	command	unknown
+nNamemmm	command	unknown
+nNameo	command	unknown
+nNamev	command	unknown
+nNamevi	command	unknown
+nNamevii	command	unknown
+nNameviii	command	unknown
+nNamex	command	unknown
+nNamexc	command	unknown
+nNamexi	command	unknown
+nNamexii	command	unknown
+nNamexiii	command	unknown
+nNamexiv	command	unknown
+nNamexix	command	unknown
+nNamexl	command	unknown
+nNamexv	command	unknown
+nNamexvi	command	unknown
+nNamexvii	command	unknown
+nNamexviii	command	unknown
+nNamexx	command	unknown
+nNamexxx	command	unknown
+namedlegend	command	o m
+namedsubappendices	command	-
+namenumberand	command	unknown
+namenumbercomma	command	-
+nameref	command	s
+namerefoff	command	unknown
+namerefon	command	unknown
+namesubappendixfalse	command	unknown
+namesubappendixtrue	command	unknown
+nametest	command	m m
+needspace	command	m
+newarray	command	m m m
+newblock	command	unknown
+newbool	command	m
+newcolumntype	command	m
+newcomment	command	m
+newfixedcaption	command	o{\caption } [#1]#2#3
+newfloat	command	o{\@empty } [#1]#2#3#4
+newfootnoteseries	command	m
+newinputstream	command	m
+newleadpage	command	o{empty} [#1]#2#3 *?
+newlistentry	command	o{\@empty } [#1]#2#3#4
+newlistof	command	m m m *?
+newloglike	command	*?
+newoutputstream	command	m
+newpmemlabel	command	m m
+newrobustcmd	command	*?
+newsubfloat	command	m
+newtoggle	command	m
+next	command	-
+noDisplayskipStretch	command	unknown
+nobibintoc	command	-
+nobibintocfalse	command	unknown
+nobibintoctrue	command	unknown
+nobookblankpage	command	-
+nobvbox	command	unknown
+nochangemarks	command	-
+nofiles	command	unknown
+noglossaryintoc	command	-
+noglossaryintocfalse	command	unknown
+noglossaryintoctrue	command	unknown
+noindentafterchapter	command	unknown
+noindexintoc	command	-
+noindexintocfalse	command	unknown
+noindexintoctrue	command	unknown
+nonzeroparskip	command	unknown
+nopartblankpage	command	-
+nopfbreakOutput	command	unknown
+noprelistbreak	command	unknown
+normalbottomsection	command	-
+normalcaption	command	unknown
+normalcaptionwidth	command	-
+normalrulethickness	length	-
+normalsize	command	unknown
+normalsubcaption	command	unknown
+notblank	command	m
+notbool	command	m
+notcntrmodfalse	command	unknown
+notcntrmodtrue	command	unknown
+notedivision	command	unknown
+noteidinnotes	command	m m
+noteinnotes	command	m
+notenuminnotes	command	m
+notenumintext	command	m
+notepageref	command	-
+notesname	command	unknown
+notnumtonameallcapsfalse	command	unknown
+notnumtonameallcapstrue	command	unknown
+nottoggle	command	m
+nouppercaseheads	command	unknown
+nthNamei	command	unknown
+nthNameii	command	unknown
+nthNameiii	command	unknown
+nthNameiv	command	unknown
+nthNameix	command	unknown
+nthNamel	command	unknown
+nthNamelx	command	unknown
+nthNamelxx	command	unknown
+nthNamelxxx	command	unknown
+nthNameo	command	unknown
+nthNamev	command	unknown
+nthNamevi	command	unknown
+nthNamevii	command	unknown
+nthNameviii	command	unknown
+nthNamexc	command	unknown
+nthNamexii	command	unknown
+nthNamexl	command	unknown
+nthNamexx	command	unknown
+nthNamexxx	command	unknown
+nthstring	command	unknown
+numberline	command	m
+numberlinebox	command	m m
+numberlinehook	command	m
+numdef	command	m m
+numdigits	command	m
+numgdef	command	m m
+numtoName	command	m
+numtoname	command	m
+oarg	command	m
+oddpagefalse	command	unknown
+oddpagetrue	command	unknown
+onecolabstract	environment	unknown
+onecolglossary	command	-
+onecolglossaryfalse	command	unknown
+onecolglossarytrue	command	unknown
+onecolindex	command	-
+onecolindexfalse	command	unknown
+onecolindextrue	command	unknown
+onecoltocetc	command	unknown
+onelineskip	length	-
+openany	command	unknown
+openinputfile	command	m m
+openleft	command	unknown
+openoutputfile	command	m m
+openright	command	unknown
+ordinal	command	m
+ordinaltoName	command	m
+ordinaltoname	command	m
+ordscript	command	m
+overridescapmargin	command	m
+pageai	command	unknown
+pageaii	command	unknown
+pageaiii	command	unknown
+pageaiv	command	unknown
+pageao	command	unknown
+pageav	command	unknown
+pageavi	command	unknown
+pageavii	command	unknown
+pagebi	command	unknown
+pagebii	command	unknown
+pagebiii	command	unknown
+pagebiv	command	unknown
+pagebo	command	unknown
+pagebroadsheet	command	unknown
+pagebv	command	unknown
+pagebvi	command	unknown
+pagebvii	command	unknown
+pagecrownvo	command	unknown
+pagedbill	command	unknown
+pagedemyvo	command	unknown
+pageexecutive	command	unknown
+pagefoolscapvo	command	unknown
+pageimperialvo	command	unknown
+pageinnotes	command	m
+pagelargecrownvo	command	unknown
+pagelargepostvo	command	unknown
+pageledger	command	unknown
+pagelegal	command	unknown
+pageletter	command	unknown
+pagemcrownvo	command	unknown
+pagemdemyvo	command	unknown
+pagemediumvo	command	unknown
+pagemlargecrownvo	command	unknown
+pagemsmallroyalvo	command	unknown
+pagename	command	unknown
+pagenote	command	unknown
+pagenoteanchor	command	m
+pagenotehyperanchor	command	m
+pagenotesubhead	command	m m m
+pagenotesubheadstarred	command	-
+pagenumbering	command	sm
+pageold	command	unknown
+pagepostvo	command	unknown
+pagepottvo	command	unknown
+pagerefname	command	-
+pageroyalvo	command	unknown
+pagesmalldemyvo	command	unknown
+pagesmallroyalvo	command	unknown
+pagestatement	command	unknown
+pagesuperroyalvo	command	unknown
+pagetofootnote	command	unknown
+paragraph	command	s o m
+paragraphfootnotes	command	unknown
+paragraphfootstyle	command	m
+paraheadstyle	command	unknown
+parahook	command	-
+paraindent	length	-
+parg	command	m
+parnopar	command	unknown
+parsepi	length	-
+parsepii	length	-
+part	command	unknown
+partblankpage	command	-
+partmark	command	m
+partname	command	unknown
+partnamefont	command	unknown
+partnamenum	command	-
+partnumberline	command	m
+partnumberlinebox	command	m m
+partnumberlinehook	command	m
+partnumfont	command	unknown
+partopsepii	length	-
+partopsepiii	length	-
+partpageend	command	unknown
+partrefname	command	-
+parttitlefont	command	unknown
+patchcmd	command	unknown
+patchcmdError	command	m m
+patchcommand	command	m
+patternfalse	command	unknown
+patterntrue	command	unknown
+patverse	environment	unknown
+patverse*	environment	unknown
+pdffalse	command	unknown
+pdftrue	command	unknown
+pfbreak	command	*?
+pfbreakOutput	command	unknown
+pfbreakdisplay	command	unknown
+pfbreakskip	length	-
+phantomsection	command	-
+plainbreak	command	*?
+plainefootc	command	-
+plainefootl	command	-
+plainefootr	command	-
+plaineheadc	command	-
+plaineheadl	command	-
+plaineheadr	command	-
+plainevenfootpl	command	-
+plainevenfootpr	command	-
+plainevenheadpl	command	-
+plainevenheadpr	command	-
+plainfancybreak	command	*?
+plainfootnotes	command	unknown
+plainfootrule	command	unknown
+plainfootruleprefix	command	-
+plainfootrunwidth	command	-
+plainfootstyle	command	m
+plainfootvplacement	command	-
+plainheadrule	command	unknown
+plainheadruleprefix	command	-
+plainheadrunwidth	command	-
+plainheadvplacement	command	-
+plainoddfootpl	command	-
+plainoddfootpr	command	-
+plainoddheadpl	command	-
+plainoddheadpr	command	-
+plainofootc	command	-
+plainofootl	command	-
+plainofootr	command	-
+plainoheadc	command	-
+plainoheadl	command	-
+plainoheadr	command	-
+plainpsfootstrut	command	-
+plainpsheadstrut	command	-
+plainpshook	command	-
+pmemlabel	command	m
+pmemlabelref	command	m
+pmname	command	unknown
+pnchap	command	-
+pnschap	command	-
+poemtitle	command	unknown
+poemtitlefont	command	unknown
+poemtitlemark	command	m
+poemtitlepstyle	command	-
+poemtitlestarmark	command	m
+poemtitlestarpstyle	command	-
+poemtoc	command	unknown
+postauthor	command	m
+postautotab	command	-
+postbibhook	command	-
+postcaption	command	m
+postchapterprecis	command	unknown
+postdate	command	m
+postnoteinnotes	command	-
+postnotetext	command	-
+posttitle	command	m
+preauthor	command	m
+preautotab	command	-
+prebibhook	command	-
+precaption	command	m
+prechapterprecis	command	unknown
+prechapterprecisshift	length	-
+precisfont	command	unknown
+precistocfont	command	unknown
+precistocformat	command	-
+precistoctext	command	m
+predate	command	m
+preglossaryhook	command	-
+preindexhook	command	-
+prenoteinnotes	command	-
+prenotetext	command	-
+pretitle	command	m
+preto	command	m m
+pretocmd	command	unknown
+printPoemTitlenonum	command	-
+printPoemTitlenum	command	unknown
+printPoemTitletitle	command	m
+printbookname	command	unknown
+printbooknum	command	unknown
+printbooktitle	command	m
+printchaptername	command	unknown
+printchapternonum	command	-
+printchapternum	command	unknown
+printchaptertitle	command	m
+printglossary	command	o{\jobname } [#1]
+printindex	command	o{\jobname } [#1]
+printlofnonum	command	-
+printloftitle	command	m
+printlotnonum	command	-
+printlottitle	command	m
+printpageinnotes	command	m
+printpageinnoteshyperref	command	m
+printpagenotes	command	*?
+printpartname	command	unknown
+printpartnum	command	unknown
+printparttitle	command	m
+printtime	command	*?
+printtocnonum	command	-
+printtoctitle	command	m
+priornumfalse	command	unknown
+priornumtrue	command	unknown
+protecting	command	{
+providebool	command	m
+providecounter	command	m [?
+provideenvironment	command	*?
+providefixedcaption	command	o{\caption } [#1]#2#3
+providelength	command	m
+provideloglike	command	*?
+providerobustcmd	command	*?
+providetoggle	command	m
+qframe	environment	unknown
+qitem	command	m m
+qitemlabel	command	m
+qshade	environment	unknown
+quarkmarks	command	unknown
+quotation	environment	unknown
+quote	environment	unknown
+raggedbottomsection	command	-
+raggedbottomsectionfalse	command	unknown
+raggedbottomsectiontrue	command	unknown
+raggedrightthenleft	command	unknown
+raggedwrap	command	unknown
+raggedyright	command	o{2em} [#1]
+ragrparindent	length	-
+readaline	command	m
+readboxedverbatim	command	*?
+readstream	command	m
+readverbatim	command	*?
+refixpagelayout	command	unknown
+refused	command	m
+registrationColour	command	m
+renewfixedcaption	command	o{\caption } [#1]#2#3
+renewleadpage	command	o{empty} [#1]#2#3 *?
+renewrobustcmd	command	*?
+reparticle	command	unknown
+reportnoidxfile	command	-
+reportnoidxfilefalse	command	unknown
+reportnoidxfiletrue	command	unknown
+resetbvlinenumber	command	unknown
+restoreapp	command	unknown
+restorefromonecol	command	unknown
+restorepagenumber	command	unknown
+restoretrivseps	command	unknown
+reversesideparfalse	command	unknown
+reversesidepartrue	command	unknown
+rm	command	unknown
+rmntonum	command	m
+robustify	command	m
+ruledefootc	command	-
+ruledefootl	command	-
+ruledefootr	command	-
+ruledeheadc	command	-
+ruledeheadl	command	unknown
+ruledeheadr	command	-
+ruledevenfootpl	command	-
+ruledevenfootpr	command	-
+ruledevenheadpl	command	-
+ruledevenheadpr	command	-
+ruledfootrule	command	unknown
+ruledfootruleprefix	command	-
+ruledfootrunwidth	command	-
+ruledfootvplacement	command	-
+ruledheadrule	command	unknown
+ruledheadruleprefix	command	-
+ruledheadrunwidth	command	-
+ruledheadvplacement	command	-
+ruledoddfootpl	command	-
+ruledoddfootpr	command	-
+ruledoddheadpl	command	-
+ruledoddheadpr	command	-
+ruledofootc	command	-
+ruledofootl	command	-
+ruledofootr	command	-
+ruledoheadc	command	-
+ruledoheadl	command	-
+ruledoheadr	command	-
+ruledpsfootstrut	command	-
+ruledpsheadstrut	command	-
+ruledpshook	command	-
+russianpar	command	unknown
+samenamefalse	command	unknown
+samenametrue	command	unknown
+savepagenumber	command	unknown
+savetrivseps	command	unknown
+saythanks	command	unknown
+sc	command	unknown
+scapmargleftfalse	command	unknown
+scapmarglefttrue	command	unknown
+scriptsize	command	unknown
+secheadstyle	command	unknown
+sechook	command	-
+secindent	length	-
+section	command	s o m
+sectionmark	command	m
+sectionmarksn	command	m
+sectionmarkst	command	m
+sectionrefname	command	-
+see	command	m m
+seealso	command	m m
+seename	command	unknown
+semiisopage	command	o{9} [#1]
+setDisplayskipStretch	command	m
+setFloatBlockFor	command	m
+setFloatSpacing	command	m
+setPagenoteSpacing	command	m
+setSingleSpace	command	m
+setSpacing	command	m
+setafterparaskip	command	m
+setaftersecskip	command	m
+setaftersubparaskip	command	m
+setaftersubsecskip	command	m
+setaftersubsubsecskip	command	m
+setarrayelement	command	m m m
+setbeforeparaskip	command	m
+setbeforesecskip	command	m
+setbeforesubparaskip	command	m
+setbeforesubsecskip	command	m
+setbeforesubsubsecskip	command	m
+setbiblabel	command	m
+setbinding	command	m
+setbool	command	m m
+setbvlinenums	command	m m
+setcftvspacecmd	command	m
+setcolsepandrule	command	m m
+setcounterpageref	command	unknown
+setcounterref	command	unknown
+setfillsize	command	m m m m m
+setfloatadjustment	command	m m
+setfloatlocations	command	m m
+setfootins	command	m m
+setfootnoterule	command	o{} [#1]#2#3#4
+sethangfrom	command	m
+setheaderspaces	command	m m m
+setheadfoot	command	m m
+setkeys	command	m m
+setlrmargins	command	m m m
+setlrmarginsandblock	command	m m m
+setlxvchars	command	o{\normalfont } [#1]
+setmarginfloatcaptionadjustment	command	m m
+setmarginnotes	command	m m m
+setmpbools	command	unknown
+setmpjustification	command	m m
+setnzplist	command	unknown
+setpagebl	command	m m m
+setpagebm	command	m m m
+setpagebr	command	m m m
+setpagecc	command	m m m
+setpageml	command	m m m
+setpagemm	command	m m m
+setpagemr	command	m m m
+setpagetl	command	m m m
+setpagetm	command	m m m
+setpagetr	command	m m m
+setparaheadstyle	command	m
+setparahook	command	m
+setparaindent	command	m
+setpnumwidth	command	m
+setrectanglesize	command	m m m
+setrefcountdefault	command	m
+setrmarg	command	m
+setsecheadstyle	command	m
+setsechook	command	m
+setsecindent	command	m
+setsecnumdepth	command	m
+setsecnumformat	command	m
+setsidebarheight	command	m
+setsidebars	command	m m m m m m
+setsidecappos	command	m
+setsidecaps	command	m m
+setsidefeet	command	m m m m m m
+setsidefootheight	command	m
+setspbools	command	unknown
+setspcode	command	unknown
+setstocksize	command	m m
+setsubparaheadstyle	command	m
+setsubparahook	command	m
+setsubparaindent	command	m
+setsubsecheadstyle	command	m
+setsubsechook	command	m
+setsubsecindent	command	m
+setsubsubsecheadstyle	command	m
+setsubsubsechook	command	m
+setsubsubsecindent	command	m
+setthesection	command	unknown
+settitlingpagenumbering	command	m
+settocdepth	command	sm
+settocpreprocessor	command	m m
+settoggle	command	m m
+settrimmedsize	command	m m m
+settrims	command	m m
+settypeblocksize	command	m m m
+settypeoutlayoutunit	command	m
+setulmargins	command	m m m
+setulmarginsandblock	command	m m m
+setupcomment	command	unknown
+setverbatimbreak	command	-
+setverbatimfont	command	m
+setverselinenums	command	m m
+setxlvchars	command	o{\normalfont } [#1]
+sf	command	unknown
+shaded	environment	unknown
+shortsubcaption	command	-
+showcols	command	unknown
+showheadfootlocfalse	command	unknown
+showheadfootlocoff	command	-
+showheadfootlocon	command	-
+showheadfootloctrue	command	unknown
+showindexmarkfalse	command	unknown
+showindexmarks	command	-
+showindexmarktrue	command	unknown
+showlocsefootc	command	-
+showlocsefootl	command	unknown
+showlocsefootr	command	-
+showlocseheadc	command	-
+showlocseheadl	command	unknown
+showlocseheadr	command	-
+showlocsevenfootpl	command	-
+showlocsevenfootpr	command	-
+showlocsevenheadpl	command	-
+showlocsevenheadpr	command	-
+showlocsfootrule	command	unknown
+showlocsfootruleprefix	command	-
+showlocsfootrunwidth	command	-
+showlocsfootvplacement	command	-
+showlocsheadrule	command	unknown
+showlocsheadruleprefix	command	-
+showlocsheadrunwidth	command	-
+showlocsheadvplacement	command	-
+showlocsoddfootpl	command	-
+showlocsoddfootpr	command	-
+showlocsoddheadpl	command	-
+showlocsoddheadpr	command	-
+showlocsofootc	command	-
+showlocsofootl	command	unknown
+showlocsofootr	command	-
+showlocsoheadc	command	-
+showlocsoheadl	command	unknown
+showlocsoheadr	command	-
+showlocspsfootstrut	command	-
+showlocspsheadstrut	command	-
+showlocspshook	command	-
+showtextblocklocfalse	command	unknown
+showtextblocklocoff	command	-
+showtextblocklocon	command	-
+showtextblockloctrue	command	unknown
+showtrimsfalse	command	unknown
+showtrimsoff	command	-
+showtrimson	command	-
+showtrimstrue	command	unknown
+sidebar	command	m
+sidebarfont	command	unknown
+sidebarform	command	unknown
+sidebarhsep	length	-
+sidebarmargin	command	m
+sidebaronesidefalse	command	unknown
+sidebaronesidetrue	command	unknown
+sidebartopsep	length	-
+sidebarvsep	length	-
+sidebarwidth	length	-
+sidecapfloatwidth	command	-
+sidecapmargin	command	m
+sidecapraise	length	-
+sidecapsep	length	-
+sidecapstyle	command	unknown
+sidecaption	environment	[?
+sidecapwidth	length	-
+sidecontcaption	environment	-
+sidecontents	command	unknown
+sidefootadjust	length	-
+sidefootcontents	command	unknown
+sidefootfootmark	command	unknown
+sidefootform	command	unknown
+sidefootheight	length	-
+sidefoothsep	length	-
+sidefootins	symbol	-
+sidefootmargin	command	m
+sidefootmarksep	length	-
+sidefootmarkstyle	command	m
+sidefootmarkwidth	length	-
+sidefootnote	command	[?
+sidefootnotemark	command	[?
+sidefootnotetext	command	[?
+sidefootparindent	length	-
+sidefootscript	command	m
+sidefoottextfont	command	unknown
+sidefootvsep	length	-
+sidefootwidth	length	-
+sideins	symbol	-
+sidelegend	environment	-
+sidenamedlegend	environment	[?
+sidepar	command	o m
+sideparfont	command	unknown
+sideparform	command	unknown
+sideparmargin	command	m
+sideparswitchfalse	command	unknown
+sideparswitchtrue	command	unknown
+sideparvshift	length	-
+simpleefootc	command	-
+simpleefootl	command	-
+simpleefootr	command	-
+simpleeheadc	command	-
+simpleeheadl	command	-
+simpleeheadr	command	-
+simpleevenfootpl	command	-
+simpleevenfootpr	command	-
+simpleevenheadpl	command	-
+simpleevenheadpr	command	-
+simplefootrule	command	unknown
+simplefootruleprefix	command	-
+simplefootrunwidth	command	-
+simplefootvplacement	command	-
+simpleheadrule	command	unknown
+simpleheadruleprefix	command	-
+simpleheadrunwidth	command	-
+simpleheadvplacement	command	-
+simpleoddfootpl	command	-
+simpleoddfootpr	command	-
+simpleoddheadpl	command	-
+simpleoddheadpr	command	-
+simpleofootc	command	-
+simpleofootl	command	-
+simpleofootr	command	-
+simpleoheadc	command	-
+simpleoheadl	command	-
+simpleoheadr	command	-
+simplepsfootstrut	command	-
+simplepsheadstrut	command	-
+simplepshook	command	-
+sl	command	unknown
+slashfrac	command	m m
+slashfracstyle	command	m
+sloppybottom	command	unknown
+small	command	unknown
+snugshade	environment	unknown
+sourceatright	command	o{2em} [#1]#2
+sourceflush	command	unknown
+specialindex	command	m m m
+specialrule	command	m m m
+spinemargin	length	-
+stanzaskip	length	-
+starpatternfalse	command	unknown
+starpatterntrue	command	unknown
+startnoteentrystart	command	m m m m
+stockai	command	unknown
+stockaii	command	unknown
+stockaiii	command	unknown
+stockaiv	command	unknown
+stockao	command	unknown
+stockav	command	unknown
+stockavi	command	unknown
+stockavii	command	unknown
+stockbi	command	unknown
+stockbii	command	unknown
+stockbiii	command	unknown
+stockbiv	command	unknown
+stockbo	command	unknown
+stockbroadsheet	command	unknown
+stockbv	command	unknown
+stockbvi	command	unknown
+stockbvii	command	unknown
+stockcrownvo	command	unknown
+stockdbill	command	unknown
+stockdemyvo	command	unknown
+stockexecutive	command	unknown
+stockfoolscapvo	command	unknown
+stockimperialvo	command	unknown
+stocklargecrownvo	command	unknown
+stocklargepostvo	command	unknown
+stockledger	command	unknown
+stocklegal	command	unknown
+stockletter	command	unknown
+stockmcrownvo	command	unknown
+stockmdemyvo	command	unknown
+stockmediumvo	command	unknown
+stockmlargecrownvo	command	unknown
+stockmsmallroyalvo	command	unknown
+stockold	command	unknown
+stockpostvo	command	unknown
+stockpottvo	command	unknown
+stockroyalvo	command	unknown
+stocksmalldemyvo	command	unknown
+stocksmallroyalvo	command	unknown
+stockstatement	command	unknown
+stocksuperroyalvo	command	unknown
+strictpagecheck	command	-
+strictpagecheckfalse	command	unknown
+strictpagechecktrue	command	unknown
+stringtoarray	command	m m
+subappendices	environment	unknown
+subbottom	command	unknown
+subcaption	command	[?
+subcaptionfont	command	m
+subcaptionlabelfont	command	m
+subcaptionref	command	*?
+subcaptionsize	command	m
+subcaptionstyle	command	m
+subconcluded	command	unknown
+subfloat	environment	-
+subfloatbottomskip	length	-
+subfloatcapmargin	length	-
+subfloatcapskip	length	-
+subfloatcaptopadj	length	-
+subfloatlabelskip	length	-
+subfloattopskip	length	-
+subitem	command	unknown
+subparagraph	command	s o m
+subparaheadstyle	command	unknown
+subparahook	command	-
+subparaindent	length	-
+subsecheadstyle	command	unknown
+subsechook	command	-
+subsecindent	length	-
+subsection	command	s o m
+subsubitem	command	unknown
+subsubsecheadstyle	command	unknown
+subsubsechook	command	-
+subsubsecindent	length	-
+subsubsection	command	s o m
+subtop	command	unknown
+symboldef	command	m m
+symbollabel	command	m
+symbols	environment	unknown
+symbolthanksmark	command	unknown
+table	environment	unknown
+table*	environment	unknown
+tablename	command	unknown
+tableofcontents	command	*?
+tablerefname	command	-
+tabsoff	command	-
+tabson	command	unknown
+tabular	environment	unknown
+tabularx	command	m
+tabularxcolumn	command	m
+tamark	command	-
+teennumbername	command	m
+teenordinalname	command	m
+teenstring	command	unknown
+temp	command	unknown
+tensnumbername	command	m m
+tensordinalname	command	m m
+tensunitsep	command	-
+textflush	command	unknown
+textfraction	command	unknown
+thanksfootmark	command	unknown
+thanksgap	command	m
+thanksheadextra	command	m m
+thanksmark	command	m
+thanksmarksep	length	-
+thanksmarkseries	command	m
+thanksmarkstyle	command	m
+thanksmarkwidth	length	-
+thanksscript	command	m
+theHbook	command	unknown
+theHbvlinectr	command	unknown
+theHchapter	command	unknown
+theHchrsinstr	command	unknown
+theHequation	command	unknown
+theHfigure	command	unknown
+theHfootnote	command	unknown
+theHlastpage	command	unknown
+theHlastsheet	command	unknown
+theHlofdepth	command	unknown
+theHlotdepth	command	unknown
+theHmaxsecnumdepth	command	unknown
+theHmemfbvline	command	unknown
+theHmemfvsline	command	unknown
+theHpagenote	command	unknown
+theHpagenoteshadow	command	unknown
+theHparagraph	command	unknown
+theHpart	command	unknown
+theHpoem	command	unknown
+theHpoemline	command	unknown
+theHsection	command	unknown
+theHsheetsequence	command	unknown
+theHsidefootnote	command	unknown
+theHstoredpagenumber	command	unknown
+theHsubparagraph	command	unknown
+theHsubsection	command	unknown
+theHsubsubsection	command	unknown
+theHtable	command	unknown
+theHverse	command	unknown
+theHvslineno	command	unknown
+theTitleReference	command	m m
+thebibliography	environment	m
+thebook	command	unknown
+thebvlinectr	command	unknown
+thechapter	command	unknown
+thechrsinstr	command	unknown
+theenumii	command	unknown
+theenumiii	command	unknown
+theenumiv	command	unknown
+theequation	command	unknown
+thefigure	command	unknown
+theglossary	environment	unknown
+theindex	environment	unknown
+thelastpage	command	unknown
+thelastsheet	command	unknown
+thelofdepth	command	unknown
+thelotdepth	command	unknown
+themaxsecnumdepth	command	unknown
+thememfbvline	command	unknown
+thememfvsline	command	unknown
+thepagenote	command	unknown
+thepagenoteshadow	command	unknown
+theparagraph	command	unknown
+thepart	command	unknown
+thepoem	command	unknown
+thepoemline	command	unknown
+thesection	command	unknown
+thesheetsequence	command	unknown
+thesidefootnote	command	unknown
+thesidempfn	command	-
+thestoredpagenumber	command	unknown
+thesubparagraph	command	unknown
+thesubsection	command	unknown
+thesubsubsection	command	unknown
+thetable	command	unknown
+theverse	command	unknown
+thevslineno	command	unknown
+threecolumnfootnotes	command	unknown
+threecolumnfootstyle	command	m
+tiethstring	command	unknown
+tightlist	command	unknown
+tightlists	command	*?
+tightsubcaptions	command	unknown
+tiny	command	unknown
+titleref	command	-
+titlingpage	environment	unknown
+titlingpage*	environment	unknown
+titlingpageend	command	m m
+tmarkbl	command	-
+tmarkbm	command	unknown
+tmarkbr	command	-
+tmarkml	command	unknown
+tmarkmr	command	unknown
+tmarktl	command	-
+tmarktm	command	unknown
+tmarktr	command	-
+tocbaseline	length	-
+tocentryskip	length	-
+tocheadstart	command	-
+tocmark	command	unknown
+tocnameref	command	-
+tocskip	command	m
+today	command	unknown
+togglefalse	command	m
+toggletrue	command	m
+topfraction	command	unknown
+toprule	command	[?
+topsepi	length	-
+topsepii	length	-
+topsepiii	length	-
+tracingpatches	command	unknown
+tracingtabularx	command	unknown
+traditionalparskip	command	unknown
+trimFrame	command	unknown
+trimLmarks	command	unknown
+trimNone	command	unknown
+trimXmarks	command	unknown
+trimedge	length	-
+trimmark	command	unknown
+trimmarks	command	unknown
+trimmarkscolor	command	-
+trimtop	length	-
+tt	command	unknown
+twocolglossary	command	-
+twocolindex	command	-
+twocoltocetc	command	unknown
+twocolumnfootnotes	command	unknown
+twocolumnfootstyle	command	m
+typeoutlayout	command	unknown
+typeoutstandardlayout	command	unknown
+ucminusname	command	unknown
+undef	command	m
+undodrop	command	unknown
+unitnumbername	command	m
+unitordinalname	command	m
+unlessboolexpr	command	m m
+unletcounter	command	m
+unnamedsubappendices	command	-
+uppercaseheads	command	unknown
+uppermargin	length	-
+usethanksrule	command	unknown
+verbatim	environment	unknown
+verbatim*	environment	unknown
+verbatimbreakchar	command	-
+verbatimindent	length	-
+verbatiminput	command	*?
+verbatimoutput	environment	m
+verbfootnote	command	[?
+verse	environment	o{\linewidth } [#1]
+verselinebreak	command	o{\z@ } [#1]
+verselinenumbersleft	command	unknown
+verselinenumbersright	command	unknown
+versewidth	length	-
+vgap	length	-
+vin	command	unknown
+vindent	length	-
+vinphantom	command	m
+vleftmargin	length	-
+vleftofline	command	m
+vleftskip	length	-
+vlvnumfont	command	unknown
+vminipage	environment	[?
+vplace	environment	o{1} [#1]
+vrightskip	length	-
+whileboolexpr	command	m m
+wrappingoff	command	-
+wrappingon	command	unknown
+wrapright	command	-
+writeverbatim	environment	m
+xappindextolistformat	command	O{*}m
+xappto	command	m m
+xapptobibdriver	command	m
+xapptobibmacro	command	m
+xapptocmd	command	unknown
+xapptofieldformat	command	O{*}m
+xapptoindexfieldformat	command	O{*}m
+xapptoindexnameformat	command	O{*}m
+xapptolistformat	command	O{*}m
+xapptonameformat	command	O{*}m
+xifinlist	command	m
+xifinlistcs	command	m
+xindyindex	command	-
+xlvchars	length	-
+xpatchbibdriver	command	m
+xpatchbibmacro	command	m
+xpatchcmd	command	unknown
+xpatchfieldformat	command	O{*}m
+xpatchindexfieldformat	command	O{*}m
+xpatchindexlistformat	command	O{*}m
+xpatchindexnameformat	command	O{*}m
+xpatchlistformat	command	O{*}m
+xpatchnameformat	command	O{*}m
+xpreto	command	m m
+xpretobibdriver	command	m
+xpretobibmacro	command	m
+xpretocmd	command	unknown
+xpretofieldformat	command	O{*}m
+xpretoindexfieldformat	command	O{*}m
+xpretoindexlistformat	command	O{*}m
+xpretoindexnameformat	command	O{*}m
+xpretolistformat	command	O{*}m
+xpretonameformat	command	O{*}m
+xshowbibdriver	command	m
+xshowbibmacro	command	m
+xshowcmd	command	unknown
+xshowfieldformat	command	O{*}m
+xshowindexfieldformat	command	O{*}m
+xshowindexlistformat	command	O{*}m
+xshowindexnameformat	command	O{*}m
+xshowlistformat	command	O{*}m
+xshownameformat	command	O{*}m
+zerotrivseps	command	unknown

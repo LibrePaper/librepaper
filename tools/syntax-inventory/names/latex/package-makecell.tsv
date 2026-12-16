@@ -1,0 +1,52 @@
+name	kind	args
+Gape	command	[?
+UseMathForPositioningText	command	-
+Xcline	command	m m
+Xhline	command	m
+Xrows	command	m m
+array	environment	unknown
+arraybackslash	command	unknown
+botstrut	command	unknown
+bottopstrut	command	unknown
+cellalign	command	unknown
+celldiagratio	command	unknown
+cellgape	command	-
+cellrotangle	command	unknown
+cellset	command	unknown
+diaghead	command	(?
+eline	command	m
+endtabular*	command	unknown
+erows	command	o{\\ \hline } [#1]#2#3
+extrarowheight	length	-
+extratabsurround	length	-
+firsthline	command	unknown
+gape	command	[?
+lasthline	command	unknown
+makecell	command	*?
+makecellbox	command	o{c} [#1]#2
+makegapedcells	command	unknown
+mcellbox	environment	o{c} [#1]
+multicolumn	command	m m m
+multirowcell	command	unknown
+multirowthead	command	unknown
+negjot	command	m
+newcolumntype	command	m
+next	command	-
+nline	command	unknown
+nomakegapedcells	command	unknown
+rnline	command	unknown
+rotcell	command	[?
+rothead	command	unknown
+rotheadgape	command	-
+rotheadsize	length	-
+setcellgapes	command	[?
+showcols	command	unknown
+tabular	environment	unknown
+theHnlinenum	command	unknown
+thead	command	*?
+theadalign	command	unknown
+theadfont	command	-
+theadgape	command	-
+theadset	command	-
+thenlinenum	command	unknown
+topstrut	command	unknown

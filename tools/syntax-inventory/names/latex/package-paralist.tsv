@@ -1,0 +1,27 @@
+name	kind	args
+asparadesc	environment	unknown
+asparaenum	environment	[?
+asparaitem	environment	[?
+compactdesc	environment	unknown
+compactenum	environment	[?
+compactitem	environment	[?
+defaultenum	command	unknown
+defaultitem	command	unknown
+defaultleftmargin	command	m m m m
+enumerate	command	[?
+enumlabel	command	m
+inparadesc	environment	unknown
+inparaenum	environment	[?
+inparaitem	environment	[?
+itemize	command	[?
+itemlabel	command	m
+paradescriptionlabel	command	m
+plitemsep	length	-
+plparsep	length	-
+plpartopsep	length	-
+pltopsep	length	-
+pointedenum	command	unknown
+pointlessenum	command	unknown
+setdefaultenum	command	m m m m
+setdefaultitem	command	m m m m
+setdefaultleftmargin	command	m m m m m m

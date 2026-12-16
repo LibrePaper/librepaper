@@ -1,0 +1,23 @@
+name	kind	args
+LRmulticolcolumns	command	unknown
+RLmulticolcolumns	command	unknown
+columnbreak	command	o{4} [#1]
+columnseprulecolor	command	-
+docolaction	command	unknown
+flushcolumns	command	unknown
+maxbalancingoverflow	length	-
+multicolbaselineskip	length	-
+multicolmindepthstring	command	-
+multicolovershoot	length	-
+multicolpretolerance	counter-or-register	-
+multicols	environment	m
+multicols*	environment	unknown
+multicolsep	length	-
+multicoltolerance	counter-or-register	-
+multicolundershoot	length	-
+newcolumn	command	unknown
+postmulticols	length	-
+premulticols	length	-
+raggedcolumns	command	unknown
+setemergencystretch	command	m m
+vfilmaxdepth	command	unknown

@@ -1,0 +1,34 @@
+name	kind	args
+Vref	command	*?
+Vrefdefaultformat	command	m m
+Vrefformat	command	m m
+extrasenglish	command	unknown
+fullref	command	-
+fullrefdefaultformat	command	m
+fullrefformat	command	m
+reftextafter	command	unknown
+reftextbefore	command	unknown
+reftextcurrent	command	unknown
+reftextfaceafter	command	unknown
+reftextfacebefore	command	unknown
+reftextfaraway	command	m
+reftextlabelrange	command	m m
+reftextpagerange	command	m m
+reftextvario	command	m m
+theHvrcnt	command	unknown
+thevpagerefnum	command	-
+thevrcnt	command	unknown
+vpageref	command	*?
+vpagerefcompare	command	m m
+vpagerefcomparenearby	command	m m
+vpagerefnearby	command	m
+vpagerefrange	command	*?
+vref	command	*?
+vrefdefaultformat	command	m m
+vrefformat	command	m m
+vrefpagenum	command	m m
+vrefrange	command	o{\reftextcurrent } [#1]
+vrefrangedefaultformat	command	m m m
+vrefrangeformat	command	m m m
+vrefshowerrors	command	unknown
+vrefwarning	command	unknown

@@ -1,0 +1,57 @@
+name	kind	args
+Greek	command	m
+InTheoType	command	unknown
+None	command	unknown
+NoneKeyword	command	unknown
+NoneSymbol	command	unknown
+addtheoremline	command	*?
+addtotheoremfile	command	[?
+basename	command	unknown
+boolean	command	m m
+docdate	command	unknown
+filedate	command	unknown
+fileversion	command	unknown
+greek	command	m
+ifthenelse	command	m
+listtheorems	command	m
+newboolean	command	m
+newtheorem	command	-
+newtheoremlisttype	command	m m m m
+newtheoremstyle	command	m m m
+provideboolean	command	m
+qedsymbol	counter-or-register	-
+renewtheorem	command	*?
+renewtheoremlisttype	command	m m m m
+renewtheoremstyle	command	m m m
+setboolean	command	m m
+theorembodyfont	counter-or-register	-
+theoremclass	command	m
+theoremframepostskip	command	m
+theoremframepostskipamount	length	-
+theoremframepreskip	command	m
+theoremframepreskipamount	length	-
+theoremheaderfont	counter-or-register	-
+theoremindent	length	-
+theoreminframepostskip	command	m
+theoreminframepostskipamount	length	-
+theoreminframepreskip	command	m
+theoreminframepreskipamount	length	-
+theoremkeyword	counter-or-register	-
+theoremlistall	command	unknown
+theoremlistallname	command	unknown
+theoremlistdo	command	m m
+theoremlistoptional	command	unknown
+theoremlistoptname	command	unknown
+theoremlisttype	command	m
+theoremnumbering	counter-or-register	-
+theorempostskip	command	m
+theorempostskipamount	length	-
+theorempostwork	counter-or-register	-
+theorempreskip	command	m
+theorempreskipamount	length	-
+theoremprework	counter-or-register	-
+theoremrightindent	length	-
+theoremseparator	counter-or-register	-
+theoremstyle	command	m
+theoremsymbol	counter-or-register	-
+whiledo	command	m m

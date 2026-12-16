@@ -1,0 +1,15 @@
+name	kind	args
+addtocounter	command	m m
+addtolength	command	m
+depthof	command	-
+heightof	command	-
+maxof	command	-
+minof	command	-
+ratio	command	-
+real	command	-
+setcounter	command	m m
+setlength	command	-
+settototalheight	command	unknown
+stepcounter	command	m
+totalheightof	command	-
+widthof	command	-

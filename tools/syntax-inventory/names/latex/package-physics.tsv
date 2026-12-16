@@ -1,0 +1,415 @@
+name	kind	args
+Acute	command	-
+AmS	command	unknown
+AmSfont	command	unknown
+And	command	unknown
+ArgumentSpecification	command	-
+Bar	command	-
+Bmatrix	environment	unknown
+Bqty	command	unknown
+Breve	command	-
+Check	command	-
+DOTSB	command	-
+DOTSI	command	-
+DOTSX	command	-
+Ddot	command	-
+DeclareMathOperator	command	*?
+Dot	command	-
+GenericError	command	unknown
+GenericInfo	command	unknown
+GenericWarning	command	unknown
+GetDocumentCommandArgSpec	command	m
+GetDocumentEnvironmentArgSpec	command	m
+Grave	command	-
+Hat	command	-
+Im	command	g
+LastDeclaredEncoding	command	unknown
+Longleftarrow	command	unknown
+Longleftrightarrow	command	unknown
+Longrightarrow	command	unknown
+MultiIntegral	command	m
+PV	command	g
+Pmqty	command	m
+Pr	command	unknown
+Probability	command	unknown
+Re	command	g
+Res	command	unknown
+Residue	command	unknown
+ShowDocumentCommandArgSpec	command	m
+ShowDocumentEnvironmentArgSpec	command	m
+Tilde	command	-
+Tr	command	unknown
+Trace	command	unknown
+Vec	command	-
+Vmatrix	environment	unknown
+above	command	unknown
+abovewithdelims	command	unknown
+abs	command	unknown
+absolutevalue	command	unknown
+acomm	command	unknown
+acommutator	command	unknown
+acos	command	unknown
+acosecant	command	unknown
+acosine	command	unknown
+acot	command	unknown
+acotangent	command	unknown
+acsc	command	unknown
+addtocounter	command	m m
+admat	command	unknown
+align	environment	unknown
+align*	environment	unknown
+alignat	environment	unknown
+alignat*	environment	unknown
+aligned	environment	unknown
+alignedat	environment	unknown
+allowdisplaybreaks	command	o{4}
+anticommutator	command	unknown
+antidiagonalmatrix	command	O{} >{\SplitList {,}}m
+arccos	command	unknown
+arccosecant	command	unknown
+arccosine	command	unknown
+arccot	command	unknown
+arccotangent	command	unknown
+arccsc	command	unknown
+arcsec	command	unknown
+arcsecant	command	unknown
+arcsin	command	unknown
+arcsine	command	unknown
+arctan	command	unknown
+arctangent	command	unknown
+arg	command	unknown
+argclose	command	s
+argopen	command	s
+asec	command	unknown
+asecant	command	unknown
+asin	command	unknown
+asine	command	unknown
+atan	command	unknown
+atangent	command	unknown
+atop	command	unknown
+atopwithdelims	command	unknown
+bigcap	command	unknown
+bigcup	command	unknown
+bigodot	command	unknown
+bigoplus	command	unknown
+bigotimes	command	unknown
+bigsqcup	command	unknown
+biguplus	command	unknown
+bigvee	command	unknown
+bigwedge	command	unknown
+binom	command	unknown
+bmatrix	environment	unknown
+bmqty	command	m
+boldsymbol	command	m
+boxed	command	m
+bqty	command	unknown
+bra	command	s m t\ket s g
+braces	command	unknown
+braket	command	unknown
+cases	environment	unknown
+cfrac	command	o{c}
+colon	command	unknown
+comm	command	unknown
+commutator	command	unknown
+coprod	command	unknown
+cos	command	unknown
+cosecant	command	unknown
+cosh	command	unknown
+cosine	command	unknown
+cot	command	unknown
+cotangent	command	unknown
+coth	command	unknown
+cp	command	unknown
+cross	command	unknown
+crossproduct	command	unknown
+csc	command	unknown
+csch	command	unknown
+curl	command	g o d()
+dbinom	command	unknown
+dd	command	unknown
+ddddot	command	m
+dddot	command	m
+deg	command	unknown
+derivative	command	s o m g d()
+det	command	unknown
+determinant	command	unknown
+dfrac	command	unknown
+diagonalmatrix	command	O{} >{\SplitList {,}}m
+diffd	command	unknown
+differential	command	o g d()
+dim	command	unknown
+displaybreak	command	unknown
+div	command	unknown
+divergence	command	g o d()
+divisionsymbol	symbol	-
+dmat	command	unknown
+do	command	m
+doteq	command	unknown
+dotproduct	command	unknown
+dotsb	command	unknown
+dotsc	command	unknown
+dotsi	command	unknown
+dotsm	command	unknown
+dotso	command	unknown
+dv	command	unknown
+dyad	command	unknown
+eqno	command	unknown
+eqref	command	m
+equation	environment	unknown
+equation*	environment	unknown
+erf	command	unknown
+ev	command	unknown
+eval	command	unknown
+evaluated	command	s g d[| d(|
+exp	command	unknown
+expectationvalue	command	s s m g
+exponential	command	unknown
+expval	command	unknown
+fbraces	command	s t\big t\Big t\bigg t\Bigg m m m m
+fderivative	command	unknown
+fdv	command	unknown
+flalign	environment	unknown
+flalign*	environment	unknown
+flatfrac	command	m m
+frenchspacing	command	unknown
+functionalderivative	command	s o m g d()
+gather	environment	unknown
+gather*	environment	unknown
+gathered	environment	o{c} [#1]
+gcd	command	unknown
+genfrac	command	m m m m m m
+grad	command	unknown
+gradient	command	g o d()
+hdots	command	-
+hdotsfor	command	m
+hom	command	unknown
+homework	command	unknown
+hookleftarrow	command	unknown
+hookrightarrow	command	unknown
+hypcosecant	command	unknown
+hypcosine	command	unknown
+hypcotangent	command	unknown
+hypsecant	command	unknown
+hypsine	command	unknown
+hyptangent	command	unknown
+identitymatrix	command	m
+idotsint	command	unknown
+iff	command	unknown
+iiiint	command	unknown
+iiint	command	unknown
+iint	command	unknown
+imaginary	symbol	-
+imat	command	unknown
+impliedby	command	unknown
+implies	command	unknown
+inf	command	unknown
+injlim	command	unknown
+innerproduct	command	s m g
+int	command	unknown
+intertext	command	unknown
+ip	command	unknown
+ker	command	unknown
+ket	command	s m
+ketbra	command	unknown
+lVert	command	unknown
+laplacian	command	g o d()
+ldots	command	unknown
+leftroot	command	unknown
+leqno	command	unknown
+lg	command	unknown
+lim	command	unknown
+liminf	command	unknown
+limsup	command	unknown
+ln	command	unknown
+log	command	unknown
+logarithm	command	unknown
+longleftarrow	command	unknown
+longleftrightarrow	command	unknown
+longmapsto	command	unknown
+longrightarrow	command	unknown
+lparen	command	unknown
+lvert	command	unknown
+mapsto	command	unknown
+mathaccentV	command	m m m m m
+mathdisplay	environment	m
+mathhexbox	command	m m m
+matrix	environment	unknown
+matrixdeterminant	command	m
+matrixel	command	unknown
+matrixelement	command	s s m m m
+matrixquantity	command	unknown
+max	command	unknown
+mdet	command	unknown
+mel	command	unknown
+min	command	unknown
+minalignsep	command	unknown
+mintagsep	command	unknown
+mod	command	m
+mqty	command	unknown
+mspace	command	m
+multline	environment	unknown
+multline*	environment	unknown
+multlinegap	length	-
+multlinetaggap	length	-
+naturallogarithm	command	unknown
+nobreakdash	command	unknown
+nonumber	command	unknown
+norm	command	unknown
+notag	command	-
+numberwithin	command	sO{\arabic }mm
+oint	command	unknown
+op	command	unknown
+opbraces	command	m g o d()
+operatorfont	command	-
+operatorname	command	*?
+operatornamewithlimits	command	unknown
+order	command	unknown
+ordersymbol	command	unknown
+outerproduct	command	s m g
+over	command	unknown
+overleftarrow	command	unknown
+overleftrightarrow	command	unknown
+overline	command	m
+overrightarrow	command	unknown
+overset	command	m m
+overunderset	command	m m m
+overwithdelims	command	unknown
+partialderivative	command	s o m g g d()
+paulimatrix	command	m
+paulixmatrix	command	unknown
+pauliymatrix	command	unknown
+paulizmatrix	command	unknown
+pb	command	unknown
+pderivative	command	unknown
+pdv	command	unknown
+pmat	command	unknown
+pmatrix	environment	unknown
+pmb	command	unknown
+pmqty	command	m
+pod	command	m
+poissonbracket	command	unknown
+pqty	command	unknown
+primfrac	command	m
+principalvalue	command	g
+prod	command	unknown
+projlim	command	unknown
+pv	command	unknown
+qall	command	s
+qand	command	s
+qas	command	s
+qassume	command	s
+qc	command	unknown
+qcc	command	s
+qcomma	command	unknown
+qelse	command	s
+qeven	command	s
+qfor	command	s
+qgiven	command	s
+qif	command	s
+qin	command	s
+qinteger	command	s
+qlet	command	s
+qodd	command	s
+qopname	command	m m m
+qor	command	s
+qotherwise	command	s
+qq	command	unknown
+qqtext	command	s m
+qsince	command	s
+qthen	command	s
+qty	command	unknown
+quantity	command	unknown
+qunless	command	s
+qusing	command	s
+rVert	command	unknown
+raisetag	command	m
+rank	command	unknown
+real	symbol	-
+root	command	unknown
+rparen	command	unknown
+rvert	command	unknown
+sPmqty	command	m
+sbmqty	command	m
+sec	command	unknown
+secant	command	unknown
+sech	command	unknown
+shoveleft	command	m
+shoveright	command	m
+sideset	command	m m m
+sin	command	unknown
+sine	command	unknown
+sinh	command	unknown
+smallmatrix	environment	unknown
+smallmatrixdeterminant	command	m
+smallmatrixquantity	command	s g o d() d||
+smdet	command	unknown
+smqty	command	unknown
+split	environment	unknown
+spmqty	command	m
+stepcounter	command	m
+subarray	environment	m
+subequations	environment	unknown
+substack	command	m
+sum	command	unknown
+sup	command	unknown
+svmqty	command	m
+tag	command	unknown
+tan	command	unknown
+tangent	command	unknown
+tanh	command	unknown
+tbinom	command	unknown
+text	command	unknown
+tfrac	command	unknown
+theHparentequation	command	unknown
+theparentequation	command	unknown
+thetag	command	unknown
+thickspace	command	unknown
+tr	command	unknown
+trace	command	unknown
+trigbraces	command	m o d()
+trigopt	command	-
+underleftarrow	command	unknown
+underleftrightarrow	command	unknown
+underrightarrow	command	unknown
+underset	command	m m
+uproot	command	unknown
+va	command	unknown
+var	command	unknown
+varDelta	symbol	-
+varE	command	unknown
+varGamma	symbol	-
+varLambda	symbol	-
+varOmega	symbol	-
+varPhi	symbol	-
+varPi	symbol	-
+varPsi	symbol	-
+varSigma	symbol	-
+varTheta	symbol	-
+varUpsilon	symbol	-
+varXi	symbol	-
+variation	command	o g d()
+varinjlim	command	unknown
+varliminf	command	unknown
+varlimsup	command	unknown
+varprojlim	command	unknown
+vb	command	unknown
+vdot	command	unknown
+vectorarrow	command	s m
+vectorbold	command	s m
+vectorunit	command	s m
+veqno	command	unknown
+vev	command	m
+vmatrix	environment	unknown
+vmqty	command	m
+vnabla	command	unknown
+vqty	command	unknown
+vu	command	unknown
+xalignat	environment	unknown
+xalignat*	environment	unknown
+xleftarrow	command	o{}
+xmat	command	unknown
+xmatrix	command	s m m m
+xrightarrow	command	o{}
+xxalignat	environment	unknown
+zeromatrix	command	m g
+zmat	command	unknown

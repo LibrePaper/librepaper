@@ -1,0 +1,12 @@
+name	kind	args
+TPTdoTablenotes	command	unknown
+TPTminimum	command	unknown
+TPTnoteLabel	command	m
+TPTnoteSettings	command	unknown
+TPToverlap	command	m
+TPTrlap	command	unknown
+TPTtagStyle	command	m
+measuredfigure	environment	o{t} [#1]
+tablenotes	environment	[?
+threeparttable	environment	o{t} [#1]
+tnote	command	m

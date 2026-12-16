@@ -1,0 +1,12 @@
+name	kind	args
+bibliography	command	m
+ifSubfilesClassLoaded	command	unknown
+import	command	unknown
+includefrom	command	unknown
+inputfrom	command	unknown
+subfile	command	unknown
+subfileinclude	command	unknown
+subfix	command	m
+subimport	command	unknown
+subincludefrom	command	unknown
+subinputfrom	command	unknown

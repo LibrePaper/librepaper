@@ -1,0 +1,21 @@
+name	kind	args
+algorithm	environment	unknown
+algorithm*	environment	unknown
+boolean	command	m m
+caption	command	o m
+floatevery	command	m m
+floatname	command	m m
+floatplacement	command	m m
+floatstyle	command	m
+ifthenelse	command	m
+listalgorithmname	command	unknown
+listof	command	m m
+listofalgorithms	command	unknown
+newboolean	command	m
+newfloat	command	m m m
+provideboolean	command	m
+restylefloat	command	*?
+setboolean	command	m m
+theHalgorithm	command	unknown
+thealgorithm	command	unknown
+whiledo	command	m m

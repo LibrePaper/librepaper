@@ -1,0 +1,7 @@
+name	kind	args
+bigstrutjot	length	-
+ifmultirowdebug	command	-
+multirow	command	o{c} [#1]#2
+multirowdebugfalse	command	unknown
+multirowdebugtrue	command	unknown
+multirowsetup	command	-

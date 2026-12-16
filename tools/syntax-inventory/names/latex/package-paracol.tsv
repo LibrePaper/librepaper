@@ -1,0 +1,33 @@
+name	kind	args
+addcontentsonly	command	m m
+backgroundcolor	command	m
+belowfootnoteskip	length	-
+coloredwordhyphenated	command	unknown
+colseprulecolor	command	[?
+columncolor	command	[?
+columnratio	command	m [?
+definecolumnpreamble	command	m m
+definethecounter	command	m m m
+ensurevspace	command	m
+fncounteradjustment	command	unknown
+footnotelayout	command	m
+footnoteplacement	command	m
+globalcounter	command	*?
+localcounter	command	m
+marginparthreshold	command	m [?
+mergedfootnotes	command	unknown
+multicolumnfootnotes	command	unknown
+nobackgroundcolor	command	m
+nocoloredwordhyphenated	command	unknown
+nofncounteradjustment	command	unknown
+normalcolseprulecolor	command	[?
+normalcolumncolor	command	[?
+noswapcolumninevenpages	command	unknown
+pagerim	length	-
+paracol	environment	[?
+resetbackgroundcolor	command	unknown
+setcolumnwidth	command	m [?
+singlecolumnfootnotes	command	unknown
+swapcolumninevenpages	command	unknown
+thecolumn	command	unknown
+twosided	command	[?

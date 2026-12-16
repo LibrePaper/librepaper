@@ -1,0 +1,20 @@
+name	kind	args
+Affilfont	command	-
+Authand	command	unknown
+Authands	command	unknown
+Authfont	command	-
+Authsep	command	-
+affil	command	o{} [#1]#2
+affilsep	length	-
+author	command	o{} [#1]#2
+authorcr	command	unknown
+ifnewaffil	command	-
+maketitle	command	unknown
+newaffilfalse	command	unknown
+newaffiltrue	command	unknown
+theHMaxaffil	command	unknown
+theHaffil	command	unknown
+theHauthors	command	unknown
+theMaxaffil	command	unknown
+theaffil	command	unknown
+theauthors	command	unknown

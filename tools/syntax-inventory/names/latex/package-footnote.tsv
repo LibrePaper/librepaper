@@ -1,0 +1,8 @@
+name	kind	args
+footnote	environment	unknown
+footnotetext	environment	unknown
+makesavenoteenv	command	[?
+minipage*	environment	unknown
+parbox	command	[?
+savenotes	environment	unknown
+spewnotes	command	unknown

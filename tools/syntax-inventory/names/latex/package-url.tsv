@@ -1,0 +1,19 @@
+name	kind	args
+DeclareUrlCommand	command	m m
+Url	command	unknown
+UrlBigBreakPenalty	symbol	-
+UrlBigBreaks	command	unknown
+UrlBreakPenalty	symbol	-
+UrlBreaks	command	unknown
+UrlFont	command	-
+UrlLeft	command	-
+UrlNoBreaks	command	unknown
+UrlOrds	command	unknown
+UrlRight	command	-
+UrlSpecials	command	unknown
+UrlTildeSpecial	command	unknown
+Urlmuskip	length	-
+path	command	unknown
+url	command	unknown
+urldef	command	m m
+urlstyle	command	m

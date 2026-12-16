@@ -1,0 +1,7 @@
+name	kind	args
+WFclear	command	unknown
+clearpage	command	unknown
+wrapfigure	environment	unknown
+wrapfloat	environment	m [?
+wrapoverhang	length	-
+wraptable	environment	unknown
