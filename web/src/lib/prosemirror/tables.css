@@ -1,25 +1,41 @@
 .ProseMirror .pm-table-grid {
   width: 100%;
-  margin: 1rem 0;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  margin: 1.4rem 0;
   border-collapse: collapse;
   table-layout: fixed;
-  font: inherit;
+  font: .9rem/1.4 var(--lp-sans);
+  font-variant-numeric: lining-nums tabular-nums;
+  border-top: 1px solid color-mix(in srgb, currentColor 70%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 70%, transparent);
 }
 
 .ProseMirror .pm-table-grid th,
 .ProseMirror .pm-table-grid td {
   min-width: 3.5rem;
   padding: .4rem .55rem;
-  border: 1px solid var(--color-border);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
   text-align: left;
   vertical-align: top;
   overflow-wrap: anywhere;
 }
 
 .ProseMirror .pm-table-grid th {
-  background: var(--color-subtle);
+  background: transparent;
   font-weight: 600;
+  color: var(--color-text-secondary);
+  vertical-align: bottom;
+  text-wrap: balance;
+  font-size: .82rem;
 }
+.ProseMirror .pm-table-grid thead th { border-bottom-color: color-mix(in srgb, currentColor 55%, transparent); }
+.ProseMirror .pm-table-grid tr:last-child > :is(th, td) { border-bottom: 0; }
+.ProseMirror .pm-table-grid th:first-child,
+.ProseMirror .pm-table-grid td:first-child { padding-left: 0; }
+.ProseMirror .pm-table-grid th:last-child,
+.ProseMirror .pm-table-grid td:last-child { padding-right: 0; }
 .ProseMirror .pm-table-grid tr[data-rule-after="true"] > th,
 .ProseMirror .pm-table-grid tr[data-rule-after="true"] > td {
   border-bottom: 1px solid currentColor;
@@ -34,7 +50,10 @@
   outline-offset: -2px;
 }
 
-.ProseMirror .pm-table-grid p { margin: 0; }
+.pm-paper .pm-content .pm-table-grid p { margin: 0; }
 
 .ProseMirror .pm-layout-grid th,
 .ProseMirror .pm-layout-grid td { border: none; }
+@media (max-width: 640px) {
+  .ProseMirror .pm-table-grid { display: block; overflow-x: auto; table-layout: auto; }
+}

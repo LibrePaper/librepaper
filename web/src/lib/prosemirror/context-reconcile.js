@@ -9,7 +9,7 @@ const declaration = (node, format) => {
   if (node?.type?.name !== "raw_block") return false;
   const raw = String(node.attrs?.value || "");
   if (format === "typst") return /^\s*#let\b/.test(raw);
-  if (format === "latex") return /^\s*\\(?:newenvironment|renewenvironment|provideenvironment|newtheorem)\b/.test(raw);
+  if (format === "latex") return /^\s*\\(?:newenvironment|renewenvironment|provideenvironment|NewDocumentEnvironment|newtheorem)\b/.test(raw);
   if (format === "markdown" || format === "quarto") return /^ {0,3}\[[^\]\r\n]+\]:[ \t]*\S/.test(raw);
   return false;
 };

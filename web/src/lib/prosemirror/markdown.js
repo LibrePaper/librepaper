@@ -504,7 +504,7 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     const ordered = format !== "org" && /^\d/.test(first[1]);
     const items = listRows.map(row => {
       const m = listItem.exec(row);
-      return node("list_item", { raw: `${m[1]}${m[2]}` }, [node("paragraph", {}, inline(m[3], format, context))]);
+      return node("list_item", { raw: `${m[1]}${m[2]}` }, [node("paragraph", { raw: m[3] }, inline(m[3], format, context))]);
     });
     return withSource(node(ordered ? "ordered_list" : "bullet_list", { format }, items), raw, format, lead, trail);
   }
@@ -698,7 +698,10 @@ function renderBlock(value, format) {
       : /^(#{1,6})([ \t]+)[\s\S]*$/.exec(body);
     const marker = format === "org" ? "*".repeat(attrs.level || 1) : "#".repeat(attrs.level || 1);
     const separator = syntax?.[2] || " ";
-    rendered = `${marker}${separator}${inlineChildrenOut(children, format)}${format === "org" ? "" : (attrs.optional || "")}`;
+    const inline = inlineChildrenOut(children, format);
+    const rawBody = syntax ? body.slice(syntax[1].length + syntax[2].length, format === "org" ? undefined : body.length - (attrs.optional || "").length) : "";
+    const preserved = rawBody ? preserveUnchangedInlineSource({ attrs: { raw: rawBody } }, format, inline) : inline;
+    rendered = `${marker}${separator}${preserved}${format === "org" ? "" : (attrs.optional || "")}`;
   }
   else if (value.type === "paragraph") rendered = preserveUnchangedInlineSource(value, format, inlineChildrenOut(children, format));
   else if (value.type === "figure") {
@@ -731,7 +734,11 @@ function renderBlock(value, format) {
         const number = /^(\d+)[.)]/.exec(marker)?.[1];
         if (number) previousOrdered = Number(number);
       } else previousMarker = marker;
-      return `${marker}${(item.content || []).map(block => inlineChildrenOut(block.content || [], format)).join("\n")}`;
+      const body = (item.content || []).map(block => {
+        const inline = inlineChildrenOut(block.content || [], format);
+        return preserveUnchangedInlineSource(block, format, inline);
+      }).join("\n");
+      return `${marker}${body}`;
     }).join(attrs.raw?.includes("\r\n") ? "\r\n" : "\n");
   } else rendered = children.map(child => renderBlock(child, format)).join("\n\n");
   return `${attrs.leading ?? attrs.raw?.match(/^\s*/)?.[0] ?? ""}${rendered}${attrs.trailing ?? attrs.raw?.match(/\s*$/)?.[0] ?? ""}`;

@@ -22,25 +22,32 @@ function readGap(source, at) {
   return at + gap.exec(source)[0].length;
 }
 
-/** Parse `\newenvironment` or `\renewenvironment` beginning at start, after optional spaces and tabs. */
+/** Parse a native environment declaration beginning at start, after optional spaces and tabs. */
 function latexEnvironmentDefinition(source, start = 0) {
-  const head = /[ \t]*\\(?:re)?newenvironment\*?/y;
+  const head = /[ \t]*\\(?:(?:re)?newenvironment\*?|NewDocumentEnvironment)/y;
   head.lastIndex = start;
-  if (!head.exec(source)) return null;
+  const command = head.exec(source);
+  if (!command) return null;
   let at = readGap(source, head.lastIndex);
   const nameEnd = balancedGroupEnd(source, at, "{", "}");
   if (nameEnd == null) return null;
   const name = source.slice(at + 1, nameEnd - 1);
   at = readGap(source, nameEnd);
-  let argCount = null;
-  if (source[at] === "[") {
+  let hasArguments = false;
+  if (command[0].endsWith("NewDocumentEnvironment")) {
+    const signatureEnd = balancedGroupEnd(source, at, "{", "}");
+    if (signatureEnd == null) return null;
+    hasArguments = signatureEnd !== at + 2;
+    at = readGap(source, signatureEnd);
+  } else if (source[at] === "[") {
     const end = balancedGroupEnd(source, at, "[", "]");
     if (end == null) return null;
-    argCount = source.slice(at + 1, end - 1);
+    hasArguments = source.slice(at + 1, end - 1).trim() !== "0";
     at = readGap(source, end);
     if (source[at] === "[") {
       const defaultEnd = balancedGroupEnd(source, at, "[", "]");
       if (defaultEnd == null) return null;
+      hasArguments = true;
       at = readGap(source, defaultEnd);
     }
   }
@@ -55,7 +62,7 @@ function latexEnvironmentDefinition(source, start = 0) {
   const tail = /[ \t]*(?:\r?\n|$)/y;
   tail.lastIndex = endEnd;
   if (!tail.test(source)) return null;
-  return { name, argCount, beginCode, endCode, endOffset: endEnd };
+  return { name, hasArguments, beginCode, endCode, endOffset: endEnd };
 }
 
 /** Return the offset just after a complete definition that starts a line at start, or null. */
@@ -77,7 +84,7 @@ function simpleCode(code) {
 }
 
 function simpleDefinition(definition) {
-  if (definition.argCount !== null) return false;
+  if (definition.hasArguments) return false;
   if (!/^[A-Za-z]+\*?$/.test(definition.name)) return false;
   if (reservedEnvironments.has(definition.name.replace(/\*$/, ""))) return false;
   return simpleCode(definition.beginCode) && simpleCode(definition.endCode);
@@ -86,7 +93,7 @@ function simpleDefinition(definition) {
 /** Map each simple `\newenvironment` name to null, the untitled marker. Renewed environments are not declared. */
 export function latexEnvironmentDeclarations(source) {
   const declarations = new Map();
-  for (const match of source.matchAll(/^[ \t]*\\newenvironment\*?/gm)) {
+  for (const match of source.matchAll(/^[ \t]*\\(?:newenvironment\*?|NewDocumentEnvironment)/gm)) {
     const definition = latexEnvironmentDefinition(source, match.index);
     if (definition && simpleDefinition(definition)) declarations.set(definition.name, null);
   }

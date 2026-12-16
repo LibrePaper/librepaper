@@ -2,10 +2,10 @@
 .pm-paper .pm-strike { text-decoration: line-through; }
 .pm-paper .pm-highlight { background: color-mix(in srgb, var(--color-warning-solid) 32%, transparent); color: inherit; }
 .pm-paper .pm-smallcaps { font-variant: small-caps; }
-.pm-paper .pm-code { font-family: var(--font-mono, monospace); }
-.pm-paper .pm-inline-code { font-family: var(--font-mono, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
-.pm-paper .pm-sans { font-family: sans-serif; }
-.pm-paper .pm-roman { font-family: serif; }
+.pm-paper .pm-code { font-family: var(--lp-mono, var(--font-mono, monospace)); }
+.pm-paper .pm-inline-code { font-family: var(--lp-mono, var(--font-mono, monospace)); white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, currentColor 5%, transparent); border-radius: 3px; padding: .08em .25em; }
+.pm-paper .pm-sans { font-family: var(--lp-sans, sans-serif); }
+.pm-paper .pm-roman { font-family: var(--lp-serif, serif); }
 .pm-paper .pm-normal { font-family: inherit; font-size: inherit; font-style: normal; font-variant: normal; font-weight: normal; }
 .pm-paper .pm-slanted { font-style: oblique; }
 .pm-paper .pm-upright { font-style: normal; }
@@ -14,3 +14,4 @@
 .pm-paper .pm-text-style { white-space: inherit; }
 .pm-paper .pm-link { color: var(--color-link); text-decoration: underline; }
 .pm-paper .pm-typst-box { box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); border-radius: 2px; }
+.pm-paper .pm-content :is(.pm-figure,.pm-display-math-frame) { max-width: 100%; }

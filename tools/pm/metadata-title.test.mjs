@@ -78,3 +78,18 @@ Body.
   assert.equal(titleText(docFor(csharp, "quarto")).text, "C# Project");
   assert.ok(!docFor(complex, "quarto").content.content.some(block => block.type.name === "metadata_title"));
 });
+
+test("Typst title mapping rejects nested, commented, quoted, duplicate, and computed arguments", () => {
+  const cases = [
+    '#set document(author: f(name: "Ada", title: "nested", age: 20))\n',
+    '#set document(// title: "comment"\nauthor: "Ada")\n',
+    '#set document(title: "one", title: "two")\n',
+    '#set document(title: make-title())\n',
+  ];
+  for (const source of cases) assert.ok(!docFor(`${source}\nBody.\n`, "typst").content.content.some(block => block.type.name === "metadata_title"), source);
+});
+
+test("Typst title edits leave nested arguments and quoted strings intact", () => {
+  const source = '#set document(author: f(name: "Ada", title: "nested", note: "x, y"), title: "Actual")\n\nBody.\n';
+  assert.equal(changeTitle(source, "typst", "Updated"), source.replace("Actual", "Updated"));
+});

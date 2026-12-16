@@ -11,6 +11,8 @@ import { runCases as run_a11ycheck } from "../../../tools/pm/a11ycheck.mjs";
 import { runCases as runInteractionStability } from "../../../tools/pm/interaction-stability.mjs";
 import { runCases as runPunctuation } from "../../../tools/pm/punctuation-browser.mjs";
 import { runCases as runTitlePresentation } from "../../../tools/pm/title-presentation.mjs";
+import { runCases as runPreviewStyle } from "../../../tools/pm/preview-style-browser.mjs";
+import { runCases as runAccessibility } from "../../../tools/pm/accessibility-browser.mjs";
 import { runCases as runTouch } from "../../../tools/pm/touch-browser.mjs";
 import { runCases as run_figcase } from "../../../tools/pm/figcase.mjs";
 import { runCases as run_gridcase } from "../../../tools/pm/gridcase.mjs";
@@ -214,6 +216,8 @@ try {
     if (process.env.LIBREPAPER_PM_INTERACTIONS === "1") {
       await runTitlePresentation(page);
       await runPunctuation(page);
+      await runPreviewStyle(page);
+      await runAccessibility(page);
       await runTouch(page);
       await runInteractionStability(page);
     } else if (process.env.LIBREPAPER_PM_PLATFORM_CASES === "1") {

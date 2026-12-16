@@ -61,3 +61,23 @@ test("Markdown and Quarto prose decode authored escapes without changing native 
     assert.equal(serialize(after.doc.toJSON(), format), source.replace("reference", "refXerence"), `${format}: adjacent edit preserves link, escaped reference and code spelling`);
   }
 });
+
+test("heading edits retain escaped Markdown spelling", () => {
+  for (const format of ["markdown", "quarto"]) {
+    const prefix = format === "quarto" ? "---\ntitle: Escapes\n---\n\n" : "";
+    const source = `${prefix}# Before \\*After*\n\n- item\n`;
+    const doc = docFor(source, format);
+    const target = targetIn(doc, "Before *After");
+    const state = EditorState.create({ schema, doc });
+    const after = state.apply(state.tr.insertText("x", target.from + 6));
+    assert.equal(serialize(after.doc.toJSON(), format), source.replace("Before", "Beforex"), `${format}: heading source escape survives adjacent edit`);
+    for (const list of ["-", "1."]) {
+      const listSource = `${prefix}${list} Before \\*After*\n`;
+      const listDoc = docFor(listSource, format);
+      const listTarget = targetIn(listDoc, "Before *After");
+      const listState = EditorState.create({ schema, doc: listDoc });
+      const listAfter = listState.apply(listState.tr.insertText("x", listTarget.from + 6));
+      assert.equal(serialize(listAfter.doc.toJSON(), format), listSource.replace("Before", "Beforex"), `${format} ${list}: list item source escape survives adjacent edit`);
+    }
+  }
+});

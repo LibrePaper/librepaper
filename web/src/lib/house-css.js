@@ -2,5 +2,6 @@
 // the wasm renderers no longer embed it, so every page that shows it takes it
 // from here.
 import css from "../styles/document.css?raw";
+import typography from "../styles/document-typography.css?raw";
 
-export default css;
+export default `${css}\n${typography}`;

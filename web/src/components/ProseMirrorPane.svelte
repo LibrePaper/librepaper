@@ -338,7 +338,8 @@
   .pm-app-recovery textarea { display:block; width:100%; max-height:9rem; margin-top:.4rem; padding:.4rem; resize:vertical; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:.8rem/1.4 ui-monospace,monospace; }
   .pm-app-recovery-actions { display:flex; gap:.4rem; margin-top:.4rem; }
   .pm-app-recovery-actions button { min-height:1.8rem; padding:.25rem .55rem; border:1px solid var(--color-border); border-radius:.3rem; background:var(--color-raised); color:var(--color-text); cursor:pointer; }
-  .pm-app-scroll { min-height:0; flex:1; overflow:auto; padding:1.25rem; }
-  .pm-app-page { width:min(100%, 54rem); min-height:100%; margin:0 auto; padding:clamp(1.5rem,5vw,4rem); background:var(--color-raised); box-shadow:0 2px 16px color-mix(in srgb,var(--color-text) 7%,transparent); }
-  @media(max-width:600px) { .pm-app-scroll { padding:.5rem; } .pm-app-page { padding:1.25rem; } }
+  .pm-app-scroll { min-height:0; flex:1; overflow:auto; container-type:inline-size; }
+  .pm-app-page { box-sizing:border-box; width:min(100%, 54rem); min-height:100%; margin:0 auto; padding:2rem 40px; background:var(--color-raised); box-shadow:0 2px 16px color-mix(in srgb,var(--color-text) 7%,transparent); }
+  @container (max-width:640px) { .pm-app-page { padding:1.5rem 20px 1.5rem 40px; } }
+  @container (min-width:901px) { .pm-app-page { margin-block:1.25rem; } }
 </style>

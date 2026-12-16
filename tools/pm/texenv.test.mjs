@@ -107,6 +107,29 @@ test("Undeclared environments keep their uses as raw blocks", () => {
   }
 });
 
+test("A zero-argument xparse prose wrapper declares an editable environment", () => {
+  const source = "\\documentclass{article}\n\\NewDocumentEnvironment{abstractnote}{}{\\par\\textbf{Note.}}{\\par}\n\\begin{document}\n\n\\begin{abstractnote}\nEditable body.\n\\end{abstractnote}\n\n\\end{document}\n";
+  const doc = docFor(source);
+  assert.equal(containers(doc, "abstractnote").length, 1);
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+});
+
+test("Argumentful and unsafe xparse environment declarations remain opaque", () => {
+  for (const [name, signature, ending] of [["argnote", "m", "\\par"], ["unsafe", "", "\\label{bad}"]]) {
+    const source = `\\documentclass{article}\n\\NewDocumentEnvironment{${name}}{${signature}}{\\par\\textbf{Note.}}{${ending}}\n\\begin{document}\n\n\\begin{${name}}\nBody.\n\\end{${name}}\n\n\\end{document}\n`;
+    const doc = docFor(source);
+    assert.equal(containers(doc, name).length, 0, name);
+    assert.equal(serialize(doc.toJSON(), "latex"), source, name);
+  }
+});
+
+test("An explicit zero argument newenvironment declaration is prose-safe", () => {
+  const source = "\\documentclass{article}\n\\newenvironment{plainzero}[0]{\\par}{\\par}\n\\begin{document}\n\n\\begin{plainzero}\nBody.\n\\end{plainzero}\n\n\\end{document}\n";
+  const doc = docFor(source);
+  assert.equal(containers(doc, "plainzero").length, 1);
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+});
+
 test("An untitled environment whose body starts with [1] stays a raw block", () => {
   const source = "\\documentclass{article}\n\\newenvironment{plain}{\\par}{\\par}\n\\begin{document}\n\n\\begin{plain}\n[1] Results follow.\n\\end{plain}\n\n\\end{document}\n";
   const doc = docFor(source);

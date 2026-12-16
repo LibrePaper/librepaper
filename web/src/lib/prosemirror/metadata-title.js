@@ -1,3 +1,4 @@
+import { splitTypstArgs } from "./tables.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
 
 function yamlTitle(source) {
@@ -133,11 +134,16 @@ function typstTitle(source) {
   const end = balancedGroupEnd(source, open, "(", ")");
   if (end == null) return null;
   const body = source.slice(open + 1, end - 1);
-  const title = /(?:^|,)\s*title\s*:\s*"([^"\\\r\n]+)"\s*(?=,|$)/g;
-  const found = [...body.matchAll(title)];
-  if (found.length !== 1) return null;
-  const item = found[0], start = open + 1 + item.index + item[0].indexOf('"') + 1;
-  return { kind: "typst", value: item[1], from: start, to: start + item[1].length, fieldFrom: match.index, fieldTo: end };
+  const args = splitTypstArgs(body, 0, body.length);
+  if (!args) return null;
+  const items = args.map(({ from, to }) => ({ start: from, text: body.slice(from, to) }));
+  const titles = items.filter(item => /^\s*title\s*:/.test(item.text));
+  if (titles.length !== 1) return null;
+  const item = titles[0];
+  const literal = /^\s*title\s*:\s*"([^"\\\r\n]+)"\s*$/.exec(item.text);
+  if (!literal) return null;
+  const startAt = open + 1 + item.start + item.text.indexOf('"') + 1;
+  return { kind: "typst", value: literal[1], from: startAt, to: startAt + literal[1].length, fieldFrom: match.index, fieldTo: end };
 }
 
 /** End the leading run of complete Typst setup declarations, if any. */

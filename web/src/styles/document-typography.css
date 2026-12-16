@@ -1,0 +1,17 @@
+/* Shared typography tokens for the rendered page and its editor. */
+:root {
+  --lp-serif:"Source Serif 4",Charter,"Bitstream Charter","Source Serif Pro","Sitka Text","Noto Serif",Cambria,Georgia,serif;
+  --lp-sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --lp-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --lp-math:"STIX Two Math","Cambria Math","Latin Modern Math","New Computer Modern Math",math;
+  --lp-type-size:1.125rem; --lp-type-leading:1.6;
+  --lp-h1-size:1.9rem; --lp-h1-before:2.8rem; --lp-h1-after:.8rem;
+  --lp-h2-size:1.5rem; --lp-h2-before:2.75rem; --lp-h2-after:.7rem;
+  --lp-h3-size:1.2rem; --lp-h3-before:2rem; --lp-h3-after:.5rem;
+  --lp-h4-size:1.05rem; --lp-h4-before:1.5rem; --lp-h4-after:.4rem;
+  --lp-h56-size:1rem; --lp-h56-before:1.2rem; --lp-h56-after:.3rem;
+  --lp-heading-weight:650; --lp-heading-leading:1.2; --lp-heading-spacing:-.017em;
+  --lp-caption-font:.9rem/1.5 var(--lp-sans);
+  --lp-title-weight:700; --lp-title-leading:1.08; --lp-title-spacing:-.028em;
+  --lp-title-size:clamp(1.8rem,1.2rem + 2.4vw,2.5rem);
+}
