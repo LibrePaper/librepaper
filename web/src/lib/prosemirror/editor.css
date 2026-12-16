@@ -142,14 +142,14 @@
   background: color-mix(in srgb, var(--pm-review-author, var(--color-brand)) 10%, transparent);
 }
 .pm-paper .pm-content .pm-review-added {
-  background: color-mix(in srgb, var(--color-success, #238636) 13%, transparent);
+  background: color-mix(in srgb, var(--color-success-solid) 13%, transparent);
   text-decoration: underline;
-  text-decoration-color: var(--color-success, #238636);
+  text-decoration-color: var(--color-success-solid);
   text-decoration-thickness: 1px;
 }
 .pm-paper .pm-content .pm-review-removed {
-  background: color-mix(in srgb, var(--color-danger, #d1242f) 10%, transparent);
-  color: var(--color-danger, #d1242f);
+  background: color-mix(in srgb, var(--color-error-text) 10%, transparent);
+  color: var(--color-error-text);
   cursor: pointer;
   text-decoration: line-through;
   text-decoration-thickness: 1px;
