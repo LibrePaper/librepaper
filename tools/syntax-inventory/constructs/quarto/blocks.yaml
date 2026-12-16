@@ -1539,7 +1539,7 @@
     {{< pagebreak >}}
 
     Content after the break.
-  source: https://quarto.org/docs/authoring/page-breaks.html
+  source: https://quarto.org/docs/authoring/shortcodes.html
   notes: Works in PDF, Word and print HTML. Other formats ignore it.
 
 - id: quarto.shortcode.kbd
@@ -1697,19 +1697,65 @@
   source: https://quarto.org/docs/extensions/shortcodes.html
   notes: The name is defined by an extension, so its arguments are unknown to the parser. Treat them as opaque.
 
-- id: quarto.shortcode.font-awesome
-  concept: shortcode
-  name: Font Awesome icon shortcode
-  syntax: '{{< fa brands github >}}'
-  names: [fa]
+- id: quarto.shortcode.brand
+  concept: brand-shortcode
+  name: Brand color or logo shortcode
+  syntax: '{{< brand color NAME VARIANT >}}'
+  names: [brand, color, logo]
   context: block
-  priority: P3
+  priority: P2
   behavior: inline-object
   editable: []
   example: |
-    {{< fa brands github >}} GitHub
+    Accent color: {{< brand color primary light >}}
+
+    Logo: {{< brand logo medium light >}}
   variants:
     - |
-      {{< fa solid envelope >}} Email
-  source: https://quarto.org/docs/extensions/fontawesome.html
-  notes: The style and name are positional arguments.
+      Plain brand value: {{< brand >}}
+  source: https://quarto.org/docs/authoring/brand.html
+  notes: The brand shortcode reads the brand file set in the brand option. VARIANT names the light or dark form. The bare form is listed in the shortcode reference with no arguments.
+
+- id: quarto.table.list-table
+  concept: table-list
+  name: List table from nested bullets
+  syntax: '::: {.list-table}'
+  names: [list-table, header-rows]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [cells]
+  example: |
+    ::: {.list-table}
+
+    - - Fruit
+      - Price
+
+    - - Apple
+      - 1.20
+
+    - - Orange
+      - 0.90
+
+    :::
+  variants:
+    - |
+      ::: {.list-table header-rows=0}
+      - - Function
+        - Description
+      - - `sum()`
+        - Add values
+      :::
+    - |
+      ::: {.list-table}
+      - - Step
+        - Code
+      - - Load
+        - Read the data:
+
+            ```python
+            import pandas
+            ```
+      :::
+  source: https://quarto.org/docs/authoring/tables.html
+  notes: Each top-level bullet is a row and each nested bullet is a cell. Cells can hold code blocks and lists. The header-rows attribute sets how many leading rows are headers, and 0 means none. The example uses the nested bullet form, which is the documented structure.

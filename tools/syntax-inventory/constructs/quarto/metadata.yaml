@@ -256,7 +256,7 @@
 - id: quarto.metadata.date-format
   concept: date-format
   name: Date display format
-  syntax: 'date-format: long | iso | ...'
+  syntax: 'date-format: full | long | medium | short | iso | "format string"'
   names: [date-format]
   context: metadata
   priority: P2
@@ -264,17 +264,22 @@
   editable: []
   example: |
     ---
-    date: today
+    date: 2005-03-07
     date-format: long
     ---
   variants:
     - |
       ---
-      date: today
-      date-format: "YYYY-MM-DD"
+      date: 03/07/2005
+      date-format: "MMM D, YYYY"
       ---
-  source: https://quarto.org/docs/reference/formats/html.html
-  notes: The date format string is a Moment.js style token. The named long form is the commonly documented value. Confirm the format list in the Quarto version used.
+    - |
+      ---
+      date: today
+      date-format: iso
+      ---
+  source: https://quarto.org/docs/reference/dates.html
+  notes: Named styles are full (Monday, March 7, 2005), long (March 7, 2005), medium (Mar 7, 2005), short (3/7/05) and iso (2005-03-07). A quoted string uses format tokens such as MMM, D, MMMM and YYYY. Brackets escape literal text.
 
 - id: quarto.metadata.date-modified
   concept: document-date
@@ -354,7 +359,7 @@
 - id: quarto.metadata.funding
   concept: funding
   name: Funding statement
-  syntax: 'funding: text'
+  syntax: 'funding: text or list'
   names: [funding]
   context: metadata
   priority: P3
@@ -362,7 +367,7 @@
   editable: [funding]
   example: |
     ---
-    funding: "Supported by a research grant."
+    funding: "The author received no specific funding for this work."
     ---
   variants:
     - |
@@ -371,8 +376,8 @@
         - "Grant A"
         - "Grant B"
       ---
-  source: https://quarto.org/docs/reference/formats/html.html
-  notes: The schema has a funding key. Its value shape is a string or a list in the examples here.
+  source: https://quarto.org/docs/authoring/front-matter.html
+  notes: The schema accepts a string or a list, and each item may also be an object. The front matter page shows the string form.
 
 - id: quarto.metadata.license
   concept: license
@@ -399,18 +404,30 @@
 - id: quarto.metadata.citation
   concept: citation
   name: Citation information for the document
-  syntax: 'citation: CSL-JSON-like object'
-  names: [citation]
+  syntax: 'citation: type, container-title, volume, issued, doi, ...'
+  names: [citation, type, container-title, volume, issue, issued, issn, doi, author, title, id]
   context: metadata
   priority: P3
   behavior: protected
-  editable: []
+  editable: [title, author]
   example: |
     ---
-    citation: true
+    citation:
+      type: article-journal
+      container-title: "ACM Transactions on Embedded Computing Systems"
+      volume: 21
+      issue: 2
+      issued: 2022-03
+      issn: 1539-9087
+      doi: 10.1145/3514174
     ---
-  source: https://quarto.org/docs/reference/formats/html.html
-  notes: The schema accepts an object or a boolean. The object form is CSL-style item data, not documented here.
+  variants:
+    - |
+      ---
+      citation: true
+      ---
+  source: https://quarto.org/docs/reference/metadata/citation.html
+  notes: The object form is CSL item data written as YAML. The schema also accepts a boolean. Keys follow the CSL specification, such as type, container-title, author, title and id.
 
 - id: quarto.metadata.format-html
   concept: format
@@ -656,7 +673,7 @@
     ---
     citation-location: margin
     ---
-  source: https://quarto.org/docs/authoring/footnotes-endnotes.html
+  source: https://quarto.org/docs/authoring/markdown-basics.html
   notes: The schema enum is document or margin.
 
 - id: quarto.metadata.reference-location
@@ -672,7 +689,7 @@
     ---
     reference-location: margin
     ---
-  source: https://quarto.org/docs/authoring/footnotes-endnotes.html
+  source: https://quarto.org/docs/authoring/markdown-basics.html
 
 - id: quarto.metadata.toc
   concept: table-of-contents
@@ -1044,7 +1061,7 @@
       ---
       brand: false
       ---
-  source: https://quarto.org/docs/advanced/brand.html
+  source: https://quarto.org/docs/authoring/brand.html
   notes: The schema accepts a path, false, or an inline definition. The brand file format is a separate record.
 
 - id: quarto.metadata.project-type-website
@@ -1156,7 +1173,7 @@
 
     logo:
       medium: images/logo.png
-  source: https://quarto.org/docs/advanced/brand.html
+  source: https://quarto.org/docs/authoring/brand.html
   notes: The brand file is found by Quarto for a document or a project. Its keys are described on the brand page.
 
 - id: quarto.metadata.callout-appearance-document
@@ -1352,3 +1369,147 @@
     ---
   source: https://quarto.org/docs/output-formats/html-basics.html
   notes: The enum is default, plain, manuscript or none, from the schema.
+
+- id: quarto.metadata.author-equal-contributor
+  concept: author-attribute
+  name: Equal contribution flag for an author
+  syntax: 'equal-contributor: true'
+  names: [equal-contributor, corresponding, deceased]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    author:
+      - name: "Jane Doe"
+        equal-contributor: true
+      - name: "John Smith"
+        equal-contributor: true
+        corresponding: true
+    ---
+  source: https://quarto.org/docs/journals/authors.html
+  notes: equal-contributor, corresponding and deceased are attribute keys. A top-level attribute key is normalized under attributes.
+
+- id: quarto.metadata.author-name-parts
+  concept: author-name
+  name: Author name split into parts
+  syntax: 'name: given, family, dropping-particle'
+  names: [name, given, family, dropping-particle, non-dropping-particle, literal]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [given, family]
+  example: |
+    ---
+    author:
+      - name:
+          given: Norah
+          family: Jones
+          dropping-particle: von
+    ---
+  variants:
+    - |
+      ---
+      author: Norah Jones
+      ---
+  source: https://quarto.org/docs/journals/authors.html
+  notes: A single string is parsed into given and family names with BibTeX rules. Split keys are needed when that parse is wrong, such as a particle.
+
+- id: quarto.metadata.author-degrees
+  concept: author-degree
+  name: Academic degrees for an author
+  syntax: 'degrees: PhD | [PhD, MSc]'
+  names: [degrees]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: [degrees]
+  example: |
+    ---
+    author:
+      - name: "Jane Doe"
+        degrees:
+          - PhD
+          - MSc
+    ---
+  variants:
+    - |
+      ---
+      author:
+        name: "John Smith"
+        degrees: PhD
+      ---
+  source: https://quarto.org/docs/journals/authors.html
+  notes: A single string is normalized into an array.
+
+- id: quarto.metadata.author-roles
+  concept: author-role
+  name: Author contribution roles
+  syntax: 'role: string | [string] | [role: contribution]'
+  names: [role, roles]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: [role-text]
+  example: |
+    ---
+    author:
+      - name: "Jane Doe"
+        role:
+          - conceptualization: lead
+          - methodology: supporting
+    ---
+  variants:
+    - |
+      ---
+      author:
+        name: "John Smith"
+        role: "Conceived and designed the study"
+      ---
+  source: https://quarto.org/docs/journals/authors.html
+  notes: Roles matching a CRediT term get vocab-identifier and vocab-term fields added in the normalized output.
+
+- id: quarto.metadata.affiliation-fields
+  concept: author-affiliation
+  name: Full affiliation address fields
+  syntax: 'affiliations: name, department, address, city, region, postal-code, country, url'
+  names: [affiliations, name, department, group, address, city, region, state, country, postal-code, url]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [name, department, address]
+  example: |
+    ---
+    author:
+      - name: "Bill Gates"
+        affiliations:
+          - name: "Bill & Melinda Gates Foundation"
+            department: "Policy"
+            address: "440 5th Ave N"
+            city: "Seattle"
+            state: "WA"
+            postal-code: "98109-4631"
+            country: "USA"
+    ---
+  source: https://quarto.org/docs/journals/authors.html
+  notes: state and region both normalize into the region key. An affiliation given only as a string is used as its name.
+
+- id: quarto.metadata.author-arbitrary-keys
+  concept: author-metadata
+  name: Unrecognized author keys kept as metadata
+  syntax: 'author: name: ..., custom-key: value'
+  names: [metadata, custom-info]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    author:
+      name: "Norah Jones"
+      corresponding: true
+      custom-info: "custom value"
+    ---
+  source: https://quarto.org/docs/journals/authors.html
+  notes: The top-level author object is closed. Keys it does not recognize are moved under metadata in the normalized output, so templates must not depend on them.
