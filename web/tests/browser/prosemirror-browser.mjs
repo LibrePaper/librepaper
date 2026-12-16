@@ -14,6 +14,7 @@ import { checkVimObjects } from "../../../tools/pm/vim-browser-cases.mjs";
 import { checkReview } from "../../../tools/pm/review-browser-cases.mjs";
 import { checkParagraphs } from "../../../tools/pm/paragraph-browser-cases.mjs";
 import { checkLinkedNavigation } from "../../../tools/pm/linked-navigation-browser-cases.mjs";
+import { checkPerformance, performanceFilters } from "../../../tools/pm/performance-browser-cases.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -187,6 +188,20 @@ try {
   const address = server.address();
   await page.goto(`http://127.0.0.1:${address.port}/`);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
+  // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
+  // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
+  if (process.env.LIBREPAPER_PM_PERF === "1") {
+    const report = await checkPerformance(page, performanceFilters());
+    if (report.records.some(record => record.status !== "ok")) process.exitCode = 1;
+  } else await runEditorCases(page);
+  assert.deepEqual(errors, []);
+} finally {
+  await browser?.close();
+  if (server) await new Promise(resolve => server.close(resolve));
+  rmSync(temporary, {recursive:true,force:true});
+}
+
+async function runEditorCases(page) {
   for (const [name, spec] of Object.entries(samples)) {
     await page.evaluate(name => window.mountPaper(name), name);
     console.log(name);
@@ -375,9 +390,4 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkClipboard(page);
   await checkPeerReview(page);
   await checkLinkedNavigation(page);
-  assert.deepEqual(errors, []);
-} finally {
-  await browser?.close();
-  if (server) await new Promise(resolve => server.close(resolve));
-  rmSync(temporary, {recursive:true,force:true});
 }
