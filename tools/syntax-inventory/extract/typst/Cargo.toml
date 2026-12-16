@@ -1,0 +1,12 @@
+[package]
+name = "syntax-inventory-typst"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+typst = "=0.15.1"
+typst-library = "=0.15.1"
+
+# Standalone: keeps this tool out of the repository workspace.
+[workspace]
