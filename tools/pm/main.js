@@ -37,6 +37,7 @@ const $saveStatus = $("#save-status");
 const editorHost = $("#visual-editor");
 
 function currentSource() { return editor?.getSource() ?? drafts[format] ?? samples[format].source; }
+function textareaText(source) { return source.replace(/\r\n?/g, "\n"); }
 function persist() {
   try { localStorage.setItem(storageKey, JSON.stringify({ format, drafts, inspectorDrafts, fileNames })); return true; } catch { return false; }
 }
@@ -64,8 +65,8 @@ function renderEditor() {
       drafts[format] = next;
 
       if ($panel.hidden || $source.value === inspectorBase) {
-        inspectorBase = next;
-        $source.value = next;
+        inspectorBase = textareaText(next);
+        $source.value = inspectorBase;
         inspectorDrafts[format] = next;
         updateSourceDraftState();
       }
@@ -90,7 +91,7 @@ function renderEditor() {
 function updateSourceDraftState() {
   const draft = $source.value;
   const changed = draft !== inspectorBase;
-  const conflict = inspectorBase !== currentSource() && changed;
+  const conflict = inspectorBase !== textareaText(currentSource()) && changed;
   $("#source-foot-note").textContent = conflict ? m.pm_source_outdated() : changed ? m.pm_source_unsaved() : m.pm_source_unchanged();
   $("#apply-source").disabled = !changed;
   $("#discard-source").disabled = !changed;
@@ -101,8 +102,9 @@ function updateSourceDraftState() {
   $("#download").disabled = changed;
 }
 function openInspector() {
-  inspectorBase = currentSource();
-  $source.value = inspectorDrafts[format] ?? inspectorBase;
+  inspectorBase = textareaText(currentSource());
+  const saved = inspectorDrafts[format];
+  $source.value = textareaText(saved && textareaText(saved) !== inspectorBase ? saved : inspectorBase);
   $("#source-panel").hidden = false;
   $toggle.setAttribute("aria-expanded", "true");
   $toggle.classList.add("is-selected");
@@ -126,8 +128,8 @@ function switchFormat(nextFormat, { source, name } = {}) {
   $format.value = format;
   renderEditor();
   if (!$panel.hidden) {
-    inspectorBase = currentSource();
-    $source.value = inspectorDrafts[format] ?? inspectorBase;
+    inspectorBase = textareaText(currentSource());
+    $source.value = textareaText(inspectorDrafts[format] ?? inspectorBase);
     updateSourceDraftState();
   }
 }
@@ -158,7 +160,7 @@ for (const button of document.querySelectorAll(".format-toolbar [data-command]")
 
 $format.value = format;
 renderEditor();
-if (inspectorDrafts[format] != null && inspectorDrafts[format] !== currentSource()) openInspector();
+if (inspectorDrafts[format] != null && textareaText(inspectorDrafts[format]) !== textareaText(currentSource())) openInspector();
 
 $(".format-toolbar").addEventListener("click", event => {
   const button = event.target.closest("[data-command]");
@@ -183,12 +185,12 @@ $("#close-source").addEventListener("click", () => {
   closeInspector();
 });
 $source.addEventListener("input", () => {
-  inspectorDrafts[format] = $source.value;
+  inspectorDrafts[format] = $source.value === inspectorBase ? null : $source.value;
   persist();
   updateSourceDraftState();
 });
 $("#discard-source").addEventListener("click", () => {
-  inspectorBase = currentSource();
+  inspectorBase = textareaText(currentSource());
   $source.value = inspectorBase;
   inspectorDrafts[format] = inspectorBase;
   persist();
@@ -196,12 +198,13 @@ $("#discard-source").addEventListener("click", () => {
   $source.focus();
 });
 $("#apply-source").addEventListener("click", () => {
-  const next = $source.value;
+  const current = currentSource();
+  const next = current.includes("\r\n") ? $source.value.replace(/\r?\n/g, "\r\n") : $source.value;
   try {
     editor.setSource(next);
     drafts[format] = next;
     inspectorDrafts[format] = next;
-    inspectorBase = next;
+    inspectorBase = textareaText(next);
     persist();
     setStatus(m.pm_saved());
     updateSourceDraftState();
@@ -226,7 +229,7 @@ $("#file-input").addEventListener("change", async event => {
   drafts[format] = text;
   inspectorDrafts[format] = text;
   persist();
-  if (!$panel.hidden) { inspectorBase = text; $source.value = text; updateSourceDraftState(); }
+  if (!$panel.hidden) { inspectorBase = textareaText(text); $source.value = inspectorBase; updateSourceDraftState(); }
   showToast(m.pm_file_opened());
 });
 $("#download").addEventListener("click", () => {
@@ -246,6 +249,6 @@ $("#reset").addEventListener("click", () => {
   activeName = samples[format].name;
   fileNames[format] = activeName;
   renderEditor();
-  if (!$panel.hidden) { inspectorBase = currentSource(); $source.value = inspectorBase; updateSourceDraftState(); }
+  if (!$panel.hidden) { inspectorBase = textareaText(currentSource()); $source.value = inspectorBase; updateSourceDraftState(); }
   showToast(m.pm_reset_done());
 });

@@ -24,6 +24,12 @@ Open http://127.0.0.1:4179/ or open the generated `dist/index.html` directly. Br
 
 ## Scope
 
-The editable state is a ProseMirror tree with a small parser and serializer for each example format. Applying source replaces that tree and starts fresh undo history. There is no live Loro document, project filesystem, Vim layer, compiler or bibliography lookup. The chart is a bundled illustration. Downloads contain only native text.
+The editable state is a ProseMirror tree with a small parser and serializer for each example format. Applying source replaces the tree in one undoable transaction. Switching files or formats starts a new history. There is no live Loro document, project filesystem, Vim layer, compiler or bibliography lookup. The chart is a bundled illustration. Downloads contain only native text.
 
 Use disposable copies. This is an interaction experiment. It cannot interpret arbitrary TeX macros or Typst functions. Unsupported syntax may appear verbatim, and editing can normalize whitespace or markup. Review the native diff before reusing exported text.
+
+## What happens to custom syntax?
+
+The trial recognizes a small set of common LaTeX commands, environments and Typst markup. It never runs arbitrary macros or functions. An unfamiliar invocation such as `\myresult{...}` or `#duplicate[...]` can appear as a verbatim source block. Click once to edit its native text. A line containing an unsupported inline command can be grouped into that block as well. Preamble and setup text may only appear in the Source pane.
+
+Detection is heuristic. A familiar name can be redefined, and nested syntax, comments or unusual delimiters can confuse the scanner. Use the Source pane for ambiguous cases. The corpus test reports exact source comparisons for independent insertions in uniquely identifiable words. It does not establish compiler equivalence or fidelity for arbitrary structural edits.

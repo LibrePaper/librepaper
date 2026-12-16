@@ -1,3 +1,4 @@
+import { protect } from "./opaque.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 export const nodeSpecs = {
@@ -17,8 +18,8 @@ export const nodeSpecs = {
 };
 
 export const markSpecs = {
-  strong: { parseDOM: [{ tag: "strong" }, { tag: "b" }, { tag: "span.pm-strong" }], toDOM: () => ["strong", 0] },
-  em: { parseDOM: [{ tag: "em" }, { tag: "i" }, { tag: "span.pm-em" }], toDOM: () => ["em", 0] },
+  strong: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, parseDOM: [{ tag: "strong" }, { tag: "b" }, { tag: "span.pm-strong" }], toDOM: () => ["strong", 0] },
+  em: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, parseDOM: [{ tag: "em" }, { tag: "i" }, { tag: "span.pm-em" }], toDOM: () => ["em", 0] },
 };
 
 const textNode = text => text ? ({ type: "text", text }) : null;
@@ -58,7 +59,9 @@ function parseInline(s, fmt) {
     else {
       const value = (fmt === "latex" ? [m[1], m[2], m[3]] : [m[1], m[2], m[3], m[4]]).find(x => x !== undefined) ?? "";
       const strong = fmt === "latex" ? Boolean(m[1]) : Boolean(m[1] || m[3]);
-      if (value) out.push({ type: "text", text: value, marks: [{ type: strong ? "strong" : "em" }] });
+      const open = fmt === "latex" ? (m[1] !== undefined ? "\\textbf{" : m[2] !== undefined ? "\\emph{" : "\\textit{") : (m[1] !== undefined ? "#strong[" : m[2] !== undefined ? "#emph[" : m[3] !== undefined ? "*" : "_");
+      const close = open.endsWith("{") ? "}" : open === "*" || open === "_" ? open : "]";
+      if (value) out.push({ type: "text", text: value, marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: close } }] });
     }
     at = re.lastIndex;
   }
@@ -85,7 +88,7 @@ function block(s, fmt) {
       const items = [...lm[2].matchAll(/\\item(?:\[[^\]]*\])?\s*([\s\S]*?)(?=\\item(?:\[[^\]]*\])?|$)/g)].map(x => node("list_item", {}, [node("paragraph", {}, parseInline(x[1].trim(), fmt))]));
       return withOriginal(node(lm[1] === "enumerate" ? "ordered_list" : "bullet_list", { raw: s, format: fmt }, items), s, fmt);
     }
-    let m = /^\\(section|subsection|subsubsection|chapter|section\*|subsection\*|subsubsection\*)\s*(?:\[[^\]]*\])?\s*\{([\s\S]*)\}$/.exec(trim);
+    let m = /^\\(section|subsection|subsubsection|chapter|section\*|subsection\*|subsubsection\*)\s*(?:\[[^\]]*\])?\s*\{([\s\S]*?)\}(?:\s*\\label\{[^{}]+\})?$/.exec(trim);
     if (m) return withOriginal(node("heading", { ...rawAttrs, level: ({ chapter: 1, section: 1, "section*": 1, subsection: 2, "subsection*": 2, subsubsection: 3, "subsubsection*": 3 })[m[1]], command: m[1], optional: trim.match(/^\\[^[]+\[([^\]]*)\]/)?.[1] || "" }, parseInline(m[2], fmt)), s, fmt);
     m = /^\\begin\{(theorem|proof|lemma|proposition|corollary|definition|example|assumption)\}(?:\[([^\]]*)\])?([\s\S]*?)\\end\{\1\}$/.exec(trim);
     if (m) return withOriginal(node("container", { ...rawAttrs, environment: m[1], title: m[2] || "", label: /\\label\{([^}]+)\}/.exec(m[3])?.[1] || "", tail: (m[3].match(/(?:\n\s*)?\\label\{[^}]+\}\s*$/) || [""])[0] }, paragraphs(m[3].replace(/(?:\n\s*)?\\label\{[^}]+\}\s*$/, ""), fmt)), s, fmt);
@@ -145,7 +148,7 @@ function splitBlocks(source, fmt) {
     const t = line.trim();
     if (!t) { pending += line; if (!env && !typst && pending.trim()) push(); continue; }
     const boundary = fmt === "latex"
-      ? /^\\(?:section|subsection|subsubsection|chapter)\*?(?:\s|\{)|^\\begin\{(?:theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize)\}/.test(t)
+      ? /^\\(?:section|subsection|subsubsection|chapter)\*?(?:\s|\{|\[)|^\\begin\{(?:theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize)\}/.test(t)
       : /^(?:={1,6}\s|#(?:set|let|import|include|for|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b)/.test(t);
     if (!env && !typst && pending.trim()) {
       const marker = str => /^([+-])\s/.exec(str.trim())?.[1];
@@ -170,6 +173,7 @@ function splitBlocks(source, fmt) {
     }
   }
   if (pending.trim()) push();
+  else if (pending && chunks.length) chunks[chunks.length - 1] += pending;
   return chunks;
 }
 
@@ -186,9 +190,12 @@ export function parse(source, format = "latex") {
   const endMatch = format === "latex" ? /\\end\{document\}\s*$/.exec(source) : null;
   const bodyEnd = endMatch ? endMatch.index : source.length;
   const body = source.slice(bodyStart, bodyEnd);
-  const blocks = splitBlocks(body, format).map(x => block(x, format)).filter(Boolean);
+  const leading = body.match(/^\s*/)[0];
+  const blocks = protect(body.slice(leading.length), format).flatMap(({raw, text}) =>
+    raw ? [node("raw_block", { value: text, format })] : paragraphs(text, format)
+  );
   if (!blocks.length) blocks.push(node("paragraph"));
-  const doc = node("doc", { prefix: source.slice(0, bodyStart), suffix: source.slice(bodyEnd), source, format }, blocks);
+  const doc = node("doc", { prefix: source.slice(0, bodyStart) + leading, suffix: source.slice(bodyEnd), source, format }, blocks);
   doc.attrs.original = fingerprint(doc);
   return doc;
 }
@@ -197,7 +204,7 @@ function plain(n) { return n.type === "text" ? n.text : (n.content || []).map(pl
 function renderInline(n, fmt) {
   if (n.type === "text") {
     let s = n.text;
-    for (const mark of n.marks || []) s = mark.type === "strong" ? (fmt === "latex" ? `\\textbf{${s}}` : `*${s}*`) : (fmt === "latex" ? `\\emph{${s}}` : `_${s}_`);
+    for (const mark of n.marks || []) s = `${mark.attrs?.sourceOpen || (fmt === "latex" ? mark.type === "strong" ? "\\textbf{" : "\\emph{" : mark.type === "strong" ? "*" : "_")}${s}${mark.attrs?.sourceClose || (fmt === "latex" ? "}" : mark.type === "strong" ? "*" : "_")}`;
     return s;
   }
   if (n.type === "math_inline") return n.attrs.raw && n.attrs.value === n.attrs.originalValue ? n.attrs.raw : `$${n.attrs.value}$`;
@@ -209,13 +216,25 @@ function renderBlock(n, fmt) {
   const children = n.content || [];
   const text = children.map(x => ["text", "math_inline", "citation"].includes(x.type) ? renderInline(x, fmt) : plain(x)).join("");
   if (a.raw && a.original === fingerprint(n)) return a.raw;
+  // Keep the exact native wrapper, including short titles, stars and labels.
+  if (n.type === "heading" && a.raw) {
+    const wrapper = fmt === "latex"
+      ? /^(\s*\\)(\w+\*?)(\s*(?:\[[^\]]*\])?\s*\{)[\s\S]*?(\}(?:\s*\\label\{[^{}]+\})?\s*)$/
+      : /^(\s*)(=+)([ \t]+)[\s\S]*?(\s*)$/;
+    const parts = wrapper.exec(a.raw);
+    if (parts) return parts[1] + (fmt === "latex" ? a.command : "=".repeat(a.level)) + parts[3] + text + parts[4];
+  }
   if (n.type === "heading") return `${a.leading || ""}${fmt === "latex" ? `\\${a.command || ({ 1: "section", 2: "subsection", 3: "subsubsection" })[a.level] || "section"}${a.optional ? `[${a.optional}]` : ""}{${text}}` : `${"=".repeat(a.level)} ${text}`}${a.trailing || ""}`;
   if (n.type === "paragraph") return `${a.leading || ""}${children.map(x => renderInline(x, fmt)).join("")}${a.trailing || ""}`;
   if (n.type === "container") {
     const body = fmt === "typst"
       ? children.map(x => renderBlock(x, fmt).trim()).join("\n").replace(/^/gm, "  ")
       : joinBlocks(children, fmt).trim();
-    if (fmt === "latex") return `${a.leading || ""}\\begin{${a.environment}}${a.title ? `[${a.title}]` : ""}\n${body}${a.label ? `\n\\label{${a.label}}` : a.tail || ""}\n\\end{${a.environment}}${a.trailing || ""}`;
+    if (fmt === "latex") {
+      const originalBody = a.raw?.trim().replace(/^\\begin\{[^}]+\}(?:\[[^\]]*\])?/, "").replace(/\\end\{[^}]+\}$/, "") ?? "\n";
+      const inner = a.tail ? originalBody.slice(0, -a.tail.length) : originalBody;
+      return `${a.leading || ""}\\begin{${a.environment}}${a.title ? `[${a.title}]` : ""}${inner.match(/^\s*/)[0]}${body}${inner.match(/\s*$/)[0]}${a.tail || ""}\\end{${a.environment}}${a.trailing || ""}`;
+    }
     return `${a.leading || ""}#${a.environment}[${a.title || ""}][\n${body}\n]${a.trailing || ""}`;
   }
   if (n.type === "math_display" && a.raw && a.originalValue) {
@@ -229,19 +248,29 @@ function renderBlock(n, fmt) {
     return fmt === "latex" ? `\\begin{${a.environment || "figure"}}${a.options || ""}\n${a.leading || ""}\\includegraphics${a.graphicsOptions || ""}{${a.src}}\n\\caption{${caption}}${a.trailing || ""}${a.label ? `\n\\label{${a.label}}` : ""}\n\\end{${a.environment || "figure"}}` : `#figure(image("${a.src}"), caption: [${caption}])${a.label ? ` <${a.label}>` : ""}`;
   }
   if (n.type === "raw_block") return a.value;
+  // Reuse the item delimiters and indentation when editing existing list text.
+  if ((n.type === "ordered_list" || n.type === "bullet_list") && a.raw) {
+    const item = fmt === "latex"
+      ? /(\\item(?:\[[^\]]*\])?\s*)([\s\S]*?)(?=\s*\\item\b|\s*\\end\{(?:enumerate|itemize)\}\s*$)/g
+      : /^([ \t]*[+-][ \t]+)(.*?)(?=[ \t]*\r?$)/gm;
+    if ([...a.raw.matchAll(item)].length === children.length) {
+      let index = 0;
+      return a.raw.replace(item, (_, marker) => marker + renderBlock(children[index++], fmt));
+    }
+  }
   if (n.type === "ordered_list" || n.type === "bullet_list") return fmt === "latex" ? `\\begin{${n.type === "ordered_list" ? "enumerate" : "itemize"}}\n${children.map(x => `\\item ${x.content?.map(y => renderBlock(y, fmt)).join("\n") || ""}`).join("\n")}\n\\end{${n.type === "ordered_list" ? "enumerate" : "itemize"}}` : children.map((x, i) => `${n.type === "ordered_list" ? "+ " : "- "}${x.content?.map(y => renderBlock(y, fmt)).join("\n") || ""}`).join("\n");
   return children.map(x => renderBlock(x, fmt)).join("\n\n");
 }
 // Native blocks retain their separators. PM-created blocks have none.
-function joinBlocks(nodes, fmt) {
+function joinBlocks(nodes, fmt, newline = "\n") {
   let result = "";
   for (let i = 0; i < nodes.length; i++) {
     const part = renderBlock(nodes[i], fmt);
     if (i) {
       const prev = nodes[i - 1];
       const need = prev.type === "paragraph" && nodes[i].type === "paragraph" ? 2 : 1;
-      const boundary = (result.match(/\n*$/)?.[0] || "") + (part.match(/^\n*/)?.[0] || "");
-      result += "\n".repeat(Math.max(0, need - boundary.length));
+      const boundary = (result.match(/\s*$/)?.[0] || "") + (part.match(/^\s*/)?.[0] || "");
+      result += newline.repeat(Math.max(0, need - (boundary.match(/\n/g)?.length || 0)));
     }
     result += part;
   }
@@ -252,6 +281,6 @@ export function serialize(doc, format = "latex") {
   const nodes = doc.content || [];
   const a = doc.attrs || {};
   if (a.source && a.original && a.original === fingerprint(doc)) return a.source;
-  const body = joinBlocks(nodes, format);
-  return (a.prefix || "") + body + (a.suffix && !body.endsWith("\n") ? "\n" : "") + (a.suffix || "");
+  const body = joinBlocks(nodes, format, a.source?.includes("\r\n") ? "\r\n" : "\n");
+  return (a.prefix || "") + body + (a.suffix || "");
 }

@@ -2,9 +2,9 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import "./editor.css";
 import { Schema } from "prosemirror-model";
-import { EditorState, NodeSelection } from "prosemirror-state";
+import { EditorState, NodeSelection, Selection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { undo, redo, history } from "prosemirror-history";
+import { undo, redo, history, closeHistory } from "prosemirror-history";
 import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
@@ -206,7 +206,7 @@ function makeObjectEditor(view, labels) {
     dialog.className = "pm-object-editor";
     dialog.setAttribute("aria-label", node.type.name === "citation" ? labels.editCitation : node.type.name === "raw_block" ? labels.editSource : labels.editMath);
     const input = document.createElement("textarea");
-    input.value = String(node.attrs[attr] ?? "");
+    input.value = String(node.attrs[attr] ?? "").replace(/\r\n?/g, "\n");
     input.setAttribute("aria-label", dialog.getAttribute("aria-label"));
     input.rows = node.type.name === "raw_block" || node.type.name === "math_display" ? 8 : 2;
     const apply = document.createElement("button");
@@ -220,7 +220,9 @@ function makeObjectEditor(view, labels) {
     const commit = () => {
       const currentNode = view.state.doc.nodeAt(pos);
       if (!currentNode || currentNode.type !== originalNode.type || !expressionAttr(currentNode.attrs)) return close();
-      const updated = { ...currentNode.attrs, [attr]: input.value };
+      const original = String(currentNode.attrs[attr] ?? "");
+      const value = original.includes("\r\n") ? input.value.replace(/\r?\n/g, "\r\n") : input.value;
+      const updated = { ...currentNode.attrs, [attr]: value };
       const tr = view.state.tr.setNodeMarkup(pos, undefined, updated);
       tr.setSelection(NodeSelection.create(tr.doc, pos));
       view.dispatch(tr);
@@ -383,10 +385,19 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
     getSource: () => draft,
     setSource(next) {
       const doc = toDoc(next);
+      const oldDoc = view.state.doc;
+      const oldSelection = view.state.selection;
+      // Keep history plugins and their undo stacks. One native-source apply is
+      // a single undoable document replacement, with a fresh event boundary.
+      const tr = closeHistory(view.state.tr).replaceWith(0, oldDoc.content.size, doc.content);
+      for (const [key, value] of Object.entries(doc.attrs)) tr.setDocAttribute(key, value);
+      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(oldSelection.from, tr.doc.content.size))));
       updating = true;
       try {
         draft = next;
-        view.updateState(EditorState.create({ schema, doc, plugins: view.state.plugins }));
+        view.dispatch(tr);
+        view.dispatch(closeHistory(view.state.tr));
+        draft = serialize(view.state.doc.toJSON(), format);
       } finally {
         updating = false;
       }

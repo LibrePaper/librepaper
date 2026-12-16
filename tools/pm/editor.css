@@ -97,6 +97,7 @@
 .pm-paper .pm-content .pm-math { white-space: nowrap; }
 .pm-paper .pm-content .pm-display-math { display: block; margin: 1.1rem 0; padding: .5rem; }
 .pm-paper .pm-content .pm-raw {
+  display: block; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10rem; overflow: auto; margin-bottom: 1rem;
   background: #f4f3f1;
   border-radius: .25rem;
   color: var(--pm-muted);
