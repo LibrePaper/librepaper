@@ -1,0 +1,242 @@
+- id: quarto.callout.note
+  type: [renders, header]
+  objects: []
+  hidden: ['::: {.callout-note}', ':::']
+
+- id: quarto.callout.warning
+  type: [running, step]
+  objects: []
+  hidden: ['::: {.callout-warning}', ':::']
+
+- id: quarto.callout.important
+  type: [Results, seed]
+  objects: []
+  hidden: ['::: {.callout-important}', ':::']
+
+- id: quarto.callout.tip
+  type: [keyboard, time]
+  objects: []
+  hidden: ['::: {.callout-tip}', ':::']
+
+- id: quarto.callout.caution
+  type: [option, directory]
+  objects: []
+  hidden: ['::: {.callout-caution}', ':::']
+
+- id: quarto.callout.title-heading
+  type: [Reproducing, root]
+  objects: []
+  hidden: ['::: {.callout-note}', '## ', ':::']
+
+- id: quarto.callout.title-attribute
+  type: [Data, survey]
+  objects: []
+  hidden: ['::: {.callout-note title=', ':::']
+  note: The title sits in the attribute of the hidden fence line. It is typed here because the callout rule makes titles type, which is debatable for an attribute.
+
+- id: quarto.conditional.content-visible-when-format
+  type: [Shown, output]
+  objects: []
+  hidden: ['::: {.content-visible when-format="html"}', ':::']
+
+- id: quarto.conditional.content-hidden-when-format
+  type: [in, output]
+  objects: []
+  hidden: ['::: {.content-hidden when-format="pdf"}', ':::']
+
+- id: quarto.shortcode.include
+  type: []
+  objects: ['{{< include _content.qmd >}}']
+  hidden: ['{{<', '>}}']
+
+- id: quarto.cell.r
+  type: []
+  objects:
+    - |-
+      ```{r}
+      x <- rnorm(10)
+      mean(x)
+      ```
+  hidden: ['```{r}']
+
+- id: quarto.cell.python
+  type: []
+  objects:
+    - |-
+      ```{python}
+      import pandas as pd
+      df = pd.read_csv("data.csv")
+      df.head()
+      ```
+  hidden: ['```{python}']
+
+- id: quarto.cell.hashpipe-prefix
+  type: []
+  objects:
+    - |-
+      ```{r}
+      #| echo: false
+      #| fig-cap: "Caption text."
+
+      plot(1:10)
+      ```
+  hidden: ['#| echo: false', '#| fig-cap:']
+
+- id: quarto.cell.echo
+  type: []
+  objects:
+    - |-
+      ```{r}
+      #| echo: false
+      summary(x)
+      ```
+  hidden: ['#| echo: false']
+
+- id: quarto.cell.eval
+  type: []
+  objects:
+    - |-
+      ```{r}
+      #| eval: false
+      x <- 1 + 1
+      ```
+  hidden: ['#| eval: false']
+
+- id: quarto.cell.output
+  type: []
+  objects:
+    - |-
+      ```{r}
+      #| output: false
+      x <- compute()
+      ```
+  hidden: ['#| output: false']
+
+- id: quarto.cell.label
+  type: []
+  objects:
+    - |-
+      ```{r}
+      #| label: setup
+      library(stats)
+      ```
+  hidden: ['#| label: setup']
+
+- id: quarto.cell.fig-cap
+  type: []
+  objects:
+    - |-
+      ```{r}
+      #| label: fig-hist
+      #| fig-cap: "Histogram of the sample."
+      hist(x)
+      ```
+  hidden: ['#| label:', '#| fig-cap:']
+
+- id: quarto.cell.tbl-cap
+  type: []
+  objects:
+    - |-
+      ```{r}
+      #| label: tbl-model
+      #| tbl-cap: "Regression coefficients."
+      knitr::kable(coefs)
+      ```
+  hidden: ['#| label:', '#| tbl-cap:']
+
+- id: quarto.crossref.fig-cell-label
+  type: []
+  objects:
+    - |-
+      ```{r}
+      #| label: fig-scatter
+      #| fig-cap: "A scatter plot of x versus y."
+
+      plot(x, y)
+      ```
+  hidden: ['#| label:', '#| fig-cap:']
+
+- id: quarto.crossref.fig-markdown-image
+  type: [See, for]
+  objects:
+    - '@fig-plot'
+    - '![Trend over time.](plot.png){#fig-plot}'
+  hidden: ['{#fig-plot}']
+  note: The caption sits inside the image object, so no caption word is typed, as in markdown.figure.implicit.
+
+- id: quarto.crossref.tbl-cell-label
+  type: []
+  objects:
+    - |-
+      ```{r}
+      #| label: tbl-summary
+      #| tbl-cap: "Summary statistics."
+
+      knitr::kable(summary_data)
+      ```
+  hidden: ['#| label:', '#| tbl-cap:']
+
+- id: quarto.crossref.tbl-markdown-caption
+  type: [numbers, Mean, Results]
+  objects: ['@tbl-results']
+  hidden: ['{#tbl-results}', 'Table: ', '|-------|------|']
+  note: The record is block-object, but a simple pipe table is typeable in its cells under spec section 2, so the cells and caption are typed here.
+
+- id: quarto.crossref.eq-display
+  type: []
+  objects: ['$whole']
+  hidden: ['$$', '{#eq-model}']
+  note: The context is math, so the README rule applies and the prose and @eq-model fall inside the wrapped display. The spec would make the prose typeable and the reference an object.
+
+- id: quarto.crossref.sec-heading
+  type: [Introduction, matters]
+  objects: ['@sec-intro']
+  hidden: ['## ', '{#sec-intro}']
+
+- id: quarto.crossref.thm-div
+  type: [Theorem, triangle, related]
+  objects:
+    - '$a$'
+    - '$b$'
+    - '$c$'
+    - '$$a^2 + b^2 = c^2$$'
+    - '@thm-pythagorean'
+  hidden: ['::: {#thm-pythagorean}', ':::', '## ']
+
+- id: quarto.crossref.ref-at
+  type: [See, visualization]
+  objects: ['@fig-plot']
+  hidden: ['@']
+
+- id: quarto.metadata.title
+  type: [Quarterly, Report]
+  objects: []
+  hidden: ['---', 'title:']
+  note: The record marks the title as editable text, and the spec does not say whether front matter is typeable. Typed here on the record's word, which is debatable.
+
+- id: quarto.metadata.author-string
+  type: [Jane, Doe]
+  objects: []
+  hidden: ['---', 'author:']
+  note: Typed on the record's editable author field. The spec does not list front matter, which is debatable.
+
+- id: quarto.metadata.author-list
+  type: [Jane, Smith]
+  objects: []
+  hidden: ['---', 'author:', '- name:']
+  note: Typed on the record's container behavior for author names. The spec does not list front matter, which is debatable.
+
+- id: quarto.metadata.format-html
+  type: []
+  objects: []
+  hidden: ['format:', 'theme: cosmo', 'toc: true']
+
+- id: quarto.metadata.bibliography
+  type: []
+  objects: []
+  hidden: ['---', 'bibliography:']
+
+- id: quarto.revealjs.heading-slide
+  type: [title, two]
+  objects: []
+  hidden: ['## ', '- ']
