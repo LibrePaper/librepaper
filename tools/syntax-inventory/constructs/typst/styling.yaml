@@ -552,7 +552,7 @@
 
     #callout[Remember to save.]
     #callout(title: "Warning")[Data is not backed up.]
-  source: https://typst.app/docs/reference/foundations/func/
+  source: https://typst.app/docs/reference/foundations/function/
   notes: Named parameters with defaults can come before the body. The body is the last positional argument.
 
 - id: typst.styling.with-function
@@ -566,7 +566,7 @@
   example: |
     #let red-text = text.with(fill: red)
     #red-text[This is red.] and #red-text(weight: "bold")[bold red.]
-  source: https://typst.app/docs/reference/foundations/func/
+  source: https://typst.app/docs/reference/foundations/function/
   notes: with returns a new function with the arguments fixed. Later arguments are added after the stored ones.
 
 - id: typst.styling.theorem-box

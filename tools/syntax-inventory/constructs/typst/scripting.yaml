@@ -184,7 +184,7 @@
   variants:
     - |
       #list[A][B]
-  source: https://typst.app/docs/reference/foundations/func/
+  source: https://typst.app/docs/reference/foundations/function/
   notes: The parentheses can be dropped when there are no other arguments. Each trailing block is a positional argument.
 
 - id: typst.scripting.closure-unnamed
@@ -201,7 +201,7 @@
   variants:
     - |
       #((a, b) => a + b)(2, 3)
-  source: https://typst.app/docs/reference/foundations/func/
+  source: https://typst.app/docs/reference/foundations/function/
   notes: With one parameter the parentheses are optional. Anonymous functions are mainly used in show rules and as arguments.
 
 - id: typst.scripting.closure-capture
@@ -216,7 +216,7 @@
     #let factor = 3
     #let scale = x => x * factor
     #scale(4)
-  source: https://typst.app/docs/reference/foundations/func/
+  source: https://typst.app/docs/reference/foundations/function/
   notes: A closure reads the value of the variable when it is called from its defining scope.
 
 - id: typst.scripting.if-else
@@ -380,7 +380,7 @@
       "not negative"
     }
     #sign(-3) and #sign(4)
-  source: https://typst.app/docs/reference/foundations/func/
+  source: https://typst.app/docs/reference/foundations/function/
   notes: Without return the body yields the joined value of its expressions.
 
 - id: typst.scripting.code-block
@@ -571,7 +571,7 @@
     #dict.keys() \
     #dict.values() \
     #dict.len()
-  source: https://typst.app/docs/reference/foundations/dict/
+  source: https://typst.app/docs/reference/foundations/dictionary/
   notes: Dot access reads a key with a fixed name. at reads a key held in a variable or computed.
 
 - id: typst.scripting.dictionary-insert
@@ -586,7 +586,7 @@
     #let dict = (name: "Typst")
     #dict.insert("city", "Berlin")
     #dict.city
-  source: https://typst.app/docs/reference/foundations/dict/
+  source: https://typst.app/docs/reference/foundations/dictionary/
   notes: insert changes the dictionary in place.
 
 - id: typst.scripting.dictionary-map
@@ -599,7 +599,7 @@
   behavior: protected
   example: |
     #(a: 0, b: 1, c: 2).map(v => v + 1)
-  source: https://typst.app/docs/reference/foundations/dict/
+  source: https://typst.app/docs/reference/foundations/dictionary/
   notes: map applies the function to each value and keeps the keys.
 
 - id: typst.scripting.string-methods
@@ -785,7 +785,7 @@
     #eval("1 + 1") \
     #eval("(1, 2, 3, 4)").len() \
     #eval("*Markup!*", mode: "markup")
-  source: https://typst.app/docs/reference/foundations/mod/
+  source: https://typst.app/docs/reference/foundations/module/
   notes: The mode argument chooses markup, code or math parsing. Evaluated strings are not visible to the editor as source.
 
 - id: typst.scripting.assert
@@ -801,7 +801,7 @@
     #assert.eq(2 * 2, 4)
   validate: false
   notes: Marked validate false as requested. The assert.eq form is shown on the mod page. A failing assert stops compilation, so the example is not safe to build as-is.
-  source: https://typst.app/docs/reference/foundations/mod/
+  source: https://typst.app/docs/reference/foundations/module/
 
 - id: typst.scripting.panic
   concept: assertion
@@ -815,7 +815,7 @@
     #panic("not implemented")
   validate: false
   notes: Marked validate false because it always fails. Use only in a template that is never reached.
-  source: https://typst.app/docs/reference/foundations/mod/
+  source: https://typst.app/docs/reference/foundations/module/
 
 - id: typst.scripting.context-expression
   concept: context-expression

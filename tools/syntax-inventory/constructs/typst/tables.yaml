@@ -984,7 +984,7 @@
         stroke: none,
         [Age], [0.03#super[\*]],
       )
-  source: https://typst.app/docs/reference/text/shift/
+  source: https://typst.app/docs/reference/text/super/
   notes: The asterisk is escaped with a backslash because a bare asterisk in markup starts strong text. Keep the stars with the estimate they mark.
 
 - id: typst.table.grid-cell-span

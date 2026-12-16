@@ -910,7 +910,7 @@
       node((1, 0), [Output]),
     )
   validate: false
-  source: https://typst.app/docs/reference/visualize/shape/
+  source: https://typst.app/docs/reference/visualize/
   notes: Package version 0.5.8 is not checked against Typst Universe. The node and edge signatures need a check. The source page is the Typst reference for shapes, which the package builds on.
 
 - id: typst.graphics.lilaq-plot

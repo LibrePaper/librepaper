@@ -544,7 +544,7 @@
   behavior: text
   example: |
     Left side #h(1fr) Right side
-  source: https://typst.app/docs/reference/layout/fr/
+  source: https://typst.app/docs/reference/layout/fraction/
   notes: A fraction takes the space that is left after fixed spacing is placed on the line.
 
 - id: typst.layout.fr-dot-leader

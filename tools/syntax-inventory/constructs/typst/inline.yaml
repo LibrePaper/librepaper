@@ -426,7 +426,7 @@
   editable: [text]
   example: |
     #upper[shouting text] in a line.
-  source: https://typst.app/docs/reference/text/case/
+  source: https://typst.app/docs/reference/text/upper/
   notes: The text is converted when rendered. The source keeps the original letters.
 
 - id: typst.case.lower
@@ -440,7 +440,7 @@
   editable: [text]
   example: |
     #lower[QUIET TEXT] in a line.
-  source: https://typst.app/docs/reference/text/case/
+  source: https://typst.app/docs/reference/text/lower/
   notes: Works on the same kind of text as upper.
 
 - id: typst.raw.inline-backticks
@@ -455,7 +455,7 @@
     Call `print(1)` to see the value.
   variants:
     - |
-      Use ``a ` backtick`` with a double fence.
+      Use `` `x` `` for a code span that holds a backtick.
   source: https://typst.app/docs/reference/text/raw/
   notes: Markup inside backticks is not parsed. Use double backticks when the text itself contains a backtick.
 
@@ -536,7 +536,7 @@
   behavior: text
   example: |
     Pages 10--20 cover the topic---briefly.
-  source: https://typst.app/docs/reference/symbols/shorthands/
+  source: https://typst.app/docs/reference/symbols/
   notes: Two hyphens give an en dash and three give an em dash. The symbols page is the reference for these shorthands.
 
 - id: typst.dash.sym-function
@@ -562,7 +562,7 @@
   behavior: text
   example: |
     Wait for it... and then continue.
-  source: https://typst.app/docs/reference/symbols/shorthands/
+  source: https://typst.app/docs/reference/symbols/
   notes: 'Uncertain: the three dots shorthand is listed in the fixture. The local reference does not show the shorthand table, so check it.'
 
 - id: typst.nbsp.tilde
@@ -575,7 +575,7 @@
   behavior: text
   example: |
     See Figure~1 and Section~2 without a line break between them.
-  source: https://typst.app/docs/reference/symbols/shorthands/
+  source: https://typst.app/docs/reference/symbols/
   notes: The tilde is a shorthand that prevents a break at that point. It is a character in the text.
 
 - id: typst.soft-hyphen.shorthand
@@ -588,7 +588,7 @@
   behavior: text
   example: |
     Inter-?national words break at the soft hyphen.
-  source: https://typst.app/docs/reference/symbols/shorthands/
+  source: https://typst.app/docs/reference/symbols/
   notes: 'Uncertain: the soft hyphen shorthand is not shown in the local reference. Treat it as a single character for now and check the symbols page.'
 
 - id: typst.escape.markup-characters

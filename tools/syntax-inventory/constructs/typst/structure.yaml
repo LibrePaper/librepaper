@@ -182,6 +182,7 @@
   behavior: protected
   example: |
     #set heading(numbering: "1.")
+  body: |
     ### A very, very, very, very, very, very long heading that wraps onto a second line
   source: https://typst.app/docs/reference/model/heading/
   notes: The default auto uses the width of the number as the indent for start-aligned headings.
@@ -574,6 +575,7 @@
   behavior: protected
   example: |
     #import "chapter.typ": greeting
+  body: |
     #greeting
   source: https://typst.app/docs/reference/scripting/
   notes: The file must define the names, for instance with let. Several names are comma separated. The wildcard star imports every definition.
@@ -588,6 +590,7 @@
   behavior: protected
   example: |
     #import "chapter.typ" as ch
+  body: |
     #ch.greeting
   source: https://typst.app/docs/reference/scripting/
   notes: Without as, the module takes the file name without extension. The dot notation reaches into the module.
@@ -602,6 +605,7 @@
   behavior: protected
   example: |
     #import "chapter.typ": greeting as hello
+  body: |
     #hello
   source: https://typst.app/docs/reference/scripting/
   notes: Only the item is renamed in this file.
