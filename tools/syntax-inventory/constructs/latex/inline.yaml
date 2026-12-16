@@ -16,7 +16,7 @@
       The \textbf {main result} holds in all samples.
     - |
       The \textbf{\textit{main} result} holds.
-  source: https://latexref.xyz/_005ctextbf.html
+  source: https://latexref.xyz/Font-styles.html
   notes: The declaration form {\bfseries ...} changes the font until the group ends. A space after the command name is legal, and the argument can contain other marks.
 
 - id: latex.inline.textit
@@ -35,7 +35,7 @@
       The term {\itshape elasticity} is used loosely.
     - |
       The term \textit {elasticity} is used loosely.
-  source: https://latexref.xyz/_005ctextit.html
+  source: https://latexref.xyz/Font-styles.html
   notes: Italic and emphasis are different. The emph command switches to italic only in upright text.
 
 - id: latex.inline.emph
@@ -54,7 +54,7 @@
       Yields {\em fall} in drought years.
     - |
       \emph{Yields \emph{fall} in drought} years.
-  source: https://latexref.xyz/_005cemph.html
+  source: https://latexref.xyz/Font-styles.html
   notes: Inside italic text \emph switches back to roman, so nesting it inside \textit is a trap for a parser that assumes emphasis always means italic. The package ulem changes \emph to underline.
 
 - id: latex.inline.textsl
@@ -71,7 +71,7 @@
   variants:
     - |
       The {\slshape slanted} font is seldom used.
-  source: https://latexref.xyz/_005ctextsl.html
+  source: https://latexref.xyz/Font-styles.html
   notes: Slanted is a distinct shape from italic in Computer Modern.
 
 - id: latex.inline.textsc
@@ -88,7 +88,7 @@
   variants:
     - |
       The {\scshape NASA} data are public.
-  source: https://latexref.xyz/_005ctextsc.html
+  source: https://latexref.xyz/Font-styles.html
   notes: Small caps shows lowercase letters as reduced capitals. Text in all caps should not be used for small caps.
 
 - id: latex.inline.textrm
@@ -105,7 +105,7 @@
   variants:
     - |
       The table uses {\rmfamily roman} labels.
-  source: https://latexref.xyz/_005ctextrm.html
+  source: https://latexref.xyz/Font-styles.html
   notes: Roman is the default family in articles, so it matters mainly inside a sans or mono span.
 
 - id: latex.inline.textsf
@@ -122,7 +122,7 @@
   variants:
     - |
       The {\sffamily Figure 2} label is sans serif.
-  source: https://latexref.xyz/_005ctextsf.html
+  source: https://latexref.xyz/Font-styles.html
   notes: The declaration form stays active until the group closes or another family is selected.
 
 - id: latex.inline.texttt
@@ -141,7 +141,7 @@
       Run {\ttfamily make all} before submitting.
     - |
       Run \texttt{\textbf{make} all} before submitting.
-  source: https://latexref.xyz/_005ctexttt.html
+  source: https://latexref.xyz/Font-styles.html
   notes: Inline code in running text. Characters such as underscore still need escaping inside the argument.
 
 - id: latex.inline.textup
@@ -158,7 +158,7 @@
   variants:
     - |
       The {\upshape upright} form is used in the proof.
-  source: https://latexref.xyz/_005ctextup.html
+  source: https://latexref.xyz/Font-styles.html
   notes: Restores the upright shape inside an italic span.
 
 - id: latex.inline.textmd
@@ -175,7 +175,7 @@
   variants:
     - |
       The {\mdseries medium} weight is the default.
-  source: https://latexref.xyz/_005ctextmd.html
+  source: https://latexref.xyz/Font-styles.html
   notes: Undoes a bold span in the same group.
 
 - id: latex.inline.textnormal
@@ -192,7 +192,7 @@
   variants:
     - |
       The {\normalfont except here} is plain.
-  source: https://latexref.xyz/_005ctextnormal.html
+  source: https://latexref.xyz/Font-styles.html
   notes: Resets family, shape, series and size to the document default inside the group.
 
 - id: latex.inline.textsuperscript
@@ -211,7 +211,7 @@
       Ordinal \textsuperscript{th} is common.
     - |
       Footnote mark \textsuperscript{\textit{a}} is set here.
-  source: https://latexref.xyz/_005ctextsuperscript.html
+  source: https://latexref.xyz/Subscripts-_0026-superscripts.html
   notes: Text superscript is set in the text font, unlike math superscripts, which belong to the math layer and are not part of this record.
 
 - id: latex.inline.textsubscript
@@ -228,7 +228,7 @@
   variants:
     - |
       Water is H\textsubscript{2}O in plain text.
-  source: https://latexref.xyz/_005ctextsubscript.html
+  source: https://latexref.xyz/Subscripts-_0026-superscripts.html
   notes: Needs no package in current LaTeX. Use it in text, not in math.
 
 - id: latex.inline.legacy-font-switch
@@ -247,7 +247,7 @@
       Use {\sl slanted} or {\rm roman} with {\sf sans} as needed.
     - |
       Emphasis {\em here} and {\em \bf both} work.
-  source: https://latexref.xyz/_005cbf.html
+  source: https://latexref.xyz/Low_002dlevel-font-commands.html
   notes: These are old switches that stay active until the group ends. They do not take an argument, so a parser must treat the rest of the group as the scope.
 
 - id: latex.inline.nested-marks
@@ -268,7 +268,7 @@
       \textsc{\textbf{Rainfall}} and {\bfseries \textsc{yield}}.
     - |
       \emph{\texttt{code} inside emphasis} is still emphasized.
-  source: https://latexref.xyz/_005ctextbf.html
+  source: https://latexref.xyz/Font-styles.html
   notes: The parser has to keep a stack of open marks. Declaration and command forms can be mixed in one span.
 
 - id: latex.inline.font-size
@@ -287,7 +287,7 @@
       A {\tiny tiny} note sits beside {\huge huge} type.
     - |
       \scriptsize Small print \normalsize back to normal.
-  source: https://latexref.xyz/_005csmall.html
+  source: https://latexref.xyz/Font-sizes.html
   notes: A size declaration takes effect for the rest of the group. The size is tied to the document class option (10pt, 11pt, 12pt).
 
 - id: latex.inline.textcolor
@@ -342,7 +342,7 @@
   variants:
     - |
       Two words \underline{are} underlined in \textbf{bold \underline{text}}.
-  source: https://latexref.xyz/_005cunderline.html
+  source: https://latexref.xyz/Font-styles.html
   notes: Underlining in the base commands breaks lines only at the end of the argument. For line-breaking underlines use ulem.
 
 - id: latex.inline.ulem-underline
@@ -469,7 +469,7 @@
   variants:
     - |
       \MakeLowercase{ALL CAPS} becomes lower case.
-  source: https://latexref.xyz/_005cMakeUppercase.html
+  source: https://latexref.xyz/Upper-and-lower-case.html
   notes: The conversion acts on the text after expansion, so commands inside the argument can change the result.
 
 - id: latex.inline.accent-acute
@@ -674,13 +674,15 @@
   priority: P2
   behavior: text
   editable: [text]
+  setup: |
+    \usepackage[T1]{fontenc}
   example: |
     Pol\k{a}nd and the \k{e} sound.
   variants:
     - |
       \k{A} with a capital letter.
   source: https://latexref.xyz/Accents.html
-  notes: Used in Polish and Lithuanian text.
+  notes: 'Used in Polish and Lithuanian text. The ogonek is not available in the default OT1 encoding, so the setup loads T1 fontenc.'
 
 - id: latex.inline.accent-dot-below
   concept: accent
@@ -763,7 +765,7 @@
   variants:
     - |
       Na\"{\i}ve with a dotless i.
-  source: https://latexref.xyz/_005ci.html
+  source: https://latexref.xyz/Additional-Latin-letters.html
   notes: The base letters without dots are used under accents, so the dot is not doubled.
 
 - id: latex.inline.letter-ae
@@ -779,7 +781,7 @@
   variants:
     - |
       {\ae}ther in braces.
-  source: https://latexref.xyz/_005cae.html
+  source: https://latexref.xyz/Additional-Latin-letters.html
   notes: Command names need an empty group or a space after them when the next letter would join the name.
 
 - id: latex.inline.letter-oe
@@ -795,7 +797,7 @@
   variants:
     - |
       {\OE}uvres in capitals.
-  source: https://latexref.xyz/_005coe.html
+  source: https://latexref.xyz/Additional-Latin-letters.html
   notes: Used in French words such as oeuvre.
 
 - id: latex.inline.letter-o-slash
@@ -811,7 +813,7 @@
   variants:
     - |
       Bj\o{}rn with the empty group.
-  source: https://latexref.xyz/_005co.html
+  source: https://latexref.xyz/Additional-Latin-letters.html
   notes: The letters are separate commands and need braces or an empty group after them.
 
 - id: latex.inline.letter-sharp-s
@@ -829,7 +831,7 @@
       Gro\ss{}e with an empty group.
     - |
       {\SS} in capitals.
-  source: https://latexref.xyz/_005css.html
+  source: https://latexref.xyz/Additional-Latin-letters.html
   notes: The capital \SS is the usual form in upper case text.
 
 - id: latex.inline.letter-aa
@@ -845,7 +847,7 @@
   variants:
     - |
       \aa{}land is a region.
-  source: https://latexref.xyz/_005caa.html
+  source: https://latexref.xyz/Additional-Latin-letters.html
   notes: Used in Scandinavian names.
 
 - id: latex.inline.letter-l-stroke
@@ -861,7 +863,7 @@
   variants:
     - |
       \L{}ukasz with the empty group.
-  source: https://latexref.xyz/_005cl.html
+  source: https://latexref.xyz/Additional-Latin-letters.html
   notes: The stroke letters are used in Polish names.
 
 - id: latex.inline.escaped-specials
@@ -877,7 +879,7 @@
   variants:
     - |
       Use the key \_ and the braces \{like this\}.
-  source: https://latexref.xyz/_005c_0025.html
+  source: https://latexref.xyz/Input-text.html
   notes: Each of these characters has a meaning in source. An unescaped percent starts a comment and an unescaped ampersand is a table separator.
 
 - id: latex.inline.text-symbols
@@ -895,7 +897,7 @@
       Compare \textless{} and \textgreater{} with \textbar{} in text.
     - |
       A list item \textbullet{} is set in text.
-  source: https://latexref.xyz/_005ctextbackslash.html
+  source: https://latexref.xyz/Text-symbols.html
   notes: The text versions are safe in running text. The math versions are not part of this record.
 
 - id: latex.inline.dash-en
@@ -911,7 +913,7 @@
   variants:
     - |
       The 2019--2021 period is used.
-  source: https://latexref.xyz/Dashes.html
+  source: https://latexref.xyz/Ligatures.html
   notes: Two hyphens make an en dash in text. The ligature is set by the font layer, not by a command.
 
 - id: latex.inline.dash-em
@@ -927,7 +929,7 @@
   variants:
     - |
       A pause---a long one---is marked.
-  source: https://latexref.xyz/Dashes.html
+  source: https://latexref.xyz/Ligatures.html
   notes: Three hyphens make an em dash. Four or more are not special.
 
 - id: latex.inline.dash-text-commands
@@ -943,7 +945,7 @@
   variants:
     - |
       \textemdash{}Yields rose.
-  source: https://latexref.xyz/Dashes.html
+  source: https://latexref.xyz/Ligatures.html
   notes: Equivalent to the ligature forms. Useful when the source must avoid ligatures.
 
 - id: latex.inline.quotation-marks-ligature
@@ -960,7 +962,7 @@
   variants:
     - |
       ``A nested `single' quote'' works.
-  source: https://latexref.xyz/Quotation-marks.html
+  source: https://latexref.xyz/Ligatures.html
   notes: Two backticks open a double quote and two apostrophes close it. A straight double quote prints as a closing mark in the ligature world, so it is not a substitute.
 
 - id: latex.inline.quotation-text-commands
@@ -977,7 +979,7 @@
   variants:
     - |
       \textquoteleft{}yield\textquoteright{} is the outcome.
-  source: https://latexref.xyz/_005ctextquotedblleft.html
+  source: https://latexref.xyz/Text-symbols.html
   notes: The text commands do not depend on the ligature rules and are used when the source must be explicit.
 
 - id: latex.inline.enquote
@@ -1013,7 +1015,7 @@
   variants:
     - |
       The series goes on\dots{} and then stops.
-  source: https://latexref.xyz/_005cldots.html
+  source: https://latexref.xyz/Dots.html
   notes: Three typed dots are kept as three dots. The ellipsis command spaces them properly.
 
 - id: latex.inline.nonbreaking-space
@@ -1031,7 +1033,7 @@
       Smith~et~al.\ report the same result.
     - |
       Section\nobreakspace 3 shows the model.
-  source: https://latexref.xyz/_005cnobreakspace.html
+  source: https://latexref.xyz/Spaces.html
   notes: The tilde is a space that prevents a line break. A bare tilde at the start of a word is the same ligature form, so the parser must treat it as space. The label in the example is undefined alone, which only gives a warning.
 
 - id: latex.inline.control-space
@@ -1047,7 +1049,7 @@
   variants:
     - |
       The result\ is clear.
-  source: https://latexref.xyz/_005c_0020.html
+  source: https://latexref.xyz/Spaces.html
   notes: A backslash followed by a space is a space that is not stretched at the end of a sentence.
 
 - id: latex.inline.thin-space
@@ -1063,7 +1065,7 @@
   variants:
     - |
       A medium\: space and a thick\; space.
-  source: https://latexref.xyz/_005c_002c.html
+  source: https://latexref.xyz/Spaces.html
   notes: The text-mode spacing commands are small spaces, and the math spacing forms are outside this record.
 
 - id: latex.inline.italic-correction
@@ -1112,7 +1114,7 @@
   variants:
     - |
       The current release is \LaTeXe.
-  source: https://latexref.xyz/_005cLaTeX.html
+  source: https://latexref.xyz/Overview.html
   notes: The names use a fixed logo layout. Put an empty group after them when the next letter would join the name.
 
 - id: latex.inline.xspace
@@ -1182,21 +1184,23 @@
   editable: [text, note]
   example: |
     \begin{table}
-    \caption{Maize yields\footnote{Averages over 2010--2019.}}
+    \caption[Maize yields]{Maize yields\protect\footnotemark}
     \begin{tabular}{l}
     Yield \\
     \end{tabular}
+    \footnotetext{Averages over 2010--2019.}
     \end{table}
   variants:
     - |
       \begin{table}
-      \caption[Maize]{Maize yields\protect\footnote{Averages over 2010--2019.}}
+      \caption[Maize prices]{Maize prices\protect\footnotemark}
       \begin{tabular}{l}
-      Yield \\
+      Price \\
       \end{tabular}
+      \footnotetext{Prices are deflated to 2010 values.}
       \end{table}
-  source: https://latexref.xyz/_005cfootnote.html
-  notes: A footnote in a caption can also appear in the list of tables. The short caption form avoids that, and \protect keeps the footnote out of the list entry.
+  source: https://latexref.xyz/_005cfootnotetext.html
+  notes: 'A footnote inside a caption breaks the compile, so write a footnotemark in the caption with \protect and put the text in a footnotetext after the tabular. The short caption in brackets keeps the mark out of the list of tables.'
 
 - id: latex.inline.marginpar
   concept: margin-note
@@ -1212,7 +1216,7 @@
   variants:
     - |
       Results.\marginpar[Left note]{Right note}
-  source: https://latexref.xyz/_005cmarginpar.html
+  source: https://latexref.xyz/Marginal-notes.html
   notes: The note is set in the margin next to the line where the command appears. The optional argument is used for the left margin only in two-sided layouts.
 
 - id: latex.inline.marginnote
@@ -1376,7 +1380,7 @@
   variants:
     - |
       Keep \mbox{New York} together.
-  source: https://latexref.xyz/_005cmbox.html
+  source: https://latexref.xyz/_005cmbox-_0026-_005cmakebox.html
   notes: Stops line breaks inside the argument, so it can be long. The argument is still typeset with the surrounding text.
 
 - id: latex.inline.makebox-framebox
@@ -1393,7 +1397,7 @@
   variants:
     - |
       A \framebox{Yes} and a \fbox{No} are shown.
-  source: https://latexref.xyz/_005cmakebox.html
+  source: https://latexref.xyz/_005cmbox-_0026-_005cmakebox.html
   notes: The width and position arguments fix the box size. The text can overflow when it is too long.
 
 - id: latex.inline.selectlanguage
@@ -1483,10 +1487,12 @@
   context: preamble
   priority: P3
   behavior: protected
+  body: |
+    The analysis of the monograph runs long: experi\-ment is a hard word.
   example: |
     \hyphenation{ana-lysis mono-graph}
   variants:
     - |
-      A long word with a manual break: experi\-ment.
+      \hyphenation{experi-ment}
   source: https://latexref.xyz/_005chyphenation.html
-  notes: The list in \hyphenation is in the preamble. \- is a break point in running text and must be kept as source.
+  notes: The word list in \hyphenation goes in the preamble, and the body text that uses it goes in body. \- is a break point in running text and must be kept as source.

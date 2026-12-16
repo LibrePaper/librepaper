@@ -13,7 +13,7 @@
       \documentclass[11pt,a4paper]{article}
     - |
       \documentclass[12pt,letterpaper]{article}
-  source: https://latexref.xyz/_005cdocumentclass.html
+  source: https://latexref.xyz/Document-classes.html
   notes: The class is the first command of the file. Its options are comma separated inside square brackets.
 
 - id: latex.structure.documentclass-options
@@ -49,7 +49,7 @@
   variants:
     - |
       \documentclass[openany]{report}
-  source: https://latexref.xyz/_005cdocumentclass.html
+  source: https://latexref.xyz/Document-classes.html
   notes: The report class has chapters and the openany option lets chapters start on any page.
 
 - id: latex.structure.documentclass-book
@@ -65,7 +65,7 @@
   variants:
     - |
       \documentclass[oneside]{book}
-  source: https://latexref.xyz/_005cdocumentclass.html
+  source: https://latexref.xyz/Document-classes.html
   notes: The book class defaults to openright and twoside layout.
 
 - id: latex.structure.documentclass-publisher-classes
@@ -104,7 +104,7 @@
     \begin{document}
     Body text of the paper.
     \end{document}
-  source: https://latexref.xyz/Document-structure.html
+  source: https://latexref.xyz/document.html
   validate: false
   notes: Everything before this line is preamble. The example includes the document wrapper, so it is not compiled as a plain body fragment.
 
@@ -117,8 +117,10 @@
   priority: P0
   behavior: protected
   example: |
-    \usepackage[T1]{fontenc}
+    \usepackage{booktabs}
   variants:
+    - |
+      \usepackage[T1]{fontenc}
     - |
       \usepackage{graphicx,booktabs}
     - |
@@ -139,7 +141,7 @@
   editable: [title]
   example: |
     \title{Rainfall and Crop Yield}
-  source: https://latexref.xyz/_005ctitle.html
+  source: https://latexref.xyz/titlepage.html
   notes: The title is stored until \maketitle prints it. Put it before \begin{document}, though it compiles in the body.
 
 - id: latex.structure.title-line-break
@@ -156,7 +158,7 @@
   variants:
     - |
       \title{A Long Title \\[4pt] With Two Lines}
-  source: https://latexref.xyz/_005ctitle.html
+  source: https://latexref.xyz/titlepage.html
   notes: The \\ in a title breaks the line in the title block. It is kept out of the running heads and the table of contents by most classes.
 
 - id: latex.structure.author-simple
@@ -173,7 +175,7 @@
   variants:
     - |
       \author{Jane Doe\\ Example University}
-  source: https://latexref.xyz/_005cauthor.html
+  source: https://latexref.xyz/titlepage.html
   notes: The author argument can contain line breaks and affiliation lines, which are set under the name.
 
 - id: latex.structure.author-and
@@ -190,7 +192,7 @@
   variants:
     - |
       \author{Jane Doe\\ Example University \and John Roe\\ Other Institute}
-  source: https://latexref.xyz/_005cauthor.html
+  source: https://latexref.xyz/titlepage.html
   notes: The standard classes print the authors side by side. \and is not a plain word, so it must be kept as a separator by the parser.
 
 - id: latex.structure.date-fixed
@@ -209,7 +211,7 @@
       \date{\today}
     - |
       \date{}
-  source: https://latexref.xyz/_005cdate.html
+  source: https://latexref.xyz/titlepage.html
   notes: \today prints the compile date and is not fixed. An empty argument suppresses the date.
 
 - id: latex.structure.thanks
@@ -226,7 +228,7 @@
   variants:
     - |
       \title{Rainfall and Crop Yield\thanks{We thank the editor.}}
-  source: https://latexref.xyz/_005cthanks.html
+  source: https://latexref.xyz/titlepage.html
   notes: The note is printed as a footnote on the first page and is numbered with a symbol, not a digit.
 
 - id: latex.structure.maketitle
@@ -643,7 +645,7 @@
     \email{jane@example.org}
     \date{\today}
     \maketitle
-  source: https://ctan.org/pkg/revtex4-2
+  source: https://ctan.org/pkg/revtex
   notes: REVTeX uses the same author and affiliation commands as article, with its own layout for the block.
 
 - id: latex.structure.section
@@ -709,7 +711,7 @@
     - |
       \subsubsection*{Sample restrictions}
       Counties with missing yields are dropped.
-  source: https://latexref.xyz/_005csubsubsection.html
+  source: https://latexref.xyz/_005csubsubsection-_0026-_005cparagraph-_0026-_005csubparagraph.html
   notes: Subsubsections are rarely numbered in the table of contents by default, depending on the class.
 
 - id: latex.structure.subparagraph
@@ -726,7 +728,7 @@
   variants:
     - |
       \subparagraph*{Sensitivity.} Estimates are stable across bandwidths.
-  source: https://latexref.xyz/_005csubparagraph.html
+  source: https://latexref.xyz/_005csubsubsection-_0026-_005cparagraph-_0026-_005csubparagraph.html
   notes: The subparagraph is run in like the paragraph heading and is seldom numbered.
 
 - id: latex.structure.part
@@ -788,7 +790,7 @@
   variants:
     - |
       \paragraph*{Limitations.} The sample covers one region.
-  source: https://latexref.xyz/_005cparagraph.html
+  source: https://latexref.xyz/_005csubsubsection-_0026-_005cparagraph-_0026-_005csubparagraph.html
   notes: The heading and the text that follows share a line. A trailing space after the heading is ignored.
 
 - id: latex.structure.heading-short-title
@@ -894,7 +896,7 @@
     Rainfall shapes harvests.
     \backmatter
     \chapter*{Index of notation}
-  source: https://latexref.xyz/_005cfrontmatter.html
+  source: https://latexref.xyz/_005cfrontmatter-_0026-_005cmainmatter-_0026-_005cbackmatter.html
   notes: Page numbers are roman in the front matter and arabic in the main matter. The commands only work in book.
 
 - id: latex.structure.acknowledgments
@@ -929,7 +931,7 @@
       \setcounter{tocdepth}{1}\tableofcontents
       \section{Introduction}
       Rainfall shapes harvests.
-  source: https://latexref.xyz/_005ctableofcontents.html
+  source: https://latexref.xyz/Table-of-contents-etc_002e.html
   notes: The table needs two compiles. The depth of the table is set by the tocdepth counter.
 
 - id: latex.structure.listoffigures
@@ -948,7 +950,7 @@
     \includegraphics[width=0.5\linewidth]{figure.png}
     \caption{Rainfall by county}
     \end{figure}
-  source: https://latexref.xyz/_005clistoffigures.html
+  source: https://latexref.xyz/Table-of-contents-etc_002e.html
   notes: The list is generated from the caption of each figure. It needs two compiles.
 
 - id: latex.structure.listoftables
@@ -968,7 +970,7 @@
     Mean & 3.2 \\
     \end{tabular}
     \end{table}
-  source: https://latexref.xyz/_005clistoftables.html
+  source: https://latexref.xyz/Table-of-contents-etc_002e.html
   notes: The list is generated from the table captions. Captions are not in the list when they are starred.
 
 - id: latex.structure.addcontentsline
@@ -1035,7 +1037,7 @@
   variants:
     - |
       \include {chapter}
-  source: https://latexref.xyz/_005cinclude.html
+  source: https://latexref.xyz/_005cinclude-_0026-_005cincludeonly.html
   notes: \include starts a new page before and after the file. It cannot be used inside another \include or in the preamble.
 
 - id: latex.structure.includeonly
@@ -1051,7 +1053,7 @@
   variants:
     - |
       \includeonly{chapter,appendix}
-  source: https://latexref.xyz/_005cincludeonly.html
+  source: https://latexref.xyz/_005cinclude-_0026-_005cincludeonly.html
   notes: Only the files listed are read by \include. Others keep their last aux information. It is a preamble command that does nothing without a \include in the body.
 
 - id: latex.structure.subfiles
@@ -1103,7 +1105,7 @@
     - |
       % A whole line can be a comment.
       The text continues here.
-  source: https://latexref.xyz/_005c_0025.html
+  source: https://latexref.xyz/Input-text.html
   notes: The percent sign drops the rest of the line and the newline. A comment does not end a paragraph. A line that starts with % and has no text still joins the paragraph.
 
 - id: latex.structure.comment-environment
@@ -1135,6 +1137,6 @@
     Final sentence of the paper.
     \end{document}
     Notes typed after the end are ignored by LaTeX.
-  source: https://latexref.xyz/Document-structure.html
+  source: https://latexref.xyz/document.html
   validate: false
   notes: LaTeX stops reading at \end{document}, so later text never reaches the output. The example includes the end command, so it compiles only as a whole file.
