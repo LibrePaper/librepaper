@@ -1,0 +1,162 @@
+name	kind	applies_to	source	where_found
+absolute	class	div,figure	attrs.yml	editor/tools/attrs.yml group revealContent
+alignment	attribute	any	curated	filters/main.lua (attributes alignment)
+appearance	attribute	div	attrs.yml	editor/tools/attrs.yml group calloutAttribs
+aside	class	div	curated	filters/main.lua (rewritten to column-margin margin-aside)
+auto-animate	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealAutoAnimateSlide
+auto-animate-delay	attribute	div,figure	attrs.yml	editor/tools/attrs.yml group revealAutoAnimateElement
+auto-animate-duration	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealAutoAnimateSlide
+auto-animate-easing	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealAutoAnimateSlide
+auto-animate-id	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealAutoAnimateSlide
+auto-animate-unmatched	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealAutoAnimateSlide
+autoslide	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-color	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-iframe	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-image	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-opacity	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-position	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-repeat	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-size	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-transition	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-video	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-video-loop	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+background-video-muted	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+bottom	attribute	div,figure	attrs.yml	editor/tools/attrs.yml group revealContent
+callout	class	div	attrs.yml	editor/tools/attrs.yml group callout
+callout-caution	class	div	attrs.yml	editor/tools/attrs.yml group callout
+callout-important	class	div	attrs.yml	editor/tools/attrs.yml group callout
+callout-note	class	div	attrs.yml	editor/tools/attrs.yml group callout
+callout-tip	class	div	attrs.yml	editor/tools/attrs.yml group callout
+callout-title	class	div	curated	filters/main.lua (callout title handling)
+callout-titled	class	div	curated	filters/main.lua (callout title handling)
+callout-warning	class	div	attrs.yml	editor/tools/attrs.yml group callout
+cap-location	attribute	any	curated	filters/main.lua (attributes cap-location)
+card	class	div	attrs.yml	editor/tools/attrs.yml group aDashboardDiv
+cell	class	div	curated	filters/main.lua (executable cell output wrapper)
+cell-annotation	class	div	curated	filters/main.lua (code annotation)
+cell-code	class	div	curated	filters/main.lua (cell code block)
+cell-output	class	div	curated	filters/main.lua (cell output block)
+cell-output-display	class	div	curated	filters/main.lua (cell display output)
+cell-output-markdown	class	div	curated	filters/main.lua (cell markdown output)
+cell-output-stderr	class	div	curated	filters/main.lua (cell stderr output)
+code-annotation-code	class	div	curated	filters/main.lua (code annotation)
+code-fold	attribute	codeblock	attrs.yml	editor/tools/attrs.yml group codeblock
+code-line-numbers	attribute	codeblock	attrs.yml	editor/tools/attrs.yml group codeblock
+code-summary	attribute	codeblock	attrs.yml	editor/tools/attrs.yml group codeblock
+collapse	attribute	div	attrs.yml	editor/tools/attrs.yml group calloutAttribs
+color	attribute	div	attrs.yml	editor/tools/attrs.yml group aDashboardValueBox
+column	class	div	attrs.yml	editor/tools/attrs.yml group revealDiv
+column-body	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-body-outset	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-body-outset-left	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-body-outset-right	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-margin	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-page	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-page-inset	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-page-inset-left	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-page-inset-right	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-page-left	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-page-right	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-screen	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-screen-inset	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-screen-inset-left	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-screen-inset-right	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-screen-inset-shaded	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-screen-left	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+column-screen-right	class	div,figure	attrs.yml	editor/tools/attrs.yml group columns
+columns	class	div	attrs.yml	editor/tools/attrs.yml group revealDiv
+content-hidden	class	div	attrs.yml	editor/tools/attrs.yml group content
+content-visible	class	div	attrs.yml	editor/tools/attrs.yml group content
+data-id	attribute	div,figure	attrs.yml	editor/tools/attrs.yml group revealAutoAnimateElement
+data-key	attribute	any	curated	filters/main.lua (attributes data-key)
+data-value	attribute	any	curated	filters/main.lua (attributes data-value)
+dy	attribute	any	curated	filters/main.lua (attributes dy)
+email-scheduled	class	div	curated	filters/main.lua (email format)
+email-text	class	div	curated	filters/main.lua (email format)
+expandable	attribute	div	attrs.yml	editor/tools/attrs.yml group aDashboardCard
+fade-down	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+fade-in-then-out	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+fade-in-then-semi-out	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+fade-left	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+fade-right	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+fade-up	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+fig-align	attribute	figure	attrs.yml	editor/tools/attrs.yml group figure
+fig-alt	attribute	figure	attrs.yml	editor/tools/attrs.yml group figure
+fig-env	attribute	figure	attrs.yml	editor/tools/attrs.yml group figure
+fig-pos	attribute	figure	attrs.yml	editor/tools/attrs.yml group figure
+fig-scap	attribute	figure	attrs.yml	editor/tools/attrs.yml group figure
+filename	attribute	any	curated	filters/main.lua (attributes filename)
+fill	class	heading	attrs.yml	editor/tools/attrs.yml group aDashboardHeading
+flow	class	heading	attrs.yml	editor/tools/attrs.yml group aDashboardHeading
+footer	class	div	attrs.yml	editor/tools/attrs.yml group revealDiv
+fragment	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+grow	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+height	attribute	div,heading,figure	attrs.yml	editor/tools/attrs.yml group aDashboardCard; editor/tools/attrs.yml group aDashboardHeading; editor/tools/attrs.yml group figure
+hidden	class	div,heading,figure,codeblock	attrs.yml	editor/tools/attrs.yml group hidden
+highlight-blue	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+highlight-current-blue	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+highlight-current-green	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+highlight-current-red	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+highlight-green	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+highlight-red	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+icon	attribute	div	attrs.yml	editor/tools/attrs.yml group aDashboardValueBox; editor/tools/attrs.yml group calloutAttribs
+incremental	attribute	document	curated	filters/modules/constants.lua (writer option read by filters/main.lua)
+incremental	class	div	attrs.yml	editor/tools/attrs.yml group revealDiv
+landscape	class	div	curated	filters/main.lua (docx landscape section)
+layout	attribute	div	attrs.yml	editor/tools/attrs.yml group layout
+layout-align	attribute	div	attrs.yml	editor/tools/attrs.yml group layout
+layout-ncol	attribute	div	attrs.yml	editor/tools/attrs.yml group layout
+layout-nrow	attribute	div	attrs.yml	editor/tools/attrs.yml group layout
+layout-valign	attribute	div	attrs.yml	editor/tools/attrs.yml group layout
+left	attribute	div,figure	attrs.yml	editor/tools/attrs.yml group revealContent
+lightbox	attribute	cell div	curated	filters/main.lua (div.attributes.lightbox)
+lightbox	class	img	curated	filters/main.lua (lightbox class on linked images)
+list-table	class	div	curated	filters/main.lua (docx list table)
+margin-aside	class	div	curated	filters/main.lua (class added for aside)
+name	attribute	div	attrs.yml	editor/tools/attrs.yml group theorem
+nonincremental	class	div	attrs.yml	editor/tools/attrs.yml group revealDiv
+nostretch	class	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+notes	class	div	attrs.yml	editor/tools/attrs.yml group revealDiv
+orientation	attribute	heading	attrs.yml	editor/tools/attrs.yml group aDashboardPage
+output-location	attribute	cell	curated	filters/main.lua (output-location attribute)
+padding	attribute	div	attrs.yml	editor/tools/attrs.yml group aDashboardCard
+panel-center	class	div	attrs.yml	editor/tools/attrs.yml group panels
+panel-fill	class	div	attrs.yml	editor/tools/attrs.yml group panels
+panel-grid	class	div	curated	filters/main.lua (panel layout)
+panel-input	class	div	attrs.yml	editor/tools/attrs.yml group panels
+panel-sidebar	class	div	attrs.yml	editor/tools/attrs.yml group panels
+panel-tabset	class	div	attrs.yml	editor/tools/attrs.yml group panels
+panel-tabset-tabby	class	div	curated	filters/main.lua (tabset style)
+proof	class	div	attrs.yml	editor/tools/attrs.yml group theorem
+quarto-postprocess	attribute	any	curated	filters/main.lua (attributes quarto-postprocess)
+r-fit-text	class	div	attrs.yml	editor/tools/attrs.yml group revealDiv
+r-stretch	class	figure	attrs.yml	editor/tools/attrs.yml group revealFigure
+ref-parent	attribute	any	curated	filters/main.lua (attributes ref-parent)
+remark	class	div	attrs.yml	editor/tools/attrs.yml group theorem
+renderings	attribute	cell	curated	filters/main.lua (attributes renderings)
+right	attribute	div,figure	attrs.yml	editor/tools/attrs.yml group revealContent
+role	attribute	any	curated	filters/main.lua (attributes role)
+scrollable	class	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+semi-fade-out	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+shift	attribute	any	curated	filters/main.lua (attributes shift)
+shortcodes	attribute	codeblock	attrs.yml	editor/tools/attrs.yml group codeblock
+shrink	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+sidebar	class	heading	attrs.yml	editor/tools/attrs.yml group aDashboardSidebar
+smaller	class	heading	attrs.yml	editor/tools/attrs.yml group revealHeading
+solution	class	div	attrs.yml	editor/tools/attrs.yml group theorem
+strike	class	figure,div	attrs.yml	editor/tools/attrs.yml group revealFragment
+style	attribute	div,figure	attrs.yml	editor/tools/attrs.yml group div-style; editor/tools/attrs.yml group figure
+tabset	class	heading	attrs.yml	editor/tools/attrs.yml group aDashboardHeading
+title	attribute	div	attrs.yml	editor/tools/attrs.yml group aDashboardCard; editor/tools/attrs.yml group calloutAttribs
+top	attribute	div,figure	attrs.yml	editor/tools/attrs.yml group revealContent
+transition	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealTransition
+transition-speed	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealTransition
+unless-format	attribute	div	attrs.yml	editor/tools/attrs.yml group content; editor/tools/attrs.yml group contentAttribs
+unless-profile	attribute	div	attrs.yml	editor/tools/attrs.yml group content; editor/tools/attrs.yml group contentAttribs
+unlisted	class	heading	attrs.yml	editor/tools/attrs.yml group heading
+unnumbered	class	heading	attrs.yml	editor/tools/attrs.yml group heading
+valuebox	class	div	attrs.yml	editor/tools/attrs.yml group aDashboardDiv
+visibility	attribute	heading	attrs.yml	editor/tools/attrs.yml group revealTransition
+when-format	attribute	div	attrs.yml	editor/tools/attrs.yml group content; editor/tools/attrs.yml group contentAttribs
+when-profile	attribute	div	attrs.yml	editor/tools/attrs.yml group content; editor/tools/attrs.yml group contentAttribs
+width	attribute	div,heading,figure	attrs.yml	editor/tools/attrs.yml group aDashboardCard; editor/tools/attrs.yml group aDashboardHeading; editor/tools/attrs.yml group figure

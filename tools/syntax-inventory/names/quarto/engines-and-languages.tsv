@@ -1,0 +1,126 @@
+name	kind	source	note
+apl	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: ⍝
+asy	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+awk	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+bash	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+c	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: /*, */
+cc	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+coffee	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+cpp	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+csharp	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+css	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: /*, */
+d3	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+dockerfile	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+dot	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+dot	diagram	curated: filters/main.lua:4776 comment	uncertain: Graphviz, no dedicated handler found
+elm	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+fortran	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: !
+fortran95	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: !
+fsharp	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+gap	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+gawk	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+go	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+groovy	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+haskell	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: --
+html	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: <!--, -->
+java	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+javascript	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+js	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+json	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+julia	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+julia	engine	schema/document-execute.yml	completion of engine option
+jupyter	engine	schema/cell-attributes.yml	tag on export
+jupyter	engine	schema/cell-attributes.yml	tag on id
+jupyter	engine	schema/cell-attributes.yml	tag on tags
+jupyter	engine	schema/cell-card.yml	tag on context
+jupyter	engine	schema/cell-table.yml	tag on tbl-colwidths
+jupyter	engine	schema/document-execute.yml	completion of engine option
+jupyter	engine	schema/document-render.yml	tag on ipynb-shell-interactivity
+jupyter	engine	schema/document-render.yml	tag on plotly-connected
+knitr	engine	schema/cell-cache.yml	tag on autodep
+knitr	engine	schema/cell-cache.yml	tag on cache
+knitr	engine	schema/cell-cache.yml	tag on cache-comments
+knitr	engine	schema/cell-cache.yml	tag on cache-globals
+knitr	engine	schema/cell-cache.yml	tag on cache-lazy
+knitr	engine	schema/cell-cache.yml	tag on cache-path
+knitr	engine	schema/cell-cache.yml	tag on cache-rebuild
+knitr	engine	schema/cell-cache.yml	tag on cache-vars
+knitr	engine	schema/cell-cache.yml	tag on dependson
+knitr	engine	schema/cell-codeoutput.yml	tag on attr-source
+knitr	engine	schema/cell-codeoutput.yml	tag on class-source
+knitr	engine	schema/cell-codeoutput.yml	tag on collapse
+knitr	engine	schema/cell-codeoutput.yml	tag on highlight
+knitr	engine	schema/cell-codeoutput.yml	tag on prompt
+knitr	engine	schema/cell-codeoutput.yml	tag on tidy
+knitr	engine	schema/cell-codeoutput.yml	tag on tidy-opts
+knitr	engine	schema/cell-figure.yml	tag on animation-hook
+knitr	engine	schema/cell-figure.yml	tag on aniopts
+knitr	engine	schema/cell-figure.yml	tag on external
+knitr	engine	schema/cell-figure.yml	tag on fig-asp
+knitr	engine	schema/cell-figure.yml	tag on fig-dpi
+knitr	engine	schema/cell-figure.yml	tag on fig-format
+knitr	engine	schema/cell-figure.yml	tag on fig-height
+knitr	engine	schema/cell-figure.yml	tag on fig-keep
+knitr	engine	schema/cell-figure.yml	tag on fig-show
+knitr	engine	schema/cell-figure.yml	tag on fig-width
+knitr	engine	schema/cell-figure.yml	tag on interval
+knitr	engine	schema/cell-figure.yml	tag on out-extra
+knitr	engine	schema/cell-figure.yml	tag on out-height
+knitr	engine	schema/cell-figure.yml	tag on out-width
+knitr	engine	schema/cell-figure.yml	tag on sanitize
+knitr	engine	schema/cell-include.yml	tag on child
+knitr	engine	schema/cell-include.yml	tag on code
+knitr	engine	schema/cell-include.yml	tag on file
+knitr	engine	schema/cell-include.yml	tag on purl
+knitr	engine	schema/cell-table.yml	tag on tbl-colwidths
+knitr	engine	schema/cell-textoutput.yml	tag on attr-error
+knitr	engine	schema/cell-textoutput.yml	tag on attr-message
+knitr	engine	schema/cell-textoutput.yml	tag on attr-output
+knitr	engine	schema/cell-textoutput.yml	tag on attr-warning
+knitr	engine	schema/cell-textoutput.yml	tag on class-error
+knitr	engine	schema/cell-textoutput.yml	tag on class-message
+knitr	engine	schema/cell-textoutput.yml	tag on class-output
+knitr	engine	schema/cell-textoutput.yml	tag on class-warning
+knitr	engine	schema/cell-textoutput.yml	tag on comment
+knitr	engine	schema/cell-textoutput.yml	tag on message
+knitr	engine	schema/cell-textoutput.yml	tag on results
+knitr	engine	schema/document-code.yml	tag on code-link
+knitr	engine	schema/document-execute.yml	completion of engine option
+knitr	engine	schema/document-figures.yml	tag on fig-asp
+knitr	engine	schema/document-tables.yml	tag on df-print
+kotlin	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+latex	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: %
+lua	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: --
+markdown	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: <!--, -->
+matlab	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: %
+mermaid	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: %%
+mermaid	diagram	schema/document-mermaid.yml; filters/modules/constants.lua kMermaidClz	mermaid diagram cells
+mysql	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: --
+node	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+ocaml	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: (*, *)
+octave	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+ojs	code-language	schema/document-ojs.yml; filters/main.lua (param ojs)	Observable JS cells
+ojs	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+perl	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+powershell	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+psql	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: --
+python	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+q	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: /
+r	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+ruby	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+rust	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+sas	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: *, ;
+sass	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+scala	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+scss	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+sed	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+sql	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: --
+stan	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #
+stata	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: *
+swift	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+tikz	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: %
+tikz	diagram	filters/main.lua:6700 (tikz package injected)	TeX figures that use tikz
+typescript	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+typst	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: //
+vhdl	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: --
+yaml	comment-syntax	filters/modules/constants.lua kLangCommentChars	comment: #

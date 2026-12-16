@@ -1,0 +1,98 @@
+name	group	type	engines	formats	default	hidden
+animation-hook	figure	string	knitr		ffmpeg	false
+aniopts	figure	string	knitr		controls, loop	false
+attr-error	textoutput	string | string[]	knitr			false
+attr-message	textoutput	string | string[]	knitr			false
+attr-output	textoutput	string | string[]	knitr			false
+attr-source	codeoutput	string | string[]	knitr			false
+attr-warning	textoutput	string | string[]	knitr			false
+autodep	cache	boolean	knitr		false	false
+cache	cache	boolean	knitr		false	false
+cache-comments	cache	boolean	knitr		true	false
+cache-globals	cache	string	knitr			false
+cache-lazy	cache	boolean	knitr		true	false
+cache-path	cache	path	knitr			true
+cache-rebuild	cache	boolean	knitr		false	false
+cache-vars	cache	string | string[]	knitr			false
+cap-location	pagelayout	enum(top,bottom,margin)		$html-files,$pdf-all,typst	bottom	false
+child	include	path | path[]	knitr			false
+class-error	textoutput	string | string[]	knitr			false
+class-message	textoutput	string | string[]	knitr			false
+class-output	textoutput	string | string[]	knitr			false
+class-source	codeoutput	string | string[]	knitr			false
+class-warning	textoutput	string | string[]	knitr			false
+classes	attributes	string				false
+code	include	string	knitr			false
+code-fold	codeoutput	boolean | enum(show)		$html-all	false	false
+code-line-numbers	codeoutput	boolean | string		$html-all,ms,$pdf-all	false	false
+code-overflow	codeoutput	enum(scroll,wrap)		$html-all	scroll	false
+code-summary	codeoutput	string		$html-all	Code	false
+collapse	codeoutput	boolean	knitr		false	false
+color	card	string | enum(primary,secondary,success,info,warning,danger,light,dark)		dashboard		false
+column	pagelayout	enum(body,body-outset,body-outset-left,body-outset-right,page,page-left,page-right,page-inset,page-inset-left,page-inset-right,screen,screen-left,screen-right,screen-inset,screen-inset-shaded,screen-inset-left,screen-inset-right,margin)				false
+comment	textoutput	string	knitr		##	false
+content	card	enum(valuebox,sidebar,toolbar,card-sidebar,card-toolbar)		dashboard		false
+context	card	string	jupyter	dashboard		false
+dependson	cache	string | string[] | number | number[]	knitr			false
+echo	codeoutput	boolean | enum(fenced)				false
+error	textoutput	boolean			false	false
+eval	codeoutput	boolean			true	false
+expandable	card	boolean		dashboard	true	false
+export	attributes	any	jupyter			true
+external	figure	boolean	knitr	$pdf-all	true	false
+fig-align	figure	enum(default,left,right,center) | enum(default,left,right,center)[]		docx,rtf,$odt-all,$pdf-all,$html-all	default	false
+fig-alt	figure	string | string[]		$html-all		false
+fig-asp	figure	number	knitr			false
+fig-cap	figure	string | string[]				false
+fig-cap-location	pagelayout	enum(top,bottom,margin)		$html-files,$pdf-all,typst	bottom	false
+fig-column	pagelayout	enum(body,body-outset,body-outset-left,body-outset-right,page,page-left,page-right,page-inset,page-inset-left,page-inset-right,screen,screen-left,screen-right,screen-inset,screen-inset-shaded,screen-inset-left,screen-inset-right,margin)				false
+fig-dpi	figure	number	knitr			false
+fig-env	figure	string | string[]		$pdf-all		false
+fig-format	figure	enum(retina,png,jpeg,svg,pdf)	knitr			false
+fig-height	figure	number	knitr			false
+fig-keep	figure	enum(high,none,all,first,last) | number | number[]	knitr		high	false
+fig-link	figure	string | string[]				false
+fig-pos	figure	string | string[] | enum(false)		$pdf-all		false
+fig-scap	figure	string | string[]		$pdf-all		false
+fig-show	figure	enum(asis,hold,animate,hide)	knitr		asis	false
+fig-subcap	figure	enum(true) | string | string[]				false
+fig-width	figure	number	knitr			false
+file	include	path	knitr			false
+height	card	string | number		dashboard		false
+highlight	codeoutput	boolean	knitr		false	true
+html-table-processing	table	enum(none)				false
+id	attributes	string	jupyter			false
+include	textoutput	boolean			false	false
+interval	figure	number	knitr		1	false
+label	attributes	string				false
+layout	layout	string | number[][]				false
+layout-align	layout	enum(default,left,center,right)			center	false
+layout-ncol	layout	number				false
+layout-nrow	layout	number				false
+layout-valign	layout	enum(default,top,center,bottom)			top	false
+lst-cap	codeoutput	string				false
+lst-label	codeoutput	string				false
+message	textoutput	enum(true,false,NA)	knitr		true	false
+out-extra	figure	string	knitr			false
+out-height	figure	string	knitr			false
+out-width	figure	string | null	knitr			false
+output	textoutput	boolean | enum(asis) | string | object				false
+output-location	textoutput	enum(default,fragment,slide,column,column-fragment)		revealjs		false
+padding	card	string | number		dashboard		false
+panel	textoutput	enum(tabset,input,sidebar,fill,center)				false
+prompt	codeoutput	boolean	knitr		false	false
+purl	include	boolean	knitr		true	false
+renderings	attributes	string[]				false
+results	textoutput	enum(markup,asis,hold,hide,false)	knitr		markup	false
+sanitize	figure	boolean	knitr	$pdf-all	false	false
+tags	attributes	string[]	jupyter			false
+tbl-cap	table	string | string[]				false
+tbl-cap-location	pagelayout	enum(top,bottom,margin)		$html-files,$pdf-all,typst	top	false
+tbl-column	pagelayout	enum(body,body-outset,body-outset-left,body-outset-right,page,page-left,page-right,page-inset,page-inset-left,page-inset-right,screen,screen-left,screen-right,screen-inset,screen-inset-shaded,screen-inset-left,screen-inset-right,margin)				false
+tbl-colwidths	table	boolean | enum(auto) | number[]	knitr,jupyter	$pdf-all,$html-all		false
+tbl-subcap	table	enum(true) | string | string[]				false
+tidy	codeoutput	boolean | enum(styler,formatR)	knitr		false	false
+tidy-opts	codeoutput	string[]	knitr			false
+title	card	string		dashboard		false
+warning	textoutput	boolean				false
+width	card	string | number		dashboard		false
