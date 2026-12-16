@@ -18233,6 +18233,364 @@
     "beside": true
   },
   {
+    "id": "latex.beamer.frame-option-fragile",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}[fragile]{Code example}\n  \\begin{verbatim}\n  mean(x, na.rm = TRUE)\n  \\end{verbatim}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}[fragile]{Code example}\n  \\begin{verbatim}\n  mean(x, na.rm = TRUE)\n  \\end{verbatim}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Code example",
+        "at": 79
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{verbatim}\n  mean(x, na.rm = TRUE)\n  \\end{verbatim}",
+        "at": 95
+      }
+    ],
+    "hidden": [
+      "\\begin{frame}[fragile]{",
+      "\\begin{verbatim}",
+      "\\end{verbatim}",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.item-overlay",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}{Overlay items}\n  \\begin{itemize}\n    \\item First point.\n    \\item<2-> Second point, revealed later.\n  \\end{itemize}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}{Overlay items}\n  \\begin{itemize}\n    \\item First point.\n    \\item<2-> Second point, revealed later.\n  \\end{itemize}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Overlay items",
+        "at": 70
+      },
+      {
+        "text": "First point.",
+        "at": 113
+      },
+      {
+        "text": "Second point, revealed later.",
+        "at": 140
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}{",
+      "\\begin{itemize}",
+      "\\item<2->",
+      "\\item",
+      "\\end{itemize}",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.renewenvironment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\renewenvironment{abstract}\n  {\\section*{Summary}}\n  {\\par}\n\n\\begin{abstract}\nWe measure the effect of rainfall on yield.\n\\end{abstract}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\renewenvironment{abstract}\n  {\\section*{Summary}}\n  {\\par}\n\n\\begin{abstract}\nWe measure the effect of rainfall on yield.\n\\end{abstract}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "We measure the effect of rainfall on yield.",
+        "at": 135
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\renewenvironment{abstract}\n  {\\section*{Summary}}\n  {\\par}",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "\\renewenvironment{abstract}",
+      "\\section*{Summary}",
+      "\\begin{abstract}",
+      "\\end{abstract}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.macro-in-caption",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcommand{\\tool}{\\textsc{Scanner}}\n\\begin{figure}[htbp]\n  \\centering\n  \\rule{0.8\\linewidth}{3cm}\n  \\caption{Pipeline overview of \\tool{} with its three stages.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcommand{\\tool}{\\textsc{Scanner}}\n\\begin{figure}[htbp]\n  \\centering\n  \\rule{0.8\\linewidth}{3cm}\n  \\caption{Pipeline overview of \\tool{} with its three stages.}\n\\end{figure}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Pipeline overview of",
+        "at": 167
+      },
+      {
+        "text": "with its three stages.",
+        "at": 196
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newcommand{\\tool}{\\textsc{Scanner}}",
+        "at": 57
+      },
+      {
+        "text": "\\rule{0.8\\linewidth}{3cm}",
+        "at": 130
+      }
+    ],
+    "hidden": [
+      "\\newcommand{\\tool}{\\textsc{Scanner}}",
+      "\\begin{figure}[htbp]",
+      "\\centering",
+      "\\rule{0.8\\linewidth}{3cm}",
+      "\\caption{",
+      "\\tool{}",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.macro-in-heading",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n\nBefore stays.\n\n\\newcommand{\\tool}{\\textsc{Scanner}}\n\\section{Evaluating \\tool{} on field data}\nThe heading contains the command.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcommand{\\tool}{\\textsc{Scanner}}\n\\section{Evaluating \\tool{} on field data}\nThe heading contains the command.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Evaluating",
+        "at": 125
+      },
+      {
+        "text": "on field data",
+        "at": 144
+      },
+      {
+        "text": "The heading contains the command.",
+        "at": 159
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newcommand{\\tool}{\\textsc{Scanner}}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\newcommand{\\tool}{\\textsc{Scanner}}",
+      "\\section{",
+      "\\tool{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.nested-list",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{enumerate}\n\\item Data\n\\begin{itemize}\n\\item Rainfall\n\\item Yield\n\\end{itemize}\n\\item Model\n\\end{enumerate}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{enumerate}\n\\item Data\n\\begin{itemize}\n\\item Rainfall\n\\item Yield\n\\end{itemize}\n\\item Model\n\\end{enumerate}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Data",
+        "at": 81
+      },
+      {
+        "text": "Rainfall",
+        "at": 108
+      },
+      {
+        "text": "Yield",
+        "at": 123
+      },
+      {
+        "text": "Model",
+        "at": 149
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{enumerate}",
+      "\\begin{itemize}",
+      "\\item",
+      "\\end{itemize}",
+      "\\end{enumerate}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.multi-paragraph-list-item",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{enumerate}\n\\item First point has a paragraph.\n\nIts second paragraph is indented under the item.\n\\item Second point.\n\\end{enumerate}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{enumerate}\n\\item First point has a paragraph.\n\nIts second paragraph is indented under the item.\n\\item Second point.\n\\end{enumerate}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "First point has a paragraph.",
+        "at": 81
+      },
+      {
+        "text": "Its second paragraph is indented under the item.",
+        "at": 111
+      },
+      {
+        "text": "Second point.",
+        "at": 166
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{enumerate}",
+      "\\item",
+      "\\end{enumerate}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.lemma-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\newtheorem{lemma}{Lemma}\n\\begin{document}\n\nBefore stays.\n\n\\begin{lemma}\n  If $x \\leq y$, then $\\exp(x) \\leq \\exp(y)$.\n\\end{lemma}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{lemma}\n  If $x \\leq y$, then $\\exp(x) \\leq \\exp(y)$.\n\\end{lemma}",
+    "offset": 103,
+    "type": [
+      {
+        "text": "If",
+        "at": 119
+      },
+      {
+        "text": "then",
+        "at": 134
+      }
+    ],
+    "objects": [
+      {
+        "text": "$x \\leq y$",
+        "at": 122
+      },
+      {
+        "text": "$\\exp(x) \\leq \\exp(y)$",
+        "at": 139
+      }
+    ],
+    "hidden": [
+      "\\begin{lemma}",
+      "\\end{lemma}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.definition-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\theoremstyle{definition} \\newtheorem{definition}{Definition}\n\\begin{document}\n\nBefore stays.\n\n\\begin{definition}\n  A group is a set $G$ with an associative operation.\n\\end{definition}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{definition}\n  A group is a set $G$ with an associative operation.\n\\end{definition}",
+    "offset": 139,
+    "type": [
+      {
+        "text": "A group is a set",
+        "at": 160
+      },
+      {
+        "text": "with an associative operation.",
+        "at": 181
+      }
+    ],
+    "objects": [
+      {
+        "text": "$G$",
+        "at": 177
+      }
+    ],
+    "hidden": [
+      "\\begin{definition}",
+      "\\end{definition}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.proof-multi-paragraph",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\begin{document}\n\nBefore stays.\n\n\\begin{proof}\n  First we bound $f$ from above.\n\n  Next we bound it from below, using the same constant.\n  This completes the argument.\n\\end{proof}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{proof}\n  First we bound $f$ from above.\n\n  Next we bound it from below, using the same constant.\n  This completes the argument.\n\\end{proof}",
+    "offset": 77,
+    "type": [
+      {
+        "text": "First we bound",
+        "at": 93
+      },
+      {
+        "text": "from above.",
+        "at": 112
+      },
+      {
+        "text": "Next we bound it from below, using the same constant.",
+        "at": 127
+      },
+      {
+        "text": "This completes the argument.",
+        "at": 183
+      }
+    ],
+    "objects": [
+      {
+        "text": "$f$",
+        "at": 108
+      }
+    ],
+    "hidden": [
+      "\\begin{proof}",
+      "\\end{proof}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.proof-in-theorem-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\newtheorem{theorem}{Theorem}\n\\begin{document}\n\nBefore stays.\n\n\\begin{theorem}\n  Every finite group has an identity element.\n\\end{theorem}\n\\begin{proof}\n  By definition of a group, the identity exists.\n\\end{proof}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{theorem}\n  Every finite group has an identity element.\n\\end{theorem}\n\\begin{proof}\n  By definition of a group, the identity exists.\n\\end{proof}",
+    "offset": 107,
+    "type": [
+      {
+        "text": "Every finite group has an identity element.",
+        "at": 125
+      },
+      {
+        "text": "By definition of a group, the identity exists.",
+        "at": 199
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{theorem}",
+      "\\end{theorem}",
+      "\\begin{proof}",
+      "\\end{proof}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.classes.report-chapter",
     "format": "latex",
     "context": "block",
@@ -18860,6 +19218,237 @@
       "width: 100%",
       "#body",
       "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.function",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#list(\n  [Foundations],\n  [Calculate],\n  [Data loading],\n)\n\nAfter stays.\n",
+    "example": "#list(\n  [Foundations],\n  [Calculate],\n  [Data loading],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Foundations",
+        "at": 25
+      },
+      {
+        "text": "Calculate",
+        "at": 42
+      },
+      {
+        "text": "Data loading",
+        "at": 57
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#list(",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.item-function",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#list(\n  list.item[First item with a body],\n  list.item[Second item],\n)\n\nAfter stays.\n",
+    "example": "#list(\n  list.item[First item with a body],\n  list.item[Second item],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First item with a body",
+        "at": 34
+      },
+      {
+        "text": "Second item",
+        "at": 71
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#list(",
+      "list.item[",
+      "]",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.with-code-item",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n- Run the script below:\n  ```python\n  print(\"hello\")\n  ```\n- Then check the output.\n\nAfter stays.\n",
+    "example": "- Run the script below:\n  ```python\n  print(\"hello\")\n  ```\n- Then check the output.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Run the script below:",
+        "at": 17
+      },
+      {
+        "text": "Then check the output.",
+        "at": 76
+      }
+    ],
+    "objects": [
+      {
+        "text": "```python\n  print(\"hello\")\n  ```",
+        "at": 41
+      }
+    ],
+    "hidden": [
+      "-",
+      "```python",
+      "print(\"hello\")",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.enum.markup-explicit",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n2. What is the first step?\n5. I am confused.\n+ Moving on.\n\nAfter stays.\n",
+    "example": "2. What is the first step?\n5. I am confused.\n+ Moving on.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "What is the first step?",
+        "at": 18
+      },
+      {
+        "text": "I am confused.",
+        "at": 45
+      },
+      {
+        "text": "Moving on.",
+        "at": 62
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "2.",
+      "5.",
+      "+"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.terms.markup",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n/ Ligature: A merged glyph.\n/ Kerning: A spacing adjustment\n  between two adjacent letters.\n\nAfter stays.\n",
+    "example": "/ Ligature: A merged glyph.\n/ Kerning: A spacing adjustment\n  between two adjacent letters.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Ligature",
+        "at": 17
+      },
+      {
+        "text": "A merged glyph.",
+        "at": 27
+      },
+      {
+        "text": "Kerning",
+        "at": 45
+      },
+      {
+        "text": "A spacing adjustment",
+        "at": 54
+      },
+      {
+        "text": "between two adjacent letters.",
+        "at": 77
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "/",
+      ":"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.theorem-box",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let theorem(title, body) = block(\n  width: 100%,\n  inset: 10pt,\n  stroke: (left: 2pt + navy),\n  fill: navy.lighten(94%),\n)[\n  #strong[Theorem (#title).] #body\n]\n\n#theorem(\"Pythagoras\")[\n  In a right triangle, $a^2 + b^2 = c^2$.\n]\n\nAfter stays.\n",
+    "example": "#let theorem(title, body) = block(\n  width: 100%,\n  inset: 10pt,\n  stroke: (left: 2pt + navy),\n  fill: navy.lighten(94%),\n)[\n  #strong[Theorem (#title).] #body\n]\n\n#theorem(\"Pythagoras\")[\n  In a right triangle, $a^2 + b^2 = c^2$.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "In a right triangle",
+        "at": 204
+      }
+    ],
+    "objects": [
+      {
+        "text": "$a^2 + b^2 = c^2$",
+        "at": 225
+      },
+      {
+        "text": "#let theorem(title, body) = block(\n  width: 100%,\n  inset: 10pt,\n  stroke: (left: 2pt + navy),\n  fill: navy.lighten(94%),\n)[\n  #strong[Theorem (#title).] #body\n]",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#theorem(",
+      "#let theorem(title, body) = block(",
+      "width: 100%",
+      "inset: 10pt",
+      "stroke: (left: 2pt + navy)",
+      "fill: navy.lighten(94%)",
+      "#strong[",
+      "]",
+      "#title",
+      "#body",
+      "$"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.theorem-figure",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#figure(\n  kind: \"theorem\",\n  supplement: [Theorem],\n  numbering: \"1\",\n  [Every bounded monotone sequence converges.],\n) <thm-monotone>\n\nBy @thm-monotone, the limit exists.\n\nAfter stays.\n",
+    "example": "#figure(\n  kind: \"theorem\",\n  supplement: [Theorem],\n  numbering: \"1\",\n  [Every bounded monotone sequence converges.],\n) <thm-monotone>\n\nBy @thm-monotone, the limit exists.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Every bounded monotone sequence converges.",
+        "at": 89
+      },
+      {
+        "text": "By",
+        "at": 152
+      },
+      {
+        "text": "the limit exists.",
+        "at": 170
+      }
+    ],
+    "objects": [
+      {
+        "text": "@thm-monotone",
+        "at": 155
+      }
+    ],
+    "hidden": [
+      "#figure(",
+      "kind:",
+      "supplement:",
+      "numbering:",
+      "<thm-monotone>"
     ],
     "note": null,
     "beside": true

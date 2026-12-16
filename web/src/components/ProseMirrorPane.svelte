@@ -379,6 +379,9 @@
   .pm-app-recovery-actions button { min-height:1.8rem; padding:.25rem .55rem; border:1px solid var(--color-border); border-radius:.3rem; background:var(--color-raised); color:var(--color-text); cursor:pointer; }
   .pm-app-scroll { min-height:0; flex:1; overflow:auto; container-type:inline-size; }
   .pm-app-page { box-sizing:border-box; width:min(100%, 54rem); min-height:100%; margin:0 auto; padding:2rem 40px; background:var(--color-raised); box-shadow:0 2px 16px color-mix(in srgb,var(--color-text) 7%,transparent); }
+  :global(.pm-typst-list-item) { position:relative; }
+  :global(.pm-typst-list-item)::before { position:absolute; inset-inline-start:-1.5em; width:1.2em; content:attr(data-list-marker); font-weight:400; }
+  :global(.pm-typst-term) { font-weight:650; }
   @container (max-width:640px) { .pm-app-page { padding:1.5rem 20px 1.5rem 40px; } }
   @container (min-width:901px) { .pm-app-page { margin-block:1.25rem; } }
 </style>

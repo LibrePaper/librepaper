@@ -1,0 +1,58 @@
+- id: latex.beamer.frame-option-fragile
+  type: ["Code example"]
+  hidden: ['\begin{frame}[fragile]{', '\begin{verbatim}', '\end{verbatim}', '\end{frame}']
+  objects:
+    - |-
+      \begin{verbatim}
+        mean(x, na.rm = TRUE)
+        \end{verbatim}
+
+- id: latex.beamer.item-overlay
+  type: ["Overlay items", "First point.", "Second point, revealed later."]
+  hidden: ['\begin{frame}{', '\begin{itemize}', '\item<2->', '\item', '\end{itemize}', '\end{frame}']
+
+- id: latex.macro.renewenvironment
+  type: ["We measure the effect of rainfall on yield."]
+  hidden: ['\renewenvironment{abstract}', '\section*{Summary}', '\begin{abstract}', '\end{abstract}']
+  objects:
+    - |-
+      \renewenvironment{abstract}
+        {\section*{Summary}}
+        {\par}
+
+- id: latex.macro.macro-in-caption
+  type: ["Pipeline overview of", "with its three stages."]
+  hidden: ['\newcommand{\tool}{\textsc{Scanner}}', '\begin{figure}[htbp]', '\centering', '\rule{0.8\linewidth}{3cm}', '\caption{', '\tool{}', '\end{figure}']
+  objects: ['\newcommand{\tool}{\textsc{Scanner}}', '\rule{0.8\linewidth}{3cm}']
+
+- id: latex.macro.macro-in-heading
+  type: ["Evaluating", "on field data", "The heading contains the command."]
+  hidden: ['\newcommand{\tool}{\textsc{Scanner}}', '\section{', '\tool{}']
+  objects: ['\newcommand{\tool}{\textsc{Scanner}}']
+
+- id: latex.paragraphs-lists.nested-list
+  type: ["Data", "Rainfall", "Yield", "Model"]
+  hidden: ['\begin{enumerate}', '\begin{itemize}', '\item', '\end{itemize}', '\end{enumerate}']
+
+- id: latex.paragraphs-lists.multi-paragraph-list-item
+  type: ["First point has a paragraph.", "Its second paragraph is indented under the item.", "Second point."]
+  hidden: ['\begin{enumerate}', '\item', '\end{enumerate}']
+
+- id: latex.theorem.lemma-env
+  type: ["If", "then"]
+  hidden: ['\begin{lemma}', '\end{lemma}']
+  objects: ['$x \leq y$', '$\exp(x) \leq \exp(y)$']
+
+- id: latex.theorem.definition-env
+  type: ["A group is a set", "with an associative operation."]
+  hidden: ['\begin{definition}', '\end{definition}']
+  objects: ['$G$']
+
+- id: latex.theorem.proof-multi-paragraph
+  type: ["First we bound", "from above.", "Next we bound it from below, using the same constant.", "This completes the argument."]
+  hidden: ['\begin{proof}', '\end{proof}']
+  objects: ['$f$']
+
+- id: latex.theorem.proof-in-theorem-environment
+  type: ["Every finite group has an identity element.", "By definition of a group, the identity exists."]
+  hidden: ['\begin{theorem}', '\end{theorem}', '\begin{proof}', '\end{proof}']

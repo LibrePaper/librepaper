@@ -358,9 +358,17 @@ export function parseLatexFrame(source, parseBlocks, parseInline) {
 export function typstContainerDeclarations(source) {
   const declarations = new Map();
   const clean = source.replace(/\/\/[^\n]*/g, "");
-  const pattern = /#let\s+([A-Za-z_][\w-]*)\s*\(\s*([A-Za-z_][\w-]*)\s*,\s*([A-Za-z_][\w-]*)\s*\)\s*=\s*block\s*\[/g;
+  const pattern = /^[ \t]*#let\s+([A-Za-z_][\w-]*)\s*\(\s*([A-Za-z_][\w-]*)\s*,\s*([A-Za-z_][\w-]*)\s*\)\s*=\s*block\b/gm;
   for (const match of clean.matchAll(pattern)) {
-    const open = match.index + match[0].lastIndexOf("[");
+    let open = match.index + match[0].length;
+    while (/\s/.test(clean[open] || "")) open++;
+    if (clean[open] === "(") {
+      const argsEnd = balancedGroupEnd(clean, open, "(", ")");
+      if (argsEnd == null) continue;
+      open = argsEnd;
+      while (/\s/.test(clean[open] || "")) open++;
+    }
+    if (clean[open] !== "[") continue;
     const end = balancedGroupEnd(clean, open, "[", "]");
     if (end == null) continue;
     const title = match[2], body = match[3];
@@ -436,12 +444,14 @@ export function parseTypstContainer(source, parseBlocks, declarations = new Map(
   if (!builtin && !declaration) return null;
   let at = match[0].length;
   while (/[ \t\r\n]/.test(source[at] || "")) at++;
-  let args = "";
+  let args = "", argsSourceStart = null;
   if (source[at] === "(") {
-    const argsStart = at;
+    const argsOpen = at;
     const end = balancedGroupEnd(source, at, "(", ")");
     if (end == null) return null;
-    args = source.slice(argsStart + 1, end - 1);
+    argsSourceStart = argsOpen + 1;
+    args = source.slice(argsSourceStart, end - 1);
+    // Keep an absolute offset for a declared wrapper's literal title argument.
     at = end;
     while (/[ \t\r\n]/.test(source[at] || "")) at++;
   } else if (environment === "align" || environment === "columns") return null;
@@ -463,15 +473,33 @@ export function parseTypstContainer(source, parseBlocks, declarations = new Map(
   let title = "", body = source.slice(at + 1, firstEnd - 1);
   let bodyStart = at + 1, bodyEnd = firstEnd - 1;
   if (!builtin) {
-    title = body;
     let second = firstEnd;
     while (/[ \t\r\n]/.test(source[second] || "")) second++;
-    if (source[second] !== "[") return null;
-    bodyEnd = balancedGroupEnd(source, second, "[", "]");
-    if (bodyEnd == null || source.slice(bodyEnd).trim()) return null;
-    bodyStart = second + 1;
-    bodyEnd -= 1;
-    body = source.slice(bodyStart, bodyEnd);
+    if (argsSourceStart != null && source[second] !== "[") {
+      const literal = /^\s*"((?:[^"\\]|\\.)*)"\s*$/.exec(args);
+      if (!literal || source.slice(firstEnd).trim()) return null;
+      title = literal[1].replace(/\\(["\\])/g, "$1");
+      const titleOffset = argsSourceStart + args.indexOf(literal[0].trim());
+      const titleFrom = titleOffset + 1;
+      const titleTo = titleFrom + literal[1].length;
+      bodyStart = at + 1;
+      bodyEnd = firstEnd - 1;
+      body = source.slice(bodyStart, bodyEnd);
+      const content = parseBlocks(body);
+      return {
+        type: "container",
+        attrs: { environment, title, titleMode: "typst-template", titleFrom, titleTo, args, raw: source, format: "typst", bodyStart, bodyEnd },
+        content: content.length ? content : [{ type: "paragraph", content: [] }],
+      };
+    } else {
+      title = body;
+      if (source[second] !== "[") return null;
+      bodyEnd = balancedGroupEnd(source, second, "[", "]");
+      if (bodyEnd == null || source.slice(bodyEnd).trim()) return null;
+      bodyStart = second + 1;
+      bodyEnd -= 1;
+      body = source.slice(bodyStart, bodyEnd);
+    }
   }
   const content = parseBlocks(body);
   return { type: "container", attrs: { environment, title, args, raw: source, format: "typst", bodyStart, bodyEnd }, content: content.length ? content : [{ type: "paragraph", content: [] }] };

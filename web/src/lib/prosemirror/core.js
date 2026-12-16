@@ -2,6 +2,7 @@ import { figureNoteRange } from "./latex-figure.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
 import { parseTypstTableFigure } from "./typst-table-figure.js";
 import { parseTypstCaptionFigure } from "./typst-figure.js";
+import { parseTypstTheoremFigure } from "./typst-theorem-figure.js";
 import { findLinkCandidates } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
@@ -25,16 +26,17 @@ import { parseLatexDrawnFigure, parseLatexSubfigureCaptions } from "./latex-figu
 import { scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords, scanTypstMultilineMethodChains } from "./typst-inline-objects.js";
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexFrontmatter, parseLatexLetter } from "./latex-classes.js";
 import { parseTypstContentCall, parseTypstScope, scanContentCall, scanTypstInlineObjects, typstFunctionDeclarations } from "./typst-content-calls.js";
+import { looksLikeTypstList, parseTypstList, serializeTypstList } from "./typst-lists.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
 export const nodeSpecs = {
   doc: { content: "block*", attrs: { prefix: { default: "" }, suffix: { default: "" }, source: { default: null }, original: { default: null }, format: { default: "" }, latexBookLike: { default: null } } },
-  paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: () => ["p", 0] },
+  paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, listMarker: { default: "" }, listLevel: { default: null }, listKind: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: node => node.attrs.listKind ? ["p", { class: `pm-typst-list-item pm-typst-${node.attrs.listKind}`, "data-list-marker": node.attrs.listMarker, style: node.attrs.listLevel ? `margin-inline-start:${node.attrs.listLevel}em` : "" }, 0] : ["p", 0] },
   metadata_title: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" } }, toDOM: () => ["h1", { class: "pm-document-title" }, 0] },
   metadata_field: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" }, fieldIndex: { default: 0 }, kind: { default: "author" } }, toDOM: node => ["p", { class: "pm-document-" + node.attrs.kind }, 0] },
   heading: { group: "block", content: "inline*", whitespace: "pre", defining: true, attrs: { level: { default: 1 }, command: { default: "" }, optional: { default: "" }, shortTitle: { default: "" }, label: { default: "" }, bookLike: { default: null }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: Array.from({ length: 6 }, (_, i) => ({ tag: `h${i + 1}`, attrs: { level: i + 1 } })), toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
-  container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, args: { default: "" }, label: { default: "" }, labelPrefix: { default: "" }, bodyStart: { default: null }, bodyEnd: { default: null }, recipientFrom: { default: null }, recipientTo: { default: null }, bodyOriginal: { default: "" }, frameTitle: { default: false }, titleFrom: { default: null }, titleTo: { default: null }, titleMode: { default: "" }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment], ["div", { class: "pm-container-content" }, 0]] },
+  container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, args: { default: "" }, label: { default: "" }, labelPrefix: { default: "" }, bodyStart: { default: null }, bodyEnd: { default: null }, listRanges: { default: null }, recipientFrom: { default: null }, recipientTo: { default: null }, bodyOriginal: { default: "" }, frameTitle: { default: false }, titleFrom: { default: null }, titleTo: { default: null }, titleMode: { default: "" }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ...(node.attrs.environment?.startsWith("typst-list-") ? [] : [["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment]]), ["div", { class: "pm-container-content" }, 0]] },
   ordered_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null } }, parseDOM: [{ tag: "ol" }], toDOM: () => ["ol", 0] },
   bullet_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null } }, parseDOM: [{ tag: "ul" }], toDOM: () => ["ul", 0] },
   list_item: { content: "paragraph block*", defining: true, attrs: { raw: { default: null }, marker: { default: "" }, trailing: { default: "" }, format: { default: null } }, parseDOM: [{ tag: "li" }], toDOM: () => ["li", 0] },
@@ -326,11 +328,17 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (/^\s*\\(?:opening|closing|question)\b/.test(s)) return node("raw_block", { value: s, format: fmt });
   }
   if (fmt === "typst") {
+    if (looksLikeTypstList(s)) {
+      const list = parseTypstList(s, { parseInline: value => parseInline(value, fmt, context) });
+      if (list) return withOriginal(list, s, fmt);
+    }
     if (/^#(?:\{|if\b)/.test(trim) && scanTypstScripts(trim)[0]?.to === trim.length) {
       return node("raw_block", { value: s, format: fmt });
     }
     const rect = parseTypstRect(s, value => paragraphs(value, fmt, context));
     if (rect) return withOriginal(rect, s, fmt);
+    const theoremFigure = parseTypstTheoremFigure(s, value => paragraphs(value, fmt, context));
+    if (theoremFigure) return withOriginal(theoremFigure, s, fmt);
     const container = parseTypstContainer(s, value => paragraphs(value, fmt, context), context.typstContainers);
     // Before the #figure branch below, which would read a table cell like [$x$] as display math.
     const figure = parseTypstTableFigure(s, { parseTable, parseInline: value => parseInline(value, fmt, context) });
@@ -518,7 +526,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       typstMath = true;
       continue;
     }
-    if (!t) { pending += line; if (!env && !typst && !typstCallDepth && pending.trim()) push(); continue; }
+    if (!t) { pending += line; if (!env && !typst && !typstCallDepth && pending.trim() && !(fmt === "typst" && /^\s*(?:[-+]\s|\d+\.\s|\/\s)/.test(pending))) push(); continue; }
     // A label line right after a heading (blank lines allowed) belongs to that heading.
     if (fmt === "latex" && !env && !pending.trim() && chunks.length && /^(?:\\label\s*\{[^{}]*\}\s*)+$/.test(t) &&
         parseLatexHeading(chunks[chunks.length - 1].trim(), context.latexBookLike)) {
@@ -534,10 +542,15 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     }
     const boundary = fmt === "latex"
       ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
-      : /^(?:=+\s|#(?:set|show|let|import|include|for|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
+      : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
-      const marker = str => /^([+-])\s/.exec(str.trimStart())?.[1];
-      if (boundary || (fmt === "typst" && marker(pending) !== marker(line))) push();
+      const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
+      const pendingIsTypstList = /^\s*(?:[-+]\s|\d+\.\s|\/\s)/.test(pending);
+      const lineIsTypstList = /^\s*(?:[-+]\s|\d+\.\s|\/\s)/.test(line);
+      // Same-indent prose after Enter exits the list. Only deeper lines continue an item.
+      const indent = value => /^(?:[ \t]*\r?\n)*([ \t]*)/.exec(value)[1].length;
+      const indentedTypstItemContent = fmt === "typst" && pendingIsTypstList && indent(line) > indent(pending);
+      if (boundary || (fmt === "typst" && lineIsTypstList && !pendingIsTypstList) || (fmt === "typst" && marker(pending) !== marker(line) && !indentedTypstItemContent && !lineIsTypstList)) push();
     }
     pending += line;
     if (fmt === "latex") {
@@ -551,7 +564,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
         if (depth <= 0 && line.includes(`\\end{${env}}`)) { push(); env = null; }
       } else if (boundary) push();
     } else {
-      if (typstCallDepth || /^#(?:figure|table|grid)\s*\(/.test(t)) {
+      if (typstCallDepth || /^#(?:figure|table|grid|list|enum)\s*\(/.test(t)) {
         let quote = false, escaped = false;
         for (const char of line) {
           if (escaped) { escaped = false; continue; }
@@ -857,6 +870,7 @@ function renderBlock(n, fmt) {
   if (n.type === "heading") return `${a.leading || ""}${fmt === "latex" ? `\\${a.command || latexHeadingCommandForLevel(a.level, Boolean(a.bookLike))}${a.optional ? `[${a.optional}]` : ""}{${text}}` : `${"=".repeat(a.level)} ${text}`}${a.trailing || ""}`;
   if (n.type === "paragraph") return `${a.leading || ""}${renderInlineChildren(children, fmt)}${a.trailing || ""}`;
   if (n.type === "container") {
+    if (fmt === "typst" && a.environment?.startsWith("typst-list-")) return serializeTypstList(n, renderBlock);
     if (fmt === "latex" && a.environment === "ifthenelse" && a.raw?.trimStart().startsWith("\\ifthenelse")) {
       if (children.length !== 2 || children.some(child => child.type !== "paragraph")) throw new Error("Invalid conditional branches");
       return a.raw.slice(0, a.bodyStart) + renderBlock(children[0], fmt) + a.args + renderBlock(children[1], fmt) + a.raw.slice(a.bodyEnd);

@@ -157,6 +157,10 @@ function normalize(json) {
       return !((json.type === "table" || json.type === "table_cell") && tableOffsets.has(name) && typeof attr === "number");
     })) : normalize(value);
   }
+  // Splice positions move with edits. Keep the order and kind of each item.
+  if (json.type === "container" && Array.isArray(out.attrs?.listRanges)) {
+    out.attrs.listRanges = out.attrs.listRanges.map(({ from, to, ...item }) => item);
+  }
   if (out.content) out.content = visible(out.content);
   return out;
 }

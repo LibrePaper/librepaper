@@ -80,3 +80,48 @@
         stroke: (left: 3pt + blue),
         width: 100%,
       )[#body]
+
+- id: typst.list.function
+  type: ["Foundations", "Calculate", "Data loading"]
+  hidden: ["#list(", ")"]
+
+- id: typst.list.item-function
+  type: ["First item with a body", "Second item"]
+  hidden: ["#list(", "list.item[", "]", ")"]
+
+- id: typst.list.with-code-item
+  type: ["Run the script below:", "Then check the output."]
+  hidden: ["-", "```python", "print(\"hello\")", "```"]
+  objects:
+    - |-
+      ```python
+        print("hello")
+        ```
+
+- id: typst.enum.markup-explicit
+  type: ["What is the first step?", "I am confused.", "Moving on."]
+  hidden: ["2.", "5.", "+"]
+
+- id: typst.terms.markup
+  type: ["Ligature", "A merged glyph.", "Kerning", "A spacing adjustment", "between two adjacent letters."]
+  hidden: ["/", ":"]
+
+- id: typst.styling.theorem-box
+  type: ["In a right triangle"]
+  hidden: ["#theorem(", "#let theorem(title, body) = block(", "width: 100%", "inset: 10pt", "stroke: (left: 2pt + navy)", "fill: navy.lighten(94%)", "#strong[", "]", "#title", "#body", "$"]
+  objects:
+    - '$a^2 + b^2 = c^2$'
+    - |-
+      #let theorem(title, body) = block(
+        width: 100%,
+        inset: 10pt,
+        stroke: (left: 2pt + navy),
+        fill: navy.lighten(94%),
+      )[
+        #strong[Theorem (#title).] #body
+      ]
+
+- id: typst.math.theorem-figure
+  type: ['Every bounded monotone sequence converges.', 'By', 'the limit exists.']
+  objects: ['@thm-monotone']
+  hidden: ['#figure(', 'kind:', 'supplement:', 'numbering:', '<thm-monotone>']

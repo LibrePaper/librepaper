@@ -1,0 +1,148 @@
+import { balancedGroupEnd } from "./inline-scanner.js";
+
+const node = (type, attrs = {}, content) => ({ type, ...(Object.keys(attrs).length ? { attrs } : {}), ...(content ? { content } : {}) });
+
+function squareGroups(source, from, to) {
+  const groups = [];
+  for (let at = from; at < to;) {
+    while (/[\s,]/.test(source[at] || "")) at++;
+    if (at >= to) break;
+    let start = at;
+    if (source.startsWith("list.item", at)) {
+      at += "list.item".length;
+      while (/\s/.test(source[at] || "")) at++;
+    }
+    if (source[at] !== "[") return null;
+    const end = balancedGroupEnd(source, at, "[", "]");
+    if (end == null || end > to) return null;
+    groups.push({ from: at + 1, to: end - 1, wrapperFrom: start, wrapperTo: end });
+    at = end;
+  }
+  return groups.length ? groups : null;
+}
+
+function markupItems(source, kind) {
+  const lines = source.match(/[^\n]*(?:\n|$)/g)?.filter(Boolean) || [];
+  const rows = [];
+  let offset = 0, active = false;
+  const orderedCounts = new Map();
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    const fence = /^[ \t]*(`{3,}|~{3,})/.exec(line);
+    if (active && fence) {
+      const closeIndex = lines.findIndex((candidate, candidateIndex) => candidateIndex > index && new RegExp(`^[ \\t]*${fence[1][0]}{${fence[1].length},}[ \\t]*(?:\\r?\\n)?$`).test(candidate));
+      if (closeIndex < 0) return null;
+      const from = offset + (line.match(/^[ \t]*/)?.[0].length || 0);
+      let end = offset;
+      for (let cursor = index; cursor <= closeIndex; cursor++) end += lines[cursor].length;
+      const closing = lines[closeIndex].replace(/\r?\n$/, "");
+      end -= lines[closeIndex].length - closing.length;
+      rows.push({ from, to: end, kind: "code" });
+      for (let cursor = index; cursor <= closeIndex; cursor++) offset += lines[cursor].length;
+      index = closeIndex;
+      continue;
+    }
+    const item = kind === "terms"
+      ? /^([ \t]*)\/([ \t]+)([^:\r\n]+):([ \t]*)(.*?)(\r?\n)?$/.exec(line)
+      : /^([ \t]*)([-+]\s+|\d+\.\s+)(.*?)(\r?\n)?$/.exec(line);
+    if (item) {
+      const content = kind === "terms" ? item[1].length + 1 + item[2].length + item[3].length + 1 + item[4].length : item[1].length + item[2].length;
+      const termEnd = kind === "terms" ? item[1].length + 1 + item[2].length + item[3].length : content;
+      if (kind === "terms") rows.push({ from: offset + item[1].length + 1 + item[2].length, to: offset + termEnd, kind: "term", marker: "", level: Math.floor(item[1].length / 2) });
+      if (kind === "terms") rows.push({ from: offset + content, to: offset + line.length - (item[6]?.length || 0), kind: "paragraph", marker: "", level: Math.floor(item[1].length / 2) });
+      else {
+        const level = Math.floor(item[1].length / 2);
+        const explicit = /^(\d+)\./.exec(item[2].trim());
+        let marker = "•";
+        if (item[2].trim().startsWith("+") || explicit) {
+          const number = explicit ? Number(explicit[1]) : (orderedCounts.get(level) || 0) + 1;
+          orderedCounts.set(level, number);
+          marker = `${number}.`;
+        }
+        rows.push({ from: offset + content, to: offset + line.length - (item[4]?.length || 0), kind: "paragraph", marker, level });
+      }
+      active = true;
+    } else if (active && (/^[ \t]+\S/.test(line) || !line.trim())) {
+      if (line.trim()) rows.push({ from: offset + line.search(/\S/), to: offset + line.replace(/\r?\n$/, "").length, kind: "paragraph", marker: "", level: Math.max(1, Math.floor((line.length - line.trimStart().length) / 2)) });
+    } else if (line.trim()) return null;
+    offset += line.length;
+  }
+  return rows.length ? rows : null;
+}
+
+/** Parse Typst list-like syntax into editable prose with its native delimiters retained. */
+export function parseTypstList(source, { parseInline }) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const tail = source.match(/\s*$/)?.[0].length || 0;
+  const trimmedEnd = source.length - tail;
+  const body = source.slice(leading, trimmedEnd);
+  let kind, ranges;
+  const call = /^#(list|enum)\s*\(/.exec(body);
+  if (call) {
+    const open = leading + call[0].lastIndexOf("(");
+    const close = balancedGroupEnd(source, open, "(", ")");
+    if (close !== trimmedEnd) return null;
+    kind = call[1];
+    ranges = squareGroups(source, open + 1, close - 1);
+    if (!ranges) return null;
+    ranges = ranges.map((range, index) => ({ ...range, marker: kind === "enum" ? `${index + 1}.` : "•" }));
+  } else if (/^#enum\s*\[/.test(body)) {
+    kind = "enum";
+    const start = leading + body.indexOf("[");
+    ranges = squareGroups(source, start, trimmedEnd);
+    if (!ranges) return null;
+    ranges = ranges.map((range, index) => ({ ...range, marker: `${index + 1}.` }));
+  } else {
+    kind = /^\s*\//.test(source) ? "terms" : "list";
+    ranges = markupItems(source.slice(leading, trimmedEnd), kind)?.map(range => ({ ...range, from: range.from + leading, to: range.to + leading }));
+    if (!ranges) return null;
+    // Preserve the established ProseMirror list projection for ordinary flat
+    // bullet/ordered markup lists.
+    const rows = source.slice(leading, trimmedEnd).split(/\r?\n/).filter(line => line.trim());
+    if (kind === "list" && rows.length && rows.every(line => /^[-+]\s+/.test(line))) return null;
+  }
+
+  const content = ranges.map(range => {
+    const raw = source.slice(range.from, range.to);
+    const displayMath = range.kind !== "code" && /^\$\s+([\s\S]*?)\s+\$$/.exec(raw);
+    const child = range.kind === "code"
+      ? node("raw_block", { value: raw, format: "typst" })
+      : displayMath ? node("math_display", { value: displayMath[1].trim(), originalValue: displayMath[1].trim(), raw, format: "typst" })
+      : node("paragraph", { raw, format: "typst", listMarker: range.marker || "", listLevel: range.level ?? null, listKind: range.kind === "term" ? "term" : kind }, parseInline(raw));
+    return child;
+  });
+  const bodyStart = Math.min(...ranges.map(range => range.from));
+  const bodyEnd = Math.max(...ranges.map(range => range.to));
+  const listRanges = ranges.map(range => ({ from: range.from, to: range.to, kind: range.kind || "paragraph" }));
+  return node("container", {
+    environment: `typst-list-${kind}`,
+    raw: source,
+    bodyStart,
+    bodyEnd,
+    listRanges,
+    format: "typst",
+  }, content);
+}
+
+export function looksLikeTypstList(source) {
+  const leading = source.match(/^\s*/)?.[0] || "";
+  const content = source.slice(leading.length);
+  if (leading && !/^#(?:list|enum)\b/.test(content)) return false;
+  return /^(?:#(?:list|enum)\b|(?:[-+]\s+|\d+\.\s+|\/\s+))/.test(content);
+}
+
+export function serializeTypstList(block, renderBlock) {
+  const raw = block.attrs?.raw;
+  const ranges = block.attrs?.listRanges;
+  const children = block.content || [];
+  if (typeof raw !== "string" || !Array.isArray(ranges) || ranges.length !== children.length) return raw;
+  let result = raw;
+  for (let index = ranges.length - 1; index >= 0; index--) {
+    const { from, to } = ranges[index];
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > raw.length) return raw;
+    const child = children[index];
+    const replacement = renderBlock(child, "typst");
+    result = result.slice(0, from) + replacement + result.slice(to);
+  }
+  return result;
+}

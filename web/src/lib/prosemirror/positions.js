@@ -441,6 +441,25 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "container") {
+      if (format === "typst" && attrs.environment?.startsWith("typst-list-") && Array.isArray(attrs.listRanges)) {
+        if (attrs.listRanges.length !== block.childCount) return false;
+        let visual = pmPos + 1, cursor = 0;
+        for (let index = 0; index < attrs.listRanges.length; index++) {
+          const range = attrs.listRanges[index], child = block.child(index);
+          if (!Number.isInteger(range.from) || !Number.isInteger(range.to) || range.from < cursor || range.to < range.from || range.to > raw.length) return false;
+          const childRaw = rawOf(child);
+          if (typeof childRaw !== "string" || raw.slice(range.from, range.to) !== childRaw) return false;
+          if (range.from > cursor) sourceOnlyHidden(visual, rawStart + cursor, rawStart + range.from);
+          add(visual, rawStart + range.from, -1);
+          add(visual + child.nodeSize, rawStart + range.to, 1);
+          const ok = mapBlockContent(child, visual, rawStart + range.from, childRaw, rawStart + range.from, rawStart + range.to);
+          if (!ok && child.type.name !== "raw_block" && child.type.name !== "math_display") return false;
+          cursor = range.to;
+          visual += child.nodeSize;
+        }
+        sourceOnlyHidden(visual, rawStart + cursor, rawStart + raw.length);
+        return true;
+      }
       if (format === "latex" && /^table\*?$/.test(attrs.environment || "")) {
         return mapLatexTableFloat(block, pmPos, rawStart, raw);
       }

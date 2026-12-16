@@ -82,6 +82,23 @@ export function restoreEditorContext(view, context) {
 
 /** Replace only the title argument of a proven Typst title/body wrapper. */
 export function replaceTypstContainerTitle(raw, attrs, title) {
+  if (["typst-template", "typst-figure-supplement"].includes(attrs.titleMode) && Number.isInteger(attrs.titleFrom) && Number.isInteger(attrs.titleTo) &&
+      attrs.titleFrom >= 0 && attrs.titleTo >= attrs.titleFrom && attrs.titleTo <= raw.length) {
+    if (attrs.titleMode === "typst-figure-supplement" && /[\r\n\[\]]/.test(title)) return null;
+    if (attrs.titleMode === "typst-template" && /[\r\n]/.test(title)) return null;
+    const escaped = attrs.titleMode === "typst-figure-supplement"
+      ? title
+      : title.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+    const updated = raw.slice(0, attrs.titleFrom) + escaped + raw.slice(attrs.titleTo);
+    const delta = escaped.length - (attrs.titleTo - attrs.titleFrom);
+    return {
+      raw: updated,
+      titleFrom: attrs.titleFrom,
+      titleTo: attrs.titleTo + delta,
+      bodyStart: attrs.bodyStart > attrs.titleTo ? attrs.bodyStart + delta : attrs.bodyStart,
+      bodyEnd: attrs.bodyEnd > attrs.titleTo ? attrs.bodyEnd + delta : attrs.bodyEnd,
+    };
+  }
   const call = /^\s*#([A-Za-z_][\w-]*)\b/.exec(raw);
   if (!call || call[1] === "block") return null;
   let at = call[0].length;
