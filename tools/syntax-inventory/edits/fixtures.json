@@ -19990,6 +19990,1761 @@
     "beside": true
   },
   {
+    "id": "latex.beamer.frame-option-allowframebreaks",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}[allowframebreaks]{References}\n  \\begin{itemize}\n    \\item J. Smith. \\emph{Field methods}. 2020.\n    \\framebreak\n    \\item A. Jones. \\emph{Sampling theory}. 2019.\n  \\end{itemize}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}[allowframebreaks]{References}\n  \\begin{itemize}\n    \\item J. Smith. \\emph{Field methods}. 2020.\n    \\framebreak\n    \\item A. Jones. \\emph{Sampling theory}. 2019.\n  \\end{itemize}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "References",
+        "at": 88
+      },
+      {
+        "text": "J. Smith.",
+        "at": 128
+      },
+      {
+        "text": "Field methods",
+        "at": 144
+      },
+      {
+        "text": "2020.",
+        "at": 160
+      },
+      {
+        "text": "A. Jones.",
+        "at": 192
+      },
+      {
+        "text": "Sampling theory",
+        "at": 208
+      },
+      {
+        "text": "2019.",
+        "at": 226
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\framebreak",
+        "at": 170
+      }
+    ],
+    "hidden": [
+      "\\begin{frame}[allowframebreaks]{",
+      "\\begin{itemize}",
+      "\\item",
+      "\\emph{",
+      "}",
+      "\\end{itemize}",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.frame-option-position",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}[t]{Top aligned}\n  Content starts at the top of the frame.\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}[t]{Top aligned}\n  Content starts at the top of the frame.\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Top aligned",
+        "at": 73
+      },
+      {
+        "text": "Content starts at the top of the frame.",
+        "at": 88
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}[t]{",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.frame-overlay-specification",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}<2->{Revealed step by step}\n  Content appears from the second slide on.\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}<2->{Revealed step by step}\n  Content appears from the second slide on.\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Revealed step by step",
+        "at": 74
+      },
+      {
+        "text": "Content appears from the second slide on.",
+        "at": 99
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}<2->{",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.usecolortheme",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{beamer}\n\\usecolortheme{beaver}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\usecolortheme{beaver}",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\usecolortheme{beaver}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.usefonttheme",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{beamer}\n\\usefonttheme{serif}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\usefonttheme{serif}",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\usefonttheme{serif}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.setbeamercolor",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{beamer}\n\\setbeamercolor{title}{bg=blue!20, fg=black}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setbeamercolor{title}{bg=blue!20, fg=black}",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setbeamercolor{title}{bg=blue!20, fg=black}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.setbeamerfont",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{beamer}\n\\setbeamerfont{frametitle}{series=\\bfseries, size=\\large}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setbeamerfont{frametitle}{series=\\bfseries, size=\\large}",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setbeamerfont{frametitle}{series=\\bfseries, size=\\large}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.setbeamertemplate-footline",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{beamer}\n\\setbeamertemplate{footline}[frame number]\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setbeamertemplate{footline}[frame number]",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setbeamertemplate{footline}[frame number]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.appendix",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\appendix\n\\begin{frame}[noframenumbering]{Backup: robustness}\n  Results with the alternative estimator.\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\appendix\n\\begin{frame}[noframenumbering]{Backup: robustness}\n  Results with the alternative estimator.\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Backup: robustness",
+        "at": 98
+      },
+      {
+        "text": "Results with the alternative estimator.",
+        "at": 120
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\appendix",
+      "\\begin{frame}[noframenumbering]{",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.hyperlink-frame",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}{Agenda}\n  \\hyperlink{results}{Jump to the results}\n\\end{frame}\n\n\\begin{frame}{Results}\n  \\hypertarget{results}{}\n  Effect size is 0.3.\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}{Agenda}\n  \\hyperlink{results}{Jump to the results}\n\\end{frame}\n\n\\begin{frame}{Results}\n  \\hypertarget{results}{}\n  Effect size is 0.3.\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Agenda",
+        "at": 70
+      },
+      {
+        "text": "Results",
+        "at": 148
+      },
+      {
+        "text": "Effect size is 0.3.",
+        "at": 185
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\hyperlink{results}{Jump to the results}",
+        "at": 80
+      },
+      {
+        "text": "\\hypertarget{results}{}",
+        "at": 159
+      }
+    ],
+    "hidden": [
+      "\\begin{frame}{",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.againframe",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}[label=results]{Results}\n  Effect is positive.\n\\end{frame}\n\n\\begin{frame}{Recap}\n  \\againframe<2>{results}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}[label=results]{Results}\n  Effect is positive.\n\\end{frame}\n\n\\begin{frame}{Recap}\n  \\againframe<2>{results}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Results",
+        "at": 85
+      },
+      {
+        "text": "Effect is positive.",
+        "at": 96
+      },
+      {
+        "text": "Recap",
+        "at": 143
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\againframe<2>{results}",
+        "at": 152
+      }
+    ],
+    "hidden": [
+      "\\begin{frame}[label=results]{",
+      "\\end{frame}",
+      "\\begin{frame}{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.framebreak",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}[allowframebreaks]{Long list}\n  \\begin{itemize}\n    \\item First item.\n    \\framebreak\n    \\item Second item after the break.\n  \\end{itemize}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}[allowframebreaks]{Long list}\n  \\begin{itemize}\n    \\item First item.\n    \\framebreak\n    \\item Second item after the break.\n  \\end{itemize}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Long list",
+        "at": 88
+      },
+      {
+        "text": "First item.",
+        "at": 127
+      },
+      {
+        "text": "Second item after the break.",
+        "at": 165
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\framebreak",
+        "at": 143
+      }
+    ],
+    "hidden": [
+      "\\begin{frame}[allowframebreaks]{",
+      "\\begin{itemize}",
+      "\\item",
+      "\\end{itemize}",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.verbatim-star",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{verbatim*}\nx  <- 1   # two spaces and three spaces shown\n\\end{verbatim*}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{verbatim*}\nx  <- 1   # two spaces and three spaces shown\n\\end{verbatim*}",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{verbatim*}\nx  <- 1   # two spaces and three spaces shown\n\\end{verbatim*}",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.fancyvrb-define-environment",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{fancyvrb}\n\\DefineVerbatimEnvironment{CodeBox}{Verbatim}{frame=single, fontsize=\\small, numbers=left}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{CodeBox}\nmodel <- glm(y ~ x, family = binomial)\ncoef(model)\n\\end{CodeBox}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\DefineVerbatimEnvironment{CodeBox}{Verbatim}{frame=single, fontsize=\\small, numbers=left}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\DefineVerbatimEnvironment{CodeBox}{Verbatim}{frame=single, fontsize=\\small, numbers=left}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.lstlisting-multiline-options",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{listings}\n\\begin{document}\n\nBefore stays.\n\n\\begin{lstlisting}[\n  language=R,\n  basicstyle=\\ttfamily\\small,\n  numbers=left,\n  caption={Summary statistics for the main sample},\n  label={lst:summary}]\nsummary(df$income)\ntable(df$region)\n\\end{lstlisting}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{lstlisting}[\n  language=R,\n  basicstyle=\\ttfamily\\small,\n  numbers=left,\n  caption={Summary statistics for the main sample},\n  label={lst:summary}]\nsummary(df$income)\ntable(df$region)\n\\end{lstlisting}",
+    "offset": 79,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{lstlisting}[\n  language=R,\n  basicstyle=\\ttfamily\\small,\n  numbers=left,\n  caption={Summary statistics for the main sample},\n  label={lst:summary}]\nsummary(df$income)\ntable(df$region)\n\\end{lstlisting}",
+        "at": 79
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.lstlisting-numbers",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{listings}\n\\begin{document}\n\nBefore stays.\n\n\\begin{lstlisting}[numbers=left, numberstyle=\\tiny, stepnumber=1, numbersep=8pt]\nx <- c(1, 2, 3)\ny <- x^2\nmean(y)\n\\end{lstlisting}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{lstlisting}[numbers=left, numberstyle=\\tiny, stepnumber=1, numbersep=8pt]\nx <- c(1, 2, 3)\ny <- x^2\nmean(y)\n\\end{lstlisting}",
+    "offset": 79,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{lstlisting}[numbers=left, numberstyle=\\tiny, stepnumber=1, numbersep=8pt]\nx <- c(1, 2, 3)\ny <- x^2\nmean(y)\n\\end{lstlisting}",
+        "at": 79
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.lstdefinestyle",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{listings}\n\\lstdefinestyle{rstyle}{language=R, basicstyle=\\ttfamily\\small, frame=single, keywordstyle=\\bfseries}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{lstlisting}[style=rstyle, caption={Regression in R}]\nfit <- lm(mpg ~ wt, data = mtcars)\n\\end{lstlisting}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\lstdefinestyle{rstyle}{language=R, basicstyle=\\ttfamily\\small, frame=single, keywordstyle=\\bfseries}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\lstdefinestyle{rstyle}{language=R, basicstyle=\\ttfamily\\small, frame=single, keywordstyle=\\bfseries}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.mintinline",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{minted}\n\\begin{document}\n\nBefore stays.\n\nUse \\mintinline{python}{np.mean(x)} to average the array.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Use \\mintinline{python}{np.mean(x)} to average the array.",
+    "offset": 77,
+    "type": [
+      {
+        "text": "Use",
+        "at": 77
+      },
+      {
+        "text": "to average the array.",
+        "at": 113
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\mintinline{python}{np.mean(x)}",
+        "at": 81
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.inputminted",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{minted}\n\\begin{document}\n\nBefore stays.\n\n\\inputminted[linenos]{python}{analysis.py}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\inputminted[linenos]{python}{analysis.py}",
+    "offset": 77,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\inputminted[linenos]{python}{analysis.py}",
+        "at": 77
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.newtheorem-starred",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\newtheorem*{remark}{Remark}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{remark}\n  The hypothesis cannot be dropped.\n\\end{remark}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newtheorem*{remark}{Remark}",
+    "offset": 44,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\newtheorem*{remark}{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.proposition-corollary",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\usepackage{amsmath}\n\\newtheorem{proposition}{Proposition} \\newtheorem{corollary}[proposition]{Corollary}\n\\begin{document}\n\nBefore stays.\n\n\\begin{proposition}\n  The set of primes is infinite.\n\\end{proposition}\n\\begin{corollary}\n  There are arbitrarily large primes.\n\\end{corollary}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{proposition}\n  The set of primes is infinite.\n\\end{proposition}\n\\begin{corollary}\n  There are arbitrarily large primes.\n\\end{corollary}",
+    "offset": 183,
+    "type": [
+      {
+        "text": "The set of primes is infinite.",
+        "at": 205
+      },
+      {
+        "text": "There are arbitrarily large primes.",
+        "at": 274
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{proposition}",
+      "\\end{proposition}",
+      "\\begin{corollary}",
+      "\\end{corollary}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.remark-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\theoremstyle{remark} \\newtheorem{remark}{Remark}\n\\begin{document}\n\nBefore stays.\n\n\\begin{remark}\n  The hypothesis cannot be dropped.\n\\end{remark}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{remark}\n  The hypothesis cannot be dropped.\n\\end{remark}",
+    "offset": 127,
+    "type": [
+      {
+        "text": "The hypothesis cannot be dropped.",
+        "at": 144
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{remark}",
+      "\\end{remark}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.example-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\usepackage{amssymb}\n\\theoremstyle{definition} \\newtheorem{example}{Example}\n\\begin{document}\n\nBefore stays.\n\n\\begin{example}\n  Take $G = \\mathbb{Z}/2\\mathbb{Z}$.\n\\end{example}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{example}\n  Take $G = \\mathbb{Z}/2\\mathbb{Z}$.\n\\end{example}",
+    "offset": 154,
+    "type": [
+      {
+        "text": "Take",
+        "at": 172
+      }
+    ],
+    "objects": [
+      {
+        "text": "$G = \\mathbb{Z}/2\\mathbb{Z}$",
+        "at": 177
+      }
+    ],
+    "hidden": [
+      "\\begin{example}",
+      "\\end{example}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.qedhere",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\begin{document}\n\nBefore stays.\n\n\\begin{proof}\n  We have\n  \\[\n    f(x) = 0 \\qedhere\n  \\]\n\\end{proof}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{proof}\n  We have\n  \\[\n    f(x) = 0 \\qedhere\n  \\]\n\\end{proof}",
+    "offset": 77,
+    "type": [
+      {
+        "text": "We have",
+        "at": 93
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\[\n    f(x) = 0 \\qedhere\n  \\]",
+        "at": 103
+      }
+    ],
+    "hidden": [
+      "\\begin{proof}",
+      "\\end{proof}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.equations-in-theorem",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\usepackage{amsmath}\n\\newtheorem{theorem}{Theorem}\n\\begin{document}\n\nBefore stays.\n\n\\begin{theorem}\\label{thm:gauss}\n  For all $n$,\n  \\begin{equation}\\label{eq:gauss}\n    \\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.\n  \\end{equation}\n\\end{theorem}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{theorem}\\label{thm:gauss}\n  For all $n$,\n  \\begin{equation}\\label{eq:gauss}\n    \\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.\n  \\end{equation}\n\\end{theorem}",
+    "offset": 128,
+    "type": [
+      {
+        "text": "For all",
+        "at": 163
+      }
+    ],
+    "objects": [
+      {
+        "text": "$n$",
+        "at": 171
+      },
+      {
+        "text": "\\begin{equation}\\label{eq:gauss}\n    \\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.\n  \\end{equation}",
+        "at": 178
+      }
+    ],
+    "hidden": [
+      "\\begin{theorem}",
+      "\\label{thm:gauss}",
+      "\\end{theorem}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.cleveref",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\usepackage{cleveref}\n\\newtheorem{theorem}{Theorem}\n\\begin{document}\n\nBefore stays.\n\n\\begin{theorem}\\label{thm:cover}\n  Every cover has a finite subcover.\n\\end{theorem}\nBy \\cref{thm:cover}, the claim holds.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{theorem}\\label{thm:cover}\n  Every cover has a finite subcover.\n\\end{theorem}\nBy \\cref{thm:cover}, the claim holds.",
+    "offset": 129,
+    "type": [
+      {
+        "text": "Every cover has a finite subcover.",
+        "at": 164
+      },
+      {
+        "text": "By",
+        "at": 213
+      },
+      {
+        "text": "the claim holds.",
+        "at": 234
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\cref{thm:cover}",
+        "at": 216
+      }
+    ],
+    "hidden": [
+      "\\begin{theorem}",
+      "\\label{thm:cover}",
+      "\\end{theorem}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.thmtools-declaretheorem",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{thmtools}\n\\declaretheorem[name=Theorem,numberwithin=section]{thm}\n\n\\begin{document}\n\nBefore stays.\n\n\\section{Main results}\n\\begin{thm}\n  Every bounded monotone sequence converges.\n\\end{thm}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\declaretheorem[name=Theorem,numberwithin=section]{thm}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\declaretheorem[name=",
+      ",numberwithin=section]{thm}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.textsl",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe \\textsl{slanted} font is seldom used.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\textsl{slanted} font is seldom used.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "slanted",
+        "at": 69
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textsl{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.textup",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe \\textup{upright} form is used in the proof.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\textup{upright} form is used in the proof.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "upright",
+        "at": 69
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textup{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.textmd",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe \\textmd{medium} weight is the default.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\textmd{medium} weight is the default.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "medium",
+        "at": 69
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textmd{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.legacy-font-switch",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThis is {\\bf bold}, {\\it italic}, {\\sc small caps} and {\\tt mono}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "This is {\\bf bold}, {\\it italic}, {\\sc small caps} and {\\tt mono}.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "bold",
+        "at": 70
+      },
+      {
+        "text": "italic",
+        "at": 82
+      },
+      {
+        "text": "small caps",
+        "at": 96
+      },
+      {
+        "text": "mono",
+        "at": 117
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "{\\bf ",
+      "{\\it ",
+      "{\\sc ",
+      "{\\tt ",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.colorbox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{xcolor}\n\\begin{document}\n\nBefore stays.\n\nThe \\colorbox{yellow}{highlighted} phrase stands out.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\colorbox{yellow}{highlighted} phrase stands out.",
+    "offset": 77,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\colorbox{yellow}{highlighted}",
+        "at": 81
+      }
+    ],
+    "hidden": [
+      "\\colorbox{yellow}{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.soul-highlight",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{soul}\n\\begin{document}\n\nBefore stays.\n\nThe \\hl{sample size} needs checking.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\hl{sample size} needs checking.",
+    "offset": 75,
+    "type": [
+      {
+        "text": "sample size",
+        "at": 83
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\hl{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-double-acute",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nHung\\H{a}rian uses the double acute.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Hung\\H{a}rian uses the double acute.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Hung",
+        "at": 57
+      },
+      {
+        "text": "rian uses the double acute.",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\H{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-ogonek",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\begin{document}\n\nBefore stays.\n\nPol\\k{a}nd and the \\k{e} sound.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Pol\\k{a}nd and the \\k{e} sound.",
+    "offset": 82,
+    "type": [
+      {
+        "text": "Pol",
+        "at": 82
+      },
+      {
+        "text": "nd and the",
+        "at": 90
+      },
+      {
+        "text": "sound.",
+        "at": 107
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\k{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-ring",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe Scandinavian \\r{a} is a ring accent.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The Scandinavian \\r{a} is a ring accent.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Scandinavian",
+        "at": 61
+      },
+      {
+        "text": "is a ring accent.",
+        "at": 80
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\r{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.xspace",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{xspace}\n\\newcommand{\\pkg}{CropLab\\xspace}\n\\begin{document}\n\nBefore stays.\n\n\\pkg is used here, and \\pkg, too.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\pkg is used here, and \\pkg, too.",
+    "offset": 111,
+    "type": [
+      {
+        "text": "is",
+        "at": 116
+      },
+      {
+        "text": "used",
+        "at": 119
+      },
+      {
+        "text": "here",
+        "at": 124
+      },
+      {
+        "text": "and",
+        "at": 130
+      },
+      {
+        "text": "too.",
+        "at": 140
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\pkg",
+        "at": 111
+      },
+      {
+        "text": "\\pkg",
+        "at": 134
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.todonotes",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{todonotes}\n\\begin{document}\n\nBefore stays.\n\nThe model is not yet estimated.\\todo{Add the 2019 series.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The model is not yet estimated.\\todo{Add the 2019 series.}",
+    "offset": 80,
+    "type": [
+      {
+        "text": "The",
+        "at": 80
+      },
+      {
+        "text": "model",
+        "at": 84
+      },
+      {
+        "text": "is",
+        "at": 90
+      },
+      {
+        "text": "not",
+        "at": 93
+      },
+      {
+        "text": "yet",
+        "at": 97
+      },
+      {
+        "text": "estimated.",
+        "at": 101
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\todo{Add the 2019 series.}",
+        "at": 111
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.path",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{url}\n\\begin{document}\n\nBefore stays.\n\nStore the file in \\path{data/raw/rain.csv}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Store the file in \\path{data/raw/rain.csv}.",
+    "offset": 74,
+    "type": [
+      {
+        "text": "Store",
+        "at": 74
+      },
+      {
+        "text": "the",
+        "at": 80
+      },
+      {
+        "text": "file",
+        "at": 84
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\path{data/raw/rain.csv}",
+        "at": 92
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.nolinkurl",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n\nBefore stays.\n\nThe code is at \\nolinkurl{https://example.org/repo}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The code is at \\nolinkurl{https://example.org/repo}.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "The",
+        "at": 79
+      },
+      {
+        "text": "code",
+        "at": 83
+      },
+      {
+        "text": "is",
+        "at": 88
+      },
+      {
+        "text": "at",
+        "at": 91
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\nolinkurl{https://example.org/repo}",
+        "at": 94
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.mbox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe term \\mbox{Table 2} is not broken at the space.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The term \\mbox{Table 2} is not broken at the space.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The",
+        "at": 57
+      },
+      {
+        "text": "term",
+        "at": 61
+      },
+      {
+        "text": "is",
+        "at": 81
+      },
+      {
+        "text": "not",
+        "at": 84
+      },
+      {
+        "text": "broken",
+        "at": 88
+      },
+      {
+        "text": "at",
+        "at": 95
+      },
+      {
+        "text": "the",
+        "at": 98
+      },
+      {
+        "text": "space.",
+        "at": 102
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\mbox{Table 2}",
+        "at": 66
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.makebox-framebox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe label \\makebox[3cm][l]{Yield} sits at a fixed width.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The label \\makebox[3cm][l]{Yield} sits at a fixed width.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The",
+        "at": 57
+      },
+      {
+        "text": "label",
+        "at": 61
+      },
+      {
+        "text": "sits at a fixed width.",
+        "at": 91
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\makebox[3cm][l]{Yield}",
+        "at": 67
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.typographic-symbols",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nNote the marker\\textdagger{} next to the entry.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Note the marker\\textdagger{} next to the entry.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Note the marker",
+        "at": 57
+      },
+      {
+        "text": "next to the entry.",
+        "at": 86
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textdagger{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.currency-symbols",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe fee is \\pounds{}5 in London.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The fee is \\pounds{}5 in London.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The fee is",
+        "at": 57
+      },
+      {
+        "text": "5 in London.",
+        "at": 77
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\pounds{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.ordinal-fraction-symbols",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe estimate is \\textonehalf{} of the total.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The estimate is \\textonehalf{} of the total.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The estimate is",
+        "at": 57
+      },
+      {
+        "text": "of the total.",
+        "at": 88
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textonehalf{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.brace-symbols",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe notation \\textbraceleft{}x\\textbraceright{} denotes a set.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The notation \\textbraceleft{}x\\textbraceright{} denotes a set.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The notation",
+        "at": 57
+      },
+      {
+        "text": "x",
+        "at": 86
+      },
+      {
+        "text": "denotes a set.",
+        "at": 105
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textbraceleft{}",
+      "\\textbraceright{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.guillemets",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\begin{document}\n\nBefore stays.\n\nIl dit \\guillemotleft{}bonjour\\guillemotright{} au matin.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Il dit \\guillemotleft{}bonjour\\guillemotright{} au matin.",
+    "offset": 82,
+    "type": [
+      {
+        "text": "Il",
+        "at": 82
+      },
+      {
+        "text": "dit",
+        "at": 85
+      },
+      {
+        "text": "bonjour",
+        "at": 105
+      },
+      {
+        "text": "au",
+        "at": 130
+      },
+      {
+        "text": "matin.",
+        "at": 133
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\guillemotleft{}",
+      "\\guillemotright{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.natbib-capitalized",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{natbib}\n\\begin{document}\n\nBefore stays.\n\n\\Citet{jones2019} find that rainfall matters.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\Citet{jones2019} find that rainfall matters.",
+    "offset": 77,
+    "type": [
+      {
+        "text": "find",
+        "at": 95
+      },
+      {
+        "text": "that",
+        "at": 100
+      },
+      {
+        "text": "rainfall",
+        "at": 105
+      },
+      {
+        "text": "matters.",
+        "at": 114
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\Citet{jones2019}",
+        "at": 77
+      }
+    ],
+    "hidden": [
+      "jones2019"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.urlstyle",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{url}\n\\urlstyle{same}\n\n\\begin{document}\n\nBefore stays.\n\nThe data are at \\url{https://example.org/data}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\urlstyle{same}",
+    "offset": 41,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\urlstyle{same}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.footnoterule-footnotesep",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\renewcommand{\\footnoterule}{\\rule{\\linewidth}{0.4pt}}\n\n\\begin{document}\n\nBefore stays.\n\nRainfall shapes harvests.\\footnote{Station data end in 2019.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\renewcommand{\\footnoterule}{\\rule{\\linewidth}{0.4pt}}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\renewcommand{\\footnoterule}{\\rule{\\linewidth}{0.4pt}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.allowbreak",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe long compound\\allowbreak{}-name is split only here.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The long compound\\allowbreak{}-name is split only here.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The long compound",
+        "at": 57
+      },
+      {
+        "text": "-name is split only here.",
+        "at": 87
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\allowbreak{}",
+        "at": 74
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.discretionary",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe word shiftpat\\discretionary{-}{}{}tern can break at the marker.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The word shiftpat\\discretionary{-}{}{}tern can break at the marker.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The word shiftpat",
+        "at": 57
+      },
+      {
+        "text": "tern can break at the marker.",
+        "at": 95
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\discretionary{-}{}{}",
+        "at": 74
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.nonfrenchspacing",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\nonfrenchspacing\nThe first sentence ends here. The second one has wider space.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\nonfrenchspacing\nThe first sentence ends here. The second one has wider space.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The first sentence ends here.",
+        "at": 75
+      },
+      {
+        "text": "The second one has wider space.",
+        "at": 105
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\nonfrenchspacing"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.setitemize-setenumerate-setdescription",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{enumitem}\n\\setitemize{noitemsep}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{itemize}\n\\item Compact bullet.\n\\end{itemize}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setitemize{noitemsep}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setitemize{noitemsep}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.reflectbox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\nThe mirrored label \\reflectbox{Yield} is shown.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The mirrored label \\reflectbox{Yield} is shown.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "The mirrored label",
+        "at": 79
+      },
+      {
+        "text": "is",
+        "at": 117
+      },
+      {
+        "text": "shown.",
+        "at": 120
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\reflectbox{Yield}",
+        "at": 98
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.subcaptionsetup",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{subcaption}\n\\subcaptionsetup{font=small}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\subcaptionsetup{font=small}",
+    "offset": 48,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\subcaptionsetup{font=small}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.floatbarrier",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{placeins}\n\\begin{document}\n\nBefore stays.\n\n\\FloatBarrier\nText after the barrier stays in order.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\FloatBarrier\nText after the barrier stays in order.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Text",
+        "at": 93
+      },
+      {
+        "text": "after",
+        "at": 98
+      },
+      {
+        "text": "the",
+        "at": 104
+      },
+      {
+        "text": "barrier",
+        "at": 108
+      },
+      {
+        "text": "stays",
+        "at": 116
+      },
+      {
+        "text": "in",
+        "at": 122
+      },
+      {
+        "text": "order.",
+        "at": 125
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\FloatBarrier"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.afterpage",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{afterpage}\n\\begin{document}\n\nBefore stays.\n\n\\afterpage{\\clearpage}\nText continues on the page.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\afterpage{\\clearpage}\nText continues on the page.",
+    "offset": 80,
+    "type": [
+      {
+        "text": "Text",
+        "at": 103
+      },
+      {
+        "text": "continues on the page.",
+        "at": 108
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\afterpage{\\clearpage}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.declaregraphicsextensions",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\DeclareGraphicsExtensions{.pdf,.png}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\DeclareGraphicsExtensions{.pdf,.png}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\DeclareGraphicsExtensions{.pdf,.png}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.arrayrulecolor",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage[table]{xcolor}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{ll}\n\\arrayrulecolor{gray}\n\\hline\nYear & Yield \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{ll}\n\\arrayrulecolor{gray}\n\\hline\nYear & Yield \\\\\n\\end{tabular}",
+    "offset": 84,
+    "type": [
+      {
+        "text": "Year",
+        "at": 133
+      },
+      {
+        "text": "Yield",
+        "at": 140
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\arrayrulecolor{gray}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.fancyvrb-saveverb-useverb",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{fancyvrb}\n\\begin{document}\n\nBefore stays.\n\n\\SaveVerb{cmd}|\\textbf{x}|\nUse \\UseVerb{cmd} to show it again.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\SaveVerb{cmd}|\\textbf{x}|\nUse \\UseVerb{cmd} to show it again.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "to show it again.",
+        "at": 124
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\UseVerb{cmd}",
+        "at": 110
+      }
+    ],
+    "hidden": [
+      "\\SaveVerb{cmd}|\\textbf{x}|"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.amsthm-qed",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\begin{document}\n\nBefore stays.\n\n\\begin{proof}\nThe claim follows from monotonicity.\\qed\n\\end{proof}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{proof}\nThe claim follows from monotonicity.\\qed\n\\end{proof}",
+    "offset": 77,
+    "type": [
+      {
+        "text": "The",
+        "at": 91
+      },
+      {
+        "text": "claim",
+        "at": 95
+      },
+      {
+        "text": "follows",
+        "at": 101
+      },
+      {
+        "text": "from",
+        "at": 109
+      },
+      {
+        "text": "monotonicity.",
+        "at": 114
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\qed"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.counterwithin",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\counterwithin{figure}{section}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}\n\\caption{Rainfall by county}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\counterwithin{figure}{section}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\counterwithin{figure}{section}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.newmdtheoremenv",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{mdframed}\n\\newmdtheoremenv{thm}{Theorem}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{thm}\nRainfall is positive.\n\\end{thm}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newmdtheoremenv{thm}{Theorem}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\newmdtheoremenv{thm}{Theorem}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.pdfbookmark",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n\nBefore stays.\n\n\\pdfbookmark[1]{Results}{results}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\pdfbookmark[1]{Results}{results}",
+    "offset": 79,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\pdfbookmark[1]{Results}{results}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.bookmark-package",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{bookmark}\n\\begin{document}\n\nBefore stays.\n\n\\bookmark[level=0,dest=results]{Results}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\bookmark[level=0,dest=results]{Results}",
+    "offset": 79,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\bookmark[level=0,dest=results]{Results}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.conditionals-ifdefined-ifx",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcommand{\\draft}{yes}\n\\ifdefined\\draft Draft mode.\\else Final.\\fi\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcommand{\\draft}{yes}\n\\ifdefined\\draft Draft mode.\\else Final.\\fi",
+    "offset": 57,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\newcommand{\\draft}{yes}",
+      "\\ifdefined",
+      "\\draft",
+      "\\else",
+      "\\fi"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.acro-declare",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{acro}\n\\DeclareAcronym{api}{short=API,long=application programming interface}\n\n\\begin{document}\n\nBefore stays.\n\nThe \\acf{api} is used.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\DeclareAcronym{api}{short=API,long=application programming interface}",
+    "offset": 42,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\DeclareAcronym{api}{short=API,long=application programming interface}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.babelprovide",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage[english]{babel}\n\\babelprovide[import]{french}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{otherlanguage}{french}\nBonjour tout le monde.\n\\end{otherlanguage}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\babelprovide[import]{french}",
+    "offset": 52,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\babelprovide[import]{french}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.glossary-field-commands",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{glossaries}\n\\newglossaryentry{yield}{name={yield},description={harvest per hectare}}\n\\makeglossaries\n\\begin{document}\n\nBefore stays.\n\nThe \\glsfirst{yield} figure is shown.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\glsfirst{yield} figure is shown.",
+    "offset": 170,
+    "type": [
+      {
+        "text": "The",
+        "at": 170
+      },
+      {
+        "text": "figure",
+        "at": 191
+      },
+      {
+        "text": "is",
+        "at": 198
+      },
+      {
+        "text": "shown.",
+        "at": 201
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\glsfirst{yield}",
+        "at": 174
+      }
+    ],
+    "hidden": [
+      "yield"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.math.displaymath-env",
     "format": "latex",
     "context": "block",

@@ -1,0 +1,171 @@
+- id: latex.inline.textsl
+  type: [slanted]
+  hidden: ['\textsl{', '}']
+
+- id: latex.inline.textup
+  type: [upright]
+  hidden: ['\textup{', '}']
+
+- id: latex.inline.textmd
+  type: [medium]
+  hidden: ['\textmd{', '}']
+
+- id: latex.inline.legacy-font-switch
+  type: [bold, italic, 'small caps', mono]
+  hidden: ['{\bf ', '{\it ', '{\sc ', '{\tt ', '}']
+
+- id: latex.inline.colorbox
+  objects: ['\colorbox{yellow}{highlighted}']
+  hidden: ['\colorbox{yellow}{', '}']
+
+- id: latex.inline.soul-highlight
+  type: ['sample size']
+  hidden: ['\hl{', '}']
+
+- id: latex.inline.accent-double-acute
+  type: [Hung, 'rian uses the double acute.']
+  hidden: ['\H{', '}']
+
+- id: latex.inline.accent-ogonek
+  type: [Pol, 'nd and the', 'sound.']
+  hidden: ['\k{', '}']
+
+- id: latex.inline.accent-ring
+  type: [Scandinavian, 'is a ring accent.']
+  hidden: ['\r{', '}']
+
+- id: latex.inline.xspace
+  type: [is, used, here, and, too.]
+  objects: [{text: '\pkg', nth: 1}, {text: '\pkg', nth: 2}]
+  hidden: []
+
+- id: latex.inline.todonotes
+  type: [The, model, is, not, yet, estimated.]
+  objects: ['\todo{Add the 2019 series.}']
+  hidden: []
+
+- id: latex.inline.path
+  type: [Store, the, file]
+  objects: ['\path{data/raw/rain.csv}']
+  hidden: []
+
+- id: latex.inline.nolinkurl
+  type: [The, code, is, at]
+  objects: ['\nolinkurl{https://example.org/repo}']
+  hidden: []
+
+- id: latex.inline.mbox
+  type: [The, term, is, not, broken, at, the, space.]
+  objects: ['\mbox{Table 2}']
+  hidden: []
+
+- id: latex.inline.makebox-framebox
+  type: [The, label, 'sits at a fixed width.']
+  objects: ['\makebox[3cm][l]{Yield}']
+  hidden: []
+
+- id: latex.text.typographic-symbols
+  type: ['Note the marker', 'next to the entry.']
+  hidden: ['\textdagger{}']
+
+- id: latex.text.currency-symbols
+  type: ['The fee is', '5 in London.']
+  hidden: ['\pounds{}']
+
+- id: latex.text.ordinal-fraction-symbols
+  type: ['The estimate is', 'of the total.']
+  hidden: ['\textonehalf{}']
+
+- id: latex.text.brace-symbols
+  type: ['The notation', {text: x, nth: 2}, 'denotes a set.']
+  hidden: ['\textbraceleft{}', '\textbraceright{}']
+
+- id: latex.text.guillemets
+  type: [Il, dit, bonjour, au, matin.]
+  hidden: ['\guillemotleft{}', '\guillemotright{}']
+
+- id: latex.text.natbib-capitalized
+  type: [find, that, rainfall, matters.]
+  objects: ['\Citet{jones2019}']
+  hidden: [jones2019]
+
+- id: latex.text.urlstyle
+  hidden: ['\urlstyle{same}']
+
+- id: latex.text.footnoterule-footnotesep
+  hidden: ['\renewcommand{\footnoterule}{\rule{\linewidth}{0.4pt}}']
+
+- id: latex.text.allowbreak
+  type: ['The long compound', '-name is split only here.']
+  objects: ['\allowbreak{}']
+  hidden: []
+
+- id: latex.text.discretionary
+  type: ['The word shiftpat', 'tern can break at the marker.']
+  objects: ['\discretionary{-}{}{}']
+  hidden: []
+
+- id: latex.text.nonfrenchspacing
+  type: ['The first sentence ends here.', 'The second one has wider space.']
+  hidden: ['\nonfrenchspacing']
+
+- id: latex.text.setitemize-setenumerate-setdescription
+  hidden: ['\setitemize{noitemsep}']
+
+- id: latex.text.reflectbox
+  type: ['The mirrored label', is, shown.]
+  objects: ['\reflectbox{Yield}']
+  hidden: []
+
+- id: latex.text.subcaptionsetup
+  hidden: ['\subcaptionsetup{font=small}']
+
+- id: latex.text.floatbarrier
+  type: [Text, after, the, barrier, stays, in, order.]
+  hidden: ['\FloatBarrier']
+
+- id: latex.text.afterpage
+  type: [Text, 'continues on the page.']
+  hidden: ['\afterpage{\clearpage}']
+
+- id: latex.text.declaregraphicsextensions
+  hidden: ['\DeclareGraphicsExtensions{.pdf,.png}']
+
+- id: latex.text.arrayrulecolor
+  type: [Year, Yield]
+  hidden: ['\arrayrulecolor{gray}']
+
+- id: latex.text.fancyvrb-saveverb-useverb
+  type: ['to show it again.']
+  objects: ['\UseVerb{cmd}']
+  hidden: ['\SaveVerb{cmd}|\textbf{x}|']
+
+- id: latex.text.amsthm-qed
+  type: [The, claim, follows, from, monotonicity.]
+  hidden: ['\qed']
+
+- id: latex.text.counterwithin
+  hidden: ['\counterwithin{figure}{section}']
+
+- id: latex.text.newmdtheoremenv
+  hidden: ['\newmdtheoremenv{thm}{Theorem}']
+
+- id: latex.text.pdfbookmark
+  hidden: ['\pdfbookmark[1]{Results}{results}']
+
+- id: latex.text.bookmark-package
+  hidden: ['\bookmark[level=0,dest=results]{Results}']
+
+- id: latex.text.conditionals-ifdefined-ifx
+  hidden: ['\newcommand{\draft}{yes}', '\ifdefined', '\draft', '\else', '\fi']
+
+- id: latex.text.acro-declare
+  hidden: ['\DeclareAcronym{api}{short=API,long=application programming interface}']
+
+- id: latex.text.babelprovide
+  hidden: ['\babelprovide[import]{french}']
+
+- id: latex.text.glossary-field-commands
+  type: [The, figure, is, shown.]
+  objects: ['\glsfirst{yield}']
+  hidden: [yield]

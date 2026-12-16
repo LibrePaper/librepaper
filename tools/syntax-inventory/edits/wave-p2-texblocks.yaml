@@ -1,0 +1,131 @@
+- id: latex.beamer.frame-option-allowframebreaks
+  type: [References, J. Smith., Field methods, "2020.", A. Jones., Sampling theory, "2019."]
+  hidden: ['\begin{frame}[allowframebreaks]{', '\begin{itemize}', '\item', '\emph{', '}', '\end{itemize}', '\end{frame}']
+  objects: ['\framebreak']
+
+- id: latex.beamer.frame-option-position
+  type: [Top aligned, Content starts at the top of the frame.]
+  hidden: ['\begin{frame}[t]{', '\end{frame}']
+
+- id: latex.beamer.frame-overlay-specification
+  type: [Revealed step by step, Content appears from the second slide on.]
+  hidden: ['\begin{frame}<2->{', '\end{frame}']
+
+- id: latex.beamer.usecolortheme
+  hidden: ['\usecolortheme{beaver}']
+
+- id: latex.beamer.usefonttheme
+  hidden: ['\usefonttheme{serif}']
+
+- id: latex.beamer.setbeamercolor
+  hidden: ['\setbeamercolor{title}{bg=blue!20, fg=black}']
+
+- id: latex.beamer.setbeamerfont
+  hidden: ['\setbeamerfont{frametitle}{series=\bfseries, size=\large}']
+
+- id: latex.beamer.setbeamertemplate-footline
+  hidden: ['\setbeamertemplate{footline}[frame number]']
+
+- id: latex.beamer.appendix
+  type: ["Backup: robustness", Results with the alternative estimator.]
+  hidden: ['\appendix', '\begin{frame}[noframenumbering]{', '\end{frame}']
+
+- id: latex.beamer.hyperlink-frame
+  type: [Agenda, Results, Effect size is 0.3.]
+  hidden: ['\begin{frame}{', '\end{frame}']
+  objects: ['\hyperlink{results}{Jump to the results}', '\hypertarget{results}{}']
+
+- id: latex.beamer.againframe
+  type: [Results, Effect is positive., Recap]
+  hidden: ['\begin{frame}[label=results]{', '\end{frame}', '\begin{frame}{']
+  objects: ['\againframe<2>{results}']
+
+- id: latex.beamer.framebreak
+  type: [Long list, First item., Second item after the break.]
+  hidden: ['\begin{frame}[allowframebreaks]{', '\begin{itemize}', '\item', '\end{itemize}', '\end{frame}']
+  objects: ['\framebreak']
+
+- id: latex.code.verbatim-star
+  objects:
+    - |-
+      \begin{verbatim*}
+      x  <- 1   # two spaces and three spaces shown
+      \end{verbatim*}
+
+- id: latex.code.fancyvrb-define-environment
+  hidden: ['\DefineVerbatimEnvironment{CodeBox}{Verbatim}{frame=single, fontsize=\small, numbers=left}']
+
+- id: latex.code.lstlisting-multiline-options
+  objects:
+    - |-
+      \begin{lstlisting}[
+        language=R,
+        basicstyle=\ttfamily\small,
+        numbers=left,
+        caption={Summary statistics for the main sample},
+        label={lst:summary}]
+      summary(df$income)
+      table(df$region)
+      \end{lstlisting}
+
+- id: latex.code.lstlisting-numbers
+  objects:
+    - |-
+      \begin{lstlisting}[numbers=left, numberstyle=\tiny, stepnumber=1, numbersep=8pt]
+      x <- c(1, 2, 3)
+      y <- x^2
+      mean(y)
+      \end{lstlisting}
+
+- id: latex.code.lstdefinestyle
+  hidden: ['\lstdefinestyle{rstyle}{language=R, basicstyle=\ttfamily\small, frame=single, keywordstyle=\bfseries}']
+
+- id: latex.code.mintinline
+  type: [Use, to average the array.]
+  objects: ['\mintinline{python}{np.mean(x)}']
+
+- id: latex.code.inputminted
+  objects: ['\inputminted[linenos]{python}{analysis.py}']
+
+- id: latex.theorem.newtheorem-starred
+  hidden: ['\newtheorem*{remark}{', '}']
+
+- id: latex.theorem.proposition-corollary
+  type: [The set of primes is infinite., There are arbitrarily large primes.]
+  hidden: ['\begin{proposition}', '\end{proposition}', '\begin{corollary}', '\end{corollary}']
+
+- id: latex.theorem.remark-env
+  type: [The hypothesis cannot be dropped.]
+  hidden: ['\begin{remark}', '\end{remark}']
+
+- id: latex.theorem.example-env
+  type: [Take]
+  hidden: ['\begin{example}', '\end{example}']
+  objects: ['$G = \mathbb{Z}/2\mathbb{Z}$']
+
+- id: latex.theorem.qedhere
+  type: [We have]
+  hidden: ['\begin{proof}', '\end{proof}']
+  objects:
+    - |-
+      \[
+          f(x) = 0 \qedhere
+        \]
+
+- id: latex.theorem.equations-in-theorem
+  type: [For all]
+  hidden: ['\begin{theorem}', '\label{thm:gauss}', '\end{theorem}']
+  objects:
+    - '$n$'
+    - |-
+      \begin{equation}\label{eq:gauss}
+          \sum_{k=1}^{n} k = \frac{n(n+1)}{2}.
+        \end{equation}
+
+- id: latex.theorem.cleveref
+  type: [Every cover has a finite subcover., By, the claim holds.]
+  hidden: ['\begin{theorem}', '\label{thm:cover}', '\end{theorem}']
+  objects: ['\cref{thm:cover}']
+
+- id: latex.theorem.thmtools-declaretheorem
+  hidden: ['\declaretheorem[name=', ',numberwithin=section]{thm}']
