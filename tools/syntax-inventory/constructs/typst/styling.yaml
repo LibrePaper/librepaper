@@ -125,7 +125,7 @@
   notes: Table and grid have separate defaults. A set rule on one does not change the other.
 
 - id: typst.styling.set-figure-supplement
-  concept: figure-caption
+  concept: caption
   name: Supplement word for figures
   syntax: '#set figure(supplement: content)'
   names: [set, figure]
@@ -197,7 +197,7 @@
   notes: The rule ends at the closing bracket of the content block. Use it to change one part of a document.
 
 - id: typst.styling.set-if-conditional
-  concept: conditional-set-rule
+  concept: set-rule
   name: Conditional set rule
   syntax: '#set element(...) if condition'
   names: [set, text]
@@ -534,7 +534,7 @@
   notes: A weak break avoids a blank page when a heading already starts a new one.
 
 - id: typst.styling.custom-function-named
-  concept: template-function
+  concept: show-template
   name: Custom function with named parameters
   syntax: '#let name(body, key: default) = { ... }'
   names: [let]
@@ -556,7 +556,7 @@
   notes: Named parameters with defaults can come before the body. The body is the last positional argument.
 
 - id: typst.styling.with-function
-  concept: template-function
+  concept: show-template
   name: Pre-applied function with with
   syntax: 'func.with(args)'
   names: [with, text]
@@ -639,7 +639,7 @@
   notes: Keeps the abstract at a fixed measure and centres its heading.
 
 - id: typst.styling.numbering-pattern
-  concept: numbering-pattern
+  concept: numbering-function
   name: Numbering pattern string
   syntax: '#numbering("1.a.i", n, m)'
   names: [numbering]

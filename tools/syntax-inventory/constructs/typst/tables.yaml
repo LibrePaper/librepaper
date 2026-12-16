@@ -333,7 +333,7 @@
   notes: Keys are top, right, bottom, left, x, y and rest.
 
 - id: typst.table.gutter
-  concept: table-gutter
+  concept: table-spacing
   name: Space between rows and columns
   syntax: '#table(gutter: length, cells...)'
   names: [table]
@@ -351,7 +351,7 @@
   notes: gutter is shorthand for column-gutter and row-gutter together.
 
 - id: typst.table.column-gutter-row-gutter
-  concept: table-gutter
+  concept: table-spacing
   name: Separate column and row gutters
   syntax: '#table(column-gutter: length, row-gutter: length, cells...)'
   names: [table]
@@ -670,7 +670,7 @@
   notes: Math is out of scope for this inventory. The record shows only the cell placement.
 
 - id: typst.table.cell-list
-  concept: table-cell-list
+  concept: table-cell-style
   name: Bulleted list inside a cell
   syntax: '[- item newline - item]'
   names: []
@@ -691,7 +691,7 @@
   notes: A content block in a cell can hold any markup, including lists.
 
 - id: typst.table.cell-trailing-block
-  concept: table-cell-body
+  concept: table-cell-style
   name: Cell body given as a trailing content block
   syntax: '#table(columns: n)[cell][cell]...'
   names: [table]
@@ -732,7 +732,7 @@
   notes: The short names are the same elements. Use the full table.cell form in editor output so the element is clear.
 
 - id: typst.table.booktabs
-  concept: table-booktabs
+  concept: table-rule
   name: Booktabs style table with three rules
   syntax: '#table(stroke: none, table.hline(stroke: thick), table.header(...), table.hline(stroke: thin), ... table.hline(stroke: thick))'
   names: [table, 'table.hline', 'table.header']
@@ -962,7 +962,7 @@
   notes: Standard errors sit in the row below each estimate, in parentheses. Parentheses are ordinary text in markup.
 
 - id: typst.table.regression-stars
-  concept: table-star-notes
+  concept: table-notes
   name: Significance stars as superscript
   syntax: '#super[\*\*\*]'
   names: [super]

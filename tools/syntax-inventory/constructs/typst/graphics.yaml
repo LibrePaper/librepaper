@@ -526,7 +526,7 @@
   notes: Hue is an angle, and saturation and lightness are ratios.
 
 - id: typst.graphics.color-named
-  concept: named-color
+  concept: color-model
   name: Predefined named colour
   syntax: 'red, blue, black, gray, navy, and others'
   names: [red, blue, black, white, gray, navy]
@@ -539,7 +539,7 @@
   notes: Named colours are fixed values and are not part of any colour space.
 
 - id: typst.graphics.color-lighten
-  concept: color-tint
+  concept: color-model
   name: Lighter variant of a colour
   syntax: 'color.lighten(ratio)'
   names: [lighten]
@@ -552,7 +552,7 @@
   notes: The factor is the amount of lightening. Lighten and darken work in a perceptual space.
 
 - id: typst.graphics.color-darken
-  concept: color-tint
+  concept: color-model
   name: Darker variant of a colour
   syntax: 'color.darken(ratio)'
   names: [darken]
@@ -565,7 +565,7 @@
   notes: Use darken to create a stroke colour that matches a fill.
 
 - id: typst.graphics.color-mix-method
-  concept: color-mix
+  concept: color-model
   name: Mix two colours with a method
   syntax: 'color.mix(other)'
   names: [mix]
@@ -578,7 +578,7 @@
   notes: The mix happens in oklab by default. In hue spaces only two colours can be mixed at once.
 
 - id: typst.graphics.color-mix-weighted
-  concept: color-mix
+  concept: color-model
   name: Weighted mix of several colours
   syntax: '#color.mix((color, weight), (color, weight), ...)'
   names: ['color.mix']
@@ -594,7 +594,7 @@
   notes: Weights do not need to add to 100%. They are relative to their sum.
 
 - id: typst.graphics.color-transparentize
-  concept: color-transparency
+  concept: color-model
   name: Transparent colour
   syntax: 'color.transparentize(ratio)'
   names: [transparentize]
@@ -607,7 +607,7 @@
   notes: The scale is relative to the existing alpha value. opacify is the reverse.
 
 - id: typst.graphics.color-map
-  concept: color-map
+  concept: color-model
   name: Predefined colour map
   syntax: 'color.map.name'
   names: ['color.map']

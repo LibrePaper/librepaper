@@ -1163,7 +1163,7 @@
   notes: Font families for math. The mono and serif functions are separate calls.
 
 - id: typst.math.display-inline-styles
-  concept: math-styles
+  concept: math-style
   name: Force display style
   syntax: '$ display(x) $'
   names: [display]
@@ -1181,7 +1181,7 @@
   notes: Display and inline set the size of the content for a group.
 
 - id: typst.math.script-styles
-  concept: math-styles
+  concept: math-style
   name: Force script and scriptscript style
   syntax: '$ script(x) sscript(x) $'
   names: [script, sscript]
@@ -1395,7 +1395,7 @@
   notes: The h function takes a length. It works in math and in markup.
 
 - id: typst.math.escape-dollar
-  concept: math-escape
+  concept: escape
   name: Escaped dollar and hash
   syntax: '\$ \#'
   names: []
@@ -1413,7 +1413,7 @@
   notes: A backslash escapes dollar and hash so they are not read as math or code.
 
 - id: typst.math.dollar-in-text
-  concept: math-escape
+  concept: escape
   name: Dollar sign in prose
   syntax: '\$'
   names: []
@@ -1682,7 +1682,7 @@
   notes: The title is bold text inside the body. A label after the figure makes it referenceable.
 
 - id: typst.math.escape-text-in-math
-  concept: math-escape
+  concept: escape
   name: Escaped quote in math text
   syntax: '"text with \" quote"'
   names: []
@@ -1802,7 +1802,7 @@
   notes: The number is aligned vertically with the equation block.
 
 - id: typst.math.size-option
-  concept: math-styles
+  concept: math-style
   name: Math size option
   syntax: '#math.equation(size: #value, [math])'
   names: [equation, size]

@@ -71,3 +71,29 @@ Proposals, following section 2 of `SPEC-visual-editor.md`.
 ### Example files
 
 Examples may use these names without supplying them: the image `figure.png`, the bibliography `references.bib` with keys `smith2020`, `jones2019` and `lee2021`, the data file `data.csv`, and the source files `chapter.tex`, `chapter.typ` and `chapter.qmd`. Write original examples. Do not copy them from manuals, TeXstudio or any other project.
+
+## Using it
+
+```sh
+bun validate.mjs                                  # record format, counts
+bun validate.mjs --compile --tmp DIR --jobs 8     # compile or parse every example, add --skip-cached to reuse results
+bun concepts.mjs                                  # rebuild concepts.md, the cross-language coverage table
+```
+
+Compiling needs `pdflatex`, `lualatex`, `xelatex`, `typst` and `quarto` on PATH. LaTeX and Typst examples are compiled. Markdown is parsed with Pandoc and Quarto with Quarto's own reader (`quarto-reader.lua`). Code cells are never run. Pandoc accepts almost any text, so a pass there shows the example is readable. It does not show that it means what the record says: look at `native.txt` in the output directory.
+
+## Refreshing the names
+
+```sh
+node extract/latex.mjs --tmp DIR && node extract/latex-merge.mjs
+cargo run --release --manifest-path extract/typst/Cargo.toml -- names/typst
+bun extract/quarto.mjs --share "$(quarto --paths | tail -1)"
+```
+
+- LaTeX comes from loading each entry of `extract/latex-packages.txt` in LuaTeX. `names/latex/all.tsv` has one row per command with the packages that define it. `unknown` in the `args` column means a helper macro reads the arguments. Commands that exist only inside an environment, such as `\draw`, are not listed.
+- Typst is pinned to the library version in `extract/typst/Cargo.toml`.
+- The files hold names, types and values only. No text from GPL data sets or from documentation is copied.
+
+## What is a judgment
+
+Priorities and visual mode behaviors are proposals. No usage counts back the priorities yet.

@@ -442,7 +442,7 @@
   notes: 'The check command must follow a manual layout change so memoir recalculates its measures. Preamble only.'
 
 - id: latex.classes.koma-options
-  concept: class-options
+  concept: document-class
   name: 'Set KOMA-Script options'
   syntax: '\KOMAoptions{key=value, ...}'
   names: [KOMAoptions]
@@ -1018,7 +1018,7 @@
   notes: 'The inst number matches the order of the institute list. It prints as a superscript after the name.'
 
 - id: latex.classes.llncs-running-heads
-  concept: running-head
+  concept: page-header
   name: 'LNCS running title and author heads'
   syntax: '\titlerunning{text} \authorrunning{text}'
   names: [titlerunning, authorrunning]

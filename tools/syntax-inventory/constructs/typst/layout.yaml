@@ -263,7 +263,7 @@
   notes: Relative lengths in background content resolve against the full page size including bleed.
 
 - id: typst.layout.page-foreground
-  concept: page-foreground
+  concept: page-background
   name: Overlay drawn above every page
   syntax: '#set page(foreground: content)'
   names: [page, place]
@@ -1029,7 +1029,7 @@
   notes: Hidden content still takes its layout space and stays in the document's text for search.
 
 - id: typst.layout.layout-size
-  concept: layout-dependent
+  concept: context-expression
   name: Content that reads the available size
   syntax: '#layout(size => content)'
   names: [layout]
@@ -1045,7 +1045,7 @@
   notes: The function receives a dictionary with width and height. The body is forced into block level.
 
 - id: typst.layout.measure-size
-  concept: layout-dependent
+  concept: context-expression
   name: Measure content size
   syntax: '#context measure(content).width'
   names: [measure, context]
@@ -1158,7 +1158,7 @@
   notes: auto is the default. It uses optimized breaks for justified paragraphs.
 
 - id: typst.layout.parbreak
-  concept: paragraph-break
+  concept: paragraph
   name: Explicit paragraph break
   syntax: '#parbreak()'
   names: [parbreak]

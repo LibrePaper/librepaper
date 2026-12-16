@@ -156,7 +156,7 @@
   notes: 'The specification in angle brackets sets which slides show the frame. It comes after the begin tag and before the title.'
 
 - id: latex.beamer.titlepage
-  concept: slide-title-page
+  concept: slide-title
   name: 'Title page from document metadata'
   syntax: '\begin{frame} \titlepage \end{frame}'
   names: [frame, titlepage, title, author, date]
@@ -209,7 +209,7 @@
   notes: 'Themes ship with beamer. Some popular themes need a separate package, which the document must load first.'
 
 - id: latex.beamer.usecolortheme
-  concept: slide-color
+  concept: slide-theme
   name: 'Choose a beamer colour theme'
   syntax: '\usecolortheme{name}'
   names: [usecolortheme]
@@ -226,7 +226,7 @@
   notes: 'A colour theme changes the palette only. It composes with any outer or inner theme.'
 
 - id: latex.beamer.usefonttheme
-  concept: slide-font
+  concept: slide-theme
   name: 'Choose a beamer font theme'
   syntax: '\usefonttheme{name}'
   names: [usefonttheme]
@@ -258,7 +258,7 @@
   notes: 'The inner theme styles blocks and lists. The outer theme styles headers, footers and the navigation.'
 
 - id: latex.beamer.setbeamercolor
-  concept: slide-color
+  concept: slide-theme
   name: 'Set a colour for a beamer element'
   syntax: '\setbeamercolor{element}{bg=colour, fg=colour}'
   names: [setbeamercolor]
@@ -275,7 +275,7 @@
   notes: 'Keys are bg and fg for the background and foreground. Element names are fixed by the theme.'
 
 - id: latex.beamer.setbeamerfont
-  concept: slide-font
+  concept: slide-theme
   name: 'Set a font for a beamer element'
   syntax: '\setbeamerfont{element}{series=..., size=...}'
   names: [setbeamerfont]
@@ -289,7 +289,7 @@
   notes: 'Changes the series, shape or size of one element. The values are font commands.'
 
 - id: latex.beamer.setbeamertemplate-footline
-  concept: slide-footline
+  concept: slide-footer
   name: 'Footline and frame number setting'
   syntax: '\setbeamertemplate{footline}[frame number]'
   names: [setbeamertemplate]
@@ -466,7 +466,7 @@
   notes: 'Visible shows the text where its specification holds and keeps the space otherwise. Invisible is the reverse.'
 
 - id: latex.beamer.alert
-  concept: slide-emphasis
+  concept: slide-incremental
   name: 'Highlight text on given slides'
   syntax: '\alert<spec>{text}'
   names: [alert]
@@ -651,7 +651,7 @@
   notes: 'Verbatim text is read as raw characters, so the frame must be fragile. The block is protected source.'
 
 - id: latex.beamer.hyperlink-frame
-  concept: slide-link
+  concept: slide-button
   name: 'Hyperlink to a target inside the slides'
   syntax: '\hyperlink{target}{text}'
   names: [hyperlink, hypertarget]
@@ -706,7 +706,7 @@
   notes: 'Uses only beamer features, with no extra theme package. The large text is plain source in the frame.'
 
 - id: latex.beamer.againframe
-  concept: slide-repeat
+  concept: slide-incremental
   name: 'Repeat an earlier frame'
   syntax: '\againframe<spec>{label}'
   names: [againframe, frame]

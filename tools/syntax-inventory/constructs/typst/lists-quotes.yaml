@@ -189,7 +189,7 @@
   notes: A figure inside an item is still a figure for numbering and outlines.
 
 - id: typst.list.marker-set
-  concept: list-marker
+  concept: list-customization
   name: Change the bullet marker
   syntax: '#set list(marker: [--])'
   names: [list, marker]
@@ -204,7 +204,7 @@
   notes: The marker can be content, an array of markers by depth, or a function of depth.
 
 - id: typst.list.marker-by-depth
-  concept: list-marker
+  concept: list-customization
   name: Markers that cycle by nesting depth
   syntax: '#set list(marker: ([•], [--]))'
   names: [list, marker]

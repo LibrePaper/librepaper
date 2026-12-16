@@ -58,7 +58,7 @@
   notes: Inside italic text \emph switches back to roman, so nesting it inside \textit is a trap for a parser that assumes emphasis always means italic. The package ulem changes \emph to underline.
 
 - id: latex.inline.textsl
-  concept: font-shape
+  concept: font-family
   name: Slanted text command
   syntax: '\textsl{text}'
   names: [textsl, slshape]
@@ -145,7 +145,7 @@
   notes: Inline code in running text. Characters such as underscore still need escaping inside the argument.
 
 - id: latex.inline.textup
-  concept: font-shape
+  concept: font-family
   name: Upright font command
   syntax: '\textup{text}'
   names: [textup, upshape]
@@ -179,7 +179,7 @@
   notes: Undoes a bold span in the same group.
 
 - id: latex.inline.textnormal
-  concept: font-reset
+  concept: font-family
   name: Normal font reset
   syntax: '\textnormal{text}'
   names: [textnormal, normalfont]
@@ -232,7 +232,7 @@
   notes: Needs no package in current LaTeX. Use it in text, not in math.
 
 - id: latex.inline.legacy-font-switch
-  concept: font-switch-legacy
+  concept: font-switch
   name: Legacy font switches
   syntax: '{\bf text} {\it text} {\sc text} {\tt text} {\sl text} {\rm text} {\sf text} {\em text}'
   names: [bf, it, sc, tt, sl, rm, sf, em]
@@ -1037,7 +1037,7 @@
   notes: The tilde is a space that prevents a line break. A bare tilde at the start of a word is the same ligature form, so the parser must treat it as space. The label in the example is undefined alone, which only gives a warning.
 
 - id: latex.inline.control-space
-  concept: space-control
+  concept: horizontal-space
   name: Control space
   syntax: 'Dr.\ Smith'
   names: [' ']
@@ -1053,7 +1053,7 @@
   notes: A backslash followed by a space is a space that is not stretched at the end of a sentence.
 
 - id: latex.inline.thin-space
-  concept: space-thin
+  concept: horizontal-space
   name: Thin, thick and medium spaces
   syntax: '\, \: \;'
   names: [',', ':', ';']
@@ -1069,7 +1069,7 @@
   notes: The text-mode spacing commands are small spaces, and the math spacing forms are outside this record.
 
 - id: latex.inline.italic-correction
-  concept: space-italic-correction
+  concept: horizontal-space
   name: Italic correction
   syntax: '\/'
   names: ['/']
@@ -1085,7 +1085,7 @@
   notes: Adds the slant correction after an italic letter so a following roman letter does not touch it.
 
 - id: latex.inline.space-factor
-  concept: space-factor
+  concept: horizontal-space
   name: Space factor and french spacing
   syntax: '\@. \frenchspacing'
   names: ['@', frenchspacing]
@@ -1102,7 +1102,7 @@
   notes: \frenchspacing removes the extra space after sentence ends. It is a declaration and applies to the rest of the group.
 
 - id: latex.inline.typeset-names
-  concept: typeset-name
+  concept: special-character
   name: Typeset program names
   syntax: '\LaTeX \TeX \LaTeXe'
   names: [LaTeX, TeX, LaTeXe]
@@ -1118,7 +1118,7 @@
   notes: The names use a fixed logo layout. Put an empty group after them when the next letter would join the name.
 
 - id: latex.inline.xspace
-  concept: macro-spacing
+  concept: horizontal-space
   name: Space-aware text macro
   syntax: '\newcommand{\name}{text\xspace}'
   names: [xspace, newcommand]
@@ -1280,7 +1280,7 @@
   notes: The argument is read verbatim with few special characters. The delimiter can be any character not in the address. Percent signs inside a URL need no escape in the url package.
 
 - id: latex.inline.path
-  concept: path
+  concept: url
   name: File path command
   syntax: '\path{path}'
   names: [path]
@@ -1367,7 +1367,7 @@
   notes: Sets the look of every link in the document. It must come after the hyperref package is loaded.
 
 - id: latex.inline.mbox
-  concept: inline-box
+  concept: box
   name: Unbreakable text box
   syntax: '\mbox{text}'
   names: [mbox]
@@ -1384,7 +1384,7 @@
   notes: Stops line breaks inside the argument, so it can be long. The argument is still typeset with the surrounding text.
 
 - id: latex.inline.makebox-framebox
-  concept: inline-box
+  concept: box
   name: Sized and framed boxes
   syntax: '\makebox[width][pos]{text} \framebox[width][pos]{text} \fbox{text}'
   names: [makebox, framebox, fbox]

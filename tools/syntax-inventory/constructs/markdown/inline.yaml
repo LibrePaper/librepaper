@@ -524,7 +524,7 @@
   notes: Width and height are passed to the writer, which may or may not honor the units. Percent values are relative to the text width in most writers.
 
 - id: markdown.image.identifier-class
-  concept: image-attributes
+  concept: image-size
   name: Image with identifier and class
   syntax: '![alt](path){#id .class}'
   names: []
@@ -609,7 +609,7 @@
   notes: tex_math_dollars is on by default. The opening dollar must be followed by a non-space character and the closing dollar must be preceded by one.
 
 - id: markdown.math.literal-dollar
-  concept: dollar-literal
+  concept: escape
   name: Dollar signs that are not math
   syntax: 'price $5 and $10 with spaces'
   names: []

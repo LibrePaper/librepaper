@@ -370,7 +370,7 @@
   notes: Three arguments give the text before a break, after a break, and when there is no break. The examples use only text.
 
 - id: latex.text.nonfrenchspacing
-  concept: space-factor
+  concept: horizontal-space
   name: Non-French spacing
   syntax: '\nonfrenchspacing'
   names: [nonfrenchspacing]
@@ -503,7 +503,7 @@
   name: Color of table rules
   syntax: '\arrayrulecolor{color}'
   names: [arrayrulecolor]
-  requires: [colortbl]
+  requires: ['[table]xcolor']
   context: table
   priority: P2
   behavior: protected
@@ -524,7 +524,7 @@
   notes: Sets the color of rules that follow it inside the tabular. Use the color names from xcolor.
 
 - id: latex.text.tabularnewline
-  concept: table-row
+  concept: table
   name: Row end in a table
   syntax: '\tabularnewline'
   names: [tabularnewline]
@@ -619,7 +619,7 @@
   notes: SaveVerb stores verbatim text under a name, and UseVerb prints it later. The delimiter can be any character not in the text.
 
 - id: latex.text.amsthm-qed
-  concept: proof-end
+  concept: proof
   name: End of proof mark
   syntax: '\qed \pushQED{\qed} \popQED'
   names: [qed, pushQED, popQED]
@@ -866,7 +866,7 @@
   name: Provide a language with babel
   syntax: '\babelprovide[options]{language}'
   names: [babelprovide]
-  engine: lualatex
+  requires: ['[english]babel']
   context: preamble
   priority: P2
   behavior: protected
@@ -880,7 +880,7 @@
     - |
       \babelprovide[import=fr-CA]{french}
   source: https://ctan.org/pkg/babel
-  notes: babelprovide is a LuaLaTeX-only feature of babel, so this record needs that engine.
+  notes: Loads or defines a language after babel itself is loaded.
 
 - id: latex.text.glossary-field-commands
   concept: glossary-entry

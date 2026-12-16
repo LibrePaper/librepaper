@@ -342,7 +342,7 @@
   notes: Each level-2 heading starts a new tab. The tabs are the headings, so their text is editable prose.
 
 - id: quarto.tabset.group
-  concept: tabset-group
+  concept: tabset
   name: Tabset synchronized by group
   syntax: '::: {.panel-tabset group="language"}'
   names: [panel-tabset, group]
@@ -378,7 +378,7 @@
   notes: Tabsets with the same group value switch together. The group attribute can come before or after the class.
 
 - id: quarto.tabset.code-tabs
-  concept: tabset-code
+  concept: tabset
   name: Tabset holding code blocks per language
   syntax: '::: {.panel-tabset}  with ## headings over fenced code'
   names: [panel-tabset]
@@ -407,7 +407,7 @@
   notes: Tab titles are headings. The code blocks are not executed unless they are cells.
 
 - id: quarto.layout.ncol
-  concept: layout-grid
+  concept: layout-columns
   name: Columns of content with layout-ncol
   syntax: '::: {layout-ncol=N}'
   names: [layout-ncol]
@@ -434,7 +434,7 @@
   notes: Each child is placed in a column. A paragraph after the children becomes the caption of the whole group when the div has an ID.
 
 - id: quarto.layout.nrow
-  concept: layout-grid
+  concept: layout-columns
   name: Rows of content with layout-nrow
   syntax: '::: {layout-nrow=N}'
   names: [layout-nrow]
@@ -459,7 +459,7 @@
   notes: layout-ncol and layout-nrow together give a grid; check combined use in the rendered output.
 
 - id: quarto.layout.array
-  concept: layout-grid
+  concept: layout-columns
   name: Custom layout array
   syntax: "::: {layout=\"[[1,1], [1]]\"}"
   names: [layout]
@@ -488,7 +488,7 @@
   notes: The inner arrays are rows. Each number is a relative width, and each child fills one slot in reading order.
 
 - id: quarto.layout.array-spacing
-  concept: layout-grid
+  concept: layout-columns
   name: Layout array with negative spacing values
   syntax: "::: {layout=\"[[40,-20,40], [100]]\"}"
   names: [layout]
@@ -508,7 +508,7 @@
   notes: A negative value is a gap, not a column. It is still one slot in the array for the parser.
 
 - id: quarto.layout.valign
-  concept: layout-valign
+  concept: layout-columns
   name: Vertical alignment of layout children
   syntax: '::: {layout-ncol=2 layout-valign="bottom"}'
   names: [layout-ncol, layout-valign]
@@ -533,7 +533,7 @@
   notes: Allowed values are default, top, center and bottom. The schema default is top.
 
 - id: quarto.layout.align
-  concept: layout-align
+  concept: layout-columns
   name: Horizontal alignment of layout children
   syntax: '::: {layout-ncol=2 layout-align="left"}'
   names: [layout-ncol, layout-align]
@@ -1698,7 +1698,7 @@
   notes: The name is defined by an extension, so its arguments are unknown to the parser. Treat them as opaque.
 
 - id: quarto.shortcode.brand
-  concept: brand-shortcode
+  concept: brand
   name: Brand color or logo shortcode
   syntax: '{{< brand color NAME VARIANT >}}'
   names: [brand, color, logo]

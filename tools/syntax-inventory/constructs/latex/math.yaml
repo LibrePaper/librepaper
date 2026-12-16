@@ -1864,7 +1864,7 @@
   notes: The vphantom keeps the height and the hphantom keeps the width only. Both are invisible.
 
 - id: latex.math.mathchoice-command
-  concept: math-styles
+  concept: math-style
   name: Choose a form per math style
   syntax: '\mathchoice{display}{text}{script}{scriptscript}'
   names: [mathchoice]
@@ -1882,7 +1882,7 @@
   notes: Four arguments, one per style. Rarely needed except for custom layouts.
 
 - id: latex.math.style-switch
-  concept: math-styles
+  concept: math-style
   name: Switch math style
   syntax: '\displaystyle \textstyle \scriptstyle'
   names: [displaystyle, textstyle, scriptstyle]
@@ -2608,7 +2608,7 @@
   notes: Punctuation inside display math is part of the equation and is typeset as math punctuation with spacing.
 
 - id: latex.math.escaped-braces
-  concept: math-escape
+  concept: escape
   name: Escaped braces and dollar sign in math
   syntax: '\{ \} \$'
   names: []
@@ -2626,7 +2626,7 @@
   notes: Braces must be escaped to show them, because unescaped braces are groups. A dollar inside math needs backslash, or it closes the math.
 
 - id: latex.math.dollar-in-text
-  concept: math-escape
+  concept: escape
   name: Dollar sign in prose
   syntax: '\$'
   names: []

@@ -225,7 +225,7 @@
   source: https://quarto.org/docs/authoring/tables.html
 
 - id: quarto.crossref.tbl-subtables
-  concept: subtable
+  concept: subfigure
   name: Subtables inside a labeled layout div
   syntax: '::: {#tbl-panel layout-ncol=2}'
   names: [layout-ncol, tbl-panel]
@@ -262,7 +262,7 @@
   notes: Child tables are nested divs with their own IDs. The parent div takes its own caption.
 
 - id: quarto.crossref.tbl-subcap-cell
-  concept: subtable
+  concept: subfigure
   name: Subtable captions from one cell
   syntax: '#| tbl-subcap'
   names: [tbl-subcap, tbl-cap, layout-ncol]
@@ -497,7 +497,7 @@
   source: https://quarto.org/docs/authoring/cross-references.html
 
 - id: quarto.crossref.cor
-  concept: corollary
+  concept: theorem
   name: Corollary reference kind
   syntax: '::: {#cor-x}'
   names: [cor-x]
@@ -516,7 +516,7 @@
   source: https://quarto.org/docs/authoring/cross-references.html
 
 - id: quarto.crossref.prp
-  concept: proposition
+  concept: theorem
   name: Proposition reference kind
   syntax: '::: {#prp-x}'
   names: [prp-x]
@@ -535,7 +535,7 @@
   source: https://quarto.org/docs/authoring/cross-references.html
 
 - id: quarto.crossref.cnj
-  concept: conjecture
+  concept: theorem
   name: Conjecture reference kind
   syntax: '::: {#cnj-x}'
   names: [cnj-x]
@@ -1003,7 +1003,7 @@
   source: https://quarto.org/docs/authoring/tables.html
 
 - id: quarto.crossref.cap-location-document
-  concept: caption-location
+  concept: caption-position
   name: Default caption location for the document
   syntax: 'cap-location: top | bottom | margin'
   names: [cap-location]

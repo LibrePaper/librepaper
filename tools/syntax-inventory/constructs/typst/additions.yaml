@@ -1,5 +1,5 @@
 - id: typst.text.kerning-argument
-  concept: kerning
+  concept: letter-spacing
   name: Kerning on or off for a span
   syntax: '#text(kerning: bool)[content]'
   names: [text, kerning]
@@ -13,7 +13,7 @@
   notes: Kerning adjusts the space between specific letter pairs. The argument is a boolean.
 
 - id: typst.text.ligatures-argument
-  concept: ligatures
+  concept: font-features
   name: Standard ligatures on or off
   syntax: '#text(ligatures: bool)[content]'
   names: [text, ligatures]
@@ -173,7 +173,7 @@
   notes: The auto value adds space between CJK and Latin characters. none keeps them joined.
 
 - id: typst.text.variations-argument
-  concept: font-variation
+  concept: font-features
   name: Variable font axis values
   syntax: '#text(variations: (axis: value))[content]'
   names: [text, variations]
@@ -398,7 +398,7 @@
   notes: The sink collects every argument. The pos method returns the positional ones as an array.
 
 - id: typst.sys.inputs-dictionary
-  concept: compile-input
+  concept: variable
   name: Command-line inputs
   syntax: 'sys.inputs'
   names: [sys, inputs, at]
@@ -411,7 +411,7 @@
   notes: The dictionary holds values passed on the command line. The default keeps the build working when the input is absent.
 
 - id: typst.sys.version-constant
-  concept: compile-input
+  concept: variable
   name: Typst version
   syntax: 'sys.version'
   names: [sys, version]
@@ -474,10 +474,10 @@
   priority: P2
   behavior: generated
   example: |
-    #text(fill: color.hsv(hue: 30deg, saturation: 50%, value: 100%))[Orange-ish text].
+    #text(fill: color.hsv(30deg, 50%, 100%))[Orange-ish text].
   variants:
     - |
-      #rect(fill: color.hsv(hue: 210deg, saturation: 60%, value: 80%, alpha: 90%), width: 2cm)
+      #rect(fill: color.hsv(210deg, 60%, 80%, 90%), width: 2cm)
   source: https://typst.app/docs/reference/visualize/color/
   notes: The parameters are hue as an angle, saturation and value as ratios, and an optional alpha.
 
@@ -527,7 +527,7 @@
   notes: The names split by side and style. Use them when a quote mark must be typed as a symbol rather than by the smart quote rule.
 
 - id: typst.sym.arrow-family
-  concept: arrow
+  concept: special-character
   name: Arrow symbols outside math
   syntax: '#sym.arrow.direction'
   names: [sym, arrow]
@@ -543,7 +543,7 @@
   notes: Direction names are t, b, l, r, tl, tr, bl, br and more. Each has variants such as double or dashed forms.
 
 - id: typst.sym.ballot-family
-  concept: checkmark
+  concept: special-character
   name: Ballot box symbols
   syntax: '#sym.ballot.name'
   names: [sym, ballot]
@@ -556,7 +556,7 @@
   notes: The family covers empty, checked and crossed boxes.
 
 - id: typst.sym.checkmark-family
-  concept: checkmark
+  concept: special-character
   name: Check mark symbols
   syntax: '#sym.checkmark'
   names: [sym, checkmark]
@@ -569,7 +569,7 @@
   notes: The base name is a check mark, and heavy and light are variants.
 
 - id: typst.sym.star-family
-  concept: star
+  concept: special-character
   name: Star symbols
   syntax: '#sym.star.name'
   names: [sym, star]
@@ -582,7 +582,7 @@
   notes: Filled and stroked forms exist. The operator star is a different symbol.
 
 - id: typst.sym.currency-symbols
-  concept: currency
+  concept: special-character
   name: Currency symbols
   syntax: '#sym.dollar'
   names: [sym, dollar, euro, currency]
@@ -595,7 +595,7 @@
   notes: The symbol table has no currency namespace in the names extract. The currency signs are top-level names.
 
 - id: typst.sym.note-symbols
-  concept: music
+  concept: special-character
   name: Music notation symbols
   syntax: '#sym.note.name'
   names: [sym, note, flat, natural]
@@ -650,7 +650,7 @@
   notes: The face family covers many expressions. Each name is an emoji character.
 
 - id: typst.grid.vline-element
-  concept: table-column-rule
+  concept: table-rule
   name: Vertical grid line
   syntax: '#grid.vline(x: int, start: int, end: int)'
   names: [grid, vline]
@@ -721,13 +721,13 @@
 - id: typst.pdf.attach-element
   concept: file-attachment
   name: Attach a file to the PDF
-  syntax: '#pdf.attach(path, data: bytes, mime-type: "type")'
+  syntax: '#pdf.attach(path, bytes, mime-type: "type")'
   names: [pdf, attach, bytes]
   context: block
   priority: P3
   behavior: inline-object
   example: |
-    #pdf.attach("notes.txt", data: bytes("Source notes."), mime-type: "text/plain")
+    #pdf.attach("notes.txt", bytes("Source notes."), mime-type: "text/plain")
   source: https://typst.app/docs/reference/pdf/attach/
   notes: The attachment is embedded in the PDF only. The text itself does not appear on the page.
 
@@ -993,6 +993,6 @@
   priority: P3
   behavior: generated
   example: |
-    #text(fill: color.hsl(hue: 120deg, saturation: 50%, lightness: 40%))[Green text].
+    #text(fill: color.hsl(120deg, 50%, 40%))[Green text].
   source: https://typst.app/docs/reference/visualize/color/
   notes: Sibling of color.hsv, using lightness instead of value.

@@ -1126,7 +1126,7 @@
   source: https://quarto.org/docs/authoring/article-layout.html
 
 - id: quarto.cell.several-figures
-  concept: multi-figure-cell
+  concept: subfigure
   name: Several figures from one cell
   syntax: '#| fig-cap list with several plot calls'
   names: [fig-cap, layout-ncol]

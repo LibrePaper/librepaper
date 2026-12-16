@@ -168,7 +168,7 @@
   notes: The corresponding flag is read by journal output formats. Its exact rendering depends on the format.
 
 - id: quarto.metadata.author-orcid
-  concept: author-orcid
+  concept: author-metadata
   name: ORCID iD for an author
   syntax: 'orcid: 0000-0000-0000-0000'
   names: [orcid]
@@ -192,7 +192,7 @@
   source: https://quarto.org/docs/journals/authors.html
 
 - id: quarto.metadata.author-email
-  concept: author-email
+  concept: author-metadata
   name: Author email address
   syntax: 'email: address'
   names: [email]
@@ -342,7 +342,7 @@
   source: https://quarto.org/docs/authoring/front-matter.html
 
 - id: quarto.metadata.doi
-  concept: document-doi
+  concept: document-metadata
   name: DOI of the document
   syntax: 'doi: 10.xxxx/xxxxx'
   names: [doi]
@@ -357,7 +357,7 @@
   source: https://quarto.org/docs/journals/authors.html
 
 - id: quarto.metadata.funding
-  concept: funding
+  concept: document-metadata
   name: Funding statement
   syntax: 'funding: text or list'
   names: [funding]
@@ -380,7 +380,7 @@
   notes: The schema accepts a string or a list, and each item may also be an object. The front matter page shows the string form.
 
 - id: quarto.metadata.license
-  concept: license
+  concept: document-metadata
   name: Document license
   syntax: 'license: CC-BY-4.0'
   names: [license]
@@ -711,7 +711,7 @@
   notes: The toc-location values are the schema's enum. The table of contents is generated output, not editable in place.
 
 - id: quarto.metadata.number-sections
-  concept: section-numbering
+  concept: heading-numbering
   name: Numbered sections
   syntax: 'number-sections: true'
   names: [number-sections, number-depth]
@@ -775,7 +775,7 @@
   source: https://quarto.org/docs/output-formats/html-basics.html
 
 - id: quarto.metadata.include-in-header
-  concept: raw-include
+  concept: raw-output
   name: Include raw content in the header
   syntax: 'include-in-header: file.tex'
   names: [include-in-header]
@@ -925,7 +925,7 @@
   source: https://quarto.org/docs/reference/formats/pdf.html
 
 - id: quarto.metadata.code-options
-  concept: code-block-tools
+  concept: code-block-folded
   name: Code display options for HTML
   syntax: 'code-fold, code-tools, code-copy'
   names: [code-fold, code-tools, code-copy, code-summary]
@@ -1267,7 +1267,7 @@
   source: https://quarto.org/docs/output-formats/html-basics.html
 
 - id: quarto.metadata.include-before-after-body
-  concept: raw-include
+  concept: raw-output
   name: Include raw content before or after the body
   syntax: 'include-before-body: file | include-after-body: file'
   names: [include-before-body, include-after-body]
@@ -1285,7 +1285,7 @@
   source: https://quarto.org/docs/reference/formats/html.html
 
 - id: quarto.metadata.number-offset
-  concept: section-numbering
+  concept: heading-numbering
   name: Section number offset
   syntax: 'number-offset: N'
   names: [number-offset]
@@ -1354,7 +1354,7 @@
   source: https://quarto.org/docs/output-formats/html-code.html
 
 - id: quarto.metadata.title-block-style
-  concept: title-block
+  concept: document-title
   name: Title block style for HTML
   syntax: 'title-block-style: default | plain | manuscript | none'
   names: [title-block-style]
@@ -1371,7 +1371,7 @@
   notes: The enum is default, plain, manuscript or none, from the schema.
 
 - id: quarto.metadata.author-equal-contributor
-  concept: author-attribute
+  concept: author-metadata
   name: Equal contribution flag for an author
   syntax: 'equal-contributor: true'
   names: [equal-contributor, corresponding, deceased]
@@ -1392,7 +1392,7 @@
   notes: equal-contributor, corresponding and deceased are attribute keys. A top-level attribute key is normalized under attributes.
 
 - id: quarto.metadata.author-name-parts
-  concept: author-name
+  concept: author-metadata
   name: Author name split into parts
   syntax: 'name: given, family, dropping-particle'
   names: [name, given, family, dropping-particle, non-dropping-particle, literal]
@@ -1417,7 +1417,7 @@
   notes: A single string is parsed into given and family names with BibTeX rules. Split keys are needed when that parse is wrong, such as a particle.
 
 - id: quarto.metadata.author-degrees
-  concept: author-degree
+  concept: author-metadata
   name: Academic degrees for an author
   syntax: 'degrees: PhD | [PhD, MSc]'
   names: [degrees]
@@ -1444,7 +1444,7 @@
   notes: A single string is normalized into an array.
 
 - id: quarto.metadata.author-roles
-  concept: author-role
+  concept: author-metadata
   name: Author contribution roles
   syntax: 'role: string | [string] | [role: contribution]'
   names: [role, roles]

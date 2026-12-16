@@ -52,7 +52,7 @@
   notes: 'Changes the page layout from the next page and restores it at restoregeometry. Keep both commands in the same file.'
 
 - id: latex.layout.pagestyle
-  concept: page-style
+  concept: page-header
   name: 'Choose the page style'
   syntax: '\pagestyle{style}'
   names: [pagestyle]
@@ -70,7 +70,7 @@
   notes: 'Styles are plain, empty and headings in the standard classes. A style can be set in the preamble.'
 
 - id: latex.layout.thispagestyle
-  concept: page-style
+  concept: page-header
   name: 'Choose the page style for one page'
   syntax: '\thispagestyle{style}'
   names: [thispagestyle]
@@ -168,7 +168,7 @@
   notes: 'The first argument is the sectioning command. The format text is font declarations, not prose.'
 
 - id: latex.layout.titlesec-titlespacing
-  concept: heading-spacing
+  concept: heading-format
   name: 'Set spacing around section headings'
   syntax: '\titlespacing*{\section}{left}{before}{after}'
   names: [titlespacing, section]
@@ -182,7 +182,7 @@
   notes: 'The star removes the indentation that the sectioning command would otherwise use after a paragraph.'
 
 - id: latex.layout.tocloft-setup
-  concept: toc-format
+  concept: table-of-contents
   name: 'Format table of contents entries with tocloft'
   syntax: '\renewcommand{\cftsecfont}{font}'
   names: [renewcommand, cftsecfont, cftbeforesecskip, setlength]
@@ -463,7 +463,7 @@
   notes: 'The optional number from 0 to 4 sets how strong the request is. Four forces the break.'
 
 - id: latex.layout.enlargethispage
-  concept: page-fit
+  concept: page-break
   name: 'Enlarge the text area of one page'
   syntax: '\enlargethispage{length}'
   names: [enlargethispage]
@@ -481,7 +481,7 @@
   notes: 'Used to avoid a short last line on a page. The star version applies to the top of the page.'
 
 - id: latex.layout.raggedbottom
-  concept: page-bottom-alignment
+  concept: page-break
   name: 'Allow uneven page bottoms'
   syntax: '\raggedbottom'
   names: [raggedbottom, flushbottom]
@@ -513,7 +513,7 @@
   notes: 'Gives the hyphen points of words that TeX gets wrong. Words are separated by spaces.'
 
 - id: latex.layout.discretionary-hyphen
-  concept: hyphenation-point
+  concept: hyphenation
   name: 'Mark a hyphenation point inside a word'
   syntax: 'word\-word'
   names: ['-']
@@ -526,7 +526,7 @@
   notes: 'The hyphen only appears when a line breaks at that point. Inside a word that the editor shows whole, the control sequence must stay in the source.'
 
 - id: latex.layout.sloppy
-  concept: line-fitting
+  concept: justification
   name: 'Allow looser line spacing'
   syntax: '\sloppy ... \fussy'
   names: [sloppy, fussy]
@@ -541,7 +541,7 @@
   notes: 'A declaration. It changes the tolerance for the current group, so it is often placed in a group.'
 
 - id: latex.layout.emergencystretch
-  concept: line-fitting
+  concept: justification
   name: 'Set emergency stretch for lines'
   syntax: '\emergencystretch=length'
   names: [emergencystretch]
@@ -554,7 +554,7 @@
   notes: 'Extra stretch for lines that cannot be set within the tolerance. It helps long URLs and code words.'
 
 - id: latex.layout.microtype
-  concept: font-microtypography
+  concept: justification
   name: 'Configure microtype'
   syntax: '\microtypesetup{options}'
   names: [microtypesetup, usepackage]
@@ -769,7 +769,7 @@
   notes: 'Pair it with linenumbers around a passage that should not be numbered.'
 
 - id: latex.layout.draftwatermark
-  concept: watermark
+  concept: page-background
   name: 'Add a watermark text to every page'
   syntax: '\SetWatermarkText{text}'
   names: [SetWatermarkText, SetWatermarkScale]
@@ -797,7 +797,7 @@
   notes: 'Replaces images with boxes and speeds up compiling. The example passes the option to graphicx; it has an effect only when graphicx has not yet loaded, which is why a document must pass options before its first load. Class draft is set in the class line.'
 
 - id: latex.layout.pagecolor
-  concept: page-background-color
+  concept: page-background
   name: 'Set the page background colour'
   syntax: '\pagecolor{colour}'
   names: [pagecolor, definecolor]
@@ -826,7 +826,7 @@
   notes: 'A high value forbids a single line at the top or bottom of a page. Large values can make the layout harder to fit.'
 
 - id: latex.layout.penalty
-  concept: break-penalty
+  concept: page-break
   name: 'Insert a break penalty'
   syntax: '\penalty number'
   names: [penalty]
@@ -839,7 +839,7 @@
   notes: 'A number of 10000 or more forbids a break and a negative number forces one. It is a low-level TeX primitive.'
 
 - id: latex.layout.raisebox
-  concept: positioned-box
+  concept: box
   name: 'Raise or lower a piece of text'
   syntax: '\raisebox{raise}[height][depth]{text}'
   names: [raisebox]
@@ -893,7 +893,7 @@
   notes: 'Draws a horizontal line that stretches to fill the space. It is used for signature lines and blanks.'
 
 - id: latex.layout.strut
-  concept: layout-box
+  concept: block-box
   name: 'Insert a strut for uniform line height'
   syntax: '\strut'
   names: [strut]
@@ -906,7 +906,7 @@
   notes: 'A zero width invisible box with the height and depth of a line. It keeps boxes from different lines equal in height.'
 
 - id: latex.layout.smash
-  concept: layout-box
+  concept: block-box
   name: 'Set a box to zero height'
   syntax: '\smash{text}'
   names: [smash]
@@ -919,7 +919,7 @@
   notes: 'The content prints but takes no vertical space. Used in tables and math to keep line spacing tight.'
 
 - id: latex.layout.phantom
-  concept: invisible-spacing
+  concept: fill-space
   name: 'Reserve space without printing'
   syntax: '\phantom{text}'
   names: [phantom]

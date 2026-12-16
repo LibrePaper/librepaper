@@ -438,7 +438,7 @@
   notes: The first argument is the float type, such as figure or table. The caption is numbered with that counter. It does not float, so it stays where it is written.
 
 - id: latex.figure.multiple-minipage
-  concept: figure-side-by-side
+  concept: subfigure
   name: Two images side by side in minipages
   syntax: '\begin{minipage}{width} \includegraphics ... \end{minipage} \hfill \begin{minipage}{width} ... \end{minipage}'
   names: [minipage, includegraphics, figure]
@@ -693,7 +693,7 @@
   notes: SCfigure puts the caption to the side of the image. The optional arguments set the number of lines and placement. An empty first option keeps the default.
 
 - id: latex.figure.rotating-sidewaysfigure
-  concept: figure-rotated
+  concept: rotation
   name: Rotated figure on its own page
   syntax: '\begin{sidewaysfigure} ... \end{sidewaysfigure}'
   names: [sidewaysfigure]

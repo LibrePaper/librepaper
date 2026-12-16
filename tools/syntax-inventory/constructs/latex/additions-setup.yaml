@@ -115,7 +115,7 @@
   notes: 'The label is built from theenumi. Changing it inside the list keeps the change local to that list.'
 
 - id: latex.setup.biblatex-citefield
-  concept: citation-field
+  concept: bibliography-style
   name: 'Print one bibliography field of an entry'
   syntax: '\citefield{key}{field}'
   names: [citefield]
@@ -150,7 +150,7 @@
   notes: 'Changes how a field or name prints in the bibliography. The format body uses the field text as the first argument.'
 
 - id: latex.setup.biblatex-entry-hooks
-  concept: macro-hook
+  concept: document-hook
   name: 'Run code for every bibliography entry or citation key'
   syntax: '\AtEveryBibitem{code} \AtEveryCitekey{code}'
   names: [AtEveryBibitem, AtEveryCitekey, clearfield]
@@ -316,7 +316,7 @@
   notes: 'The marked token is kept as is in the expanded definition. Everything else in the edef body still expands.'
 
 - id: latex.setup.global-definition
-  concept: macro-global-definition
+  concept: macro-definition
   name: 'Make a definition global inside a group'
   syntax: '\global\def\cmd{definition}'
   names: [global, def]

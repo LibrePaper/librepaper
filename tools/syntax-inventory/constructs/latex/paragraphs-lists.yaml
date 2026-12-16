@@ -414,7 +414,7 @@
   notes: Each line break is written with the double backslash. The lines keep their breaks, so the parser must not merge them.
 
 - id: latex.paragraphs-lists.epigraph
-  concept: epigraph
+  concept: block-quote
   name: Epigraph
   syntax: '\epigraph{text}{source}'
   names: [epigraph, epigraphhead]
@@ -457,7 +457,7 @@
   notes: A minipage is a block that can hold paragraphs and tables. Footnotes inside it need \footnotemark and \footnotetext.
 
 - id: latex.paragraphs-lists.parbox
-  concept: inline-box
+  concept: box
   name: Paragraph box
   syntax: '\parbox[pos]{width}{text}'
   names: [parbox]
@@ -740,7 +740,7 @@
   notes: nosep removes most of the vertical space around and between items. noitemsep removes only the space between items.
 
 - id: latex.paragraphs-lists.enumerate-star
-  concept: inline-list
+  concept: list-customization
   name: Inline list
   syntax: '\begin{enumerate*}[label=...] \item ... \end{enumerate*}'
   names: [enumerate*, itemize*, item]
@@ -810,7 +810,7 @@
   notes: Text after a blank line in an item continues that item. The next \item starts a new one.
 
 - id: latex.paragraphs-lists.list-with-math-and-code
-  concept: list-content
+  concept: multi-paragraph-list-item
   name: List items with math and code
   syntax: '\item text with $math$ and \texttt{code}'
   names: [itemize, item, texttt, verbatim]
@@ -897,7 +897,7 @@
   notes: The counter enumi is the value used by the label. The \alph command formats it as a letter.
 
 - id: latex.paragraphs-lists.compactitem
-  concept: list-compact
+  concept: list-spacing
   name: Compact list from paralist
   syntax: '\begin{compactitem} ... \end{compactitem}'
   names: [compactitem, compactenum, compactdesc]
@@ -921,7 +921,7 @@
   notes: The paralist package makes lists with no space between items.
 
 - id: latex.paragraphs-lists.inparaenum
-  concept: inline-list
+  concept: list-customization
   name: Run-in enumerated list from paralist
   syntax: '\begin{inparaenum} \item ... \end{inparaenum}'
   names: [inparaenum, inparaitem]
@@ -969,7 +969,7 @@
   notes: The declarations change the spacing until changed again. The spacing environment limits the change to its contents.
 
 - id: latex.paragraphs-lists.sloppy-fussy-samepage
-  concept: line-fitting
+  concept: justification
   name: Line fitting declarations
   syntax: '\sloppy \fussy {\samepage ... }'
   names: [sloppy, fussy, samepage]
@@ -988,7 +988,7 @@
   notes: \sloppy allows looser word spacing to avoid overfull lines. \samepage asks for a page break to be avoided inside the group.
 
 - id: latex.paragraphs-lists.enlargethispage
-  concept: page-fitting
+  concept: page-break
   name: Enlarge this page
   syntax: '\enlargethispage{length}'
   names: [enlargethispage]

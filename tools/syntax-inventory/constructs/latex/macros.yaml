@@ -173,7 +173,7 @@
   notes: 'Everything in the body expands when the definition is made. Fragile commands in the body need \protect or they break.'
 
 - id: latex.macro.gdef
-  concept: macro-global-definition
+  concept: macro-definition
   name: 'Define a macro globally'
   syntax: '\gdef\cmd{definition}'
   names: [gdef]
@@ -202,7 +202,7 @@
   notes: 'Combines the effects of gdef and edef. The expansion happens at definition time.'
 
 - id: latex.macro.let
-  concept: macro-alias
+  concept: macro-definition
   name: 'Make a command an alias of another'
   syntax: '\let\new\existing'
   names: [let]
@@ -465,7 +465,7 @@
   notes: 'Without long a blank line in the argument stops the macro with a paragraph-ended error. The prefix is a TeX primitive.'
 
 - id: latex.macro.prose-macro
-  concept: macro-prose
+  concept: macro-definition
   name: 'Macro that expands to prose'
   syntax: '\newcommand{\name}{text}'
   names: [newcommand]
@@ -651,7 +651,7 @@
   notes: 'Toggles are a switch with an on and an off state. Use togglefalse to switch off.'
 
 - id: latex.macro.etoolbox-patch
-  concept: macro-hook
+  concept: document-hook
   name: 'Append code to an existing command with etoolbox'
   syntax: '\apptocmd{\cmd}{code}{success}{failure}'
   names: [apptocmd]
@@ -668,7 +668,7 @@
   notes: 'The success and failure arguments run depending on whether the patch matched. Patching a command the class defines differently may silently fail.'
 
 - id: latex.macro.atbeginenvironment
-  concept: macro-hook
+  concept: document-hook
   name: 'Run code at the start of every environment of one kind'
   syntax: '\AtBeginEnvironment{env}{code}'
   names: [AtBeginEnvironment]
@@ -757,7 +757,7 @@
   notes: 'The skipped text must still tokenize. Unbalanced conditionals or a verbatim block inside it break the file, so the editor should treat the whole block as one source unit.'
 
 - id: latex.macro.csname
-  concept: macro-dynamic-name
+  concept: macro-expansion
   name: 'Build a command name from text'
   syntax: '\csname text\endcsname'
   names: [csname, endcsname, expandafter, def]
@@ -771,7 +771,7 @@
   notes: 'The name is formed by expansion, so an editor cannot know the defined name without running TeX. Show the source as opaque.'
 
 - id: latex.macro.csdef
-  concept: macro-dynamic-name
+  concept: macro-expansion
   name: 'Define a named macro with etoolbox'
   syntax: '\csdef{name}{definition}'
   names: [csdef, csuse]
@@ -1269,7 +1269,7 @@
   notes: 'A group limits the effect of declarations such as bfseries. An editor must keep brace pairs balanced when it edits inside them.'
 
 - id: latex.macro.relax
-  concept: expansion-control
+  concept: macro-expansion
   name: 'Stop expansion with relax'
   syntax: '\relax'
   names: [relax, dimexpr]
@@ -1282,7 +1282,7 @@
   notes: 'Ends a number or dimension expression and stops expansion. It is needed after expressions and after some counter values.'
 
 - id: latex.macro.ignorespaces
-  concept: space-control
+  concept: horizontal-space
   name: 'Ignore spaces after an environment begins'
   syntax: '\ignorespaces ... \unskip'
   names: [ignorespaces, unskip]
@@ -1299,7 +1299,7 @@
   notes: 'The begin code skips spaces that follow it. The end code removes a space that came before the end tag.'
 
 - id: latex.macro.nested-definition
-  concept: macro-nested
+  concept: macro-with-arguments
   name: 'Macro that uses another user macro'
   syntax: '\newcommand{\outer}{\inner{} text}'
   names: [newcommand]
@@ -1331,7 +1331,7 @@
   notes: 'A percent sign ends the line and swallows the line break. Keep a space before it when the words must stay apart.'
 
 - id: latex.macro.unbraced-argument
-  concept: macro-argument-unbraced
+  concept: macro-with-arguments
   name: 'Single-token argument without braces'
   syntax: '\cmd x'
   names: [newcommand]
@@ -1345,7 +1345,7 @@
   notes: 'The next token is the argument. A space after the name is skipped, so the argument is the first non-space token.'
 
 - id: latex.macro.braced-argument-with-groups
-  concept: macro-braced-argument
+  concept: macro-with-arguments
   name: 'Braced argument containing nested groups'
   syntax: '\cmd{text {\small group} text}'
   names: [newcommand]

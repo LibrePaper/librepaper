@@ -520,7 +520,7 @@
   notes: The style decides whether the citation is parenthetical or a footnote.
 
 - id: latex.references.biblatex-footcite
-  concept: footnote-citation
+  concept: citation
   name: Citation in a footnote with biblatex
   syntax: '\footcite{key} \footcitetext{key} \footfullcite{key}'
   names: [footcite, footcitetext, footfullcite]
@@ -850,7 +850,7 @@
   notes: The options set the heading level, the title and a filter on entry type. The list is generated, so it is not editable text.
 
 - id: latex.references.refsection
-  concept: bibliography-section
+  concept: bibliography
   name: Bibliography sections with biblatex
   syntax: '\begin{refsection} ... \end{refsection} or \newrefsection'
   names: [refsection, newrefsection, printbibliography]
@@ -916,7 +916,7 @@
   notes: Options are key-value pairs in braces. The name and description must not contain unbalanced braces.
 
 - id: latex.references.printglossaries
-  concept: glossary-print
+  concept: glossary-entry
   name: Print the glossary
   syntax: '\printglossaries'
   names: [printglossaries, makeglossaries]
@@ -960,7 +960,7 @@
   notes: The list of acronyms is defined inside the environment, and the environment prints the list when it is used. The short and long forms are two separate arguments.
 
 - id: latex.references.acronym-reference
-  concept: acronym-reference
+  concept: acronym
   name: Acronym references with acronym
   syntax: '\ac{key} \acf{key} \acs{key} \acl{key} \acp{key}'
   names: [ac, acf, acs, acl, acp]

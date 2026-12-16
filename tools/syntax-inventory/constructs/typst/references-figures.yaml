@@ -44,7 +44,7 @@
   notes: The table is detected as a table figure, which has its own counter.
 
 - id: typst.label.equation
-  concept: equation-label
+  concept: math-label
   name: Label on a numbered equation
   syntax: '$ math $ <label>'
   names: [math, equation, label]
@@ -766,7 +766,7 @@
   notes: Typst has no subfigure element. A grid of figures gives the same layout, and each panel keeps its own number and label.
 
 - id: typst.figure.unnumbered
-  concept: unnumbered-figure
+  concept: figure-numbering
   name: Figure without a number
   syntax: '#figure(..., numbering: none)'
   names: [figure, numbering]
@@ -931,7 +931,7 @@
   notes: Raw bytes need a format when Typst cannot detect it. The svg text is data inside a string, so quotes inside it must be single quotes or escaped.
 
 - id: typst.image.scaling
-  concept: image-scaling
+  concept: image-size
   name: Pixelated image scaling
   syntax: '#image("file.png", scaling: "pixelated")'
   names: [image, scaling]

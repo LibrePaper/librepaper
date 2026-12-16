@@ -595,7 +595,7 @@
   notes: The trim argument in parentheses is l, r or lr. It shortens the rule at the named ends so that adjacent rules do not touch. Two cmidrule commands in one row are common in regression tables.
 
 - id: latex.table.booktabs-addlinespace
-  concept: table-row-spacing
+  concept: table-spacing
   name: Extra space between rows with addlinespace
   syntax: '\addlinespace[length]'
   names: [addlinespace]
@@ -1538,7 +1538,7 @@
   notes: A colon in the column spec makes a dashed vertical line. The arydshln package adds the dashed horizontal rule, and its optional argument sets dash and gap lengths.
 
 - id: latex.table.tabbing
-  concept: tabbing
+  concept: table
   name: Manual alignment with tabbing
   syntax: '\begin{tabbing} ... \end{tabbing}'
   names: [tabbing]
@@ -1655,7 +1655,7 @@
   notes: An unescaped ampersand is a cell separator, so this is a parser hazard. The escaped form is literal text inside the cell.
 
 - id: latex.table.empty-cells
-  concept: table-empty-cell
+  concept: table-cell-style
   name: Empty cells and blank rows
   syntax: '& & \\'
   names: []

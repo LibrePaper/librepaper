@@ -104,7 +104,7 @@
   notes: A line holding three dots separated by spaces is a pause. It is Pandoc Markdown that revealjs honors.
 
 - id: quarto.revealjs.fragment-class
-  concept: slide-fragment
+  concept: slide-incremental
   name: Fragment class for progressive reveal
   syntax: '{.fragment}'
   names: [fragment]
@@ -126,7 +126,7 @@
   notes: The fragment class works on list items, divs and spans. Effect classes are documented on the revealjs page and are not listed here.
 
 - id: quarto.revealjs.fragment-index
-  concept: slide-fragment
+  concept: slide-incremental
   name: Fragment order with fragment-index
   syntax: '{.fragment fragment-index=N}'
   names: [fragment, fragment-index]
@@ -696,7 +696,7 @@
   notes: The appendices key is listed in the local schema under the book definitions. Appendix labeling options are not covered here.
 
 - id: quarto.dashboard.orientation
-  concept: dashboard-layout
+  concept: dashboard
   name: Dashboard default orientation
   syntax: 'orientation: rows | columns'
   names: [orientation]
@@ -713,7 +713,7 @@
   source: https://quarto.org/docs/dashboards/layout.html
 
 - id: quarto.dashboard.rows
-  concept: dashboard-row
+  concept: dashboard
   name: Dashboard row heading
   syntax: '## Row {height=N%}'
   names: [height]
@@ -736,7 +736,7 @@
   notes: A level-2 heading starts a row in rows orientation. The height attribute is read from the heading.
 
 - id: quarto.dashboard.columns
-  concept: dashboard-column
+  concept: dashboard
   name: Dashboard column heading
   syntax: '## Column {width=N%}'
   names: [width]
@@ -755,7 +755,7 @@
   source: https://quarto.org/docs/dashboards/layout.html
 
 - id: quarto.dashboard.card
-  concept: dashboard-card
+  concept: dashboard
   name: Dashboard card heading
   syntax: '### Card title {.card}'
   names: [card, title]
@@ -774,7 +774,7 @@
   notes: The card title and the cell title option are both read. The cell options come from the cell-card schema.
 
 - id: quarto.dashboard.valuebox
-  concept: dashboard-valuebox
+  concept: dashboard
   name: Valuebox cell
   syntax: "```{r}\n#| content: valuebox"
   names: [valuebox, content, color, title]
@@ -882,7 +882,7 @@
   notes: data-id gives matching elements an identity when automatic matching has nothing to go on. The revealjs advanced page uses data-id, while the classes list also names auto-animate-id on headings. Confirm which one a given Quarto version accepts.
 
 - id: quarto.revealjs.fragment-effects
-  concept: slide-fragment
+  concept: slide-incremental
   name: Fragment effect classes
   syntax: '{.fragment .fade-out}'
   names: [fragment, fade-out, fade-up, fade-in-then-out, highlight-red, grow]

@@ -217,7 +217,7 @@
   notes: Tracking adds space between characters. Stretch changes glyph width instead.
 
 - id: typst.text.features-argument
-  concept: opentype-features
+  concept: font-features
   name: OpenType features for a span
   syntax: '#text(features: (name,))[content]'
   names: [text, features]
@@ -304,7 +304,7 @@
   notes: No markup shorthand exists. The stroke argument sets the line style.
 
 - id: typst.overline.function
-  concept: overline
+  concept: underline
   name: Overline
   syntax: '#overline[content]'
   names: [overline]
@@ -579,7 +579,7 @@
   notes: The tilde is a shorthand that prevents a break at that point. It is a character in the text.
 
 - id: typst.soft-hyphen.shorthand
-  concept: soft-hyphen
+  concept: hyphenation
   name: Soft hyphen
   syntax: '-?'
   names: []
@@ -847,7 +847,7 @@
   notes: Boxes keep their content together as one inline object. Boxes are the way to put a block-level element into a paragraph.
 
 - id: typst.image.inline
-  concept: inline-image
+  concept: image
   name: Inline image
   syntax: '#box(image("figure.png", height: 1em))'
   names: [box, image, height]

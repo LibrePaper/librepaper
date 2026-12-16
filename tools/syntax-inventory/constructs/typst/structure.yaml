@@ -156,7 +156,7 @@
   notes: The default auto follows outlined. Only PDF export uses the bookmark setting.
 
 - id: typst.heading.supplement-set
-  concept: heading-cross-reference
+  concept: cross-reference-section
   name: Supplement word for heading references
   syntax: '#set heading(supplement: [Word])'
   names: [heading, supplement]
@@ -245,7 +245,7 @@
   notes: 'Uncertain: the label rule attaches a label to the closest preceding non-space element, which should be the heading. Check the rendered reference before relying on it.'
 
 - id: typst.heading.show-rule-style
-  concept: heading-style
+  concept: heading-format
   name: Style headings with a show rule
   syntax: '#show heading.where(level: n): set text(...)'
   names: [show, heading, where, text]
@@ -330,7 +330,7 @@
   notes: With no body, the title shows the document title set in set document. Its body is the only editable part.
 
 - id: typst.title.block-align
-  concept: title-block
+  concept: document-title
   name: Title block with centred lines
   syntax: '#align(center)[...]'
   names: [align, title, text]
@@ -351,7 +351,7 @@
   notes: The hard line break inside the block separates the lines. The title element is used instead of a second copy of the text.
 
 - id: typst.title.block-grid
-  concept: title-block
+  concept: document-title
   name: Title block with author columns
   syntax: '#grid(columns: (1fr, 1fr), ...)'
   names: [grid, align, text]
@@ -744,7 +744,7 @@
   notes: More than one blank line gives the same break. A line with only spaces counts as blank.
 
 - id: typst.paragraph.parbreak-function
-  concept: paragraph-break
+  concept: paragraph
   name: Paragraph break as a function
   syntax: '#parbreak()'
   names: [parbreak]

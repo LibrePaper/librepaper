@@ -188,7 +188,7 @@
   notes: The parentheses can be dropped when there are no other arguments. Each trailing block is a positional argument.
 
 - id: typst.scripting.closure-unnamed
-  concept: anonymous-function
+  concept: function-definition
   name: Anonymous function with the arrow syntax
   syntax: '(params) => expression'
   names: []
@@ -205,7 +205,7 @@
   notes: With one parameter the parentheses are optional. Anonymous functions are mainly used in show rules and as arguments.
 
 - id: typst.scripting.closure-capture
-  concept: anonymous-function
+  concept: function-definition
   name: Closure that captures an outer variable
   syntax: '(x) => x + outer'
   names: []
@@ -384,7 +384,7 @@
   notes: Without return the body yields the joined value of its expressions.
 
 - id: typst.scripting.code-block
-  concept: code-block-expression
+  concept: code-block
   name: Code block in markup
   syntax: '#{ statements }'
   names: []
@@ -681,7 +681,7 @@
   notes: Compound forms exist for +, -, * and / assignment.
 
 - id: typst.scripting.type-check
-  concept: value-type
+  concept: variable
   name: Checking the type of a value
   syntax: 'type(value) == type'
   names: [type]
@@ -951,7 +951,7 @@
   notes: Each element has a location that can be used with counter.at.
 
 - id: typst.scripting.locate-label
-  concept: location
+  concept: query
   name: Position of a labelled element on the page
   syntax: '#context locate(<label>).position()'
   names: [locate]
@@ -970,7 +970,7 @@
   notes: The selector must match exactly one element.
 
 - id: typst.scripting.here-position
-  concept: location
+  concept: query
   name: Current location
   syntax: '#context here().position()'
   names: [here]
@@ -1003,7 +1003,7 @@
   notes: Metadata produces no visible output. Query finds it from elsewhere in the document.
 
 - id: typst.scripting.target
-  concept: target
+  concept: conditional
   name: Output target check
   syntax: '#context target()'
   names: [target]
