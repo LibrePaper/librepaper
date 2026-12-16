@@ -1,4 +1,29 @@
-#import "@preview/arkheion:0.1.2": arkheion
+#import "@preview/arkheion:0.1.2": arkheion as paged-article
+
+// Keep Arkheion's print layout for paged output. Its pad/align layout nodes
+// are not preserved by Typst's HTML renderer, so provide semantic HTML-native
+// article metadata there instead.
+#let arkheion(title: "", abstract: none, keywords: (), authors: (), date: none, body) = context {
+  if target() == "html" {
+    set document(title: title, author: authors.map(author => author.name))
+    set heading(numbering: "1.1")
+    set math.equation(numbering: "(1)")
+    [
+      #block(breakable: false)[
+        #std.title()
+        #for author in authors {
+          par[*#author.name* #author.at("affiliation", default: "") #author.at("email", default: "")]
+        }
+        #if date != none { par(date) }
+        #if abstract != none { par[*Abstract* #parbreak() #abstract] }
+        #if keywords.len() > 0 { par[*_Keywords_* #keywords.map(str).join(" · ")] }
+      ]
+      #body
+    ]
+  } else {
+    paged-article(title: title, abstract: abstract, keywords: keywords, authors: authors, date: date, body)
+  }
+}
 
 // Edit the title, author and affiliation below
 #show: arkheion.with(
