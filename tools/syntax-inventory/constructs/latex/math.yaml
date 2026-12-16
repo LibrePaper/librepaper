@@ -27,7 +27,7 @@
   priority: P0
   behavior: inline-object
   editable: []
-  requires: []
+  requires: [amssymb]
   example: |
     The set \(\{x \in \mathbb{R} : x > 0\}\) is open.
   variants:
@@ -108,7 +108,7 @@
   priority: P2
   behavior: block-object
   editable: []
-  requires: []
+  requires: [amsmath]
   example: |
     \begin{displaymath}
       \sqrt{x^2 + y^2} \leq x + y
@@ -441,7 +441,7 @@
   priority: P3
   behavior: container
   editable: [content]
-  requires: [amsmath]
+  requires: [mathtools]
   example: |
     \[
       \begin{rcases}
@@ -525,7 +525,7 @@
   source: https://ctan.org/pkg/amsmath
   notes: Square brackets. Common in linear algebra texts.
 
-- id: latex.math.Bmatrix-env
+- id: latex.math.braces-matrix-env
   concept: math-matrix
   name: Brace-delimited matrix
   syntax: '\begin{Bmatrix} ... \end{Bmatrix}'
@@ -571,7 +571,7 @@
   source: https://ctan.org/pkg/amsmath
   notes: Single vertical bars, used for determinants.
 
-- id: latex.math.Vmatrix-env
+- id: latex.math.double-bar-matrix-env
   concept: math-matrix
   name: Double-bar matrix norm
   syntax: '\begin{Vmatrix} ... \end{Vmatrix}'
@@ -823,6 +823,11 @@
   requires: [amsmath]
   example: |
     \numberwithin{equation}{section}
+  body: |
+    \section{Results}
+    \begin{equation}
+      x = 1
+    \end{equation}
   variants:
     - |
       \numberwithin{equation}{subsection}
@@ -914,7 +919,7 @@
   priority: P3
   behavior: container
   editable: []
-  requires: []
+  requires: [amsmath]
   example: |
     $\genfrac{(}{)}{0pt}{}{n}{k}$
   variants:
@@ -992,7 +997,7 @@
   variants:
     - |
       $x^{y^{z}} + a^b^c$
-  source: https://latexref.xyz/Subscripts-and-superscripts.html
+  source: https://latexref.xyz/Subscripts-_0026-superscripts.html
   notes: Without braces only one character is raised. Stacked superscripts without braces are an error in TeX, so the variant is for stress only and may not compile.
   validate: false
 
@@ -1011,7 +1016,7 @@
   variants:
     - |
       $x_{i}^{2}$ and $x^{2}_{i}$ in either order.
-  source: https://latexref.xyz/Subscripts-and-superscripts.html
+  source: https://latexref.xyz/Subscripts-_0026-superscripts.html
   notes: Single characters need no braces. Index text can contain commas and other math.
 
 - id: latex.math.primes
@@ -1041,7 +1046,7 @@
   priority: P0
   behavior: container
   editable: []
-  requires: []
+  requires: [amsmath]
   example: |
     \[ \sum_{i=1}^{n} i = \frac{n(n+1)}{2} \]
   variants:
@@ -1061,7 +1066,7 @@
   priority: P1
   behavior: container
   editable: []
-  requires: []
+  requires: [amsmath]
   example: |
     \[ \prod_{k=1}^{n} k = n! \]
   variants:
@@ -1211,8 +1216,11 @@
   example: |
     \DeclareMathOperator{\Tr}{Tr}
     \DeclareMathOperator{\rank}{rank}
+  body: |
+    \[ \Tr(A) = \sum_{i} A_{ii} \]
   variants:
     - |
+      \DeclareMathOperator{\Tr}{Tr}
       \DeclareMathOperator*{\argmax}{arg\,max}
   source: https://ctan.org/pkg/amsmath
   notes: Defines a command that prints an upright name. The starred form gives limits above and below. The example is preamble only.
@@ -1230,9 +1238,12 @@
   example: |
     \DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
     \DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+  body: |
+    $\abs{x - y} \le \norm{v}$
   variants:
     - |
-      \DeclarePairedDelimiter{\ceil}{\lceil}{\rceil}
+      \DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+      \DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
   source: https://ctan.org/pkg/mathtools
   notes: The new command takes an optional star for fixed size, and a body argument. Defined in mathtools, not in the kernel.
 
@@ -1337,7 +1348,7 @@
   priority: P2
   behavior: container
   editable: []
-  requires: []
+  requires: [amsmath]
   example: |
     \[ \widehat{x+y} = \hat{x} + \hat{y} \]
   variants:
@@ -1517,7 +1528,7 @@
   priority: P2
   behavior: container
   editable: []
-  requires: []
+  requires: [amsmath]
   example: |
     \[ X_n \stackrel{d}{\longrightarrow} X \]
   variants:
@@ -1685,7 +1696,7 @@
   variants:
     - |
       $\mathbb{E}[X] = \int x\, \mathrm{d}F$
-  source: https://ctan.org/pkg/amssymb
+  source: https://ctan.org/pkg/amsfonts
   notes: Used for number sets. amssymb provides the symbol font it needs.
 
 - id: latex.math.mathfrak-font
@@ -1703,7 +1714,7 @@
   variants:
     - |
       $\mathfrak{A}$
-  source: https://ctan.org/pkg/amssymb
+  source: https://ctan.org/pkg/amsfonts
   notes: Fraktur letters for Lie algebras and some ideals. Provided by amssymb.
 
 - id: latex.math.boldsymbol-command
@@ -1884,7 +1895,7 @@
     $\displaystyle \sum_{i} a_i \textstyle \sum_{j} b_j$
   variants:
     - |
-      {\scriptstyle a + b} = c
+      $ {\scriptstyle a + b} = c $
   source: https://latexref.xyz/Math-formulas.html
   notes: Changes the size of everything after it in the current group. The braces limit the change.
 
@@ -2025,7 +2036,7 @@
   priority: P2
   behavior: protected
   editable: []
-  requires: []
+  requires: [amsmath]
   example: |
     \[
       \begin{pmatrix}
@@ -2085,7 +2096,7 @@
   priority: P1
   behavior: inline-object
   editable: []
-  requires: []
+  requires: [amssymb]
   example: |
     $a \neq b$, $x \not\in A$, and $y \nless z$.
   variants:
@@ -2217,7 +2228,7 @@
   variants:
     - |
       $\nexists z$
-  source: https://ctan.org/pkg/amssymb
+  source: https://ctan.org/pkg/amsfonts
   notes: Nexists comes from amssymb. The others are in the kernel.
 
 - id: latex.math.logic-connectives
@@ -2271,7 +2282,7 @@
   variants:
     - |
       \[ \bigcup_{i=1}^{n} A_i \]
-  source: https://ctan.org/pkg/amssymb
+  source: https://ctan.org/pkg/amsfonts
   notes: Emptyset is in the kernel, and varnothing needs amssymb. Use the big forms in display for indexed unions.
 
 - id: latex.math.probability-expectation
@@ -2283,13 +2294,13 @@
   priority: P1
   behavior: inline-object
   editable: []
-  requires: [amssymb]
+  requires: [amssymb, amsmath]
   example: |
     $\mathbb{E}[X \mid Y] = \int x\, f(x \mid Y)\, dx$
   variants:
     - |
       \[ \operatorname{Var}(X) = \mathbb{E}\bigl[(X - \mathbb{E}[X])^2\bigr] \]
-  source: https://ctan.org/pkg/amssymb
+  source: https://ctan.org/pkg/amsfonts
   notes: The mid command gives the spacing of a conditioning bar. It is not a delimiter.
 
 - id: latex.math.probability-independence
@@ -2344,7 +2355,7 @@
   variants:
     - |
       $\E[X \mid Y]$
-  source: https://latexref.xyz/Defining-new-commands.html
+  source: https://latexref.xyz/Definitions.html
   notes: Defined in the preamble. The definition of E uses mathbb, so the document needs amssymb.
 
 - id: latex.math.newcommand-with-argument
@@ -2356,14 +2367,14 @@
   priority: P2
   behavior: protected
   editable: []
-  requires: [amsmath]
+  requires: [amsmath, amssymb]
   setup: '\newcommand{\Var}[1]{\operatorname{Var}\left( #1 \right)}'
   example: |
     $\Var(X) = \mathbb{E}[X^2] - \mathbb{E}[X]^2$
   variants:
     - |
       $\Var{X+Y}$
-  source: https://latexref.xyz/Defining-new-commands.html
+  source: https://latexref.xyz/Definitions.html
   notes: The hash one marks the first argument. Brace-delimited arguments are accepted, so braces in calls are optional.
 
 - id: latex.math.si-quantity
@@ -2549,7 +2560,7 @@
         \[ x + 1 = 0 \]
         \item Check the result.
       \end{enumerate}
-  source: https://latexref.xyz/Itemize.html
+  source: https://latexref.xyz/itemize.html
   notes: Display math inside a list item keeps the item text and continues after the display. A blank line before the display can break the list in some classes.
 
 - id: latex.math.trailing-punctuation-inline
@@ -2652,7 +2663,7 @@
       \[
         x = 1 % dollar $ in comment
       \]
-  source: https://latexref.xyz/Comments.html
+  source: https://latexref.xyz/Special-characters.html
   notes: A percent sign hides the rest of the line, including dollar signs, so a comment does not close math.
 
 - id: latex.math.user-macro-in-math
@@ -2671,7 +2682,7 @@
   variants:
     - |
       $\norm[\infty]{\vec{v}}$
-  source: https://latexref.xyz/Defining-new-commands.html
+  source: https://latexref.xyz/Definitions.html
   notes: The optional argument has a default. Braces around a macro argument can hide nested braces, so nested braces must balance.
 
 - id: latex.math.nested-braces-scripts
@@ -2683,13 +2694,13 @@
   priority: P2
   behavior: container
   editable: []
-  requires: []
+  requires: [amsmath]
   example: |
     $x_{i_{j}}^{\frac{a}{b}}$ and $\sum_{i=1}^{\substack{n}}$
   variants:
     - |
       $a^{b^{c^{d}}}$
-  source: https://latexref.xyz/Subscripts-and-superscripts.html
+  source: https://latexref.xyz/Subscripts-_0026-superscripts.html
   notes: Deep nesting must balance braces. The parser needs to track depth, and a missing brace closes the wrong group.
 
 - id: latex.math.label-in-display-odd-position
@@ -2821,5 +2832,5 @@
   variants:
     - |
       $\bigcup_{\alpha \in I} U_\alpha$
-  source: https://ctan.org/pkg/amssymb
+  source: https://ctan.org/pkg/amsfonts
   notes: Big set operators take limits like sum. The index variable is math.

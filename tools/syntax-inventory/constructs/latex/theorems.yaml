@@ -10,8 +10,13 @@
   requires: [amsthm]
   example: |
     \newtheorem{theorem}{Theorem}
+  body: |
+    \begin{theorem}
+      Every bounded monotone sequence converges.
+    \end{theorem}
   variants:
     - |
+      \newtheorem{theorem}{Theorem}
       \newtheorem{proposition}{Proposition}
   source: https://ctan.org/pkg/amsthm
   notes: The first argument is the environment name and the second is the heading printed in the document. The heading is prose and may be translated.
@@ -29,8 +34,17 @@
   example: |
     \newtheorem{theorem}{Theorem}
     \newtheorem{lemma}[theorem]{Lemma}
+  body: |
+    \begin{theorem}
+      Every bounded monotone sequence converges.
+    \end{theorem}
+    \begin{lemma}
+      Every bounded sequence has a convergent subsequence.
+    \end{lemma}
   variants:
     - |
+      \newtheorem{theorem}{Theorem}
+      \newtheorem{lemma}[theorem]{Lemma}
       \newtheorem{corollary}[theorem]{Corollary}
   source: https://ctan.org/pkg/amsthm
   notes: The bracketed name reuses the numbering of another environment, so lemmas and theorems share one sequence.
@@ -47,8 +61,14 @@
   requires: [amsthm]
   example: |
     \newtheorem{definition}{Definition}[section]
+  body: |
+    \section{Basics}
+    \begin{definition}
+      A group is a set with an associative operation.
+    \end{definition}
   variants:
     - |
+      \newtheorem{definition}{Definition}[section]
       \newtheorem{example}{Example}[subsection]
   source: https://ctan.org/pkg/amsthm
   notes: The optional counter after the title resets the number at each section. The counter name must exist in the document class.
@@ -65,8 +85,13 @@
   requires: [amsthm]
   example: |
     \newtheorem*{remark}{Remark}
+  body: |
+    \begin{remark}
+      The hypothesis cannot be dropped.
+    \end{remark}
   variants:
     - |
+      \newtheorem*{remark}{Remark}
       \newtheorem*{claim}{Claim}
   source: https://ctan.org/pkg/amsthm
   notes: The starred form produces an environment with no number. It is the declared counterpart of the unnumbered theorem environment.
@@ -86,10 +111,18 @@
     \newtheorem{definition}{Definition}
     \theoremstyle{remark}
     \newtheorem{remark}{Remark}
+  body: |
+    \begin{definition}
+      A tree is a connected graph without cycles.
+    \end{definition}
+    \begin{remark}
+      Trees on $n$ vertices have $n-1$ edges.
+    \end{remark}
   variants:
     - |
       \theoremstyle{plain}
-      \newtheorem{theorem}{Theorem}
+      \newtheorem{definition}{Definition}
+      \newtheorem{remark}{Remark}
   source: https://ctan.org/pkg/amsthm
   notes: Applies to every newtheorem declared after it. The built-in styles are plain, definition and remark. The setting persists until the next theoremstyle.
 
@@ -111,9 +144,15 @@
       {1em}{}
     \theoremstyle{mystyle}
     \newtheorem{claim}{Claim}
+  body: |
+    \begin{claim}
+      Every bounded set has a finite supremum on the reals.
+    \end{claim}
   variants:
     - |
       \newtheoremstyle{plainbold}{}{}{\upshape}{}{\bfseries}{:}{ }{\thmname{#1}\thmnumber{ #2}\thmnote{ (#3)}}
+      \theoremstyle{plainbold}
+      \newtheorem{claim}{Claim}
   source: https://ctan.org/pkg/amsthm
   notes: Nine arguments, many of them spacing lengths. The head specification is a template with thmname, thmnumber and thmnote, and the variant uses a colon punctuation.
 
@@ -172,7 +211,7 @@
   priority: P2
   behavior: container
   editable: [body]
-  requires: [amsthm]
+  requires: [amsthm, amsmath]
   setup: '\newtheorem{proposition}{Proposition} \newtheorem{corollary}[proposition]{Corollary}'
   example: |
     \begin{proposition}
@@ -246,7 +285,7 @@
   priority: P2
   behavior: container
   editable: [body]
-  requires: [amsthm]
+  requires: [amsthm, amssymb]
   setup: '\theoremstyle{definition}
     \newtheorem{example}{Example}'
   example: |
@@ -294,7 +333,7 @@
   priority: P1
   behavior: container
   editable: [title, body]
-  requires: [amsthm]
+  requires: [amsthm, amssymb]
   setup: '\newtheorem{theorem}{Theorem}'
   example: |
     \begin{theorem}[Pythagoras]
@@ -318,7 +357,7 @@
   behavior: container
   editable: [title, body]
   requires: [amsthm]
-  setup: '\newtheorem{theorem}{Theorem}'
+  setup: '\newtheorem{theorem}{Theorem} \newtheorem{lemma}{Lemma}'
   example: |
     \begin{theorem}[\cite{smith2020}]
       The bound of \cite[Section~3]{jones2019} is sharp.
@@ -550,8 +589,14 @@
   requires: [thmtools]
   example: |
     \declaretheorem[name=Theorem,numberwithin=section]{thm}
+  body: |
+    \section{Main results}
+    \begin{thm}
+      Every bounded monotone sequence converges.
+    \end{thm}
   variants:
     - |
+      \declaretheorem[name=Theorem]{thm}
       \declaretheorem[name=Lemma,sibling=thm]{lem}
   source: https://ctan.org/pkg/thmtools
   notes: Options are key value pairs. Sibling shares a counter with another environment, similar to the bracketed form of newtheorem.
@@ -626,7 +671,7 @@
     \end{proof}
   variants:
     - |
-      \begin{proof}[Proof of \cref{thm:x}]
+      \begin{proof}[Proof of Theorem~\ref{thm:x}]
         Immediate.
       \end{proof}
   source: https://ctan.org/pkg/amsthm
@@ -644,8 +689,13 @@
   requires: [amsthm]
   example: |
     \newtheorem*{claim}{Claim}
+  body: |
+    \begin{claim}
+      The map is continuous.
+    \end{claim}
   variants:
     - |
+      \newtheorem*{claim}{Claim}
       \newtheorem*{observation}{Observation}
   source: https://ctan.org/pkg/amsthm
   notes: Declared without a counter, so the claims in one proof are not numbered.
@@ -661,7 +711,8 @@
   editable: []
   requires: [amsthm]
   setup: '\newtheorem{theorem}{Theorem}
-    \newtheorem{definition}{Definition}'
+    \newtheorem{definition}{Definition}
+    \newtheorem{remark}{Remark}'
   example: |
     \theoremstyle{definition}
     \begin{definition}
@@ -689,7 +740,7 @@
   priority: P3
   behavior: protected
   editable: []
-  requires: [amsthm]
+  requires: [amsthm, amssymb]
   example: |
     \begin{proof}
       Trivial.\qedhere
