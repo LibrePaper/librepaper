@@ -7,7 +7,7 @@ import { latexEnvironment, latexListParts } from "./advanced.js";
 import { parseQuartoCallout } from "./callouts.js";
 import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
-import { findLatexMetadataFields } from "./latex-authors.js";
+import { findLatexMetadataFields } from "./latex-metadata.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
 import { markdownTextSourceOffsets } from "./native.js";
 import { quartoCaption } from "./quarto-caption.js";
@@ -455,7 +455,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "container") {
-      if (format === "latex" && attrs.environment?.startsWith("latex-layout-") && Array.isArray(attrs.sourceRanges)) {
+      if (format === "latex" && Array.isArray(attrs.sourceRanges)) {
         if (attrs.sourceRanges.length !== block.childCount) return false;
         let visual = pmPos + 1, sourceCursor = 0;
         for (let index = 0; index < attrs.sourceRanges.length; index++) {

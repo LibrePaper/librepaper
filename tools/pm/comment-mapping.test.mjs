@@ -144,3 +144,23 @@ test("whole subcaptionbox figure deletion owns only bare percent line joins", ()
   const declined = planTransaction({ before: state, after: state.apply(deletion), source: withComment, format: "latex", map: commented.map, transactions: [deletion] });
   assert.equal(declined.reason, "transaction-crosses-hidden-comment");
 });
+
+test("subcaptionbox keeps omitted and absolute widths and refreshes source sizing", () => {
+  const source = String.raw`\begin{figure}
+  \centering
+  \subcaptionbox{Natural width}{\includegraphics[width=.5\linewidth]{left.png}}
+  \hfill
+  \subcaptionbox{Fixed box}[12mm]{\includegraphics[width=0.5\textwidth]{right.png}}
+  \caption{Two layouts.}
+\end{figure}`;
+  const initial = setup(source, "latex").doc.firstChild;
+  assert.equal(initial.attrs.figureLayout, "subcaptionbox");
+  assert.deepEqual(initial.attrs.columnWidths, ["", "12mm"]);
+  assert.deepEqual(initial.attrs.imageWidths, ["50%", "50%"]);
+
+  const resizedSource = source.replace("[12mm]", "[.5\\columnwidth]")
+    .replace("width=0.5\\textwidth", "width=0.25\\textwidth");
+  const resized = setup(resizedSource, "latex").doc.firstChild;
+  assert.deepEqual(resized.attrs.columnWidths, ["", "50%"]);
+  assert.deepEqual(resized.attrs.imageWidths, ["50%", "25%"]);
+});

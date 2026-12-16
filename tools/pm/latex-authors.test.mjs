@@ -5,7 +5,7 @@ import { EditorState } from "prosemirror-state";
 import { parse, serialize, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
-import { findLatexMetadataFields } from "../../web/src/lib/prosemirror/latex-authors.js";
+import { findLatexMetadataFields } from "../../web/src/lib/prosemirror/latex-metadata.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 

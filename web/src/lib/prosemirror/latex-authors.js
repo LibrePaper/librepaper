@@ -7,10 +7,16 @@ export function findLatexMetadataAuthors(prefix) {
   const result = [];
   for (const match of matches) {
     const fieldFrom = match.index;
-    const open = fieldFrom + match[0].length;
-    if (source[open] !== "{") return [];
+    let open = fieldFrom + match[0].length;
+    if (source[open] === "[") {
+      const end = balancedGroupEnd(source, open, "[", "]");
+      if (end == null) continue;
+      open = end;
+      while (/[ \t]/.test(source[open] || "")) open++;
+    }
+    if (source[open] !== "{") continue;
     const fieldEnd = balancedGroupEnd(source, open, "{", "}");
-    if (fieldEnd == null) return [];
+    if (fieldEnd == null) continue;
     const bodyFrom = open + 1, bodyTo = fieldEnd - 1;
     const parts = [];
     let depth = 0, start = bodyFrom, at = bodyFrom;
@@ -32,7 +38,7 @@ export function findLatexMetadataAuthors(prefix) {
       const nameTo = decoration ? partFrom + decoration.index : partTo;
       const value = source.slice(partFrom, nameTo).trimStart();
       const from = partFrom + source.slice(partFrom, nameTo).search(/\S|$/);
-      if (!value || /[{}\\%$]/.test(value)) return [];
+      if (!value || /[{}\\%$]/.test(value)) continue;
       result.push({ kind: "author", value, from, to: from + value.length, fieldFrom: partFrom, fieldTo: partTo });
     }
   }
@@ -82,17 +88,6 @@ export function findLatexClassFields(prefix) {
     }
   }
   return result;
-}
-
-export function findLatexMetadataFields(prefix) {
-  const all = [...findLatexMetadataAuthors(prefix), ...findLatexClassFields(prefix)];
-  return all.sort((a, b) => a.from - b.from);
-}
-
-export function replaceLatexMetadataField(prefix, index, value) {
-  const field = findLatexMetadataFields(prefix)[index];
-  if (!field || /[{}\\%$\r\n]/.test(value)) return null;
-  return prefix.slice(0, field.from) + value + prefix.slice(field.to);
 }
 
 export function replaceMetadataAuthor(prefix, index, value) {

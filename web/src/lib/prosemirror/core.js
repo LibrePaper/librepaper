@@ -21,7 +21,7 @@ import { parseLatexTableFloat } from "./texfloat.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
 import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, parseTypstHeadingCall, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
 import { findMetadataTitle, replaceTypstField, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
-import { findLatexMetadataFields, replaceLatexMetadataField } from "./latex-authors.js";
+import { findLatexMetadataFields, replaceLatexMetadataField, parseLatexMetadataCommand } from "./latex-metadata.js";
 import { latexCommandArgumentAtoms, latexCommandDeclarations, latexEnvironmentDeclarations } from "./latex-macros.js";
 import { parseLatexDrawnFigure, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { parseLatexFigureLayout } from "./latex-figure-layouts.js";
@@ -30,6 +30,7 @@ import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parse
 import { parseTypstContentCall, parseTypstScope, scanContentCall, scanTypstInlineObjects, typstFunctionDeclarations } from "./typst-content-calls.js";
 import { looksLikeTypstList, parseTypstList, serializeTypstList } from "./typst-lists.js";
 import { parseLatexBeamerOrAlgorithm } from "./latex-beamer.js";
+import { parseLatexInlineTitleContainer } from "./latex-theorem.js";
 import { parseLatexLayout } from "./latex-layout.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
@@ -46,7 +47,7 @@ export const nodeSpecs = {
   list_item: { content: "paragraph block*", defining: true, attrs: { raw: { default: null }, marker: { default: "" }, hasLabel: { default: null }, trailing: { default: "" }, format: { default: null } }, parseDOM: [{ tag: "li" }], toDOM: node => ["li", node.attrs.hasLabel ? { class: "pm-latex-item-label" } : {}, 0] },
   ...tableNodeSpecs,
   blockquote: blockquoteNodeSpec,
-  figure: { group: "block", content: "paragraph+", atom: false, isolating: true, attrs: { src: { default: "" }, images: { default: null }, captionRanges: { default: null }, figureLayout: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, labelInsideCaption: { default: false }, labelSource: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => node.attrs.figureLayout ? ["figure", { class: `pm-figure pm-figure-${node.attrs.figureLayout}` }, ...(node.attrs.images || []).map(src => ["img", { src, alt: "" }]), ["figcaption", 0]] : ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
+  figure: { group: "block", content: "paragraph+", atom: false, isolating: true, attrs: { src: { default: "" }, images: { default: null }, columnWidths: { default: null }, imageWidths: { default: null }, captionRanges: { default: null }, figureLayout: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, labelInsideCaption: { default: false }, labelSource: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => node.attrs.figureLayout ? ["figure", { class: `pm-figure pm-figure-${node.attrs.figureLayout}` }, ...(node.attrs.images || []).map(src => ["img", { src, alt: "" }]), ["figcaption", 0]] : ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
   math_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-math-inline", "data-math": node.attrs.value }, node.attrs.value] },
   math_display: { group: "block", atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, environment: { default: "" }, label: { default: "" }, raw: { default: null }, format: { default: null }, inlineJoinBefore: { default: null }, inlineJoinAfter: { default: null } }, toDOM: node => ["div", { class: "pm-math-display", "data-math": node.attrs.value }, node.attrs.value] },
   literal: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, raw: { default: "" }, format: { default: null } }, toDOM: node =>
@@ -329,12 +330,16 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (frontmatter) return frontmatter.type === "raw_block" ? frontmatter : withOriginal(frontmatter, s, fmt);
     const tableFloat = parseLatexTableFloat(s, value => parseInline(value, fmt, context));
     if (tableFloat) return withOriginal(tableFloat, s, fmt);
+    const inlineTitle = parseLatexInlineTitleContainer(s, value => parseInline(value, fmt, context), context.theorems);
+    if (inlineTitle) return withOriginal(inlineTitle, s, fmt);
     const container = parseLatexContainer(s, context.theorems, parseBlocks);
     if (container) return container.type === "raw_block" ? container : withOriginal(container, s, fmt);
     const classParagraph = parseLatexClassParagraph(s, inline => parseInline(inline, fmt, context));
     if (classParagraph) return withOriginal(classParagraph, s, fmt);
     const bodyClassField = parseLatexBodyClassField(s, inline => parseInline(inline, fmt, context));
     if (bodyClassField) return withOriginal(bodyClassField, s, fmt);
+    const metadataCommand = parseLatexMetadataCommand(s, inline => parseInline(inline, fmt, context));
+    if (metadataCommand) return withOriginal(metadataCommand, s, fmt);
     const cvEntry = parseLatexCvEntry(s, inline => parseInline(inline, fmt, context));
     if (cvEntry) return withOriginal(cvEntry, s, fmt);
     const layoutFigure = parseLatexFigureLayout(s, inline => parseInline(inline, fmt, context));
@@ -608,8 +613,9 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       const heading = /^[ \t]*=+[ \t]+[^\r\n]*\r?\n$/.test(last) ? parseTypstHeading(last) : null;
       if (heading && !heading.label) { chunks[chunks.length - 1] += line; continue; }
     }
+    const metadataLine = fmt === "latex" && /^\\(?:title|author|date|keywords|address|affiliation|institute|curraddr|email|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(t);
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question|part|choice|CorrectChoice)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
@@ -624,7 +630,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     if (fmt === "latex") {
       if (!env) {
         const m = /^\\begin\{([^}]+)\}/.exec(t);
-        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
+        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
       }
       if (env) {
         depth += line.split(`\\begin{${env}}`).length - 1;
@@ -855,7 +861,7 @@ export function parse(source, format = "latex") {
   const metadataEnd = format === "latex" ? start : format === "typst" ? settings : 0;
   const metadata = metadataEnd > 0 ? findMetadataTitle(source.slice(0, metadataEnd), format) : null;
   const hasTitle = metadata && (metadata.value.trim() ? titleNotDuplicated(blocks, metadata.value) : format === "typst");
-  if (hasTitle) blocks.unshift(node("metadata_title", { format, originalValue: metadata.value }, metadata.value ? [textNode(metadata.value)] : []));
+  if (hasTitle) blocks.unshift(node("metadata_title", { format, originalValue: metadata.value }, metadata.value ? format === "latex" ? parseInline(metadata.value, format, context) : [textNode(metadata.value)] : []));
   const fields = metadataEnd <= 0 ? [] : format === "latex" ? findLatexMetadataFields(source.slice(0, metadataEnd)) : format === "typst" ? typstFrontmatter(source.slice(0, metadataEnd)) : [];
   for (let index = fields.length - 1; index >= 0; index--) {
     const field = fields[index];
@@ -939,7 +945,7 @@ function renderBlock(n, fmt) {
   if (n.type === "paragraph") return `${a.leading || ""}${renderInlineChildren(children, fmt)}${a.trailing || ""}`;
   if (n.type === "container") {
     if (fmt === "typst" && a.environment?.startsWith("typst-list-")) return serializeTypstList(n, renderBlock);
-    if (fmt === "latex" && a.environment?.startsWith("latex-layout-") && typeof a.raw === "string" && Array.isArray(a.sourceRanges)) {
+    if (fmt === "latex" && typeof a.raw === "string" && Array.isArray(a.sourceRanges)) {
       if (children.length !== a.sourceRanges.length || children.some(child => child.type !== "paragraph")) return a.raw;
       let result = a.raw;
       for (let index = children.length - 1; index >= 0; index--) {
@@ -1104,7 +1110,7 @@ function renderBlock(n, fmt) {
       const inner = originalBody.slice(labelPrefix.length);
       const leadingBody = inner.match(/^\s*/)?.[0] || "";
       const trailingBody = inner.match(/\s*$/)?.[0] || "";
-      return `${a.leading || ""}\\begin{${a.environment}}${a.title ? `[${a.title}]` : ""}${labelPrefix}${leadingBody}${body}${trailingBody}${a.tail || ""}\\end{${a.environment}}${a.trailing || ""}`;
+      return `${a.leading || ""}\\begin{${a.environment}}${a.titleMode === "optional-default" && a.title === a.args ? "" : a.title ? `[${a.title}]` : ""}${labelPrefix}${leadingBody}${body}${trailingBody}${a.tail || ""}\\end{${a.environment}}${a.trailing || ""}`;
     }
     if (a.raw && Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
       const newline = a.raw.includes("\r\n") ? "\r\n" : "\n";
@@ -1230,7 +1236,7 @@ export function serialize(doc, format = "latex") {
     const fields = (doc.content || []).filter(block => block.type === "metadata_field");
     let prefix = a.prefix || "";
     if (metadata) {
-      const value = plainInline(metadata.content || []);
+      const value = format === "latex" ? renderInlineChildren(metadata.content || [], format) : plainInline(metadata.content || []);
       prefix = replaceMetadataTitle(prefix, format, value, metadata.attrs.originalValue);
       if (prefix == null) throw new Error("Cannot safely update metadata title");
     }

@@ -30,13 +30,17 @@ export function joinBlocks(renderBlock, nodes, fmt, newline = "\n") {
       };
       const adjacentFootnotes = (fmt === "markdown" || fmt === "quarto") &&
         footnoteDefinition(prev) && footnoteDefinition(nodes[i]);
+      const latexMetadataParagraph = node => node.type === "paragraph" &&
+        /^\s*\\(?:title|author|date|keywords|address|affiliation|institute|curraddr|email|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(node.attrs.leading || "");
+      const adjacentLatexMetadata = fmt === "latex" && prev.attrs?.raw != null && nodes[i].attrs?.raw != null &&
+        (latexMetadataParagraph(prev) || latexMetadataParagraph(nodes[i]));
       const inlineMathBoundary = fmt === "typst" &&
         ((prev.type === "math_display" && prev.attrs?.inlineJoinAfter) ||
          (nodes[i].type === "math_display" && nodes[i].attrs?.inlineJoinBefore));
       // A scope opened on the same line as preceding prose has no newline between them.
       const sameLineScope = fmt === "typst" && nodes[i].type === "container" && nodes[i].attrs?.environment === "scope" &&
         /^#\[/.test(nodes[i].attrs.raw ?? "") && typeof prev.attrs?.raw === "string" && !/\n[ \t]*$/.test(prev.attrs.raw);
-      const need = inlineMathBoundary || sameLineScope ? 0 : adjacentFootnotes ? 1 : !listStart && prev.type === "paragraph" && nodes[i].type === "paragraph" ? 2 : 1;
+      const need = inlineMathBoundary || sameLineScope ? 0 : adjacentFootnotes || adjacentLatexMetadata ? 1 : !listStart && prev.type === "paragraph" && nodes[i].type === "paragraph" ? 2 : 1;
       const boundary = (result.match(/\s*$/)?.[0] || "") + (part.match(/^\s*/)?.[0] || "");
       result += newline.repeat(Math.max(0, need - (boundary.match(/\n/g)?.length || 0)));
     }

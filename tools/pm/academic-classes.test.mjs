@@ -78,7 +78,7 @@ test("exam questions expose question prose and retain markers and document sourc
   assert.equal(editText(examSource, "standard error", "sampling variability"), examSource.replace("standard error", "sampling variability"));
 });
 
-test("Elsevier frontmatter exposes title and abstract while author and keyword source stays protected", () => {
+test("Elsevier frontmatter exposes title, author, abstract and keywords", () => {
   const doc = schema.nodeFromJSON(parse(elsarticleSource, "latex"));
   let frontmatter = null, abstract = null, title = null;
   doc.descendants(node => {
@@ -90,11 +90,12 @@ test("Elsevier frontmatter exposes title and abstract while author and keyword s
   assert.ok(title);
   assert.ok(abstract);
   assert.match(abstract.textContent, /We study bias/);
-  const protectedSource = [];
-  frontmatter.forEach(node => { if (node.type.name === "raw_block") protectedSource.push(node.attrs.value); });
-  assert.ok(protectedSource.join("").includes("\\author{Alex Morgan}"));
-  assert.ok(protectedSource.join("").includes("\\begin{keyword}"));
+  assert.match(frontmatter.textContent, /Alex Morgan/);
+  assert.match(frontmatter.textContent, /sampling/);
+  assert.match(frontmatter.textContent, /bias/);
   assert.equal(serialize(doc.toJSON(), "latex"), elsarticleSource);
   assert.equal(editText(elsarticleSource, "Sampling", "Selection"), elsarticleSource.replace("Sampling", "Selection"));
   assert.equal(editText(elsarticleSource, "study", "estimate"), elsarticleSource.replace("study", "estimate"));
+  assert.equal(editText(elsarticleSource, "Alex Morgan", "Alex Rivera"), elsarticleSource.replace("Alex Morgan", "Alex Rivera"));
+  assert.equal(editText(elsarticleSource, "sampling", "rainfall"), elsarticleSource.replace("sampling", "rainfall"));
 });

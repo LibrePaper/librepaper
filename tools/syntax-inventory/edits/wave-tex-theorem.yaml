@@ -1,0 +1,18 @@
+- id: latex.macro.newenvironment-optional
+  type: ["Small sample", "Estimates are unstable below n = 30."]
+  hidden: ['\newenvironment{caveat}[1][Caveat]', '\par\medskip\noindent\textbf{#1.}\quad\itshape', '{\par\medskip}', '\begin{caveat}[', '\end{caveat}']
+  objects:
+    - |-
+      \newenvironment{caveat}[1][Caveat]
+        {\par\medskip\noindent\textbf{#1.}\quad\itshape}
+        {\par\medskip}
+
+- id: latex.theorem.titled-theorem
+  type: ["Pythagoras", "For a right triangle"]
+  hidden: ['\begin{theorem}[', '\end{theorem}']
+  objects: ['$a^2 + b^2 = c^2$']
+
+- id: latex.theorem.proof-custom-title
+  type: ["Proof of Theorem", "The claim follows from the estimate above."]
+  hidden: ['\begin{proof}[', '~', '\end{proof}']
+  objects: ['\ref{thm:main}']

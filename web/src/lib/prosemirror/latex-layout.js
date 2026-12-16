@@ -5,7 +5,8 @@ import { fingerprint } from "./native.js";
 const trimRange = (source, from, to) => {
   let start = from, end = to;
   while (start < end && /\s/.test(source[start])) start++;
-  while (end > start && /\s/.test(source[end - 1])) end--;
+  const layoutTail = /(?:\r?\n[ \t]*)+$/.exec(source.slice(start, end))?.[0] || "";
+  end -= layoutTail.length;
   return [start, end];
 };
 

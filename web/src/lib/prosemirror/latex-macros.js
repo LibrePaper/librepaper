@@ -33,7 +33,7 @@ function latexEnvironmentDefinition(source, start = 0) {
   if (nameEnd == null) return null;
   const name = source.slice(at + 1, nameEnd - 1);
   at = readGap(source, nameEnd);
-  let hasArguments = false;
+  let hasArguments = false, argumentCount = 0, defaultArgument = null;
   if (command[0].endsWith("NewDocumentEnvironment")) {
     const signatureEnd = balancedGroupEnd(source, at, "{", "}");
     if (signatureEnd == null) return null;
@@ -42,12 +42,15 @@ function latexEnvironmentDefinition(source, start = 0) {
   } else if (source[at] === "[") {
     const end = balancedGroupEnd(source, at, "[", "]");
     if (end == null) return null;
-    hasArguments = source.slice(at + 1, end - 1).trim() !== "0";
+    const count = source.slice(at + 1, end - 1).trim();
+    argumentCount = /^\d+$/.test(count) ? Number(count) : 0;
+    hasArguments = count !== "0";
     at = readGap(source, end);
     if (source[at] === "[") {
       const defaultEnd = balancedGroupEnd(source, at, "[", "]");
       if (defaultEnd == null) return null;
       hasArguments = true;
+      defaultArgument = source.slice(at + 1, defaultEnd - 1);
       at = readGap(source, defaultEnd);
     }
   }
@@ -62,7 +65,7 @@ function latexEnvironmentDefinition(source, start = 0) {
   const tail = /[ \t]*(?:\r?\n|$)/y;
   tail.lastIndex = endEnd;
   if (!tail.test(source)) return null;
-  return { name, hasArguments, beginCode, endCode, endOffset: endEnd };
+  return { name, hasArguments, argumentCount, defaultArgument, beginCode, endCode, endOffset: endEnd };
 }
 
 /** Return the offset just after a complete definition that starts a line at start, or null. */
@@ -95,7 +98,20 @@ export function latexEnvironmentDeclarations(source) {
   const declarations = new Map();
   for (const match of source.matchAll(/^[ \t]*\\(?:newenvironment\*?|NewDocumentEnvironment)/gm)) {
     const definition = latexEnvironmentDefinition(source, match.index);
-    if (definition && simpleDefinition(definition)) declarations.set(definition.name, null);
+    if (!definition) continue;
+    if (simpleDefinition(definition)) {
+      declarations.set(definition.name, null);
+      continue;
+    }
+    // A single bounded optional-title wrapper can be projected as prose. Its
+    // definition remains raw source; the editor never evaluates its body.
+    const placeholders = definition.beginCode.match(/#\d/g) || [];
+    const safeDefault = definition.defaultArgument != null && !/[\\{}$#%&_]/.test(definition.defaultArgument);
+    const expandedBegin = safeDefault ? definition.beginCode.replace(/#1/g, definition.defaultArgument) : "";
+    if (/^[A-Za-z]+\*?$/.test(definition.name) && !reservedEnvironments.has(definition.name.replace(/\*$/, "")) && definition.argumentCount === 1 && definition.defaultArgument != null && placeholders.length === 1 &&
+        placeholders[0] === "#1" && safeDefault && simpleCode(expandedBegin) && simpleCode(definition.endCode)) {
+      declarations.set(definition.name, { defaultTitle: definition.defaultArgument, optionalTitle: true });
+    }
   }
   return declarations;
 }

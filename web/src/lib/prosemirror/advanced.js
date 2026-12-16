@@ -199,11 +199,12 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   const opening = /^\\begin\{([^{}]+)\}/.exec(source.slice(leading));
   if (!opening) return null;
   const environment = opening[1];
-  const builtin = new Set(["abstract", "IEEEkeywords", "questions", "parts", "choices", "oneparchoices", "solution", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption"]);
+  const builtin = new Set(["abstract", "keyword", "keywords", "IEEEkeywords", "questions", "parts", "choices", "oneparchoices", "solution", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption"]);
   const tutorialExample = environment === "ltgexample" || environment === "LTXexample";
   if (!builtin.has(environment) && !declarations?.has(environment)) return null;
   // A declared environment without a title argument takes no [..] after \begin.
-  const untitled = !builtin.has(environment) && declarations.get(environment) === null;
+  const declaration = declarations.get(environment);
+  const untitled = !builtin.has(environment) && declaration === null;
   const range = latexEnvironment(source, leading);
   if (!range || source.slice(range.end).trim()) return null;
   let at = leading + opening[0].length, title = "";
@@ -218,6 +219,8 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
     if (end == null) return null;
     title = source.slice(titleAt + 1, end - 1);
     at = end;
+  } else if (declaration?.defaultTitle) {
+    title = declaration.defaultTitle;
   }
   let labelPrefix = "";
   const labelPrefixMatch = /^(?:\s*\\label\s*\{[^{}]*\})+/.exec(source.slice(at, range.closeStart));
@@ -236,7 +239,8 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   return {
     type: "container",
     attrs: {
-      environment, title, label: labelMatch?.[1] || prefixLabel, labelPrefix, tail, raw: source, format: "latex",
+      environment, title, args: declaration?.optionalTitle ? declaration.defaultTitle : "", label: labelMatch?.[1] || prefixLabel, labelPrefix, tail, raw: source, format: "latex",
+      ...(declaration?.optionalTitle ? { titleMode: source[titleAt] === "[" ? "optional-title" : "optional-default" } : {}),
       ...(untitled ? { titleMode: "none" } : {}),
     },
     content: content.length ? content : [{ type: "paragraph", content: [] }],

@@ -365,3 +365,27 @@
   font-variant: small-caps;
   color: var(--color-text-secondary);
 }
+.pm-paper .pm-content .pm-figure-images {
+  align-items: start;
+  display: grid;
+  gap: 1.25rem;
+  justify-content: space-between;
+  min-width: 0;
+}
+.pm-paper .pm-content .pm-figure-image-cell { min-width: 0; }
+.pm-paper .pm-content .pm-figure-image-cell img { width: 100%; }
+.pm-paper .pm-content .pm-figure-multiple-minipage .pm-caption,
+.pm-paper .pm-content .pm-figure-subcaptionbox .pm-caption {
+  display: grid;
+  gap: .25rem 1.25rem;
+  justify-content: space-between;
+}
+.pm-paper .pm-content .pm-caption[data-main-caption="true"] > :last-child {
+  grid-column: 1 / -1;
+  margin-top: .5rem;
+}
+.pm-paper .pm-content .pm-figure-captionof-center .pm-figure-images {
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: center;
+}
+.pm-paper .pm-content .pm-figure-captionof-center .pm-caption { text-align: center; }

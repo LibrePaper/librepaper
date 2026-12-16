@@ -275,8 +275,19 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
   dom.className = `pm-figure${node.attrs.figureLayout ? ` pm-figure-${node.attrs.figureLayout}` : ""}`;
   const imageSource = String(node.attrs.src ?? "");
   const imageSources = Array.isArray(node.attrs.images) && node.attrs.images.length ? node.attrs.images.map(String) : imageSource ? [imageSource] : [];
+  const columnWidths = Array.isArray(node.attrs.columnWidths) ? node.attrs.columnWidths.map(String) : [];
+  const imageWidths = Array.isArray(node.attrs.imageWidths) ? node.attrs.imageWidths.map(String) : [];
   const images = [];
-  for (const source of imageSources) {
+  const gallery = node.attrs.figureLayout ? document.createElement("div") : dom;
+  if (node.attrs.figureLayout) {
+    gallery.className = "pm-figure-images";
+    const columns = columnWidths.length === imageSources.length && columnWidths.every(width => /^\d+(?:\.\d+)?%$/.test(width))
+      ? columnWidths.map(width => `minmax(0, ${width})`).join(" ") : `repeat(${imageSources.length}, minmax(0, 1fr))`;
+    gallery.style.gridTemplateColumns = columns;
+  }
+  for (const [index, source] of imageSources.entries()) {
+    const cell = node.attrs.figureLayout ? document.createElement("div") : null;
+    if (cell) cell.className = "pm-figure-image-cell";
     const resolvedUrl = imageUrl ? imageUrl(source) : (["effects.svg", "./effects.svg"].includes(source) ? effectsImage : null);
     if (resolvedUrl) {
       const image = document.createElement("img");
@@ -286,22 +297,24 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
       }).catch(() => { image.alt = source; });
       image.alt = "";
       image.draggable = false;
-      image.style.width = node.attrs.figureLayout ? "" : figureWidth(node.attrs);
+      image.style.width = node.attrs.figureLayout ? (imageWidths[index] || "100%") : figureWidth(node.attrs);
       image.addEventListener("click", event => {
         event.preventDefault();
         const pos = getPos();
         if (typeof pos === "number") view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
       });
       images.push(image);
-      dom.append(image);
+      (cell || gallery).append(image);
     } else {
       const placeholder = document.createElement("span");
       placeholder.className = "pm-figure-placeholder";
       placeholder.textContent = source;
       images.push(placeholder);
-      dom.append(placeholder);
+      (cell || gallery).append(placeholder);
     }
+    if (cell) gallery.append(cell);
   }
+  if (node.attrs.figureLayout) dom.append(gallery);
   if (!imageSources.length && node.attrs.format === "typst") {
     // Render only the known literal rect form. Other Typst figure bodies remain
     // source objects, since evaluating arbitrary Typst here would be unsafe.
@@ -315,6 +328,10 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
   }
   const contentDOM = document.createElement("figcaption");
   contentDOM.className = "pm-caption";
+  if (node.attrs.figureLayout) contentDOM.style.gridTemplateColumns = gallery.style.gridTemplateColumns;
+  if (["multiple-minipage", "subcaptionbox"].includes(node.attrs.figureLayout) && (node.attrs.captionRanges?.length || 0) === imageSources.length + 1) {
+    contentDOM.dataset.mainCaption = "true";
+  }
   dom.setAttribute("aria-label", label);
   dom.append(createFrameAction(actionLabel, () => openFrame?.(getPos())), contentDOM);
   return {
@@ -323,7 +340,11 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
     ignoreMutation: mutation => mutation.type === "attributes" && images.includes(mutation.target),
     update(next) {
       const nextImages = Array.isArray(next.attrs.images) && next.attrs.images.length ? next.attrs.images.map(String) : next.attrs.src ? [String(next.attrs.src)] : [];
-      if (next.type !== node.type || String(next.attrs.src ?? "") !== imageSource || next.attrs.figureLayout !== node.attrs.figureLayout || nextImages.join("\0") !== imageSources.join("\0")) return false;
+      const nextColumnWidths = Array.isArray(next.attrs.columnWidths) ? next.attrs.columnWidths.map(String) : [];
+      const nextImageWidths = Array.isArray(next.attrs.imageWidths) ? next.attrs.imageWidths.map(String) : [];
+      if (next.type !== node.type || String(next.attrs.src ?? "") !== imageSource || next.attrs.figureLayout !== node.attrs.figureLayout ||
+          nextImages.join("\0") !== imageSources.join("\0") || nextColumnWidths.join("\0") !== columnWidths.join("\0") ||
+          nextImageWidths.join("\0") !== imageWidths.join("\0")) return false;
       if (!imageSource && next.attrs.raw !== node.attrs.raw) return false;
       for (const image of images) if (image instanceof HTMLImageElement && !next.attrs.figureLayout) image.style.width = figureWidth(next.attrs);
       return true;
@@ -405,7 +426,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
     heading.hidden = layout || latexLayout;
     if ((layout || latexLayout) && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
     else if (!layout && !latexLayout && frameAction.parentNode === dom) heading.insertBefore(frameAction, kind);
-    title.hidden = sourceFrameTitle || ["none", "content-call"].includes(current.attrs.titleMode) || latexLayout || layout && !quoteAttribution || latexAbstract || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
+    title.hidden = sourceFrameTitle || ["none", "content-call", "latex-title-paragraph"].includes(current.attrs.titleMode) || latexLayout || layout && !quoteAttribution || latexAbstract || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
     dom.style.textAlign = "";
     dom.style.width = "";
     dom.style.padding = "";

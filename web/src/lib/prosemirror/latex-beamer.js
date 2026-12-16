@@ -14,7 +14,8 @@ function paragraph(source, range, parseInline) {
 function trimmedRange(source, from, to) {
   let start = from, end = to;
   while (start < end && /\s/.test(source[start])) start++;
-  while (end > start && /\s/.test(source[end - 1])) end--;
+  const layoutTail = /(?:\r?\n[ \t]*)+$/.exec(source.slice(start, end))?.[0] || "";
+  end -= layoutTail.length;
   return start < end ? { from: start, to: end } : null;
 }
 function layout(source, ranges, parseInline, environment) {
@@ -154,7 +155,7 @@ function parseAlgorithm(source, parseInline) {
       const returned = /^\s*\\Return\b/.exec(line.slice(valueAt));
       if (returned) { valueAt += returned[0].length; layoutLabel = "Return"; }
     }
-    let valueTo = line.length;
+    let valueTo = line.length - (/\r?\n$/.exec(line)?.[0].length || 0);
     if (directive[1] === "For") {
       while (/\s/.test(line[valueAt] || "")) valueAt++;
       if (line[valueAt] !== "{") return null;
@@ -164,7 +165,6 @@ function parseAlgorithm(source, parseInline) {
       valueAt++;
     }
     while (/[ \t]/.test(line[valueAt] || "")) valueAt++;
-    while (valueTo > valueAt && /[ \t\r\n]/.test(line[valueTo - 1])) valueTo--;
     if (valueTo > valueAt) ranges.push({ from: bodyRange.openEnd + offset + valueAt, to: bodyRange.openEnd + offset + valueTo, label: layoutLabel });
     offset += line.length;
   }

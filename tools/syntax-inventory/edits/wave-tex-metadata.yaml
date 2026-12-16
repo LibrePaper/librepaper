@@ -1,0 +1,47 @@
+- id: latex.structure.date-fixed
+  type: ['March 2026']
+  hidden: ['\date{', '}']
+
+- id: latex.structure.keywords-elsarticle
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'We study rainfall.', {text: rainfall, nth: 2}, 'crop yield', 'panel data']
+  hidden: ['\begin{frontmatter}', '\title{', '\author{', '\begin{abstract}', '\end{abstract}', '\begin{keyword}', '\sep', '\end{keyword}', '\end{frontmatter}', '}']
+
+- id: latex.structure.keywords-ieeetran
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'We study rainfall.', {text: rainfall, nth: 2}, 'crop yield']
+  hidden: ['\title{', '\author{', '\IEEEauthorblockN{', '\maketitle', '\begin{abstract}', '\end{abstract}', '\begin{IEEEkeywords}', '\end{IEEEkeywords}', '}']
+
+- id: latex.structure.keywords-acmart
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'We study rainfall.', {text: rainfall, nth: 2}, 'crop yield']
+  hidden: ['\title{', '\author{', '\begin{abstract}', '\end{abstract}', '\keywords{', '\maketitle', '}']
+
+- id: latex.structure.keywords-llncs
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'Example University', 'We study rainfall.', {text: rainfall, nth: 2}, 'crop yield']
+  hidden: ['\title{', '\author{', '\inst{1}', '\institute{', '\maketitle', '\begin{abstract}', '\keywords{', '\and', '\end{abstract}', '}']
+
+- id: latex.structure.elsarticle-author-address
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'Department of Economics, Example University']
+  hidden: ['\begin{frontmatter}', '\title{', '\author[uni]{', '\address[uni]{', '\end{frontmatter}', '}']
+
+- id: latex.structure.elsarticle-frontmatter
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'We study rainfall.']
+  hidden: ['\begin{frontmatter}', '\title{', '\author{', '\begin{abstract}', '\end{abstract}', '\end{frontmatter}', '}']
+
+- id: latex.structure.ieeetran-authorblock
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'Department of Economics', 'Example University']
+  hidden: ['\title{', '\author{', '\IEEEauthorblockN{', '\IEEEauthorblockA{', '\\', '\maketitle', '}']
+
+- id: latex.structure.acmart-affiliation
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'Example University', Montreal, Canada, jane@example.org]
+  hidden: ['\title{', '\author{', '\affiliation{', '\institution{', '\city{', '\country{', '\email{', '\maketitle', '}']
+
+- id: latex.structure.amsart-address
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'Department of Economics, Example University', 'Institute for Climate, Other University', jane@example.org]
+  hidden: ['\title{', '\author{', '\address{', '\curraddr{', '\email{', '\maketitle', '}']
+
+- id: latex.structure.llncs-institute
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'John Roe', 'Example University', 'Other University']
+  hidden: ['\title{', '\author{', '\inst{1}', '\and', '\institute{', '\maketitle', '}']
+
+- id: latex.structure.title-line-break
+  type: ['Rainfall and Crop Yield', 'in Sub-Saharan Africa']
+  hidden: ['\title{', '\\', '}']

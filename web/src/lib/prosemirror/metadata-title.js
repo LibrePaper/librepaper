@@ -108,7 +108,8 @@ function latexTitle(source) {
   const end = balancedGroupEnd(source, at, "{", "}");
   if (end == null) return null;
   const value = source.slice(at + 1, end - 1);
-  if (!value.trim() || /[\\{}%$\r\n]/.test(value)) return null;
+  const residue = value.replace(/\\\\\*?(?:\[[^\]\r\n]*\])?(?:\r?\n)?/g, "");
+  if (!value.trim() || /[{}%$\r\n]/.test(residue) || /\\/.test(residue)) return null;
   return { kind: "latex", value, from: at + 1, to: end - 1, fieldFrom: matches[0].index, fieldTo: end };
 }
 
@@ -247,12 +248,15 @@ export function metadataPrefix(source, format) {
 }
 
 export function encodeMetadataTitle(value, info) {
+  if (info.kind === "latex") {
+    const residue = value.replace(/\\\\\*?(?:\[[^\]\r\n]*\])?(?:\r?\n)?/g, "");
+    return /[{}%$#&_\\\r\n]/.test(residue) ? null : value;
+  }
   if (/[\r\n]/.test(value)) return null;
   if (info.kind === "percent") return value.trim() ? value : null;
   if (info.kind === "yaml" && info.quote === '"') return /[\\"]/.test(value) ? null : value;
   if (info.kind === "yaml" && info.quote === "'") return value.includes("'") ? null : value;
   if (info.kind === "yaml") return !value.trim() || /^[!&*|>{}\[\],?]/.test(value) || /:(?:[ \t]|$)/.test(value) || /(^|[ \t])#/.test(value) ? null : value;
-  if (info.kind === "latex") return /[\\{}%$#&_]/.test(value) ? null : value;
   if (info.kind === "typst") return encodeTypstString(value);
   return null;
 }

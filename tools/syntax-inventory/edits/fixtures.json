@@ -19868,6 +19868,474 @@
     "beside": true
   },
   {
+    "id": "latex.structure.date-fixed",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{article}\n\\date{March 2026}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\date{March 2026}",
+    "offset": 24,
+    "type": [
+      {
+        "text": "March 2026",
+        "at": 30
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\date{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.keywords-elsarticle",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{elsarticle}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\begin{abstract}\nWe study rainfall.\n\\end{abstract}\n\\begin{keyword}\nrainfall \\sep crop yield \\sep panel data\n\\end{keyword}\n\\end{frontmatter}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\begin{abstract}\nWe study rainfall.\n\\end{abstract}\n\\begin{keyword}\nrainfall \\sep crop yield \\sep panel data\n\\end{keyword}\n\\end{frontmatter}",
+    "offset": 60,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 87
+      },
+      {
+        "text": "Jane Doe",
+        "at": 120
+      },
+      {
+        "text": "We study rainfall.",
+        "at": 147
+      },
+      {
+        "text": "rainfall",
+        "at": 197
+      },
+      {
+        "text": "crop yield",
+        "at": 211
+      },
+      {
+        "text": "panel data",
+        "at": 227
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frontmatter}",
+      "\\title{",
+      "\\author{",
+      "\\begin{abstract}",
+      "\\end{abstract}",
+      "\\begin{keyword}",
+      "\\sep",
+      "\\end{keyword}",
+      "\\end{frontmatter}",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.keywords-ieeetran",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{IEEEtran}\n\\begin{document}\n\nBefore stays.\n\n\\title{Rainfall and Crop Yield}\n\\author{\\IEEEauthorblockN{Jane Doe}}\n\\maketitle\n\\begin{abstract}\nWe study rainfall.\n\\end{abstract}\n\\begin{IEEEkeywords}\nrainfall, crop yield\n\\end{IEEEkeywords}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{\\IEEEauthorblockN{Jane Doe}}\n\\maketitle\n\\begin{abstract}\nWe study rainfall.\n\\end{abstract}\n\\begin{IEEEkeywords}\nrainfall, crop yield\n\\end{IEEEkeywords}",
+    "offset": 58,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 65
+      },
+      {
+        "text": "Jane Doe",
+        "at": 116
+      },
+      {
+        "text": "We study rainfall.",
+        "at": 155
+      },
+      {
+        "text": "rainfall",
+        "at": 210
+      },
+      {
+        "text": "crop yield",
+        "at": 220
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\title{",
+      "\\author{",
+      "\\IEEEauthorblockN{",
+      "\\maketitle",
+      "\\begin{abstract}",
+      "\\end{abstract}",
+      "\\begin{IEEEkeywords}",
+      "\\end{IEEEkeywords}",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.keywords-acmart",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{acmart}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\begin{abstract}\nWe study rainfall.\n\\end{abstract}\n\\keywords{rainfall, crop yield}\n\\maketitle\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\begin{abstract}\nWe study rainfall.\n\\end{abstract}\n\\keywords{rainfall, crop yield}\n\\maketitle",
+    "offset": 23,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 30
+      },
+      {
+        "text": "Jane Doe",
+        "at": 63
+      },
+      {
+        "text": "We study rainfall.",
+        "at": 90
+      },
+      {
+        "text": "rainfall",
+        "at": 134
+      },
+      {
+        "text": "crop yield",
+        "at": 144
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\title{",
+      "\\author{",
+      "\\begin{abstract}",
+      "\\end{abstract}",
+      "\\keywords{",
+      "\\maketitle",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.keywords-llncs",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{llncs}\n\\begin{document}\n\nBefore stays.\n\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe\\inst{1}}\n\\institute{Example University}\n\\maketitle\n\\begin{abstract}\nWe study rainfall.\n\\keywords{rainfall \\and crop yield}\n\\end{abstract}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{Jane Doe\\inst{1}}\n\\institute{Example University}\n\\maketitle\n\\begin{abstract}\nWe study rainfall.\n\\keywords{rainfall \\and crop yield}\n\\end{abstract}",
+    "offset": 55,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 62
+      },
+      {
+        "text": "Jane Doe",
+        "at": 95
+      },
+      {
+        "text": "Example University",
+        "at": 124
+      },
+      {
+        "text": "We study rainfall.",
+        "at": 172
+      },
+      {
+        "text": "rainfall",
+        "at": 201
+      },
+      {
+        "text": "crop yield",
+        "at": 215
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\title{",
+      "\\author{",
+      "\\inst{1}",
+      "\\institute{",
+      "\\maketitle",
+      "\\begin{abstract}",
+      "\\keywords{",
+      "\\and",
+      "\\end{abstract}",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.elsarticle-author-address",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{elsarticle}\n\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author[uni]{Jane Doe}\n\\address[uni]{Department of Economics, Example University}\n\\end{frontmatter}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author[uni]{Jane Doe}\n\\address[uni]{Department of Economics, Example University}\n\\end{frontmatter}",
+    "offset": 27,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 54
+      },
+      {
+        "text": "Jane Doe",
+        "at": 92
+      },
+      {
+        "text": "Department of Economics, Example University",
+        "at": 116
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frontmatter}",
+      "\\title{",
+      "\\author[uni]{",
+      "\\address[uni]{",
+      "\\end{frontmatter}",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.elsarticle-frontmatter",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{elsarticle}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\begin{abstract}\nWe study rainfall.\n\\end{abstract}\n\\end{frontmatter}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\begin{abstract}\nWe study rainfall.\n\\end{abstract}\n\\end{frontmatter}",
+    "offset": 60,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 87
+      },
+      {
+        "text": "Jane Doe",
+        "at": 120
+      },
+      {
+        "text": "We study rainfall.",
+        "at": 147
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frontmatter}",
+      "\\title{",
+      "\\author{",
+      "\\begin{abstract}",
+      "\\end{abstract}",
+      "\\end{frontmatter}",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.ieeetran-authorblock",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{IEEEtran}\n\\title{Rainfall and Crop Yield}\n\\author{\\IEEEauthorblockN{Jane Doe}\n\\IEEEauthorblockA{Department of Economics\\\\ Example University}}\n\\maketitle\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{\\IEEEauthorblockN{Jane Doe}\n\\IEEEauthorblockA{Department of Economics\\\\ Example University}}\n\\maketitle",
+    "offset": 25,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 32
+      },
+      {
+        "text": "Jane Doe",
+        "at": 83
+      },
+      {
+        "text": "Department of Economics",
+        "at": 111
+      },
+      {
+        "text": "Example University",
+        "at": 137
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\title{",
+      "\\author{",
+      "\\IEEEauthorblockN{",
+      "\\IEEEauthorblockA{",
+      "\\\\",
+      "\\maketitle",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.acmart-affiliation",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{acmart}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\affiliation{\\institution{Example University}\n  \\city{Montreal}\n  \\country{Canada}}\n\\email{jane@example.org}\n\\maketitle\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\affiliation{\\institution{Example University}\n  \\city{Montreal}\n  \\country{Canada}}\n\\email{jane@example.org}\n\\maketitle",
+    "offset": 23,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 30
+      },
+      {
+        "text": "Jane Doe",
+        "at": 63
+      },
+      {
+        "text": "Example University",
+        "at": 99
+      },
+      {
+        "text": "Montreal",
+        "at": 127
+      },
+      {
+        "text": "Canada",
+        "at": 148
+      },
+      {
+        "text": "jane@example.org",
+        "at": 164
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\title{",
+      "\\author{",
+      "\\affiliation{",
+      "\\institution{",
+      "\\city{",
+      "\\country{",
+      "\\email{",
+      "\\maketitle",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.amsart-address",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{amsart}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\address{Department of Economics, Example University}\n\\curraddr{Institute for Climate, Other University}\n\\email{jane@example.org}\n\\maketitle\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\address{Department of Economics, Example University}\n\\curraddr{Institute for Climate, Other University}\n\\email{jane@example.org}\n\\maketitle",
+    "offset": 23,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 30
+      },
+      {
+        "text": "Jane Doe",
+        "at": 63
+      },
+      {
+        "text": "Department of Economics, Example University",
+        "at": 82
+      },
+      {
+        "text": "Institute for Climate, Other University",
+        "at": 137
+      },
+      {
+        "text": "jane@example.org",
+        "at": 185
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\title{",
+      "\\author{",
+      "\\address{",
+      "\\curraddr{",
+      "\\email{",
+      "\\maketitle",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.llncs-institute",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{llncs}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe\\inst{1} \\and John Roe\\inst{2}}\n\\institute{Example University \\and Other University}\n\\maketitle\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{Jane Doe\\inst{1} \\and John Roe\\inst{2}}\n\\institute{Example University \\and Other University}\n\\maketitle",
+    "offset": 22,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 29
+      },
+      {
+        "text": "Jane Doe",
+        "at": 62
+      },
+      {
+        "text": "John Roe",
+        "at": 84
+      },
+      {
+        "text": "Example University",
+        "at": 113
+      },
+      {
+        "text": "Other University",
+        "at": 137
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\title{",
+      "\\author{",
+      "\\inst{1}",
+      "\\and",
+      "\\institute{",
+      "\\maketitle",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.title-line-break",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{article}\n\\title{Rainfall and Crop Yield\\\\ in Sub-Saharan Africa}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield\\\\ in Sub-Saharan Africa}",
+    "offset": 24,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 31
+      },
+      {
+        "text": "in Sub-Saharan Africa",
+        "at": 57
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\title{",
+      "\\\\",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.table.column-at-separator",
     "format": "latex",
     "context": "table",
@@ -20215,6 +20683,100 @@
       "\\\\",
       "\\end{tabular}",
       "\\end{table}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.newenvironment-optional",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newenvironment{caveat}[1][Caveat]\n  {\\par\\medskip\\noindent\\textbf{#1.}\\quad\\itshape}\n  {\\par\\medskip}\n\n\\begin{caveat}[Small sample]\nEstimates are unstable below n = 30.\n\\end{caveat}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newenvironment{caveat}[1][Caveat]\n  {\\par\\medskip\\noindent\\textbf{#1.}\\quad\\itshape}\n  {\\par\\medskip}\n\n\\begin{caveat}[Small sample]\nEstimates are unstable below n = 30.\n\\end{caveat}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Small sample",
+        "at": 176
+      },
+      {
+        "text": "Estimates are unstable below n = 30.",
+        "at": 190
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newenvironment{caveat}[1][Caveat]\n  {\\par\\medskip\\noindent\\textbf{#1.}\\quad\\itshape}\n  {\\par\\medskip}",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "\\newenvironment{caveat}[1][Caveat]",
+      "\\par\\medskip\\noindent\\textbf{#1.}\\quad\\itshape",
+      "{\\par\\medskip}",
+      "\\begin{caveat}[",
+      "\\end{caveat}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.titled-theorem",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\usepackage{amssymb}\n\\newtheorem{theorem}{Theorem}\n\\begin{document}\n\nBefore stays.\n\n\\begin{theorem}[Pythagoras]\n  For a right triangle, $a^2 + b^2 = c^2$.\n\\end{theorem}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{theorem}[Pythagoras]\n  For a right triangle, $a^2 + b^2 = c^2$.\n\\end{theorem}",
+    "offset": 128,
+    "type": [
+      {
+        "text": "Pythagoras",
+        "at": 144
+      },
+      {
+        "text": "For a right triangle",
+        "at": 158
+      }
+    ],
+    "objects": [
+      {
+        "text": "$a^2 + b^2 = c^2$",
+        "at": 180
+      }
+    ],
+    "hidden": [
+      "\\begin{theorem}[",
+      "\\end{theorem}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.proof-custom-title",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\begin{document}\n\nBefore stays.\n\n\\begin{proof}[Proof of Theorem~\\ref{thm:main}]\n  The claim follows from the estimate above.\n\\end{proof}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{proof}[Proof of Theorem~\\ref{thm:main}]\n  The claim follows from the estimate above.\n\\end{proof}",
+    "offset": 77,
+    "type": [
+      {
+        "text": "Proof of Theorem",
+        "at": 91
+      },
+      {
+        "text": "The claim follows from the estimate above.",
+        "at": 126
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\ref{thm:main}",
+        "at": 108
+      }
+    ],
+    "hidden": [
+      "\\begin{proof}[",
+      "~",
+      "\\end{proof}"
     ],
     "note": null,
     "beside": true

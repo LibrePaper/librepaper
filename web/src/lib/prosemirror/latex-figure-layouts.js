@@ -22,6 +22,14 @@ function optional(source, at) {
   return null;
 }
 
+function cssWidth(value) {
+  const width = String(value || "").trim();
+  const relative = /^(\d+(?:\.\d+)?|\.\d+)\\(?:linewidth|textwidth|columnwidth)$/.exec(width);
+  if (relative) return `${Number(relative[1]) * 100}%`;
+  if (/^\\(?:linewidth|textwidth|columnwidth)$/.test(width)) return "100%";
+  return /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|mm|cm|in|em|ex)$/.test(width) ? width : "";
+}
+
 function caption(source, command, from = 0, to = source.length) {
   const match = new RegExp(`\\\\${command}(?![A-Za-z@])`, "g");
   match.lastIndex = from;
@@ -53,10 +61,12 @@ function graphicSpan(source, from, to) {
   let at = commandFrom + match[0].length;
   const options = optional(source, at);
   if (!options) return null;
+  const optionText = Number.isInteger(options.from) ? source.slice(options.from + 1, options.to - 1) : "";
   at = options.to;
   const file = group(source, at);
   if (!file || !file.value.trim()) return null;
-  return { from: commandFrom, to: file.to, src: file.value.trim() };
+  const width = /(?:^|,)\s*width\s*=\s*([^,\s]+)/.exec(optionText)?.[1];
+  return { from: commandFrom, to: file.to, src: file.value.trim(), width: cssWidth(width) };
 }
 
 function paragraph(source, range, parseInline) {
@@ -68,13 +78,15 @@ function paragraph(source, range, parseInline) {
   };
 }
 
-function makeFigure(source, layout, ranges, images, parseInline, environment) {
+function makeFigure(source, layout, ranges, images, parseInline, environment, columnWidths = [], imageWidths = []) {
   const ordered = ranges.slice().sort((a, b) => a.from - b.from);
   return {
     type: "figure",
     attrs: {
       src: images[0] || "",
       images,
+      columnWidths,
+      imageWidths,
       raw: source,
       format: "latex",
       environment,
@@ -100,7 +112,7 @@ function parseCaptionOfCenter(source, parseInline) {
     .replace(/\\\\/g, "")
     .replace(/\\centering\b/g, "");
   if (residual.trim()) return null;
-  return makeFigure(source, "captionof-center", [captionRange], [graphic.src], parseInline, "center");
+  return makeFigure(source, "captionof-center", [captionRange], [graphic.src], parseInline, "center", [], [graphic.width]);
 }
 
 function parseMinipages(source, range) {
@@ -121,7 +133,7 @@ function parseMinipages(source, range) {
     if (!width || !/^(?:\d+(?:\.\d+)?|\.\d+)(?:\\(?:linewidth|textwidth|columnwidth)|(?:pt|mm|cm|in|em|ex))$/.test(width.value.trim())) return null;
     const prefix = source.slice(width.to, image.from).replace(/\\centering\b/g, "");
     if (prefix.trim()) return null;
-    result.push({ image: image.src, from: minipage.start, to: minipage.end, bodyFrom: minipage.openEnd, bodyTo: minipage.closeStart });
+    result.push({ image: image.src, imageWidth: image.width, width: width.value.trim(), from: minipage.start, to: minipage.end, bodyFrom: minipage.openEnd, bodyTo: minipage.closeStart });
     at = minipage.end;
   }
   return result.filter(item => item.image);
@@ -158,7 +170,8 @@ function parseMinipageFigure(source, parseInline) {
     captions.push({ from, to });
   }
   captions.push(main);
-  return makeFigure(source, "multiple-minipage", captions, minipages.map(item => item.image), parseInline, range.environment);
+  const widths = minipages.map(item => cssWidth(item.width));
+  return makeFigure(source, "multiple-minipage", captions, minipages.map(item => item.image), parseInline, range.environment, widths, minipages.map(item => item.imageWidth || "100%"));
 }
 
 function parseSubcaptionBoxes(source, range) {
@@ -177,10 +190,13 @@ function parseSubcaptionBoxes(source, range) {
     at = title.to;
     const width = optional(source, at);
     if (!width) return null;
+    const widthText = Number.isInteger(width.from) ? source.slice(width.from + 1, width.to - 1).trim() : "";
+    const boxWidth = cssWidth(widthText);
     at = width.to;
     const body = group(source, at);
-    if (!body || body.to > range.closeStart || !graphicSpan(source, body.from + 1, body.to - 1)) return null;
-    boxes.push({ from: title.from + 1, to: titleTo, commandFrom: labelFrom, commandTo: body.to, src: graphicSpan(source, body.from + 1, body.to - 1).src });
+    const graphic = body && graphicSpan(source, body.from + 1, body.to - 1);
+    if (!body || body.to > range.closeStart || !graphic) return null;
+    boxes.push({ from: title.from + 1, to: titleTo, commandFrom: labelFrom, commandTo: body.to, src: graphic.src, width: boxWidth, imageWidth: graphic.width || "100%" });
     matcher.lastIndex = body.to;
   }
   return boxes.length >= 2 ? boxes : null;
@@ -200,7 +216,7 @@ function parseSubcaptionboxFigure(source, parseInline) {
     .replace(/\\label\s*\{[^{}]*\}/g, "")
     .replace(/\\centering\b|\\hfill\b/g, "");
   if (residual.trim()) return null;
-  return makeFigure(source, "subcaptionbox", [...boxes, main], boxes.map(box => box.src), parseInline, range.environment);
+  return makeFigure(source, "subcaptionbox", [...boxes, main], boxes.map(box => box.src), parseInline, range.environment, boxes.map(box => box.width), boxes.map(box => box.imageWidth));
 }
 
 export function parseLatexFigureLayout(source, parseInline) {

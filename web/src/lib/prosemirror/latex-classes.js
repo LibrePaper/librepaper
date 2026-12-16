@@ -60,7 +60,7 @@ export function parseLatexFrontmatter(source, parseBlocks, parseInline) {
 
   const children = [];
   const before = source.slice(range.openEnd, titleStart);
-  if (before.trim()) children.push(rawBlock(before));
+  if (before.trim()) children.push(...parseBlocks(before));
   const titleFrom = before.trim() ? titleStart : range.openEnd;
   const gap = source.slice(titleEnd, abstractStart);
   const titleTrailing = `}${gap.trim() ? "" : gap}`;
@@ -72,7 +72,7 @@ export function parseLatexFrontmatter(source, parseBlocks, parseInline) {
   };
   titleNode.attrs.original = fingerprint(titleNode);
   children.push(titleNode);
-  if (gap.trim()) children.push(rawBlock(gap));
+  if (gap.trim()) children.push(...parseBlocks(gap));
   const abstractRaw = source.slice(abstractStart, abstractRange.end);
   const abstractNode = parseLatexContainer(abstractRaw, new Map(), parseBlocks);
   if (!abstractNode || !("environment" in abstractNode.attrs) || abstractNode.attrs.environment !== "abstract") return opaque();
@@ -83,7 +83,7 @@ export function parseLatexFrontmatter(source, parseBlocks, parseInline) {
   }
   Object.assign(abstractNode.attrs, { original: fingerprint(abstractNode) });
   children.push(abstractNode);
-  if (afterAbstract.trim()) children.push(rawBlock(afterAbstract));
+  if (afterAbstract.trim()) children.push(...parseBlocks(afterAbstract));
   return {
     type: "container",
     attrs: { environment: "frontmatter", raw: source, format: "latex", bodyStart: range.openEnd, bodyEnd: range.closeStart },
@@ -260,8 +260,29 @@ export function parseLatexBodyClassField(source, parseInline) {
   while (/[ \t]/.test(source[at] || "")) at++;
   if (source[at] !== "{") return null;
   const end = balancedGroupEnd(source, at, "{", "}");
-  if (end == null || source.slice(end).trim() || /[\\{}%$]/.test(source.slice(at + 1, end - 1))) return null;
+  if (end == null || source.slice(end).trim()) return null;
   const value = source.slice(at + 1, end - 1);
+  if (command[1] === "author") {
+    const inner = /^([ \t]*\\IEEEauthorblockN[ \t]*\{)([^{}\\%$]+)(\}[ \t]*)$/.exec(value);
+    if (inner) return {
+      type: "paragraph",
+      attrs: { raw: source, format: "latex", leading: source.slice(0, at + 1) + inner[1], trailing: inner[3] + source.slice(end - 1) },
+      content: parseInline(inner[2]),
+    };
+    const decoration = /\\inst\s*\{\s*\d+\s*\}[ \t]*$/.exec(value);
+    if (decoration) {
+      const visible = value.slice(0, decoration.index);
+      if (!visible.trim() || /[\\{}%$]/.test(visible)) return null;
+      const visibleLeading = visible.match(/^\s*/)?.[0] || "";
+      const visibleTrailing = visible.match(/\s*$/)?.[0] || "";
+      return {
+        type: "paragraph",
+        attrs: { raw: source, format: "latex", leading: source.slice(0, at + 1) + visibleLeading, trailing: visibleTrailing + value.slice(decoration.index) + source.slice(end - 1) },
+        content: parseInline(visible.slice(visibleLeading.length, visible.length - visibleTrailing.length)),
+      };
+    }
+  }
+  if (/[\\{}%$]/.test(value)) return null;
   const valueLeading = value.match(/^\s*/)?.[0] || "";
   const valueTrailing = value.length > valueLeading.length ? value.match(/\s*$/)?.[0] || "" : "";
   return {
