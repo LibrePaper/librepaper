@@ -76,12 +76,22 @@ function findObject(ctx, text, start) {
   return found;
 }
 
-// A block removed: one blank line between its neighbours, nothing else changed.
+// A block removed: its neighbours stay separated the way they were, by a blank line if either side had one.
 function removedBlock(source, from, to) {
-  const left = source.slice(0, from).replace(/\s+$/, "");
-  const right = source.slice(to).replace(/^\s+/, "");
+  const before = source.slice(0, from), after = source.slice(to);
+  const left = before.trimEnd(), right = after.trimStart();
+  const gaps = [before.slice(left.length), after.slice(0, after.length - right.length)];
   if (!left) return right;
-  return right ? `${left}\n\n${right}` : `${left}\n`;
+  if (!right) return `${left}\n`;
+  return left + (gaps.some((gap) => /\n[ \t]*\n/.test(gap)) ? "\n\n" : "\n") + right;
+}
+
+// Where a marker can be typed in an object's source and leave it well formed:
+// at the end of the second line, or before the closing delimiters of a single line.
+function markerOffset(text) {
+  const lines = text.split("\n");
+  if (lines.length > 2) return lines[0].length + 1 + lines[1].replace(/[\\\s]+$/, "").length;
+  return text.replace(/[)\]}"'`|>;\s]+$/, "").length;
 }
 
 function checkUndo(source, result) {
@@ -136,24 +146,21 @@ function edit(ctx, build, expected) {
 function checksFor(f) {
   const checks = [];
   const add = (name, kind, run) => checks.push({ name, kind, run });
-  const sourceAt = (text) => f.offset + f.example.indexOf(text);
 
   add(`${f.id} unchanged`, "unchanged", () => {
     const out = serialize(parse(f.source, f.format), f.format);
     if (out !== f.source) fail("round-trip", `serialize gave ${JSON.stringify(out)}`);
   });
 
-  for (const text of f.type) {
+  for (const { text, at } of f.type) {
     add(`${f.id} type:${text}`, "type", (ctx) => {
-      const at = sourceAt(text);
       const span = editableSpan(ctx, at, text);
       edit(ctx, (tr) => tr.insertText("Zebra", span.from, span.to), splice(f.source, at, at + text.length, "Zebra"));
     });
   }
   if (f.type.length) {
-    const text = f.type[0];
+    const { text, at } = f.type[0];
     add(`${f.id} typing`, "typing", (ctx) => {
-      const at = sourceAt(text);
       editableSpan(ctx, at, text);
       const middle = at + Math.floor(text.length / 2);
       const pos = ctx.map.toVisual(middle, 1);
@@ -187,8 +194,7 @@ function checksFor(f) {
     });
   }
 
-  for (const text of f.objects) {
-    const start = sourceAt(text);
+  for (const { text, at: start } of f.objects) {
     const end = start + text.length;
     const name = show(text);
     add(`${f.id} object:${name} delete`, "object-delete", (ctx) => {
@@ -206,8 +212,9 @@ function checksFor(f) {
       const core = value.trim();
       const index = text.indexOf(core);
       if (!core || index < 0) fail("wrong-source", `the ${attr} attribute is not in the object's source`);
-      const at = start + index + core.length;
-      const updated = value.replace(core, () => `${core}Zq`);
+      const offset = markerOffset(core);
+      const at = start + index + offset;
+      const updated = value.replace(core, () => splice(core, offset, offset, "Zq"));
       edit(ctx, (tr) => tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, [attr]: updated }), splice(f.source, at, at, "Zq"));
     });
   }

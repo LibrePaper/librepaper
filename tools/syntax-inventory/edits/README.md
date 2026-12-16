@@ -15,8 +15,8 @@ Files: `edits/latex.yaml`, `edits/typst.yaml`, `edits/markdown.yaml`, `edits/qua
 
 | Field | Meaning | What the runner checks |
 |---|---|---|
-| `type` | Words of the example that are visible, editable prose. Each must occur **exactly once** in the example source | The word is in editable text. Replacing it changes those bytes of the source and nothing else |
-| `objects` | Exact source of each thing that is selected as one unit (math, citation, reference, image, code cell, opaque command). Each must occur **exactly once** in the example source | Some object node owns exactly that source. Its source can be edited in the object dialog, and deleting it removes exactly those bytes |
+| `type` | Words of the example that are visible, editable prose. A text that repeats is written `{text: 'x', nth: 2}` | The word is in editable text. Replacing it changes those bytes of the source and nothing else |
+| `objects` | Exact source of each thing that is selected as one unit (math, citation, reference, image, code cell, opaque command). A text that repeats is written `{text: 'x', nth: 2}` | Some object node owns exactly that source. Its source can be edited in the object dialog, and deleting it removes exactly those bytes. Around a deleted block, one blank line stays if either side had one |
 | `hidden` | Markup that must not appear as editable text | No editable text contains the string |
 | `note` | Why, if debatable | Nothing |
 
@@ -32,11 +32,12 @@ Every fixture also gets these checks without asking for them:
 ## How to decide
 
 - Prose a reader sees as text is `type`: paragraphs, headings, list items, captions, theorem titles and bodies, abstracts, callout titles and bodies, simple table cells, footnote text only if the construct shows it in place.
-- Inline math, citations, references, footnote markers, images, display math, code blocks, executable cells, raw drawings (TikZ), generated content (`\maketitle`, table of contents, bibliographies) and unknown commands are `objects`.
+- A figure is one object. Its caption is `type` even though it lies inside that object.
+- Link text is `type`, the address is `hidden`. A bare URL is an object.
+- Inline math, citations, references, footnotes, images, display math, code blocks, executable cells, raw drawings (TikZ), generated content (`\maketitle`, table of contents, bibliographies) and unknown commands are `objects`.
 - Bold, italic, monospace and other marks: the text inside is `type`, the delimiters are `hidden`.
 - A container's delimiters (`\begin{theorem}`, `:::`, `#align(center)[`) are `hidden`. Its body is `type`.
 - Source comments are invisible: put the comment text in `hidden`, never in `type` or `objects`.
 - Definitions and settings (`\newcommand`, `#let`, `#set`, `\usepackage`) are not manuscript text. Put their markup in `hidden`. When they stand in the body as a block of their own, list them under `objects`.
-- Records with context `preamble` or `metadata` sit above the manuscript. Put their markup in `hidden` and leave out `type` and `objects`, except for a title, author, date or abstract that the spec lets a person type into.
-- Records with context `math` are wrapped in a display equation by the runner. Use `objects: ['$whole']`.
-- A single character or a word that occurs twice in the example cannot be used. Choose another word.
+- Records with context `preamble` or `metadata` sit above the manuscript. Put their markup in `hidden` and leave out `type` and `objects`. The spec does not say whether titles and authors can be typed in place, so no fixture claims it.
+- Records with context `math` are wrapped in a display equation by the runner when they have no math delimiters of their own. Use `objects: ['$whole']`. If the example also holds prose, list its targets as usual.

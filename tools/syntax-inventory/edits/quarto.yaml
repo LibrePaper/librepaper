@@ -40,9 +40,12 @@
   hidden: ['::: {.content-visible when-format="html"}', ':::']
 
 - id: quarto.conditional.content-hidden-when-format
-  type: [in, output]
-  objects: []
-  hidden: ['::: {.content-hidden when-format="pdf"}', ':::']
+  type:
+    - "Hidden"
+    - "output"
+  hidden:
+    - "::: {.content-hidden when-format=\"pdf\"}"
+    - ":::"
 
 - id: quarto.shortcode.include
   type: []
@@ -157,12 +160,15 @@
   hidden: ['#| label:', '#| fig-cap:']
 
 - id: quarto.crossref.fig-markdown-image
-  type: [See, for]
+  type:
+    - "trend"
+    - "Trend"
   objects:
-    - '@fig-plot'
-    - '![Trend over time.](plot.png){#fig-plot}'
-  hidden: ['{#fig-plot}']
-  note: The caption sits inside the image object, so no caption word is typed, as in markdown.figure.implicit.
+    - "@fig-plot"
+    - "![Trend over time.](plot.png){#fig-plot}"
+  hidden:
+    - "](plot.png)"
+    - "{#fig-plot}"
 
 - id: quarto.crossref.tbl-cell-label
   type: []
@@ -183,10 +189,14 @@
   note: The record is block-object, but a simple pipe table is typeable in its cells under spec section 2, so the cells and caption are typed here.
 
 - id: quarto.crossref.eq-display
-  type: []
-  objects: ['$whole']
-  hidden: ['$$', '{#eq-model}']
-  note: The context is math, so the README rule applies and the prose and @eq-model fall inside the wrapped display. The spec would make the prose typeable and the reference an object.
+  type:
+    - "model is"
+  objects:
+    - "@eq-model"
+    - "$$\ny = \\beta_0 + \\beta_1 x + \\varepsilon\n$$ {#eq-model}"
+  hidden:
+    - "$$"
+    - "{#eq-model}"
 
 - id: quarto.crossref.sec-heading
   type: [Introduction, matters]
@@ -209,22 +219,19 @@
   hidden: ['@']
 
 - id: quarto.metadata.title
-  type: [Quarterly, Report]
-  objects: []
-  hidden: ['---', 'title:']
-  note: The record marks the title as editable text, and the spec does not say whether front matter is typeable. Typed here on the record's word, which is debatable.
+  hidden:
+    - "---"
+    - "title:"
 
 - id: quarto.metadata.author-string
-  type: [Jane, Doe]
-  objects: []
-  hidden: ['---', 'author:']
-  note: Typed on the record's editable author field. The spec does not list front matter, which is debatable.
+  hidden:
+    - "---"
+    - "author:"
 
 - id: quarto.metadata.author-list
-  type: [Jane, Smith]
-  objects: []
-  hidden: ['---', 'author:', '- name:']
-  note: Typed on the record's container behavior for author names. The spec does not list front matter, which is debatable.
+  hidden:
+    - "author:"
+    - "- name:"
 
 - id: quarto.metadata.format-html
   type: []

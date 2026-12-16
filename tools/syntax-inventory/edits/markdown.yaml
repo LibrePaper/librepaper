@@ -34,12 +34,11 @@
   hidden: ['```python']
 
 - id: markdown.code-block.indented
-  type: [before, after]
+  type:
+    - "before"
+    - "after"
   objects:
-    - |4-
-            indented code line one
-            indented code line two
-  hidden: ['    indented']
+    - "    indented code line one\n    indented code line two"
 
 - id: markdown.list.bullet-dash
   type: [Apples, Oranges, Pears]
@@ -57,10 +56,12 @@
   hidden: ['    - ', '- ']
 
 - id: markdown.figure.implicit
-  type: []
-  objects: ['![A caption for the figure](figure.png)']
-  hidden: ['![', '](figure.png)']
-  note: The caption is typeable under spec section 2, but it sits inside the image object and no type word may sit inside an object, so this fixture has none.
+  type:
+    - "caption"
+  objects:
+    - "![A caption for the figure](figure.png)"
+  hidden:
+    - "](figure.png)"
 
 - id: markdown.emphasis.star
   type: [word, emphasized, sentence]
@@ -88,10 +89,15 @@
   hidden: ['[', '](https://pandoc.org)']
 
 - id: markdown.link.reference
-  type: [See, details]
-  objects: ['[pandoc-manual]: https://pandoc.org/MANUAL.html']
-  hidden: ['[', '][pandoc-manual]']
-  note: The definition line is treated as an object because it stands as a block of its own. The link text is not a type word because manual occurs three times in the example.
+  type:
+    - "See"
+    - {"text": "manual", "nth": 1}
+    - "details"
+  objects:
+    - "[pandoc-manual]: https://pandoc.org/MANUAL.html"
+  hidden:
+    - "][pandoc-manual]"
+  note: "The definition is a block of its own that the reader never sees, so it is an object here."
 
 - id: markdown.image.inline
   type: [appears, text]
@@ -99,15 +105,24 @@
   hidden: ['![', '](figure.png)']
 
 - id: markdown.footnote.reference
-  type: [claim, needs]
-  objects: ['[^1]: The source is a 2020 survey.']
-  hidden: ['[^1]']
-  note: The marker [^1] occurs twice, so no unique string can name the reference as an object. The marker is hidden instead and the definition block is the object.
+  type:
+    - "claim"
+    - "needs"
+  objects:
+    - {"text": "[^1]", "nth": 1}
+    - "[^1]: The source is a 2020 survey."
+  hidden:
+    - "[^1]"
+  note: "The spec does not say where footnote text is edited. The definition is one object here."
 
 - id: markdown.math.inline
-  type: []
-  objects: ['$whole']
-  hidden: ['$']
+  type:
+    - "area"
+    - "circle"
+  objects:
+    - "$\\pi r^2$"
+  hidden:
+    - "$"
 
 - id: markdown.citation.narrative
   type: [argues, large]

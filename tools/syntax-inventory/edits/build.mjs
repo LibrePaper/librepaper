@@ -88,6 +88,20 @@ function documentFor(rec, example) {
   return markupDocument(rec, example);
 }
 
+// An entry is a string, or {text, nth} when the text repeats (nth counts from 1).
+const entry = (value) => (typeof value === 'string' ? { text: value } : value);
+const isEntry = (value) => typeof value === 'string' ||
+  (value && typeof value.text === 'string' && Number.isInteger(value.nth) && Object.keys(value).length === 2);
+
+function nthIndex(text, part, nth = 1) {
+  let at = -1;
+  for (let i = 0; i < nth; i++) {
+    at = text.indexOf(part, at + 1);
+    if (at < 0) break;
+  }
+  return at;
+}
+
 // Validates one fixture item against its record. Returns the fixture, or null after recording problems.
 function joinFixture(item, where, records, errors) {
   const problem = (message) => errors.push(`${where}: ${message}`);
@@ -108,36 +122,30 @@ function joinFixture(item, where, records, errors) {
   if (rec.priority !== 'P0') problem(`record is ${rec.priority}, not P0`);
   if (item.note !== undefined && typeof item.note !== 'string') problem('note must be a string');
 
-  const list = (key) => {
+  const list = (key, valid, expected) => {
     const value = item[key] ?? [];
-    if (!Array.isArray(value) || value.some((x) => typeof x !== 'string')) {
-      problem(`${key} must be a list of strings`);
+    if (!Array.isArray(value) || !value.every(valid)) {
+      problem(`${key} must be a list of ${expected}`);
       return [];
     }
-    if (new Set(value).size !== value.length) problem(`duplicate entry in ${key}`);
+    if (new Set(value.map((x) => JSON.stringify(x))).size !== value.length) problem(`duplicate entry in ${key}`);
     return value;
   };
-  const type = list('type');
-  const hidden = list('hidden');
-  const objects = [];
-  for (const text of list('objects')) {
-    if (text === WHOLE) {
-      if (rec.context === 'math') objects.push(WHOLE);
-      else problem('$whole is only for context math');
-    } else objects.push(text);
-  }
+  const isString = (x) => typeof x === 'string';
+  const hidden = list('hidden', isString, 'strings');
 
   const example = exampleFor(rec);
   const doc = documentFor(rec, example);
-  for (const text of type) {
+  const locate = (key) => list(key, isEntry, 'strings or {text, nth}').map((value) => {
+    const { text, nth } = entry(value);
+    if (text === WHOLE && key === 'objects') return { text: example, at: doc.offset };
     const n = count(example, text);
-    if (n !== 1) problem(`type ${JSON.stringify(text)} must occur exactly once in the example (found ${n})`);
-  }
-  for (const text of objects) {
-    if (text === WHOLE) continue;
-    const n = count(example, text);
-    if (n !== 1) problem(`object ${JSON.stringify(text)} must occur exactly once in the example (found ${n})`);
-  }
+    if (nth === undefined && n !== 1) problem(`${key} ${JSON.stringify(text)} occurs ${n} times in the example: give nth`);
+    if (nth > n) problem(`${key} ${JSON.stringify(text)} has no occurrence ${nth}`);
+    return { text, at: doc.offset + nthIndex(example, text, nth) };
+  });
+  const type = locate('type');
+  const objects = locate('objects');
   for (const text of hidden) {
     if (count(example, text) < 1) problem(`hidden ${JSON.stringify(text)} does not occur in the example`);
   }
@@ -150,7 +158,7 @@ function joinFixture(item, where, records, errors) {
     example,
     offset: doc.offset,
     type,
-    objects: objects.map((text) => (text === WHOLE ? example : text)),
+    objects,
     hidden,
     note: item.note ?? null,
     beside: doc.beside,
