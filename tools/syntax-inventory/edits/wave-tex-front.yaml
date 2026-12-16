@@ -38,3 +38,7 @@
 - id: latex.structure.acknowledgments
   type: [Acknowledgments, 'We thank the editor and two referees.']
   hidden: ['\section*{', '}']
+
+- id: latex.classes.letter-environment
+  type: ['Ana Ruiz', 'Harbor Lab', 'Lisbon', 'Dear Dr.', 'Ruiz,', 'I write to recommend Dr.', 'Lee for the postdoctoral position.', 'Sincerely,']
+  hidden: ['\begin{letter}{', '\\', '\opening{', '\closing{', '\end{letter}']

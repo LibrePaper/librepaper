@@ -153,7 +153,7 @@ function normalize(json) {
       // The original cell text and offsets are cached for splicing. Compare
       // the actual text, marks and alignment in the parsed children.
       if (json.type === "table_cell" && name === "visibleText") return false;
-      if (json.type === "container" && ["bodyStart", "bodyEnd", "titleFrom", "titleTo"].includes(name) && typeof attr === "number") return false;
+      if (json.type === "container" && ["bodyStart", "bodyEnd", "titleFrom", "titleTo", "recipientFrom", "recipientTo"].includes(name) && typeof attr === "number") return false;
       return !((json.type === "table" || json.type === "table_cell") && tableOffsets.has(name) && typeof attr === "number");
     })) : normalize(value);
   }

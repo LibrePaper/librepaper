@@ -18477,6 +18477,58 @@
     "beside": true
   },
   {
+    "id": "latex.classes.letter-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{letter}\n\\begin{document}\n\nBefore stays.\n\n\\begin{letter}{Dr.~Ana Ruiz \\\\ Harbor Lab \\\\ Lisbon}\n\\opening{Dear Dr.~Ruiz,}\nI write to recommend Dr.~Lee for the postdoctoral position.\n\\closing{Sincerely,}\n\\end{letter}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{letter}{Dr.~Ana Ruiz \\\\ Harbor Lab \\\\ Lisbon}\n\\opening{Dear Dr.~Ruiz,}\nI write to recommend Dr.~Lee for the postdoctoral position.\n\\closing{Sincerely,}\n\\end{letter}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Ana Ruiz",
+        "at": 75
+      },
+      {
+        "text": "Harbor Lab",
+        "at": 87
+      },
+      {
+        "text": "Lisbon",
+        "at": 101
+      },
+      {
+        "text": "Dear Dr.",
+        "at": 118
+      },
+      {
+        "text": "Ruiz,",
+        "at": 127
+      },
+      {
+        "text": "I write to recommend Dr.",
+        "at": 134
+      },
+      {
+        "text": "Lee for the postdoctoral position.",
+        "at": 159
+      },
+      {
+        "text": "Sincerely,",
+        "at": 203
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{letter}{",
+      "\\\\",
+      "\\opening{",
+      "\\closing{",
+      "\\end{letter}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.layout.columns",
     "format": "typst",
     "context": "block",
