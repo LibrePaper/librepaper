@@ -1,0 +1,882 @@
+- id: markdown.emphasis.star
+  concept: emphasis
+  name: Emphasis with asterisks
+  syntax: '*text*'
+  names: []
+  context: inline
+  priority: P0
+  behavior: container
+  editable: [content]
+  example: |
+    This word is *emphasized* in the sentence.
+  variants:
+    - |
+      A *longer emphasized phrase with several words* here.
+  source: https://pandoc.org/MANUAL.html#emphasis
+  notes: The closing asterisk must follow a non-space character and the opening one must precede a non-space character.
+
+- id: markdown.emphasis.underscore
+  concept: emphasis
+  name: Emphasis with underscores
+  syntax: '_text_'
+  names: []
+  context: inline
+  priority: P0
+  behavior: container
+  editable: [content]
+  example: |
+    This word is _emphasized_ in the sentence.
+  source: https://pandoc.org/MANUAL.html#emphasis
+  notes: Underscore emphasis cannot open or close inside a word. For mid-word emphasis use asterisks.
+
+- id: markdown.emphasis.intraword-star
+  concept: emphasis
+  name: Emphasis inside a word with asterisks
+  syntax: 'un*frigging*believable'
+  names: []
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    This is un*frigging*believable, said the critic.
+  source: https://pandoc.org/MANUAL.html#emphasis
+  notes: Asterisks work inside words, unlike underscores, so the emphasis can cover part of a word.
+
+- id: markdown.emphasis.intraword-underscore
+  concept: emphasis
+  name: Underscores inside a word are literal
+  syntax: 'snake_case_name'
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [content]
+  example: |
+    Call the snake_case_variable from the config_file module.
+  source: https://pandoc.org/MANUAL.html#extension-intraword_underscores
+  notes: intraword_underscores is on by default, so underscores between word characters are not emphasis markers.
+
+- id: markdown.strong.star
+  concept: bold
+  name: Strong emphasis with double asterisks
+  syntax: '**text**'
+  names: []
+  context: inline
+  priority: P0
+  behavior: container
+  editable: [content]
+  example: |
+    This is **very important** for the reader.
+  variants:
+    - |
+      A **strong phrase with *nested emphasis* inside** it.
+  source: https://pandoc.org/MANUAL.html#emphasis
+  notes: Strong is rendered as bold in visual output.
+
+- id: markdown.strong.underscore
+  concept: bold
+  name: Strong emphasis with double underscores
+  syntax: '__text__'
+  names: []
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    This is __very important__ for the reader.
+  source: https://pandoc.org/MANUAL.html#emphasis
+  notes: Same meaning as double asterisks. Underscores follow the same word-boundary rule as single underscores.
+
+- id: markdown.emphasis.combined-triple
+  concept: bold-italic
+  name: Bold and italic together
+  syntax: '***text*** or ___text___'
+  names: []
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    This is ***bold and italic*** text.
+  variants:
+    - |
+      Mixed: **_bold italic_** and *__also bold italic__*.
+    - |
+      Triple underscores: ___both___ work too.
+  source: https://pandoc.org/MANUAL.html#emphasis
+  notes: Pandoc resolves the nesting so that a triple marker gives strong wrapped in emphasis.
+
+- id: markdown.emphasis.nested-marks
+  concept: nested-marks
+  name: Emphasis nested inside strong
+  syntax: '**strong with *emphasis* inside**'
+  names: []
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    *Emphasis with **strong** inside* and **strong with *emphasis* inside**.
+  source: https://pandoc.org/MANUAL.html#emphasis
+  notes: Nesting is allowed in both directions. Inner marks must close before the outer mark closes.
+
+- id: markdown.strikeout.double-tilde
+  concept: strikethrough
+  name: Strikeout
+  syntax: '~~text~~'
+  names: []
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    The old price was ~~twelve~~ ten dollars.
+  variants:
+    - |
+      ~~*deleted and emphasized*~~ text.
+  source: https://pandoc.org/MANUAL.html#strikeout
+  notes: strikeout is on by default. A single tilde is subscript, not strikeout.
+
+- id: markdown.superscript.caret
+  concept: superscript
+  name: Superscript with carets
+  syntax: '^text^'
+  names: []
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    The formula is E = mc^2^ in physics.
+  variants:
+    - |
+      The 19^th^ century.
+  source: https://pandoc.org/MANUAL.html#superscripts-and-subscripts
+  notes: No spaces are allowed inside the carets unless each space is escaped. The superscript extension is on by default.
+
+- id: markdown.subscript.tilde
+  concept: subscript
+  name: Subscript with tildes
+  syntax: '~text~'
+  names: []
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    Water is H~2~O and carbon dioxide is CO~2~.
+  source: https://pandoc.org/MANUAL.html#superscripts-and-subscripts
+  notes: Single tildes make subscript. The subscript extension is on by default. A double tilde is strikeout.
+
+- id: markdown.subscript.escaped-space
+  concept: subscript
+  name: Subscript containing a space
+  syntax: '~text\ more~'
+  names: []
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    The index is x~i\ j~ in the matrix.
+  source: https://pandoc.org/MANUAL.html#superscripts-and-subscripts
+  notes: Spaces inside subscript are written as an escaped space, because a bare space ends the subscript.
+
+- id: markdown.code.inline
+  concept: inline-code
+  name: Inline code span
+  syntax: '`code`'
+  names: []
+  context: inline
+  priority: P0
+  behavior: protected
+  example: |
+    Run `make test` before committing.
+  source: https://pandoc.org/MANUAL.html#verbatim-code-blocks
+  notes: Content is literal. Markup inside the backticks is not parsed.
+
+- id: markdown.code.inline-extra-backticks
+  concept: inline-code
+  name: Inline code containing backticks
+  syntax: '`` code with ` inside ``'
+  names: []
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    Use `` `backticks` `` to show a backtick in code.
+  variants:
+    - |
+      A code span with three ``` ticks around ``` text.
+  source: https://pandoc.org/MANUAL.html#verbatim-code-blocks
+  notes: Use as many backticks to open as to close, with spaces inside the outer marks when the content starts or ends with a backtick.
+
+- id: markdown.code.inline-attributes
+  concept: inline-code
+  name: Inline code with attributes
+  syntax: '`code`{.language}'
+  names: []
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    The function `lm()`{.r} fits the model.
+  variants:
+    - |
+      A key-value form: `x <- 1`{.r key="value"}.
+  source: https://pandoc.org/MANUAL.html#extension-inline_code_attributes
+  notes: Extension inline_code_attributes. Not confirmed as on by default in pandoc markdown; enable with markdown+inline_code_attributes if the build lacks it.
+
+- id: markdown.smallcaps.span
+  concept: small-caps
+  name: Small caps span
+  syntax: '[text]{.smallcaps}'
+  names: [smallcaps]
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    The [National Science Foundation]{.smallcaps} funded the work.
+  source: https://pandoc.org/MANUAL.html#small-caps
+  notes: Pandoc's small-caps is written as a class on a bracketed span. The text is still in the source as typed.
+
+- id: markdown.underline.span
+  concept: underline
+  name: Underlined span
+  syntax: '[text]{.underline}'
+  names: [underline]
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    This phrase is [underlined]{.underline} in the output.
+  source: https://pandoc.org/MANUAL.html#underline
+  notes: The underline class is the pandoc form. Markdown has no underline mark, so writers map this class to their own underline command.
+
+- id: markdown.highlight.mark-span
+  concept: highlight
+  name: Highlighted span with the mark class
+  syntax: '[text]{.mark}'
+  names: [mark]
+  context: inline
+  priority: P3
+  behavior: container
+  editable: [content]
+  example: |
+    Note that [this part]{.mark} is highlighted.
+  source: https://pandoc.org/MANUAL.html#divs-and-spans
+  notes: The mark class is a convention that writers can map to highlighting. Output depends on the writer, and a plain writer drops the class.
+
+- id: markdown.span.bracketed-attributes
+  concept: span
+  name: Bracketed span with classes and attributes
+  syntax: '[text]{.class key="value"}'
+  names: []
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    The [important words]{.keyword lang="en"} stand out.
+  variants:
+    - |
+      An identifier form: [anchor text]{#target}.
+  source: https://pandoc.org/MANUAL.html#extension-bracketed_spans
+  notes: bracketed_spans is on by default. A span with no attributes is just brackets, so brackets alone are not a span.
+
+- id: markdown.span.native
+  concept: span
+  name: Native HTML span
+  syntax: '<span attributes>text</span>'
+  names: []
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    A <span class="note">native span</span> inside a sentence.
+  source: https://pandoc.org/MANUAL.html#extension-native_spans
+  notes: native_spans is on by default. The span is read as a Pandoc span, not raw HTML, so Markdown inside it is still parsed.
+
+- id: markdown.link.inline
+  concept: link
+  name: Inline link
+  syntax: '[text](url)'
+  names: []
+  context: inline
+  priority: P0
+  behavior: container
+  editable: [text]
+  example: |
+    See [the Pandoc site](https://pandoc.org) for details.
+  source: https://pandoc.org/MANUAL.html#links
+  notes: The link text is inline Markdown. The URL can be relative.
+
+- id: markdown.link.title
+  concept: link
+  name: Link with title
+  syntax: '[text](url "title")'
+  names: []
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [text, title]
+  example: |
+    See [the Pandoc site](https://pandoc.org "Pandoc home page").
+  variants:
+    - |
+      Single quotes: [site](https://pandoc.org 'Home page').
+    - |
+      Parentheses: [site](https://pandoc.org (Home page)).
+  source: https://pandoc.org/MANUAL.html#links
+  notes: The title can use double quotes, single quotes or parentheses. Titles are shown as tooltips in HTML.
+
+- id: markdown.link.reference
+  concept: link
+  name: Reference link
+  syntax: '[text][label] with [label]: url elsewhere'
+  names: []
+  context: inline
+  priority: P0
+  behavior: container
+  editable: [text]
+  example: |
+    See the [manual][pandoc-manual] for details.
+
+    [pandoc-manual]: https://pandoc.org/MANUAL.html
+  variants:
+    - |
+      Case does not matter in [the MANUAL][Pandoc-Manual].
+
+      [pandoc-manual]: https://pandoc.org/MANUAL.html
+  source: https://pandoc.org/MANUAL.html#reference-links
+  notes: The label is matched without regard to case and whitespace. The definition can appear anywhere in the document.
+
+- id: markdown.link.shortcut
+  concept: link
+  name: Shortcut reference link
+  syntax: '[text] with [text]: url elsewhere'
+  names: []
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [text]
+  example: |
+    See [Pandoc] for the manual.
+
+    [Pandoc]: https://pandoc.org
+  source: https://pandoc.org/MANUAL.html#extension-shortcut_reference_links
+  notes: Bracketed text with no matching definition stays literal. shortcut_reference_links is on by default in pandoc markdown.
+
+- id: markdown.link.implicit-heading
+  concept: cross-reference-section
+  name: Link to a heading by its text
+  syntax: '[Heading text] refers to # Heading text'
+  names: []
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  example: |
+    # Results
+
+    The numbers are in [Results] above.
+  source: https://pandoc.org/MANUAL.html#extension-implicit_header_references
+  notes: implicit_header_references is on by default. The reference resolves to the heading's automatic identifier, and an unmatched bracket stays literal.
+
+- id: markdown.link.autolink
+  concept: url
+  name: Autolink with angle brackets
+  syntax: '<https://example.org>'
+  names: []
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: []
+  example: |
+    Visit <https://pandoc.org> for documentation.
+  source: https://pandoc.org/MANUAL.html#autolinks
+  notes: The text of the link is the URL itself.
+
+- id: markdown.link.bare-url
+  concept: url
+  name: Bare URL without autolink
+  syntax: 'https://example.org in running text'
+  names: []
+  context: inline
+  priority: P2
+  behavior: text
+  editable: []
+  example: |
+    Visit https://pandoc.org for documentation.
+  source: https://pandoc.org/MANUAL.html#extension-autolink_bare_uris
+  notes: Off by default in pandoc markdown. Without the autolink_bare_uris extension a bare URL is plain text, so use the angle-bracket form.
+
+- id: markdown.link.email
+  concept: email-link
+  name: Email autolink
+  syntax: '<name@example.org>'
+  names: []
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  example: |
+    Contact <alice@example.org> with questions.
+  source: https://pandoc.org/MANUAL.html#autolinks
+  notes: The address becomes a mailto link in HTML output.
+
+- id: markdown.link.attributes
+  concept: link
+  name: Link with attributes
+  syntax: '[text](url){.class key="value"}'
+  names: []
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [text]
+  example: |
+    See [the site](https://pandoc.org){.external target="_blank"}.
+  source: https://pandoc.org/MANUAL.html#extension-link_attributes
+  notes: link_attributes is on by default. Attributes follow the closing parenthesis of an inline link.
+
+- id: markdown.link.formatted-text
+  concept: nested-marks
+  name: Link with formatted text
+  syntax: '[**bold** and *italic* text](url)'
+  names: []
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [text]
+  example: |
+    Read [**bold** and *italic* text](https://pandoc.org) in context.
+  source: https://pandoc.org/MANUAL.html#links
+  notes: Emphasis, code and other inline marks work inside the link text.
+
+- id: markdown.link.image-inside
+  concept: link
+  name: Image used as a link
+  syntax: '[![alt](image)](url)'
+  names: []
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [text]
+  example: |
+    Click [![Logo](logo.png)](https://pandoc.org) to visit.
+  source: https://pandoc.org/MANUAL.html#links
+  notes: The image is the link text. Nesting the image inside brackets makes the whole image clickable.
+
+- id: markdown.image.inline
+  concept: image
+  name: Inline image
+  syntax: '![alt text](path)'
+  names: []
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: [alt]
+  example: |
+    The chart ![small chart](figure.png) appears in the text.
+  variants:
+    - |
+      With a title: ![Alt text](figure.png "Figure title").
+  source: https://pandoc.org/MANUAL.html#images
+  notes: Inside a paragraph with other text the image stays inline. A paragraph holding only one image becomes a figure.
+
+- id: markdown.image.reference
+  concept: image
+  name: Reference image
+  syntax: '![alt text][label] with [label]: path elsewhere'
+  names: []
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [alt]
+  example: |
+    The plot is ![Alt text][fig] here.
+
+    [fig]: figure.png
+  source: https://pandoc.org/MANUAL.html#images
+  notes: Uses the same label rules as reference links.
+
+- id: markdown.image.size
+  concept: image-size
+  name: Image with size attributes
+  syntax: '![alt](path){width=50%}'
+  names: [width, height]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: []
+  example: |
+    An inline logo ![Logo](logo.png){width=2cm} sits in the line.
+  variants:
+    - |
+      Height form: ![Logo](logo.png){height=3cm}.
+    - |
+      Quoted form: ![Logo](logo.png){width="4in" height="2in"}.
+  source: https://pandoc.org/MANUAL.html#images
+  notes: Width and height are passed to the writer, which may or may not honor the units. Percent values are relative to the text width in most writers.
+
+- id: markdown.image.identifier-class
+  concept: image-attributes
+  name: Image with identifier and class
+  syntax: '![alt](path){#id .class}'
+  names: []
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  example: |
+    The badge ![Badge](badge.png){#logo .inline} is small.
+  source: https://pandoc.org/MANUAL.html#images
+  notes: The identifier is an HTML id on the img element. The class is passed to the writer.
+
+- id: markdown.footnote.reference
+  concept: footnote
+  name: Footnote with reference and definition
+  syntax: 'text[^label] with [^label]: note elsewhere'
+  names: []
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: [note]
+  example: |
+    The claim needs a source.[^1]
+
+    [^1]: The source is a 2020 survey.
+  variants:
+    - |
+      A named note[^note-a] and another[^b2].
+
+      [^note-a]: First note.
+
+      [^b2]: Second note.
+  source: https://pandoc.org/MANUAL.html#footnotes
+  notes: Labels can contain letters, digits and hyphens. The definition can be anywhere in the document.
+
+- id: markdown.footnote.multi-paragraph
+  concept: footnote
+  name: Footnote with several paragraphs
+  syntax: '[^label]: first paragraph, blank line, indented paragraph'
+  names: []
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [note]
+  example: |
+    A claim with a long note.[^long]
+
+    [^long]: The first paragraph of the note.
+
+        A second paragraph, indented four spaces.
+  source: https://pandoc.org/MANUAL.html#footnotes
+  notes: Continuation paragraphs of a footnote are indented four spaces. Blocks such as lists can also sit inside a note.
+
+- id: markdown.footnote.inline
+  concept: footnote
+  name: Inline footnote
+  syntax: 'text^[note text]'
+  names: []
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [note]
+  example: |
+    The result is robust.^[The check used three independent samples.]
+  source: https://pandoc.org/MANUAL.html#extension-inline_notes
+  notes: inline_notes is on by default. The note text is inline Markdown and cannot contain blank lines.
+
+- id: markdown.math.inline
+  concept: math-inline
+  name: Inline math
+  syntax: '$tex$'
+  names: []
+  context: math
+  priority: P0
+  behavior: protected
+  example: |
+    The area is $\pi r^2$ for a circle.
+  variants:
+    - |
+      A sum $\sum_{i=1}^{n} x_i$ with subscript and superscript.
+  source: https://pandoc.org/MANUAL.html#math
+  notes: tex_math_dollars is on by default. The opening dollar must be followed by a non-space character and the closing dollar must be preceded by one.
+
+- id: markdown.math.literal-dollar
+  concept: dollar-literal
+  name: Dollar signs that are not math
+  syntax: 'price $5 and $10 with spaces'
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [content]
+  example: |
+    The lunch cost $5 and the coffee cost $10 in total.
+  variants:
+    - |
+      Two $ signs with a space after the first: $ 3 and $ 4.
+  source: https://pandoc.org/MANUAL.html#math
+  notes: A closing dollar that is followed by a digit does not close math, so dollar amounts stay literal. Pandoc's rules for dollar math are strict on purpose.
+
+- id: markdown.math.escaped-dollar
+  concept: escape
+  name: Escaped dollar sign
+  syntax: '\$'
+  names: []
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [content]
+  example: |
+    Use \$5 for the bill and \$10 for the tip.
+  source: https://pandoc.org/MANUAL.html#backslash-escapes
+  notes: A backslash before the dollar prevents math parsing. The escape is removed in output.
+
+- id: markdown.smart.quotes
+  concept: quotation-marks
+  name: Smart quotes
+  syntax: '"text" and ''text'''
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [content]
+  example: |
+    She said "hello" and 'goodbye', then it's over.
+  variants:
+    - |
+      A nested pair: "outer 'inner' quote".
+  source: https://pandoc.org/MANUAL.html#extension-smart
+  notes: The smart extension is on by default in pandoc markdown. Straight quotes become curly quotes in output, and an apostrophe becomes a closing single quote.
+
+- id: markdown.smart.dashes
+  concept: dash
+  name: En dash and em dash
+  syntax: '-- for en dash, --- for em dash'
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [content]
+  example: |
+    Pages 10--20 and the result---clearly---was good.
+  source: https://pandoc.org/MANUAL.html#extension-smart
+  notes: Two hyphens become an en dash and three become an em dash when smart is on. A single hyphen stays a hyphen.
+
+- id: markdown.smart.ellipsis
+  concept: ellipsis
+  name: Ellipsis
+  syntax: '...'
+  names: []
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [content]
+  example: |
+    Wait for it... and then the result appears.
+  source: https://pandoc.org/MANUAL.html#extension-smart
+  notes: Three periods become an ellipsis character when smart is on.
+
+- id: markdown.escape.backslash-marks
+  concept: escape
+  name: Backslash-escaped emphasis marks
+  syntax: '\* and \_ and \`'
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [content]
+  example: |
+    These are not \*emphasis\* and not \_either\_.
+  source: https://pandoc.org/MANUAL.html#backslash-escapes
+  notes: A backslash removes the special meaning of the next ASCII punctuation character.
+
+- id: markdown.escape.line-start
+  concept: escape
+  name: Escaped hash at line start
+  syntax: '\# text'
+  names: []
+  context: block
+  priority: P2
+  behavior: text
+  editable: [content]
+  example: |
+    \# This is not a heading, and \- nor is this a list item.
+  source: https://pandoc.org/MANUAL.html#backslash-escapes
+  notes: Escapes stop block-level meaning at the start of a line, as well as inline meaning.
+
+- id: markdown.escape.all-symbols
+  concept: escape
+  name: Escaping any ASCII symbol
+  syntax: '\X for ASCII punctuation X'
+  names: []
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [content]
+  example: |
+    Escape symbols such as \& \% \{ \} \[ \] \| and \@ in text.
+  source: https://pandoc.org/MANUAL.html#extension-all_symbols_escapable
+  notes: all_symbols_escapable is on by default, so any ASCII punctuation can follow a backslash.
+
+- id: markdown.entity.named
+  concept: special-character
+  name: Named HTML entity
+  syntax: '&name;'
+  names: []
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [content]
+  example: |
+    Copyright &copy; 2026 &mdash; all rights &amp; wrongs reserved.
+  source: https://pandoc.org/MANUAL.html#entities
+  notes: Named entities are converted to Unicode characters in the document.
+
+- id: markdown.entity.numeric
+  concept: special-character
+  name: Numeric character reference
+  syntax: '&#NNNN; or &#xHHHH;'
+  names: []
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [content]
+  example: |
+    A decimal &#8212; and a hex &#x2014; dash.
+  source: https://pandoc.org/MANUAL.html#entities
+  notes: Decimal and hexadecimal references both give the same character.
+
+- id: markdown.nonbreaking-space.escaped
+  concept: nonbreaking-space
+  name: Nonbreaking space with a backslash
+  syntax: 'word\ word'
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [content]
+  example: |
+    Read Dr.\ Smith's paper on page\ 12.
+  source: https://pandoc.org/MANUAL.html#nonbreaking-spaces
+  notes: A backslash before a space makes a nonbreaking space in the output.
+
+- id: markdown.raw-html.inline
+  concept: raw-html
+  name: Raw inline HTML
+  syntax: '<tag>text</tag>'
+  names: []
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    Press <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy.
+  source: https://pandoc.org/MANUAL.html#raw-html
+  notes: Inline HTML tags pass to HTML output. Writers that cannot read HTML drop the tags, and the text inside them stays.
+
+- id: markdown.raw-latex.inline-command
+  concept: raw-latex
+  name: Raw inline LaTeX command
+  syntax: '\command{argument}'
+  names: [textbf]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    This is \textbf{raw bold} inside a sentence.
+  variants:
+    - |
+      Braces and brackets: \emph{first} and \hfill{}.
+  source: https://pandoc.org/MANUAL.html#raw-tex
+  notes: raw_tex is on by default. Commands pass through to LaTeX output unchanged.
+
+- id: markdown.raw-latex.logo
+  concept: raw-latex
+  name: LaTeX logo command inline
+  syntax: '\LaTeX{}'
+  names: [LaTeX]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    Typeset with \LaTeX{} and enjoy.
+  source: https://pandoc.org/MANUAL.html#raw-tex
+  notes: Commands with an empty brace pair are kept as written. Other writers do not know the command and may drop or print it.
+
+- id: markdown.raw-attribute.inline-html
+  concept: raw-output
+  name: Inline raw code for HTML
+  syntax: '`content`{=html}'
+  names: [html]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    Insert the marker `<mark>x</mark>`{=html} here.
+  source: https://pandoc.org/MANUAL.html#extension-raw_attribute
+  notes: The code span is passed to the named writer only, and not shown as code.
+
+- id: markdown.raw-attribute.inline-latex
+  concept: raw-output
+  name: Inline raw code for LaTeX
+  syntax: '`content`{=latex}'
+  names: [latex]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    Add a gap `\hspace{1em}`{=latex} between words.
+  source: https://pandoc.org/MANUAL.html#extension-raw_attribute
+  notes: Same rule as the block form. The format name is the writer name.
+
+- id: markdown.raw-attribute.inline-typst
+  concept: raw-typst
+  name: Inline raw code for Typst
+  syntax: '`content`{=typst}'
+  names: [typst]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    Insert a Typst function `#emph[note]`{=typst} into the line.
+  source: https://pandoc.org/MANUAL.html#extension-raw_attribute
+  notes: Passed to the Typst writer only.
+
+- id: markdown.macro.newcommand
+  concept: macro-definition
+  name: LaTeX macro defined in Markdown
+  syntax: '\newcommand{\name}{definition}'
+  names: [newcommand]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \newcommand{\R}{\mathbb{R}}
+
+    The real line is $\R$.
+  source: https://pandoc.org/MANUAL.html#extension-latex_macros
+  notes: latex_macros lets the definition be used in math. The definition is removed from the text and applied to the math. Behavior of this extension in pandoc markdown should be checked on the build.
+
+- id: markdown.emoji.shortcode
+  concept: emoji
+  name: Emoji shortcode
+  syntax: ':name:'
+  names: []
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [content]
+  example: |
+    Ship it :rocket: and celebrate :tada:.
+  variants:
+    - |
+      Thumbs up :+1: and a smile :smile:.
+  source: https://pandoc.org/MANUAL.html#extension-emoji
+  notes: Off by default. Enable with markdown+emoji. Shortcodes are replaced with Unicode characters from a fixed list.

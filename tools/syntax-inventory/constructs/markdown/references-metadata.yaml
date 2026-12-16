@@ -1,0 +1,605 @@
+- id: markdown.citation.narrative
+  concept: citation-narrative
+  name: Narrative citation
+  syntax: '@key'
+  names: []
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: []
+  example: |
+    @smith2020 argues that the effect is large.
+  variants:
+    - |
+      As @jones2019 and @lee2021 show, the pattern holds.
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: Citations are on by default in pandoc markdown. The author name appears in running text, and the year appears in parentheses. A key is letters, digits and some punctuation, and it must be in the bibliography to be formatted.
+
+- id: markdown.citation.bracketed
+  concept: citation
+  name: Parenthetical citation
+  syntax: '[@key]'
+  names: []
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: []
+  example: |
+    The effect is large [@smith2020].
+  variants:
+    - |
+      Two sources [@smith2020] and [@jones2019] agree.
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: The whole bracket is replaced by the formatted citation, such as (Smith 2020).
+
+- id: markdown.citation.prefix
+  concept: citation-locator
+  name: Citation with a prefix
+  syntax: '[prefix @key]'
+  names: []
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [prefix]
+  example: |
+    The effect is large [see @smith2020].
+  variants:
+    - |
+      Earlier work [cf. @jones2019, esp. the table].
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: Text before the key is a prefix and is printed before the citation. The prefix is inline Markdown.
+
+- id: markdown.citation.locator
+  concept: citation-locator
+  name: Citation with a locator
+  syntax: '[@key, locator]'
+  names: []
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [locator]
+  example: |
+    The result appears in the appendix [@smith2020, pp. 33-35].
+  variants:
+    - |
+      A chapter reference [@lee2021, ch. 2, sec. 3].
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: Text after the comma is the locator, such as a page or chapter. Locators are printed with the citation.
+
+- id: markdown.citation.suppress-author
+  concept: citation-year-only
+  name: Citation with the author suppressed
+  syntax: '[-@key]'
+  names: []
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: []
+  example: |
+    Smith has shown this before [-@smith2020].
+  variants:
+    - |
+      The estimate [-@smith2020, p. 5] is revised.
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: The minus sign removes the author from the citation, leaving the year and any locator. Useful after a narrative mention of the author.
+
+- id: markdown.citation.multiple
+  concept: citation-multiple
+  name: Citation with several keys
+  syntax: '[@key1; @key2]'
+  names: []
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: []
+  example: |
+    The pattern is well known [@smith2020; @jones2019].
+  variants:
+    - |
+      With locators [@smith2020, p. 4; @lee2021, ch. 2].
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: Keys are separated by semicolons. Each key can carry its own prefix, locator or suppression marker.
+
+- id: markdown.citation.braced-key
+  concept: citation
+  name: Citation key in braces
+  syntax: '@{key}'
+  names: []
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  example: |
+    The braced form @{smith2020a} is cited in running text.
+  variants:
+    - |
+      In a bracket [@{smith2020a}, p. 2].
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: Braces delimit a key that contains characters, such as punctuation, that the plain form would not take as part of the key. Check the key rules in the manual before using this in a shared bibliography.
+
+- id: markdown.citation.narrative-locator
+  concept: citation-narrative
+  name: Narrative citation with a locator
+  syntax: '@key [locator]'
+  names: []
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [locator]
+  example: |
+    @smith2020 [p. 33] reports the same figure.
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: In narrative form the locator follows the key in square brackets.
+
+- id: markdown.citation.in-footnote
+  concept: citation
+  name: Citation inside a footnote
+  syntax: 'text[^1] with [^1]: see [@key]'
+  names: []
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  example: |
+    The argument rests on a survey.[^1]
+
+    [^1]: See [@lee2021, p. 5] for the full data.
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: Citations work inside footnote text, and the note is numbered like any other note.
+
+- id: markdown.bibliography.refs-div
+  concept: bibliography
+  name: Refs div for placing the bibliography
+  syntax: '::: {#refs} then :::'
+  names: [refs]
+  context: block
+  priority: P1
+  behavior: generated
+  editable: []
+  example: |
+    Some text with a citation [@smith2020].
+
+    ::: {#refs}
+    :::
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: Pandoc places the generated bibliography inside a div with the identifier refs. Without this div the bibliography goes at the end of the document.
+
+- id: markdown.reference-link-definition.basic
+  concept: link
+  name: Reference link definition
+  syntax: '[label]: url "optional title"'
+  names: []
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    See the [manual][pandoc-manual].
+
+    [pandoc-manual]: https://pandoc.org/MANUAL.html "Pandoc manual"
+  variants:
+    - |
+      [doc]: https://pandoc.org/MANUAL.html 'Single quoted title'
+  source: https://pandoc.org/MANUAL.html#reference-links
+  notes: Definitions produce no output of their own. They can appear anywhere in the document, and the label is matched without case.
+
+- id: markdown.reference-link-definition.angle-url
+  concept: link
+  name: Reference link definition with angle-bracket URL
+  syntax: '[label]: <url with spaces>'
+  names: []
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    See [the report][report].
+
+    [report]: <https://example.org/my report.pdf>
+  source: https://pandoc.org/MANUAL.html#reference-links
+  notes: Angle brackets allow spaces in the URL. Without them, the URL ends at the first space.
+
+- id: markdown.metadata.title-block-percent
+  concept: document-title
+  name: Percent title block
+  syntax: '% title, % author, % date'
+  names: [title, author, date]
+  context: metadata
+  priority: P1
+  behavior: protected
+  example: |
+    % A Study of Things
+    % Jane Doe; John Roe
+    % 15 January 2026
+  variants:
+    - |
+      % A Study of Things
+      % Jane Doe
+      %   John Roe
+      % 15 January 2026
+  source: https://pandoc.org/MANUAL.html#title-block
+  notes: Only at the very top of the file. Lines start with a percent sign, and authors are separated by semicolons or split across lines. The pandoc title block is on by default.
+
+- id: markdown.metadata.yaml-front-matter
+  concept: front-matter-block
+  name: YAML front matter with title and author
+  syntax: '--- then key: value lines then ---'
+  names: [title, author]
+  context: metadata
+  priority: P0
+  behavior: protected
+  example: |
+    ---
+    title: "A Study of Things"
+    author: Jane Doe
+    ---
+  variants:
+    - |
+      ---
+      title: A Study
+      author: Jane Doe
+      ...
+  source: https://pandoc.org/MANUAL.html#extension-yaml_metadata_block
+  notes: yaml_metadata_block is on by default. The block must be at the very top, and it may close with --- or with ... .
+
+- id: markdown.metadata.yaml-author-list
+  concept: document-author
+  name: YAML author list
+  syntax: 'author: then - name lines'
+  names: [author]
+  context: metadata
+  priority: P1
+  behavior: protected
+  example: |
+    ---
+    author:
+      - Jane Doe
+      - John Roe
+    ---
+  variants:
+    - |
+      ---
+      author: Jane Doe
+      ---
+  source: https://pandoc.org/MANUAL.html#metadata-blocks
+  notes: Authors may be a single string or a list. Each entry is Markdown, so emphasis and links work in author names.
+
+- id: markdown.metadata.yaml-date
+  concept: document-date
+  name: YAML date
+  syntax: 'date: value'
+  names: [date]
+  context: metadata
+  priority: P1
+  behavior: protected
+  example: |
+    ---
+    date: 2026-01-15
+    ---
+  variants:
+    - |
+      ---
+      date: "15 January 2026"
+      ---
+  source: https://pandoc.org/MANUAL.html#metadata-blocks
+  notes: The value is text. It is not checked as a date, so a formatted string such as 15 January 2026 is also valid.
+
+- id: markdown.metadata.yaml-abstract
+  concept: abstract
+  name: YAML abstract as a block string
+  syntax: 'abstract: | then indented text'
+  names: [abstract]
+  context: metadata
+  priority: P1
+  behavior: protected
+  example: |
+    ---
+    abstract: |
+      This paper studies the effect of things
+      on the things that matter.
+    ---
+  variants:
+    - |
+      ---
+      abstract: >
+        A folded abstract that joins
+        its lines into one paragraph.
+      ---
+  source: https://pandoc.org/MANUAL.html#metadata-blocks
+  notes: The abstract is Markdown. Templates place it where they expect an abstract.
+
+- id: markdown.metadata.yaml-bibliography
+  concept: bibliography
+  name: YAML bibliography file
+  syntax: 'bibliography: file.bib'
+  names: [bibliography]
+  context: metadata
+  priority: P0
+  behavior: protected
+  example: |
+    ---
+    bibliography: references.bib
+    ---
+  variants:
+    - |
+      ---
+      bibliography:
+        - references.bib
+        - more-sources.bib
+      ---
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: The file path is relative to the document. A list gives several bibliography files.
+
+- id: markdown.metadata.yaml-csl
+  concept: bibliography-style
+  name: YAML citation style file
+  syntax: 'csl: style.csl'
+  names: [csl]
+  context: metadata
+  priority: P1
+  behavior: protected
+  example: |
+    ---
+    csl: chicago-author-date.csl
+    ---
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: The CSL file controls how citations and the bibliography are formatted. Without it, pandoc uses its default style.
+
+- id: markdown.metadata.yaml-nocite
+  concept: citation
+  name: YAML nocite for uncited entries
+  syntax: 'nocite: "@key1, @key2"'
+  names: [nocite]
+  context: metadata
+  priority: P2
+  behavior: protected
+  example: |
+    ---
+    nocite: '@smith2020, @lee2021'
+    ---
+  variants:
+    - |
+      ---
+      nocite: '@*'
+      ---
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: nocite adds entries to the bibliography without citing them in the text. The value @* includes every entry in the bibliography.
+
+- id: markdown.metadata.yaml-link-citations
+  concept: citation
+  name: YAML link citations option
+  syntax: 'link-citations: true'
+  names: [link-citations]
+  context: metadata
+  priority: P3
+  behavior: protected
+  example: |
+    ---
+    link-citations: true
+    ---
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: When true, citations link to their bibliography entries in outputs that support links.
+
+- id: markdown.metadata.yaml-lang
+  concept: language-setting
+  name: YAML language
+  syntax: 'lang: language-tag'
+  names: [lang]
+  context: metadata
+  priority: P1
+  behavior: protected
+  example: |
+    ---
+    lang: en-GB
+    ---
+  variants:
+    - |
+      ---
+      lang: fr
+      ---
+  source: https://pandoc.org/MANUAL.html#metadata-variables
+  notes: The value is a BCP 47 language tag. Writers use it for hyphenation and for generated labels.
+
+- id: markdown.metadata.yaml-keywords
+  concept: keywords
+  name: YAML keywords list
+  syntax: 'keywords: then - keyword lines'
+  names: [keywords]
+  context: metadata
+  priority: P2
+  behavior: protected
+  example: |
+    ---
+    keywords:
+      - bibliometrics
+      - citation networks
+    ---
+  variants:
+    - |
+      ---
+      keywords: [topic models, text mining]
+      ---
+  source: https://pandoc.org/MANUAL.html#metadata-variables
+  notes: Keywords are a list in YAML. Templates decide where they appear, if they appear at all.
+
+- id: markdown.metadata.yaml-header-includes
+  concept: raw-latex
+  name: YAML header-includes for LaTeX preamble
+  syntax: 'header-includes: | then raw LaTeX lines'
+  names: [header-includes]
+  context: metadata
+  priority: P1
+  behavior: protected
+  example: |
+    ---
+    header-includes: |
+      \usepackage{booktabs}
+      \usepackage{siunitx}
+    ---
+  variants:
+    - |
+      ---
+      header-includes:
+        - \usepackage{booktabs}
+      ---
+  source: https://pandoc.org/MANUAL.html#variables-for-latex
+  notes: The lines go into the LaTeX preamble of LaTeX output. The value is raw content, so it is not Markdown.
+
+- id: markdown.metadata.yaml-toc
+  concept: table-of-contents
+  name: YAML table of contents switch
+  syntax: 'toc: true'
+  names: [toc]
+  context: metadata
+  priority: P1
+  behavior: protected
+  example: |
+    ---
+    toc: true
+    ---
+  source: https://pandoc.org/MANUAL.html#table-of-contents
+  notes: Pandoc writes a table of contents when toc is true. Depth can be set with toc-depth in the same block.
+
+- id: markdown.metadata.yaml-number-sections
+  concept: heading
+  name: YAML section numbering
+  syntax: 'number-sections: true'
+  names: [number-sections]
+  context: metadata
+  priority: P2
+  behavior: protected
+  example: |
+    ---
+    number-sections: true
+    ---
+  source: https://pandoc.org/MANUAL.html#variables-for-latex
+  notes: Numbers the headings in writers that support it. Headings marked {-} or .unnumbered stay unnumbered.
+
+- id: markdown.metadata.yaml-geometry
+  concept: page-margins
+  name: YAML geometry for page margins
+  syntax: 'geometry: margin=1in'
+  names: [geometry]
+  context: metadata
+  priority: P2
+  behavior: protected
+  example: |
+    ---
+    geometry: margin=1in
+    ---
+  variants:
+    - |
+      ---
+      geometry:
+        - top=20mm
+        - bottom=25mm
+      ---
+  source: https://pandoc.org/MANUAL.html#variables-for-latex
+  notes: Used by LaTeX output. Each entry is a geometry package option.
+
+- id: markdown.metadata.yaml-fontsize
+  concept: font-size
+  name: YAML font size
+  syntax: 'fontsize: 11pt'
+  names: [fontsize]
+  context: metadata
+  priority: P3
+  behavior: protected
+  example: |
+    ---
+    fontsize: 11pt
+    ---
+  source: https://pandoc.org/MANUAL.html#variables-for-latex
+  notes: Passed to the LaTeX document class as a font size option.
+
+- id: markdown.metadata.yaml-documentclass
+  concept: document-class
+  name: YAML document class and class options
+  syntax: 'documentclass: name, classoption: value'
+  names: [documentclass, classoption]
+  context: metadata
+  priority: P2
+  behavior: protected
+  example: |
+    ---
+    documentclass: scrartcl
+    classoption:
+      - a4paper
+      - twocolumn
+    ---
+  variants:
+    - |
+      ---
+      documentclass: report
+      ---
+  source: https://pandoc.org/MANUAL.html#variables-for-latex
+  notes: Used by LaTeX output. The default is article. Class options are a list.
+
+- id: markdown.metadata.yaml-multiline-string
+  concept: document-metadata
+  name: YAML multi-line string styles
+  syntax: 'key: | (literal) or key: > (folded)'
+  names: []
+  context: metadata
+  priority: P2
+  behavior: protected
+  example: |
+    ---
+    title: >
+      A long title that is folded
+      over two source lines
+    subtitle: |
+      A literal subtitle
+      with a kept line break
+    ---
+  source: https://pandoc.org/MANUAL.html#metadata-blocks
+  notes: Standard YAML block scalars. The string is parsed as Markdown after YAML has read it.
+
+- id: markdown.metadata.yaml-comment
+  concept: comment
+  name: YAML comment
+  syntax: '# comment text'
+  names: []
+  context: metadata
+  priority: P2
+  behavior: protected
+  example: |
+    ---
+    title: "Draft"  # shown on the title page
+    # a whole-line comment that is ignored
+    author: Jane Doe
+    ---
+  source: https://pandoc.org/MANUAL.html#metadata-blocks
+  notes: Hash signs start a comment in YAML, but not inside quoted strings.
+
+- id: markdown.metadata.yaml-markdown-value
+  concept: document-title
+  name: Markdown formatting in a YAML value
+  syntax: 'title: "*emphasis* and `code` in a value"'
+  names: [title]
+  context: metadata
+  priority: P2
+  behavior: protected
+  example: |
+    ---
+    title: "A *styled* title with `code`"
+    ---
+  source: https://pandoc.org/MANUAL.html#metadata-blocks
+  notes: String values in metadata are parsed as Markdown, so inline marks work in titles.
+
+- id: markdown.metadata.mid-document-block
+  concept: front-matter-block
+  name: Metadata block in the middle of a document
+  syntax: 'blank line, ---, key: value lines, ---'
+  names: [title]
+  context: metadata
+  priority: P3
+  behavior: protected
+  example: |
+    First paragraph of the document.
+
+    ---
+    title: Second section
+    ---
+
+    Text after the metadata block.
+  source: https://pandoc.org/MANUAL.html#extension-yaml_metadata_block
+  notes: A YAML block may sit later in the document, but it must follow a blank line. Keys from a later block are merged into the document metadata.
