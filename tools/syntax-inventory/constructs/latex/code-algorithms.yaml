@@ -1,0 +1,737 @@
+- id: latex.code.verbatim
+  concept: verbatim
+  name: Verbatim environment
+  syntax: '\begin{verbatim} text \end{verbatim}'
+  names: [verbatim]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    \begin{verbatim}
+    fit <- lm(y ~ x, data = df)
+    summary(fit)
+    \end{verbatim}
+  variants:
+    - |
+      \begin{verbatim}
+      Braces { } and % signs and \commands stay literal.
+      \end{verbatim}
+  source: https://latexref.xyz/verbatim.html
+  notes: Everything up to the matching end tag is literal, including percent signs and backslashes. The lexer must switch modes at the begin tag and not look for commands inside.
+
+- id: latex.code.verbatim-star
+  concept: verbatim
+  name: Verbatim with visible spaces
+  syntax: '\begin{verbatim*} text \end{verbatim*}'
+  names: ['verbatim*']
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \begin{verbatim*}
+    x  <- 1   # two spaces and three spaces shown
+    \end{verbatim*}
+  variants:
+    - |
+      \begin{verbatim*}
+      a  b
+      \end{verbatim*}
+  source: https://latexref.xyz/verbatim.html
+  notes: The starred form prints a visible symbol for each space. Lexing rules are the same as the plain environment.
+
+- id: latex.code.verb-inline
+  concept: inline-code
+  name: Inline verbatim with verb
+  syntax: '\verb|text|'
+  names: [verb]
+  context: inline
+  priority: P0
+  behavior: protected
+  example: |
+    The estimator is computed with \verb|lm()| in base R.
+  variants:
+    - |
+      Set the flag with \verb+--fast+ or \verb!-v!.
+  source: https://latexref.xyz/_005cverb.html
+  notes: The first character after the command is the delimiter, and the text runs to the next delimiter. Any punctuation works, and the content cannot contain the delimiter. Inside another command's argument it breaks, so it must be used in plain text.
+
+- id: latex.code.fancyvrb-Verbatim
+  concept: verbatim
+  name: Verbatim environment with options from fancyvrb
+  syntax: '\begin{Verbatim}[options] ... \end{Verbatim}'
+  names: [Verbatim]
+  context: block
+  priority: P1
+  behavior: protected
+  requires: [fancyvrb]
+  example: |
+    \begin{Verbatim}[frame=single, numbers=left, label=R]
+    df <- read.csv("data.csv")
+    head(df)
+    \end{Verbatim}
+  variants:
+    - |
+      \begin{Verbatim}[frame=lines, fontsize=\small, commandchars=\\\{\}]
+      \textbf{bold} in this block
+      \end{Verbatim}
+  source: https://ctan.org/pkg/fancyvrb
+  notes: The optional argument takes key-value options. With commandchars set, backslashes and braces become active again, so the content is no longer literal.
+
+- id: latex.code.fancyvrb-Verb
+  concept: inline-code
+  name: Inline verbatim with Verb from fancyvrb
+  syntax: '\Verb|text|'
+  names: [Verb]
+  context: inline
+  priority: P2
+  behavior: protected
+  requires: [fancyvrb]
+  example: |
+    Use \Verb|summary()| to print the coefficient table.
+  variants:
+    - |
+      Pass \Verb+frame=single+ as an option.
+  source: https://ctan.org/pkg/fancyvrb
+  notes: Unlike plain verb, Verb can be used inside the argument of other commands, which makes it more robust in captions and footnotes.
+
+- id: latex.code.fancyvrb-define-environment
+  concept: code-style
+  name: Custom verbatim environment defined with fancyvrb
+  syntax: '\DefineVerbatimEnvironment{name}{Verbatim}{options}'
+  names: [DefineVerbatimEnvironment, Verbatim]
+  context: preamble
+  priority: P2
+  behavior: protected
+  requires: [fancyvrb]
+  setup: |
+    \DefineVerbatimEnvironment{CodeBox}{Verbatim}{frame=single, fontsize=\small, numbers=left}
+  example: |
+    \begin{CodeBox}
+    model <- glm(y ~ x, family = binomial)
+    coef(model)
+    \end{CodeBox}
+  variants:
+    - |
+      \DefineVerbatimEnvironment{Snippet}{Verbatim}{frame=lines}
+      \begin{Snippet}
+      x <- 1:10
+      \end{Snippet}
+  source: https://ctan.org/pkg/fancyvrb
+  notes: The definition is preamble-level source. Environments defined this way are protected in the editor, and the content is still literal.
+
+- id: latex.code.lstlisting-basic
+  concept: code-block-caption
+  name: Listing with language, caption and label
+  syntax: '\begin{lstlisting}[options] ... \end{lstlisting}'
+  names: [lstlisting]
+  context: block
+  priority: P0
+  behavior: protected
+  requires: [listings]
+  example: |
+    \begin{lstlisting}[language=Python, caption={Fit a linear model}, label={lst:fit}]
+    import statsmodels.formula.api as smf
+    model = smf.ols("y ~ x", data=df).fit()
+    \end{lstlisting}
+  variants:
+    - |
+      \begin{lstlisting}[language=R, caption={Load the panel}, label={lst:load}]
+      panel <- read.csv("panel.csv")
+      \end{lstlisting}
+    - |
+      \begin{lstlisting}
+      plain listing with no options
+      \end{lstlisting}
+  source: https://ctan.org/pkg/listings
+  notes: The listing creates its own float when it has a caption. The option brackets may contain braces, and values with commas need braces.
+
+- id: latex.code.lstlisting-multiline-options
+  concept: code-style
+  name: Listing options spread over several lines
+  syntax: '\begin{lstlisting}[option, option, ...] ... \end{lstlisting}'
+  names: [lstlisting]
+  context: block
+  priority: P2
+  behavior: protected
+  requires: [listings]
+  example: |
+    \begin{lstlisting}[
+      language=R,
+      basicstyle=\ttfamily\small,
+      numbers=left,
+      caption={Summary statistics for the main sample},
+      label={lst:summary}]
+    summary(df$income)
+    table(df$region)
+    \end{lstlisting}
+  variants:
+    - |
+      \begin{lstlisting}[language=Python,
+        keywordstyle=\bfseries,
+        morekeywords={fit, predict}]
+      model.fit(X, y)
+      \end{lstlisting}
+  source: https://ctan.org/pkg/listings
+  notes: The options can run over several lines because the optional argument is read until the closing bracket. Percent comments are not safe inside it, so keep the options free of them.
+
+- id: latex.code.lstlisting-numbers
+  concept: code-block-numbered
+  name: Line numbers in a listing
+  syntax: '\begin{lstlisting}[numbers=left, numberstyle=...]'
+  names: [lstlisting]
+  context: block
+  priority: P2
+  behavior: protected
+  requires: [listings]
+  example: |
+    \begin{lstlisting}[numbers=left, numberstyle=\tiny, stepnumber=1, numbersep=8pt]
+    x <- c(1, 2, 3)
+    y <- x^2
+    mean(y)
+    \end{lstlisting}
+  variants:
+    - |
+      \begin{lstlisting}[numbers=right, firstnumber=10]
+      z <- 0
+      \end{lstlisting}
+  source: https://ctan.org/pkg/listings
+  notes: firstnumber lets a listing continue numbering from an earlier one. The number style value is a LaTeX command.
+
+- id: latex.code.lstinline
+  concept: inline-code
+  name: Inline code with lstinline
+  syntax: '\lstinline[options]|code|'
+  names: [lstinline]
+  context: inline
+  priority: P1
+  behavior: protected
+  requires: [listings]
+  example: |
+    Call \lstinline[language=R]|mean(x)| to get the average.
+  variants:
+    - |
+      Set \lstinline+breaklines=true+ in the preamble.
+    - |
+      Use \lstinline[language=Python]!np.mean(x)! for arrays.
+  source: https://ctan.org/pkg/listings
+  notes: Unlike verb, lstinline can sit inside a footnote or caption and uses the listings style. The optional argument comes before the delimiter.
+
+- id: latex.code.lstinline-braces
+  concept: inline-code
+  name: Inline listing with brace delimiters
+  syntax: '\lstinline{code}'
+  names: [lstinline]
+  context: inline
+  priority: P2
+  behavior: protected
+  requires: [listings]
+  example: |
+    The formula is \lstinline{y ~ x + z} in this example.
+  variants:
+    - |
+      Write \lstinline{list(a = 1)} for a named list.
+  source: https://ctan.org/pkg/listings
+  notes: Braces are allowed as delimiters, which keeps the argument readable inside other commands. Braces inside the code must balance.
+
+- id: latex.code.lstset
+  concept: code-style
+  name: Global listing settings with lstset
+  syntax: '\lstset{options}'
+  names: [lstset]
+  context: preamble
+  priority: P1
+  behavior: protected
+  requires: [listings]
+  example: |
+    \lstset{language=R, basicstyle=\ttfamily\small, breaklines=true, frame=single}
+    \begin{lstlisting}
+    summary(lm(y ~ x))
+    \end{lstlisting}
+  variants:
+    - |
+      \lstset{numbers=left, numberstyle=\tiny}
+      \begin{lstlisting}
+      x <- 1
+      \end{lstlisting}
+  source: https://ctan.org/pkg/listings
+  notes: The settings apply to every later listing in the group. Treat the command as document-wide source that the editor keeps unchanged.
+
+- id: latex.code.lstdefinestyle
+  concept: code-style
+  name: Named listing style with lstdefinestyle
+  syntax: '\lstdefinestyle{name}{options}'
+  names: [lstdefinestyle, lstlisting]
+  context: preamble
+  priority: P2
+  behavior: protected
+  requires: [listings]
+  setup: |
+    \lstdefinestyle{rstyle}{language=R, basicstyle=\ttfamily\small, frame=single, keywordstyle=\bfseries}
+  example: |
+    \begin{lstlisting}[style=rstyle, caption={Regression in R}]
+    fit <- lm(mpg ~ wt, data = mtcars)
+    \end{lstlisting}
+  variants:
+    - |
+      \begin{lstlisting}[style=rstyle]
+      plot(fit)
+      \end{lstlisting}
+  source: https://ctan.org/pkg/listings
+  notes: The style name is used by the style key of a listing. Defining styles in setup keeps the example self-contained.
+
+- id: latex.code.lstinputlisting
+  concept: code-from-file
+  name: Listing from an external file
+  syntax: '\lstinputlisting[options]{file}'
+  names: [lstinputlisting]
+  context: block
+  priority: P1
+  behavior: protected
+  requires: [listings]
+  example: |
+    \lstinputlisting[caption={First rows of the data}, firstline=1, lastline=4]{data.csv}
+  variants:
+    - |
+      \lstinputlisting[language={}, basicstyle=\ttfamily\footnotesize]{data.csv}
+    - |
+      \lstinputlisting[firstline=2]{data.csv}
+  source: https://ctan.org/pkg/listings
+  notes: The file is a dependency, so an editor should track it like an \input. The firstline and lastline options select a range of lines, which a parser should keep as text.
+
+- id: latex.code.minted
+  concept: code-block-highlighted
+  name: Syntax highlighted code with minted
+  syntax: '\begin{minted}[options]{language} ... \end{minted}'
+  names: [minted]
+  context: block
+  priority: P1
+  behavior: protected
+  requires: [minted]
+  validate: false
+  example: |
+    \begin{minted}[linenos, frame=lines]{python}
+    import numpy as np
+    x = np.linspace(0, 1, 5)
+    \end{minted}
+  variants:
+    - |
+      \begin{minted}[fontsize=\small, bgcolor=gray!5]{r}
+      fit <- lm(y ~ x)
+      \end{minted}
+  source: https://ctan.org/pkg/minted
+  notes: validate is false because minted runs Pygments through the shell and needs the -shell-escape flag, which the example check does not pass. The language name is required and selects the lexer.
+
+- id: latex.code.mintinline
+  concept: inline-code
+  name: Inline highlighted code with mintinline
+  syntax: '\mintinline{language}{code}'
+  names: [mintinline]
+  context: inline
+  priority: P2
+  behavior: protected
+  requires: [minted]
+  validate: false
+  example: |
+    Use \mintinline{python}{np.mean(x)} to average the array.
+  variants:
+    - |
+      Set \mintinline{r}|fit <- lm(y ~ x)| in the console.
+  source: https://ctan.org/pkg/minted
+  notes: validate is false because mintinline needs shell escape. The delimiter may be a pipe or another character when the code contains braces.
+
+- id: latex.code.inputminted
+  concept: code-from-file
+  name: Highlighted code from a file with inputminted
+  syntax: '\inputminted[options]{language}{file}'
+  names: [inputminted]
+  context: block
+  priority: P2
+  behavior: protected
+  requires: [minted]
+  validate: false
+  example: |
+    \inputminted[linenos]{python}{analysis.py}
+  variants:
+    - |
+      \inputminted[firstline=3, lastline=12]{r}{scripts/model.R}
+  source: https://ctan.org/pkg/minted
+  notes: validate is false because the file analysis.py is not supplied and minted needs shell escape. The file is a dependency, and its path is relative to the main document.
+
+- id: latex.code.newminted-setminted
+  concept: code-style
+  name: Defining and configuring minted environments
+  syntax: '\setminted[language]{options}'
+  names: [setminted, newminted]
+  context: preamble
+  priority: P3
+  behavior: protected
+  requires: [minted]
+  validate: false
+  example: |
+    \setminted{fontsize=\small, breaklines=true}
+    \begin{minted}{python}
+    print("hello")
+    \end{minted}
+  variants:
+    - |
+      \newminted{python}{linenos}
+      \begin{pythoncode}
+      x = 1
+      \end{pythoncode}
+  source: https://ctan.org/pkg/minted
+  notes: validate is false because minted needs shell escape. newminted creates a new environment named after the language plus code, so the parser must learn the new name from the definition.
+
+- id: latex.algorithm.algpseudocode
+  concept: algorithm
+  name: Algorithm with algpseudocode
+  syntax: '\begin{algorithm} \caption{text} \begin{algorithmic}[1] ... \end{algorithmic} \end{algorithm}'
+  names: [algorithm, algorithmic, caption, Require, Ensure, State]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [caption, steps]
+  requires: [algorithm, algpseudocode]
+  example: |
+    \begin{algorithm}
+      \caption{Bootstrap standard error}
+      \label{alg:boot}
+      \begin{algorithmic}[1]
+        \Require sample $x$ of size $n$, replicates $B$
+        \Ensure standard error $\hat{s}$
+        \State $s \leftarrow 0$
+        \For{$b = 1$ to $B$}
+          \State draw $x^{*}$ with replacement from $x$
+          \State $s \leftarrow s + \mathrm{mean}(x^{*})$
+        \EndFor
+        \State \Return $\hat{s}$
+      \end{algorithmic}
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithm}[ht]
+        \caption{Minimal}
+        \begin{algorithmic}
+          \State $x \leftarrow 1$
+        \end{algorithmic}
+      \end{algorithm}
+  source: https://ctan.org/pkg/algorithms
+  notes: The algorithm float holds the caption and label. The algorithmic environment is the body. The line numbering option counts from 1 in the optional argument.
+
+- id: latex.algorithm.algpseudocode-loops
+  concept: algorithm
+  name: Loops in algpseudocode
+  syntax: '\For{condition} ... \EndFor, \While{condition} ... \EndWhile, \ForAll{variable} ... \EndFor'
+  names: [For, EndFor, While, EndWhile, ForAll]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [steps]
+  requires: [algorithm, algpseudocode]
+  example: |
+    \begin{algorithm}
+      \caption{Selection of the largest value}
+      \begin{algorithmic}[1]
+        \State $m \leftarrow x_1$
+        \For{$i = 2$ to $n$}
+          \If{$x_i > m$}
+            \State $m \leftarrow x_i$
+          \EndIf
+        \EndFor
+        \While{$m > 10$}
+          \State $m \leftarrow m / 2$
+        \EndWhile
+        \ForAll{$j$ in $\{1, \dots, n\}$}
+          \State $y_j \leftarrow x_j - m$
+        \EndFor
+      \end{algorithmic}
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithmic}
+        \For{$k = 1$ to $K$}
+          \State $\theta_k \leftarrow 0$
+        \EndFor
+      \end{algorithmic}
+  source: https://ctan.org/pkg/algorithmicx
+  notes: Each block opens with a command that takes arguments in braces and closes with an end command. ForAll repeats a loop over a set. The end commands have no arguments.
+
+- id: latex.algorithm.algpseudocode-conditions
+  concept: algorithm
+  name: Conditions in algpseudocode
+  syntax: '\If{condition} ... \ElsIf{condition} ... \Else ... \EndIf'
+  names: [If, ElsIf, Else, EndIf]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [steps]
+  requires: [algorithm, algpseudocode]
+  example: |
+    \begin{algorithm}
+      \caption{Sign of a value}
+      \begin{algorithmic}[1]
+        \If{$x < 0$}
+          \State $s \leftarrow -1$
+        \ElsIf{$x = 0$}
+          \State $s \leftarrow 0$
+        \Else
+          \State $s \leftarrow 1$
+        \EndIf
+      \end{algorithmic}
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithmic}
+        \If{$a$ and $b$}
+          \State $c \leftarrow 1$
+        \EndIf
+      \end{algorithmic}
+  source: https://ctan.org/pkg/algorithmicx
+  notes: The condition is a braced argument, often in math mode. Else takes no argument. Nested blocks need matching end commands in the right order.
+
+- id: latex.algorithm.algpseudocode-comments
+  concept: comment
+  name: Comments in algpseudocode
+  syntax: '\State statement \Comment{text}'
+  names: [Comment, State]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [comment]
+  requires: [algorithm, algpseudocode]
+  example: |
+    \begin{algorithm}
+      \caption{Running mean}
+      \begin{algorithmic}[1]
+        \State $m \leftarrow 0$ \Comment{initialize the running mean}
+        \For{$i = 1$ to $n$}
+          \State $m \leftarrow m + (x_i - m)/i$ \Comment{update with $x_i$}
+        \EndFor
+      \end{algorithmic}
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithmic}
+        \State $k \leftarrow 1$ \Comment{this comment has a \emph{mark}}
+      \end{algorithmic}
+  source: https://ctan.org/pkg/algorithmicx
+  notes: The comment goes at the end of a statement and is set to the right. Comment text can hold marks and math.
+
+- id: latex.algorithm.algpseudocode-function
+  concept: function-call
+  name: Function and procedure blocks in algpseudocode
+  syntax: '\Function{name}{arguments} ... \EndFunction'
+  names: [Function, EndFunction, Procedure, EndProcedure, Return]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [steps]
+  requires: [algorithm, algpseudocode]
+  example: |
+    \begin{algorithm}
+      \caption{Sample mean}
+      \begin{algorithmic}[1]
+        \Function{Mean}{$x$}
+          \State $s \leftarrow 0$
+          \For{$i = 1$ to $n$}
+            \State $s \leftarrow s + x_i$
+          \EndFor
+          \State \Return $s / n$
+        \EndFunction
+      \end{algorithmic}
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithmic}
+        \Procedure{Report}{$x$}
+          \State print $x$
+        \EndProcedure
+      \end{algorithmic}
+  source: https://ctan.org/pkg/algorithmicx
+  notes: Function and Procedure take a name and an argument list, each in braces. The name is typeset in small caps by default, so braces in it would need care.
+
+- id: latex.algorithm.algpseudocode-require-ensure
+  concept: algorithm
+  name: Input and output lines with Require and Ensure
+  syntax: '\Require text \Ensure text'
+  names: [Require, Ensure]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [steps]
+  requires: [algorithm, algpseudocode]
+  example: |
+    \begin{algorithm}
+      \caption{Binary search}
+      \begin{algorithmic}[1]
+        \Require sorted array $A$ of length $n$, target $t$
+        \Ensure index $i$ with $A_i = t$, or $-1$
+        \State $i \leftarrow -1$
+      \end{algorithmic}
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithmic}
+        \Require nothing
+        \Ensure nothing
+      \end{algorithmic}
+  source: https://ctan.org/pkg/algorithmicx
+  notes: The Require and Ensure lines are the input and output of the procedure. They are plain text lines and should not be parsed as statements.
+
+- id: latex.algorithm.algpseudocode-statex
+  concept: algorithm
+  name: Unnumbered line with Statex
+  syntax: '\Statex text'
+  names: [Statex, State]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [steps]
+  requires: [algorithm, algpseudocode]
+  example: |
+    \begin{algorithm}
+      \caption{Two phase update}
+      \begin{algorithmic}[1]
+        \State $x \leftarrow 0$
+        \Statex \textit{Phase two}
+        \State $x \leftarrow x + 1$
+      \end{algorithmic}
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithmic}
+        \Statex
+        \State $y \leftarrow 2$
+      \end{algorithmic}
+  source: https://ctan.org/pkg/algorithmicx
+  notes: A Statex line is not numbered and does not increase the count. It is useful for a heading inside the block.
+
+- id: latex.algorithm.algorithmic-classic
+  concept: algorithm
+  name: Classic algorithmic environment
+  syntax: '\begin{algorithmic}[1] \STATE ... \IF{cond} ... \ENDIF \end{algorithmic}'
+  names: [algorithmic, STATE, IF, ENDIF, FOR, ENDFOR, RETURN]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [steps]
+  requires: [algorithm, algorithmic]
+  example: |
+    \begin{algorithm}
+      \caption{Count positives}
+      \begin{algorithmic}[1]
+        \STATE $c \leftarrow 0$
+        \FOR{$i = 1$ to $n$}
+          \IF{$x_i > 0$}
+            \STATE $c \leftarrow c + 1$
+          \ENDIF
+        \ENDFOR
+        \RETURN $c$
+      \end{algorithmic}
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithmic}
+        \WHILE{$k > 0$}
+          \STATE $k \leftarrow k - 1$
+        \ENDWHILE
+      \end{algorithmic}
+  source: https://ctan.org/pkg/algorithms
+  notes: This is the older algorithms package syntax, with upper-case commands and matching END commands. It is not the same as algpseudocode, so both should not be mixed in one document.
+
+- id: latex.algorithm.algorithm2e-kwtypes
+  concept: algorithm
+  name: Algorithm with algorithm2e keywords
+  syntax: '\begin{algorithm}[H] \caption{text} \KwIn{text} \KwOut{text} ... \end{algorithm}'
+  names: [algorithm, KwIn, KwOut, KwData, KwResult, SetAlgoLined]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [caption, steps]
+  requires: [algorithm2e]
+  example: |
+    \begin{algorithm}[H]
+      \SetAlgoLined
+      \KwIn{array $A$ of length $n$}
+      \KwOut{sorted array $A$}
+      \caption{Insertion sort}
+      \For{$i \leftarrow 2$ \KwTo $n$}{
+        $key \leftarrow A[i]$\;
+        $j \leftarrow i - 1$\;
+        \While{$j > 0$ \And $A[j] > key$}{
+          $A[j+1] \leftarrow A[j]$\;
+          $j \leftarrow j - 1$\;
+        }
+        $A[j+1] \leftarrow key$\;
+      }
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithm}[H]
+        \KwData{graph $G$}
+        \KwResult{component labels}
+        \caption{Components}
+        \ForEach{$v \in V$}{
+          label$(v)\leftarrow$ new id\;
+        }
+      \end{algorithm}
+  source: https://ctan.org/pkg/algorithm2e
+  notes: Each statement ends with a backslash-semicolon. Loops and conditionals take their arguments in braces, and the body is another braced group. The float environment and its caption are set inside the algorithm environment.
+
+- id: latex.algorithm.algorithm2e-control
+  concept: algorithm
+  name: Conditionals and loops in algorithm2e
+  syntax: '\eIf{cond}{then}{else} \For{cond}{body} \While{cond}{body}'
+  names: [eIf, For, While, If, Else, ForEach]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [steps]
+  requires: [algorithm2e]
+  example: |
+    \begin{algorithm}[H]
+      \caption{Two-branch update}
+      \eIf{$x > 0$}{
+        $y \leftarrow \log x$\;
+      }{
+        $y \leftarrow 0$\;
+      }
+      \For{$i \in I$}{
+        $s \leftarrow s + y_i$\;
+      }
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithm}[H]
+        \caption{Single branch}
+        \If{$p$}{
+          $q \leftarrow 1$\;
+        }
+      \end{algorithm}
+  source: https://ctan.org/pkg/algorithm2e
+  notes: The arguments are braced groups, and the body group ends with a closing brace followed by a new line. Parsers must track brace depth across the body and not rely on line breaks.
+
+- id: latex.algorithm.algorithm2e-comments
+  concept: comment
+  name: Comment in algorithm2e
+  syntax: '\tcp{comment}'
+  names: [tcp]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [comment]
+  requires: [algorithm2e]
+  example: |
+    \begin{algorithm}[H]
+      \caption{Gradient step}
+      $\theta \leftarrow \theta - \eta \nabla L$\;
+      \tcp{the step size is fixed}
+      $t \leftarrow t + 1$\;
+    \end{algorithm}
+  variants:
+    - |
+      \begin{algorithm}[H]
+        \caption{Inline comment}
+        $x \leftarrow 0$\; \tcp*[h]{right-hand comment}
+      \end{algorithm}
+  source: https://ctan.org/pkg/algorithm2e
+  notes: tcp puts a comment on its own line. The starred form tcp* sits at the end of a statement. Comments are plain text, possibly with math.

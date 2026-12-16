@@ -1,0 +1,1058 @@
+- id: latex.figure.float-basic
+  concept: figure
+  name: Figure float with image, caption and label
+  syntax: '\begin{figure}[placement] \centering \includegraphics[options]{file} \caption{text} \label{key} \end{figure}'
+  names: [figure, centering, includegraphics, caption, label]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.8\linewidth]{figure.png}
+      \caption{Predicted turnout by district size, 2010 to 2020.}
+      \label{fig:turnout}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}
+        \centering
+        \includegraphics{figure.png}
+        \caption{Predicted turnout by district size.}
+        \label{fig:turnout-plain}
+      \end{figure}
+  source: https://latexref.xyz/figure.html
+  notes: The figure float moves to a suitable page. The caption argument is prose and may hold inline marks.
+
+- id: latex.figure.placement-specifiers
+  concept: figure-placement
+  name: Float placement specifiers
+  syntax: '\begin{figure}[specifiers] ... \end{figure}'
+  names: [figure]
+  context: block
+  priority: P1
+  behavior: block-object
+  requires: [graphicx]
+  example: |
+    \begin{figure}[tbp]
+      \centering
+      \includegraphics[width=0.6\linewidth]{figure.png}
+      \caption{Residuals against fitted values.}
+      \label{fig:resid}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[!ht]
+        \centering
+        \includegraphics[width=0.6\linewidth]{figure.png}
+        \caption{Residuals against fitted values.}
+        \label{fig:resid}
+      \end{figure}
+    - |
+      \begin{figure}[p]
+        \centering
+        \includegraphics[width=\textwidth]{figure.png}
+        \caption{Full-page map of study areas.}
+        \label{fig:map}
+      \end{figure}
+    - |
+      \begin{figure}[b]
+        \centering
+        \includegraphics[width=0.4\linewidth]{figure.png}
+        \caption{Bottom placement.}
+      \end{figure}
+  source: https://latexref.xyz/figure.html
+  notes: Specifiers h, t, b, p and ! are preferences, not guarantees. The float placement is decided by LaTeX.
+
+- id: latex.figure.placement-force-h
+  concept: figure-placement
+  name: Figure forced to the current position with float package
+  syntax: '\begin{figure}[H] ... \end{figure}'
+  names: [figure]
+  context: block
+  priority: P1
+  behavior: block-object
+  requires: [graphicx, float]
+  example: |
+    \begin{figure}[H]
+      \centering
+      \includegraphics[width=0.7\linewidth]{figure.png}
+      \caption{Sample composition, placed exactly here.}
+      \label{fig:sample}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.5\linewidth]{figure.png}
+        \caption{A second forced figure.}
+      \end{figure}
+  source: https://ctan.org/pkg/float
+  notes: The float package provides H. A forced float does not move, so it can leave large gaps. Load float after graphicx and hyperref in most documents.
+
+- id: latex.figure.star-two-column
+  concept: figure-wide
+  name: Full-width figure in a two-column layout
+  syntax: '\begin{figure*}[placement] ... \end{figure*}'
+  names: ['figure*']
+  context: block
+  priority: P1
+  behavior: block-object
+  requires: [graphicx]
+  example: |
+    \begin{figure*}[t]
+      \centering
+      \includegraphics[width=0.9\textwidth]{figure.png}
+      \caption{Comparison across all four regions.}
+      \label{fig:regions}
+    \end{figure*}
+  variants:
+    - |
+      \begin{figure*}[!tb]
+        \centering
+        \includegraphics[width=\textwidth]{figure.png}
+        \caption{Wide panel with two rows of results.}
+        \label{fig:panel}
+      \end{figure*}
+  source: https://latexref.xyz/figure.html
+  notes: In a one-column document, figure* behaves like figure. The starred form spans both columns only under twocolumn.
+
+- id: latex.figure.caption-before-image
+  concept: caption
+  name: Caption placed before the image
+  syntax: '\begin{figure} \caption{text} \centering \includegraphics{file} \end{figure}'
+  names: [figure, caption, centering, includegraphics]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \caption{Weekly admissions, January to June.}
+      \label{fig:admissions}
+      \centering
+      \includegraphics[width=0.75\linewidth]{figure.png}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \caption{Weekly admissions, January to June.}
+        \centering
+        \includegraphics[width=0.75\linewidth]{figure.png}
+        \label{fig:admissions2}
+      \end{figure}
+  source: https://latexref.xyz/_005ccaption.html
+  notes: The caption command may come before the graphic. The number and label still belong to the float, so the label is valid wherever it sits in the float.
+
+- id: latex.figure.caption-after-image
+  concept: caption
+  name: Caption placed after the image
+  syntax: '\begin{figure} \includegraphics{file} \caption{text} \end{figure}'
+  names: [figure, includegraphics, caption]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \includegraphics[width=0.5\linewidth]{figure.png}
+      \caption{Scree plot of the principal components.}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \includegraphics[width=0.5\linewidth]{figure.png}\\
+        \caption{Scree plot of the principal components.}
+      \end{figure}
+  source: https://latexref.xyz/_005ccaption.html
+  notes: The usual order. The trailing double backslash in the variant is only needed for stacking under some layouts and is a parser trap for \\ inside floats.
+
+- id: latex.figure.caption-short
+  concept: caption-short
+  name: Short caption for the list of figures
+  syntax: '\caption[short]{long text}'
+  names: [caption]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.7\linewidth]{figure.png}
+      \caption[Turnout forecast]{Predicted turnout by district size, with 95\% prediction intervals and a note on the sample.}
+      \label{fig:forecast}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.7\linewidth]{figure.png}
+        \caption[Turnout]{Predicted turnout,
+          by district size.}
+        \label{fig:forecast2}
+      \end{figure}
+  source: https://latexref.xyz/_005ccaption.html
+  notes: The optional argument goes to the list of figures and the running text uses the mandatory argument. Brackets inside the optional argument need braces.
+
+- id: latex.figure.caption-starred
+  concept: caption
+  name: Unnumbered caption
+  syntax: '\caption*{text}'
+  names: [caption]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx, caption]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.5\linewidth]{figure.png}
+      \caption*{Source: authors' calculations.}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.5\linewidth]{figure.png}
+        \caption*{Photo: field team, 2021.}
+      \end{figure}
+  source: https://ctan.org/pkg/caption
+  notes: The caption package provides the starred form. It gets no number and no list entry. The apostrophe in the example is plain text.
+
+- id: latex.figure.caption-formatted-nested
+  concept: caption
+  name: Caption with nested math and text marks
+  syntax: '\caption{text with \textbf{marks}, \emph{emphasis}, and $math$}'
+  names: [caption, textbf, emph]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.6\linewidth]{figure.png}
+      \caption{Effect of $\beta$ on \textbf{mean} loss, \emph{holding} the learning rate fixed.}
+      \label{fig:beta}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.6\linewidth]{figure.png}
+        \caption{Effect of $\beta = 0.9$ on \textbf{mean} loss (see \cite{smith2020}).}
+        \label{fig:beta2}
+      \end{figure}
+  source: https://latexref.xyz/_005ccaption.html
+  notes: The caption argument is prose with marks, so an editor should treat it as rich text, not source.
+
+- id: latex.figure.caption-with-comments
+  concept: caption
+  name: Caption split over lines with comments between arguments
+  syntax: '\caption{text % comment newline text}'
+  names: [caption]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.6\linewidth]{figure.png}
+      \caption{Estimated effect of schooling on wages % drafted from table 3
+        across the three survey waves.}
+      \label{fig:schooling}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.6\linewidth]{figure.png}
+        \caption
+          {Estimated effect of schooling on wages.}
+        \label{fig:schooling2}
+      \end{figure}
+  source: https://latexref.xyz/_005ccaption.html
+  notes: A percent sign ends the line and removes the newline. Blank lines inside the caption argument end the paragraph and cause an error, so a parser must not split on newlines.
+
+- id: latex.figure.label-after-caption
+  concept: label
+  name: Label placed after the caption
+  syntax: '\caption{text}\label{key}'
+  names: [caption, label]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: []
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.6\linewidth]{figure.png}
+      \caption{Distribution of household income.}\label{fig:income}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.6\linewidth]{figure.png}
+        \caption{Distribution of household income.}
+        \label{fig:income2}
+      \end{figure}
+  source: https://latexref.xyz/_005clabel.html
+  notes: The usual correct form. A reference gets the number of the enclosing float, so this placement is right.
+
+- id: latex.figure.label-inside-caption
+  concept: label
+  name: Label inside the caption argument
+  syntax: '\caption{text\label{key}}'
+  names: [caption, label]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.6\linewidth]{figure.png}
+      \caption{Distribution of household income\label{fig:income3}}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.6\linewidth]{figure.png}
+        \caption{Household income, by quintile\label{fig:quintile}}
+      \end{figure}
+  source: https://latexref.xyz/_005clabel.html
+  notes: The label is inside a mandatory argument. Some packages write captions to the list of figures, so a label inside the caption can appear in the table of contents too. A parser has to read the label as a child of the caption, not as a separate command.
+
+- id: latex.figure.label-before-caption
+  concept: label
+  name: Label placed before the caption
+  syntax: '\label{key}\caption{text}'
+  names: [label, caption]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.6\linewidth]{figure.png}
+      \label{fig:early}
+      \caption{Label set before the caption text.}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.6\linewidth]{figure.png}
+        \label{fig:early2}\caption{No space before the caption.}
+      \end{figure}
+  source: https://latexref.xyz/_005clabel.html
+  notes: This compiles and is a common habit. The label records the counter before the caption step, so a reference can show the wrong number. Editors should keep it as written and not move it.
+
+- id: latex.figure.centering
+  concept: alignment-center
+  name: Centering declaration inside a float
+  syntax: '\centering'
+  names: [centering]
+  context: block
+  priority: P0
+  behavior: protected
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.5\linewidth]{figure.png}
+      \caption{Centered image in a float.}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \includegraphics[width=0.5\linewidth]{figure.png}
+        \centering
+        \caption{Centering declared after the image has no effect on the image.}
+      \end{figure}
+  source: https://latexref.xyz/_005ccentering.html
+  notes: A declaration that applies to the rest of its group. It centers the caption as well. In the variant it is placed after the image, which is a parser trap because it does not center the graphic.
+
+- id: latex.figure.center-environment
+  concept: alignment-center
+  name: Center environment around an image
+  syntax: '\begin{center} ... \end{center}'
+  names: [center]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [caption]
+  requires: [graphicx, caption]
+  example: |
+    \begin{center}
+      \includegraphics[width=0.5\linewidth]{figure.png}\\
+      \captionof{figure}{Image inside a center environment.}
+    \end{center}
+  variants:
+    - |
+      \begin{center}
+        \includegraphics[width=0.5\linewidth]{figure.png}
+      \end{center}
+  source: https://latexref.xyz/center.html
+  notes: The center environment adds vertical space above and below. Inside floats, prefer centering.
+
+- id: latex.figure.captionof
+  concept: caption
+  name: Caption outside a float with captionof
+  syntax: '\captionof{type}{text}'
+  names: [captionof, caption]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [caption]
+  requires: [graphicx, caption]
+  example: |
+    \begin{center}
+      \includegraphics[width=0.4\linewidth]{figure.png}
+      \captionof{figure}{A figure that is not a float.}
+      \label{fig:nonfloat}
+    \end{center}
+  variants:
+    - |
+      \begin{minipage}{0.4\linewidth}
+        \includegraphics[width=\linewidth]{figure.png}
+        \captionof{figure}{Caption in a minipage.}
+      \end{minipage}
+  source: https://ctan.org/pkg/caption
+  notes: The first argument is the float type, such as figure or table. The caption is numbered with that counter. It does not float, so it stays where it is written.
+
+- id: latex.figure.multiple-minipage
+  concept: figure-side-by-side
+  name: Two images side by side in minipages
+  syntax: '\begin{minipage}{width} \includegraphics ... \end{minipage} \hfill \begin{minipage}{width} ... \end{minipage}'
+  names: [minipage, includegraphics, figure]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [caption]
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \begin{minipage}[b]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure.png}
+        (a) Men
+      \end{minipage}
+      \hfill
+      \begin{minipage}[b]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure.png}
+        (b) Women
+      \end{minipage}
+      \caption{Turnout by sex, 2020.}
+      \label{fig:sex}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \begin{minipage}{0.45\textwidth}
+          \centering
+          \includegraphics[width=\linewidth]{figure.png}
+        \end{minipage}%
+        \begin{minipage}{0.45\textwidth}
+          \centering
+          \includegraphics[width=\linewidth]{figure.png}
+        \end{minipage}
+        \caption{Two panels with no space between them.}
+      \end{figure}
+  source: https://latexref.xyz/minipage.html
+  notes: Widths should add up to less than one line width. A percent sign after the first minipage stops a space from appearing between the panels.
+
+- id: latex.figure.subcaptionbox
+  concept: subfigure
+  name: Subfigure with subcaptionbox
+  syntax: '\subcaptionbox{caption}[width]{contents}'
+  names: [subcaptionbox]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [caption]
+  requires: [graphicx, subcaption]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \subcaptionbox{Low income\label{fig:low}}[0.45\linewidth]{%
+        \includegraphics[width=\linewidth]{figure.png}}
+      \hfill
+      \subcaptionbox{High income\label{fig:high}}[0.45\linewidth]{%
+        \includegraphics[width=\linewidth]{figure.png}}
+      \caption{Savings rates by income group.}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \subcaptionbox{Panel one}{\includegraphics[width=0.4\linewidth]{figure.png}}
+        \subcaptionbox{Panel two}{\includegraphics[width=0.4\linewidth]{figure.png}}
+        \caption{No width given, so the box fits its contents.}
+      \end{figure}
+  source: https://ctan.org/pkg/subcaption
+  notes: The contents are a braced group that may hold a line of comment. The optional width is the second argument. A label inside the caption is the subfigure label.
+
+- id: latex.figure.subfigure-environment
+  concept: subfigure
+  name: Subfigure environment with subcaption
+  syntax: '\begin{subfigure}[alignment]{width} \includegraphics ... \subcaption{text} \end{subfigure}'
+  names: [subfigure, subcaption, includegraphics]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [subcaption]
+  requires: [graphicx, subcaption]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \begin{subfigure}[b]{0.45\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure.png}
+        \subcaption{Tokyo sample}
+        \label{fig:tokyo}
+      \end{subfigure}
+      \begin{subfigure}[b]{0.45\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figure.png}
+        \subcaption{Osaka sample}
+        \label{fig:osaka}
+      \end{subfigure}
+      \caption{Two city samples.}
+      \label{fig:cities}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \begin{subfigure}{0.3\linewidth}
+          \includegraphics[width=\linewidth]{figure.png}
+          \subcaption{Top}
+        \end{subfigure}
+      \end{figure}
+  source: https://ctan.org/pkg/subcaption
+  notes: The alignment option is the vertical position of the subfigure relative to its neighbours. The subfigure has its own counter, so its label is shown as a letter.
+
+- id: latex.figure.subref
+  concept: cross-reference-figure
+  name: Reference to a subfigure
+  syntax: '\subref{key}'
+  names: [subref]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  requires: [graphicx, subcaption]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \begin{subfigure}[b]{0.45\linewidth}
+        \includegraphics[width=\linewidth]{figure.png}
+        \subcaption{Model A}
+        \label{fig:modela}
+      \end{subfigure}
+      \begin{subfigure}[b]{0.45\linewidth}
+        \includegraphics[width=\linewidth]{figure.png}
+        \subcaption{Model B}
+        \label{fig:modelb}
+      \end{subfigure}
+      \caption{Fitted curves for two models.}
+      \label{fig:fits}
+    \end{figure}
+
+    Panel~\subref{fig:modela} shows the fit for Model A, and Figure~\ref{fig:fits} gives both.
+  variants:
+    - |
+      See Figure~\ref{fig:fits}\subref{fig:modelb} for the second panel.
+  source: https://ctan.org/pkg/subcaption
+  notes: The reference prints the subfigure label in parentheses. It requires the subcaption package, not the older subfig package.
+
+- id: latex.figure.subfloat
+  concept: subfigure
+  name: Subfloat with subfig
+  syntax: '\subfloat[caption][list caption]{contents}'
+  names: [subfloat]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [caption]
+  requires: [graphicx, subfig]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \subfloat[Low income]{\includegraphics[width=0.45\linewidth]{figure.png}\label{fig:sf-low}}
+      \hfill
+      \subfloat[High income]{\includegraphics[width=0.45\linewidth]{figure.png}\label{fig:sf-high}}
+      \caption{Income groups compared.}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \subfloat[Short][A longer caption for the list]{\includegraphics[width=0.45\linewidth]{figure.png}}
+        \caption{Optional list caption in the second bracket.}
+      \end{figure}
+  source: https://ctan.org/pkg/subfig
+  notes: subfig and subcaption both provide subfigures and should not be loaded together. The second bracket is the list-of-figures caption and is optional.
+
+- id: latex.figure.subref-subfig
+  concept: cross-reference-figure
+  name: Reference to a subfloat
+  syntax: '\subref{key}'
+  names: [subref]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  requires: [graphicx, subfig]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \subfloat[Left panel\label{fig:sfleft}]{\includegraphics[width=0.45\linewidth]{figure.png}}
+      \hfill
+      \subfloat[Right panel\label{fig:sfright}]{\includegraphics[width=0.45\linewidth]{figure.png}}
+      \caption{Two panels with subfig labels.}
+      \label{fig:sfboth}
+    \end{figure}
+
+    The left panel is~\subref{fig:sfleft} and the whole figure is~\ref{fig:sfboth}.
+  variants:
+    - |
+      Compare~\subref{fig:sfright} with~\subref{fig:sfleft}.
+  source: https://ctan.org/pkg/subfig
+  notes: The label goes inside the subfloat's caption argument, unlike the subcaption form where it goes after the subcaption.
+
+- id: latex.figure.wrapfigure
+  concept: figure-wrapped
+  name: Figure wrapped by text
+  syntax: '\begin{wrapfigure}{placement}{width} \centering \includegraphics ... \caption ... \end{wrapfigure}'
+  names: [wrapfigure, includegraphics, caption]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx, wrapfig]
+  example: |
+    \begin{wrapfigure}{r}{0.4\textwidth}
+      \centering
+      \includegraphics[width=0.38\textwidth]{figure.png}
+      \caption{Sketch of the sampling frame.}
+      \label{fig:frame}
+    \end{wrapfigure}
+    The sampling frame covers all households in the 2019 census. Text flows around the figure on the right, so the paragraph continues without a gap in its layout.
+  variants:
+    - |
+      \begin{wrapfigure}[8]{l}{5cm}
+        \includegraphics[width=5cm]{figure.png}
+        \caption{Optional line count and left placement.}
+      \end{wrapfigure}
+      Text flows around this smaller figure on the left.
+  source: https://ctan.org/pkg/wrapfig
+  notes: The width is a required argument. The first optional argument is the number of lines. Text that follows the environment is the wrapped paragraph, and the figure can run across page breaks.
+
+- id: latex.figure.sidecap-SCfigure
+  concept: figure-side-caption
+  name: Figure with a side caption
+  syntax: '\begin{SCfigure} \includegraphics ... \caption ... \end{SCfigure}'
+  names: [SCfigure, includegraphics, caption]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx, sidecap]
+  example: |
+    \begin{SCfigure}
+      \includegraphics[width=0.5\linewidth]{figure.png}
+      \caption{Side caption next to the image.}
+      \label{fig:side}
+    \end{SCfigure}
+  variants:
+    - |
+      \begin{SCfigure}[][htbp]
+        \includegraphics[width=0.5\linewidth]{figure.png}
+        \caption{Explicit placement.}
+      \end{SCfigure}
+  source: https://ctan.org/pkg/sidecap
+  notes: SCfigure puts the caption to the side of the image. The optional arguments set the number of lines and placement. An empty first option keeps the default.
+
+- id: latex.figure.rotating-sidewaysfigure
+  concept: figure-rotated
+  name: Rotated figure on its own page
+  syntax: '\begin{sidewaysfigure} ... \end{sidewaysfigure}'
+  names: [sidewaysfigure]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx, rotating]
+  example: |
+    \begin{sidewaysfigure}
+      \centering
+      \includegraphics[width=0.7\textheight]{figure.png}
+      \caption{Wide time series, printed on a landscape page.}
+      \label{fig:landscape}
+    \end{sidewaysfigure}
+  variants:
+    - |
+      \begin{sidewaysfigure}[htbp]
+        \centering
+        \includegraphics[width=0.7\textheight]{figure.png}
+        \caption{Optional placement.}
+      \end{sidewaysfigure}
+  source: https://ctan.org/pkg/rotating
+  notes: The float is turned by 90 degrees. The image width is measured against text height.
+
+- id: latex.figure.adjustbox-environment
+  concept: image-size
+  name: Image fitted to a maximum size with adjustbox
+  syntax: '\begin{adjustbox}{options} ... \end{adjustbox}'
+  names: [adjustbox, includegraphics]
+  context: block
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [graphicx, adjustbox]
+  example: |
+    \begin{figure}[htbp]
+      \begin{adjustbox}{max width=\linewidth, max height=0.4\textheight, center}
+        \includegraphics{figure.png}
+      \end{adjustbox}
+      \caption{Scaled down to fit the column and the page.}
+    \end{figure}
+  variants:
+    - |
+      \begin{adjustbox}{width=6cm, frame}
+        \includegraphics{figure.png}
+      \end{adjustbox}
+  source: https://ctan.org/pkg/adjustbox
+  notes: adjustbox is a key-value environment. Keys such as max width and frame control layout without changing the image file.
+
+- id: latex.figure.note-below
+  concept: figure-note
+  name: Note under a figure
+  syntax: '\begin{figure} ... \caption{text} ... {\footnotesize \emph{Note:} text} \end{figure}'
+  names: [figure, footnotesize, emph]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption, note]
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.6\linewidth]{figure.png}
+      \caption{Survey response rates by region.}
+      \label{fig:response}
+      \par\smallskip
+      {\footnotesize \emph{Note:} Rates use weighted respondents. Bars show 95\% intervals.}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.6\linewidth]{figure.png}
+        \caption{Regional response rates.}
+        \par\medskip
+        \footnotesize Source: 2021 panel. Missing values excluded.
+      \end{figure}
+  source: https://latexref.xyz/figure.html
+  notes: There is no note command in the core. The note is ordinary text placed after the caption inside the float. Figure notes from a journal template may use a custom command instead.
+
+- id: latex.figure.alt-text-accsupp
+  concept: alt-text
+  name: Alternative text for an image with accsupp
+  syntax: '\BeginAccSupp{method=plain,ActualText={text}} \includegraphics{file} \EndAccSupp{}'
+  names: [BeginAccSupp, EndAccSupp, includegraphics]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [ActualText]
+  requires: [graphicx, accsupp]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \BeginAccSupp{method=plain,ActualText={Bar chart: sales rise each year from 2020 to 2024}}
+      \includegraphics[width=0.6\linewidth]{figure.png}
+      \EndAccSupp{}
+      \caption{Quarterly sales, 2020 to 2024.}
+    \end{figure}
+  variants:
+    - |
+      \BeginAccSupp{method=plain,ActualText={Scatter plot of income against years of schooling}}
+      \includegraphics[width=0.4\linewidth]{figure.png}
+      \EndAccSupp{}
+  source: https://ctan.org/pkg/accsupp
+  notes: Verify before relying on it. The accsupp package attaches text that assistive tools can read. It is not the same as the alt key that tagging systems use, and tagged PDF workflows may prefer that. The ActualText value needs braces inside the option.
+
+- id: latex.figure.includegraphics-width
+  concept: image-size
+  name: Image width option
+  syntax: '\includegraphics[width=length]{file}'
+  names: [includegraphics]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.8\linewidth]{figure.png}
+      \caption{Image scaled to 80 percent of the line width.}
+    \end{figure}
+  variants:
+    - |
+      \includegraphics[width=5cm]{figure.png}
+    - |
+      \includegraphics[width = .6\textwidth]{figure.png}
+    - |
+      \includegraphics[width=\columnwidth]{figure.png}
+  source: https://ctan.org/pkg/graphicx
+  notes: Spaces around the equals sign are allowed. Units can be absolute, such as cm, or relative, such as the text width. The file name has no extension when a supported image type matches.
+
+- id: latex.figure.includegraphics-height
+  concept: image-size
+  name: Image height option
+  syntax: '\includegraphics[height=length]{file}'
+  names: [includegraphics]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[height=4cm]{figure.png}
+      \caption{Image fixed at four centimetres tall.}
+    \end{figure}
+  variants:
+    - |
+      \includegraphics[height=0.3\textheight]{figure.png}
+  source: https://ctan.org/pkg/graphicx
+  notes: Setting height alone scales the width to keep the aspect ratio. Combining width and height distorts the image unless keepaspectratio is set.
+
+- id: latex.figure.includegraphics-scale
+  concept: scaling
+  name: Image scale option
+  syntax: '\includegraphics[scale=factor]{file}'
+  names: [includegraphics]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[scale=0.5]{figure.png}
+      \caption{Image at half of its natural size.}
+    \end{figure}
+  variants:
+    - |
+      \includegraphics[scale=0.25, angle=45]{figure.png}
+  source: https://ctan.org/pkg/graphicx
+  notes: The factor multiplies the natural size of the file. Images with no size information come out at their pixel count.
+
+- id: latex.figure.includegraphics-angle
+  concept: rotation
+  name: Image rotation option
+  syntax: '\includegraphics[angle=degrees]{file}'
+  names: [includegraphics]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[angle=90, width=3cm]{figure.png}
+      \caption{Image turned counterclockwise by 90 degrees.}
+    \end{figure}
+  variants:
+    - |
+      \includegraphics[angle=-90, origin=c, width=4cm]{figure.png}
+  source: https://ctan.org/pkg/graphicx
+  notes: Positive angles rotate counterclockwise. The origin key sets the pivot. Rotated images affect the bounding box that LaTeX reserves.
+
+- id: latex.figure.includegraphics-trim-clip
+  concept: image-crop
+  name: Image cropping with trim and clip
+  syntax: '\includegraphics[trim={left bottom right top}, clip]{file}'
+  names: [includegraphics]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[trim={1cm 2cm 1cm 1.5cm}, clip, width=0.7\linewidth]{figure.png}
+      \caption{Image cropped to remove the margins.}
+    \end{figure}
+  variants:
+    - |
+      \includegraphics[trim=10mm 5mm 10mm 5mm, clip, width=6cm]{figure.png}
+    - |
+      \includegraphics[trim={0 0 0 0}, clip]{figure.png}
+  source: https://ctan.org/pkg/graphicx
+  notes: The trim order is left, bottom, right, top. The values can be written with or without braces and with or without units. Without clip the trimmed area still shows.
+
+- id: latex.figure.includegraphics-page
+  concept: pdf-pages
+  name: Choosing a page of a PDF graphic
+  syntax: '\includegraphics[page=n]{file.pdf}'
+  names: [includegraphics]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  requires: [graphicx]
+  validate: false
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[page=2, width=0.6\linewidth]{figure.pdf}
+      \caption{Second page of a vector figure.}
+    \end{figure}
+  variants:
+    - |
+      \includegraphics[page=3, trim=0 0 0 0, clip, width=5cm]{figure.pdf}
+  source: https://ctan.org/pkg/graphicx
+  notes: validate is false because the example needs a multi-page PDF file figure.pdf, which the inventory does not supply. The page key only applies to PDF graphics.
+
+- id: latex.figure.includegraphics-keepaspectratio
+  concept: image-size
+  name: Keeping the aspect ratio inside a box
+  syntax: '\includegraphics[width=length, height=length, keepaspectratio]{file}'
+  names: [includegraphics]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  requires: [graphicx]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=\linewidth, height=0.25\textheight, keepaspectratio]{figure.png}
+      \caption{Image fitted inside a box without distortion.}
+    \end{figure}
+  variants:
+    - |
+      \includegraphics[keepaspectratio, width=4cm, height=4cm]{figure.png}
+  source: https://ctan.org/pkg/graphicx
+  notes: Without keepaspectratio the image is stretched to both dimensions. With it, the image shrinks to fit the smaller of the two.
+
+- id: latex.figure.graphicspath
+  concept: graphics-path
+  name: Search directories for graphics
+  syntax: '\graphicspath{{dir1/}{dir2/}}'
+  names: [graphicspath]
+  context: preamble
+  priority: P1
+  behavior: protected
+  requires: [graphicx]
+  example: |
+    \graphicspath{{images/}{./}}
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.5\linewidth]{figure}
+      \caption{Extension and folder found through graphicspath.}
+    \end{figure}
+  variants:
+    - |
+      \graphicspath{{../figures/}}
+  source: https://ctan.org/pkg/graphicx
+  notes: The argument is a list of braced directory names, each ending in a slash. The directory need not exist for the file in the current folder to be found. The command belongs in the preamble.
+
+- id: latex.figure.captionsetup
+  concept: caption
+  name: Global caption formatting with captionsetup
+  syntax: '\captionsetup[float]{options}'
+  names: [captionsetup]
+  context: preamble
+  priority: P1
+  behavior: protected
+  requires: [graphicx, caption]
+  example: |
+    \captionsetup{font=small, labelfont=bf, justification=centering}
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.5\linewidth]{figure.png}
+      \caption{Small, bold label and centered caption.}
+    \end{figure}
+  variants:
+    - |
+      \captionsetup[figure]{labelsep=period, width=0.8\linewidth}
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.5\linewidth]{figure.png}
+        \caption{Period after the number and a narrower caption.}
+      \end{figure}
+  source: https://ctan.org/pkg/caption
+  notes: The optional argument names a float type. Without it, the setting applies to all captions after the command. This is a document-wide setting that an editor should show as protected source.
+
+- id: latex.figure.continuedfloat
+  concept: caption
+  name: Continued figure caption
+  syntax: '\ContinuedFloat'
+  names: [ContinuedFloat, caption]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [caption]
+  requires: [graphicx, caption]
+  example: |
+    \begin{figure}[htbp]
+      \centering
+      \includegraphics[width=0.4\linewidth]{figure.png}
+      \caption{Results for the first sample.}
+    \end{figure}
+    \begin{figure}[htbp]
+      \ContinuedFloat
+      \centering
+      \includegraphics[width=0.4\linewidth]{figure.png}
+      \caption{Results for the second sample.}
+    \end{figure}
+  variants:
+    - |
+      \begin{figure}[htbp]
+        \ContinuedFloat
+        \centering
+        \includegraphics[width=0.4\linewidth]{figure.png}
+        \caption{Continued from the previous figure.}
+      \end{figure}
+  source: https://ctan.org/pkg/caption
+  notes: The command keeps the number of the previous float and marks the caption as continued. It goes before the caption.
+
+- id: latex.figure.pdfpages-includepdf
+  concept: pdf-pages
+  name: Including pages of an external PDF
+  syntax: '\includepdf[options]{file.pdf}'
+  names: [includepdf]
+  context: block
+  priority: P3
+  behavior: block-object
+  requires: [pdfpages]
+  validate: false
+  example: |
+    \includepdf[pages={1-3}, angle=0, pagecommand={}]{appendix.pdf}
+  variants:
+    - |
+      \includepdf[pages=-, frame, scale=0.9]{appendix.pdf}
+    - |
+      \includepdf[pages={2,4}, landscape]{appendix.pdf}
+  source: https://ctan.org/pkg/pdfpages
+  notes: validate is false because the example needs appendix.pdf. The pages key takes a list or a range. Pages are shown as they were in the source file, so the parser should keep the file name as a dependency.

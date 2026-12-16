@@ -1,0 +1,1814 @@
+- id: latex.table.tabular-basic
+  concept: table
+  name: Basic tabular with rows and cells
+  syntax: '\begin{tabular}{columns} cell & cell \\ ... \end{tabular}'
+  names: [tabular]
+  context: table
+  priority: P0
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular}{lcr}
+    \hline
+    Model & Estimate & $N$ \\
+    \hline
+    OLS & 0.42 & 1200 \\
+    Logit & 0.37 & 1200 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l r}
+        Model & Estimate \\
+        OLS   & 0.42 \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: The column specification is a required argument. Ampersands separate cells and double backslashes end rows. Spaces inside the specification are ignored.
+
+- id: latex.table.column-left
+  concept: table-column-alignment
+  name: Left-aligned column
+  syntax: '\begin{tabular}{l...}'
+  names: [tabular]
+  context: table
+  priority: P0
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular}{lll}
+    Country & Region & Currency \\
+    Canada & North America & CAD \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l@{}l}
+      Name & Value \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: l is the default for text. It is one of the basic letters, with c and r.
+
+- id: latex.table.column-center
+  concept: table-column-alignment
+  name: Centered column
+  syntax: '\begin{tabular}{c...}'
+  names: [tabular]
+  context: table
+  priority: P0
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular}{ccc}
+    Year & Turnout & Registered \\
+    2018 & 62 & 4100 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{c|c}
+      Group & Share \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: Cells are centered within the column width. Headers in centered columns often need the same alignment.
+
+- id: latex.table.column-right
+  concept: table-column-alignment
+  name: Right-aligned column
+  syntax: '\begin{tabular}{r...}'
+  names: [tabular]
+  context: table
+  priority: P0
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular}{lr}
+    Sample & Observations \\
+    Men & 1204 \\
+    Women & 1187 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{rr}
+      12.5 & 0.8 \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: Right alignment keeps the digits of numbers in line. Use S or D columns when the decimal points must line up.
+
+- id: latex.table.column-paragraph
+  concept: table-column-width
+  name: Paragraph column with fixed width
+  syntax: '\begin{tabular}{p{width}}'
+  names: [tabular, p]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular}{p{4cm}r}
+    Description of the variable, which wraps across several lines in the cell. & 12 \\
+    Short & 3 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{p{2.5cm} p{3cm}}
+      Wrapped text in the first column & Wrapped text in the second \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: Text in a p column wraps and is justified. A line break inside such a cell must use a newline command, not a double backslash, because a double backslash ends the row.
+
+- id: latex.table.column-middle-m
+  concept: table-column-width
+  name: Vertically centered paragraph column
+  syntax: '\begin{tabular}{m{width}}'
+  names: [tabular, m]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  requires: [array]
+  example: |
+    \begin{tabular}{m{3cm}c}
+    A longer label that sits in the middle of its row & 0.31 \\
+    Short & 0.52 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{m{2cm}>{\centering\arraybackslash}m{2cm}}
+      Left & Right \\
+      \end{tabular}
+  source: https://ctan.org/pkg/array
+  notes: m is from the array package. The cell is vertically centered. It is a paragraph column with a different vertical alignment.
+
+- id: latex.table.column-bottom-b
+  concept: table-column-width
+  name: Bottom-aligned paragraph column
+  syntax: '\begin{tabular}{b{width}}'
+  names: [tabular, b]
+  context: table
+  priority: P3
+  behavior: container
+  editable: [cells]
+  requires: [array]
+  example: |
+    \begin{tabular}{b{3cm}r}
+    Notes on the sample that continue over several lines of text & 40 \\
+    Short & 7 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{b{2cm}b{2cm}}
+      Bottom & Aligned \\
+      \end{tabular}
+  source: https://ctan.org/pkg/array
+  notes: The cell's last line sits on the baseline of the row. Like m, it comes from the array package.
+
+- id: latex.table.column-vertical-rule
+  concept: table-column-separator
+  name: Vertical rule between columns
+  syntax: '\begin{tabular}{|l|c|r|}'
+  names: [tabular]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular}{|l|c|r|}
+    \hline
+    Model & Coef. & SE \\
+    \hline
+    Age & 0.03 & 0.01 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{||l||c||}
+      Double & rules \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: A vertical bar in the specification draws a rule. Booktabs style discourages them, but many journals still require them.
+
+- id: latex.table.column-at-separator
+  concept: table-column-separator
+  name: Column separator that replaces the default space
+  syntax: '@{material}'
+  names: ['@']
+  context: table
+  priority: P1
+  behavior: container
+  editable: []
+  example: |
+    \begin{tabular}{@{}lr@{}}
+    Mean & 4.2 \\
+    Median & 3.9 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l@{\hspace{2em}}r}
+      Wide gap & 17 \\
+      \end{tabular}
+    - |
+      \begin{tabular}{l@{ : }r}
+      Label : value & 5 \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: The at-expression replaces the normal inter-column space. The braces hold literal material that is typeset in every row. An empty pair removes the outer padding.
+
+- id: latex.table.column-bang-separator
+  concept: table-column-separator
+  name: Separator that keeps the default space
+  syntax: '!{material}'
+  names: ['!']
+  context: table
+  priority: P3
+  behavior: container
+  editable: []
+  requires: [array]
+  example: |
+    \begin{tabular}{l!{\quad}r}
+    Income & 53,000 \\
+    Wealth & 210,000 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{c!{\vrule width 1pt}c}
+      Left & Right \\
+      \end{tabular}
+  source: https://ctan.org/pkg/array
+  notes: Unlike at, the bang keeps the usual inter-column space and adds the material after it. It is an array package feature.
+
+- id: latex.table.column-gt-before
+  concept: table-column-alignment
+  name: Material before each cell in a column
+  syntax: '>{declarations}column'
+  names: ['>']
+  context: table
+  priority: P1
+  behavior: container
+  editable: []
+  requires: [array]
+  example: |
+    \begin{tabular}{>{\bfseries}l r}
+    Variable & Coefficient \\
+    Age & 0.03 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{>{\itshape\small}l>{\ttfamily}c}
+      Italic & Monospace \\
+      \end{tabular}
+  source: https://ctan.org/pkg/array
+  notes: The braces hold declarations that run before the cell content. They are applied to every cell of the column, including the header row.
+
+- id: latex.table.column-lt-after
+  concept: table-column-alignment
+  name: Material after each cell in a column
+  syntax: '<{material}'
+  names: ['<']
+  context: table
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [array]
+  example: |
+    \begin{tabular}{l>{$}r<{$}}
+    Growth rate & 3.5 \\
+    Inflation & 2.1 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{>{\bfseries}l<{\,}r}
+      Bold & Spaced \\
+      \end{tabular}
+  source: https://ctan.org/pkg/array
+  notes: The classic use is the dollar sign pair to put every number in math mode. The material after the cell is typeset with the cell.
+
+- id: latex.table.column-arraybackslash
+  concept: table-column-alignment
+  name: Paragraph column with raggedright and arraybackslash
+  syntax: '>{\raggedright\arraybackslash}p{width}'
+  names: [arraybackslash, raggedright, p]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  requires: [array]
+  example: |
+    \begin{tabular}{>{\raggedright\arraybackslash}p{4cm}r}
+    A description that is left aligned and wraps to the next line & 9 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{>{\centering\arraybackslash}p{3cm}}
+      Centered paragraph text. \\
+      \end{tabular}
+  source: https://ctan.org/pkg/array
+  notes: Without arraybackslash, a double backslash in the cell's declarations breaks the row end. The pair is the standard idiom for paragraph columns.
+
+- id: latex.table.column-repeat-star
+  concept: table-column-alignment
+  name: Repeated column specification
+  syntax: '*{n}{columns}'
+  names: ['*']
+  context: table
+  priority: P2
+  behavior: container
+  editable: []
+  example: |
+    \begin{tabular}{l*{3}{r}}
+    Group & 1 & 2 & 3 \\
+    A & 0.1 & 0.2 & 0.3 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{*{2}{c|}c}
+      Two & centers & and & one \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: The first argument is the repeat count and the second is the spec repeated. It is part of the base LaTeX tabular syntax.
+
+- id: latex.table.column-newcolumntype
+  concept: table-column-alignment
+  name: Custom column type with newcolumntype
+  syntax: '\newcolumntype{letter}[args]{definition}'
+  names: [newcolumntype]
+  context: preamble
+  priority: P1
+  behavior: protected
+  requires: [array]
+  setup: |
+    \newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+  example: |
+    \begin{tabular}{l R{3cm} R{2cm}}
+    Item & Description & Count \\
+    Pen & A blue ink pen with a long text description & 4 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l R{2cm}}
+      Short & 1 \\
+      \end{tabular}
+  source: https://ctan.org/pkg/array
+  notes: The definition is a preamble command, so the editor should keep it as protected source. The argument count in brackets sets how many arguments the new column type takes.
+
+- id: latex.table.tabularx-x-column
+  concept: table-column-width
+  name: Stretch column X in tabularx
+  syntax: '\begin{tabularx}{width}{columns with X} ... \end{tabularx}'
+  names: [tabularx, X]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  requires: [tabularx]
+  example: |
+    \begin{tabularx}{\linewidth}{l X r}
+    \hline
+    Variable & Definition and source of the variable, which fills the remaining width & Mean \\
+    \hline
+    Age & Respondent age in years at the time of the survey & 42.1 \\
+    \hline
+    \end{tabularx}
+  variants:
+    - |
+      \begin{tabularx}{0.8\linewidth}{>{\raggedright\arraybackslash}X X}
+      Left wide & Right wide \\
+      \end{tabularx}
+  source: https://ctan.org/pkg/tabularx
+  notes: The X column takes whatever width is left over. Only one or more X columns can stretch, and the second argument sets the total width.
+
+- id: latex.table.tabulary
+  concept: table-column-width
+  name: Stretch columns with tabulary
+  syntax: '\begin{tabulary}{width}{L C R} ... \end{tabulary}'
+  names: [tabulary]
+  context: table
+  priority: P3
+  behavior: container
+  editable: [cells]
+  requires: [tabulary]
+  example: |
+    \begin{tabulary}{\linewidth}{L C R}
+    \hline
+    Source & Note & N \\
+    \hline
+    Survey & Weighted sample & 2100 \\
+    \hline
+    \end{tabulary}
+  variants:
+    - |
+      \begin{tabulary}{\linewidth}{LCR}
+      Compact & spec & here \\
+      \end{tabulary}
+  source: https://ctan.org/pkg/tabulary
+  notes: tabulary spreads its columns to fill the width. L, C and R are its stretchy column types. Its behaviour differs from tabularx and both should not be used for the same table.
+
+- id: latex.table.siunitx-S-column
+  concept: table-decimal-alignment
+  name: Decimal-aligned S column with siunitx
+  syntax: '\begin{tabular}{S[table-format=n.m]} ... \end{tabular}'
+  names: [S, tabular]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  requires: [siunitx]
+  example: |
+    \begin{tabular}{l S[table-format=1.3] S[table-format=2.1]}
+    \hline
+    {Estimate} & {SE} & {N} \\
+    \hline
+    Age & 0.031 & 12.4 \\
+    Income & -0.452 & 3.1 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{S[table-format=3.2(2)]}
+      {Mean (SE)} \\
+      12.34(56) \\
+      \end{tabular}
+  source: https://ctan.org/pkg/siunitx
+  notes: Cells in an S column are numbers that align on the decimal mark. The header cells need braces so that they are not parsed as numbers. The table-format key takes a pattern such as n.m.
+
+- id: latex.table.dcolumn-D-column
+  concept: table-decimal-alignment
+  name: Decimal-aligned D column with dcolumn
+  syntax: '\begin{tabular}{D{sep}{sep}{format}} ... \end{tabular}'
+  names: [D, dcolumn]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  requires: [dcolumn]
+  example: |
+    \begin{tabular}{l D{.}{.}{-1} D{.}{.}{-1}}
+    \hline
+    & \multicolumn{1}{c}{OLS} & \multicolumn{1}{c}{Logit} \\
+    \hline
+    Age & 0.031 & 0.294 \\
+    Income & -0.452 & -0.118 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{D{,}{,}{-1}}
+      1,234 \\
+      \end{tabular}
+  source: https://ctan.org/pkg/dcolumn
+  notes: Headers in a D column need multicolumn with a plain centered column, as in the example. The first two arguments are the decimal marker before and after the column.
+
+- id: latex.table.sisetup-table-format
+  concept: table-decimal-alignment
+  name: Default number format for siunitx tables
+  syntax: '\sisetup{table-format=pattern}'
+  names: [sisetup]
+  context: preamble
+  priority: P2
+  behavior: protected
+  requires: [siunitx]
+  example: |
+    \sisetup{table-format=2.3}
+    \begin{tabular}{lS S}
+    \hline
+    Variable & {Coef} & {SE} \\
+    \hline
+    Age & 0.031 & 0.004 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \sisetup{table-format=1.2, input-symbols={()}}
+      \begin{tabular}{S}
+      (0.05) \\
+      \end{tabular}
+  source: https://ctan.org/pkg/siunitx
+  notes: Sets the default format for every S column that follows. The pattern uses n for digits before the point and m for digits after. Treat it as preamble-level source.
+
+- id: latex.table.hline
+  concept: table-rule
+  name: Horizontal rule across the table
+  syntax: '\hline'
+  names: [hline]
+  context: table
+  priority: P0
+  behavior: protected
+  example: |
+    \begin{tabular}{lr}
+    \hline
+    Model & AIC \\
+    \hline
+    Null & 812.3 \\
+    Full & 790.1 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{lr}
+      \hline\hline
+      Double & rule \\
+      \hline\hline
+      \end{tabular}
+  source: https://latexref.xyz/_005chline.html
+  notes: A rule spanning the full width of the table. It must come at the start of a row, before the first cell, and two in a row produce a double rule.
+
+- id: latex.table.cline
+  concept: table-rule
+  name: Partial rule across columns
+  syntax: '\cline{i-j}'
+  names: [cline]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    \begin{tabular}{llcc}
+    \hline
+    & & \multicolumn{2}{c}{Outcome} \\
+    \cline{3-4}
+    Model & Sample & Mean & SD \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{lcc}
+      \cline{2-2}
+      A & B & C \\
+      \end{tabular}
+  source: https://latexref.xyz/_005ccline.html
+  notes: The range gives the first and last column numbers. The rule does not span the gap between ranges, so write one cline per range.
+
+- id: latex.table.booktabs-rules
+  concept: table-rule
+  name: Booktabs top, middle and bottom rules
+  syntax: '\toprule ... \midrule ... \bottomrule'
+  names: [toprule, midrule, bottomrule]
+  context: table
+  priority: P0
+  behavior: protected
+  requires: [booktabs]
+  example: |
+    \begin{tabular}{lcc}
+    \toprule
+    Model & Coef. & SE \\
+    \midrule
+    Age & 0.03 & 0.01 \\
+    Income & -0.45 & 0.12 \\
+    \bottomrule
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{lc}
+      \toprule
+      Rule & Set \\
+      \bottomrule
+      \end{tabular}
+  source: https://ctan.org/pkg/booktabs
+  notes: Booktabs rules are thicker and have space above and below. Do not mix them with hline in the same table.
+
+- id: latex.table.booktabs-cmidrule-trim
+  concept: table-rule
+  name: Partial rule with trims and cmidrule
+  syntax: '\cmidrule(trim){i-j}'
+  names: [cmidrule]
+  context: table
+  priority: P1
+  behavior: protected
+  requires: [booktabs]
+  example: |
+    \begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{2}{c}{Men} & \multicolumn{2}{c}{Women} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+    Model & Coef. & SE & Coef. & SE \\
+    \bottomrule
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{lcc}
+      \toprule
+      & \multicolumn{2}{c}{Sample} \\
+      \cmidrule(l){2-3}
+      Model & A & B \\
+      \bottomrule
+      \end{tabular}
+    - |
+      \begin{tabular}{lcc}
+      \cmidrule(r){2-2}
+      Model & A & B \\
+      \end{tabular}
+  source: https://ctan.org/pkg/booktabs
+  notes: The trim argument in parentheses is l, r or lr. It shortens the rule at the named ends so that adjacent rules do not touch. Two cmidrule commands in one row are common in regression tables.
+
+- id: latex.table.booktabs-addlinespace
+  concept: table-row-spacing
+  name: Extra space between rows with addlinespace
+  syntax: '\addlinespace[length]'
+  names: [addlinespace]
+  context: table
+  priority: P1
+  behavior: protected
+  requires: [booktabs]
+  example: |
+    \begin{tabular}{lr}
+    \toprule
+    Panel A & \\
+    \addlinespace[4pt]
+    Age & 0.03 \\
+    Income & -0.45 \\
+    \addlinespace
+    Panel B & \\
+    \midrule
+    \bottomrule
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l}
+      Row one \\
+      \addlinespace[2pt]
+      Row two \\
+      \end{tabular}
+  source: https://ctan.org/pkg/booktabs
+  notes: Adds vertical space without a rule. It is the standard way to separate panels in a booktabs table without drawing a line.
+
+- id: latex.table.booktabs-specialrule
+  concept: table-rule
+  name: Custom thickness rule with specialrule
+  syntax: '\specialrule{thickness}{above}{below}'
+  names: [specialrule]
+  context: table
+  priority: P3
+  behavior: protected
+  requires: [booktabs]
+  example: |
+    \begin{tabular}{lr}
+    \specialrule{1.5pt}{3pt}{2pt}
+    Model & N \\
+    \specialrule{0.5pt}{0pt}{0pt}
+    OLS & 1200 \\
+    \bottomrule
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l}
+      \specialrule{0.8pt}{1pt}{1pt} Row \\
+      \end{tabular}
+  source: https://ctan.org/pkg/booktabs
+  notes: Gives full control over thickness and the space above and below. Each length is required.
+
+- id: latex.table.multicolumn
+  concept: table-cell-span
+  name: Cell spanning several columns
+  syntax: '\multicolumn{columns}{alignment}{content}'
+  names: [multicolumn]
+  context: table
+  priority: P0
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{tabular}{lcc}
+    \hline
+    & \multicolumn{2}{c}{Results} \\
+    Model & Coef. & SE \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{lcc}
+      \multicolumn{2}{c}{\textbf{Main} results} & 1 \\
+      \end{tabular}
+    - |
+      \begin{tabular}{ll}
+      \multicolumn{2}{l}{Note: sample of 1200} \\
+      \end{tabular}
+  source: https://latexref.xyz/_005cmulticolumn.html
+  notes: The content argument is prose and can hold marks. The alignment argument can include vertical rules, and the span can cover any number of columns.
+
+- id: latex.table.multicolumn-with-rule
+  concept: table-cell-span
+  name: Spanning cell with vertical rules
+  syntax: '\multicolumn{n}{|alignment|}{content}'
+  names: [multicolumn]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{tabular}{|l|c|c|}
+    \hline
+    \multicolumn{1}{|l|}{Model} & \multicolumn{2}{|c|}{Pooled} \\
+    \hline
+    OLS & 0.4 & 0.1 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{|c|}
+      \hline
+      \multicolumn{1}{|c|}{Single} \\
+      \hline
+      \end{tabular}
+  source: https://latexref.xyz/_005cmulticolumn.html
+  notes: The alignment argument for a multicolumn restates the column rules at its edges. Missing bars make the table look wrong without an error.
+
+- id: latex.table.multirow
+  concept: table-row-span
+  name: Cell spanning several rows
+  syntax: '\multirow{rows}{width}{content}'
+  names: [multirow]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [content]
+  requires: [booktabs, multirow, graphicx]
+  example: |
+    \begin{tabular}{llc}
+    \toprule
+    Panel & Model & Coef. \\
+    \midrule
+    \multirow{2}{*}{A} & OLS & 0.42 \\
+                       & Logit & 0.37 \\
+    \midrule
+    \multirow[t]{2}{2cm}{B} & Probit & 0.39 \\
+                            & Tobit & 0.40 \\
+    \bottomrule
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{ll}
+      \multirow{3}{*}{\rotatebox{90}{Group}} & a \\
+                                            & b \\
+                                            & c \\
+      \end{tabular}
+  source: https://ctan.org/pkg/multirow
+  notes: The width of * means natural width. The optional argument sets vertical alignment. The rows below the first are left empty in the first column. Rotating needs graphicx.
+
+- id: latex.table.makecell
+  concept: table-cell-span
+  name: Multi-line cell with makecell
+  syntax: '\makecell[alignment]{line \\ line}'
+  names: [makecell]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [content]
+  requires: [makecell]
+  example: |
+    \begin{tabular}{lc}
+    \hline
+    Model & \makecell{Estimate\\(SE)} \\
+    \hline
+    OLS & \makecell[c]{0.42\\(0.05)} \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l}
+      \makecell[l]{Left-aligned\\second line} \\
+      \end{tabular}
+  source: https://ctan.org/pkg/makecell
+  notes: Within makecell the double backslash is a line break inside the cell, not a row end. Its arguments can be any legal cell content.
+
+- id: latex.table.thead
+  concept: table-header
+  name: Header cell with makecell thead
+  syntax: '\thead{text\\text}'
+  names: [thead]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [content]
+  requires: [makecell]
+  example: |
+    \begin{tabular}{lcc}
+    \hline
+    \thead{Model} & \thead{Estimate\\(SE)} & \thead{N} \\
+    \hline
+    OLS & 0.42 & 1200 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l}
+      \thead[l]{Left header\\with two lines} \\
+      \end{tabular}
+  source: https://ctan.org/pkg/makecell
+  notes: thead sets a bold, centered header cell that can break lines. It is a makecell command, so makecell must be loaded.
+
+- id: latex.table.table-caption-above
+  concept: table-caption
+  name: Table with caption above and label
+  syntax: '\begin{table}[placement] \caption{text} \label{key} \begin{tabular} ... \end{tabular} \end{table}'
+  names: [table, caption, label, tabular]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  requires: [booktabs]
+  example: |
+    \begin{table}[htbp]
+      \centering
+      \caption{Regression estimates for turnout.}
+      \label{tab:turnout}
+      \begin{tabular}{lcc}
+        \toprule
+        Variable & Coef. & SE \\
+        \midrule
+        Age & 0.03 & 0.01 \\
+        Income & 0.12 & 0.04 \\
+        \bottomrule
+      \end{tabular}
+    \end{table}
+  variants:
+    - |
+      \begin{table}
+        \caption[Turnout]{Regression estimates for turnout, with robust standard errors.}\label{tab:turnout2}
+        \centering
+        \begin{tabular}{lc}
+          \hline
+          Variable & Coef. \\
+          \hline
+          Age & 0.03 \\
+          \hline
+        \end{tabular}
+      \end{table}
+  source: https://latexref.xyz/table.html
+  notes: Captions above tables are the usual convention in economics and social sciences. The caption can hold a short form in brackets, as shown in the variant.
+
+- id: latex.table.table-caption-below
+  concept: table-caption
+  name: Table with caption below
+  syntax: '\begin{table} \begin{tabular} ... \end{tabular} \caption{text} \label{key} \end{table}'
+  names: [table, tabular, caption, label]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  example: |
+    \begin{table}[htbp]
+      \centering
+      \begin{tabular}{lr}
+        \hline
+        Sample & N \\
+        \hline
+        Full & 2400 \\
+        Restricted & 1800 \\
+        \hline
+      \end{tabular}
+      \caption{Sample sizes by specification.}
+      \label{tab:samples}
+    \end{table}
+  variants:
+    - |
+      \begin{table}
+        \centering
+        \begin{tabular}{lr}
+          Full & 2400 \\
+        \end{tabular}
+        \par\smallskip
+        Source: panel survey.
+        \caption{Sample sizes, with the source as a plain note.}
+      \end{table}
+  source: https://latexref.xyz/table.html
+  notes: The caption below the tabular is common in science journals. The variant puts a plain note after the tabular, so no caption package is needed.
+
+- id: latex.table.table-star
+  concept: table-wide
+  name: Full-width table in a two-column layout
+  syntax: '\begin{table*}[placement] ... \end{table*}'
+  names: ['table*']
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  requires: [booktabs]
+  example: |
+    \begin{table*}[t]
+      \centering
+      \caption{Results for all specifications.}
+      \label{tab:all}
+      \begin{tabular}{lcccc}
+        \toprule
+        Model & (1) & (2) & (3) & (4) \\
+        \midrule
+        Age & 0.03 & 0.04 & 0.02 & 0.05 \\
+        \bottomrule
+      \end{tabular}
+    \end{table*}
+  variants:
+    - |
+      \begin{table*}[!tb]
+        \centering
+        \caption{Wide table in a starred float.}
+        \begin{tabular}{lc}
+          Row & 1 \\
+        \end{tabular}
+      \end{table*}
+  source: https://latexref.xyz/table.html
+  notes: The starred float spans both columns under two-column layout and behaves like table in one-column documents.
+
+- id: latex.table.tabular-star
+  concept: table-wide
+  name: Table with a fixed total width
+  syntax: '\begin{tabular*}{width}{columns} ... \end{tabular*}'
+  names: ['tabular*']
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular*}{\linewidth}{l@{\extracolsep{\fill}}rr}
+    \hline
+    Model & Coef. & SE \\
+    \hline
+    OLS & 0.42 & 0.05 \\
+    \hline
+    \end{tabular*}
+  variants:
+    - |
+      \begin{tabular*}{0.6\linewidth}{@{\extracolsep{\fill}}lcc}
+      Narrow & table & here \\
+      \end{tabular*}
+  source: https://latexref.xyz/tabular.html
+  notes: The total width is the first argument. The extracolsep declaration inside an at-expression stretches the space between columns to fill it.
+
+- id: latex.table.longtable
+  concept: table-long
+  name: Multi-page table with longtable
+  syntax: '\begin{longtable}{columns} \caption{text} \\ ... \end{longtable}'
+  names: [longtable, caption]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [caption, cells]
+  requires: [longtable]
+  example: |
+    \begin{longtable}{lrr}
+    \caption{Full list of respondents by wave.}\label{tab:long}\\
+    \hline
+    Wave & Respondents & Dropped \\
+    \hline
+    \endfirsthead
+    \multicolumn{3}{c}{\tablename\ \thetable{} -- continued} \\
+    \hline
+    Wave & Respondents & Dropped \\
+    \hline
+    \endhead
+    \hline
+    \multicolumn{3}{r}{Continued on next page} \\
+    \endfoot
+    \hline
+    \endlastfoot
+    1 & 1200 & 14 \\
+    2 & 1187 & 9 \\
+    \end{longtable}
+  variants:
+    - |
+      \begin{longtable}{p{3cm}l}
+      \hline
+      Name & Note \\
+      \hline
+      \endhead
+      Row & Text \\
+      \end{longtable}
+  source: https://ctan.org/pkg/longtable
+  notes: The caption and label go on the first row and end with a double backslash. The head, foot and last-foot blocks have fixed end markers, which the editor should treat as structure.
+
+- id: latex.table.longtable-headers-footers
+  concept: table-header
+  name: Repeated headers and footers in longtable
+  syntax: '\endfirsthead \endhead \endfoot \endlastfoot'
+  names: [endfirsthead, endhead, endfoot, endlastfoot]
+  context: table
+  priority: P2
+  behavior: protected
+  requires: [longtable]
+  example: |
+    \begin{longtable}{lr}
+    \hline
+    Variable & Mean \\
+    \hline
+    \endfirsthead
+    \hline
+    Variable & Mean \\
+    \hline
+    \endhead
+    \hline
+    \multicolumn{2}{r}{Continued} \\
+    \endfoot
+    \hline
+    \endlastfoot
+    Age & 42.1 \\
+    Income & 51.7 \\
+    Education & 13.4 \\
+    \end{longtable}
+  variants:
+    - |
+      \begin{longtable}{l}
+      \endfirsthead
+      \endhead
+      \endfoot
+      \endlastfoot
+      Only \\
+      \end{longtable}
+  source: https://ctan.org/pkg/longtable
+  notes: The four commands are the markers that separate head, continuation head, foot and last foot. Their order matters, and the first head ends with endfirsthead.
+
+- id: latex.table.threeparttable
+  concept: table-notes
+  name: Table with notes using threeparttable
+  syntax: '\begin{threeparttable} \caption ... \begin{tabular} ... \end{tabular} \begin{tablenotes} \item ... \end{tablenotes} \end{threeparttable}'
+  names: [threeparttable, tablenotes, caption]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption, notes]
+  requires: [booktabs, threeparttable]
+  example: |
+    \begin{table}[htbp]
+      \centering
+      \begin{threeparttable}
+        \caption{Summary statistics.}
+        \label{tab:summary}
+        \begin{tabular}{lrr}
+          \toprule
+          Variable & Mean & SD \\
+          \midrule
+          Age & 42.1 & 11.3 \\
+          Income & 51.7 & 19.8 \\
+          \bottomrule
+        \end{tabular}
+        \begin{tablenotes}
+          \small
+          \item Note: Estimates use weighted data.
+        \end{tablenotes}
+      \end{threeparttable}
+    \end{table}
+  variants:
+    - |
+      \begin{threeparttable}
+        \begin{tabular}{l}
+          Row \\
+        \end{tabular}
+        \begin{tablenotes}
+          \item Standard errors in parentheses.
+        \end{tablenotes}
+      \end{threeparttable}
+  source: https://ctan.org/pkg/threeparttable
+  notes: The notes environment wraps items that are set to the width of the table. Captions and notes can both stay in one float. The note block is an environment with its own item syntax.
+
+- id: latex.table.tnote-marker
+  concept: table-notes
+  name: Note marker in a caption or cell
+  syntax: '\tnote{marker}'
+  names: [tnote]
+  context: table
+  priority: P2
+  behavior: inline-object
+  requires: [booktabs, threeparttable]
+  example: |
+    \begin{table}[htbp]
+      \centering
+      \begin{threeparttable}
+        \caption{Income by region\tnote{a}}
+        \begin{tabular}{lr}
+          \toprule
+          Region & Income \\
+          \midrule
+          North\tnote{b} & 51.2 \\
+          South & 47.8 \\
+          \bottomrule
+        \end{tabular}
+        \begin{tablenotes}
+          \item[a] Income in thousands of dollars.
+          \item[b] Includes the metropolitan area.
+        \end{tablenotes}
+      \end{threeparttable}
+    \end{table}
+  variants:
+  source: https://ctan.org/pkg/threeparttable
+  notes: The marker can be placed in the caption or in a cell. The matching item uses the same label in square brackets. Labels such as asterisks are plain text.
+
+- id: latex.table.sidewaystable
+  concept: table-rotated
+  name: Rotated table on a landscape page
+  syntax: '\begin{sidewaystable} ... \end{sidewaystable}'
+  names: [sidewaystable]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [caption]
+  requires: [rotating]
+  example: |
+    \begin{sidewaystable}
+      \centering
+      \caption{Wide specification table, rotated.}
+      \label{tab:wide}
+      \begin{tabular}{lcccccc}
+        \hline
+        Model & (1) & (2) & (3) & (4) & (5) & (6) \\
+        \hline
+        Age & 0.03 & 0.04 & 0.02 & 0.05 & 0.01 & 0.02 \\
+        \hline
+      \end{tabular}
+    \end{sidewaystable}
+  variants:
+    - |
+      \begin{sidewaystable}[htbp]
+        \centering
+        \begin{tabular}{lc}
+          Row & 1 \\
+        \end{tabular}
+      \end{sidewaystable}
+  source: https://ctan.org/pkg/rotating
+  notes: The table is turned 90 degrees on its own page. The editor should show it as a block without rotating its preview controls.
+
+- id: latex.table.colortbl-rowcolor
+  concept: table-row-color
+  name: Row background color with colortbl
+  syntax: '\rowcolor{color}'
+  names: [rowcolor]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  requires: [colortbl]
+  example: |
+    \begin{tabular}{lr}
+    \rowcolor{gray!15}
+    Model & N \\
+    OLS & 1200 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{lr}
+      \rowcolor[HTML]{DDEEFF} Highlighted & 7 \\
+      \end{tabular}
+  source: https://ctan.org/pkg/colortbl
+  notes: The command goes at the start of the row. The color can be a named color with an xcolor expression or an HTML value. The colortbl package loads xcolor.
+
+- id: latex.table.colortbl-cellcolor
+  concept: table-cell-style
+  name: Single cell background color
+  syntax: '\cellcolor{color} content'
+  names: [cellcolor]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [content]
+  requires: [colortbl]
+  example: |
+    \begin{tabular}{lc}
+    Variable & Significant \\
+    Age & \cellcolor{blue!10} yes \\
+    Income & no \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l}
+      \cellcolor[gray]{0.9} Shaded \\
+      \end{tabular}
+  source: https://ctan.org/pkg/colortbl
+  notes: The color covers the cell only. It goes before the cell content, after the ampersand.
+
+- id: latex.table.colortbl-columncolor
+  concept: table-row-color
+  name: Column background color in the column specification
+  syntax: '\begin{tabular}{>{\columncolor{color}}c} ... \end{tabular}'
+  names: [columncolor]
+  context: table
+  priority: P3
+  behavior: container
+  editable: [cells]
+  requires: [colortbl]
+  example: |
+    \begin{tabular}{>{\columncolor{gray!10}}l c}
+    Variable & Coef. \\
+    Age & 0.03 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{c>{\columncolor{yellow!20}}c}
+      Left & Shaded \\
+      \end{tabular}
+  source: https://ctan.org/pkg/colortbl
+  notes: The color is set by the column type, so it covers every cell in that column including the header.
+
+- id: latex.table.rowcolors
+  concept: table-row-color
+  name: Alternating row colors
+  syntax: '\rowcolors{start}{odd color}{even color}'
+  names: [rowcolors]
+  context: table
+  priority: P3
+  behavior: container
+  editable: [cells]
+  requires: [colortbl]
+  example: |
+    \rowcolors{2}{gray!15}{white}
+    \begin{tabular}{lr}
+    \hline
+    Model & N \\
+    OLS & 1200 \\
+    Logit & 1180 \\
+    Probit & 1190 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \rowcolors{1}{blue!5}{blue!15}
+      \begin{tabular}{l}
+      Odd \\
+      Even \\
+      \end{tabular}
+  source: https://ctan.org/pkg/colortbl
+  notes: The first argument is the row number where the coloring starts. It applies to every later tabular in the document until switched off, so it is document state.
+
+- id: latex.table.resizebox-tabular
+  concept: scaling
+  name: Table scaled to a width with resizebox
+  syntax: '\resizebox{width}{height}{\begin{tabular} ... \end{tabular}}'
+  names: [resizebox, tabular]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  requires: [booktabs, graphicx]
+  example: |
+    \begin{table}[htbp]
+      \centering
+      \caption{Wide table scaled to the text width.}
+      \resizebox{\linewidth}{!}{%
+        \begin{tabular}{lrrrrr}
+          \toprule
+          Model & (1) & (2) & (3) & (4) & (5) & (6) \\
+          \midrule
+          Age & 0.03 & 0.04 & 0.02 & 0.05 & 0.01 & 0.02 \\
+          \bottomrule
+        \end{tabular}%
+      }
+    \end{table}
+  variants:
+    - |
+      \resizebox{0.6\linewidth}{!}{\begin{tabular}{lc}
+      Small & table \\
+      \end{tabular}}
+  source: https://ctan.org/pkg/graphicx
+  notes: The exclamation mark keeps the aspect ratio. Scaling changes font size as well as width, which can make text tiny.
+
+- id: latex.table.font-size-in-cells
+  concept: font-size
+  name: Smaller font inside table cells
+  syntax: '{\small content}'
+  names: [small, footnotesize]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular}{lr}
+    \hline
+    {\footnotesize Source} & {\footnotesize 2020} \\
+    \hline
+    {\small Sample size} & {\small 1204} \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      {\small
+      \begin{tabular}{lc}
+      Font & applied \\
+      \end{tabular}}
+  source: https://latexref.xyz/_005cfootnotesize.html
+  notes: Wrap a cell in braces to keep the size change local. A size command before the whole tabular also works.
+
+- id: latex.table.arraystretch
+  concept: table-spacing
+  name: Row spacing with arraystretch
+  syntax: '\renewcommand{\arraystretch}{factor}'
+  names: [renewcommand, arraystretch]
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    {\renewcommand{\arraystretch}{1.4}
+    \begin{tabular}{lr}
+    \hline
+    Model & N \\
+    \hline
+    OLS & 1200 \\
+    \hline
+    \end{tabular}}
+  variants:
+    - |
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabular}{l}
+      Stretched \\
+      \end{tabular}
+  source: https://ctan.org/pkg/array
+  notes: The factor multiplies the normal row height. Wrap the change in braces so it does not affect later tables.
+
+- id: latex.table.tabcolsep
+  concept: table-spacing
+  name: Column padding with tabcolsep
+  syntax: '\setlength{\tabcolsep}{length}'
+  names: [setlength, tabcolsep]
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    {\setlength{\tabcolsep}{2pt}
+    \begin{tabular}{lcr}
+    \hline
+    Model & Coef. & SE \\
+    \hline
+    OLS & 0.42 & 0.05 \\
+    \hline
+    \end{tabular}}
+  variants:
+    - |
+      \setlength{\tabcolsep}{12pt}
+      \begin{tabular}{ll}
+      Wide & padding \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: tabcolsep is the space on each side of a column, so the gap between two columns is twice its value. The change applies inside the current group.
+
+- id: latex.table.nested-tabular
+  concept: table-nested
+  name: Tabular nested inside a cell
+  syntax: '\begin{tabular}{...} ... & \begin{tabular}{...} ... \end{tabular} & ... \end{tabular}'
+  names: [tabular]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular}{lc}
+    \hline
+    Group & \begin{tabular}{@{}c@{}}Mean \\ (SD) \end{tabular} \\
+    \hline
+    Men & 4.2 \\
+    Women & 3.9 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l}
+      Outer \\
+      \begin{tabular}{@{}c|c@{}}
+        Inner & Pair \\
+      \end{tabular} \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: An inner tabular is a braced cell with its own row separators. The parser must track nesting depth so that the inner ampersands and double backslashes stay with the inner table.
+
+- id: latex.table.math-in-cell
+  concept: table-math-cell
+  name: Math inside a table cell
+  syntax: '$math$'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: []
+  example: |
+    \begin{tabular}{lcc}
+    \hline
+    Parameter & Estimate & $R^2$ \\
+    \hline
+    $\beta$ & $0.42$ & $0.31$ \\
+    $\alpha \times 10^{-3}$ & $-1.2$ & $0.04$ \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l}
+      $\hat{\theta}_{\mathrm{OLS}}$ \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: Math is delegated to KaTeX in the editor. The parser must still treat the dollar signs as boundaries, so ampersands inside math are not cell separators in the common case.
+
+- id: latex.table.regression-stars-se
+  concept: table-regression
+  name: Regression table with stars and standard errors
+  syntax: 'coef$^{***}$ \\ (se) \\'
+  names: [tabular]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells, notes]
+  requires: [booktabs]
+  example: |
+    \begin{tabular}{lcc}
+    \toprule
+    & (1) & (2) \\
+    \midrule
+    Age & 0.031$^{***}$ & 0.028$^{**}$ \\
+            & (0.008) & (0.011) \\
+    Income & 0.452$^{*}$ & 0.210 \\
+            & (0.221) & (0.240) \\
+    \midrule
+    Observations & 1204 & 1204 \\
+    $R^2$ & 0.31 & 0.34 \\
+    \bottomrule
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{lc}
+      \toprule
+      Constant & 1.2$^{***}$ \\
+               & (0.3) \\
+      \bottomrule
+      \end{tabular}
+  source: https://ctan.org/pkg/booktabs
+  notes: Stars are math superscripts, so asterisks are not text. Standard errors go in parentheses on the row below the estimate. Notes such as significance levels usually sit in a tablenotes block below.
+
+- id: latex.table.regression-panels
+  concept: table-regression
+  name: Regression table with panels
+  syntax: '\multicolumn{n}{l}{\textit{Panel A}} \\'
+  names: [multicolumn, textit]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  requires: [booktabs]
+  example: |
+    \begin{tabular}{lccc}
+    \toprule
+    & (1) & (2) & (3) \\
+    \midrule
+    \multicolumn{4}{l}{\textit{Panel A: Full sample}} \\
+    Treatment & 0.42$^{***}$ & 0.38$^{***}$ & 0.36$^{**}$ \\
+              & (0.10) & (0.11) & (0.13) \\
+    \addlinespace
+    \multicolumn{4}{l}{\textit{Panel B: Subsample}} \\
+    Treatment & 0.51$^{**}$ & 0.47$^{**}$ & 0.44$^{*}$ \\
+              & (0.19) & (0.20) & (0.22) \\
+    \midrule
+    Controls & No & Yes & Yes \\
+    Fixed effects & No & No & Yes \\
+    \bottomrule
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{lc}
+      \toprule
+      \multicolumn{2}{l}{\textbf{Panel A}} \\
+      Row & 1 \\
+      \bottomrule
+      \end{tabular}
+  source: https://ctan.org/pkg/booktabs
+  notes: Panels use a spanning row with a label and an addlinespace between them. Column numbers in parentheses sit in the header.
+
+- id: latex.table.diagbox
+  concept: table-diagonal-header
+  name: Diagonal split header cell
+  syntax: '\diagbox{upper}{lower}'
+  names: [diagbox]
+  context: table
+  priority: P3
+  behavior: container
+  editable: [upper, lower]
+  requires: [diagbox]
+  example: |
+    \begin{tabular}{l|cc}
+    \hline
+    \diagbox{Sex}{Age} & Young & Old \\
+    \hline
+    Male & 0.4 & 0.6 \\
+    Female & 0.5 & 0.7 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{c|c}
+      \diagbox[width=3cm]{Row}{Column} & Value \\
+      \end{tabular}
+  source: https://ctan.org/pkg/diagbox
+  notes: The two arguments are the upper-left and lower-right labels. The width option is set in square brackets.
+
+- id: latex.table.hhline
+  concept: table-rule
+  name: Rules with hhline pattern
+  syntax: '\hhline{pattern}'
+  names: [hhline]
+  context: table
+  priority: P3
+  behavior: protected
+  requires: [hhline]
+  example: |
+    \begin{tabular}{lcc}
+    \hline
+    Group & A & B \\
+    \hhline{-~-}
+    Pooled & 1 & 2 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{|c|c|}
+      \hline
+      Left & Right \\
+      \hhline{|=|=|}
+      Double & rule \\
+      \hline
+      \end{tabular}
+  source: https://ctan.org/pkg/hhline
+  notes: Each character in the pattern stands for one column junction. A tilde removes the line, an equals sign makes a double line, and a bar is a vertical rule.
+
+- id: latex.table.arydshln-dashed
+  concept: table-rule
+  name: Dashed rules and dashed column separators
+  syntax: '\hdashline and : in column spec'
+  names: [hdashline]
+  context: table
+  priority: P3
+  behavior: protected
+  requires: [arydshln]
+  example: |
+    \begin{tabular}{l:c}
+    Model & Coef. \\
+    \hdashline
+    OLS & 0.42 \\
+    Logit & 0.37 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l:c:r}
+      A & B & C \\
+      \hdashline[2pt/3pt]
+      D & E & F \\
+      \end{tabular}
+  source: https://ctan.org/pkg/arydshln
+  notes: A colon in the column spec makes a dashed vertical line. The arydshln package adds the dashed horizontal rule, and its optional argument sets dash and gap lengths.
+
+- id: latex.table.tabbing
+  concept: tabbing
+  name: Manual alignment with tabbing
+  syntax: '\begin{tabbing} ... \end{tabbing}'
+  names: [tabbing]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \begin{tabbing}
+    Estimate \= Standard error \= Stars \kill
+    Estimate \> Standard error \> Stars \\
+    0.42 \> 0.05 \> *** \\
+    0.37 \> 0.07 \> ** \\
+    \end{tabbing}
+  variants:
+    - |
+      \begin{tabbing}
+      Name:\ \= Value \kill
+      Name:\ \> Alpha \\
+      Size:\ \> 12 \\
+      \end{tabbing}
+  source: https://latexref.xyz/tabbing.html
+  notes: Tab stops are set with \= and the next cell starts at \>. The \kill command removes a line that only sets stops. The environment is not a table, so its layout is positional and fragile.
+
+- id: latex.table.float-here
+  concept: table-caption
+  name: Table forced to the current position
+  syntax: '\begin{table}[H] ... \end{table}'
+  names: [table]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [caption]
+  requires: [booktabs, float]
+  example: |
+    \begin{table}[H]
+      \centering
+      \caption{Descriptive statistics at the point of use.}
+      \label{tab:desc}
+      \begin{tabular}{lr}
+        \toprule
+        Variable & Mean \\
+        \midrule
+        Age & 42.1 \\
+        \bottomrule
+      \end{tabular}
+    \end{table}
+  variants:
+    - |
+      \begin{table}[H]
+        \centering
+        \begin{tabular}{l}
+          Only row \\
+        \end{tabular}
+        \caption{Forced placement with caption below.}
+      \end{table}
+  source: https://ctan.org/pkg/float
+  notes: The H specifier comes from the float package and pins the table where it is written. It can create large gaps before the table.
+
+- id: latex.table.caption-short-list
+  concept: caption-short
+  name: Short table caption for the list of tables
+  syntax: '\caption[short]{long}'
+  names: [caption]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  requires: [booktabs]
+  example: |
+    \begin{table}[htbp]
+      \centering
+      \caption[Model summary]{Summary of all regression models estimated for the main text, with robust standard errors and cluster-level controls.}
+      \label{tab:models}
+      \begin{tabular}{lc}
+        \toprule
+        Model & Fit \\
+        \midrule
+        OLS & 0.31 \\
+        \bottomrule
+      \end{tabular}
+    \end{table}
+  variants:
+    - |
+      \begin{table}
+        \caption[Models]{Models, with brackets [like this] inside the long form.}
+        \begin{tabular}{l}
+          Row \\
+        \end{tabular}
+      \end{table}
+  source: https://latexref.xyz/_005ccaption.html
+  notes: The optional argument feeds the list of tables only. Brackets in the long caption need braces when they could close the optional argument.
+
+- id: latex.table.escaped-ampersand
+  concept: special-character
+  name: Escaped ampersand in a cell
+  syntax: '\&'
+  names: [amp]
+  context: table
+  priority: P0
+  behavior: text
+  example: |
+    \begin{tabular}{lr}
+    \hline
+    Research \& Development & 42 \\
+    Sales \& Marketing & 37 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l}
+      R\&D \\
+      \end{tabular}
+  source: https://latexref.xyz/_005c_0026.html
+  notes: An unescaped ampersand is a cell separator, so this is a parser hazard. The escaped form is literal text inside the cell.
+
+- id: latex.table.empty-cells
+  concept: table-empty-cell
+  name: Empty cells and blank rows
+  syntax: '& & \\'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular}{lcc}
+    \hline
+    Model & Coef. & SE \\
+    \hline
+    OLS & 0.42 & \\
+    Logit & & 0.05 \\
+     & & \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{lc}
+      {} & Empty braces \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: Empty cells are legal and keep their column width. A row with only separators still counts as a row. Braces are a common way to write an explicitly empty cell.
+
+- id: latex.table.line-break-in-cell
+  concept: line-break
+  name: Line break inside a paragraph cell
+  syntax: '\newline'
+  names: [newline]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tabular}{p{4cm}r}
+    Respondents \newline (n = 40) & 40 \\
+    Households \newline (n = 1200) & 1200 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{p{3cm}}
+      First line\\[2pt]second line \\
+      \end{tabular}
+  source: https://latexref.xyz/_005cnewline.html
+  notes: Inside a paragraph column a newline stays in the cell. The variant uses a double backslash with an optional spacing argument, which ends the row in some columns, so the editor must parse the arguments.
+
+- id: latex.table.cite-in-cell
+  concept: citation
+  name: Citation inside a table cell
+  syntax: '\cite{key}'
+  names: [cite]
+  context: table
+  priority: P2
+  behavior: inline-object
+  example: |
+    \begin{tabular}{lc}
+    \hline
+    Study & Effect \\
+    \hline
+    Smith \cite{smith2020} & 0.42 \\
+    Jones \cite{jones2019} & 0.37 \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{l}
+      Lee et al.~\cite[p.~12]{lee2021} \\
+      \end{tabular}
+  source: https://latexref.xyz/_005ccite.html
+  notes: The example uses references.bib keys with plain \cite, which needs no citation package. Without a bibliography command in the file the key shows as a question mark, with a warning. Citation commands from natbib or biblatex are not used here.
+
+- id: latex.table.tabularray-tblr
+  concept: table
+  name: Table with tabularray tblr
+  syntax: '\begin{tblr}{options} ... \end{tblr}'
+  names: [tblr]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  requires: [tabularray]
+  example: |
+    \begin{tblr}{colspec={lrr}, hline{1,Z}={0.08em}}
+    Model & Coef. & SE \\
+    OLS & 0.42 & 0.05 \\
+    Logit & 0.37 & 0.07 \\
+    \end{tblr}
+  variants:
+    - |
+      \begin{tblr}{
+        colspec = {Q[l] Q[c]},
+        row{1} = {font=\bfseries},
+      }
+      Name & Value \\
+      Size & 12 \\
+      \end{tblr}
+  source: https://ctan.org/pkg/tabularray
+  notes: Tabularray takes a key-value options block instead of a column spec, and options can span lines. Its keys have their own grammar, so a parser should treat the options as structured text.
+
+- id: latex.table.tabularray-setcell
+  concept: table-cell-span
+  name: Spanning cell with tabularray SetCell
+  syntax: '\SetCell[c=n]{align} content'
+  names: [SetCell]
+  context: table
+  priority: P3
+  behavior: container
+  editable: [content]
+  requires: [tabularray]
+  example: |
+    \begin{tblr}{colspec={lcc}, hline{1,Z}={0.08em}}
+    \SetCell[c=2]{c} Pooled sample & \\
+    Model & Coef. & SE \\
+    OLS & 0.42 & 0.05 \\
+    \end{tblr}
+  variants:
+    - |
+      \begin{tblr}{colspec={ll}}
+      \SetCell[r=2]{c} Tall & Row \\
+      & Second \\
+      \end{tblr}
+  source: https://ctan.org/pkg/tabularray
+  notes: SetCell sets the span with c for columns and r for rows, and its alignment argument comes in braces before the content. The empty cell after the spanned cell is part of the span.
+
+- id: latex.table.tabularray-spec-keys
+  concept: table
+  name: Row and column styling in tabularray
+  syntax: '\begin{tblr}{row{n}={options}, column{n}={options}} ... \end{tblr}'
+  names: [tblr]
+  context: table
+  priority: P3
+  behavior: container
+  editable: [cells]
+  requires: [tabularray]
+  example: |
+    \begin{talltblr}[caption={Styled table}, label={tab:styled}]{
+      colspec = {X[l] X[r]},
+      width = \linewidth,
+      row{1} = {font=\bfseries, bg=gray!15},
+    }
+    Variable & Value \\
+    Age & 42 \\
+    \end{talltblr}
+  variants:
+    - |
+      \begin{longtblr}[caption={A long styled table.}]{
+        colspec = {ll},
+      }
+      Row & Value \\
+      \end{longtblr}
+  source: https://ctan.org/pkg/tabularray
+  notes: The talltblr and longtblr environments add caption and label options. The bg key needs the color support that tabularray loads, so check the color package order if colors break.
