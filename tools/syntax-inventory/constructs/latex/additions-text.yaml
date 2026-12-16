@@ -1,0 +1,905 @@
+- id: latex.text.textellipsis
+  concept: ellipsis
+  name: Text ellipsis command
+  syntax: '\textellipsis'
+  names: [textellipsis]
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    The series runs on\textellipsis{} and then stops.
+  variants:
+    - |
+      Values such as 2001\textellipsis{}2019 are listed.
+  source: https://latexref.xyz/Text-symbols.html
+  notes: Text-mode ellipsis from the kernel text symbols. The empty group keeps the following space from being swallowed.
+
+- id: latex.text.legal-symbols
+  concept: special-character
+  name: Legal and degree text symbols
+  syntax: '\copyright \textcopyright \textregistered \texttrademark \textdegree \textmu \textnumero'
+  names: [copyright, textcopyright, textregistered, texttrademark, textdegree, textmu, textnumero]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Data\copyright{} 2026 and Yield\textregistered{} are shown.
+  variants:
+    - |
+      Results\textcopyright{} 2026 belong to the authors.
+    - |
+      Product name\texttrademark{} in running text.
+    - |
+      The mean was 20\textdegree{}C in the sample.
+    - |
+      A value of 5\textmu{}m was measured.
+    - |
+      Table\textnumero{} 3 lists the counties.
+  source: https://latexref.xyz/Text-symbols.html
+  notes: The short forms copyright and the text forms differ in where they are defined, but both are kernel symbols. Each needs an empty group or a space after it when the next letter would join the name.
+
+- id: latex.text.typographic-symbols
+  concept: special-character
+  name: Typographic text symbols
+  syntax: '\textperiodcentered \textasteriskcentered \textdagger \textdaggerdbl \textsection \textparagraph \textbrokenbar \textquotesingle'
+  names: [textperiodcentered, textasteriskcentered, textdagger, textdaggerdbl, textsection, textparagraph, textbrokenbar, textquotesingle]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Note the marker\textdagger{} next to the entry.
+  variants:
+    - |
+      A middle dot\textperiodcentered{} separates the terms.
+    - |
+      An asterisk\textasteriskcentered{} marks a footnote.
+    - |
+      A double dagger\textdaggerdbl{} is used for a second note.
+    - |
+      See \textsection{}3 for the model.
+    - |
+      The paragraph sign \textparagraph{} is used in legal text.
+    - |
+      A broken bar \textbrokenbar{} appears in old typesetting.
+    - |
+      It\textquotesingle{}s a plain apostrophe.
+  source: https://latexref.xyz/Text-symbols.html
+  notes: These text symbols come from the kernel text companion set. They need no package in current LaTeX.
+
+- id: latex.text.currency-symbols
+  concept: special-character
+  name: Currency text symbols
+  syntax: '\pounds \textsterling \texteuro \textyen \textdollar'
+  names: [pounds, textsterling, texteuro, textyen, textdollar]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    The fee is \pounds{}5 in London.
+  variants:
+    - |
+      The price is \textsterling{}10 in the report.
+    - |
+      The budget was \texteuro{}200 this year.
+    - |
+      The export value reached \textyen{}3000.
+    - |
+      Costs were \textdollar{}40 per tonne.
+  source: https://latexref.xyz/Text-symbols.html
+  notes: The text versions work in running text without math mode. \pounds is kept for older documents.
+
+- id: latex.text.ordinal-fraction-symbols
+  concept: special-character
+  name: Ordinal and fraction text symbols
+  syntax: '\textordfeminine \textordmasculine \textonehalf \textonequarter'
+  names: [textordfeminine, textordmasculine, textonehalf, textonequarter]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    The estimate is \textonehalf{} of the total.
+  variants:
+    - |
+      Use \textordfeminine{} for a feminine ordinal in Spanish.
+    - |
+      Use \textordmasculine{} for a masculine ordinal.
+    - |
+      The share is \textonequarter{} in the sample.
+  source: https://latexref.xyz/Text-symbols.html
+  notes: The fraction forms are single glyphs, unlike a slash between numbers.
+
+- id: latex.text.brace-symbols
+  concept: special-character
+  name: Brace text symbols
+  syntax: '\textbraceleft \textbraceright'
+  names: [textbraceleft, textbraceright]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    The notation \textbraceleft{}x\textbraceright{} denotes a set.
+  variants:
+    - |
+      Print \textbraceleft{}\textbraceright{} as an empty pair.
+  source: https://latexref.xyz/Text-symbols.html
+  notes: Use these instead of the escaped braces inside text when the braces must not affect grouping.
+
+- id: latex.text.guillemets
+  concept: quotation-marks
+  name: French guillemets
+  syntax: '\guillemotleft \guillemotright'
+  names: [guillemotleft, guillemotright]
+  setup: |
+    \usepackage[T1]{fontenc}
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    Il dit \guillemotleft{}bonjour\guillemotright{} au matin.
+  variants:
+    - |
+      \guillemotleft{}Rainfall\guillemotright{} is the key variable.
+  source: https://latexref.xyz/Text-symbols.html
+  notes: The guillemets are in the T1 encoding, so the setup loads T1 fontenc. Language packages such as babel may also define them.
+
+- id: latex.text.corref
+  concept: document-metadata
+  name: Corresponding author note in elsarticle
+  syntax: '\corref{label}'
+  names: [corref, author]
+  class: elsarticle
+  context: metadata
+  priority: P1
+  behavior: inline-object
+  editable: [label]
+  example: |
+    \begin{frontmatter}
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe\corref{cor1}}
+    \cortext[cor1]{Corresponding author}
+    \ead{jane@example.org}
+    \end{frontmatter}
+  source: https://ctan.org/pkg/elsarticle
+  notes: The \corref mark is attached to the author name and links to the \cortext note with the same label.
+
+- id: latex.text.dedication-koma
+  concept: dedication
+  name: Dedication in KOMA classes
+  syntax: '\dedication{text}'
+  names: [dedication]
+  class: scrartcl
+  context: metadata
+  priority: P2
+  behavior: container
+  editable: [text]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \dedication{To my teachers}
+    \maketitle
+  source: https://ctan.org/pkg/koma-script
+  notes: The same command exists in the scrbook and scrreprt classes too, but this record uses scrartcl. Dedications are printed on their own page or under the title depending on the class.
+
+- id: latex.text.acknowledgments-revtex
+  concept: acknowledgments
+  name: Acknowledgments environment in REVTeX
+  syntax: '\begin{acknowledgments} ... \end{acknowledgments}'
+  names: [acknowledgments]
+  class: revtex4-2
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \maketitle
+    \begin{acknowledgments}
+    We thank the editor and two referees.
+    \end{acknowledgments}
+  source: https://ctan.org/pkg/revtex
+  notes: REVTeX provides this environment. The article class does not have it, so use an unnumbered section there.
+
+- id: latex.text.natbib-capitalized
+  concept: citation
+  name: Capitalized natbib citations
+  syntax: '\Citep{key} \Citet{key}'
+  names: [Citep, Citet]
+  requires: [natbib]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    \Citet{jones2019} find that rainfall matters.
+  variants:
+    - |
+      \Citep{smith2020} report a large effect.
+  source: https://ctan.org/pkg/natbib
+  notes: The capitalised forms start the citation with an upper case letter, for use at the start of a sentence.
+
+- id: latex.text.changes-markup
+  concept: revision-markup
+  name: Revision markup from changes
+  syntax: '\added{text} \deleted{text} \replaced{new}{old}'
+  names: [added, deleted, replaced]
+  requires: [changes]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The sample \added{was extended} to 2019 and \deleted{old text} is removed.
+  variants:
+    - |
+      The rate \replaced{12\%}{10\%} changed in the revision.
+    - |
+      \added{New paragraph.}
+    - |
+      \deleted{Old sentence that is struck through.}
+  source: https://ctan.org/pkg/changes
+  notes: The changes package marks added and deleted text in the output. \replaced takes the new text first and the old text second.
+
+- id: latex.text.csquotes-block-and-foreign
+  concept: quotation-marks
+  name: Block and foreign quotations with csquotes
+  syntax: '\textquote{text} \blockquote{text} \foreignquote{language}{text} \foreigntextquote{language}{text}'
+  names: [textquote, blockquote, foreignquote, foreigntextquote]
+  requires: [csquotes]
+  setup: |
+    \usepackage[english,ngerman]{babel}
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    Smith writes \textquote{rainfall matters}.
+  variants:
+    - |
+      \blockquote{Rainfall matters for every harvest.}
+    - |
+      The phrase \foreignquote{ngerman}{Regen ist wichtig} is cited.
+    - |
+      The phrase \foreigntextquote{ngerman}{Regen ist wichtig} is cited inline.
+  source: https://ctan.org/pkg/csquotes
+  notes: The quote commands follow the document language. The foreign forms name a babel language first, and the setup loads that language. The block form may take an optional source argument in the csquotes manual.
+
+- id: latex.text.soul-ul-caps
+  concept: underline
+  name: Underline and capitals from soul
+  syntax: '\ul{text} \caps{text}'
+  names: [ul, caps]
+  requires: [soul]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The \ul{key result} is underlined in soul.
+  variants:
+    - |
+      The \caps{small heading} is set in spaced capitals.
+  source: https://ctan.org/pkg/soul
+  notes: soul gives \ul an underline that can break lines. \caps sets its argument in capitals with letter spacing.
+
+- id: latex.text.microtype-letterspacing
+  concept: letter-spacing
+  name: Letter spacing with microtype
+  syntax: '\textls[amount]{text} {\lsstyle text}'
+  names: [textls, lsstyle]
+  requires: [microtype]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The heading \textls[150]{Results} is spaced.
+  variants:
+    - |
+      The words {\lsstyle spaced out} are set with the declaration.
+  source: https://ctan.org/pkg/microtype
+  notes: textls takes a letter spacing amount in thousandths of an em in square brackets. The declaration form applies to the rest of the group.
+
+- id: latex.text.urlstyle
+  concept: url
+  name: URL font style
+  syntax: '\urlstyle{style}'
+  names: [urlstyle]
+  requires: [url]
+  context: preamble
+  priority: P2
+  behavior: protected
+  body: |
+    The data are at \url{https://example.org/data}.
+  example: |
+    \urlstyle{same}
+  variants:
+    - |
+      \urlstyle{tt}
+  source: https://ctan.org/pkg/url
+  notes: Sets the font for \url and \path. The body text that uses the setting goes in body.
+
+- id: latex.text.footnoterule-footnotesep
+  concept: footnote-rule
+  name: Footnote rule and separation
+  syntax: '\footnoterule \setlength{\footnotesep}{length}'
+  names: [footnoterule, footnotesep]
+  context: preamble
+  priority: P2
+  behavior: protected
+  body: |
+    Rainfall shapes harvests.\footnote{Station data end in 2019.}
+  example: |
+    \renewcommand{\footnoterule}{\rule{\linewidth}{0.4pt}}
+  variants:
+    - |
+      \setlength{\footnotesep}{8pt}
+  source: https://latexref.xyz/Footnotes.html
+  notes: footnoterule is a macro redefined in the preamble. footnotesep is a length that sets the space between footnotes, not a command, but it is grouped here with the rule.
+
+- id: latex.text.allowbreak
+  concept: line-break
+  name: Allowed line break
+  syntax: '\allowbreak'
+  names: [allowbreak]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The long compound\allowbreak{}-name is split only here.
+  variants:
+    - |
+      Break after the slash/\allowbreak{}and before the word.
+  source: https://latexref.xyz/Line-breaking.html
+  notes: Permits a line break at this point without a hyphen. It does not force one.
+
+- id: latex.text.discretionary
+  concept: hyphenation
+  name: Discretionary hyphen
+  syntax: '\discretionary{pre}{post}{no-break}'
+  names: [discretionary]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The word shiftpat\discretionary{-}{}{}tern can break at the marker.
+  variants:
+    - |
+      \discretionary{ff-}{ff}{ff}
+  source: https://latexref.xyz/Line-breaking.html
+  notes: Three arguments give the text before a break, after a break, and when there is no break. The examples use only text.
+
+- id: latex.text.nonfrenchspacing
+  concept: space-factor
+  name: Non-French spacing
+  syntax: '\nonfrenchspacing'
+  names: [nonfrenchspacing]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \nonfrenchspacing
+    The first sentence ends here. The second one has wider space.
+  variants:
+    - |
+      \frenchspacing
+      Sentences end with one space.
+  source: https://latexref.xyz/Spaces.html
+  notes: Restores the wider space after a sentence end. It is the reverse of \frenchspacing and applies until changed.
+
+- id: latex.text.setitemize-setenumerate-setdescription
+  concept: list-customization
+  name: Legacy list settings from enumitem
+  syntax: '\setitemize[options] \setenumerate[options] \setdescription[options]'
+  names: [setitemize, setenumerate, setdescription]
+  requires: [enumitem]
+  context: preamble
+  priority: P2
+  behavior: protected
+  body: |
+    \begin{itemize}
+    \item Compact bullet.
+    \end{itemize}
+  example: |
+    \setitemize{noitemsep}
+  variants:
+    - |
+      \setenumerate{noitemsep}
+    - |
+      \setdescription{leftmargin=2em}
+  source: https://ctan.org/pkg/enumitem
+  notes: These legacy forms set the default options for all later lists of the type. enumitem's setlist is the newer form.
+
+- id: latex.text.reflectbox
+  concept: rotation
+  name: Mirror a box horizontally
+  syntax: '\reflectbox{content}'
+  names: [reflectbox]
+  requires: [graphicx]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [content]
+  example: |
+    The mirrored label \reflectbox{Yield} is shown.
+  variants:
+    - |
+      \reflectbox{\includegraphics[width=1cm]{figure.png}}
+  source: https://ctan.org/pkg/graphicx
+  notes: Mirror transformation from graphicx. The argument is typeset and then flipped.
+
+- id: latex.text.subcaptionsetup
+  concept: caption
+  name: Caption setup for subfigures
+  syntax: '\subcaptionsetup{options}'
+  names: [subcaptionsetup]
+  requires: [subcaption]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \subcaptionsetup{font=small}
+  variants:
+    - |
+      \subcaptionsetup{labelformat=simple}
+  source: https://ctan.org/pkg/subcaption
+  notes: Options apply to all later subfigure and subtable captions.
+
+- id: latex.text.floatbarrier
+  concept: figure-placement
+  name: Float barrier
+  syntax: '\FloatBarrier'
+  names: [FloatBarrier]
+  requires: [placeins]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \FloatBarrier
+    Text after the barrier stays in order.
+  variants:
+    - |
+      Figures are held back here.\FloatBarrier
+  source: https://ctan.org/pkg/placeins
+  notes: Floats are not moved across this point, so the text order is kept.
+
+- id: latex.text.afterpage
+  concept: figure-placement
+  name: Run a command after the current page
+  syntax: '\afterpage{command}'
+  names: [afterpage]
+  requires: [afterpage]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \afterpage{\clearpage}
+    Text continues on the page.
+  variants:
+    - |
+      \afterpage{\newpage}
+  source: https://ctan.org/pkg/afterpage
+  notes: The argument runs once the page is output, which lets floats move first.
+
+- id: latex.text.declaregraphicsextensions
+  concept: image
+  name: Graphics file extensions
+  syntax: '\DeclareGraphicsExtensions{.ext,.ext}'
+  names: [DeclareGraphicsExtensions]
+  requires: [graphicx]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \DeclareGraphicsExtensions{.pdf,.png}
+  variants:
+    - |
+      \DeclareGraphicsExtensions{.pdf,.jpg}
+  source: https://ctan.org/pkg/graphics
+  notes: Sets the order in which graphicx tries file extensions when an image has no extension.
+
+- id: latex.text.arrayrulecolor
+  concept: table-rule
+  name: Color of table rules
+  syntax: '\arrayrulecolor{color}'
+  names: [arrayrulecolor]
+  requires: [colortbl]
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    \begin{tabular}{ll}
+    \arrayrulecolor{gray}
+    \hline
+    Year & Yield \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{ll}
+      \arrayrulecolor{red}
+      \hline
+      Year & Yield \\
+      \end{tabular}
+  source: https://ctan.org/pkg/colortbl
+  notes: Sets the color of rules that follow it inside the tabular. Use the color names from xcolor.
+
+- id: latex.text.tabularnewline
+  concept: table-row
+  name: Row end in a table
+  syntax: '\tabularnewline'
+  names: [tabularnewline]
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    \begin{tabular}{ll}
+    Year & Yield\tabularnewline
+    2019 & 3.2 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{ll}
+      Year & Yield \tabularnewline[2pt]
+      2019 & 3.2 \\
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: Same effect as the double backslash, and it can be redefined to act differently in a table.
+
+- id: latex.text.tablefootnote
+  concept: table-notes
+  name: Footnote in a table
+  syntax: '\tablefootnote{text}'
+  names: [tablefootnote]
+  requires: [tablefootnote]
+  context: table
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    \begin{table}
+    \caption{Maize yields}
+    \begin{tabular}{l}
+    Yield \\
+    \end{tabular}
+    \tablefootnote{Averages over 2010--2019.}
+    \end{table}
+  variants:
+    - |
+      \begin{table}
+      \caption{Maize prices}
+      \begin{tabular}{l}
+      Price \\
+      \end{tabular}
+      \tablefootnote{Prices are deflated.}
+      \end{table}
+  source: https://ctan.org/pkg/tablefootnote
+  notes: The footnote is printed with the table and is not moved to the page footer.
+
+- id: latex.text.tabularray-setrow-setcolumn
+  concept: table-cell-style
+  name: Row and column styling in tabularray
+  syntax: '\SetRow{options} \SetColumn{options}'
+  names: [SetRow, SetColumn]
+  requires: [tabularray]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    \begin{tblr}{colspec={Q[l]Q[r]}}
+    \SetRow{font=\bfseries} Region & Yield \\
+    Rainfall & 3.2 \\
+    \end{tblr}
+  variants:
+    - |
+      \begin{tblr}{colspec={Q[l]Q[r]}}
+      \SetColumn{font=\itshape} Year & Yield \\
+      2019 & 3.2 \\
+      \end{tblr}
+  source: https://ctan.org/pkg/tabularray
+  notes: These are tabularray commands for the tblr environment. Their options apply to the current row or column.
+
+- id: latex.text.fancyvrb-saveverb-useverb
+  concept: verbatim
+  name: Save and reuse verbatim text
+  syntax: '\SaveVerb{name}|text| \UseVerb{name}'
+  names: [SaveVerb, UseVerb]
+  requires: [fancyvrb]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    \SaveVerb{cmd}|\textbf{x}|
+    Use \UseVerb{cmd} to show it again.
+  variants:
+    - |
+      \SaveVerb{rain}|rain.csv|
+      The file is \UseVerb{rain}.
+  source: https://ctan.org/pkg/fancyvrb
+  notes: SaveVerb stores verbatim text under a name, and UseVerb prints it later. The delimiter can be any character not in the text.
+
+- id: latex.text.amsthm-qed
+  concept: proof-end
+  name: End of proof mark
+  syntax: '\qed \pushQED{\qed} \popQED'
+  names: [qed, pushQED, popQED]
+  requires: [amsthm]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \begin{proof}
+    The claim follows from monotonicity.\qed
+    \end{proof}
+  variants:
+    - |
+      \begin{proof}
+      \pushQED{\qed}
+      The claim holds in all cases.
+      \popQED
+      \end{proof}
+  source: https://ctan.org/pkg/amsthm
+  notes: pushQED and popQED save and restore the end of proof mark inside a proof, for displayed material that needs a different mark.
+
+- id: latex.text.counterwithin
+  concept: counter
+  name: Number a counter within another
+  syntax: '\counterwithin{counter}{within}'
+  names: [counterwithin]
+  context: preamble
+  priority: P2
+  behavior: protected
+  body: |
+    \begin{figure}
+    \caption{Rainfall by county}
+    \end{figure}
+  example: |
+    \counterwithin{figure}{section}
+  variants:
+    - |
+      \counterwithin{table}{section}
+  source: https://latexref.xyz/Cross-references.html
+  notes: Resets the counter at each new value of the outer counter, so figure numbers restart in each section.
+
+- id: latex.text.newmdtheoremenv
+  concept: theorem-declaration
+  name: Framed theorem environment with mdframed
+  syntax: '\newmdtheoremenv{name}{title}'
+  names: [newmdtheoremenv]
+  requires: [mdframed]
+  context: preamble
+  priority: P2
+  behavior: protected
+  body: |
+    \begin{thm}
+    Rainfall is positive.
+    \end{thm}
+  example: |
+    \newmdtheoremenv{thm}{Theorem}
+  variants:
+    - |
+      \newmdtheoremenv{thm}{Lemma}
+  source: https://ctan.org/pkg/mdframed
+  notes: Defines a framed environment with a title. The environment name and the title are plain arguments; the body text that uses it goes in body.
+
+- id: latex.text.provide-document-command
+  concept: macro-definition
+  name: Provide and renew document commands
+  syntax: '\ProvideDocumentCommand{\name}{argspec}{definition} \RenewDocumentEnvironment{name}{argspec}{begin}{end}'
+  names: [ProvideDocumentCommand, RenewDocumentEnvironment]
+  context: preamble
+  priority: P1
+  behavior: protected
+  body: |
+    \name{Rainfall} shapes harvests \begin{wrap}yields\end{wrap}.
+  example: |
+    \ProvideDocumentCommand{\name}{m}{#1}
+    \newenvironment{wrap}{(}{)}
+    \RenewDocumentEnvironment{wrap}{}{[}{]}
+  variants:
+    - |
+      \ProvideDocumentCommand{\name}{m}{<#1>}
+      \newenvironment{wrap}{(}{)}
+      \RenewDocumentEnvironment{wrap}{}{<}{>}
+  source: https://latexref.xyz/Definitions.html
+  notes: ProvideDocumentCommand defines a command only when its name is free. RenewDocumentEnvironment replaces an environment that already exists, so the example defines it first.
+
+- id: latex.text.siunitx-qty-ang
+  concept: unit-quantity
+  name: Quantity and angle with siunitx
+  syntax: '\qty{value}{unit} \ang{degrees}'
+  names: [qty, ang]
+  requires: [siunitx]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    The mass is \qty{3.5}{\kilo\gram} in the sample.
+  variants:
+    - |
+      The slope is \ang{12;30;15} from the horizontal.
+  source: https://ctan.org/pkg/siunitx
+  notes: qty is the modern quantity command, which takes a value and a unit. ang prints an angle in degrees, minutes and seconds.
+
+- id: latex.text.makecell-xhline-xcline
+  concept: table-rule
+  name: Thick rules and partial rules with makecell
+  syntax: '\Xhline{width} \Xcline{range}{width}'
+  names: [Xhline, Xcline]
+  requires: [makecell]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    \begin{tabular}{ll}
+    Year & Yield \\
+    \Xhline{1pt}
+    2019 & 3.2 \\
+    \end{tabular}
+  variants:
+    - |
+      \begin{tabular}{ll}
+      Year & Yield \\
+      \Xcline{2-2}{0.5pt}
+      2019 & 3.2 \\
+      \end{tabular}
+  source: https://ctan.org/pkg/makecell
+  notes: Xhline gives a rule of a set width across the whole table. Xcline draws a rule over a range of columns.
+
+- id: latex.text.lettrine
+  concept: drop-cap
+  name: Drop cap initial
+  syntax: '\lettrine[options]{letter}{rest}'
+  names: [lettrine]
+  requires: [lettrine]
+  context: block
+  priority: P2
+  behavior: text
+  editable: [letter, rest]
+  example: |
+    \lettrine{R}{ainfall} shapes harvests in many regions.
+  variants:
+    - |
+      \lettrine[lines=2]{Y}{ields} fell in the drought year.
+  source: https://ctan.org/pkg/lettrine
+  notes: The first letter is set large and the rest of the word follows it. The options set the number of lines the drop cap spans.
+
+- id: latex.text.comment-include-exclude
+  concept: comment
+  name: Include or exclude a named comment block
+  syntax: '\includecomment{name} \excludecomment{name} \begin{name} ... \end{name}'
+  names: [includecomment, excludecomment]
+  requires: [comment]
+  context: block
+  priority: P2
+  behavior: protected
+  body: |
+    Rainfall shapes harvests.
+  example: |
+    \includecomment{draft}
+    \begin{draft}
+    This paragraph prints because the block is included.
+    \end{draft}
+  variants:
+    - |
+      \excludecomment{draft}
+      \begin{draft}
+      This paragraph is skipped.
+      \end{draft}
+  source: https://ctan.org/pkg/comment
+  notes: The comment package decides at each block whether it prints. A block is named, and its text is kept or dropped as the command says.
+
+- id: latex.text.pdfbookmark
+  concept: link
+  name: PDF bookmark
+  syntax: '\pdfbookmark[level]{title}{destination}'
+  names: [pdfbookmark]
+  requires: [hyperref]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \pdfbookmark[1]{Results}{results}
+  variants:
+    - |
+      \pdfbookmark[2]{Robustness}{robust}
+  source: https://ctan.org/pkg/hyperref
+  notes: Adds an entry to the PDF outline without a section heading. The destination name can be any anchor name.
+
+- id: latex.text.bookmark-package
+  concept: link
+  name: Bookmark with the bookmark package
+  syntax: '\bookmark[options]{title} \bookmarksetup{options}'
+  names: [bookmark, bookmarksetup]
+  requires: [bookmark]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \bookmark[level=0,dest=results]{Results}
+  variants:
+    - |
+      \bookmarksetup{open}
+      \bookmark[level=0,dest=methods]{Methods}
+  source: https://ctan.org/pkg/bookmark
+  notes: The bookmark package adds outline entries with level and destination options. bookmarksetup changes the defaults for later bookmarks.
+
+- id: latex.text.conditionals-ifdefined-ifx
+  concept: conditional
+  name: Test whether a macro is defined
+  syntax: '\ifdefined\cmd text \else text \fi \ifx\a\b text \else text \fi'
+  names: [ifdefined, ifx, else, fi]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \newcommand{\draft}{yes}
+    \ifdefined\draft Draft mode.\else Final.\fi
+  variants:
+    - |
+      \newcommand{\draft}{yes}
+      \ifx\draft\undefined Undefined.\else Defined.\fi
+  source: https://latexref.xyz/Definitions.html
+  notes: These are low-level TeX conditionals. ifdefined is true when the name is defined, and ifx compares two tokens for equality.
+
+- id: latex.text.acro-declare
+  concept: acronym
+  name: Declare an acronym with acro
+  syntax: '\DeclareAcronym{key}{short=..., long=...}'
+  names: [DeclareAcronym, acf]
+  requires: [acro]
+  context: preamble
+  priority: P2
+  behavior: protected
+  body: |
+    The \acf{api} is used.
+  example: |
+    \DeclareAcronym{api}{short=API,long=application programming interface}
+  variants:
+    - |
+      \DeclareAcronym{api}{short=API,long=application interface}
+  source: https://ctan.org/pkg/acro
+  notes: acro takes the key in the first argument and key-value pairs for the short and long forms. The body uses the acronym with acf; semantics differ from glossaries, so check the output.
+
+- id: latex.text.babelprovide
+  concept: language-setting
+  name: Provide a language with babel
+  syntax: '\babelprovide[options]{language}'
+  names: [babelprovide]
+  engine: lualatex
+  context: preamble
+  priority: P2
+  behavior: protected
+  body: |
+    \begin{otherlanguage}{french}
+    Bonjour tout le monde.
+    \end{otherlanguage}
+  example: |
+    \babelprovide[import]{french}
+  variants:
+    - |
+      \babelprovide[import=fr-CA]{french}
+  source: https://ctan.org/pkg/babel
+  notes: babelprovide is a LuaLaTeX-only feature of babel, so this record needs that engine.
+
+- id: latex.text.glossary-field-commands
+  concept: glossary-entry
+  name: Glossary field commands
+  syntax: '\glsfirst{key} \glsentrytext{key} \glsentrylong{key}'
+  names: [glsfirst, glsentrytext, glsentrylong]
+  requires: [glossaries]
+  setup: |
+    \newglossaryentry{yield}{name={yield},description={harvest per hectare}}
+    \makeglossaries
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The \glsfirst{yield} figure is shown.
+  variants:
+    - |
+      The entry text is \glsentrytext{yield}.
+    - |
+      The long form is \glsentrylong{yield}.
+  source: https://ctan.org/pkg/glossaries
+  notes: glsfirst prints the first use form of a term. glsentrytext and glsentrylong print the name and the description fields of the entry.
