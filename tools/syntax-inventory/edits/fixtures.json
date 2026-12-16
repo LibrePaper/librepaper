@@ -1,5 +1,1084 @@
 [
   {
+    "id": "latex.layout.selectlanguage",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage[english,french]{babel}\n\\begin{document}\n\nBefore stays.\n\n\\selectlanguage{french}\nLes résultats sont présentés ci-dessous.\n\\selectlanguage{english}\nThe results follow.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\selectlanguage{french}\nLes résultats sont présentés ci-dessous.\n\\selectlanguage{english}\nThe results follow.",
+    "offset": 92,
+    "type": [
+      {
+        "text": "Les résultats",
+        "at": 116
+      },
+      {
+        "text": "The results",
+        "at": 182
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\selectlanguage{french}",
+      "\\selectlanguage{english}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.textsc",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe \\textsc{NASA} data are public.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\textsc{NASA} data are public.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "NASA",
+        "at": 69
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textsc{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.textrm",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe table uses \\textrm{roman} labels.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The table uses \\textrm{roman} labels.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "roman",
+        "at": 80
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textrm{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.textsf",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe \\textsf{Figure 2} label is sans serif.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\textsf{Figure 2} label is sans serif.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Figure",
+        "at": 69
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textsf{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.textsuperscript",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe estimate is reported in cm\\textsuperscript{2}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The estimate is reported in cm\\textsuperscript{2}.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "reported",
+        "at": 73
+      },
+      {
+        "text": "2",
+        "at": 104
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textsuperscript{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.textsubscript",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nCarbon dioxide is written as CO\\textsubscript{2}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Carbon dioxide is written as CO\\textsubscript{2}.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Carbon",
+        "at": 57
+      },
+      {
+        "text": "2",
+        "at": 103
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textsubscript{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.font-size",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThis is {\\small footnote-sized text} and {\\Large heading-sized text}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "This is {\\small footnote-sized text} and {\\Large heading-sized text}.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "footnote-sized",
+        "at": 73
+      },
+      {
+        "text": "heading-sized",
+        "at": 106
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "{\\small ",
+      "{\\Large ",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.textcolor",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{xcolor}\n\\begin{document}\n\nBefore stays.\n\nThe gap is \\textcolor{red}{large} in 2019.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The gap is \\textcolor{red}{large} in 2019.",
+    "offset": 77,
+    "type": [
+      {
+        "text": "large",
+        "at": 104
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textcolor{red}{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.underline",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe \\underline{key result} is in Table 2.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\underline{key result} is in Table 2.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "key",
+        "at": 72
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\underline{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-acute",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nCaf\\'e and \\'{E}cole are common words.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Caf\\'e and \\'{E}cole are common words.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Caf",
+        "at": 57
+      },
+      {
+        "text": "cole",
+        "at": 73
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\'",
+      "{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-grave",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nVoil\\`a is a French word.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Voil\\`a is a French word.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Voil",
+        "at": 57
+      },
+      {
+        "text": "is",
+        "at": 65
+      },
+      {
+        "text": "French",
+        "at": 70
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\`"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-circumflex",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe h\\^otel and the r\\^ole are French.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The h\\^otel and the r\\^ole are French.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "tel",
+        "at": 65
+      },
+      {
+        "text": "French",
+        "at": 88
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\^"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-umlaut",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe na\\\"ive M\\\"uller model.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The na\\\"ive M\\\"uller model.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "na",
+        "at": 61
+      },
+      {
+        "text": "ve",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\\""
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-tilde",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe ma\\~nana plan is with Pe\\~na.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The ma\\~nana plan is with Pe\\~na.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "ma",
+        "at": 61
+      },
+      {
+        "text": "plan",
+        "at": 70
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\~"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-caron",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe \\v{c}ech and Bro\\v{s} names are spelled out.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\v{c}ech and Bro\\v{s} names are spelled out.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "ech",
+        "at": 66
+      },
+      {
+        "text": "Bro",
+        "at": 74
+      },
+      {
+        "text": "spelled",
+        "at": 93
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\v{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-cedilla",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe fran\\c{c}ais word and the \\c{c}a form.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The fran\\c{c}ais word and the \\c{c}a form.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "fran",
+        "at": 61
+      },
+      {
+        "text": "ais",
+        "at": 70
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\c{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.letter-ae",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe \\ae{}sthetic and the \\AE{}gis term appear.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\ae{}sthetic and the \\AE{}gis term appear.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "sthetic",
+        "at": 66
+      },
+      {
+        "text": "gis",
+        "at": 87
+      },
+      {
+        "text": "term",
+        "at": 91
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\ae{}",
+      "\\AE{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.letter-oe",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe \\oe{}uvre of the author is cited.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\oe{}uvre of the author is cited.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "uvre",
+        "at": 66
+      },
+      {
+        "text": "author",
+        "at": 78
+      },
+      {
+        "text": "cited",
+        "at": 88
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\oe{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.letter-o-slash",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nBj{\\o}rn and {\\O}ystein are Norwegian names.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Bj{\\o}rn and {\\O}ystein are Norwegian names.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Bj",
+        "at": 57
+      },
+      {
+        "text": "rn",
+        "at": 63
+      },
+      {
+        "text": "ystein",
+        "at": 74
+      },
+      {
+        "text": "Norwegian",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "{\\o}",
+      "{\\O}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.letter-sharp-s",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nStra{\\ss}e is German for street.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Stra{\\ss}e is German for street.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Stra",
+        "at": 57
+      },
+      {
+        "text": "German",
+        "at": 71
+      },
+      {
+        "text": "street",
+        "at": 82
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "{\\ss}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.text-symbols",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nUse \\textbackslash{} for a slash and \\textasciitilde{} for a tilde.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Use \\textbackslash{} for a slash and \\textasciitilde{} for a tilde.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Use",
+        "at": 57
+      },
+      {
+        "text": "slash",
+        "at": 84
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textbackslash{}",
+      "\\textasciitilde{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.dash-text-commands",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nPages 10\\textendash 20 and a pause\\textemdash then the result.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Pages 10\\textendash 20 and a pause\\textemdash then the result.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Pages",
+        "at": 57
+      },
+      {
+        "text": "pause",
+        "at": 86
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textendash",
+      "\\textemdash"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.quotation-text-commands",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\textquotedblleft{}Rainfall\\textquotedblright{} is the key variable.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\textquotedblleft{}Rainfall\\textquotedblright{} is the key variable.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Rainfall",
+        "at": 76
+      },
+      {
+        "text": "variable",
+        "at": 116
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textquotedblleft{}",
+      "\\textquotedblright{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.enquote",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{csquotes}\n\\begin{document}\n\nBefore stays.\n\nThe author writes \\enquote{rainfall matters} in the introduction.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The author writes \\enquote{rainfall matters} in the introduction.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "author",
+        "at": 83
+      },
+      {
+        "text": "rainfall",
+        "at": 106
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\enquote{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.control-space",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nDr.\\ Smith presented the data.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Dr.\\ Smith presented the data.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Dr.",
+        "at": 57
+      },
+      {
+        "text": "Smith",
+        "at": 62
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\ "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.typeset-names",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nWe typeset the paper with \\LaTeX{} and \\TeX{}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "We typeset the paper with \\LaTeX{} and \\TeX{}.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "We",
+        "at": 57
+      },
+      {
+        "text": "paper",
+        "at": 72
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\LaTeX{}",
+      "\\TeX{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.foreignlanguage",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[english,french]{babel}\n\\begin{document}\n\nBefore stays.\n\nThe phrase \\foreignlanguage{french}{bonjour tout le monde} is short.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The phrase \\foreignlanguage{french}{bonjour tout le monde} is short.",
+    "offset": 92,
+    "type": [
+      {
+        "text": "The",
+        "at": 92
+      },
+      {
+        "text": "bonjour",
+        "at": 128
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\foreignlanguage{french}{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.legal-symbols",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nData\\copyright{} 2026 and Yield\\textregistered{} are shown.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Data\\copyright{} 2026 and Yield\\textregistered{} are shown.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Data",
+        "at": 57
+      },
+      {
+        "text": "Yield",
+        "at": 83
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\copyright{}",
+      "\\textregistered{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.siunitx-qty-ang",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{siunitx}\n\\begin{document}\n\nBefore stays.\n\nThe mass is \\qty{3.5}{\\kilo\\gram} in the sample.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The mass is \\qty{3.5}{\\kilo\\gram} in the sample.",
+    "offset": 78,
+    "type": [
+      {
+        "text": "mass",
+        "at": 82
+      },
+      {
+        "text": "sample",
+        "at": 119
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\qty{",
+      "}{",
+      "\\kilo\\gram}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.ifthenelse",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{ifthen}\n\\begin{document}\n\nBefore stays.\n\n\\newcommand{\\draft}{true}\n\\ifthenelse{\\equal{\\draft}{true}}{Draft copy}{Final copy}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcommand{\\draft}{true}\n\\ifthenelse{\\equal{\\draft}{true}}{Draft copy}{Final copy}",
+    "offset": 77,
+    "type": [
+      {
+        "text": "Draft",
+        "at": 137
+      },
+      {
+        "text": "Final",
+        "at": 149
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\ifthenelse",
+      "\\equal",
+      "\\draft",
+      "\\newcommand"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.moderncv-title-address",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{moderncv}\n\\moderncvstyle{classic}\n\\moderncvcolor{blue}\n\\name{Alex}{Morgan}\n\\title{Research Scientist}\n\\address{12 Harbor Road}{Lisbon}{Portugal}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Research Scientist}\n\\address{12 Harbor Road}{Lisbon}{Portugal}",
+    "offset": 90,
+    "type": [
+      {
+        "text": "Research",
+        "at": 97
+      },
+      {
+        "text": "Harbor",
+        "at": 129
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\title{",
+      "\\address{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.moderncv-personal-data",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{moderncv}\n\\moderncvstyle{classic}\n\\moderncvcolor{blue}\n\\name{Alex}{Morgan}\n\\phone[mobile]{+351~21~000~0000}\n\\email{alex@example.org}\n\\homepage{example.org}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\phone[mobile]{+351~21~000~0000}\n\\email{alex@example.org}\n\\homepage{example.org}",
+    "offset": 90,
+    "type": [
+      {
+        "text": "+351",
+        "at": 105
+      },
+      {
+        "text": "alex",
+        "at": 130
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\phone[mobile]{",
+      "\\email{",
+      "\\homepage{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.acmart-keywords",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{acmart}\n\\title{Bias in Sampling}\n\\begin{document}\n\nBefore stays.\n\n\\begin{abstract}\nWe study estimator bias.\n\\end{abstract}\n\\keywords{sampling, bias, estimation}\n\\maketitle\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{abstract}\nWe study estimator bias.\n\\end{abstract}\n\\keywords{sampling, bias, estimation}\n\\maketitle",
+    "offset": 81,
+    "type": [
+      {
+        "text": "We",
+        "at": 98
+      },
+      {
+        "text": "sampling",
+        "at": 148
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{abstract}",
+      "\\keywords{",
+      "\\maketitle"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.elsarticle-address-label",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{elsarticle}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frontmatter}\n\\author[harbor]{Alex Morgan}\n\\address[harbor]{Harbor Institute, Lisbon, Portugal}\n\\end{frontmatter}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frontmatter}\n\\author[harbor]{Alex Morgan}\n\\address[harbor]{Harbor Institute, Lisbon, Portugal}\n\\end{frontmatter}",
+    "offset": 60,
+    "type": [
+      {
+        "text": "Alex",
+        "at": 96
+      },
+      {
+        "text": "Harbor",
+        "at": 126
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\author[harbor]{",
+      "\\address[harbor]{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.revtex-affiliation",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{revtex4-2}\n\\begin{document}\n\nBefore stays.\n\n\\title{Bias in Sampling}\n\\author{Alex Morgan}\n\\email{alex@example.org}\n\\affiliation{Harbor Institute, Lisbon, Portugal}\n\\author{Sam Rivera}\n\\affiliation{Coastal University, Porto, Portugal}\n\\maketitle\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Bias in Sampling}\n\\author{Alex Morgan}\n\\email{alex@example.org}\n\\affiliation{Harbor Institute, Lisbon, Portugal}\n\\author{Sam Rivera}\n\\affiliation{Coastal University, Porto, Portugal}\n\\maketitle",
+    "offset": 59,
+    "type": [
+      {
+        "text": "Bias",
+        "at": 66
+      },
+      {
+        "text": "Alex",
+        "at": 92
+      },
+      {
+        "text": "Harbor",
+        "at": 143
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\title{",
+      "\\author{",
+      "\\email{",
+      "\\affiliation{",
+      "\\maketitle"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.llncs-inst",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{llncs}\n\\author{Alex Morgan\\inst{1} \\and Jo Lee\\inst{2}}\n\\institute{Harbor Institute \\and Example University}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\author{Alex Morgan\\inst{1} \\and Jo Lee\\inst{2}}\n\\institute{Harbor Institute \\and Example University}",
+    "offset": 22,
+    "type": [
+      {
+        "text": "Alex",
+        "at": 30
+      },
+      {
+        "text": "Jo",
+        "at": 55
+      },
+      {
+        "text": "Harbor",
+        "at": 82
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\author{",
+      "\\inst{1}",
+      "\\inst{2}",
+      "\\institute{",
+      "\\and"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.llncs-keywords",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{llncs}\n\\begin{document}\n\nBefore stays.\n\n\\begin{abstract}\nWe study estimator bias.\n\\end{abstract}\n\\keywords{sampling, bias}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{abstract}\nWe study estimator bias.\n\\end{abstract}\n\\keywords{sampling, bias}",
+    "offset": 55,
+    "type": [
+      {
+        "text": "We",
+        "at": 72
+      },
+      {
+        "text": "sampling",
+        "at": 122
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{abstract}",
+      "\\keywords{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.amsart-address-email",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{amsart}\n\\author{Alex Morgan}\n\\address{Harbor Institute \\\\ Lisbon}\n\\email{alex@example.org}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\author{Alex Morgan}\n\\address{Harbor Institute \\\\ Lisbon}\n\\email{alex@example.org}",
+    "offset": 23,
+    "type": [
+      {
+        "text": "Alex",
+        "at": 31
+      },
+      {
+        "text": "Harbor",
+        "at": 53
+      },
+      {
+        "text": "alex",
+        "at": 88
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\author{",
+      "\\address{",
+      "\\email{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.par-command",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nFirst paragraph ends here.\\par\nSecond paragraph starts here.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "First paragraph ends here.\\par\nSecond paragraph starts here.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "First",
+        "at": 57
+      },
+      {
+        "text": "Second",
+        "at": 88
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\par"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.noindent-indent",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\noindent Rainfall shapes harvests in many regions.\n\n\\indent Yields fell in the drought year.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\noindent Rainfall shapes harvests in many regions.\n\n\\indent Yields fell in the drought year.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Rainfall",
+        "at": 67
+      },
+      {
+        "text": "Yields",
+        "at": 118
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\noindent",
+      "\\indent"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.hspace",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nLeft text\\hspace{2em}right text.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Left text\\hspace{2em}right text.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Left",
+        "at": 57
+      },
+      {
+        "text": "right",
+        "at": 78
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\hspace{2em}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.hfill-vfill",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nLeft label\\hfill Right label\n\n\\vfill\nText at the bottom of the page.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Left label\\hfill Right label\n\n\\vfill\nText at the bottom of the page.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Left",
+        "at": 57
+      },
+      {
+        "text": "Right",
+        "at": 74
+      },
+      {
+        "text": "bottom",
+        "at": 106
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\hfill",
+      "\\vfill"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.text.textellipsis",
     "format": "latex",
     "context": "inline",
@@ -3730,6 +4809,381 @@
     "beside": true
   },
   {
+    "id": "markdown.emphasis.intraword-underscore",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nCall the snake_case_variable from the config_file module.\n\nAfter stays.\n",
+    "example": "Call the snake_case_variable from the config_file module.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "snake_case_variable",
+        "at": 24
+      },
+      {
+        "text": "config_file",
+        "at": 53
+      }
+    ],
+    "objects": [],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.math.literal-dollar",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe lunch cost $5 and the coffee cost $10 in total.\n\nAfter stays.\n",
+    "example": "The lunch cost $5 and the coffee cost $10 in total.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "lunch cost",
+        "at": 19
+      },
+      {
+        "text": "coffee cost",
+        "at": 41
+      }
+    ],
+    "objects": [],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.smart.quotes",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nShe said \"hello\" and 'goodbye', then it's over.\n\nAfter stays.\n",
+    "example": "She said \"hello\" and 'goodbye', then it's over.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "hello",
+        "at": 25
+      },
+      {
+        "text": "goodbye",
+        "at": 37
+      },
+      {
+        "text": "it's over",
+        "at": 52
+      }
+    ],
+    "objects": [],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.smart.dashes",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nPages 10--20 and the result---clearly---was good.\n\nAfter stays.\n",
+    "example": "Pages 10--20 and the result---clearly---was good.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Pages 10",
+        "at": 15
+      },
+      {
+        "text": "was good",
+        "at": 55
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "--",
+      "---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.escape.backslash-marks",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThese are not \\*emphasis\\* and not \\_either\\_.\n\nAfter stays.\n",
+    "example": "These are not \\*emphasis\\* and not \\_either\\_.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "These are not",
+        "at": 15
+      },
+      {
+        "text": "and not",
+        "at": 42
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\*",
+      "\\_"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.nonbreaking-space.escaped",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nRead Dr.\\ Smith's paper on page\\ 12.\n\nAfter stays.\n",
+    "example": "Read Dr.\\ Smith's paper on page\\ 12.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Read Dr.",
+        "at": 15
+      },
+      {
+        "text": "paper on page",
+        "at": 33
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\ "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.paragraph.hard-wrapped",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nPandoc does not need hard-wrapped lines. Authors often wrap\nthe source at seventy or eighty columns, and each wrapped\nline joins the next with a space in the output.\n\nAfter stays.\n",
+    "example": "Pandoc does not need hard-wrapped lines. Authors often wrap\nthe source at seventy or eighty columns, and each wrapped\nline joins the next with a space in the output.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Authors often wrap",
+        "at": 56
+      },
+      {
+        "text": "line joins the next",
+        "at": 133
+      }
+    ],
+    "objects": [],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.line-break.backslash",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nFirst line of an address\\\nSecond line of the address\\\nThird line\n\nAfter stays.\n",
+    "example": "First line of an address\\\nSecond line of the address\\\nThird line",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First line of an address",
+        "at": 15
+      },
+      {
+        "text": "Second line of the address",
+        "at": 41
+      },
+      {
+        "text": "Third line",
+        "at": 69
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.line-break.trailing-spaces",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nFirst line of an address  \nSecond line of the address  \nThird line\n\nAfter stays.\n",
+    "example": "First line of an address  \nSecond line of the address  \nThird line",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First line of an address",
+        "at": 15
+      },
+      {
+        "text": "Second line of the address",
+        "at": 42
+      },
+      {
+        "text": "Third line",
+        "at": 71
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "  "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.paragraph.interrupted-by-list",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nThe items are:\n- first\n- second\n\nAfter stays.\n",
+    "example": "The items are:\n- first\n- second",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The items are",
+        "at": 15
+      },
+      {
+        "text": "first",
+        "at": 32
+      },
+      {
+        "text": "second",
+        "at": 40
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "- "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.thm-title-heading",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#thm-bayes}\n\n## Bayes' rule\n\nThe posterior is proportional to the likelihood times the prior.\n\n:::\n\nAfter stays.\n",
+    "example": "::: {#thm-bayes}\n\n## Bayes' rule\n\nThe posterior is proportional to the likelihood times the prior.\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Bayes' rule",
+        "at": 36
+      },
+      {
+        "text": "posterior is proportional",
+        "at": 53
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {#thm-bayes}",
+      "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.subtitle",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ntitle: \"Quarterly Report\"\nsubtitle: \"Q3 results\"\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ntitle: \"Quarterly Report\"\nsubtitle: \"Q3 results\"\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Quarterly Report",
+        "at": 12
+      },
+      {
+        "text": "Q3 results",
+        "at": 41
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "title:",
+      "subtitle:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.date-literal",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ndate: 2024-01-15\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ndate: 2024-01-15\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "2024-01-15",
+        "at": 10
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "date:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.abstract",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ntitle: \"Research Paper\"\nabstract: |\n  This is the abstract.\n  It can span multiple lines.\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ntitle: \"Research Paper\"\nabstract: |\n  This is the abstract.\n  It can span multiple lines.\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "This is the abstract",
+        "at": 42
+      },
+      {
+        "text": "It can span multiple lines",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "abstract:",
+      "|"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.keywords",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nkeywords:\n  - data science\n  - statistics\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nkeywords:\n  - data science\n  - statistics\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "data science",
+        "at": 18
+      },
+      {
+        "text": "statistics",
+        "at": 35
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "keywords:",
+      "- "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.callout.note",
     "format": "quarto",
     "context": "block",
@@ -4521,6 +5975,703 @@
     "hidden": [
       "## ",
       "- "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.sym.dash-family",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nRanges #sym.dash.en and breaks #sym.dash.em and figure #sym.dash.fig here.\n\nAfter stays.\n",
+    "example": "Ranges #sym.dash.en and breaks #sym.dash.em and figure #sym.dash.fig here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Ranges",
+        "at": 15
+      },
+      {
+        "text": "breaks",
+        "at": 39
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#sym.dash.en",
+      "#sym.dash.em",
+      "#sym.dash.fig"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.sym.trademark-family",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nTypst#sym.trademark.registered and Service#sym.trademark.service here.\n\nAfter stays.\n",
+    "example": "Typst#sym.trademark.registered and Service#sym.trademark.service here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Typst",
+        "at": 15
+      },
+      {
+        "text": "Service",
+        "at": 50
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#sym.trademark.registered",
+      "#sym.trademark.service"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.sym.section-symbol",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nSee #sym.section 3.2 of the report.\n\nAfter stays.\n",
+    "example": "See #sym.section 3.2 of the report.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "See",
+        "at": 15
+      },
+      {
+        "text": "report",
+        "at": 43
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#sym.section"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.marks.emph-inside-strong-function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#strong[Bold with _markup emphasis_ inside] and #emph[italic with *bold* inside].\n\nAfter stays.\n",
+    "example": "#strong[Bold with _markup emphasis_ inside] and #emph[italic with *bold* inside].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Bold",
+        "at": 23
+      },
+      {
+        "text": "emphasis",
+        "at": 41
+      },
+      {
+        "text": "italic",
+        "at": 69
+      },
+      {
+        "text": "bold",
+        "at": 82
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#strong[",
+      "_",
+      "]",
+      "#emph[",
+      "*"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.marks.inside-word",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nUn#strong[believ]able and re#emph[mark]able.\n\nAfter stays.\n",
+    "example": "Un#strong[believ]able and re#emph[mark]able.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "believ",
+        "at": 25
+      },
+      {
+        "text": "mark",
+        "at": 49
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#strong[",
+      "#emph[",
+      "]"
+    ],
+    "note": "The function content is editable; the adjoining word fragments remain ordinary prose.",
+    "beside": true
+  },
+  {
+    "id": "typst.text.fill-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nThis is #text(fill: red)[red text] and\n#text(fill: rgb(\"#1f4e79\"))[dark blue text].\n\nAfter stays.\n",
+    "example": "This is #text(fill: red)[red text] and\n#text(fill: rgb(\"#1f4e79\"))[dark blue text].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "red text",
+        "at": 40
+      },
+      {
+        "text": "dark blue text",
+        "at": 82
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(fill: red)[",
+      "#text(fill: rgb(\"#1f4e79\"))[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.weight-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(weight: \"light\")[Light] and #text(weight: 500)[medium] and\n#text(weight: \"bold\")[bold].\n\nAfter stays.\n",
+    "example": "#text(weight: \"light\")[Light] and #text(weight: 500)[medium] and\n#text(weight: \"bold\")[bold].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Light",
+        "at": 38
+      },
+      {
+        "text": "medium",
+        "at": 68
+      },
+      {
+        "text": "bold",
+        "at": 102
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(weight: \"light\")[",
+      "#text(weight: 500)[",
+      "#text(weight: \"bold\")[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.style-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(style: \"italic\")[Italic text] and #text(style: \"oblique\")[oblique text].\n\nAfter stays.\n",
+    "example": "#text(style: \"italic\")[Italic text] and #text(style: \"oblique\")[oblique text].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Italic text",
+        "at": 38
+      },
+      {
+        "text": "oblique text",
+        "at": 79
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(style: \"italic\")[",
+      "#text(style: \"oblique\")[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.font-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(font: \"Libertinus Serif\")[Serif text] and\n#text(font: (\"DejaVu Sans Mono\", \"New Computer Modern\"))[monospace with fallback].\n\nAfter stays.\n",
+    "example": "#text(font: \"Libertinus Serif\")[Serif text] and\n#text(font: (\"DejaVu Sans Mono\", \"New Computer Modern\"))[monospace with fallback].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Serif text",
+        "at": 47
+      },
+      {
+        "text": "monospace",
+        "at": 120
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(font: \"Libertinus Serif\")[",
+      "#text(font: (\"DejaVu Sans Mono\", \"New Computer Modern\"))[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.lang-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(lang: \"de\")[\"Anführungszeichen\" in German] and\n#text(lang: \"fr\")[\"guillemets\" in French].\n\nAfter stays.\n",
+    "example": "#text(lang: \"de\")[\"Anführungszeichen\" in German] and\n#text(lang: \"fr\")[\"guillemets\" in French].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Anführungszeichen",
+        "at": 34
+      },
+      {
+        "text": "guillemets",
+        "at": 87
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(lang: \"de\")[",
+      "#text(lang: \"fr\")[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.combined-arguments",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(size: 11pt, fill: gray, weight: \"medium\", font: \"Libertinus Serif\")[Figure source: survey data.]\n\nAfter stays.\n",
+    "example": "#text(size: 11pt, fill: gray, weight: \"medium\", font: \"Libertinus Serif\")[Figure source: survey data.]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Figure",
+        "at": 89
+      },
+      {
+        "text": "survey",
+        "at": 104
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(size: 11pt, fill: gray, weight: \"medium\", font: \"Libertinus Serif\")[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.underline.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nAn #underline[underlined phrase] in a sentence.\n\nAfter stays.\n",
+    "example": "An #underline[underlined phrase] in a sentence.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "underlined phrase",
+        "at": 29
+      },
+      {
+        "text": "sentence",
+        "at": 53
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#underline[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.strike.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nThe draft said #strike[seven] and now says eight.\n\nAfter stays.\n",
+    "example": "The draft said #strike[seven] and now says eight.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "seven",
+        "at": 38
+      },
+      {
+        "text": "eight",
+        "at": 58
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#strike[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.highlight.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nThis is #highlight[important] and #highlight(fill: aqua)[marked in aqua].\n\nAfter stays.\n",
+    "example": "This is #highlight[important] and #highlight(fill: aqua)[marked in aqua].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "important",
+        "at": 34
+      },
+      {
+        "text": "marked",
+        "at": 72
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#highlight[",
+      "]",
+      "#highlight(fill: aqua)["
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.sub.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nWater is H#sub[2]O in simple form.\n\nAfter stays.\n",
+    "example": "Water is H#sub[2]O in simple form.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "2",
+        "at": 30
+      },
+      {
+        "text": "Water",
+        "at": 15
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#sub[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.super.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nThe result is 10#super[3] in text.\n\nAfter stays.\n",
+    "example": "The result is 10#super[3] in text.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "3",
+        "at": 38
+      },
+      {
+        "text": "result",
+        "at": 19
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#super[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.smallcaps.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#smallcaps[Typography] and #smallcaps[NASA] in a line.\n\nAfter stays.\n",
+    "example": "#smallcaps[Typography] and #smallcaps[NASA] in a line.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Typography",
+        "at": 26
+      },
+      {
+        "text": "NASA",
+        "at": 53
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#smallcaps[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.dash.en-em",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nPages 10--20 cover the topic---briefly.\n\nAfter stays.\n",
+    "example": "Pages 10--20 cover the topic---briefly.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Pages",
+        "at": 15
+      },
+      {
+        "text": "briefly",
+        "at": 46
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "--",
+      "---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.ellipsis.shorthand",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nWait for it... and then continue.\n\nAfter stays.\n",
+    "example": "Wait for it... and then continue.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Wait",
+        "at": 15
+      },
+      {
+        "text": "continue",
+        "at": 39
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "..."
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.nbsp.tilde",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nSee Figure~1 and Section~2 without a line break between them.\n\nAfter stays.\n",
+    "example": "See Figure~1 and Section~2 without a line break between them.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Figure",
+        "at": 19
+      },
+      {
+        "text": "Section",
+        "at": 32
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "~"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.escape.unicode",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nA smiling face \\u{1f600} and a dash \\u{2014}.\n\nAfter stays.\n",
+    "example": "A smiling face \\u{1f600} and a dash \\u{2014}.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "smiling",
+        "at": 17
+      },
+      {
+        "text": "dash",
+        "at": 46
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\u{1f600}",
+      "\\u{2014}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.sym.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nCopyright #sym.copyright 2026 and a bullet #sym.bullet item.\n\nAfter stays.\n",
+    "example": "Copyright #sym.copyright 2026 and a bullet #sym.bullet item.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Copyright",
+        "at": 15
+      },
+      {
+        "text": "item",
+        "at": 70
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#sym.copyright",
+      "#sym.bullet"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.content-block.punctuation",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nHello#[, world].\n\nAfter stays.\n",
+    "example": "Hello#[, world].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Hello",
+        "at": 15
+      },
+      {
+        "text": "world",
+        "at": 24
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.fr-justify",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nLeft side #h(1fr) Right side\n\nAfter stays.\n",
+    "example": "Left side #h(1fr) Right side",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Left",
+        "at": 15
+      },
+      {
+        "text": "Right",
+        "at": 33
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#h(1fr)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.parbreak",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nA line.#parbreak()Another paragraph starts here.\n\nAfter stays.\n",
+    "example": "A line.#parbreak()Another paragraph starts here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Another",
+        "at": 33
+      },
+      {
+        "text": "paragraph",
+        "at": 41
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#parbreak()"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.paragraph.linebreak-function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nFirst line#linebreak()Second line.\n\nAfter stays.\n",
+    "example": "First line#linebreak()Second line.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First",
+        "at": 15
+      },
+      {
+        "text": "Second",
+        "at": 37
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#linebreak()"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.notes-below",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#figure(\n  table(\n    columns: 2,\n    [Variable], [Coefficient],\n    [Income], [0.52],\n  ),\n  caption: [Estimates.],\n)\n#text(size: 8pt)[Note: standard errors in parentheses.]\n\nAfter stays.\n",
+    "example": "#figure(\n  table(\n    columns: 2,\n    [Variable], [Coefficient],\n    [Income], [0.52],\n  ),\n  caption: [Estimates.],\n)\n#text(size: 8pt)[Note: standard errors in parentheses.]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "standard errors",
+        "at": 157
+      },
+      {
+        "text": "parentheses",
+        "at": 176
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#figure(",
+      "table(",
+      "columns: 2,",
+      "caption: [",
+      "#text(size: 8pt)[",
+      "]"
     ],
     "note": null,
     "beside": true

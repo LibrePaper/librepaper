@@ -204,7 +204,9 @@ function checksFor(f) {
       const middle = at + Math.floor(text.length / 2);
       const pos = ctx.map.toVisual(middle, 1);
       if (!Number.isInteger(pos)) fail("not-editable", `no visual position inside ${JSON.stringify(text)}`);
-      edit(ctx, (tr) => tr.insertText("x", pos), splice(f.source, middle, middle, "x"));
+      const markPos = Math.min(Math.max(pos, 1), ctx.doc.content.size - 1);
+      const marks = ctx.doc.resolve(markPos).nodeAfter?.marks ?? ctx.doc.resolve(markPos).marks();
+      edit(ctx, (tr) => tr.setStoredMarks(marks).insertText("x", pos), splice(f.source, middle, middle, "x"));
     });
   }
 

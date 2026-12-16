@@ -3,6 +3,7 @@ import { serialize } from "./core.js";
 import { Mapping } from "prosemirror-transform";
 import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } from "./native.js";
 import { encodeMetadataTitle, findMetadataTitle } from "./metadata-title.js";
+import { quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 
 const fail = reason => ({ reason });
 const hiddenCommentFailure = span => ({ reason: "transaction-crosses-hidden-comment", from: span.from, to: span.to });
@@ -127,6 +128,13 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
     insert = info ? encodeMetadataTitle(newText, info) : null;
     if (insert == null) return null;
   } else if (metadataParent?.type?.name === "metadata_field") {
+    if (format === "quarto") {
+      const field = quartoMetadata(source)[metadataParent.attrs.fieldIndex];
+      if (!field) return null;
+      const next = replaceQuartoMetadata(source, field, metadataParent.textContent);
+      if (next == null) return null;
+      return [minimalChange(source, next)];
+    }
     if (metadataParent.attrs.kind === "abstract") {
       if (/[\[\]#\r\n]/.test(newText)) return null;
       insert = newText;

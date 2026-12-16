@@ -1,3 +1,4 @@
+import { quartoMetadata } from "./quarto-metadata.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
 import { projectComments } from "./comments.js";
@@ -5,7 +6,7 @@ import { latexEnvironment, latexListParts } from "./advanced.js";
 import { parseQuartoCallout } from "./callouts.js";
 import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
-import { findLatexMetadataAuthors } from "./latex-authors.js";
+import { findLatexMetadataFields } from "./latex-authors.js";
 import { blockquoteSourceLines } from "./blockquote.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
 import { markdownTextSourceOffsets } from "./native.js";
@@ -400,6 +401,19 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       if (format === "latex" && /^table\*?$/.test(attrs.environment || "")) {
         return mapLatexTableFloat(block, pmPos, rawStart, raw);
       }
+      if (format === "latex" && attrs.environment === "ifthenelse" && raw.trimStart().startsWith("\\ifthenelse")) {
+        if (block.childCount !== 2) return false;
+        const left = block.child(0), right = block.child(1);
+        const split = attrs.bodyStart + left.attrs.raw.length;
+        const next = split + attrs.args.length;
+        if (raw.slice(attrs.bodyStart, attrs.bodyEnd) !== left.attrs.raw + attrs.args + right.attrs.raw) return false;
+        const leftPos = pmPos + 1, rightPos = leftPos + left.nodeSize;
+        sourceOnlyHidden(leftPos, rawStart, rawStart + attrs.bodyStart);
+        sourceOnlyHidden(rightPos, rawStart + split, rawStart + next);
+        sourceOnlyHidden(rightPos + right.nodeSize, rawStart + attrs.bodyEnd, rawStart + raw.length);
+        return mapBlockContent(left, leftPos, rawStart + attrs.bodyStart, left.attrs.raw, rawStart + attrs.bodyStart, rawStart + split)
+          && mapBlockContent(right, rightPos, rawStart + next, right.attrs.raw, rawStart + next, rawStart + attrs.bodyEnd);
+      }
       if (format === "latex" && attrs.environment === "letter") {
         const range = containerRange(block, raw, format);
         const recipient = block.childCount ? block.child(0) : null;
@@ -673,7 +687,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     if (block.type.name === "metadata_title" || block.type.name === "metadata_field") {
       const prefix = metadataPrefix(source, format);
       const info = block.type.name === "metadata_title" ? findMetadataTitle(prefix, format)
-        : (fields ??= format === "latex" ? findLatexMetadataAuthors(prefix) : typstFrontmatter(prefix))[block.attrs.fieldIndex];
+        : (fields ??= format === "latex" ? findLatexMetadataFields(prefix) : format === "quarto" ? quartoMetadata(prefix) : typstFrontmatter(prefix))[block.attrs.fieldIndex];
       const end = pmPos + sizeOf(block);
       let ok = false;
       if (info && info.value === block.attrs.originalValue && (info.offsets || source.slice(info.from, info.to) === info.value)) {

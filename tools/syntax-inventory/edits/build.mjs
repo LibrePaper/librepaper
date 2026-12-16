@@ -27,7 +27,7 @@ const family = (lang) => (lang === 'latex' || lang === 'typst' ? lang : 'markup'
 const count = (text, part) => text.split(part).length - 1;
 
 // The example as embedded: blank first lines and trailing whitespace dropped, math wrapped in its display.
-function exampleFor(rec) {
+export function exampleFor(rec) {
   let text = rec.example.replace(/^(?:[ \t]*\n)+/, '').trimEnd();
   const math = MATH[family(langOf(rec))];
   if (rec.context === 'math' && !math.test.test(text)) text = math.wrap(text);
@@ -81,7 +81,7 @@ function markupDocument(rec, example) {
   return { source: `${lead}${example}\n\n${AFTER}\n`, offset: lead.length, beside: true };
 }
 
-function documentFor(rec, example) {
+export function documentFor(rec, example) {
   const lang = langOf(rec);
   if (lang === 'latex') return latexDocument(rec, example);
   if (lang === 'typst') return typstDocument(rec, example);
@@ -119,7 +119,6 @@ function joinFixture(item, where, records, errors) {
     problem(`unknown id "${item.id}"`);
     return null;
   }
-  if (rec.priority !== 'P0') problem(`record is ${rec.priority}, not P0`);
   if (item.note !== undefined && typeof item.note !== 'string') problem('note must be a string');
 
   const list = (key, valid, expected) => {

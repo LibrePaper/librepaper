@@ -1,0 +1,60 @@
+- id: markdown.emphasis.intraword-underscore
+  type: [snake_case_variable, config_file]
+  objects: []
+  hidden: []
+- id: markdown.math.literal-dollar
+  type: ["lunch cost", "coffee cost"]
+  objects: []
+  hidden: []
+- id: markdown.smart.quotes
+  type: [hello, goodbye, "it's over"]
+  objects: []
+  hidden: []
+- id: markdown.smart.dashes
+  type: ["Pages 10", "was good"]
+  objects: []
+  hidden: ["--", "---"]
+- id: markdown.escape.backslash-marks
+  type: ["These are not", "and not"]
+  objects: []
+  hidden: ['\*', '\_']
+- id: markdown.nonbreaking-space.escaped
+  type: ["Read Dr.", "paper on page"]
+  objects: []
+  hidden: ['\ ']
+- id: markdown.paragraph.hard-wrapped
+  type: ["Authors often wrap", "line joins the next"]
+  objects: []
+  hidden: []
+- id: markdown.line-break.backslash
+  type: ["First line of an address", "Second line of the address", "Third line"]
+  objects: []
+  hidden: ['\']
+- id: markdown.line-break.trailing-spaces
+  type: ["First line of an address", "Second line of the address", "Third line"]
+  objects: []
+  hidden: ["  "]
+- id: markdown.paragraph.interrupted-by-list
+  type: ["The items are", first, second]
+  objects: []
+  hidden: ["- "]
+- id: quarto.crossref.thm-title-heading
+  type: ["Bayes' rule", "posterior is proportional"]
+  objects: []
+  hidden: ["::: {#thm-bayes}", "## ", ":::"]
+- id: quarto.metadata.subtitle
+  type: ["Quarterly Report", "Q3 results"]
+  objects: []
+  hidden: ["---", "title:", "subtitle:"]
+- id: quarto.metadata.date-literal
+  type: ["2024-01-15"]
+  objects: []
+  hidden: ["---", "date:"]
+- id: quarto.metadata.abstract
+  type: ["This is the abstract", "It can span multiple lines"]
+  objects: []
+  hidden: ["---", "abstract:", "|"]
+- id: quarto.metadata.keywords
+  type: ["data science", statistics]
+  objects: []
+  hidden: ["---", "keywords:", "- "]

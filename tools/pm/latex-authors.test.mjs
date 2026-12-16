@@ -5,8 +5,42 @@ import { EditorState } from "prosemirror-state";
 import { parse, serialize, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
+import { findLatexMetadataFields } from "../../web/src/lib/prosemirror/latex-authors.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
+
+test("class metadata fields are top-level literal arguments and exclude author affiliations", () => {
+  const source = String.raw`\newcommand{\fake}{\email{hidden@example.org}}
+% \keywords{commented words}
+\author{Ada Example\affiliation{Nested Institute}}
+\email{ada@example.org}
+\affiliation{Harbor Institute, Lisbon}
+\keywords{sampling, bias}`;
+  const fields = findLatexMetadataFields(source);
+  assert.deepEqual(fields.map(field => [field.kind, field.value]), [
+    ["author", "Ada Example"], ["email", "ada@example.org"],
+    ["affiliation", "Harbor Institute, Lisbon"], ["keywords", "sampling, bias"],
+  ]);
+});
+
+test("an emptied class metadata field keeps its native range for retyping", () => {
+  const source = String.raw`\email{}`;
+  const [field] = findLatexMetadataFields(source);
+  assert.equal(field.value, "");
+  assert.equal(source.slice(field.from, field.to), "");
+});
+
+test("author decorations and structured institute/address separators remain separate", () => {
+  const source = String.raw`\author{Alex Morgan\inst{1}\affiliation{Harbor Institute} \and Jo Lee\inst{2}}
+\institute{Harbor Institute \and Example University}
+\address{Harbor Institute \\ Lisbon}`;
+  const fields = findLatexMetadataFields(source);
+  assert.deepEqual(fields.map(field => [field.kind, field.value]), [
+    ["author", "Alex Morgan"], ["author", "Jo Lee"],
+    ["institute", "Harbor Institute"], ["institute", "Example University"],
+    ["address", "Harbor Institute"], ["address", "Lisbon"],
+  ]);
+});
 test("LaTeX article authors render in order and edit only names before nested thanks", () => {
   const source = String.raw`\documentclass{article}
 \title{Research}

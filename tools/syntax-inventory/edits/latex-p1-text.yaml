@@ -1,0 +1,126 @@
+- id: latex.layout.selectlanguage
+  type: [Les résultats, The results]
+  hidden: ['\selectlanguage{french}', '\selectlanguage{english}']
+- id: latex.inline.textsc
+  type: [NASA]
+  hidden: ['\textsc{', '}']
+- id: latex.inline.textrm
+  type: [roman]
+  hidden: ['\textrm{', '}']
+- id: latex.inline.textsf
+  type: [Figure]
+  hidden: ['\textsf{', '}']
+- id: latex.inline.textsuperscript
+  type: [reported, "2"]
+  hidden: ['\textsuperscript{', '}']
+- id: latex.inline.textsubscript
+  type: [Carbon, "2"]
+  hidden: ['\textsubscript{', '}']
+- id: latex.inline.font-size
+  type: [footnote-sized, heading-sized]
+  hidden: ['{\small ', '{\Large ', '}']
+- id: latex.inline.textcolor
+  type: [large]
+  hidden: ['\textcolor{red}{', '}']
+- id: latex.inline.underline
+  type: [key]
+  hidden: ['\underline{', '}']
+- id: latex.inline.accent-acute
+  type: [Caf, cole]
+  hidden: ["\\'", '{', '}']
+- id: latex.inline.accent-grave
+  type: [Voil, is, French]
+  hidden: ['\`']
+- id: latex.inline.accent-circumflex
+  type: [tel, French]
+  hidden: ['\^']
+- id: latex.inline.accent-umlaut
+  type: [na, ve]
+  hidden: ['\"']
+- id: latex.inline.accent-tilde
+  type: [ma, plan]
+  hidden: ['\~']
+- id: latex.inline.accent-caron
+  type: [ech, Bro, spelled]
+  hidden: ['\v{', '}']
+- id: latex.inline.accent-cedilla
+  type: [fran, ais]
+  hidden: ['\c{', '}']
+- id: latex.inline.letter-ae
+  type: [sthetic, gis, term]
+  hidden: ['\ae{}', '\AE{}']
+- id: latex.inline.letter-oe
+  type: [uvre, author, cited]
+  hidden: ['\oe{}']
+- id: latex.inline.letter-o-slash
+  type: [Bj, rn, ystein, Norwegian]
+  hidden: ['{\o}', '{\O}']
+- id: latex.inline.letter-sharp-s
+  type: [Stra, German, street]
+  hidden: ['{\ss}']
+- id: latex.inline.text-symbols
+  type: [Use, {text: slash, nth: 2}]
+  hidden: ['\textbackslash{}', '\textasciitilde{}']
+- id: latex.inline.dash-text-commands
+  type: [Pages, pause]
+  hidden: ['\textendash', '\textemdash']
+- id: latex.inline.quotation-text-commands
+  type: [Rainfall, variable]
+  hidden: ['\textquotedblleft{}', '\textquotedblright{}']
+- id: latex.inline.enquote
+  type: [author, rainfall]
+  hidden: ['\enquote{', '}']
+- id: latex.inline.control-space
+  type: [Dr., Smith]
+  hidden: ['\ ']
+- id: latex.inline.typeset-names
+  type: [We, paper]
+  hidden: ['\LaTeX{}', '\TeX{}']
+- id: latex.inline.foreignlanguage
+  type: [The, bonjour]
+  hidden: ['\foreignlanguage{french}{', '}']
+- id: latex.text.legal-symbols
+  type: [Data, Yield]
+  hidden: ['\copyright{}', '\textregistered{}']
+- id: latex.text.siunitx-qty-ang
+  type: [mass, sample]
+  hidden: ['\qty{', '}{', '\kilo\gram}']
+- id: latex.macro.ifthenelse
+  type: [Draft, Final]
+  hidden: ['\ifthenelse', '\equal', '\draft', '\newcommand']
+- id: latex.classes.moderncv-title-address
+  type: [Research, Harbor]
+  hidden: ['\title{', '\address{']
+- id: latex.classes.moderncv-personal-data
+  type: ['+351', alex]
+  hidden: ['\phone[mobile]{', '\email{', '\homepage{']
+- id: latex.classes.acmart-keywords
+  type: [We, sampling]
+  hidden: ['\begin{abstract}', '\keywords{', '\maketitle']
+- id: latex.classes.elsarticle-address-label
+  type: [Alex, Harbor]
+  hidden: ['\author[harbor]{', '\address[harbor]{']
+- id: latex.classes.revtex-affiliation
+  type: [Bias, Alex, Harbor]
+  hidden: ['\title{', '\author{', '\email{', '\affiliation{', '\maketitle']
+- id: latex.classes.llncs-inst
+  type: [Alex, Jo, Harbor]
+  hidden: ['\author{', '\inst{1}', '\inst{2}', '\institute{', '\and']
+- id: latex.classes.llncs-keywords
+  type: [We, sampling]
+  hidden: ['\begin{abstract}', '\keywords{']
+- id: latex.classes.amsart-address-email
+  type: [Alex, Harbor, alex]
+  hidden: ['\author{', '\address{', '\email{']
+- id: latex.paragraphs-lists.par-command
+  type: [First, Second]
+  hidden: ['\par']
+- id: latex.paragraphs-lists.noindent-indent
+  type: [Rainfall, Yields]
+  hidden: ['\noindent', '\indent']
+- id: latex.paragraphs-lists.hspace
+  type: [Left, right]
+  hidden: ['\hspace{2em}']
+- id: latex.paragraphs-lists.hfill-vfill
+  type: [Left, Right, bottom]
+  hidden: ['\hfill', '\vfill']

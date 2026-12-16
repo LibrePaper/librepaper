@@ -3,8 +3,9 @@ import { parseLatexTableFloat } from "./texfloat.js";
 import { parseTypstHeadingCall } from "./headings.js";
 import { balancedGroupEnd, scanInlineCode, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { latexEnvironment, typstBlockQuoteArgs } from "./advanced.js";
-import { cvEntryRange } from "./latex-classes.js";
+import { cvEntryRange, parseLatexBodyClassField } from "./latex-classes.js";
 import { latexEnvironmentDefinitionEnd } from "./latex-macros.js";
+import { scanSymbols } from "./symbols.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { typstLiteralBoxSpans } from "./styles.js";
 import { typstContentCall, typstScope } from "./typst-content-calls.js";
@@ -21,6 +22,8 @@ const supportedLatexEnvironments = new Set([
 ]);
 const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "table"]);
 function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
+  // These bounded class fields are projected as literal body paragraphs.
+  if (parseLatexBodyClassField(line, () => [])) return false;
   // A moderncv entry is safe when its editable description is; the fields are shown as structure.
   const entry = cvEntryRange(line);
   if (entry) return isLatexUnsafe(line.slice(entry.bodyStart, entry.bodyEnd), environments);
@@ -56,6 +59,12 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
 }
 
 function isTypstUnsafe(line, containers = new Map()) {
+  const symbols = /^\s*#(?:sym|emoji)\./.test(line) ? scanSymbols(line, "typst") : [];
+  if (symbols.length) {
+    let remainder = line;
+    for (const item of symbols.slice().reverse()) remainder = remainder.slice(0, item.from) + remainder.slice(item.to);
+    if (remainder.trim() === "") return false;
+  }
   if (typstLiteralRect(line)) return false;
   if (/^\s*#(?:set|show|let|for|import|include)\b/.test(line)) return true;
   const blockQuote = typstBlockQuoteArgs(line, { closed: true }) != null;

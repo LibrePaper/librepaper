@@ -179,18 +179,22 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   const range = latexEnvironment(source, leading);
   if (!range || source.slice(range.end).trim()) return null;
   let at = leading + opening[0].length, title = "";
-  if (environment !== "questions") while (/[ \t\r\n]/.test(source[at] || "")) at++;
-  // Written as a title, a leading [..] would be read back as `[title]`, so keep the source.
-  if (untitled && source[at] === "[") return { type: "raw_block", attrs: { value: source, format: "latex" } };
-  if (source[at] === "[") {
-    const end = optionalLabelEnd(source, at);
+  let titleAt = at;
+  if (environment !== "questions") while (/[ \t\r\n]/.test(source[titleAt] || "")) titleAt++;
+  // Keep whitespace before a label in the wrapper prefix. Whitespace is part
+  // of the native body and must remain before `\\label` when the block changes.
+  // A title may still follow whitespace after the opener.
+  if (untitled && source[titleAt] === "[") return { type: "raw_block", attrs: { value: source, format: "latex" } };
+  if (source[titleAt] === "[") {
+    const end = optionalLabelEnd(source, titleAt);
     if (end == null) return null;
-    title = source.slice(at + 1, end - 1);
+    title = source.slice(titleAt + 1, end - 1);
     at = end;
   }
   let labelPrefix = "";
   const labelPrefixMatch = /^(?:\s*\\label\s*\{[^{}]*\})+/.exec(source.slice(at, range.closeStart));
   if (labelPrefixMatch) { labelPrefix = labelPrefixMatch[0]; at += labelPrefix.length; }
+  else at = Math.max(at, titleAt);
   const prefixLabel = /\\label\s*\{([^{}]*)\}/.exec(labelPrefix)?.[1] || "";
   const bodySource = source.slice(at, range.closeStart);
   // These tutorial environments display source examples. Their prose remains

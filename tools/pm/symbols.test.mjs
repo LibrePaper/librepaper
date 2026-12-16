@@ -3,6 +3,7 @@ import test from "node:test";
 import { Schema } from "prosemirror-model";
 import { nodeSpecs, markSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
+import { scanSymbols } from "../../web/src/lib/prosemirror/symbols.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 const literals = doc => {
@@ -10,6 +11,18 @@ const literals = doc => {
   doc.descendants((node, pos) => { if (node.type.name === "literal") found.push({ node, pos }); });
   return found;
 };
+
+test("Typst punctuation and Unicode escapes are rendered without changing source", () => {
+  const source = String.raw`Ranges 10--20 and 30---40... ~ \u{1f600} \u{2014}.`;
+  const found = scanSymbols(source, "typst");
+  assert.deepEqual(found.map(item => item.value), ["–", "—", "…", "\u00a0", "😀", "—"]);
+  assert.deepEqual(found.map(item => source.slice(item.from, item.to)), ["--", "---", "...", "~", "\\u{1f600}", "\\u{2014}"]);
+  const protectedSource = "$a--b$ `code---...` https://example.org/a--b #text[keep... -- ~] \\--";
+  assert.deepEqual(scanSymbols(protectedSource, "typst"), []);
+  const doc = schema.nodeFromJSON(parse(source, "typst"));
+  doc.check();
+  assert.equal(serialize(doc.toJSON(), "typst"), source);
+});
 
 test("LaTeX prose symbols and ligatures render literally with exact native spellings", () => {
   const quoteLigature = "``quoted''";
@@ -26,6 +39,28 @@ test("LaTeX prose symbols and ligatures render literally with exact native spell
     [String.raw`\pounds{}`, "£"], [String.raw`\texteuro{}`, "€"], [String.raw`\textonehalf{}`, "½"],
     [String.raw`\guillemotleft{}`, "«"], [String.raw`\guillemotright{}`, "»"],
   ]) assert.ok(found.some(({ node }) => node.attrs.raw === raw && node.attrs.value === value), raw);
+});
+
+test("LaTeX text accents and control-space are exact literal atoms", () => {
+  const source = String.raw`Caf\'e and \'{E}cole; Voil\`a, h\^otel, na\"ive, ma\~nana, \v{c}ech, fran\c{c}ais. Dr.\ Smith.`;
+  const doc = schema.nodeFromJSON(parse(source, "latex"));
+  doc.check();
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+  const found = literals(doc);
+  for (const [raw, value] of [
+    [String.raw`\'e`, "é"], [String.raw`\'{E}`, "É"], [String.raw`\`a`, "à"],
+    [String.raw`\^o`, "ô"], [String.raw`\"i`, "ï"], [String.raw`\~n`, "ñ"],
+    [String.raw`\v{c}`, "č"], [String.raw`\c{c}`, "ç"], [String.raw`\ `, " "],
+  ]) assert.ok(found.some(({ node }) => node.attrs.raw === raw && node.attrs.value === value), raw);
+});
+
+test("LaTeX text accents remain unexpanded in math and verbatim without matching citations", () => {
+  const source = String.raw`Text \'e, math $\'e$, code \verb|\'e|. Cite \cite{smith2020}.`;
+  const doc = schema.nodeFromJSON(parse(source, "latex"));
+  const found = literals(doc);
+  assert.equal(found.filter(({ node }) => node.attrs.raw === String.raw`\'e`).length, 1);
+  assert.ok(!found.some(({ node }) => node.attrs.raw === String.raw`\cite` || node.attrs.raw === String.raw`\c{i}`));
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
 });
 
 test("Typst supported sym paths render symbols and unknown longer paths remain untouched", () => {

@@ -17,11 +17,11 @@ import { parseLatexTableFloat } from "./texfloat.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
 import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, parseTypstHeadingCall, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
 import { findMetadataTitle, replaceTypstField, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
-import { findLatexMetadataAuthors, replaceMetadataAuthor } from "./latex-authors.js";
+import { findLatexMetadataFields, replaceLatexMetadataField } from "./latex-authors.js";
 import { latexEnvironmentDeclarations } from "./latex-macros.js";
 import { parseLatexDrawnFigure } from "./latex-figure.js";
 import { scanTypstBareUrls, scanTypstCitations } from "./typst-inline-objects.js";
-import { cvEntryRange, parseLatexClassParagraph, parseLatexCvEntry, parseLatexFrontmatter, parseLatexLetter } from "./latex-classes.js";
+import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexFrontmatter, parseLatexLetter } from "./latex-classes.js";
 import { parseTypstContentCall, parseTypstScope, scanContentCall, typstFunctionDeclarations } from "./typst-content-calls.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
@@ -281,6 +281,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (container) return container.type === "raw_block" ? container : withOriginal(container, s, fmt);
     const classParagraph = parseLatexClassParagraph(s, inline => parseInline(inline, fmt, context));
     if (classParagraph) return withOriginal(classParagraph, s, fmt);
+    const bodyClassField = parseLatexBodyClassField(s, inline => parseInline(inline, fmt, context));
+    if (bodyClassField) return withOriginal(bodyClassField, s, fmt);
     const cvEntry = parseLatexCvEntry(s, inline => parseInline(inline, fmt, context));
     if (cvEntry) return withOriginal(cvEntry, s, fmt);
     if (/^\s*\\(?:opening|closing|question)\b/.test(s)) return node("raw_block", { value: s, format: fmt });
@@ -384,6 +386,34 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
   return withOriginal(node("paragraph", rawAttrs, parseInline(trim, fmt, context)), s, fmt);
 }
 
+function parseLatexConditional(source, context) {
+  const leading = source.match(/^\s*/)?.[0] || "";
+  let at = leading.length;
+  if (!source.startsWith("\\ifthenelse", at)) return null;
+  at += "\\ifthenelse".length;
+  const groups = [];
+  for (let i = 0; i < 3; i++) {
+    while (/[ \t\r\n]/.test(source[at] || "")) at++;
+    if (source[at] !== "{") return null;
+    const end = balancedGroupEnd(source, at, "{", "}");
+    if (end == null) return null;
+    groups.push({ from: at + 1, to: end - 1, value: source.slice(at + 1, end - 1) });
+    at = end;
+  }
+  if (source.slice(at).trim()) return null;
+  const branches = groups.slice(1);
+  if (branches.some(({ value }) => !value.trim() || /\\(?:begin|end|input|include|write|ifthenelse|verb|lstinputlisting)\b/.test(value) || /```|\$/.test(value))) return null;
+  const branchParagraph = branch => {
+    const lead = /^\s*/.exec(branch.value)[0];
+    const trail = /\s*$/.exec(branch.value)[0];
+    const end = branch.value.length - trail.length;
+    return { type: "paragraph", attrs: { format: "latex", raw: branch.value, leading: lead, trailing: trail },
+      content: parseInline(branch.value.slice(lead.length, end), "latex", context) };
+  };
+  return withOriginal({ type: "container", attrs: { environment: "ifthenelse", args: source.slice(branches[0].to, branches[1].from),
+    bodyStart: branches[0].from, bodyEnd: branches[1].to }, content: branches.map(branchParagraph) }, source, "latex");
+}
+
 function parseTypstBody(s, fmt) {
   const lines = s.split("\n");
   const out = [];
@@ -426,7 +456,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       if (heading && !heading.label) { chunks[chunks.length - 1] += line; continue; }
     }
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question)\b/.test(t) || /^\\begin\{(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       : /^(?:=+\s|#(?:set|show|let|import|include|for|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-])\s/.exec(str.trimStart())?.[1];
@@ -660,13 +690,13 @@ export function parse(source, format = "latex") {
   const body = source.slice(bodyStart, bodyEnd);
   const leading = body.match(/^\s*/)[0];
   const blocks = protect(body.slice(leading.length), format, { environments: context.theorems, typstContainers: context.typstContainers, typstFunctions: context.typstFunctions }).flatMap(({raw, text, whole}) =>
-    raw ? [node("raw_block", { value: text, format })] : whole ? [block(text, format, context)].filter(Boolean) : paragraphs(text, format, context)
+    raw ? [format === "latex" && /^\s*\\ifthenelse\b/.test(text) && parseLatexConditional(text, context) || node("raw_block", { value: text, format })] : whole ? [block(text, format, context)].filter(Boolean) : paragraphs(text, format, context)
   );
   const metadataEnd = format === "latex" ? start : format === "typst" ? settings : 0;
   const metadata = metadataEnd > 0 ? findMetadataTitle(source.slice(0, metadataEnd), format) : null;
   const hasTitle = metadata && (metadata.value.trim() ? titleNotDuplicated(blocks, metadata.value) : format === "typst");
   if (hasTitle) blocks.unshift(node("metadata_title", { format, originalValue: metadata.value }, metadata.value ? [textNode(metadata.value)] : []));
-  const fields = metadataEnd <= 0 ? [] : format === "latex" ? findLatexMetadataAuthors(source.slice(0, metadataEnd)) : format === "typst" ? typstFrontmatter(source.slice(0, metadataEnd)) : [];
+  const fields = metadataEnd <= 0 ? [] : format === "latex" ? findLatexMetadataFields(source.slice(0, metadataEnd)) : format === "typst" ? typstFrontmatter(source.slice(0, metadataEnd)) : [];
   for (let index = fields.length - 1; index >= 0; index--) {
     const field = fields[index];
     blocks.splice(hasTitle ? 1 : 0, 0, node("metadata_field", { format, originalValue: field.value, fieldIndex: index, kind: field.kind }, field.value ? [textNode(field.value)] : []));
@@ -748,6 +778,10 @@ function renderBlock(n, fmt) {
   if (n.type === "heading") return `${a.leading || ""}${fmt === "latex" ? `\\${a.command || latexHeadingCommandForLevel(a.level, Boolean(a.bookLike))}${a.optional ? `[${a.optional}]` : ""}{${text}}` : `${"=".repeat(a.level)} ${text}`}${a.trailing || ""}`;
   if (n.type === "paragraph") return `${a.leading || ""}${renderInlineChildren(children, fmt)}${a.trailing || ""}`;
   if (n.type === "container") {
+    if (fmt === "latex" && a.environment === "ifthenelse" && a.raw?.trimStart().startsWith("\\ifthenelse")) {
+      if (children.length !== 2 || children.some(child => child.type !== "paragraph")) throw new Error("Invalid conditional branches");
+      return a.raw.slice(0, a.bodyStart) + renderBlock(children[0], fmt) + a.args + renderBlock(children[1], fmt) + a.raw.slice(a.bodyEnd);
+    }
     // Splice the table and caption into the native wrapper; joinBlocks would add a newline between them.
     if (fmt === "typst" && a.environment === "figure" && typeof a.raw === "string" &&
         Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
@@ -957,7 +991,7 @@ export function serialize(doc, format = "latex") {
       const value = plainInline(field.content || []);
       if (value !== field.attrs.originalValue) {
         prefix = format === "latex"
-          ? replaceMetadataAuthor(prefix, field.attrs.fieldIndex, value)
+          ? replaceLatexMetadataField(prefix, field.attrs.fieldIndex, value)
           : replaceTypstField(prefix, field.attrs.fieldIndex, value);
         if (prefix == null) throw new Error("Cannot safely update metadata field");
       }

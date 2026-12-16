@@ -1,0 +1,108 @@
+- id: typst.sym.dash-family
+  type: [Ranges, breaks]
+  hidden: ['#sym.dash.en', '#sym.dash.em', '#sym.dash.fig']
+
+- id: typst.sym.trademark-family
+  type: [Typst, Service]
+  hidden: ['#sym.trademark.registered', '#sym.trademark.service']
+
+- id: typst.sym.section-symbol
+  type: [See, report]
+  hidden: ['#sym.section']
+
+- id: typst.marks.emph-inside-strong-function
+  type: [Bold, emphasis, italic, bold]
+  hidden: ['#strong[', '_', ']', '#emph[', '*']
+
+- id: typst.marks.inside-word
+  type: [believ, mark]
+  hidden: ['#strong[', '#emph[', ']']
+  note: The function content is editable; the adjoining word fragments remain ordinary prose.
+
+- id: typst.text.fill-argument
+  type: [red text, dark blue text]
+  hidden: ['#text(fill: red)[', '#text(fill: rgb("#1f4e79"))[', ']']
+
+- id: typst.text.weight-argument
+  type: [Light, medium, {text: bold, nth: 2}]
+  hidden: ['#text(weight: "light")[', '#text(weight: 500)[', '#text(weight: "bold")[', ']']
+
+- id: typst.text.style-argument
+  type: [Italic text, oblique text]
+  hidden: ['#text(style: "italic")[', '#text(style: "oblique")[', ']']
+
+- id: typst.text.font-argument
+  type: [Serif text, monospace]
+  hidden: ['#text(font: "Libertinus Serif")[', '#text(font: ("DejaVu Sans Mono", "New Computer Modern"))[', ']']
+
+- id: typst.text.lang-argument
+  type: [Anführungszeichen, guillemets]
+  hidden: ['#text(lang: "de")[', '#text(lang: "fr")[', ']']
+
+- id: typst.text.combined-arguments
+  type: [Figure, survey]
+  hidden: ['#text(size: 11pt, fill: gray, weight: "medium", font: "Libertinus Serif")[', ']']
+
+- id: typst.underline.function
+  type: [underlined phrase, sentence]
+  hidden: ['#underline[', ']']
+
+- id: typst.strike.function
+  type: [seven, eight]
+  hidden: ['#strike[', ']']
+
+- id: typst.highlight.function
+  type: [important, marked]
+  hidden: ['#highlight[', ']', '#highlight(fill: aqua)[']
+
+- id: typst.sub.function
+  type: ['2', Water]
+  hidden: ['#sub[', ']']
+
+- id: typst.super.function
+  type: ['3', result]
+  hidden: ['#super[', ']']
+
+- id: typst.smallcaps.function
+  type: [Typography, NASA]
+  hidden: ['#smallcaps[', ']']
+
+- id: typst.dash.en-em
+  type: [Pages, briefly]
+  hidden: ['--', '---']
+
+- id: typst.ellipsis.shorthand
+  type: [Wait, continue]
+  hidden: ["..."]
+
+- id: typst.nbsp.tilde
+  type: [Figure, Section]
+  hidden: ['~']
+
+- id: typst.escape.unicode
+  type: [smiling, dash]
+  hidden: ['\u{1f600}', '\u{2014}']
+
+- id: typst.sym.function
+  type: [Copyright, item]
+  hidden: ['#sym.copyright', '#sym.bullet']
+
+- id: typst.content-block.punctuation
+  type: [Hello, world]
+  hidden: ['#[', ']']
+
+- id: typst.layout.fr-justify
+  type: [Left, Right]
+  hidden: ['#h(1fr)']
+
+- id: typst.layout.parbreak
+  type: [Another, paragraph]
+  hidden: ['#parbreak()']
+
+- id: typst.paragraph.linebreak-function
+  type: [First, Second]
+  hidden: ['#linebreak()']
+
+- id: typst.table.notes-below
+  type: [standard errors, parentheses]
+  hidden: ['#figure(', 'table(', 'columns: 2,', 'caption: [', '#text(size: 8pt)[', ']']

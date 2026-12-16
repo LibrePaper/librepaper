@@ -42,6 +42,11 @@ export function parseLatexFrontmatter(source, parseBlocks, parseInline) {
   if (!range || range.environment !== "frontmatter" || source.slice(range.end).trim()) return null;
   const opaque = () => rawBlock(source);
   const titles = [...source.slice(range.openEnd, range.closeStart).matchAll(/\\title\b\s*/g)];
+  if (titles.length === 0) {
+    const content = parseBlocks(source.slice(range.openEnd, range.closeStart));
+    if (!content.length || !content.some(node => node.attrs?.raw?.startsWith("\\author") || node.attrs?.raw?.startsWith("\\address"))) return opaque();
+    return { type: "container", attrs: { environment: "frontmatter", raw: source, format: "latex", bodyStart: range.openEnd, bodyEnd: range.closeStart }, content };
+  }
   if (titles.length !== 1) return opaque();
   const titleStart = range.openEnd + titles[0].index;
   const open = titleStart + titles[0][0].length;
@@ -172,5 +177,30 @@ export function parseLatexClassParagraph(source, parseInline) {
     type: "paragraph",
     attrs: { raw: source, format: "latex", leading: source.slice(0, open + 1), trailing: source.slice(end - 1) },
     content: parseInline(source.slice(open + 1, end - 1)),
+  };
+}
+
+/** Literal class metadata commands commonly placed in the document body. */
+export function parseLatexBodyClassField(source, parseInline) {
+  const leading = source.match(/^\s*/)?.[0] || "";
+  const command = /^\\(keywords|author|affiliation|address|institute|title|email)\b/.exec(source.slice(leading.length));
+  if (!command) return null;
+  let at = leading.length + command[0].length;
+  if (source[at] === "[") {
+    const end = balancedGroupEnd(source, at, "[", "]");
+    if (end == null) return null;
+    at = end;
+  }
+  while (/[ \t]/.test(source[at] || "")) at++;
+  if (source[at] !== "{") return null;
+  const end = balancedGroupEnd(source, at, "{", "}");
+  if (end == null || source.slice(end).trim() || /[\\{}%$]/.test(source.slice(at + 1, end - 1))) return null;
+  const value = source.slice(at + 1, end - 1);
+  const valueLeading = value.match(/^\s*/)?.[0] || "";
+  const valueTrailing = value.length > valueLeading.length ? value.match(/\s*$/)?.[0] || "" : "";
+  return {
+    type: "paragraph",
+    attrs: { raw: source, format: "latex", leading: source.slice(0, at + 1) + valueLeading, trailing: valueTrailing + source.slice(end - 1) },
+    content: parseInline(value.slice(valueLeading.length, value.length - valueTrailing.length)),
   };
 }

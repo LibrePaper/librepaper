@@ -1,4 +1,6 @@
+import { scanTypstMarkup } from "./typst-markup.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
+import { typstSymbols } from "./typst-symbols.js";
 
 const latexSymbols = new Map([
   ["textellipsis", "…"], ["ldots", "…"], ["dots", "…"], ["copyright", "©"], ["textcopyright", "©"], ["textregistered", "®"],
@@ -11,16 +13,11 @@ const latexSymbols = new Map([
   ["guillemotleft", "«"], ["guillemotright", "»"],
 ]);
 
-const typstSymbols = new Map([
-  ["#sym.dash.en", "–"], ["#sym.dash.em", "—"], ["#sym.dash.fig", "‒"], ["#sym.dash.wave", "〜"],
-  ["#sym.quote.l.double", "“"], ["#sym.quote.r.double", "”"], ["#sym.quote.l.single", "‘"], ["#sym.quote.r.single", "’"],
-  ["#sym.quote.chevron.l.double", "«"], ["#sym.quote.chevron.r.double", "»"],
-  ["#sym.trademark", "™\ufe0e"], ["#sym.trademark.registered", "®\ufe0e"], ["#sym.trademark.service", "℠"],
-  ["#sym.section", "§"], ["#sym.dollar", "$"], ["#sym.euro", "€"], ["#sym.currency", "¤"],
-  ["#sym.checkmark", "✓"], ["#sym.checkmark.heavy", "✔\ufe0e"], ["#sym.checkmark.light", "🗸"],
-  ["#sym.ballot.check", "☑\ufe0e"], ["#sym.ballot.cross", "☒"], ["#sym.ballot", "☐"],
-  ["#sym.arrow.r", "→"], ["#sym.arrow.l", "←"], ["#sym.arrow.t", "↑"], ["#sym.arrow.b", "↓"],
-]);
+const accentMarks = new Map([["'", "\u0301"], ["`", "\u0300"], ["^", "\u0302"], ['"', "\u0308"], ["~", "\u0303"], ["v", "\u030c"], ["c", "\u0327"]]);
+const compose = (base, mark) => {
+  const combined = (base + mark).normalize("NFC");
+  return combined.length === 1 ? combined : null;
+};
 
 function addRange(ranges, start, end) {
   if (Number.isInteger(start) && Number.isInteger(end) && start < end) ranges.push([start, end]);
@@ -68,6 +65,24 @@ export function scanSymbols(source, format) {
   if (format !== "latex" && format !== "typst") return [];
   const ranges = protectedRanges(source, format), matches = [];
   if (format === "latex") {
+    // Punctuation accents may take one braced or unbraced letter. The c/v
+    // accent commands are matched only in braced form so \cite and \verb
+    // remain ordinary command names.
+    /** @type {Array<[RegExp, (match: RegExpMatchArray) => string[]]>} */
+    const accents = [
+      [/\\(['`"^~])(?:\{([A-Za-z])\}|([A-Za-z]))/g, match => [match[2] || match[3], match[1]]],
+      [/\\([vc])\{([A-Za-z])\}/g, match => [match[2], match[1]]],
+    ];
+    for (const [pattern, parts] of accents) for (const match of source.matchAll(pattern)) {
+      const at = match.index;
+      if (inRanges(ranges, at) || escaped(source, at)) continue;
+      const [base, markName] = parts(match), value = compose(base, accentMarks.get(markName));
+      if (value) matches.push({ from: at, to: at + match[0].length, raw: match[0], value });
+    }
+    // TeX control-space is a fixed interword gap, retained as one native atom.
+    for (const match of source.matchAll(/\\ /g)) {
+      if (!inRanges(ranges, match.index) && !escaped(source, match.index)) matches.push({ from: match.index, to: match.index + 2, raw: match[0], value: " " });
+    }
     const command = /\\([A-Za-z@]+)/g;
     for (const match of source.matchAll(command)) {
       const at = match.index;
@@ -99,15 +114,15 @@ export function scanSymbols(source, format) {
     return matches.sort((a, b) => a.from - b.from || b.to - a.to);
   }
 
-  const pattern = /#sym(?:\.[A-Za-z_][\w-]*)+/g;
+  const pattern = /#(?:sym|emoji)(?:\.[A-Za-z_][\w-]*)+/g;
   for (const match of source.matchAll(pattern)) {
     if (inRanges(ranges, match.index) || escaped(source, match.index)) continue;
     const raw = match[0];
     const value = typstSymbols.get(raw);
-    const next = source[match.index + raw.length] || "";
-    const chained = next === "." && /[A-Za-z_]/.test(source[match.index + raw.length + 1] || "");
-    if (value == null || /[\w(]/.test(next) || chained) continue;
+    const suffix = source.slice(match.index + raw.length);
+    if (value == null || /^(?:[\p{ID_Continue}(\[\-]|\.[\p{ID_Start}_])/u.test(suffix)) continue;
     matches.push({ from: match.index, to: match.index + raw.length, raw, value });
   }
+  matches.push(...scanTypstMarkup(source, ranges));
   return matches.sort((a, b) => a.from - b.from || b.to - a.to);
 }

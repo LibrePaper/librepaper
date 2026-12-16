@@ -88,6 +88,7 @@ export const styleMarkSpecs = {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, args: { default: "" } },
     toDOM: () => ["span", { class: "pm-typst-box" }, 0],
   },
+  typst_scope: { attrs: { sourceOpen: { default: "#[" }, sourceClose: { default: "]" } }, toDOM: () => ["span", { class: "pm-typst-scope" }, 0] },
   text_color: {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, color: { default: "" } },
     toDOM(mark) { return ["span", { class: "pm-text-color", style: safeColor(mark.attrs.color) ? `color:${mark.attrs.color}` : "" }, 0]; },
@@ -131,6 +132,30 @@ export function scanStyleInline(source, format) {
       const end = balancedGroupEnd(source, openAt, "{", "}");
       if (end == null || /[\r\n]/.test(source.slice(openAt, end))) continue;
       found.push({ from: openAt, to: end, contentFrom: match.index + match[0].length, contentTo: end - 1, type: declarationStyle.get(match[1]), open: source.slice(openAt, match.index + match[0].length), close: "}" });
+    }
+    const fontSizes = new Map([
+      ["tiny", ".5em"], ["scriptsize", ".7em"], ["footnotesize", ".8em"], ["small", ".9em"],
+      ["normalsize", "1em"], ["large", "1.2em"], ["Large", "1.44em"], ["LARGE", "1.73em"],
+      ["huge", "2.07em"], ["Huge", "2.49em"],
+    ]);
+    const sizeDeclaration = /\{\s*\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\b\s+/g;
+    for (const match of source.matchAll(sizeDeclaration)) {
+      const end = balancedGroupEnd(source, match.index, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      const size = fontSizes.get(match[1]);
+      found.push({ from: match.index, to: end, contentFrom: match.index + match[0].length, contentTo: end - 1,
+        type: "text_style", open: source.slice(match.index, match.index + match[0].length), close: "}", args: `size:${size}` });
+    }
+    const foreign = /\\foreignlanguage\s*\{/g;
+    for (const match of source.matchAll(foreign)) {
+      const languageEnd = balancedGroupEnd(source, match.index + match[0].lastIndexOf("{"), "{", "}");
+      if (languageEnd == null || source[languageEnd] !== "{") continue;
+      const end = balancedGroupEnd(source, languageEnd, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      const language = source.slice(match.index + match[0].length, languageEnd - 1).trim();
+      if (!safeLanguage(language)) continue;
+      found.push({ from: match.index, to: end, contentFrom: languageEnd + 1, contentTo: end - 1, type: "text_style",
+        open: source.slice(match.index, languageEnd + 1), close: "}", args: `lang:${language}` });
     }
     const scopedColor = /\{\s*\\color\s*\{/g;
     for (const match of source.matchAll(scopedColor)) {
@@ -192,6 +217,14 @@ export function scanStyleInline(source, format) {
     if (!type) continue;
     const open = source.slice(match.index, cursor + 1);
     found.push({ from: match.index, to: end, contentFrom: cursor + 1, contentTo: end - 1, type, open, close: "]", args });
+  }
+  for (let at = 0; at < source.length - 1; at++) {
+    if (!source.startsWith("#[", at) || escapedAt(source, at)) continue;
+    const end = balancedGroupEnd(source, at + 1, "[", "]");
+    if (end == null || /[\r\n]/.test(source.slice(at, end))) continue;
+    const body = source.slice(at + 2, end - 1);
+    if (!body.trim() || /#(?:let|show|import|include)\b/.test(body) || /\$[^$]*\$/.test(body)) continue;
+    found.push({ from: at, to: end, contentFrom: at + 2, contentTo: end - 1, type: "typst_scope", open: "#[", close: "]" });
   }
   return found;
 }

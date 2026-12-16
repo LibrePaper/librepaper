@@ -7,6 +7,7 @@ import { parseQuartoDiv, serializeQuartoDiv, isQuartoDivOpening } from "./quarto
 import { findMetadataTitle, replaceMetadataTitle } from "./metadata-title.js";
 import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
 import { needsNestedRender, parseNestedList, renderNestedList } from "./markdown-lists.js";
+import { quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 // Lossless Markdown-family projection for the ProseMirror prototype. Anything
 // outside the small supported subset stays as an opaque native source block.
 const node = (type, attrs = {}, content) => ({
@@ -27,7 +28,7 @@ function inline(source, format, context = {}) {
   let spanSequence = 0;
   const pattern = format === "org"
     ? /\$([^$\n]+)\$|\*\*([^*]+)\*\*|\*([^*\n]+)\*|\/([^/\n]+)\//g
-    : /\$([^$\n]+)\$|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+)\*|_([^_\n]+)_/g;
+    : /\$([^$\s](?:[^$\n]*?[^$\s])?)\$(?!\d)|(-{2,}|\\ |(?:\\| {2,})\r?\n)|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+)\*|_([^_\n]+)_/g;
   const result = [];
   const rawInline = (value) => node("raw_inline", { value, format });
   const inlineMarkupBasic = (plain, validPairs = null) => {
@@ -36,7 +37,7 @@ function inline(source, format, context = {}) {
     // Mask escaped emphasis delimiters without shifting indices. Read the
     // contents from the original string so math keeps its native spelling.
     let scan = format !== "org" && plain.includes("\\")
-      ? plain.replace(/\\[\\*_]/g, "  ") : plain;
+      ? plain.replace(/\\[\\*_-]/g, "  ") : plain;
     if (format !== "org" && validPairs) {
       const allowed = new Set();
       for (const pair of validPairs) {
@@ -51,10 +52,19 @@ function inline(source, format, context = {}) {
       if (match[1] !== undefined) {
         const value = plain.slice(start + 1, start + match[0].length - 1);
         items.push(node("math_inline", { value, originalValue: value, format }));
+      } else if (format !== "org" && match[2] !== undefined) {
+        const run = plain.slice(start, start + match[2].length);
+        if (run !== match[2]) items.push(text(run, format));
+        else if (run.endsWith("\n")) items.push(node("hard_break", { raw: run, format }));
+        else if (run === "\\ ") items.push(node("literal", { value: "\u00a0", raw: run, format }));
+        else if (/https?:\/\/\S*$/.test(plain.slice(0, start))) items.push(text(run, format));
+        else if (run === "--" && /\s/.test(plain[start - 1] || "") && /\s/.test(plain[start + 2] || "")) items.push(text(run, format));
+        else if (run.length === 2 || run.length === 3) items.push(node("literal", { value: run.length === 2 ? "–" : "—", raw: run, format }));
+        else items.push(text(run, format));
       } else {
-        const slots = format === "org" ? [2, 3, 4] : [2, 3, 4, 5];
+        const slots = format === "org" ? [2, 3, 4] : [3, 4, 5, 6];
         const slot = slots.find(index => match[index] !== undefined);
-        const strong = format === "org" ? slot !== 4 : slot === 2 || slot === 3;
+        const strong = format === "org" ? slot !== 4 : slot === 3 || slot === 4;
         const open = match[0].slice(0, (match[0].length - match[slot].length)/2);
         const inner = plain.slice(start + open.length, start + match[0].length - open.length);
         items.push({ ...text(inner, format), marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: open } }] });
@@ -571,6 +581,13 @@ export function parseMarkdown(source, format = "markdown") {
   if (title?.value.trim() && !(blocks[0]?.type === "heading" && blocks[0].attrs.level === 1 && visibleText(blocks[0]).trim() === title.value.trim())) {
     blocks.unshift(node("metadata_title", { format, originalValue: title.value }, [text(title.value)]));
   }
+  if (format === "quarto") {
+    for (const [fieldIndex, field] of quartoMetadata(source).entries()) {
+      const content = field.value ? [{ type: "text", text: field.value }] : [];
+      blocks.splice(blocks[0]?.type === "metadata_title" ? 1 + fieldIndex : fieldIndex, 0,
+        node("metadata_field", { format, originalValue: field.value, fieldIndex, kind: field.kind }, content));
+    }
+  }
   if (!blocks.length) { prefix += body; blocks.push(node("paragraph")); }
   const doc = node("doc", { prefix, suffix: "", source, original: null, format }, blocks);
   doc.attrs.original = fingerprint(doc);
@@ -644,6 +661,7 @@ function inlineChildrenOut(values, format) {
 
 function inlineOut(value, format) {
   if (value.type === "raw_inline") return value.attrs.value;
+  if (value.type === "hard_break") return value.attrs.raw;
   if (value.type === "literal") return value.attrs.raw || value.attrs.value;
   if (value.type === "text") {
     return inlineChildrenOut([value], format);
@@ -770,7 +788,18 @@ export function serializeMarkdown(doc, format = doc.attrs?.format || "markdown")
     prefix = replaceMetadataTitle(prefix, format, value, metadata.attrs.originalValue);
     if (prefix == null) throw new Error("Cannot safely update metadata title");
   }
-  const blocks = (doc.content || []).filter(block => block.type !== "metadata_title");
+  if (format === "quarto") {
+    const fields = (doc.content || []).filter(block => block.type === "metadata_field");
+    for (const field of fields.slice().sort((a, b) => b.attrs.fieldIndex - a.attrs.fieldIndex)) {
+      const value = (field.content || []).map(item => item.type === "text" ? item.text : "").join("");
+      if (value !== field.attrs.originalValue) {
+        const original = quartoMetadata(prefix)[field.attrs.fieldIndex];
+        prefix = replaceQuartoMetadata(prefix, original, value);
+        if (prefix == null) throw new Error("Cannot safely update Quarto metadata");
+      }
+    }
+  }
+  const blocks = (doc.content || []).filter(block => block.type !== "metadata_title" && block.type !== "metadata_field");
   const body = joinBlocks(renderBlock, blocks, format, attrs.source?.includes("\r\n") ? "\r\n" : "\n");
   return `${prefix}${body}${attrs.suffix || ""}`;
 }
