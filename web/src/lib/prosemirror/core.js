@@ -23,7 +23,7 @@ export const nodeSpecs = {
   ...tableNodeSpecs,
   figure: { group: "block", content: "paragraph", atom: false, isolating: true, attrs: { src: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
   math_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-math-inline", "data-math": node.attrs.value }, node.attrs.value] },
-  math_display: { group: "block", atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, environment: { default: "" }, label: { default: "" }, raw: { default: null }, format: { default: null } }, toDOM: node => ["div", { class: "pm-math-display", "data-math": node.attrs.value }, node.attrs.value] },
+  math_display: { group: "block", atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, environment: { default: "" }, label: { default: "" }, raw: { default: null }, format: { default: null }, inlineJoinBefore: { default: null }, inlineJoinAfter: { default: null } }, toDOM: node => ["div", { class: "pm-math-display", "data-math": node.attrs.value }, node.attrs.value] },
   literal: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, raw: { default: "" }, format: { default: null } }, toDOM: node => ["span", { class: "pm-literal" }, node.attrs.value] },
   citation: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-citation", "data-cite": node.attrs.value }, `[@${node.attrs.value}]`] },
   raw_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["span", { class: "pm-raw-inline" }, node.attrs.value] },
@@ -243,7 +243,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     if (!t) { pending += line; if (!env && !typst && !typstCallDepth && pending.trim()) push(); continue; }
     const boundary = fmt === "latex"
       ? /^\\(?:section|subsection|subsubsection|chapter)\*?(?:\s|\{|\[)|^\\begin\{(?:abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
-      : /^(?:={1,6}\s|#(?:set|show|let|import|include|for|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table)\b)/.test(t);
+      : /^(?:={1,6}\s|#(?:set|show|let|import|include|for|block|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table)\b)/.test(t);
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-])\s/.exec(str.trim())?.[1];
       if (boundary || (fmt === "typst" && marker(pending) !== marker(t))) push();
@@ -273,7 +273,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
         if (typstCallDepth <= 0) { push(); typstCallDepth = 0; }
         continue;
       }
-      if (/^#(?:assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typst > 0) {
+      if (/^#(?:block|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typst > 0) {
         typst += (line.match(/\[/g) || []).length - (line.match(/\]/g) || []).length;
         if (typst <= 0 && /\]\s*(?:<[^>]+>)?\s*$/.test(t)) { push(); typst = 0; }
       } else if (boundary) push();
@@ -284,8 +284,116 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
   return chunks;
 }
 
+function typstDisplayRanges(source) {
+  const protectedRanges = [];
+  for (let at = 0; at < source.length;) {
+    if (source[at] !== "`") { at++; continue; }
+    let size = 1;
+    while (source[at + size] === "`") size++;
+    const delimiter = "`".repeat(size), close = source.indexOf(delimiter, at + size);
+    if (close < 0) { at += size; continue; }
+    protectedRanges.push([at, close + size]);
+    at = close + size;
+  }
+  const escaped = index => {
+    let slashes = 0;
+    for (let at = index - 1; at >= 0 && source[at] === "\\"; at--) slashes++;
+    return slashes % 2 === 1;
+  };
+  const inCode = index => protectedRanges.some(([start, end]) => start <= index && index < end);
+  const nextDollar = start => {
+    for (let at = start; at < source.length; at++) {
+      if (source[at] === "$" && !escaped(at) && !inCode(at)) return at;
+    }
+    return -1;
+  };
+  const ranges = [];
+  for (let open = nextDollar(0); open >= 0;) {
+    const close = nextDollar(open + 1);
+    if (close < 0) break;
+    const math = source.slice(open + 1, close);
+    if (/^\s/.test(math) && /\s$/.test(math) && math.trim()) {
+      let end = close + 1, label = "";
+      const suffix = /^[ \t]*<([^<>\r\n]+)>/.exec(source.slice(end));
+      if (suffix) { end += suffix[0].length; label = suffix[1]; }
+      ranges.push({ from: open, to: end, value: math.trim(), label });
+    }
+    open = nextDollar(close + 1);
+  }
+  return ranges;
+}
+
+// Splitting a paragraph into block math is safe only when the whole chunk is
+// ordinary Typst prose. In particular, do not pull math out of a function
+// body, heading, list item, raw string, or code span: those delimiters own the
+// contents and their exact native structure.
+function isPlainTypstProse(source) {
+  const trimmed = source.trimStart();
+  if (/^(?:={1,6}\s|[+-]\s|#|`{1,}|\s*$)/.test(trimmed)) return false;
+  let quote = false, escaped = false, bracket = 0;
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index];
+    if (escaped) { escaped = false; continue; }
+    if (char === "\\") { escaped = true; continue; }
+    if (char === '"') { quote = !quote; continue; }
+    if (quote) continue;
+    if (char === "[") bracket++;
+    else if (char === "]") bracket--;
+    if (bracket < 0) return false;
+    // Calls and content blocks are opaque ownership boundaries unless the
+    // native parser explicitly understands them.
+    if (char === "#" && /#[\p{L}_][\w-]*\s*[[(]/u.test(source.slice(index))) return false;
+  }
+  return !quote && bracket === 0;
+}
+
+function typstParagraphBlocks(source, context) {
+  if (!isPlainTypstProse(source)) return [block(source, "typst", context)].filter(Boolean);
+  const ranges = typstDisplayRanges(source);
+  if (!ranges.length) return [block(source, "typst", context)].filter(Boolean);
+  const result = [];
+  let cursor = 0;
+  for (const range of ranges) {
+    let start = range.from;
+    const prefix = source.slice(cursor, start);
+    if (prefix.trim()) result.push(block(prefix, "typst", context));
+    else if (result.at(-1)?.type === "math_display") {
+      result.at(-1).attrs.raw += prefix;
+      result.at(-1).attrs.inlineJoinAfter = /[\t ]+$/.test(prefix);
+      start = range.from;
+    } else start = cursor;
+    const before = source.slice(cursor, range.from);
+    const after = source.slice(range.to);
+    const mathAttrs = {
+      value: range.value,
+      originalValue: range.value,
+      label: range.label,
+      raw: source.slice(start, range.to),
+      format: "typst",
+    };
+    if (before.length > 0 && !/[\r\n]$/.test(before)) mathAttrs.inlineJoinBefore = true;
+    if (after.length > 0 && !/^[\r\n]/.test(after)) mathAttrs.inlineJoinAfter = true;
+    result.push(node("math_display", mathAttrs));
+    cursor = range.to;
+  }
+  const suffix = source.slice(cursor);
+  if (suffix.trim()) result.push(block(suffix, "typst", context));
+  else if (suffix && result.at(-1)?.type === "math_display") {
+    if (/[\t ]+$/.test(suffix)) result.at(-1).attrs.inlineJoinAfter = true;
+    result.at(-1).attrs.raw += suffix;
+  }
+  else if (suffix && result.length) {
+    const last = result.at(-1);
+    if (last?.attrs?.raw != null) last.attrs.raw += suffix;
+    else return [block(source, "typst", context)].filter(Boolean);
+  }
+  return result.filter(Boolean);
+}
+
 function paragraphs(s, fmt, context = { theorems: new Map(), typstContainers: new Map() }) {
-  return splitBlocks(s, fmt, context).map(x => block(x, fmt, context)).filter(Boolean);
+  return splitBlocks(s, fmt, context).flatMap(chunk => fmt === "typst"
+    ? typstParagraphBlocks(chunk, context)
+    : [block(chunk, fmt, context)]).filter(Boolean);
 }
 
 export function parse(source, format = "latex") {
