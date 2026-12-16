@@ -1,0 +1,1928 @@
+- id: typst.math.inline-dollar
+  concept: math-inline
+  name: Inline math
+  syntax: '$x$'
+  names: []
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    The ratio $a/b$ is positive when $a$ and $b$ share a sign.
+  variants:
+    - |
+      Use $x^2+1$ or $alpha_i$ without spaces inside the dollars.
+    - |
+      Dollar sign in text is written \$5 and does not open math.
+  source: https://typst.app/docs/reference/math/equation/
+  notes: No space after the opening dollar keeps the math inline.
+
+- id: typst.math.block-dollar
+  concept: math-display
+  name: Block math with spaces
+  syntax: '$ x $'
+  names: []
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    The integral is
+    $ integral_0^1 x^2 dif x = 1 / 3 $
+    as shown.
+  variants:
+    - |
+      $ a^2 + b^2 = c^2 $
+  source: https://typst.app/docs/reference/math/equation/
+  notes: Whitespace after the opening dollar and before the closing dollar lifts the equation into a block.
+
+- id: typst.math.block-explicit
+  concept: math-display
+  name: Block equation with explicit call
+  syntax: '#math.equation(block: true, [math])'
+  names: [equation]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    #math.equation(block: true, $ x^2 + y^2 = r^2 $)
+  variants:
+    - |
+      #math.equation(block: false, $ sum_(k=1)^n k $)
+  source: https://typst.app/docs/reference/math/equation/
+  notes: Same result as the spaced form. Useful when a block is built inside code.
+
+- id: typst.math.numbering
+  concept: math-numbered
+  name: Number block equations
+  syntax: '#set math.equation(numbering: "(1)")'
+  names: [equation, numbering]
+  context: block
+  priority: P0
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    #set math.equation(numbering: "(1)")
+
+    $ F_n = floor(1 / sqrt(5) phi.alt^n) $
+  variants:
+    - |
+      #set math.equation(numbering: "(1.1)")
+      $ a + b = c $
+  source: https://typst.app/docs/reference/math/equation/
+  notes: The numbering pattern is set once and applies to later block equations. Inline equations are never numbered.
+
+- id: typst.math.unnumbered-block
+  concept: math-unnumbered
+  name: Block equation without a number
+  syntax: '#math.equation(block: true, numbering: none, [math])'
+  names: [equation]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    #set math.equation(numbering: "(1)")
+    #math.equation(block: true, numbering: none, $ x = 1 $)
+  variants:
+    - |
+      $ y = 2 $ <nonum>
+  source: https://typst.app/docs/reference/math/equation/
+  notes: Setting numbering to none suppresses the number for one equation. The variant shows a labelled equation that is numbered in the same sequence.
+
+- id: typst.math.label
+  concept: math-label
+  name: Label an equation
+  syntax: '$ math $ <label>'
+  names: []
+  context: block
+  priority: P0
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    #set math.equation(numbering: "(1)")
+
+    $ E = m c^2 $ <eq-energy>
+  variants:
+    - |
+      Inline $x$ <inline-label> is labelled too.
+  source: https://typst.app/docs/reference/math/equation/
+  notes: The label follows the closing dollar, with a space allowed. Labels are angle-bracket words.
+
+- id: typst.math.reference
+  concept: math-label
+  name: Reference an equation
+  syntax: '@label'
+  names: []
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    #set math.equation(numbering: "(1)")
+
+    $ E = m c^2 $ <eq-energy>
+
+    By @eq-energy the energy is finite.
+  variants:
+    - |
+      $ F = m a $ <eq-force>
+      See @eq-force, and again at @eq-force.
+  source: https://typst.app/docs/reference/math/equation/
+  notes: Reference prints the equation number with the supplement. The at sign starts a reference in markup.
+
+- id: typst.math.supplement
+  concept: math-label
+  name: Equation supplement for references
+  syntax: '#set math.equation(supplement: [Eq.])'
+  names: [equation, supplement]
+  context: block
+  priority: P2
+  behavior: protected
+  editable: [supplement]
+  requires: []
+  example: |
+    #set math.equation(numbering: "(1)", supplement: [Eq.])
+
+    $ phi.alt := (1 + sqrt(5)) / 2 $ <ratio>
+
+    With @ratio, we get the value.
+  variants:
+    - |
+      #set math.equation(numbering: "(1)", number-align: bottom)
+      $ x = 1 $ <one>
+  source: https://typst.app/docs/reference/math/equation/
+  notes: The supplement is content in brackets and is printed before the number in references.
+
+- id: typst.math.align-points
+  concept: math-aligned
+  name: Alignment with ampersand
+  syntax: '$ a &= b \ &= c $'
+  names: []
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    $ a + b &= c \
+            &= d + e $
+  variants:
+    - |
+      $ x &< y \ &= z $
+  source: https://typst.app/docs/reference/math/equation/
+  notes: The ampersand is an alignment point and the double backslash makes a new row. Each row in one equation shares one number.
+
+- id: typst.math.line-break
+  concept: math-stacked
+  name: Line break inside an equation
+  syntax: '$ a \ b $'
+  names: []
+  context: math
+  priority: P1
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    $ f(x) = x^2 + 2 x + 1 \
+            = (x + 1)^2 $
+  variants:
+    - |
+      $ x + y \ z $
+  source: https://typst.app/docs/reference/math/equation/
+  notes: A backslash followed by a space is a line break in math, not an escape of the next character.
+
+- id: typst.math.multiline-one-number
+  concept: math-aligned
+  name: Multi-line aligned equation with one number
+  syntax: '$ a &= b \ &= c $ <label>'
+  names: []
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    #set math.equation(numbering: "(1)")
+
+    $ (a + b)^2 &= a^2 + 2 a b + b^2 \
+                &= a^2 + b^2 + 2 a b $ <expand>
+  variants:
+    - |
+      #set math.equation(numbering: "(1)")
+      $ x &= 1 \ &= 2 \ &= 3 $
+  source: https://typst.app/docs/reference/math/equation/
+  notes: The equation is a single block with one number, which is placed after the last row. Aligned rows share the label.
+
+- id: typst.math.text-in-quotes
+  concept: math-text
+  name: Text inside math
+  syntax: '$ "text" $'
+  names: []
+  context: math
+  priority: P0
+  behavior: container
+  editable: [text]
+  requires: []
+  example: |
+    $ f(x) = cases(1 "if" x > 0, 0 "otherwise") $
+  variants:
+    - |
+      $ x = 1 quad "and" quad y = 2 $
+  source: https://typst.app/docs/reference/math/equation/
+  notes: Strings in math are text. Spaces inside the string are kept, and the string is set in the text font.
+
+- id: typst.math.text-with-math-inside
+  concept: math-text
+  name: Math inside a sentence
+  syntax: 'text $math$ text'
+  names: []
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    For all $x > 0$ the value $f(x) = ln x$ is real.
+  variants:
+    - |
+      The formula #[$ x = 1 $] is set in a content block.
+  source: https://typst.app/docs/reference/math/equation/
+  notes: Markup and math alternate freely. A bracket content block inside math switches back to markup.
+
+- id: typst.math.code-in-math
+  concept: math-code
+  name: Code and variables in math
+  syntax: '$ #expr $'
+  names: []
+  context: math
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    #let a = 2
+    $ #a x + #(a + 1) y = 0 $
+  variants:
+    - |
+      #let n = 3
+      $ x^#n $
+  source: https://typst.app/docs/reference/math/equation/
+  notes: A hash embeds code. The value must be a number, content or math expression.
+
+- id: typst.math.frac-slash
+  concept: math-fraction
+  name: Slash fraction
+  syntax: '$a / b$'
+  names: []
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ (x + 1) / 2 $
+  variants:
+    - |
+      $ x/y + 1/2 $
+  source: https://typst.app/docs/reference/math/frac/
+  notes: A slash between two groups makes a fraction. A slash inside a group or after a call does not change the nesting.
+
+- id: typst.math.frac-call
+  concept: math-fraction
+  name: Fraction function
+  syntax: '$ frac(numerator, denominator) $'
+  names: [frac]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ frac(a + b, c - d) $
+  variants:
+    - |
+      $ frac(frac(1, x), frac(2, y)) $
+  source: https://typst.app/docs/reference/math/frac/
+  notes: Arguments are separated by commas. Nested calls are valid and stack.
+
+- id: typst.math.binom
+  concept: math-binomial
+  name: Binomial coefficient
+  syntax: '$ binom(n, k) $'
+  names: [binom]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ binom(n, k) = frac(n!, k! (n - k)!) $
+  variants:
+    - |
+      $ binom(n, k_1, k_2, dots.h, k_m) $
+  source: https://typst.app/docs/reference/math/binom/
+  notes: With more than two arguments it makes a multinomial.
+
+- id: typst.math.sqrt
+  concept: math-root
+  name: Square root
+  syntax: '$ sqrt(x) $'
+  names: [sqrt]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ sqrt(x^2 + y^2) $
+  variants:
+    - |
+      $ sqrt(sqrt(2)) $
+  source: https://typst.app/docs/reference/math/sqrt/
+  notes: One argument. Nested roots stack.
+
+- id: typst.math.root
+  concept: math-root
+  name: Nth root
+  syntax: '$ root(index, radicand) $'
+  names: [root]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ root(3, x + 1) $
+  variants:
+    - |
+      $ root(n, frac(a, b)) $
+  source: https://typst.app/docs/reference/math/root/
+  notes: The first argument is the index and the second is the radicand.
+
+- id: typst.math.vec
+  concept: math-matrix
+  name: Column vector
+  syntax: '$ vec(a, b, c) $'
+  names: [vec]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ vec(1, 2, 3) dot vec(a, b, c) $
+  variants:
+    - |
+      #set math.vec(delim: "[")
+      $ vec(x, y) $
+  source: https://typst.app/docs/reference/math/vec/
+  notes: Default delimiter is parentheses. The delim option changes it for the rest of the document.
+
+- id: typst.math.mat
+  concept: math-matrix
+  name: Matrix with semicolon rows
+  syntax: '$ mat(a, b; c, d) $'
+  names: [mat]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ mat(1, 2; 3, 4) $
+  variants:
+    - |
+      $ mat(
+        1, 2, dots.h, 10;
+        dots.v, dots.v, dots.down, dots.v;
+        10, 10, dots.h, 10;
+      ) $
+  source: https://typst.app/docs/reference/math/mat/
+  notes: Commas separate cells and semicolons separate rows. Trailing commas and newlines are allowed inside the call.
+
+- id: typst.math.mat-delim
+  concept: math-matrix
+  name: Matrix with a chosen delimiter
+  syntax: '$ mat(delim: "[", a, b; c, d) $'
+  names: [mat]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ mat(delim: "[", 1, 0; 0, 1) $
+  variants:
+    - |
+      $ mat(delim: "|", 1, 2; 3, 4) $
+    - |
+      $ mat(delim: #none, a, b; c, d) $
+  source: https://typst.app/docs/reference/math/mat/
+  notes: Delimiter can be one character or a pair. The none value removes delimiters, which is useful for grids.
+
+- id: typst.math.mat-augment
+  concept: math-matrix
+  name: Augmented matrix
+  syntax: '$ mat(a, b; c, d; augment: #1) $'
+  names: [mat, augment]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ mat(1, 2, 3; 4, 5, 6; augment: #2) $
+  variants:
+    - |
+      $ mat(1, 2; 3, 4; augment: #(1)) $
+  source: https://typst.app/docs/reference/math/mat/
+  notes: The augment value is a column offset, given with a hash. Lines are drawn at that position.
+
+- id: typst.math.cases
+  concept: math-cases
+  name: Cases function
+  syntax: '$ cases(value "if" condition, value "otherwise") $'
+  names: [cases]
+  context: math
+  priority: P1
+  behavior: container
+  editable: [content]
+  requires: []
+  example: |
+    $ f(x) = cases(
+      x^2 "if" x >= 0,
+      -x "otherwise"
+    ) $
+  variants:
+    - |
+      $ g(x) := cases(1 & "if" x "is even", 2 & "otherwise") $
+  source: https://typst.app/docs/reference/math/cases/
+  notes: Separate branches with commas. Ampersands align branches. Strings are text.
+
+- id: typst.math.attach
+  concept: math-script
+  name: Attach scripts to a base
+  syntax: '$ attach(base, t: top, b: bottom, tl: x, tr: y, bl: z, br: w) $'
+  names: [attach]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ attach(Pi, t: alpha, b: beta) $
+  variants:
+    - |
+      $ attach(
+        Pi, t: alpha, b: beta,
+        tl: 1, tr: 2+3, bl: 4+5, br: 6,
+      ) $
+  source: https://typst.app/docs/reference/math/attach/
+  notes: t and b are top and bottom, and the corner options place scripts at the corners.
+
+- id: typst.math.script-shorthand
+  concept: math-script
+  name: Subscript and superscript shorthand
+  syntax: '$x_i^2$'
+  names: []
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ x_1^2 + e^(i pi) + a_(i+1) $
+  variants:
+    - |
+      $x_i^(n+1)$ and $x^2_i$ in either order.
+  source: https://typst.app/docs/reference/math/attach/
+  notes: A single symbol needs no parentheses. Longer scripts need parentheses or the expression is cut.
+
+- id: typst.math.primes
+  concept: math-primes
+  name: Prime marks
+  syntax: 'f''(x)'
+  names: []
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ f'(x) + f''(x) = g' $
+  variants:
+    - |
+      $ a'''_b = a^'''_b $
+  source: https://typst.app/docs/reference/math/attach/
+  notes: Apostrophes attach as primes and move to the superscript position when a script is added.
+
+- id: typst.math.scripts
+  concept: math-limits
+  name: Force scripts beside the base
+  syntax: '$ scripts(base)_a^b $'
+  names: [scripts]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ scripts(sum)_1^2 != sum_1^2 $
+  variants:
+    - |
+      $ scripts(integral)_0^1 $
+  source: https://typst.app/docs/reference/math/scripts/
+  notes: Attachments sit beside the symbol even in display math.
+
+- id: typst.math.limits
+  concept: math-limits
+  name: Force limits above and below
+  syntax: '$ limits(base)_a^b $'
+  names: [limits]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ limits(A)_1^2 != A_1^2 $
+  variants:
+    - |
+      $ limits(sum)_(i=1)^n a_i $
+  source: https://typst.app/docs/reference/math/limits/
+  notes: Forces attachments above and below. The inline flag also applies it in inline math.
+
+- id: typst.math.lr
+  concept: math-delimiter
+  name: Automatic delimiters
+  syntax: '$ lr(( x )) $'
+  names: [lr]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ lr((x + y)) $
+  variants:
+    - |
+      $ lr([a / b]) quad lr(angle.l u, v angle.r) $
+  source: https://typst.app/docs/reference/math/lr/
+  notes: Delimiters grow to fit the content. The argument is one delimited group, and nested delimiters are allowed.
+
+- id: typst.math.abs
+  concept: math-delimiter
+  name: Absolute value
+  syntax: '$ abs(x) $'
+  names: [abs]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ abs(x - y) <= epsilon $
+  variants:
+    - |
+      $ abs(frac(a, b)) $
+  source: https://typst.app/docs/reference/math/lr/
+  notes: Grows with its content, like lr with bars.
+
+- id: typst.math.norm
+  concept: math-delimiter
+  name: Norm
+  syntax: '$ norm(v) $'
+  names: [norm]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ norm(v)^2 = v dot v $
+  variants:
+    - |
+      $ norm(x - y, p: 1) $
+  source: https://typst.app/docs/reference/math/lr/
+  notes: Double bars for the norm. The optional parameter selects the norm order.
+
+- id: typst.math.floor-ceil
+  concept: math-delimiter
+  name: Floor and ceiling
+  syntax: '$ floor(x) ceil(y) $'
+  names: [floor, ceil]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ floor(x / 2) + ceil(y / 2) $
+  variants:
+    - |
+      $ round(x) $
+  source: https://typst.app/docs/reference/math/lr/
+  notes: Floor and ceil take one argument. Round is the nearest integer bracket.
+
+- id: typst.math.mid
+  concept: math-delimiter
+  name: Middle bar in set notation
+  syntax: '$ mid(|) $'
+  names: [mid]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ { x mid(|) sum_(i=1)^n w_i abs(f_i (x)) < 1 } $
+  variants:
+    - |
+      $ EE[X mid(|) Y] = 0 $
+  source: https://typst.app/docs/reference/math/mid/
+  notes: Inside lr the middle bar grows with the delimiters. The argument is a bar or another symbol.
+
+- id: typst.math.op
+  concept: math-operator
+  name: Custom operator text
+  syntax: '$ op("name", limits: #true) $'
+  names: [op]
+  context: math
+  priority: P1
+  behavior: container
+  editable: [name]
+  requires: []
+  example: |
+    $ op("custom", limits: #true)_(n -> oo) n $
+  variants:
+    - |
+      $ op("log-sum") x $
+  source: https://typst.app/docs/reference/math/op/
+  notes: The name is text in quotes and is set upright. Predefined operators such as sin and lim need no call.
+
+- id: typst.math.predefined-operators
+  concept: math-operator
+  name: Predefined named operators
+  syntax: '$ sin x + log y $'
+  names: [sin, cos, log, lim, max, min, arg, det, exp]
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ sin x + cos x = log y $ and $ lim_(x -> 0) sin x / x = 1 $
+  variants:
+    - |
+      $ det(A) = max_i lambda_i $
+  source: https://typst.app/docs/reference/math/op/
+  notes: Upright operators. Limits appear under lim, max and min in display math.
+
+- id: typst.math.accent-function
+  concept: math-accent
+  name: General accent
+  syntax: '$ accent(base, mark) $'
+  names: [accent]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ accent(a, arrow) = accent(b, tilde) $
+  variants:
+    - |
+      $ accent(x, \u{0303}) $
+  source: https://typst.app/docs/reference/math/accent/
+  notes: The mark is a symbol or a character code. The base is the symbol under the mark.
+
+- id: typst.math.hat
+  concept: math-accent
+  name: Hat accent
+  syntax: '$ hat(x) $'
+  names: [hat]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ hat(x) + hat(beta) $
+  variants:
+    - |
+      $ hat(i) $
+  source: https://typst.app/docs/reference/math/accent/
+  notes: Accent function. Unlike LaTeX, one function serves both short and wide forms, which grow with the base.
+
+- id: typst.math.tilde-accent
+  concept: math-accent
+  name: Tilde accent
+  syntax: '$ tilde(x) $'
+  names: [tilde]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ tilde(x) = x - overline(x) $
+  variants:
+    - |
+      $ tilde(x y) $
+  source: https://typst.app/docs/reference/math/accent/
+  notes: Tilde over the base. The overline variant is a separate function.
+
+- id: typst.math.arrow-vector
+  concept: math-accent
+  name: Vector arrow accent
+  syntax: '$ arrow(v) $'
+  names: [arrow, dot]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ arrow(v) + arrow(w) = dot(x) $
+  variants:
+    - |
+      $ arrow(A B) $
+  source: https://typst.app/docs/reference/math/accent/
+  notes: Arrow over a symbol. Dot puts one dot over a time derivative.
+
+- id: typst.math.cancel
+  concept: math-cancel
+  name: Cancel a term
+  syntax: '$ cancel(x) $'
+  names: [cancel]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ (a dot b dot cancel(x)) / cancel(x) $
+  variants:
+    - |
+      $ cancel(x, cross: #true) $
+    - |
+      $ cancel(x, inverted: #true) + cancel(Pi, angle: #0deg) $
+  source: https://typst.app/docs/reference/math/cancel/
+  notes: Options are written with a hash for the value. Length and angle are set by named arguments.
+
+- id: typst.math.overbrace
+  concept: math-brace
+  name: Overbrace with annotation
+  syntax: '$ overbrace(body, annotation) $'
+  names: [overbrace]
+  context: math
+  priority: P2
+  behavior: container
+  editable: [annotation]
+  requires: []
+  example: |
+    $ overbrace(a + b + c, "sum") = d $
+  variants:
+    - |
+      $ overbrace(x_1 + dots.c + x_n, n "terms") $
+  source: https://typst.app/docs/reference/math/underover/
+  notes: The second argument is the annotation above the brace and is text when quoted.
+
+- id: typst.math.underbrace
+  concept: math-brace
+  name: Underbrace with annotation
+  syntax: '$ underbrace(body, annotation) $'
+  names: [underbrace]
+  context: math
+  priority: P2
+  behavior: container
+  editable: [annotation]
+  requires: []
+  example: |
+    $ underbrace(x + y, "pair") + z $
+  variants:
+    - |
+      $ underbrace(a b c, "product") $
+  source: https://typst.app/docs/reference/math/underover/
+  notes: Annotation below the brace. Like overbrace, the annotation may be math or text.
+
+- id: typst.math.overline
+  concept: math-accent
+  name: Overline
+  syntax: '$ overline(body) $'
+  names: [overline]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ overline(a + b) = overline(a) + overline(b) $
+  variants:
+    - |
+      $ overline(overline(z)) $
+  source: https://typst.app/docs/reference/math/underover/
+  notes: Bar of any length over an expression.
+
+- id: typst.math.underline
+  concept: math-accent
+  name: Underline
+  syntax: '$ underline(body) $'
+  names: [underline]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ underline(x + y) = z $
+  variants:
+    - |
+      $ underline(a) b $
+  source: https://typst.app/docs/reference/math/underover/
+  notes: A line under the base. Typst also has an underline function in text, which is a different setting.
+
+- id: typst.math.stretch
+  concept: math-arrow
+  name: Stretched symbol
+  syntax: '$ stretch(symbol, size: #value) $'
+  names: [stretch]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ f : X stretch(->>, size: #150%)_"surjective" Y $
+  variants:
+    - |
+      $ H stretch(=)^"define" U + p V $
+    - |
+      $ x stretch(harpoons.ltrb, size: #3em) y $
+  source: https://typst.app/docs/reference/math/attach/
+  notes: Stretches a relation or arrow to a width, with attachments below and above. The size is a length or a percentage.
+
+- id: typst.math.arrows-shorthand
+  concept: math-arrow
+  name: Shorthand arrows
+  syntax: '-> <- => |->'
+  names: []
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ f: A -> B quad x |-> x^2 $ and $ p => q $.
+  variants:
+    - |
+      $ a <-> b <=> c $
+  source: https://typst.app/docs/reference/math/
+  notes: The shorthand is replaced by a symbol in math. Shorthand is not applied in text mode.
+
+- id: typst.math.arrow-symbols
+  concept: math-arrow
+  name: Arrow symbols with modifiers
+  syntax: 'arrow.r arrow.l.r arrow.r.double'
+  names: [arrow]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ arrow.r.double quad arrow.l.r quad arrow.t $
+  variants:
+    - |
+      $ arrow.b.double quad arrow.r.hook $
+  source: https://typst.app/docs/reference/math/
+  notes: The dot separates the name from its modifiers. Modifiers can be combined in any order listed in the symbol table.
+
+- id: typst.math.relations-shorthand
+  concept: math-relation
+  name: Relation shorthand
+  syntax: '<= >= !='
+  names: []
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ x <= y quad x >= z quad x != w $
+  variants:
+    - |
+      $ a approx b quad a eq.triple b $
+  source: https://typst.app/docs/reference/math/
+  notes: Shorthands are the common relations. The equals family has modifiers such as eq.triple.
+
+- id: typst.math.relation-symbols
+  concept: math-relation
+  name: Relation symbols
+  syntax: 'approx equiv prop'
+  names: [approx, equiv, prop, in, subset]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ x approx y quad a equiv b quad c prop d $
+  variants:
+    - |
+      $ x in A quad B subset.eq C $
+  source: https://typst.app/docs/reference/math/
+  notes: Word symbols are used as names. Each name is a separate symbol in the table.
+
+- id: typst.math.class-relation
+  concept: math-relation
+  name: Force a math class
+  syntax: '$ class("relation", symbol) $'
+  names: [class]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    #let loves = math.class("relation", sym.suit.heart)
+
+    $x loves y and y loves 5$
+  variants:
+    - |
+      $ a class("binary", +) b $
+  source: https://typst.app/docs/reference/math/class/
+  notes: Makes a symbol behave like another class, which changes its spacing. The class name is quoted.
+
+- id: typst.math.symbols-modifiers
+  concept: math-symbol
+  name: Symbols with modifiers
+  syntax: 'plus.circle dot.op'
+  names: [plus, dot, times, tilde]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ a plus.circle b quad a dot.op b quad a times.circle b $
+  variants:
+    - |
+      $ dot.double x quad tilde.op y $
+  source: https://typst.app/docs/reference/math/
+  notes: Symbol names use dots for modifiers. The modifier list is long, so the symbol table should be consulted.
+
+- id: typst.math.symbols-calculus
+  concept: math-symbol
+  name: Calculus and analysis symbols
+  syntax: 'oo partial nabla'
+  names: [oo, partial, nabla, hbar, ell, aleph]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ x -> oo quad partial f = nabla f $
+  variants:
+    - |
+      $ hbar omega quad ell aleph $
+  source: https://typst.app/docs/reference/math/
+  notes: The infinity symbol is written oo in Typst.
+
+- id: typst.math.greek-lower
+  concept: math-greek
+  name: Lowercase Greek letters
+  syntax: 'alpha beta gamma'
+  names: [alpha, beta, gamma, delta, epsilon, lambda, mu, pi, sigma, omega]
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ alpha + beta = gamma quad lambda mu pi sigma omega $
+  variants:
+    - |
+      $ theta iota kappa nu xi rho tau upsilon phi chi psi $
+  source: https://typst.app/docs/reference/math/
+  notes: Names are written out in full. The letters are variables, so they are not written as text.
+
+- id: typst.math.greek-upper
+  concept: math-greek
+  name: Uppercase Greek letters
+  syntax: 'Gamma Delta Sigma Omega'
+  names: [Gamma, Delta, Theta, Lambda, Xi, Pi, Sigma, Phi, Psi, Omega]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega $
+  variants:
+    - |
+      $ Delta x = x_1 - x_0 $
+  source: https://typst.app/docs/reference/math/
+  notes: Uppercase names exist for the same set as LaTeX, and Latin look-alikes are typed directly.
+
+- id: typst.math.greek-variants
+  concept: math-greek
+  name: Greek letter alternative forms
+  syntax: 'epsilon.alt phi.alt'
+  names: [epsilon, phi, theta]
+  context: math
+  priority: P2
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ epsilon.alt > 0 quad phi.alt(x) quad theta.alt $
+  variants:
+    - |
+      $ phi.alt := (1 + sqrt(5)) / 2 $
+  source: https://typst.app/docs/reference/math/
+  notes: The alternative glyph is a modifier. The two versions are different symbols.
+
+- id: typst.math.bold
+  concept: math-font
+  name: Bold math
+  syntax: '$ bold(x) $'
+  names: [bold]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ bold(x) dot bold(y) = bold(z) $
+  variants:
+    - |
+      $ bold(alpha) quad bold(A) $
+  source: https://typst.app/docs/reference/math/bold/
+  notes: Bold roman and Greek letters. The function applies to a group.
+
+- id: typst.math.italic-upright
+  concept: math-font
+  name: Italic and upright math
+  syntax: '$ italic(x) $ $ upright(x) $'
+  names: [italic, upright]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ upright(d) x + italic(sin) y $
+  variants:
+    - |
+      $ upright("max") (x) $
+  source: https://typst.app/docs/reference/math/upright/
+  notes: Upright is used for differentials and named operators, the same role as mathrm in LaTeX.
+
+- id: typst.math.bb
+  concept: math-font
+  name: Blackboard bold math
+  syntax: '$ bb(R) $'
+  names: [bb]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ bb(R)^n supset bb(Z) $
+  variants:
+    - |
+      $ bb(E)[X] = mu $
+  source: https://typst.app/docs/reference/math/bb/
+  notes: Blackboard bold letters for number sets and expectations.
+
+- id: typst.math.cal
+  concept: math-font
+  name: Calligraphic math
+  syntax: '$ cal(L) $'
+  names: [cal]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ cal(L)(f) = cal(F)(f) $
+  variants:
+    - |
+      $ scr(O)(n) $
+  source: https://typst.app/docs/reference/math/cal/
+  notes: Calligraphic and script letters. The scr function is a separate style.
+
+- id: typst.math.frak
+  concept: math-font
+  name: Fraktur math
+  syntax: '$ frak(g) $'
+  names: [frak]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ frak(g) subset frak(gl)(n) $
+  variants:
+    - |
+      $ frak(A) $
+  source: https://typst.app/docs/reference/math/frak/
+  notes: Fraktur letters, used in algebra.
+
+- id: typst.math.sans-mono-serif
+  concept: math-font
+  name: Sans, mono and serif math
+  syntax: '$ sans(x) mono(y) serif(z) $'
+  names: [sans, mono, serif]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ sans(Cov)(X, Y) quad mono(code) quad serif(x) $
+  variants:
+    - |
+      $ sans(x)_(mono(i)) $
+  source: https://typst.app/docs/reference/math/sans/
+  notes: Font families for math. The mono and serif functions are separate calls.
+
+- id: typst.math.display-inline-styles
+  concept: math-styles
+  name: Force display style
+  syntax: '$ display(x) $'
+  names: [display]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ display(sum_(i=1)^n i) quad sum_(i=1)^n i $
+  variants:
+    - |
+      $ inline(a / b) $
+  source: https://typst.app/docs/reference/math/display/
+  notes: Display and inline set the size of the content for a group.
+
+- id: typst.math.script-styles
+  concept: math-styles
+  name: Force script and scriptscript style
+  syntax: '$ script(x) sscript(x) $'
+  names: [script, sscript]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ a + script(b) + sscript(c) $
+  variants:
+    - |
+      $ x^(script(y)) $
+  source: https://typst.app/docs/reference/math/script/
+  notes: Script and scriptscript make a group smaller. They do not change the fraction layout.
+
+- id: typst.math.sum
+  concept: math-sum-integral
+  name: Summation with limits
+  syntax: '$ sum_(lower)^(upper) body $'
+  names: [sum]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ sum_(i=1)^n i = (n (n + 1)) / 2 $
+  variants:
+    - |
+      $ sum_(k in K) a_k $
+    - |
+      Inline: $sum_(i=1)^n a_i$.
+  source: https://typst.app/docs/reference/math/
+  notes: Parentheses group a multi-token limit. In display the limits sit above and below.
+
+- id: typst.math.product
+  concept: math-sum-integral
+  name: Product
+  syntax: '$ product_(lower)^(upper) body $'
+  names: [product]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ product_(k=1)^n k = n! $
+  variants:
+    - |
+      $ product_(p "prime") (1 - p^(-s)) $
+  source: https://typst.app/docs/reference/math/
+  notes: Same limit rules as sum.
+
+- id: typst.math.integral
+  concept: math-sum-integral
+  name: Integral with differential
+  syntax: '$ integral_(lower)^(upper) body dif x $'
+  names: [integral, dif]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ integral_0^1 x^2 dif x = 1 / 3 $
+  variants:
+    - |
+      $ integral.double_D f dif A $
+    - |
+      $ integral.cont_C F dot dif r $
+  source: https://typst.app/docs/reference/math/
+  notes: Multiple and contour integrals are modifiers of integral. The differential is the dif symbol, which is upright.
+
+- id: typst.math.custom-operator-let
+  concept: math-operator-declaration
+  name: Declare a custom operator with let
+  syntax: '#let name = math.op("text", limits: #true)'
+  names: [let, op]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: [text]
+  requires: []
+  example: |
+    #let argmax = math.op("arg max", limits: #true)
+
+    $ argmax_(x in X) f(x) $
+  variants:
+    - |
+      #let Tr = math.op("Tr")
+      $ Tr(A B) = Tr(B A) $
+  source: https://typst.app/docs/reference/math/op/
+  notes: A let binding in the document defines the operator for later math. The limits flag controls where the subscript sits.
+
+- id: typst.math.let-macro
+  concept: math-macro
+  name: Math macro as a function
+  syntax: '#let name(arg) = $ math $'
+  names: [let]
+  context: preamble
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    #let ev(x) = $bb(E)[#x]$
+
+    $ #ev(X) = mu $
+  variants:
+    - |
+      #let norm2(x) = $ norm(#x)^2 $
+      $ #norm2(v) $
+  source: https://typst.app/docs/reference/math/
+  notes: A function returns math, and its argument is inserted with a hash. The result is an ordinary value, not a macro that rescans text.
+
+- id: typst.math.set-rule
+  concept: set-rule
+  name: Equation set rule
+  syntax: '#set math.equation(numbering: "(1)")'
+  names: [set, equation]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    #set math.equation(numbering: "(1)", number-align: bottom)
+  variants:
+    - |
+      #set math.equation(numbering: none)
+  source: https://typst.app/docs/reference/math/equation/
+  notes: Sets defaults for every equation after it. Show rules can change the same element.
+
+- id: typst.math.set-rule-mat
+  concept: set-rule
+  name: Matrix default set rule
+  syntax: '#set math.mat(delim: "[")'
+  names: [set, mat]
+  context: preamble
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    #set math.mat(delim: "[", gap: 1em)
+    $ mat(1, 2; 3, 4) $
+  variants:
+    - |
+      #set math.vec(align: right)
+      $ vec(-1, 1, -1) $
+  source: https://typst.app/docs/reference/math/mat/
+  notes: Element defaults for matrices and vectors set in the document.
+
+- id: typst.math.alt-text
+  concept: alt-text
+  name: Equation alternative text
+  syntax: '#math.equation(alt: "text", block: true, [math])'
+  names: [equation, alt]
+  context: block
+  priority: P3
+  behavior: protected
+  editable: [alt]
+  requires: []
+  example: |
+    #math.equation(
+      alt: "integral from 0 to 1 of x squared",
+      block: true,
+      $ integral_0^1 x^2 dif x $,
+    )
+  variants:
+    - |
+      #math.equation(alt: "one equals one", block: true, $ 1 = 1 $)
+  source: https://typst.app/docs/reference/math/equation/
+  notes: The alt text describes the equation for assistive technology. It is not shown on the page.
+
+- id: typst.math.spacing-thin
+  concept: math-space
+  name: Thin, medium and thick spaces
+  syntax: 'thin med thick'
+  names: [thin, med, thick]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    $ a thin b med c thick d $
+  variants:
+    - |
+      $ a quad b wide c $
+  source: https://typst.app/docs/reference/math/
+  notes: Named spaces between symbols. Typst also accepts explicit horizontal spacing with a function call.
+
+- id: typst.math.spacing-explicit
+  concept: math-space
+  name: Explicit horizontal space
+  syntax: '#h(1em)'
+  names: [h]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    $ a #h(1em) b $
+  variants:
+    - |
+      $ a #h(0.2em) b $
+  source: https://typst.app/docs/reference/math/
+  notes: The h function takes a length. It works in math and in markup.
+
+- id: typst.math.escape-dollar
+  concept: math-escape
+  name: Escaped dollar and hash
+  syntax: '\$ \#'
+  names: []
+  context: math
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    $ x = 5 \$ \# y $
+  variants:
+    - |
+      The price is \$5 and a hash is \#tag in markup.
+  source: https://typst.app/docs/reference/syntax/
+  notes: A backslash escapes dollar and hash so they are not read as math or code.
+
+- id: typst.math.dollar-in-text
+  concept: math-escape
+  name: Dollar sign in prose
+  syntax: '\$'
+  names: []
+  context: inline
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    The lunch cost \$12 and the tip was \$3.
+  variants:
+    - |
+      Use \$x\$ to show plain text in a line.
+  source: https://typst.app/docs/reference/syntax/
+  notes: Parser stress case. The escaped dollar stays as text, while an unescaped pair would open math.
+
+- id: typst.math.comment
+  concept: comment
+  name: Comment inside math
+  syntax: '// comment'
+  names: []
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    $ a + b // first term
+      + c /* second */ $
+  variants:
+    - |
+      $ x // a dollar $ in a comment
+        = 1 $
+  source: https://typst.app/docs/reference/syntax/
+  notes: Line comments end at the newline. Block comments are allowed inside math. A dollar in a comment does not close math.
+
+- id: typst.math.dots
+  concept: math-dots
+  name: Dots in math
+  syntax: 'dots.h dots.c dots.v dots.down'
+  names: [dots]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ x_1, dots.h, x_n quad sum_(i=1)^n a_i $
+  variants:
+    - |
+      $ mat(1, dots.h; dots.v, dots.down) $
+  source: https://typst.app/docs/reference/math/
+  notes: Dots on the baseline, centred, vertical, and diagonal. Typst uses names rather than separate commands.
+
+- id: typst.math.logic
+  concept: math-logic
+  name: Logical symbols
+  syntax: 'forall exists and or not'
+  names: [forall, exists, and, or, not]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ forall x in bb(R) quad exists y: x < y $
+  variants:
+    - |
+      $ not p and q or r => s iff t $
+  source: https://typst.app/docs/reference/math/
+  notes: Logical words are names in math. Text versions must be quoted to avoid being read as names.
+
+- id: typst.math.sets
+  concept: math-set
+  name: Set notation
+  syntax: '{x in bb(R) : x > 0}'
+  names: [in, union, emptyset, subset]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ { x in bb(R) : x > 0 } union emptyset $
+  variants:
+    - |
+      $ A subset.eq B quad x in.not A $
+  source: https://typst.app/docs/reference/math/
+  notes: The colon inside set braces is an ordinary character in math. Braces are literal here.
+
+- id: typst.math.probability-expectation
+  concept: math-probability
+  name: Conditional expectation
+  syntax: '$ bb(E)[X mid(|) Y] $'
+  names: [bb, mid]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ bb(E)[X mid(|) Y] = integral x f(x mid(|) Y) dif x $
+  variants:
+    - |
+      $ Var(X) = bb(E)[(X - bb(E)[X])^2] $
+  source: https://typst.app/docs/reference/math/mid/
+  notes: The middle bar conditions the expectation. Var is written as text in math, so quote it to avoid being read as variables.
+
+- id: typst.math.probability-independence
+  concept: math-probability
+  name: Independence symbol
+  syntax: '$ X perp Y $'
+  names: [perp]
+  context: math
+  priority: P2
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ X perp Y quad X perp.not Y $
+  variants:
+    - |
+      $ A perp B $
+  source: https://typst.app/docs/reference/math/
+  notes: The perp symbol and its negation. The negation is a modifier.
+
+- id: typst.math.probability-convergence
+  concept: math-probability
+  name: Convergence in distribution
+  syntax: '$ X_n arrow.r^(d) X $'
+  names: [arrow]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ X_n arrow.r^(d) X quad Y_n arrow.r^(p) c $
+  variants:
+    - |
+      $ Z_n stretch(->, size: #150%)^("a.s.") Z $
+  source: https://typst.app/docs/reference/math/attach/
+  notes: The superscript is the mode of convergence and is text in quotes when it has several words.
+
+- id: typst.math.commutative-diagram
+  concept: math-commutative-diagram
+  name: Commutative square with arrows
+  syntax: '$ mat(delim: #none, A, arrow.r^f B; arrow.b^g, arrow.b^h; C, arrow.r^k D) $'
+  names: [mat, arrow]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    $ mat(delim: #none, A, arrow.r^f B; arrow.b^g, arrow.b^h; C, arrow.r_k D) $
+  variants:
+    - |
+      $ mat(delim: #none, X, arrow.r Y) $
+  source: https://typst.app/docs/reference/math/mat/
+  notes: Without a diagram package, a grid of matrix cells with arrows approximates a commutative square. Arrow attachments set labels.
+
+- id: typst.math.theorem-figure
+  concept: theorem-declaration
+  name: Numbered theorem with a figure kind
+  syntax: '#figure(kind: "theorem", supplement: [Theorem], numbering: "1", [body]) <label>'
+  names: [figure]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [supplement, body]
+  requires: []
+  example: |
+    #figure(
+      kind: "theorem",
+      supplement: [Theorem],
+      numbering: "1",
+      [Every bounded monotone sequence converges.],
+    ) <thm-monotone>
+
+    By @thm-monotone, the limit exists.
+  variants:
+    - |
+      #figure(
+        kind: "theorem",
+        supplement: [Theorem],
+        numbering: "1",
+        [Let $f$ be continuous on $[a, b]$. Then $f$ has a maximum.],
+      ) <thm-max>
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The figure kind gives the counter. A theorem is a figure without an image, so it is numbered and referenced like one. The supplement sets the word before the number.
+
+- id: typst.math.theorem-function
+  concept: theorem
+  name: Theorem block built with a function
+  syntax: '#let thm(name, body) = block(...)'
+  names: [let, block]
+  context: preamble
+  priority: P2
+  behavior: container
+  editable: [name, body]
+  requires: []
+  example: |
+    #let thm(name, body) = block(
+      inset: 0.6em,
+      stroke: 0.5pt,
+      width: 100%,
+    )[*#name.* #body]
+
+    #thm("Lemma", [If $x <= y$ then $e^x <= e^y$.])
+  variants:
+    - |
+      #thm("Corollary", [Holds for all $n$.])
+  source: https://typst.app/docs/reference/layout/block/
+  notes: A plain function that wraps the body in a block. It has no counter, so the name is typed. Use a figure kind when numbering is needed.
+
+- id: typst.math.proof-block
+  concept: proof
+  name: Proof with an end mark
+  syntax: '#block[_Proof._ body #h(1fr) $square$]'
+  names: [block, h]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  requires: []
+  example: |
+    #block[
+      _Proof._ Let $x in A$. Then $x in B$ by assumption.
+      #h(1fr) $square$
+    ]
+  variants:
+    - |
+      #block[_Proof of the claim._ Apply the lemma. #h(1fr) $qed$]
+  source: https://typst.app/docs/reference/layout/block/
+  notes: A proof is a block with an italic heading and a right-aligned end mark. The end mark is an ordinary symbol.
+
+- id: typst.math.theorem-titled
+  concept: theorem-titled
+  name: Titled theorem figure
+  syntax: '#figure(kind: "theorem", supplement: [Theorem], numbering: "1", [*Title.* body]) <label>'
+  names: [figure]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  requires: []
+  example: |
+    #figure(
+      kind: "theorem",
+      supplement: [Theorem],
+      numbering: "1",
+      [*Pythagoras.* For a right triangle, $a^2 + b^2 = c^2$.],
+    ) <thm-pyth>
+
+    See @thm-pyth.
+  variants:
+    - |
+      #figure(
+        kind: "theorem",
+        supplement: [Theorem],
+        numbering: "1",
+        [*Bolzano--Weierstrass.* Bounded sequences converge.],
+      ) <thm-bw>
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The title is bold text inside the body. A label after the figure makes it referenceable.
+
+- id: typst.math.escape-text-in-math
+  concept: math-escape
+  name: Escaped quote in math text
+  syntax: '"text with \" quote"'
+  names: []
+  context: math
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    $ "say \"hi\"" $
+  variants:
+    - |
+      $ x quad "a \\ b" $
+  source: https://typst.app/docs/reference/syntax/
+  notes: A string in math can hold escaped quotes and backslashes. Parser stress case.
+
+- id: typst.math.label-odd-position
+  concept: math-label
+  name: Label after a block equation on its own line
+  syntax: '$ math $ then <label> on the next line'
+  names: []
+  context: block
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    #set math.equation(numbering: "(1)")
+
+    $ x = y $
+    <odd-label>
+  variants:
+    - |
+      $ x = y $ <tight>
+  source: https://typst.app/docs/reference/math/equation/
+  notes: A label on the next line still attaches to the equation before it. Parsers must treat the line as continuation of the block.
+
+- id: typst.math.inline-label
+  concept: math-label
+  name: Label on inline math
+  syntax: '$x$ <label>'
+  names: []
+  context: inline
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    The constant $c$ <const> is used in @const.
+  variants:
+    - |
+      Mixed $x$ <lab-x> and $y$ text.
+  source: https://typst.app/docs/reference/math/equation/
+  notes: Inline equations can be labelled. The reference prints the page or the number depending on the target, so it is not numbered by default.
+
+- id: typst.math.trailing-punctuation
+  concept: math-inline
+  name: Inline math with trailing punctuation
+  syntax: '$x$, or $x$.'
+  names: []
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    The variable is $x$, and the constant is $c$.
+    Both $x$ and $y$.
+  variants:
+    - |
+      Solve $x^2 = 1$; then check $x >= 0$!
+  source: https://typst.app/docs/reference/math/equation/
+  notes: Punctuation after the closing dollar is outside the math.
+
+- id: typst.math.display-in-list-item
+  concept: math-display
+  name: Display math in a list item
+  syntax: '- text $ math $'
+  names: []
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    - The energy is
+      $ E = 1 / 2 m v^2 $
+      and the mass is $m$.
+    - Next item.
+  variants:
+    - |
+      + Solve $ x + 1 = 0 $
+      + Check the result.
+  source: https://typst.app/docs/reference/model/list/
+  notes: A block equation inside a list item is indented with the item text. The list marker is markup, the equation is math.
+
+- id: typst.math.number-align
+  concept: math-numbered
+  name: Equation number alignment
+  syntax: '#set math.equation(number-align: bottom)'
+  names: [equation, number-align]
+  context: preamble
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    #set math.equation(numbering: "(1)", number-align: bottom)
+
+    $ E &= sqrt(m^2 + p^2) \
+        &approx 125 "GeV" $
+  variants:
+    - |
+      #set math.equation(numbering: "(1)", number-align: top)
+      $ x = 1 $
+  source: https://typst.app/docs/reference/math/equation/
+  notes: The number is aligned vertically with the equation block.
+
+- id: typst.math.size-option
+  concept: math-styles
+  name: Math size option
+  syntax: '#math.equation(size: #value, [math])'
+  names: [equation, size]
+  context: block
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    #set math.equation(numbering: "(1)")
+    $ x^2 $ <sized>
+  variants:
+    - |
+      #math.equation(block: true, $ sum_(i) x_i $)
+  source: https://typst.app/docs/reference/math/equation/
+  notes: The size and variant options set glyph styles. The default is fine for most documents.
+
+- id: typst.math.cancel-angle
+  concept: math-cancel
+  name: Cancel with angle and length
+  syntax: '$ cancel(x, length: #200%) $'
+  names: [cancel]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ a + cancel(x, length: #200%) - cancel(x, length: #200%) $
+  variants:
+    - |
+      $ cancel(Pi, angle: #30deg) $
+  source: https://typst.app/docs/reference/math/cancel/
+  notes: Length is a percentage of the base, and angle is a degree value.
+
+- id: typst.math.underbrace-stack
+  concept: math-brace
+  name: Stacked annotation with brace
+  syntax: '$ underbrace(overbrace(x, a), b) $'
+  names: [overbrace, underbrace]
+  context: math
+  priority: P3
+  behavior: container
+  editable: [annotation]
+  requires: []
+  example: |
+    $ underbrace(overbrace(x + y, "upper"), "lower") $
+  variants:
+    - |
+      $ overbrace(sum_(i=1)^n a_i, n "items") $
+  source: https://typst.app/docs/reference/math/underover/
+  notes: Braces nest. The inner annotation sits between the brace and the base.
+
+- id: typst.math.nested-braces-parens
+  concept: math-script
+  name: Nested groups and scripts
+  syntax: '$ x_(i_(j))^(frac(a, b)) $'
+  names: []
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ x_(i_(j))^(frac(a, b)) + sum_(k=0)^(n (n + 1)) k $
+  variants:
+    - |
+      $ a^(b^(c^(d))) $
+  source: https://typst.app/docs/reference/math/attach/
+  notes: Parentheses group a script, and nested parentheses must balance. A missing one changes the attachment.
+
+- id: typst.math.vec-mat-nested
+  concept: math-matrix
+  name: Matrix inside a function call
+  syntax: '$ mat(vec(a, b); c, d) $'
+  names: [mat, vec]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ mat(vec(1, 2), vec(3, 4); 5, 6) $
+  variants:
+    - |
+      $ vec(mat(1, 0; 0, 1), 2) $
+  source: https://typst.app/docs/reference/math/mat/
+  notes: Calls nest because the arguments are math. Semicolons inside an inner call stay with that call.
+
+- id: typst.math.ellipsis-sequence
+  concept: math-dots
+  name: Sequence with ellipsis
+  syntax: '$ a_1, ..., a_n $'
+  names: []
+  context: math
+  priority: P2
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $ a_1, ..., a_n $ and $ 1, 2, ..., 10 $.
+  variants:
+    - |
+      $ x_1 + dots.c + x_n $
+  source: https://typst.app/docs/reference/math/
+  notes: Three dots in math are a plain sequence of periods, which math spaces as dots. Use the dots symbols for centred or diagonal dots.
+
+- id: typst.math.stretch-limits
+  concept: math-limits
+  name: Attachment limits with an arrow
+  syntax: '$ limits(arrow.r)_(n -> oo) $'
+  names: [limits, arrow]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $ lim_(n -> oo) a_n = a $
+  variants:
+    - |
+      $ limits(lim)_(x -> 0) f(x) $
+  source: https://typst.app/docs/reference/math/limits/
+  notes: The lim operator is predefined and already has limits above it in display. Explicit limits forces the same in inline math.
