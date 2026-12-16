@@ -14,6 +14,21 @@
   objects: ['$whole']
   hidden: ['```{ojs}', '//| echo: false', '```']
 
+- id: quarto.cell.slash-prefix
+  type: ['Network diagram.']
+  objects: ['$whole']
+  hidden: ['```{dot}', '//| label:', '//| fig-cap:', '```']
+
+- id: quarto.cell.percent-prefix
+  type: ['The data processing workflow.']
+  objects: ['$whole']
+  hidden: ['```{mermaid}', '%%| label:', '%%| fig-cap:', '```']
+
+- id: quarto.cell.knitr-chunk-header
+  type: ['A figure.']
+  objects: ['$whole']
+  hidden: ['```{r, echo=FALSE, fig.cap="A figure."}', '```']
+
 - id: quarto.cell.braces-class-block
   objects: ['$whole']
   hidden: ['```{.python filename="script.py"}', '```']
@@ -21,6 +36,11 @@
 - id: quarto.cell.error
   objects: ['$whole']
   hidden: ['```{r}', '#| error: true', '```']
+
+- id: quarto.cell.fig-subcap
+  type: ['Two plots.', left, right]
+  objects: ['$whole']
+  hidden: ['```{r}', '#| label: fig-two', '#| fig-cap:', '#| fig-subcap:', '#| layout-ncol:', '```']
 
 - id: quarto.cell.fig-align
   objects: ['$whole']
@@ -47,6 +67,11 @@
   objects: ['$whole']
   hidden: ['```{r}', '#| cache: true', '```']
 
+- id: quarto.cell.code-summary
+  type: ['Data cleaning steps']
+  objects: ['$whole']
+  hidden: ['```{r}', '#| code-fold: true', '#| code-summary:', '```']
+
 - id: quarto.cell.code-line-numbers
   objects: ['$whole']
   hidden: ['```{python}', '#| code-line-numbers:', '```']
@@ -70,9 +95,29 @@
   type: ['Report']
   hidden: ['---', 'title:', 'params:', 'alpha:', 'show-advanced:']
 
+- id: quarto.cell.multi-line-value
+  type: ['A caption that runs', 'across two lines.']
+  objects: ['$whole']
+  hidden: ['```{r}', '#| fig-cap: |', '#|   ', '```']
+
+- id: quarto.cell.yaml-list-value
+  type: [One, Two]
+  objects: ['$whole']
+  hidden: ['```{python}', '#| fig-subcap:', '#|   -', '#| layout-ncol:', '```']
+
 - id: quarto.cell.file
   objects: ['$whole']
   hidden: ['```{r}', '#| file:', '```']
+
+- id: quarto.cell.several-figures
+  type: [Scatter, Histogram]
+  objects: ['$whole']
+  hidden: ['```{r}', '#| label: fig-pair', '#| fig-cap:', '#| layout-ncol:', '```']
+
+- id: quarto.cell.filename
+  type: ['analysis.py']
+  objects: ['$whole']
+  hidden: ['```{python}', '#| filename:', '```']
 
 - id: quarto.cell.inline-escape-double-brace
   type: [Write, to show an inline expression without running it.]

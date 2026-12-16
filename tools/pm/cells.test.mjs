@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseQuartoCell, quartoCellSourceRange, renderQuartoCell, replaceQuartoCellBody } from "../../web/src/lib/prosemirror/cells.js";
+import { quartoVisibleTextFields, replaceQuartoVisibleText } from "../../web/src/lib/prosemirror/quarto-caption.js";
 
 test("a Quarto cell retains fence, options, body line endings, and trailing whitespace", () => {
   const raw = "```{r, label=summary}\r\n#| echo: false\r\n#| fig-cap: \"Summary\"\r\n\r\nsummary(x)\r\n```\r\n\r\n";
@@ -57,4 +58,24 @@ test("only closed executable Quarto fences become editable cells", () => {
   assert.equal(parseQuartoCell("```python\nx = 1\n```"), null);
   assert.equal(parseQuartoCell("```{r}\nx = 1\n"), null);
   assert.equal(parseQuartoCell("```{r}\nx = 1\n```\nnot trailing whitespace"), null);
+});
+
+test("literal captions and summaries expose only unique option values", () => {
+  const raw = `\`\`\`{r}\n#| fig-cap: ["First", "Second"]\n#| code-summary: "Run code"\n1 + 1\n\`\`\`\n`;
+  const fields = quartoVisibleTextFields(raw);
+  assert.deepEqual(fields.map(field => field.value), ["First", "Second", "Run code"]);
+  assert.equal(replaceQuartoVisibleText(raw, fields, ["First edit", "Second edit", "Run code"]),
+    raw.replace('["First", "Second"]', '["First edit", "Second edit"]'));
+  const duplicate = `\`\`\`{r}\n#| fig-cap: "One"\n#| fig-cap: Two\n1 + 1\n\`\`\`\n`;
+  assert.deepEqual(quartoVisibleTextFields(duplicate), [], "a duplicate key is left opaque even when one value is unquoted");
+});
+
+test("cell rendering accepts JSON child text and preserves changed options", () => {
+  const raw = `\`\`\`{r}\n#| fig-cap: "Caption"\nx <- 1\n\`\`\`\n`;
+  const cell = parseQuartoCell(raw);
+  assert.ok(cell);
+  const json = { attrs: cell.attrs, content: [{ type: "paragraph", content: [{ type: "text", text: "Caption changed" }] }] };
+  assert.equal(renderQuartoCell(json), raw.replace('fig-cap: "Caption"', 'fig-cap: "Caption changed"'));
+  const changedOptions = { attrs: { ...cell.attrs, optionSource: '#| fig-cap: "New option"\n' }, content: cell.content };
+  assert.equal(renderQuartoCell(changedOptions), raw.replace('fig-cap: "Caption"', 'fig-cap: "New option"'));
 });

@@ -38,6 +38,31 @@
   objects: ['@nte-important']
   hidden: ['::: {#nte-important .callout-note}', '## ', ':::']
 
+- id: quarto.crossref.diagram-mermaid-label
+  type: ['Process flowchart.', The process is shown in]
+  objects:
+    - |-
+      ```{mermaid}
+      %%| label: fig-flowchart
+      %%| fig-cap: "Process flowchart."
+      flowchart TD
+        A[Start] --> B[End]
+      ```
+    - '@fig-flowchart'
+  hidden: ['```{mermaid}', '%%| label: fig-flowchart', '%%| fig-cap:']
+
+- id: quarto.crossref.diagram-dot-label
+  type: ['Network diagram.', The network is in]
+  objects:
+    - |-
+      ```{dot}
+      //| label: fig-graph
+      //| fig-cap: "Network diagram."
+      digraph G { a -> b }
+      ```
+    - '@fig-graph'
+  hidden: ['```{dot}', '//| label: fig-graph', '//| fig-cap:']
+
 - id: quarto.crossref.ref-capitalized
   type: [shows the trend.]
   objects: ['@Fig-plot']

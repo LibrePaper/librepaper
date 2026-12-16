@@ -24,6 +24,10 @@ export function transactionChangesContextDefinition(transactions, format) {
       const doc = transaction.docs[index];
       const old = doc.nodeAt(pos);
       if (declaration(old, format)) return true;
+      // A narrative locator is only special while it follows its citation.
+      // Reparse after the citation atom changes so a detached [locator] becomes
+      // ordinary source text instead of retaining a stale hidden-wrapper mark.
+      if ((format === "markdown" || format === "quarto") && old?.type.name === "citation" && old.attrs.narrative && step.to > pos) return true;
       // A shortcut label edit adds an explicit reference key and changes its source mapping.
       if ((format === "markdown" || format === "quarto") &&
           old?.marks.some(mark => mark.type.name === "link" && mark.attrs.sourceId?.startsWith("markdown-shortcut:"))) return true;

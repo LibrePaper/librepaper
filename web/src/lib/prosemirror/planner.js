@@ -4,8 +4,8 @@ import { serialize } from "./core.js";
 import { Mapping } from "prosemirror-transform";
 import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } from "./native.js";
 import { encodeMetadataTitle, findMetadataTitle } from "./metadata-title.js";
-import { quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
-import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
+import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
+import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
 import { projectComments } from "./comments.js";
 
 const fail = reason => ({ reason });
@@ -131,8 +131,8 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
     insert = info ? encodeMetadataTitle(newText, info) : null;
     if (insert == null) return null;
   } else if (metadataParent?.type?.name === "metadata_field") {
-    if (format === "quarto") {
-      const field = quartoMetadata(source)[metadataParent.attrs.fieldIndex];
+    if (format === "quarto" || format === "markdown") {
+      const field = (format === "quarto" ? quartoMetadata(source) : markdownMetadataFields(source))[metadataParent.attrs.fieldIndex];
       if (!field) return null;
       const next = replaceQuartoMetadata(source, field, metadataParent.textContent);
       if (next == null) return null;
@@ -585,12 +585,30 @@ function flatCaption(node) {
 function quartoCaptionAtomPlan({ oldChanged, newChanged, source, map }) {
   const oldNode = oldChanged[0].node, newNode = newChanged[0].node;
   const raw = oldNode.type.name === "quarto_cell" ? serializeOneBlock(oldNode, "quarto") : oldNode.attrs.value;
+  const entry = mapBlockAt(map, oldChanged[0]);
+  if (!entry || !Number.isInteger(entry.start) || !Number.isInteger(entry.end) || source.slice(entry.start, entry.end) !== raw) return null;
+  if (oldNode.type.name === "quarto_cell") {
+    const fields = quartoVisibleTextFields(raw);
+    if (!fields.length || fields.length !== oldNode.childCount || fields.length !== newNode.childCount) return null;
+    const oldValues = fields.map(field => field.value);
+    const newValues = Array.from({ length: newNode.childCount }, (_, index) => flatCaption(newNode.child(index)));
+    if (newValues.some(value => value == null) || oldValues.some((value, index) => flatCaption(oldNode.child(index)) !== value) ||
+        newValues.every((value, index) => value === oldValues[index])) return null;
+    const changes = [];
+    for (let index = 0; index < fields.length; index++) {
+      if (newValues[index] === oldValues[index]) continue;
+      const field = fields[index];
+      const start = entry.start + field.from, end = entry.start + field.to;
+      if (source.slice(start, end) !== oldValues[index] || /[\\\r\n]/.test(newValues[index]) ||
+          field.quote && newValues[index].includes(field.quote)) return null;
+      changes.push({ from: start, to: end, expected: oldValues[index], insert: newValues[index] });
+    }
+    return changes;
+  }
   const caption = quartoCaption(raw);
   const oldText = oldNode.childCount === 1 ? flatCaption(oldNode.firstChild) : null;
   const newText = newNode.childCount === 1 ? flatCaption(newNode.firstChild) : null;
   if (!caption || oldText !== caption.value || newText == null || newText === oldText) return null;
-  const entry = mapBlockAt(map, oldChanged[0]);
-  if (!entry || !Number.isInteger(entry.start) || !Number.isInteger(entry.end) || source.slice(entry.start, entry.end) !== raw) return null;
   const replacement = replaceQuartoCaption(raw, newText);
   const nextCaption = replacement == null ? null : quartoCaption(replacement);
   if (!nextCaption || nextCaption.value !== newText ||

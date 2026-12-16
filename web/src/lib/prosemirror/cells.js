@@ -4,7 +4,7 @@ import { EditorView as CMEditorView, keymap, lineNumbers } from "@codemirror/vie
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import DOMPurify from "dompurify";
 import { captureEditorContext, createFrameAction } from "./frame-controls.js";
-import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
+import { quartoVisibleTextFields, replaceQuartoVisibleText } from "./quarto-caption.js";
 
 const cellName = "quarto_cell";
 const emptyAttrs = {
@@ -29,7 +29,7 @@ const emptyAttrs = {
 /** @type {import("prosemirror-model").NodeSpec} */
 export const quartoCellNodeSpec = {
   group: "block",
-  content: "paragraph?",
+  content: "paragraph*",
   atom: true,
   selectable: true,
   attrs: emptyAttrs,
@@ -48,7 +48,7 @@ function lines(raw) {
   return result;
 }
 
-const optionLine = line => /^[ \t]*#\|(?:[ \t].*)?(?:\r?\n)?$/.test(line);
+const optionLine = line => /^[ \t]*(?:#\||\/\/\||%%\|)(?:[ \t].*)?(?:\r?\n)?$/.test(line);
 
 /** Parse a closed executable Quarto fence while retaining every source byte. */
 export function parseQuartoCell(raw, { cellIndex = 0, startLine = 1 } = {}) {
@@ -87,7 +87,7 @@ export function parseQuartoCell(raw, { cellIndex = 0, startLine = 1 } = {}) {
   const body = raw.slice(bodyFrom, bodyTo);
   const label = /(?:^|[, \t])label\s*=\s*["']?([^,"' \t}]+)/.exec(headerOptions)?.[1] ||
     /^\s*#\|\s*label\s*:\s*["']?([^\r\n"']+)/m.exec(optionSource)?.[1]?.trim() || "";
-  const caption = quartoCaption(raw);
+  const textFields = quartoVisibleTextFields(raw);
   return {
     type: cellName,
     attrs: {
@@ -108,7 +108,7 @@ export function parseQuartoCell(raw, { cellIndex = 0, startLine = 1 } = {}) {
       startLine,
       label,
     },
-    content: caption ? [{ type: "paragraph", attrs: { raw: caption.value, format: "quarto" }, content: caption.value ? [{ type: "text", text: caption.value }] : [] }] : [],
+    content: textFields.map(field => ({ type: "paragraph", attrs: { raw: field.value, format: "quarto" }, content: field.value ? [{ type: "text", text: field.value }] : [] })),
   };
 }
 
@@ -120,9 +120,15 @@ export function renderQuartoCell(value) {
   const optionSource = String(attrs.optionSource ?? "");
   const headerOptions = String(attrs.headerOptions ?? "");
   const body = String(attrs.body ?? "");
-  const caption = quartoCaption(raw);
-  const paragraph = value?.firstChild ?? value?.content?.[0];
-  const captionText = paragraph?.textContent ?? (paragraph?.content ?? []).map(child => child.text || "").join("");
+  const textFields = quartoVisibleTextFields(raw);
+  const children = value?.content?.content ?? value?.content ?? [];
+  const textValues = children.map(child => child.textContent ?? (child.content || []).map(item => item.text || "").join(""));
+  const parsed = parseQuartoCell(raw, { cellIndex: attrs.cellIndex, startLine: attrs.startLine });
+  if (!parsed || parsed.attrs.headerOptionsFrom !== attrs.headerOptionsFrom || parsed.attrs.headerOptionsTo !== attrs.headerOptionsTo ||
+      parsed.attrs.optionsFrom !== attrs.optionsFrom || parsed.attrs.optionsTo !== attrs.optionsTo ||
+      parsed.attrs.bodyFrom !== attrs.bodyFrom || parsed.attrs.bodyTo !== attrs.bodyTo ||
+      raw.slice(attrs.headerOptionsFrom, attrs.headerOptionsTo) !== parsed.attrs.headerOptions ||
+      raw.slice(attrs.optionsFrom, attrs.optionsTo) !== parsed.attrs.optionSource || raw.slice(attrs.bodyFrom, attrs.bodyTo) !== parsed.attrs.body) return raw;
   const separatedOptions = optionSource && !/(?:\r?\n)$/.test(optionSource) ? optionSource + newline : optionSource;
   const separatedBody = body && !/(?:\r?\n)$/.test(body) ? body + newline : body;
   const edits = [
@@ -135,8 +141,12 @@ export function renderQuartoCell(value) {
   for (const [from, to, insert] of edits) {
     output = output.slice(0, from) + insert + output.slice(to);
   }
-  if (caption && paragraph?.attrs?.raw === caption.value && captionText !== caption.value) {
-    output = replaceQuartoCaption(output, captionText) ?? output;
+  if (textFields.length && textValues.length === textFields.length && textFields.some((field, index) => textValues[index] !== field.value)) {
+    const nextFields = quartoVisibleTextFields(output);
+    if (nextFields.length === textFields.length && nextFields.every((field, index) => field.kind === textFields[index].kind)) {
+      const values = nextFields.map((field, index) => textValues[index] !== textFields[index].value ? textValues[index] : field.value);
+      output = replaceQuartoVisibleText(output, nextFields, values) ?? output;
+    }
   }
   return output;
 }

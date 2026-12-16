@@ -66,7 +66,7 @@ test("matching body heading prevents a duplicate metadata title header", () => {
   assert.equal(serialize(doc.toJSON(), "markdown"), source);
 });
 
-test("metadata title detection ignores comments and declines unsupported YAML forms", () => {
+test("metadata title detection supports literal blocks and declines unsupported YAML forms", () => {
   const commentsOnly = '# title: "Not a title"\n\nBody.\n';
   const commentedLatex = String.raw`\documentclass{article}
 % \title{Not a title}
@@ -74,11 +74,15 @@ test("metadata title detection ignores comments and declines unsupported YAML fo
 Body.
 \end{document}`;
   const csharp = '---\ntitle: C# Project\n---\n\nBody.\n';
-  const complex = '---\ntitle: |\n  Multi-line title\n---\n\nBody.\n';
+  const literal = '---\ntitle: |\n  Multi-line title\n---\n\nBody.\n';
+  const complex = '---\ntitle: |\n  First paragraph\n\n  Second paragraph\n---\n\nBody.\n';
   assert.ok(!docFor(commentsOnly, "markdown").content.content.some(block => block.type.name === "metadata_title"));
   assert.ok(!docFor(commentedLatex, "latex").content.content.some(block => block.type.name === "metadata_title"));
   assert.equal(titleText(docFor(csharp, "quarto")).text, "C# Project");
-  assert.ok(!docFor(complex, "quarto").content.content.some(block => block.type.name === "metadata_title"));
+  assert.equal(titleText(docFor(literal, "markdown")).text, "Multi-line title");
+  assert.equal(serialize(docFor(literal, "markdown").toJSON(), "markdown"), literal);
+  assert.equal(changeTitle(literal, "markdown", "Revised title"), literal.replace("Multi-line title", "Revised title"));
+  assert.ok(!docFor(complex, "markdown").content.content.some(block => block.type.name === "metadata_title"));
 });
 
 test("Typst title mapping rejects nested, commented, quoted, duplicate, and computed arguments", () => {

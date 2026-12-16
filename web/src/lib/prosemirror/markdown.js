@@ -8,7 +8,7 @@ import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
 import { findMetadataTitle, pandocPercentTitleBlock, replaceMetadataTitle } from "./metadata-title.js";
 import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
 import { needsNestedRender, parseNestedList, renderNestedList } from "./markdown-lists.js";
-import { quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
+import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { parseColonDefinition } from "./markdown-definition-list.js";
 // Lossless Markdown-family projection for the ProseMirror prototype. Anything
 // outside the small supported subset stays as an opaque native source block.
@@ -320,6 +320,28 @@ function inline(source, format, context = {}) {
     return null;
   };
 
+  const narrativeLocatorAt = (value, start) => {
+    const whitespace = /^[ \t]+/.exec(value.slice(start))?.[0] || "";
+    const open = start + whitespace.length;
+    if (!whitespace || value[open] !== "[") return null;
+    const close = value.indexOf("]", open + 1);
+    if (close < 0 || /[\r\n\[]/.test(value.slice(open + 1, close))) return null;
+    const text = value.slice(open + 1, close);
+    if (!text.trim() || text.startsWith("^") || /^-?@/.test(text) || ["(", "["].includes(value[close + 1])) return null;
+    return { between: whitespace, raw: value.slice(open, close + 1), text };
+  };
+
+  const citationAt = (value, start) => {
+    const braced = /^@\{([\w:.][\w:.+-]*)\}/.exec(value.slice(start));
+    if (braced) return { key: braced[1], raw: braced[0], braced: true };
+    const candidate = /^@([\w:.][\w:.+-]*)/.exec(value.slice(start));
+    if (!candidate) return null;
+    const raw = candidate[0];
+    const locator = narrativeLocatorAt(value, start + candidate[0].length);
+    if (!locator || /[.:]$/.test(raw)) return null;
+    return { key: raw.slice(1), raw, locator, braced: false };
+  };
+
   let plainStart = 0;
   for (let i = 0; i < source.length;) {
     const kbd = (format === "markdown" || format === "quarto") && source[i] === "<" && !escaped(source, i)
@@ -353,6 +375,29 @@ function inline(source, format, context = {}) {
       i = inlineFootnoteEndAt;
       plainStart = i;
       continue;
+    }
+    if ((format === "markdown" || format === "quarto") && source[i] === "@" && !escaped(source, i) &&
+        !/[\p{L}\p{N}_]/u.test(source[i - 1] || "")) {
+      const citation = citationAt(source, i);
+      if (citation) {
+        result.push(...inlineStyles(source.slice(plainStart, i)));
+        result.push(node("citation", {
+          value: citation.key, originalValue: citation.key, raw: citation.raw, format,
+          ...(citation.braced ? {} : { narrative: true }),
+        }));
+        i += citation.raw.length;
+        const locator = citation.locator;
+        if (locator) {
+          const between = locator.between;
+          if (between) result.push(text(between, format));
+          result.push({ type: "text", text: locator.text, marks: [{ type: "citation_locator", attrs: {
+            sourceOpen: "[", sourceClose: "]", sourceId: `citation-locator-${++spanSequence}`, sourceOrder: 0,
+          } }] });
+          i += between.length + locator.raw.length;
+        }
+        plainStart = i;
+        continue;
+      }
     }
     const footnote = source[i] === "[" && source[i - 1] !== "!" && (format === "markdown" || format === "quarto") && !escaped(source, i)
       ? /^\[\^([^\]\r\n]+)\]/.exec(source.slice(i)) : null;
@@ -784,10 +829,10 @@ export function parseMarkdown(source, format = "markdown") {
   const title = findMetadataTitle(source, format);
   const visibleText = block => (block.content || []).map(item => item.type === "text" ? item.text : item.attrs?.value || "").join("");
   if (title?.value.trim() && !(blocks[0]?.type === "heading" && blocks[0].attrs.level === 1 && visibleText(blocks[0]).trim() === title.value.trim())) {
-    blocks.unshift(node("metadata_title", { format, originalValue: title.value }, [text(title.value)]));
+    blocks.unshift(node("metadata_title", { format, originalValue: title.value }, inline(title.value, format, context)));
   }
-  if (format === "quarto") {
-    for (const [fieldIndex, field] of quartoMetadata(source).entries()) {
+  if (format === "markdown" || format === "quarto") {
+    for (const [fieldIndex, field] of (format === "quarto" ? quartoMetadata(source) : markdownMetadataFields(source)).entries()) {
       const content = field.value ? [{ type: "text", text: field.value }] : [];
       blocks.splice(blocks[0]?.type === "metadata_title" ? 1 + fieldIndex : fieldIndex, 0,
         node("metadata_field", { format, originalValue: field.value, fieldIndex, kind: field.kind }, content));
@@ -869,6 +914,7 @@ function inlineChildrenOut(values, format) {
 }
 
 function inlineOut(value, format) {
+  if (value.type === "citation") return value.attrs.raw?.startsWith("@{") ? `@{${value.attrs.value}}` : `@${value.attrs.value}`;
   if (value.type === "raw_inline") return value.attrs.value;
   if (value.type === "hard_break") return value.attrs.raw;
   if (value.type === "literal") return value.attrs.raw || value.attrs.value;
@@ -1019,16 +1065,16 @@ export function serializeMarkdown(doc, format = doc.attrs?.format || "markdown")
   const metadata = (doc.content || []).find(block => block.type === "metadata_title");
   let prefix = attrs.prefix || "";
   if (metadata) {
-    const value = (metadata.content || []).map(item => item.type === "text" ? item.text : "").join("");
+    const value = inlineChildrenOut(metadata.content || [], format);
     prefix = replaceMetadataTitle(prefix, format, value, metadata.attrs.originalValue);
     if (prefix == null) throw new Error("Cannot safely update metadata title");
   }
-  if (format === "quarto") {
+  if (format === "markdown" || format === "quarto") {
     const fields = (doc.content || []).filter(block => block.type === "metadata_field");
     for (const field of fields.slice().sort((a, b) => b.attrs.fieldIndex - a.attrs.fieldIndex)) {
       const value = (field.content || []).map(item => item.type === "text" ? item.text : "").join("");
       if (value !== field.attrs.originalValue) {
-        const original = quartoMetadata(prefix)[field.attrs.fieldIndex];
+        const original = (format === "quarto" ? quartoMetadata(prefix) : markdownMetadataFields(prefix))[field.attrs.fieldIndex];
         prefix = replaceQuartoMetadata(prefix, original, value);
         if (prefix == null) throw new Error("Cannot safely update Quarto metadata");
       }

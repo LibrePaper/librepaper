@@ -17968,6 +17968,63 @@
     "beside": true
   },
   {
+    "id": "markdown.citation.braced-key",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe braced form @{smith2020a} is cited in running text.\n\nAfter stays.\n",
+    "example": "The braced form @{smith2020a} is cited in running text.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The braced form",
+        "at": 15
+      },
+      {
+        "text": "is cited in running text.",
+        "at": 45
+      }
+    ],
+    "objects": [
+      {
+        "text": "@{smith2020a}",
+        "at": 31
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.citation.narrative-locator",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\n@smith2020 [p. 33] reports the same figure.\n\nAfter stays.\n",
+    "example": "@smith2020 [p. 33] reports the same figure.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "p. 33",
+        "at": 27
+      },
+      {
+        "text": "reports the same figure.",
+        "at": 34
+      }
+    ],
+    "objects": [
+      {
+        "text": "@smith2020",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.citation.in-footnote",
     "format": "markdown",
     "context": "inline",
@@ -18071,6 +18128,63 @@
     "objects": [],
     "hidden": [
       "---\ndocumentclass: scrartcl\nclassoption:\n  - a4paper\n  - twocolumn\n---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-multiline-string",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\ntitle: >\n  A long title that is folded\n  over two source lines\nsubtitle: |\n  A literal subtitle\n  with a kept line break\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ntitle: >\n  A long title that is folded\n  over two source lines\nsubtitle: |\n  A literal subtitle\n  with a kept line break\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "A long title that is folded",
+        "at": 15
+      },
+      {
+        "text": "A literal subtitle",
+        "at": 81
+      },
+      {
+        "text": "with a kept line break",
+        "at": 102
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "title: >",
+      "subtitle: |",
+      "---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-comment",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\ntitle: \"Draft\"  # shown on the title page\n# a whole-line comment that is ignored\nauthor: Jane Doe\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ntitle: \"Draft\"  # shown on the title page\n# a whole-line comment that is ignored\nauthor: Jane Doe\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Draft",
+        "at": 12
+      },
+      {
+        "text": "Jane Doe",
+        "at": 93
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "# shown on the title page",
+      "# a whole-line comment that is ignored",
+      "author:",
+      "---"
     ],
     "note": null,
     "beside": true
@@ -18281,6 +18395,88 @@
     "beside": true
   },
   {
+    "id": "quarto.cell.slash-prefix",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{dot}\n//| label: fig-graph\n//| fig-cap: \"Network diagram.\"\ndigraph G { a -> b }\n```\n\nAfter stays.\n",
+    "example": "```{dot}\n//| label: fig-graph\n//| fig-cap: \"Network diagram.\"\ndigraph G { a -> b }\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Network diagram.",
+        "at": 59
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{dot}\n//| label: fig-graph\n//| fig-cap: \"Network diagram.\"\ndigraph G { a -> b }\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{dot}",
+      "//| label:",
+      "//| fig-cap:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.percent-prefix",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{mermaid}\n%%| label: fig-process\n%%| fig-cap: \"The data processing workflow.\"\nflowchart LR\n  A --> B\n```\n\nAfter stays.\n",
+    "example": "```{mermaid}\n%%| label: fig-process\n%%| fig-cap: \"The data processing workflow.\"\nflowchart LR\n  A --> B\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The data processing workflow.",
+        "at": 65
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{mermaid}\n%%| label: fig-process\n%%| fig-cap: \"The data processing workflow.\"\nflowchart LR\n  A --> B\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{mermaid}",
+      "%%| label:",
+      "%%| fig-cap:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.knitr-chunk-header",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r, echo=FALSE, fig.cap=\"A figure.\"}\nplot(1:10)\n```\n\nAfter stays.\n",
+    "example": "```{r, echo=FALSE, fig.cap=\"A figure.\"}\nplot(1:10)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A figure.",
+        "at": 43
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r, echo=FALSE, fig.cap=\"A figure.\"}\nplot(1:10)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r, echo=FALSE, fig.cap=\"A figure.\"}",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.cell.braces-class-block",
     "format": "quarto",
     "context": "block",
@@ -18318,6 +18514,44 @@
     "hidden": [
       "```{r}",
       "#| error: true",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.fig-subcap",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| label: fig-two\n#| fig-cap: \"Two plots.\"\n#| fig-subcap: [\"left\", \"right\"]\n#| layout-ncol: 2\nplot(x)\nplot(y)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| label: fig-two\n#| fig-cap: \"Two plots.\"\n#| fig-subcap: [\"left\", \"right\"]\n#| layout-ncol: 2\nplot(x)\nplot(y)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Two plots.",
+        "at": 53
+      },
+      {
+        "text": "left",
+        "at": 82
+      },
+      {
+        "text": "right",
+        "at": 90
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| label: fig-two\n#| fig-cap: \"Two plots.\"\n#| fig-subcap: [\"left\", \"right\"]\n#| layout-ncol: 2\nplot(x)\nplot(y)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| label: fig-two",
+      "#| fig-cap:",
+      "#| fig-subcap:",
+      "#| layout-ncol:",
       "```"
     ],
     "note": null,
@@ -18463,6 +18697,34 @@
     "beside": true
   },
   {
+    "id": "quarto.cell.code-summary",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| code-fold: true\n#| code-summary: \"Data cleaning steps\"\ndf <- clean(raw)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| code-fold: true\n#| code-summary: \"Data cleaning steps\"\ndf <- clean(raw)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Data cleaning steps",
+        "at": 59
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| code-fold: true\n#| code-summary: \"Data cleaning steps\"\ndf <- clean(raw)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| code-fold: true",
+      "#| code-summary:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.cell.code-line-numbers",
     "format": "quarto",
     "context": "cell",
@@ -18593,6 +18855,71 @@
     "beside": true
   },
   {
+    "id": "quarto.cell.multi-line-value",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| fig-cap: |\n#|   A caption that runs\n#|   across two lines.\nplot(x)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| fig-cap: |\n#|   A caption that runs\n#|   across two lines.\nplot(x)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A caption that runs",
+        "at": 41
+      },
+      {
+        "text": "across two lines.",
+        "at": 66
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| fig-cap: |\n#|   A caption that runs\n#|   across two lines.\nplot(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| fig-cap: |",
+      "#|   ",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.yaml-list-value",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{python}\n#| fig-subcap:\n#|   - \"One\"\n#|   - \"Two\"\n#| layout-ncol: 2\nplt.plot(x)\nplt.plot(y)\n```\n\nAfter stays.\n",
+    "example": "```{python}\n#| fig-subcap:\n#|   - \"One\"\n#|   - \"Two\"\n#| layout-ncol: 2\nplt.plot(x)\nplt.plot(y)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "One",
+        "at": 50
+      },
+      {
+        "text": "Two",
+        "at": 63
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{python}\n#| fig-subcap:\n#|   - \"One\"\n#|   - \"Two\"\n#| layout-ncol: 2\nplt.plot(x)\nplt.plot(y)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{python}",
+      "#| fig-subcap:",
+      "#|   -",
+      "#| layout-ncol:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.cell.file",
     "format": "quarto",
     "context": "cell",
@@ -18609,6 +18936,66 @@
     "hidden": [
       "```{r}",
       "#| file:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.several-figures",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| label: fig-pair\n#| fig-cap:\n#|   - \"Scatter\"\n#|   - \"Histogram\"\n#| layout-ncol: 2\nplot(x, y)\nhist(x)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| label: fig-pair\n#| fig-cap:\n#|   - \"Scatter\"\n#|   - \"Histogram\"\n#| layout-ncol: 2\nplot(x, y)\nhist(x)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Scatter",
+        "at": 61
+      },
+      {
+        "text": "Histogram",
+        "at": 78
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| label: fig-pair\n#| fig-cap:\n#|   - \"Scatter\"\n#|   - \"Histogram\"\n#| layout-ncol: 2\nplot(x, y)\nhist(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| label: fig-pair",
+      "#| fig-cap:",
+      "#| layout-ncol:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.filename",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{python}\n#| filename: \"analysis.py\"\n\nimport pandas as pd\ndf = pd.read_csv(\"data.csv\")\n```\n\nAfter stays.\n",
+    "example": "```{python}\n#| filename: \"analysis.py\"\n\nimport pandas as pd\ndf = pd.read_csv(\"data.csv\")\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "analysis.py",
+        "at": 41
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{python}\n#| filename: \"analysis.py\"\n\nimport pandas as pd\ndf = pd.read_csv(\"data.csv\")\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{python}",
+      "#| filename:",
       "```"
     ],
     "note": null,
@@ -18901,6 +19288,76 @@
       "::: {#nte-important .callout-note}",
       "## ",
       ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.diagram-mermaid-label",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{mermaid}\n%%| label: fig-flowchart\n%%| fig-cap: \"Process flowchart.\"\nflowchart TD\n  A[Start] --> B[End]\n```\n\nThe process is shown in @fig-flowchart.\n\nAfter stays.\n",
+    "example": "```{mermaid}\n%%| label: fig-flowchart\n%%| fig-cap: \"Process flowchart.\"\nflowchart TD\n  A[Start] --> B[End]\n```\n\nThe process is shown in @fig-flowchart.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Process flowchart.",
+        "at": 67
+      },
+      {
+        "text": "The process is shown in",
+        "at": 127
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{mermaid}\n%%| label: fig-flowchart\n%%| fig-cap: \"Process flowchart.\"\nflowchart TD\n  A[Start] --> B[End]\n```",
+        "at": 15
+      },
+      {
+        "text": "@fig-flowchart",
+        "at": 151
+      }
+    ],
+    "hidden": [
+      "```{mermaid}",
+      "%%| label: fig-flowchart",
+      "%%| fig-cap:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.diagram-dot-label",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{dot}\n//| label: fig-graph\n//| fig-cap: \"Network diagram.\"\ndigraph G { a -> b }\n```\n\nThe network is in @fig-graph.\n\nAfter stays.\n",
+    "example": "```{dot}\n//| label: fig-graph\n//| fig-cap: \"Network diagram.\"\ndigraph G { a -> b }\n```\n\nThe network is in @fig-graph.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Network diagram.",
+        "at": 59
+      },
+      {
+        "text": "The network is in",
+        "at": 103
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{dot}\n//| label: fig-graph\n//| fig-cap: \"Network diagram.\"\ndigraph G { a -> b }\n```",
+        "at": 15
+      },
+      {
+        "text": "@fig-graph",
+        "at": 121
+      }
+    ],
+    "hidden": [
+      "```{dot}",
+      "//| label: fig-graph",
+      "//| fig-cap:"
     ],
     "note": null,
     "beside": true

@@ -1,3 +1,12 @@
+- id: markdown.citation.braced-key
+  type: ["The braced form", "is cited in running text."]
+  objects: ["@{smith2020a}"]
+
+- id: markdown.citation.narrative-locator
+  type: ["p. 33", "reports the same figure."]
+  objects: ["@smith2020"]
+  hidden: ["[", "]"]
+
 - id: markdown.citation.in-footnote
   type: ["The argument rests on a survey.", "See", "for the full data."]
   objects: ["[@lee2021, p. 5]"]
@@ -42,3 +51,11 @@
         - a4paper
         - twocolumn
       ---
+
+- id: markdown.metadata.yaml-multiline-string
+  type: ["A long title that is folded", "A literal subtitle", "with a kept line break"]
+  hidden: ["title: >", "subtitle: |", "---"]
+
+- id: markdown.metadata.yaml-comment
+  type: ["Draft", "Jane Doe"]
+  hidden: ['# shown on the title page', "# a whole-line comment that is ignored", "author:", "---"]

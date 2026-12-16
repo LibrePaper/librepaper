@@ -54,7 +54,7 @@ export const nodeSpecs = {
     /^\[\^[^\]\r\n]+\]$/.test(node.attrs.raw || "")
       ? ["sup", { class: "pm-literal pm-footnote-reference" }, node.attrs.value]
       : ["span", { class: "pm-literal" }, node.attrs.value] },
-  citation: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, locator: { default: "" }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-citation", "data-cite": node.attrs.value }, node.attrs.format === "typst" ? `@${node.attrs.value}${node.attrs.locator ? `[${node.attrs.locator}]` : ""}` : `[@${node.attrs.value}]`] },
+  citation: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, locator: { default: "" }, narrative: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-citation", "data-cite": node.attrs.value }, node.attrs.format === "typst" ? `@${node.attrs.value}${node.attrs.locator ? `[${node.attrs.locator}]` : ""}` : node.attrs.narrative ? `@${node.attrs.value}` : `[@${node.attrs.value}]`] },
   raw_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => {
     const span = scanInlineCode(node.attrs.value, node.attrs.format).find(item => item.from === 0 && item.to === node.attrs.value.length);
     return ["span", { class: `pm-raw-inline${span?.code ? " pm-inline-code" : ""}` }, span?.visible ?? node.attrs.value];
@@ -72,6 +72,7 @@ export const markSpecs = {
   em_nested: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["em", 0] },
   link: { attrs: { destination: { default: "" }, title: { default: "" }, sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: mark => ["span", { class: "pm-link", "data-destination": mark.attrs.destination, title: mark.attrs.title || undefined }, 0] },
   kbd: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["kbd", 0] },
+  citation_locator: { attrs: { sourceOpen: { default: "[" }, sourceClose: { default: "]" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["span", { class: "pm-citation-locator" }, 0] },
   ...styleMarkSpecs,
   latex_cv_label: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["strong", { class: "pm-latex-cv-label" }, 0] },
   latex_cv_body: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-latex-cv-body" }, 0] },
@@ -926,6 +927,7 @@ function renderInline(n, fmt) {
         ? n.attrs.raw.replace(/(<)[^<>]*(>)/, (_, open, close) => `${open}${n.attrs.value}${close}`)
         : n.attrs.raw.replace(/(\()[^()]*?(\))$/, (_, open, close) => `${open}${n.attrs.value}${close}`)
       : `@${n.attrs.value}`;
+    if ((fmt === "markdown" || fmt === "quarto") && n.attrs.raw?.startsWith("@{")) return `@{${n.attrs.value}}`;
     return fmt === "latex" ? `\\cite{${n.attrs.value}}` : `@${n.attrs.value}${fmt === "typst" && n.attrs.locator ? `[${n.attrs.locator}]` : ""}`;
   }
   return renderInlineChildren(n.content || [], fmt);

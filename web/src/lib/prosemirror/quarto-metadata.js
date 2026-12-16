@@ -1,7 +1,9 @@
 // Deliberately bounded scanner for literal Quarto front-matter prose. Each
 // editable value has one contiguous source span; comments and complex YAML
 // values are left untouched.
-export function quartoMetadata(source) {
+import { parseYamlBlockScalar, replaceYamlBlockScalar } from "./metadata-title.js";
+
+export function quartoMetadata(source, { includeAuthor = false } = {}) {
   const front = /^---[ \t]*\r?\n[\s\S]*?^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(source);
   if (!front || front.index !== 0) return [];
   const lines = front[0].match(/[^\n]*\n|[^\n]+$/g) || [];
@@ -9,9 +11,21 @@ export function quartoMetadata(source) {
   let offset = lines[0]?.length || 0;
   for (let i = 1; i < lines.length - 1; i++) {
     const line = lines[i].replace(/\r?\n$/, "");
-    const key = /^(subtitle|date|abstract|keywords)[ \t]*:[ \t]*/.exec(line);
+    const key = (includeAuthor ? /^(subtitle|date|abstract|keywords|author)[ \t]*:[ \t]*/ : /^(subtitle|date|abstract|keywords)[ \t]*:[ \t]*/).exec(line);
     if (!key) { offset += lines[i].length; continue; }
     const kind = key[1], rest = line.slice(key[0].length);
+    const block = kind === "subtitle" && /^([>|])[+-]?[ \t]*$/.exec(rest);
+    if (block) {
+      const parsed = parseYamlBlockScalar(lines, i, offset, block[1]);
+      if (parsed) {
+        fields.push({ ...parsed, kind, style: block[1] });
+        offset = parsed.fieldTo;
+        i = parsed.endIndex - 1;
+        continue;
+      }
+      offset += lines[i].length;
+      continue;
+    }
     if (kind === "abstract" && /^\|[+-]?[ \t]*(?:#.*)?$/.test(rest)) {
       offset += lines[i].length;
       for (let j = i + 1; j < lines.length - 1 && /^ {2,}\S/.test(lines[j]); j++, i++) {
@@ -57,6 +71,10 @@ export function quartoMetadata(source) {
   return fields;
 }
 
+export function markdownMetadataFields(source) {
+  return quartoMetadata(source, { includeAuthor: true }).filter(field => field.kind === "subtitle" || field.kind === "author");
+}
+
 function yamlScalar(value, originalQuote = "", kind = "") {
   if (/[\r\n]/.test(value)) return null;
   if (originalQuote === "'") return value.replace(/'/g, "''");
@@ -71,6 +89,7 @@ export function replaceQuartoMetadata(source, field, value) {
   // Escaped YAML quotes and backslashes are intentionally outside this
   // scanner's decoded subset. Decline edits that would create a spelling the
   // scanner cannot read back as the same visible value.
+  if (field.style === "|" || field.style === ">") return replaceYamlBlockScalar(source, field, value);
   if (/[\\"]/.test(value) || (field.quote === "'" && value.includes("'"))) return null;
   let encoded;
   if (field.kind === "abstract" && field.indent) {

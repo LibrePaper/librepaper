@@ -1,18 +1,58 @@
 import { typstFrontmatter, decodeTypstString, encodeTypstString } from "./typst-frontmatter.js";
 import { splitTypstArgs } from "./tables.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
+import { minimalChange } from "./native.js";
+
+export function parseYamlBlockScalar(lines, index, headerOffset, style) {
+  const bodyStart = headerOffset + lines[index].length;
+  const parts = [];
+  let endIndex = index + 1, indent = null, blank = false;
+  for (; endIndex < lines.length - 1; endIndex++) {
+    const content = lines[endIndex].replace(/\r?\n$/, "");
+    if (!content.trim()) { blank = true; continue; }
+    const spaces = /^ */.exec(content)[0].length;
+    if (spaces < 2 || spaces === content.length) break;
+    if (blank) return null;
+    indent ??= spaces;
+    if (spaces < indent) break;
+    const start = bodyStart + lines.slice(index + 1, endIndex).reduce((sum, item) => sum + item.length, 0) + indent;
+    parts.push({ value: content.slice(indent), start, end: start + content.length - indent });
+  }
+  if (!parts.length || parts.some(part => !part.value)) return null;
+  const value = parts.map(part => part.value).join(style === ">" ? " " : "\n");
+  const from = parts[0].start, offsets = [0];
+  for (let partIndex = 0; partIndex < parts.length; partIndex++) {
+    const part = parts[partIndex];
+    for (let char = 0; char < part.value.length; char++) offsets.push(part.start + char + 1 - from);
+    if (partIndex + 1 < parts.length) offsets.push(parts[partIndex + 1].start - from);
+  }
+  const fieldTo = bodyStart + lines.slice(index + 1, endIndex).reduce((sum, item) => sum + item.length, 0);
+  return { style, value, from, to: parts.at(-1).end, fieldFrom: headerOffset, fieldTo, offsets,
+    indent, newline: /\r\n/.test(lines[index + 1] || "") ? "\r\n" : "\n", endIndex };
+}
 
 function yamlTitle(source) {
   const front = /^---[ \t]*\r?\n[\s\S]*?^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(source);
   if (!front || front.index !== 0) return null;
   let offset = 0, found = null, count = 0;
-  for (const line of front[0].match(/[^\n]*\n|[^\n]+$/g) || []) {
+  const lines = front[0].match(/[^\n]*\n|[^\n]+$/g) || [];
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
     const content = line.replace(/\r?\n$/, "");
     const key = /^title[ \t]*:[ \t]*/.exec(content);
     if (!key) { offset += line.length; continue; }
     count++;
     const rest = content.slice(key[0].length);
     let value, from, to, quote = "";
+    const block = /^([>|])(?:[+-]?[1-9]?|[1-9]?[+-]?)[ \t]*$/.exec(rest);
+    if (block) {
+      const parsed = parseYamlBlockScalar(lines, index, offset, block[1]);
+      if (!parsed) { offset += line.length; continue; }
+      found = { ...parsed, kind: block[1] === ">" ? "yaml-folded" : "yaml-literal" };
+      offset = parsed.fieldTo;
+      index = parsed.endIndex - 1;
+      continue;
+    }
     if (rest.startsWith('"')) {
       const close = rest.indexOf('"', 1);
       if (close < 1 || rest.slice(1, close).includes("\\") || !/^[ \t]*(?:#.*)?$/.test(rest.slice(close + 1))) { offset += line.length; continue; }
@@ -253,6 +293,7 @@ export function encodeMetadataTitle(value, info) {
     return /[{}%$#&_\\\r\n]/.test(residue) ? null : value;
   }
   if (/[\r\n]/.test(value)) return null;
+  if (info.kind === "yaml-folded" || info.kind === "yaml-literal") return value;
   if (info.kind === "percent") return value.trim() ? value : null;
   if (info.kind === "yaml" && info.quote === '"') return /[\\"]/.test(value) ? null : value;
   if (info.kind === "yaml" && info.quote === "'") return value.includes("'") ? null : value;
@@ -261,9 +302,20 @@ export function encodeMetadataTitle(value, info) {
   return null;
 }
 
+export function replaceYamlBlockScalar(source, info, value) {
+  const change = minimalChange(info.value, value);
+  const from = info.offsets[change.from], to = info.offsets[change.to];
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
+  const insert = info.style === "|"
+    ? change.insert.replace(/\r?\n/g, `${info.newline}${" ".repeat(info.indent)}`)
+    : change.insert.replace(/\r?\n/g, " ");
+  return source.slice(0, info.from + from) + insert + source.slice(info.from + to);
+}
+
 export function replaceMetadataTitle(source, format, value, expectedValue = null) {
   const info = findMetadataTitle(source, format);
   if (!info || expectedValue != null && info.value !== expectedValue) return null;
+  if ("style" in info) return replaceYamlBlockScalar(source, info, value);
   const encoded = encodeMetadataTitle(value, info);
   return encoded == null ? null : source.slice(0, info.from) + encoded + source.slice(info.to);
 }

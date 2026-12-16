@@ -1,5 +1,5 @@
 import { figureNoteRange, parseLatexSubfigureCaptions } from "./latex-figure.js";
-import { quartoMetadata } from "./quarto-metadata.js";
+import { markdownMetadataFields, quartoMetadata } from "./quarto-metadata.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
 import { projectComments } from "./comments.js";
@@ -10,7 +10,7 @@ import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { findLatexMetadataFields } from "./latex-metadata.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
 import { markdownTextSourceOffsets } from "./native.js";
-import { quartoCaption } from "./quarto-caption.js";
+import { quartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -801,19 +801,25 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   };
 
   const mapQuartoCaptionAtom = (block, pmPos, rawStart, raw) => {
-    const caption = quartoCaption(raw);
-    const paragraph = block.childCount === 1 ? block.child(0) : null;
-    if (!caption || paragraph?.type.name !== "paragraph" || paragraph.childCount > 1 ||
-        paragraph.childCount === 1 && (!paragraph.firstChild.isText || paragraph.firstChild.marks.length) ||
-        paragraph.textContent !== caption.value) return false;
+    const fields = block.type.name === "quarto_cell" ? quartoVisibleTextFields(raw) :
+      (quartoCaption(raw) ? [quartoCaption(raw)] : []);
+    if (fields.length !== block.childCount) return false;
     add(pmPos, rawStart, -1);
     add(pmPos + block.nodeSize, rawStart + raw.length, 1);
-    const textFrom = rawStart + caption.from;
-    const textTo = rawStart + caption.to;
-    sourceOnlyHidden(pmPos + 2, rawStart, textFrom);
-    const ok = mapInlineChildren(paragraph, pmPos + 1, textFrom, textTo);
-    sourceOnlyHidden(pmPos + block.nodeSize - 1, textTo, rawStart + raw.length);
-    return ok;
+    let visual = pmPos + 1, cursor = 0;
+    for (let index = 0; index < fields.length; index++) {
+      const field = fields[index], paragraph = block.child(index);
+      if (paragraph.type.name !== "paragraph" || paragraph.childCount > 1 ||
+          paragraph.childCount === 1 && (!paragraph.firstChild.isText || paragraph.firstChild.marks.length) ||
+          paragraph.textContent !== field.value || raw.slice(field.from, field.to) !== field.value) return false;
+      if (field.from > cursor) sourceOnlyHidden(visual, rawStart + cursor, rawStart + field.from);
+      const ok = mapInlineChildren(paragraph, visual, rawStart + field.from, rawStart + field.to);
+      if (!ok) return false;
+      cursor = field.to;
+      visual += paragraph.nodeSize;
+    }
+    sourceOnlyHidden(visual, rawStart + cursor, rawStart + raw.length);
+    return true;
   };
 
   let fields;
@@ -826,7 +832,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     if (block.type.name === "metadata_title" || block.type.name === "metadata_field") {
       const prefix = metadataPrefix(source, format);
       const info = block.type.name === "metadata_title" ? findMetadataTitle(prefix, format)
-        : (fields ??= format === "latex" ? findLatexMetadataFields(prefix) : format === "quarto" ? quartoMetadata(prefix) : typstFrontmatter(prefix))[block.attrs.fieldIndex];
+        : (fields ??= format === "latex" ? findLatexMetadataFields(prefix) : format === "quarto" ? quartoMetadata(prefix) : format === "markdown" ? markdownMetadataFields(prefix) : typstFrontmatter(prefix))[block.attrs.fieldIndex];
       const end = pmPos + sizeOf(block);
       let ok = false;
       if (info && info.value === block.attrs.originalValue && (info.offsets || source.slice(info.from, info.to) === info.value)) {

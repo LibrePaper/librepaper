@@ -86,4 +86,21 @@ export async function checkQuartoCells(page) {
   await page.keyboard.type("edited");
   const listingExpected = listingSource.replace('lst-cap="Caption repeated"', 'lst-cap="Caption repeated edited"');
   assert.equal(await page.evaluate(() => window.currentText()), listingExpected, "listing caption edits leave the repeated code text intact");
+
+  const multiCaptionSource = 'Before stays.\n\n```{r}\n#| fig-cap: "Panel set"\n#| fig-subcap: ["Left panel", "Right panel"]\nplot(1)\n```\n\nAfter stays.\n';
+  await page.evaluate(text => window.mountCustomPaper("quarto", text, "default", { visual: true }), multiCaptionSource);
+  const multiCaptionCell = page.locator(".pm-quarto-cell-frame");
+  const visibleCaptions = multiCaptionCell.locator(".pm-quarto-cell-caption p");
+  await visibleCaptions.first().waitFor();
+  assert.deepEqual(await visibleCaptions.allTextContents(), ["Panel set", "Left panel", "Right panel"], "all safe caption values render as editable prose");
+  await visibleCaptions.nth(1).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" revised");
+  let multiExpected = multiCaptionSource.replace('"Left panel"', '"Left panel revised"');
+  assert.equal(await page.evaluate(() => window.currentText()), multiExpected, "first subcaption edit targets its exact option value");
+  await visibleCaptions.nth(2).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" revised");
+  multiExpected = multiExpected.replace('"Right panel"', '"Right panel revised"');
+  assert.equal(await page.evaluate(() => window.currentText()), multiExpected, "a second caption edit uses refreshed native ranges");
 }
