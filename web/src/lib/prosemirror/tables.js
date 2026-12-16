@@ -80,7 +80,8 @@ function splitPipeRow(line, base) {
     cellStart = i + 1;
   }
   if (cellStart < end || line[end - 1] !== "|") cells.push({ from: base + cellStart, to: base + end, raw: line.slice(cellStart, end) });
-  return cells.length >= 2 ? cells : null;
+  const singleColumnPipes = line[0] === "|" && line[end - 1] === "|" && cells.length === 1;
+  return cells.length >= 2 || singleColumnPipes ? cells : null;
 }
 
 function parsePipeTable(raw, format, parseInline, base) {
@@ -97,7 +98,7 @@ function parsePipeTable(raw, format, parseInline, base) {
   if (lines.length < 2) return null;
   const headers = splitPipeRow(lines[0].line, lines[0].from);
   const divider = splitPipeRow(lines[1].line, lines[1].from);
-  if (!headers || !divider || headers.length < 2 || divider.length !== headers.length) return null;
+  if (!headers || !divider || !headers.length || divider.length !== headers.length) return null;
   const alignments = divider.map(cell => {
     const value = cell.raw.trim();
     if (!/^:?-{3,}:?$/.test(value)) return null;

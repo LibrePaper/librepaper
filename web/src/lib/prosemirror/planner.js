@@ -3,7 +3,7 @@ import { structuralChanges } from "./structure.js";
 import { serialize } from "./core.js";
 import { Mapping } from "prosemirror-transform";
 import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } from "./native.js";
-import { encodeMetadataTitle, findMetadataTitle } from "./metadata-title.js";
+import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
 import { projectComments } from "./comments.js";
@@ -557,6 +557,25 @@ function serializeOneBlock(node, format) {
 }
 function serializeOwnedBlocks({ oldChanged, newChanged, source, format, map }) {
   if (!oldChanged.length || oldChanged.length !== newChanged.length) return null;
+  if (oldChanged.some(block => block.node.type?.name === "metadata_title")) {
+    if (!["markdown", "quarto"].includes(format) || oldChanged.length !== 1 || newChanged.length !== 1 || newChanged[0].node.type?.name !== "metadata_title") return null;
+    const prefix = metadataPrefix(source, format);
+    const info = findMetadataTitle(prefix, format);
+    if (!info) return null;
+    const title = asJSON(newChanged[0].node);
+    title.attrs = { ...title.attrs, originalValue: info.value };
+    const updated = { type: "doc", attrs: { prefix, suffix: "", source: null, original: null, format }, content: [title] };
+    try {
+      const nextPrefix = serialize(updated, format);
+      if (typeof nextPrefix !== "string") return null;
+      if (nextPrefix === prefix) return [];
+      const change = minimalChange(prefix, nextPrefix);
+      if (change.from < info.from || change.to > info.to) return null;
+      return [change];
+    } catch {
+      return null;
+    }
+  }
   const changes = [];
   for (let i = 0; i < oldChanged.length; i++) {
     const oldBlock = oldChanged[i], newBlock = newChanged[i];

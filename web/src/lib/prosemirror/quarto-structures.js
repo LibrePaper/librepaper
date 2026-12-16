@@ -5,7 +5,7 @@ const DIV_CLASSES = new Set([
   "panel-tabset", "columns", "column", "content-hidden", "content-visible",
   "column-margin", "column-body", "column-body-outset", "column-page",
   "column-page-inset", "column-screen", "column-screen-inset", "notes",
-  "incremental", "nonincremental", "fragment", "callout-note", "callout-tip",
+  "incremental", "nonincremental", "fragment", "proof", "callout-note", "callout-tip",
   "callout-important", "callout-warning", "callout-caution",
 ]);
 const DIV_ATTRIBUTES = new Set(["layout-ncol", "layout-align"]);
@@ -108,7 +108,8 @@ function opening(line) {
   const prefix = ids[0]?.split("-")[0].toLowerCase();
   const kind = conditional ? classes[0] : prefix === "fig" ? "figure" : prefix === "tbl" ? "table" :
     labeled ? "theorem" : layout ? "layout" : classes[0];
-  return { fence: match[2], kind, label: ids[0] || "", attrs };
+  const columns = /(?:^|\s)layout-ncol=(?:"([1-8])"|'([1-8])'|([1-8]))(?:\s|$)/.exec(attrs);
+  return { fence: match[2], kind, label: ids[0] || "", attrs, layoutNcol: Number(columns?.[1] || columns?.[2] || columns?.[3]) || null };
 }
 
 
@@ -150,6 +151,7 @@ export function parseQuartoDiv(raw, parseBody) {
       format: "quarto",
       environment: `quarto-${head.kind}`,
       label: head.label,
+      layoutNcol: head.layoutNcol,
       title: head.kind === "theorem" ? head.label : head.kind,
       bodyStart,
       bodyEnd,

@@ -76,6 +76,34 @@ test("known conditional and theorem div bodies are editable with exact wrapper s
   }
 });
 
+test("proof div prose stays editable while its native wrapper remains exact", () => {
+  const source = "::: {.proof}\nImmediate from the definition.\n:::\n";
+  const original = doc(source);
+  let proof;
+  original.descendants(node => { if (node.type.name === "container" && node.attrs.environment === "quarto-proof") proof = node; });
+  assert.ok(proof, "the proof class is represented by a semantic container");
+  assert.equal(serialize(original.toJSON(), "quarto"), source);
+  const changed = edit(original, "definition", "argument");
+  assert.equal(serialize(changed.toJSON(), "quarto"), source.replace("definition", "argument"));
+});
+
+test("Quarto subtable divs retain semantic tables and edit cells and prose exactly", () => {
+  const source = "Before stays.\n\n::: {#tbl-panel layout-ncol=2}\n\n::: {#tbl-first}\n\n| Col A |\n| ----- |\n| 1     |\n\nFirst table.\n:::\n\n::: {#tbl-second}\n\n| Col B |\n| ----- |\n| 2     |\n\nSecond table.\n:::\n\nCombined tables.\n:::\n\nSee @tbl-panel, including @tbl-first.\n\nAfter stays.\n";
+  const original = doc(source);
+  const containers = [], tables = [];
+  original.descendants(node => {
+    if (node.type.name === "container" && ["tbl-panel", "tbl-first", "tbl-second"].includes(node.attrs.label)) containers.push(node);
+    if (node.type.name === "table") tables.push(node);
+  });
+  assert.equal(containers.length, 3, "outer table group and both labeled subtables are containers");
+  assert.equal(tables.length, 2, "both inner grids remain semantic tables with editable cells");
+  const panel = containers.find(node => node.attrs.label === "tbl-panel");
+  assert.equal(panel.attrs.layoutNcol, 2, "the column layout remains available to the visual container");
+  assert.equal(serialize(original.toJSON(), "quarto"), source);
+  const changed = edit(edit(edit(original, "Col A", "Group"), "1", "10"), "Second table", "Second result");
+  assert.equal(serialize(changed.toJSON(), "quarto"), source.replace("Col A", "Group").replace("| 1     |", "| 10     |").replace("Second table", "Second result"));
+});
+
 test("unknown Quarto divs remain native opaque source", () => {
   const source = "::: {.custom-widget data-mode=fast}\n\nKeep this intact.\n\n:::\n";
   const original = doc(source);

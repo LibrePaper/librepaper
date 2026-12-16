@@ -3,6 +3,13 @@
   objects: ['$whole']
   hidden: ['```{r}', '#| label: fig-auto', '#| fig-cap:', '#| fig-subcap: true', '#| layout-ncol:', '```']
 
+- id: quarto.crossref.tbl-subtables
+  type: [Col A, '1', First table., Col B, {text: '2', nth: 2}, Second table., Combined tables., See, including]
+  objects:
+    - '@tbl-panel'
+    - '@tbl-first'
+  hidden: ['::: {#tbl-panel layout-ncol=2}', '::: {#tbl-first}', '::: {#tbl-second}', ':::']
+
 - id: quarto.crossref.eq-aligned
   objects: ['$whole']
   hidden: ['$$', '\begin{aligned}', '\end{aligned}', '{#eq-system}']
@@ -32,6 +39,10 @@
 - id: quarto.crossref.exm
   type: [Worked case, Take two groups of ten observations.]
   hidden: ['::: {#exm-case}', '## ', ':::']
+
+- id: quarto.crossref.proof
+  type: [Immediate from the definition.]
+  hidden: ['::: {.proof}', ':::']
 
 - id: quarto.crossref.callout-note
   type: [Important information, This callout can be referenced., See, for details.]

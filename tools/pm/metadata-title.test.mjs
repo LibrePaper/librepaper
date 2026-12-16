@@ -32,6 +32,43 @@ function changeTitle(source, format, replacement) {
   return result.source;
 }
 
+function changeTitleAtom(source, replacement) {
+  const doc = docFor(source, "markdown");
+  let found = null;
+  doc.descendants((node, pos, parent) => {
+    if (!found && node.type.name === "raw_inline" && parent.type.name === "metadata_title") found = { node, pos };
+  });
+  assert.ok(found, "metadata title inline object is directly editable");
+  const state = EditorState.create({ schema, doc });
+  const transaction = state.tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, value: replacement });
+  const result = planTransaction({
+    before: state, after: state.apply(transaction), source, format: "markdown",
+    map: createPositionMap(doc, source, "markdown"), transactions: [transaction],
+  });
+  assert.equal(result.reason, undefined);
+  return result.source;
+}
+
+function editMetadataField(source, kind, find, replacement) {
+  const doc = docFor(source, "markdown");
+  let found = null;
+  doc.descendants((node, pos, parent) => {
+    if (!found && node.isText && parent.type.name === "metadata_field" && parent.attrs.kind === kind) {
+      const index = node.text.indexOf(find);
+      if (index >= 0) found = { from: pos + index, to: pos + index + find.length };
+    }
+  });
+  assert.ok(found, `metadata ${kind} text is directly editable`);
+  const state = EditorState.create({ schema, doc });
+  const transaction = state.tr.insertText(replacement, found.from, found.to);
+  const result = planTransaction({
+    before: state, after: state.apply(transaction), source, format: "markdown",
+    map: createPositionMap(doc, source, "markdown"), transactions: [transaction],
+  });
+  assert.equal(result.reason, undefined);
+  return result.source;
+}
+
 test("Quarto YAML titles are editable while quotes, comments, and metadata bytes stay intact", () => {
   const source = '---\ntitle: "Quarterly Report" # keep this note\nauthor: Ada\n---\n\nIntroduction.\n';
   const doc = docFor(source, "quarto");
@@ -64,6 +101,18 @@ test("matching body heading prevents a duplicate metadata title header", () => {
   assert.equal(doc.child(0).type.name, "heading");
   assert.ok(!doc.content.content.some(block => block.type.name === "metadata_title"));
   assert.equal(serialize(doc.toJSON(), "markdown"), source);
+});
+
+test("editing an inline code object in a Markdown title preserves its YAML wrapper", () => {
+  const source = '---\ntitle: "A *styled* title with `code`"\n---\n\nBody.\n';
+  assert.equal(changeTitleAtom(source, "`term`"), source.replace("`code`", "`term`"));
+});
+
+test("a literal Markdown subtitle remains editable across its native line break", () => {
+  const source = '---\ntitle: Report\nsubtitle: |\n  A literal subtitle\n  with a kept line break\n---\n\nBody.\n';
+  const updated = editMetadataField(source, "subtitle", "kept", "retained");
+  assert.equal(updated, source.replace("kept line break", "retained line break"));
+  assert.ok(updated.includes("subtitle: |\n  A literal subtitle\n  with a retained line break"));
 });
 
 test("metadata title detection supports literal blocks and declines unsupported YAML forms", () => {

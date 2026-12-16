@@ -59,3 +59,8 @@
 - id: markdown.metadata.yaml-comment
   type: ["Draft", "Jane Doe"]
   hidden: ['# shown on the title page', "# a whole-line comment that is ignored", "author:", "---"]
+
+- id: markdown.metadata.yaml-markdown-value
+  type: ["A", "styled", "title with"]
+  objects: ["`code`"]
+  hidden: ['title: "', '"', "---", "*", "`"]

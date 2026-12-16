@@ -18190,6 +18190,43 @@
     "beside": true
   },
   {
+    "id": "markdown.metadata.yaml-markdown-value",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\ntitle: \"A *styled* title with `code`\"\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ntitle: \"A *styled* title with `code`\"\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "A",
+        "at": 12
+      },
+      {
+        "text": "styled",
+        "at": 15
+      },
+      {
+        "text": "title with",
+        "at": 23
+      }
+    ],
+    "objects": [
+      {
+        "text": "`code`",
+        "at": 34
+      }
+    ],
+    "hidden": [
+      "title: \"",
+      "\"",
+      "---",
+      "*",
+      "`"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.table.pipe-relative-widths",
     "format": "markdown",
     "context": "table",
@@ -19059,6 +19096,70 @@
     "beside": true
   },
   {
+    "id": "quarto.crossref.tbl-subtables",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#tbl-panel layout-ncol=2}\n\n::: {#tbl-first}\n\n| Col A |\n| ----- |\n| 1     |\n\nFirst table.\n:::\n\n::: {#tbl-second}\n\n| Col B |\n| ----- |\n| 2     |\n\nSecond table.\n:::\n\nCombined tables.\n:::\n\nSee @tbl-panel, including @tbl-first.\n\nAfter stays.\n",
+    "example": "::: {#tbl-panel layout-ncol=2}\n\n::: {#tbl-first}\n\n| Col A |\n| ----- |\n| 1     |\n\nFirst table.\n:::\n\n::: {#tbl-second}\n\n| Col B |\n| ----- |\n| 2     |\n\nSecond table.\n:::\n\nCombined tables.\n:::\n\nSee @tbl-panel, including @tbl-first.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Col A",
+        "at": 67
+      },
+      {
+        "text": "1",
+        "at": 87
+      },
+      {
+        "text": "First table.",
+        "at": 96
+      },
+      {
+        "text": "Col B",
+        "at": 135
+      },
+      {
+        "text": "2",
+        "at": 155
+      },
+      {
+        "text": "Second table.",
+        "at": 164
+      },
+      {
+        "text": "Combined tables.",
+        "at": 183
+      },
+      {
+        "text": "See",
+        "at": 205
+      },
+      {
+        "text": "including",
+        "at": 221
+      }
+    ],
+    "objects": [
+      {
+        "text": "@tbl-panel",
+        "at": 209
+      },
+      {
+        "text": "@tbl-first",
+        "at": 231
+      }
+    ],
+    "hidden": [
+      "::: {#tbl-panel layout-ncol=2}",
+      "::: {#tbl-first}",
+      "::: {#tbl-second}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.crossref.eq-aligned",
     "format": "quarto",
     "context": "math",
@@ -19248,6 +19349,27 @@
     "hidden": [
       "::: {#exm-case}",
       "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.proof",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.proof}\nImmediate from the definition.\n:::\n\nAfter stays.\n",
+    "example": "::: {.proof}\nImmediate from the definition.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Immediate from the definition.",
+        "at": 28
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.proof}",
       ":::"
     ],
     "note": null,

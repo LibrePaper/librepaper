@@ -422,6 +422,9 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
     const quoteAttribution = format === "typst" && environment === "quote" && current.attrs.titleMode === "typst-quote-attribution";
     dom.className = `pm-container${latexLayout ? ` pm-latex-layout pm-${environment}` : ""}${latexAbstract ? " pm-latex-abstract" : ""}${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
     dom.dataset.env = environment;
+    if (format === "quarto" && environment === "quarto-table" && Number.isInteger(current.attrs.layoutNcol) && current.attrs.layoutNcol > 1) {
+      dom.dataset.layoutNcol = String(current.attrs.layoutNcol);
+    } else delete dom.dataset.layoutNcol;
     if (format === "latex" && environment === "cventry") kind.textContent = String(current.attrs.title || environment);
     heading.hidden = layout || latexLayout;
     if ((layout || latexLayout) && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
