@@ -126,6 +126,7 @@
   behavior: inline-object
   editable: []
   requires: []
+  setup: '#set math.equation(numbering: "(1)")'
   example: |
     #set math.equation(numbering: "(1)")
 
@@ -347,7 +348,7 @@
   variants:
     - |
       $ sqrt(sqrt(2)) $
-  source: https://typst.app/docs/reference/math/sqrt/
+  source: https://typst.app/docs/reference/math/roots/
   notes: One argument. Nested roots stack.
 
 - id: typst.math.root
@@ -365,7 +366,7 @@
   variants:
     - |
       $ root(n, frac(a, b)) $
-  source: https://typst.app/docs/reference/math/root/
+  source: https://typst.app/docs/reference/math/roots/
   notes: The first argument is the index and the second is the radicand.
 
 - id: typst.math.vec
@@ -540,7 +541,7 @@
   variants:
     - |
       $ scripts(integral)_0^1 $
-  source: https://typst.app/docs/reference/math/scripts/
+  source: https://typst.app/docs/reference/math/attach/
   notes: Attachments sit beside the symbol even in display math.
 
 - id: typst.math.limits
@@ -558,7 +559,7 @@
   variants:
     - |
       $ limits(sum)_(i=1)^n a_i $
-  source: https://typst.app/docs/reference/math/limits/
+  source: https://typst.app/docs/reference/math/attach/
   notes: Forces attachments above and below. The inline flag also applies it in inline math.
 
 - id: typst.math.lr
@@ -575,7 +576,7 @@
     $ lr((x + y)) $
   variants:
     - |
-      $ lr([a / b]) quad lr(angle.l u, v angle.r) $
+      $ lr([a / b]) quad lr(sqrt(x) + 1) $
   source: https://typst.app/docs/reference/math/lr/
   notes: Delimiters grow to fit the content. The argument is one delimited group, and nested delimiters are allowed.
 
@@ -611,7 +612,7 @@
     $ norm(v)^2 = v dot v $
   variants:
     - |
-      $ norm(x - y, p: 1) $
+      $ norm(x - y, size: #150%) $
   source: https://typst.app/docs/reference/math/lr/
   notes: Double bars for the norm. The optional parameter selects the norm order.
 
@@ -648,7 +649,7 @@
   variants:
     - |
       $ EE[X mid(|) Y] = 0 $
-  source: https://typst.app/docs/reference/math/mid/
+  source: https://typst.app/docs/reference/math/lr/
   notes: Inside lr the middle bar grows with the delimiters. The argument is a bar or another symbol.
 
 - id: typst.math.op
@@ -974,7 +975,7 @@
   editable: []
   requires: []
   example: |
-    $ a plus.circle b quad a dot.op b quad a times.circle b $
+    $ a plus.o b quad a dot.op b quad a times.o b $
   variants:
     - |
       $ dot.double x quad tilde.op y $
@@ -995,7 +996,7 @@
     $ x -> oo quad partial f = nabla f $
   variants:
     - |
-      $ hbar omega quad ell aleph $
+      $ ell quad aleph $
   source: https://typst.app/docs/reference/math/
   notes: The infinity symbol is written oo in Typst.
 
@@ -1068,7 +1069,7 @@
   variants:
     - |
       $ bold(alpha) quad bold(A) $
-  source: https://typst.app/docs/reference/math/bold/
+  source: https://typst.app/docs/reference/math/variants/
   notes: Bold roman and Greek letters. The function applies to a group.
 
 - id: typst.math.italic-upright
@@ -1086,7 +1087,7 @@
   variants:
     - |
       $ upright("max") (x) $
-  source: https://typst.app/docs/reference/math/upright/
+  source: https://typst.app/docs/reference/math/variants/
   notes: Upright is used for differentials and named operators, the same role as mathrm in LaTeX.
 
 - id: typst.math.bb
@@ -1104,7 +1105,7 @@
   variants:
     - |
       $ bb(E)[X] = mu $
-  source: https://typst.app/docs/reference/math/bb/
+  source: https://typst.app/docs/reference/math/variants/
   notes: Blackboard bold letters for number sets and expectations.
 
 - id: typst.math.cal
@@ -1122,7 +1123,7 @@
   variants:
     - |
       $ scr(O)(n) $
-  source: https://typst.app/docs/reference/math/cal/
+  source: https://typst.app/docs/reference/math/variants/
   notes: Calligraphic and script letters. The scr function is a separate style.
 
 - id: typst.math.frak
@@ -1136,11 +1137,11 @@
   editable: []
   requires: []
   example: |
-    $ frak(g) subset frak(gl)(n) $
+    $ frak(g) subset frak(h) $
   variants:
     - |
       $ frak(A) $
-  source: https://typst.app/docs/reference/math/frak/
+  source: https://typst.app/docs/reference/math/variants/
   notes: Fraktur letters, used in algebra.
 
 - id: typst.math.sans-mono-serif
@@ -1154,11 +1155,11 @@
   editable: []
   requires: []
   example: |
-    $ sans(Cov)(X, Y) quad mono(code) quad serif(x) $
+    $ sans("Cov")(X, Y) quad mono("code") quad serif(x) $
   variants:
     - |
       $ sans(x)_(mono(i)) $
-  source: https://typst.app/docs/reference/math/sans/
+  source: https://typst.app/docs/reference/math/variants/
   notes: Font families for math. The mono and serif functions are separate calls.
 
 - id: typst.math.display-inline-styles
@@ -1176,7 +1177,7 @@
   variants:
     - |
       $ inline(a / b) $
-  source: https://typst.app/docs/reference/math/display/
+  source: https://typst.app/docs/reference/math/styles/
   notes: Display and inline set the size of the content for a group.
 
 - id: typst.math.script-styles
@@ -1194,7 +1195,7 @@
   variants:
     - |
       $ x^(script(y)) $
-  source: https://typst.app/docs/reference/math/script/
+  source: https://typst.app/docs/reference/math/styles/
   notes: Script and scriptscript make a group smaller. They do not change the fraction layout.
 
 - id: typst.math.sum
@@ -1266,7 +1267,7 @@
   editable: [text]
   requires: []
   example: |
-    #let argmax = math.op("arg max", limits: #true)
+    #let argmax = math.op("arg max", limits: true)
 
     $ argmax_(x in X) f(x) $
   variants:
@@ -1289,11 +1290,11 @@
   example: |
     #let ev(x) = $bb(E)[#x]$
 
-    $ #ev(X) = mu $
+    $ #ev("X") = mu $
   variants:
     - |
-      #let norm2(x) = $ norm(#x)^2 $
-      $ #norm2(v) $
+      #let ev2(x) = $bb(E)[#x]^2$
+      $ #ev2("a") = 1 $
   source: https://typst.app/docs/reference/math/
   notes: A function returns math, and its argument is inserted with a hash. The result is an ordinary value, not a macro that rescans text.
 
@@ -1481,7 +1482,7 @@
     $ forall x in bb(R) quad exists y: x < y $
   variants:
     - |
-      $ not p and q or r => s iff t $
+      $ not p and q or r => s arrow.l.r.double t $
   source: https://typst.app/docs/reference/math/
   notes: Logical words are names in math. Text versions must be quoted to avoid being read as names.
 
@@ -1517,8 +1518,8 @@
     $ bb(E)[X mid(|) Y] = integral x f(x mid(|) Y) dif x $
   variants:
     - |
-      $ Var(X) = bb(E)[(X - bb(E)[X])^2] $
-  source: https://typst.app/docs/reference/math/mid/
+      $ "Var"(X) = bb(E)[(X - bb(E)[X])^2] $
+  source: https://typst.app/docs/reference/math/lr/
   notes: The middle bar conditions the expectation. Var is written as text in math, so quote it to avoid being read as variables.
 
 - id: typst.math.probability-independence
@@ -1532,12 +1533,12 @@
   editable: []
   requires: []
   example: |
-    $ X perp Y quad X perp.not Y $
+    $ X perp Y quad not (X perp Y) $
   variants:
     - |
       $ A perp B $
   source: https://typst.app/docs/reference/math/
-  notes: The perp symbol and its negation. The negation is a modifier.
+  notes: The perp symbol. Negate it with not, since no perp.not symbol is listed.
 
 - id: typst.math.probability-convergence
   concept: math-probability
@@ -1615,13 +1616,13 @@
   behavior: container
   editable: [name, body]
   requires: []
-  example: |
+  setup: |
     #let thm(name, body) = block(
       inset: 0.6em,
       stroke: 0.5pt,
       width: 100%,
     )[*#name.* #body]
-
+  example: |
     #thm("Lemma", [If $x <= y$ then $e^x <= e^y$.])
   variants:
     - |
@@ -1730,12 +1731,12 @@
   editable: []
   requires: []
   example: |
-    The constant $c$ <const> is used in @const.
+    The constant $c$ <const> is defined in the text.
   variants:
     - |
       Mixed $x$ <lab-x> and $y$ text.
   source: https://typst.app/docs/reference/math/equation/
-  notes: Inline equations can be labelled. The reference prints the page or the number depending on the target, so it is not numbered by default.
+  notes: Inline equations can be labelled. A reference to an inline label fails because inline math is not numbered, so the example only labels it.
 
 - id: typst.math.trailing-punctuation
   concept: math-inline
@@ -1924,5 +1925,5 @@
   variants:
     - |
       $ limits(lim)_(x -> 0) f(x) $
-  source: https://typst.app/docs/reference/math/limits/
+  source: https://typst.app/docs/reference/math/attach/
   notes: The lim operator is predefined and already has limits above it in display. Explicit limits forces the same in inline math.
