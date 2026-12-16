@@ -30,9 +30,9 @@ const samples = {
   latex: { format: "latex", ext: "tex", source: String.raw`\documentclass{article}
 \begin{document}
 \section{Intro}
-Editable LaTeX paragraph.
-\end{document}`, phrase: "Editable LaTeX paragraph." },
-  typst: { format: "typst", ext: "typ", source: "= Intro\n\nEditable Typst paragraph.", phrase: "Editable Typst paragraph." },
+Editable LaTeX paragraph with \mystery[short]{opaque argument} intact.
+\end{document}`, phrase: "intact." },
+  typst: { format: "typst", ext: "typ", source: "= Intro\n\nEditable Typst paragraph with #mystery(value: [opaque]) intact.", phrase: "intact." },
   markdown: { format: "markdown", ext: "md", source: "---\ntitle: Local paper\n---\n\nEditable Markdown paragraph.\n\n```r\n#| echo: false\nx <- 1\n```", phrase: "Editable Markdown paragraph." },
   quarto: { format: "quarto", ext: "qmd", source: "---\ntitle: Quarto paper\nformat: html\n---\n\nEditable Quarto paragraph.\n\n![Caption](chart.svg){width=78%}\n\n```{r}\n#| echo: false\nx <- 1\n```", phrase: "Editable Quarto paragraph." },
 };
@@ -93,7 +93,7 @@ try {
       await image.waitFor();
       assert.equal(await image.evaluate(img => img.style.width), "78%");
     }
-    await paragraph.click();
+    await paragraph.click({position: {x: 4, y: 8}});
     await page.keyboard.press("End");
     await page.keyboard.type(" Local edit.");
     const edited = spec.source.replace(spec.phrase, spec.phrase + " Local edit.");
@@ -104,9 +104,32 @@ try {
     await paragraph.waitFor();
     await page.evaluate(() => window.remoteInsert("Remote ", window.currentText().indexOf("Editable")));
     await page.waitForFunction(() => document.querySelector(".ProseMirror")?.textContent.includes("Remote Editable"));
-    await paragraph.click();
+    await paragraph.click({position: {x: 4, y: 8}});
     await page.keyboard.press("Control+z");
     assert.equal(await page.evaluate(() => window.currentText()), spec.source.replace("Editable","Remote Editable"));
+  }
+  for (const [name, original, changed, expected, keyboardOpen] of [
+    ["latex", String.raw`\mystery[short]{opaque argument}`, String.raw`\mystery[short]{updated argument}`, String.raw`\documentclass{article}
+\begin{document}
+\section{Intro}
+Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
+\end{document}`, false],
+    ["typst", "#mystery(value: [opaque])", "#mystery(value: [updated])", "= Intro\n\nEditable Typst paragraph with #mystery(value: [updated]) intact.", true],
+  ]) {
+    await page.evaluate(name => window.mountPaper(name), name);
+    const atom = page.locator(".ProseMirror .pm-raw-inline").filter({hasText: original});
+    await atom.waitFor();
+    if (keyboardOpen) { await atom.focus(); await page.keyboard.press("Enter"); }
+    else await atom.click();
+    const dialog = page.locator(".pm-object-editor");
+    const source = dialog.locator("textarea");
+    await source.waitFor();
+    assert.equal(await source.inputValue(), original);
+    await source.fill(changed);
+    await dialog.locator("button").first().click();
+    assert.equal(await page.evaluate(() => window.currentText()), expected);
+    await page.keyboard.press("Control+z");
+    assert.equal(await page.evaluate(() => window.currentText()), samples[name].source);
   }
   assert.deepEqual(errors, []);
 } finally {

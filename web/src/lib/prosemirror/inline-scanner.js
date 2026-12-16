@@ -1,0 +1,101 @@
+const latexMathRanges = source => {
+  const ranges = [];
+  const pattern = /\$\$?[\s\S]*?\$\$?|\\\([\s\S]*?\\\)/g;
+  for (const match of source.matchAll(pattern)) ranges.push([match.index, match.index + match[0].length]);
+  return ranges;
+};
+
+const insideRanges = (position, ranges) => ranges.some(([start, end]) => position >= start && position < end);
+
+export function balancedGroupEnd(source, start, open, close) {
+  if (source[start] !== open) return null;
+  let depth = 0, quote = null;
+  for (let i = start; i < source.length; i++) {
+    const char = source[i];
+    if (char === "\\") { i++; continue; }
+    if (quote) { if (char === quote) quote = null; continue; }
+    if (char === '"' && open !== "{") { quote = char; continue; }
+    if (char === open) depth++;
+    else if (char === close && --depth === 0) return i + 1;
+  }
+  return null;
+}
+
+/**
+ * Find unsupported, self-contained inline constructs. An unbalanced or
+ * multiline construct is deliberately left to the block level protector.
+ * @param {string} source
+ * @param {"latex" | "typst"} format
+ * @param {Set<string>} known
+ */
+export function scanUnknownInline(source, format, known) {
+  const matches = [];
+  if (format === "latex") {
+    const math = latexMathRanges(source);
+    const comments = [];
+    for (const match of source.matchAll(/(^|[^\\])%[^\n]*/g)) comments.push([match.index + match[1].length, match.index + match[0].length]);
+    const command = /\\([A-Za-z@]+|.)/g;
+    let coveredEnd = -1;
+    for (const found of source.matchAll(command)) {
+      const start = found.index;
+      if (start < coveredEnd || insideRanges(start, math) || insideRanges(start, comments)) continue;
+      const name = found[1];
+      if (known.has(name) || name.length === 1 && /[^A-Za-z@]/.test(name)) continue;
+      let end = start + found[0].length;
+      if (source[end] === "*") end++;
+      // Preserve option groups and all consecutive required arguments as one
+      // atom. Braces may nest; an unmatched opener is unsafe at block level.
+      while (true) {
+        let groupStart = end;
+        while (/[ \t]/.test(source[groupStart] || "\0")) groupStart++;
+        const opener = source[groupStart];
+        if (opener !== "[" && opener !== "{") break;
+        const groupEnd = balancedGroupEnd(source, groupStart, opener, opener === "[" ? "]" : "}");
+        if (groupEnd == null) { end = null; break; }
+        end = groupEnd;
+      }
+      if (end == null || /[\r\n]/.test(source.slice(start, end))) return [];
+      matches.push({ from: start, to: end, value: source.slice(start, end) });
+      coveredEnd = end;
+    }
+    return matches;
+  }
+
+  const math = latexMathRanges(source);
+  const comments = [];
+  for (const match of source.matchAll(/(^|[^\\])\/\/[^\n]*/g)) comments.push([match.index + match[1].length, match.index + match[0].length]);
+  const functionPattern = /(?<!\\)#([A-Za-z_][\w-]*)\b/g;
+  let coveredEnd = -1;
+  for (const found of source.matchAll(functionPattern)) {
+    const start = found.index;
+    if (start < coveredEnd || insideRanges(start, math) || insideRanges(start, comments) || known.has(found[1])) continue;
+    let end = start + found[0].length;
+
+    while (true) {
+      let groupStart = end;
+      while (/[ \t]/.test(source[groupStart] || "\0")) groupStart++;
+      const open = source[groupStart];
+      const close = open === "(" ? ")" : open === "[" ? "]" : open === "{" ? "}" : null;
+      if (!close) break;
+      const groupEnd = balancedGroupEnd(source, groupStart, open, close);
+      if (groupEnd == null) { end = null; break; }
+      end = groupEnd;
+    }
+    if (end == null || /[\r\n]/.test(source.slice(start, end))) return [];
+    matches.push({ from: start, to: end, value: source.slice(start, end) });
+    coveredEnd = end;
+  }
+  return matches;
+}
+export const supportedLatexCommands = new Set([
+  "section", "subsection", "subsubsection", "chapter", "textbf", "emph", "textit",
+  "cite", "citep", "citet", "citeauthor", "citeyear", "citealt", "citealp",
+  "parencite", "textcite", "autocite", "smartcite", "cref", "Cref", "vref", "Vref",
+  "label", "ref", "eqref", "pageref", "autoref", "includegraphics", "caption", "centering", "item",
+  "begin", "end", "noindent", "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
+  "bf", "it", "em", "bfseries", "itshape",
+]);
+export const supportedTypstCommands = new Set([
+  "strong", "emph", "figure", "cite", "ref", "h", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",
+  "lemma", "proposition", "corollary", "definition", "example", "remark",
+]);

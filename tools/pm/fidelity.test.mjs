@@ -126,34 +126,54 @@ test("unrecognized multiline syntax stays together and editable as source", () =
   }
 });
 
-// A unique token gives an expected native offset independent of the parser.
-// Each edit starts from the same document so a failure names its exact target.
-test("single text insertions in tracked papers change only the intended span", async t => {
-  const names = execFileSync("git", ["ls-files", "-z", "*.tex", "*.typ"], {cwd: root, encoding: "utf8"}).split("\0").filter(Boolean);
+// Sample unique source words deterministically. Three interior edits at each
+// target exercise offsets and lossless serialization without a quadratic run.
+test("tracked papers preserve source for sampled insert, replace and delete edits", async t => {
+  const names = execFileSync("git", ["ls-files", "-z", "*.tex", "*.typ", "*.md", "*.qmd"], {cwd: root, encoding: "utf8"})
+    .split("\0").filter(Boolean).sort();
   let edits = 0, editedFiles = 0;
   for (const file of names) {
     const source = await readFile(new URL(file, root), "utf8");
-    const format = file.endsWith(".tex") ? "latex" : "typst";
+    const format = file.endsWith(".tex") ? "latex" : file.endsWith(".typ") ? "typst" : file.endsWith(".qmd") ? "quarto" : "markdown";
     const doc = schema.nodeFromJSON(parse(source, format));
     doc.check();
-    assert.equal(serialize(doc.toJSON(), format), source, file);
-    const state = EditorState.create({doc});
-    const start = edits;
+    assert.equal(serialize(doc.toJSON(), format), source, `${file}: unchanged parse/serialize`);
+    const counts = new Map();
+    for (const match of source.matchAll(/[A-Za-z]{5,}/g)) counts.set(match[0], (counts.get(match[0]) || 0) + 1);
+    const targets = new Map();
     doc.descendants((node, pos) => {
       if (!node.isText) return;
-      const token = node.text.match(/[a-zA-Z]{5,}/g)?.find(word =>
-        source.includes(word) && source.indexOf(word) === source.lastIndexOf(word));
-      if (!token) return;
-      const offset = source.indexOf(token) + 2;
-      const expected = source.slice(0, offset) + "ZZ" + source.slice(offset);
-      const after = state.apply(state.tr.insertText("ZZ", pos + node.text.indexOf(token) + 2));
-      assert.equal(serialize(after.doc.toJSON(), format), expected, file + " / " + token);
-      edits++;
+      for (const match of node.text.matchAll(/[A-Za-z]{5,}/g)) {
+        const word = match[0];
+        if (counts.get(word) !== 1 || targets.has(word) || source.indexOf(word) !== source.lastIndexOf(word)) continue;
+        targets.set(word, {word, pos: pos + match.index});
+      }
     });
-    if (edits > start) editedFiles++;
+    const sample = [...targets.values()].sort((a, b) => a.word.localeCompare(b.word)).slice(0, 24);
+    for (const {word, pos} of sample) {
+      const interior = Math.min(2, word.length - 1);
+      const sourceAt = source.indexOf(word) + interior;
+      const state = EditorState.create({doc});
+      const inserted = state.apply(state.tr.insertText("ZZ", pos + interior));
+      const expectedInsert = source.slice(0, sourceAt) + "ZZ" + source.slice(sourceAt);
+      assert.equal(serialize(inserted.doc.toJSON(), format), expectedInsert, `${file} / ${word} / insert`);
+      edits++;
+
+      const replacement = source[sourceAt] === "X" ? "Y" : "X";
+      const replaced = state.apply(state.tr.insertText(replacement, pos + interior, pos + interior + 1));
+      const expectedReplace = source.slice(0, sourceAt) + replacement + source.slice(sourceAt + 1);
+      assert.equal(serialize(replaced.doc.toJSON(), format), expectedReplace, `${file} / ${word} / replace`);
+      edits++;
+
+      const deleted = state.apply(state.tr.delete(pos + interior, pos + interior + 1));
+      const expectedDelete = source.slice(0, sourceAt) + source.slice(sourceAt + 1);
+      assert.equal(serialize(deleted.doc.toJSON(), format), expectedDelete, `${file} / ${word} / delete`);
+      edits++;
+    }
+    if (sample.length) editedFiles++;
   }
   assert(editedFiles > 0);
-  t.diagnostic(`${edits} independent insertions across ${editedFiles} of ${names.length} files`);
+  t.diagnostic(`${edits} independent insert, replace and delete edits across ${editedFiles} of ${names.length} files`);
 });
 
 test("article template edits in Introduction and Related work preserve all other source bytes", async t => {

@@ -68,7 +68,7 @@ We estimate the *average treatment effect* using @smith2020.
 `;
 
 test("schema specs include required PM attrs and DOM rules", () => {
-  for (const name of ["doc", "paragraph", "heading", "container", "ordered_list", "list_item", "bullet_list", "figure", "math_inline", "math_display", "citation", "raw_block", "text"]) assert.ok(nodeSpecs[name], name);
+  for (const name of ["doc", "paragraph", "heading", "container", "ordered_list", "list_item", "bullet_list", "figure", "math_inline", "math_display", "citation", "raw_inline", "raw_block", "text"]) assert.ok(nodeSpecs[name], name);
   assert.equal(nodeSpecs.figure.attrs.src.default, "");
   assert.equal(nodeSpecs.container.attrs.title.default, "");
   assert.ok(markSpecs.strong && markSpecs.em);
@@ -116,6 +116,51 @@ test("editing a figure caption retains its LaTeX options and label", () => {
   assert.match(output, /\\includegraphics\[width=\.78\\linewidth\]\{effects\.svg\}/);
   assert.match(output, /\\caption\{Updated caption\.\}/);
   assert.match(output, /\\label\{fig:effects\}/);
+});
+
+test("unknown inline LaTeX macros stay atomic beside editable prose and known syntax", () => {
+  const source = String.raw`\begin{document}
+Before \mystery[opt]{outer {nested} and \{escaped\}} after \textbf{bold}, \citep[see][p.~4]{key}. % \ignored{comment}
+\end{document}`;
+  const doc = parse(source, "latex");
+  const paragraph = doc.content.find(node => node.type === "paragraph");
+  assert.ok(paragraph.content.some(node => node.type === "raw_inline" && node.attrs.value === String.raw`\mystery[opt]{outer {nested} and \{escaped\}}`));
+  assert.ok(paragraph.content.some(node => node.type === "text" && node.marks?.some(mark => mark.type === "strong")));
+  assert.ok(paragraph.content.some(node => node.type === "citation" && node.attrs.raw.startsWith("\\citep")));
+  assert.equal(serialize(doc, "latex"), source);
+
+  const text = paragraph.content.find(node => node.type === "text" && node.text.includes("Before"));
+  text.text = text.text.replace("Before", "Earlier");
+  assert.equal(serialize(doc, "latex"), source.replace("Before", "Earlier"));
+});
+
+test("unknown inline Typst functions preserve nested arguments, apostrophes, and comments", () => {
+  const source = String.raw`Before #mystery(outer([nested]), "it's fine") after #strong[bold]. // #ignored(x)`;
+  const doc = parse(source, "typst");
+  const paragraph = doc.content.find(node => node.type === "paragraph");
+  assert.ok(paragraph.content.some(node => node.type === "raw_inline" && node.attrs.value === String.raw`#mystery(outer([nested]), "it's fine")`));
+  assert.ok(paragraph.content.some(node => node.type === "text" && node.marks?.some(mark => mark.type === "strong")));
+  assert.equal(serialize(doc, "typst"), source);
+});
+
+test("standalone and multiline unknown constructs remain protected blocks", () => {
+  const standalone = parse(String.raw`\unknown{only source}`, "latex");
+  assert.equal(standalone.content[0].type, "raw_block");
+  const multiline = parse(String.raw`Text before \unknown{first
+second} after`, "latex");
+  assert.equal(multiline.content[0].type, "raw_block");
+});
+
+test("nested figure caption arguments remain intact when edited", () => {
+  const source = String.raw`\begin{figure}
+\includegraphics{plot.pdf}
+\caption{A {nested} value with \textbf{emphasis}.}
+\end{figure}`;
+  const doc = parse(source, "latex");
+  const figure = doc.content.find(node => node.type === "figure");
+  const caption = figure.content[0].content.find(node => node.type === "text" && node.text.includes("value"));
+  caption.text = caption.text.replace("value", "result");
+  assert.equal(serialize(doc, "latex"), source.replace("value", "result"));
 });
 
 import { Schema } from "prosemirror-model";

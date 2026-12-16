@@ -220,18 +220,18 @@ function makeObjectEditor(view, labels) {
   };
   const open = () => {
     const selection = view.state.selection;
-    if (!(selection instanceof NodeSelection) || !["math_inline", "math_display", "citation", "raw_block"].includes(selection.node.type.name)) return false;
+    if (!(selection instanceof NodeSelection) || !["math_inline", "math_display", "citation", "raw_block", "raw_inline"].includes(selection.node.type.name)) return false;
     close();
     const node = selection.node;
     const attr = expressionAttr(node.attrs) ?? ("key" in node.attrs ? "key" : null);
     if (!attr) return false;
     const dialog = document.createElement("dialog");
     dialog.className = "pm-object-editor";
-    dialog.setAttribute("aria-label", node.type.name === "citation" ? labels.editCitation : node.type.name === "raw_block" ? labels.editSource : labels.editMath);
+    dialog.setAttribute("aria-label", node.type.name === "citation" ? labels.editCitation : ["raw_block", "raw_inline"].includes(node.type.name) ? labels.editSource : labels.editMath);
     const input = document.createElement("textarea");
     input.value = String(node.attrs[attr] ?? "").replace(/\r\n?/g, "\n");
     input.setAttribute("aria-label", dialog.getAttribute("aria-label"));
-    input.rows = node.type.name === "raw_block" || node.type.name === "math_display" ? 8 : 2;
+    input.rows = ["raw_block", "math_display"].includes(node.type.name) ? 8 : node.type.name === "raw_inline" ? 5 : 2;
     const apply = document.createElement("button");
     apply.type = "button";
     apply.textContent = labels.apply;
@@ -406,6 +406,7 @@ export function createEditor(host, { source, format, onChange = (_source) => {},
       math_inline: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, open: () => objectEditor.open() }),
       math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, display: true, open: () => objectEditor.open() }),
       citation: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editCitation, className: "pm-citation", open: () => objectEditor.open() }),
+      raw_inline: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw-inline", open: () => objectEditor.open() }),
       raw_block: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw", open: () => objectEditor.open() }),
       figure: (node, view, getPos) => figureNodeView({
         node, view, getPos, label: text.figure,
@@ -419,7 +420,7 @@ export function createEditor(host, { source, format, onChange = (_source) => {},
     },
     handleKeyDown(_view, event) {
       if (event.key === "Escape" && objectEditor.close()) return true;
-      if (event.key === "Enter" && view.state.selection instanceof NodeSelection && ["math_inline", "math_display", "citation", "raw_block"].includes(view.state.selection.node.type.name)) return objectEditor.open();
+      if (event.key === "Enter" && view.state.selection instanceof NodeSelection && ["math_inline", "math_display", "citation", "raw_block", "raw_inline"].includes(view.state.selection.node.type.name)) return objectEditor.open();
       return false;
     },
   });

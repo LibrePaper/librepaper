@@ -20,22 +20,110 @@ function inline(source, format) {
     ? /\$([^$\n]+)\$|\*\*([^*]+)\*\*|\*([^*\n]+)\*|\/([^/\n]+)\//g
     : /\$([^$\n]+)\$|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+)\*|_([^_\n]+)_/g;
   const result = [];
-  let cursor = 0;
-  for (const match of source.matchAll(pattern)) {
-    const start = match.index;
-    if (start > cursor) result.push(text(source.slice(cursor, start)));
-    if (match[1] !== undefined) {
-      result.push(node("math_inline", { value: match[1], originalValue: match[1], format }));
-    } else {
-      const slots = format === "org" ? [2, 3, 4] : [2, 3, 4, 5];
-      const slot = slots.find(index => match[index] !== undefined);
-      const strong = format === "org" ? slot !== 4 : slot === 2 || slot === 3;
-      result.push({ type: "text", text: match[slot], marks: [{ type: strong ? "strong" : "em", attrs: {sourceOpen: match[0].slice(0, (match[0].length - match[slot].length)/2)} }] });
+  const rawInline = (value) => node("raw_inline", { value, format });
+  const inlineMarkup = (plain) => {
+    const items = [];
+    let cursor = 0;
+    for (const match of plain.matchAll(pattern)) {
+      const start = match.index;
+      if (start > cursor) items.push(text(plain.slice(cursor, start)));
+      if (match[1] !== undefined) {
+        items.push(node("math_inline", { value: match[1], originalValue: match[1], format }));
+      } else {
+        const slots = format === "org" ? [2, 3, 4] : [2, 3, 4, 5];
+        const slot = slots.find(index => match[index] !== undefined);
+        const strong = format === "org" ? slot !== 4 : slot === 2 || slot === 3;
+        items.push({ type: "text", text: match[slot], marks: [{ type: strong ? "strong" : "em", attrs: {sourceOpen: match[0].slice(0, (match[0].length - match[slot].length)/2)} }] });
+      }
+      cursor = start + match[0].length;
     }
-    cursor = start + match[0].length;
+    if (cursor < plain.length) items.push(text(plain.slice(cursor)));
+    return items.filter(Boolean);
+  };
+  if (format === "org") return inlineMarkup(source);
+
+  const escaped = (value, index) => {
+    let slashes = 0;
+    for (let i = index - 1; i >= 0 && value[i] === "\\"; i--) slashes++;
+    return slashes % 2 === 1;
+  };
+  const bracketEnd = (value, start) => {
+    let depth = 0;
+    for (let i = start; i < value.length; i++) {
+      if (escaped(value, i)) continue;
+      if (value[i] === "[") depth++;
+      else if (value[i] === "]" && --depth === 0) return i;
+    }
+    return -1;
+  };
+  const linkEnd = (value, start) => {
+    if (value[start] !== "[") return -1;
+    const labelEnd = bracketEnd(value, start);
+    if (labelEnd < 0 || value[labelEnd + 1] !== "(") return -1;
+    let depth = 0;
+    let quote = null;
+    for (let i = labelEnd + 1; i < value.length; i++) {
+      if (escaped(value, i)) continue;
+      const char = value[i];
+      if (quote) { if (char === quote) quote = null; continue; }
+      if (char === "\"" || char === "'") { quote = char; continue; }
+      if (char === "(") depth++;
+      else if (char === ")" && --depth === 0) return i + 1;
+    }
+    return -1;
+  };
+  const protectedAt = (value, start) => {
+    // Markdown math owns its contents: backticks and @ signs there are not
+    // code spans or citations. Leave it in the plain chunk for math parsing.
+    if (value[start] === "$" && value[start + 1] !== "$") {
+      const math = /^\$([^$\n]+)\$/.exec(value.slice(start));
+      if (math) return { math: true, length: math[0].length };
+    }
+    if (value.startsWith("{{<", start) || value.startsWith("{{%", start)) {
+      const close = value.startsWith("{{<", start) ? ">}}" : "%}}";
+      const end = value.indexOf(close, start + 3);
+      if (end >= 0) return value.slice(start, end + close.length);
+    }
+    if (value[start] === "`" && !escaped(value, start)) {
+      let runEnd = start + 1;
+      while (value[runEnd] === "`") runEnd++;
+      const fence = value.slice(start, runEnd);
+      let at = runEnd;
+      while ((at = value.indexOf(fence, at)) >= 0) {
+        if (!escaped(value, at) && value[at - 1] !== "`") {
+          let after = at + fence.length;
+          while (value[after] === "`") after++;
+          if (after - at === fence.length) return value.slice(start, after);
+        }
+        at += fence.length;
+      }
+    }
+    if (value[start] === "[" && !escaped(value, start)) {
+      const end = bracketEnd(value, start);
+      if (end >= 0) {
+        const token = value.slice(start, end + 1);
+        const link = linkEnd(value, start);
+        if (link > 0) return value.slice(start, link);
+        if (/(?:\[|[\s;])(?:-?@[\w:.][\w:.+-]*)/.test(token)) return token;
+      }
+    }
+    const citation = /^-?@[\w:.][\w:.+-]*(?:\[[^\]\n]*\])?/.exec(value.slice(start))?.[0]?.replace(/[.,;:!?]+$/, "");
+    if (citation && !/[\w]/.test(value[start - 1] || "")) return citation;
+    return null;
+  };
+
+  let plainStart = 0;
+  for (let i = 0; i < source.length;) {
+    const raw = protectedAt(source, i);
+    if (!raw) { i++; continue; }
+    if (typeof raw !== "string") { i += raw.length; continue; }
+    result.push(...inlineMarkup(source.slice(plainStart, i)));
+    result.push(rawInline(raw));
+    i += raw.length;
+    plainStart = i;
   }
-  if (cursor < source.length) result.push(text(source.slice(cursor)));
-  return result.filter(Boolean);
+  if (plainStart < source.length) result.push(...inlineMarkup(source.slice(plainStart)));
+  return result;
 }
 
 function linesWithOffsets(source) {
@@ -97,7 +185,7 @@ function splitBlocks(source, format) {
       inList = true;
       continue;
     }
-    if (inList) { push(lineStart); inList = false; }
+    if (inList && !/^[ \t]/.test(value)) { push(lineStart); inList = false; }
   }
   if (start < source.length) push(source.length);
   // Leading blank lines are retained before the first block, trailing blank
@@ -130,13 +218,13 @@ function parseBlock(raw, format) {
     return withSource(node("math_display", { value, originalValue: value, format }), raw, format, lead, trail);
   }
   const listRows = body.split(/\r?\n/);
-  const listItem = format === "org" ? /^[-+]\s+(.*)$/ : /^([-+*]|\d+[.)])[ \t]+(.*)$/;
+  const listItem = format === "org" ? /^([-+])(\s+)(.*)$/ : /^([-+*]|\d+[.)])([ \t]+)(.*)$/;
   if (listRows.length && listRows.every(row => listItem.test(row))) {
     const first = listItem.exec(listRows[0]);
     const ordered = format !== "org" && /^\d/.test(first[1]);
     const items = listRows.map(row => {
       const m = listItem.exec(row);
-      return node("list_item", {}, [node("paragraph", {}, inline(m[format === "org" ? 1 : 2], format))]);
+      return node("list_item", { raw: `${m[1]}${m[2]}` }, [node("paragraph", {}, inline(m[3], format))]);
     });
     return withSource(node(ordered ? "ordered_list" : "bullet_list", { format }, items), raw, format, lead, trail);
   }
@@ -167,6 +255,7 @@ export function parseMarkdown(source, format = "markdown") {
 }
 
 function inlineOut(value, format) {
+  if (value.type === "raw_inline") return value.attrs.value;
   if (value.type === "text") {
     let result = value.text;
     for (const mark of value.marks || []) {
@@ -184,13 +273,23 @@ function inlineOut(value, format) {
 
 function renderBlock(value, format) {
   const attrs = value.attrs || {};
+  if (value.type === "math_display" && attrs.raw && attrs.originalValue != null) {
+    return attrs.value === attrs.originalValue ? attrs.raw : attrs.raw.replace(attrs.originalValue, () => attrs.value);
+  }
   if (attrs.raw && attrs.original === fingerprint(value)) return attrs.raw;
   const children = value.content || [];
   let rendered;
   if (value.type === "raw_block") return attrs.value;
-  if (value.type === "heading") rendered = format === "org"
-    ? `${"*".repeat(attrs.level || 1)} ${children.map(x => inlineOut(x, format)).join("")}`
-    : `${"#".repeat(attrs.level || 1)} ${children.map(x => inlineOut(x, format)).join("")}`;
+  if (value.type === "heading") {
+    const body = (attrs.raw || "").trim();
+    const syntax = format === "org"
+      ? /^(\*{1,6})([ \t]+)/.exec(body)
+      : /^(#{1,6})([ \t]+)[\s\S]*?([ \t]+#+)?$/.exec(body);
+    const marker = format === "org" ? "*".repeat(attrs.level || 1) : "#".repeat(attrs.level || 1);
+    const separator = syntax?.[2] || " ";
+    const suffix = format === "org" ? "" : syntax?.[3] || "";
+    rendered = `${marker}${separator}${children.map(x => inlineOut(x, format)).join("")}${suffix}`;
+  }
   else if (value.type === "paragraph") rendered = children.map(x => inlineOut(x, format)).join("");
   else if (value.type === "figure") {
     const caption = children[0]?.content?.map(x => inlineOut(x, format)).join("") || "";
@@ -198,9 +297,9 @@ function renderBlock(value, format) {
   } else if (value.type === "math_display") rendered = `$$\n${attrs.value}\n$$`;
   else if (value.type === "ordered_list" || value.type === "bullet_list") {
     rendered = children.map((item, index) => {
-      const marker = value.type === "ordered_list" ? `${index + 1}.` : "-";
-      return `${marker} ${(item.content || []).map(block => (block.content || []).map(x => inlineOut(x, format)).join("")).join("\n")}`;
-    }).join("\n");
+      const marker = /^(?:[-+*]|\d+[.)])[ \t]+/.exec(item.attrs?.raw || "")?.[0] ?? `${value.type === "ordered_list" ? `${index + 1}.` : "-"} `;
+      return `${marker}${(item.content || []).map(block => (block.content || []).map(x => inlineOut(x, format)).join("")).join("\n")}`;
+    }).join(attrs.raw?.includes("\r\n") ? "\r\n" : "\n");
   } else rendered = children.map(child => renderBlock(child, format)).join("\n\n");
   return `${attrs.leading ?? attrs.raw?.match(/^\s*/)?.[0] ?? ""}${rendered}${attrs.trailing ?? attrs.raw?.match(/\s*$/)?.[0] ?? ""}`;
 }

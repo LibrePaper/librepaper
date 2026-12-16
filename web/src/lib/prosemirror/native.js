@@ -19,7 +19,11 @@ export function joinBlocks(renderBlock, nodes, fmt, newline = "\n") {
     const part = renderBlock(nodes[i], fmt);
     if (i) {
       const prev = nodes[i - 1];
-      const need = prev.type === "paragraph" && nodes[i].type === "paragraph" ? 2 : 1;
+      // A wrapped Markdown list may follow prose without a blank line.
+      // Keep its original boundary. New paragraphs need a blank line.
+      const listStart = (fmt === "markdown" || fmt === "quarto") &&
+        prev.attrs?.raw && /^[ \t]*(?:[-+*]|\d+[.)])[ \t]+/.test(nodes[i].attrs?.raw ?? "");
+      const need = !listStart && prev.type === "paragraph" && nodes[i].type === "paragraph" ? 2 : 1;
       const boundary = (result.match(/\s*$/)?.[0] || "") + (part.match(/^\s*/)?.[0] || "");
       result += newline.repeat(Math.max(0, need - (boundary.match(/\n/g)?.length || 0)));
     }

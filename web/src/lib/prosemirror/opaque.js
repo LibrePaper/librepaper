@@ -1,3 +1,5 @@
+import { scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+
 // Keep constructs outside the small visual grammar as exact native-source
 // blocks. Classification happens on complete lines so command arguments are
 // never mistaken for independent commands.
@@ -7,22 +9,8 @@ const supportedLatexEnvironments = new Set([
   "proposition", "corollary", "definition", "example", "assumption",
 
 ]);
-const supportedLatexCommands = new Set([
-  "section", "subsection", "subsubsection", "chapter", "textbf", "emph", "textit",
-  "cite", "citep", "citet", "citeauthor", "citeyear", "citealt", "citealp",
-  "parencite", "textcite", "autocite", "smartcite", "cref", "Cref", "vref", "Vref",
-  "label", "ref", "eqref", "pageref", "autoref", "includegraphics", "caption", "centering", "item",
-  "begin", "end", "noindent",
-  "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
-
-]);
-const supportedTypstCommands = new Set([
-  "strong", "emph", "figure", "cite", "ref", "h",
-  "assumption", "theorem", "proof", "lemma", "proposition", "corollary",
-  "definition", "example", "remark",
-]);
-
 function isLatexUnsafe(line) {
+  line = line.replace(/(?<!\\)%[^\n]*$/, "");
   const env = /\\begin\s*\{([^}]+)\}/.exec(line);
   if (env && !supportedLatexEnvironments.has(env[1])) return true;
   // Protect only the five simple legacy font groups. Nested braces remain
@@ -35,18 +23,29 @@ function isLatexUnsafe(line) {
     .replace(/\\\[[\s\S]*?\\\]/g, " ");
   const withoutLegacy = outsideMath.replace(/\{\\(?:bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g, " ");
   if (withoutLegacy !== outsideMath && /\{\\(?:bf|it|em|bfseries|itshape)\s+[^{}]*\{/.test(outsideMath)) return true;
+  let unsupported = false;
   for (const m of withoutLegacy.matchAll(/\\([A-Za-z@]+)/g)) {
     if (m[1] === "begin" || m[1] === "end") continue;
-    if (!supportedLatexCommands.has(m[1])) return true;
+    if (!supportedLatexCommands.has(m[1])) unsupported = true;
   }
-  return false;
+  if (!unsupported) return false;
+  const tokens = scanUnknownInline(line, "latex", supportedLatexCommands);
+  if (!tokens.length) return true;
+  let remainder = line;
+  for (const token of [...tokens].reverse()) remainder = remainder.slice(0, token.from) + remainder.slice(token.to);
+  return !/[\p{L}\p{N}]/u.test(remainder);
 }
 
 function isTypstUnsafe(line) {
-  for (const m of line.matchAll(/#([A-Za-z_][\w-]*)\b/g)) {
-    if (!supportedTypstCommands.has(m[1])) return true;
-  }
-  return false;
+  if (/^\s*#(?:set|show|let|for|import|include)\b/.test(line)) return true;
+  line = line.replace(/(?<!\\)\/\/[^\n]*$/, "");
+  const unknown = [...line.matchAll(/(?<!\\)#([A-Za-z_][\w-]*)\b/g)].some(m => !supportedTypstCommands.has(m[1]));
+  if (!unknown) return false;
+  const tokens = scanUnknownInline(line, "typst", supportedTypstCommands);
+  if (!tokens.length) return true;
+  let remainder = line;
+  for (const token of [...tokens].reverse()) remainder = remainder.slice(0, token.from) + remainder.slice(token.to);
+  return !/[\p{L}\p{N}]/u.test(remainder);
 }
 
 function splitLines(source) {

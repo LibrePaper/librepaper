@@ -93,6 +93,23 @@
   border-color: var(--color-border);
   outline: none;
 }
+.pm-paper .pm-content .pm-raw-inline {
+  display: inline;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--pm-muted);
+  background: color-mix(in srgb, var(--color-subtle) 70%, transparent);
+  border: 1px dashed var(--color-border);
+  border-radius: .2rem;
+  font: .82em/1.45 ui-monospace, monospace;
+  padding-inline: .15em;
+  vertical-align: baseline;
+}
+.pm-paper .pm-content .pm-raw-inline:hover,
+.pm-paper .pm-content .pm-raw-inline:focus-visible {
+  color: var(--pm-ink);
+  background: var(--color-subtle);
+}
 .pm-paper .pm-content .pm-math { white-space: nowrap; }
 .pm-paper .pm-content .pm-display-math { display: block; margin: 1.1rem 0; padding: .5rem; }
 .pm-paper .pm-content .pm-raw {

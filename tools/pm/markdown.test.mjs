@@ -113,3 +113,31 @@ test("inserting a paragraph keeps front matter and fenced code intact", () => {
     assert.equal(serialize(schema.nodeFromJSON(parse(output, format)).toJSON(), format), output);
   }
 });
+
+test("Markdown and Quarto inline syntax stays atomic and survives surrounding edits", () => {
+  const fixtures = [
+    ["markdown", "##   Header ###\r\n\r\nBefore `**code** @not-a-citation` and ``a `tick` inside``. [click **label**](https://example.org/a_(b)?x=1&y=2 \"title, punctuation\") [@doe2020; -@smith_2021, pp. 3–5] and @jones2022.\r\n\r\n+  list item\r\n03)  ordered item\r\n"],
+    ["quarto", "---\ntitle: Inline fidelity\n---\n\n##   Header ###\n\nBefore `**code** @not-a-citation` and ``a `tick` inside``. [click **label**](https://example.org/a_(b)?x=1&y=2 \"title, punctuation\") [@doe2020; -@smith_2021, pp. 3–5] and @jones2022. {{< meta project.title >}} {{% var sample %}}\n\n+  list item\n03)  ordered item\n"],
+  ];
+  for (const [format, source] of fixtures) {
+    const doc = pmDoc(source, format);
+    const rawValues = [];
+    doc.descendants(node => { if (node.type.name === "raw_inline") rawValues.push(node.attrs.value); });
+    for (const token of [
+      "`**code** @not-a-citation`",
+      "``a `tick` inside``",
+      "[click **label**](https://example.org/a_(b)?x=1&y=2 \"title, punctuation\")",
+      "[@doe2020; -@smith_2021, pp. 3–5]",
+      "@jones2022",
+    ]) assert(rawValues.includes(token), `${format} should keep ${token} as one raw inline atom`);
+    if (format === "quarto") {
+      assert(rawValues.includes("{{< meta project.title >}}"));
+      assert(rawValues.includes("{{% var sample %}}"));
+    }
+
+    for (const [needle, replacement] of [["Header", "Retitled"], ["Before", "After"], ["list item", "list entry"], ["ordered item", "renumbered item"]]) {
+      const changed = editText(doc, needle, replacement);
+      assert.equal(serialize(changed.toJSON(), format), source.replace(needle, replacement), `${format} edit of ${needle} should preserve every other byte`);
+    }
+  }
+});

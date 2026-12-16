@@ -1,6 +1,7 @@
 import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
+import { balancedGroupEnd, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
@@ -16,6 +17,7 @@ export const nodeSpecs = {
   math_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-math-inline", "data-math": node.attrs.value }, node.attrs.value] },
   math_display: { group: "block", atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, environment: { default: "" }, label: { default: "" }, raw: { default: null }, format: { default: null } }, toDOM: node => ["div", { class: "pm-math-display", "data-math": node.attrs.value }, node.attrs.value] },
   citation: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-citation", "data-cite": node.attrs.value }, `[@${node.attrs.value}]`] },
+  raw_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["span", { class: "pm-raw-inline" }, node.attrs.value] },
   raw_block: { group: "block", atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["pre", { class: "pm-raw-block" }, node.attrs.value] },
   text: { group: "inline" },
 };
@@ -43,9 +45,21 @@ function parseInline(s, fmt) {
   const re = fmt === "latex"
     ? /\\textbf\{([^{}]*)\}|\\emph\{([^{}]*)\}|\\textit\{([^{}]*)\}|\\(citep|citet|citeauthor|citeyear|citealt|citealp|parencite|textcite|autocite|smartcite|cite|cref|Cref|vref|Vref|eqref|ref|pageref|autoref)\*?(?:\[[^\]]*\]){0,2}\s*\{([^{}]*)\}|\$([^$\n]+)\$|\\\(([^\n]*?)\\\)|\{\\(bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g
     : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|#(cite|ref)\(([^()]*)\)|\*([^*\n]+)\*|_([^_\n]+)_|@([\w:.-]+)|\$([^$\n]+)\$/g;
-  let at = 0, m;
-  while ((m = re.exec(s))) {
-    if (m.index > at) out.push(textNode(s.slice(at, m.index)));
+  const known = fmt === "latex" ? supportedLatexCommands : supportedTypstCommands;
+  const candidates = [
+    ...Array.from(s.matchAll(re), match => ({ from: match.index, to: match.index + match[0].length, match })),
+    ...scanUnknownInline(s, fmt, known).map(raw => ({ ...raw, raw: true })),
+  ].sort((a, b) => a.from - b.from);
+  let at = 0;
+  for (const candidate of candidates) {
+    if (candidate.from < at) continue;
+    if (candidate.from > at) out.push(textNode(s.slice(at, candidate.from)));
+    if ("raw" in candidate) {
+      out.push(node("raw_inline", { value: candidate.value, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
+    const m = candidate.match;
     if (fmt === "latex" && m[4] || fmt === "typst" && m[3] || fmt === "typst" && m[7]) {
       const value = (fmt === "latex" ? m[5] : m[3] ? m[4] : m[7]).trim();
       out.push(node("citation", { value, originalValue: value, raw: m[0], format: fmt }));
@@ -62,10 +76,24 @@ function parseInline(s, fmt) {
       const close = legacy ? "}" : open.endsWith("{") ? "}" : open === "*" || open === "_" ? open : "]";
       if (value) out.push({ type: "text", text: value, marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: close } }] });
     }
-    at = re.lastIndex;
+    at = candidate.to;
   }
   if (at < s.length) out.push(textNode(s.slice(at)));
   return out.filter(Boolean);
+}
+
+function bracedCaption(source, pattern, opener) {
+  const match = pattern.exec(source);
+  if (!match) return null;
+  const open = match.index + match[0].lastIndexOf(opener);
+  const end = balancedGroupEnd(source, open, opener, opener === "{" ? "}" : "]");
+  return end == null ? null : { value: source.slice(open + 1, end - 1), open, end };
+}
+
+function replaceBracedCaption(source, pattern, opener, value) {
+  const match = bracedCaption(source, pattern, opener);
+  if (!match) return source;
+  return source.slice(0, match.open + 1) + value + source.slice(match.end - 1);
 }
 
 function block(s, fmt) {
@@ -97,7 +125,9 @@ function block(s, fmt) {
     if (m) { const value = m[2].replace(/\\label\{[^}]+\}/g, "").trim(); return node("math_display", { value, originalValue: value, label: /\\label\{([^}]+)\}/.exec(m[2])?.[1] || "", environment: /^\\begin\{([^}]+)\}/.exec(trim)?.[1] || "equation", raw: s, format: fmt }); }
     if (/^\\begin\{(?:figure|table)\}/.test(trim)) {
       const src = /\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}/.exec(trim)?.[1] || "";
-      const caption = /\\caption(?:\[[^\]]*\])?\{([^}]*)\}/.exec(trim)?.[1] || "";
+      const captionBlock = bracedCaption(trim, /\\caption(?:\[[^\]]*\])?\s*\{/, "{");
+      const caption = captionBlock?.value || "";
+      if (/\\caption\b/.test(trim) && !captionBlock) return node("raw_block", { value: s, format: fmt });
       if (src) return withOriginal(node("figure", { ...rawAttrs, src, label: /\\label\{([^}]+)\}/.exec(trim)?.[1] || "", options: /\\begin\{(?:figure|table)\}(\[[^\]]*\])?/.exec(trim)?.[1] || "", graphicsOptions: /\\includegraphics(\[[^\]]*\])?/.exec(trim)?.[1] || "", environment: /^\\begin\{(figure|table)\}/.exec(trim)?.[1] || "figure", leading: trim.match(/^\\begin\{(?:figure|table)\}[^\n]*\n([\s\S]*?)\\includegraphics/)?.[1] || "", trailing: (trim.match(/\\caption(?:\[[^\]]*\])?\{[^}]*\}([\s\S]*?)\\end\{(?:figure|table)\}/)?.[1] || "").replace(/\\label\{[^}]+\}/, "") }, [node("paragraph", {}, parseInline(caption, fmt))]), s, fmt);
     }
   } else {
@@ -108,15 +138,17 @@ function block(s, fmt) {
     m = /^#figure\(([\s\S]*)\)(?:\s*<([^>]+)>)?$/.exec(trim);
     if (m) {
       const src = /image\("([^"\n]+)"/.exec(m[1])?.[1] || "";
-      const caption = /caption:\s*\[([\s\S]*?)\]/.exec(m[1])?.[1] || "";
+      const captionBlock = bracedCaption(m[1], /caption:\s*\[/, "[");
+      const caption = captionBlock?.value || "";
       if (src) return withOriginal(node("figure", { ...rawAttrs, src, label: m[2] || "" }, [node("paragraph", {}, parseInline(caption, fmt))]), s, fmt);
       const math = /\[\s*\$([\s\S]*?)\$\s*\]/.exec(m[1])?.[1];
       if (math) return node("math_display", { value: math.trim(), originalValue: math.trim(), raw: s, format: fmt });
+      if (/\btable\s*\(/.test(m[1])) return node("raw_block", { value: s, format: fmt });
     }
     m = /^#(assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark)\[([^\]]*)\]\[([\s\S]*)\]$/.exec(trim);
     if (m) return withOriginal(node("container", { ...rawAttrs, environment: m[1], title: m[2] }, parseTypstBody(m[3], fmt)), s, fmt);
   }
-  if (fmt === "latex" && /^\\(?:begin\{(?:verbatim|lstlisting|minted)\}|input\{|include\{)/.test(trim) || fmt === "typst" && /^#(?:set|let|for|import|include)\b/.test(trim)) return node("raw_block", { value: s, format: fmt });
+  if (fmt === "latex" && /^\\(?:begin\{(?:verbatim|lstlisting|minted)\}|input\{|include\{)/.test(trim) || fmt === "typst" && /^#(?:set|show|let|for|import|include)\b/.test(trim)) return node("raw_block", { value: s, format: fmt });
   return withOriginal(node("paragraph", rawAttrs, parseInline(trim, fmt)), s, fmt);
 }
 
@@ -143,15 +175,15 @@ function parseTypstBody(s, fmt) {
 function splitBlocks(source, fmt) {
   const lines = source.match(/[^\n]*\n|[^\n]+$/g) || [];
   const chunks = [];
-  let pending = "", env = null, depth = 0, typst = 0;
+  let pending = "", env = null, depth = 0, typst = 0, typstCallDepth = 0;
   const push = () => { if (pending.trim()) chunks.push(pending); pending = ""; };
   for (const line of lines) {
     const t = line.trim();
-    if (!t) { pending += line; if (!env && !typst && pending.trim()) push(); continue; }
+    if (!t) { pending += line; if (!env && !typst && !typstCallDepth && pending.trim()) push(); continue; }
     const boundary = fmt === "latex"
       ? /^\\(?:section|subsection|subsubsection|chapter)\*?(?:\s|\{|\[)|^\\begin\{(?:abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize)\}/.test(t)
-      : /^(?:={1,6}\s|#(?:set|let|import|include|for|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b)/.test(t);
-    if (!env && !typst && pending.trim()) {
+      : /^(?:={1,6}\s|#(?:set|show|let|import|include|for|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table)\b)/.test(t);
+    if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-])\s/.exec(str.trim())?.[1];
       if (boundary || (fmt === "typst" && marker(pending) !== marker(t))) push();
     }
@@ -167,6 +199,19 @@ function splitBlocks(source, fmt) {
         if (depth <= 0 && line.includes(`\\end{${env}}`)) { push(); env = null; }
       } else if (boundary) push();
     } else {
+      if (typstCallDepth || /^#(?:figure|table)\s*\(/.test(t)) {
+        let quote = false, escaped = false;
+        for (const char of line) {
+          if (escaped) { escaped = false; continue; }
+          if (char === "\\") { escaped = true; continue; }
+          if (char === '"') { quote = !quote; continue; }
+          if (quote) continue;
+          if (char === "(") typstCallDepth++;
+          else if (char === ")") typstCallDepth--;
+        }
+        if (typstCallDepth <= 0) { push(); typstCallDepth = 0; }
+        continue;
+      }
       if (/^#(?:assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typst > 0) {
         typst += (line.match(/\[/g) || []).length - (line.match(/\]/g) || []).length;
         if (typst <= 0 && /\]\s*(?:<[^>]+>)?\s*$/.test(t)) { push(); typst = 0; }
@@ -204,6 +249,7 @@ export function parse(source, format = "latex") {
 
 function plain(n) { return n.type === "text" ? n.text : (n.content || []).map(plain).join(""); }
 function renderInline(n, fmt) {
+  if (n.type === "raw_inline") return n.attrs.value;
   if (n.type === "text") {
     let s = n.text;
     for (const mark of n.marks || []) s = `${mark.attrs?.sourceOpen || (fmt === "latex" ? mark.type === "strong" ? "\\textbf{" : "\\emph{" : mark.type === "strong" ? "*" : "_")}${s}${mark.attrs?.sourceClose || (fmt === "latex" ? "}" : mark.type === "strong" ? "*" : "_")}`;
@@ -228,7 +274,7 @@ function renderInline(n, fmt) {
 function renderBlock(n, fmt) {
   const a = n.attrs || {};
   const children = n.content || [];
-  const text = children.map(x => ["text", "math_inline", "citation"].includes(x.type) ? renderInline(x, fmt) : plain(x)).join("");
+  const text = children.map(x => ["text", "math_inline", "citation", "raw_inline"].includes(x.type) ? renderInline(x, fmt) : plain(x)).join("");
   if (a.raw && a.original === fingerprint(n)) return a.raw;
   // Keep the exact native wrapper, including short titles, stars and labels.
   if (n.type === "heading" && a.raw) {
@@ -257,8 +303,8 @@ function renderBlock(n, fmt) {
   if (n.type === "math_display") return a.raw && a.value === a.originalValue ? a.raw : (fmt === "latex" ? `\\begin{${a.environment || "equation"}}\n${a.value}${a.label ? `\n\\label{${a.label}}` : ""}\n\\end{${a.environment || "equation"}}` : `$\n${a.value}\n$`);
   if (n.type === "figure") {
     const caption = children[0]?.content?.map(x => renderInline(x, fmt)).join("") || "";
-    if (a.raw && fmt === "latex") return a.raw.replace(/(\\caption(?:\[[^\]]*\])?\{)[^{}]*(\})/, (_, before, after) => `${before}${caption}${after}`);
-    if (a.raw && fmt === "typst") return a.raw.replace(/(caption:\s*\[)[\s\S]*?(\])/, (_, before, after) => `${before}${caption}${after}`);
+    if (a.raw && fmt === "latex") return replaceBracedCaption(a.raw, /\\caption(?:\[[^\]]*\])?\s*\{/, "{", caption);
+    if (a.raw && fmt === "typst") return replaceBracedCaption(a.raw, /caption:\s*\[/, "[", caption);
     return fmt === "latex" ? `\\begin{${a.environment || "figure"}}${a.options || ""}\n${a.leading || ""}\\includegraphics${a.graphicsOptions || ""}{${a.src}}\n\\caption{${caption}}${a.trailing || ""}${a.label ? `\n\\label{${a.label}}` : ""}\n\\end{${a.environment || "figure"}}` : `#figure(image("${a.src}"), caption: [${caption}])${a.label ? ` <${a.label}>` : ""}`;
   }
   if (n.type === "raw_block") return a.value;
