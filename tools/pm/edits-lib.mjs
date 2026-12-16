@@ -71,8 +71,18 @@ function findObject(ctx, text, start) {
     const range = sourceRange(ctx, pos, node);
     if (!range) return;
     const actual = ctx.source.slice(range.from, range.to);
-    if (node.isBlock ? actual.trim() === text : range.from === start && actual === text) found = { node, pos };
+    if (node.isBlock ? range.from <= start && start < range.to && actual.trim() === text : range.from === start && actual === text) found = { node, pos };
   });
+  return found;
+}
+
+function requireObject(ctx, text, start) {
+  const found = findObject(ctx, text, start);
+  if (!found) fail("no-object-node", `no object node owns exactly ${JSON.stringify(text)}`);
+  // In Typst, a space after the opening dollar makes a display equation.
+  if (ctx.format === "typst" && /^\$\s/.test(text) && found.node.type.name !== "math_display") {
+    fail("display-math-is-inline", `${JSON.stringify(text)} is a display equation but is shown inline`);
+  }
   return found;
 }
 
@@ -91,7 +101,8 @@ function removedBlock(source, from, to) {
 function markerOffset(text) {
   const lines = text.split("\n");
   if (lines.length > 2) return lines[0].length + 1 + lines[1].replace(/[\\\s]+$/, "").length;
-  return text.replace(/[)\]}"'`|>;\s]+$/, "").length;
+  // Escaped closers such as \} are content, not delimiters.
+  return text.replace(/(?:(?<!\\)[)\]}"'`|>;\s])+$/, "").length;
 }
 
 function checkUndo(source, result) {
@@ -111,6 +122,16 @@ function checkUndo(source, result) {
   if (value !== source) fail("undo", `undo: reversing the change gives ${JSON.stringify(value)}, not the original`);
 }
 
+// What the source cannot hold is dropped: empty paragraphs and spaces at the edges of a text block.
+function visible(content) {
+  const inline = content.some((node) => node.type === "text");
+  if (!inline) return content.filter((node) => node.type !== "paragraph" || node.content?.length);
+  const nodes = content.map((node) => ({ ...node }));
+  if (nodes[0].type === "text") nodes[0].text = nodes[0].text.trimStart();
+  if (nodes.at(-1).type === "text") nodes.at(-1).text = nodes.at(-1).text.trimEnd();
+  return nodes.filter((node) => node.type !== "text" || node.text);
+}
+
 // Bookkeeping attrs are dropped; the rest of the JSON must match a fresh parse exactly.
 function normalize(json) {
   if (Array.isArray(json)) return json.map(normalize);
@@ -119,6 +140,7 @@ function normalize(json) {
   for (const [key, value] of Object.entries(json)) {
     out[key] = key === "attrs" ? Object.fromEntries(Object.entries(value).filter(([name]) => !BOOKKEEPING.has(name))) : normalize(value);
   }
+  if (out.content) out.content = visible(out.content);
   return out;
 }
 
@@ -198,14 +220,12 @@ function checksFor(f) {
     const end = start + text.length;
     const name = show(text);
     add(`${f.id} object:${name} delete`, "object-delete", (ctx) => {
-      const found = findObject(ctx, text, start);
-      if (!found) fail("no-object-node", `no object node owns exactly ${JSON.stringify(text)}`);
+      const found = requireObject(ctx, text, start);
       const expected = found.node.isBlock ? removedBlock(f.source, start, end) : splice(f.source, start, end, "");
       edit(ctx, (tr) => tr.delete(found.pos, found.pos + found.node.nodeSize), expected);
     });
     add(`${f.id} object:${name} source`, "object-source", (ctx) => {
-      const found = findObject(ctx, text, start);
-      if (!found) fail("no-object-node", `no object node owns exactly ${JSON.stringify(text)}`);
+      const found = requireObject(ctx, text, start);
       const attr = EXPRESSION_ATTRS.find((key) => key in found.node.attrs);
       if (!DIALOG_TYPES.has(found.node.type.name) || !attr) fail("not-editable", `${found.node.type.name} has no source the object dialog edits`);
       const value = String(found.node.attrs[attr]);

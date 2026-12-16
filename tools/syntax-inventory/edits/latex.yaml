@@ -360,10 +360,11 @@
     - "Rainfall"
     - "drought"
 - id: latex.paragraphs-lists.line-break
-  type: [Rainfall, measured]
-  objects: ['\\']
-  hidden: ['\\']
-  note: "The explicit line break is kept as an inline object and is not treated as a space."
+  type:
+    - "Rainfall"
+    - "measured"
+  hidden:
+    - "\\\\"
 - id: latex.paragraphs-lists.itemize
   type: [Main, Heat, lowers]
   hidden: ['\begin{itemize}', '\item', '\end{itemize}']
@@ -476,10 +477,14 @@
   type: [Model, Age, Income]
   hidden: ['\begin{tabular}{lcc}', '\toprule', '\midrule', '\bottomrule']
 - id: latex.table.multicolumn
-  type: [Model]
-  objects: ['\multicolumn{2}{c}{Results}']
-  hidden: ['\begin{tabular}{lcc}', '\hline', '\end{tabular}']
-  note: "The merged span is preserved as an object, so its text is not typed."
+  type:
+    - "Model"
+    - "Results"
+  hidden:
+    - "\\begin{tabular}{lcc}"
+    - "\\multicolumn{2}{c}{"
+    - "\\hline"
+  note: "A merged cell with literal text is typed like any other cell."
 - id: latex.table.table-caption-above
   type: [Regression, Variable, Income]
   hidden: ['\begin{table}', '\caption{', '\label{tab:turnout}', '\toprule']

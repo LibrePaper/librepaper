@@ -42,12 +42,16 @@
   hidden: ['#image(']
 
 - id: typst.graphics.image-figure
-  type: ['molecular', 'See']
+  type:
+    - "molecular"
+    - "See"
   objects:
-    - 'image("figure.png", width: 80%)'
-    - '@fig-pipeline'
-  hidden: ['#figure(', 'caption: [', '<fig-pipeline>']
-  note: 'Record says block-object. Edited as the image object plus a typed caption inside the figure, with the figure call hidden.'
+    - "#figure(\n  image(\"figure.png\", width: 80%),\n  caption: [A step in the molecular testing pipeline.],\n) <fig-pipeline>"
+    - {"text": "@fig-pipeline", "nth": 1}
+  hidden:
+    - "#figure("
+    - "caption: ["
+    - "<fig-pipeline>"
 
 - id: typst.strong.markup
   type: ['strong', 'sentence']
@@ -99,11 +103,12 @@
   hidden: ['\$', '\#', '\*']
 
 - id: typst.link.url-function
-  type: ['Read', 'online']
-  objects:
-    - '#link("https://typst.app/docs")[Typst documentation]'
-  hidden: ['#link(']
-  note: 'Record says inline-object, so the link is one object. The visible label is prose and could be typed instead.'
+  type:
+    - "Read"
+    - "documentation"
+    - "online"
+  hidden:
+    - "#link("
 
 - id: typst.link.bare-url
   type: ['See', 'more']
@@ -283,12 +288,22 @@
   hidden: ['$']
 
 - id: typst.math.predefined-operators
-  objects: ['$whole']
-  hidden: ['$']
+  type:
+    - "and"
+  objects:
+    - "$ sin x + cos x = log y $"
+    - "$ lim_(x -> 0) sin x / x = 1 $"
+  hidden:
+    - "$"
 
 - id: typst.math.arrows-shorthand
-  objects: ['$whole']
-  hidden: ['$']
+  type:
+    - "and"
+  objects:
+    - "$ f: A -> B quad x |-> x^2 $"
+    - "$ p => q $"
+  hidden:
+    - "$"
 
 - id: typst.math.relations-shorthand
   objects: ['$whole']
@@ -307,11 +322,16 @@
   hidden: ['$']
 
 - id: typst.label.figure
-  type: ['sample', 'trend']
+  type:
+    - "sample"
+    - "trend"
   objects:
-    - 'image("figure.png", width: 60%)'
-    - '@fig-plot'
-  hidden: ['#figure(', 'caption: [', '<fig-plot>']
+    - "#figure(\n  image(\"figure.png\", width: 60%),\n  caption: [A sample plot.],\n) <fig-plot>"
+    - "@fig-plot"
+  hidden:
+    - "#figure("
+    - "caption: ["
+    - "<fig-plot>"
 
 - id: typst.label.table
   type: ['lists', '0.7']
@@ -320,9 +340,14 @@
   hidden: ['#figure(', 'columns: 2,', 'caption: [', '<tab-dose>']
 
 - id: typst.label.equation
-  objects: ['$whole']
-  hidden: ['$']
-  note: 'Math context, so the README wraps the whole record as display math and its prose is not typed. Debatable, since the example mixes prose and math.'
+  type:
+    - "given"
+  objects:
+    - "$ E = m c^2 $ <eq-energy>"
+    - "@eq-energy"
+  hidden:
+    - "$"
+    - "<eq-energy>"
 
 - id: typst.ref.normal
   type: ['Introduction', 'paper', 'numbers']
@@ -360,10 +385,14 @@
   hidden: ['#bibliography(']
 
 - id: typst.figure.image
-  type: ['curious']
+  type:
+    - {"text": "curious", "nth": 1}
   objects:
-    - 'image("figure.png", width: 80%)'
-  hidden: ['#figure(', 'caption: [', '<fig-curious>']
+    - "#figure(\n  image(\"figure.png\", width: 80%),\n  caption: [A curious figure.],\n) <fig-curious>"
+  hidden:
+    - "#figure("
+    - "caption: ["
+    - "<fig-curious>"
 
 - id: typst.figure.table
   type: ['Experiment', 'results']
@@ -372,10 +401,14 @@
   note: 'Record says block-object. Treated as a simple table in a figure, so its cells are typable and not objects.'
 
 - id: typst.figure.caption-plain
-  type: ['rectangle', 'with']
+  type:
+    - "rectangle"
+    - "with"
   objects:
-    - 'rect(width: 3cm)'
-  hidden: ['#figure(', 'caption: [', ']']
+    - "#figure(\n  rect(width: 3cm),\n  caption: [A rectangle with a caption.],\n)"
+  hidden:
+    - "#figure("
+    - "caption: ["
 
 - id: typst.image.function
   type: []
@@ -465,11 +498,13 @@
   hidden: ['#{', 'let b = [*world*]']
 
 - id: typst.scripting.content-block
-  type: []
   objects:
-    - '#let greeting = [*Hey* there!]'
-    - '#greeting and #greeting'
-  hidden: ['#let greeting = [', '*Hey*']
+    - "#let greeting = [*Hey* there!]"
+    - {"text": "#greeting", "nth": 1}
+    - {"text": "#greeting", "nth": 2}
+  hidden:
+    - "#let greeting = ["
+    - "*Hey*"
 
 - id: typst.scripting.expression-embed
   type: ['Hello']
@@ -478,17 +513,18 @@
   hidden: ['#emph[', ']', '\']
 
 - id: typst.scripting.array-methods
-  type: []
   objects:
-    - '#let values = (1, 7, 4, -3, 2)'
-    - '#values.map(calc.abs)'
-    - '#values.filter(calc.odd)'
-    - '#values.rev()'
-    - '#values.sorted()'
-    - '#values.slice(1, 3)'
-    - '#values.at(0)'
-    - '#values.first() and #values.last()'
-  hidden: ['#let values', '\']
+    - "#let values = (1, 7, 4, -3, 2)"
+    - "#values.map(calc.abs)"
+    - "#values.filter(calc.odd)"
+    - "#values.rev()"
+    - "#values.sorted()"
+    - "#values.slice(1, 3)"
+    - "#values.at(0)"
+    - "#values.first()"
+    - "#values.last()"
+  hidden:
+    - "#let values"
 
 - id: typst.scripting.context-expression
   type: []
@@ -650,10 +686,12 @@
   hidden: ['#table(', 'table.header[', '][']
 
 - id: typst.table.hline
-  type: ['Score', 'Alan']
-  objects:
-    - 'table.hline()'
-  hidden: ['#table(', 'columns: 2,']
+  type:
+    - "Score"
+    - "Alan"
+  hidden:
+    - "#table("
+    - "table.hline()"
 
 - id: typst.table.cell-colspan
   type: ['Water', '647']
