@@ -1,0 +1,1000 @@
+- id: latex.paragraphs-lists.paragraph-break
+  concept: paragraph
+  name: Paragraph break by blank line
+  syntax: 'blank line'
+  names: []
+  context: block
+  priority: P0
+  behavior: text
+  editable: [text]
+  example: |
+    Rainfall shapes harvests in many regions.
+
+    Yields fell sharply in the drought year.
+  variants:
+    - |
+      A paragraph followed by two blank lines.
+
+
+      The next paragraph starts after them.
+  source: https://latexref.xyz/Paragraphs.html
+  notes: One or more empty lines end a paragraph. A line with only spaces counts as empty.
+
+- id: latex.paragraphs-lists.par-command
+  concept: paragraph
+  name: Paragraph end command
+  syntax: '\par'
+  names: [par]
+  context: block
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    First paragraph ends here.\par
+    Second paragraph starts here.
+  variants:
+    - |
+      {\bfseries Bold lead-in.}\par
+      Text follows.
+  source: https://latexref.xyz/_005cpar.html
+  notes: \par is what the blank line means in the source. Both forms end the paragraph the same way.
+
+- id: latex.paragraphs-lists.line-break
+  concept: line-break
+  name: Manual line break
+  syntax: '\\ or \\[length]'
+  names: ['\']
+  context: block
+  priority: P0
+  behavior: inline-object
+  example: |
+    Rainfall and yield\\
+    are measured by county.
+  variants:
+    - |
+      Rainfall\\[2pt]
+      and yield are measured by county.
+    - |
+      Rainfall\\*
+      and yield are measured by county.
+  source: https://latexref.xyz/_005c_005c.html
+  notes: The double backslash ends a line. The star form forbids a page break after it, and the optional length adds vertical space. The names entry is the single backslash character.
+
+- id: latex.paragraphs-lists.newline-command
+  concept: line-break
+  name: Newline command
+  syntax: '\newline'
+  names: [newline]
+  context: block
+  priority: P1
+  behavior: inline-object
+  example: |
+    Rainfall\newline
+    and yield are measured by county.
+  variants:
+    - |
+      Stations\newline{}Counties
+  source: https://latexref.xyz/_005cnewline.html
+  notes: Same effect as the double backslash in paragraph text, but it is not valid inside a tabular cell.
+
+- id: latex.paragraphs-lists.linebreak-nolinebreak
+  concept: line-break
+  name: Line break hints
+  syntax: '\linebreak[n] \nolinebreak[n]'
+  names: [linebreak, nolinebreak]
+  context: block
+  priority: P2
+  behavior: inline-object
+  example: |
+    The model\linebreak[4] estimates yields.
+  variants:
+    - |
+      Do not split \nolinebreak[4]this phrase.
+  source: https://latexref.xyz/_005clinebreak.html
+  notes: The optional number from 0 to 4 sets how strongly the break is requested or forbidden.
+
+- id: latex.paragraphs-lists.pagebreak-nopagebreak
+  concept: page-break
+  name: Page break hints
+  syntax: '\pagebreak[n] \nopagebreak[n]'
+  names: [pagebreak, nopagebreak]
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    The model is estimated below.
+    \pagebreak[4]
+    \section{Results}
+    Yields rise after wet seasons.
+  variants:
+    - |
+      \nopagebreak[4]
+      Keep this sentence with the one above.
+  source: https://latexref.xyz/_005cpagebreak.html
+  notes: These are hints. LaTeX may ignore them when the page is already full.
+
+- id: latex.paragraphs-lists.newpage
+  concept: page-break
+  name: New page
+  syntax: '\newpage'
+  names: [newpage]
+  context: block
+  priority: P1
+  behavior: block-object
+  example: |
+    The first part ends here.
+    \newpage
+    The second part starts on a new page.
+  variants:
+    - |
+      \newpage\section{Results}
+      Yields rise after wet seasons.
+  source: https://latexref.xyz/_005cnewpage.html
+  notes: Starts a new page. In a two-column layout it starts a new column pair instead.
+
+- id: latex.paragraphs-lists.clearpage
+  concept: page-break
+  name: Clear page and flush floats
+  syntax: '\clearpage \cleardoublepage'
+  names: [clearpage, cleardoublepage]
+  context: block
+  priority: P1
+  behavior: block-object
+  example: |
+    The table is shown below.
+    \clearpage
+    Text after the floats.
+  variants:
+    - |
+      \cleardoublepage
+      Text on a right-hand page in a two-sided book.
+  source: https://latexref.xyz/_005cclearpage.html
+  notes: Prints all floats waiting to be placed and starts a new page. \cleardoublepage does the same and starts a right-hand page.
+
+- id: latex.paragraphs-lists.noindent-indent
+  concept: indentation
+  name: Suppress or force paragraph indent
+  syntax: '\noindent \indent'
+  names: [noindent, indent]
+  context: block
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    \noindent Rainfall shapes harvests in many regions.
+
+    \indent Yields fell in the drought year.
+  variants:
+    - |
+      \noindent{}Text after an empty group is not indented.
+  source: https://latexref.xyz/_005cnoindent.html
+  notes: \noindent applies to the current paragraph only. \indent adds an indent to a paragraph that would not have one.
+
+- id: latex.paragraphs-lists.parindent-parskip
+  concept: paragraph-spacing
+  name: Paragraph indent and skip lengths
+  syntax: '\setlength{\parindent}{length} \setlength{\parskip}{length}'
+  names: [setlength, parindent, parskip]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{1ex}
+  variants:
+    - |
+      \setlength{\parskip}{0.5\baselineskip}
+  source: https://latexref.xyz/_005cparindent.html
+  notes: Setting the indent to zero and a skip between paragraphs is a common layout. The length arguments are sets of numbers with units.
+
+- id: latex.paragraphs-lists.vspace
+  concept: vertical-space
+  name: Vertical space
+  syntax: '\vspace{length} \vspace*{length}'
+  names: [vspace]
+  context: block
+  priority: P1
+  behavior: block-object
+  example: |
+    The table ends here.
+    \vspace{1em}
+    The text resumes after a gap.
+  variants:
+    - |
+      \vspace*{2cm}
+      The star keeps the space at the top of a page.
+    - |
+      \vspace {0.5\baselineskip}
+      A space and a length.
+  source: https://latexref.xyz/_005cvspace.html
+  notes: The star form is kept even at the top or bottom of a page, where the plain form is removed.
+
+- id: latex.paragraphs-lists.hspace
+  concept: horizontal-space
+  name: Horizontal space
+  syntax: '\hspace{length} \hspace*{length}'
+  names: [hspace]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Left text\hspace{2em}right text.
+  variants:
+    - |
+      Start\hspace*{1cm}end at a line start.
+  source: https://latexref.xyz/_005chspace.html
+  notes: The star form is kept at a line break. The plain form is removed there.
+
+- id: latex.paragraphs-lists.hfill-vfill
+  concept: fill-space
+  name: Flexible fill space
+  syntax: '\hfill \vfill'
+  names: [hfill, vfill]
+  context: block
+  priority: P1
+  behavior: text
+  example: |
+    Left label\hfill Right label
+
+    \vfill
+    Text at the bottom of the page.
+  variants:
+    - |
+      \hfill{}Right aligned line
+  source: https://latexref.xyz/_005chfill.html
+  notes: \hfill stretches horizontally and \vfill stretches vertically to fill the space that is left.
+
+- id: latex.paragraphs-lists.quad
+  concept: horizontal-space
+  name: Em space units
+  syntax: '\quad \qquad'
+  names: [quad, qquad]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Case A\quad Case B\qquad Case C
+  variants:
+    - |
+      Label\quad{}value.
+  source: https://latexref.xyz/_005cquad.html
+  notes: One quad is an em in the current font. Two quads is twice that.
+
+- id: latex.paragraphs-lists.skips
+  concept: vertical-space
+  name: Small, medium and big skips
+  syntax: '\smallskip \medskip \bigskip'
+  names: [smallskip, medskip, bigskip]
+  context: block
+  priority: P1
+  behavior: block-object
+  example: |
+    The first part ends.
+
+    \medskip
+    The second part follows after a medium gap.
+  variants:
+    - |
+      \bigskip
+      A big gap before a new topic.
+  source: https://latexref.xyz/_005csmallskip.html
+  notes: These are fixed spaces that depend on the font size. They are removed at the top of a page.
+
+- id: latex.paragraphs-lists.center-environment
+  concept: alignment-center
+  name: Centered block
+  syntax: '\begin{center} ... \end{center}'
+  names: [center, centering]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{center}
+    \textbf{Table of results}\\
+    Rainfall and yield, 2019
+    \end{center}
+  variants:
+    - |
+      {\centering Centred text in a group.\par}
+  source: https://latexref.xyz/center.html
+  notes: The environment adds vertical space around its content. The declaration \centering does not, and is kept inside a group or ended with \par.
+
+- id: latex.paragraphs-lists.flushleft-environment
+  concept: alignment-left
+  name: Left aligned block
+  syntax: '\begin{flushleft} ... \end{flushleft}'
+  names: [flushleft, raggedright]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{flushleft}
+    Rainfall and yield, 2019\\
+    Source: station records
+    \end{flushleft}
+  variants:
+    - |
+      \raggedright
+      Text that is ragged on the right.
+
+      The next paragraph is also ragged.
+  source: https://latexref.xyz/flushleft.html
+  notes: The declaration form \raggedright lasts until the end of the group or the next paragraph end.
+
+- id: latex.paragraphs-lists.flushright-environment
+  concept: alignment-right
+  name: Right aligned block
+  syntax: '\begin{flushright} ... \end{flushright}'
+  names: [flushright, raggedleft]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{flushright}
+    Written in March 2026
+    \end{flushright}
+  variants:
+    - |
+      {\raggedleft Right text in a group.\par}
+  source: https://latexref.xyz/flushright.html
+  notes: The declaration form is \raggedleft.
+
+- id: latex.paragraphs-lists.quote-environment
+  concept: block-quote
+  name: Block quote
+  syntax: '\begin{quote} ... \end{quote}'
+  names: [quote]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    Smith writes:
+    \begin{quote}
+    Rainfall is the main driver of yield in this region.
+    \end{quote}
+  variants:
+    - |
+      \begin{quote}
+      First paragraph of the quote.
+
+      Second paragraph of the quote.
+      \end{quote}
+  source: https://latexref.xyz/quote.html
+  notes: The quote environment has no paragraph indent and no first-line indent. Use quotation for paragraphs that are indented.
+
+- id: latex.paragraphs-lists.quotation-environment
+  concept: block-quote
+  name: Quotation block
+  syntax: '\begin{quotation} ... \end{quotation}'
+  names: [quotation]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    Smith writes:
+    \begin{quotation}
+    Rainfall is the main driver of yield in this region.
+    \end{quotation}
+  variants:
+    - |
+      \begin{quotation}
+      First paragraph of the quotation.
+
+      Second paragraph of the quotation is indented.
+      \end{quotation}
+  source: https://latexref.xyz/quotation.html
+  notes: Paragraphs in a quotation are indented. The difference from quote matters when the quoted text is more than one paragraph.
+
+- id: latex.paragraphs-lists.verse-environment
+  concept: verse
+  name: Verse lines
+  syntax: '\begin{verse} ... \end{verse}'
+  names: [verse]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{verse}
+    Rain falls on the field\\
+    and the maize grows tall.
+    \end{verse}
+  variants:
+    - |
+      \begin{verse}
+      Line one\\[4pt]
+      Line two after a gap.
+      \end{verse}
+  source: https://latexref.xyz/verse.html
+  notes: Each line break is written with the double backslash. The lines keep their breaks, so the parser must not merge them.
+
+- id: latex.paragraphs-lists.epigraph
+  concept: epigraph
+  name: Epigraph
+  syntax: '\epigraph{text}{source}'
+  names: [epigraph, epigraphhead]
+  requires: [epigraph]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [text, source]
+  example: |
+    \epigraph{Rain makes the crops grow.}{Old saying}
+    Rainfall shapes harvests in many regions.
+  variants:
+    - |
+      \epigraph{Yields follow rain, not prices.}{A study title}
+  source: https://ctan.org/pkg/epigraph
+  notes: The source is set below the quotation on the right. The package also provides \epigraphhead for a heading style.
+
+- id: latex.paragraphs-lists.minipage
+  concept: block-box
+  name: Minipage block
+  syntax: '\begin{minipage}[pos]{width} ... \end{minipage}'
+  names: [minipage]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{minipage}[t]{0.45\textwidth}
+    Left column text.
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.45\textwidth}
+    Right column text.
+    \end{minipage}
+  variants:
+    - |
+      \begin{minipage}{3cm}
+      A narrow block with a \footnotemark[1] mark.
+      \end{minipage}
+  source: https://latexref.xyz/minipage.html
+  notes: A minipage is a block that can hold paragraphs and tables. Footnotes inside it need \footnotemark and \footnotetext.
+
+- id: latex.paragraphs-lists.parbox
+  concept: inline-box
+  name: Paragraph box
+  syntax: '\parbox[pos]{width}{text}'
+  names: [parbox]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    Two notes sit side by side: \parbox[t]{4cm}{Short text in a box.}
+  variants:
+    - |
+      \parbox{4cm}{Text with a
+      line break in the source.}
+  source: https://latexref.xyz/_005cparbox.html
+  notes: The box is one paragraph with a fixed width. Unlike minipage, it cannot hold several paragraphs.
+
+- id: latex.paragraphs-lists.multicols
+  concept: multi-column
+  name: Multiple columns in a block
+  syntax: '\begin{multicols}{n} ... \end{multicols}'
+  names: [multicols]
+  requires: [multicol]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{multicols}{2}
+    Rainfall data come from 120 stations across the region.
+    Each station reports daily totals.
+    \end{multicols}
+  variants:
+    - |
+      \begin{multicols}{3}
+      One short item.
+      \end{multicols}
+  source: https://ctan.org/pkg/multicol
+  notes: The number is the column count. Columns balance at the end of the environment.
+
+- id: latex.paragraphs-lists.columnbreak
+  concept: column-break
+  name: Column break
+  syntax: '\columnbreak'
+  names: [columnbreak]
+  requires: [multicol]
+  context: block
+  priority: P3
+  behavior: block-object
+  example: |
+    \begin{multicols}{2}
+    First column text.
+    \columnbreak
+    Second column text.
+    \end{multicols}
+  source: https://ctan.org/pkg/multicol
+  notes: Forces the next text into the following column inside a multicols block.
+
+- id: latex.paragraphs-lists.itemize
+  concept: bullet-list
+  name: Bulleted list
+  syntax: '\begin{itemize} \item ... \end{itemize}'
+  names: [itemize, item]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [items]
+  example: |
+    Main findings:
+    \begin{itemize}
+    \item Rainfall raises yields.
+    \item Heat lowers them.
+    \end{itemize}
+  variants:
+    - |
+      \begin{itemize}
+      \item[--] A dash label.
+      \item Plain bullet.
+      \end{itemize}
+  source: https://latexref.xyz/itemize.html
+  notes: The text before the first \item is not part of the list. An empty list is allowed by LaTeX but prints nothing.
+
+- id: latex.paragraphs-lists.enumerate
+  concept: numbered-list
+  name: Numbered list
+  syntax: '\begin{enumerate} \item ... \end{enumerate}'
+  names: [enumerate, item]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [items]
+  example: |
+    The procedure has two steps:
+    \begin{enumerate}
+    \item Collect the data.
+    \item Estimate the model.
+    \end{enumerate}
+  variants:
+    - |
+      \begin{enumerate}
+      \item[(a)] The first case.
+      \item[(b)] The second case.
+      \end{enumerate}
+  source: https://latexref.xyz/enumerate.html
+  notes: Numbering is automatic. Nested enumerate lists change the label style at each depth.
+
+- id: latex.paragraphs-lists.description
+  concept: description-list
+  name: Description list
+  syntax: '\begin{description} \item[term] text \end{description}'
+  names: [description, item]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [term, items]
+  example: |
+    \begin{description}
+    \item[Rainfall] Monthly totals from stations.
+    \item[Yield] Tons per hectare.
+    \end{description}
+  variants:
+    - |
+      \begin{description}
+      \item[Long term label] A label that is bold by default.
+      \end{description}
+  source: https://latexref.xyz/description.html
+  notes: The bracketed term is set in bold and is required for a description item.
+
+- id: latex.paragraphs-lists.item-optional-label
+  concept: list-item
+  name: List item with an optional label
+  syntax: '\item[label] text'
+  names: [item]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [label, text]
+  example: |
+    \begin{itemize}
+    \item[Note:] The sample excludes two counties.
+    \item[] A paragraph with no label.
+    \end{itemize}
+  variants:
+    - |
+      \begin{enumerate}
+      \item[(i)] Roman numeral label.
+      \end{enumerate}
+  source: https://latexref.xyz/_005citem.html
+  notes: An empty bracket gives an item with no label. The bracketed text is set as typed, not counted.
+
+- id: latex.paragraphs-lists.nested-list
+  concept: nested-list
+  name: Nested lists
+  syntax: '\begin{itemize} ... \begin{enumerate} ... \end{enumerate} ... \end{itemize}'
+  names: [itemize, enumerate, item]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [items]
+  example: |
+    \begin{enumerate}
+    \item Data
+    \begin{itemize}
+    \item Rainfall
+    \item Yield
+    \end{itemize}
+    \item Model
+    \end{enumerate}
+  variants:
+    - |
+      \begin{itemize}
+      \item Outer
+      \begin{itemize}
+      \item Inner
+      \begin{itemize}
+      \item Deepest
+      \end{itemize}
+      \end{itemize}
+      \end{itemize}
+  source: https://latexref.xyz/itemize.html
+  notes: LaTeX allows four levels of itemize and four of enumerate. Deeper nesting fails at compile time.
+
+- id: latex.paragraphs-lists.enumitem-label
+  concept: list-customization
+  name: Custom list label
+  syntax: '\begin{enumerate}[label=...]'
+  names: [enumerate, itemize, label]
+  requires: [enumitem]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [items]
+  example: |
+    \begin{enumerate}[label=(\alph*)]
+    \item First option.
+    \item Second option.
+    \end{enumerate}
+  variants:
+    - |
+      \begin{itemize}[label=--]
+      \item A dash bullet.
+      \end{itemize}
+    - |
+      \begin{enumerate}[label=\arabic*.,leftmargin=*]
+      \item Labels in a left margin.
+      \end{enumerate}
+  source: https://ctan.org/pkg/enumitem
+  notes: The options come in square brackets after the environment name. The label is a template with \alph, \arabic and similar counters.
+
+- id: latex.paragraphs-lists.enumitem-start
+  concept: list-start
+  name: Start number for a list
+  syntax: '\begin{enumerate}[start=n]'
+  names: [enumerate, start]
+  requires: [enumitem]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [items]
+  example: |
+    \begin{enumerate}[start=4]
+    \item The fourth step.
+    \item The fifth step.
+    \end{enumerate}
+  variants:
+    - |
+      \begin{enumerate}[start=10,label=Step \arabic*:]
+      \item A labelled start.
+      \end{enumerate}
+  source: https://ctan.org/pkg/enumitem
+  notes: The start number is an option, not a counter reset. The value is a number.
+
+- id: latex.paragraphs-lists.enumitem-resume
+  concept: list-continuation
+  name: Resume numbering after another list
+  syntax: '\begin{enumerate}[resume]'
+  names: [enumerate, resume]
+  requires: [enumitem]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [items]
+  example: |
+    \begin{enumerate}
+    \item First point.
+    \item Second point.
+    \end{enumerate}
+    Text between the lists.
+    \begin{enumerate}[resume]
+    \item Third point, numbered on.
+    \end{enumerate}
+  variants:
+    - |
+      \begin{enumerate}[resume*]
+      \item Continues after a display or figure.
+      \end{enumerate}
+  source: https://ctan.org/pkg/enumitem
+  notes: resume continues the numbering of the last list at the same level. resume* does the same across other content such as a display.
+
+- id: latex.paragraphs-lists.enumitem-nosep
+  concept: list-spacing
+  name: List without extra spacing
+  syntax: '\begin{itemize}[nosep]'
+  names: [itemize, enumerate, nosep, noitemsep]
+  requires: [enumitem]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [items]
+  example: |
+    \begin{itemize}[nosep]
+    \item Rainfall.
+    \item Yield.
+    \end{itemize}
+  variants:
+    - |
+      \begin{enumerate}[noitemsep]
+      \item Tight spacing between items.
+      \end{enumerate}
+  source: https://ctan.org/pkg/enumitem
+  notes: nosep removes most of the vertical space around and between items. noitemsep removes only the space between items.
+
+- id: latex.paragraphs-lists.enumerate-star
+  concept: inline-list
+  name: Inline list
+  syntax: '\begin{enumerate*}[label=...] \item ... \end{enumerate*}'
+  names: [enumerate*, itemize*, item]
+  requires: [enumitem]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [items]
+  example: |
+    The model has three inputs: \begin{enumerate*}[label=(\alph*)]
+    \item rainfall, \item temperature, \item soil.
+    \end{enumerate*}
+  variants:
+    - |
+      Use \begin{itemize*}[label=--] \item one \item two \end{itemize*} for a short bullet line.
+  source: https://ctan.org/pkg/enumitem
+  notes: The starred environments set the items inline in one paragraph. The labels still count.
+
+- id: latex.paragraphs-lists.setlist
+  concept: list-customization
+  name: Global list settings
+  syntax: '\setlist[env]{options}'
+  names: [setlist]
+  requires: [enumitem]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \setlist[itemize]{nosep,leftmargin=*}
+    \begin{itemize}
+    \item Set globally.
+    \end{itemize}
+  variants:
+    - |
+      \setlist[enumerate,1]{label=\arabic*.}
+      \begin{enumerate}
+      \item Top level only.
+      \end{enumerate}
+  source: https://ctan.org/pkg/enumitem
+  notes: The first bracket names the list type. Options apply to all later lists of that type in the scope.
+
+- id: latex.paragraphs-lists.multi-paragraph-list-item
+  concept: multi-paragraph-list-item
+  name: List item with several paragraphs
+  syntax: '\item text blank line text'
+  names: [item]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [items]
+  example: |
+    \begin{enumerate}
+    \item First point has a paragraph.
+
+    Its second paragraph is indented under the item.
+    \item Second point.
+    \end{enumerate}
+  variants:
+    - |
+      \begin{itemize}
+      \item A point with a quote:
+      \begin{quote}
+      Rainfall is the driver.
+      \end{quote}
+      \end{itemize}
+  source: https://latexref.xyz/enumerate.html
+  notes: Text after a blank line in an item continues that item. The next \item starts a new one.
+
+- id: latex.paragraphs-lists.list-with-math-and-code
+  concept: list-content
+  name: List items with math and code
+  syntax: '\item text with $math$ and \texttt{code}'
+  names: [itemize, item, texttt, verbatim]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [items]
+  example: |
+    \begin{itemize}
+    \item The estimator is $\hat\beta = \mathrm{cov}(x,y)/\mathrm{var}(x)$.
+    \item Run \texttt{model.R} to reproduce it.
+    \item Output:
+    \begin{verbatim}
+    beta = 0.4
+    \end{verbatim}
+    \end{itemize}
+  variants:
+    - |
+      \begin{enumerate}
+      \item Code in a \verb|--draft| flag.
+      \end{enumerate}
+  source: https://latexref.xyz/itemize.html
+  notes: Math and verbatim inside an item must keep their own lexing rules.
+
+- id: latex.paragraphs-lists.verbatim
+  concept: verbatim
+  name: Verbatim environment
+  syntax: '\begin{verbatim} ... \end{verbatim}'
+  names: [verbatim]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    \begin{verbatim}
+    x <- read.csv("rain.csv")
+    \textbf{not bold}
+    \end{verbatim}
+  variants:
+    - |
+      \begin{verbatim*}
+      spaces    are    shown
+      \end{verbatim*}
+  source: https://latexref.xyz/verbatim.html
+  notes: Nothing inside is read as LaTeX until the end line. The end line must be alone on its line. The starred form shows spaces.
+
+- id: latex.paragraphs-lists.labelitemi
+  concept: list-numbering-style
+  name: Custom bullet label
+  syntax: '\renewcommand{\labelitemi}{label}'
+  names: [renewcommand, labelitemi]
+  context: preamble
+  priority: P3
+  behavior: protected
+  setup: |
+    \renewcommand{\labelitemi}{--}
+  example: |
+    \begin{itemize}
+    \item Dash bullets from the setting above.
+    \end{itemize}
+  source: https://latexref.xyz/_005clabelitemi.html
+  notes: labelitemi, labelitemii and so on set the bullet at each depth. The label is a whole piece of text.
+
+- id: latex.paragraphs-lists.labelenumi
+  concept: list-numbering-style
+  name: Custom enumerate label
+  syntax: '\renewcommand{\labelenumi}{(\alph{enumi})}'
+  names: [renewcommand, labelenumi, enumi, alph]
+  context: preamble
+  priority: P3
+  behavior: protected
+  setup: |
+    \renewcommand{\labelenumi}{(\alph{enumi})}
+  example: |
+    \begin{enumerate}
+    \item Letter labels from the setting above.
+    \end{enumerate}
+  source: https://latexref.xyz/_005clabelenumi.html
+  notes: The counter enumi is the value used by the label. The \alph command formats it as a letter.
+
+- id: latex.paragraphs-lists.compactitem
+  concept: list-compact
+  name: Compact list from paralist
+  syntax: '\begin{compactitem} ... \end{compactitem}'
+  names: [compactitem, compactenum, compactdesc]
+  requires: [paralist]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [items]
+  example: |
+    \begin{compactitem}
+    \item Rainfall.
+    \item Yield.
+    \end{compactitem}
+  variants:
+    - |
+      \begin{compactenum}
+      \item First.
+      \item Second.
+      \end{compactenum}
+  source: https://ctan.org/pkg/paralist
+  notes: The paralist package makes lists with no space between items.
+
+- id: latex.paragraphs-lists.inparaenum
+  concept: inline-list
+  name: Run-in enumerated list from paralist
+  syntax: '\begin{inparaenum} \item ... \end{inparaenum}'
+  names: [inparaenum, inparaitem]
+  requires: [paralist]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [items]
+  example: |
+    The model needs \begin{inparaenum}
+    \item rainfall,
+    \item temperature, and
+    \item soil moisture.
+    \end{inparaenum}
+  variants:
+    - |
+      \begin{inparaitem}
+      \item one
+      \item two
+      \end{inparaitem}
+  source: https://ctan.org/pkg/paralist
+  notes: The items run into the paragraph text instead of starting a new line. Labels are numbered automatically.
+
+- id: latex.paragraphs-lists.line-spacing
+  concept: line-spacing
+  name: Line spacing commands
+  syntax: '\onehalfspacing \doublespacing \singlespacing \begin{spacing}{n}'
+  names: [onehalfspacing, doublespacing, singlespacing, spacing]
+  requires: [setspace]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \onehalfspacing
+    Rainfall shapes harvests in many regions.
+  variants:
+    - |
+      \begin{spacing}{1.5}
+      Text with one and a half spacing.
+      \end{spacing}
+    - |
+      \doublespacing
+      Text double spaced for review.
+  source: https://ctan.org/pkg/setspace
+  notes: The declarations change the spacing until changed again. The spacing environment limits the change to its contents.
+
+- id: latex.paragraphs-lists.sloppy-fussy-samepage
+  concept: line-fitting
+  name: Line fitting declarations
+  syntax: '\sloppy \fussy {\samepage ... }'
+  names: [sloppy, fussy, samepage]
+  context: block
+  priority: P3
+  behavior: text
+  editable: [text]
+  example: |
+    \sloppy
+    A long line of text that may need looser spacing to fit.
+    \fussy
+  variants:
+    - |
+      {\samepage Keep these two lines together. Do not split them.}
+  source: https://latexref.xyz/_005csloppy.html
+  notes: \sloppy allows looser word spacing to avoid overfull lines. \samepage asks for a page break to be avoided inside the group.
+
+- id: latex.paragraphs-lists.enlargethispage
+  concept: page-fitting
+  name: Enlarge this page
+  syntax: '\enlargethispage{length}'
+  names: [enlargethispage]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \enlargethispage{2\baselineskip}
+    The text on this page is longer than usual.
+  variants:
+    - |
+      \enlargethispage*{1cm}
+      The text on this page is shorter than usual.
+  source: https://latexref.xyz/_005cenlargethispage.html
+  notes: The star form shrinks the page instead of enlarging it. Use it for page-specific fitting, not as a general layout fix.

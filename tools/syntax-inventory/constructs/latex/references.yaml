@@ -1,0 +1,1023 @@
+- id: latex.references.label
+  concept: label
+  name: Label for a float or caption
+  syntax: '\label{key}'
+  names: [label]
+  context: block
+  priority: P0
+  behavior: inline-object
+  example: |
+    \begin{table}
+    \caption{Summary statistics}\label{tab:stats}
+    \begin{tabular}{lr}
+    Mean & 3.2 \\
+    \end{tabular}
+    \end{table}
+  variants:
+    - |
+      \begin{equation}\label{eq:loss}
+      x = 1
+      \end{equation}
+  source: https://latexref.xyz/_005clabel.html
+  notes: The key is a plain string with no spaces. Prefixes such as sec:, fig:, tab: and eq: are a convention, not a rule. A label inside a caption must come after the caption text.
+
+- id: latex.references.ref
+  concept: cross-reference
+  name: Reference to a label
+  syntax: '\ref{key}'
+  names: [ref]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  example: |
+    See Figure~\ref{fig:map} for the map.
+  variants:
+    - |
+      See \ref {fig:map} and \ref{tab:stats}.
+  source: https://latexref.xyz/_005cref.html
+  notes: The number is printed from the label's stored value. An undefined key prints ?? and gives only a warning, so the example compiles.
+
+- id: latex.references.pageref
+  concept: page-reference
+  name: Page reference
+  syntax: '\pageref{key}'
+  names: [pageref]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    The data are summarised on page~\pageref{tab:stats}.
+  variants:
+    - |
+      The map is on page \pageref {fig:map}.
+  source: https://latexref.xyz/_005cpageref.html
+  notes: Needs a second compile after the label moves.
+
+- id: latex.references.eqref
+  concept: cross-reference-equation
+  name: Equation reference
+  syntax: '\eqref{key}'
+  names: [eqref, equation]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    The loss is given in \eqref{eq:loss}.
+    \begin{equation}\label{eq:loss}
+    x = 1
+    \end{equation}
+  variants:
+    - |
+      Equation \eqref{eq:loss} holds for all $x$.
+  source: https://latexref.xyz/_005ceqref.html
+  notes: \eqref adds the parentheses itself, so do not put them in the text around it. The equation itself is math and is not part of this record.
+
+- id: latex.references.autoref
+  concept: cross-reference
+  name: Automatic reference with type name
+  syntax: '\autoref{key}'
+  names: [autoref]
+  requires: [hyperref]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    The details are in \autoref{sec:methods}.
+  variants:
+    - |
+      See \autoref{fig:map}, \autoref{tab:stats} and \autoref{eq:loss}.
+  source: https://ctan.org/pkg/hyperref
+  notes: autoref prints the kind of object (Section, Figure) from the label type, and makes the number a link.
+
+- id: latex.references.nameref
+  concept: cross-reference
+  name: Reference to a section title
+  syntax: '\nameref{key}'
+  names: [nameref]
+  requires: [hyperref]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    The section \nameref{sec:methods} describes the data.
+  variants:
+    - |
+      The table \nameref{tab:stats} is summarised.
+  source: https://ctan.org/pkg/hyperref
+  notes: Prints the title of the labelled object instead of its number.
+
+- id: latex.references.hyperref-label-link
+  concept: cross-reference
+  name: Link to a label with custom text
+  syntax: '\hyperref[key]{text}'
+  names: [hyperref]
+  requires: [hyperref]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [text]
+  example: |
+    The details are in \hyperref[sec:methods]{the methods section}.
+  variants:
+    - |
+      Read \hyperref[tab:stats]{Table 2} for the summary.
+  source: https://ctan.org/pkg/hyperref
+  notes: The first argument is in square brackets and is a label. The second argument is the visible text, which is editable prose.
+
+- id: latex.references.hyperlink-target
+  concept: hyperlink-target
+  name: Internal link and anchor
+  syntax: '\hypertarget{name}{text} and \hyperlink{name}{text}'
+  names: [hypertarget, hyperlink]
+  requires: [hyperref]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    \hypertarget{notes}{Notes} are at the end.
+    See \hyperlink{notes}{the notes} for details.
+  source: https://ctan.org/pkg/hyperref
+  notes: hypertarget marks a place by name and hyperlink jumps to it. The name is not a LaTeX label and is not checked.
+
+- id: latex.references.phantomsection
+  concept: hyperlink-target
+  name: Phantom section anchor
+  syntax: '\phantomsection'
+  names: [phantomsection]
+  requires: [hyperref]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \phantomsection
+    \addcontentsline{toc}{section}{Notes}
+    \section*{Notes}
+    Text of the notes.
+  source: https://ctan.org/pkg/hyperref
+  notes: Creates a link target at the current point so that a table of contents entry has a place to go when the heading is unnumbered.
+
+- id: latex.references.hyperref-package
+  concept: link
+  name: Load hyperref with options
+  syntax: '\usepackage[options]{hyperref}'
+  names: [usepackage, hyperref]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \usepackage[colorlinks=true,linkcolor=blue,citecolor=green,urlcolor=magenta]{hyperref}
+  variants:
+    - |
+      \usepackage[hidelinks]{hyperref}
+  source: https://ctan.org/pkg/hyperref
+  notes: Load hyperref after most packages and before cleveref. Its options draw colored or hidden links.
+
+- id: latex.references.cleveref-cref
+  concept: cross-reference
+  name: Smart reference with cleveref
+  syntax: '\cref{key} \Cref{key}'
+  names: [cref, Cref]
+  requires: [hyperref, cleveref]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    See \cref{fig:map} for the map.
+  variants:
+    - |
+      \Cref{fig:map} shows the map.
+    - |
+      Both \cref{fig:map,tab:stats} are needed.
+  source: https://ctan.org/pkg/cleveref
+  notes: cleveref prints the object name (Figure, Table) before the number. Several labels separated by commas are one reference. Load cleveref after hyperref.
+
+- id: latex.references.cleveref-range
+  concept: cross-reference
+  name: Reference range with cleveref
+  syntax: '\crefrange{key}{key} \Crefrange{key}{key}'
+  names: [crefrange, Crefrange]
+  requires: [hyperref, cleveref]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The results are in \crefrange{tab:a}{tab:c}.
+  variants:
+    - |
+      \Crefrange{fig:a}{fig:c} show the maps.
+  source: https://ctan.org/pkg/cleveref
+  notes: A range takes two labels and prints the first and last with a dash between.
+
+- id: latex.references.cleveref-cpageref
+  concept: page-reference
+  name: Page reference with cleveref
+  syntax: '\cpageref{key}'
+  names: [cpageref]
+  requires: [hyperref, cleveref]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The map is on \cpageref{fig:map}.
+  variants:
+    - |
+      The map and table are on \cpageref{fig:map,tab:stats}.
+  source: https://ctan.org/pkg/cleveref
+  notes: The page reference prints the page word from the class and the number.
+
+- id: latex.references.cleveref-name-only
+  concept: cross-reference
+  name: Name only from cleveref
+  syntax: '\namecref{key} \nameCref{key} \labelcref{key}'
+  names: [namecref, nameCref, labelcref]
+  requires: [hyperref, cleveref]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The \namecref{fig:map} is shown first. See \labelcref{fig:map}.
+  variants:
+    - |
+      Each \nameCref{tab:stats} is listed in turn.
+  source: https://ctan.org/pkg/cleveref
+  notes: The name-only forms give the object word, and the label-only form gives the number. They are used to build sentences by hand.
+
+- id: latex.references.vref
+  concept: cross-reference
+  name: Reference with page information
+  syntax: '\vref{key} \Vref{key} \vrefrange{key}{key}'
+  names: [vref, Vref, vrefrange]
+  requires: [varioref]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The table is summarised in \vref{tab:stats}.
+  variants:
+    - |
+      \Vref{fig:map} shows the map.
+    - |
+      Results in \vrefrange{tab:a}{tab:c}.
+  source: https://ctan.org/pkg/varioref
+  notes: varioref adds a page reference such as on the following page only when the target is not on the same page.
+
+- id: latex.references.natbib-citep
+  concept: citation
+  name: Parenthetical citation with natbib
+  syntax: '\citep{key} \citep{key,key}'
+  names: [citep]
+  requires: [natbib]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  example: |
+    Rainfall matters for yields \citep{smith2020}.
+  variants:
+    - |
+      Several studies agree \citep{smith2020,jones2019}.
+    - |
+      The starred form \citep*{smith2020} is also accepted.
+  source: https://ctan.org/pkg/natbib
+  notes: Keys are separated by commas without spaces. The starred form is a natbib variant whose exact output depends on the style; confirm it against the natbib manual before relying on it.
+
+- id: latex.references.natbib-citet
+  concept: citation-narrative
+  name: Narrative citation with natbib
+  syntax: '\citet{key} \citet{key,key}'
+  names: [citet]
+  requires: [natbib]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  example: |
+    \citet{jones2019} find that rainfall matters.
+  variants:
+    - |
+      As \citet{smith2020,jones2019} show, the effect is large.
+    - |
+      \citet*{lee2021} report a similar result.
+  source: https://ctan.org/pkg/natbib
+  notes: The author name is part of the sentence, so the surrounding text is prose the author types.
+
+- id: latex.references.natbib-citealt
+  concept: citation
+  name: Citation without parentheses with natbib
+  syntax: '\citealt{key} \citealp{key}'
+  names: [citealt, citealp]
+  requires: [natbib]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    Rainfall matters \citealt{smith2020} show.
+  variants:
+    - |
+      Rainfall matters \citealp{smith2020}.
+  source: https://ctan.org/pkg/natbib
+  notes: citealt prints the author and year with no brackets and no comma. citealp adds a comma between them, still with no brackets.
+
+- id: latex.references.natbib-citeauthor
+  concept: citation-author-only
+  name: Author name only with natbib
+  syntax: '\citeauthor{key}'
+  names: [citeauthor]
+  requires: [natbib]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    \citeauthor{smith2020} study the rainfall effect.
+  variants:
+    - |
+      The result of \citeauthor*{smith2020} is cited.
+  source: https://ctan.org/pkg/natbib
+  notes: Prints only the author part of the citation, without a year.
+
+- id: latex.references.natbib-citeyear
+  concept: citation-year-only
+  name: Year only with natbib
+  syntax: '\citeyear{key} \citeyearpar{key}'
+  names: [citeyear, citeyearpar]
+  requires: [natbib]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    Smith's work dates from \citeyear{smith2020}.
+  variants:
+    - |
+      Rainfall matters \citeyearpar{smith2020}.
+  source: https://ctan.org/pkg/natbib
+  notes: citeyearpar prints the year in parentheses. Use the two forms with the author command to build a citation by hand.
+
+- id: latex.references.natbib-citenum
+  concept: citation
+  name: Numbered citation with natbib
+  syntax: '\citenum{key}'
+  names: [citenum]
+  requires: [natbib]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  example: |
+    The model is cited as reference \citenum{smith2020}.
+  variants:
+    - |
+      Two refs: \citenum{smith2020,jones2019}.
+  source: https://ctan.org/pkg/natbib
+  notes: Prints the number of the bibliography entry. It only makes sense with a numeric style.
+
+- id: latex.references.natbib-citetext
+  concept: citation-locator
+  name: Text inside a natbib citation
+  syntax: '\citetext{text}'
+  names: [citetext]
+  requires: [natbib]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: [text]
+  example: |
+    Rainfall matters \citep{smith2020}\citetext{; see also \citealp{jones2019}}.
+  variants:
+    - |
+      As shown \citet{lee2021}\citetext{, p.~5}.
+  source: https://ctan.org/pkg/natbib
+  notes: The text is added inside the parentheses of the preceding citation. It may contain citation commands.
+
+- id: latex.references.natbib-setcitestyle
+  concept: citation-style
+  name: Citation style settings with natbib
+  syntax: '\setcitestyle{options}'
+  names: [setcitestyle, bibpunct]
+  requires: [natbib]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \setcitestyle{square,semicolon}
+  variants:
+    - |
+      \setcitestyle{round,aysep={,}}
+  source: https://ctan.org/pkg/natbib
+  notes: Changes the brackets, the separator and the author-year layout for all later citations.
+
+- id: latex.references.natbib-notes
+  concept: citation-locator
+  name: Pre and post notes in natbib
+  syntax: '\citep[pre][post]{key}'
+  names: [citep, citet]
+  requires: [natbib]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [pre, post]
+  example: |
+    Rainfall matters \citep[see][p.~3]{smith2020}.
+  variants:
+    - |
+      Rainfall matters \citep[p.~3]{smith2020}.
+    - |
+      As \citet[ch.~2]{jones2019} argue.
+  source: https://ctan.org/pkg/natbib
+  notes: With two optional arguments the first is the note before the citation and the second is the note after it. With one optional argument natbib treats it as the post note only.
+
+- id: latex.references.biblatex-parencite
+  concept: citation
+  name: Parenthetical citation with biblatex
+  syntax: '\parencite{key}'
+  names: [parencite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P0
+  behavior: inline-object
+  example: |
+    Rainfall matters for yields \parencite{smith2020}.
+  variants:
+    - |
+      Several studies agree \parencite{smith2020,jones2019}.
+  source: https://ctan.org/pkg/biblatex
+  notes: biblatex accepts several keys separated by commas inside one citation.
+
+- id: latex.references.biblatex-textcite
+  concept: citation-narrative
+  name: Narrative citation with biblatex
+  syntax: '\textcite{key}'
+  names: [textcite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P0
+  behavior: inline-object
+  example: |
+    \textcite{jones2019} find that rainfall matters.
+  variants:
+    - |
+      As \textcite{smith2020,jones2019} show, the effect is large.
+  source: https://ctan.org/pkg/biblatex
+  notes: The author is part of the sentence and is typed as prose.
+
+- id: latex.references.biblatex-capitalized
+  concept: citation
+  name: Capitalized biblatex citation commands
+  syntax: '\Parencite{key} \Textcite{key} \Autocite{key}'
+  names: [Parencite, Textcite, Autocite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    \Textcite{jones2019} found the same result.
+  variants:
+    - |
+      \Parencite{smith2020} describe the mechanism.
+    - |
+      \Autocite{lee2021} is used at a sentence start.
+  source: https://ctan.org/pkg/biblatex
+  notes: The capital form starts the citation with an upper case first letter, for sentence starts.
+
+- id: latex.references.biblatex-autocite
+  concept: citation
+  name: Automatic citation with biblatex
+  syntax: '\autocite{key}'
+  names: [autocite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P0
+  behavior: inline-object
+  example: |
+    Rainfall matters for yields \autocite{smith2020}.
+  variants:
+    - |
+      \autocite[see][p.~3]{smith2020}.
+  source: https://ctan.org/pkg/biblatex
+  notes: The style decides whether the citation is parenthetical or a footnote.
+
+- id: latex.references.biblatex-footcite
+  concept: footnote-citation
+  name: Citation in a footnote with biblatex
+  syntax: '\footcite{key} \footcitetext{key} \footfullcite{key}'
+  names: [footcite, footcitetext, footfullcite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    Rainfall matters for yields.\footcite{smith2020}
+  variants:
+    - |
+      The argument is stated elsewhere.\footcitetext[p.~3]{jones2019}
+    - |
+      A full entry \footfullcite{lee2021} in the note.
+  source: https://ctan.org/pkg/biblatex
+  notes: These commands put the citation in a footnote. footcitetext puts only the text in the note, and footfullcite prints the full entry.
+
+- id: latex.references.biblatex-smartcite
+  concept: citation
+  name: Smart citation with biblatex
+  syntax: '\smartcite{key}'
+  names: [smartcite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    Rainfall matters for yields \smartcite{smith2020}.
+  variants:
+    - |
+      A note with a citation.\smartcite{jones2019}
+  source: https://ctan.org/pkg/biblatex
+  notes: smartcite prints a footnote citation inside a footnote and a parenthetical citation in running text.
+
+- id: latex.references.biblatex-supercite
+  concept: citation
+  name: Superscript citation with biblatex
+  syntax: '\supercite{key}'
+  names: [supercite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    Rainfall matters for yields.\supercite{smith2020}
+  variants:
+    - |
+      Several notes.\supercite{smith2020,jones2019}
+  source: https://ctan.org/pkg/biblatex
+  notes: Prints the citation as a superscript number in the numeric styles.
+
+- id: latex.references.biblatex-fullcite
+  concept: citation
+  name: Full citation in text with biblatex
+  syntax: '\fullcite{key}'
+  names: [fullcite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The full entry is \fullcite{smith2020}.
+  variants:
+    - |
+      \fullcite[p.~3]{smith2020}
+  source: https://ctan.org/pkg/biblatex
+  notes: Prints the whole bibliography entry in the text, not only the author and year.
+
+- id: latex.references.biblatex-cite
+  concept: citation
+  name: Plain citation with biblatex
+  syntax: '\cite{key}'
+  names: [cite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    Rainfall matters \cite{smith2020}.
+  variants:
+    - |
+      Rainfall matters \cite[p.~3]{smith2020}.
+  source: https://ctan.org/pkg/biblatex
+  notes: biblatex's \cite is a plain citation with no author-year layout of its own. The style decides how it prints.
+
+- id: latex.references.biblatex-citeauthor
+  concept: citation-author-only
+  name: Author only with biblatex
+  syntax: '\citeauthor{key}'
+  names: [citeauthor]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    \citeauthor{smith2020} study the rainfall effect.
+  variants:
+    - |
+      \citeauthor{smith2020}'s result is cited.
+  source: https://ctan.org/pkg/biblatex
+  notes: Prints the author name without a year. The possessive form uses the apostrophe after the command.
+
+- id: latex.references.biblatex-citeyear
+  concept: citation-year-only
+  name: Year only with biblatex
+  syntax: '\citeyear{key}'
+  names: [citeyear]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    Smith's work dates from \citeyear{smith2020}.
+  source: https://ctan.org/pkg/biblatex
+  notes: Prints only the year of the entry.
+
+- id: latex.references.biblatex-citetitle
+  concept: citation
+  name: Title only with biblatex
+  syntax: '\citetitle{key}'
+  names: [citetitle]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The paper \citetitle{smith2020} is well known.
+  source: https://ctan.org/pkg/biblatex
+  notes: Prints the title field of the entry, styled as the style decides.
+
+- id: latex.references.biblatex-multicite
+  concept: citation-multiple
+  name: Multiple citations with separate groups in biblatex
+  syntax: '\cites{key}{key} \parencites{key}{key} \textcites{key}{key} \autocites{key}{key}'
+  names: [cites, parencites, textcites, autocites]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    Several studies agree \parencites{smith2020}{jones2019}.
+  variants:
+    - |
+      \textcites{smith2020}{jones2019}{lee2021} are the three.
+    - |
+      \cites{smith2020}{jones2019}
+  source: https://ctan.org/pkg/biblatex
+  notes: Each key has its own brace group, unlike natbib which uses one comma list. Optional notes can come before any group.
+
+- id: latex.references.biblatex-volcite
+  concept: citation
+  name: Volume citation with biblatex
+  syntax: '\volcite[pre][post]{volume}{key}'
+  names: [volcite, pvolcite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: [pre, post]
+  example: |
+    The argument is developed in \volcite[p.~5]{2}{smith2020}.
+  variants:
+    - |
+      Full volume argument: \pvolcite{2}{smith2020}.
+  source: https://ctan.org/pkg/biblatex
+  notes: The volume argument is a number or label printed before the page. pvolcite prints the page in parentheses.
+
+- id: latex.references.biblatex-citation-locator
+  concept: citation-locator
+  name: Pre and post notes in biblatex
+  syntax: '\parencite[pre][post]{key}'
+  names: [parencite, textcite, autocite]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [pre, post]
+  example: |
+    Rainfall matters \parencite[see][p.~3]{smith2020}.
+  variants:
+    - |
+      Rainfall matters \parencite[p.~3]{smith2020}.
+  source: https://ctan.org/pkg/biblatex
+  notes: With two optional arguments the first is the prenote and the second is the postnote, the same order as natbib. With one optional argument biblatex treats it as the postnote.
+
+- id: latex.references.nocite
+  concept: citation-no-entry
+  name: Bibliography entry without citation
+  syntax: '\nocite{key}'
+  names: [nocite]
+  context: block
+  priority: P1
+  behavior: protected
+  setup: |
+    \bibliographystyle{plain}
+  example: |
+    \nocite{smith2020}
+    The paper says nothing here about the cited work.
+    \bibliography{references}
+  variants:
+    - |
+      \nocite{*}
+      \bibliography{references}
+  source: https://latexref.xyz/_005cnocite.html
+  notes: The entry is added to the bibliography but no citation is printed in the text. The star prints every entry in the .bib file.
+
+- id: latex.references.bibliography
+  concept: bibliography
+  name: Bibliography file and print
+  syntax: '\bibliography{file,file}'
+  names: [bibliography]
+  context: block
+  priority: P0
+  behavior: generated
+  setup: |
+    \bibliographystyle{plain}
+  example: |
+    Rainfall matters \cite{smith2020}.
+    \bibliography{references}
+  variants:
+    - |
+      \bibliography{references,extra}
+  source: https://latexref.xyz/_005cbibliography.html
+  notes: The file argument is a .bib name without its extension. The list of entries is generated by BibTeX, so the bibliography is not editable text.
+
+- id: latex.references.bibliographystyle
+  concept: bibliography-style
+  name: Bibliography style
+  syntax: '\bibliographystyle{style}'
+  names: [bibliographystyle]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \bibliographystyle{plain}
+  variants:
+    - |
+      \bibliographystyle{unsrt}
+    - |
+      \bibliographystyle{abbrv}
+  source: https://latexref.xyz/_005cbibliographystyle.html
+  notes: The style names a BibTeX .bst file. plain, unsrt and abbrv ship with LaTeX. Styles such as apalike come from separate packages.
+
+- id: latex.references.thebibliography
+  concept: bibliography
+  name: Manual bibliography with bibitem
+  syntax: '\begin{thebibliography}{width} \bibitem{key} text \end{thebibliography}'
+  names: [thebibliography, bibitem]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [entries]
+  example: |
+    Rainfall matters \cite{smith2020}.
+    \begin{thebibliography}{9}
+    \bibitem{smith2020} Smith, J. (2020). Rainfall and yields. \emph{Journal}.
+    \end{thebibliography}
+  variants:
+    - |
+      \begin{thebibliography}{99}
+      \bibitem[Smith(2020)]{smith2020} Smith, J. (2020). Rainfall and yields.
+      \end{thebibliography}
+  source: https://latexref.xyz/thebibliography.html
+  notes: The first argument is a width label used to indent the entries. No BibTeX run is needed. Entries are plain prose the author types.
+
+- id: latex.references.addbibresource
+  concept: bibliography
+  name: Bibliography resource for biblatex
+  syntax: '\addbibresource{file}'
+  names: [addbibresource]
+  requires: []
+  setup: |
+    \usepackage[backend=biber]{biblatex}
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    \addbibresource{references.bib}
+  variants:
+    - |
+      \addbibresource{references.bib}
+      \addbibresource{extra.bib}
+  source: https://ctan.org/pkg/biblatex
+  notes: Must come after \usepackage{biblatex} in the preamble. The file name includes its extension.
+
+- id: latex.references.printbibliography
+  concept: bibliography
+  name: Print the biblatex bibliography
+  syntax: '\printbibliography[options]'
+  names: [printbibliography]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: block
+  priority: P0
+  behavior: generated
+  example: |
+    \printbibliography
+  variants:
+    - |
+      \printbibliography[heading=bibintoc,title={Works Cited}]
+    - |
+      \printbibliography[type=article,title={Articles}]
+  source: https://ctan.org/pkg/biblatex
+  notes: The options set the heading level, the title and a filter on entry type. The list is generated, so it is not editable text.
+
+- id: latex.references.refsection
+  concept: bibliography-section
+  name: Bibliography sections with biblatex
+  syntax: '\begin{refsection} ... \end{refsection} or \newrefsection'
+  names: [refsection, newrefsection, printbibliography]
+  setup: |
+    \usepackage[backend=biber,style=authoryear]{biblatex}
+    \addbibresource{references.bib}
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{refsection}
+    Rainfall matters \parencite{smith2020}.
+    \printbibliography
+    \end{refsection}
+  variants:
+    - |
+      \newrefsection
+      Lee \parencite{lee2021} is in a new section.
+      \printbibliography
+  source: https://ctan.org/pkg/biblatex
+  notes: Each refsection has its own bibliography. Citations outside a section go to the global list.
+
+- id: latex.references.glossary-reference
+  concept: glossary-reference
+  name: Glossary term reference
+  syntax: '\gls{key}'
+  names: [gls, glspl, Gls, Glspl]
+  setup: |
+    \usepackage{glossaries}
+    \newglossaryentry{yield}{name={yield},description={harvest per hectare}}
+    \makeglossaries
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The \gls{yield} rose in 2019.
+  variants:
+    - |
+      Several \glspl{yield} rose. \Gls{yield} is capitalised at a sentence start.
+    - |
+      \Glspl{yield} capitalised plural.
+  source: https://ctan.org/pkg/glossaries
+  notes: The first use prints the long description and later uses print the short name. The plural forms add an s.
+
+- id: latex.references.glossary-entry
+  concept: glossary-entry
+  name: Glossary entry definition
+  syntax: '\newglossaryentry{key}{options}'
+  names: [newglossaryentry]
+  setup: |
+    \usepackage{glossaries}
+    \makeglossaries
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \newglossaryentry{yield}{name={yield},description={harvest per hectare}}
+  variants:
+    - |
+      \newglossaryentry{rainfall}{name={rainfall},plural={rainfalls},description={water from rain}}
+  source: https://ctan.org/pkg/glossaries
+  notes: Options are key-value pairs in braces. The name and description must not contain unbalanced braces.
+
+- id: latex.references.printglossaries
+  concept: glossary-print
+  name: Print the glossary
+  syntax: '\printglossaries'
+  names: [printglossaries, makeglossaries]
+  setup: |
+    \usepackage{glossaries}
+    \newglossaryentry{yield}{name={yield},description={harvest per hectare}}
+    \makeglossaries
+  context: block
+  priority: P2
+  behavior: generated
+  example: |
+    \printglossaries
+  variants:
+    - |
+      \printglossary[title={Terms}]
+  source: https://ctan.org/pkg/glossaries
+  notes: The glossary is generated from the entries. makeglossaries must be called in the preamble before the entries are used.
+
+- id: latex.references.acronym-environment
+  concept: acronym
+  name: Acronym list with the acronym package
+  syntax: '\begin{acronym} \acro{key}{expansion} \end{acronym}'
+  names: [acronym, acro]
+  requires: [acronym]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [expansion]
+  example: |
+    \begin{acronym}
+    \acro{API}{application programming interface}
+    \end{acronym}
+    We use an \ac{API} here.
+  variants:
+    - |
+      \begin{acronym}
+      \acro{GIS}{geographic information system}
+      \acro{ISO}{International Organization for Standardization}
+      \end{acronym}
+  source: https://ctan.org/pkg/acronym
+  notes: The list of acronyms is defined inside the environment, and the environment prints the list when it is used. The short and long forms are two separate arguments.
+
+- id: latex.references.acronym-reference
+  concept: acronym-reference
+  name: Acronym references with acronym
+  syntax: '\ac{key} \acf{key} \acs{key} \acl{key} \acp{key}'
+  names: [ac, acf, acs, acl, acp]
+  requires: [acronym]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    \begin{acronym}
+    \acro{API}{application programming interface}
+    \end{acronym}
+    The \acf{API} is used. Later the \acs{API} and \acl{API} appear.
+  variants:
+    - |
+      The \acp{API} are documented.
+  source: https://ctan.org/pkg/acronym
+  notes: \ac prints the full form the first time and the short form later. \acf prints the full form with the short form in brackets, \acs the short form, \acl the long form and \acp the plural.
+
+- id: latex.references.glossaries-acronym
+  concept: acronym
+  name: Acronym with the glossaries package
+  syntax: '\newacronym{key}{short}{long} \acrshort{key} \acrlong{key} \acrfull{key}'
+  names: [newacronym, acrshort, acrlong, acrfull]
+  setup: |
+    \usepackage{glossaries}
+    \newacronym{api}{API}{application programming interface}
+    \makeglossaries
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The \acrfull{api} is used. The \acrshort{api} is shorter. The \acrlong{api} is the long form.
+  variants:
+    - |
+      \newacronym{gis}{GIS}{geographic information system}
+  source: https://ctan.org/pkg/glossaries
+  notes: The three arguments are the key, the short form and the long form. glossaries also has \gls for acronyms that follow the first-use rule.
+
+- id: latex.references.makeindex-entry
+  concept: index-entry
+  name: Index entry
+  syntax: '\index{term}'
+  names: [index]
+  setup: |
+    \usepackage{makeidx}
+    \makeindex
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [term]
+  example: |
+    Rainfall matters for yields.\index{rainfall}
+  variants:
+    - |
+      Maize yields\index{yield!maize} are high.
+    - |
+      Rainfall\index{rainfall|see{precipitation}} is precipitation.
+    - |
+      Sort key \index{Rainfall@\emph{Rainfall}} in the entry.
+  source: https://ctan.org/pkg/makeindex
+  notes: An exclamation mark nests a subentry, a vertical bar gives a locator, and an at sign gives a sort key. These are makeindex conventions a parser must read inside the argument.
+
+- id: latex.references.printindex
+  concept: index-print
+  name: Print the index
+  syntax: '\printindex'
+  names: [printindex]
+  setup: |
+    \usepackage{makeidx}
+    \makeindex
+  context: block
+  priority: P2
+  behavior: generated
+  example: |
+    Rainfall matters for yields.\index{rainfall}
+    \printindex
+  source: https://ctan.org/pkg/makeindex
+  notes: The index is produced by makeindex from the .idx file. It is generated, so it is not editable text.
