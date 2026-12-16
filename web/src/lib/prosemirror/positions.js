@@ -137,6 +137,11 @@ function containerRange(block, raw, format) {
     const leading = raw.match(/^\s*/)?.[0].length || 0;
     const range = latexEnvironment(raw, leading);
     if (!range || range.environment !== env || raw.slice(range.end).trim()) return null;
+    if (env === "frame") {
+      const bodyStart = block.attrs.bodyStart, bodyEnd = block.attrs.bodyEnd;
+      return Number.isInteger(bodyStart) && Number.isInteger(bodyEnd) && bodyStart >= range.openEnd && bodyEnd === range.closeStart && bodyStart <= bodyEnd
+        ? [bodyStart, bodyEnd] : null;
+    }
     let at = range.openEnd;
     if (raw[at] === "[") { const end = findBalanced(raw, at, "[", "]"); if (end == null) return null; at = end; }
     const labelPrefix = /^(?:\s*\\label\s*\{[^{}]*\})+/.exec(raw.slice(at, range.closeStart));
@@ -144,6 +149,10 @@ function containerRange(block, raw, format) {
     return [at, range.closeStart];
   }
   if (format === "typst") {
+    if (Number.isInteger(block.attrs.bodyStart) && Number.isInteger(block.attrs.bodyEnd) &&
+        block.attrs.bodyStart >= 0 && block.attrs.bodyEnd >= block.attrs.bodyStart && block.attrs.bodyEnd <= raw.length) {
+      return [block.attrs.bodyStart, block.attrs.bodyEnd];
+    }
     const openCall = /^\s*#([A-Za-z_][\w-]*)\b/.exec(raw);
     if (!openCall) return null;
     let start = openCall[0].length;
@@ -343,6 +352,28 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "container") {
+      if (format === "latex" && attrs.environment === "frame") {
+        const range = containerRange(block, raw, format);
+        if (!range) return false;
+        let childIndex = 0;
+        let bodyParentPos = pmPos;
+        if (attrs.frameTitle) {
+          const titleChild = block.child(0);
+          if (!titleChild || titleChild.type.name !== "heading" || titleChild.attrs.command !== "frame-title" ||
+              !Number.isInteger(attrs.titleFrom) || !Number.isInteger(attrs.titleTo) || attrs.titleFrom < 0 || attrs.titleTo < attrs.titleFrom || attrs.titleTo > attrs.bodyStart) return false;
+          const titlePos = pmPos + 1;
+          const titleFrom = rawStart + attrs.titleFrom;
+          const titleTo = rawStart + attrs.titleTo;
+          sourceOnlyHidden(titlePos + 1, rawStart, titleFrom);
+          if (!mapInlineChildren(titleChild, titlePos, titleFrom, titleTo)) return false;
+          sourceOnlyHidden(titlePos + titleChild.nodeSize - 1, titleTo, rawStart + attrs.bodyStart);
+          bodyParentPos = pmPos + titleChild.nodeSize;
+          childIndex = 1;
+        }
+        const ok = mapBlockChildren(block, bodyParentPos, rawStart + range[0], rawStart + range[1], childIndex);
+        sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + range[1], rawStart + raw.length);
+        return ok;
+      }
       if (format === "quarto" && attrs.environment?.startsWith("callout-")) {
         const callout = parseQuartoCallout(raw);
         if (!callout) return false;

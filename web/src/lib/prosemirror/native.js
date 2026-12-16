@@ -23,10 +23,17 @@ export function joinBlocks(renderBlock, nodes, fmt, newline = "\n") {
       // Keep its original boundary. New paragraphs need a blank line.
       const listStart = (fmt === "markdown" || fmt === "quarto") &&
         prev.attrs?.raw && /^[ \t]*(?:[-+*]|\d+[.)])[ \t]+/.test(nodes[i].attrs?.raw ?? "");
+      const footnoteDefinition = node => {
+        if (!node.attrs?.raw || !node.attrs?.original) return false;
+        const prefix = node.attrs.leading || node.attrs.raw;
+        return /^[ \t]*\[\^[^\]\r\n]+\]:[ \t]*/.test(prefix);
+      };
+      const adjacentFootnotes = (fmt === "markdown" || fmt === "quarto") &&
+        footnoteDefinition(prev) && footnoteDefinition(nodes[i]);
       const inlineMathBoundary = fmt === "typst" &&
         ((prev.type === "math_display" && prev.attrs?.inlineJoinAfter) ||
          (nodes[i].type === "math_display" && nodes[i].attrs?.inlineJoinBefore));
-      const need = inlineMathBoundary ? 0 : !listStart && prev.type === "paragraph" && nodes[i].type === "paragraph" ? 2 : 1;
+      const need = inlineMathBoundary ? 0 : adjacentFootnotes ? 1 : !listStart && prev.type === "paragraph" && nodes[i].type === "paragraph" ? 2 : 1;
       const boundary = (result.match(/\s*$/)?.[0] || "") + (part.match(/^\s*/)?.[0] || "");
       result += newline.repeat(Math.max(0, need - (boundary.match(/\n/g)?.length || 0)));
     }

@@ -3,6 +3,7 @@ import { NodeSelection } from "prosemirror-state";
 import { EditorView as CMEditorView, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import DOMPurify from "dompurify";
+import { createFrameAction } from "./frame-controls.js";
 
 const cellName = "quarto_cell";
 const emptyAttrs = {
@@ -209,9 +210,12 @@ function bodyEditor(parent, node, view, getPos, readonly) {
 
 /** ProseMirror NodeView with an embedded CodeMirror body and separate editable options. @param {any} options */
 export function quartoCellNodeView({ node, view, getPos, labels = {}, results = () => null, source = () => "", path = () => "main.qmd", project = () => null, editable = true, openSource = () => {}, registerRefresh = (_refresh) => () => {} }) {
-  const dom = document.createElement("section");
-  dom.className = "pm-quarto-cell";
+  const dom = document.createElement("div");
+  dom.className = "pm-quarto-cell-frame";
   dom.setAttribute("data-language", node.attrs.language);
+  const frame = document.createElement("section");
+  frame.className = "pm-quarto-cell";
+  dom.append(frame);
 
   const meta = document.createElement("header");
   meta.className = "pm-quarto-cell-meta";
@@ -228,21 +232,15 @@ export function quartoCellNodeView({ node, view, getPos, labels = {}, results = 
   headerOptions.setAttribute("aria-label", labels.cellFenceOptions || labels.cellOptions || "");
   headerOptions.disabled = !editable;
   meta.append(headerOptions);
-  const sourceButton = document.createElement("button");
-  sourceButton.className = "pm-quarto-cell-source";
-  sourceButton.type = "button";
-  sourceButton.textContent = labels.editSource || "";
-  sourceButton.setAttribute("aria-label", labels.editSource || "");
-  sourceButton.addEventListener("click", event => {
-    event.preventDefault();
+  const select = () => {
     const pos = getPos();
     if (typeof pos !== "number") return;
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
     view.focus();
     openSource();
-  });
-  meta.append(sourceButton);
-  dom.append(meta);
+  };
+  dom.prepend(createFrameAction(labels.editSource || "", select));
+  frame.append(meta);
 
   const optionSource = document.createElement("textarea");
   optionSource.className = "pm-quarto-cell-options";
@@ -251,19 +249,19 @@ export function quartoCellNodeView({ node, view, getPos, labels = {}, results = 
   optionSource.wrap = "soft";
   optionSource.setAttribute("aria-label", labels.cellOptions || "");
   optionSource.disabled = !editable;
-  dom.append(optionSource);
+  frame.append(optionSource);
 
   const cmMount = document.createElement("div");
   cmMount.className = "pm-quarto-cell-code";
   cmMount.setAttribute("aria-label", labels.cellSource || node.attrs.language);
-  dom.append(cmMount);
+  frame.append(cmMount);
   const cm = bodyEditor(cmMount, node, view, getPos, !editable);
 
   const output = document.createElement("div");
   output.className = "pm-quarto-cell-output";
   output.hidden = true;
   output.setAttribute("aria-label", labels.cellOutput || "");
-  dom.append(output);
+  frame.append(output);
   let outputGeneration = 0;
   let current = node;
   let lastOutputSource = null, lastOutputResults = null, lastOutputRevision = null;

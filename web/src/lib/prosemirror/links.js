@@ -51,6 +51,60 @@ function markdownLinkAt(source, start, format) {
   };
 }
 
+export function normalizeReferenceLabel(label) {
+  return label.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function parseReferenceDefinition(source) {
+  const match = /^\[([^\]\r\n]+)\]:[ \t]*(?:<([^>\r\n]+)>|([^\s\r\n]+))(?:[ \t]+(?:"([^"]*)"|'([^']*)'|\(([^)]*)\)))?[ \t]*$/.exec(source);
+  if (!match || match[1].startsWith("^")) return null;
+  return {
+    label: match[1],
+    destination: match[2] ?? match[3],
+    title: match[4] ?? match[5] ?? match[6] ?? "",
+  };
+}
+
+export function parseReferenceLinkAt(source, start, definitions) {
+  if (source[start] !== "[" || source[start - 1] === "!") return null;
+  let depth = 0, labelEnd = -1;
+  for (let i = start; i < source.length; i++) {
+    if (source[i] === "\\") { i++; continue; }
+    if (source[i] === "[") depth++;
+    else if (source[i] === "]" && --depth === 0) { labelEnd = i; break; }
+  }
+  if (labelEnd < 0) return null;
+  const label = source.slice(start + 1, labelEnd);
+  if (!label || label.startsWith("^")) return null;
+  let end = labelEnd + 1;
+  let referenceLabel = label;
+  let explicit = false;
+  if (source[end] === "[") {
+    let secondEnd = -1;
+    for (let i = end + 1; i < source.length; i++) {
+      if (source[i] === "\\") { i++; continue; }
+      if (source[i] === "]") { secondEnd = i; break; }
+      if (source[i] === "[") return null;
+    }
+    if (secondEnd < 0) return null;
+    const supplied = source.slice(end + 1, secondEnd);
+    if (!supplied) return null;
+    referenceLabel = supplied;
+    end = secondEnd + 1;
+    explicit = true;
+  }
+  // Shortcut and collapsed references are left literal because their key is
+  // the text being edited; changing it would silently break the target.
+  if (!explicit || source[end] === "(" || source[end] === "{") return null;
+  const definition = definitions?.get(normalizeReferenceLabel(referenceLabel));
+  if (!definition) return null;
+  return {
+    from: start, to: end, text: label, destination: definition.destination,
+    title: definition.title, sourceOpen: "[", sourceClose: source.slice(labelEnd, end),
+    editable: plainLabel(label, "markdown"), explicit,
+  };
+}
+
 function latexHrefAt(source, start) {
   if (!source.startsWith("\\href", start) || /[A-Za-z@]/.test(source[start + 5] || "")) return null;
   let targetStart = start + 5;

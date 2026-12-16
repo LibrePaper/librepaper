@@ -6,6 +6,7 @@ import { checkListEnter } from "../../../tools/pm/list-enter-browser-cases.mjs";
 import { checkClipboard } from "../../../tools/pm/clipboard-browser-cases.mjs";
 import { checkImeComposition } from "../../../tools/pm/ime-browser-cases.mjs";
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
+import { runHeldoutCases } from "../../../tools/pm/heldout-browser.mjs";
 import { checkPeerReview } from "../../../tools/pm/peers-browser-cases.mjs";
 import { checkPandocStyles } from "../../../tools/pm/pandoc-styles-browser-cases.mjs";
 import { checkQuartoCells } from "../../../tools/pm/cells-browser-cases.mjs";
@@ -196,7 +197,10 @@ try {
   if (process.env.LIBREPAPER_PM_PERF === "1") {
     const report = await checkPerformance(page, performanceFilters());
     if (report.records.some(record => record.status !== "ok")) process.exitCode = 1;
-  } else await runEditorCases(page);
+  } else {
+    await runEditorCases(page);
+    await runHeldoutCases(page);
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

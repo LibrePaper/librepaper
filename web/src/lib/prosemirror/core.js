@@ -6,11 +6,11 @@ import { balancedGroupEnd, scanInlineCode, scanNestedMarkWrappers, scanUnknownIn
 import { projectComments, restoreComments } from "./comments.js";
 import { styleMarkSpecs, scanStyleInline } from "./styles.js";
 import { scanSymbols } from "./symbols.js";
-import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexList, parseTypstContainer, typstContainerDeclarations } from "./advanced.js";
+import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexFrame, parseLatexList, parseTypstContainer, typstContainerDeclarations } from "./advanced.js";
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
 import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
-import { findMetadataTitle, replaceMetadataTitle } from "./metadata-title.js";
+import { findMetadataTitle, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
@@ -19,7 +19,7 @@ export const nodeSpecs = {
   paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: () => ["p", 0] },
   metadata_title: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" } }, toDOM: () => ["h1", { class: "pm-document-title" }, 0] },
   heading: { group: "block", content: "inline*", whitespace: "pre", defining: true, attrs: { level: { default: 1 }, command: { default: "" }, optional: { default: "" }, shortTitle: { default: "" }, label: { default: "" }, bookLike: { default: null }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: Array.from({ length: 6 }, (_, i) => ({ tag: `h${i + 1}`, attrs: { level: i + 1 } })), toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
-  container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, label: { default: "" }, labelPrefix: { default: "" }, bodyStart: { default: null }, bodyEnd: { default: null }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment], ["div", { class: "pm-container-content" }, 0]] },
+  container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, args: { default: "" }, label: { default: "" }, labelPrefix: { default: "" }, bodyStart: { default: null }, bodyEnd: { default: null }, bodyOriginal: { default: "" }, frameTitle: { default: false }, titleFrom: { default: null }, titleTo: { default: null }, titleMode: { default: "" }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment], ["div", { class: "pm-container-content" }, 0]] },
   ordered_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null } }, parseDOM: [{ tag: "ol" }], toDOM: () => ["ol", 0] },
   bullet_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null } }, parseDOM: [{ tag: "ul" }], toDOM: () => ["ul", 0] },
   list_item: { content: "paragraph block*", defining: true, attrs: { raw: { default: null }, marker: { default: "" }, format: { default: null } }, parseDOM: [{ tag: "li" }], toDOM: () => ["li", 0] },
@@ -27,12 +27,16 @@ export const nodeSpecs = {
   figure: { group: "block", content: "paragraph", atom: false, isolating: true, attrs: { src: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
   math_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-math-inline", "data-math": node.attrs.value }, node.attrs.value] },
   math_display: { group: "block", atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, environment: { default: "" }, label: { default: "" }, raw: { default: null }, format: { default: null }, inlineJoinBefore: { default: null }, inlineJoinAfter: { default: null } }, toDOM: node => ["div", { class: "pm-math-display", "data-math": node.attrs.value }, node.attrs.value] },
-  literal: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, raw: { default: "" }, format: { default: null } }, toDOM: node => ["span", { class: "pm-literal" }, node.attrs.value] },
+  literal: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, raw: { default: "" }, format: { default: null } }, toDOM: node =>
+    /^\[\^[^\]\r\n]+\]$/.test(node.attrs.raw || "")
+      ? ["sup", { class: "pm-literal pm-footnote-reference" }, node.attrs.value]
+      : ["span", { class: "pm-literal" }, node.attrs.value] },
   citation: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-citation", "data-cite": node.attrs.value }, `[@${node.attrs.value}]`] },
   raw_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => {
     const span = scanInlineCode(node.attrs.value, node.attrs.format).find(item => item.from === 0 && item.to === node.attrs.value.length);
     return ["span", { class: `pm-raw-inline${span?.code ? " pm-inline-code" : ""}` }, span?.visible ?? node.attrs.value];
   } },
+  hard_break: { group: "inline", inline: true, atom: true, attrs: { raw: { default: "\\\n" }, format: { default: "typst" } }, toDOM: () => ["br"] },
   raw_block: { group: "block", atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["pre", { class: "pm-raw-block" }, node.attrs.value] },
   quarto_cell: quartoCellNodeSpec,
   text: { group: "inline" },
@@ -57,9 +61,16 @@ function withOriginal(n, raw, fmt) {
   n.attrs ||= {};
   n.attrs.raw = raw;
   n.attrs.format = fmt;
+  if (n.type === "container" && n.attrs.environment === "frame") {
+    const bodyStartIndex = n.attrs.frameTitle ? 1 : 0;
+    n.attrs.bodyOriginal = fingerprint({ type: "doc", content: (n.content || []).slice(bodyStartIndex) });
+  }
   const leading = raw.match(/^\s*/)?.[0] || "";
   const trailing = raw.match(/\s*$/)?.[0] || "";
-  if (["paragraph", "heading", "container", "figure"].includes(n.type)) { n.attrs.leading = leading; n.attrs.trailing = trailing; }
+  if (["paragraph", "heading", "container", "figure"].includes(n.type)) {
+    n.attrs.leading = n.type === "paragraph" ? n.attrs.leading ?? leading : leading;
+    n.attrs.trailing = trailing;
+  }
   n.attrs.original = fingerprint(n);
   return n;
 }
@@ -74,6 +85,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
   const candidates = [
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
     ...scanInlineCode(s, fmt).map(span => ({ ...span, rawInline: true })),
+    ...(fmt === "typst" ? Array.from(s.matchAll(/(?<!\\)\\[ \t]*(?:\r?\n|$)/g), match => ({ from: match.index, to: match.index + match[0].length, hardBreak: true, value: match[0] })) : []),
     ...scanNestedMarkWrappers(s, fmt),
     ...scanSymbols(s, fmt).map(symbol => symbol.value == null
       ? ({ from: symbol.from, to: symbol.to, raw: true, value: symbol.raw })
@@ -87,6 +99,11 @@ function parseInline(s, fmt, context = {}, markState = null) {
   for (const candidate of candidates) {
     if (candidate.from < at) continue;
     if (candidate.from > at) out.push(textNode(s.slice(at, candidate.from)));
+    if ("hardBreak" in candidate) {
+      out.push(node("hard_break", { raw: candidate.value, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
     if ("literal" in candidate) {
       out.push(node("literal", { value: candidate.value, raw: candidate.literal, format: fmt }));
       at = candidate.to;
@@ -203,6 +220,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     const parseList = value => parseLatexList(value, { parseInline: inline => parseInline(inline, fmt, context), parseBlocks, parseList });
     const list = parseList(s);
     if (list) return withOriginal(list, s, fmt);
+    const frame = parseLatexFrame(s, parseBlocks, inline => parseInline(inline, fmt, context));
+    if (frame) return withOriginal(frame, s, fmt);
     const container = parseLatexContainer(s, context.theorems, parseBlocks);
     if (container) return withOriginal(container, s, fmt);
   }
@@ -264,6 +283,15 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     }
   }
   if (fmt === "latex" && /^\\(?:begin\{(?:verbatim|lstlisting|minted)\}|input\{|include\{)/.test(trim) || fmt === "typst" && /^#(?:set|show|let|for|import|include)\b/.test(trim)) return node("raw_block", { value: s, format: fmt });
+  if (fmt === "latex") {
+    const noindent = /^\\noindent(?![a-zA-Z@])(?:[ \t]*)/.exec(trim);
+    if (noindent) {
+      const leading = s.match(/^\s*/)?.[0] || "";
+      const nativePrefix = leading + noindent[0];
+      const content = trim.slice(noindent[0].length);
+      return withOriginal(node("paragraph", { ...rawAttrs, leading: nativePrefix }, parseInline(content, fmt, context)), s, fmt);
+    }
+  }
   return withOriginal(node("paragraph", rawAttrs, parseInline(trim, fmt, context)), s, fmt);
 }
 
@@ -296,8 +324,8 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     const t = line.trim();
     if (!t) { pending += line; if (!env && !typst && !typstCallDepth && pending.trim()) push(); continue; }
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || /^\\begin\{(?:abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
-      : /^(?:=+\s|#(?:set|show|let|import|include|for|block|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table)\b)/.test(t);
+      ? latexHeadingBoundary(t) || /^\\begin\{(?:frame|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      : /^(?:=+\s|#(?:set|show|let|import|include|for|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table)\b)/.test(t);
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-])\s/.exec(str.trimStart())?.[1];
       if (boundary || (fmt === "typst" && marker(pending) !== marker(line))) push();
@@ -306,7 +334,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     if (fmt === "latex") {
       if (!env) {
         const m = /^\\begin\{([^}]+)\}/.exec(t);
-        if (m && (/^(?:abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
+        if (m && (/^(?:frame|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
       }
       if (env) {
         depth += line.split(`\\begin{${env}}`).length - 1;
@@ -327,7 +355,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
         if (typstCallDepth <= 0) { push(); typstCallDepth = 0; }
         continue;
       }
-      if (/^#(?:block|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typst > 0) {
+      if (/^#(?:align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typst > 0) {
         typst += (line.match(/\[/g) || []).length - (line.match(/\]/g) || []).length;
         if (typst <= 0 && /\]\s*(?:<[^>]+>)?\s*$/.test(t)) { push(); typst = 0; }
       } else if (boundary) push();
@@ -466,8 +494,7 @@ export function parse(source, format = "latex") {
     latexBookLike: format === "latex" ? latexBookLike(source) : false,
   };
   const start = format === "latex" ? source.search(/\\begin\{document\}/) : -1;
-  const settings = format === "typst" && /^#(?:set|let|import)\b/.test(source)
-    ? source.search(/^=+\s/m) : -1;
+  const settings = format === "typst" ? typstSetupEnd(source) : -1;
   const bodyStart = start < 0 ? Math.max(0, settings) : start + /^\\begin\{document\}(?:\r?\n)?/.exec(source.slice(start))[0].length;
   const endMatch = format === "latex" ? /\\end\{document\}\s*$/.exec(source) : null;
   const bodyEnd = endMatch ? endMatch.index : source.length;
@@ -514,7 +541,7 @@ function renderInlineChildren(children, fmt) {
       result += child.text;
     } else {
       closeTo(0);
-      result += ["literal", "math_inline", "citation", "raw_inline"].includes(child.type)
+      result += ["literal", "math_inline", "citation", "raw_inline", "hard_break"].includes(child.type)
         ? renderInline(child, fmt)
         : plain(child);
     }
@@ -525,6 +552,7 @@ function renderInlineChildren(children, fmt) {
 function renderInline(n, fmt) {
   if (n.type === "literal") return n.attrs.raw;
   if (n.type === "raw_inline") return n.attrs.value;
+  if (n.type === "hard_break") return n.attrs.raw;
   if (n.type === "text") return renderInlineChildren([n], fmt);
   if (n.type === "math_inline") {
     if (n.attrs.raw && n.attrs.value === n.attrs.originalValue) return n.attrs.raw;
@@ -558,6 +586,27 @@ function renderBlock(n, fmt) {
   if (n.type === "heading") return `${a.leading || ""}${fmt === "latex" ? `\\${a.command || latexHeadingCommandForLevel(a.level, Boolean(a.bookLike))}${a.optional ? `[${a.optional}]` : ""}{${text}}` : `${"=".repeat(a.level)} ${text}`}${a.trailing || ""}`;
   if (n.type === "paragraph") return `${a.leading || ""}${renderInlineChildren(children, fmt)}${a.trailing || ""}`;
   if (n.type === "container") {
+    if (fmt === "latex" && a.environment === "frame" && typeof a.raw === "string") {
+      const hasTitle = a.frameTitle && children[0]?.type === "heading" && children[0]?.attrs?.command === "frame-title";
+      const bodyChildren = hasTitle ? children.slice(1) : children;
+      let result = a.raw;
+      const bodyStart = a.bodyStart, bodyEnd = a.bodyEnd;
+      const bodyWasEdited = !a.bodyOriginal || fingerprint({ type: "doc", content: bodyChildren }) !== a.bodyOriginal;
+      if (bodyWasEdited && Number.isInteger(bodyStart) && Number.isInteger(bodyEnd) && bodyStart >= 0 && bodyEnd >= bodyStart && bodyEnd <= result.length) {
+        const originalBody = result.slice(bodyStart, bodyEnd);
+        const leading = /^\s*/.exec(originalBody)?.[0] || "";
+        const trimmed = originalBody.trim();
+        const trailing = trimmed ? originalBody.slice(leading.length + trimmed.length) : "";
+        const body = joinBlocks(renderBlock, bodyChildren, fmt, result.includes("\r\n") ? "\r\n" : "\n").trim();
+        const replacement = leading + body + trailing;
+        result = result.slice(0, bodyStart) + replacement + result.slice(bodyEnd);
+      }
+      if (hasTitle && Number.isInteger(a.titleFrom) && Number.isInteger(a.titleTo)) {
+        const title = renderInlineChildren(children[0].content || [], fmt);
+        if (result.slice(a.titleFrom, a.titleTo) !== title) result = result.slice(0, a.titleFrom) + title + result.slice(a.titleTo);
+      }
+      return result;
+    }
     const body = fmt === "typst"
       ? children.map(x => renderBlock(x, fmt).trim()).join("\n")
       : joinBlocks(renderBlock, children, fmt).trim();

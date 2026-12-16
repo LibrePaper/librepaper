@@ -198,6 +198,117 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   };
 }
 
+function angleGroupEnd(source, start, limit) {
+  if (source[start] !== "<") return null;
+  let braces = 0, escapedChar = false;
+  for (let at = start + 1; at < limit; at++) {
+    const char = source[at];
+    if (escapedChar) { escapedChar = false; continue; }
+    if (char === "\\") { escapedChar = true; continue; }
+    if (char === "{") braces++;
+    else if (char === "}") braces = Math.max(0, braces - 1);
+    else if (char === ">" && braces === 0) return at + 1;
+    else if (char === "\n" && braces === 0) return null;
+  }
+  return null;
+}
+
+/** Parse a bounded Beamer frame while keeping overlay and option bytes in its source owner. */
+export function parseLatexFrame(source, parseBlocks, parseInline) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const range = latexEnvironment(source, leading);
+  if (!range || range.environment !== "frame" || source.slice(range.end).trim()) return null;
+
+  let cursor = range.openEnd;
+  let titleFrom = null, titleTo = null, title = "", titleMode = "";
+  while (cursor < range.closeStart) {
+    while (/[ \t\r\n]/.test(source[cursor] || "")) cursor++;
+    if (source[cursor] === "<") {
+      const end = angleGroupEnd(source, cursor, range.closeStart);
+      if (end == null) return null;
+      cursor = end;
+      continue;
+    }
+    if (source[cursor] === "[") {
+      const end = optionalLabelEnd(source, cursor);
+      if (end == null || end > range.closeStart) return null;
+      cursor = end;
+      continue;
+    }
+    if (source[cursor] === "{") {
+      const end = balancedGroupEnd(source, cursor, "{", "}");
+      if (end == null || end > range.closeStart) return null;
+      titleFrom = cursor + 1;
+      titleTo = end - 1;
+      title = source.slice(titleFrom, titleTo);
+      titleMode = "argument";
+      cursor = end;
+      // Beamer permits a short title immediately after the visible title.
+      if (source[cursor] === "[") {
+        const shortEnd = optionalLabelEnd(source, cursor);
+        if (shortEnd == null || shortEnd > range.closeStart) return null;
+        cursor = shortEnd;
+      }
+      break;
+    }
+    const command = /^\\frametitle\b/.exec(source.slice(cursor, range.closeStart));
+    if (command) {
+      let at = cursor + command[0].length;
+      while (/[ \t]/.test(source[at] || "")) at++;
+      if (source[at] === "<") {
+        const end = angleGroupEnd(source, at, range.closeStart);
+        if (end == null) return null;
+        at = end;
+        while (/[ \t]/.test(source[at] || "")) at++;
+      }
+      if (source[at] === "[") {
+        const end = optionalLabelEnd(source, at);
+        if (end == null || end > range.closeStart) return null;
+        at = end;
+        while (/[ \t]/.test(source[at] || "")) at++;
+      }
+      if (source[at] === "{") {
+        const end = balancedGroupEnd(source, at, "{", "}");
+        if (end == null || end > range.closeStart) return null;
+        titleFrom = at + 1;
+        titleTo = end - 1;
+        title = source.slice(titleFrom, titleTo);
+        titleMode = "frametitle";
+        cursor = end;
+        if (source[cursor] === "[") {
+          const shortEnd = optionalLabelEnd(source, cursor);
+          if (shortEnd == null || shortEnd > range.closeStart) return null;
+          cursor = shortEnd;
+        }
+      }
+    }
+    break;
+  }
+
+  const bodyStart = cursor;
+  const bodyEnd = range.closeStart;
+  const bodySource = source.slice(bodyStart, bodyEnd);
+  if (!titleMode && /^\\[A-Za-z@]+\*?$/.test(bodySource.trim())) {
+    return { type: "raw_block", attrs: { value: source, format: "latex" } };
+  }
+  const body = parseBlocks(bodySource);
+  const titleNode = titleMode ? {
+    type: "heading",
+    attrs: { level: 2, command: "frame-title", format: "latex" },
+    content: parseInline(title),
+  } : null;
+  const content = titleNode ? [titleNode, ...body] : body;
+  return {
+    type: "container",
+    attrs: {
+      environment: "frame", title: "",
+      frameTitle: Boolean(titleMode), titleFrom, titleTo, titleMode,
+      bodyStart, bodyEnd, raw: source, format: "latex",
+    },
+    content: content.length ? content : [{ type: "paragraph", content: [] }],
+  };
+}
+
 /** Only infer a custom block when its local #let directly forwards title/body into block. */
 export function typstContainerDeclarations(source) {
   const declarations = new Map();
@@ -221,21 +332,36 @@ export function typstContainerDeclarations(source) {
   return declarations;
 }
 
-/** Parse built-in block[...] and locally proven title/body wrappers only. */
+/** Parse directly editable Typst layout wrappers and locally proven wrappers. */
 export function parseTypstContainer(source, parseBlocks, declarations = new Map()) {
   const match = /^\s*#([A-Za-z_][\w-]*)\b/.exec(source);
   if (!match) return null;
   const environment = match[1];
-  const builtin = environment === "block";
+  const builtin = ["align", "block", "columns"].includes(environment);
   const declaration = declarations.get(environment);
   if (!builtin && !declaration) return null;
   let at = match[0].length;
   while (/[ \t\r\n]/.test(source[at] || "")) at++;
-  if (builtin && source[at] === "(") {
+  let args = "";
+  if (source[at] === "(") {
+    const argsStart = at;
     const end = balancedGroupEnd(source, at, "(", ")");
     if (end == null) return null;
+    args = source.slice(argsStart + 1, end - 1);
     at = end;
     while (/[ \t\r\n]/.test(source[at] || "")) at++;
+  } else if (environment === "align" || environment === "columns") return null;
+  if (builtin) {
+    if (source[at] !== "[") return null;
+    const end = balancedGroupEnd(source, at, "[", "]");
+    if (end == null || source.slice(end).trim()) return null;
+    const bodyStart = at + 1, bodyEnd = end - 1;
+    const content = parseBlocks(source.slice(bodyStart, bodyEnd));
+    return {
+      type: "container",
+      attrs: { environment, args, raw: source, format: "typst", bodyStart, bodyEnd },
+      content: content.length ? content : [{ type: "paragraph", content: [] }],
+    };
   }
   if (source[at] !== "[") return null;
   const firstEnd = balancedGroupEnd(source, at, "[", "]");
@@ -252,9 +378,9 @@ export function parseTypstContainer(source, parseBlocks, declarations = new Map(
     bodyStart = second + 1;
     bodyEnd -= 1;
     body = source.slice(bodyStart, bodyEnd);
-  } else if (source.slice(firstEnd).trim()) return null;
+  }
   const content = parseBlocks(body);
-  return { type: "container", attrs: { environment, title, raw: source, format: "typst", bodyStart, bodyEnd }, content: content.length ? content : [{ type: "paragraph", content: [] }] };
+  return { type: "container", attrs: { environment, title, args, raw: source, format: "typst", bodyStart, bodyEnd }, content: content.length ? content : [{ type: "paragraph", content: [] }] };
 }
 
 /** Commands shared by list menus and keyboard handling. */

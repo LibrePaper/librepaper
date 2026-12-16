@@ -1,8 +1,13 @@
+.pm-paper .pm-content .pm-quarto-cell-frame {
+  position: relative;
+  margin: 1rem 0 1.2rem;
+  min-width: 0;
+}
 .pm-paper .pm-content .pm-quarto-cell {
   background: color-mix(in srgb, var(--color-subtle) 60%, transparent);
   border: 1px solid var(--color-border);
   border-radius: .4rem;
-  margin: 1rem 0 1.2rem;
+  margin: 0;
   overflow: hidden;
 }
 .pm-paper .pm-content .pm-quarto-cell-meta {
@@ -31,21 +36,9 @@
   padding: .2rem .3rem;
 }
 .pm-paper .pm-content .pm-quarto-cell-header-options:focus-visible,
-.pm-paper .pm-content .pm-quarto-cell-options:focus-visible,
-.pm-paper .pm-content .pm-quarto-cell-source:focus-visible {
+.pm-paper .pm-content .pm-quarto-cell-options:focus-visible {
   box-shadow: 0 1px var(--color-focus);
 }
-.pm-paper .pm-content .pm-quarto-cell-source {
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: .25rem;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  flex: 0 0 auto;
-  font: .72rem/1.2 system-ui, sans-serif;
-  padding: .24rem .45rem;
-}
-.pm-paper .pm-content .pm-quarto-cell-source:hover { background: var(--color-raised); color: var(--color-text); }
 .pm-paper .pm-content .pm-quarto-cell-options {
   background: transparent;
   border: 0;

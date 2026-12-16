@@ -13,6 +13,9 @@ export function createFrameAction(label, onOpen) {
   button.setAttribute("aria-label", label);
   button.title = label;
   button.addEventListener("pointerdown", event => event.stopPropagation());
+  button.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " " || event.code === "Space") event.stopPropagation();
+  });
   button.addEventListener("click", event => {
     event.preventDefault();
     event.stopPropagation();

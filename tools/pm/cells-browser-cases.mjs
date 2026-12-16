@@ -43,7 +43,7 @@ export async function checkQuartoCells(page) {
   await output.waitFor();
   assert.equal(await page.evaluate(() => window.currentText()), expected, "editing a cell never executes it or changes unrelated prose");
 
-  await cells.nth(0).locator(".pm-quarto-cell-source").click();
+  await page.locator(".pm-quarto-cell-frame > .pm-frame-action").first().click();
   const inspector = page.locator(".pm-object-editor textarea");
   await inspector.waitFor();
   assert.match(await inspector.inputValue(), /```\{r, label=demo, echo=TRUE\}/);

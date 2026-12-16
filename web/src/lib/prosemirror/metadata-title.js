@@ -140,6 +140,53 @@ function typstTitle(source) {
   return { kind: "typst", value: item[1], from: start, to: start + item[1].length, fieldFrom: match.index, fieldTo: end };
 }
 
+/** End the leading run of complete Typst setup declarations, if any. */
+export function typstSetupEnd(source) {
+  let cursor = 0, end = 0;
+  while (cursor < source.length) {
+    let start = cursor;
+    while (/[ \t\r\n]/.test(source[start] || "")) start++;
+    const declaration = /^#(?:set|let|import)\b/.exec(source.slice(start));
+    if (!declaration) break;
+    let at = start + declaration[0].length, depth = 0, quote = null, escaped = false, sawContent = false;
+    for (; at < source.length; at++) {
+      const char = source[at];
+      if (escaped) { escaped = false; sawContent = true; continue; }
+      if (quote) {
+        if (char === "\\") escaped = true;
+        else if (char === quote) quote = null;
+        sawContent = true;
+        continue;
+      }
+      if (char === '"') { quote = char; sawContent = true; continue; }
+      if (char === "\\") { escaped = true; sawContent = true; continue; }
+      if (depth === 0 && source.startsWith("//", at)) {
+        const newline = source.indexOf("\n", at);
+        if (newline < 0) { end = source.length; at = source.length; break; }
+        end = newline + 1;
+        at = end;
+        break;
+      }
+      if (char === "(" || char === "[" || char === "{") depth++;
+      else if (char === ")" || char === "]" || char === "}") depth--;
+      else if (/\S/.test(char)) sawContent = true;
+      if (depth < 0) break;
+      if (char === ";" && depth === 0) {
+        if (sawContent) end = at + 1;
+        break;
+      }
+      if ((char === "\n" || char === "\r") && depth === 0) {
+        if (sawContent) { at++; if (char === "\r" && source[at] === "\n") at++; end = at; }
+        break;
+      }
+    }
+    if (at >= source.length && depth === 0 && sawContent) end = source.length;
+    if (end <= cursor || depth !== 0) break;
+    cursor = end;
+  }
+  return end;
+}
+
 export function findMetadataTitle(source, format) {
   if (format === "markdown" || format === "quarto") return yamlTitle(source);
   if (format === "latex") return latexTitle(source);
@@ -157,8 +204,7 @@ export function metadataPrefix(source, format) {
     return at > 0 ? source.slice(0, at) : "";
   }
   if (format === "typst") {
-    const at = source.search(/^=+\s/m);
-    return at > 0 ? source.slice(0, at) : "";
+    return source.slice(0, typstSetupEnd(source));
   }
   return "";
 }

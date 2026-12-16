@@ -54,6 +54,10 @@
 .pm-frame-source-editor button:focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
 
 @media (max-width: 800px) {
-  .pm-paper .pm-content .pm-figure,
-  .pm-paper .pm-content .pm-container { margin-inline-start: 1.55rem; }
+  .pm-paper .pm-frame-action {
+    inset-inline-start: -1.7rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+  }
 }

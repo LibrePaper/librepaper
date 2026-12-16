@@ -54,4 +54,48 @@ Original theorem text.
   await page.waitForFunction(() => window.currentText().includes("#assumption[Updated title]"));
   assert.equal(await page.locator(".pm-container-title").nth(1).isHidden(), true);
   assert((await page.evaluate(() => window.currentText())).includes("Original body."));
+
+  const quarto = `---\ntitle: Source actions\nformat: html\n---\n\nBefore the cell.\n\n\`\`\`{r}\nx <- 1\n\`\`\`\n\nAfter the cell.\n`;
+  await page.evaluate(source => window.mountCustomPaper("quarto", source), quarto);
+  const cellFrame = page.locator(".pm-quarto-cell-frame");
+  const cellAction = cellFrame.locator(":scope > .pm-frame-action");
+  await cellAction.waitFor();
+  assert.equal(await cellAction.getAttribute("aria-label"), "Edit source");
+  assert.equal(await page.locator(".pm-quarto-cell-source").count(), 0, "the cell action has no visible Edit code button");
+  const cellGeometry = await page.evaluate(() => {
+    const frame = document.querySelector(".pm-quarto-cell-frame");
+    const action = frame.querySelector(":scope > .pm-frame-action").getBoundingClientRect();
+    const cell = frame.querySelector(".pm-quarto-cell").getBoundingClientRect();
+    const prose = frame.parentElement.querySelector("p").getBoundingClientRect();
+    return { actionLeft: action.left, actionRight: action.right, cellLeft: cell.left, proseLeft: prose.left };
+  });
+  assert(Math.abs(cellGeometry.cellLeft - cellGeometry.proseLeft) < 1, "cell content aligns with surrounding prose");
+  assert(cellGeometry.actionRight <= cellGeometry.cellLeft, "the pencil sits in the margin outside the clipped cell frame");
+  await cellAction.click();
+  const cellDialog = page.locator(".pm-object-editor[open]");
+  await cellDialog.waitFor();
+  assert((await cellDialog.locator("textarea").inputValue()).includes("x <- 1"));
+  await cellDialog.locator("button").nth(1).click();
+
+  const rawAndMath = "Before objects.\n\n$$\nx + y = z\n$$\n\n```{=html}\n<strong>opaque source</strong>\n```\n\nAfter objects.\n";
+  await page.evaluate(source => window.mountCustomPaper("markdown", source), rawAndMath);
+  const mathAction = page.locator(".pm-display-math-frame > .pm-frame-action");
+  const rawAction = page.locator(".pm-raw-frame > .pm-frame-action");
+  await mathAction.waitFor();
+  await rawAction.waitFor();
+  assert.equal(await mathAction.getAttribute("aria-label"), "Edit source");
+  assert.equal(await rawAction.getAttribute("aria-label"), "Edit source");
+  assert.equal(await page.locator(".pm-display-math-frame .pm-display-math").getAttribute("role"), "button");
+  assert.equal(await page.locator(".pm-raw-frame .pm-raw-block").getAttribute("role"), "button");
+  await rawAction.focus();
+  await page.keyboard.press("Enter");
+  const rawDialog = page.locator(".pm-object-editor[open]");
+  await rawDialog.waitFor();
+  assert((await rawDialog.locator("textarea").inputValue()).includes("opaque source"));
+  await rawDialog.locator("button").nth(1).click();
+  await mathAction.click();
+  const mathDialog = page.locator(".pm-object-editor[open]");
+  await mathDialog.waitFor();
+  assert((await mathDialog.locator("textarea").inputValue()).includes("x + y = z"));
+  await mathDialog.locator("button").nth(1).click();
 }

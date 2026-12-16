@@ -1,4 +1,4 @@
-import { scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { balancedGroupEnd, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { latexEnvironment } from "./advanced.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
@@ -7,10 +7,11 @@ import { latexEnvironment } from "./advanced.js";
 const supportedLatexEnvironments = new Set([
   "figure", "equation", "equation*", "align", "align*",
   "gather", "gather*", "enumerate", "itemize", "abstract", "theorem", "proof", "lemma",
+  "frame",
   "proposition", "corollary", "definition", "example", "assumption", "tabular", "tabular*", "longtable",
 
 ]);
-const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "block", "table"]);
+const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "table"]);
 function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   line = line.replace(/(?<!\\)%[^\n]*$/, "");
   const env = /\\begin\s*\{([^}]+)\}/.exec(line);
@@ -49,8 +50,17 @@ function isTypstUnsafe(line, containers = new Map()) {
   if (!unknown) return false;
   const tokens = scanUnknownInline(line, "typst", known);
   if (!tokens.length) return true;
+  const scannedWhole = tokens.every(token => {
+    const value = token.value.trim();
+    const opens = [value.indexOf("("), value.indexOf("[")].filter(index => index >= 0).sort((a, b) => a - b);
+    if (!opens.length) return /^#[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)+$/.test(value);
+    const open = opens[0], delimiter = value[open];
+    return balancedGroupEnd(value, open, delimiter, delimiter === "(" ? ")" : "]") === value.length;
+  });
   let remainder = line;
   for (const token of [...tokens].reverse()) remainder = remainder.slice(0, token.from) + remainder.slice(token.to);
+  const dottedMethods = tokens.every(token => /^#[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)+/.test(token.value));
+  if (scannedWhole && dottedMethods && /^[ \t]*\\[ \t]*(?:\r?\n)?$/.test(remainder)) return false;
   return !/[\p{L}\p{N}]/u.test(remainder);
 }
 

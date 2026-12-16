@@ -1,4 +1,4 @@
-import { parseLinkAt } from "./links.js";
+import { normalizeReferenceLabel, parseLinkAt, parseReferenceDefinition, parseReferenceLinkAt } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
 import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./callouts.js";
 import { parseTable, serializeTable } from "./tables.js";
@@ -21,7 +21,7 @@ const withSource = (value, raw, format, leading = "", trailing = "") => {
 };
 const text = value => value ? { type: "text", text: value } : null;
 
-function inline(source, format) {
+function inline(source, format, context = {}) {
   let spanSequence = 0;
   const pattern = format === "org"
     ? /\$([^$\n]+)\$|\*\*([^*]+)\*\*|\*([^*\n]+)\*|\/([^/\n]+)\//g
@@ -150,6 +150,29 @@ function inline(source, format) {
 
   let plainStart = 0;
   for (let i = 0; i < source.length;) {
+    const footnote = source[i] === "[" && (format === "markdown" || format === "quarto") && !escaped(source, i)
+      ? /^\[\^([^\]\r\n]+)\]/.exec(source.slice(i)) : null;
+    if (footnote) {
+      result.push(...inlineStyles(source.slice(plainStart, i)));
+      const label = footnote[1];
+      result.push(node("literal", { value: label, raw: footnote[0], format }));
+      i += footnote[0].length;
+      plainStart = i;
+      continue;
+    }
+    const reference = source[i] === "[" && (format === "markdown" || format === "quarto") && !escaped(source, i)
+      ? parseReferenceLinkAt(source, i, context.referenceDefinitions) : null;
+    if (reference) {
+      result.push(...inlineStyles(source.slice(plainStart, i)));
+      if (reference.editable) result.push({ type: "text", text: reference.text, marks: [{ type: "link", attrs: {
+        destination: reference.destination, title: reference.title,
+        sourceOpen: reference.sourceOpen, sourceClose: reference.sourceClose,
+      } }] });
+      else result.push(rawInline(source.slice(reference.from, reference.to)));
+      i = reference.to;
+      plainStart = i;
+      continue;
+    }
     const link = source[i] === "[" && !escaped(source, i) && parseLinkAt(source, i, format);
     if (link) {
       result.push(...inlineStyles(source.slice(plainStart, i)));
@@ -241,6 +264,12 @@ function splitBlocks(source, format) {
       inList = false;
       continue;
     }
+    if ((format === "markdown" || format === "quarto") && /^(?:\[\^?[^\]\r\n]+\]:)[ \t]+(?:<[^>\r\n]+>|\S+)/.test(trimmed)) {
+      if (source.slice(start, lineStart).trim()) push(lineStart);
+      if (!trimmed.startsWith("[^")) push(end);
+      inList = false;
+      continue;
+    }
     if (isHeading(trimmed) || /^\$\$[\s\S]+\$\$$/.test(trimmed)) {
       if (source.slice(start, lineStart).trim()) push(lineStart);
       push(end);
@@ -269,7 +298,21 @@ function parseBlock(raw, format, context) {
   }
   const body = raw.slice(lead.length, raw.length - trail.length || raw.length);
   if (!body) return null;
+  if (format === "markdown" || format === "quarto") {
+    const footnote = /^\[\^([^\]\r\n]+)\]:([ \t]*)([\s\S]*)$/.exec(body);
+    if (footnote) {
+      const prefix = `${lead}[^${footnote[1]}]:${footnote[2]}`;
+      return withSource(node("paragraph", { format, leading: prefix }, inline(footnote[3], format, context)), raw, format, prefix, trail);
+    }
+    if (parseReferenceDefinition(body)) return node("raw_block", { value: raw, format });
+  }
   if (format === "quarto") {
+    const tableCaption = /^(Table:[ \t]*)([\s\S]*?)([ \t]+\{#tbl-[A-Za-z0-9_.:-]+\})?$/.exec(body);
+    if (tableCaption && tableCaption[2] && tableCaption[3]) {
+      const leading = lead + tableCaption[1];
+      const trailing = (tableCaption[3] || "") + trail;
+      return withSource(node("paragraph", { format }, inline(tableCaption[2], format, context)), raw, format, leading, trailing);
+    }
     const cell = parseQuartoCell(raw, { cellIndex: context.cellIndex });
     if (cell) { context.cellIndex++; return cell; }
     const callout = calloutNode(raw,
@@ -286,13 +329,13 @@ function parseBlock(raw, format, context) {
     return node("raw_block", { value: raw, format });
   }
   if (format === "markdown" || format === "quarto") {
-    const table = parseTable(raw, format, { parseInline: text => inline(text, format) });
+    const table = parseTable(raw, format, { parseInline: text => inline(text, format, context) });
     if (table) return table;
   }
   if (format !== "org") {
     const image = markdownImage.exec(body);
     if (image) return withSource(node("figure", { src: image[2], options: image[3] || "", graphicsOptions: image[4] || "", label: /\{#([^\s}]+)[^}]*\}/.exec(image[4] || "")?.[1] || "", format }, [
-      node("paragraph", {}, inline(image[1], format)),
+      node("paragraph", {}, inline(image[1], format, context)),
     ]), raw, format, lead, trail);
     const heading = /^(#{1,6})([ \t]+)([\s\S]*)$/.exec(body);
     if (heading) {
@@ -302,11 +345,11 @@ function parseBlock(raw, format, context) {
       if (ref) { suffix = ref[1]; title = title.slice(0, -suffix.length); }
       const closing = /([ \t]+#+[ \t]*)$/.exec(title);
       if (closing) { suffix = closing[1] + (suffix ? suffix : ""); title = title.slice(0, closing.index); }
-      return withSource(node("heading", { level: heading[1].length, optional: suffix, format }, inline(title, format)), raw, format, lead, trail);
+      return withSource(node("heading", { level: heading[1].length, optional: suffix, format }, inline(title, format, context)), raw, format, lead, trail);
     }
   } else {
     const heading = /^(\*{1,6})[ \t]+([\s\S]*)$/.exec(body);
-    if (heading) return withSource(node("heading", { level: heading[1].length, format }, inline(heading[2], format)), raw, format, lead, trail);
+    if (heading) return withSource(node("heading", { level: heading[1].length, format }, inline(heading[2], format, context)), raw, format, lead, trail);
   }
   const displayMath = format === "quarto"
     ? /^(\$\$[\s\S]*?\$\$)(?:[ \t]*(\{#[^{}\s]+\}))?$/.exec(body)
@@ -323,13 +366,13 @@ function parseBlock(raw, format, context) {
     const ordered = format !== "org" && /^\d/.test(first[1]);
     const items = listRows.map(row => {
       const m = listItem.exec(row);
-      return node("list_item", { raw: `${m[1]}${m[2]}` }, [node("paragraph", {}, inline(m[3], format))]);
+      return node("list_item", { raw: `${m[1]}${m[2]}` }, [node("paragraph", {}, inline(m[3], format, context))]);
     });
     return withSource(node(ordered ? "ordered_list" : "bullet_list", { format }, items), raw, format, lead, trail);
   }
   // Blockquotes, tables, references, link syntax, inline images and code remain
   // literal text because their source structures are not represented by schema.
-  return withSource(node("paragraph", { format }, inline(body, format)), raw, format, lead, trail);
+  return withSource(node("paragraph", { format }, inline(body, format, context)), raw, format, lead, trail);
 }
 
 export function parseMarkdown(source, format = "markdown") {
@@ -346,8 +389,17 @@ export function parseMarkdown(source, format = "markdown") {
   const leading = body.match(/^(?:[ \t]*\r?\n)+/)?.[0] || "";
   prefix += leading;
   body = body.slice(leading.length);
-  const context = { cellIndex: 0 };
-  const blocks = splitBlocks(body, format).map(raw => parseBlock(raw, format, context)).filter(Boolean);
+  const rawBlocks = splitBlocks(body, format);
+  const referenceDefinitions = new Map();
+  if (format === "markdown" || format === "quarto") {
+    for (const raw of rawBlocks) {
+      const definition = parseReferenceDefinition(raw.trim());
+      const key = definition && normalizeReferenceLabel(definition.label);
+      if (definition && !referenceDefinitions.has(key)) referenceDefinitions.set(key, definition);
+    }
+  }
+  const context = { cellIndex: 0, referenceDefinitions };
+  const blocks = rawBlocks.map(raw => parseBlock(raw, format, context)).filter(Boolean);
   const title = findMetadataTitle(source, format);
   const visibleText = block => (block.content || []).map(item => item.type === "text" ? item.text : item.attrs?.value || "").join("");
   if (title?.value.trim() && !(blocks[0]?.type === "heading" && blocks[0].attrs.level === 1 && visibleText(blocks[0]).trim() === title.value.trim())) {
@@ -395,6 +447,7 @@ function inlineChildrenOut(values, format) {
 
 function inlineOut(value, format) {
   if (value.type === "raw_inline") return value.attrs.value;
+  if (value.type === "literal") return value.attrs.raw || value.attrs.value;
   if (value.type === "text") {
     let result = value.text;
     for (const mark of value.marks || []) result = applyInlineMark(result, mark, format);

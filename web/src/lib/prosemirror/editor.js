@@ -69,13 +69,15 @@ function labelsFor(labels) {
   };
 }
 
-function mathNodeView({ node, view, getPos, label, display = false, open }) {
+function mathNodeView({ node, view, getPos, label, actionLabel = label, display = false, open }) {
   const dom = document.createElement(display ? "div" : "span");
-  dom.className = display ? "pm-atom pm-display-math" : "pm-atom pm-math";
-  dom.setAttribute("role", "button");
-  dom.setAttribute("tabindex", "0");
-  dom.setAttribute("aria-label", label);
-  dom.title = label;
+  const content = display ? document.createElement("div") : dom;
+  dom.className = display ? "pm-display-math-frame" : "pm-atom pm-math";
+  content.className = display ? "pm-atom pm-display-math" : dom.className;
+  content.setAttribute("role", "button");
+  content.setAttribute("tabindex", "0");
+  content.setAttribute("aria-label", label);
+  content.title = label;
   let current = node;
 
   const render = () => {
@@ -88,7 +90,7 @@ function mathNodeView({ node, view, getPos, label, display = false, open }) {
         source = `\\begin{aligned}\n${source.split(/\s*\\?\r?\n/).join(" \\\\\n")}\n\\end{aligned}`;
       }
     }
-    dom.replaceChildren();
+    content.replaceChildren();
     try {
       const rendered = katex.renderToString(String(source ?? ""), {
         displayMode: display,
@@ -99,9 +101,9 @@ function mathNodeView({ node, view, getPos, label, display = false, open }) {
       });
       const template = document.createElement("template");
       template.innerHTML = rendered;
-      dom.append(template.content);
+      content.append(template.content);
     } catch {
-      dom.textContent = String(source ?? "");
+      content.textContent = String(source ?? "");
     }
   };
   render();
@@ -113,8 +115,9 @@ function mathNodeView({ node, view, getPos, label, display = false, open }) {
     view.focus();
     open?.();
   };
-  dom.addEventListener("click", event => { event.preventDefault(); select(); });
-  dom.addEventListener("keydown", event => {
+  if (display) dom.append(createFrameAction(actionLabel, select), content);
+  content.addEventListener("click", event => { event.preventDefault(); select(); });
+  content.addEventListener("keydown", event => {
     if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); select(); }
   });
   return {
@@ -132,31 +135,33 @@ function mathNodeView({ node, view, getPos, label, display = false, open }) {
 }
 
 function atomNodeView({ node, view, getPos, label, className, open }) {
-  const dom = document.createElement(node.isBlock ? "div" : "span");
-  dom.className = `pm-atom ${className}`;
-  dom.setAttribute("role", "button");
-  dom.setAttribute("tabindex", "0");
-  dom.setAttribute("aria-label", label);
+  const block = node.type.name === "raw_block";
+  const dom = document.createElement(block ? "div" : "span");
+  const content = block ? document.createElement("div") : dom;
+  dom.className = block ? "pm-raw-frame" : `pm-atom ${className}`;
+  if (block) content.className = `pm-atom ${className} pm-raw-block`;
+  content.setAttribute("role", "button");
+  content.setAttribute("tabindex", "0");
+  content.setAttribute("aria-label", label);
   const sourceOf = n => {
     const raw = String(n.attrs.key ?? n.attrs.label ?? n.attrs.value ?? n.attrs.source ?? "");
     if (n.type.name === "raw_inline" && ["latex", "typst"].includes(n.attrs.format)) {
       const span = scanInlineCode(raw, n.attrs.format).find(item => item.from === 0 && item.to === raw.length);
-      dom.classList.toggle("pm-inline-code", Boolean(span?.code));
+      content.classList.toggle("pm-inline-code", Boolean(span?.code));
       return span?.visible ?? raw;
     }
     if (n.type.name !== "raw_inline" || !["markdown", "quarto"].includes(n.attrs.format)) return raw;
     const span = /^(`+)(?!`)([\s\S]+?)\1$/.exec(raw);
-    dom.classList.toggle("pm-inline-code", Boolean(span));
+    content.classList.toggle("pm-inline-code", Boolean(span));
     if (!span) return raw;
     const literal = span[2].replace(/\r?\n/g, " ");
     return literal.trim() && literal.startsWith(" ") && literal.endsWith(" ") ? literal.slice(1, -1) : literal;
   };
-  const fallback = document.createElement(node.isBlock ? "pre" : "span");
-  if (node.isBlock) fallback.className = "pm-raw-source";
+  const fallback = document.createElement(block ? "pre" : "span");
+  if (block) fallback.className = "pm-raw-source";
   fallback.textContent = sourceOf(node);
-  dom.append(fallback);
-  if (node.isBlock) dom.classList.add("pm-raw-block");
-  dom.title = label;
+  content.append(fallback);
+  content.title = label;
   const select = () => {
     const pos = getPos();
     if (typeof pos !== "number") return;
@@ -164,8 +169,9 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
     view.focus();
     open();
   };
-  dom.addEventListener("click", event => { event.preventDefault(); select(); });
-  dom.addEventListener("keydown", event => {
+  if (block) dom.append(createFrameAction(label, select), content);
+  content.addEventListener("click", event => { event.preventDefault(); select(); });
+  content.addEventListener("keydown", event => {
     if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); select(); }
   });
   return {
@@ -229,13 +235,14 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   dom.className = "pm-container";
   const title = document.createElement("input");
   title.className = "pm-container-title";
+  const sourceFrameTitle = format === "latex" && node.attrs.environment === "frame";
   title.type = "text";
   title.value = String(node.attrs.title ?? "");
   let titleBaseRaw = node.attrs.raw;
   title.addEventListener("focus", () => { titleBaseRaw = node.attrs.raw; });
   title.setAttribute("aria-label", node.attrs.environment);
   title.placeholder = node.attrs.environment;
-  title.hidden = format === "quarto" || format === "typst" && node.attrs.environment === "block" && !node.attrs.title;
+  title.hidden = sourceFrameTitle || format === "quarto" || format === "typst" && node.attrs.environment === "block" && !node.attrs.title;
   title.addEventListener("input", () => {
     const pos = getPos();
     if (typeof pos !== "number") return;
@@ -253,12 +260,49 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   const heading = document.createElement("div");
   heading.className = "pm-env-heading";
   heading.contentEditable = "false";
+  const frameAction = createFrameAction(actionLabel, () => openFrame?.(getPos()));
   const kind = document.createElement("span");
   const callout = format === "quarto" && node.attrs.environment.startsWith("callout-");
   dom.classList.toggle("pm-callout", callout);
   kind.textContent = callout ? node.attrs.environment.slice("callout-".length) : node.attrs.environment;
-  heading.append(createFrameAction(actionLabel, () => openFrame?.(getPos())), kind, title);
+  heading.append(frameAction, kind, title);
   dom.append(heading, contentDOM);
+  const updateLayout = current => {
+    const environment = String(current.attrs.environment || "");
+    const layout = format === "typst" && ["align", "block", "columns"].includes(environment);
+    dom.className = `pm-container${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
+    dom.dataset.env = environment;
+    heading.hidden = layout;
+    if (layout && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
+    else if (!layout && frameAction.parentNode === dom) heading.insertBefore(frameAction, kind);
+    title.hidden = sourceFrameTitle || layout || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
+    dom.style.textAlign = "";
+    dom.style.width = "";
+    dom.style.padding = "";
+    dom.style.marginInline = "";
+    dom.style.columnCount = "";
+    dom.style.columnGap = "";
+    if (!layout) return;
+    const args = String(current.attrs.args || "");
+    if (environment === "align") {
+      const align = /^\s*(left|center|right|start|end)(?:\s*\+\s*(?:left|center|right|top|middle|bottom|horizon|start|end))*\s*$/i.exec(args);
+      if (align) dom.style.textAlign = align[1].toLowerCase();
+    } else if (environment === "block") {
+      const safeLength = /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%)$/;
+      for (const part of args.split(",")) {
+        const match = /^\s*(width|inset)\s*:\s*(\S+)\s*$/.exec(part);
+        if (!match || !safeLength.test(match[2])) continue;
+        if (match[1] === "width") { dom.style.width = match[2]; dom.style.marginInline = "auto"; }
+        else dom.style.padding = match[2];
+      }
+    } else {
+      const count = /^\s*([1-8])(?:\s*,|\s*$)/.exec(args)?.[1];
+      const gutter = /(?:^|,)\s*gutter\s*:\s*(\S+)/.exec(args)?.[1];
+      if (count) dom.style.columnCount = count;
+      if (gutter && /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)$/i.test(gutter)) dom.style.columnGap = gutter;
+    }
+  };
+  updateLayout(node);
   const stopEvent = event => event.target === title;
   return {
     dom,
@@ -266,6 +310,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
     update(next) {
       if (next.type !== node.type || next.attrs.environment !== node.attrs.environment) return false;
       node = next;
+      updateLayout(next);
       if (document.activeElement !== title || next.attrs.title === title.value) titleBaseRaw = next.attrs.raw;
       if (document.activeElement !== title && title.value !== String(next.attrs.title ?? "")) title.value = String(next.attrs.title ?? "");
       return true;
@@ -907,7 +952,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     nodeViews: {
       ...(cellIntegration?.nodeViews || {}),
       math_inline: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, open: () => objectEditor.open() }),
-      math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, display: true, open: () => objectEditor.open() }),
+      math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, actionLabel: text.editSource, display: true, open: () => objectEditor.open() }),
       citation: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editCitation, className: "pm-citation", open: () => objectEditor.open() }),
       raw_inline: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw-inline", open: () => objectEditor.open() }),
       raw_block: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw", open: () => objectEditor.open() }),

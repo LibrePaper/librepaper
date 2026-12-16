@@ -7,6 +7,19 @@ const latexMathRanges = source => {
 
 const insideRanges = (position, ranges) => ranges.some(([start, end]) => position >= start && position < end);
 
+function overlayEnd(source, start) {
+  if (source[start] !== "<") return null;
+  let braces = 0;
+  for (let at = start + 1; at < source.length; at++) {
+    if (source[at] === "\\") { at++; continue; }
+    if (source[at] === "{") braces++;
+    else if (source[at] === "}") braces = Math.max(0, braces - 1);
+    else if (source[at] === ">" && braces === 0) return at + 1;
+    else if (source[at] === "\n" && braces === 0) return null;
+  }
+  return null;
+}
+
 export function balancedGroupEnd(source, start, open, close) {
   if (source[start] !== open) return null;
   let depth = 0, quote = null;
@@ -140,6 +153,12 @@ export function scanUnknownInline(source, format, known) {
         let groupStart = end;
         while (/[ \t]/.test(source[groupStart] || "\0")) groupStart++;
         const opener = source[groupStart];
+        if (format === "latex" && opener === "<") {
+          const groupEnd = overlayEnd(source, groupStart);
+          if (groupEnd == null) { end = null; break; }
+          end = groupEnd;
+          continue;
+        }
         if (opener !== "[" && opener !== "{") break;
         const groupEnd = balancedGroupEnd(source, groupStart, opener, opener === "[" ? "]" : "}");
         if (groupEnd == null) { end = null; break; }

@@ -15,7 +15,7 @@ const OBJECT_TYPES = new Set(["math_inline", "math_display", "citation", "raw_in
 // Types the object dialog edits, through the first of EXPRESSION_ATTRS they carry (editor.js).
 const DIALOG_TYPES = new Set(["math_inline", "math_display", "citation", "raw_inline", "raw_block", "quarto_cell"]);
 const EXPRESSION_ATTRS = ["expression", "value", "tex", "source"];
-const BOOKKEEPING = new Set(["raw", "original", "originalValue", "leading", "trailing", "source", "prefix", "suffix", "tail"]);
+const BOOKKEEPING = new Set(["raw", "original", "originalValue", "bodyOriginal", "leading", "trailing", "source", "prefix", "suffix", "tail"]);
 
 class Failure extends Error {
   constructor(reason, message) {
@@ -145,7 +145,7 @@ function normalize(json) {
       // The original cell text and offsets are cached for splicing. Compare
       // the actual text, marks and alignment in the parsed children.
       if (json.type === "table_cell" && name === "visibleText") return false;
-      if (json.type === "container" && (name === "bodyStart" || name === "bodyEnd") && typeof attr === "number") return false;
+      if (json.type === "container" && ["bodyStart", "bodyEnd", "titleFrom", "titleTo"].includes(name) && typeof attr === "number") return false;
       return !((json.type === "table" || json.type === "table_cell") && tableOffsets.has(name) && typeof attr === "number");
     })) : normalize(value);
   }
