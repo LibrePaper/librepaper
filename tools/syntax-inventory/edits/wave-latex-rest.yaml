@@ -1,0 +1,80 @@
+- id: latex.text.provide-document-command
+  hidden:
+    - |-
+      \ProvideDocumentCommand{\name}{m}{#1}
+      \newenvironment{wrap}{(}{)}
+      \RenewDocumentEnvironment{wrap}{}{[}{]}
+
+- id: latex.text.makecell-xhline-xcline
+  type: [Year, Yield, '2019', '3.2']
+  hidden: ['\begin{tabular}{ll}', '\', '\Xhline{1pt}', '\end{tabular}']
+
+- id: latex.beamer.usetheme
+  hidden: ['\usetheme{Madrid}']
+
+- id: latex.beamer.verbatim-in-fragile-frame
+  type: [Output]
+  objects:
+    - |-
+      \begin{verbatim}
+        Mean: 4.2
+        SD: 0.7
+        \end{verbatim}
+  hidden: ['\begin{frame}[fragile]{Output}', '\begin{verbatim}', '\end{verbatim}', '\end{frame}']
+
+- id: latex.inline.link-options
+  hidden: ['\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=magenta}']
+
+- id: latex.inline.selectlanguage
+  type: ['Bonjour tout le monde.', 'Hello everyone.']
+  hidden: ['\selectlanguage{french}', '\selectlanguage{english}']
+
+- id: latex.classes.moderncv-style-color
+  hidden: ['\moderncvstyle{banking}', '\moderncvcolor{blue}', '\name{Alex}{Morgan}']
+
+- id: latex.classes.exam-printanswers
+  hidden: ['\printanswers']
+
+- id: latex.classes.koma-options
+  hidden: ['\KOMAoptions{parskip=half, headings=small}']
+
+- id: latex.classes.elsarticle-bibliographystyle
+  objects: ['\bibliographystyle{elsarticle-num}', '\bibliography{references}']
+
+- id: latex.paragraphs-lists.line-spacing
+  type: ['Rainfall shapes harvests in many regions.']
+  hidden: ['\onehalfspacing']
+
+- id: latex.references.hyperref-package
+  hidden: ['\usepackage[colorlinks=true,linkcolor=blue,citecolor=green,urlcolor=magenta]{hyperref}']
+
+- id: latex.references.nocite
+  type: ['The paper says nothing here about the cited work.']
+  objects: ['\nocite{smith2020}', '\bibliography{references}']
+
+- id: latex.references.bibliographystyle
+  hidden: ['\bibliographystyle{plain}']
+
+- id: latex.table.column-newcolumntype
+  hidden: ['\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}']
+
+- id: latex.table.cline
+  type: [Outcome, Model, Sample, Mean, SD]
+  hidden: ['\begin{tabular}{llcc}', '\hline', '& & \multicolumn{2}{c}{Outcome} \\', '\cline{3-4}', ' & ', ' \\', '\end{tabular}']
+
+- id: latex.table.booktabs-cmidrule-trim
+  type: [Men, Women, Model, {text: 'Coef.', nth: 1}, {text: SE, nth: 1}, {text: 'Coef.', nth: 2}, {text: SE, nth: 2}]
+  hidden: ['\begin{tabular}{lcccc}', '\toprule', '& \multicolumn{2}{c}{Men} & \multicolumn{2}{c}{Women} \\', '\cmidrule(lr){2-3}', '\cmidrule(lr){4-5}', ' & ', ' \\', '\bottomrule', '\end{tabular}']
+
+- id: latex.table.booktabs-addlinespace
+  type: ['Panel A', Age, '0.03', Income, '-0.45', 'Panel B']
+  hidden: ['\begin{tabular}{lr}', '\toprule', ' & \\', '\addlinespace[4pt]', ' & ', ' \\', '\addlinespace', '\midrule', '\bottomrule', '\end{tabular}']
+
+- id: latex.theorem.newtheorem-shared-counter
+  hidden: ['\newtheorem{theorem}{Theorem}', '\newtheorem{lemma}[theorem]{Lemma}']
+
+- id: latex.theorem.newtheorem-within-section
+  hidden: ['\newtheorem{definition}{Definition}[section]']
+
+- id: latex.theorem.theoremstyle
+  hidden: ['\theoremstyle{definition}', '\newtheorem{definition}{Definition}', '\theoremstyle{remark}', '\newtheorem{remark}{Remark}']

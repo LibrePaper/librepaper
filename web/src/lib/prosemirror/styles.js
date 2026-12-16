@@ -60,6 +60,22 @@ export function safeTextStyle(args) {
   return style;
 }
 
+/** Safe local aliases made with text.with, keyed by their declaration name. */
+export function typstTextWithAliases(source) {
+  const aliases = new Map();
+  const declaration = /(^|\n)[ \t]*#let\s+([A-Za-z_][\w-]*)\s*=\s*text\.with\s*\(/g;
+  for (const match of source.matchAll(declaration)) {
+    const open = match.index + match[0].lastIndexOf("(");
+    const end = balancedGroupEnd(source, open, "(", ")");
+    if (end == null) continue;
+    const args = source.slice(open + 1, end - 1).trim();
+    if (!args || !Object.keys(safeTextStyle(args)).length) continue;
+    if (!/^[ \t]*(?:\r?\n|$)/.test(source.slice(end))) continue;
+    aliases.set(match[2], args);
+  }
+  return aliases;
+}
+
 /** @type {Record<string, import("prosemirror-model").MarkSpec>} */
 export const styleMarkSpecs = {
   code: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["code", { class: "pm-code" }, 0] },
@@ -118,7 +134,7 @@ const escapedAt = (source, index) => {
 };
 
 /** Returns balanced, one-line native style wrappers for inline parsing. */
-export function scanStyleInline(source, format) {
+export function scanStyleInline(source, format, context = {}) {
   const found = [];
   if (format === "latex") {
     for (const match of source.matchAll(/\\(alert|marginpar|footnotetext)(?![A-Za-z@])[ \t]*/g)) {
@@ -219,6 +235,29 @@ export function scanStyleInline(source, format) {
     }
     return found;
   }
+  for (const [name, baseArgs] of context.typstTextStyles || []) {
+    const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const calls = new RegExp(`#${escapedName}(?![\\w-])`, "g");
+    for (const match of source.matchAll(calls)) {
+      if (escapedAt(source, match.index)) continue;
+      let cursor = match.index + match[0].length, callArgs = "";
+      if (source[cursor] === "(") {
+        const argsEnd = balancedGroupEnd(source, cursor, "(", ")");
+        if (argsEnd == null) continue;
+        callArgs = source.slice(cursor + 1, argsEnd - 1).trim();
+        cursor = argsEnd;
+      }
+      while (/[ \t]/.test(source[cursor] || "")) cursor++;
+      if (source[cursor] !== "[") continue;
+      const end = balancedGroupEnd(source, cursor, "[", "]");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      const body = source.slice(cursor + 1, end - 1);
+      if (!body.trim() || /[#@$`]|\/\/|\/\*/.test(body)) continue;
+      const args = [baseArgs, callArgs].filter(Boolean).join(", ");
+      found.push({ from: match.index, to: end, contentFrom: cursor + 1, contentTo: end - 1,
+        type: "text_style", open: source.slice(match.index, cursor + 1), close: "]", args });
+    }
+  }
   const re = /#(underline|strike|smallcaps|highlight|super|sub|text|box)\b/g;
   for (const match of source.matchAll(re)) {
     if (match[1] === "box" && escapedAt(source, match.index)) continue;
@@ -234,7 +273,7 @@ export function scanStyleInline(source, format) {
     }
     if (source[cursor] !== "[") continue;
     const end = balancedGroupEnd(source, cursor, "[", "]");
-    if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+    if (end == null || /[\r\n]/.test(source.slice(match[1] === "text" ? cursor : match.index, end))) continue;
     if (match[1] === "box") {
       const content = source.slice(cursor + 1, end - 1);
       if (!content.trim() || source[end] === "[") continue;

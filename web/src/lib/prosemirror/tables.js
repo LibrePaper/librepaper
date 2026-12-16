@@ -132,9 +132,25 @@ function splitTexCells(source, start, end) {
     while (at < end) {
       const whitespace = /^[ \t\r\n]*/.exec(source.slice(at))[0].length;
       const afterSpace = at + whitespace;
-      const rule = /^\\(?:hline|toprule|midrule|bottomrule)\b/.exec(source.slice(afterSpace));
+      const rule = /^\\(?:hline|toprule|midrule|bottomrule|cline|cmidrule)\b/.exec(source.slice(afterSpace));
       if (!rule) return afterSpace;
       at = afterSpace + rule[0].length;
+      // `\cline{...}` and booktabs' `\cmidrule(lr){...}` are structural
+      // row separators. Keep them in the untouched source between cells,
+      // while accepting their full spelling here so adjacent cells remain
+      // editable.
+      if (rule[0] === "\\cline" || rule[0] === "\\cmidrule") {
+        if (rule[0] === "\\cmidrule" && source[at] === "(") {
+          const optionEnd = balancedEnd(source, at, "(", ")");
+          if (optionEnd == null || optionEnd > end) return afterSpace;
+          at = optionEnd;
+        }
+        while (/[ \t]/.test(source[at] || "")) at++;
+        if (source[at] !== "{") return afterSpace;
+        const rangeEnd = balancedEnd(source, at, "{", "}");
+        if (rangeEnd == null || rangeEnd > end) return afterSpace;
+        at = rangeEnd;
+      }
     }
     return at;
   };
@@ -204,7 +220,7 @@ function parseLatexMulticolumn(raw) {
 }
 
 function parseLatexTable(raw, format, parseInline, base) {
-  if (/%|\\(?:cline|multirow|cmidrule|tabularnewline)\b/.test(raw) || /\\(?:begin|end)\{(?!tabular\})/.test(raw)) return null;
+  if (/%|\\(?:multirow|tabularnewline)\b/.test(raw) || /\\(?:begin|end)\{(?!tabular\})/.test(raw)) return null;
   const open = /^\s*\\begin\{tabular\}\s*\{((?:[|lcr]|p\{[^{}]+\})+)\}/.exec(raw);
   if (!open) return null;
   const closeText = "\\end{tabular}";

@@ -35,6 +35,46 @@ export function scanTypstSemicolonWords(source) {
   return found;
 }
 
+/** Keep a bounded multiline literal method chain as one native source object. */
+export function scanTypstMultilineMethodChains(source) {
+  if (!source.includes("\n") || !source.includes("#(")) return [];
+  const ignored = [
+    ...ignoredRanges(source),
+    ...Array.from(source.matchAll(/\$[^$\n]+\$/g), match => ({ from: match.index, to: match.index + match[0].length })),
+  ];
+  const found = [];
+  for (const match of source.matchAll(/#\(/g)) {
+    const from = match.index;
+    if (escaped(source, from) || isIgnored(from, ignored)) continue;
+    const end = balancedGroupEnd(source, from + 1, "(", ")");
+    if (end == null) continue;
+    const body = source.slice(from + 2, end - 1);
+    if (!/[\r\n]/.test(body)) continue;
+    let at = /^\s*"(?:[^"\\]|\\.)*"/.exec(body)?.[0].length;
+    if (at == null) continue;
+    let methods = 0, safe = true;
+    while (at < body.length) {
+      while (/\s/.test(body[at] || "")) at++;
+      if (at === body.length) break;
+      if (body[at] !== ".") { safe = false; break; }
+      const member = /^\.[A-Za-z_][\w-]*/.exec(body.slice(at));
+      if (!member) { safe = false; break; }
+      at += member[0].length;
+      while (/[ \t\r\n]/.test(body[at] || "")) at++;
+      const open = body[at], close = open === "(" ? ")" : open === "[" ? "]" : null;
+      if (!close) { safe = false; break; }
+      const argumentEnd = balancedGroupEnd(body, at, open, close);
+      if (argumentEnd == null || /(?:#(?:let|set|show|import|include)\b|\/\/|\/\*)/.test(body.slice(at + 1, argumentEnd - 1))) {
+        safe = false; break;
+      }
+      at = argumentEnd;
+      methods++;
+    }
+    if (safe && methods > 0) found.push({ from, to: end, raw: true, value: source.slice(from, end) });
+  }
+  return found;
+}
+
 /** Find plain URLs outside Typst strings, comments, code, and script expressions. */
 export function scanTypstBareUrls(source) {
   if (!/https?:\/\//i.test(source)) return [];

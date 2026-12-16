@@ -10,6 +10,29 @@ const escaped = (source, at) => {
 };
 const TICK = String.fromCharCode(96);
 
+// Hide only a standalone, simple false conditional. Any nested conditional or
+// else branch is left intact so the editor never guesses which branch matters.
+function latexFalseCommentEnd(source, start) {
+  const firstEnd = lineEnd(source, start);
+  const firstLine = source.slice(start, firstEnd).replace(/\r?\n$/, "");
+  if (!/^[ \t]*\\iffalse\b[ \t]*(?:%.*)?$/.test(firstLine)) return null;
+  for (let at = firstEnd; at < source.length;) {
+    const end = lineEnd(source, at);
+    const line = source.slice(at, end).replace(/\r?\n$/, "");
+    let visibleEnd = line.length;
+    for (let offset = 0; offset < line.length; offset++) {
+      if (line[offset] === "%" && !escaped(line, offset)) { visibleEnd = offset; break; }
+    }
+    const visible = line.slice(0, visibleEnd);
+    if (/^[ \t]*\\fi\b[ \t]*$/.test(visible)) return end;
+    for (const match of visible.matchAll(/\\(?:if[A-Za-z@]*|else|fi)\b/g)) {
+      if (!escaped(visible, match.index)) return null;
+    }
+    at = end;
+  }
+  return null;
+}
+
 function scanLatex(source) {
   const spans = [];
   let verbatim = null, urlDepth = 0;
@@ -41,6 +64,10 @@ function scanLatex(source) {
       continue;
     }
     if (urlDepth) { if (source[i] === "}") urlDepth--; i++; continue; }
+    if (i === 0 || source[i - 1] === "\n") {
+      const end = latexFalseCommentEnd(source, i);
+      if (end != null) { spans.push({ from: i, to: end }); i = end; continue; }
+    }
     if (source[i] === "%" && !escaped(source, i)) {
       const start = lineStart(source, i);
       const from = /^\s*$/.test(source.slice(start, i)) ? start : i;

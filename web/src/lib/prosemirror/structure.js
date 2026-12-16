@@ -117,6 +117,12 @@ function objectDelete({ before, after, source, map, transactions }) {
       const raw = node.attrs?.raw ?? node.attrs?.value;
       if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from ||
           typeof raw !== "string" || source.slice(from, to) !== raw) return fail();
+      // A nested raw block may own the newline after its container title.
+      // Keep that separator and remove the complete indented body line(s).
+      if (type === "raw_block" && /^\r?\n[ \t]*\S/.test(raw) && raw.endsWith("\n")) {
+        const start = from + raw.indexOf("\n") + 1;
+        return oneSplice(start, to, source.slice(start, to), "", map.spans || []);
+      }
       const lineStart = source.lastIndexOf("\n", from - 1) + 1;
       const indentation = source.slice(lineStart, from);
       if (!/^[ \t]*$/.test(indentation)) return fail();

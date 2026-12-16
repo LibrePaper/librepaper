@@ -8,7 +8,7 @@ import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
 import { balancedGroupEnd, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { projectComments, restoreComments } from "./comments.js";
-import { styleMarkSpecs, scanStyleInline } from "./styles.js";
+import { styleMarkSpecs, scanStyleInline, typstTextWithAliases } from "./styles.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { parseTypstRect, typstLiteralRect } from "./typst-rect.js";
 import { blockquoteNodeSpec } from "./blockquote.js";
@@ -22,7 +22,7 @@ import { findMetadataTitle, replaceTypstField, replaceMetadataTitle, typstSetupE
 import { findLatexMetadataFields, replaceLatexMetadataField } from "./latex-authors.js";
 import { latexCommandArgumentAtoms, latexCommandDeclarations, latexEnvironmentDeclarations } from "./latex-macros.js";
 import { parseLatexDrawnFigure, parseLatexSubfigureCaptions } from "./latex-figure.js";
-import { scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords } from "./typst-inline-objects.js";
+import { scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords, scanTypstMultilineMethodChains } from "./typst-inline-objects.js";
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexFrontmatter, parseLatexLetter } from "./latex-classes.js";
 import { parseTypstContentCall, parseTypstScope, scanContentCall, scanTypstInlineObjects, typstFunctionDeclarations } from "./typst-content-calls.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
@@ -111,6 +111,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
     ...(fmt === "typst" ? scanTypstBareUrls(s).map(url => ({ ...url, typstBareUrl: true })) : []),
     ...(fmt === "typst" ? scanTypstCitations(s).map(citation => ({ ...citation, typstCitation: true })) : []),
     ...(fmt === "typst" ? scanTypstSemicolonWords(s) : []),
+    ...(fmt === "typst" ? scanTypstMultilineMethodChains(s) : []),
     ...(fmt === "typst" ? scanTypstInlineObjects(s) : []),
     ...(fmt === "typst" ? Array.from(s.matchAll(/(?<!\\)\\[ \t]*(?:\r?\n|$)/g), match => ({ from: match.index, to: match.index + match[0].length, hardBreak: true, value: match[0] })) : []),
     ...scanNestedMarkWrappers(s, fmt),
@@ -119,7 +120,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
       : ({ from: symbol.from, to: symbol.to, symbol: true, rawSymbol: symbol.raw, value: symbol.value })),
     ...Array.from(s.matchAll(re), match => ({ from: match.index, to: match.index + match[0].length, match })),
     ...findLinkCandidates(s, fmt),
-    ...scanStyleInline(s, fmt),
+    ...scanStyleInline(s, fmt, context),
     ...scanUnknownInline(s, fmt, known).map(raw => ({ ...raw, raw: true })),
   ].sort((a, b) => a.from - b.from);
   let at = 0;
@@ -756,6 +757,7 @@ export function parse(source, format = "latex") {
     theorems: format === "latex" ? new Map([["ltgexample", null], ["LTXexample", null], ...latexEnvironmentDeclarations(source), ...latexTheoremDeclarations(source)]) : new Map(),
     typstContainers: format === "typst" ? typstContainerDeclarations(source) : new Map(),
     typstFunctions: format === "typst" ? typstFunctionDeclarations(source) : new Set(),
+    typstTextStyles: format === "typst" ? typstTextWithAliases(source) : new Map(),
     latexMacros: format === "latex" ? latexCommandDeclarations(source) : undefined,
     latexBookLike: format === "latex" ? latexBookLike(source) : false,
   };

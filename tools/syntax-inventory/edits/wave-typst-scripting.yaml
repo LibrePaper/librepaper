@@ -1,0 +1,140 @@
+- id: typst.scripting.destructure-array
+  type: ['The coordinates']
+  objects: ['#let (x, y) = (1, 2)', '#x', '#y']
+  hidden: ['#let ', '#x', '#y']
+
+- id: typst.scripting.function-variadic
+  type: ['Total:']
+  objects: ['#let total(..nums) = nums.pos().sum()', '#total(1, 2, 3, 4)']
+  hidden: ['#let ', '#total(']
+
+- id: typst.scripting.call-spread
+  objects:
+    - '#let cells = ([A], [B], [C], [D])'
+    - '#table(columns: 2, ..cells)'
+  hidden: ['#let ', '#table(']
+
+- id: typst.scripting.closure-unnamed
+  objects: ['#let nums = (1, 2, 3)', '#nums.map(x => x * 10)']
+  hidden: ['#let ', '#nums.map(']
+
+- id: typst.scripting.if-inline
+  objects:
+    - '#let weather = "sunny"'
+    - '#box(fill: if weather == "sunny" { yellow } else { aqua })[#weather]'
+  hidden: ['#let ', '#box(', 'if weather', '[#weather]']
+
+- id: typst.scripting.content-join
+  objects:
+    - |-
+      #{
+        [Hello ]
+        let who = [*world*]
+        who + [!]
+      }
+  hidden: ['#{', 'let who =', '}']
+
+- id: typst.scripting.dictionary-methods
+  objects:
+    - '#let dict = (name: "Typst", born: 2019)'
+    - '#dict.name'
+    - '#dict.at("born")'
+    - '#dict.keys()'
+    - '#dict.values()'
+    - '#dict.len()'
+  hidden: ['#let ', '#dict']
+
+- id: typst.scripting.string-methods
+  objects:
+    - '#"a,b;c".split(regex("[,;]"))'
+    - '#"  padded  ".trim()'
+    - '#"hello".slice(0, 2)'
+    - '#"hello".replace("l", "L")'
+    - '#"hello".starts-with("he")'
+    - '#"hello".len()'
+  hidden: ["\\"]
+
+- id: typst.scripting.operators
+  objects: ['#(2 + 3 * 4)', '#(7 / 2)', '#(1 < 2 and not 3 == 4)']
+  hidden: ["\\"]
+
+- id: typst.scripting.method-chain
+  objects:
+    - |-
+      #("a, b, c"
+        .split(", ")
+        .map(s => upper(s))
+        .join[ --- ])
+  hidden: ['#(', '.split(', '.map(', '.join[']
+
+- id: typst.scripting.import-file-items
+  type: ['Imported definitions are now in scope.']
+  hidden: ['#import "chapter.typ": *']
+
+- id: typst.scripting.import-wildcard
+  objects: ['#face.grin']
+  hidden: ['#import emoji: *']
+
+- id: typst.scripting.include-file
+  objects: ['#include "chapter.typ"']
+  hidden: ['#include']
+
+- id: typst.scripting.csv-data
+  type: ['rows and', 'columns.']
+  objects: ['#let rows = csv("data.csv")', '#rows.len()', '#rows.first().len()']
+  hidden: ['#let ', 'csv("data.csv")']
+
+- id: typst.styling.set-text-colour
+  type: [Dark, blue, body, text.]
+  hidden: ['#set text(fill: rgb("#1f2a44"))']
+
+- id: typst.styling.set-text-lang
+  type: [Ce, texte, est, en, français.]
+  hidden: ['#set text(lang: "fr")']
+
+- id: typst.styling.set-table-defaults
+  type: [{text: Head, nth: 1}, {text: Head, nth: 2}, {text: a, nth: 6}, {text: b, nth: 3}]
+  hidden: ['#set table(', 'fill: (_, y) => if y == 0 { luma(230) }', '#table(', 'columns: 2']
+
+- id: typst.styling.show-set-align
+  type: ['Centred heading']
+  hidden: ['#show heading:', 'set align(center)', 'set text(font: "New Computer Modern")', '= ']
+
+- id: typst.styling.show-regenerate-heading
+  type: [Methods, Some, text.]
+  hidden: ['#set heading(numbering: "1.1")', '#show heading.where(level: 1):', 'counter(heading)', '= ']
+
+- id: typst.styling.show-string-replacement
+  type: ['Project is progressing badly.']
+  hidden: ['#show "Project": smallcaps', '#show "badly": "great"']
+
+- id: typst.styling.show-everything
+  type: ['Everything after this line is inside the box.']
+  hidden: ['#show: rest => block(', 'rest)']
+
+- id: typst.styling.show-label
+  type: [Introduction, 'Body text stays black.']
+  hidden: ['#show <intro>: set text(blue)', '= ', '<intro>']
+
+- id: typst.styling.show-where-level
+  type: ['Top level', 'Second level']
+  hidden: ['#show heading.where(level: 1):', '#show heading.where(level: 2):', '= ', '== ']
+
+- id: typst.styling.show-figure-caption
+  type: ['I am emphasized!']
+  objects:
+    - |-
+      #figure(
+        rect[Hello],
+        caption: [I am emphasized!],
+      )
+  hidden: ['#show figure.caption: emph', '#figure(', 'rect[', 'caption: [']
+
+- id: typst.styling.show-table-cell-where
+  type: [Name, Score, Ada, '9']
+  hidden: ['#show table.cell.where(y: 0): strong', '#table(', 'columns: 2']
+
+- id: typst.styling.with-function
+  type: ['This is red.', 'bold red.']
+  objects: ['#let red-text = text.with(fill: red)']
+  hidden: ['#let ', '#red-text[', '#red-text(weight: "bold")[', ']']

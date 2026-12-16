@@ -1,0 +1,108 @@
+- id: typst.page.header-ascent-option
+  hidden: ['#set page(header: [Running head], header-ascent: 40%)']
+
+- id: typst.page.footer-descent-option
+  hidden: ['#set page(footer: [Footer line], footer-descent: 40%)']
+
+- id: typst.layout.page-width-height
+  type: ["Text on an explicitly sized page."]
+  hidden: ['#set page(width: 210mm, height: 297mm)']
+
+- id: typst.layout.page-margin-sides
+  type: ["Different top and bottom margins."]
+  hidden: ['#set page(margin: (top: 3cm, bottom: 2cm, x: 2.5cm))']
+
+- id: typst.layout.page-columns
+  hidden: ['#set page(columns: 2, height: 6cm)', '#lorem(40)']
+
+- id: typst.layout.page-header
+  hidden:
+    - |-
+      #set page(
+        margin: (top: 32pt, bottom: 20pt),
+        header: [
+          #set text(8pt)
+          #smallcaps[Field Notes]
+          #h(1fr) _Draft_
+        ],
+      )
+    - '#lorem(19)'
+
+- id: typst.layout.page-footer-counter
+  hidden:
+    - |-
+      #set page(
+        margin: (bottom: 30pt),
+        footer: context align(center)[
+          Page #counter(page).display("1 / 1", both: true)
+        ],
+      )
+    - '#lorem(20)'
+
+- id: typst.layout.align-set
+  type: ["Every following paragraph is centred."]
+  hidden: ['#set align(center)']
+
+- id: typst.layout.par-leading
+  type: ["Lines are set close together in this paragraph."]
+  hidden: ['#set par(leading: 0.8em)']
+
+- id: typst.layout.par-spacing
+  type: ["First paragraph.", "Second paragraph, closer to the first."]
+  hidden: ['#set par(spacing: 0.65em)']
+
+- id: typst.layout.par-first-line-indent
+  type: ["The first paragraph is not indented.", "The second paragraph is."]
+  hidden: ['#set par(first-line-indent: 1.5em)']
+
+- id: typst.enum.numbering-set
+  type: ["Starting off", "Don't forget step two"]
+  hidden: ['#set enum(numbering: "a)")']
+
+- id: typst.heading.show-rule-style
+  type: ["Centered blue title", "Left-aligned subsection"]
+  hidden: ['#show heading.where(level: 1): set text(blue)', '#show heading: set align(center)']
+
+- id: typst.document.set-metadata
+  type: ["Body text."]
+  hidden:
+    - |-
+      #set document(
+        title: [Interstellar Mail Delivery],
+        author: "Ada Example",
+        description: [A short abstract],
+        keywords: ("mail", "space"),
+      )
+    - '#title()'
+
+- id: typst.appendix.numbering
+  type: ['Main results', Summary, 'Additional data', 'Survey form']
+  objects: ['#counter(heading).update(0)', '#set heading(numbering: "A.1")']
+  hidden: ['#counter(heading).update(0)', '#set heading(numbering: "A.1")']
+
+- id: typst.import.items
+  hidden: ['#import "chapter.typ": greeting']
+
+- id: typst.comment.inside-call
+  type: [Caption text.]
+  hidden: ['#text(', 'fill: gray', '// small caption text', '/* grey for captions */']
+
+- id: typst.paragraph.justify-set
+  type: ["Justified text spreads words", "many journals ask for."]
+  hidden: ['#set par(justify: true)']
+
+- id: typst.paragraph.first-line-indent-set
+  type: ["The first paragraph is indented.", "The second paragraph is indented as well."]
+  hidden: ['#set par(first-line-indent: 1.5em)']
+
+- id: typst.columns.page-set
+  type: ["Body text of a two-column paper"]
+  hidden: ['#set page(columns: 2)']
+
+- id: typst.page.numbering-set
+  type: ["First page.", "Second page."]
+  hidden: ['#set page(numbering: "1")', '#pagebreak()']
+
+- id: typst.structure.heading-set-numbering-depth
+  type: ["Chapter", "Section", "Subsection"]
+  hidden: ['#set heading(numbering: "1.1.1")']

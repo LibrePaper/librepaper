@@ -1,0 +1,12 @@
+- id: quarto.revealjs.slide-level
+  type: [Talk, Section, First slide, Body text.]
+  hidden: ['---', 'title: "', '"', 'format: revealjs', 'slide-level: 2']
+
+- id: quarto.revealjs.incremental
+  hidden: ['---', 'format:', '  revealjs:', '    incremental: true']
+
+- id: quarto.website.navbar
+  hidden: ['website:', '  title: "', '"', '  navbar:', '    left:', '      - text: "Home"', '        href: index.qmd', '      - about.qmd', '    right:', '      - text: "Source"', '        href: https://github.com/example']
+
+- id: quarto.book.chapters
+  hidden: ['project:', '  type: book', 'book:', '  title: "', '"', '  chapters:', '    - index.qmd', '    - intro.qmd', '    - methods.qmd']

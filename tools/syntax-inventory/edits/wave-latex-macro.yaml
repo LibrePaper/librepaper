@@ -1,0 +1,91 @@
+- id: latex.macro.providecommand
+  hidden: ['\providecommand{\email}[1]{\texttt{#1}}']
+
+- id: latex.macro.declarerobustcommand
+  type: ['Design of', 'Every run of', 'writes a log file.']
+  objects: [{text: '\tool', nth: 2}, '\tool{}']
+  hidden: ['\DeclareRobustCommand{\tool}{\textsc{Toolkit}}']
+
+- id: latex.macro.def-undelimited
+  type: ['This is', 'and this is not.']
+  objects: ['\def\highlight#1{\textbf{#1}}', '\highlight{important}']
+  hidden: ['\def\highlight#1{\textbf{#1}}']
+
+- id: latex.macro.let
+  type: ['Send corrections to']
+  objects: ['\let\mail\texttt', '\mail{editor@example.org}']
+  hidden: ['\let\mail\texttt']
+
+- id: latex.macro.newdocumentcommand-mandatory
+  type: ['The mean was']
+  objects: ['\measure{4.2}{0.7}']
+  hidden: ['\NewDocumentCommand{\measure}{m m}{#1 (SD~#2)}']
+
+- id: latex.macro.newdocumentcommand-optional
+  type: ['The group size was', 'and the total was']
+  objects: ['\sample{24}', '\sample[N]{312}']
+  hidden: ['\NewDocumentCommand{\sample}{O{n} m}{\textit{#1} = #2}']
+
+- id: latex.macro.newdocumentcommand-star
+  type: [A, 'and a', 'claim.']
+  objects: ['\emphasis{typical}', '\emphasis*{strong}']
+  hidden: ['\NewDocumentCommand{\emphasis}{s m}{\IfBooleanTF{#1}{\textbf{#2}}{\emph{#2}}}']
+
+- id: latex.macro.newdocumentcommand-long
+  objects:
+    - |-
+      \aside{The first note spans
+      two lines.
+
+      It continues in a second paragraph.}
+  hidden: ['\NewDocumentCommand{\aside}{+m}{\par\noindent\itshape #1\par}']
+
+- id: latex.macro.math-macro
+  type: ['The fit minimises', 'over']
+  objects: ['$\norm{y - X\beta}^2$', '$\beta$']
+  hidden: ['\newcommand{\norm}[1]{\lVert #1 \rVert}']
+
+- id: latex.macro.declaremathoperator
+  hidden: ['\DeclareMathOperator{\Var}{Var}']
+
+- id: latex.macro.iffalse-comment
+  type: ['Visible sentence.', 'Visible sentence two.']
+  hidden: ['An earlier draft sentence that is kept for reference.']
+
+- id: latex.macro.counter-newcounter
+  type: [Exercise, 'prove the lemma.']
+  objects: ['\theexercise']
+  hidden: ['\newcounter{exercise}', '\stepcounter{exercise}']
+
+- id: latex.macro.counter-setcounter
+  type: [Exercise, 'follows.']
+  objects: ['\theexercise']
+  hidden: ['\newcounter{exercise}', '\setcounter{exercise}{4}']
+
+- id: latex.macro.counter-stepcounter
+  type: [Exercise, 'asks for the sign of the slope.']
+  objects: ['\theexercise']
+  hidden: ['\newcounter{exercise}', '\stepcounter{exercise}']
+
+- id: latex.macro.counter-refstepcounter
+  type: [Exercise, 'asks for the sign of the slope.']
+  objects: ['\refstepcounter{exercise}\label{ex:sign}', '\ref{ex:sign}']
+  hidden: ['\newcounter{exercise}', '\refstepcounter{exercise}', '\label{ex:sign}']
+
+- id: latex.macro.length-setlength
+  hidden: ['\setlength{\parskip}{0.5ex}']
+
+- id: latex.macro.usepackage-list
+  hidden: ['\usepackage{graphicx,booktabs}']
+
+- id: latex.macro.hypersetup
+  hidden: ['\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}']
+
+- id: latex.macro.multiline-definition-comments
+  objects: [{text: '\datanote', nth: 2}]
+  hidden:
+    - |-
+      \newcommand{\datanote}{%
+        The sample was drawn in 2019 %
+        and cleaned in 2020.%
+      }

@@ -106,6 +106,8 @@ function removedBlock(source, from, to, preserveParagraphs = false) {
 // Where a marker can be typed in an object's source and leave it well formed:
 // at the end of the second line, or before the closing delimiters of a single line.
 function markerOffset(text) {
+  // Edit inside the leading string, leaving a chained call syntactically intact.
+  if (/^#\("\S/.test(text)) return 3;
   const lines = text.split("\n");
   if (lines.length > 2) return lines[0].length + 1 + lines[1].replace(/[\\\s]+$/, "").length;
   // Escaped closers such as \} are content, not delimiters.

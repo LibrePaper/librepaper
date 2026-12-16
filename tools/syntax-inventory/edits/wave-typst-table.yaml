@@ -1,0 +1,50 @@
+- id: typst.table.columns-auto
+  type: [Short, 'A longer cell that sets the width', 'Second row', Done]
+  hidden: ['#table(', 'columns: (auto, auto)']
+
+- id: typst.table.columns-fr
+  type:
+    - {text: Left, nth: 1}
+    - Takes one share
+    - {text: Left, nth: 2}
+    - Takes two shares
+  hidden: ['#table(', 'columns: (1fr, 2fr)']
+
+- id: typst.table.columns-length
+  type: [Code, Meaning, A1, 'First cell']
+  hidden: ['#table(', 'columns: (2cm, 5cm)']
+
+- id: typst.table.columns-mixed
+  type: [ID, 'Description that wraps to use the leftover width', Notes, 'Short', Fixed]
+  hidden: ['#table(', 'columns: (auto, 1fr, 4cm)']
+
+- id: typst.table.align-single
+  objects: ['$whole']
+
+- id: typst.table.align-function
+  objects: ['$whole']
+
+- id: typst.table.align-cell
+  objects: ['$whole']
+
+- id: typst.table.stroke-none
+  type: [Key, Value, {text: a, nth: 3}, '1']
+  hidden: ['#table(', 'stroke: none']
+
+- id: typst.table.stroke-length-color
+  objects: ['$whole']
+
+- id: typst.table.stroke-sides
+  objects: ['$whole']
+
+- id: typst.table.fill-single
+  objects: ['$whole']
+
+- id: typst.table.fill-stripes
+  objects: ['$whole']
+
+- id: typst.table.inset-length
+  objects: ['$whole']
+
+- id: typst.table.vline
+  objects: ['$whole']

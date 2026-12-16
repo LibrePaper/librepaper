@@ -59,6 +59,38 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   return !/[\p{L}\p{N}]/u.test(remainder);
 }
 
+function latexPrimitiveDefinitionLine(line) {
+  const value = line.replace(/\r?\n$/, "");
+  let at = /^\s*/.exec(value)[0].length;
+  const command = /^\\(def|let)(?![A-Za-z@])/.exec(value.slice(at));
+  if (!command) return false;
+  at += command[0].length;
+  while (/[ \t]/.test(value[at] || "")) at++;
+  const target = /^\\[A-Za-z@]+/.exec(value.slice(at));
+  if (!target) return false;
+  at += target[0].length;
+  if (command[1] === "let") {
+    while (/[ \t]/.test(value[at] || "")) at++;
+    if (value[at] === "=") at++;
+    while (/[ \t]/.test(value[at] || "")) at++;
+    const replacement = /^\\[A-Za-z@]+/.exec(value.slice(at));
+    if (!replacement) return false;
+    at += replacement[0].length;
+  } else {
+    const groupAt = value.indexOf("{", at);
+    if (groupAt < 0) return false;
+    const end = balancedGroupEnd(value, groupAt, "{", "}");
+    if (end == null) return false;
+    at = end;
+  }
+  return /^(?:[ \t]*(?:%.*)?)$/.test(value.slice(at));
+}
+
+function latexCounterTargetLine(line) {
+  const value = line.replace(/\r?\n$/, "");
+  return /^\s*\\refstepcounter\s*\{[^{}]+\}[ \t]*\\label\s*\{[^{}]+\}[ \t]*(?:%.*)?$/.test(value);
+}
+
 function isTypstUnsafe(line, containers = new Map()) {
   if (/^\s*\$\s(?:\\.|[^$])*?\s\$(?:\s*<[^<>]+>)?\s*$/.test(line)) return false;
   const symbols = /^\s*#(?:sym|emoji)\./.test(line) ? scanSymbols(line, "typst") : [];
@@ -229,6 +261,10 @@ export function protect(source, format, { environments = new Map(), typstContain
         continue;
       }
       append(!range || !latexEnvironments.has(env) || (!math && env !== "frontmatter" && isLatexUnsafe(text, latexEnvironments)), text);
+      continue;
+    }
+    if (latex && (latexPrimitiveDefinitionLine(text) || latexCounterTargetLine(text))) {
+      append(true, text);
       continue;
     }
     // A user environment definition is one raw chunk across its lines, so its
