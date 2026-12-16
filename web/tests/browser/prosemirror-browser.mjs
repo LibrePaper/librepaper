@@ -1,5 +1,6 @@
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
+import { checkVimObjects } from "../../../tools/pm/vim-browser-cases.mjs";
 import { checkParagraphs } from "../../../tools/pm/paragraph-browser-cases.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
@@ -311,6 +312,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
     assert.equal(await page.evaluate(() => window.currentText()), spec.source, `${name} search does not alter source`);
   }
   await checkParagraphs(page);
+  await checkVimObjects(page);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

@@ -1,3 +1,4 @@
+import { structuralChanges } from "./structure.js";
 import { serialize } from "./core.js";
 import { Mapping } from "prosemirror-transform";
 import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } from "./native.js";
@@ -218,6 +219,8 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   if (inline) return inline;
   const joined = joinParagraphPlan({ ...window, source, format, map });
   if (joined) return joined;
+  const structural = structuralChanges({ before, after, source, format, map, transactions });
+  if (structural) return structural;
   const bounded = serializeOwnedBlocks({ ...window, source, format, map });
   if (bounded?.length) return bounded;
   return null;

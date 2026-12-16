@@ -1,0 +1,235 @@
+import { serialize } from "./core.js";
+import { escapeNativeText, nativeNewline } from "./native.js";
+
+const nodeType = node => node?.type?.name || node?.type;
+const fail = () => null;
+const ownChildren = doc => {
+  const result = [];
+  doc.forEach((node, from) => result.push({ node, from, to: from + node.nodeSize }));
+  return result;
+};
+const entryAt = (map, block) => map?.blocks?.find(item => item.from === block.from && item.to === block.to) || null;
+const sourceAt = (map, pos, assoc = 1) => {
+  const offset = map?.toSource?.(pos, assoc);
+  return Number.isInteger(offset) ? offset : null;
+};
+const visualAt = (map, offset, assoc = 1) => {
+  const pos = map?.toVisual?.(offset, assoc);
+  return Number.isInteger(pos) ? pos : null;
+};
+const crossesComment = (from, to, spans) => spans.some(span => {
+  if (!Number.isInteger(span.from) || !Number.isInteger(span.to) || span.to < span.from) return true;
+  return from === to ? from > span.from && from < span.to : from < span.to && to > span.from;
+});
+const hasAtom = (doc, from, to) => {
+  let atom = false;
+  doc.nodesBetween(from, to, node => { if (node.isAtom && !node.isText) atom = true; });
+  return atom;
+};
+const simpleInlineText = node => {
+  let text = "";
+  let safe = true;
+  node.descendants(child => {
+    if (child.isText) {
+      if (child.marks?.length) safe = false;
+      text += child.text;
+    } else if (child.isInline) safe = false;
+  });
+  return safe ? text : null;
+};
+const exactBlock = (block, map, source) => {
+  const owner = entryAt(map, block);
+  if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end) || owner.start < 0 || owner.end < owner.start || owner.end > source.length) return null;
+  const raw = owner.node.attrs?.raw;
+  if (typeof raw !== "string" || source.slice(owner.start, owner.end) !== raw) return null;
+  return { owner, raw };
+};
+const editableRange = (block, map, source) => {
+  const owner = entryAt(map, block);
+  if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return null;
+  const type = nodeType(block.node);
+  let from, to;
+  if (type === "paragraph" || type === "heading") {
+    from = sourceAt(map, block.from + 1, 1);
+    to = sourceAt(map, block.to - 1, -1);
+  } else if (block.node.isAtom || block.node.type?.spec?.atom || type === "raw_block") {
+    const raw = (owner.node.attrs?.raw ?? owner.node.attrs?.value)?.trim();
+    if (typeof raw !== "string") return null;
+    from = source.indexOf(raw, owner.start);
+    to = from < 0 ? null : from + raw.length;
+    if (to > owner.end || source.slice(from, to) !== raw) return null;
+  } else return null;
+  if (!Number.isInteger(from) || !Number.isInteger(to) || to < from || from < owner.start || to > owner.end) return null;
+  return { from, to, expected: source.slice(from, to), owner };
+};
+const oneSplice = (from, to, expected, insert, spans) => {
+  if (crossesComment(from, to, spans)) return null;
+  return [{ from, to, expected, insert }];
+};
+
+function vimDelete({ before, after, source, map, transactions }) {
+  if (transactions.length !== 1 || transactions[0].getMeta?.("visualVim") !== "dd") return fail();
+  const tr = transactions[0];
+  const step = tr.steps?.length === 1 ? tr.steps[0] : null;
+  if (!step || step.from == null || step.to <= step.from || tr.docChanged !== true) return fail();
+  const oldBlocks = ownChildren(before.doc);
+  const selected = oldBlocks.filter(block => block.from >= step.from && block.to <= step.to);
+  if (selected.length !== 1 || selected[0].from !== step.from || selected[0].to !== step.to) return fail();
+  const old = selected[0];
+  if (nodeType(old.node) !== "paragraph" && !(old.node.isAtom || old.node.type?.spec?.atom || nodeType(old.node) === "raw_block")) return fail();
+  const next = ownChildren(after.doc);
+  const selectedIndex = oldBlocks.indexOf(old);
+  if (next.length !== oldBlocks.length - 1 || next.some((block, index) => {
+    const oldIndex = index < selectedIndex ? index : index + 1;
+    return !block.node.eq(before.doc.child(oldIndex));
+  })) return fail();
+  const range = editableRange(old, map, source);
+  if (!range) return fail();
+  let {from, to} = range;
+  if (old.node.type.name === "paragraph") {
+    const next = oldBlocks[selectedIndex + 1], prev = oldBlocks[selectedIndex - 1];
+    if (next) {
+      const start = entryAt(map, next)?.start;
+      if (start == null) return null;
+      const nextAt = start + (source.slice(start).match(/^\s*/)?.[0].length || 0);
+      if (!source.slice(to, nextAt).trim()) to = nextAt;
+    } else if (prev) {
+      const end = entryAt(map, prev)?.end;
+      if (end == null) return null;
+      const prevAt = source.slice(0, end).trimEnd().length;
+      if (!source.slice(prevAt, from).trim()) from = prevAt;
+    }
+  }
+  return oneSplice(from, to, source.slice(from, to), "", map.spans || []);
+}
+
+function vimPaste({ before, after, source, map, transactions }) {
+  if (transactions.length !== 1 || transactions[0].getMeta?.("visualVim") !== "p") return fail();
+  const tr = transactions[0];
+  const step = tr.steps?.length === 1 ? tr.steps[0] : null;
+  const inserted = step?.slice?.content?.childCount === 1 ? step.slice.content.child(0) : null;
+  if (!step || !inserted || step.from !== step.to || tr.docChanged !== true) return fail();
+  const oldBlocks = ownChildren(before.doc), newBlocks = ownChildren(after.doc);
+  if (newBlocks.length !== oldBlocks.length + 1) return fail();
+  let targetIndex = oldBlocks.findIndex(block => block.to === step.from);
+  if (targetIndex < 0 || newBlocks.some((block, i) => {
+    if (i === targetIndex + 1) return !block.node.eq(inserted);
+    const oldIndex = i <= targetIndex ? i : i - 1;
+    return !block.node.eq(oldBlocks[oldIndex].node);
+  })) return fail();
+  const target = entryAt(map, oldBlocks[targetIndex]);
+  if (target?.end == null || target.start == null) return null;
+  const at = target.start + source.slice(target.start, target.end).trimEnd().length;
+  const payload = serialize({type:"doc", content:[inserted.toJSON()]}, before.doc.attrs.format).trim();
+  if (!payload) return null;
+  return oneSplice(at, at, "", nativeNewline(source).repeat(2) + payload, map.spans || []);
+}
+
+function paragraphHeading({ before, after, source, format, map, window }) {
+  if (window.oldChanged.length !== 1 || window.newChanged.length !== 1) return fail();
+  const old = window.oldChanged[0], next = window.newChanged[0];
+  const fromType = nodeType(old.node), toType = nodeType(next.node);
+  if (!(["paragraph", "heading"].includes(fromType) && ["paragraph", "heading"].includes(toType)) || fromType === toType) return fail();
+  const exact = exactBlock(old, map, source);
+  if (!exact || simpleInlineText(old.node) == null || simpleInlineText(next.node) == null ||
+      simpleInlineText(old.node) !== simpleInlineText(next.node)) return fail();
+  if (hasAtom(before.doc, old.from, old.to) || hasAtom(after.doc, next.from, next.to)) return fail();
+  let insert;
+  if (fromType === "paragraph") {
+    const content = source.slice(exact.owner.start, exact.owner.end);
+    if (format === "latex") {
+      const leading = content.match(/^\s*/)?.[0] || "";
+      const trailing = content.match(/\s*$/)?.[0] || "";
+      const body = content.slice(leading.length, content.length - trailing.length);
+      if (!body || /(?:^|[^\\])[%]/.test(body)) return fail();
+      const command = ["section", "subsection", "subsubsection"][Math.max(0, Math.min(2, (next.node.attrs.level || 1) - 1))];
+      insert = `${leading}\\${command}{${body}}${trailing}`;
+    } else {
+      const prefixLength = content.match(/^\s*/)?.[0].length || 0;
+      const suffixLength = content.match(/\s*$/)?.[0].length || 0;
+      const body = content.slice(prefixLength, content.length - suffixLength);
+      const marker = format === "typst" ? `${"=".repeat(Math.max(1, Math.min(6, next.node.attrs.level || 1)))} ` : `${"#".repeat(Math.max(1, Math.min(6, next.node.attrs.level || 1)))} `;
+      insert = content.slice(0, prefixLength) + marker + body + content.slice(content.length - suffixLength);
+    }
+  } else {
+    const raw = exact.raw;
+    let match;
+    if (format === "latex") {
+      match = /^(\s*)(\\(?:chapter|section|subsection|subsubsection)\*?)(?:\s*(?:\[[^\]]*\])?\s*)\{([\s\S]*)\}(?:\s*\\label\{[^{}]+\})?(\s*)$/.exec(raw);
+      if (!match || /\\label|\[[^\]]*\]/.test(raw)) return fail();
+      insert = match[1] + match[3] + match[4];
+    } else {
+      match = /^(\s*)(?:={1,6}|#{1,6})[ \t]+([^\r\n]*?)(\s*)$/.exec(raw);
+      if (!match) return fail();
+      insert = match[1] + match[2] + match[3];
+    }
+  }
+  return oneSplice(exact.owner.start, exact.owner.end, exact.raw, insert, map.spans || []);
+}
+
+function crossParagraphReplacement({ before, after, source, format, map, transactions }) {
+  if (transactions.length !== 1) return fail();
+  const tr = transactions[0];
+  const step = tr.steps?.length === 1 ? tr.steps[0] : null;
+  if (!step || step.from >= step.to || !step.slice?.content?.childCount) return fail();
+  let insertedText = "";
+  let insertionSafe = true;
+  if (step.slice.content.childCount === 1 && nodeType(step.slice.content.firstChild) === "paragraph") {
+    insertedText = simpleInlineText(step.slice.content.firstChild);
+    insertionSafe = insertedText != null;
+  } else {
+    step.slice.content.forEach(node => {
+      if (node.isText && !node.marks?.length) insertedText += node.text;
+      else insertionSafe = false;
+    });
+  }
+  if (!insertionSafe) return fail();
+  const affected = ownChildren(before.doc).filter(block => block.to > step.from && block.from < step.to);
+  if (!affected.length || affected.some(block => nodeType(block.node) !== "paragraph" || !entryAt(map, block))) return fail();
+  const firstRange = editableRange(affected[0], map, source);
+  const lastRange = editableRange(affected.at(-1), map, source);
+  if (!firstRange || !lastRange) return fail();
+  let from, to;
+  const wholeBlocks = step.from <= affected[0].from && step.to >= affected.at(-1).to;
+  if (wholeBlocks) {
+    from = firstRange.from;
+    to = lastRange.to;
+  } else {
+    from = sourceAt(map, step.from, 1);
+    to = sourceAt(map, step.to, -1);
+    if (from == null || to == null || visualAt(map, from, 1) !== step.from || visualAt(map, to, -1) !== step.to) return fail();
+  }
+  if (to <= from || hasAtom(before.doc, step.from, step.to) || crossesComment(from, to, map.spans || [])) return fail();
+  const expected = source.slice(from, to);
+  const visualOld = before.doc.textBetween(step.from, step.to, "\n", "\ufffc");
+  const normalized = expected.replace(/\r?\n[ \t]*\r?\n/g, "\n");
+  if (normalized !== visualOld) return fail();
+  const insert = escapeNativeText(insertedText, format);
+  const nextDoc = after.doc;
+  if (!nextDoc || !nextDoc.textContent.includes(insertedText)) return fail();
+  return [{ from, to, expected, insert }];
+}
+
+/** Return guarded source splices for supported structural ProseMirror edits. */
+export function structuralChanges({ before, after, source, format, map, transactions = [] }) {
+  if (!before?.doc || !after?.doc || typeof source !== "string" || !map?.toSource || !Array.isArray(map.blocks)) return null;
+  if (transactions.some(transaction => !transaction || typeof transaction.docChanged !== "boolean")) return null;
+  if (transactions.length === 1) {
+    const vim = transactions[0].getMeta?.("visualVim");
+    if (vim === "dd") return vimDelete({ before, after, source, map, transactions });
+    if (vim === "p") return vimPaste({ before, after, source, map, transactions });
+  }
+  const oldBlocks = ownChildren(before.doc), newBlocks = ownChildren(after.doc);
+  let prefix = 0;
+  while (prefix < oldBlocks.length && prefix < newBlocks.length && oldBlocks[prefix].node.eq(newBlocks[prefix].node)) prefix++;
+  let suffix = 0;
+  while (suffix < oldBlocks.length - prefix && suffix < newBlocks.length - prefix &&
+    oldBlocks[oldBlocks.length - 1 - suffix].node.eq(newBlocks[newBlocks.length - 1 - suffix].node)) suffix++;
+  const window = {
+    oldChanged: oldBlocks.slice(prefix, oldBlocks.length - suffix),
+    newChanged: newBlocks.slice(prefix, newBlocks.length - suffix),
+  };
+  const conversion = paragraphHeading({ before, after, source, format, map, window });
+  if (conversion) return conversion;
+  return crossParagraphReplacement({ before, after, source, format, map, transactions });
+}

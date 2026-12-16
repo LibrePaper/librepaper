@@ -4,7 +4,7 @@
   "scripts": {
     "build": "vite build",
     "start": "vite preview --host 127.0.0.1 --port 4179",
-    "test": "node --test core.test.mjs fidelity.test.mjs markdown.test.mjs planner.test.mjs comments.test.mjs comment-mapping.test.mjs paragraphs.test.mjs",
+    "test": "node --test core.test.mjs fidelity.test.mjs markdown.test.mjs planner.test.mjs comments.test.mjs comment-mapping.test.mjs paragraphs.test.mjs structure.test.mjs",
     "test:planner:sequences": "PM_SEQUENCE_COUNT=10000 node --test --test-name-pattern='seeded edit sequences' planner.test.mjs"
   },
   "dependencies": {

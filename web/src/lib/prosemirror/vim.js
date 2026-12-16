@@ -84,6 +84,15 @@ function visibleRowTarget(view, direction, horizontal = null) {
   } else coords = blockRect(view, pos, direction);
   if (!coords) return null;
   const x = horizontal == null ? coords.left : horizontal;
+  // A block selection has no text row. Resolve its immediate neighbor
+  // before using coordinates, which can land past a second display.
+  if (selection instanceof NodeSelection && selection.node.isBlock) {
+    const next = Selection.findFrom(state.doc.resolve(pos), direction);
+    if (!next || next instanceof NodeSelection) return next ? { selection: next, x } : null;
+    const rect = blockRect(view, next.head, direction);
+    const hit = rect && view.posAtCoords({ left: x, top: (rect.top + rect.bottom) / 2 });
+    return { selection: hit ? textSelectionAt(state.doc, hit.pos, direction) : next, x };
+  }
   const height = rowHeight(view);
   let y = coords.top + direction * height + height / 2;
   for (let attempts = 0; attempts < 128; attempts++, y += direction * height) {
@@ -94,6 +103,12 @@ function visibleRowTarget(view, direction, horizontal = null) {
     if (same) continue;
     const targetCoords = blockRect(view, target instanceof NodeSelection ? target.from : target.head, direction);
     if (targetCoords && Math.abs(targetCoords.top - coords.top) < height * 0.55) continue;
+    // A gap between paragraphs may resolve to the last character of
+    // the previous paragraph even when the intended column is the first.
+    if (targetCoords && target instanceof TextSelection) {
+      const row = view.posAtCoords({left:x, top:(targetCoords.top + targetCoords.bottom) / 2});
+      if (row) return {selection: textSelectionAt(state.doc, row.pos, direction), x};
+    }
     return { selection: target, x };
   }
   return null;
