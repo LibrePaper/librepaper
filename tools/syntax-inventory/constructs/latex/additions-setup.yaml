@@ -1,0 +1,481 @@
+- id: latex.setup.pass-options-to-class
+  concept: package-options
+  name: 'Pass options to the document class'
+  syntax: '\PassOptionsToClass{options}{class}'
+  names: [PassOptionsToClass]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \PassOptionsToClass{11pt}{article}
+  source: https://latexref.xyz/_005cPassOptionsToClass-_0026-_005cPassOptionsToPackage.html
+  notes: 'Only has an effect before the class is loaded, so it belongs in a class or package file. In a document preamble the class is already loaded and the call is ignored.'
+
+- id: latex.setup.nfss-font-selection
+  concept: font-family
+  name: 'Select font family, series, shape and encoding'
+  syntax: '\fontfamily{family}\fontseries{series}\fontshape{shape}\selectfont'
+  names: [fontfamily, fontseries, fontshape, fontencoding, selectfont]
+  context: block
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    {\fontfamily{cmr}\fontseries{bx}\fontshape{n}\selectfont Bold roman text.}
+  variants:
+    - |
+      {\fontencoding{T1}\fontfamily{cmr}\selectfont Text in the T1 encoding.}
+  source: https://latexref.xyz/Low_002dlevel-font-commands.html
+  notes: 'Low level NFSS commands. The changes take effect only at selectfont, so they are normally placed inside a group. Family codes such as cmr and ptm are short names, not font file names.'
+
+- id: latex.setup.endnotes
+  concept: footnote
+  name: 'Collect notes as endnotes'
+  syntax: '\endnote{text} \theendnotes'
+  names: [endnote, theendnotes]
+  requires: [endnotes]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [text]
+  example: |
+    First claim.\endnote{Data from the 2019 wave.}
+    Second claim.
+    \theendnotes
+  variants:
+    - |
+      Result one.\endnote{Robustness checks in the appendix.}
+      Result two.\endnote{Weights were trimmed at 1 and 99.}
+      \theendnotes
+  source: https://ctan.org/pkg/endnotes
+  notes: 'The endnote text is prose. The list is printed where theendnotes appears, so it is generated output.'
+
+- id: latex.setup.elsarticle-note-references
+  concept: author-note
+  name: 'Elsarticle title and footnote references'
+  syntax: '\tnoteref{label} \tnotetext[label]{text} \fnref{label} \fntext[label]{text}'
+  names: [tnoteref, tnotetext, fnref, fntext, title, author, address, frontmatter]
+  class: elsarticle
+  context: block
+  priority: P3
+  behavior: text
+  editable: [text]
+  example: |
+    \begin{frontmatter}
+    \title{Sampling Bias\tnoteref{t1}}
+    \tnotetext[t1]{Funded by a grant.}
+    \author[harbor]{Alex Morgan\fnref{fn1}}
+    \fntext[fn1]{Visiting scholar.}
+    \address[harbor]{Harbor Institute, Lisbon}
+    \end{frontmatter}
+  source: https://ctan.org/pkg/elsarticle
+  notes: 'The reference commands mark the note and the text commands give its content. Each note label must be used in the same document.'
+
+- id: latex.setup.space-and-skips
+  concept: vertical-space
+  name: 'Low level horizontal and vertical skips'
+  syntax: '\hskip length \vskip length \kern length \vadjust{material}'
+  names: [hskip, vskip, kern, vadjust]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    Word\hskip 2pt plus 1pt minus 1pt word.\par
+    \vskip 6pt
+    Next paragraph after a vertical skip.
+  variants:
+    - |
+      Line\kern 3pt with a fixed kern.
+    - |
+      Text\vadjust{\kern 2pt}.
+  source: https://latexref.xyz/Spaces.html
+  notes: 'Primitive TeX spacing. The plus and minus parts are stretch and shrink. Prefer hspace and vspace in ordinary documents.'
+
+- id: latex.setup.theenumi
+  concept: list-numbering-style
+  name: 'Change the counter printed for an enumerate item'
+  syntax: '\renewcommand{\theenumi}{style{enumi}}'
+  names: [theenumi, renewcommand]
+  context: block
+  priority: P3
+  behavior: generated
+  example: |
+    \begin{enumerate}
+      \renewcommand{\theenumi}{\roman{enumi}}
+      \item First.
+      \item Second.
+    \end{enumerate}
+  variants:
+    - |
+      \begin{enumerate}
+        \renewcommand{\theenumi}{(\arabic{enumi})}
+        \item First.
+      \end{enumerate}
+  source: https://latexref.xyz/Counters.html
+  notes: 'The label is built from theenumi. Changing it inside the list keeps the change local to that list.'
+
+- id: latex.setup.biblatex-citefield
+  concept: citation-field
+  name: 'Print one bibliography field of an entry'
+  syntax: '\citefield{key}{field}'
+  names: [citefield]
+  requires: [biblatex]
+  setup: '\addbibresource{references.bib}'
+  context: block
+  priority: P3
+  behavior: text
+  example: |
+    \citefield{smith2020}{title}
+  variants:
+    - |
+      \citefield{lee2021}{year}
+  source: https://ctan.org/pkg/biblatex
+  notes: 'The output is generated from the bibliography file, so it is not editable text. A missing field prints nothing.'
+
+- id: latex.setup.biblatex-field-formats
+  concept: bibliography-style
+  name: 'Custom formats for bibliography fields and names'
+  syntax: '\DeclareFieldFormat{field}{format} \DeclareNameFormat{field}{format}'
+  names: [DeclareFieldFormat, DeclareNameFormat]
+  requires: [biblatex]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \DeclareFieldFormat{title}{\textit{#1}}
+  variants:
+    - |
+      \DeclareNameFormat{author}{\textsc{#1}}
+  source: https://ctan.org/pkg/biblatex
+  notes: 'Changes how a field or name prints in the bibliography. The format body uses the field text as the first argument.'
+
+- id: latex.setup.biblatex-entry-hooks
+  concept: macro-hook
+  name: 'Run code for every bibliography entry or citation key'
+  syntax: '\AtEveryBibitem{code} \AtEveryCitekey{code}'
+  names: [AtEveryBibitem, AtEveryCitekey, clearfield]
+  requires: [biblatex]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \AtEveryBibitem{\clearfield{doi}}
+  variants:
+    - |
+      \AtEveryCitekey{\clearfield{note}}
+  source: https://ctan.org/pkg/biblatex
+  notes: 'The hook runs before each entry is printed or each key is cited. Clearing a field removes it from that output only.'
+
+- id: latex.setup.biblatex-execute-options
+  concept: package-options
+  name: 'Set biblatex options after loading'
+  syntax: '\ExecuteBibliographyOptions{options}'
+  names: [ExecuteBibliographyOptions]
+  requires: [biblatex]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \ExecuteBibliographyOptions{maxnames=3}
+  variants:
+    - |
+      \ExecuteBibliographyOptions{sorting=nyt}
+  source: https://ctan.org/pkg/biblatex
+  notes: 'Applies a key value list to biblatex in the preamble. It is the usual way to set options after the package is loaded with other options.'
+
+- id: latex.setup.array-rules
+  concept: table-rule
+  name: 'Width of rules in tabular'
+  syntax: '\setlength{\arrayrulewidth}{width} \setlength{\doublerulesep}{gap}'
+  names: [arrayrulewidth, doublerulesep, setlength, tabular, hline]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \setlength{\arrayrulewidth}{1pt}
+    \begin{tabular}{|l|l|}
+    \hline
+    a & b \\
+    \hline
+    \end{tabular}
+  variants:
+    - |
+      \setlength{\doublerulesep}{2pt}
+      \begin{tabular}{|l|l|}
+      \hline\hline
+      a & b \\
+      \hline
+      \end{tabular}
+  source: https://latexref.xyz/tabular.html
+  notes: 'Both lengths apply to the tables that follow in the same group. The double rule uses the separation length between two lines.'
+
+- id: latex.setup.text-currency-symbols
+  concept: special-character
+  name: 'Currency and other text-companion symbols'
+  syntax: '\textcurrency \textperthousand \textflorin'
+  names: [textflorin, textcurrency, textperthousand]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  example: |
+    Price 5\textcurrency{} and rate 3\textperthousand{}.
+  variants:
+    - |
+      The old unit was the \textflorin{}.
+  source: https://latexref.xyz/Text-symbols.html
+  notes: 'Text symbols from the text companion set. Each is a single glyph in the text.'
+
+- id: latex.setup.pifont-ding
+  concept: special-character
+  name: 'Dingbat glyph by number'
+  syntax: '\ding{number}'
+  names: [ding]
+  requires: [pifont]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  example: |
+    Accepted \ding{51} and rejected \ding{55}.
+  variants:
+    - |
+      Status: \ding{52}
+  source: https://ctan.org/pkg/pifont
+  notes: 'The number selects a glyph from the Zapf dingbats font. The glyph is not text and has no editable content.'
+
+- id: latex.setup.fontawesome-icons
+  concept: special-character
+  name: 'Font Awesome icon commands'
+  syntax: '\faIcon{name} \faGithub \faEnvelope'
+  names: [faIcon, faGithub, faEnvelope]
+  requires: [fontawesome5]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  example: |
+    Write to \faEnvelope{} or see \faGithub{} for the code.
+  variants:
+    - |
+      Repository: \faIcon{github}
+  source: https://ctan.org/pkg/fontawesome5
+  notes: 'Icons are glyphs from the Font Awesome font and are not text. The output depends on the font installed for the build.'
+
+- id: latex.setup.glossaries-acronym-extras
+  concept: glossary-reference
+  name: 'Glossary index and acronym style commands'
+  syntax: '\setacronymstyle{style} \glsadd{label} \glsaddall \glsresetall'
+  names: [setacronymstyle, glsadd, glsaddall, glsresetall, newacronym, gls]
+  requires: [glossaries]
+  setup: '\newacronym{ml}{ML}{machine learning}'
+  context: block
+  priority: P3
+  behavior: text
+  example: |
+    \setacronymstyle{long-short}
+    \glsadd{ml}\gls{ml} is used in the study.
+    \glsresetall
+    \gls{ml} appears again.
+  variants:
+    - |
+      \gls{ml} is used here.\glsaddall
+  source: https://ctan.org/pkg/glossaries
+  notes: 'The add commands record entries for the glossary list without printing them. The reset command makes the next use of each acronym show the long form again.'
+
+- id: latex.setup.uppercase-lowercase
+  concept: text-case
+  name: 'Convert text to upper or lower case'
+  syntax: '\uppercase{text} \lowercase{text}'
+  names: [uppercase, lowercase]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [text]
+  example: |
+    \uppercase{Sample} and \lowercase{NOTE}.
+  variants:
+    - |
+      \lowercase{Text in Lower Case}
+  source: https://latexref.xyz/Upper-and-lower-case.html
+  notes: 'These are TeX primitives. They change letter case only and do not follow the rules of the current language.'
+
+- id: latex.setup.noexpand
+  concept: macro-expansion
+  name: 'Prevent expansion of a token inside edef'
+  syntax: '\edef\cmd{\noexpand\token}'
+  names: [noexpand, edef]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \edef\boldword{\noexpand\textbf{Key}}
+    \boldword
+  variants:
+    - |
+      \edef\plainword{\noexpand\emph{Plain}}
+      \plainword
+  source: https://latexref.xyz/Definitions.html
+  notes: 'The marked token is kept as is in the expanded definition. Everything else in the edef body still expands.'
+
+- id: latex.setup.global-definition
+  concept: macro-global-definition
+  name: 'Make a definition global inside a group'
+  syntax: '\global\def\cmd{definition}'
+  names: [global, def]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    {\global\def\samplesize{n=40}}The \samplesize{} result holds.
+  variants:
+    - |
+      {\global\let\runningtag\relax}
+  source: https://latexref.xyz/Definitions.html
+  notes: 'The prefix makes the change survive the end of the group. It is a TeX primitive prefix, and the next token must be a definition.'
+
+- id: latex.setup.futurelet
+  concept: macro-lookahead
+  name: 'Look ahead one token with futurelet'
+  syntax: '\futurelet\token\command'
+  names: [futurelet, ifx, def]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \def\checknext{\ifx\nextone\par Paragraph ends next.\else Text follows.\fi}
+    \futurelet\nextone\checknext Some text here.
+  variants:
+    - |
+      \def\checknext{\ifx\nextone\par Paragraph ends next.\else Text follows.\fi}
+      \futurelet\nextone\checknext\par
+  source: https://latexref.xyz/Definitions.html
+  notes: 'The token is stored without being consumed and the command runs. It is used to test the following input and is hard for an editor to follow.'
+
+- id: latex.setup.xparse-expandable-and-declare
+  concept: macro-with-arguments
+  name: 'Expandable and declared xparse commands'
+  syntax: '\NewExpandableDocumentCommand{\cmd}{argspec}{definition} \DeclareDocumentCommand{\cmd}{argspec}{definition}'
+  names: [NewExpandableDocumentCommand, DeclareDocumentCommand]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \NewExpandableDocumentCommand{\twice}{m}{#1#1}
+    \DeclareDocumentCommand{\tag}{m}{[#1]}
+    \twice{ab} \tag{x}
+  variants:
+    - |
+      \DeclareDocumentCommand{\fig}{s m}{\IfBooleanTF{#1}{[#2]}{(#2)}}
+      \fig{x} \fig*{y}
+  source: https://ctan.org/pkg/xparse
+  notes: 'The expandable form can be used inside edef and similar contexts. The declare form defines or redefines the command.'
+
+- id: latex.setup.page-dimension-lengths
+  concept: page-margins
+  name: 'Page dimension lengths'
+  syntax: '\setlength{\topmargin}{length} \setlength{\headheight}{length} \setlength{\footskip}{length}'
+  names: [topmargin, oddsidemargin, evensidemargin, headheight, footskip, tolerance, setlength]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \setlength{\topmargin}{0pt}
+    \setlength{\headheight}{14pt}
+    \setlength{\footskip}{30pt}
+  variants:
+    - |
+      \setlength{\oddsidemargin}{0pt}
+      \setlength{\evensidemargin}{0pt}
+    - |
+      \tolerance=500
+  source: https://latexref.xyz/Page-layout-parameters.html
+  notes: 'Low level page dimensions set by the class. Packages such as geometry usually set them for you. The tolerance is a count that controls line breaking.'
+
+- id: latex.setup.nomenclature
+  concept: index-entry
+  name: 'Nomenclature entries and list'
+  syntax: '\nomenclature{symbol}{description} \printnomenclature'
+  names: [nomenclature, printnomenclature, makenomenclature]
+  requires: [nomencl]
+  setup: '\makenomenclature'
+  context: block
+  priority: P3
+  behavior: container
+  editable: [description]
+  example: |
+    \nomenclature{$c$}{Speed of light}
+    \printnomenclature
+  variants:
+    - |
+      \nomenclature{$h$}{Planck constant}
+  source: https://ctan.org/pkg/nomencl
+  notes: 'The entries are written to an auxiliary file and printed at the list command. The list is generated output and the first compile can show it empty.'
+
+- id: latex.setup.tcolorbox-settings
+  concept: callout
+  name: 'Global tcolorbox settings'
+  syntax: '\tcbset{key=value, ...}'
+  names: [tcbset]
+  requires: [tcolorbox]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \tcbset{colback=yellow!10, colframe=black}
+  variants:
+    - |
+      \tcbset{fonttitle=\bfseries}
+  source: https://ctan.org/pkg/tcolorbox
+  notes: 'Sets default options for every tcolorbox that follows. The values are a key value list.'
+
+- id: latex.setup.mdframed-settings
+  concept: block-box
+  name: 'Global mdframed settings'
+  syntax: '\mdfsetup{key=value, ...}'
+  names: [mdfsetup]
+  requires: [mdframed]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \mdfsetup{linewidth=1pt, roundcorner=5pt}
+  variants:
+    - |
+      \mdfsetup{innertopmargin=8pt}
+  source: https://ctan.org/pkg/mdframed
+  notes: 'Default options for mdframed boxes in the rest of the document. The keys are a key value list.'
+
+- id: latex.setup.external-document
+  concept: cross-reference
+  name: 'Refer to labels of another document'
+  syntax: '\externaldocument[prefix]{document}'
+  names: [externaldocument, ref]
+  requires: [xr]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \externaldocument{chapter}
+  variants:
+    - |
+      \externaldocument[ch-]{chapter}
+  source: https://ctan.org/pkg/xr
+  notes: 'Reads the aux file of the other document, so the other document must be compiled first. Without it the command warns and the references stay undefined.'
+
+- id: latex.setup.starred-references
+  concept: cross-reference
+  name: 'Starred reference commands'
+  syntax: '\ref*{label} \pageref*{label} \autoref*{label}'
+  names: [ref, pageref, autoref]
+  requires: [hyperref]
+  context: block
+  priority: P3
+  behavior: inline-object
+  editable: [label]
+  example: |
+    \section{Method}\label{sec:method}
+    The method is in Section~\ref*{sec:method} and on page \pageref*{sec:method}.
+  variants:
+    - |
+      \section{Method}\label{sec:method}
+      See \autoref*{sec:method} for details.
+  source: https://latexref.xyz/_005cref-_0026-_005cRef.html
+  notes: 'The starred forms print the number or page without a link. The label argument is an identifier, not prose.'
