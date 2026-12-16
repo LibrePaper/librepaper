@@ -1,0 +1,1492 @@
+- id: latex.inline.textbf
+  concept: bold
+  name: Bold text command
+  syntax: '\textbf{text}'
+  names: [textbf, bfseries]
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [text]
+  example: |
+    The \textbf{main result} holds in all samples.
+  variants:
+    - |
+      The {\bfseries main result} holds in all samples.
+    - |
+      The \textbf {main result} holds in all samples.
+    - |
+      The \textbf{\textit{main} result} holds.
+  source: https://latexref.xyz/_005ctextbf.html
+  notes: The declaration form {\bfseries ...} changes the font until the group ends. A space after the command name is legal, and the argument can contain other marks.
+
+- id: latex.inline.textit
+  concept: italic
+  name: Italic text command
+  syntax: '\textit{text}'
+  names: [textit, itshape]
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [text]
+  example: |
+    The term \textit{elasticity} is used loosely.
+  variants:
+    - |
+      The term {\itshape elasticity} is used loosely.
+    - |
+      The term \textit {elasticity} is used loosely.
+  source: https://latexref.xyz/_005ctextit.html
+  notes: Italic and emphasis are different. The emph command switches to italic only in upright text.
+
+- id: latex.inline.emph
+  concept: emphasis
+  name: Emphasis command
+  syntax: '\emph{text}'
+  names: [emph, em]
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [text]
+  example: |
+    Yields \emph{fall} in drought years.
+  variants:
+    - |
+      Yields {\em fall} in drought years.
+    - |
+      \emph{Yields \emph{fall} in drought} years.
+  source: https://latexref.xyz/_005cemph.html
+  notes: Inside italic text \emph switches back to roman, so nesting it inside \textit is a trap for a parser that assumes emphasis always means italic. The package ulem changes \emph to underline.
+
+- id: latex.inline.textsl
+  concept: font-shape
+  name: Slanted text command
+  syntax: '\textsl{text}'
+  names: [textsl, slshape]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The \textsl{slanted} font is seldom used.
+  variants:
+    - |
+      The {\slshape slanted} font is seldom used.
+  source: https://latexref.xyz/_005ctextsl.html
+  notes: Slanted is a distinct shape from italic in Computer Modern.
+
+- id: latex.inline.textsc
+  concept: small-caps
+  name: Small caps command
+  syntax: '\textsc{text}'
+  names: [textsc, scshape]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The \textsc{NASA} data are public.
+  variants:
+    - |
+      The {\scshape NASA} data are public.
+  source: https://latexref.xyz/_005ctextsc.html
+  notes: Small caps shows lowercase letters as reduced capitals. Text in all caps should not be used for small caps.
+
+- id: latex.inline.textrm
+  concept: font-family
+  name: Roman font command
+  syntax: '\textrm{text}'
+  names: [textrm, rmfamily]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The table uses \textrm{roman} labels.
+  variants:
+    - |
+      The table uses {\rmfamily roman} labels.
+  source: https://latexref.xyz/_005ctextrm.html
+  notes: Roman is the default family in articles, so it matters mainly inside a sans or mono span.
+
+- id: latex.inline.textsf
+  concept: font-family
+  name: Sans serif command
+  syntax: '\textsf{text}'
+  names: [textsf, sffamily]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The \textsf{Figure 2} label is sans serif.
+  variants:
+    - |
+      The {\sffamily Figure 2} label is sans serif.
+  source: https://latexref.xyz/_005ctextsf.html
+  notes: The declaration form stays active until the group closes or another family is selected.
+
+- id: latex.inline.texttt
+  concept: monospace
+  name: Typewriter font command
+  syntax: '\texttt{text}'
+  names: [texttt, ttfamily]
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [text]
+  example: |
+    Run \texttt{make all} before submitting.
+  variants:
+    - |
+      Run {\ttfamily make all} before submitting.
+    - |
+      Run \texttt{\textbf{make} all} before submitting.
+  source: https://latexref.xyz/_005ctexttt.html
+  notes: Inline code in running text. Characters such as underscore still need escaping inside the argument.
+
+- id: latex.inline.textup
+  concept: font-shape
+  name: Upright font command
+  syntax: '\textup{text}'
+  names: [textup, upshape]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The \textup{upright} form is used in the proof.
+  variants:
+    - |
+      The {\upshape upright} form is used in the proof.
+  source: https://latexref.xyz/_005ctextup.html
+  notes: Restores the upright shape inside an italic span.
+
+- id: latex.inline.textmd
+  concept: font-weight
+  name: Medium weight command
+  syntax: '\textmd{text}'
+  names: [textmd, mdseries]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The \textmd{medium} weight is the default.
+  variants:
+    - |
+      The {\mdseries medium} weight is the default.
+  source: https://latexref.xyz/_005ctextmd.html
+  notes: Undoes a bold span in the same group.
+
+- id: latex.inline.textnormal
+  concept: font-reset
+  name: Normal font reset
+  syntax: '\textnormal{text}'
+  names: [textnormal, normalfont]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The title is \textbf{bold \textnormal{except here}}.
+  variants:
+    - |
+      The {\normalfont except here} is plain.
+  source: https://latexref.xyz/_005ctextnormal.html
+  notes: Resets family, shape, series and size to the document default inside the group.
+
+- id: latex.inline.textsuperscript
+  concept: superscript
+  name: Superscript text
+  syntax: '\textsuperscript{text}'
+  names: [textsuperscript]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The estimate is reported in cm\textsuperscript{2}.
+  variants:
+    - |
+      Ordinal \textsuperscript{th} is common.
+    - |
+      Footnote mark \textsuperscript{\textit{a}} is set here.
+  source: https://latexref.xyz/_005ctextsuperscript.html
+  notes: Text superscript is set in the text font, unlike math superscripts, which belong to the math layer and are not part of this record.
+
+- id: latex.inline.textsubscript
+  concept: subscript
+  name: Subscript text
+  syntax: '\textsubscript{text}'
+  names: [textsubscript]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    Carbon dioxide is written as CO\textsubscript{2}.
+  variants:
+    - |
+      Water is H\textsubscript{2}O in plain text.
+  source: https://latexref.xyz/_005ctextsubscript.html
+  notes: Needs no package in current LaTeX. Use it in text, not in math.
+
+- id: latex.inline.legacy-font-switch
+  concept: font-switch-legacy
+  name: Legacy font switches
+  syntax: '{\bf text} {\it text} {\sc text} {\tt text} {\sl text} {\rm text} {\sf text} {\em text}'
+  names: [bf, it, sc, tt, sl, rm, sf, em]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    This is {\bf bold}, {\it italic}, {\sc small caps} and {\tt mono}.
+  variants:
+    - |
+      Use {\sl slanted} or {\rm roman} with {\sf sans} as needed.
+    - |
+      Emphasis {\em here} and {\em \bf both} work.
+  source: https://latexref.xyz/_005cbf.html
+  notes: These are old switches that stay active until the group ends. They do not take an argument, so a parser must treat the rest of the group as the scope.
+
+- id: latex.inline.nested-marks
+  concept: nested-marks
+  name: Nested text marks
+  syntax: '\textbf{\textit{text}} or {\itshape \bfseries text}'
+  names: [textbf, textit, emph, itshape, bfseries]
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [text]
+  example: |
+    This is \textbf{\emph{very} important} to the \textit{main \textbf{claim}}.
+  variants:
+    - |
+      Both marks: {\itshape \bfseries bold italic} text.
+    - |
+      \textsc{\textbf{Rainfall}} and {\bfseries \textsc{yield}}.
+    - |
+      \emph{\texttt{code} inside emphasis} is still emphasized.
+  source: https://latexref.xyz/_005ctextbf.html
+  notes: The parser has to keep a stack of open marks. Declaration and command forms can be mixed in one span.
+
+- id: latex.inline.font-size
+  concept: font-size
+  name: Font size commands
+  syntax: '{\small text} or \large'
+  names: [tiny, scriptsize, footnotesize, small, normalsize, large, Large, LARGE, huge, Huge]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    This is {\small footnote-sized text} and {\Large heading-sized text}.
+  variants:
+    - |
+      A {\tiny tiny} note sits beside {\huge huge} type.
+    - |
+      \scriptsize Small print \normalsize back to normal.
+  source: https://latexref.xyz/_005csmall.html
+  notes: A size declaration takes effect for the rest of the group. The size is tied to the document class option (10pt, 11pt, 12pt).
+
+- id: latex.inline.textcolor
+  concept: text-color
+  name: Text color command
+  syntax: '\textcolor{color}{text}'
+  names: [textcolor, color]
+  requires: [xcolor]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The gap is \textcolor{red}{large} in 2019.
+  variants:
+    - |
+      Use {\color{blue} blue text} and {\color{red!60!black} a mixed red}.
+    - |
+      \textcolor[rgb]{0.2,0.4,0.8}{custom blue} works too.
+  source: https://ctan.org/pkg/xcolor
+  notes: The color can be a named color, a mixed color such as red!60!black or an rgb value. Declaration and command forms both exist.
+
+- id: latex.inline.colorbox
+  concept: background-color
+  name: Colored background box
+  syntax: '\colorbox{color}{text} \fcolorbox{frame}{background}{text}'
+  names: [colorbox, fcolorbox]
+  requires: [xcolor]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    The \colorbox{yellow}{highlighted} phrase stands out.
+  variants:
+    - |
+      A \fcolorbox{red}{yellow}{framed note} sits in the margin.
+  source: https://ctan.org/pkg/xcolor
+  notes: colorbox is a box. The text inside is not allowed to break across lines, so long text can overflow.
+
+- id: latex.inline.underline
+  concept: underline
+  name: Underline command
+  syntax: '\underline{text}'
+  names: [underline]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The \underline{key result} is in Table 2.
+  variants:
+    - |
+      Two words \underline{are} underlined in \textbf{bold \underline{text}}.
+  source: https://latexref.xyz/_005cunderline.html
+  notes: Underlining in the base commands breaks lines only at the end of the argument. For line-breaking underlines use ulem.
+
+- id: latex.inline.ulem-underline
+  concept: underline
+  name: Underline variants from ulem
+  syntax: '\uline{text} \uuline{text} \uwave{text}'
+  names: [uline, uuline, uwave, emph]
+  requires: [ulem]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The \uline{single}, \uuline{double} and \uwave{wavy} underlines.
+  variants:
+    - |
+      A \uline{long underline that can break across the line end} in running text.
+  source: https://ctan.org/pkg/ulem
+  notes: ulem redefines \emph to underline text, unless \normalem is used. Test with and without that package in the same document.
+
+- id: latex.inline.ulem-strikethrough
+  concept: strikethrough
+  name: Strikethrough from ulem
+  syntax: '\sout{text} \xout{text}'
+  names: [sout, xout]
+  requires: [ulem]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The old value \sout{12} is replaced by \xout{13}.
+  variants:
+    - |
+      Deleted \sout{phrase with \emph{emphasis}} stays readable.
+  source: https://ctan.org/pkg/ulem
+  notes: \sout draws a line through the text; \xout draws a cross. Both can break across lines.
+
+- id: latex.inline.soul-highlight
+  concept: highlight
+  name: Highlight from soul
+  syntax: '\hl{text}'
+  names: [hl, sethlcolor]
+  requires: [soul]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The \hl{sample size} needs checking.
+  variants:
+    - |
+      Use \sethlcolor{yellow}\hl{this color} for drafts.
+  source: https://ctan.org/pkg/soul
+  notes: soul can also break text across lines, which ulem cannot always do. The highlight color is set with \sethlcolor.
+
+- id: latex.inline.soul-strikethrough
+  concept: strikethrough
+  name: Strikethrough from soul
+  syntax: '\st{text}'
+  names: [st]
+  requires: [soul]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    Remove \st{the old sentence} before submission.
+  variants:
+    - |
+      \st{Deleted} and \st {also deleted} text.
+  source: https://ctan.org/pkg/soul
+  notes: soul and ulem define different underline and strikethrough commands. Load only one of them.
+
+- id: latex.inline.soul-letterspacing
+  concept: letter-spacing
+  name: Letter spacing from soul
+  syntax: '\so{text}'
+  names: [so]
+  requires: [soul]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [text]
+  example: |
+    The \so{spaced} word is for a heading.
+  variants:
+    - |
+      Caps are set with \so{WIDE} spacing.
+  source: https://ctan.org/pkg/soul
+  notes: soul calls letter spacing a text effect, not a font change.
+
+- id: latex.inline.verb
+  concept: inline-code
+  name: Verbatim inline text
+  syntax: '\verb|text|'
+  names: [verb]
+  context: inline
+  priority: P0
+  behavior: protected
+  example: |
+    Set the option \verb|--draft| in the preamble.
+  variants:
+    - |
+      Use \verb+a_b+ as a name.
+    - |
+      Type \verb!50%! for a percent sign.
+    - |
+      Show a space: \verb*|a b|.
+  source: https://latexref.xyz/_005cverb.html
+  notes: The delimiter is any character that does not appear in the text. The text is not read as commands, so a parser must find the closing delimiter first. \verb cannot be used in the argument of another command.
+
+- id: latex.inline.text-case
+  concept: text-case
+  name: Upper and lower case conversion
+  syntax: '\MakeUppercase{text} \MakeLowercase{text}'
+  names: [MakeUppercase, MakeLowercase]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [text]
+  example: |
+    The section name is \MakeUppercase{methods} in the header.
+  variants:
+    - |
+      \MakeLowercase{ALL CAPS} becomes lower case.
+  source: https://latexref.xyz/_005cMakeUppercase.html
+  notes: The conversion acts on the text after expansion, so commands inside the argument can change the result.
+
+- id: latex.inline.accent-acute
+  concept: accent
+  name: Acute accent
+  syntax: '\''{letter}'
+  names: ['''']
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    Caf\'e and \'{E}cole are common words.
+  variants:
+    - |
+      Caf{\'e} is the same with braces.
+    - |
+      Use \'{\i} for a dotless accented letter.
+  source: https://latexref.xyz/Accents.html
+  notes: The accent can attach to the next letter with or without braces. The braces form is the safer one in a parser.
+
+- id: latex.inline.accent-grave
+  concept: accent
+  name: Grave accent
+  syntax: '\`{letter}'
+  names: ['`']
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    Voil\`a is a French word.
+  variants:
+    - |
+      Voil{\`a} with braces.
+    - |
+      \`{E}t\`e in capitals.
+  source: https://latexref.xyz/Accents.html
+  notes: The grave accent is a backtick and must not be read as the start of a quotation.
+
+- id: latex.inline.accent-circumflex
+  concept: accent
+  name: Circumflex accent
+  syntax: '\^{letter}'
+  names: ['^']
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The h\^otel and the r\^ole are French.
+  variants:
+    - |
+      h{\^o}tel with braces.
+  source: https://latexref.xyz/Accents.html
+  notes: Unlike \textasciicircum, the accent command attaches to the following letter.
+
+- id: latex.inline.accent-umlaut
+  concept: accent
+  name: Umlaut or diaeresis
+  syntax: '\"{letter}'
+  names: ['"']
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The na\"ive M\"uller model.
+  variants:
+    - |
+      Na{\"i}ve with braces.
+    - |
+      \"{o} and \"o look the same.
+  source: https://latexref.xyz/Accents.html
+  notes: The double quote is part of the accent command here, not a quotation mark.
+
+- id: latex.inline.accent-tilde
+  concept: accent
+  name: Tilde accent
+  syntax: '\~{letter}'
+  names: ['~']
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The ma\~nana plan is with Pe\~na.
+  variants:
+    - |
+      Ma{\~n}ana with braces.
+  source: https://latexref.xyz/Accents.html
+  notes: A bare tilde is a non-breaking space. The accent form attaches to a letter, so the two must be told apart.
+
+- id: latex.inline.accent-macron
+  concept: accent
+  name: Macron accent
+  syntax: '\={letter}'
+  names: ['=']
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The long vowel in T\=okyo is marked.
+  variants:
+    - |
+      Ma\={o}ri with braces.
+  source: https://latexref.xyz/Accents.html
+  notes: Used for long vowels and in transliteration.
+
+- id: latex.inline.accent-dot-above
+  concept: accent
+  name: Dot above accent
+  syntax: '\.{letter}'
+  names: ['.']
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The \.{I} and the \.z are marked.
+  variants:
+    - |
+      \.{Z}ivkovi\'c with the dot.
+  source: https://latexref.xyz/Accents.html
+  notes: A dot accent on a plain letter is not the same as a period.
+
+- id: latex.inline.accent-breve
+  concept: accent
+  name: Breve accent
+  syntax: '\u{letter}'
+  names: [u]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The Gr\u{u}ndlich method is cited.
+  variants:
+    - |
+      \u a with no braces.
+  source: https://latexref.xyz/Accents.html
+  notes: The breve accent is a letter-named command. A parser should not confuse it with a \u... command from other packages.
+
+- id: latex.inline.accent-caron
+  concept: accent
+  name: Caron or hacek accent
+  syntax: '\v{letter}'
+  names: [v]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The \v{c}ech and Bro\v{s} names are spelled out.
+  variants:
+    - |
+      \v{s}koda with braces.
+  source: https://latexref.xyz/Accents.html
+  notes: Used in Czech, Slovak and Croatian letters.
+
+- id: latex.inline.accent-double-acute
+  concept: accent
+  name: Double acute accent
+  syntax: '\H{letter}'
+  names: [H]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    Hung\H{a}rian uses the double acute.
+  variants:
+    - |
+      \H{o}-type letters.
+  source: https://latexref.xyz/Accents.html
+  notes: Used in Hungarian and some older transcriptions.
+
+- id: latex.inline.accent-cedilla
+  concept: accent
+  name: Cedilla accent
+  syntax: '\c{letter}'
+  names: [c]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The fran\c{c}ais word and the \c{c}a form.
+  variants:
+    - |
+      Fa\c{c}ade with the cedilla.
+  source: https://latexref.xyz/Accents.html
+  notes: The cedilla is a letter-named command. It attaches to a c, s or t in most uses.
+
+- id: latex.inline.accent-ogonek
+  concept: accent
+  name: Ogonek accent
+  syntax: '\k{letter}'
+  names: [k]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    Pol\k{a}nd and the \k{e} sound.
+  variants:
+    - |
+      \k{A} with a capital letter.
+  source: https://latexref.xyz/Accents.html
+  notes: Used in Polish and Lithuanian text.
+
+- id: latex.inline.accent-dot-below
+  concept: accent
+  name: Dot below accent
+  syntax: '\d{letter}'
+  names: [d]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [text]
+  example: |
+    The Vietnamese letter \d{a} has a dot below.
+  variants:
+    - |
+      \d{s} in a transliteration.
+  source: https://latexref.xyz/Accents.html
+  notes: Used in transliteration and some phonetic notation.
+
+- id: latex.inline.accent-underbar
+  concept: accent
+  name: Bar below accent
+  syntax: '\b{letter}'
+  names: [b]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [text]
+  example: |
+    A line below the letter in \b{a} is set.
+  variants:
+    - |
+      \b{o} with braces.
+  source: https://latexref.xyz/Accents.html
+  notes: The bar is set under the letter. Rare outside phonetic work.
+
+- id: latex.inline.accent-tie
+  concept: accent
+  name: Tie accent
+  syntax: '\t{letters}'
+  names: [t]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [text]
+  example: |
+    The digraph \t{oo} is joined.
+  variants:
+    - |
+      \t{ts} for a tied pair.
+  source: https://latexref.xyz/Accents.html
+  notes: The tie joins two letters with an arc. The argument is two letters.
+
+- id: latex.inline.accent-ring
+  concept: accent
+  name: Ring accent
+  syntax: '\r{letter}'
+  names: [r]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    The Scandinavian \r{a} is a ring accent.
+  variants:
+    - |
+      Stra\r{a}e with a ring.
+  source: https://latexref.xyz/Accents.html
+  notes: Use \AA for the capital letter with a ring when it is a letter, not an accent.
+
+- id: latex.inline.dotless
+  concept: accent
+  name: Dotless letters for accents
+  syntax: '\i \j'
+  names: [i, j]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Use \'{\i} and \^{\j} in the accent.
+  variants:
+    - |
+      Na\"{\i}ve with a dotless i.
+  source: https://latexref.xyz/_005ci.html
+  notes: The base letters without dots are used under accents, so the dot is not doubled.
+
+- id: latex.inline.letter-ae
+  concept: special-character
+  name: Ae ligature letters
+  syntax: '\ae \AE'
+  names: [ae, AE]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    The \ae{}sthetic and the \AE{}gis term appear.
+  variants:
+    - |
+      {\ae}ther in braces.
+  source: https://latexref.xyz/_005cae.html
+  notes: Command names need an empty group or a space after them when the next letter would join the name.
+
+- id: latex.inline.letter-oe
+  concept: special-character
+  name: Oe ligature letters
+  syntax: '\oe \OE'
+  names: [oe, OE]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    The \oe{}uvre of the author is cited.
+  variants:
+    - |
+      {\OE}uvres in capitals.
+  source: https://latexref.xyz/_005coe.html
+  notes: Used in French words such as oeuvre.
+
+- id: latex.inline.letter-o-slash
+  concept: special-character
+  name: Slashed o letters
+  syntax: '\o \O'
+  names: [o, O]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Bj{\o}rn and {\O}ystein are Norwegian names.
+  variants:
+    - |
+      Bj\o{}rn with the empty group.
+  source: https://latexref.xyz/_005co.html
+  notes: The letters are separate commands and need braces or an empty group after them.
+
+- id: latex.inline.letter-sharp-s
+  concept: special-character
+  name: Sharp s letters
+  syntax: '\ss \SS'
+  names: [ss, SS]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Stra{\ss}e is German for street.
+  variants:
+    - |
+      Gro\ss{}e with an empty group.
+    - |
+      {\SS} in capitals.
+  source: https://latexref.xyz/_005css.html
+  notes: The capital \SS is the usual form in upper case text.
+
+- id: latex.inline.letter-aa
+  concept: special-character
+  name: Ring letters aa
+  syntax: '\aa \AA'
+  names: [aa, AA]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    The town of {\AA}rhus is in Denmark.
+  variants:
+    - |
+      \aa{}land is a region.
+  source: https://latexref.xyz/_005caa.html
+  notes: Used in Scandinavian names.
+
+- id: latex.inline.letter-l-stroke
+  concept: special-character
+  name: Stroke letters l and L
+  syntax: '\l \L'
+  names: [l, L]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Wi{\l}ka and {\L}\'od\'z are Polish names.
+  variants:
+    - |
+      \L{}ukasz with the empty group.
+  source: https://latexref.xyz/_005cl.html
+  notes: The stroke letters are used in Polish names.
+
+- id: latex.inline.escaped-specials
+  concept: escape
+  name: Escaped special characters
+  syntax: '\% \& \$ \# \_ \{ \}'
+  names: ['%', '&', '$', '#', '_', '{', '}']
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    The price is \$5 and the rate is 10\% off \& more, see \#1.
+  variants:
+    - |
+      Use the key \_ and the braces \{like this\}.
+  source: https://latexref.xyz/_005c_0025.html
+  notes: Each of these characters has a meaning in source. An unescaped percent starts a comment and an unescaped ampersand is a table separator.
+
+- id: latex.inline.text-symbols
+  concept: special-character
+  name: Text symbols for ASCII characters
+  syntax: '\textbackslash \textasciitilde \textasciicircum \textless \textgreater \textbar'
+  names: [textbackslash, textasciitilde, textasciicircum, textless, textgreater, textbar, textbullet]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Use \textbackslash{} for a slash and \textasciitilde{} for a tilde.
+  variants:
+    - |
+      Compare \textless{} and \textgreater{} with \textbar{} in text.
+    - |
+      A list item \textbullet{} is set in text.
+  source: https://latexref.xyz/_005ctextbackslash.html
+  notes: The text versions are safe in running text. The math versions are not part of this record.
+
+- id: latex.inline.dash-en
+  concept: dash
+  name: En dash
+  syntax: '--'
+  names: ['-']
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    See pages 10--20 for the full table.
+  variants:
+    - |
+      The 2019--2021 period is used.
+  source: https://latexref.xyz/Dashes.html
+  notes: Two hyphens make an en dash in text. The ligature is set by the font layer, not by a command.
+
+- id: latex.inline.dash-em
+  concept: dash
+  name: Em dash
+  syntax: '---'
+  names: ['-']
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    Yields rose---unlike rainfall---in 2019.
+  variants:
+    - |
+      A pause---a long one---is marked.
+  source: https://latexref.xyz/Dashes.html
+  notes: Three hyphens make an em dash. Four or more are not special.
+
+- id: latex.inline.dash-text-commands
+  concept: dash
+  name: Text dash commands
+  syntax: '\textendash \textemdash'
+  names: [textendash, textemdash]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Pages 10\textendash 20 and a pause\textemdash then the result.
+  variants:
+    - |
+      \textemdash{}Yields rose.
+  source: https://latexref.xyz/Dashes.html
+  notes: Equivalent to the ligature forms. Useful when the source must avoid ligatures.
+
+- id: latex.inline.quotation-marks-ligature
+  concept: quotation-marks
+  name: Quotation marks as ligatures
+  syntax: '``text'''' and `text'''
+  names: []
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [text]
+  example: |
+    ``Rainfall'' is the key variable, and `yield' is the outcome.
+  variants:
+    - |
+      ``A nested `single' quote'' works.
+  source: https://latexref.xyz/Quotation-marks.html
+  notes: Two backticks open a double quote and two apostrophes close it. A straight double quote prints as a closing mark in the ligature world, so it is not a substitute.
+
+- id: latex.inline.quotation-text-commands
+  concept: quotation-marks
+  name: Quotation text commands
+  syntax: '\textquotedblleft text\textquotedblright'
+  names: [textquotedblleft, textquotedblright, textquoteleft, textquoteright]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    \textquotedblleft{}Rainfall\textquotedblright{} is the key variable.
+  variants:
+    - |
+      \textquoteleft{}yield\textquoteright{} is the outcome.
+  source: https://latexref.xyz/_005ctextquotedblleft.html
+  notes: The text commands do not depend on the ligature rules and are used when the source must be explicit.
+
+- id: latex.inline.enquote
+  concept: quotation-marks
+  name: Localized quotation with csquotes
+  syntax: '\enquote{text} \enquote*{text}'
+  names: [enquote]
+  requires: [csquotes]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  example: |
+    The author writes \enquote{rainfall matters} in the introduction.
+  variants:
+    - |
+      Nested: \enquote{the \enquote{inner} quote}.
+    - |
+      Starred form: \enquote*{unmarked text}.
+  source: https://ctan.org/pkg/csquotes
+  notes: The quote marks follow the document language. The starred form is documented in the csquotes manual and should be checked against it before relying on its output.
+
+- id: latex.inline.ellipsis
+  concept: ellipsis
+  name: Ellipsis
+  syntax: '\ldots \dots'
+  names: [ldots, dots]
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    The data are listed in order: 2001, 2002, \ldots, 2019.
+  variants:
+    - |
+      The series goes on\dots{} and then stops.
+  source: https://latexref.xyz/_005cldots.html
+  notes: Three typed dots are kept as three dots. The ellipsis command spaces them properly.
+
+- id: latex.inline.nonbreaking-space
+  concept: nonbreaking-space
+  name: Tie or nonbreaking space
+  syntax: 'word~word or word\nobreakspace word'
+  names: ['~', nobreakspace]
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    See Fig.~\ref{fig:map} and Table~\ref{tab:stats} for details.
+  variants:
+    - |
+      Smith~et~al.\ report the same result.
+    - |
+      Section\nobreakspace 3 shows the model.
+  source: https://latexref.xyz/_005cnobreakspace.html
+  notes: The tilde is a space that prevents a line break. A bare tilde at the start of a word is the same ligature form, so the parser must treat it as space. The label in the example is undefined alone, which only gives a warning.
+
+- id: latex.inline.control-space
+  concept: space-control
+  name: Control space
+  syntax: 'Dr.\ Smith'
+  names: [' ']
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Dr.\ Smith presented the data.
+  variants:
+    - |
+      The result\ is clear.
+  source: https://latexref.xyz/_005c_0020.html
+  notes: A backslash followed by a space is a space that is not stretched at the end of a sentence.
+
+- id: latex.inline.thin-space
+  concept: space-thin
+  name: Thin, thick and medium spaces
+  syntax: '\, \: \;'
+  names: [',', ':', ';']
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    The values 1\,000 and 2\,500 are shown.
+  variants:
+    - |
+      A medium\: space and a thick\; space.
+  source: https://latexref.xyz/_005c_002c.html
+  notes: The text-mode spacing commands are small spaces, and the math spacing forms are outside this record.
+
+- id: latex.inline.italic-correction
+  concept: space-italic-correction
+  name: Italic correction
+  syntax: '\/'
+  names: ['/']
+  context: inline
+  priority: P3
+  behavior: text
+  example: |
+    {\itshape Vol}\/ and the next word are spaced.
+  variants:
+    - |
+      {\itshape f}\/, with a comma after it.
+  source: https://latexref.xyz/_005c_002f.html
+  notes: Adds the slant correction after an italic letter so a following roman letter does not touch it.
+
+- id: latex.inline.space-factor
+  concept: space-factor
+  name: Space factor and french spacing
+  syntax: '\@. \frenchspacing'
+  names: ['@', frenchspacing]
+  context: inline
+  priority: P3
+  behavior: text
+  example: |
+    The title ends in a capital letter\@. The next sentence follows.
+  variants:
+    - |
+      \frenchspacing
+      Sentences end with one space.
+  source: https://latexref.xyz/_005c_0040.html
+  notes: \frenchspacing removes the extra space after sentence ends. It is a declaration and applies to the rest of the group.
+
+- id: latex.inline.typeset-names
+  concept: typeset-name
+  name: Typeset program names
+  syntax: '\LaTeX \TeX \LaTeXe'
+  names: [LaTeX, TeX, LaTeXe]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    We typeset the paper with \LaTeX{} and \TeX{}.
+  variants:
+    - |
+      The current release is \LaTeXe.
+  source: https://latexref.xyz/_005cLaTeX.html
+  notes: The names use a fixed logo layout. Put an empty group after them when the next letter would join the name.
+
+- id: latex.inline.xspace
+  concept: macro-spacing
+  name: Space-aware text macro
+  syntax: '\newcommand{\name}{text\xspace}'
+  names: [xspace, newcommand]
+  requires: [xspace]
+  context: inline
+  priority: P2
+  behavior: text
+  setup: |
+    \newcommand{\pkg}{CropLab\xspace}
+  example: |
+    \pkg is used here, and \pkg, too.
+  source: https://ctan.org/pkg/xspace
+  notes: The space after the macro is kept only when a word follows. The macro itself is defined in the preamble.
+
+- id: latex.inline.footnote
+  concept: footnote
+  name: Footnote
+  syntax: '\footnote{text}'
+  names: [footnote]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: [text]
+  example: |
+    Yields rose in 2019.\footnote{Station data end in 2019.}
+  variants:
+    - |
+      Yields fell.\footnote{See \textit{Table 2} and the appendix.}
+    - |
+      A note with math\footnote{The estimate is $\hat\beta = 0.4$.} inside.
+  source: https://latexref.xyz/_005cfootnote.html
+  notes: The footnote text can hold any inline content, including other marks. The footnote is numbered in order on the page.
+
+- id: latex.inline.footnotemark-footnotetext
+  concept: footnote-separate
+  name: Footnote mark and footnote text separately
+  syntax: '\footnotemark[n] and \footnotetext[n]{text}'
+  names: [footnotemark, footnotetext]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [text]
+  example: |
+    A mark in running text\footnotemark[1] and the note elsewhere.
+    \footnotetext[1]{Set in the footnote area.}
+  variants:
+    - |
+      \begin{minipage}{0.5\textwidth}
+      Text in a box\footnotemark[2]
+      \end{minipage}
+      \footnotetext[2]{Footnote from the minipage.}
+  source: https://latexref.xyz/_005cfootnotemark.html
+  notes: Needed inside tables, minipages and boxes, where \footnote cannot be used. The number in brackets links the mark to its text.
+
+- id: latex.inline.footnote-in-caption
+  concept: footnote
+  name: Footnote inside a caption
+  syntax: '\caption{text\footnote{note}}'
+  names: [caption, footnote]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text, note]
+  example: |
+    \begin{table}
+    \caption{Maize yields\footnote{Averages over 2010--2019.}}
+    \begin{tabular}{l}
+    Yield \\
+    \end{tabular}
+    \end{table}
+  variants:
+    - |
+      \begin{table}
+      \caption[Maize]{Maize yields\protect\footnote{Averages over 2010--2019.}}
+      \begin{tabular}{l}
+      Yield \\
+      \end{tabular}
+      \end{table}
+  source: https://latexref.xyz/_005cfootnote.html
+  notes: A footnote in a caption can also appear in the list of tables. The short caption form avoids that, and \protect keeps the footnote out of the list entry.
+
+- id: latex.inline.marginpar
+  concept: margin-note
+  name: Margin note
+  syntax: '\marginpar[left]{right}'
+  names: [marginpar]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [text]
+  example: |
+    The data are from 2019.\marginpar{Check the source.}
+  variants:
+    - |
+      Results.\marginpar[Left note]{Right note}
+  source: https://latexref.xyz/_005cmarginpar.html
+  notes: The note is set in the margin next to the line where the command appears. The optional argument is used for the left margin only in two-sided layouts.
+
+- id: latex.inline.marginnote
+  concept: margin-note
+  name: Margin note with the marginnote package
+  syntax: '\marginnote{text}'
+  names: [marginnote]
+  requires: [marginnote]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: [text]
+  example: |
+    The estimate is stable.\marginnote{See Appendix A.}
+  variants:
+    - |
+      Results.\marginnote[Left]{Right}
+  source: https://ctan.org/pkg/marginnote
+  notes: The package keeps notes aligned with the line and moves them when the page breaks. It is separate from the base \marginpar.
+
+- id: latex.inline.todonotes
+  concept: todo-note
+  name: Todo note
+  syntax: '\todo[options]{text}'
+  names: [todo, missingfigure, listoftodos]
+  requires: [todonotes]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    The model is not yet estimated.\todo{Add the 2019 series.}
+  variants:
+    - |
+      \todo[inline]{Rewrite this paragraph.}
+    - |
+      \missingfigure{Map of counties}
+    - |
+      \todo[color=green!40]{Check the citation.}
+  source: https://ctan.org/pkg/todonotes
+  notes: Todo notes are drafting aids. The inline option prints the note in the text.
+
+- id: latex.inline.url
+  concept: url
+  name: URL command
+  syntax: '\url{address}'
+  names: [url]
+  requires: [hyperref]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: []
+  example: |
+    The data are at \url{https://example.org/data}.
+  variants:
+    - |
+      The data are at \url|https://example.org/data|.
+    - |
+      The data are at \url{https://example.org/data?id=3&part=2}.
+  source: https://ctan.org/pkg/url
+  notes: The argument is read verbatim with few special characters. The delimiter can be any character not in the address. Percent signs inside a URL need no escape in the url package.
+
+- id: latex.inline.path
+  concept: path
+  name: File path command
+  syntax: '\path{path}'
+  names: [path]
+  requires: [url]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    Store the file in \path{data/raw/rain.csv}.
+  variants:
+    - |
+      Use \path|C:\data\rain.csv| on Windows.
+  source: https://ctan.org/pkg/url
+  notes: Typesets a file path in a monospaced font, with line breaks allowed at slashes.
+
+- id: latex.inline.nolinkurl
+  concept: url
+  name: URL that is not a link
+  syntax: '\nolinkurl{address}'
+  names: [nolinkurl]
+  requires: [hyperref]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The code is at \nolinkurl{https://example.org/repo}.
+  variants:
+    - |
+      The code is at \nolinkurl|https://example.org/repo|.
+  source: https://ctan.org/pkg/hyperref
+  notes: Prints the address as text with no hyperlink, which the link commands do not allow.
+
+- id: latex.inline.href
+  concept: link
+  name: Link with text
+  syntax: '\href{address}{text}'
+  names: [href]
+  requires: [hyperref]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: [text]
+  example: |
+    The results are described on \href{https://example.org}{the project page}.
+  variants:
+    - |
+      Code is on \href {https://example.org/repo} {the repository}.
+  source: https://ctan.org/pkg/hyperref
+  notes: The first argument is the target and the second is the visible text. The text is editable prose.
+
+- id: latex.inline.email-link
+  concept: email-link
+  name: Email link
+  syntax: '\href{mailto:address}{address}'
+  names: [href]
+  requires: [hyperref]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [text]
+  example: |
+    Write to \href{mailto:jane@example.org}{jane@example.org} with questions.
+  variants:
+    - |
+      Mail \href{mailto:jane@example.org?subject=Data}{the author}.
+  source: https://ctan.org/pkg/hyperref
+  notes: A mailto target with a query string is legal in href.
+
+- id: latex.inline.link-options
+  concept: link
+  name: Link colors and options
+  syntax: '\hypersetup{key=value,key=value}'
+  names: [hypersetup]
+  requires: [hyperref]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \hypersetup{colorlinks=true,linkcolor=blue,urlcolor=magenta}
+  variants:
+    - |
+      \hypersetup{hidelinks}
+  source: https://ctan.org/pkg/hyperref
+  notes: Sets the look of every link in the document. It must come after the hyperref package is loaded.
+
+- id: latex.inline.mbox
+  concept: inline-box
+  name: Unbreakable text box
+  syntax: '\mbox{text}'
+  names: [mbox]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    The term \mbox{Table 2} is not broken at the space.
+  variants:
+    - |
+      Keep \mbox{New York} together.
+  source: https://latexref.xyz/_005cmbox.html
+  notes: Stops line breaks inside the argument, so it can be long. The argument is still typeset with the surrounding text.
+
+- id: latex.inline.makebox-framebox
+  concept: inline-box
+  name: Sized and framed boxes
+  syntax: '\makebox[width][pos]{text} \framebox[width][pos]{text} \fbox{text}'
+  names: [makebox, framebox, fbox]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    The label \makebox[3cm][l]{Yield} sits at a fixed width.
+  variants:
+    - |
+      A \framebox{Yes} and a \fbox{No} are shown.
+  source: https://latexref.xyz/_005cmakebox.html
+  notes: The width and position arguments fix the box size. The text can overflow when it is too long.
+
+- id: latex.inline.selectlanguage
+  concept: language-setting
+  name: Switch language with babel
+  syntax: '\selectlanguage{language}'
+  names: [selectlanguage]
+  context: block
+  priority: P1
+  behavior: protected
+  setup: |
+    \usepackage[english,french]{babel}
+  example: |
+    \selectlanguage{french}
+    Bonjour tout le monde.
+    \selectlanguage{english}
+    Hello everyone.
+  source: https://ctan.org/pkg/babel
+  notes: The switch lasts until the next \selectlanguage or the end of the group. The package options list the languages.
+
+- id: latex.inline.foreignlanguage
+  concept: language-setting
+  name: Foreign language phrase with babel
+  syntax: '\foreignlanguage{language}{text}'
+  names: [foreignlanguage]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [text]
+  setup: |
+    \usepackage[english,french]{babel}
+  example: |
+    The phrase \foreignlanguage{french}{bonjour tout le monde} is short.
+  variants:
+    - |
+      The word \foreignlanguage{french}{l'\'ecole} has a hyphen rule.
+  source: https://ctan.org/pkg/babel
+  notes: Changes the language for one argument and keeps the surrounding language. Its language name must be a babel language loaded in the preamble.
+
+- id: latex.inline.otherlanguage
+  concept: language-setting
+  name: Language environment with babel
+  syntax: '\begin{otherlanguage}{language} ... \end{otherlanguage}'
+  names: [otherlanguage]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  setup: |
+    \usepackage[english,french]{babel}
+  example: |
+    \begin{otherlanguage}{french}
+    Bonjour tout le monde. Ceci est un paragraphe.
+    \end{otherlanguage}
+  source: https://ctan.org/pkg/babel
+  notes: Use this form for a whole paragraph or several paragraphs in another language.
+
+- id: latex.inline.polyglossia
+  concept: language-setting
+  name: Language switch with polyglossia
+  syntax: '\text<language>{text}'
+  names: [textfrench, setotherlanguage, setmainlanguage, polyglossia]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  engine: xelatex
+  setup: |
+    \usepackage{polyglossia}
+    \setmainlanguage{english}
+    \setotherlanguage{french}
+  example: |
+    The phrase \textfrench{bonjour tout le monde} is short.
+  variants:
+    - |
+      \begin{otherlanguage}{french}
+      Bonjour tout le monde.
+      \end{otherlanguage}
+  source: https://ctan.org/pkg/polyglossia
+  notes: polyglossia is meant for XeLaTeX or LuaLaTeX, so this record needs that engine. The language macro name is built from the language name, which a parser should read as a name, not as a command list.
+
+- id: latex.inline.hyphenation
+  concept: hyphenation
+  name: Hyphenation control
+  syntax: '\hyphenation{word-list} and \-'
+  names: [hyphenation, '-']
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \hyphenation{ana-lysis mono-graph}
+  variants:
+    - |
+      A long word with a manual break: experi\-ment.
+  source: https://latexref.xyz/_005chyphenation.html
+  notes: The list in \hyphenation is in the preamble. \- is a break point in running text and must be kept as source.

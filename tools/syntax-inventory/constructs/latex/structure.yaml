@@ -1,0 +1,1140 @@
+- id: latex.structure.documentclass-article
+  concept: document-class
+  name: Article document class
+  syntax: '\documentclass{article}'
+  names: [documentclass]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    \documentclass{article}
+  variants:
+    - |
+      \documentclass[11pt,a4paper]{article}
+    - |
+      \documentclass[12pt,letterpaper]{article}
+  source: https://latexref.xyz/_005cdocumentclass.html
+  notes: The class is the first command of the file. Its options are comma separated inside square brackets.
+
+- id: latex.structure.documentclass-options
+  concept: document-class
+  name: Document class options
+  syntax: '\documentclass[option,option]{class}'
+  names: [documentclass]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \documentclass[draft,11pt]{article}
+  variants:
+    - |
+      \documentclass[twocolumn,10pt,twoside]{article}
+    - |
+      \documentclass[fleqn,leqno]{article}
+    - |
+      \documentclass[final]{article}
+  source: https://latexref.xyz/Document-class-options.html
+  notes: Options are not separated by spaces in practice. Some options such as twoside and twocolumn are read by the class, others are passed on to packages.
+
+- id: latex.structure.documentclass-report
+  concept: document-class
+  name: Report document class
+  syntax: '\documentclass[options]{report}'
+  names: [documentclass]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \documentclass[11pt]{report}
+  variants:
+    - |
+      \documentclass[openany]{report}
+  source: https://latexref.xyz/_005cdocumentclass.html
+  notes: The report class has chapters and the openany option lets chapters start on any page.
+
+- id: latex.structure.documentclass-book
+  concept: document-class
+  name: Book document class
+  syntax: '\documentclass[options]{book}'
+  names: [documentclass]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \documentclass[11pt,twoside,openright]{book}
+  variants:
+    - |
+      \documentclass[oneside]{book}
+  source: https://latexref.xyz/_005cdocumentclass.html
+  notes: The book class defaults to openright and twoside layout.
+
+- id: latex.structure.documentclass-publisher-classes
+  concept: document-class
+  name: Publisher and society document classes
+  syntax: '\documentclass[options]{class}'
+  names: [documentclass]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \documentclass[preprint,12pt]{elsarticle}
+  variants:
+    - |
+      \documentclass[conference]{IEEEtran}
+    - |
+      \documentclass[sigconf]{acmart}
+    - |
+      \documentclass[aps,prl,twocolumn]{revtex4-2}
+    - |
+      \documentclass{llncs}
+    - |
+      \documentclass{amsart}
+  source: https://ctan.org/pkg/elsarticle
+  notes: These classes must be installed. The article-style forms of the same metadata are in the class-specific records of this file.
+
+- id: latex.structure.begin-document
+  concept: document-metadata
+  name: Document body start
+  syntax: '\begin{document} ... \end{document}'
+  names: [document]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    \begin{document}
+    Body text of the paper.
+    \end{document}
+  source: https://latexref.xyz/Document-structure.html
+  validate: false
+  notes: Everything before this line is preamble. The example includes the document wrapper, so it is not compiled as a plain body fragment.
+
+- id: latex.structure.usepackage
+  concept: package-import
+  name: Load a package
+  syntax: '\usepackage[options]{package}'
+  names: [usepackage]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    \usepackage[T1]{fontenc}
+  variants:
+    - |
+      \usepackage{graphicx,booktabs}
+    - |
+      \usepackage[colorlinks=true,linkcolor=blue]{hyperref}
+    - |
+      \usepackage [margin=1in]{geometry}
+  source: https://latexref.xyz/_005cusepackage.html
+  notes: A comma separated list loads several packages. A space between the command and its argument is legal.
+
+- id: latex.structure.title-simple
+  concept: document-title
+  name: Document title
+  syntax: '\title{title}'
+  names: [title]
+  context: metadata
+  priority: P0
+  behavior: container
+  editable: [title]
+  example: |
+    \title{Rainfall and Crop Yield}
+  source: https://latexref.xyz/_005ctitle.html
+  notes: The title is stored until \maketitle prints it. Put it before \begin{document}, though it compiles in the body.
+
+- id: latex.structure.title-line-break
+  concept: document-title
+  name: Title with manual line break
+  syntax: '\title{title\\ second line}'
+  names: [title]
+  context: metadata
+  priority: P1
+  behavior: container
+  editable: [title]
+  example: |
+    \title{Rainfall and Crop Yield\\ in Sub-Saharan Africa}
+  variants:
+    - |
+      \title{A Long Title \\[4pt] With Two Lines}
+  source: https://latexref.xyz/_005ctitle.html
+  notes: The \\ in a title breaks the line in the title block. It is kept out of the running heads and the table of contents by most classes.
+
+- id: latex.structure.author-simple
+  concept: document-author
+  name: Document author
+  syntax: '\author{name}'
+  names: [author]
+  context: metadata
+  priority: P0
+  behavior: container
+  editable: [name]
+  example: |
+    \author{Jane Doe}
+  variants:
+    - |
+      \author{Jane Doe\\ Example University}
+  source: https://latexref.xyz/_005cauthor.html
+  notes: The author argument can contain line breaks and affiliation lines, which are set under the name.
+
+- id: latex.structure.author-and
+  concept: document-author
+  name: Several authors separated by and
+  syntax: '\author{name \and name}'
+  names: [author, and]
+  context: metadata
+  priority: P0
+  behavior: container
+  editable: [name]
+  example: |
+    \author{Jane Doe \and John Roe \and Lee Kim}
+  variants:
+    - |
+      \author{Jane Doe\\ Example University \and John Roe\\ Other Institute}
+  source: https://latexref.xyz/_005cauthor.html
+  notes: The standard classes print the authors side by side. \and is not a plain word, so it must be kept as a separator by the parser.
+
+- id: latex.structure.date-fixed
+  concept: document-date
+  name: Document date
+  syntax: '\date{date}'
+  names: [date]
+  context: metadata
+  priority: P1
+  behavior: container
+  editable: [date]
+  example: |
+    \date{March 2026}
+  variants:
+    - |
+      \date{\today}
+    - |
+      \date{}
+  source: https://latexref.xyz/_005cdate.html
+  notes: \today prints the compile date and is not fixed. An empty argument suppresses the date.
+
+- id: latex.structure.thanks
+  concept: author-note
+  name: Footnote on the title block
+  syntax: '\thanks{note}'
+  names: [thanks]
+  context: metadata
+  priority: P1
+  behavior: inline-object
+  editable: [note]
+  example: |
+    \author{Jane Doe\thanks{Corresponding author: jane@example.org.}}
+  variants:
+    - |
+      \title{Rainfall and Crop Yield\thanks{We thank the editor.}}
+  source: https://latexref.xyz/_005cthanks.html
+  notes: The note is printed as a footnote on the first page and is numbered with a symbol, not a digit.
+
+- id: latex.structure.maketitle
+  concept: document-metadata
+  name: Print the title block
+  syntax: '\maketitle'
+  names: [maketitle]
+  context: block
+  priority: P0
+  behavior: generated
+  setup: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe \and John Roe}
+    \date{March 2026}
+  example: |
+    \maketitle
+    Rainfall shapes harvests in many regions.
+  source: https://latexref.xyz/_005cmaketitle.html
+  notes: The title block is generated from the title, author and date commands. It is not editable text itself.
+
+- id: latex.structure.abstract
+  concept: abstract
+  name: Abstract environment
+  syntax: '\begin{abstract} ... \end{abstract}'
+  names: [abstract]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [content]
+  requires: []
+  example: |
+    \begin{abstract}
+    We estimate the effect of rainfall on maize yield using county panels.
+    \end{abstract}
+  variants:
+    - |
+      \begin{abstract}
+      First paragraph of the abstract.
+
+      Second paragraph of the abstract.
+      \end{abstract}
+  source: https://latexref.xyz/abstract.html
+  notes: The article and report classes set the abstract as a block before the body. Other classes move it into their front matter.
+
+- id: latex.structure.keywords-elsarticle
+  concept: keywords
+  name: Keywords in elsarticle
+  syntax: '\begin{keyword} keyword \sep keyword \end{keyword}'
+  names: [keyword, sep]
+  class: elsarticle
+  context: block
+  priority: P1
+  behavior: container
+  editable: [keyword]
+  example: |
+    \begin{frontmatter}
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \begin{abstract}
+    We study rainfall.
+    \end{abstract}
+    \begin{keyword}
+    rainfall \sep crop yield \sep panel data
+    \end{keyword}
+    \end{frontmatter}
+  source: https://ctan.org/pkg/elsarticle
+  notes: Keywords are separated by \sep, not by commas.
+
+- id: latex.structure.keywords-ieeetran
+  concept: keywords
+  name: Keywords in IEEEtran
+  syntax: '\begin{IEEEkeywords} keyword, keyword \end{IEEEkeywords}'
+  names: [IEEEkeywords]
+  class: IEEEtran
+  context: block
+  priority: P1
+  behavior: container
+  editable: [keyword]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{\IEEEauthorblockN{Jane Doe}}
+    \maketitle
+    \begin{abstract}
+    We study rainfall.
+    \end{abstract}
+    \begin{IEEEkeywords}
+    rainfall, crop yield
+    \end{IEEEkeywords}
+  source: https://ctan.org/pkg/ieeetran
+  notes: The keywords environment is printed after the abstract. Separate keywords with commas.
+
+- id: latex.structure.keywords-acmart
+  concept: keywords
+  name: Keywords in acmart
+  syntax: '\keywords{keyword, keyword}'
+  names: [keywords]
+  class: acmart
+  context: metadata
+  priority: P1
+  behavior: container
+  editable: [keyword]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \begin{abstract}
+    We study rainfall.
+    \end{abstract}
+    \keywords{rainfall, crop yield}
+    \maketitle
+  source: https://ctan.org/pkg/acmart
+  notes: The keywords command must come before \maketitle.
+
+- id: latex.structure.keywords-llncs
+  concept: keywords
+  name: Keywords in llncs
+  syntax: '\begin{abstract} ... \keywords{keyword \and keyword} \end{abstract}'
+  names: [keywords, and, abstract]
+  class: llncs
+  context: block
+  priority: P1
+  behavior: container
+  editable: [keyword]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe\inst{1}}
+    \institute{Example University}
+    \maketitle
+    \begin{abstract}
+    We study rainfall.
+    \keywords{rainfall \and crop yield}
+    \end{abstract}
+  source: https://ctan.org/pkg/llncs
+  notes: Springer LNCS puts the keywords command inside the abstract and separates them with \and.
+
+- id: latex.structure.authblk-author
+  concept: author-affiliation
+  name: Numbered authors with authblk
+  syntax: '\author[label]{name}'
+  names: [author]
+  requires: [authblk]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [name]
+  setup: |
+    \title{Rainfall and Crop Yield}
+  example: |
+    \author[1]{Jane Doe}
+    \author[2]{John Roe}
+    \maketitle
+  source: https://ctan.org/pkg/authblk
+  notes: The bracketed label links an author to an affiliation with the same label.
+
+- id: latex.structure.authblk-affil
+  concept: author-affiliation
+  name: Affiliation with authblk
+  syntax: '\affil[label]{affiliation}'
+  names: [affil, author]
+  requires: [authblk]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [affiliation]
+  setup: |
+    \title{Rainfall and Crop Yield}
+  example: |
+    \author[1]{Jane Doe}
+    \author[2]{John Roe}
+    \affil[1]{Department of Economics, Example University}
+    \affil[2]{Institute for Climate, Other University}
+    \maketitle
+  source: https://ctan.org/pkg/authblk
+  notes: Affiliations can be given in any order in the source. authblk prints them below the author line.
+
+- id: latex.structure.elsarticle-author-address
+  concept: author-affiliation
+  name: Elsevier author and address
+  syntax: '\author[label]{name}\address[label]{address}'
+  names: [author, address]
+  class: elsarticle
+  context: metadata
+  priority: P1
+  behavior: container
+  editable: [name, address]
+  example: |
+    \begin{frontmatter}
+    \title{Rainfall and Crop Yield}
+    \author[uni]{Jane Doe}
+    \address[uni]{Department of Economics, Example University}
+    \end{frontmatter}
+  variants:
+    - |
+      \begin{frontmatter}
+      \title{Rainfall and Crop Yield}
+      \author[uni]{Jane Doe}
+      \author[uni]{John Roe}
+      \address[uni]{Department of Economics, Example University}
+      \end{frontmatter}
+  source: https://ctan.org/pkg/elsarticle
+  notes: The label ties an author to an address. Several authors can share one label.
+
+- id: latex.structure.elsarticle-ead
+  concept: author-affiliation
+  name: Elsevier email address
+  syntax: '\ead{address}'
+  names: [ead]
+  class: elsarticle
+  context: metadata
+  priority: P2
+  behavior: inline-object
+  editable: [address]
+  example: |
+    \begin{frontmatter}
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \ead{jane@example.org}
+    \end{frontmatter}
+  source: https://ctan.org/pkg/elsarticle
+  notes: The address is printed as a link in the front matter of elsarticle. It is not an \email command.
+
+- id: latex.structure.elsarticle-cortext
+  concept: author-note
+  name: Elsevier corresponding author note
+  syntax: '\cortext[label]{note}'
+  names: [cortext, author]
+  class: elsarticle
+  context: metadata
+  priority: P2
+  behavior: inline-object
+  editable: [note]
+  example: |
+    \begin{frontmatter}
+    \title{Rainfall and Crop Yield}
+    \author[cor1]{Jane Doe}
+    \cortext[cor1]{Corresponding author}
+    \ead{jane@example.org}
+    \end{frontmatter}
+  source: https://ctan.org/pkg/elsarticle
+  notes: The label links the note to an author. Check the elsarticle manual if the label form changes between versions.
+
+- id: latex.structure.elsarticle-frontmatter
+  concept: front-matter-block
+  name: Elsevier front matter block
+  syntax: '\begin{frontmatter} ... \end{frontmatter}'
+  names: [frontmatter]
+  class: elsarticle
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{frontmatter}
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \begin{abstract}
+    We study rainfall.
+    \end{abstract}
+    \end{frontmatter}
+  source: https://ctan.org/pkg/elsarticle
+  notes: elsarticle prints the title, authors, abstract and keywords from this block. Nothing inside it is part of the running text.
+
+- id: latex.structure.ieeetran-authorblock
+  concept: author-affiliation
+  name: IEEE author block
+  syntax: '\author{\IEEEauthorblockN{name}\IEEEauthorblockA{affiliation}}'
+  names: [author, IEEEauthorblockN, IEEEauthorblockA]
+  class: IEEEtran
+  context: metadata
+  priority: P1
+  behavior: container
+  editable: [name, affiliation]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{\IEEEauthorblockN{Jane Doe}
+    \IEEEauthorblockA{Department of Economics\\ Example University}}
+    \maketitle
+  variants:
+    - |
+      \author{\IEEEauthorblockN{Jane Doe \and John Roe}
+      \IEEEauthorblockA{Example University}}
+  source: https://ctan.org/pkg/ieeetran
+  notes: The name and the affiliation are two separate commands inside the author argument. Line breaks inside the affiliation are allowed.
+
+- id: latex.structure.acmart-affiliation
+  concept: author-affiliation
+  name: ACM author affiliation
+  syntax: '\affiliation{\institution{name}\city{city}\country{country}}'
+  names: [affiliation, institution, city, country]
+  class: acmart
+  context: metadata
+  priority: P1
+  behavior: container
+  editable: [name, city, country]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \affiliation{\institution{Example University}
+      \city{Montreal}
+      \country{Canada}}
+    \email{jane@example.org}
+    \maketitle
+  source: https://ctan.org/pkg/acmart
+  notes: The affiliation is a group of sub-commands. Comments and newlines between them are allowed.
+
+- id: latex.structure.acmart-authornote
+  concept: author-note
+  name: ACM author note
+  syntax: '\authornote{note}'
+  names: [authornote]
+  class: acmart
+  context: metadata
+  priority: P2
+  behavior: inline-object
+  editable: [note]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \authornote{Corresponding author.}
+    \maketitle
+  source: https://ctan.org/pkg/acmart
+  notes: The note is placed under the author name as a footnote.
+
+- id: latex.structure.amsart-address
+  concept: author-affiliation
+  name: AMS author address
+  syntax: '\address{address}\curraddr{address}\email{address}'
+  names: [address, curraddr, email]
+  class: amsart
+  context: metadata
+  priority: P1
+  behavior: container
+  editable: [address]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \address{Department of Economics, Example University}
+    \curraddr{Institute for Climate, Other University}
+    \email{jane@example.org}
+    \maketitle
+  source: https://ctan.org/pkg/amsart
+  notes: curraddr is the address of the author at the time of publication, printed as a footnote in amsart.
+
+- id: latex.structure.amsart-dedicatory-subjclass
+  concept: document-metadata
+  name: AMS dedication and subject class
+  syntax: '\dedicatory{text}\subjclass{code}'
+  names: [dedicatory, subjclass]
+  class: amsart
+  context: metadata
+  priority: P2
+  behavior: container
+  editable: [text]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \subjclass{91B76}
+    \dedicatory{To my teachers}
+    \maketitle
+  source: https://ctan.org/pkg/amsart
+  notes: Subject classes use the AMS classification codes and print under the abstract.
+
+- id: latex.structure.llncs-institute
+  concept: author-affiliation
+  name: Springer LNCS institute list
+  syntax: '\author{name\inst{n}} \institute{affiliation \and affiliation}'
+  names: [author, inst, institute, and]
+  class: llncs
+  context: metadata
+  priority: P1
+  behavior: container
+  editable: [name, affiliation]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe\inst{1} \and John Roe\inst{2}}
+    \institute{Example University \and Other University}
+    \maketitle
+  source: https://ctan.org/pkg/llncs
+  notes: The \inst numbers link authors to the list of institutes, which \and separates.
+
+- id: latex.structure.llncs-running-titles
+  concept: document-metadata
+  name: LNCS running title and author
+  syntax: '\titlerunning{short title}\authorrunning{short name}'
+  names: [titlerunning, authorrunning]
+  class: llncs
+  context: metadata
+  priority: P2
+  behavior: container
+  editable: [short title, short name]
+  example: |
+    \title{Rainfall and Crop Yield in Sub-Saharan Africa}
+    \titlerunning{Rainfall and Yield}
+    \author{Jane Doe\inst{1}}
+    \authorrunning{Doe}
+    \institute{Example University}
+    \maketitle
+  source: https://ctan.org/pkg/llncs
+  notes: The running title is printed in the page headers. It replaces the full title there.
+
+- id: latex.structure.revtex-affiliation
+  concept: author-affiliation
+  name: REVTeX affiliation and email
+  syntax: '\affiliation{affiliation}\email{address}'
+  names: [affiliation, email]
+  class: revtex4-2
+  context: metadata
+  priority: P2
+  behavior: container
+  editable: [affiliation]
+  example: |
+    \title{Rainfall and Crop Yield}
+    \author{Jane Doe}
+    \affiliation{Department of Economics, Example University}
+    \email{jane@example.org}
+    \date{\today}
+    \maketitle
+  source: https://ctan.org/pkg/revtex4-2
+  notes: REVTeX uses the same author and affiliation commands as article, with its own layout for the block.
+
+- id: latex.structure.section
+  concept: heading
+  name: Section heading
+  syntax: '\section[short title]{title}'
+  names: [section]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title]
+  example: |
+    \section{Introduction}
+    Rainfall shapes harvests in many regions.
+  variants:
+    - |
+      \section*{Acknowledgments}
+      We thank two referees.
+    - |
+      \section[Methods]{Data and empirical strategy}
+      We use county-level panels.
+    - |
+      \section{Results}\label{sec:results}
+      Yields rise after wet seasons.
+  source: https://latexref.xyz/_005csection.html
+  notes: The starred form is unnumbered and left out of the table of contents. The optional short title is used in the table of contents and page headers.
+
+- id: latex.structure.subsection
+  concept: heading
+  name: Subsection heading
+  syntax: '\subsection[short title]{title}'
+  names: [subsection]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title]
+  example: |
+    \subsection{Identification strategy}
+    We exploit year-to-year variation in rainfall.
+  variants:
+    - |
+      \subsection*{Robustness}
+      Results hold with clustered errors.
+    - |
+      \subsection[Setup]{Experimental setup for the field trial}
+      Plots were randomized within blocks.
+  source: https://latexref.xyz/_005csubsection.html
+  notes: The article class numbers subsections under the last section.
+
+- id: latex.structure.subsubsection
+  concept: heading
+  name: Subsubsection heading
+  syntax: '\subsubsection[short title]{title}'
+  names: [subsubsection]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title]
+  example: |
+    \subsubsection{Sample restrictions}
+    We drop counties with missing yields.
+  variants:
+    - |
+      \subsubsection*{Sample restrictions}
+      Counties with missing yields are dropped.
+  source: https://latexref.xyz/_005csubsubsection.html
+  notes: Subsubsections are rarely numbered in the table of contents by default, depending on the class.
+
+- id: latex.structure.subparagraph
+  concept: heading
+  name: Subparagraph heading
+  syntax: '\subparagraph{title}'
+  names: [subparagraph]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title]
+  example: |
+    \subparagraph{Sensitivity.} Estimates are stable across bandwidths.
+  variants:
+    - |
+      \subparagraph*{Sensitivity.} Estimates are stable across bandwidths.
+  source: https://latexref.xyz/_005csubparagraph.html
+  notes: The subparagraph is run in like the paragraph heading and is seldom numbered.
+
+- id: latex.structure.part
+  concept: document-part
+  name: Part heading
+  syntax: '\part[short title]{title}'
+  names: [part]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title]
+  example: |
+    \part{Theory}
+    \section{Model}
+    Text of the model section.
+  variants:
+    - |
+      \part*{Appendix material}
+      \section{Extra tables}
+      Text of the tables.
+  source: https://latexref.xyz/_005cpart.html
+  notes: Parts are available in all standard classes and sit above chapters and sections.
+
+- id: latex.structure.chapter
+  concept: heading
+  name: Chapter heading
+  syntax: '\chapter[short title]{title}'
+  names: [chapter]
+  class: report
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title]
+  example: |
+    \chapter{Introduction}
+    Rainfall shapes harvests in many regions.
+  variants:
+    - |
+      \chapter*{Preface}
+      The preface is unnumbered.
+    - |
+      \chapter[Background]{Background and related work}
+      Previous studies use station data.
+  source: https://latexref.xyz/_005cchapter.html
+  notes: The chapter command exists only in report and book. The article class has no chapters.
+
+- id: latex.structure.paragraph-run-in
+  concept: heading-run-in
+  name: Run-in paragraph heading
+  syntax: '\paragraph[short title]{title} text'
+  names: [paragraph]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title, text]
+  example: |
+    \paragraph{Data.} We use monthly rainfall from station records.
+    \paragraph{Model.} Yields are regressed on rainfall.
+  variants:
+    - |
+      \paragraph*{Limitations.} The sample covers one region.
+  source: https://latexref.xyz/_005cparagraph.html
+  notes: The heading and the text that follows share a line. A trailing space after the heading is ignored.
+
+- id: latex.structure.heading-short-title
+  concept: heading-short-title
+  name: Short title for a heading
+  syntax: '\subsection[short]{long title}'
+  names: [subsection, section]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [short, long title]
+  example: |
+    \section[Intro]{Introduction to the study of rainfall and crops}
+    Rainfall shapes harvests in many regions.
+  source: https://latexref.xyz/_005csection.html
+  notes: The first argument goes to the table of contents and page headers. The second argument is the printed heading. Both need a parser that knows the optional argument comes first.
+
+- id: latex.structure.heading-unnumbered
+  concept: heading-unnumbered
+  name: Unnumbered heading
+  syntax: '\section*{title}'
+  names: [section]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title]
+  example: |
+    \subsection*{Data notes}
+    Station records were checked by hand.
+  source: https://latexref.xyz/_005csection.html
+  notes: The starred form has no number and no table of contents entry. Add one with \addcontentsline if needed.
+
+- id: latex.structure.heading-label
+  concept: heading-label
+  name: Label on a heading
+  syntax: '\section{title}\label{key}'
+  names: [section, label]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title]
+  example: |
+    \section{Model}\label{sec:model}
+    The model is linear in rainfall.
+  variants:
+    - |
+      \section{Model}
+      \label{sec:model}
+      The model is linear in rainfall.
+  source: https://latexref.xyz/_005clabel.html
+  notes: The label must come after the heading command so that it records the section number.
+
+- id: latex.structure.appendix
+  concept: appendix
+  name: Appendix switch
+  syntax: '\appendix'
+  names: [appendix]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \section{Main result}
+    Rainfall raises yields.
+    \appendix
+    \section{Proof of the lemma}
+    The proof follows from monotonicity.
+  source: https://latexref.xyz/_005cappendix.html
+  notes: After \appendix, sections are lettered A, B and so on. Chapters in report and book are lettered in the same way.
+
+- id: latex.structure.appendix-environment
+  concept: appendix
+  name: Appendices environment
+  syntax: '\begin{appendices} ... \end{appendices}'
+  names: [appendices, section]
+  requires: [appendix]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    \begin{appendices}
+    \section{Robustness checks}
+    Results hold with alternative rainfall measures.
+    \end{appendices}
+  source: https://ctan.org/pkg/appendix
+  notes: The appendix package provides this environment. It replaces \appendix with one block that holds all the appendix sections.
+
+- id: latex.structure.front-main-back-matter
+  concept: front-matter-block
+  name: Front, main and back matter
+  syntax: '\frontmatter \mainmatter \backmatter'
+  names: [frontmatter, mainmatter, backmatter]
+  class: book
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \frontmatter
+    \chapter*{Preface}
+    The preface is unnumbered.
+    \mainmatter
+    \chapter{Introduction}
+    Rainfall shapes harvests.
+    \backmatter
+    \chapter*{Index of notation}
+  source: https://latexref.xyz/_005cfrontmatter.html
+  notes: Page numbers are roman in the front matter and arabic in the main matter. The commands only work in book.
+
+- id: latex.structure.acknowledgments
+  concept: acknowledgments
+  name: Acknowledgments section
+  syntax: '\section*{Acknowledgments}'
+  names: [section]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    \section*{Acknowledgments}
+    We thank the editor and two referees.
+  source: https://latexref.xyz/_005csection.html
+  notes: The article class has no acknowledgments environment. The unnumbered section is the usual form.
+
+- id: latex.structure.tableofcontents
+  concept: table-of-contents
+  name: Table of contents
+  syntax: '\tableofcontents'
+  names: [tableofcontents]
+  context: block
+  priority: P1
+  behavior: generated
+  example: |
+    \tableofcontents
+    \section{Introduction}
+    Rainfall shapes harvests.
+  variants:
+    - |
+      \setcounter{tocdepth}{1}\tableofcontents
+      \section{Introduction}
+      Rainfall shapes harvests.
+  source: https://latexref.xyz/_005ctableofcontents.html
+  notes: The table needs two compiles. The depth of the table is set by the tocdepth counter.
+
+- id: latex.structure.listoffigures
+  concept: list-of-figures
+  name: List of figures
+  syntax: '\listoffigures'
+  names: [listoffigures]
+  requires: [graphicx]
+  context: block
+  priority: P2
+  behavior: generated
+  example: |
+    \listoffigures
+    \begin{figure}
+    \centering
+    \includegraphics[width=0.5\linewidth]{figure.png}
+    \caption{Rainfall by county}
+    \end{figure}
+  source: https://latexref.xyz/_005clistoffigures.html
+  notes: The list is generated from the caption of each figure. It needs two compiles.
+
+- id: latex.structure.listoftables
+  concept: list-of-tables
+  name: List of tables
+  syntax: '\listoftables'
+  names: [listoftables]
+  context: block
+  priority: P2
+  behavior: generated
+  example: |
+    \listoftables
+    \begin{table}
+    \centering
+    \caption{Summary statistics}
+    \begin{tabular}{lr}
+    Mean & 3.2 \\
+    \end{tabular}
+    \end{table}
+  source: https://latexref.xyz/_005clistoftables.html
+  notes: The list is generated from the table captions. Captions are not in the list when they are starred.
+
+- id: latex.structure.addcontentsline
+  concept: table-of-contents
+  name: Add an unnumbered entry to the table of contents
+  syntax: '\addcontentsline{toc}{section}{title}'
+  names: [addcontentsline]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \section*{Notes}
+    \addcontentsline{toc}{section}{Notes}
+    Text of the notes.
+  variants:
+    - |
+      \addcontentsline{lof}{figure}{Rainfall map}
+  source: https://latexref.xyz/_005caddcontentsline.html
+  notes: The first argument is the list file (toc, lof or lot), the second is the entry kind, the third is the text.
+
+- id: latex.structure.addtocontents
+  concept: table-of-contents
+  name: Add raw text to a contents file
+  syntax: '\addtocontents{toc}{text}'
+  names: [addtocontents, protect]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \addtocontents{toc}{\protect\medskip}
+    \section{Introduction}
+    Rainfall shapes harvests.
+  source: https://latexref.xyz/_005caddtocontents.html
+  notes: Use \protect for fragile commands inside the text. The text is written to the .toc file as is.
+
+- id: latex.structure.input
+  concept: file-include
+  name: Input a file
+  syntax: '\input{file}'
+  names: [input]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    \input{chapter}
+  variants:
+    - |
+      \input chapter
+    - |
+      \input {chapter.tex}
+  source: https://latexref.xyz/_005cinput.html
+  notes: The file is read in place, with no page break. Without braces the argument ends at the first space. The file extension .tex may be omitted.
+
+- id: latex.structure.include
+  concept: file-include
+  name: Include a file on its own page
+  syntax: '\include{file}'
+  names: [include]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \include{chapter}
+  variants:
+    - |
+      \include {chapter}
+  source: https://latexref.xyz/_005cinclude.html
+  notes: \include starts a new page before and after the file. It cannot be used inside another \include or in the preamble.
+
+- id: latex.structure.includeonly
+  concept: file-include
+  name: Restrict includes to a list of files
+  syntax: '\includeonly{file,file}'
+  names: [includeonly]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \includeonly{chapter}
+  variants:
+    - |
+      \includeonly{chapter,appendix}
+  source: https://latexref.xyz/_005cincludeonly.html
+  notes: Only the files listed are read by \include. Others keep their last aux information. It is a preamble command that does nothing without a \include in the body.
+
+- id: latex.structure.subfiles
+  concept: file-include
+  name: Compile a chapter alone or in the main file
+  syntax: '\subfile{file}'
+  names: [subfile]
+  requires: [subfiles]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \subfile{chapter}
+  source: https://ctan.org/pkg/subfiles
+  validate: false
+  notes: The chapter file must start with \documentclass[../main.tex]{subfiles} to compile alone. Without that file this example does not compile by itself.
+
+- id: latex.structure.import
+  concept: file-import
+  name: Import a file from a directory
+  syntax: '\import{directory}{file}'
+  names: [import, subimport, includefrom]
+  requires: [import]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \import{./}{chapter}
+  variants:
+    - |
+      \subimport{./}{chapter}
+    - |
+      \includefrom{./}{chapter}
+  source: https://ctan.org/pkg/import
+  notes: The directory argument should end with a slash. \subimport changes the directory for nested imports, \includefrom behaves like \include.
+
+- id: latex.structure.comment-percent
+  concept: comment
+  name: Line comment
+  syntax: '% comment'
+  names: ['%']
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    Rainfall data come from 120 stations. % TODO: add the 2019 series
+    The second sentence starts on a new line.
+  variants:
+    - |
+      % A whole line can be a comment.
+      The text continues here.
+  source: https://latexref.xyz/_005c_0025.html
+  notes: The percent sign drops the rest of the line and the newline. A comment does not end a paragraph. A line that starts with % and has no text still joins the paragraph.
+
+- id: latex.structure.comment-environment
+  concept: comment
+  name: Comment environment
+  syntax: '\begin{comment} ... \end{comment}'
+  names: [comment]
+  requires: [verbatim]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \begin{comment}
+    This paragraph is a draft note and does not print.
+    \end{comment}
+    Printed text follows.
+  source: https://ctan.org/pkg/verbatim
+  notes: The verbatim package provides this environment. Everything inside is skipped, but it must still be valid to end the environment on its own line.
+
+- id: latex.structure.end-document-trailing-text
+  concept: document-metadata
+  name: Text after end document
+  syntax: '\end{document} trailing text'
+  names: [document]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    Final sentence of the paper.
+    \end{document}
+    Notes typed after the end are ignored by LaTeX.
+  source: https://latexref.xyz/Document-structure.html
+  validate: false
+  notes: LaTeX stops reading at \end{document}, so later text never reaches the output. The example includes the end command, so it compiles only as a whole file.
