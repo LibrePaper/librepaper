@@ -8,7 +8,6 @@ import { parseQuartoCallout } from "./callouts.js";
 import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { findLatexMetadataFields } from "./latex-authors.js";
-import { blockquoteSourceLines } from "./blockquote.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
 import { markdownTextSourceOffsets } from "./native.js";
 import { quartoCaption } from "./quarto-caption.js";
@@ -111,6 +110,11 @@ function inlineRange(block, raw, format) {
     return [lead.length, Math.max(lead.length, raw.length - trail.length)];
   }
   if (type === "heading") {
+    if ((format === "markdown" || format === "quarto") && attrs.command === "setext") {
+      const titleEnd = raw.search(/\r?\n/);
+      const leading = attrs.leading || "";
+      return titleEnd < leading.length ? null : [leading.length, titleEnd];
+    }
     if (format === "latex") {
       const parsed = parseLatexHeading(raw, Boolean(attrs.bookLike));
       return parsed ? [parsed.titleStart, parsed.titleEnd] : null;
@@ -139,7 +143,8 @@ function inlineRange(block, raw, format) {
 }
 
 function containerRange(block, raw, format) {
-  if (format === "quarto" && block.attrs.environment?.startsWith("quarto-")) {
+  if ((format === "quarto" && block.attrs.environment?.startsWith("quarto-")) ||
+      (format === "markdown" && block.attrs.environment === "markdown-div")) {
     const bodyStart = block.attrs.bodyStart;
     const bodyEnd = block.attrs.bodyEnd;
     if (!Number.isInteger(bodyStart) || !Number.isInteger(bodyEnd) || bodyStart < 0 || bodyEnd < bodyStart || bodyEnd > raw.length) return null;
@@ -355,23 +360,30 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   };
 
   const mapBlockquote = (block, pmPos, rawStart, raw) => {
-    const trailing = block.attrs?.trailing || "";
-    const lines = blockquoteSourceLines(raw.slice(0, raw.length - trailing.length));
-    if (!lines || lines.length !== block.childCount) return false;
     let visual = pmPos + 1;
-    for (let index = 0; index < lines.length; index++) {
-      const line = lines[index];
-      const paragraph = block.child(index);
-      if (paragraph.type.name !== "paragraph" || paragraph.attrs.leading !== line.prefix || paragraph.attrs.trailing !== line.ending ||
-          paragraph.attrs.raw !== raw.slice(line.from, line.to)) return false;
-      const textFrom = line.from + line.prefix.length;
-      const textTo = line.to - line.ending.length;
-      hidden(visual + 1, rawStart + line.from, rawStart + textFrom);
-      if (!mapInlineChildren(paragraph, visual, rawStart + textFrom, rawStart + textTo)) return false;
-      hidden(visual + paragraph.nodeSize - 1, rawStart + textTo, rawStart + line.to);
-      visual += paragraph.nodeSize;
+    let sourceCursor = rawStart;
+    for (let index = 0; index < block.childCount; index++) {
+      const child = block.child(index);
+      const childRaw = rawOf(child);
+      if (typeof childRaw !== "string") return false;
+      const at = locateSequential(source, sourceCursor, childRaw, format);
+      if (at == null || at + childRaw.length > rawStart + raw.length) return false;
+      if (at > sourceCursor) hidden(visual, sourceCursor, at);
+      add(visual, at, -1);
+      add(visual + child.nodeSize, at + childRaw.length, 1);
+      if (child.type.name === "blockquote") {
+        if (!mapBlockquote(child, visual, at, childRaw)) return false;
+      } else if (child.type.name === "paragraph") {
+        const range = inlineRange(child, childRaw, format);
+        if (!range) return false;
+        hidden(visual + 1, at, at + range[0]);
+        if (!mapInlineChildren(child, visual, at + range[0], at + range[1])) return false;
+        hidden(visual + child.nodeSize - 1, at + range[1], at + childRaw.length);
+      } else return false;
+      sourceCursor = at + childRaw.length;
+      visual += child.nodeSize;
     }
-    hidden(pmPos + block.nodeSize - 1, rawStart + lines.at(-1).to, rawStart + raw.length);
+    hidden(pmPos + block.nodeSize - 1, sourceCursor, rawStart + raw.length);
     return true;
   };
 
@@ -507,9 +519,9 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         }
         const bodyStart = rawStart + (callout.bodyTitle ? callout.bodyTitle.lineEnd : callout.bodyStart);
         const bodyEnd = rawStart + callout.bodyEnd;
-        if (!titleChild) hidden(visual, rawStart, bodyStart);
+        if (!titleChild) sourceOnlyHidden(visual, rawStart, bodyStart);
         const ok = mapBlockChildren(block, visual - 1, bodyStart, bodyEnd, childIndex);
-        hidden(pmPos + block.nodeSize - 1, bodyEnd, rawStart + raw.length);
+        sourceOnlyHidden(pmPos + block.nodeSize - 1, bodyEnd, rawStart + raw.length);
         return ok;
       }
       const range = containerRange(block, raw, format);
@@ -547,7 +559,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       sourceCursor = at + raw.length;
       visual += child.nodeSize;
     }
-    if (sourceCursor <= end) hidden(visual, sourceCursor, end);
+    if (sourceCursor <= end) sourceOnlyHidden(visual, sourceCursor, end);
     return true;
   };
 

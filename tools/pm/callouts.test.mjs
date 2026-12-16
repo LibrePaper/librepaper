@@ -55,8 +55,9 @@ test("a callout body heading is an editable native title while body remains sepa
   assert.equal(serialize(callout), "::: {.callout-note}\n\n## Recreate the plot\n\nRun the script from the project folder.\n\n:::\n");
 });
 
-test("nested or malformed fenced divs stay unsupported", () => {
-  assert.equal(parseQuartoCallout("::: {.callout-note}\n::: {.callout-tip}\ntext\n:::\n:::\n"), null);
+test("balanced nested callouts keep their own closing fences and malformed divs stay unsupported", () => {
+  assert.equal(parseQuartoCallout("::: {.callout-note}\n::: {.callout-tip}\ntext\n:::\n:::\n").type, "note");
+  assert.equal(parseQuartoCallout("::: {.callout-note}\n::: {.callout-tip}\ntext\n:::\n"), null);
   assert.equal(parseQuartoCallout("::: {.callout-note}\nmissing close\n"), null);
   assert.equal(parseQuartoCallout("::: {.content-visible}\ntext\n:::\n"), null);
 });

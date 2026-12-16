@@ -42,13 +42,16 @@ test("reference links edit visible labels while retaining native keys and defini
   }
 });
 
-test("only direct links become editable; protected reference labels and escaped syntax stay intact", () => {
-  const source = "[manual] [manual][] [direct](https://example.org) [styled]{.underline} \\[escaped][manual]\n\n[manual]: https://pandoc.org/MANUAL.html\n";
+test("shortcut and direct links are editable without claiming adjacent, styled, image, or escaped syntax", () => {
+  const source = "[manual] [manual][] [manual]{.underline} [direct](https://example.org) ![manual](image.png) \\[escaped][manual]\n\n[manual]: https://pandoc.org/MANUAL.html\n";
   const doc = schema.nodeFromJSON(parse(source, "markdown"));
   assert.equal(serialize(doc.toJSON(), "markdown"), source);
-  let linked = 0;
-  doc.descendants(node => { if (node.isText && node.marks.some(mark => mark.type.name === "link")) linked++; });
-  assert.equal(linked, 1, "only the direct link is editable; ambiguous references and escaped syntax stay literal");
+  const linked = [];
+  doc.descendants(node => { if (node.isText && node.marks.some(mark => mark.type.name === "link")) linked.push(node); });
+  assert.deepEqual(linked.map(node => node.text), ["manual", "direct"]);
+  assert.equal(linked[0].marks.find(mark => mark.type.name === "link").attrs.destination, "https://pandoc.org/MANUAL.html");
+  assert.equal(linked[1].marks.find(mark => mark.type.name === "link").attrs.destination, "https://example.org");
+  assert.equal(linked.length, 2, "collapsed, attribute, image, and escaped bracket forms remain unlinked");
 });
 
 test("footnote references display protected keys and definitions expose editable note prose", () => {

@@ -49,16 +49,21 @@ export function parseQuartoCallout(raw) {
   const rows = lines(raw);
   if (rows.length < 2) return null;
   const first = rows.findIndex(row => row.text.trim());
-  const last = rows.findLastIndex(row => row.text.trim());
-  if (first < 0 || last <= first) return null;
+  if (first < 0 || first >= rows.length - 1) return null;
   const opening = openLine(rows[first].text);
   if (!opening) return null;
-  const close = new RegExp(`^[ \\t]*:{${opening.fence.length},}[ \\t]*$`);
-  if (!close.test(rows[last].text)) return null;
-  // Nested fenced divs have their own ownership and are kept opaque for now.
-  for (let i = first + 1; i < last; i++) {
-    if (/^[ \t]*:{3,}(?:[ \t]+\{|[ \t]*$)/.test(rows[i].text)) return null;
+  const fences = [opening.fence.length];
+  let last = -1;
+  for (let i = first + 1; i < rows.length; i++) {
+    const nested = /^[ \t]*(:{3,})[ \t]+\{/.exec(rows[i].text);
+    const close = /^[ \t]*(:{3,})[ \t]*$/.exec(rows[i].text);
+    if (nested) fences.push(nested[1].length);
+    else if (close && close[1].length >= fences.at(-1)) {
+      fences.pop();
+      if (!fences.length) { last = i; break; }
+    }
   }
+  if (last < 0 || rows.slice(last + 1).some(row => row.text.trim())) return null;
   const openingOffset = rows[first].start + opening.indent.length;
   const attributesAt = rows[first].text.indexOf("{") + 1;
   const title = titleAttribute(rows[first].text, rows[first].start + attributesAt, opening.attributes);

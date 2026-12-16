@@ -1,3 +1,4 @@
+import { fitFixedColumnCell, tableCellRanges } from "./tables.js";
 import { structuralChanges } from "./structure.js";
 import { serialize } from "./core.js";
 import { Mapping } from "prosemirror-transform";
@@ -283,7 +284,73 @@ function styledAtomInsertion({ doc, from, insertedText, insertedMarks, source, f
   return { changes: [{ from: at, to: at, expected: "", insert }] };
 }
 
+function markdownShortcutStepPlan({ before, after, source, format, map, transactions }) {
+  if ((format !== "markdown" && format !== "quarto") || transactions?.length !== 1 || transactions[0]?.steps?.length !== 1) return null;
+  const transaction = transactions[0], step = transaction.steps[0];
+  if (step.jsonID !== "replace") return null;
+  const $from = before.doc.resolve(step.from);
+  let oldNode, oldStart;
+  if ($from.textOffset > 0 && $from.nodeBefore?.isText) {
+    oldStart = step.from - $from.textOffset;
+    oldNode = before.doc.nodeAt(oldStart);
+  } else if ($from.nodeAfter?.isText) {
+    oldNode = $from.nodeAfter;
+    oldStart = step.from;
+  } else if ($from.nodeBefore?.isText) {
+    oldNode = $from.nodeBefore;
+    oldStart = step.from - oldNode.nodeSize;
+  }
+  if (!oldNode || step.from < oldStart || step.to > oldStart + oldNode.nodeSize) return null;
+  const mark = oldNode.marks.find(item => item.type.name === "link" && /^markdown-shortcut:/.test(item.attrs.sourceId || ""));
+  if (!mark) return null;
+  const key = mark.attrs.sourceId.slice("markdown-shortcut:".length);
+  if (!key || !/^[\p{L}\p{N} _.-]+$/u.test(key)) return null;
+  const newStart = transaction.mapping.map(oldStart, -1);
+  const newEnd = transaction.mapping.map(oldStart + oldNode.nodeSize, 1);
+  const segments = [];
+  after.doc.nodesBetween(newStart, newEnd, (node, pos) => {
+    if (node.isText && pos >= newStart && pos + node.nodeSize <= newEnd &&
+        node.marks.some(item => item.type.name === "link" && item.attrs.sourceId === mark.attrs.sourceId)) {
+      segments.push({ from: pos, to: pos + node.nodeSize, text: node.text });
+    }
+  });
+  if (!segments.length || segments[0].from !== newStart || segments.at(-1).to !== newEnd) return null;
+  for (let index = 1; index < segments.length; index++) {
+    if (segments[index - 1].to !== segments[index].from) return null;
+  }
+  const newText = segments.map(segment => segment.text).join("");
+  if (!newText || /[\r\n]/.test(newText)) return null;
+  const range = sourceRangeFor(map, oldStart, oldStart + oldNode.nodeSize);
+  if (!range || source.slice(range.from, range.to) !== oldNode.text) return null;
+  return [{
+    from: range.from,
+    to: range.to,
+    expected: oldNode.text,
+    insert: `${escapeNativeText(newText, format)}][${key}`,
+  }];
+}
+
+function fixedWidthTableCellSplices(table, start, changes, source) {
+  const grid = table.attrs.environment === "markdown-grid-table";
+  const ranges = tableCellRanges(table);
+  return changes.map(change => {
+    const cell = ranges.find(r => start + r.from <= change.from && change.to <= start + r.to);
+    if (!cell || (!grid && cell.column === table.child(cell.row).childCount - 1)) return change;
+    const from = Math.max(start + cell.from, source.lastIndexOf("\n", change.from - 1) + 1);
+    const newline = source.indexOf("\n", change.from);
+    const end = Math.min(start + cell.to, newline < 0 ? source.length : newline);
+    const to = source[end - 1] === "\r" ? end - 1 : end;
+    if (change.to > to || /[\r\n]/.test(change.insert)) return null;
+    const raw = source.slice(from, to);
+    const replacement = source.slice(from, change.from) + change.insert + source.slice(change.to, to);
+    const fitted = fitFixedColumnCell(raw, replacement);
+    return fitted == null ? null : minimalChange(raw, fitted, from);
+  });
+}
+
 function sourceChangesForDiff({ before, after, source, format, map, window, transactions }) {
+  const shortcut = markdownShortcutStepPlan({ before, after, source, format, map, transactions });
+  if (shortcut) return shortcut;
   if (format === "quarto" && window.oldChanged.length === 1 && window.newChanged.length === 1) {
     const owner = window.oldChanged[0].node;
     if (owner.childCount && ["raw_block", "quarto_cell"].includes(owner.type.name) &&
@@ -293,7 +360,14 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   }
   const exact = transactionSplices({ before, after, source, format, map, transactions });
   if (exact && !Array.isArray(exact)) return null;
-  if (Array.isArray(exact) && exact.length) return exact;
+  if (Array.isArray(exact) && exact.length) {
+    const owner = window.oldChanged[0];
+    if (window.oldChanged.length === 1 && /^markdown-(simple|multiline|grid)-table$/.test(owner.node.attrs.environment)) {
+      const adjusted = fixedWidthTableCellSplices(owner.node, mapBlockAt(map, owner).start, exact, source);
+      return adjusted.some(change => !change) ? null : adjusted;
+    }
+    return exact;
+  }
   const diffStart = before.doc.content.findDiffStart(after.doc.content);
   if (diffStart == null) return [];
   const ends = before.doc.content.findDiffEnd(after.doc.content);

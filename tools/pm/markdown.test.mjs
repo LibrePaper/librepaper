@@ -147,10 +147,19 @@ test("Markdown and Quarto inline syntax stays atomic and survives surrounding ed
     for (const token of [
       "`**code** @not-a-citation`",
       "``a `tick` inside``",
-      "[click **label**](https://example.org/a_(b)?x=1&y=2 \"title, punctuation\")",
       "[@doe2020; -@smith_2021, pp. 3–5]",
       "@jones2022",
     ]) assert(rawValues.includes(token), `${format} should keep ${token} as one raw inline atom`);
+    const linked = [];
+    doc.descendants(node => {
+      if (node.isText && node.marks.some(mark => mark.type.name === "link")) linked.push(node);
+    });
+    const formatted = linked.find(node => node.text === "label");
+    assert(formatted, `${format} exposes formatted link label as editable text`);
+    assert(formatted.marks.some(mark => mark.type.name === "strong"));
+    const linkMark = formatted.marks.find(mark => mark.type.name === "link");
+    assert.equal(linkMark.attrs.destination, "https://example.org/a_(b)?x=1&y=2");
+    assert.equal(linkMark.attrs.title, '"title, punctuation"');
     if (format === "quarto") {
       assert(rawValues.includes("{{< meta project.title >}}"));
       assert(rawValues.includes("{{% var sample %}}"));

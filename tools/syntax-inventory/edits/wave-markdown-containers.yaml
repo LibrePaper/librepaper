@@ -1,0 +1,60 @@
+- id: markdown.block-quote.lazy-continuation
+  type: [This paragraph in a quote is long, and the second line has no marker, but still belongs to the quote.]
+  hidden: ['> ']
+
+- id: markdown.block-quote.nested
+  type: ['Outer quote.', 'Inner quote.', 'Still inside the inner quote.', 'Back in the outer quote.']
+  hidden: ['> ']
+
+- id: markdown.list.bullet-markers
+  type: ['first with asterisk', 'second with asterisk']
+  hidden: ['* ']
+
+- id: markdown.list.start-number
+  type: ['Fifth item', 'Sixth item', 'Seventh item']
+  hidden: ['5.', '6.', '7.']
+
+- id: markdown.list.tight
+  type: [One, Two, Three]
+  hidden: ['- ']
+
+- id: markdown.list.loose
+  type: ['One item, followed by a blank line.', 'Two item, also followed by a blank line.', 'Three item, the last item of the list.']
+  hidden: ['- ']
+
+- id: markdown.list.multi-paragraph-item
+  type: ['First paragraph of the item.', 'Second paragraph, indented to the text column.', 'Next item.']
+  hidden: ['- ']
+
+- id: markdown.list.item-with-code
+  type: ['Install the package:', 'Run it.']
+  objects:
+    - |-
+      ```bash
+          pip install example
+          ```
+  hidden: ['1.', '2.', '```bash', '```']
+
+- id: markdown.description-list.colon
+  type: [Apple, 'Red or green fruit.', Orange, 'Citrus fruit with a thick skin.']
+  hidden: [':']
+
+- id: markdown.div.fenced-colons
+  type: ['A note in a fenced div.', 'It can hold several blocks.']
+  hidden: ['::: note', ':::']
+
+- id: markdown.div.fenced-bare-class
+  type: ['Be careful with this step.']
+  hidden: ['::: warning', ':::']
+
+- id: markdown.div.fenced-class-attribute
+  type: ['Braces allow several classes.']
+  hidden: ['::: {.callout .important}', ':::']
+
+- id: markdown.div.nested
+  type: ['Outer text.', 'Inner text inside the nested div.', 'Back in the outer div.']
+  hidden: [':::: outer', '::: inner', ':::', '::::']
+
+- id: markdown.emphasis.nested-marks
+  type: ['Emphasis with', {text: strong, nth: 1}, {text: inside, nth: 1}, and, 'strong with', emphasis, { text: inside, nth: 2 }]
+  hidden: ['*', '**']

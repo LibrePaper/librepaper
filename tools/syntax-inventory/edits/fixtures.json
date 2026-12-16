@@ -13018,6 +13018,1153 @@
     "beside": true
   },
   {
+    "id": "markdown.block-quote.lazy-continuation",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n> This paragraph in a quote is long\nand the second line has no marker\nbut still belongs to the quote.\n\nAfter stays.\n",
+    "example": "> This paragraph in a quote is long\nand the second line has no marker\nbut still belongs to the quote.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "This paragraph in a quote is long",
+        "at": 17
+      },
+      {
+        "text": "and the second line has no marker",
+        "at": 51
+      },
+      {
+        "text": "but still belongs to the quote.",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "> "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.block-quote.nested",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n> Outer quote.\n>\n> > Inner quote.\n> >\n> > Still inside the inner quote.\n>\n> Back in the outer quote.\n\nAfter stays.\n",
+    "example": "> Outer quote.\n>\n> > Inner quote.\n> >\n> > Still inside the inner quote.\n>\n> Back in the outer quote.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Outer quote.",
+        "at": 17
+      },
+      {
+        "text": "Inner quote.",
+        "at": 36
+      },
+      {
+        "text": "Still inside the inner quote.",
+        "at": 57
+      },
+      {
+        "text": "Back in the outer quote.",
+        "at": 91
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "> "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.bullet-markers",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n* first with asterisk\n* second with asterisk\n\nAfter stays.\n",
+    "example": "* first with asterisk\n* second with asterisk",
+    "offset": 15,
+    "type": [
+      {
+        "text": "first with asterisk",
+        "at": 17
+      },
+      {
+        "text": "second with asterisk",
+        "at": 39
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "* "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.start-number",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n5. Fifth item\n6. Sixth item\n7. Seventh item\n\nAfter stays.\n",
+    "example": "5. Fifth item\n6. Sixth item\n7. Seventh item",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Fifth item",
+        "at": 18
+      },
+      {
+        "text": "Sixth item",
+        "at": 32
+      },
+      {
+        "text": "Seventh item",
+        "at": 46
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "5.",
+      "6.",
+      "7."
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.tight",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n- One\n- Two\n- Three\n\nAfter stays.\n",
+    "example": "- One\n- Two\n- Three",
+    "offset": 15,
+    "type": [
+      {
+        "text": "One",
+        "at": 17
+      },
+      {
+        "text": "Two",
+        "at": 23
+      },
+      {
+        "text": "Three",
+        "at": 29
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "- "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.loose",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n- One item, followed by a blank line.\n\n- Two item, also followed by a blank line.\n\n- Three item, the last item of the list.\n\nAfter stays.\n",
+    "example": "- One item, followed by a blank line.\n\n- Two item, also followed by a blank line.\n\n- Three item, the last item of the list.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "One item, followed by a blank line.",
+        "at": 17
+      },
+      {
+        "text": "Two item, also followed by a blank line.",
+        "at": 56
+      },
+      {
+        "text": "Three item, the last item of the list.",
+        "at": 100
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "- "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.multi-paragraph-item",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n- First paragraph of the item.\n\n  Second paragraph, indented to the text column.\n\n- Next item.\n\nAfter stays.\n",
+    "example": "- First paragraph of the item.\n\n  Second paragraph, indented to the text column.\n\n- Next item.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First paragraph of the item.",
+        "at": 17
+      },
+      {
+        "text": "Second paragraph, indented to the text column.",
+        "at": 49
+      },
+      {
+        "text": "Next item.",
+        "at": 99
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "- "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.item-with-code",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n1. Install the package:\n\n    ```bash\n    pip install example\n    ```\n\n2. Run it.\n\nAfter stays.\n",
+    "example": "1. Install the package:\n\n    ```bash\n    pip install example\n    ```\n\n2. Run it.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Install the package:",
+        "at": 18
+      },
+      {
+        "text": "Run it.",
+        "at": 88
+      }
+    ],
+    "objects": [
+      {
+        "text": "```bash\n    pip install example\n    ```",
+        "at": 44
+      }
+    ],
+    "hidden": [
+      "1.",
+      "2.",
+      "```bash",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.description-list.colon",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nApple\n:   Red or green fruit.\n\nOrange\n:   Citrus fruit with a thick skin.\n\nAfter stays.\n",
+    "example": "Apple\n:   Red or green fruit.\n\nOrange\n:   Citrus fruit with a thick skin.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Apple",
+        "at": 15
+      },
+      {
+        "text": "Red or green fruit.",
+        "at": 25
+      },
+      {
+        "text": "Orange",
+        "at": 46
+      },
+      {
+        "text": "Citrus fruit with a thick skin.",
+        "at": 57
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      ":"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.div.fenced-colons",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n::: note\nA note in a fenced div.\n\nIt can hold several blocks.\n:::\n\nAfter stays.\n",
+    "example": "::: note\nA note in a fenced div.\n\nIt can hold several blocks.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A note in a fenced div.",
+        "at": 24
+      },
+      {
+        "text": "It can hold several blocks.",
+        "at": 49
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: note",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.div.fenced-bare-class",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n::: warning\nBe careful with this step.\n:::\n\nAfter stays.\n",
+    "example": "::: warning\nBe careful with this step.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Be careful with this step.",
+        "at": 27
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: warning",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.div.fenced-class-attribute",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.callout .important}\nBraces allow several classes.\n:::\n\nAfter stays.\n",
+    "example": "::: {.callout .important}\nBraces allow several classes.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Braces allow several classes.",
+        "at": 41
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.callout .important}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.div.nested",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n:::: outer\nOuter text.\n\n::: inner\nInner text inside the nested div.\n:::\n\nBack in the outer div.\n::::\n\nAfter stays.\n",
+    "example": ":::: outer\nOuter text.\n\n::: inner\nInner text inside the nested div.\n:::\n\nBack in the outer div.\n::::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Outer text.",
+        "at": 26
+      },
+      {
+        "text": "Inner text inside the nested div.",
+        "at": 49
+      },
+      {
+        "text": "Back in the outer div.",
+        "at": 88
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      ":::: outer",
+      "::: inner",
+      ":::",
+      "::::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.emphasis.nested-marks",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\n*Emphasis with **strong** inside* and **strong with *emphasis* inside**.\n\nAfter stays.\n",
+    "example": "*Emphasis with **strong** inside* and **strong with *emphasis* inside**.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Emphasis with",
+        "at": 16
+      },
+      {
+        "text": "strong",
+        "at": 32
+      },
+      {
+        "text": "inside",
+        "at": 41
+      },
+      {
+        "text": "and",
+        "at": 49
+      },
+      {
+        "text": "strong with",
+        "at": 55
+      },
+      {
+        "text": "emphasis",
+        "at": 68
+      },
+      {
+        "text": "inside",
+        "at": 78
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "*",
+      "**"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.heading.setext",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nFirst level\n===========\n\nSecond level\n------------\n\nAfter stays.\n",
+    "example": "First level\n===========\n\nSecond level\n------------",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First level",
+        "at": 15
+      },
+      {
+        "text": "Second level",
+        "at": 40
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "===========",
+      "------------"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.heading.auto-identifier",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n# Introduction to Results\n\nAfter stays.\n",
+    "example": "# Introduction to Results",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Introduction to Results",
+        "at": 17
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "# "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.heading.attributes",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n# Introduction {#intro .section key=\"value\"}\n\nAfter stays.\n",
+    "example": "# Introduction {#intro .section key=\"value\"}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 17
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "# ",
+      "{#intro .section key=\"value\"}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.heading.identifier-only",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n## Methods {#methods}\n\nAfter stays.\n",
+    "example": "## Methods {#methods}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Methods",
+        "at": 18
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "## ",
+      "{#methods}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.heading.unnumbered-dash",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n# Introduction {-}\n\nAfter stays.\n",
+    "example": "# Introduction {-}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 17
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "# ",
+      "{-}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.heading.unnumbered-class",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n# Appendix notes {.unnumbered}\n\nAfter stays.\n",
+    "example": "# Appendix notes {.unnumbered}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Appendix notes",
+        "at": 17
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "# ",
+      "{.unnumbered}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.strong.underscore",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThis is __very important__ for the reader.\n\nAfter stays.\n",
+    "example": "This is __very important__ for the reader.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "very important",
+        "at": 25
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "__"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.emphasis.combined-triple",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThis is ***bold and italic*** text.\n\nAfter stays.\n",
+    "example": "This is ***bold and italic*** text.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "bold and italic",
+        "at": 26
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "***"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.strikeout.double-tilde",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe old price was ~~twelve~~ ten dollars.\n\nAfter stays.\n",
+    "example": "The old price was ~~twelve~~ ten dollars.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "twelve",
+        "at": 35
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "~~"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.superscript.caret",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe formula is E = mc^2^ in physics.\n\nAfter stays.\n",
+    "example": "The formula is E = mc^2^ in physics.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The formula is E = mc",
+        "at": 15
+      },
+      {
+        "text": "2",
+        "at": 37
+      },
+      {
+        "text": "in physics.",
+        "at": 40
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "^"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.subscript.tilde",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nWater is H~2~O and carbon dioxide is CO~2~.\n\nAfter stays.\n",
+    "example": "Water is H~2~O and carbon dioxide is CO~2~.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Water is H",
+        "at": 15
+      },
+      {
+        "text": "2",
+        "at": 26
+      },
+      {
+        "text": "O and carbon dioxide is CO",
+        "at": 28
+      },
+      {
+        "text": "2",
+        "at": 55
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "~"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.span.bracketed-attributes",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe [important words]{.keyword lang=\"en\"} stand out.\n\nAfter stays.\n",
+    "example": "The [important words]{.keyword lang=\"en\"} stand out.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The",
+        "at": 15
+      },
+      {
+        "text": "important words",
+        "at": 20
+      },
+      {
+        "text": "stand out.",
+        "at": 57
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[",
+      "]{.keyword lang=\"en\"}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.link.title",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nSee [the Pandoc site](https://pandoc.org \"Pandoc home page\").\n\nAfter stays.\n",
+    "example": "See [the Pandoc site](https://pandoc.org \"Pandoc home page\").",
+    "offset": 15,
+    "type": [
+      {
+        "text": "See",
+        "at": 15
+      },
+      {
+        "text": "the Pandoc site",
+        "at": 20
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[",
+      "](https://pandoc.org",
+      "\"Pandoc home page\"",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.link.shortcut",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nSee [Pandoc] for the manual.\n\n[Pandoc]: https://pandoc.org\n\nAfter stays.\n",
+    "example": "See [Pandoc] for the manual.\n\n[Pandoc]: https://pandoc.org",
+    "offset": 15,
+    "type": [
+      {
+        "text": "See",
+        "at": 15
+      },
+      {
+        "text": "Pandoc",
+        "at": 20
+      },
+      {
+        "text": "for the manual.",
+        "at": 28
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[",
+      "]",
+      "[Pandoc]: https://pandoc.org"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.link.formatted-text",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nRead [**bold** and *italic* text](https://pandoc.org) in context.\n\nAfter stays.\n",
+    "example": "Read [**bold** and *italic* text](https://pandoc.org) in context.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Read",
+        "at": 15
+      },
+      {
+        "text": "bold",
+        "at": 23
+      },
+      {
+        "text": "and",
+        "at": 30
+      },
+      {
+        "text": "italic",
+        "at": 35
+      },
+      {
+        "text": "text",
+        "at": 43
+      },
+      {
+        "text": "in context.",
+        "at": 69
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[",
+      "](https://pandoc.org)",
+      "**",
+      "*"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.pipe-alignment",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n| Left | Center | Right |\n|:-----|:------:|------:|\n| a    |   b    |     c |\n| long |  text  | 12345 |\n\nAfter stays.\n",
+    "example": "| Left | Center | Right |\n|:-----|:------:|------:|\n| a    |   b    |     c |\n| long |  text  | 12345 |",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Left",
+        "at": 17
+      },
+      {
+        "text": "Center",
+        "at": 24
+      },
+      {
+        "text": "Right",
+        "at": 33
+      },
+      {
+        "text": "a",
+        "at": 69
+      },
+      {
+        "text": "b",
+        "at": 78
+      },
+      {
+        "text": "c",
+        "at": 89
+      },
+      {
+        "text": "long",
+        "at": 95
+      },
+      {
+        "text": "text",
+        "at": 103
+      },
+      {
+        "text": "12345",
+        "at": 111
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "|:-----|:------:|------:|"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.pipe-no-outer-pipes",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\nName  | Value\n:---- | ----:\nAlpha |     1\nBeta  |    22\n\nAfter stays.\n",
+    "example": "Name  | Value\n:---- | ----:\nAlpha |     1\nBeta  |    22",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Name",
+        "at": 15
+      },
+      {
+        "text": "Value",
+        "at": 23
+      },
+      {
+        "text": "Alpha",
+        "at": 43
+      },
+      {
+        "text": "1",
+        "at": 55
+      },
+      {
+        "text": "Beta",
+        "at": 57
+      },
+      {
+        "text": "22",
+        "at": 68
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "|",
+      ":----",
+      "----:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.pipe-inline-formatting",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n| Term         | Meaning                              |\n|--------------|--------------------------------------|\n| **bold**     | `code` and [a link](https://pandoc.org) |\n| *emphasis*   | strong with **nested** marks         |\n\nAfter stays.\n",
+    "example": "| Term         | Meaning                              |\n|--------------|--------------------------------------|\n| **bold**     | `code` and [a link](https://pandoc.org) |\n| *emphasis*   | strong with **nested** marks         |",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Term",
+        "at": 17
+      },
+      {
+        "text": "Meaning",
+        "at": 32
+      },
+      {
+        "text": "bold",
+        "at": 131
+      },
+      {
+        "text": "and",
+        "at": 151
+      },
+      {
+        "text": "a link",
+        "at": 156
+      },
+      {
+        "text": "emphasis",
+        "at": 189
+      },
+      {
+        "text": "strong",
+        "at": 203
+      },
+      {
+        "text": "nested",
+        "at": 217
+      },
+      {
+        "text": "marks",
+        "at": 226
+      }
+    ],
+    "objects": [
+      {
+        "text": "`code`",
+        "at": 144
+      }
+    ],
+    "hidden": [
+      "|",
+      "**",
+      "`",
+      "[",
+      "](https://pandoc.org)",
+      "*"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.simple",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\nItem     Price\n-------  -------\nApple       1.20\nPear        0.85\n\nAfter stays.\n",
+    "example": "Item     Price\n-------  -------\nApple       1.20\nPear        0.85",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Item",
+        "at": 15
+      },
+      {
+        "text": "Price",
+        "at": 24
+      },
+      {
+        "text": "Apple",
+        "at": 47
+      },
+      {
+        "text": "1.20",
+        "at": 59
+      },
+      {
+        "text": "Pear",
+        "at": 64
+      },
+      {
+        "text": "0.85",
+        "at": 76
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "-------  -------"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.multiline",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n-------------------------------------------------------------\n Name            Notes\n--------------- ---------------------------------------------\n Alpha           The first line of a cell\n                 continues on a second line\n\n Beta            Single line\n-------------------------------------------------------------\n\nAfter stays.\n",
+    "example": "-------------------------------------------------------------\n Name            Notes\n--------------- ---------------------------------------------\n Alpha           The first line of a cell\n                 continues on a second line\n\n Beta            Single line\n-------------------------------------------------------------",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Name",
+        "at": 78
+      },
+      {
+        "text": "Notes",
+        "at": 94
+      },
+      {
+        "text": "Alpha",
+        "at": 163
+      },
+      {
+        "text": "The first line of a cell",
+        "at": 179
+      },
+      {
+        "text": "continues on a second line",
+        "at": 221
+      },
+      {
+        "text": "Beta",
+        "at": 250
+      },
+      {
+        "text": "Single line",
+        "at": 266
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "-------------------------------------------------------------",
+      "---------------",
+      "---------------------------------------------"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.grid",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n+----------------+----------------+\n| Name           | Notes          |\n+================+================+\n| Alpha          | First line of  |\n|                | a cell         |\n+----------------+----------------+\n| Beta           | Single line    |\n+----------------+----------------+\n\nAfter stays.\n",
+    "example": "+----------------+----------------+\n| Name           | Notes          |\n+================+================+\n| Alpha          | First line of  |\n|                | a cell         |\n+----------------+----------------+\n| Beta           | Single line    |\n+----------------+----------------+",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Name",
+        "at": 53
+      },
+      {
+        "text": "Notes",
+        "at": 70
+      },
+      {
+        "text": "Alpha",
+        "at": 125
+      },
+      {
+        "text": "First line of",
+        "at": 142
+      },
+      {
+        "text": "a cell",
+        "at": 178
+      },
+      {
+        "text": "Beta",
+        "at": 233
+      },
+      {
+        "text": "Single line",
+        "at": 250
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "+----------------+----------------+",
+      "+================+================+",
+      "|"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.caption-before",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\nTable: Prices in dollars for each fruit.\n\n| Item   | Price |\n|--------|------:|\n| Apple  |  1.20 |\n\nAfter stays.\n",
+    "example": "Table: Prices in dollars for each fruit.\n\n| Item   | Price |\n|--------|------:|\n| Apple  |  1.20 |",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Prices in dollars for each fruit.",
+        "at": 22
+      },
+      {
+        "text": "Item",
+        "at": 59
+      },
+      {
+        "text": "Price",
+        "at": 68
+      },
+      {
+        "text": "Apple",
+        "at": 97
+      },
+      {
+        "text": "1.20",
+        "at": 107
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "Table:",
+      "|",
+      "|--------|------:|"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.caption-after",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n| Item   | Price |\n|--------|------:|\n| Apple  |  1.20 |\n\n: Prices in dollars for each fruit.\n\nAfter stays.\n",
+    "example": "| Item   | Price |\n|--------|------:|\n| Apple  |  1.20 |\n\n: Prices in dollars for each fruit.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Item",
+        "at": 17
+      },
+      {
+        "text": "Price",
+        "at": 26
+      },
+      {
+        "text": "Apple",
+        "at": 55
+      },
+      {
+        "text": "1.20",
+        "at": 65
+      },
+      {
+        "text": "Prices in dollars for each fruit.",
+        "at": 75
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "|",
+      "|--------|------:|",
+      ":"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.link.autolink",
     "format": "markdown",
     "context": "inline",
@@ -15242,6 +16389,709 @@
     "objects": [],
     "hidden": [
       "\\author{Jane Doe\\thanks{Corresponding author: jane@example.org.}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.callout.collapse-true",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.callout-tip collapse=\"true\"}\n\n## Expand for details\n\nHidden content revealed on click.\n\n:::\n\nAfter stays.\n",
+    "example": "::: {.callout-tip collapse=\"true\"}\n\n## Expand for details\n\nHidden content revealed on click.\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Expand for details",
+        "at": 54
+      },
+      {
+        "text": "Hidden content revealed on click.",
+        "at": 74
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.callout-tip collapse=\"true\"}",
+      "## "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.callout.appearance",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.callout-note appearance=\"simple\"}\nLighter styling with no colored header.\n:::\n\nAfter stays.\n",
+    "example": "::: {.callout-note appearance=\"simple\"}\nLighter styling with no colored header.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Lighter styling with no colored header.",
+        "at": 55
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.callout-note appearance=\"simple\"}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.callout.nested",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n:::: {.callout-note}\n\n## Outer callout\n\n::: {.callout-tip}\nInner callout with three colons.\n:::\n\n::::\n\nAfter stays.\n",
+    "example": ":::: {.callout-note}\n\n## Outer callout\n\n::: {.callout-tip}\nInner callout with three colons.\n:::\n\n::::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Outer callout",
+        "at": 40
+      },
+      {
+        "text": "Inner callout with three colons.",
+        "at": 74
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      ":::: {.callout-note}",
+      "::: {.callout-tip}",
+      "::::",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.callout.with-list",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.callout-important}\nBefore you start:\n\n- Install the dependencies.\n- Set the data path.\n- Run `quarto render`.\n:::\n\nAfter stays.\n",
+    "example": "::: {.callout-important}\nBefore you start:\n\n- Install the dependencies.\n- Set the data path.\n- Run `quarto render`.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Before you start:",
+        "at": 40
+      },
+      {
+        "text": "Install the dependencies.",
+        "at": 61
+      },
+      {
+        "text": "Set the data path.",
+        "at": 89
+      }
+    ],
+    "objects": [
+      {
+        "text": "`quarto render`",
+        "at": 114
+      }
+    ],
+    "hidden": [
+      "::: {.callout-important}",
+      "- ",
+      ":::",
+      "`"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.callout.with-code",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.callout-tip}\nInstall with:\n\n```bash\npip install quarto-cli\n```\n:::\n\nAfter stays.\n",
+    "example": "::: {.callout-tip}\nInstall with:\n\n```bash\npip install quarto-cli\n```\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Install with:",
+        "at": 34
+      }
+    ],
+    "objects": [
+      {
+        "text": "```bash\npip install quarto-cli\n```",
+        "at": 49
+      }
+    ],
+    "hidden": [
+      "::: {.callout-tip}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.tabset.panel",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.panel-tabset}\n\n## Tab 1\n\nContent for the first tab.\n\n## Tab 2\n\nContent for the second tab.\n\n:::\n\nAfter stays.\n",
+    "example": "::: {.panel-tabset}\n\n## Tab 1\n\nContent for the first tab.\n\n## Tab 2\n\nContent for the second tab.\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Tab 1",
+        "at": 39
+      },
+      {
+        "text": "Content for the first tab.",
+        "at": 46
+      },
+      {
+        "text": "Tab 2",
+        "at": 77
+      },
+      {
+        "text": "Content for the second tab.",
+        "at": 84
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.panel-tabset}",
+      "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.layout.ncol",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {layout-ncol=2}\n![Left image](left.png)\n\n![Right image](right.png)\n:::\n\nAfter stays.\n",
+    "example": "::: {layout-ncol=2}\n![Left image](left.png)\n\n![Right image](right.png)\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Left image",
+        "at": 37
+      },
+      {
+        "text": "Right image",
+        "at": 62
+      }
+    ],
+    "objects": [
+      {
+        "text": "![Left image](left.png)",
+        "at": 35
+      },
+      {
+        "text": "![Right image](right.png)",
+        "at": 60
+      }
+    ],
+    "hidden": [
+      "::: {layout-ncol=2}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.column.columns-div",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.columns}\n\n::: {.column width=\"50%\"}\nLeft column.\n:::\n\n::: {.column width=\"50%\"}\nRight column.\n:::\n\n:::\n\nAfter stays.\n",
+    "example": "::: {.columns}\n\n::: {.column width=\"50%\"}\nLeft column.\n:::\n\n::: {.column width=\"50%\"}\nRight column.\n:::\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Left column.",
+        "at": 57
+      },
+      {
+        "text": "Right column.",
+        "at": 101
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.columns}",
+      "::: {.column width=\"50%\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.page.column-margin",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.column-margin}\nShort note set in the right margin.\n:::\n\nAfter stays.\n",
+    "example": "::: {.column-margin}\nShort note set in the right margin.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Short note set in the right margin.",
+        "at": 36
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.column-margin}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.page.column-body-outset",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.column-body-outset}\nSlightly wider than the text column.\n:::\n\nAfter stays.\n",
+    "example": "::: {.column-body-outset}\nSlightly wider than the text column.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Slightly wider than the text column.",
+        "at": 41
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.column-body-outset}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.page.column-page",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.column-page}\nSpans the page width, including the margin.\n:::\n\nAfter stays.\n",
+    "example": "::: {.column-page}\nSpans the page width, including the margin.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Spans the page width, including the margin.",
+        "at": 34
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.column-page}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.page.column-screen",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.column-screen}\nUses the full browser width.\n:::\n\nAfter stays.\n",
+    "example": "::: {.column-screen}\nUses the full browser width.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Uses the full browser width.",
+        "at": 36
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.column-screen}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.conditional.content-visible-unless-format",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.content-visible unless-format=\"docx\"}\nEverything except Word output.\n:::\n\nAfter stays.\n",
+    "example": "::: {.content-visible unless-format=\"docx\"}\nEverything except Word output.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Everything except Word output.",
+        "at": 59
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.content-visible unless-format=\"docx\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.conditional.when-meta",
+    "format": "quarto",
+    "context": "block",
+    "source": "---\ndraft: true\n---\n\nBefore stays.\n\n\n::: {.content-visible when-meta=\"draft\"}\nDRAFT. Not for distribution.\n:::\n\nAfter stays.\n",
+    "example": "---\ndraft: true\n---\n\n::: {.content-visible when-meta=\"draft\"}\nDRAFT. Not for distribution.\n:::",
+    "offset": 0,
+    "type": [
+      {
+        "text": "DRAFT. Not for distribution.",
+        "at": 78
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "draft: true",
+      "::: {.content-visible when-meta=\"draft\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.conditional.unless-meta",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.content-visible unless-meta=\"draft\"}\nFinal version only.\n:::\n\nAfter stays.\n",
+    "example": "::: {.content-visible unless-meta=\"draft\"}\nFinal version only.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Final version only.",
+        "at": 58
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.content-visible unless-meta=\"draft\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.layout-ncol",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| label: fig-two-plots\n#| fig-cap: \"Two plots side by side.\"\n#| layout-ncol: 2\nplot(x)\nplot(y)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| label: fig-two-plots\n#| fig-cap: \"Two plots side by side.\"\n#| layout-ncol: 2\nplot(x)\nplot(y)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Two plots side by side.",
+        "at": 59
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| label: fig-two-plots\n#| fig-cap: \"Two plots side by side.\"\n#| layout-ncol: 2\nplot(x)\nplot(y)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#| label:",
+      "#| fig-cap:",
+      "#| layout-ncol:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.fig-subfigures-div",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#fig-animals layout-ncol=2}\n\n![Cat](cat.png){#fig-cat}\n\n![Dog](dog.png){#fig-dog}\n\nComparison of animals.\n:::\n\nSee @fig-animals, specifically @fig-cat.\n\nAfter stays.\n",
+    "example": "::: {#fig-animals layout-ncol=2}\n\n![Cat](cat.png){#fig-cat}\n\n![Dog](dog.png){#fig-dog}\n\nComparison of animals.\n:::\n\nSee @fig-animals, specifically @fig-cat.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Cat",
+        "at": 51
+      },
+      {
+        "text": "Dog",
+        "at": 78
+      },
+      {
+        "text": "Comparison of animals.",
+        "at": 103
+      },
+      {
+        "text": "See",
+        "at": 131
+      },
+      {
+        "text": "specifically",
+        "at": 149
+      }
+    ],
+    "objects": [
+      {
+        "text": "![Cat](cat.png){#fig-cat}",
+        "at": 49
+      },
+      {
+        "text": "![Dog](dog.png){#fig-dog}",
+        "at": 76
+      },
+      {
+        "text": "@fig-animals",
+        "at": 135
+      },
+      {
+        "text": "@fig-cat",
+        "at": 162
+      }
+    ],
+    "hidden": [
+      "::: {#fig-animals layout-ncol=2}",
+      ":::",
+      "{#fig-cat}",
+      "{#fig-dog}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.fig-subfig-cell",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| label: fig-panel\n#| fig-cap: \"Panel of two plots.\"\n#| fig-subcap:\n#|   - \"Linear\"\n#|   - \"Log scale\"\n#| layout-ncol: 2\n\nplot(x, y)\nplot(x, log(y))\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| label: fig-panel\n#| fig-cap: \"Panel of two plots.\"\n#| fig-subcap:\n#|   - \"Linear\"\n#|   - \"Log scale\"\n#| layout-ncol: 2\n\nplot(x, y)\nplot(x, log(y))\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Panel of two plots.",
+        "at": 55
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| label: fig-panel\n#| fig-cap: \"Panel of two plots.\"\n#| fig-subcap:\n#|   - \"Linear\"\n#|   - \"Log scale\"\n#| layout-ncol: 2\n\nplot(x, y)\nplot(x, log(y))\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#| label:",
+      "#| fig-cap:",
+      "#| fig-subcap:",
+      "#| layout-ncol:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.def",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#def-term}\n\n## Propensity score\n\nThe probability of treatment given covariates.\n\n:::\n\nThe @def-term is central to matching.\n\nAfter stays.\n",
+    "example": "::: {#def-term}\n\n## Propensity score\n\nThe probability of treatment given covariates.\n\n:::\n\nThe @def-term is central to matching.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Propensity score",
+        "at": 35
+      },
+      {
+        "text": "The probability of treatment given covariates.",
+        "at": 53
+      },
+      {
+        "text": "The",
+        "at": 106
+      },
+      {
+        "text": "is central to matching.",
+        "at": 120
+      }
+    ],
+    "objects": [
+      {
+        "text": "@def-term",
+        "at": 110
+      }
+    ],
+    "hidden": [
+      "::: {#def-term}",
+      "## ",
+      ":::",
+      "{#def-term}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.author-detail",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nauthor:\n  name: \"Jane Doe\"\n  email: jane@example.com\n  url: https://janedoe.com\n  orcid: 0000-0000-0000-0000\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nauthor:\n  name: \"Jane Doe\"\n  email: jane@example.com\n  url: https://janedoe.com\n  orcid: 0000-0000-0000-0000\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "author:",
+      "name:",
+      "\"Jane Doe\"",
+      "email:",
+      "jane@example.com",
+      "url:",
+      "https://janedoe.com",
+      "orcid:",
+      "0000-0000-0000-0000"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.author-affiliations-inline",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nauthor:\n  - name: \"Jane Doe\"\n    email: jane@example.com\n    affiliations:\n      - name: \"University A\"\n        department: \"Statistics\"\n  - name: \"John Smith\"\n    affiliations:\n      - name: \"University B\"\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nauthor:\n  - name: \"Jane Doe\"\n    email: jane@example.com\n    affiliations:\n      - name: \"University A\"\n        department: \"Statistics\"\n  - name: \"John Smith\"\n    affiliations:\n      - name: \"University B\"\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "author:",
+      "name:",
+      "\"Jane Doe\"",
+      "email:",
+      "jane@example.com",
+      "affiliations:",
+      "\"University A\"",
+      "\"Statistics\"",
+      "\"John Smith\"",
+      "\"University B\""
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.columns",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n## Two columns\n\n::: {.columns}\n\n::: {.column width=\"50%\"}\nLeft side.\n:::\n\n::: {.column width=\"50%\"}\nRight side.\n:::\n\n:::\n\nAfter stays.\n",
+    "example": "## Two columns\n\n::: {.columns}\n\n::: {.column width=\"50%\"}\nLeft side.\n:::\n\n::: {.column width=\"50%\"}\nRight side.\n:::\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Two columns",
+        "at": 18
+      },
+      {
+        "text": "Left side.",
+        "at": 73
+      },
+      {
+        "text": "Right side.",
+        "at": 115
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "## ",
+      "::: {.columns}",
+      "::: {.column width=\"50%\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.notes",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n## Slide\n\nVisible text.\n\n::: {.notes}\nSpeaker-only note.\n:::\n\nAfter stays.\n",
+    "example": "## Slide\n\nVisible text.\n\n::: {.notes}\nSpeaker-only note.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Slide",
+        "at": 18
+      },
+      {
+        "text": "Visible text.",
+        "at": 25
+      },
+      {
+        "text": "Speaker-only note.",
+        "at": 53
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "## ",
+      "::: {.notes}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.dashboard.rows",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n## Row {height=60%}\n\n```{r}\n#| title: Trend\nplot(x)\n```\n\n## Row\n\nText in a second row.\n\nAfter stays.\n",
+    "example": "## Row {height=60%}\n\n```{r}\n#| title: Trend\nplot(x)\n```\n\n## Row\n\nText in a second row.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Row",
+        "at": 18
+      },
+      {
+        "text": "Row",
+        "at": 75
+      },
+      {
+        "text": "Text in a second row.",
+        "at": 80
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| title: Trend\nplot(x)\n```",
+        "at": 36
+      }
+    ],
+    "hidden": [
+      "## ",
+      "{height=60%}",
+      "#| title:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.dashboard.columns",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n## Column {width=40%}\n\nNarrow content.\n\n## Column\n\nWide content.\n\nAfter stays.\n",
+    "example": "## Column {width=40%}\n\nNarrow content.\n\n## Column\n\nWide content.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Column",
+        "at": 18
+      },
+      {
+        "text": "Narrow content.",
+        "at": 38
+      },
+      {
+        "text": "Column",
+        "at": 58
+      },
+      {
+        "text": "Wide content.",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "## ",
+      "{width=40%}"
     ],
     "note": null,
     "beside": true

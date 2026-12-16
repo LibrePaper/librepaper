@@ -24,6 +24,9 @@ export function transactionChangesContextDefinition(transactions, format) {
       const doc = transaction.docs[index];
       const old = doc.nodeAt(pos);
       if (declaration(old, format)) return true;
+      // A shortcut label edit adds an explicit reference key and changes its source mapping.
+      if ((format === "markdown" || format === "quarto") &&
+          old?.marks.some(mark => mark.type.name === "link" && mark.attrs.sourceId?.startsWith("markdown-shortcut:"))) return true;
       if (format === "latex" && old?.type.name === "raw_inline" && /^\\[A-Za-z@]+[ \t]+[A-Za-z0-9]$/.test(old.attrs.value)) return true;
       if (format === "typst" && old?.type.name === "raw_inline" && isTypstEmptyBoxAtom(old.attrs.value)) return true;
       // Caption edits change the native option text and all subsequent cell offsets.

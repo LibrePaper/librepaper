@@ -1,0 +1,92 @@
+- id: markdown.heading.setext
+  type: ['First level', 'Second level']
+  hidden: ['===========', '------------']
+
+- id: markdown.heading.auto-identifier
+  type: ['Introduction to Results']
+  hidden: ['# ']
+
+- id: markdown.heading.attributes
+  type: [Introduction]
+  hidden: ['# ', '{#intro .section key="value"}']
+
+- id: markdown.heading.identifier-only
+  type: [Methods]
+  hidden: ['## ', '{#methods}']
+
+- id: markdown.heading.unnumbered-dash
+  type: [Introduction]
+  hidden: ['# ', '{-}']
+
+- id: markdown.heading.unnumbered-class
+  type: ['Appendix notes']
+  hidden: ['# ', '{.unnumbered}']
+
+- id: markdown.strong.underscore
+  type: ['very important']
+  hidden: ['__']
+
+- id: markdown.emphasis.combined-triple
+  type: ['bold and italic']
+  hidden: ['***']
+
+- id: markdown.strikeout.double-tilde
+  type: [twelve]
+  hidden: ['~~']
+
+- id: markdown.superscript.caret
+  type: ['The formula is E = mc', '2', 'in physics.']
+  hidden: ['^']
+
+- id: markdown.subscript.tilde
+  type: ['Water is H', {text: '2', nth: 1}, 'O and carbon dioxide is CO', { text: '2', nth: 2 }]
+  hidden: ['~']
+
+- id: markdown.span.bracketed-attributes
+  type: ['The', 'important words', 'stand out.']
+  hidden: ['[', ']{.keyword lang="en"}']
+
+- id: markdown.link.title
+  type: ['See', 'the Pandoc site']
+  hidden: ['[', '](https://pandoc.org', '"Pandoc home page"', ')']
+
+- id: markdown.link.shortcut
+  type: ['See', {text: Pandoc, nth: 1}, 'for the manual.']
+  hidden: ['[', ']', '[Pandoc]: https://pandoc.org']
+
+- id: markdown.link.formatted-text
+  type: [Read, bold, {text: and, nth: 1}, italic, {text: text, nth: 1}, 'in context.']
+  hidden: ['[', '](https://pandoc.org)', '**', '*']
+
+- id: markdown.table.pipe-alignment
+  type: [Left, Center, Right, a, b, c, long, text, '12345']
+  hidden: ['|:-----|:------:|------:|']
+
+- id: markdown.table.pipe-no-outer-pipes
+  type: [Name, Value, Alpha, '1', Beta, '22']
+  hidden: ['|', ':----', '----:']
+
+- id: markdown.table.pipe-inline-formatting
+  type: [Term, Meaning, bold, {text: and, nth: 1}, 'a link', emphasis, strong, nested, marks]
+  objects: ['`code`']
+  hidden: ['|', '**', '`', '[', '](https://pandoc.org)', '*']
+
+- id: markdown.table.simple
+  type: [Item, Price, Apple, '1.20', Pear, '0.85']
+  hidden: ['-------  -------']
+
+- id: markdown.table.multiline
+  type: [Name, Notes, Alpha, 'The first line of a cell', 'continues on a second line', Beta, 'Single line']
+  hidden: ['-------------------------------------------------------------', '---------------', '---------------------------------------------']
+
+- id: markdown.table.grid
+  type: [Name, Notes, Alpha, 'First line of', 'a cell', Beta, 'Single line']
+  hidden: ['+----------------+----------------+', '+================+================+', '|']
+
+- id: markdown.table.caption-before
+  type: ['Prices in dollars for each fruit.', Item, {text: Price, nth: 2}, Apple, '1.20']
+  hidden: ['Table:', '|', '|--------|------:|']
+
+- id: markdown.table.caption-after
+  type: [Item, {text: Price, nth: 1}, Apple, '1.20', 'Prices in dollars for each fruit.']
+  hidden: ['|', '|--------|------:|', ':']

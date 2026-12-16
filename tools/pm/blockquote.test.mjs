@@ -54,3 +54,23 @@ test("Quarto blockquote text remains editable with its metadata and surrounding 
   assert.equal(changed, source.replace("claim", "result"));
   assert.equal(serialize(schema.nodeFromJSON(parse(changed, "quarto")).toJSON(), "quarto"), changed);
 });
+
+test("Markdown lazy continuation lines stay editable within the quoted paragraph", () => {
+  const source = "> This paragraph in a quote is long\nand the second line has no marker\nbut still belongs to the quote.\n";
+  const doc = schema.nodeFromJSON(parse(source, "markdown"));
+  assert.equal(serialize(doc.toJSON(), "markdown"), source);
+  const changed = edit(doc, source, "markdown", "second line", "next line");
+  assert.equal(changed, source.replace("second line", "next line"));
+});
+
+test("nested Markdown quotes keep repeated markers hidden and edits correctly mapped", () => {
+  const source = "> Outer quote.\n>\n> > Inner quote.\n> >\n> > Still inside the inner quote.\n>\n> Back in the outer quote.\n";
+  const doc = schema.nodeFromJSON(parse(source, "markdown"));
+  assert.equal(serialize(doc.toJSON(), "markdown"), source);
+  const quotes = [];
+  doc.descendants(node => { if (node.type.name === "blockquote") quotes.push(node); });
+  assert.equal(quotes.length, 2);
+  assert(quotes[1].textContent.includes("Inner quote."));
+  const changed = edit(doc, source, "markdown", "Still inside", "Remains inside");
+  assert.equal(changed, source.replace("Still inside", "Remains inside"));
+});

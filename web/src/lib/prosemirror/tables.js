@@ -2,6 +2,7 @@ import { Plugin } from "prosemirror-state";
 import { TextSelection } from "prosemirror-state";
 import { escapeNativeText, fingerprint } from "./native.js";
 import { layoutTypstSpanCells, scanTypstTableSpanCell } from "./typst-table-spans.js";
+import { parsePandocTable } from "./pandoc-tables.js";
 
 const textNode = text => text ? { type: "text", text } : null;
 const cellBreak = (source, at) => {
@@ -21,7 +22,7 @@ function cellNode(raw, sourceFrom, sourceTo, format, parseInline, extra = {}, ma
   const leading = mapping?.leading ?? (blankPipe ? raw.slice(0, 1) : trimmed.leading);
   const trailing = mapping?.trailing ?? (blankPipe ? raw.slice(1) : trimmed.trailing);
   const visible = mapping?.text ?? raw.slice(trimmed.start, trimmed.end);
-  const content = parseInline(visible, format);
+  const content = mapping?.content ?? parseInline(visible, format);
   const paragraph = {
     type: "paragraph",
     attrs: { raw, format, leading, trailing },
@@ -544,7 +545,10 @@ export function parseTable(raw, format, { parseInline = (text) => emptyInline(te
   const trailing = raw.match(/\s*$/)?.[0] || "";
   const base = leading.length;
   let result = null;
-  if (format === "markdown" || format === "quarto") result = parsePipeTable(raw, format, parseInline, base);
+  if (format === "markdown" || format === "quarto") {
+    const helpers = { cellNode, rowNode, tableNode };
+    result = parsePandocTable(raw, format, parseInline, helpers) || parsePipeTable(raw, format, parseInline, base);
+  }
   else if (format === "latex") result = parseLatexTable(raw, format, parseInline, 0);
   else if (format === "typst") result = parseTypstTable(raw, format, parseInline, 0);
   if (!result) return null;
@@ -617,17 +621,49 @@ export function tableCellRanges(table) {
   return result;
 }
 
+// A grid's vertical bars and a simple table's later columns stay at their
+// original offsets. Never truncate content to make it fit.
+export function fitFixedColumnCell(raw, replacement) {
+  if (raw.endsWith("|") && replacement.endsWith("|")) {
+    const fitted = fitFixedColumnCell(raw.slice(0, -1), replacement.slice(0, -1));
+    return fitted == null ? null : fitted + "|";
+  }
+  const difference = raw.length - replacement.length;
+  if (!difference) return replacement;
+  if (difference > 0) return replacement + " ".repeat(difference);
+  const end = raw.length;
+  if (replacement.slice(end).trim() || !replacement.slice(0, end).endsWith(" ")) return null;
+  return replacement.slice(0, end);
+}
+
 /** Replace changed cell interiors while retaining every original delimiter and option. */
 export function serializeTable(table, format = table.attrs?.format, options = {}) {
   const source = table.attrs?.raw;
   if (typeof source !== "string" || !["latex", "typst", "markdown", "quarto"].includes(format)) return null;
   if (table.attrs?.original && fingerprint(table.toJSON ? table.toJSON() : table) === table.attrs.original) return source;
   const edits = [];
+  const rows = nodeChildren(table);
   for (const range of tableCellRanges(table)) {
     if (!Number.isInteger(range.from) || !Number.isInteger(range.to) || range.from < 0 || range.to < range.from || range.to > source.length) return null;
     const cell = range.node;
-    const replacement = serializeCell(cell, format, options);
+    let replacement = serializeCell(cell, format, options);
     if (replacement == null) return null;
+    const fixedGrid = table.attrs?.environment === "markdown-grid-table";
+    const fixedEarlierColumn = ["markdown-simple-table", "markdown-multiline-table"].includes(table.attrs?.environment) &&
+      range.column < nodeChildren(rows[range.row]).length - 1;
+    if ((fixedGrid || fixedEarlierColumn) && fingerprint(cell.toJSON ? cell.toJSON() : cell) !== cell.attrs.original) {
+      const lines = range.raw.split("\n");
+      const edited = replacement.split("\n");
+      if (lines.length !== edited.length) return null;
+      for (let i = 0; i < lines.length; i++) {
+        const ending = lines[i].endsWith("\r") ? "\r" : "";
+        const fit = fitFixedColumnCell(lines[i].slice(0, lines[i].length - ending.length),
+          edited[i].slice(0, edited[i].length - ending.length));
+        if (fit == null) return null;
+        edited[i] = fit + ending;
+      }
+      replacement = edited.join("\n");
+    }
     const expected = source.slice(range.from, range.to);
     if (expected !== replacement) edits.push({ from: range.from, to: range.to, expected, insert: replacement });
   }

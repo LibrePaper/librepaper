@@ -47,9 +47,25 @@ Before \href {https://example.org?a=1&b=2} {project page} after.
   assert.equal(updateLabel("typst", typst, "documentation", "the docs"), typst.replace("documentation", "the docs"));
 });
 
-test("complex styled link labels remain opaque while adjacent prose stays editable", () => {
-  const source = "Before [**bold** and *italic* text](https://example.org) after.\n\n";
+test("complex styled link labels keep editable formatting, destination, and title", () => {
+  const source = 'Before [**bold** and *italic* text](https://example.org "Styled link") after.\n\n';
   const doc = schema.nodeFromJSON(parse(source, "markdown"));
-  assert(doc.firstChild.content.content.some(node => node.type.name === "raw_inline" && node.attrs.value.startsWith("[**bold**")));
+  const linked = [];
+  doc.descendants(node => {
+    if (node.isText && node.marks.some(mark => mark.type.name === "link")) linked.push(node);
+  });
+  assert.deepEqual(linked.map(node => node.text), ["bold", " and ", "italic", " text"]);
+  for (const node of linked) {
+    const link = node.marks.find(mark => mark.type.name === "link");
+    assert.equal(link.attrs.destination, "https://example.org");
+    assert.equal(link.attrs.title, '"Styled link"');
+  }
+  assert(linked[0].marks.some(mark => mark.type.name === "strong"));
+  assert(linked[2].marks.some(mark => mark.type.name === "em"));
   assert.equal(serialize(doc.toJSON(), "markdown"), source);
+  const bold = linked[0];
+  let position;
+  doc.descendants((node, pos) => { if (node === bold) position = pos; });
+  const edited = new Transform(doc).replaceWith(position, position + bold.nodeSize, schema.text("brave", bold.marks)).doc;
+  assert.equal(serialize(edited.toJSON(), "markdown"), source.replace("bold", "brave"));
 });

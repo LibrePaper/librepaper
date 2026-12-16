@@ -184,6 +184,19 @@ function edit(ctx, build, expected) {
   checkReparse(committedDoc, result.source, ctx.format);
 }
 
+// In the fixed-width examples a longer word consumes following padding.
+// The last column can grow freely unless the row ends in a grid border.
+function expectedTextEdit(f, at, text, replacement) {
+  const grid = f.id === "markdown.table.grid";
+  const firstColumn = ["markdown.table.simple", "markdown.table.multiline"].includes(f.id) &&
+    ["Item", "Apple", "Pear", "Name", "Alpha", "Beta"].includes(text);
+  if (grid || firstColumn) {
+    const spaces = /^ */.exec(f.source.slice(at + text.length))[0];
+    return splice(f.source, at, at + text.length + spaces.length, replacement.padEnd(text.length + spaces.length));
+  }
+  return splice(f.source, at, at + text.length, replacement);
+}
+
 function checksFor(f) {
   const checks = [];
   const add = (name, kind, run) => checks.push({ name, kind, run });
@@ -196,7 +209,10 @@ function checksFor(f) {
   for (const { text, at } of f.type) {
     add(`${f.id} type:${text}`, "type", (ctx) => {
       const span = editableSpan(ctx, at, text);
-      edit(ctx, (tr) => tr.insertText("Zebra", span.from, span.to), splice(f.source, at, at + text.length, "Zebra"));
+      // Editing a shortcut label must preserve its original definition key.
+      const shortcut = f.id === "markdown.link.shortcut" && f.source.slice(at - 1, at + text.length + 1) === '[' + text + ']';
+      const expected = expectedTextEdit(f, at, text, shortcut ? "Zebra][" + text : "Zebra");
+      edit(ctx, (tr) => tr.insertText("Zebra", span.from, span.to), expected);
     });
   }
   if (f.type.length) {
@@ -208,7 +224,7 @@ function checksFor(f) {
       if (!Number.isInteger(pos)) fail("not-editable", `no visual position inside ${JSON.stringify(text)}`);
       const markPos = Math.min(Math.max(pos, 1), ctx.doc.content.size - 1);
       const marks = ctx.doc.resolve(markPos).nodeAfter?.marks ?? ctx.doc.resolve(markPos).marks();
-      edit(ctx, (tr) => tr.setStoredMarks(marks).insertText("x", pos), splice(f.source, middle, middle, "x"));
+      edit(ctx, (tr) => tr.setStoredMarks(marks).insertText("x", pos), expectedTextEdit(f, at, text, splice(text, middle - at, middle - at, "x")));
     });
   }
 
@@ -253,7 +269,12 @@ function checksFor(f) {
       const indent = f.source.slice(lineStart, start);
       const nestedLine = found.node.isBlock && ctx.doc.resolve(found.pos).depth > 0 &&
         /^[ \t]*$/.test(indent) && /^[ \t]*\r?\n/.exec(f.source.slice(end));
-      const expected = nestedLine ? splice(f.source, lineStart, end + nestedLine[0].length, "")
+      // A nested block owns its following blank lines before a sibling.
+      // Keep whitespace belonging to the closing fence when it is last.
+      const parent = ctx.doc.resolve(found.pos);
+      const separator = nestedLine && parent.index() + 1 < parent.parent.childCount
+        ? /^[ \t]*\r?\n(?:[ \t]*\r?\n)*/.exec(f.source.slice(end)) : nestedLine;
+      const expected = separator ? splice(f.source, lineStart, end + separator[0].length, "")
         : found.node.isBlock ? removedBlock(f.source, start, end, preserveParagraphs) : splice(f.source, start, end, "");
       edit(ctx, (tr) => tr.delete(found.pos, found.pos + found.node.nodeSize), expected);
     });

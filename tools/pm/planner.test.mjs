@@ -91,6 +91,31 @@ Same \textbf{same}, then \unknown[wide]{nested {argument}} same.
   assert.equal(map.toVisual(rawAt + opaque.node.attrs.value.length), opaque.pos + opaque.node.nodeSize);
 });
 
+test("editing a shortcut reference label makes its destination explicit", () => {
+  for (const format of ["markdown", "quarto"]) {
+    const source = format === "quarto"
+      ? '---\ntitle: References\n---\n\nRead [Pandoc] for details.\n\n[Pandoc]: https://pandoc.org/MANUAL.html "Manual"\n'
+      : 'Read [Pandoc] for details.\n\n[Pandoc]: https://pandoc.org/MANUAL.html "Manual"\n';
+    for (const [build, label, expected] of [
+      [state => {
+        const target = textAt(state.doc, "Pandoc");
+        return state.tr.replaceWith(target.from, target.to, schema.text("Zebra", target.node.marks));
+      }, "Zebra", source.replace("[Pandoc]", "[Zebra][Pandoc]")],
+      [state => {
+        const target = textAt(state.doc, "Pandoc");
+        return state.tr.insertText("Z", target.from + 1);
+      }, "PZandoc", source.replace("[Pandoc]", "[PZandoc][Pandoc]")],
+    ]) {
+      expectPlan(source, format, build, expected);
+      const rebuilt = docFor(expected, format);
+      const edited = textAt(rebuilt, label);
+      const link = edited.node.marks.find(mark => mark.type.name === "link");
+      assert.equal(link?.attrs.destination, "https://pandoc.org/MANUAL.html");
+      assert.equal(serialize(rebuilt.toJSON(), format), expected);
+    }
+  }
+});
+
 test("position mapping refuses positions inside grapheme clusters", () => {
   const source = "Cafe\u0301 😀 family 👩‍👩‍👧‍👦 end";
   const doc = docFor(source, "markdown");

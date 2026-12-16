@@ -1,6 +1,14 @@
 import { fingerprint, joinBlocks, nativeNewline } from "./native.js";
 
 const DIV_LABELS = /^(?:thm|lem|cor|prp|def|exm|rem|cnj|proof|fig|tbl)-[\w:.-]+$/i;
+const DIV_CLASSES = new Set([
+  "panel-tabset", "columns", "column", "content-hidden", "content-visible",
+  "column-margin", "column-body", "column-body-outset", "column-page",
+  "column-page-inset", "column-screen", "column-screen-inset", "notes",
+  "incremental", "nonincremental", "fragment", "callout-note", "callout-tip",
+  "callout-important", "callout-warning", "callout-caution",
+]);
+const DIV_ATTRIBUTES = new Set(["layout-ncol", "layout-align"]);
 
 function rows(raw) {
   const out = [];
@@ -14,6 +22,71 @@ function rows(raw) {
   return out;
 }
 
+function markdownOpening(line) {
+  const match = /^([ \t]*)(:{3,})[ \t]+(\{[^{}\r\n]*\}|[A-Za-z][\w-]*)[ \t]*$/.exec(line);
+  return match ? { fence: match[2], info: match[3] } : null;
+}
+
+/** Parse Pandoc-style Markdown fenced divs, including nested fenced divs. */
+export function parseMarkdownDiv(raw, parseBody) {
+  const lines = rows(raw);
+  const first = lines.findIndex(line => line.text.trim());
+  const last = lines.findLastIndex(line => line.text.trim());
+  if (first < 0 || last <= first) return null;
+  const head = markdownOpening(lines[first].text);
+  if (!head) return null;
+  let nested = 0, close = -1;
+  for (let i = first + 1; i <= last; i++) {
+    const opening = markdownOpening(lines[i].text);
+    if (opening) { nested++; continue; }
+    const fence = /^[ \t]*(:{3,})[ \t]*$/.exec(lines[i].text)?.[1];
+    if (!fence) continue;
+    if (nested) nested--;
+    else if (fence.length >= head.fence.length) { close = i; break; }
+  }
+  if (close !== last) return null;
+  const bodyStart = lines[first].end;
+  const bodyEnd = lines[close].start;
+  const body = raw.slice(bodyStart, bodyEnd);
+  const leading = body.match(/^\s*/)?.[0] || "";
+  const trailing = body.match(/\s*$/)?.[0] || "";
+  const inner = body.slice(leading.length, body.length - trailing.length || body.length);
+  if (!inner.trim()) return null;
+  const info = head.info.replace(/^\{\s*|\s*\}$/g, "");
+  const title = info.split(/\s+/).map(part => part.replace(/^[.#]/, "")).filter(Boolean).join(" ");
+  const value = {
+    type: "container",
+    attrs: {
+      raw, format: "markdown", environment: "markdown-div", title,
+      bodyStart, bodyEnd,
+      leading: raw.match(/^\s*/)?.[0] || "",
+      trailing: raw.match(/\s*$/)?.[0] || "",
+    },
+    content: parseBody(inner),
+  };
+  value.attrs.original = fingerprint(value);
+  return value;
+}
+
+export function serializeMarkdownDiv(value, renderBlock) {
+  const raw = value.attrs?.raw;
+  const parsed = raw && parseMarkdownDiv(raw, () => []);
+  if (!parsed || value.attrs.environment !== "markdown-div") return raw || "";
+  if (value.attrs.original === fingerprint(value)) return raw;
+  const linesList = rows(raw);
+  const first = linesList.findIndex(line => line.text.trim());
+  const last = linesList.findLastIndex(line => line.text.trim());
+  const bodyStart = linesList[first].end;
+  const bodyEnd = linesList[last].start;
+  const originalBody = raw.slice(bodyStart, bodyEnd);
+  const leading = originalBody.match(/^\s*/)?.[0] || "";
+  const trailing = originalBody.match(/\s*$/)?.[0] || "";
+  const rendered = value.content?.length
+    ? joinBlocks((child, format) => renderBlock(child, format), value.content, "markdown", nativeNewline(raw)).replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "")
+    : "";
+  return raw.slice(0, bodyStart) + leading + rendered + trailing + raw.slice(bodyEnd);
+}
+
 function opening(line) {
   const match = /^([ \t]*)(:{3,})[ \t]+\{([^{}\r\n]*)\}[ \t]*$/.exec(line);
   if (!match) return null;
@@ -25,11 +98,16 @@ function opening(line) {
   const ids = tokens.filter(token => token.startsWith("#")).map(token => token.slice(1));
   const conditional = classes.length === 1 && ids.length === 0 &&
     ["content-hidden", "content-visible"].includes(classes[0]) &&
-    tokens.every(token => token === `.${classes[0]}` || /^(?:when|unless)-(?:format|profile)=(?:"[\w,-]+"|'[\w,-]+')$/.test(token));
-  const labeled = ids.length === 1 && classes.length === 0 && DIV_LABELS.test(ids[0]) && tokens.length === 1;
-  if (!conditional && !labeled) return null;
+    tokens.every(token => token === `.${classes[0]}` || /^(?:when|unless)-(?:format|profile|meta)=(?:"[\w.,-]+"|'[\w.,-]+')$/.test(token));
+  const knownClass = classes.length === 1 && DIV_CLASSES.has(classes[0]);
+  const layout = classes.length === 0 && ids.length === 0 && tokens.length > 0 && tokens.every(token =>
+    [...DIV_ATTRIBUTES].some(name => token.startsWith(`${name}=`)) && /^[\w-]+=(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s]+)$/.test(token));
+  const labeled = ids.length === 1 && DIV_LABELS.test(ids[0]) && tokens.every(token =>
+    token === `#${ids[0]}` || /^[\w-]+(?:=(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s]+))?$/.test(token));
+  if (!conditional && !knownClass && !labeled && !layout) return null;
   const prefix = ids[0]?.split("-")[0].toLowerCase();
-  const kind = conditional ? classes[0] : prefix === "fig" ? "figure" : prefix === "tbl" ? "table" : "theorem";
+  const kind = conditional ? classes[0] : prefix === "fig" ? "figure" : prefix === "tbl" ? "table" :
+    labeled ? "theorem" : layout ? "layout" : classes[0];
   return { fence: match[2], kind, label: ids[0] || "", attrs };
 }
 
@@ -42,14 +120,21 @@ export function isQuartoDivOpening(line) {
 export function parseQuartoDiv(raw, parseBody) {
   const lines = rows(raw);
   const first = lines.findIndex(line => line.text.trim());
-  const last = lines.findLastIndex(line => line.text.trim());
-  if (first < 0 || last <= first) return null;
+  if (first < 0 || first >= lines.length - 1) return null;
   const head = opening(lines[first].text);
-  if (!head || !new RegExp(`^[ \\t]*:{${head.fence.length},}[ \\t]*$`).test(lines[last].text)) return null;
-  // Nested divs have distinct source ownership and remain atomic until nested mapping exists.
-  for (let i = first + 1; i < last; i++) {
-    if (/^[ \t]*:{3,}(?:[ \t]+\{|[ \t]*$)/.test(lines[i].text)) return null;
+  if (!head) return null;
+  const fences = [head.fence.length];
+  let last = -1;
+  for (let i = first + 1; i < lines.length; i++) {
+    const nested = /^[ \t]*(:{3,})[ \t]+\{/.exec(lines[i].text);
+    const close = /^[ \t]*(:{3,})[ \t]*$/.exec(lines[i].text);
+    if (nested) fences.push(nested[1].length);
+    else if (close && close[1].length >= fences.at(-1)) {
+      fences.pop();
+      if (!fences.length) { last = i; break; }
+    }
   }
+  if (last < 0 || lines.slice(last + 1).some(line => line.text.trim())) return null;
   const bodyStart = lines[first].end;
   const bodyEnd = lines[last].start;
   const body = raw.slice(bodyStart, bodyEnd);

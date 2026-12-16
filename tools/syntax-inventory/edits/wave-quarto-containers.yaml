@@ -1,0 +1,141 @@
+- id: quarto.callout.collapse-true
+  type: ['Expand for details', 'Hidden content revealed on click.']
+  hidden: ['::: {.callout-tip collapse="true"}', '## ']
+
+- id: quarto.callout.appearance
+  type: ['Lighter styling with no colored header.']
+  hidden: ['::: {.callout-note appearance="simple"}']
+
+- id: quarto.callout.nested
+  type: ['Outer callout', 'Inner callout with three colons.']
+  hidden: [':::: {.callout-note}', '::: {.callout-tip}', '::::', ':::']
+
+- id: quarto.callout.with-list
+  type: ['Before you start:', 'Install the dependencies.', 'Set the data path.']
+  objects: ['`quarto render`']
+  hidden: ['::: {.callout-important}', '- ', ':::', '`']
+
+- id: quarto.callout.with-code
+  type: ['Install with:']
+  objects:
+    - |-
+      ```bash
+      pip install quarto-cli
+      ```
+  hidden: ['::: {.callout-tip}', ':::']
+
+- id: quarto.tabset.panel
+  type: ['Tab 1', 'Content for the first tab.', 'Tab 2', 'Content for the second tab.']
+  hidden: ['::: {.panel-tabset}', '## ', ':::']
+
+- id: quarto.layout.ncol
+  type: ['Left image', 'Right image']
+  objects: ['![Left image](left.png)', '![Right image](right.png)']
+  hidden: ['::: {layout-ncol=2}', ':::']
+
+- id: quarto.column.columns-div
+  type: ['Left column.', 'Right column.']
+  hidden: ['::: {.columns}', '::: {.column width="50%"}', ':::']
+
+- id: quarto.page.column-margin
+  type: ['Short note set in the right margin.']
+  hidden: ['::: {.column-margin}', ':::']
+
+- id: quarto.page.column-body-outset
+  type: ['Slightly wider than the text column.']
+  hidden: ['::: {.column-body-outset}', ':::']
+
+- id: quarto.page.column-page
+  type: ['Spans the page width, including the margin.']
+  hidden: ['::: {.column-page}', ':::']
+
+- id: quarto.page.column-screen
+  type: ['Uses the full browser width.']
+  hidden: ['::: {.column-screen}', ':::']
+
+- id: quarto.conditional.content-visible-unless-format
+  type: ['Everything except Word output.']
+  hidden: ['::: {.content-visible unless-format="docx"}', ':::']
+
+- id: quarto.conditional.when-meta
+  type: ['DRAFT. Not for distribution.']
+  hidden: ['draft: true', '::: {.content-visible when-meta="draft"}', ':::']
+
+- id: quarto.conditional.unless-meta
+  type: ['Final version only.']
+  hidden: ['::: {.content-visible unless-meta="draft"}', ':::']
+
+- id: quarto.cell.layout-ncol
+  type: ['Two plots side by side.']
+  objects:
+    - |-
+      ```{r}
+      #| label: fig-two-plots
+      #| fig-cap: "Two plots side by side."
+      #| layout-ncol: 2
+      plot(x)
+      plot(y)
+      ```
+  hidden: ['#| label:', '#| fig-cap:', '#| layout-ncol:']
+
+- id: quarto.crossref.fig-subfigures-div
+  type: ['Cat', 'Dog', 'Comparison of animals.', 'See', 'specifically']
+  objects: ['![Cat](cat.png){#fig-cat}', '![Dog](dog.png){#fig-dog}', '@fig-animals', '@fig-cat']
+  hidden: ['::: {#fig-animals layout-ncol=2}', ':::', '{#fig-cat}', '{#fig-dog}']
+
+- id: quarto.crossref.fig-subfig-cell
+  type: ['Panel of two plots.']
+  objects:
+    - |-
+      ```{r}
+      #| label: fig-panel
+      #| fig-cap: "Panel of two plots."
+      #| fig-subcap:
+      #|   - "Linear"
+      #|   - "Log scale"
+      #| layout-ncol: 2
+
+      plot(x, y)
+      plot(x, log(y))
+      ```
+  hidden: ['#| label:', '#| fig-cap:', '#| fig-subcap:', '#| layout-ncol:']
+
+- id: quarto.crossref.def
+  type: ['Propensity score', 'The probability of treatment given covariates.', {text: The, nth: 2}, 'is central to matching.']
+  objects: ['@def-term']
+  hidden: ['::: {#def-term}', '## ', ':::', '{#def-term}']
+
+- id: quarto.metadata.author-detail
+  hidden: ['author:', 'name:', '"Jane Doe"', 'email:', 'jane@example.com', 'url:', 'https://janedoe.com', 'orcid:', '0000-0000-0000-0000']
+
+- id: quarto.metadata.author-affiliations-inline
+  hidden: ['author:', 'name:', '"Jane Doe"', 'email:', 'jane@example.com', 'affiliations:', '"University A"', '"Statistics"', '"John Smith"', '"University B"']
+
+- id: quarto.revealjs.columns
+  type: ['Two columns', 'Left side.', 'Right side.']
+  hidden: ['## ', '::: {.columns}', '::: {.column width="50%"}', ':::']
+
+- id: quarto.revealjs.notes
+  type: ['Slide', 'Visible text.', 'Speaker-only note.']
+  hidden: ['## ', '::: {.notes}', ':::']
+
+- id: quarto.dashboard.rows
+  type:
+    - {text: Row, nth: 1}
+    - {text: Row, nth: 2}
+    - 'Text in a second row.'
+  objects:
+    - |-
+      ```{r}
+      #| title: Trend
+      plot(x)
+      ```
+  hidden: ['## ', '{height=60%}', '#| title:']
+
+- id: quarto.dashboard.columns
+  type:
+    - {text: Column, nth: 1}
+    - 'Narrow content.'
+    - {text: Column, nth: 2}
+    - 'Wide content.'
+  hidden: ['## ', '{width=40%}']
