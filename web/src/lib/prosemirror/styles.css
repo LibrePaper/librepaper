@@ -1,0 +1,9 @@
+.pm-paper .pm-underline { text-decoration: underline; text-decoration-skip-ink: auto; }
+.pm-paper .pm-strike { text-decoration: line-through; }
+.pm-paper .pm-highlight { background: color-mix(in srgb, var(--color-warning-solid) 32%, transparent); color: inherit; }
+.pm-paper .pm-smallcaps { font-variant: small-caps; }
+.pm-paper .pm-code { font-family: var(--font-mono, monospace); }
+.pm-paper .pm-sans { font-family: sans-serif; }
+.pm-paper .pm-roman { font-family: serif; }
+.pm-paper .pm-text-style { white-space: inherit; }
+.pm-paper .pm-link { color: var(--color-link); text-decoration: underline; }

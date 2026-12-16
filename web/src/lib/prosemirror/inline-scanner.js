@@ -93,9 +93,9 @@ export const supportedLatexCommands = new Set([
   "parencite", "textcite", "autocite", "smartcite", "cref", "Cref", "vref", "Vref",
   "label", "ref", "eqref", "pageref", "autoref", "includegraphics", "caption", "centering", "item",
   "begin", "end", "noindent", "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
-  "bf", "it", "em", "bfseries", "itshape",
+  "bf", "it", "em", "bfseries", "itshape", "texttt", "textsc", "textrm", "textsf", "textsuperscript", "textsubscript", "underline", "textcolor", "href",
 ]);
 export const supportedTypstCommands = new Set([
   "strong", "emph", "figure", "cite", "ref", "h", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",
-  "lemma", "proposition", "corollary", "definition", "example", "remark",
+  "lemma", "proposition", "corollary", "definition", "example", "remark", "underline", "strike", "smallcaps", "text", "highlight", "super", "sub",
 ]);

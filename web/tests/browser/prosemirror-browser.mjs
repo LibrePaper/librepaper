@@ -1,5 +1,7 @@
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
+import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
+import { checkPandocStyles } from "../../../tools/pm/pandoc-styles-browser-cases.mjs";
 import { checkQuartoCells } from "../../../tools/pm/cells-browser-cases.mjs";
 import { checkTables } from "../../../tools/pm/table-browser-cases.mjs";
 import { checkVimObjects } from "../../../tools/pm/vim-browser-cases.mjs";
@@ -322,6 +324,8 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkVimObjects(page);
   await checkTables(page);
   await checkQuartoCells(page);
+  await checkPandocStyles(page);
+  await checkFrameControls(page);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

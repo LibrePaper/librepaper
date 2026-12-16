@@ -1,0 +1,116 @@
+import { balancedGroupEnd } from "./inline-scanner.js";
+
+const safeLength = value => /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%)$/.test(value);
+const safeColor = value => /^(?:#[\da-f]{3,8}|[a-z]{1,24}|(?:rgb|hsl)a?\([\d.% ,+-]+\))$/i.test(value);
+const safeFont = value => /^[\w -]{1,64}$/.test(value);
+const safeWeight = value => /^(?:normal|bold|light|medium|[1-9]00)$/.test(value);
+
+export function safeTextStyle(args) {
+  const style = {};
+  if (safeLength(args.trim())) style.fontSize = args.trim();
+  const parts = [];
+  let start = 0, depth = 0, quote = null, escaped = false;
+  for (let i = 0; i < args.length; i++) {
+    const char = args[i];
+    if (escaped) { escaped = false; continue; }
+    if (char === "\\") { escaped = true; continue; }
+    if (quote) { if (char === quote) quote = null; continue; }
+    if (char === "\"" || char === "'") { quote = char; continue; }
+    if (char === "(") depth++;
+    else if (char === ")") depth--;
+    else if (char === "," && depth === 0) { parts.push(args.slice(start, i)); start = i + 1; }
+  }
+  parts.push(args.slice(start));
+  for (const part of parts) {
+    const match = /^\s*([\w-]+)\s*:\s*(.*?)\s*$/.exec(part);
+    if (!match) continue;
+    let value = match[2].replace(/^(['"])(.*)\1$/, "$2");
+    value = /^rgb\(\s*['"](#[\da-f]{3,8})['"]\s*\)$/i.exec(value)?.[1] || value;
+    if (match[1] === "size" && safeLength(value)) style.fontSize = value;
+    else if (match[1] === "fill" && safeColor(value)) style.color = value;
+    else if (match[1] === "weight" && safeWeight(value)) style.fontWeight = value;
+    else if (match[1] === "style" && /^(?:normal|italic|oblique)$/.test(value)) style.fontStyle = value;
+    else if (match[1] === "font" && safeFont(value)) style.fontFamily = value;
+    else if (match[1] === "tracking" && safeLength(value)) style.letterSpacing = value;
+  }
+  return style;
+}
+
+/** @type {Record<string, import("prosemirror-model").MarkSpec>} */
+export const styleMarkSpecs = {
+  code: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["code", { class: "pm-code" }, 0] },
+  underline: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-underline" }, 0] },
+  strike: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-strike" }, 0] },
+  smallcaps: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-smallcaps" }, 0] },
+  highlight: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["mark", { class: "pm-highlight" }, 0] },
+  subscript: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["sub", 0] },
+  superscript: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["sup", 0] },
+  span: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, attributes: { default: "" } }, toDOM: () => ["span", { class: "pm-span" }, 0] },
+  roman: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-roman" }, 0] },
+  sans: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-sans" }, 0] },
+  text_style: {
+    attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, args: { default: "" } },
+    toDOM(mark) {
+      const style = safeTextStyle(mark.attrs.args);
+      return ["span", { class: "pm-text-style", style: Object.entries(style).map(([key, value]) => `${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}:${value}`).join(";") }, 0];
+    },
+  },
+  text_color: {
+    attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, color: { default: "" } },
+    toDOM(mark) { return ["span", { class: "pm-text-color", style: safeColor(mark.attrs.color) ? `color:${mark.attrs.color}` : "" }, 0]; },
+  },
+};
+
+const latexStyle = new Map([
+  ["texttt", "code"], ["textsc", "smallcaps"], ["textrm", "roman"], ["textsf", "sans"],
+  ["textsuperscript", "superscript"], ["textsubscript", "subscript"], ["underline", "underline"],
+]);
+const typstStyle = new Map([["underline", "underline"], ["strike", "strike"], ["smallcaps", "smallcaps"]]);
+
+/** Returns balanced, one-line native style wrappers for inline parsing. */
+export function scanStyleInline(source, format) {
+  const found = [];
+  if (format === "latex") {
+    const colored = /\\textcolor\s*\{/g;
+    for (const match of source.matchAll(colored)) {
+      const colorOpen = match.index + match[0].lastIndexOf("{");
+      const colorEnd = balancedGroupEnd(source, colorOpen, "{", "}");
+      if (colorEnd == null || source[colorEnd] !== "{") continue;
+      const end = balancedGroupEnd(source, colorEnd, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      const color = source.slice(colorOpen + 1, colorEnd - 1).trim();
+      const open = source.slice(match.index, colorEnd + 1);
+      found.push({ from: match.index, to: end, contentFrom: colorEnd + 1, contentTo: end - 1, type: "text_color", open, close: "}", color });
+    }
+    const re = /\\(texttt|textsc|textrm|textsf|textsuperscript|textsubscript|underline)\s*\{/g;
+    for (const match of source.matchAll(re)) {
+      const open = match.index + match[0].lastIndexOf("{");
+      const end = balancedGroupEnd(source, open, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      found.push({ from: match.index, to: end, contentFrom: open + 1, contentTo: end - 1, type: latexStyle.get(match[1]), open: source.slice(match.index, open + 1), close: "}" });
+    }
+    return found;
+  }
+  const re = /#(underline|strike|smallcaps|highlight|super|sub|text)\b/g;
+  for (const match of source.matchAll(re)) {
+    let cursor = match.index + match[0].length;
+    while (/[ \t]/.test(source[cursor] || "\0")) cursor++;
+    let args = "";
+    if (source[cursor] === "(") {
+      const end = balancedGroupEnd(source, cursor, "(", ")");
+      if (end == null) continue;
+      args = source.slice(cursor + 1, end - 1);
+      cursor = end;
+      while (/[ \t]/.test(source[cursor] || "\0")) cursor++;
+    }
+    if (source[cursor] !== "[") continue;
+    const end = balancedGroupEnd(source, cursor, "[", "]");
+    if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+    let type = typstStyle.get(match[1]) || ({ highlight: "highlight", super: "superscript", sub: "subscript" })[match[1]];
+    if (match[1] === "text") type = "text_style";
+    if (!type) continue;
+    const open = source.slice(match.index, cursor + 1);
+    found.push({ from: match.index, to: end, contentFrom: cursor + 1, contentTo: end - 1, type, open, close: "]", args });
+  }
+  return found;
+}

@@ -1,8 +1,10 @@
+import { findLinkCandidates } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
 import { balancedGroupEnd, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { projectComments, restoreComments } from "./comments.js";
+import { styleMarkSpecs, scanStyleInline } from "./styles.js";
 import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexList, parseTypstContainer, typstContainerDeclarations } from "./advanced.js";
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
@@ -21,6 +23,7 @@ export const nodeSpecs = {
   figure: { group: "block", content: "paragraph", atom: false, isolating: true, attrs: { src: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
   math_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-math-inline", "data-math": node.attrs.value }, node.attrs.value] },
   math_display: { group: "block", atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, environment: { default: "" }, label: { default: "" }, raw: { default: null }, format: { default: null } }, toDOM: node => ["div", { class: "pm-math-display", "data-math": node.attrs.value }, node.attrs.value] },
+  literal: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, raw: { default: "" }, format: { default: null } }, toDOM: node => ["span", { class: "pm-literal" }, node.attrs.value] },
   citation: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-citation", "data-cite": node.attrs.value }, `[@${node.attrs.value}]`] },
   raw_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["span", { class: "pm-raw-inline" }, node.attrs.value] },
   raw_block: { group: "block", atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["pre", { class: "pm-raw-block" }, node.attrs.value] },
@@ -32,6 +35,8 @@ export const nodeSpecs = {
 export const markSpecs = {
   strong: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, parseDOM: [{ tag: "strong" }, { tag: "b" }, { tag: "span.pm-strong" }], toDOM: () => ["strong", 0] },
   em: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, parseDOM: [{ tag: "em" }, { tag: "i" }, { tag: "span.pm-em" }], toDOM: () => ["em", 0] },
+  link: { attrs: { destination: { default: "" }, title: { default: "" }, sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: mark => ["span", { class: "pm-link", "data-destination": mark.attrs.destination, title: mark.attrs.title || undefined }, 0] },
+  ...styleMarkSpecs,
 };
 
 const textNode = text => text ? ({ type: "text", text }) : null;
@@ -54,15 +59,47 @@ function parseInline(s, fmt, context = {}) {
   const typstCustomContainers = new Set(["assumption", "theorem", "proof", "lemma", "proposition", "corollary", "definition", "example", "remark"]);
   const known = fmt === "latex" ? supportedLatexCommands : new Set([...supportedTypstCommands].filter(name => !typstCustomContainers.has(name) || context.typstContainers?.has(name)));
   const candidates = [
+    ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
     ...Array.from(s.matchAll(re), match => ({ from: match.index, to: match.index + match[0].length, match })),
+    ...findLinkCandidates(s, fmt),
+    ...scanStyleInline(s, fmt),
     ...scanUnknownInline(s, fmt, known).map(raw => ({ ...raw, raw: true })),
   ].sort((a, b) => a.from - b.from);
   let at = 0;
   for (const candidate of candidates) {
     if (candidate.from < at) continue;
     if (candidate.from > at) out.push(textNode(s.slice(at, candidate.from)));
+    if ("literal" in candidate) {
+      out.push(node("literal", { value: candidate.value, raw: candidate.literal, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
     if ("raw" in candidate) {
       out.push(node("raw_inline", { value: candidate.value, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
+    if ("destination" in candidate) {
+      const { destination, title, sourceOpen, sourceClose } = candidate;
+      if (candidate.editable) out.push({ type: "text", text: candidate.text, marks: [{ type: "link", attrs: { destination, title, sourceOpen, sourceClose } }] });
+      else out.push(node("raw_inline", { value: candidate.value, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
+    if ("type" in candidate) {
+      const value = s.slice(candidate.contentFrom, candidate.contentTo);
+      const inner = parseInline(value, fmt, context);
+      // Splitting a wrapper over several runs would repeat its arguments on save.
+      if (inner.length !== 1 || inner[0].type !== "text" || "marks" in inner[0]) {
+        out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
+      } else {
+        const attrs = {
+          sourceOpen: candidate.open, sourceClose: candidate.close,
+          ...("args" in candidate ? { args: candidate.args } : {}),
+          ...("color" in candidate ? { color: candidate.color } : {}),
+        };
+        out.push({ type: "text", text: value, marks: [{ type: candidate.type, attrs }] });
+      }
       at = candidate.to;
       continue;
     }
@@ -273,8 +310,9 @@ export function parse(source, format = "latex") {
   return doc;
 }
 
-function plain(n) { return n.type === "text" ? n.text : (n.content || []).map(plain).join(""); }
+function plain(n) { return n.type === "text" ? n.text : n.type === "literal" ? n.attrs.value : (n.content || []).map(plain).join(""); }
 function renderInline(n, fmt) {
+  if (n.type === "literal") return n.attrs.raw;
   if (n.type === "raw_inline") return n.attrs.value;
   if (n.type === "text") {
     let s = n.text;
@@ -300,7 +338,7 @@ function renderInline(n, fmt) {
 function renderBlock(n, fmt) {
   const a = n.attrs || {};
   const children = n.content || [];
-  const text = children.map(x => ["text", "math_inline", "citation", "raw_inline"].includes(x.type) ? renderInline(x, fmt) : plain(x)).join("");
+  const text = children.map(x => ["text", "literal", "math_inline", "citation", "raw_inline"].includes(x.type) ? renderInline(x, fmt) : plain(x)).join("");
   if (a.raw && a.original === fingerprint(n)) return a.raw;
   // Keep the exact native wrapper, including short titles, stars and labels.
   if (n.type === "heading" && a.raw) {

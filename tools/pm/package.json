@@ -4,7 +4,7 @@
   "scripts": {
     "build": "vite build",
     "start": "vite preview --host 127.0.0.1 --port 4179",
-    "test": "node --test core.test.mjs fidelity.test.mjs markdown.test.mjs planner.test.mjs comments.test.mjs comment-mapping.test.mjs paragraphs.test.mjs structure.test.mjs structure-objects.test.mjs advanced.test.mjs nested-list.test.mjs cells.test.mjs tables.test.mjs",
+    "test": "node --test core.test.mjs fidelity.test.mjs markdown.test.mjs planner.test.mjs comments.test.mjs comment-mapping.test.mjs paragraphs.test.mjs structure.test.mjs structure-objects.test.mjs advanced.test.mjs nested-list.test.mjs cells.test.mjs tables.test.mjs styles.test.mjs latex-escapes.test.mjs pandoc-styles.test.mjs callouts.test.mjs links.test.mjs",
     "test:planner:sequences": "PM_SEQUENCE_COUNT=10000 node --test --test-name-pattern='seeded edit sequences' planner.test.mjs"
   },
   "dependencies": {

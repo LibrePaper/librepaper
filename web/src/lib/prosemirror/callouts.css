@@ -1,0 +1,19 @@
+.pm-paper .pm-content .pm-container:has(> .pm-env-heading input[placeholder^="callout-"]) {
+  background: color-mix(in srgb, var(--color-brand) 5%, var(--color-raised));
+  border: 1px solid color-mix(in srgb, var(--color-brand) 28%, var(--color-border));
+  border-inline-start-width: 3px;
+  border-radius: .45rem;
+  margin-block: 1.25rem;
+  padding: .75rem 1rem .25rem;
+}
+
+.pm-paper .pm-content .pm-container:has(> .pm-env-heading input[placeholder^="callout-"]) .pm-container-title {
+  color: var(--color-text);
+  font-size: 1rem;
+  font-weight: 650;
+  margin-block-end: .5rem;
+}
+
+.pm-paper .pm-content .pm-container:has(> .pm-env-heading input[placeholder^="callout-"]) .pm-container-body > :first-child {
+  margin-top: .25rem;
+}

@@ -1,4 +1,6 @@
+import { parseLinkAt } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
+import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./callouts.js";
 import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 // Lossless Markdown-family projection for the ProseMirror prototype. Anything
@@ -35,11 +37,36 @@ function inline(source, format) {
         const slots = format === "org" ? [2, 3, 4] : [2, 3, 4, 5];
         const slot = slots.find(index => match[index] !== undefined);
         const strong = format === "org" ? slot !== 4 : slot === 2 || slot === 3;
-        items.push({ type: "text", text: match[slot], marks: [{ type: strong ? "strong" : "em", attrs: {sourceOpen: match[0].slice(0, (match[0].length - match[slot].length)/2)} }] });
+        const open = match[0].slice(0, (match[0].length - match[slot].length)/2);
+        items.push({ type: "text", text: match[slot], marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: open } }] });
       }
       cursor = start + match[0].length;
     }
     if (cursor < plain.length) items.push(text(plain.slice(cursor)));
+    return items.filter(Boolean);
+  };
+  const inlineStyles = (plain) => {
+    const styled = /\[([^\[\]\n]+)\](\{[^{}\n]*\})|~~(\S(?:[^\n]*?\S)?)~~|\^([^\s^]+)\^|~([^~\s]+)~/g;
+    const items = [];
+    let cursor = 0;
+    for (const match of plain.matchAll(styled)) {
+      const start = match.index;
+      if (start > cursor) items.push(...inlineMarkup(plain.slice(cursor, start)));
+      const [, span, attributes, strike, sup, sub] = match;
+      const content = span ?? strike ?? sup ?? sub;
+      const open = span ? "[" : strike ? "~~" : sup ? "^" : "~";
+      const close = span ? `]${attributes}` : open;
+      let type = strike ? "strike" : sup ? "superscript" : "subscript";
+      if (span) {
+        const classes = attributes.slice(1, -1).split(/\s+/);
+        type = classes.includes(".strikeout") ? "strike" : classes.includes(".smallcaps") ? "smallcaps" : classes.includes(".underline") ? "underline" : "span";
+      }
+      const inner = inlineMarkup(content);
+      if (inner.length !== 1 || inner[0].type !== "text" || "marks" in inner[0]) items.push(rawInline(match[0]));
+      else items.push({ type: "text", text: content, marks: [{ type, attrs: { sourceOpen: open, sourceClose: close } }] });
+      cursor = start + match[0].length;
+    }
+    if (cursor < plain.length) items.push(...inlineMarkup(plain.slice(cursor)));
     return items.filter(Boolean);
   };
   if (format === "org") return inlineMarkup(source);
@@ -116,15 +143,30 @@ function inline(source, format) {
 
   let plainStart = 0;
   for (let i = 0; i < source.length;) {
+    const link = source[i] === "[" && !escaped(source, i) && parseLinkAt(source, i, format);
+    if (link) {
+      result.push(...inlineStyles(source.slice(plainStart, i)));
+      if (link.editable) result.push({ type: "text", text: link.text, marks: [{ type: "link", attrs: {
+        destination: link.destination, title: link.title,
+        sourceOpen: link.sourceOpen, sourceClose: link.sourceClose,
+      } }] });
+      else result.push(rawInline(source.slice(link.from, link.to)));
+      i = link.to;
+      plainStart = i;
+      continue;
+    }
     const raw = protectedAt(source, i);
     if (!raw) { i++; continue; }
-    if (typeof raw !== "string") { i += raw.length; continue; }
-    result.push(...inlineMarkup(source.slice(plainStart, i)));
+    if (typeof raw !== "string") {
+      i += raw.length;
+      continue;
+    }
+    result.push(...inlineStyles(source.slice(plainStart, i)));
     result.push(rawInline(raw));
     i += raw.length;
     plainStart = i;
   }
-  if (plainStart < source.length) result.push(...inlineMarkup(source.slice(plainStart)));
+  if (plainStart < source.length) result.push(...inlineStyles(source.slice(plainStart)));
   return result;
 }
 
@@ -143,7 +185,7 @@ function linesWithOffsets(source) {
 function splitBlocks(source, format) {
   const lines = linesWithOffsets(source);
   const result = [];
-  let start = 0, fence = null, math = false, inList = false;
+  let start = 0, fence = null, math = false, inList = false, divFences = [];
   const push = end => {
     if (end > start) result.push(source.slice(start, end));
     start = end;
@@ -155,22 +197,37 @@ function splitBlocks(source, format) {
     const trimmed = value.trim();
     const fenceMark = /^(`{3,}|~{3,})/.exec(trimmed)?.[1];
     if (fence) {
-      if (fenceMark?.[0] === fence[0] && fenceMark.length >= fence.length && trimmed === fenceMark) { fence = null; push(end); }
+      if (fenceMark?.[0] === fence[0] && fenceMark.length >= fence.length && trimmed === fenceMark) { fence = null; if (!divFences.length) push(end); }
       continue;
     }
     if (fenceMark) {
-      if (source.slice(start, lineStart).trim()) push(lineStart);
+      if (!divFences.length && source.slice(start, lineStart).trim()) push(lineStart);
       inList = false;
       fence = fenceMark;
       continue;
     }
     if (/^\$\$\s*$/.test(trimmed)) {
-      if (!math && lineStart > start && source.slice(start, lineStart).trim()) push(lineStart);
+      if (!divFences.length && !math && lineStart > start && source.slice(start, lineStart).trim()) push(lineStart);
       math = !math;
-      if (!math) push(end);
+      if (!divFences.length && !math) push(end);
       continue;
     }
     if (math) continue;
+    if (format === "quarto" && divFences.length) {
+      const nested = /^[ \t]*(:{3,})[ \t]+\{/.exec(value);
+      const close = /^(:{3,})[ \t]*$/.exec(trimmed);
+      if (nested) divFences.push(nested[1].length);
+      else if (close && close[1].length >= divFences.at(-1)) divFences.pop();
+      if (!divFences.length) push(end);
+      continue;
+    }
+    if (format === "quarto" && isQuartoCalloutOpening(value.replace(/\r?\n$/, ""))) {
+      if (source.slice(start, lineStart).trim()) push(lineStart);
+      const fence = /^\s*(:{3,})/.exec(value)?.[1];
+      divFences = [fence.length];
+      inList = false;
+      continue;
+    }
     if (!trimmed) {
       if (source.slice(start, lineStart).trim()) push(end);
       else if (result.length) { result[result.length - 1] += value; start = end; }
@@ -196,20 +253,26 @@ function splitBlocks(source, format) {
 }
 
 const markdownImage = /^!\[([^\]]*)\]\(([^\s)]+)([ \t]+"[^"]*")?\)(\{[^{}]*\})?$/;
-function parseBlock(raw, format) {
+function parseBlock(raw, format, context) {
   const lead = raw.match(/^\s*/)?.[0] || "";
   const trail = raw.match(/\s*$/)?.[0] || "";
   const body = raw.slice(lead.length, raw.length - trail.length || raw.length);
   if (!body) return null;
   if (format === "quarto") {
-    const cell = parseQuartoCell(raw);
-    if (cell) return cell;
+    const cell = parseQuartoCell(raw, { cellIndex: context.cellIndex });
+    if (cell) { context.cellIndex++; return cell; }
+    const callout = calloutNode(raw,
+      body => splitBlocks(body, "quarto").map(part => parseBlock(part, "quarto", context)).filter(Boolean),
+      inline,
+    );
+    if (callout) return callout;
+    if (isQuartoCalloutOpening(body.split("\n", 1)[0])) return node("raw_block", { value: raw, format });
   }
   if (/^(?:```|~~~)/.test(body) || /^<!--/.test(body)) {
     return node("raw_block", { value: raw, format });
   }
   if (format === "markdown" || format === "quarto") {
-    const table = parseTable(raw, format, { parseInline: inline });
+    const table = parseTable(raw, format, { parseInline: text => inline(text, format) });
     if (table) return table;
   }
   if (format !== "org") {
@@ -257,14 +320,8 @@ export function parseMarkdown(source, format = "markdown") {
   const leading = body.match(/^(?:[ \t]*\r?\n)+/)?.[0] || "";
   prefix += leading;
   body = body.slice(leading.length);
-  let cellIndex = 0;
-  const blocks = splitBlocks(body, format).map(raw => {
-    if (format === "quarto") {
-      const cell = parseQuartoCell(raw, { cellIndex });
-      if (cell) { cellIndex++; return cell; }
-    }
-    return parseBlock(raw, format);
-  }).filter(Boolean);
+  const context = { cellIndex: 0 };
+  const blocks = splitBlocks(body, format).map(raw => parseBlock(raw, format, context)).filter(Boolean);
   if (!blocks.length) { prefix += body; blocks.push(node("paragraph")); }
   const doc = node("doc", { prefix, suffix: "", source, original: null, format }, blocks);
   doc.attrs.original = fingerprint(doc);
@@ -277,7 +334,11 @@ function inlineOut(value, format) {
     let result = value.text;
     for (const mark of value.marks || []) {
       const strong = mark.type === "strong";
-      if (mark.attrs?.sourceOpen) result = mark.attrs.sourceOpen + result + mark.attrs.sourceOpen;
+      if (mark.attrs?.sourceOpen) result = mark.attrs.sourceOpen + result + (mark.attrs.sourceClose ?? mark.attrs.sourceOpen);
+      else if (mark.type === "strike") result = `~~${result}~~`;
+      else if (mark.type === "superscript") result = `^${result.replaceAll(" ", "\\ ")}^`;
+      else if (mark.type === "subscript") result = `~${result.replaceAll(" ", "\\ ")}~`;
+      else if (mark.type === "span") result = `[${result}]{${mark.attrs?.attributes || ""}}`;
       else if (format === "org") result = `${strong ? "*" : "/"}${result}${strong ? "*" : "/"}`;
       else result = `${strong ? "**" : "*"}${result}${strong ? "**" : "*"}`;
     }
@@ -294,11 +355,14 @@ function renderBlock(value, format) {
     return attrs.value === attrs.originalValue ? attrs.raw : attrs.raw.replace(attrs.originalValue, () => attrs.value);
   }
   if (attrs.raw && attrs.original === fingerprint(value)) return attrs.raw;
+  if (value.type === "container" && attrs.environment?.startsWith("callout-")) {
+    return serializeQuartoCallout(value, { renderInline: child => inlineOut(child, format), renderBlock });
+  }
   const children = value.content || [];
   let rendered;
   if (value.type === "raw_block") return attrs.value;
   if (value.type === "quarto_cell") return renderQuartoCell(value);
-  if (value.type === "table") return serializeTable(value, format, { serializeInline: item => inlineOut(item, format) });
+  if (value.type === "table") return serializeTable(value, format, { serializeInline: item => inlineOut(item, format) }) ?? attrs.raw ?? "";
   if (value.type === "heading") {
     const body = (attrs.raw || "").trim();
     const syntax = format === "org"

@@ -1,6 +1,7 @@
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
 import { projectComments } from "./comments.js";
 import { latexEnvironment, latexListParts } from "./advanced.js";
+import { parseQuartoCallout } from "./callouts.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -221,6 +222,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
 
   const mapBlockContent = (block, pmPos, rawStart, raw, start, end) => {
     const type = block.type.name;
+    const attrs = block.attrs || {};
     if (type === "paragraph") {
       const range = inlineRange(block, raw, format);
       return range && mapInlineChildren(block, pmPos, rawStart + range[0], rawStart + range[1]);
@@ -246,6 +248,35 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "container") {
+      if (format === "quarto" && attrs.environment?.startsWith("callout-")) {
+        const callout = parseQuartoCallout(raw);
+        if (!callout) return false;
+        let childIndex = 0;
+        let visual = pmPos + 1;
+        const titleChild = block.childCount && block.child(0).type.name === "heading" && block.child(0).attrs.command === "quarto-callout-title"
+          ? block.child(0)
+          : null;
+        if (titleChild) {
+          const titleRange = callout.title || callout.bodyTitle;
+          if (!titleRange) return false;
+          const titlePos = visual;
+          const titleFrom = rawStart + titleRange.from;
+          const titleTo = rawStart + titleRange.to;
+          hidden(titlePos + 1, rawStart, titleFrom);
+          if (!mapInlineChildren(titleChild, titlePos, titleFrom, titleTo)) return false;
+          const titleEndVisual = titlePos + titleChild.nodeSize - 1;
+          const hiddenEnd = callout.bodyTitle ? rawStart + callout.bodyTitle.lineEnd : rawStart + callout.bodyStart;
+          hidden(titleEndVisual, titleTo, hiddenEnd);
+          visual += titleChild.nodeSize;
+          childIndex = 1;
+        }
+        const bodyStart = rawStart + (callout.bodyTitle ? callout.bodyTitle.lineEnd : callout.bodyStart);
+        const bodyEnd = rawStart + callout.bodyEnd;
+        if (!titleChild) hidden(visual, rawStart, bodyStart);
+        const ok = mapBlockChildren(block, visual - 1, bodyStart, bodyEnd, childIndex);
+        hidden(pmPos + block.nodeSize - 1, bodyEnd, rawStart + raw.length);
+        return ok;
+      }
       const range = containerRange(block, raw, format);
       if (!range) return false;
       const contentPos = pmPos + 1;
@@ -260,10 +291,10 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     return false;
   };
 
-  const mapBlockChildren = (parent, parentPos, start, end) => {
+  const mapBlockChildren = (parent, parentPos, start, end, first = 0) => {
     let visual = parentPos + 1;
     let sourceCursor = start;
-    for (let i = 0; i < parent.childCount; i++) {
+    for (let i = first; i < parent.childCount; i++) {
       const child = parent.child(i);
       const raw = rawOf(child);
       if (child.type.name === "paragraph" && child.childCount === 0 && raw == null) {

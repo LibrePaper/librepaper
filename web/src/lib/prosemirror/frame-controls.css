@@ -1,0 +1,54 @@
+.pm-paper .pm-frame-action {
+  position: absolute;
+  inset-inline-start: -2.45rem;
+  inset-block-start: .05rem;
+  z-index: 1;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: .35rem;
+  background: var(--color-raised);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  opacity: .72;
+}
+.pm-paper .pm-frame-action:hover,
+.pm-paper .pm-frame-action:focus-visible {
+  color: var(--color-text);
+  opacity: 1;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.pm-paper .pm-frame-action-icon { display:block; font: 1.05rem/1 system-ui,sans-serif; }
+.pm-paper .pm-figure { position: relative; margin-inline-start: 2.6rem; }
+.pm-paper .pm-container { position: relative; margin-inline-start: 2.6rem; }
+.pm-frame-source-editor {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  width: min(46rem, calc(100vw - 2rem));
+  max-height: min(90vh, 52rem);
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--color-border);
+  border-radius: .6rem;
+  padding: 1rem;
+  background: var(--color-raised);
+  color: var(--color-text);
+  box-shadow: 0 12px 48px color-mix(in srgb, var(--color-text) 24%, transparent);
+}
+.pm-frame-source-editor::backdrop { background: color-mix(in srgb, var(--color-text) 28%, transparent); }
+.pm-frame-source-editor textarea {
+  display: block;
+  width: 100%;
+  min-height: 15rem;
+  max-height: 65vh;
+  margin: .75rem 0;
+  padding: .8rem;
+  resize: vertical;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: .86rem/1.5 ui-monospace, monospace;
+}
+.pm-frame-source-editor footer { display:flex; justify-content:flex-end; gap:.5rem; }
+.pm-frame-source-editor button { min-height:2rem; padding:.35rem .8rem; border:1px solid var(--color-border); border-radius:.35rem; background:var(--color-raised); color:var(--color-text); cursor:pointer; }
+.pm-frame-source-editor button:focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }

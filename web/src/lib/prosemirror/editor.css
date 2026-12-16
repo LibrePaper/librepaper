@@ -105,6 +105,7 @@
   padding-inline: .15em;
   vertical-align: baseline;
 }
+.pm-paper .pm-content .pm-inline-code { color: var(--pm-ink); border-color: transparent; }
 .pm-paper .pm-content .pm-raw-inline:hover,
 .pm-paper .pm-content .pm-raw-inline:focus-visible {
   color: var(--pm-ink);

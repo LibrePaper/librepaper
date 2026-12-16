@@ -3,6 +3,9 @@ import "katex/dist/katex.min.css";
 import "./editor.css";
 import "./tables.css";
 import "./cells.css";
+import "./frame-controls.css";
+import "./styles.css";
+import "./callouts.css";
 import { Schema } from "prosemirror-model";
 import { EditorState, NodeSelection, Selection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
@@ -23,6 +26,7 @@ import { createPreviews } from "./previews.js";
 import { createReviewPlugin, updateReview } from "./review.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { createQuartoCellIntegration } from "./cell-integration.js";
+import { createFrameAction, replaceTypstContainerTitle } from "./frame-controls.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -113,7 +117,15 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
   dom.setAttribute("role", "button");
   dom.setAttribute("tabindex", "0");
   dom.setAttribute("aria-label", label);
-  const sourceOf = n => String(n.attrs.key ?? n.attrs.label ?? n.attrs.value ?? n.attrs.source ?? "");
+  const sourceOf = n => {
+    const raw = String(n.attrs.key ?? n.attrs.label ?? n.attrs.value ?? n.attrs.source ?? "");
+    if (n.type.name !== "raw_inline" || !["markdown", "quarto"].includes(n.attrs.format)) return raw;
+    const span = /^(`+)(?!`)([\s\S]+?)\1$/.exec(raw);
+    dom.classList.toggle("pm-inline-code", Boolean(span));
+    if (!span) return raw;
+    const literal = span[2].replace(/\r?\n/g, " ");
+    return literal.trim() && literal.startsWith(" ") && literal.endsWith(" ") ? literal.slice(1, -1) : literal;
+  };
   const fallback = document.createElement(node.isBlock ? "pre" : "span");
   if (node.isBlock) fallback.className = "pm-raw-source";
   fallback.textContent = sourceOf(node);
@@ -143,7 +155,7 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
   };
 }
 
-function figureNodeView({ node, view, getPos, label, imageUrl }) {
+function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, openFrame }) {
   const dom = document.createElement("figure");
   dom.className = "pm-figure";
   const imageSource = String(node.attrs.src ?? "");
@@ -174,7 +186,7 @@ function figureNodeView({ node, view, getPos, label, imageUrl }) {
   const contentDOM = document.createElement("figcaption");
   contentDOM.className = "pm-caption";
   dom.setAttribute("aria-label", label);
-  dom.append(contentDOM);
+  dom.append(createFrameAction(actionLabel, () => openFrame?.(getPos())), contentDOM);
   return {
     dom,
     contentDOM,
@@ -187,21 +199,29 @@ function figureNodeView({ node, view, getPos, label, imageUrl }) {
   };
 }
 
-function containerNodeView({ node, view, getPos, label }) {
+function containerNodeView({ node, view, getPos, label, actionLabel, format, openFrame }) {
   const dom = document.createElement("section");
   dom.className = "pm-container";
   const title = document.createElement("input");
   title.className = "pm-container-title";
   title.type = "text";
   title.value = String(node.attrs.title ?? "");
+  let titleBaseRaw = node.attrs.raw;
+  title.addEventListener("focus", () => { titleBaseRaw = node.attrs.raw; });
   title.setAttribute("aria-label", node.attrs.environment);
   title.placeholder = node.attrs.environment;
+  title.hidden = format === "quarto" || format === "typst" && node.attrs.environment === "block" && !node.attrs.title;
   title.addEventListener("input", () => {
     const pos = getPos();
     if (typeof pos !== "number") return;
     const current = view.state.doc.nodeAt(pos);
-    if (!current || current.type !== node.type) return;
-    view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, title: title.value }));
+    if (!current || current.type !== node.type || current.attrs.raw !== titleBaseRaw) { title.setAttribute("aria-invalid", "true"); return; }
+    const updatedRaw = format === "typst" ? replaceTypstContainerTitle(current.attrs.raw || "", current.attrs, title.value) : null;
+    if (format === "typst" && !updatedRaw) { title.setAttribute("aria-invalid", "true"); return; }
+    const attrs = { ...current.attrs, title: title.value, ...(updatedRaw || {}) };
+    view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, attrs));
+    titleBaseRaw = view.state.doc.nodeAt(pos)?.attrs.raw;
+    title.removeAttribute("aria-invalid");
   });
   const contentDOM = document.createElement("div");
   contentDOM.className = "pm-container-body";
@@ -210,7 +230,7 @@ function containerNodeView({ node, view, getPos, label }) {
   heading.contentEditable = "false";
   const kind = document.createElement("span");
   kind.textContent = node.attrs.environment;
-  heading.append(kind, title);
+  heading.append(createFrameAction(actionLabel, () => openFrame?.(getPos())), kind, title);
   dom.append(heading, contentDOM);
   const stopEvent = event => event.target === title;
   return {
@@ -218,6 +238,8 @@ function containerNodeView({ node, view, getPos, label }) {
     contentDOM, stopEvent,
     update(next) {
       if (next.type !== node.type) return false;
+      node = next;
+      if (document.activeElement !== title || next.attrs.title === title.value) titleBaseRaw = next.attrs.raw;
       if (document.activeElement !== title && title.value !== String(next.attrs.title ?? "")) title.value = String(next.attrs.title ?? "");
       return true;
     },
@@ -285,6 +307,93 @@ function makeObjectEditor(view, labels) {
     document.body.append(dialog);
     dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
     dialog.addEventListener("click", event => { if (event.target === dialog) { close(); view.focus(); } });
+    active = { dialog };
+    dialog.showModal();
+    input.focus();
+    input.select();
+    return true;
+  };
+  return { open, close };
+}
+
+function makeFrameSourceEditor(view, labels, { getSource, toDoc, format }) {
+  let active = null;
+  const close = () => {
+    if (!active) return false;
+    active.dialog.close();
+    active.dialog.remove();
+    active = null;
+    return true;
+  };
+  const open = pos => {
+    if (active || !Number.isInteger(pos)) return false;
+    const source = getSource();
+    const originalNode = view.state.doc.nodeAt(pos);
+    if (!originalNode || !["figure", "container"].includes(originalNode.type.name)) return false;
+    const map = createPositionMap(toDoc(source), source, format);
+    const owner = map.blocks.find(block => block.from === pos && block.node.type === originalNode.type && block.node.nodeSize === originalNode.nodeSize);
+    if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end) || owner.start > owner.end) return false;
+    const original = source.slice(owner.start, owner.end);
+    const normalizedOriginal = original.replace(/\r\n?/g, "\n");
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    const dialog = document.createElement("dialog");
+    dialog.className = "pm-frame-source-editor";
+    dialog.setAttribute("aria-label", labels.editSource);
+    const heading = document.createElement("strong");
+    heading.textContent = labels.editSource;
+    const input = document.createElement("textarea");
+    input.value = normalizedOriginal;
+    input.setAttribute("aria-label", labels.editSource);
+    input.spellcheck = false;
+    const apply = document.createElement("button");
+    apply.type = "button";
+    apply.textContent = labels.apply;
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = labels.cancel;
+    const footer = document.createElement("footer");
+    footer.append(apply, cancel);
+    dialog.append(heading, input, footer);
+    document.body.append(dialog);
+    const commit = () => {
+      if (input.value === normalizedOriginal) { close(); view.focus(); return; }
+      const currentSource = getSource();
+      const currentNode = view.state.doc.nodeAt(pos);
+      if (currentSource !== source || !currentNode || currentNode.type !== originalNode.type || currentNode.attrs.raw !== originalNode.attrs.raw) {
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+        return;
+      }
+      const newline = /\r\n|\r|\n/.exec(original)?.[0] || "\n";
+      const replacement = newline === "\n" ? input.value : input.value.replace(/\r\n?/g, "\n").replace(/\n/g, newline);
+      const nextSource = source.slice(0, owner.start) + replacement + source.slice(owner.end);
+      let nextDoc;
+      try { nextDoc = toDoc(nextSource); } catch { input.setAttribute("aria-invalid", "true"); return; }
+      const nextMap = createPositionMap(nextDoc, nextSource, format);
+      const nextOwner = nextMap.blocks.find(block => block.from === pos && block.start === owner.start && block.node.type.name === originalNode.type.name);
+      if (!nextOwner || nextOwner.end !== owner.start + replacement.length) {
+        input.setAttribute("aria-invalid", "true");
+        return;
+      }
+      const transaction = view.state.tr.replaceWith(pos, pos + currentNode.nodeSize, nextOwner.node);
+      transaction.setSelection(NodeSelection.create(transaction.doc, pos));
+      view.dispatch(transaction);
+      close();
+      view.focus();
+    };
+    apply.addEventListener("click", commit);
+    cancel.addEventListener("click", () => { close(); view.focus(); });
+    dialog.addEventListener("cancel", event => {
+      if (input.value !== normalizedOriginal) { event.preventDefault(); return; }
+      event.preventDefault(); close(); view.focus();
+    });
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog && input.value === normalizedOriginal) { close(); view.focus(); }
+    });
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); commit(); }
+    });
+    dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
     active = { dialog };
     dialog.showModal();
     input.focus();
@@ -402,6 +511,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }
   }
   const objectEditor = { open: () => false, close: () => false };
+  const frameEditor = { open: (_pos) => false, close: () => false };
 
   const heading = level => (state, dispatch, view) => {
     const block = state.selection.$from.parent;
@@ -549,14 +659,14 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       raw_inline: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw-inline", open: () => objectEditor.open() }),
       raw_block: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw", open: () => objectEditor.open() }),
       figure: (node, view, getPos) => figureNodeView({
-        node, view, getPos, label: text.figure,
+        node, view, getPos, label: text.figure, actionLabel: text.editSource, openFrame: pos => frameEditor.open(pos),
         imageUrl: project ? (src) => {
           const current = project();
           const path = resolvePath(current?.main?.includes("/") ? current.main.slice(0, current.main.lastIndexOf("/")) : "", src);
           return current?.assetUrl?.(path) ?? null;
         } : null,
       }),
-      container: (node, view, getPos) => containerNodeView({ node, view, getPos, label: text.containerTitle }),
+      container: (node, view, getPos) => containerNodeView({ node, view, getPos, label: text.containerTitle, actionLabel: text.editSource, format, openFrame: pos => frameEditor.open(pos) }),
     },
     handleKeyDown(_view, event) {
       if (event.key === "Escape" && objectEditor.close()) return true;
@@ -569,6 +679,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   const objectControls = makeObjectEditor(view, text);
   objectEditor.open = objectControls.open;
   objectEditor.close = objectControls.close;
+  const frameControls = makeFrameSourceEditor(view, text, { getSource: () => draft, toDoc, format });
+  frameEditor.open = frameControls.open;
+  frameEditor.close = frameControls.close;
   function notifySelection(state) {
     const sel = state.selection;
     const $from = sel.$from;
@@ -740,6 +853,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
     destroy() {
       objectEditor.close();
+      frameEditor.close();
       previewGeneration++;
       previews.destroy();
       cellIntegration?.destroy();
