@@ -10,6 +10,10 @@
   type: [medium]
   hidden: ['\textmd{', '}']
 
+- id: latex.inline.textnormal
+  type: [except here]
+  hidden: ['\textbf{', '\textnormal{', '}']
+
 - id: latex.inline.legacy-font-switch
   type: [bold, italic, 'small caps', mono]
   hidden: ['{\bf ', '{\it ', '{\sc ', '{\tt ', '}']
@@ -18,9 +22,33 @@
   objects: ['\colorbox{yellow}{highlighted}']
   hidden: ['\colorbox{yellow}{', '}']
 
+- id: latex.inline.ulem-underline
+  type: [single, double, wavy]
+  hidden: ['\uline{', '\uuline{', '\uwave{', '}']
+
+- id: latex.inline.ulem-strikethrough
+  type: ['12', '13']
+  hidden: ['\sout{', '\xout{', '}']
+
 - id: latex.inline.soul-highlight
   type: ['sample size']
   hidden: ['\hl{', '}']
+
+- id: latex.inline.soul-strikethrough
+  type: ['the old sentence']
+  hidden: ['\st{', '}']
+
+- id: latex.inline.accent-macron
+  type: [long vowel, kyo]
+  hidden: ['\=']
+
+- id: latex.inline.accent-dot-above
+  type: [and, marked.]
+  hidden: ['\.{', '}', '\.']
+
+- id: latex.inline.accent-breve
+  type: [Gr, ndlich, method]
+  hidden: ['\u{', '}']
 
 - id: latex.inline.accent-double-acute
   type: [Hung, 'rian uses the double acute.']
@@ -34,10 +62,25 @@
   type: [Scandinavian, 'is a ring accent.']
   hidden: ['\r{', '}']
 
+- id: latex.inline.dotless
+  type: ['Use', 'and', 'in', 'the accent.']
+  hidden: ["\\'{\\i}", '\^{\j}']
+
+- id: latex.inline.letter-aa
+  type: [town, of, is, in, Denmark.]
+  hidden: ['{\AA}']
+
+- id: latex.inline.letter-l-stroke
+  type: [Wi, ka, and, are, Polish, names.]
+  hidden: ['{\l}', '{\L}']
+
+- id: latex.inline.thin-space
+  type: [values, '1', '000', and, '2', '500', are, shown.]
+  hidden: ['\,']
+
 - id: latex.inline.xspace
   type: [is, used, here, and, too.]
   objects: [{text: '\pkg', nth: 1}, {text: '\pkg', nth: 2}]
-  hidden: []
 
 - id: latex.inline.todonotes
   type: [The, model, is, not, yet, estimated.]
@@ -88,6 +131,18 @@
   type: [find, that, rainfall, matters.]
   objects: ['\Citet{jones2019}']
   hidden: [jones2019]
+
+- id: latex.text.csquotes-block-and-foreign
+  type: [Smith, writes, 'rainfall matters']
+  hidden: ['\textquote{', '}']
+
+- id: latex.text.soul-ul-caps
+  type: [key, result]
+  hidden: ['\ul{', '}']
+
+- id: latex.text.microtype-letterspacing
+  type: [The, heading, Results, is, spaced.]
+  hidden: ['\textls[150]{', '}']
 
 - id: latex.text.urlstyle
   hidden: ['\urlstyle{same}']

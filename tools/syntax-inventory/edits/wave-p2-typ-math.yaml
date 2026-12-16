@@ -77,6 +77,9 @@
 - id: typst.math.spacing-explicit
   objects: ['$whole']
 
+- id: typst.math.comment
+  objects: ['$whole']
+
 - id: typst.math.probability-independence
   objects: ['$whole']
 

@@ -8,6 +8,7 @@ import { checkClipboard } from "../../../tools/pm/clipboard-browser-cases.mjs";
 import { checkImeComposition } from "../../../tools/pm/ime-browser-cases.mjs";
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
 import { checkFigureGallery } from "../../../tools/pm/gallery-browser.mjs";
+import { checkTypstFigureShapes } from "../../../tools/pm/typst-figure-shapes-browser.mjs";
 import { runHeldoutCases } from "../../../tools/pm/heldout-browser.mjs";
 import { runCases as run_a11ycheck } from "../../../tools/pm/a11ycheck.mjs";
 import { runCases as runInteractionStability } from "../../../tools/pm/interaction-stability.mjs";
@@ -462,6 +463,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkPandocStyles(page);
   await checkFrameControls(page);
   await checkFigureGallery(page);
+  await checkTypstFigureShapes(page);
   await checkDialogDraftRecovery(page);
   await checkImeComposition(page);
   await checkListEnter(page);

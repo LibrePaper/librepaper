@@ -79,22 +79,22 @@ export function typstTextWithAliases(source) {
 /** @type {Record<string, import("prosemirror-model").MarkSpec>} */
 export const styleMarkSpecs = {
   code: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["code", { class: "pm-code" }, 0] },
-  underline: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-underline" }, 0] },
-  strike: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-strike" }, 0] },
+  underline: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, variant: { default: null } }, toDOM: mark => ["span", { class: "pm-underline", ...(mark.attrs.variant ? { "data-variant": mark.attrs.variant } : {}) }, 0] },
+  strike: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, variant: { default: null } }, toDOM: mark => ["span", { class: "pm-strike", ...(mark.attrs.variant ? { "data-variant": mark.attrs.variant } : {}) }, 0] },
   smallcaps: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-smallcaps" }, 0] },
   highlight: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["mark", { class: "pm-highlight" }, 0] },
   subscript: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["sub", 0] },
   superscript: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["sup", 0] },
   span: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, attributes: { default: "" } }, toDOM: () => ["span", { class: "pm-span" }, 0] },
   roman: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-roman" }, 0] },
-  normal: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-normal" }, 0] },
+  normal: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-normal" }, 0] },
   sans: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-sans" }, 0] },
   slanted: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-slanted" }, 0] },
   upright: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-upright" }, 0] },
   medium: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-medium" }, 0] },
-  enquote: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["q", { class: "pm-enquote" }, 0] },
+  enquote: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["q", { class: "pm-enquote" }, 0] },
   text_style: {
-    attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, args: { default: "" } },
+    attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, args: { default: "" } },
     toDOM(mark) {
       const style = safeTextStyle(mark.attrs.args);
       return ["span", { class: "pm-text-style", lang: safeTextLang(mark.attrs.args) || undefined, style: Object.entries(style).map(([key, value]) => `${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}:${value}`).join(";") }, 0];
@@ -121,7 +121,8 @@ export const styleMarkSpecs = {
 const latexStyle = new Map([
   ["texttt", "code"], ["textsc", "smallcaps"], ["textrm", "roman"], ["textnormal", "normal"], ["textsf", "sans"],
   ["textsuperscript", "superscript"], ["textsubscript", "subscript"], ["underline", "underline"],
-  ["sout", "strike"], ["hl", "highlight"],
+  ["uline", "underline"], ["uuline", "underline"], ["uwave", "underline"], ["ul", "underline"],
+  ["sout", "strike"], ["xout", "strike"], ["st", "strike"], ["hl", "highlight"],
   ["textsl", "slanted"], ["textup", "upright"], ["textmd", "medium"],
 ]);
 const typstStyle = new Map([["underline", "underline"], ["strike", "strike"], ["smallcaps", "smallcaps"]]);
@@ -159,12 +160,22 @@ export function scanStyleInline(source, format, context = {}) {
         ...(name === "alert" ? { type: "text_color", color: "red" }
           : { type: "text_style", args: name === "marginpar" ? "style:italic" : "size:0.8em" }) });
     }
-    const enquote = /\\enquote\*?\s*\{/g;
+    const enquote = /\\(?:enquote\*?|textquote)\s*\{/g;
     for (const match of source.matchAll(enquote)) {
       const openAt = match.index + match[0].lastIndexOf("{");
       const end = balancedGroupEnd(source, openAt, "{", "}");
       if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
       found.push({ from: match.index, to: end, contentFrom: openAt + 1, contentTo: end - 1, type: "enquote", open: source.slice(match.index, openAt + 1), close: "}" });
+    }
+    const textls = /\\textls(?:\[(\d{1,4})\])?\s*\{/g;
+    for (const match of source.matchAll(textls)) {
+      const openAt = match.index + match[0].lastIndexOf("{");
+      const end = balancedGroupEnd(source, openAt, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      const amount = match[1] == null ? 0 : Number(match[1]);
+      if (Math.abs(amount) > 1000) continue;
+      found.push({ from: match.index, to: end, contentFrom: openAt + 1, contentTo: end - 1,
+        type: "text_style", open: source.slice(match.index, openAt + 1), close: "}", args: "tracking:" + amount / 1000 + "em" });
     }
     const declaration = /\{\s*\\(bfseries|itshape|scshape|ttfamily|rmfamily|sffamily|normalfont|em|bf|it|sc|tt|rm|sf)\b\s+/g;
     const declarationStyle = new Map([
@@ -226,12 +237,14 @@ export function scanStyleInline(source, format, context = {}) {
       const open = source.slice(match.index, colorEnd + 1);
       found.push({ from: match.index, to: end, contentFrom: colorEnd + 1, contentTo: end - 1, type: "text_color", open, close: "}", color });
     }
-    const re = /\\(texttt|textsc|textrm|textnormal|textsf|textsl|textup|textmd|textsuperscript|textsubscript|underline|sout|hl)\s*\{/g;
+    const re = /\\(texttt|textsc|textrm|textnormal|textsf|textsl|textup|textmd|textsuperscript|textsubscript|underline|uline|uuline|uwave|ul|sout|xout|st|hl)\s*\{/g;
     for (const match of source.matchAll(re)) {
       const open = match.index + match[0].lastIndexOf("{");
       const end = balancedGroupEnd(source, open, "{", "}");
       if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
-      found.push({ from: match.index, to: end, contentFrom: open + 1, contentTo: end - 1, type: latexStyle.get(match[1]), open: source.slice(match.index, open + 1), close: "}" });
+      const variant = ({ uuline: "double", uwave: "wavy", xout: "cross" })[match[1]];
+      found.push({ from: match.index, to: end, contentFrom: open + 1, contentTo: end - 1, type: latexStyle.get(match[1]),
+        open: source.slice(match.index, open + 1), close: "}", ...(variant ? { variant } : {}) });
     }
     return found;
   }

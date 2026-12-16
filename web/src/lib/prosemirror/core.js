@@ -115,13 +115,14 @@ function parseInline(s, fmt, context = {}, markState = null) {
   markState ||= { sequence: 0 };
   const out = [];
   const re = fmt === "latex"
-    ? /\\textbf\{([^{}]*)\}|\\emph\{([^{}]*)\}|\\textit\{([^{}]*)\}|\\(citep|citet|citeauthor|citeyear|citealt|citealp|parencite|textcite|autocite|smartcite|cite|cref|Cref|vref|Vref|eqref|ref|pageref|autoref)\*?(?:\[[^\]]*\]){0,2}\s*\{([^{}]*)\}|\$([^$\n]+)\$|\\\(([^\n]*?)\\\)|\{\\(bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g
+    ? /\\textbf\{([^{}]*)\}|\\emph\{([^{}]*)\}|\\textit\{([^{}]*)\}|\\(citep|citet|citeauthor|citeyear|citealt|citealp|parencite|textcite|autocite|smartcite|cite|cref|Cref|vref|Vref|eqref|ref|pageref|autoref)\*?(?:\[[^\]]*\]){0,2}\s*\{([^{}]*)\}|\\\(([^\n]*?)\\\)|\{\\(bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g
     : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|#(cite|ref)\(([^()]*)\)|\*([^*\n]+)\*|_([^_\n]+)_|\$([^$\n]+)\$/g;
   const typstCustomContainers = new Set(["assumption", "theorem", "proof", "lemma", "proposition", "corollary", "definition", "example", "remark"]);
   const known = fmt === "latex" ? supportedLatexCommands : new Set([...supportedTypstCommands].filter(name => !typstCustomContainers.has(name) || context.typstContainers?.has(name)));
   const runinHeading = fmt === "latex" ? scanLatexRuninHeading(s) : null;
   const candidates = [
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
+    ...(fmt === "latex" ? scanLatexInlineMath(s) : []),
     ...(fmt === "latex" ? scanLatexLineBreaks(s) : []),
     ...(fmt === "latex" ? [...scanLatexSidenotes(s), ...(runinHeading ? [runinHeading] : [])] : []),
     ...(fmt === "latex" ? latexCommandArgumentAtoms(s, context.latexMacros).map(atom => ({ ...atom, raw: true })) : []),
@@ -146,6 +147,11 @@ function parseInline(s, fmt, context = {}, markState = null) {
   for (const candidate of candidates) {
     if (candidate.from < at) continue;
     if (candidate.from > at) out.push(textNode(s.slice(at, candidate.from)));
+    if ("latexMath" in candidate) {
+      out.push(node("math_inline", { value: candidate.value, originalValue: candidate.value, raw: candidate.raw, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
     if ("script" in candidate) {
       out.push(node("raw_inline", { value: candidate.value, format: fmt }));
       at = candidate.to;
@@ -231,7 +237,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
       // LaTeX line breaks stay editable inside wrappers; Typst keeps the old text-only rule.
       const innerOk = item => item.type === "text" || (fmt === "latex" && item.type === "hard_break");
       if (!inner.length || inner.some(item => !innerOk(item) || (item.marks || []).some(mark =>
-        mark.type === candidate.markType || !["strong", "em"].includes(mark.type)))) {
+        mark.type === candidate.markType || !["strong", "em", ...(fmt === "latex" ? ["normal"] : [])].includes(mark.type)))) {
         out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
       } else {
         const sourceId = `pm-native-${++markState.sequence}`;
@@ -268,7 +274,8 @@ function parseInline(s, fmt, context = {}, markState = null) {
           sourceOpen: candidate.open, sourceClose: candidate.close,
           ...("args" in candidate ? { args: candidate.args } : {}),
           ...("color" in candidate ? { color: candidate.color } : {}),
-          ...(candidate.type === "box" ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
+          ...("variant" in candidate ? { variant: candidate.variant } : {}),
+          ...(["box", "underline", "strike", "normal", "text_style", "enquote"].includes(candidate.type) ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
         };
         for (const item of sharedRuns ? inner : [inner[0]]) out.push({ ...item, marks: [{ type: candidate.type, attrs }] });
       }
@@ -281,13 +288,13 @@ function parseInline(s, fmt, context = {}, markState = null) {
       if (fmt === "typst" && m[3] === "cite") value = /^<([^<>]+)>/.exec(value)?.[1] || value;
       out.push(node("citation", { value, originalValue: value, raw: m[0], format: fmt }));
     }
-    else if (fmt === "latex" && (m[6] || m[7]) || fmt === "typst" && m[7]) {
-      const value = fmt === "latex" ? m[6] || m[7] : m[7];
+    else if (fmt === "latex" && m[6] || fmt === "typst" && m[7]) {
+      const value = fmt === "latex" ? m[6] : m[7];
       out.push(node("math_inline", { value, originalValue: value, raw: m[0], format: fmt }));
     }
     else {
-      const value = (fmt === "latex" ? [m[1], m[2], m[3], m[9]] : [m[1], m[2], m[5], m[6]]).find(x => x !== undefined) ?? "";
-      const legacy = fmt === "latex" ? m[8] : undefined;
+      const value = (fmt === "latex" ? [m[1], m[2], m[3], m[8]] : [m[1], m[2], m[5], m[6]]).find(x => x !== undefined) ?? "";
+      const legacy = fmt === "latex" ? m[7] : undefined;
       const strong = fmt === "latex" ? Boolean(m[1] || legacy === "bf" || legacy === "bfseries") : Boolean(m[1] || m[5]);
       const open = fmt === "latex" ? (legacy ? m[0].slice(0, -value.length - 1) : m[1] !== undefined ? "\\textbf{" : m[2] !== undefined ? "\\emph{" : "\\textit{") : (m[1] !== undefined ? "#strong[" : m[2] !== undefined ? "#emph[" : m[5] !== undefined ? "*" : "_");
       const close = legacy ? "}" : open.endsWith("{") ? "}" : open === "*" || open === "_" ? open : "]";
@@ -803,12 +810,97 @@ function latexBracketDisplayRanges(source) {
   return open < 0 ? ranges : null;
 }
 
+function latexDollarDisplayRanges(source) {
+  if (!source.includes("$$")) return [];
+  const code = scanInlineCode(source, "latex");
+  const insideCode = index => code.some(span => span.from <= index && index < span.to);
+  const escaped = index => {
+    let slashes = 0;
+    for (let at = index - 1; at >= 0 && source[at] === "\\"; at--) slashes++;
+    return slashes % 2 === 1;
+  };
+  const lines = [];
+  for (let from = 0; from < source.length;) {
+    const newline = source.indexOf("\n", from);
+    const end = newline < 0 ? source.length : newline;
+    const text = source.slice(from, end).replace(/\r$/, "");
+    lines.push({ from, end, text });
+    from = newline < 0 ? source.length : newline + 1;
+  }
+  const delimiters = [];
+  const ranges = [];
+  for (const line of lines) {
+    const trimmed = line.text.trim();
+    const offset = line.text.indexOf(trimmed);
+    if (trimmed === "$$") {
+      const at = line.from + offset;
+      if (!escaped(at) && !insideCode(at)) delimiters.push({ from: at, to: at + 2 });
+      continue;
+    }
+    const sameLine = /^\$\$([\s\S]*?)\$\$$/.exec(trimmed);
+    const dollarRuns = [...trimmed.matchAll(/\$+/g)];
+    if (sameLine && sameLine[1].trim() && dollarRuns.length === 2 && dollarRuns.every(run => run[0].length === 2) &&
+        !insideCode(line.from + offset) && !escaped(line.from + offset)) {
+      const from = line.from + offset;
+      ranges.push({ from, to: from + trimmed.length });
+    }
+  }
+  if (delimiters.length % 2) return null;
+  for (let index = 0; index < delimiters.length; index += 2) {
+    const open = delimiters[index], close = delimiters[index + 1];
+    if (close.from <= open.to || !source.slice(open.to, close.from).trim()) return null;
+    ranges.push({ from: open.from, to: close.to });
+  }
+  return ranges.sort((a, b) => a.from - b.from);
+}
+
+function scanLatexInlineMath(source) {
+  if (!source.includes("$")) return [];
+  const code = scanInlineCode(source, "latex");
+  const insideCode = index => code.find(span => span.from <= index && index < span.to);
+  const escaped = index => {
+    let slashes = 0;
+    for (let at = index - 1; at >= 0 && source[at] === "\\"; at--) slashes++;
+    return slashes % 2 === 1;
+  };
+  const result = [];
+  for (let at = 0; at < source.length;) {
+    if (source[at] !== "$" || escaped(at) || insideCode(at)) { at++; continue; }
+    if (source[at + 1] === "$") {
+      at += 2;
+      while (source[at] === "$") at++;
+      continue;
+    }
+    const open = at;
+    let close = -1;
+    for (let cursor = open + 1; cursor < source.length; cursor++) {
+      if (insideCode(cursor)) {
+        cursor = insideCode(cursor).to - 1;
+        continue;
+      }
+      if (source[cursor] === "$" && !escaped(cursor)) { close = cursor; break; }
+    }
+    if (close < 0 || close === open + 1) { at = open + 1; continue; }
+    const value = source.slice(open + 1, close);
+    result.push({ from: open, to: close + 1, latexMath: true, value, raw: source.slice(open, close + 1) });
+    // If two inline formulas are adjacent, the second dollar at the boundary
+    // opens the next formula after the first close has been consumed.
+    at = close + 1;
+  }
+  return result;
+}
+
 function latexParagraphBlocks(source, context) {
   const leading = source.match(/^\s*/)?.[0].length || 0;
   const environment = latexEnvironment(source, leading);
   if (environment && source.slice(environment.end).trim() === "") return [block(source, "latex", context)].filter(Boolean);
-  const ranges = latexBracketDisplayRanges(source);
-  if (ranges == null) return [node("raw_block", { value: source, format: "latex" })];
+  const bracketRanges = latexBracketDisplayRanges(source);
+  const dollarRanges = latexDollarDisplayRanges(source);
+  if (bracketRanges == null || dollarRanges == null) return [node("raw_block", { value: source, format: "latex" })];
+  const ranges = [...bracketRanges, ...dollarRanges].sort((a, b) => a.from - b.from);
+  for (let index = 1; index < ranges.length; index++) {
+    if (ranges[index].from < ranges[index - 1].to) return [node("raw_block", { value: source, format: "latex" })];
+  }
   if (!ranges.length) return [block(source, "latex", context)].filter(Boolean);
   const result = [];
   let cursor = 0;

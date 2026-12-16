@@ -106,3 +106,50 @@ test("symbol atoms map to their exact source spans and preserve neighboring edit
   text.text = text.text.replace("followed by", "follows");
   assert.equal(serialize(json, "latex"), source.replace("followed by", "follows"));
 });
+
+test("LaTeX macron, dot-above and breve accents retain exact visible glyphs", () => {
+  const source = String.raw`The long vowel in T\=okyo is marked. The \.{I} and the \.z are marked. Ma\={o}ri and Gr\u{u}ndlich are cited.`;
+  const doc = schema.nodeFromJSON(parse(source, "latex"));
+  doc.check();
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+  const found = literals(doc);
+  for (const [raw, value] of [
+    [String.raw`\=o`, "ō"], [String.raw`\.{I}`, "İ"], [String.raw`\.z`, "ż"],
+    [String.raw`\={o}`, "ō"], [String.raw`\u{u}`, "ŭ"],
+  ]) assert.ok(found.some(({ node }) => node.attrs.raw === raw && node.attrs.value === value), raw);
+});
+
+test("LaTeX dotless letters and grouped Danish and Polish letters are single atoms", () => {
+  const source = String.raw`Use \'{\i} and \^{\j} in the accent. The town of {\AA}rhus is in Denmark. Wi{\l}ka and {\L} \'od\'z are Polish names.`;
+  const doc = schema.nodeFromJSON(parse(source, "latex"));
+  doc.check();
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+  const found = literals(doc);
+  for (const [raw, value] of [
+    [String.raw`\'{\i}`, "í"], [String.raw`\^{\j}`, "ĵ"],
+    [String.raw`{\AA}`, "Å"], [String.raw`{\l}`, "ł"], [String.raw`{\L}`, "Ł"],
+    [String.raw`\'o`, "ó"], [String.raw`\'z`, "ź"],
+  ]) assert.ok(found.some(({ node }) => node.attrs.raw === raw && node.attrs.value === value), raw);
+});
+
+test("LaTeX thin and related text spaces render as exact space atoms", () => {
+  const source = String.raw`The values 1\,000 and 2\,500 are shown, with \: medium and \; thick spaces.`;
+  const doc = schema.nodeFromJSON(parse(source, "latex"));
+  doc.check();
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+  const found = literals(doc);
+  for (const [raw, value] of [[String.raw`\,`, "\u2009"], [String.raw`\:`, "\u205f"], [String.raw`\;`, "\u2005"]]) {
+    assert.ok(found.some(({ node }) => node.attrs.raw === raw && node.attrs.value === value), raw);
+  }
+});
+
+
+test("grouped glyphs inside another command argument remain part of that command", () => {
+  const source = String.raw`Opaque \foo{\AA} argument.`;
+  assert.deepEqual(scanSymbols(source, "latex"), []);
+  const doc = schema.nodeFromJSON(parse(source, "latex"));
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+  assert.ok(!literals(doc).some(({ node }) => node.attrs.raw === String.raw`{\AA}`));
+  const standalone = String.raw`The town of {\AA}rhus is in Denmark.`;
+  assert.ok(literals(schema.nodeFromJSON(parse(standalone, "latex"))).some(({ node }) => node.attrs.raw === String.raw`{\AA}` && node.attrs.value === "Å"));
+});

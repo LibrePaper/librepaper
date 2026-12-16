@@ -11,9 +11,10 @@ const latexSymbols = new Map([
   ["textyen", "¥"], ["textdollar", "$"], ["textordfeminine", "ª"], ["textordmasculine", "º"],
   ["textonehalf", "½"], ["textonequarter", "¼"], ["textbraceleft", "{"], ["textbraceright", "}"],
   ["guillemotleft", "«"], ["guillemotright", "»"],
+  ["aa", "å"], ["AA", "Å"], ["l", "ł"], ["L", "Ł"], ["i", "ı"], ["j", "ȷ"],
 ]);
 
-const accentMarks = new Map([["'", "\u0301"], ["`", "\u0300"], ["^", "\u0302"], ['"', "\u0308"], ["~", "\u0303"], ["v", "\u030c"], ["c", "\u0327"]]);
+const accentMarks = new Map([["'", "\u0301"], ["`", "\u0300"], ["^", "\u0302"], ['"', "\u0308"], ["~", "\u0303"], ["v", "\u030c"], ["c", "\u0327"], ["=", "\u0304"], [".", "\u0307"], ["u", "\u0306"]]);
 const compose = (base, mark) => {
   const combined = (base + mark).normalize("NFC");
   return combined.length === 1 ? combined : null;
@@ -37,6 +38,10 @@ function protectedRanges(source, format) {
   for (const match of source.matchAll(/(?:https?:\/\/|www\.)[^\s<>{}\[\]]+/gi)) addRange(ranges, match.index, match.index + match[0].length);
   if (format === "latex") {
     for (const match of source.matchAll(/\\verb\*?([^\s])([\s\S]*?)\1/g)) addRange(ranges, match.index, match.index + match[0].length);
+    // In \foo{\AA} the braces delimit an argument, not a standalone glyph.
+    for (const match of source.matchAll(/\\[A-Za-z@]+\*?[ \t]*\{\\(?:aa|AA|l|L)\}/g)) {
+      if (!escaped(source, match.index)) addRange(ranges, match.index, match.index + match[0].length);
+    }
     for (const match of source.matchAll(/\\(?:url|href)\*?/g)) {
       let at = match.index + match[0].length;
       while (/[ \t]/.test(source[at] || "")) at++;
@@ -65,28 +70,40 @@ export function scanSymbols(source, format) {
   if (format !== "latex" && format !== "typst") return [];
   const ranges = protectedRanges(source, format), matches = [];
   if (format === "latex") {
-    // Punctuation accents may take one braced or unbraced letter. The c/v
-    // accent commands are matched only in braced form so \cite and \verb
-    // remain ordinary command names.
-    /** @type {Array<[RegExp, (match: RegExpMatchArray) => string[]]>} */
-    const accents = [
-      [/\\(['`"^~])(?:\{([A-Za-z])\}|([A-Za-z]))/g, match => [match[2] || match[3], match[1]]],
-      [/\\([vc])\{([A-Za-z])\}/g, match => [match[2], match[1]]],
-    ];
-    for (const [pattern, parts] of accents) for (const match of source.matchAll(pattern)) {
+    const groupedRanges = [];
+    for (const match of source.matchAll(/\{\\(aa|AA|l|L)\}/g)) {
       const at = match.index;
       if (inRanges(ranges, at) || escaped(source, at)) continue;
-      const [base, markName] = parts(match), value = compose(base, accentMarks.get(markName));
-      if (value) matches.push({ from: at, to: at + match[0].length, raw: match[0], value });
+      matches.push({ from: at, to: at + match[0].length, raw: match[0], value: latexSymbols.get(match[1]) });
+      addRange(groupedRanges, at, at + match[0].length);
     }
-    // TeX control-space is a fixed interword gap, retained as one native atom.
-    for (const match of source.matchAll(/\\ /g)) {
-      if (!inRanges(ranges, match.index) && !escaped(source, match.index)) matches.push({ from: match.index, to: match.index + 2, raw: match[0], value: " " });
+    // Punctuation accents may take one braced or unbraced letter. The c/v/u
+    // accent commands are braced-only to avoid splitting ordinary commands.
+    /** @type {Array<[RegExp, (match: RegExpMatchArray) => string[]]>} */
+    const accents = [
+      [/\\(['`"^~.=])(?:\{([A-Za-z])\}|([A-Za-z]))/g, match => [match[2] || match[3], match[1]]],
+      [/\\(['`"^~.=])\{\\([ij])\}/g, match => [match[2], match[1]]],
+      [/\\([vcu])\{([A-Za-z])\}/g, match => [match[2], match[1]]],
+    ];
+    const accentRanges = [];
+    for (const [pattern, parts] of accents) for (const match of source.matchAll(pattern)) {
+      const at = match.index;
+      if (inRanges(ranges, at) || inRanges(groupedRanges, at) || escaped(source, at)) continue;
+      const [base, markName] = parts(match), value = compose(base, accentMarks.get(markName));
+      if (value) {
+        matches.push({ from: at, to: at + match[0].length, raw: match[0], value });
+        addRange(accentRanges, at, at + match[0].length);
+      }
+    }
+    for (const match of source.matchAll(/\\(?: |,|:|;)/g)) {
+      if (inRanges(ranges, match.index) || inRanges(groupedRanges, match.index) || escaped(source, match.index)) continue;
+      const value = ({ " ": " ", ",": "\u2009", ":": "\u205f", ";": "\u2005" })[match[0][1]];
+      matches.push({ from: match.index, to: match.index + 2, raw: match[0], value });
     }
     const command = /\\([A-Za-z@]+)/g;
     for (const match of source.matchAll(command)) {
       const at = match.index;
-      if (inRanges(ranges, at) || escaped(source, at)) continue;
+      if (inRanges(ranges, at) || inRanges(groupedRanges, at) || inRanges(accentRanges, at) || escaped(source, at)) continue;
       const value = latexSymbols.get(match[1]);
       if (!value) continue;
       let end = at + match[0].length;

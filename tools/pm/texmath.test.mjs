@@ -99,3 +99,59 @@ After stays.`;
   for (const change of [...changes].reverse()) result = result.slice(0, change.from) + change.insert + result.slice(change.to);
   assert.equal(result, "Before stays.\n\nAfter stays.");
 });
+
+test("standalone double-dollar display math owns adjacent prose and keeps its delimiters on edits", () => {
+  const source = "We have\n$$\n  \\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.\n$$\nDone.\n";
+  const doc = schema.nodeFromJSON(parse(source, "latex"));
+  const math = display(doc);
+  assert.equal(math.node.attrs.raw, "$$\n  \\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.\n$$");
+  assert.equal(blocksText(doc), "We haveDone.");
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+  assert.equal(edit(source, "\\frac{n(n+1)}{2}", "\\frac{n(n+1)}{3}"), source.replace("\\frac{n(n+1)}{2}", "\\frac{n(n+1)}{3}"));
+});
+
+function blocksText(doc) {
+  return doc.content.content.filter(node => node.type.name === "paragraph").map(node => node.textContent.trim()).join("");
+}
+
+test("whole-line same-line double dollars are display math; adjacent single-dollar math stays inline", () => {
+  const displaySource = "$$x^{y^{z}} = 1$$\n";
+  const displayDoc = schema.nodeFromJSON(parse(displaySource, "latex"));
+  assert.equal(display(displayDoc).node.attrs.value, "x^{y^{z}} = 1");
+  assert.equal(serialize(displayDoc.toJSON(), "latex"), displaySource);
+
+  const inlineSource = "$x$$y$ are adjacent.\n";
+  const inlineDoc = schema.nodeFromJSON(parse(inlineSource, "latex"));
+  const math = [];
+  inlineDoc.descendants(node => { if (node.type.name === "math_inline") math.push(node); });
+  assert.deepEqual(math.map(node => node.attrs.value), ["x", "y"]);
+  assert.equal(serialize(inlineDoc.toJSON(), "latex"), inlineSource);
+});
+
+test("an escaped dollar inside inline math remains math content and retains its native escape", () => {
+  const source = String.raw`The price is $\$5$ today.`;
+  const doc = schema.nodeFromJSON(parse(source, "latex"));
+  let found = null;
+  doc.descendants((node, pos) => { if (!found && node.type.name === "math_inline") found = { node, pos }; });
+  assert.ok(found);
+  assert.equal(found.node.attrs.value, String.raw`\$5`);
+  assert.equal(found.node.attrs.raw, String.raw`$\$5$`);
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+  const before = EditorState.create({ schema, doc });
+  const transaction = before.tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, value: String.raw`\$6` });
+  const result = planTransaction({ before, after: before.apply(transaction), source, format: "latex",
+    map: createPositionMap(doc, source, "latex"), transactions: [transaction] });
+  assert.equal(result.reason, undefined);
+  assert.equal(result.source, source.replace(String.raw`$\$5$`, String.raw`$\$6$`));
+});
+
+test("malformed standalone dollar displays remain protected source blocks", () => {
+  for (const source of ["Before\n$$\nx + 1\nAfter\n", "Before\n$$\n\nAfter\n", "$$\n\\[a\\]\n$$", "$$\nx\n$$a$$\ny\n$$"]) {
+    const doc = schema.nodeFromJSON(parse(source, "latex"));
+    let displays = 0, rawBlocks = 0;
+    doc.descendants(node => { if (node.type.name === "math_display") displays++; if (node.type.name === "raw_block") rawBlocks++; });
+    assert.equal(displays, 0);
+    assert.equal(rawBlocks, 1);
+    assert.equal(serialize(doc.toJSON(), "latex"), source);
+  }
+});

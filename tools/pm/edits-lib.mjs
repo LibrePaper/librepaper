@@ -262,6 +262,8 @@ function checksFor(f) {
   for (const { text, at: start } of f.objects) {
     const end = start + text.length;
     const name = show(text);
+    const mathComments = f.id === "latex.math.comment-in-math" ? "% first step\n% second step, with $ in the comment"
+      : f.id === "typst.math.comment" ? "// first term\n/* second */" : null;
     add(`${f.id} object:${name} delete`, "object-delete", (ctx) => {
       const found = requireObject(ctx, text, start);
       let preserveParagraphs = false;
@@ -280,13 +282,20 @@ function checksFor(f) {
       const parent = ctx.doc.resolve(found.pos);
       const separator = nestedLine && parent.index() + 1 < parent.parent.childCount
         ? /^[ \t]*\r?\n(?:[ \t]*\r?\n)*/.exec(f.source.slice(end)) : nestedLine;
-      const expected = separator ? splice(f.source, lineStart, end + separator[0].length, "")
+      const expected = mathComments ? splice(f.source, start, end, mathComments)
+        : separator ? splice(f.source, lineStart, end + separator[0].length, "")
         : parent.parent.attrs.environment === "typst-subfigures-grid" ? splice(f.source, start, end, "")
         : found.node.isBlock ? removedBlock(f.source, start, end, preserveParagraphs) : splice(f.source, start, end, "");
       edit(ctx, (tr) => tr.delete(found.pos, found.pos + found.node.nodeSize), expected);
     });
     add(`${f.id} object:${name} source`, "object-source", (ctx) => {
       const found = requireObject(ctx, text, start);
+      if (mathComments) {
+        const term = f.format === "latex" ? "a &= b" : "a + b";
+        const next = term.replace("b", "B");
+        const value = found.node.attrs.value.replace(term, next);
+        return edit(ctx, tr => tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, value }), f.source.replace(term, next));
+      }
       if (found.node.type.name === "figure") {
         const range = sourceRange(ctx, found.pos, found.node);
         if (!range) fail("not-editable", "the figure has no complete native source range");

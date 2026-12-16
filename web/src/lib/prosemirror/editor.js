@@ -17,6 +17,7 @@ import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { typstRectFigure, parse, serialize, nodeSpecs, markSpecs } from "./core.js";
+import { typstFigureShape } from "./typst-figure-shape.js";
 import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
 import { paragraphKeys } from "./paragraphs.js";
@@ -316,14 +317,45 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
   }
   if (node.attrs.figureLayout) dom.append(gallery);
   if (!imageSources.length && node.attrs.format === "typst") {
-    // Render only the known literal rect form. Other Typst figure bodies remain
-    // source objects, since evaluating arbitrary Typst here would be unsafe.
-    const rect = typstRectFigure.exec(String(node.attrs.raw ?? ""));
-    if (rect) {
-      const placeholder = document.createElement("span");
-      placeholder.className = "pm-figure-placeholder";
-      placeholder.textContent = rect[1];
-      dom.append(placeholder);
+    // Draw only bounded numeric shape literals. Arbitrary Typst remains source
+    // content; this path never evaluates user code.
+    const shape = typstFigureShape(String(node.attrs.raw ?? ""));
+    if (shape) {
+      const graphic = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      graphic.classList.add("pm-typst-figure-shape", `pm-typst-shape-${shape.kind}`);
+      graphic.setAttribute("aria-hidden", "true");
+      if (shape.kind === "circle") {
+        graphic.setAttribute("viewBox", "0 0 100 100");
+        graphic.style.width = `${shape.radius.amount * 2}${shape.radius.unit}`;
+        graphic.style.height = `${shape.radius.amount * 2}${shape.radius.unit}`;
+        const circle = document.createElementNS(graphic.namespaceURI, "circle");
+        circle.setAttribute("cx", "50");
+        circle.setAttribute("cy", "50");
+        circle.setAttribute("r", "46");
+        graphic.append(circle);
+      } else {
+        graphic.setAttribute("viewBox", shape.height ? "0 0 100 100" : "0 0 160 100");
+        graphic.setAttribute("preserveAspectRatio", "none");
+        graphic.style.width = shape.width.css;
+        if (shape.height) graphic.style.height = shape.height.css;
+        const rect = document.createElementNS(graphic.namespaceURI, "rect");
+        rect.setAttribute("x", "0");
+        rect.setAttribute("y", "0");
+        rect.setAttribute("width", shape.height ? "100" : "160");
+        rect.setAttribute("height", "100");
+        graphic.append(rect);
+      }
+      dom.append(graphic);
+    } else {
+      // Retain the prior source-placeholder behavior for literal rectangle
+      // bodies that the shape renderer intentionally does not interpret.
+      const rect = typstRectFigure.exec(String(node.attrs.raw ?? ""));
+      if (rect) {
+        const placeholder = document.createElement("span");
+        placeholder.className = "pm-figure-placeholder";
+        placeholder.textContent = rect[1];
+        dom.append(placeholder);
+      }
     }
   }
   const contentDOM = document.createElement("figcaption");

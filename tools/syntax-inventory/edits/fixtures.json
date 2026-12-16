@@ -20696,6 +20696,28 @@
     "beside": true
   },
   {
+    "id": "latex.inline.textnormal",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe title is \\textbf{bold \\textnormal{except here}}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The title is \\textbf{bold \\textnormal{except here}}.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "except here",
+        "at": 95
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textbf{",
+      "\\textnormal{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.inline.legacy-font-switch",
     "format": "latex",
     "context": "inline",
@@ -20753,6 +20775,63 @@
     "beside": true
   },
   {
+    "id": "latex.inline.ulem-underline",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{ulem}\n\\begin{document}\n\nBefore stays.\n\nThe \\uline{single}, \\uuline{double} and \\uwave{wavy} underlines.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\uline{single}, \\uuline{double} and \\uwave{wavy} underlines.",
+    "offset": 75,
+    "type": [
+      {
+        "text": "single",
+        "at": 86
+      },
+      {
+        "text": "double",
+        "at": 103
+      },
+      {
+        "text": "wavy",
+        "at": 122
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\uline{",
+      "\\uuline{",
+      "\\uwave{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.ulem-strikethrough",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{ulem}\n\\begin{document}\n\nBefore stays.\n\nThe old value \\sout{12} is replaced by \\xout{13}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The old value \\sout{12} is replaced by \\xout{13}.",
+    "offset": 75,
+    "type": [
+      {
+        "text": "12",
+        "at": 95
+      },
+      {
+        "text": "13",
+        "at": 120
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\sout{",
+      "\\xout{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.inline.soul-highlight",
     "format": "latex",
     "context": "inline",
@@ -20768,6 +20847,106 @@
     "objects": [],
     "hidden": [
       "\\hl{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.soul-strikethrough",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{soul}\n\\begin{document}\n\nBefore stays.\n\nRemove \\st{the old sentence} before submission.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Remove \\st{the old sentence} before submission.",
+    "offset": 75,
+    "type": [
+      {
+        "text": "the old sentence",
+        "at": 86
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\st{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-macron",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe long vowel in T\\=okyo is marked.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The long vowel in T\\=okyo is marked.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "long vowel",
+        "at": 61
+      },
+      {
+        "text": "kyo",
+        "at": 79
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\="
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-dot-above",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe \\.{I} and the \\.z are marked.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\.{I} and the \\.z are marked.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "and",
+        "at": 67
+      },
+      {
+        "text": "marked.",
+        "at": 83
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\.{",
+      "}",
+      "\\."
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.accent-breve",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe Gr\\u{u}ndlich method is cited.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The Gr\\u{u}ndlich method is cited.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Gr",
+        "at": 61
+      },
+      {
+        "text": "ndlich",
+        "at": 68
+      },
+      {
+        "text": "method",
+        "at": 75
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\u{",
       "}"
     ],
     "note": null,
@@ -20848,6 +21027,164 @@
     "hidden": [
       "\\r{",
       "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.dotless",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nUse \\'{\\i} and \\^{\\j} in the accent.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Use \\'{\\i} and \\^{\\j} in the accent.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Use",
+        "at": 57
+      },
+      {
+        "text": "and",
+        "at": 68
+      },
+      {
+        "text": "in",
+        "at": 79
+      },
+      {
+        "text": "the accent.",
+        "at": 82
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\'{\\i}",
+      "\\^{\\j}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.letter-aa",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe town of {\\AA}rhus is in Denmark.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The town of {\\AA}rhus is in Denmark.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "town",
+        "at": 61
+      },
+      {
+        "text": "of",
+        "at": 66
+      },
+      {
+        "text": "is",
+        "at": 79
+      },
+      {
+        "text": "in",
+        "at": 82
+      },
+      {
+        "text": "Denmark.",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "{\\AA}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.letter-l-stroke",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nWi{\\l}ka and {\\L}\\'od\\'z are Polish names.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Wi{\\l}ka and {\\L}\\'od\\'z are Polish names.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Wi",
+        "at": 57
+      },
+      {
+        "text": "ka",
+        "at": 63
+      },
+      {
+        "text": "and",
+        "at": 66
+      },
+      {
+        "text": "are",
+        "at": 82
+      },
+      {
+        "text": "Polish",
+        "at": 86
+      },
+      {
+        "text": "names.",
+        "at": 93
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "{\\l}",
+      "{\\L}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.thin-space",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe values 1\\,000 and 2\\,500 are shown.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The values 1\\,000 and 2\\,500 are shown.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "values",
+        "at": 61
+      },
+      {
+        "text": "1",
+        "at": 68
+      },
+      {
+        "text": "000",
+        "at": 71
+      },
+      {
+        "text": "and",
+        "at": 75
+      },
+      {
+        "text": "2",
+        "at": 79
+      },
+      {
+        "text": "500",
+        "at": 82
+      },
+      {
+        "text": "are",
+        "at": 86
+      },
+      {
+        "text": "shown.",
+        "at": 90
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\,"
     ],
     "note": null,
     "beside": true
@@ -21257,6 +21594,97 @@
     ],
     "hidden": [
       "jones2019"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.csquotes-block-and-foreign",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{csquotes}\n\\usepackage[english,ngerman]{babel}\n\\begin{document}\n\nBefore stays.\n\nSmith writes \\textquote{rainfall matters}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Smith writes \\textquote{rainfall matters}.",
+    "offset": 115,
+    "type": [
+      {
+        "text": "Smith",
+        "at": 115
+      },
+      {
+        "text": "writes",
+        "at": 121
+      },
+      {
+        "text": "rainfall matters",
+        "at": 139
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textquote{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.soul-ul-caps",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{soul}\n\\begin{document}\n\nBefore stays.\n\nThe \\ul{key result} is underlined in soul.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\ul{key result} is underlined in soul.",
+    "offset": 75,
+    "type": [
+      {
+        "text": "key",
+        "at": 83
+      },
+      {
+        "text": "result",
+        "at": 87
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\ul{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.microtype-letterspacing",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{microtype}\n\\begin{document}\n\nBefore stays.\n\nThe heading \\textls[150]{Results} is spaced.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The heading \\textls[150]{Results} is spaced.",
+    "offset": 80,
+    "type": [
+      {
+        "text": "The",
+        "at": 80
+      },
+      {
+        "text": "heading",
+        "at": 84
+      },
+      {
+        "text": "Results",
+        "at": 105
+      },
+      {
+        "text": "is",
+        "at": 114
+      },
+      {
+        "text": "spaced.",
+        "at": 117
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textls[150]{",
+      "}"
     ],
     "note": null,
     "beside": true
@@ -21740,6 +22168,35 @@
     ],
     "hidden": [
       "yield"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.double-dollar",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nWe have\n$$\n\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.\n$$\nDone.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "We have\n$$\n\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.\n$$\nDone.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "We have",
+        "at": 57
+      },
+      {
+        "text": "Done.",
+        "at": 108
+      }
+    ],
+    "objects": [
+      {
+        "text": "$$\n\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}.\n$$",
+        "at": 65
+      }
+    ],
+    "hidden": [
+      "$$"
     ],
     "note": null,
     "beside": true
@@ -22743,6 +23200,54 @@
     "beside": true
   },
   {
+    "id": "latex.math.escaped-braces",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\{x \\mid x > 0\\} \\cup \\{0\\}$ and the price $\\$5$.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\{x \\mid x > 0\\} \\cup \\{0\\}$ and the price $\\$5$.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "and the price",
+        "at": 87
+      }
+    ],
+    "objects": [
+      {
+        "text": "$\\{x \\mid x > 0\\} \\cup \\{0\\}$",
+        "at": 57
+      },
+      {
+        "text": "$\\$5$",
+        "at": 101
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.comment-in-math",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{align}\n  a &= b % first step\n    &= c % second step, with $ in the comment\n\\end{align}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{align}\n  a &= b % first step\n    &= c % second step, with $ in the comment\n\\end{align}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{align}\n  a &= b % first step\n    &= c % second step, with $ in the comment\n\\end{align}",
+        "at": 78
+      }
+    ],
+    "hidden": [
+      "% first step",
+      "% second step, with $ in the comment"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.math.nested-braces-scripts",
     "format": "latex",
     "context": "math",
@@ -23420,6 +23925,24 @@
     "objects": [
       {
         "text": "$ a #h(1em) b $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.comment",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ a + b // first term\n  + c /* second */ $\n\nAfter stays.\n",
+    "example": "$ a + b // first term\n  + c /* second */ $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ a + b // first term\n  + c /* second */ $",
         "at": 15
       }
     ],

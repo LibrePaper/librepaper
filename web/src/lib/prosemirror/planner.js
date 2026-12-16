@@ -350,6 +350,8 @@ function fixedWidthTableCellSplices(table, start, changes, source) {
 }
 
 function sourceChangesForDiff({ before, after, source, format, map, window, transactions }) {
+  const mathDisplay = mathDisplayPlan({ window, source, format, map });
+  if (mathDisplay) return mathDisplay;
   const shortcut = markdownShortcutStepPlan({ before, after, source, format, map, transactions });
   if (shortcut) return shortcut;
   if (format === "quarto" && window.oldChanged.length === 1 && window.newChanged.length === 1) {
@@ -393,6 +395,55 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   const bounded = serializeOwnedBlocks({ ...window, source, format, map });
   if (bounded?.length) return bounded;
   return null;
+}
+
+function mathDisplayPlan({ window, source, format, map }) {
+  if (!map.spans?.length || (format !== "latex" && format !== "typst") || window.oldChanged.length !== 1) return null;
+  const oldBlock = window.oldChanged[0], oldNode = oldBlock.node;
+  if (oldNode.type?.name !== "math_display" || typeof oldNode.attrs?.raw !== "string") return null;
+  const entry = mapBlockAt(map, oldBlock);
+  if (!entry || !Number.isInteger(entry.start) || !Number.isInteger(entry.end) || entry.start > entry.end) return null;
+  const relevantSpans = (map.spans || []).filter(span => span.from < entry.end && span.to > entry.start);
+  if (!relevantSpans.length) return null;
+  const projection = projectComments(source, format);
+  const projectedStart = entry.projectedStart ?? projection.toProjected(entry.start);
+  const projectedEnd = entry.projectedEnd ?? projection.toProjected(entry.end);
+  if (!Number.isInteger(projectedStart) || !Number.isInteger(projectedEnd) || projectedEnd < projectedStart ||
+      projection.text.slice(projectedStart, projectedEnd) !== oldNode.attrs.raw ||
+      source.slice(entry.start, entry.end) === "") return null;
+
+  if (window.newChanged.length === 0) {
+    const comments = relevantSpans;
+    if (comments.some(span => span.from < entry.start || span.to > entry.end || span.to < span.from)) return null;
+    const newline = nativeNewline(source);
+    const changes = [];
+    let cursor = entry.start;
+    // Only splice the gaps between comments. LaTeX comment spans already
+    // include their line ending, while Typst line comments stop before it.
+    let separator = "";
+    for (const span of comments) {
+      if (cursor < span.from || separator) {
+        changes.push({ from: cursor, to: span.from, expected: source.slice(cursor, span.from), insert: separator });
+      }
+      cursor = span.to;
+      separator = source[cursor - 1] === "\n" ? "" : newline;
+    }
+    if (cursor < entry.end || separator) {
+      changes.push({ from: cursor, to: entry.end, expected: source.slice(cursor, entry.end), insert: separator });
+    }
+    return changes.length ? changes : null;
+  }
+  if (window.newChanged.length !== 1 || window.newChanged[0].node.type?.name !== "math_display") return null;
+  const nextRaw = serializeOneBlock(window.newChanged[0].node, format);
+  if (typeof nextRaw !== "string") return null;
+  const projectedChange = minimalChange(oldNode.attrs.raw, nextRaw, projectedStart);
+  if (!projectedChange || !projectedChange.expected && !projectedChange.insert) return null;
+  const crossing = projection.spans.find(span => projectedChange.from < span.at && projectedChange.to > span.at);
+  if (crossing) return hiddenCommentFailure(crossing);
+  const from = projection.toNative(projectedChange.from, 1);
+  const to = projection.toNative(projectedChange.to, -1);
+  if (from == null || to == null || to < from || source.slice(from, to) !== projectedChange.expected) return null;
+  return [{ ...projectedChange, from, to }];
 }
 
 function latexFigureLayoutPlan({ source, format, map, window }) {
@@ -712,6 +763,7 @@ export function planTransaction({ before, after, source, format, map, transactio
   if (!window.oldChanged.length && !window.newChanged.length) return fail("unresolved-document-change");
   if (!window.oldChanged.every(block => mapBlockAt(map, block))) return fail("source-owner-not-in-snapshot");
   const changes = sourceChangesForDiff({ before, after, source, format, map, window, transactions });
+  if (changes?.reason) return changes;
   if (!changes?.length) {
     const diffFrom = before.doc.content.findDiffStart(after.doc.content);
     const diffEnds = diffFrom == null ? null : before.doc.content.findDiffEnd(after.doc.content);

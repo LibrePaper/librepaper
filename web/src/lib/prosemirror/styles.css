@@ -1,4 +1,6 @@
 .pm-paper .pm-underline { text-decoration: underline; text-decoration-skip-ink: auto; }
+.pm-paper .pm-underline[data-variant="double"] { text-decoration-style: double; }
+.pm-paper .pm-underline[data-variant="wavy"] { text-decoration-style: wavy; }
 .pm-paper .pm-strike { text-decoration: line-through; }
 .pm-paper .pm-highlight { background: color-mix(in srgb, var(--color-warning-solid) 32%, transparent); color: inherit; }
 .pm-paper .pm-smallcaps { font-variant: small-caps; }

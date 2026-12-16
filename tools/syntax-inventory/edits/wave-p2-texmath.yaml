@@ -1,3 +1,12 @@
+- id: latex.math.double-dollar
+  type: [We have, Done.]
+  objects:
+    - |-
+      $$
+      \sum_{k=1}^{n} k = \frac{n(n+1)}{2}.
+      $$
+  hidden: ['$$']
+
 - id: latex.math.displaymath-env
   objects:
     - |-
@@ -194,6 +203,19 @@
       \[
         y = 2.
       \]
+
+- id: latex.math.escaped-braces
+  type: ['and the price']
+  objects: ['$\{x \mid x > 0\} \cup \{0\}$', '$\$5$']
+
+- id: latex.math.comment-in-math
+  objects:
+    - |-
+      \begin{align}
+        a &= b % first step
+          &= c % second step, with $ in the comment
+      \end{align}
+  hidden: ['% first step', '% second step, with $ in the comment']
 
 - id: latex.math.nested-braces-scripts
   type: ['and']

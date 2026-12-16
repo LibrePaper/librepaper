@@ -156,6 +156,17 @@
   font: .82rem ui-monospace, monospace;
   margin: 1rem auto;
 }
+.pm-paper .pm-content .pm-typst-figure-shape {
+  display: block;
+  max-width: 100%;
+  max-height: 34rem;
+  margin: 1rem auto;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.pm-paper .pm-content .pm-typst-figure-shape > * { vector-effect: non-scaling-stroke; }
 .pm-paper .pm-content .pm-atom {
   border: 1px solid transparent;
   border-radius: .22rem;
