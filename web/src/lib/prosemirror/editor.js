@@ -38,6 +38,7 @@ function labelsFor(labels) {
     editMath: labels.editMath ?? "",
     apply: labels.apply ?? "",
     cancel: labels.cancel ?? "",
+    discard: labels.discard ?? "",
     editCitation: labels.editCitation ?? "",
     editSource: labels.editSource ?? "",
     figure: labels.figure ?? "",
@@ -249,27 +250,36 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   };
 }
 
-function makeObjectEditor(view, labels) {
+function makeObjectEditor(view, labels, { getSource, onDraft }) {
   let active = null;
-  const close = () => {
-    const wasOpen = Boolean(active);
-    if (active?.dialog.open) active.dialog.close();
-    active?.dialog.remove();
+  const matchesOwner = (node, owner) => node?.type?.name === owner.type && (node.attrs[owner.attr] ?? null) === (owner.value ?? null) && (node.attrs.raw ?? null) === (owner.raw ?? null);
+  const close = ({ discard = false, stale = false } = {}) => {
+    if (!active) return false;
+    const current = active;
     active = null;
-    return wasOpen;
+    if (!discard && !current.committed && current.input.value !== current.initialValue) {
+      onDraft({
+        kind: "object", reason: stale || getSource() !== current.baseSource ? "source-changed" : "dialog-draft",
+        stale: stale || getSource() !== current.baseSource,
+        draft: current.input.value, baseSource: current.baseSource, owner: current.owner,
+      });
+    }
+    if (current.dialog.open) current.dialog.close();
+    current.dialog.remove();
+    return true;
   };
-  const open = () => {
-    const selection = view.state.selection;
-    if (!(selection instanceof NodeSelection) || !["math_inline", "math_display", "citation", "raw_block", "raw_inline", "quarto_cell"].includes(selection.node.type.name)) return false;
-    close();
-    const node = selection.node;
+  const openNode = (pos, node, recovered = null) => {
     const attr = node.type.name === "quarto_cell" ? "raw" : expressionAttr(node.attrs) ?? ("key" in node.attrs ? "key" : null);
     if (!attr) return false;
     const dialog = document.createElement("dialog");
     dialog.className = "pm-object-editor";
     dialog.setAttribute("aria-label", node.type.name === "citation" ? labels.editCitation : ["raw_block", "raw_inline", "quarto_cell"].includes(node.type.name) ? labels.editSource : labels.editMath);
     const input = document.createElement("textarea");
-    input.value = String(node.type.name === "quarto_cell" ? renderQuartoCell(node) : node.attrs[attr] ?? "").replace(/\r\n?/g, "\n");
+    const initialValue = String(node.type.name === "quarto_cell" ? renderQuartoCell(node) : node.attrs[attr] ?? "").replace(/\r\n?/g, "\n");
+    const owner = recovered?.owner || { pos, type: node.type.name, attr, value: node.attrs[attr], raw: node.attrs.raw ?? null };
+    const baseSource = recovered?.baseSource ?? getSource();
+    const stale = Boolean(recovered?.stale || getSource() !== baseSource);
+    input.value = recovered?.draft ?? initialValue;
     input.setAttribute("aria-label", dialog.getAttribute("aria-label"));
     input.rows = ["raw_block", "math_display", "quarto_cell"].includes(node.type.name) ? 8 : node.type.name === "raw_inline" ? 5 : 2;
     const apply = document.createElement("button");
@@ -278,11 +288,14 @@ function makeObjectEditor(view, labels) {
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.textContent = labels.cancel;
-    const pos = selection.from;
     const originalNode = node;
     const commit = () => {
-      const currentNode = view.state.doc.nodeAt(pos);
-      if (!currentNode || currentNode.type !== originalNode.type || !(attr in currentNode.attrs)) return close();
+      const currentNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
+      if (stale || getSource() !== baseSource || !matchesOwner(currentNode, owner) || currentNode.type !== originalNode.type || !(attr in currentNode.attrs)) {
+        close({ stale: true });
+        view.focus();
+        return;
+      }
       const original = String(currentNode.attrs[attr] ?? "");
       const value = original.includes("\r\n") ? input.value.replace(/\r?\n/g, "\r\n") : input.value;
       let updated = { ...currentNode.attrs, [attr]: value };
@@ -293,12 +306,14 @@ function makeObjectEditor(view, labels) {
       }
       const tr = view.state.tr.setNodeMarkup(pos, undefined, updated);
       tr.setSelection(NodeSelection.create(tr.doc, pos));
+      if (active) active.committed = true;
       view.dispatch(tr);
-      close();
+      close({ discard: true });
       view.focus();
     };
     apply.addEventListener("click", commit);
-    cancel.addEventListener("click", () => { close(); view.focus(); });
+    const cancelDraft = () => { close({ discard: input.value !== initialValue }); view.focus(); };
+    cancel.addEventListener("click", cancelDraft);
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); view.focus(); });
     input.addEventListener("keydown", event => {
       if (event.key === "Escape") { event.preventDefault(); close(); view.focus(); }
@@ -310,34 +325,72 @@ function makeObjectEditor(view, labels) {
     document.body.append(dialog);
     dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
     dialog.addEventListener("click", event => { if (event.target === dialog) { close(); view.focus(); } });
-    active = { dialog };
+    active = { dialog, input, initialValue, baseSource, owner, recovered: Boolean(recovered), committed: false };
+    const updateCancelLabel = () => { cancel.textContent = input.value !== initialValue ? labels.discard : labels.cancel; };
+    input.addEventListener("input", updateCancelLabel);
+    updateCancelLabel();
     dialog.showModal();
     input.focus();
     input.select();
     return true;
   };
-  return { open, close };
+  const open = () => {
+    const selection = view.state.selection;
+    if (!(selection instanceof NodeSelection) || !["math_inline", "math_display", "citation", "raw_block", "raw_inline", "quarto_cell"].includes(selection.node.type.name)) return false;
+    close();
+    return openNode(selection.from, selection.node);
+  };
+  const resume = record => {
+    if (!record?.owner) return false;
+    if (record.stale || getSource() !== record.baseSource) return false;
+    close();
+    const owner = record.owner;
+    const currentSource = getSource();
+    let found = null;
+    const atOriginal = owner.pos >= 0 && owner.pos < view.state.doc.content.size ? view.state.doc.nodeAt(owner.pos) : null;
+    if (currentSource === record.baseSource && matchesOwner(atOriginal, owner)) found = { node: atOriginal, pos: owner.pos };
+    if (!found) {
+      const matches = [];
+      view.state.doc.descendants((node, pos) => { if (matchesOwner(node, owner)) matches.push({ node, pos }); });
+      if (matches.length === 1) found = matches[0];
+    }
+    if (!found) return false;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, found.pos)));
+    return openNode(found.pos, found.node, { ...record, stale: Boolean(record.stale || currentSource !== record.baseSource) });
+  };
+  return { open, close, resume };
 }
 
-function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format }) {
+function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, onDraft }) {
   let active = null;
-  const close = () => {
+  const close = ({ discard = false, stale = false } = {}) => {
     if (!active) return false;
-    active.dialog.close();
-    active.dialog.remove();
+    const current = active;
     active = null;
+    if (!discard && !current.committed && current.input.value !== current.initialValue) {
+      const changed = stale || getSource() !== current.baseSource;
+      onDraft({
+        kind: "frame", reason: changed ? "source-changed" : "dialog-draft", stale: changed,
+        draft: current.input.value, baseSource: current.baseSource, owner: current.owner,
+      });
+    }
+    if (current.dialog.open) current.dialog.close();
+    current.dialog.remove();
     return true;
   };
-  const open = pos => {
+  const openAt = (pos, recovered = null) => {
     if (active || !Number.isInteger(pos)) return false;
     const source = getSource();
-    const originalNode = view.state.doc.nodeAt(pos);
+    const originalNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
     if (!originalNode || !["figure", "container"].includes(originalNode.type.name)) return false;
     const map = getSnapshot(source).map;
     const owner = map.blocks.find(block => block.from === pos && block.node.type === originalNode.type && block.node.nodeSize === originalNode.nodeSize);
     if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end) || owner.start > owner.end) return false;
     const original = source.slice(owner.start, owner.end);
     const normalizedOriginal = original.replace(/\r\n?/g, "\n");
+    const baseSource = recovered?.baseSource ?? source;
+    const stale = Boolean(recovered?.stale || source !== baseSource);
+    const ownerIdentity = recovered?.owner || { pos, type: originalNode.type.name, raw: originalNode.attrs.raw, start: owner.start, end: owner.end };
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
     const dialog = document.createElement("dialog");
     dialog.className = "pm-frame-source-editor";
@@ -345,7 +398,7 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format })
     const heading = document.createElement("strong");
     heading.textContent = labels.editSource;
     const input = document.createElement("textarea");
-    input.value = normalizedOriginal;
+    input.value = recovered?.draft ?? normalizedOriginal;
     input.setAttribute("aria-label", labels.editSource);
     input.spellcheck = false;
     const apply = document.createElement("button");
@@ -359,12 +412,13 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format })
     dialog.append(heading, input, footer);
     document.body.append(dialog);
     const commit = () => {
+      if (stale || getSource() !== baseSource) { close({ stale: true }); view.focus(); return; }
       if (input.value === normalizedOriginal) { close(); view.focus(); return; }
       const currentSource = getSource();
-      const currentNode = view.state.doc.nodeAt(pos);
-      if (currentSource !== source || !currentNode || currentNode.type !== originalNode.type || currentNode.attrs.raw !== originalNode.attrs.raw) {
-        input.setAttribute("aria-invalid", "true");
-        input.focus();
+      const currentNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
+      if (stale || currentSource !== baseSource || currentSource !== source || !currentNode || currentNode.type !== originalNode.type || (currentNode.attrs.raw ?? null) !== (originalNode.attrs.raw ?? null)) {
+        close({ stale: true });
+        view.focus();
         return;
       }
       const newline = /\r\n|\r|\n/.exec(original)?.[0] || "\n";
@@ -380,30 +434,54 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format })
       }
       const transaction = view.state.tr.replaceWith(pos, pos + currentNode.nodeSize, nextOwner.node);
       transaction.setSelection(NodeSelection.create(transaction.doc, pos));
+      if (active) active.committed = true;
       view.dispatch(transaction);
-      close();
+      close({ discard: true });
       view.focus();
     };
     apply.addEventListener("click", commit);
-    cancel.addEventListener("click", () => { close(); view.focus(); });
+    const cancelDraft = () => { close({ discard: input.value !== normalizedOriginal }); view.focus(); };
+    cancel.addEventListener("click", cancelDraft);
     dialog.addEventListener("cancel", event => {
-      if (input.value !== normalizedOriginal) { event.preventDefault(); return; }
       event.preventDefault(); close(); view.focus();
     });
     dialog.addEventListener("click", event => {
-      if (event.target === dialog && input.value === normalizedOriginal) { close(); view.focus(); }
+      if (event.target === dialog) { close(); view.focus(); }
     });
     input.addEventListener("keydown", event => {
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); commit(); }
     });
     dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
-    active = { dialog };
+    active = { dialog, input, initialValue: normalizedOriginal, baseSource, owner: ownerIdentity, recovered: Boolean(recovered), committed: false };
+    const updateCancelLabel = () => { cancel.textContent = input.value !== normalizedOriginal ? labels.discard : labels.cancel; };
+    input.addEventListener("input", updateCancelLabel);
+    updateCancelLabel();
     dialog.showModal();
     input.focus();
     input.select();
     return true;
   };
-  return { open, close };
+  const open = pos => {
+    if (active) return false;
+    return openAt(pos);
+  };
+  const resume = record => {
+    if (!record?.owner) return false;
+    const currentSource = getSource();
+    if (record.stale || currentSource !== record.baseSource) return false;
+    const matches = [];
+    view.state.doc.descendants((node, pos) => {
+      if (node.type.name === record.owner.type && (node.attrs.raw ?? null) === (record.owner.raw ?? null)) matches.push({ node, pos });
+    });
+    let found = matches.length === 1 ? matches[0] : null;
+    if (!found && currentSource === record.baseSource) {
+      const node = record.owner.pos >= 0 && record.owner.pos < view.state.doc.content.size ? view.state.doc.nodeAt(record.owner.pos) : null;
+      if (node?.type?.name === record.owner.type && (node.attrs.raw ?? null) === (record.owner.raw ?? null)) found = { node, pos: record.owner.pos };
+    }
+    if (!found) return false;
+    return openAt(found.pos, { ...record, stale: Boolean(record.stale || currentSource !== record.baseSource) });
+  };
+  return { open, close, resume };
 }
 
 export function createEditor(host, { source, format, initialSourceSelection = null, onChange = (_plan) => false, onRejectedDraft = (_draft, _reason) => {}, onSelect = (_selection) => {}, onSearch = () => {}, onMode = (_mode) => {}, onUnsupported = (_keys) => {}, vim = false, labels = {}, project = null, onUndo = null, onRedo = null, review = null, quartoResults = null, resultsRevision = "" }) {
@@ -424,6 +502,24 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     openSource: () => objectEditor.open(),
   }) : null;
   let recoverableDraft = null;
+  const retainDialogDraft = record => {
+    recoverableDraft = record;
+    try { onRejectedDraft(record, record.reason); } catch { /* Keep the local recovery copy. */ }
+  };
+  const staleDialogDraftFor = nextSource => {
+    if (!recoverableDraft || typeof recoverableDraft !== "object" || recoverableDraft.stale || nextSource === recoverableDraft.baseSource) return;
+    recoverableDraft = { ...recoverableDraft, stale: true, reason: "source-changed" };
+    try { onRejectedDraft(recoverableDraft, recoverableDraft.reason); } catch { /* Keep the local recovery copy. */ }
+  };
+  const clearRetainedDraft = record => {
+    if (typeof recoverableDraft === "string" && recoverableDraft === record?.source) {
+      recoverableDraft = null;
+      return;
+    }
+    if (!recoverableDraft || typeof recoverableDraft !== "object" || !record || recoverableDraft.kind !== record.kind ||
+        recoverableDraft.baseSource !== record.baseSource || recoverableDraft.draft !== record.draft) return;
+    recoverableDraft = null;
+  };
   let committedState;
   let pendingTransactions = [];
   let reviewData = { ...(review || {}) };
@@ -519,8 +615,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       initialState = initialState.apply(initialState.tr.setSelection(TextSelection.between(initialDoc.resolve(anchor), initialDoc.resolve(head))));
     }
   }
-  const objectEditor = { open: () => false, close: () => false };
-  const frameEditor = { open: (_pos) => false, close: () => false };
+  const objectEditor = { open: () => false, close: (_options = {}) => false };
+  const frameEditor = { open: (_pos) => false, close: (_options = {}) => false };
 
   const heading = level => (state, dispatch, view) => {
     const block = state.selection.$from.parent;
@@ -647,12 +743,19 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
               source: draft, plan, beforeDoc: committedState.doc, afterDoc: state.doc, format,
             });
             draft = plan.source;
-            recoverableDraft = null;
+            if (typeof recoverableDraft === "string") {
+              recoverableDraft = null;
+              try { onRejectedDraft(null, null); } catch { /* Commit already succeeded. */ }
+            } else {
+              staleDialogDraftFor(draft);
+              if (!recoverableDraft) {
+                try { onRejectedDraft(null, null); } catch { /* Commit already succeeded. */ }
+              }
+            }
             committedState = state;
             pendingTransactions = [];
             cellIntegration?.refresh();
             refreshReview();
-            try { onRejectedDraft(null, null); } catch { /* Commit already succeeded. */ }
             refreshPreviews(draft);
           }
         }
@@ -687,10 +790,10 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   });
   committedState = view.state;
 
-  const objectControls = makeObjectEditor(view, text);
+  const objectControls = makeObjectEditor(view, text, { getSource: () => draft, onDraft: retainDialogDraft });
   objectEditor.open = objectControls.open;
   objectEditor.close = objectControls.close;
-  const frameControls = makeFrameSourceEditor(view, text, { getSource: () => draft, getSnapshot, format });
+  const frameControls = makeFrameSourceEditor(view, text, { getSource: () => draft, getSnapshot, format, onDraft: retainDialogDraft });
   frameEditor.open = frameControls.open;
   frameEditor.close = frameControls.close;
   function notifySelection(state) {
@@ -805,6 +908,15 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         return done;
       }
     },
+    resumeDraft(record) {
+      const resumed = record?.kind === "object" ? objectControls.resume(record)
+        : record?.kind === "frame" ? frameControls.resume(record) : false;
+      if (resumed) clearRetainedDraft(record);
+      return resumed;
+    },
+    discardDraft(record) {
+      clearRetainedDraft(record);
+    },
     getSource: () => draft,
     getRecoverableDraft: () => recoverableDraft,
     getSourceSelection() {
@@ -819,7 +931,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       return anchor == null || head == null ? null : { anchor, head, anchorAssoc, headAssoc };
     },
     setSource(next, sourceChanges = null) {
-      objectEditor.close();
+      staleDialogDraftFor(next);
+      objectEditor.close({ stale: next !== draft });
+      frameEditor.close({ stale: next !== draft });
       const nextSnapshot = getSnapshot(next);
       const doc = nextSnapshot.doc;
       const oldDoc = view.state.doc;

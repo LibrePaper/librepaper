@@ -1,5 +1,6 @@
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
+import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browser-cases.mjs";
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
 import { checkPeerReview } from "../../../tools/pm/peers-browser-cases.mjs";
 import { checkPandocStyles } from "../../../tools/pm/pandoc-styles-browser-cases.mjs";
@@ -358,6 +359,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkQuartoCells(page);
   await checkPandocStyles(page);
   await checkFrameControls(page);
+  await checkDialogDraftRecovery(page);
   await checkPeerReview(page);
   assert.deepEqual(errors, []);
 } finally {

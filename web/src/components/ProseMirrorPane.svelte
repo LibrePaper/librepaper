@@ -19,7 +19,7 @@
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid());
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
-    apply: m.pm_apply(), cancel: m.pm_cancel(), editCitation: m.pm_edit_citation(),
+    apply: m.pm_apply(), cancel: m.pm_cancel(), discard: m.pm_discard(), editCitation: m.pm_edit_citation(),
     editSource: m.pm_edit_source(), figure: m.pm_figure(),
     cellFenceOptions: m.pm_cell_fence_options(), cellOptions: m.pm_cell_options(),
     cellSource: m.pm_cell_source(), cellOutput: m.pm_cell_output(), staleOutput: m.quarto_output_stale(),
@@ -55,6 +55,11 @@
     searchOpen = false;
     searchResult = null;
     editor?.focus();
+  }
+
+  function discardRecovery() {
+    editor?.discardDraft(recoveryDraft);
+    onRecovery(fileId, null);
   }
 
   function search(direction = 1, restart = false) {
@@ -116,6 +121,10 @@
     async function start() {
       const { createEditor } = await import("../lib/prosemirror/editor.js");
       if (disposed || !host || !target) return;
+      const currentSource = target.state.doc.toString();
+      if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
+        onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
+      }
       const selection = target.state.selection.main;
       editor = createEditor(host, {
         source: target.state.doc.toString(), format, project, vim: keys === "vim",
@@ -127,7 +136,10 @@
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
         onSelect: selection => { selectedText = selection.from < selection.to; },
-        onRejectedDraft: (source, reason) => onRecovery(fileId, source == null ? null : {source, reason}),
+        onRejectedDraft: (source, reason) => {
+          if (source == null && recoveryDraft?.kind) return;
+          onRecovery(fileId, source == null ? null : typeof source === "object" ? source : {source, reason});
+        },
         onUndo: () => undo(target), onRedo: () => redo(target),
       });
     }
@@ -183,10 +195,22 @@
   {#if keys === "vim"}
     <div class="pm-app-vim-status" aria-live="polite">{m.pm_vim_mode({mode: vimMode === "normal" ? m.pm_vim_normal() : m.pm_vim_insert()})}{#if unsupportedKeys} · {m.pm_vim_unsupported({keys: unsupportedKeys})}{/if}</div>
   {/if}
-  {#if recoveryDraft?.source}
+  {#if recoveryDraft?.draft != null}
+    <details class="pm-app-recovery" open role="alert">
+      <summary>{recoveryDraft.stale ? m.pm_dialog_draft_stale() : m.pm_dialog_draft_recovered()}</summary>
+      <textarea readonly aria-label={m.pm_source()} value={recoveryDraft.draft}></textarea>
+      <div class="pm-app-recovery-actions">
+        {#if !recoveryDraft.stale}
+          <button type="button" onclick={() => { if (editor?.resumeDraft(recoveryDraft)) onRecovery(fileId, null); }}>{m.pm_resume_draft()}</button>
+        {/if}
+        <button type="button" onclick={discardRecovery}>{m.pm_discard()}</button>
+      </div>
+    </details>
+  {:else if recoveryDraft?.source}
     <details class="pm-app-recovery" open>
       <summary>{recoveryMessage}</summary>
       <textarea readonly aria-label={m.pm_source()} value={recoveryDraft.source}></textarea>
+      <div class="pm-app-recovery-actions"><button type="button" onclick={discardRecovery}>{m.pm_discard()}</button></div>
     </details>
   {/if}
   <div class="pm-app-scroll"><article class="pm-app-page"><div bind:this={host} class="pm-paper"></div></article></div>
@@ -211,6 +235,8 @@
   .pm-app-recovery { padding:.35rem .8rem; border-bottom:1px solid var(--color-border); background:var(--color-raised); color:var(--color-text); }
   .pm-app-recovery summary { cursor:pointer; font-size:.9rem; }
   .pm-app-recovery textarea { display:block; width:100%; max-height:9rem; margin-top:.4rem; padding:.4rem; resize:vertical; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:.8rem/1.4 ui-monospace,monospace; }
+  .pm-app-recovery-actions { display:flex; gap:.4rem; margin-top:.4rem; }
+  .pm-app-recovery-actions button { min-height:1.8rem; padding:.25rem .55rem; border:1px solid var(--color-border); border-radius:.3rem; background:var(--color-raised); color:var(--color-text); cursor:pointer; }
   .pm-app-scroll { min-height:0; flex:1; overflow:auto; padding:1.25rem; }
   .pm-app-page { width:min(100%, 54rem); min-height:100%; margin:0 auto; padding:clamp(1.5rem,5vw,4rem); background:var(--color-raised); box-shadow:0 2px 16px color-mix(in srgb,var(--color-text) 7%,transparent); }
   @media(max-width:600px) { .pm-app-scroll { padding:.5rem; } .pm-app-page { padding:1.25rem; } }
