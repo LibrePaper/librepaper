@@ -2,7 +2,7 @@ import { findLinkCandidates } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
-import { balancedGroupEnd, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { balancedGroupEnd, scanInlineCode, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { projectComments, restoreComments } from "./comments.js";
 import { styleMarkSpecs, scanStyleInline } from "./styles.js";
 import { scanSymbols } from "./symbols.js";
@@ -27,7 +27,10 @@ export const nodeSpecs = {
   math_display: { group: "block", atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, environment: { default: "" }, label: { default: "" }, raw: { default: null }, format: { default: null }, inlineJoinBefore: { default: null }, inlineJoinAfter: { default: null } }, toDOM: node => ["div", { class: "pm-math-display", "data-math": node.attrs.value }, node.attrs.value] },
   literal: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, raw: { default: "" }, format: { default: null } }, toDOM: node => ["span", { class: "pm-literal" }, node.attrs.value] },
   citation: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-citation", "data-cite": node.attrs.value }, `[@${node.attrs.value}]`] },
-  raw_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["span", { class: "pm-raw-inline" }, node.attrs.value] },
+  raw_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => {
+    const span = scanInlineCode(node.attrs.value, node.attrs.format).find(item => item.from === 0 && item.to === node.attrs.value.length);
+    return ["span", { class: `pm-raw-inline${span?.code ? " pm-inline-code" : ""}` }, span?.visible ?? node.attrs.value];
+  } },
   raw_block: { group: "block", atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["pre", { class: "pm-raw-block" }, node.attrs.value] },
   quarto_cell: quartoCellNodeSpec,
   text: { group: "inline" },
@@ -62,6 +65,7 @@ function parseInline(s, fmt, context = {}) {
   const known = fmt === "latex" ? supportedLatexCommands : new Set([...supportedTypstCommands].filter(name => !typstCustomContainers.has(name) || context.typstContainers?.has(name)));
   const candidates = [
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
+    ...scanInlineCode(s, fmt).map(span => ({ ...span, rawInline: true })),
     ...scanSymbols(s, fmt).map(symbol => symbol.value == null
       ? ({ from: symbol.from, to: symbol.to, raw: true, value: symbol.raw })
       : ({ from: symbol.from, to: symbol.to, symbol: true, rawSymbol: symbol.raw, value: symbol.value })),
@@ -76,6 +80,11 @@ function parseInline(s, fmt, context = {}) {
     if (candidate.from > at) out.push(textNode(s.slice(at, candidate.from)));
     if ("literal" in candidate) {
       out.push(node("literal", { value: candidate.value, raw: candidate.literal, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
+    if ("rawInline" in candidate) {
+      out.push(node("raw_inline", { value: candidate.value, format: fmt }));
       at = candidate.to;
       continue;
     }

@@ -21,6 +21,40 @@ export function balancedGroupEnd(source, start, open, close) {
   return null;
 }
 
+/** Capture native literal-code and escaped-special spans as one source object. */
+export function scanInlineCode(source, format) {
+  const spans = [];
+  const escaped = index => {
+    let slashes = 0;
+    for (let at = index - 1; at >= 0 && source[at] === "\\"; at--) slashes++;
+    return slashes % 2 === 1;
+  };
+  if (format === "latex") {
+    for (const match of source.matchAll(/\\verb(?![A-Za-z@])(\*)?([^\s])([^\r\n]*?)\2/g)) {
+      if (escaped(match.index)) continue;
+      spans.push({ from: match.index, to: match.index + match[0].length, value: match[0], visible: match[3], code: true });
+    }
+  } else if (format === "typst") {
+    for (let at = 0; at < source.length;) {
+      if (source[at] !== "`" || escaped(at)) { at++; continue; }
+      let size = 1;
+      while (source[at + size] === "`") size++;
+      const delimiter = "`".repeat(size);
+      let close = source.indexOf(delimiter, at + size);
+      while (close >= 0 && escaped(close)) close = source.indexOf(delimiter, close + size);
+      if (close < 0 || /[\r\n]/.test(source.slice(at, close + size))) { at += size; continue; }
+      const value = source.slice(at, close + size);
+      spans.push({ from: at, to: close + size, value, visible: source.slice(at + size, close), code: true });
+      at = close + size;
+    }
+    for (const match of source.matchAll(/\\([\\{}#*_$@\[\]])/g)) {
+      if (spans.some(span => span.from <= match.index && match.index < span.to)) continue;
+      spans.push({ from: match.index, to: match.index + match[0].length, value: match[0], visible: match[1], code: false });
+    }
+  }
+  return spans.sort((a, b) => a.from - b.from || b.to - a.to);
+}
+
 function quotedEnd(source, start) {
   if (source[start] !== '"') return null;
   for (let i = start + 1; i < source.length; i++) {
@@ -140,7 +174,7 @@ export const supportedLatexCommands = new Set([
   "parencite", "textcite", "autocite", "smartcite", "cref", "Cref", "vref", "Vref",
   "label", "ref", "eqref", "pageref", "autoref", "includegraphics", "caption", "centering", "item",
   "begin", "end", "noindent", "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
-  "bf", "it", "em", "bfseries", "itshape", "texttt", "textsc", "textrm", "textsf", "textsuperscript", "textsubscript", "underline", "textcolor", "href",
+  "bf", "it", "em", "bfseries", "itshape", "texttt", "textsc", "textrm", "textsf", "textsuperscript", "textsubscript", "underline", "textcolor", "href", "verbatim",
 ]);
 export const supportedTypstCommands = new Set([
   "strong", "emph", "figure", "cite", "ref", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",

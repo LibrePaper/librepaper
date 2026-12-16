@@ -29,6 +29,7 @@ import { createQuartoCellIntegration } from "./cell-integration.js";
 import { createFrameAction, replaceTypstContainerTitle } from "./frame-controls.js";
 import { latexHeadingCommandForLevel } from "./headings.js";
 import { createSnapshotCache } from "./snapshot.js";
+import { scanInlineCode } from "./inline-scanner.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -122,6 +123,11 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
   dom.setAttribute("aria-label", label);
   const sourceOf = n => {
     const raw = String(n.attrs.key ?? n.attrs.label ?? n.attrs.value ?? n.attrs.source ?? "");
+    if (n.type.name === "raw_inline" && ["latex", "typst"].includes(n.attrs.format)) {
+      const span = scanInlineCode(raw, n.attrs.format).find(item => item.from === 0 && item.to === raw.length);
+      dom.classList.toggle("pm-inline-code", Boolean(span?.code));
+      return span?.visible ?? raw;
+    }
     if (n.type.name !== "raw_inline" || !["markdown", "quarto"].includes(n.attrs.format)) return raw;
     const span = /^(`+)(?!`)([\s\S]+?)\1$/.exec(raw);
     dom.classList.toggle("pm-inline-code", Boolean(span));

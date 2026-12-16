@@ -32,6 +32,7 @@ export function safeTextStyle(args) {
     else if (match[1] === "style" && /^(?:normal|italic|oblique)$/.test(value)) style.fontStyle = value;
     else if (match[1] === "font" && safeFont(value)) style.fontFamily = value;
     else if (match[1] === "tracking" && safeLength(value)) style.letterSpacing = value;
+    else if (match[1] === "kerning" && /^(?:true|false)$/.test(value)) style.fontKerning = value === "true" ? "normal" : "none";
   }
   return style;
 }
@@ -64,6 +65,7 @@ export const styleMarkSpecs = {
 const latexStyle = new Map([
   ["texttt", "code"], ["textsc", "smallcaps"], ["textrm", "roman"], ["textsf", "sans"],
   ["textsuperscript", "superscript"], ["textsubscript", "subscript"], ["underline", "underline"],
+  ["sout", "strike"], ["hl", "highlight"],
 ]);
 const typstStyle = new Map([["underline", "underline"], ["strike", "strike"], ["smallcaps", "smallcaps"]]);
 
@@ -82,7 +84,7 @@ export function scanStyleInline(source, format) {
       const open = source.slice(match.index, colorEnd + 1);
       found.push({ from: match.index, to: end, contentFrom: colorEnd + 1, contentTo: end - 1, type: "text_color", open, close: "}", color });
     }
-    const re = /\\(texttt|textsc|textrm|textsf|textsuperscript|textsubscript|underline)\s*\{/g;
+    const re = /\\(texttt|textsc|textrm|textsf|textsuperscript|textsubscript|underline|sout|hl)\s*\{/g;
     for (const match of source.matchAll(re)) {
       const open = match.index + match[0].lastIndexOf("{");
       const end = balancedGroupEnd(source, open, "{", "}");
