@@ -1,0 +1,1354 @@
+- id: quarto.metadata.title
+  concept: document-title
+  name: Document title
+  syntax: 'title: "Title"'
+  names: [title]
+  context: metadata
+  priority: P0
+  behavior: text
+  editable: [title]
+  example: |
+    ---
+    title: "Quarterly Report"
+    ---
+  variants:
+    - |
+      ---
+      title: |
+        A title that
+        spans two lines
+      ---
+  source: https://quarto.org/docs/authoring/front-matter.html
+  notes: Titles with a colon must be quoted, or YAML reads the colon as a key separator.
+
+- id: quarto.metadata.subtitle
+  concept: document-subtitle
+  name: Document subtitle
+  syntax: 'subtitle: "Subtitle"'
+  names: [subtitle]
+  context: metadata
+  priority: P1
+  behavior: text
+  editable: [subtitle]
+  example: |
+    ---
+    title: "Quarterly Report"
+    subtitle: "Q3 results"
+    ---
+  source: https://quarto.org/docs/authoring/front-matter.html
+
+- id: quarto.metadata.author-string
+  concept: document-author
+  name: Single author as a string
+  syntax: 'author: "Name"'
+  names: [author]
+  context: metadata
+  priority: P0
+  behavior: text
+  editable: [author]
+  example: |
+    ---
+    author: "Jane Doe"
+    ---
+  variants:
+    - |
+      ---
+      author: Jane Doe
+      ---
+  source: https://quarto.org/docs/reference/formats/html.html
+  notes: The reference lists this form as the simplest author declaration.
+
+- id: quarto.metadata.author-list
+  concept: document-author
+  name: Several authors as a list
+  syntax: 'author: - name: ...'
+  names: [author, name]
+  context: metadata
+  priority: P0
+  behavior: container
+  editable: [author-names]
+  example: |
+    ---
+    author:
+      - name: "Jane Doe"
+      - name: "John Smith"
+    ---
+  source: https://quarto.org/docs/journals/authors.html
+
+- id: quarto.metadata.author-detail
+  concept: document-author
+  name: Author object with name, email and URL
+  syntax: 'author: name, email, url, orcid'
+  names: [author, name, email, url, orcid]
+  context: metadata
+  priority: P1
+  behavior: container
+  editable: [name, email, url]
+  example: |
+    ---
+    author:
+      name: "Jane Doe"
+      email: jane@example.com
+      url: https://janedoe.com
+      orcid: 0000-0000-0000-0000
+    ---
+  source: https://quarto.org/docs/journals/authors.html
+
+- id: quarto.metadata.author-affiliations-inline
+  concept: author-affiliation
+  name: Author affiliations inline
+  syntax: 'author: - name: ... affiliations: - name: ...'
+  names: [author, affiliations, name]
+  context: metadata
+  priority: P1
+  behavior: container
+  editable: [affiliation-names]
+  example: |
+    ---
+    author:
+      - name: "Jane Doe"
+        email: jane@example.com
+        affiliations:
+          - name: "University A"
+            department: "Statistics"
+      - name: "John Smith"
+        affiliations:
+          - name: "University B"
+    ---
+  source: https://quarto.org/docs/journals/authors.html
+
+- id: quarto.metadata.affiliation-ids
+  concept: author-affiliation
+  name: Affiliations defined once and referenced by ID
+  syntax: 'affiliations: - id: ... author affiliations: - ref: ...'
+  names: [affiliations, ref, id]
+  context: metadata
+  priority: P2
+  behavior: container
+  editable: [affiliation-names]
+  example: |
+    ---
+    author:
+      - name: "Jane Doe"
+        affiliations:
+          - id: univ-a
+            name: "University A"
+            city: "Boston"
+            state: "MA"
+            country: "USA"
+    ---
+  variants:
+    - |
+      ---
+      author:
+        - name: "John Smith"
+          affiliations:
+            - ref: univ-a
+      ---
+  source: https://quarto.org/docs/journals/authors.html
+  notes: The ref form points back to an affiliation with a matching id. Check that the ID is defined before the reference in the same document.
+
+- id: quarto.metadata.author-corresponding
+  concept: author-note
+  name: Corresponding author flag
+  syntax: 'corresponding: true'
+  names: [corresponding]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    author:
+      - name: "Jane Doe"
+        corresponding: true
+        email: jane@example.com
+    ---
+  source: https://quarto.org/docs/journals/authors.html
+  notes: The corresponding flag is read by journal output formats. Its exact rendering depends on the format.
+
+- id: quarto.metadata.author-orcid
+  concept: author-orcid
+  name: ORCID iD for an author
+  syntax: 'orcid: 0000-0000-0000-0000'
+  names: [orcid]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [orcid]
+  example: |
+    ---
+    author:
+      - name: "Jane Doe"
+        orcid: 0000-0002-1825-0097
+    ---
+  variants:
+    - |
+      ---
+      author:
+        - name: "John Smith"
+          orcid: "0000-0002-1825-0097"
+      ---
+  source: https://quarto.org/docs/journals/authors.html
+
+- id: quarto.metadata.author-email
+  concept: author-email
+  name: Author email address
+  syntax: 'email: address'
+  names: [email]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [email]
+  example: |
+    ---
+    author:
+      - name: "Jane Doe"
+        email: jane@example.com
+    ---
+  source: https://quarto.org/docs/journals/authors.html
+
+- id: quarto.metadata.date-today
+  concept: document-date
+  name: Date set to today
+  syntax: 'date: today'
+  names: [date]
+  context: metadata
+  priority: P1
+  behavior: generated
+  editable: []
+  example: |
+    ---
+    date: today
+    ---
+  variants:
+    - |
+      ---
+      date: now
+      ---
+    - |
+      ---
+      date: last-modified
+      ---
+  source: https://quarto.org/docs/authoring/front-matter.html
+  notes: today, now and last-modified are computed when the document renders. The rendered date is generated, not typed.
+
+- id: quarto.metadata.date-literal
+  concept: document-date
+  name: Date as a literal value
+  syntax: 'date: 2024-01-15'
+  names: [date]
+  context: metadata
+  priority: P1
+  behavior: text
+  editable: [date]
+  example: |
+    ---
+    date: 2024-01-15
+    ---
+  variants:
+    - |
+      ---
+      date: "January 15, 2024"
+      ---
+  source: https://quarto.org/docs/authoring/front-matter.html
+
+- id: quarto.metadata.date-format
+  concept: date-format
+  name: Date display format
+  syntax: 'date-format: long | iso | ...'
+  names: [date-format]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    date: today
+    date-format: long
+    ---
+  variants:
+    - |
+      ---
+      date: today
+      date-format: "YYYY-MM-DD"
+      ---
+  source: https://quarto.org/docs/reference/formats/html.html
+  notes: The date format string is a Moment.js style token. The named long form is the commonly documented value. Confirm the format list in the Quarto version used.
+
+- id: quarto.metadata.date-modified
+  concept: document-date
+  name: Modified date label
+  syntax: 'date-modified: today'
+  names: [date-modified]
+  context: metadata
+  priority: P3
+  behavior: generated
+  editable: []
+  example: |
+    ---
+    date-modified: last-modified
+    ---
+  source: https://quarto.org/docs/authoring/front-matter.html
+
+- id: quarto.metadata.abstract
+  concept: abstract
+  name: Abstract block
+  syntax: 'abstract: |'
+  names: [abstract]
+  context: metadata
+  priority: P1
+  behavior: text
+  editable: [abstract-text]
+  example: |
+    ---
+    title: "Research Paper"
+    abstract: |
+      This is the abstract.
+      It can span multiple lines.
+    ---
+  variants:
+    - |
+      ---
+      abstract: "Short one-line abstract."
+      ---
+  source: https://quarto.org/docs/authoring/front-matter.html
+
+- id: quarto.metadata.keywords
+  concept: keywords
+  name: Keywords list
+  syntax: 'keywords: - word'
+  names: [keywords]
+  context: metadata
+  priority: P1
+  behavior: text
+  editable: [keywords]
+  example: |
+    ---
+    keywords:
+      - data science
+      - statistics
+    ---
+  variants:
+    - |
+      ---
+      keywords: [data science, statistics]
+      ---
+  source: https://quarto.org/docs/authoring/front-matter.html
+
+- id: quarto.metadata.doi
+  concept: document-doi
+  name: DOI of the document
+  syntax: 'doi: 10.xxxx/xxxxx'
+  names: [doi]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [doi]
+  example: |
+    ---
+    doi: "10.1234/example.5678"
+    ---
+  source: https://quarto.org/docs/journals/authors.html
+
+- id: quarto.metadata.funding
+  concept: funding
+  name: Funding statement
+  syntax: 'funding: text'
+  names: [funding]
+  context: metadata
+  priority: P3
+  behavior: text
+  editable: [funding]
+  example: |
+    ---
+    funding: "Supported by a research grant."
+    ---
+  variants:
+    - |
+      ---
+      funding:
+        - "Grant A"
+        - "Grant B"
+      ---
+  source: https://quarto.org/docs/reference/formats/html.html
+  notes: The schema has a funding key. Its value shape is a string or a list in the examples here.
+
+- id: quarto.metadata.license
+  concept: license
+  name: Document license
+  syntax: 'license: CC-BY-4.0'
+  names: [license]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: [license]
+  example: |
+    ---
+    license: "CC BY 4.0"
+    ---
+  variants:
+    - |
+      ---
+      copyright:
+        holder: "Jane Doe"
+        year: 2026
+      ---
+  source: https://quarto.org/docs/reference/formats/html.html
+
+- id: quarto.metadata.citation
+  concept: citation
+  name: Citation information for the document
+  syntax: 'citation: CSL-JSON-like object'
+  names: [citation]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    citation: true
+    ---
+  source: https://quarto.org/docs/reference/formats/html.html
+  notes: The schema accepts an object or a boolean. The object form is CSL-style item data, not documented here.
+
+- id: quarto.metadata.format-html
+  concept: format
+  name: HTML output format block
+  syntax: 'format: html:'
+  names: [format, html]
+  context: metadata
+  priority: P0
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    title: "Notes"
+    format:
+      html:
+        toc: true
+        theme: cosmo
+    ---
+  source: https://quarto.org/docs/reference/formats/html.html
+
+- id: quarto.metadata.format-pdf
+  concept: format
+  name: PDF output format block
+  syntax: 'format: pdf:'
+  names: [format, pdf, documentclass]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      pdf:
+        documentclass: article
+        papersize: letter
+        keep-tex: true
+    ---
+  source: https://quarto.org/docs/reference/formats/pdf.html
+
+- id: quarto.metadata.format-docx
+  concept: format
+  name: Word output format block
+  syntax: 'format: docx:'
+  names: [format, docx, reference-doc]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      docx:
+        reference-doc: template.docx
+        toc: true
+    ---
+  source: https://quarto.org/docs/reference/formats/docx.html
+
+- id: quarto.metadata.format-typst
+  concept: format
+  name: Typst output format block
+  syntax: 'format: typst:'
+  names: [format, typst, margin-geometry, theorem-appearance]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      typst:
+        margin:
+          x: 2.5cm
+          y: 2cm
+        theorem-appearance: plain
+    ---
+  source: https://quarto.org/docs/reference/formats/typst.html
+  notes: The Typst geometry and theorem keys come from the schema. The nested margin object is an example, not a confirmed key list.
+
+- id: quarto.metadata.format-multiple
+  concept: format
+  name: Multiple output formats in one document
+  syntax: 'format: - html - pdf'
+  names: [format, html, pdf]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      html: default
+      pdf: default
+    ---
+  variants:
+    - |
+      ---
+      format:
+        - html
+        - pdf
+        - docx
+      ---
+  source: https://quarto.org/docs/output-formats/all-formats.html
+
+- id: quarto.metadata.format-options-per-format
+  concept: format
+  name: Per-format options under one format key
+  syntax: 'format: html: ... pdf: ...'
+  names: [format, html, pdf, toc, number-sections]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      html:
+        toc: true
+        number-sections: true
+      pdf:
+        toc: false
+        number-sections: true
+    ---
+  source: https://quarto.org/docs/output-formats/all-formats.html
+
+- id: quarto.metadata.execute
+  concept: execution-options
+  name: Execute options block
+  syntax: 'execute: echo, warning, eval'
+  names: [execute, echo, warning, eval, message]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    execute:
+      echo: false
+      warning: false
+      message: false
+    ---
+  variants:
+    - |
+      ---
+      execute:
+        eval: true
+        cache: true
+        freeze: auto
+      ---
+  source: https://quarto.org/docs/computations/execution-options.html
+
+- id: quarto.metadata.execute-engine
+  concept: execution-engine
+  name: Engine selection
+  syntax: 'engine: knitr | jupyter'
+  names: [engine, knitr, jupyter]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    execute:
+      engine: knitr
+    ---
+  variants:
+    - |
+      ---
+      engine: jupyter
+      jupyter: python3
+      ---
+  source: https://quarto.org/docs/computations/execution-options.html
+  notes: The engine can be set in execute or at the top level. Jupyter kernel names are environment specific.
+
+- id: quarto.metadata.knitr-options
+  concept: execution-engine
+  name: knitr chunk options in the document
+  syntax: 'execute: knitr: opts_chunk:'
+  names: [knitr, opts_chunk, opts_knit]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    execute:
+      knitr:
+        opts_chunk:
+          dpi: 150
+        opts_knit:
+          verbose: false
+    ---
+  source: https://quarto.org/docs/computations/execution-options.html
+  notes: The schema calls these knitr opts_knit and opts_chunk. Values are R knitr options passed through.
+
+- id: quarto.metadata.bibliography
+  concept: bibliography
+  name: Bibliography file
+  syntax: 'bibliography: file.bib'
+  names: [bibliography]
+  context: metadata
+  priority: P0
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    bibliography: references.bib
+    ---
+  variants:
+    - |
+      ---
+      bibliography:
+        - references.bib
+        - more.bib
+      ---
+  source: https://quarto.org/docs/reference/formats/html.html
+  notes: The bibliography file is read by the citation engine. Its entries are not part of this document.
+
+- id: quarto.metadata.csl
+  concept: bibliography-style
+  name: Citation style file
+  syntax: 'csl: style.csl'
+  names: [csl]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    csl: apa.csl
+    ---
+  source: https://quarto.org/docs/reference/formats/html.html
+
+- id: quarto.metadata.citation-location
+  concept: bibliography
+  name: Where citations are placed
+  syntax: 'citation-location: document | margin'
+  names: [citation-location]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    citation-location: margin
+    ---
+  source: https://quarto.org/docs/authoring/footnotes-endnotes.html
+  notes: The schema enum is document or margin.
+
+- id: quarto.metadata.reference-location
+  concept: footnote
+  name: Where footnotes are placed
+  syntax: 'reference-location: document | margin | section | block'
+  names: [reference-location]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    reference-location: margin
+    ---
+  source: https://quarto.org/docs/authoring/footnotes-endnotes.html
+
+- id: quarto.metadata.toc
+  concept: table-of-contents
+  name: Table of contents switch
+  syntax: 'toc: true'
+  names: [toc, toc-depth, toc-title, toc-location]
+  context: metadata
+  priority: P1
+  behavior: generated
+  editable: [toc-title]
+  example: |
+    ---
+    toc: true
+    toc-depth: 3
+    toc-title: "Contents"
+    toc-location: left
+    ---
+  source: https://quarto.org/docs/output-formats/html-basics.html
+  notes: The toc-location values are the schema's enum. The table of contents is generated output, not editable in place.
+
+- id: quarto.metadata.number-sections
+  concept: section-numbering
+  name: Numbered sections
+  syntax: 'number-sections: true'
+  names: [number-sections, number-depth]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    number-sections: true
+    number-depth: 2
+    ---
+  source: https://quarto.org/docs/output-formats/html-basics.html
+
+- id: quarto.metadata.theme
+  concept: theme
+  name: HTML theme
+  syntax: 'theme: name | [names]'
+  names: [theme]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      html:
+        theme: cosmo
+    ---
+  variants:
+    - |
+      ---
+      format:
+        html:
+          theme:
+            light: flatly
+            dark: darkly
+      ---
+  source: https://quarto.org/docs/output-formats/html-themes.html
+
+- id: quarto.metadata.css
+  concept: css
+  name: Stylesheet for HTML output
+  syntax: 'css: styles.css'
+  names: [css]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    css: styles.css
+    ---
+  variants:
+    - |
+      ---
+      css:
+        - base.css
+        - theme.css
+      ---
+  source: https://quarto.org/docs/output-formats/html-basics.html
+
+- id: quarto.metadata.include-in-header
+  concept: raw-include
+  name: Include raw content in the header
+  syntax: 'include-in-header: file.tex'
+  names: [include-in-header]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      pdf:
+        include-in-header: preamble.tex
+    ---
+  variants:
+    - |
+      ---
+      format:
+        pdf:
+          include-in-header:
+            text: |
+              \usepackage{siunitx}
+      ---
+  source: https://quarto.org/docs/reference/formats/pdf.html
+
+- id: quarto.metadata.template-partials
+  concept: document-template
+  name: Template partials
+  syntax: 'template-partials: - file'
+  names: [template-partials]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      html:
+        template-partials:
+          - before-body.html
+    ---
+  source: https://quarto.org/docs/journals/authors.html
+
+- id: quarto.metadata.geometry
+  concept: page-margins
+  name: Page geometry for PDF
+  syntax: 'geometry: margin=1in'
+  names: [geometry]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      pdf:
+        geometry:
+          - margin=1in
+          - top=20mm
+    ---
+  source: https://quarto.org/docs/reference/formats/pdf.html
+
+- id: quarto.metadata.fontsize
+  concept: font-size
+  name: Base font size for PDF
+  syntax: 'fontsize: 11pt'
+  names: [fontsize]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      pdf:
+        fontsize: 11pt
+    ---
+  source: https://quarto.org/docs/reference/formats/pdf.html
+
+- id: quarto.metadata.mainfont
+  concept: font-family
+  name: Main font
+  syntax: 'mainfont: Font Name'
+  names: [mainfont]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      pdf:
+        mainfont: "Libertinus Serif"
+    ---
+  source: https://quarto.org/docs/reference/formats/pdf.html
+  notes: The font must exist on the system that renders the document. The engine is not checked here.
+
+- id: quarto.metadata.documentclass
+  concept: document-class
+  name: LaTeX document class
+  syntax: 'documentclass: article | report | book | ...'
+  names: [documentclass]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      pdf:
+        documentclass: scrartcl
+        classoption: [11pt, twocolumn]
+    ---
+  source: https://quarto.org/docs/reference/formats/pdf.html
+
+- id: quarto.metadata.pdf-engine
+  concept: pdf-engine
+  name: PDF engine selection
+  syntax: 'pdf-engine: pdflatex | xelatex | lualatex | typst'
+  names: [pdf-engine]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      pdf:
+        pdf-engine: xelatex
+    ---
+  source: https://quarto.org/docs/output-formats/pdf-engine.html
+
+- id: quarto.metadata.keep-tex
+  concept: pdf-engine
+  name: Keep intermediate TeX file
+  syntax: 'keep-tex: true'
+  names: [keep-tex]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      pdf:
+        keep-tex: true
+    ---
+  source: https://quarto.org/docs/reference/formats/pdf.html
+
+- id: quarto.metadata.code-options
+  concept: code-block-tools
+  name: Code display options for HTML
+  syntax: 'code-fold, code-tools, code-copy'
+  names: [code-fold, code-tools, code-copy, code-summary]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      html:
+        code-fold: true
+        code-tools: true
+        code-copy: hover
+    ---
+  source: https://quarto.org/docs/output-formats/html-code.html
+
+- id: quarto.metadata.code-annotations
+  concept: code-block-annotated
+  name: Code annotation display mode
+  syntax: 'code-annotations: hover | select | below | none | true | false'
+  names: [code-annotations]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      html:
+        code-annotations: below
+    ---
+  source: https://quarto.org/docs/output-formats/html-code.html
+  notes: The schema allows a boolean or the values hover, select, below and none.
+
+- id: quarto.metadata.params
+  concept: parameters-cell
+  name: Parameters for the document
+  syntax: 'params: key: value'
+  names: [params]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [parameter-values]
+  example: |
+    ---
+    params:
+      year: 2024
+      region: "North"
+    ---
+  source: https://quarto.org/docs/computations/parameters.html
+
+- id: quarto.metadata.filters
+  concept: filter
+  name: Lua or Pandoc filters
+  syntax: 'filters: - file.lua'
+  names: [filters]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    filters:
+      - shortcodes
+      - custom-filter.lua
+    ---
+  source: https://quarto.org/docs/extensions/filters.html
+
+- id: quarto.metadata.shortcodes
+  concept: shortcode
+  name: Shortcode extensions in front matter
+  syntax: 'shortcodes: - file.lua'
+  names: [shortcodes]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    shortcodes:
+      - my-shortcodes.lua
+    ---
+  source: https://quarto.org/docs/extensions/shortcodes.html
+
+- id: quarto.metadata.lang
+  concept: language-setting
+  name: Document language
+  syntax: 'lang: en | fr | de | ...'
+  names: [lang]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    lang: fr
+    ---
+  source: https://quarto.org/docs/authoring/language.html
+
+- id: quarto.metadata.execute-dir
+  concept: execution-directory
+  name: Execution directory for code
+  syntax: 'execute-dir: project | file | path'
+  names: [execute-dir]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    project:
+      execute-dir: project
+    ---
+  source: https://quarto.org/docs/projects/quarto-projects.html
+  notes: The execute-dir key is in the project schema. Here it appears under project, as the schema shows.
+
+- id: quarto.metadata.brand
+  concept: brand
+  name: Brand option for a document
+  syntax: 'brand: path | false | {inline definition}'
+  names: [brand]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    brand: _brand.yml
+    ---
+  variants:
+    - |
+      ---
+      brand: false
+      ---
+  source: https://quarto.org/docs/advanced/brand.html
+  notes: The schema accepts a path, false, or an inline definition. The brand file format is a separate record.
+
+- id: quarto.metadata.project-type-website
+  concept: project-type
+  name: Website project type
+  syntax: 'project: type: website'
+  names: [project, type, website]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: [title]
+  example: |
+    project:
+      type: website
+      output-dir: _site
+
+    website:
+      title: "My Site"
+  source: https://quarto.org/docs/websites/
+  notes: This record is the _quarto.yml form, not front matter. The example is YAML. The first line is quarto project config.
+
+- id: quarto.metadata.project-type-book
+  concept: project-type
+  name: Book project type
+  syntax: 'project: type: book'
+  names: [project, type, book]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [title]
+  example: |
+    project:
+      type: book
+
+    book:
+      title: "My Book"
+      chapters:
+        - index.qmd
+        - intro.qmd
+  source: https://quarto.org/docs/books/
+  notes: The book project type takes its structure from book chapters.
+
+- id: quarto.metadata.project-type-manuscript
+  concept: project-type
+  name: Manuscript project type
+  syntax: 'project: type: manuscript'
+  names: [project, type, manuscript]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    project:
+      type: manuscript
+
+    manuscript:
+      article: index.qmd
+  source: https://quarto.org/docs/manuscripts/
+  notes: The manuscript key names the main article file. Check the manuscript page for the full key list.
+
+- id: quarto.metadata.project-profile
+  concept: profile
+  name: Project render profile
+  syntax: 'profile: default: name'
+  names: [profile, default, group]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    profile:
+      default: production
+
+      group:
+        - [development, production]
+  source: https://quarto.org/docs/projects/profiles.html
+  notes: Selected with quarto render --profile. The group lists profiles that are mutually exclusive.
+
+- id: quarto.metadata.metadata-file
+  concept: metadata-file
+  name: Shared metadata file
+  syntax: '_metadata.yml'
+  names: [metadata-files]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    metadata-files:
+      - _metadata.yml
+    ---
+  source: https://quarto.org/docs/projects/quarto-projects.html
+  notes: The _metadata.yml file in a directory applies to the documents below it. The metadata-files key lists extra files in front matter.
+
+- id: quarto.metadata.brand-file
+  concept: brand
+  name: Brand file _brand.yml
+  syntax: '_brand.yml: color, logo, typography'
+  names: [brand, color, logo, typography]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: [colors, logo-paths]
+  example: |
+    color:
+      primary: "#1f4e79"
+      background: "#ffffff"
+
+    logo:
+      medium: images/logo.png
+  source: https://quarto.org/docs/advanced/brand.html
+  notes: The brand file is found by Quarto for a document or a project. Its keys are described on the brand page.
+
+- id: quarto.metadata.callout-appearance-document
+  concept: callout-appearance
+  name: Document default callout appearance
+  syntax: 'callout-appearance: simple'
+  names: [callout-appearance]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    callout-appearance: simple
+    ---
+  source: https://quarto.org/docs/authoring/callouts.html
+  notes: The value is the default appearance for every callout in the document. A callout attribute overrides it.
+
+- id: quarto.metadata.callout-icon-document
+  concept: callout-icon
+  name: Document default callout icon
+  syntax: 'callout-icon: false'
+  names: [callout-icon]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    callout-icon: false
+    ---
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.metadata.lightbox-document
+  concept: lightbox
+  name: Enable lightbox for all images
+  syntax: 'lightbox: true'
+  names: [lightbox]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    lightbox: true
+    ---
+  variants:
+    - |
+      ---
+      lightbox:
+        match: auto
+        effect: zoom
+        loop: true
+      ---
+  source: https://quarto.org/docs/output-formats/html-lightbox-figures.html
+  notes: The object form sets match, effect and loop. The match value auto is documented in the reference.
+
+- id: quarto.metadata.mermaid-theme
+  concept: diagram
+  name: Mermaid theme for diagrams
+  syntax: 'mermaid: theme: default | dark | forest | neutral'
+  names: [mermaid, theme]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      html:
+        mermaid:
+          theme: neutral
+    ---
+  source: https://quarto.org/docs/authoring/diagrams.html
+
+- id: quarto.metadata.embed-resources
+  concept: output-embedding
+  name: Embed resources in HTML output
+  syntax: 'embed-resources: true'
+  names: [embed-resources]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      html:
+        embed-resources: true
+    ---
+  source: https://quarto.org/docs/output-formats/html-basics.html
+
+- id: quarto.metadata.include-before-after-body
+  concept: raw-include
+  name: Include raw content before or after the body
+  syntax: 'include-before-body: file | include-after-body: file'
+  names: [include-before-body, include-after-body]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      html:
+        include-before-body: banner.html
+        include-after-body: footer.html
+    ---
+  source: https://quarto.org/docs/reference/formats/html.html
+
+- id: quarto.metadata.number-offset
+  concept: section-numbering
+  name: Section number offset
+  syntax: 'number-offset: N'
+  names: [number-offset]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    number-sections: true
+    number-offset: 2
+    ---
+  source: https://quarto.org/docs/output-formats/html-basics.html
+
+- id: quarto.metadata.df-print
+  concept: table-from-data
+  name: Data frame printing style
+  syntax: 'df-print: default | kable | tibble | paged'
+  names: [df-print]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    df-print: paged
+    ---
+  source: https://quarto.org/docs/computations/execution-options.html
+  notes: The schema enum is default, kable, tibble or paged, and the option applies to knitr.
+
+- id: quarto.metadata.fig-defaults
+  concept: figure-defaults
+  name: Document default figure size and format
+  syntax: 'fig-width, fig-height, fig-format, fig-dpi'
+  names: [fig-width, fig-height, fig-format, fig-dpi]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    execute:
+      fig-width: 7
+      fig-height: 5
+      fig-format: png
+      fig-dpi: 150
+    ---
+  source: https://quarto.org/docs/computations/execution-options.html
+  notes: These are the document-level defaults. A cell option overrides each one.
+
+- id: quarto.metadata.highlight-style
+  concept: code-block-highlighted
+  name: Code highlight style
+  syntax: 'highlight-style: theme-name'
+  names: [highlight-style]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      html:
+        highlight-style: github
+    ---
+  source: https://quarto.org/docs/output-formats/html-code.html
+
+- id: quarto.metadata.title-block-style
+  concept: title-block
+  name: Title block style for HTML
+  syntax: 'title-block-style: default | plain | manuscript | none'
+  names: [title-block-style]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    title: "Paper"
+    title-block-style: manuscript
+    ---
+  source: https://quarto.org/docs/output-formats/html-basics.html
+  notes: The enum is default, plain, manuscript or none, from the schema.
