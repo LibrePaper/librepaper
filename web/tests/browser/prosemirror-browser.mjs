@@ -7,6 +7,10 @@ import { checkClipboard } from "../../../tools/pm/clipboard-browser-cases.mjs";
 import { checkImeComposition } from "../../../tools/pm/ime-browser-cases.mjs";
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
 import { runHeldoutCases } from "../../../tools/pm/heldout-browser.mjs";
+import { runCases as run_a11ycheck } from "../../../tools/pm/a11ycheck.mjs";
+import { runCases as run_figcase } from "../../../tools/pm/figcase.mjs";
+import { runCases as run_gridcase } from "../../../tools/pm/gridcase.mjs";
+import { runCases as run_vimcase } from "../../../tools/pm/vimcase.mjs";
 import { checkPeerReview } from "../../../tools/pm/peers-browser-cases.mjs";
 import { checkPandocStyles } from "../../../tools/pm/pandoc-styles-browser-cases.mjs";
 import { checkQuartoCells } from "../../../tools/pm/cells-browser-cases.mjs";
@@ -200,6 +204,7 @@ try {
   } else {
     await runEditorCases(page);
     await runHeldoutCases(page);
+    for (const run of [run_a11ycheck, run_figcase, run_gridcase, run_vimcase]) await run(page);
   }
   assert.deepEqual(errors, []);
 } finally {

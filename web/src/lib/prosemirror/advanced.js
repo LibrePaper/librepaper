@@ -334,12 +334,61 @@ export function typstContainerDeclarations(source) {
   return declarations;
 }
 
+/**
+ * Typst `#quote(block: true)[...]` is editable prose only when its arguments
+ * are exactly `block: true`, optionally with `quotes`. An `attribution`
+ * argument prints text the reader sees, so it declines and the whole chunk
+ * stays native source. Without `closed` only the opening form is required,
+ * which is what block boundaries need. Returns the argument text or null.
+ */
+export function typstBlockQuoteArgs(text, { closed = false } = {}) {
+  const match = /^\s*#quote(?![\w-])[ \t]*\(/.exec(text);
+  if (!match) return null;
+  const open = match[0].length - 1;
+  const end = balancedGroupEnd(text, open, "(", ")");
+  if (end == null) return null;
+  const args = text.slice(open + 1, end - 1);
+  if (/[\r\n]/.test(args)) return null;
+  let at = end;
+  while (text[at] === " " || text[at] === "\t") at++;
+  if (text[at] !== "[") return null;
+  if (closed) {
+    const bodyEnd = balancedGroupEnd(text, at, "[", "]");
+    if (bodyEnd == null || text.slice(bodyEnd).trim()) return null;
+  }
+  const parts = [];
+  let depth = 0, quote = false, escaped = false, start = 0;
+  for (let i = 0; i < args.length; i++) {
+    const char = args[i];
+    if (escaped) { escaped = false; continue; }
+    if (char === "\\") { escaped = true; continue; }
+    if (char === '"') { quote = !quote; continue; }
+    if (quote) continue;
+    if ("([{".includes(char)) depth++;
+    else if (")]}".includes(char)) depth--;
+    else if (char === "," && depth === 0) { parts.push(args.slice(start, i)); start = i + 1; }
+  }
+  parts.push(args.slice(start));
+  let block = false;
+  for (const part of parts) {
+    if (!part.trim()) continue;
+    const named = /^\s*(block|quotes)\s*:\s*([\s\S]*?)\s*$/.exec(part);
+    if (!named) return null;
+    if (named[1] === "block") {
+      if (named[2] !== "true") return null;
+      block = true;
+    }
+  }
+  return block ? args : null;
+}
+
 /** Parse directly editable Typst layout wrappers and locally proven wrappers. */
 export function parseTypstContainer(source, parseBlocks, declarations = new Map()) {
   const match = /^\s*#([A-Za-z_][\w-]*)\b/.exec(source);
   if (!match) return null;
   const environment = match[1];
-  const builtin = ["align", "block", "columns"].includes(environment);
+  const quote = environment === "quote" && typstBlockQuoteArgs(source, { closed: true }) != null;
+  const builtin = ["align", "block", "columns"].includes(environment) || quote;
   const declaration = declarations.get(environment);
   if (!builtin && !declaration) return null;
   let at = match[0].length;

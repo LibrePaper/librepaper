@@ -108,11 +108,13 @@ function scanTypst(source) {
 
 function scanMarkdown(source) {
   const spans = [], lines = source.match(/[^\n]*\n|[^\n]+$/g) || [];
-  let offset = 0, fence = null, ticks = 0;
+  let offset = 0, fence = null, ticks = 0, inIndentedCode = false, blankBefore = true;
   const frontmatter = /^---[ \t]*\r?\n[\s\S]*?^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(source);
   const protectedUntil = frontmatter?.index === 0 ? frontmatter[0].length : 0;
   for (const line of lines) {
     if (offset < protectedUntil) { offset += line.length; continue; }
+    const blank = !line.trim();
+    const indented = /^(?: {4,}|\t)/.test(line) && !blank;
     const marker = new RegExp("^\\s*(" + TICK + "{3,}|~{3,})").exec(line)?.[1];
     if (fence) {
       if (marker?.[0] === fence[0] && marker.length >= fence.length) fence = null;
@@ -120,6 +122,14 @@ function scanMarkdown(source) {
       continue;
     }
     if (marker) { fence = marker; offset += line.length; continue; }
+    if (inIndentedCode && (indented || blank) || indented && blankBefore) {
+      inIndentedCode = true;
+      blankBefore = blank;
+      offset += line.length;
+      continue;
+    }
+    inIndentedCode = false;
+    blankBefore = blank;
     let i = 0;
     while (i < line.length) {
       if (line[i] === "\\") { i += 2; continue; }

@@ -3,7 +3,7 @@ import { NodeSelection } from "prosemirror-state";
 import { EditorView as CMEditorView, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import DOMPurify from "dompurify";
-import { createFrameAction } from "./frame-controls.js";
+import { captureEditorContext, createFrameAction } from "./frame-controls.js";
 
 const cellName = "quarto_cell";
 const emptyAttrs = {
@@ -235,9 +235,10 @@ export function quartoCellNodeView({ node, view, getPos, labels = {}, results = 
   const select = () => {
     const pos = getPos();
     if (typeof pos !== "number") return;
+    const context = captureEditorContext(view);
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
     view.focus();
-    openSource();
+    openSource(context);
   };
   dom.prepend(createFrameAction(labels.editSource || "", select));
   frame.append(meta);

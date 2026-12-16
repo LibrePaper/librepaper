@@ -13,3 +13,4 @@
 .pm-paper .pm-enquote { quotes: "“" "”" "‘" "’"; }
 .pm-paper .pm-text-style { white-space: inherit; }
 .pm-paper .pm-link { color: var(--color-link); text-decoration: underline; }
+.pm-paper .pm-typst-box { box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); border-radius: 2px; }

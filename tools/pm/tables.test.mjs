@@ -68,7 +68,7 @@ test("cell edits replace only the selected cell content in each native format", 
 test("table parsing declines ambiguous grids without dropping their original source", () => {
   const unsupported = [
     ["latex", String.raw`\begin{tabular}{lr}
-\multicolumn{2}{c}{Summary} \\
+\multicolumn{3}{c}{Summary} \\
 \end{tabular}`],
     ["latex", String.raw`\begin{tabular}{lr}
 \begin{minipage}{2cm}content\end{minipage} & 1 \\

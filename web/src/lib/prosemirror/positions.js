@@ -5,6 +5,7 @@ import { parseQuartoCallout } from "./callouts.js";
 import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { blockquoteSourceLines } from "./blockquote.js";
+import { listTrail, parseNestedListTree } from "./markdown-lists.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -175,6 +176,12 @@ function containerRange(block, raw, format) {
 }
 
 function figureCaptionRange(raw, format) {
+  if (format === "markdown" || format === "quarto") {
+    const leading = raw.match(/^\s*/)?.[0].length || 0;
+    const body = raw.slice(leading).replace(/[ \t\r\n]+$/, "");
+    const match = /^!\[([^\]]*)\]\(([^\s)]+)(?:[ \t]+"[^"]*")?\)(?:\{[^{}]*\})?$/.exec(body);
+    return match ? [leading + 2, leading + 2 + match[1].length] : null;
+  }
   if (format === "latex") {
     const match = /\\caption(?:\[[^\]]*\])?\s*\{/.exec(raw);
     if (!match) return null;
@@ -188,12 +195,6 @@ function figureCaptionRange(raw, format) {
     const start = match.index + match[0].length - 1;
     const end = findBalanced(raw, start, "[", "]");
     return end == null ? null : [start + 1, end - 1];
-  }
-  if (format === "markdown" || format === "quarto") {
-    const start = raw.indexOf("![");
-    if (start !== 0) return null;
-    const end = raw.indexOf("](", 2);
-    return end < 0 ? null : [2, end];
   }
   return null;
 }
@@ -481,7 +482,42 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     return true;
   };
 
+  // Nested Markdown items: each row hides its marker, maps its inline text to
+  // the row end, hides the line ending, then recurses into the child list.
+  const mapNestedItems = (list, listPos, tree, base) => {
+    if (list.childCount !== tree.items.length) return false;
+    let itemPos = listPos + 1;
+    for (let i = 0; i < tree.items.length; i++) {
+      const item = tree.items[i];
+      const listItem = list.child(i);
+      const paragraph = listItem.firstChild;
+      const nested = item.child ? listItem.child(1) : null;
+      if (!paragraph || paragraph.type.name !== "paragraph" || listItem.childCount !== (nested ? 2 : 1)) return false;
+      if (nested && !["ordered_list", "bullet_list"].includes(nested.type.name)) return false;
+      hidden(itemPos + 2, base + item.start, base + item.textStart);
+      if (!mapInlineChildren(paragraph, itemPos + 1, base + item.textStart, base + item.textEnd)) return false;
+      const paragraphEnd = itemPos + 1 + paragraph.nodeSize;
+      hidden(paragraphEnd - 1, base + item.textEnd, base + item.lineEnd);
+      if (nested && !mapNestedItems(nested, paragraphEnd, item.child, base)) return false;
+      itemPos += listItem.nodeSize;
+    }
+    return true;
+  };
+  const mapNestedList = (list, pmPos, rawStart, raw) => {
+    const lead = raw.match(/^\s*/)?.[0] || "";
+    const body = raw.slice(lead.length, raw.length - listTrail(raw).length);
+    const tree = parseNestedListTree(body);
+    if (!tree) return false;
+    hidden(pmPos + 1, rawStart, rawStart + lead.length);
+    if (!mapNestedItems(list, pmPos, tree, rawStart + lead.length)) return false;
+    hidden(pmPos + list.nodeSize - 1, rawStart + lead.length + body.length, rawStart + raw.length);
+    return true;
+  };
+
   const mapList = (list, pmPos, rawStart, raw) => {
+    // Live ProseMirror nodes: content is a Fragment, so test children by index.
+    const nested = Array.from({ length: list.childCount }, (_, i) => list.child(i)).some(item => item.childCount > 1);
+    if ((format === "markdown" || format === "quarto") && nested) return mapNestedList(list, pmPos, rawStart, raw);
     const latex = format === "latex";
     let sourceCursor = 0;
     let itemPos = pmPos + 1;

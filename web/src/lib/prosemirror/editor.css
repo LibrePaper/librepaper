@@ -69,6 +69,12 @@
 .pm-paper .pm-content .pm-container.pm-typst-layout .pm-container.pm-typst-layout > .pm-frame-action { display: none; }
 .pm-paper .pm-content .pm-env-heading[hidden] { display: none; }
 .pm-paper .pm-content .pm-container.pm-typst-columns > .pm-container-body > * { break-inside: avoid; }
+.pm-paper .pm-content .pm-container.pm-typst-quote {
+  border-inline-start: .2rem solid var(--color-border);
+  color: var(--color-text-secondary);
+  margin: 1rem 0 1.2rem;
+  padding-inline-start: 1rem;
+}
 .pm-paper .pm-content .pm-figure { margin: 1.6rem auto; text-align: center; }
 .pm-paper .pm-content .pm-figure img {
   display: block;

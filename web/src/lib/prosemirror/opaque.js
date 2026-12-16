@@ -1,6 +1,7 @@
-import { balancedGroupEnd, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
-import { latexEnvironment } from "./advanced.js";
+import { balancedGroupEnd, scanInlineCode, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { latexEnvironment, typstBlockQuoteArgs } from "./advanced.js";
 import { scanTypstScripts } from "./typst-script.js";
+import { typstLiteralBoxSpans } from "./styles.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
 // blocks. Classification happens on complete lines so command arguments are
@@ -29,6 +30,11 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   if (withoutLegacy !== outsideMath && /\{\\(?:bf|it|em|bfseries|itshape)\s+[^{}]*\{/.test(outsideMath)) return true;
   let unsupported = false;
   for (const m of withoutLegacy.matchAll(/\\([A-Za-z@]+)/g)) {
+    let precedingSlashes = 0;
+    for (let at = m.index - 1; at >= 0 && withoutLegacy[at] === "\\"; at--) precedingSlashes++;
+    // A word after repeated backslashes belongs to prose after paired `\\`
+    // line-break commands, not to a control word beginning at the final slash.
+    if (precedingSlashes % 2) continue;
     if (m[1] === "begin" || m[1] === "end") continue;
     if (!supportedLatexCommands.has(m[1])) unsupported = true;
   }
@@ -42,12 +48,16 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
 
 function isTypstUnsafe(line, containers = new Map()) {
   if (/^\s*#(?:set|show|let|for|import|include)\b/.test(line)) return true;
+  const blockQuote = typstBlockQuoteArgs(line, { closed: true }) != null;
   const customNames = new Set(["theorem", "assumption", "proof", "lemma", "proposition", "corollary", "definition", "example", "remark"]);
   const custom = /^\s*#([A-Za-z_][\w-]*)\b/.exec(line)?.[1];
   if (custom && customNames.has(custom) && !containers.has(custom)) return true;
   line = line.replace(/(?<!\\)\/\/[^\n]*$/, "");
   for (const script of scanTypstScripts(line).reverse()) line = line.slice(0, script.from) + line.slice(script.to);
+  // Literal box prose is editable inline, so it must not make the whole line unknown.
+  for (const box of typstLiteralBoxSpans(line).reverse()) line = line.slice(0, box.from) + line.slice(box.to);
   const known = new Set([...supportedTypstBlockCommands, ...(containers instanceof Map ? containers.keys() : containers)]);
+  if (blockQuote) known.add("quote");
   const unknown = [...line.matchAll(/(?<!\\)#([A-Za-z_][\w-]*)\b/g)].some(m => !known.has(m[1]));
   if (!unknown) return false;
   const tokens = scanUnknownInline(line, "typst", known);
@@ -70,6 +80,20 @@ function splitLines(source) {
   return source.match(/[^\n]*\n|[^\n]+$/g) || [];
 }
 
+function latexBracketDelimiters(line) {
+  const code = scanInlineCode(line, "latex");
+  const delimiters = [];
+  for (let at = 0; at < line.length - 1; at++) {
+    if (line[at] !== "\\" || line[at + 1] !== "[" && line[at + 1] !== "]" || code.some(span => span.from <= at && at < span.to)) continue;
+    let slashes = 0;
+    for (let back = at - 1; back >= 0 && line[back] === "\\"; back--) slashes++;
+    if (slashes % 2) continue;
+    delimiters.push({ at, open: line[at + 1] === "[" });
+    at++;
+  }
+  return delimiters;
+}
+
 export function protect(source, format, { environments = new Map(), typstContainers = new Map() } = {}) {
   if (format !== "latex" && format !== "typst") throw new Error(`Unsupported format ${format}`);
   const lines = splitLines(source);
@@ -81,6 +105,7 @@ export function protect(source, format, { environments = new Map(), typstContain
   const chunks = [];
   const typstScripts = format === "typst" ? scanTypstScripts(source) : [];
   let typstScriptCursor = 0;
+  let inLatexBracketMath = false;
   const append = (raw, text) => {
     const last = chunks.at(-1);
     if (last && (!text.trim() || (!raw && !last.raw))) last.text += text;
@@ -89,6 +114,12 @@ export function protect(source, format, { environments = new Map(), typstContain
   for (let i = 0; i < lines.length; i++) {
     let text = lines[i];
     const latex = format === "latex";
+    const bracketDelimiters = latex ? latexBracketDelimiters(text) : [];
+    if (latex && (inLatexBracketMath || bracketDelimiters.some(token => token.open))) {
+      append(false, text);
+      for (const token of bracketDelimiters) inLatexBracketMath = token.open;
+      continue;
+    }
     if (!latex) {
       const lineStart = offsets[i], lineEnd = lineStart + text.length;
       while (typstScriptCursor < typstScripts.length && typstScripts[typstScriptCursor].from < lineStart) typstScriptCursor++;

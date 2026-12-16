@@ -84,6 +84,10 @@ export const styleMarkSpecs = {
       return ["span", { class: "pm-text-style", lang: safeTextLang(mark.attrs.args) || undefined, style: Object.entries(style).map(([key, value]) => `${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}:${value}`).join(";") }, 0];
     },
   },
+  box: {
+    attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, args: { default: "" } },
+    toDOM: () => ["span", { class: "pm-typst-box" }, 0],
+  },
   text_color: {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, color: { default: "" } },
     toDOM(mark) { return ["span", { class: "pm-text-color", style: safeColor(mark.attrs.color) ? `color:${mark.attrs.color}` : "" }, 0]; },
@@ -97,6 +101,13 @@ const latexStyle = new Map([
   ["textsl", "slanted"], ["textup", "upright"], ["textmd", "medium"],
 ]);
 const typstStyle = new Map([["underline", "underline"], ["strike", "strike"], ["smallcaps", "smallcaps"]]);
+// Plain prose only: no markup, math, references, calls or comment starts.
+const typstBoxLiteral = content => /\S/.test(content) && !/[\\#$@*_`[\]{}<>~]/.test(content) && !content.includes("//");
+const escapedAt = (source, index) => {
+  let slashes = 0;
+  for (let i = index - 1; i >= 0 && source[i] === "\\"; i--) slashes++;
+  return slashes % 2 === 1;
+};
 
 /** Returns balanced, one-line native style wrappers for inline parsing. */
 export function scanStyleInline(source, format) {
@@ -154,8 +165,9 @@ export function scanStyleInline(source, format) {
     }
     return found;
   }
-  const re = /#(underline|strike|smallcaps|highlight|super|sub|text)\b/g;
+  const re = /#(underline|strike|smallcaps|highlight|super|sub|text|box)\b/g;
   for (const match of source.matchAll(re)) {
+    if (match[1] === "box" && escapedAt(source, match.index)) continue;
     let cursor = match.index + match[0].length;
     while (/[ \t]/.test(source[cursor] || "\0")) cursor++;
     let args = "";
@@ -169,6 +181,12 @@ export function scanStyleInline(source, format) {
     if (source[cursor] !== "[") continue;
     const end = balancedGroupEnd(source, cursor, "[", "]");
     if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+    if (match[1] === "box") {
+      const content = source.slice(cursor + 1, end - 1);
+      if (!content.trim() || source[end] === "[") continue;
+      found.push({ from: match.index, to: end, contentFrom: cursor + 1, contentTo: end - 1, type: "box", open: source.slice(match.index, cursor + 1), close: "]", args, literalBox: typstBoxLiteral(content) });
+      continue;
+    }
     let type = typstStyle.get(match[1]) || ({ highlight: "highlight", super: "superscript", sub: "subscript" })[match[1]];
     if (match[1] === "text") type = "text_style";
     if (!type) continue;
@@ -176,4 +194,9 @@ export function scanStyleInline(source, format) {
     found.push({ from: match.index, to: end, contentFrom: cursor + 1, contentTo: end - 1, type, open, close: "]", args });
   }
   return found;
+}
+
+/** Literal Typst box spans on a line; shared by the inline parser and the block classifier. */
+export function typstLiteralBoxSpans(source) {
+  return scanStyleInline(source, "typst").filter(span => span.type === "box" && "literalBox" in span && span.literalBox);
 }

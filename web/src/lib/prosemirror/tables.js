@@ -1,6 +1,7 @@
 import { Plugin } from "prosemirror-state";
 import { TextSelection } from "prosemirror-state";
 import { escapeNativeText, fingerprint } from "./native.js";
+import { layoutTypstSpanCells, scanTypstTableSpanCell } from "./typst-table-spans.js";
 
 const textNode = text => text ? { type: "text", text } : null;
 const cellBreak = (source, at) => {
@@ -14,13 +15,16 @@ const trimRange = (source, from, to) => {
   return { start, end, leading: source.slice(from, start), trailing: source.slice(end, to) };
 };
 const emptyInline = source => source ? [textNode(source)] : [];
-function cellNode(raw, sourceFrom, sourceTo, format, parseInline, extra = {}) {
+function cellNode(raw, sourceFrom, sourceTo, format, parseInline, extra = {}, mapping = null) {
   const trimmed = trimRange(raw, 0, raw.length);
-  const content = parseInline(raw.slice(trimmed.start, trimmed.end), format);
+  const leading = mapping?.leading ?? trimmed.leading;
+  const trailing = mapping?.trailing ?? trimmed.trailing;
+  const visible = mapping?.text ?? raw.slice(trimmed.start, trimmed.end);
+  const content = parseInline(visible, format);
   const paragraph = {
     type: "paragraph",
-    attrs: { raw, format, leading: trimmed.leading, trailing: trimmed.trailing },
-    content: (content?.length ? content : emptyInline(raw.slice(trimmed.start, trimmed.end))).filter(Boolean),
+    attrs: { raw, format, leading, trailing },
+    content: (content?.length ? content : emptyInline(visible)).filter(Boolean),
   };
   const visibleText = paragraph.content.map(child => child.type === "text" ? child.text : "\ufffc").join("");
   const cell = {
@@ -28,6 +32,7 @@ function cellNode(raw, sourceFrom, sourceTo, format, parseInline, extra = {}) {
     attrs: {
       raw, format, sourceFrom, sourceTo,
       visibleText, alignment: "", header: false,
+      colspan: null, rowspan: null,
       original: fingerprint({ type: "table_cell", attrs: { ...extra }, content: [paragraph] }),
       ...extra,
     },
@@ -160,8 +165,45 @@ function splitTexCells(source, start, end) {
   return rows;
 }
 
+function parseLatexMulticolumn(raw) {
+  let at = /^[ \t]*/.exec(raw)[0].length;
+  const command = /^\\multicolumn\b/.exec(raw.slice(at));
+  if (!command) return null;
+  at += command[0].length;
+  const group = () => {
+    while (/[ \t\r\n]/.test(raw[at] || "")) at++;
+    if (raw[at] !== "{") return null;
+    const end = balancedEnd(raw, at, "{", "}");
+    if (end == null) return null;
+    const result = { from: at, to: end, text: raw.slice(at + 1, end - 1) };
+    at = end;
+    return result;
+  };
+  const spanGroup = group();
+  const alignmentGroup = group();
+  const contentGroup = group();
+  if (!spanGroup || !alignmentGroup || !contentGroup || raw.slice(at).trim()) return null;
+  const colspan = Number(spanGroup.text.trim());
+  const alignmentSpec = alignmentGroup.text.trim();
+  if (!Number.isInteger(colspan) || colspan < 1 || !/^\|*[lcr]\|*$/.test(alignmentSpec)) return null;
+  const alignmentColumn = [...alignmentSpec].find(char => /[lcr]/.test(char));
+  const alignment = ({ l: "left", c: "center", r: "right" })[alignmentColumn];
+  const contentLeading = /^[ \t]*/.exec(contentGroup.text)[0];
+  const contentTrailing = /[ \t]*$/.exec(contentGroup.text.slice(contentLeading.length))[0];
+  const visible = contentGroup.text.slice(contentLeading.length, contentGroup.text.length - contentTrailing.length || contentGroup.text.length);
+  return {
+    colspan,
+    alignment,
+    mapping: {
+      leading: raw.slice(0, contentGroup.from + 1) + contentLeading,
+      text: visible,
+      trailing: contentTrailing + raw.slice(contentGroup.to - 1),
+    },
+  };
+}
+
 function parseLatexTable(raw, format, parseInline, base) {
-  if (/%|\\(?:cline|multicolumn|multirow|cmidrule|tabularnewline)\b/.test(raw) || /\\(?:begin|end)\{(?!tabular\})/.test(raw)) return null;
+  if (/%|\\(?:cline|multirow|cmidrule|tabularnewline)\b/.test(raw) || /\\(?:begin|end)\{(?!tabular\})/.test(raw)) return null;
   const open = /^\s*\\begin\{tabular\}\s*\{([^{}]+)\}/.exec(raw);
   if (!open || !/^[|lcr]+$/.test(open[1])) return null;
   const closeText = "\\end{tabular}";
@@ -169,9 +211,27 @@ function parseLatexTable(raw, format, parseInline, base) {
   if (close < open[0].length) return null;
   const columnAlignments = [...open[1]].filter(char => /[lcr]/.test(char)).map(char => ({ l: "left", c: "center", r: "right" })[char]);
   const rows = splitTexCells(raw, open[0].length, close);
-  if (!rows?.length || rows.some(row => row.cells.length !== columnAlignments.length)) return null;
-  return tableNode(raw, format, rows.map(row => rowNode(row.raw, row.cells.map((range, index) =>
-    cellNode(range.raw, range.from - base, range.to - base, format, parseInline, { alignment: columnAlignments[index], header: false })))), {
+  if (!rows?.length) return null;
+  const parsedRows = [];
+  for (const row of rows) {
+    const cells = [];
+    let column = 0;
+    for (const range of row.cells) {
+      const multicolumn = parseLatexMulticolumn(range.raw);
+      if (/^[ \t]*\\multicolumn\b/.test(range.raw) && !multicolumn) return null;
+      const span = multicolumn?.colspan || 1;
+      if (column + span > columnAlignments.length) return null;
+      const alignment = multicolumn?.alignment || columnAlignments[column];
+      cells.push(cellNode(range.raw, range.from - base, range.to - base, format, parseInline, {
+        alignment, header: false, ...(multicolumn ? { colspan: multicolumn.colspan } : {}),
+        ...(multicolumn ? { leading: multicolumn.mapping.leading, trailing: multicolumn.mapping.trailing } : {}),
+      }, multicolumn?.mapping || null));
+      column += span;
+    }
+    if (column !== columnAlignments.length) return null;
+    parsedRows.push(rowNode(row.raw, cells));
+  }
+  return tableNode(raw, format, parsedRows, {
     environment: "tabular", columnSpec: open[1], openEnd: open[0].length, closeStart: close,
   });
 }
@@ -233,6 +293,17 @@ function parseTypstTable(raw, format, parseInline, base) {
     if (raw.slice(innerFrom, innerTo).includes("\n")) return null;
     return cellNode(raw.slice(innerFrom, innerTo), innerFrom - base, innerTo - base, format, parseInline, { alignment: "", header });
   };
+  const makeBodyCell = (from, to) => {
+    const trimmed = trimRange(raw, from, to);
+    const span = scanTypstTableSpanCell(raw, trimmed.start, trimmed.end);
+    if (span === undefined) return makeBracketCell(trimmed.start, trimmed.end);
+    if (!span) return null;
+    return cellNode(raw.slice(span.contentFrom, span.contentTo), span.contentFrom - base, span.contentTo - base, format, parseInline, {
+      alignment: "", header: false,
+      ...(span.colspan != null ? { colspan: span.colspan } : {}),
+      ...(span.rowspan != null ? { rowspan: span.rowspan } : {}),
+    });
+  };
   for (const arg of args.slice(1)) {
     const trimmed = trimRange(raw, arg.from, arg.to);
     const value = raw.slice(trimmed.start, trimmed.end);
@@ -262,21 +333,23 @@ function parseTypstTable(raw, format, parseInline, base) {
       headerCells = found;
       continue;
     }
-    const cell = makeBracketCell(trimmed.start, trimmed.end);
+    const cell = makeBodyCell(trimmed.start, trimmed.end);
     if (!cell) return null;
     cells.push(cell);
   }
-  if (cells.length === 0 || cells.length % columns !== 0) return null;
+  if (cells.length === 0) return null;
   if (headerCells && headerCells.length !== columns) return null;
+  if (alignment && headerCells) {
+    for (const [index, cell] of headerCells.entries()) cell.attrs.alignment = alignment[index];
+  }
+  const bodyRows = layoutTypstSpanCells(cells, columns, alignment);
+  if (!bodyRows) return null;
   if (alignment) {
-    for (const [index, cell] of [...(headerCells || []), ...cells].entries()) {
-      cell.attrs.alignment = alignment[index % columns];
-      cell.attrs.original = fingerprint(cell);
-    }
+    for (const cell of [...(headerCells || []), ...bodyRows.flat()]) cell.attrs.original = fingerprint(cell);
   }
   const rows = [];
   if (headerCells) rows.push(rowNode("", headerCells, true));
-  for (let i = 0; i < cells.length; i += columns) rows.push(rowNode("", cells.slice(i, i + columns)));
+  for (const row of bodyRows) rows.push(rowNode("", row));
   return tableNode(raw, format, rows, { environment: "typst-table", columns, align: alignment || [], callOpen: open, callClose: end });
 }
 
@@ -467,7 +540,12 @@ export const tableNodeSpecs = {
       raw: { default: "" }, format: { default: null }, sourceFrom: { default: null }, sourceTo: { default: null },
       alignment: { default: "" }, leading: { default: "" }, trailing: { default: "" }, header: { default: false }, original: { default: null },
       visibleText: { default: "" },
+      colspan: { default: null }, rowspan: { default: null },
     },
-    toDOM: node => [node.attrs.header ? "th" : "td", node.attrs.alignment ? { "data-align": node.attrs.alignment } : {}, 0],
+    toDOM: node => [node.attrs.header ? "th" : "td", {
+      ...(node.attrs.alignment ? { "data-align": node.attrs.alignment } : {}),
+      ...(node.attrs.colspan ? { colspan: node.attrs.colspan } : {}),
+      ...(node.attrs.rowspan ? { rowspan: node.attrs.rowspan } : {}),
+    }, 0],
   },
 };

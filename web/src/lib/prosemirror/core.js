@@ -2,18 +2,19 @@ import { findLinkCandidates } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
-import { balancedGroupEnd, scanInlineCode, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { balancedGroupEnd, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { projectComments, restoreComments } from "./comments.js";
 import { styleMarkSpecs, scanStyleInline } from "./styles.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { blockquoteNodeSpec } from "./blockquote.js";
 import { scanSymbols } from "./symbols.js";
-import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexFrame, parseLatexList, parseTypstContainer, typstContainerDeclarations } from "./advanced.js";
+import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexFrame, parseLatexList, parseTypstContainer, typstBlockQuoteArgs, typstContainerDeclarations } from "./advanced.js";
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
 import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
 import { findMetadataTitle, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
 import { parseLatexClassParagraph, parseLatexFrontmatter, parseLatexLetter } from "./latex-classes.js";
+import { scanTypstBareUrls, scanTypstCitations } from "./typst-inline-objects.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
@@ -35,12 +36,12 @@ export const nodeSpecs = {
     /^\[\^[^\]\r\n]+\]$/.test(node.attrs.raw || "")
       ? ["sup", { class: "pm-literal pm-footnote-reference" }, node.attrs.value]
       : ["span", { class: "pm-literal" }, node.attrs.value] },
-  citation: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-citation", "data-cite": node.attrs.value }, `[@${node.attrs.value}]`] },
+  citation: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, locator: { default: "" }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-citation", "data-cite": node.attrs.value }, node.attrs.format === "typst" ? `@${node.attrs.value}${node.attrs.locator ? `[${node.attrs.locator}]` : ""}` : `[@${node.attrs.value}]`] },
   raw_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => {
     const span = scanInlineCode(node.attrs.value, node.attrs.format).find(item => item.from === 0 && item.to === node.attrs.value.length);
     return ["span", { class: `pm-raw-inline${span?.code ? " pm-inline-code" : ""}` }, span?.visible ?? node.attrs.value];
   } },
-  hard_break: { group: "inline", inline: true, atom: true, attrs: { raw: { default: "\\\n" }, format: { default: "typst" } }, toDOM: () => ["br"] },
+  hard_break: { group: "inline", inline: true, atom: true, marks: "_", attrs: { raw: { default: "\\\n" }, format: { default: "typst" } }, toDOM: () => ["br"] },
   raw_block: { group: "block", atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["pre", { class: "pm-raw-block" }, node.attrs.value] },
   quarto_cell: quartoCellNodeSpec,
   text: { group: "inline" },
@@ -83,13 +84,16 @@ function parseInline(s, fmt, context = {}, markState = null) {
   const out = [];
   const re = fmt === "latex"
     ? /\\textbf\{([^{}]*)\}|\\emph\{([^{}]*)\}|\\textit\{([^{}]*)\}|\\(citep|citet|citeauthor|citeyear|citealt|citealp|parencite|textcite|autocite|smartcite|cite|cref|Cref|vref|Vref|eqref|ref|pageref|autoref)\*?(?:\[[^\]]*\]){0,2}\s*\{([^{}]*)\}|\$([^$\n]+)\$|\\\(([^\n]*?)\\\)|\{\\(bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g
-    : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|#(cite|ref)\(([^()]*)\)|\*([^*\n]+)\*|_([^_\n]+)_|@([\w:.-]+)|\$([^$\n]+)\$/g;
+    : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|#(cite|ref)\(([^()]*)\)|\*([^*\n]+)\*|_([^_\n]+)_|\$([^$\n]+)\$/g;
   const typstCustomContainers = new Set(["assumption", "theorem", "proof", "lemma", "proposition", "corollary", "definition", "example", "remark"]);
   const known = fmt === "latex" ? supportedLatexCommands : new Set([...supportedTypstCommands].filter(name => !typstCustomContainers.has(name) || context.typstContainers?.has(name)));
   const candidates = [
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
+    ...(fmt === "latex" ? scanLatexLineBreaks(s) : []),
     ...scanInlineCode(s, fmt).map(span => ({ ...span, rawInline: true })),
     ...(fmt === "typst" ? scanTypstScripts(s).map(script => ({ ...script, script: true })) : []),
+    ...(fmt === "typst" ? scanTypstBareUrls(s).map(url => ({ ...url, typstBareUrl: true })) : []),
+    ...(fmt === "typst" ? scanTypstCitations(s).map(citation => ({ ...citation, typstCitation: true })) : []),
     ...(fmt === "typst" ? Array.from(s.matchAll(/(?<!\\)\\[ \t]*(?:\r?\n|$)/g), match => ({ from: match.index, to: match.index + match[0].length, hardBreak: true, value: match[0] })) : []),
     ...scanNestedMarkWrappers(s, fmt),
     ...scanSymbols(s, fmt).map(symbol => symbol.value == null
@@ -106,6 +110,19 @@ function parseInline(s, fmt, context = {}, markState = null) {
     if (candidate.from > at) out.push(textNode(s.slice(at, candidate.from)));
     if ("script" in candidate) {
       out.push(node("raw_inline", { value: candidate.value, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
+    if ("typstBareUrl" in candidate) {
+      out.push(node("raw_inline", { value: candidate.value, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
+    if ("typstCitation" in candidate) {
+      out.push(node("citation", {
+        value: candidate.key, originalValue: candidate.key,
+        locator: candidate.locator, raw: candidate.value, format: fmt,
+      }));
       at = candidate.to;
       continue;
     }
@@ -143,7 +160,9 @@ function parseInline(s, fmt, context = {}, markState = null) {
     }
     if ("markType" in candidate) {
       const inner = parseInline(s.slice(candidate.contentFrom, candidate.contentTo), fmt, context, markState);
-      if (!inner.length || inner.some(item => item.type !== "text" || (item.marks || []).some(mark =>
+      // LaTeX line breaks stay editable inside wrappers; Typst keeps the old text-only rule.
+      const innerOk = item => item.type === "text" || (fmt === "latex" && item.type === "hard_break");
+      if (!inner.length || inner.some(item => !innerOk(item) || (item.marks || []).some(mark =>
         mark.type === candidate.markType || !["strong", "em"].includes(mark.type)))) {
         out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
       } else {
@@ -159,7 +178,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
           }));
           marks.push(outer);
           marks.sort((a, b) => (a.attrs?.sourceOrder ?? 0) - (b.attrs?.sourceOrder ?? 0));
-          out.push({ type: "text", text: item.text, marks });
+          out.push(item.type === "text" ? { type: "text", text: item.text, marks } : { ...item, marks });
         }
       }
       at = candidate.to;
@@ -169,13 +188,17 @@ function parseInline(s, fmt, context = {}, markState = null) {
       const value = s.slice(candidate.contentFrom, candidate.contentTo);
       const inner = parseInline(value, fmt, context);
       // Splitting a wrapper over several runs would repeat its arguments on save.
-      if (inner.length !== 1 || !["text", "raw_inline"].includes(inner[0].type) || "marks" in inner[0]) {
+      // A box is editable only as one literal text run; its call stays one atom otherwise.
+      if (inner.length !== 1 || !["text", "raw_inline"].includes(inner[0].type) || "marks" in inner[0]
+        || (candidate.type === "box" && (!("literalBox" in candidate) || !candidate.literalBox || inner[0].type !== "text"))) {
         out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
       } else {
+        // Adjacent identical boxes would merge on save unless each keeps its own identity.
         const attrs = {
           sourceOpen: candidate.open, sourceClose: candidate.close,
           ...("args" in candidate ? { args: candidate.args } : {}),
           ...("color" in candidate ? { color: candidate.color } : {}),
+          ...(candidate.type === "box" ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
         };
         out.push({ ...inner[0], marks: [{ type: candidate.type, attrs }] });
       }
@@ -183,13 +206,13 @@ function parseInline(s, fmt, context = {}, markState = null) {
       continue;
     }
     const m = candidate.match;
-    if (fmt === "latex" && m[4] || fmt === "typst" && m[3] || fmt === "typst" && m[7]) {
-      let value = (fmt === "latex" ? m[5] : m[3] ? m[4] : m[7]).trim();
+    if (fmt === "latex" && m[4] || fmt === "typst" && m[3]) {
+      let value = (fmt === "latex" ? m[5] : m[4]).trim();
       if (fmt === "typst" && m[3] === "cite") value = /^<([^<>]+)>/.exec(value)?.[1] || value;
       out.push(node("citation", { value, originalValue: value, raw: m[0], format: fmt }));
     }
-    else if (fmt === "latex" && (m[6] || m[7]) || fmt === "typst" && m[8]) {
-      const value = fmt === "latex" ? m[6] || m[7] : m[8];
+    else if (fmt === "latex" && (m[6] || m[7]) || fmt === "typst" && m[7]) {
+      const value = fmt === "latex" ? m[6] || m[7] : m[7];
       out.push(node("math_inline", { value, originalValue: value, raw: m[0], format: fmt }));
     }
     else {
@@ -343,9 +366,15 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
   for (const line of lines) {
     const t = line.trim();
     if (!t) { pending += line; if (!env && !typst && !typstCallDepth && pending.trim()) push(); continue; }
+    // A Typst heading is pushed as soon as its line is read, so a label on the very next line joins it.
+    if (fmt === "typst" && pending === "" && /^<[^<>\s]+>$/.test(t) && chunks.length) {
+      const last = chunks.at(-1);
+      const heading = /^[ \t]*=+[ \t]+[^\r\n]*\r?\n$/.test(last) ? parseTypstHeading(last) : null;
+      if (heading && !heading.label) { chunks[chunks.length - 1] += line; continue; }
+    }
     const boundary = fmt === "latex"
       ? latexHeadingBoundary(t) || /^\\(?:opening|closing|question)\b/.test(t) || /^\\begin\{(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
-      : /^(?:=+\s|#(?:set|show|let|import|include|for|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table)\b)/.test(t);
+      : /^(?:=+\s|#(?:set|show|let|import|include|for|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table)\b)/.test(t) || typstBlockQuoteArgs(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-])\s/.exec(str.trimStart())?.[1];
       if (boundary || (fmt === "typst" && marker(pending) !== marker(line))) push();
@@ -375,7 +404,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
         if (typstCallDepth <= 0) { push(); typstCallDepth = 0; }
         continue;
       }
-      if (/^#(?:align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typst > 0) {
+      if (/^#(?:align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typstBlockQuoteArgs(t) != null || typst > 0) {
         typst += (line.match(/\[/g) || []).length - (line.match(/\]/g) || []).length;
         if (typst <= 0 && /\]\s*(?:<[^>]+>)?\s*$/.test(t)) { push(); typst = 0; }
       } else if (boundary) push();
@@ -492,9 +521,63 @@ function typstParagraphBlocks(source, context) {
   return result.filter(Boolean);
 }
 
+function latexBracketDisplayRanges(source) {
+  const ranges = [];
+  const code = scanInlineCode(source, "latex");
+  const insideCode = index => code.some(span => span.from <= index && index < span.to);
+  let open = -1;
+  const escaped = index => {
+    let slashes = 0;
+    for (let at = index - 1; at >= 0 && source[at] === "\\"; at--) slashes++;
+    return slashes % 2 === 1;
+  };
+  for (let at = 0; at < source.length - 1; at++) {
+    if (source[at] !== "\\" || source[at + 1] !== "[" && source[at + 1] !== "]" || escaped(at) || insideCode(at)) continue;
+    if (source[at + 1] === "[") {
+      if (open >= 0) return null;
+      open = at;
+    } else {
+      if (open < 0) return null;
+      const lineStart = source.lastIndexOf("\n", open - 1) + 1;
+      const lineEnd = source.indexOf("\n", at + 2);
+      if (source.slice(lineStart, open).trim() || source.slice(at + 2, lineEnd < 0 ? source.length : lineEnd).trim()) return null;
+      ranges.push({ from: open, to: at + 2 });
+      open = -1;
+    }
+    at++;
+  }
+  return open < 0 ? ranges : null;
+}
+
+function latexParagraphBlocks(source, context) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const environment = latexEnvironment(source, leading);
+  if (environment && source.slice(environment.end).trim() === "") return [block(source, "latex", context)].filter(Boolean);
+  const ranges = latexBracketDisplayRanges(source);
+  if (ranges == null) return [node("raw_block", { value: source, format: "latex" })];
+  if (!ranges.length) return [block(source, "latex", context)].filter(Boolean);
+  const result = [];
+  let cursor = 0;
+  for (const range of ranges) {
+    const prefix = source.slice(cursor, range.from);
+    if (prefix.trim()) result.push(block(prefix, "latex", context));
+    const rawStart = prefix.trim() ? range.from : cursor;
+    const raw = source.slice(rawStart, range.to);
+    const value = source.slice(range.from + 2, range.to - 2).trim();
+    if (!value) return [node("raw_block", { value: source, format: "latex" })];
+    result.push(node("math_display", { value, originalValue: value, raw, format: "latex" }));
+    cursor = range.to;
+  }
+  const suffix = source.slice(cursor);
+  if (suffix.trim()) result.push(block(suffix, "latex", context));
+  else if (suffix && result.at(-1)?.type === "math_display") result.at(-1).attrs.raw += suffix;
+  return result.filter(Boolean);
+}
+
 function paragraphs(s, fmt, context = { theorems: new Map(), typstContainers: new Map() }) {
   return splitBlocks(s, fmt, context).flatMap(chunk => fmt === "typst"
     ? typstParagraphBlocks(chunk, context)
+    : fmt === "latex" ? latexParagraphBlocks(chunk, context)
     : [block(chunk, fmt, context)]).filter(Boolean);
 }
 
@@ -581,12 +664,13 @@ function renderInline(n, fmt) {
   if (n.type === "citation") {
     if (n.attrs.raw && n.attrs.value === n.attrs.originalValue) return n.attrs.raw;
     if (n.attrs.raw && fmt === "latex") return n.attrs.raw.replace(/(\{)[^{}]*(\})$/, (_, open, close) => `${open}${n.attrs.value}${close}`);
+    if (n.attrs.raw && fmt === "typst" && n.attrs.raw.startsWith("@")) return n.attrs.raw.replace(/^@[\w:.-]+/, `@${n.attrs.value}`);
     if (n.attrs.raw && fmt === "typst") return n.attrs.raw.startsWith("#")
       ? /#cite\(\s*</.test(n.attrs.raw)
         ? n.attrs.raw.replace(/(<)[^<>]*(>)/, (_, open, close) => `${open}${n.attrs.value}${close}`)
         : n.attrs.raw.replace(/(\()[^()]*?(\))$/, (_, open, close) => `${open}${n.attrs.value}${close}`)
       : `@${n.attrs.value}`;
-    return fmt === "latex" ? `\\cite{${n.attrs.value}}` : `@${n.attrs.value}`;
+    return fmt === "latex" ? `\\cite{${n.attrs.value}}` : `@${n.attrs.value}${fmt === "typst" && n.attrs.locator ? `[${n.attrs.locator}]` : ""}`;
   }
   return renderInlineChildren(n.content || [], fmt);
 }

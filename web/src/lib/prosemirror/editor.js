@@ -27,7 +27,7 @@ import { createPreviews } from "./previews.js";
 import { createReviewPlugin, updateReview } from "./review.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { createQuartoCellIntegration } from "./cell-integration.js";
-import { createFrameAction, replaceTypstContainerTitle } from "./frame-controls.js";
+import { captureEditorContext, createFrameAction, replaceTypstContainerTitle, restoreEditorContext } from "./frame-controls.js";
 import { latexHeadingCommandForLevel } from "./headings.js";
 import { nativeCitation } from "./citations.js";
 import { createSnapshotCache } from "./snapshot.js";
@@ -111,10 +111,11 @@ function mathNodeView({ node, view, getPos, label, actionLabel = label, display 
   const select = () => {
     const pos = getPos();
     if (typeof pos !== "number") return;
+    const context = captureEditorContext(view);
     const tr = view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos));
     view.dispatch(tr);
     view.focus();
-    open?.();
+    open?.(context);
   };
   if (display) dom.append(createFrameAction(actionLabel, select), content);
   content.addEventListener("click", event => { event.preventDefault(); select(); });
@@ -146,6 +147,7 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
   content.setAttribute("aria-label", label);
   const sourceOf = n => {
     const raw = String(n.attrs.key ?? n.attrs.label ?? n.attrs.value ?? n.attrs.source ?? "");
+    if (n.type.name === "citation" && n.attrs.format === "typst") return `@${n.attrs.value}${n.attrs.locator ? `[${n.attrs.locator}]` : ""}`;
     if (n.type.name === "raw_inline" && ["latex", "typst"].includes(n.attrs.format)) {
       const span = scanInlineCode(raw, n.attrs.format).find(item => item.from === 0 && item.to === raw.length);
       content.classList.toggle("pm-inline-code", Boolean(span?.code));
@@ -166,9 +168,10 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
   const select = () => {
     const pos = getPos();
     if (typeof pos !== "number") return;
+    const context = captureEditorContext(view);
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
     view.focus();
-    open();
+    open(context);
   };
   if (block) dom.append(createFrameAction(label, select), content);
   content.addEventListener("click", event => { event.preventDefault(); select(); });
@@ -270,7 +273,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   dom.append(heading, contentDOM);
   const updateLayout = current => {
     const environment = String(current.attrs.environment || "");
-    const layout = format === "typst" && ["align", "block", "columns"].includes(environment);
+    const layout = format === "typst" && ["align", "block", "columns", "quote"].includes(environment);
     dom.className = `pm-container${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
     dom.dataset.env = environment;
     heading.hidden = layout;
@@ -322,7 +325,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
 function makeObjectEditor(view, labels, { getSource, onDraft }) {
   let active = null;
   const matchesOwner = (node, owner) => node?.type?.name === owner.type && (node.attrs[owner.attr] ?? null) === (owner.value ?? null) && (node.attrs.raw ?? null) === (owner.raw ?? null);
-  const close = ({ discard = false, stale = false } = {}) => {
+  const close = ({ discard = false, stale = false, restore = true } = {}) => {
     if (!active) return false;
     const current = active;
     active = null;
@@ -335,9 +338,10 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
     }
     if (current.dialog.open) current.dialog.close();
     current.dialog.remove();
+    if (restore && current.restoreContext) restoreEditorContext(view, current.restoreContext);
     return true;
   };
-  const openNode = (pos, node, recovered = null) => {
+  const openNode = (pos, node, recovered = null, restoreContext = null) => {
     const attr = node.type.name === "quarto_cell" ? "raw" : expressionAttr(node.attrs) ?? ("key" in node.attrs ? "key" : null);
     if (!attr) return false;
     const dialog = document.createElement("dialog");
@@ -362,7 +366,6 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
       const currentNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
       if (stale || getSource() !== baseSource || !matchesOwner(currentNode, owner) || currentNode.type !== originalNode.type || !(attr in currentNode.attrs)) {
         close({ stale: true });
-        view.focus();
         return;
       }
       const original = String(currentNode.attrs[attr] ?? "");
@@ -377,15 +380,15 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
       tr.setSelection(NodeSelection.create(tr.doc, pos));
       if (active) active.committed = true;
       view.dispatch(tr);
-      close({ discard: true });
+      close({ discard: true, restore: false });
       view.focus();
     };
     apply.addEventListener("click", commit);
-    const cancelDraft = () => { close({ discard: input.value !== initialValue }); view.focus(); };
+    const cancelDraft = () => { close({ discard: input.value !== initialValue }); };
     cancel.addEventListener("click", cancelDraft);
-    dialog.addEventListener("cancel", event => { event.preventDefault(); close(); view.focus(); });
+    dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
     input.addEventListener("keydown", event => {
-      if (event.key === "Escape") { event.preventDefault(); close(); view.focus(); }
+      if (event.key === "Escape") { event.preventDefault(); close(); }
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); commit(); }
     });
     const heading = document.createElement("strong");
@@ -393,8 +396,8 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
     dialog.append(heading, input, apply, cancel);
     document.body.append(dialog);
     dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
-    dialog.addEventListener("click", event => { if (event.target === dialog) { close(); view.focus(); } });
-    active = { dialog, input, initialValue, baseSource, owner, recovered: Boolean(recovered), committed: false };
+    dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
+    active = { dialog, input, initialValue, baseSource, owner, recovered: Boolean(recovered), committed: false, restoreContext: restoreContext || captureEditorContext(view) };
     const updateCancelLabel = () => { cancel.textContent = input.value !== initialValue ? labels.discard : labels.cancel; };
     input.addEventListener("input", updateCancelLabel);
     updateCancelLabel();
@@ -403,11 +406,11 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
     input.select();
     return true;
   };
-  const open = () => {
+  const open = restoreContext => {
     const selection = view.state.selection;
     if (!(selection instanceof NodeSelection) || !["math_inline", "math_display", "citation", "raw_block", "raw_inline", "quarto_cell"].includes(selection.node.type.name)) return false;
     close();
-    return openNode(selection.from, selection.node);
+    return openNode(selection.from, selection.node, null, restoreContext);
   };
   const resume = record => {
     if (!record?.owner) return false;
@@ -424,15 +427,16 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
       if (matches.length === 1) found = matches[0];
     }
     if (!found) return false;
+    const restoreContext = captureEditorContext(view);
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, found.pos)));
-    return openNode(found.pos, found.node, { ...record, stale: Boolean(record.stale || currentSource !== record.baseSource) });
+    return openNode(found.pos, found.node, { ...record, stale: Boolean(record.stale || currentSource !== record.baseSource) }, restoreContext);
   };
   return { open, close, resume };
 }
 
 function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, onDraft }) {
   let active = null;
-  const close = ({ discard = false, stale = false } = {}) => {
+  const close = ({ discard = false, stale = false, restore = true } = {}) => {
     if (!active) return false;
     const current = active;
     active = null;
@@ -445,10 +449,12 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
     }
     if (current.dialog.open) current.dialog.close();
     current.dialog.remove();
+    if (restore && current.restoreContext) restoreEditorContext(view, current.restoreContext);
     return true;
   };
   const openAt = (pos, recovered = null) => {
     if (active || !Number.isInteger(pos)) return false;
+    const restoreContext = captureEditorContext(view);
     const source = getSource();
     const originalNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
     if (!originalNode || !["figure", "container"].includes(originalNode.type.name)) return false;
@@ -481,13 +487,12 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
     dialog.append(heading, input, footer);
     document.body.append(dialog);
     const commit = () => {
-      if (stale || getSource() !== baseSource) { close({ stale: true }); view.focus(); return; }
-      if (input.value === normalizedOriginal) { close(); view.focus(); return; }
+      if (stale || getSource() !== baseSource) { close({ stale: true }); return; }
+      if (input.value === normalizedOriginal) { close({ restore: false }); view.focus(); return; }
       const currentSource = getSource();
       const currentNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
       if (stale || currentSource !== baseSource || currentSource !== source || !currentNode || currentNode.type !== originalNode.type || (currentNode.attrs.raw ?? null) !== (originalNode.attrs.raw ?? null)) {
         close({ stale: true });
-        view.focus();
         return;
       }
       const newline = /\r\n|\r|\n/.exec(original)?.[0] || "\n";
@@ -505,23 +510,23 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
       transaction.setSelection(NodeSelection.create(transaction.doc, pos));
       if (active) active.committed = true;
       view.dispatch(transaction);
-      close({ discard: true });
+      close({ discard: true, restore: false });
       view.focus();
     };
     apply.addEventListener("click", commit);
-    const cancelDraft = () => { close({ discard: input.value !== normalizedOriginal }); view.focus(); };
+    const cancelDraft = () => { close({ discard: input.value !== normalizedOriginal }); };
     cancel.addEventListener("click", cancelDraft);
     dialog.addEventListener("cancel", event => {
-      event.preventDefault(); close(); view.focus();
+      event.preventDefault(); close();
     });
     dialog.addEventListener("click", event => {
-      if (event.target === dialog) { close(); view.focus(); }
+      if (event.target === dialog) close();
     });
     input.addEventListener("keydown", event => {
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); commit(); }
     });
     dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
-    active = { dialog, input, initialValue: normalizedOriginal, baseSource, owner: ownerIdentity, recovered: Boolean(recovered), committed: false };
+    active = { dialog, input, initialValue: normalizedOriginal, baseSource, owner: ownerIdentity, recovered: Boolean(recovered), committed: false, restoreContext };
     const updateCancelLabel = () => { cancel.textContent = input.value !== normalizedOriginal ? labels.discard : labels.cancel; };
     input.addEventListener("input", updateCancelLabel);
     updateCancelLabel();
@@ -568,7 +573,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     resultsRevision,
     source: () => draft,
     path: () => project?.()?.main || "main.qmd",
-    openSource: () => objectEditor.open(),
+    openSource: context => objectEditor.open(context),
   }) : null;
   let recoverableDraft = null;
   const retainDialogDraft = record => {
@@ -689,7 +694,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       initialState = initialState.apply(initialState.tr.setSelection(TextSelection.between(initialDoc.resolve(anchor), initialDoc.resolve(head))));
     }
   }
-  const objectEditor = { open: () => false, close: (_options = {}) => false };
+  const objectEditor = { open: (..._args) => false, close: (_options = {}) => false };
   const frameEditor = { open: (_pos) => false, close: (_options = {}) => false };
 
   const heading = level => (state, dispatch, view) => {
@@ -952,11 +957,11 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     clipboardTextSerializer: slice => visibleClipboardText(slice, format),
     nodeViews: {
       ...(cellIntegration?.nodeViews || {}),
-      math_inline: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, open: () => objectEditor.open() }),
-      math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, actionLabel: text.editSource, display: true, open: () => objectEditor.open() }),
-      citation: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editCitation, className: "pm-citation", open: () => objectEditor.open() }),
-      raw_inline: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw-inline", open: () => objectEditor.open() }),
-      raw_block: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw", open: () => objectEditor.open() }),
+      math_inline: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, open: context => objectEditor.open(context) }),
+      math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, actionLabel: text.editSource, display: true, open: context => objectEditor.open(context) }),
+      citation: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editCitation, className: "pm-citation", open: context => objectEditor.open(context) }),
+      raw_inline: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw-inline", open: context => objectEditor.open(context) }),
+      raw_block: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw", open: context => objectEditor.open(context) }),
       figure: (node, view, getPos) => figureNodeView({
         node, view, getPos, label: text.figure, actionLabel: text.editSource, openFrame: pos => frameEditor.open(pos),
         imageUrl: project ? (src) => {
@@ -1026,8 +1031,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   const setSource = (next, sourceChanges = null, selectionOverride = null) => {
     if (composition.deferSource(next, sourceChanges)) return;
     staleDialogDraftFor(next);
-    objectEditor.close({ stale: next !== draft });
-    frameEditor.close({ stale: next !== draft });
+    objectEditor.close({ stale: next !== draft, restore: false });
+    frameEditor.close({ stale: next !== draft, restore: false });
     const nextSnapshot = getSnapshot(next);
     const doc = nextSnapshot.doc;
     const oldDoc = view.state.doc;
@@ -1241,8 +1246,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       }
       composition.cancel();
       compositionTransactions = [];
-      objectEditor.close();
-      frameEditor.close();
+      objectEditor.close({ restore: false });
+      frameEditor.close({ restore: false });
       previewGeneration++;
       previews.destroy();
       cellIntegration?.destroy();

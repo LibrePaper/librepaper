@@ -1,4 +1,5 @@
 import { serialize } from "./core.js";
+import { parseTypstHeading } from "./headings.js";
 import { escapeNativeText, nativeNewline } from "./native.js";
 import { Slice } from "prosemirror-model";
 
@@ -204,6 +205,8 @@ function paragraphHeading({ before, after, source, format, map, window }) {
   } else {
     const raw = exact.raw;
     let match;
+    // A Typst label would stay behind as visible prose once the heading marker goes.
+    if (format === "typst" && parseTypstHeading(raw)?.label) return fail();
     if (format === "latex") {
       match = /^(\s*)(\\(?:chapter|section|subsection|subsubsection)\*?)(?:\s*(?:\[[^\]]*\])?\s*)\{([\s\S]*)\}(?:\s*\\label\{[^{}]+\})?(\s*)$/.exec(raw);
       if (!match || /\\label|\[[^\]]*\]/.test(raw)) return fail();

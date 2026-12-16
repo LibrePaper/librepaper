@@ -72,7 +72,7 @@ function findObject(ctx, text, start) {
     const range = sourceRange(ctx, pos, node);
     if (!range) return;
     const actual = ctx.source.slice(range.from, range.to);
-    if (node.isBlock ? range.from <= start && start < range.to && actual.trim() === text : range.from === start && actual === text) found = { node, pos };
+    if (node.isBlock ? range.from <= start && start < range.to && (actual.trim() === text || actual.trimEnd() === text) : range.from === start && actual === text) found = { node, pos };
   });
   return found;
 }
@@ -235,6 +235,21 @@ function checksFor(f) {
     });
     add(`${f.id} object:${name} source`, "object-source", (ctx) => {
       const found = requireObject(ctx, text, start);
+      if (found.node.type.name === "figure") {
+        const range = sourceRange(ctx, found.pos, found.node);
+        if (!range) fail("not-editable", "the figure has no complete native source range");
+        const value = ctx.source.slice(range.from, range.to);
+        const caption = found.node.firstChild?.textContent || "";
+        const captionAt = caption ? value.indexOf(caption) : -1;
+        const offset = captionAt >= 0 ? captionAt + Math.floor(caption.length / 2) : markerOffset(value.trim());
+        const at = range.from + offset;
+        const expected = splice(f.source, at, at, "Zq");
+        const updatedDoc = docFor(expected, f.format);
+        const updatedNode = updatedDoc.nodeAt(found.pos);
+        if (!updatedNode || updatedNode.type !== found.node.type) fail("wrong-source", "editing the figure source no longer parses as a figure");
+        edit(ctx, (tr) => tr.replaceWith(found.pos, found.pos + found.node.nodeSize, updatedNode), expected);
+        return;
+      }
       const attr = found.node.type.name === "quarto_cell" ? "raw" : EXPRESSION_ATTRS.find((key) => key in found.node.attrs);
       if (!DIALOG_TYPES.has(found.node.type.name) || !attr) fail("not-editable", `${found.node.type.name} has no source the object dialog edits`);
       const value = String(found.node.attrs[attr]);

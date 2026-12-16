@@ -6,6 +6,7 @@ import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { parseQuartoDiv, serializeQuartoDiv, isQuartoDivOpening } from "./quarto-structures.js";
 import { findMetadataTitle, replaceMetadataTitle } from "./metadata-title.js";
 import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
+import { needsNestedRender, parseNestedList, renderNestedList } from "./markdown-lists.js";
 // Lossless Markdown-family projection for the ProseMirror prototype. Anything
 // outside the small supported subset stays as an opaque native source block.
 const node = (type, attrs = {}, content) => ({
@@ -222,6 +223,21 @@ function inline(source, format, context = {}) {
         at += fence.length;
       }
     }
+    if (value[start] === "!" && value[start + 1] === "[" && !escaped(value, start)) {
+      const link = linkEnd(value, start + 1);
+      if (link > 0) {
+        let end = link;
+        if (value[end] === "{") {
+          let depth = 0;
+          for (let at = end; at < value.length; at++) {
+            if (escaped(value, at)) continue;
+            if (value[at] === "{") depth++;
+            else if (value[at] === "}" && --depth === 0) { end = at + 1; break; }
+          }
+        }
+        return value.slice(start, end);
+      }
+    }
     if (value[start] === "[" && !escaped(value, start)) {
       const end = bracketEnd(value, start);
       if (end >= 0) {
@@ -238,9 +254,9 @@ function inline(source, format, context = {}) {
 
   let plainStart = 0;
   for (let i = 0; i < source.length;) {
-    const footnote = source[i] === "[" && (format === "markdown" || format === "quarto") && !escaped(source, i)
+    const footnote = source[i] === "[" && source[i - 1] !== "!" && (format === "markdown" || format === "quarto") && !escaped(source, i)
       ? /^\[\^([^\]\r\n]+)\]/.exec(source.slice(i)) : null;
-    if (footnote) {
+    if (footnote && source[i + footnote[0].length] !== "(") {
       result.push(...inlineStyles(source.slice(plainStart, i)));
       const label = footnote[1];
       result.push(node("literal", { value: label, raw: footnote[0], format }));
@@ -300,12 +316,15 @@ function linesWithOffsets(source) {
   return lines;
 }
 
-function splitBlocks(source, format) {
+function splitBlocks(source, format, blockKinds = null) {
   const lines = linesWithOffsets(source);
   const result = [];
-  let start = 0, fence = null, math = false, inList = false, inQuote = false, divFences = [];
-  const push = end => {
-    if (end > start) result.push(source.slice(start, end));
+  let start = 0, fence = null, math = false, inList = false, afterList = false, inQuote = false, inIndentedCode = false, inFootnoteContinuation = false, divFences = [];
+  const push = (end, kind = "normal") => {
+    if (end > start) {
+      result.push(source.slice(start, end));
+      blockKinds?.push(kind);
+    }
     start = end;
   };
   const isHeading = value => format === "org" ? /^\*+\s/.test(value) : /^#{1,6}[ \t]+/.test(value);
@@ -314,9 +333,15 @@ function splitBlocks(source, format) {
     const { value, start: lineStart, end } = lines[i];
     const trimmed = value.trim();
     const fenceMark = /^(`{3,}|~{3,})/.exec(trimmed)?.[1];
+    const indentedLine = /^(?: {4,}|\t)/.test(value);
     if (fence) {
       if (fenceMark?.[0] === fence[0] && fenceMark.length >= fence.length && trimmed === fenceMark) { fence = null; if (!divFences.length) push(end); }
       continue;
+    }
+    if (inIndentedCode) {
+      if (indentedLine || !trimmed) continue;
+      push(lineStart, "indented-code");
+      inIndentedCode = false;
     }
     const quoteLine = (format === "markdown" || format === "quarto") && /^ {0,3}>/.test(value);
     if (inQuote && !quoteLine) { push(lineStart); inQuote = false; }
@@ -348,6 +373,12 @@ function splitBlocks(source, format) {
       inList = false;
       continue;
     }
+    if (inFootnoteContinuation && trimmed && !indentedLine && !/^\[\^[^\]]+\]:/.test(trimmed)) inFootnoteContinuation = false;
+    if (afterList && trimmed && !indentedLine && !isList(trimmed)) afterList = false;
+    if ((format === "markdown" || format === "quarto") && indentedLine && trimmed && !inList && !afterList && !inQuote && !inFootnoteContinuation && !source.slice(start, lineStart).trim()) {
+      inIndentedCode = true;
+      continue;
+    }
     if (quoteLine) {
       if (!inQuote && source.slice(start, lineStart).trim()) push(lineStart);
       inQuote = true;
@@ -362,7 +393,8 @@ function splitBlocks(source, format) {
     }
     if ((format === "markdown" || format === "quarto") && /^(?:\[\^?[^\]\r\n]+\]:)[ \t]+(?:<[^>\r\n]+>|\S+)/.test(trimmed)) {
       if (source.slice(start, lineStart).trim()) push(lineStart);
-      if (!trimmed.startsWith("[^")) push(end);
+      if (trimmed.startsWith("[^")) inFootnoteContinuation = true;
+      else push(end);
       inList = false;
       continue;
     }
@@ -374,18 +406,20 @@ function splitBlocks(source, format) {
     if (isList(trimmed)) {
       if (source.slice(start, lineStart).trim() && !inList) push(lineStart);
       inList = true;
+      afterList = true;
       continue;
     }
     if (inList && !/^[ \t]/.test(value)) { push(lineStart); inList = false; }
   }
-  if (start < source.length) push(source.length);
+  if (start < source.length) push(source.length, inIndentedCode ? "indented-code" : "normal");
   // Leading blank lines are retained before the first block, trailing blank
   // lines after the last block, and inter-block separators on the prior block.
   return result.filter(raw => raw.length > 0);
 }
 
 const markdownImage = /^!\[([^\]]*)\]\(([^\s)]+)([ \t]+"[^"]*")?\)(\{[^{}]*\})?$/;
-function parseBlock(raw, format, context) {
+function parseBlock(raw, format, context, blockKind = "normal") {
+  if (blockKind === "indented-code") return node("raw_block", { value: raw, format });
   const lead = raw.match(/^\s*/)?.[0] || "";
   let trail = raw.match(/\s*$/)?.[0] || "";
   if (format === "markdown" || format === "quarto") {
@@ -414,11 +448,11 @@ function parseBlock(raw, format, context) {
     const cell = parseQuartoCell(raw, { cellIndex: context.cellIndex });
     if (cell) { context.cellIndex++; return cell; }
     const callout = calloutNode(raw,
-      body => splitBlocks(body, "quarto").map(part => parseBlock(part, "quarto", context)).filter(Boolean),
+      body => parseBlockList(body, "quarto", context),
       inline,
     );
     if (callout) return callout;
-    const div = parseQuartoDiv(raw, body => splitBlocks(body, "quarto").map(part => parseBlock(part, "quarto", context)).filter(Boolean));
+    const div = parseQuartoDiv(raw, body => parseBlockList(body, "quarto", context));
     if (div) return div;
     if (isQuartoCalloutOpening(body.split("\n", 1)[0])) return node("raw_block", { value: raw, format });
     if (isQuartoDivOpening(body.split("\n", 1)[0])) return node("raw_block", { value: raw, format });
@@ -468,9 +502,19 @@ function parseBlock(raw, format, context) {
     });
     return withSource(node(ordered ? "ordered_list" : "bullet_list", { format }, items), raw, format, lead, trail);
   }
+  // An indented first row is lead whitespace, not a nested child: decline.
+  const nestedList = /[ \t]$/.test(lead) ? null : parseNestedList(body, format, text => inline(text, format, context));
+  if (nestedList) return withSource(nestedList, raw, format, lead, trail);
   // Blockquotes, tables, references, link syntax, inline images and code remain
   // literal text because their source structures are not represented by schema.
   return withSource(node("paragraph", { format }, inline(body, format, context)), raw, format, lead, trail);
+}
+
+function parseBlockList(source, format, context) {
+  const kinds = [];
+  return splitBlocks(source, format, kinds)
+    .map((raw, index) => parseBlock(raw, format, context, kinds[index]))
+    .filter(Boolean);
 }
 
 export function parseMarkdown(source, format = "markdown") {
@@ -487,17 +531,20 @@ export function parseMarkdown(source, format = "markdown") {
   const leading = body.match(/^(?:[ \t]*\r?\n)+/)?.[0] || "";
   prefix += leading;
   body = body.slice(leading.length);
-  const rawBlocks = splitBlocks(body, format);
+  const blockKinds = [];
+  const rawBlocks = splitBlocks(body, format, blockKinds);
   const referenceDefinitions = new Map();
   if (format === "markdown" || format === "quarto") {
-    for (const raw of rawBlocks) {
+    for (let index = 0; index < rawBlocks.length; index++) {
+      if (blockKinds[index] === "indented-code") continue;
+      const raw = rawBlocks[index];
       const definition = parseReferenceDefinition(raw.trim());
       const key = definition && normalizeReferenceLabel(definition.label);
       if (definition && !referenceDefinitions.has(key)) referenceDefinitions.set(key, definition);
     }
   }
   const context = { cellIndex: 0, referenceDefinitions };
-  const blocks = rawBlocks.map(raw => parseBlock(raw, format, context)).filter(Boolean);
+  const blocks = rawBlocks.map((raw, index) => parseBlock(raw, format, context, blockKinds[index])).filter(Boolean);
   const title = findMetadataTitle(source, format);
   const visibleText = block => (block.content || []).map(item => item.type === "text" ? item.text : item.attrs?.value || "").join("");
   if (title?.value.trim() && !(blocks[0]?.type === "heading" && blocks[0].attrs.level === 1 && visibleText(blocks[0]).trim() === title.value.trim())) {
@@ -628,6 +675,12 @@ function renderBlock(value, format) {
     const caption = inlineChildrenOut(children[0]?.content || [], format);
     rendered = `![${caption}](${attrs.src}${attrs.options || ""})${attrs.graphicsOptions || ""}`;
   } else if (value.type === "math_display") rendered = `$$\n${attrs.value}\n$$`;
+  else if ((value.type === "ordered_list" || value.type === "bullet_list") && needsNestedRender(value) && (format === "markdown" || format === "quarto")) {
+    const newline = attrs.raw?.includes("\r\n") ? "\r\n" : "\n";
+    rendered = renderNestedList(value, {
+      format, newline, inline: content => inlineChildrenOut(content, format), renderBlock: child => renderBlock(child, format),
+    }).join(newline);
+  }
   else if (value.type === "ordered_list" || value.type === "bullet_list") {
     const nativeMarkers = [...(attrs.raw || "").matchAll(/^([ \t]*(?:[-+*]|\d+[.)])[ \t]+)/gm)].map(match => match[1]);
     const firstMarker = /^(?:[-+*]|(\d+)([.)]))[ \t]+/.exec(nativeMarkers[0] || children[0]?.attrs?.raw || "");

@@ -67,6 +67,16 @@ export function serializeLatexHeading(raw, title, command = null, bookLike = fal
     title + raw.slice(parsed.titleEnd);
 }
 
+// A label ends the heading title. It may follow a space or be attached to the
+// title, but an odd number of preceding backslashes makes it literal text.
+function typstLabelMatch(body) {
+  const match = /(<[^<>\s]+>)([ \t]*)$/.exec(body);
+  if (!match) return null;
+  let backslashes = 0;
+  for (let i = match.index - 1; i >= 0 && body[i] === "\\"; i--) backslashes++;
+  return backslashes % 2 ? null : match;
+}
+
 export function parseTypstHeading(raw) {
   const leading = /^(?:[ \t]*\r?\n)*[ \t]*/.exec(raw)?.[0] || "";
   const lineEndInRemainder = raw.slice(leading.length).search(/[\r\n]/);
@@ -76,15 +86,16 @@ export function parseTypstHeading(raw) {
   const prefix = /^([ \t]*)(=+)([ \t]+)/.exec(line);
   if (!prefix) return null;
   const contentStart = leading.length + prefix[0].length;
-  const contentEnd = headerEnd;
-  const body = raw.slice(contentStart, contentEnd);
-  const label = /([ \t]+)(<[^<>\s]+>)([ \t]*)$/.exec(body);
-  const titleEnd = label ? contentStart + label.index : contentEnd;
-  const trailing = label ? label[0] : /[ \t]*$/.exec(body)?.[0] || "";
-  const actualTitleEnd = label || trailing ? contentEnd - trailing.length : contentEnd;
+  const body = raw.slice(contentStart, headerEnd);
+  const labelMatch = typstLabelMatch(body);
+  // A label alone on the line after the heading still belongs to it.
+  const nextLine = labelMatch ? null : /^(\r?\n)[ \t]*(<[^<>\s]+>)[ \t]*(?=\r?\n|$)/.exec(raw.slice(headerEnd));
+  const titleText = (labelMatch ? body.slice(0, labelMatch.index) : body).replace(/[ \t]+$/, "");
+  const titleEnd = contentStart + titleText.length;
+  const suffix = body.slice(titleText.length) + raw.slice(headerEnd);
   return {
-    level: prefix[2].length, titleStart: contentStart, titleEnd: label ? titleEnd : actualTitleEnd,
-    label: label?.[2] || "", suffix: `${trailing}${raw.slice(headerEnd)}`,
+    level: prefix[2].length, titleStart: contentStart, titleEnd,
+    label: labelMatch?.[1] || nextLine?.[2] || "", suffix,
     marker: prefix[2], separator: prefix[3],
   };
 }

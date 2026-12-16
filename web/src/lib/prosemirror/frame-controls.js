@@ -5,6 +5,8 @@ export function createFrameAction(label, onOpen) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "pm-frame-action";
+  button.contentEditable = "false";
+  button.tabIndex = 0;
   const icon = document.createElement("span");
   icon.className = "pm-frame-action-icon";
   icon.setAttribute("aria-hidden", "true");
@@ -12,16 +14,70 @@ export function createFrameAction(label, onOpen) {
   button.append(icon);
   button.setAttribute("aria-label", label);
   button.title = label;
+  let spaceDown = false;
   button.addEventListener("pointerdown", event => event.stopPropagation());
   button.addEventListener("keydown", event => {
-    if (event.key === "Enter" || event.key === " " || event.code === "Space") event.stopPropagation();
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) button.click();
+    } else if (event.key === " " || event.code === "Space") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) spaceDown = true;
+    }
   });
+  button.addEventListener("keyup", event => {
+    if (event.key !== " " && event.code !== "Space") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (spaceDown) button.click();
+    spaceDown = false;
+  });
+  button.addEventListener("blur", () => { spaceDown = false; });
   button.addEventListener("click", event => {
     event.preventDefault();
     event.stopPropagation();
     onOpen?.();
   });
   return button;
+}
+
+export function captureEditorContext(view) {
+  const scrollport = view.dom.closest(".pm-app-scroll");
+  let anchorY = null;
+  try { anchorY = view.coordsAtPos(view.state.selection.head).top; } catch { /* Selection may be on a non-rendered atom edge. */ }
+  return {
+    bookmark: view.state.selection.getBookmark(),
+    anchorY,
+    scrollport,
+    scrollTop: scrollport?.scrollTop ?? null,
+    scrollLeft: scrollport?.scrollLeft ?? null,
+    windowX: window.scrollX,
+    windowY: window.scrollY,
+  };
+}
+
+export function restoreEditorContext(view, context) {
+  if (!context || view.isDestroyed) return false;
+  let selection;
+  try { selection = context.bookmark.resolve(view.state.doc); } catch { return false; }
+  view.dom.focus({ preventScroll: true });
+  view.dispatch(view.state.tr.setSelection(selection));
+  const restoreScroll = () => {
+    if (view.isDestroyed) return;
+    if (context.scrollport?.isConnected) {
+      if (context.scrollTop != null) context.scrollport.scrollTop = context.scrollTop;
+      if (context.scrollLeft != null) context.scrollport.scrollLeft = context.scrollLeft;
+      if (context.anchorY != null) {
+        try { context.scrollport.scrollTop += view.coordsAtPos(selection.head).top - context.anchorY; } catch { /* Selection may be on an opaque boundary. */ }
+      }
+    }
+    window.scrollTo(context.windowX, context.windowY);
+  };
+  restoreScroll();
+  requestAnimationFrame(restoreScroll);
+  return true;
 }
 
 /** Replace only the title argument of a proven Typst title/body wrapper. */
