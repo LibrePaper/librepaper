@@ -789,7 +789,7 @@
       | Key | Value |
       |-----|-------|
       | a   | 1     |
-  source: https://pandoc.org/MANUAL.html#pipe-tables
+  source: https://pandoc.org/MANUAL.html#extension-pipe_tables
   notes: The table is indented to the item text column and sits after a blank line.
 
 - id: markdown.list.separated-by-comment
@@ -1204,7 +1204,7 @@
     \begin{center}
     Centered text passed to LaTeX output.
     \end{center}
-  source: https://pandoc.org/MANUAL.html#raw-tex
+  source: https://pandoc.org/MANUAL.html#extension-raw_tex
   notes: Passed through to LaTeX output and dropped by other writers. The environment name is arbitrary. Packages it needs are the author's responsibility.
 
 - id: markdown.raw-latex.command
@@ -1224,7 +1224,7 @@
   variants:
     - |
       \vspace{1em}
-  source: https://pandoc.org/MANUAL.html#raw-tex
+  source: https://pandoc.org/MANUAL.html#extension-raw_tex
   notes: raw_tex is on by default. A TeX command at the start of a block passes through to LaTeX output.
 
 - id: markdown.raw-attribute.latex

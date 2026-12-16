@@ -118,7 +118,7 @@
     -------  -------
     Apple       1.20
     Pear        0.85
-  source: https://pandoc.org/MANUAL.html#simple-tables
+  source: https://pandoc.org/MANUAL.html#extension-simple_tables
   notes: Column boundaries come from the dash groups. Cells cannot contain multiple lines. The last row must be followed by a dash line or a blank line.
 
 - id: markdown.table.simple-headerless
@@ -135,7 +135,7 @@
     Apple    1.20
     Pear     0.85
     -------  ------
-  source: https://pandoc.org/MANUAL.html#simple-tables
+  source: https://pandoc.org/MANUAL.html#extension-simple_tables
   notes: A table with no header starts and ends with a dash line. The dash groups still set the column positions.
 
 - id: markdown.table.multiline
@@ -164,7 +164,7 @@
 
        Pear           A green fruit
       -------------  ------------------------
-  source: https://pandoc.org/MANUAL.html#multiline-tables
+  source: https://pandoc.org/MANUAL.html#extension-multiline_tables
   notes: Cells may span several lines, and rows are separated by blank lines. The first variant has no header row, which is allowed for multiline tables.
 
 - id: markdown.table.grid
@@ -185,7 +185,7 @@
     +----------------+----------------+
     | Beta           | Single line    |
     +----------------+----------------+
-  source: https://pandoc.org/MANUAL.html#grid-tables
+  source: https://pandoc.org/MANUAL.html#extension-grid_tables
   notes: Grid tables keep their line breaks and can hold block content. Every line must have the same width, and the column borders must line up exactly.
 
 - id: markdown.table.grid-block-content
@@ -205,7 +205,7 @@
     |                |   installer    |
     |                | - restart      |
     +----------------+----------------+
-  source: https://pandoc.org/MANUAL.html#grid-tables
+  source: https://pandoc.org/MANUAL.html#extension-grid_tables
   notes: A grid cell can hold lists, code blocks and several paragraphs. The cell content is indented to the cell's text column.
 
 - id: markdown.table.grid-alignment
@@ -223,7 +223,7 @@
     +:===============+===============:+
     | a              | b              |
     +----------------+----------------+
-  source: https://pandoc.org/MANUAL.html#grid-tables
+  source: https://pandoc.org/MANUAL.html#extension-grid_tables
   notes: A colon at the start or end of the header separator row sets alignment for that column. Each column must keep the same width as the border above it.
 
 - id: markdown.table.grid-headerless
@@ -241,7 +241,7 @@
     +----------------+----------------+
     | Pear           | A green fruit  |
     +----------------+----------------+
-  source: https://pandoc.org/MANUAL.html#grid-tables
+  source: https://pandoc.org/MANUAL.html#extension-grid_tables
   notes: Without a row of equals signs under the first row, the table has no header.
 
 - id: markdown.table.caption-before
@@ -259,8 +259,8 @@
     | Item   | Price |
     |--------|------:|
     | Apple  |  1.20 |
-  source: https://pandoc.org/MANUAL.html#table-captions
-  notes: The caption paragraph starts with Table: and sits directly before the table, separated by a blank line.
+  source: https://pandoc.org/MANUAL.html#extension-table_captions
+  notes: 'The caption paragraph starts with Table: and sits directly before the table, separated by a blank line.'
 
 - id: markdown.table.caption-after
   concept: table-caption
@@ -284,8 +284,8 @@
       | Apple  |  1.20 |
 
       Table: Caption also works after the table.
-  source: https://pandoc.org/MANUAL.html#table-captions
-  notes: A caption line starting with a colon or with Table: after a table is the caption. A blank line between table and caption is needed.
+  source: https://pandoc.org/MANUAL.html#extension-table_captions
+  notes: 'A caption line starting with a colon or with Table: after a table is the caption. A blank line between table and caption is needed.'
 
 - id: markdown.table.citation-cells
   concept: citation

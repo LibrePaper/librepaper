@@ -398,7 +398,7 @@
   editable: []
   example: |
     Visit <https://pandoc.org> for documentation.
-  source: https://pandoc.org/MANUAL.html#autolinks
+  source: https://pandoc.org/MANUAL.html#automatic-links
   notes: The text of the link is the URL itself.
 
 - id: markdown.link.bare-url
@@ -426,7 +426,7 @@
   editable: []
   example: |
     Contact <alice@example.org> with questions.
-  source: https://pandoc.org/MANUAL.html#autolinks
+  source: https://pandoc.org/MANUAL.html#automatic-links
   notes: The address becomes a mailto link in HTML output.
 
 - id: markdown.link.attributes
@@ -765,7 +765,7 @@
   editable: [content]
   example: |
     Read Dr.\ Smith's paper on page\ 12.
-  source: https://pandoc.org/MANUAL.html#nonbreaking-spaces
+  source: https://pandoc.org/MANUAL.html#backslash-escapes
   notes: A backslash before a space makes a nonbreaking space in the output.
 
 - id: markdown.raw-html.inline
@@ -794,7 +794,7 @@
   variants:
     - |
       Braces and brackets: \emph{first} and \hfill{}.
-  source: https://pandoc.org/MANUAL.html#raw-tex
+  source: https://pandoc.org/MANUAL.html#extension-raw_tex
   notes: raw_tex is on by default. Commands pass through to LaTeX output unchanged.
 
 - id: markdown.raw-latex.logo
@@ -807,7 +807,7 @@
   behavior: protected
   example: |
     Typeset with \LaTeX{} and enjoy.
-  source: https://pandoc.org/MANUAL.html#raw-tex
+  source: https://pandoc.org/MANUAL.html#extension-raw_tex
   notes: Commands with an empty brace pair are kept as written. Other writers do not know the command and may drop or print it.
 
 - id: markdown.raw-attribute.inline-html

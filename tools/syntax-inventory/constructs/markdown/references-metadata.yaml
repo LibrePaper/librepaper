@@ -215,7 +215,7 @@
       % Jane Doe
       %   John Roe
       % 15 January 2026
-  source: https://pandoc.org/MANUAL.html#title-block
+  source: https://pandoc.org/MANUAL.html#extension-pandoc_title_block
   notes: Only at the very top of the file. Lines start with a percent sign, and authors are separated by semicolons or split across lines. The pandoc title block is on by default.
 
 - id: markdown.metadata.yaml-front-matter
@@ -455,7 +455,7 @@
     ---
     toc: true
     ---
-  source: https://pandoc.org/MANUAL.html#table-of-contents
+  source: https://pandoc.org/MANUAL.html#option--toc
   notes: Pandoc writes a table of contents when toc is true. Depth can be set with toc-depth in the same block.
 
 - id: markdown.metadata.yaml-number-sections

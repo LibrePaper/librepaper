@@ -229,7 +229,7 @@ function buildTypst(rec, text) {
 function buildMarkup(rec, text) {
   // Drop blank lines only: leading spaces on the first line can be syntax.
   const trimmed = text.replace(/^(?:[ \t]*\n)+/, '');
-  if (rec.context !== 'metadata') {
+  if (rec.context !== 'metadata' || trimmed.startsWith('%')) {
     return { kind: 'markup', tool: 'quarto', main: 'main.qmd', source: `${trimmed.trimEnd()}\n`, yamlError: null };
   }
   let source;
