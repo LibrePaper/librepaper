@@ -27,6 +27,7 @@ import { createReviewPlugin, updateReview } from "./review.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { createQuartoCellIntegration } from "./cell-integration.js";
 import { createFrameAction, replaceTypstContainerTitle } from "./frame-controls.js";
+import { createSnapshotCache } from "./snapshot.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -318,7 +319,7 @@ function makeObjectEditor(view, labels) {
   return { open, close };
 }
 
-function makeFrameSourceEditor(view, labels, { getSource, toDoc, format }) {
+function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format }) {
   let active = null;
   const close = () => {
     if (!active) return false;
@@ -332,7 +333,7 @@ function makeFrameSourceEditor(view, labels, { getSource, toDoc, format }) {
     const source = getSource();
     const originalNode = view.state.doc.nodeAt(pos);
     if (!originalNode || !["figure", "container"].includes(originalNode.type.name)) return false;
-    const map = createPositionMap(toDoc(source), source, format);
+    const map = getSnapshot(source).map;
     const owner = map.blocks.find(block => block.from === pos && block.node.type === originalNode.type && block.node.nodeSize === originalNode.nodeSize);
     if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end) || owner.start > owner.end) return false;
     const original = source.slice(owner.start, owner.end);
@@ -370,8 +371,8 @@ function makeFrameSourceEditor(view, labels, { getSource, toDoc, format }) {
       const replacement = newline === "\n" ? input.value : input.value.replace(/\r\n?/g, "\n").replace(/\n/g, newline);
       const nextSource = source.slice(0, owner.start) + replacement + source.slice(owner.end);
       let nextDoc;
-      try { nextDoc = toDoc(nextSource); } catch { input.setAttribute("aria-invalid", "true"); return; }
-      const nextMap = createPositionMap(nextDoc, nextSource, format);
+      try { nextDoc = getSnapshot(nextSource).doc; } catch { input.setAttribute("aria-invalid", "true"); return; }
+      const nextMap = getSnapshot(nextSource).map;
       const nextOwner = nextMap.blocks.find(block => block.from === pos && block.start === owner.start && block.node.type.name === originalNode.type.name);
       if (!nextOwner || nextOwner.end !== owner.start + replacement.length) {
         input.setAttribute("aria-invalid", "true");
@@ -502,8 +503,14 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
     return schema.nodeFromJSON(exposeTrailingWhitespace(json));
   };
-  const initialDoc = toDoc(source);
-  const initialMap = createPositionMap(initialDoc, source, format);
+  const snapshots = createSnapshotCache({
+    parse: toDoc,
+    map: (doc, value) => createPositionMap(doc, value, format),
+  });
+  const getSnapshot = value => snapshots.get(value);
+  const initialSnapshot = getSnapshot(source);
+  const initialDoc = initialSnapshot.doc;
+  const initialMap = initialSnapshot.map;
   let initialState = EditorState.create({ schema, doc: initialDoc, plugins: [] });
   if (initialSourceSelection) {
     const anchor = initialMap.toVisual(initialSourceSelection.anchor, initialSourceSelection.anchorAssoc ?? 1);
@@ -623,9 +630,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         }
         let plan;
         try {
-          const sourceDoc = toDoc(draft);
-          const map = createPositionMap(sourceDoc, draft, format);
-          plan = planTransaction({ before: committedState, after: state, source: draft, format, map, transactions: pendingTransactions });
+          const snapshot = getSnapshot(draft);
+          plan = planTransaction({ before: committedState, after: state, source: draft, format, map: snapshot.map, transactions: pendingTransactions });
         } catch {
           plan = { reason: "planner-failed" };
         }
@@ -637,6 +643,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           if (committed !== true) {
             retainRejectedDraft(state, "source-changed");
           } else {
+            snapshots.advancePlainWordEdit({
+              source: draft, plan, beforeDoc: committedState.doc, afterDoc: state.doc, format,
+            });
             draft = plan.source;
             recoverableDraft = null;
             committedState = state;
@@ -681,7 +690,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   const objectControls = makeObjectEditor(view, text);
   objectEditor.open = objectControls.open;
   objectEditor.close = objectControls.close;
-  const frameControls = makeFrameSourceEditor(view, text, { getSource: () => draft, toDoc, format });
+  const frameControls = makeFrameSourceEditor(view, text, { getSource: () => draft, getSnapshot, format });
   frameEditor.open = frameControls.open;
   frameEditor.close = frameControls.close;
   function notifySelection(state) {
@@ -776,7 +785,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
     selectSource(anchor, head = anchor, focus = true) {
       const doc = view.state.doc;
-      const map = createPositionMap(toDoc(draft), draft, format);
+      const map = getSnapshot(draft).map;
       const anchorAssoc = anchor <= head ? -1 : 1;
       const headAssoc = head >= anchor ? 1 : -1;
       const visualAnchor = map.toVisual(anchor, anchorAssoc);
@@ -801,7 +810,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     getSourceSelection() {
       const state = pendingTransactions.length ? committedState : view.state;
       const selection = state.selection;
-      const map = createPositionMap(toDoc(draft), draft, format);
+      const map = getSnapshot(draft).map;
       const active = state.storedMarks ?? selection.$head.marks();
       const anchorAssoc = selection.empty ? (active.length ? -1 : 1) : selection.anchor <= selection.head ? 1 : -1;
       const headAssoc = selection.empty ? anchorAssoc : selection.head >= selection.anchor ? -1 : 1;
@@ -811,11 +820,12 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
     setSource(next, sourceChanges = null) {
       objectEditor.close();
-      const doc = toDoc(next);
+      const nextSnapshot = getSnapshot(next);
+      const doc = nextSnapshot.doc;
       const oldDoc = view.state.doc;
       const selectionState = pendingTransactions.length ? committedState : view.state;
       const oldSelection = selectionState.selection;
-      const oldMap = createPositionMap(toDoc(draft), draft, format);
+      const oldMap = getSnapshot(draft).map;
       const active = selectionState.storedMarks ?? oldSelection.$head.marks();
       const anchorAssoc = oldSelection.empty ? (active.length ? -1 : 1) : oldSelection.anchor <= oldSelection.head ? -1 : 1;
       const headAssoc = oldSelection.empty ? anchorAssoc : oldSelection.head >= oldSelection.anchor ? 1 : -1;
@@ -825,7 +835,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         sourceAnchor = sourceChanges.mapPos(sourceAnchor, anchorAssoc);
         sourceHead = sourceChanges.mapPos(sourceHead, headAssoc);
       }
-      const nextMap = createPositionMap(doc, next, format);
+      const nextMap = nextSnapshot.map;
       const visualAnchor = sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc);
       const visualHead = sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc);
       // Keep history plugins and their undo stacks. One native-source apply is
