@@ -1,0 +1,66 @@
+import { latexEnvironment } from "./advanced.js";
+import { balancedGroupEnd } from "./inline-scanner.js";
+
+/**
+ * A figure with no \includegraphics is drawn by hand. Its body is the content
+ * before one \caption, so it becomes two paragraphs whose raw slices partition
+ * the body exactly. Returns null for anything else, which keeps the source.
+ */
+export function parseLatexDrawnFigure(source, parseInline) {
+  if (!/^\s*\\begin\{figure\}/.test(source)) return null;
+  const leading = source.match(/^\s*/)[0].length;
+  const range = latexEnvironment(source, leading);
+  if (!range || range.environment !== "figure" || source.slice(range.end).trim()) return null;
+  // An unescaped % comments out native source, so the figure stays raw.
+  if (/(?:^|[^\\])(?:\\\\)*%/.test(source.slice(leading, range.end))) return null;
+  const bodyEnd = range.closeStart;
+  // Match containerRange: a placement must follow \begin{figure} immediately.
+  let bodyStart = range.openEnd;
+  if (source[bodyStart] === "[") {
+    bodyStart = balancedGroupEnd(source, bodyStart, "[", "]");
+    if (bodyStart == null || bodyStart > bodyEnd) return null;
+  } else if (/^\s*\[/.test(source.slice(bodyStart, bodyEnd))) return null;
+  const body = source.slice(bodyStart, bodyEnd);
+  if (/\\includegraphics\b|\\begin\b/.test(body)) return null;
+  const captions = [...body.matchAll(/\\caption(?![A-Za-z@])/g)];
+  if (captions.length !== 1) return null;
+  const captionStart = bodyStart + captions[0].index;
+  if (/\\label\b/.test(source.slice(bodyStart, captionStart))) return null;
+
+  // The caption is `\caption[short]{text}`; its closing brace starts the trailing slice.
+  let at = captionStart + "\\caption".length;
+  if (source[at] === "[") {
+    at = balancedGroupEnd(source, at, "[", "]");
+    if (at == null || at > bodyEnd) return null;
+  }
+  while (/\s/.test(source[at] || "") && at < bodyEnd) at++;
+  if (source[at] !== "{") return null;
+  const captionEnd = balancedGroupEnd(source, at, "{", "}");
+  if (captionEnd == null || captionEnd > bodyEnd) return null;
+  if (!/^(?:\s*\\label\s*\{[^{}]*\})*\s*$/.test(source.slice(captionEnd, bodyEnd))) return null;
+
+  // Leading whitespace, an optional \centering and its spacing belong to the content lead.
+  const contentRaw = source.slice(bodyStart, captionStart);
+  const contentLead = /^\s*(?:\\centering(?![A-Za-z@])\s*)?/.exec(contentRaw)[0];
+  const rest = contentRaw.slice(contentLead.length);
+  const contentTrail = /\s*$/.exec(rest)[0];
+  const middle = rest.slice(0, rest.length - contentTrail.length);
+  if (/\r?\n[ \t]*\r?\n/.test(middle)) return null;
+
+  const captionText = source.slice(at + 1, captionEnd - 1);
+  const contentChild = {
+    type: "paragraph",
+    attrs: { raw: contentRaw, leading: contentLead, trailing: contentTrail },
+    content: middle ? parseInline(middle) : [],
+  };
+  const captionChild = {
+    type: "paragraph",
+    attrs: { raw: source.slice(captionStart, bodyEnd), leading: source.slice(captionStart, at + 1), trailing: source.slice(captionEnd - 1, bodyEnd) },
+    content: captionText ? parseInline(captionText) : [],
+  };
+  return {
+    type: "container",
+    attrs: { environment: "figure", titleMode: "none", raw: source, format: "latex", bodyStart, bodyEnd },
+    content: [contentChild, captionChild],
+  };
+}

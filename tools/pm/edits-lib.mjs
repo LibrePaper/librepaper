@@ -7,6 +7,7 @@ import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosem
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { parseQuartoCell } from "../../web/src/lib/prosemirror/cells.js";
+import { transactionChangesContextDefinition, applyProjectionUpdate } from "../../web/src/lib/prosemirror/context-reconcile.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 const KINDS = ["unchanged", "beside", "type", "typing", "hidden", "object-delete", "object-source"];
@@ -94,9 +95,12 @@ function removedBlock(source, from, to, preserveParagraphs = false) {
   const before = source.slice(0, from), after = source.slice(to);
   const left = before.trimEnd(), right = after.trimStart();
   const gaps = [before.slice(left.length), after.slice(0, after.length - right.length)];
-  if (!left) return right;
-  if (!right) return `${left}\n`;
-  return left + (preserveParagraphs || gaps.some((gap) => /\n[ \t]*\n/.test(gap)) ? "\n\n" : "\n") + right;
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const next = right && gaps[1].includes("\n") ? after.slice(gaps[1].lastIndexOf("\n") + 1) : right;
+  if (!left) return next;
+  if (!right) return left + newline;
+  const blank = preserveParagraphs || gaps.some(gap => /\n[ \t]*\r?\n/.test(gap));
+  return left + newline.repeat(blank ? 2 : 1) + next;
 }
 
 // Where a marker can be typed in an object's source and leave it well formed:
@@ -173,7 +177,9 @@ function edit(ctx, build, expected) {
   if (typeof result.reason === "string") fail(result.reason, `planner rejected the edit: ${result.reason}`);
   if (result.source !== expected) fail("wrong-source", `expected ${JSON.stringify(expected)}\n     got ${JSON.stringify(result.source)}`);
   checkUndo(ctx.source, result);
-  checkReparse(after.doc, result.source, ctx.format);
+  const committedDoc = transactionChangesContextDefinition([tr], ctx.format)
+    ? applyProjectionUpdate(after.tr, docFor(result.source, ctx.format)).doc : after.doc;
+  checkReparse(committedDoc, result.source, ctx.format);
 }
 
 function checksFor(f) {
@@ -239,7 +245,12 @@ function checksFor(f) {
         preserveParagraphs = index > 0 && index + 1 < resolved.parent.childCount &&
           resolved.parent.child(index - 1).type.name === "paragraph" && resolved.parent.child(index + 1).type.name === "paragraph";
       }
-      const expected = found.node.isBlock ? removedBlock(f.source, start, end, preserveParagraphs) : splice(f.source, start, end, "");
+      const lineStart = f.source.lastIndexOf("\n", start - 1) + 1;
+      const indent = f.source.slice(lineStart, start);
+      const nestedLine = found.node.isBlock && ctx.doc.resolve(found.pos).depth > 0 &&
+        /^[ \t]*$/.test(indent) && /^[ \t]*\r?\n/.exec(f.source.slice(end));
+      const expected = nestedLine ? splice(f.source, lineStart, end + nestedLine[0].length, "")
+        : found.node.isBlock ? removedBlock(f.source, start, end, preserveParagraphs) : splice(f.source, start, end, "");
       edit(ctx, (tr) => tr.delete(found.pos, found.pos + found.node.nodeSize), expected);
     });
     add(`${f.id} object:${name} source`, "object-source", (ctx) => {

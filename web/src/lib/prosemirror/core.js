@@ -7,6 +7,7 @@ import { balancedGroupEnd, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWr
 import { projectComments, restoreComments } from "./comments.js";
 import { styleMarkSpecs, scanStyleInline } from "./styles.js";
 import { scanTypstScripts } from "./typst-script.js";
+import { parseTypstRect, typstLiteralRect } from "./typst-rect.js";
 import { blockquoteNodeSpec } from "./blockquote.js";
 import { scanSymbols } from "./symbols.js";
 import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexFrame, parseLatexList, parseTypstContainer, typstBlockQuoteArgs, typstContainerDeclarations } from "./advanced.js";
@@ -15,8 +16,11 @@ import { parseLatexTableFloat } from "./texfloat.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
 import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, parseTypstHeadingCall, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
 import { findMetadataTitle, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
+import { latexEnvironmentDeclarations } from "./latex-macros.js";
+import { parseLatexDrawnFigure } from "./latex-figure.js";
 import { scanTypstBareUrls, scanTypstCitations } from "./typst-inline-objects.js";
 import { cvEntryRange, parseLatexClassParagraph, parseLatexCvEntry, parseLatexFrontmatter, parseLatexLetter } from "./latex-classes.js";
+import { parseTypstContentCall, parseTypstScope, scanContentCall, typstFunctionDeclarations } from "./typst-content-calls.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
@@ -59,6 +63,8 @@ export const markSpecs = {
 
 const textNode = text => text ? ({ type: "text", text }) : null;
 const node = (type, attrs = {}, content) => ({ type, ...(Object.keys(attrs).length ? { attrs } : {}), ...(content ? { content } : {}) });
+// A named unknown call such as #title(): not a script (#{...}, #if) nor a bare #(expression).
+const isNamedCallAtom = item => item.type === "raw_inline" && /^#(?!if\b)[A-Za-z_][\w-]*/.test(item.attrs?.value || "");
 function plainInline(content = []) { return content.map(item => item.type === "text" ? item.text : item.attrs?.value || "").join(""); }
 function titleNotDuplicated(blocks, title) {
   const first = blocks[0];
@@ -191,8 +197,10 @@ function parseInline(s, fmt, context = {}, markState = null) {
       const inner = parseInline(value, fmt, context);
       // Splitting a wrapper over several runs would repeat its arguments on save.
       // A box is editable only as one literal text run; its call stays one atom otherwise.
-      if (inner.length !== 1 || !["text", "raw_inline"].includes(inner[0].type) || "marks" in inner[0]
-        || (candidate.type === "box" && (!("literalBox" in candidate) || !candidate.literalBox || inner[0].type !== "text"))) {
+      // Plain runs and named unknown calls may share one style wrapper; the serializer keeps them in one.
+      const sharedRuns = candidate.type !== "box" && inner.length > 1 && inner.every(item => !("marks" in item) && (item.type === "text" || isNamedCallAtom(item)));
+      if (!sharedRuns && (inner.length !== 1 || !["text", "raw_inline"].includes(inner[0].type) || "marks" in inner[0]
+        || (candidate.type === "box" && (!("literalBox" in candidate) || !candidate.literalBox || inner[0].type !== "text")))) {
         out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
       } else {
         // Adjacent identical boxes would merge on save unless each keeps its own identity.
@@ -202,7 +210,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
           ...("color" in candidate ? { color: candidate.color } : {}),
           ...(candidate.type === "box" ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
         };
-        out.push({ ...inner[0], marks: [{ type: candidate.type, attrs }] });
+        for (const item of sharedRuns ? inner : [inner[0]]) out.push({ ...item, marks: [{ type: candidate.type, attrs }] });
       }
       at = candidate.to;
       continue;
@@ -266,7 +274,7 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     const tableFloat = parseLatexTableFloat(s, value => parseInline(value, fmt, context));
     if (tableFloat) return withOriginal(tableFloat, s, fmt);
     const container = parseLatexContainer(s, context.theorems, parseBlocks);
-    if (container) return withOriginal(container, s, fmt);
+    if (container) return container.type === "raw_block" ? container : withOriginal(container, s, fmt);
     const classParagraph = parseLatexClassParagraph(s, inline => parseInline(inline, fmt, context));
     if (classParagraph) return withOriginal(classParagraph, s, fmt);
     const cvEntry = parseLatexCvEntry(s, inline => parseInline(inline, fmt, context));
@@ -277,6 +285,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (/^#(?:\{|if\b)/.test(trim) && scanTypstScripts(trim)[0]?.to === trim.length) {
       return node("raw_block", { value: s, format: fmt });
     }
+    const rect = parseTypstRect(s, value => paragraphs(value, fmt, context));
+    if (rect) return withOriginal(rect, s, fmt);
     const container = parseTypstContainer(s, value => paragraphs(value, fmt, context), context.typstContainers);
     // Before the #figure branch below, which would read a table cell like [$x$] as display math.
     const figure = parseTypstTableFigure(s, { parseTable, parseInline: value => parseInline(value, fmt, context) });
@@ -285,6 +295,15 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
       return withOriginal(figure, s, fmt);
     }
     if (container) return withOriginal(container, s, fmt);
+    const contentHelpers = {
+      declared: context.typstContainers,
+      functions: context.typstFunctions,
+      parseBlocks: value => paragraphs(value, fmt, context),
+      parseInline: value => parseInline(value, fmt, context),
+      withOriginal,
+    };
+    const contentNode = parseTypstContentCall(s, contentHelpers) || parseTypstScope(s, contentHelpers);
+    if (contentNode) return contentNode;
   }
   if (/^\s*\\begin\{(?:tabular|tabular\*|longtable)\}/.test(s) || fmt === "typst" && /^\s*#(?:table|grid)\s*\(/.test(s)) {
     const table = parseTable(s, fmt, { parseInline: value => parseInline(value, fmt, context) });
@@ -316,6 +335,11 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     }, parseInline(trim.slice(heading.titleStart, heading.titleEnd), fmt, context)), s, fmt);
     m = /^\\begin\{(equation\*?|align\*?|gather\*?)\}([\s\S]*?)\\end\{\1\}$/.exec(trim);
     if (m) { const value = m[2].replace(/\\label\{[^}]+\}/g, "").trim(); return node("math_display", { value, originalValue: value, label: /\\label\{([^}]+)\}/.exec(m[2])?.[1] || "", environment: /^\\begin\{([^}]+)\}/.exec(trim)?.[1] || "equation", raw: s, format: fmt }); }
+    const drawnFigure = parseLatexDrawnFigure(s, inline => parseInline(inline, fmt, context));
+    if (drawnFigure) {
+      drawnFigure.content = drawnFigure.content.map(child => withOriginal(child, child.attrs.raw, fmt));
+      return withOriginal(drawnFigure, s, fmt);
+    }
     if (/^\\begin\{(?:figure|table)\}/.test(trim)) {
       const src = /\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}/.exec(trim)?.[1] || "";
       const captionBlock = bracedCaption(trim, /\\caption(?:\[[^\]]*\])?\s*\{/, "{");
@@ -399,7 +423,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     }
     const boundary = fmt === "latex"
       ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question)\b/.test(t) || /^\\begin\{(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
-      : /^(?:=+\s|#(?:set|show|let|import|include|for|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t));
+      : /^(?:=+\s|#(?:set|show|let|import|include|for|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-])\s/.exec(str.trimStart())?.[1];
       if (boundary || (fmt === "typst" && marker(pending) !== marker(line))) push();
@@ -432,7 +456,8 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       if (/^#(?:align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typstBlockQuoteArgs(t) != null || typst > 0) {
         typst += (line.match(/\[/g) || []).length - (line.match(/\]/g) || []).length;
         if (typst <= 0 && /\]\s*(?:<[^>]+>)?\s*$/.test(t)) { push(); typst = 0; }
-      } else if (boundary) push();
+      }
+      else if (boundary) push();
     }
   }
   if (pending.trim()) push();
@@ -617,8 +642,10 @@ export function parse(source, format = "latex") {
   }
   if (format !== "latex" && format !== "typst") throw new Error(`Unsupported prototype format: ${format}`);
   const context = {
-    theorems: format === "latex" ? latexTheoremDeclarations(source) : new Map(),
+    // Theorem declarations win over a user environment of the same name.
+    theorems: format === "latex" ? new Map([...latexEnvironmentDeclarations(source), ...latexTheoremDeclarations(source)]) : new Map(),
     typstContainers: format === "typst" ? typstContainerDeclarations(source) : new Map(),
+    typstFunctions: format === "typst" ? typstFunctionDeclarations(source) : new Set(),
     latexBookLike: format === "latex" ? latexBookLike(source) : false,
   };
   const start = format === "latex" ? source.search(/\\begin\{document\}/) : -1;
@@ -628,8 +655,8 @@ export function parse(source, format = "latex") {
   const bodyEnd = endMatch ? endMatch.index : source.length;
   const body = source.slice(bodyStart, bodyEnd);
   const leading = body.match(/^\s*/)[0];
-  const blocks = protect(body.slice(leading.length), format, { environments: context.theorems, typstContainers: context.typstContainers }).flatMap(({raw, text}) =>
-    raw ? [node("raw_block", { value: text, format })] : paragraphs(text, format, context)
+  const blocks = protect(body.slice(leading.length), format, { environments: context.theorems, typstContainers: context.typstContainers, typstFunctions: context.typstFunctions }).flatMap(({raw, text, whole}) =>
+    raw ? [node("raw_block", { value: text, format })] : whole ? [block(text, format, context)].filter(Boolean) : paragraphs(text, format, context)
   );
   const metadataEnd = format === "latex" ? start : format === "typst" ? settings : 0;
   const metadata = metadataEnd > 0 ? findMetadataTitle(source.slice(0, metadataEnd), format) : null;
@@ -746,6 +773,12 @@ function renderBlock(n, fmt) {
       for (const edit of edits.reverse()) result = result.slice(0, edit.from) + edit.insert + result.slice(edit.to);
       return result;
     }
+    // A drawn figure has exactly its two paragraphs; any other shape keeps the source.
+    if (fmt === "latex" && a.environment === "figure" && typeof a.raw === "string" &&
+        Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
+      if (children.length !== 2 || children.some(child => child.type !== "paragraph")) return a.raw;
+      return a.raw.slice(0, a.bodyStart) + children.map(child => renderBlock(child, fmt)).join("") + a.raw.slice(a.bodyEnd);
+    }
     if (fmt === "latex" && a.environment === "frontmatter" && typeof a.raw === "string" &&
         Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
       return a.raw.slice(0, a.bodyStart) + children.map(child => renderBlock(child, fmt)).join("") + a.raw.slice(a.bodyEnd);
@@ -793,6 +826,16 @@ function renderBlock(n, fmt) {
         result = result.slice(0, a.recipientFrom) + recipient + result.slice(a.recipientTo);
       }
       return result;
+    }
+    // A multi-group call keeps its `][` separators inside the child raws, so the
+    // children join with no extra text. A changed group count declines to the source.
+    // scanContentCall reads only the shape, so this needs no declaration set.
+    if (fmt === "typst" && a.titleMode === "content-call" && typeof a.raw === "string" && Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
+      const groups = scanContentCall(a.raw)?.contents.length;
+      if (groups > 1) {
+        if (children.length !== groups || children.some(child => child.type !== "paragraph")) return a.raw;
+        return a.raw.slice(0, a.bodyStart) + children.map(child => renderBlock(child, fmt)).join("") + a.raw.slice(a.bodyEnd);
+      }
     }
     const body = fmt === "typst"
       ? children.map(x => renderBlock(x, fmt).trim()).join("\n")

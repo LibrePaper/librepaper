@@ -70,13 +70,13 @@ export function parseLatexFrontmatter(source, parseBlocks, parseInline) {
   if (gap.trim()) children.push(rawBlock(gap));
   const abstractRaw = source.slice(abstractStart, abstractRange.end);
   const abstractNode = parseLatexContainer(abstractRaw, new Map(), parseBlocks);
-  if (!abstractNode || abstractNode.attrs.environment !== "abstract") return opaque();
+  if (!abstractNode || !("environment" in abstractNode.attrs) || abstractNode.attrs.environment !== "abstract") return opaque();
   const afterAbstract = source.slice(abstractRange.end, range.closeStart);
   if (!afterAbstract.trim()) {
     abstractNode.attrs.raw += afterAbstract;
-    abstractNode.attrs.trailing = afterAbstract;
+    Object.assign(abstractNode.attrs, { trailing: afterAbstract });
   }
-  abstractNode.attrs.original = fingerprint(abstractNode);
+  Object.assign(abstractNode.attrs, { original: fingerprint(abstractNode) });
   children.push(abstractNode);
   if (afterAbstract.trim()) children.push(rawBlock(afterAbstract));
   return {

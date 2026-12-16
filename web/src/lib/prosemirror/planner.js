@@ -210,14 +210,77 @@ function joinParagraphPlan({ oldChanged, newChanged, source, format, map }) {
   }
   return [{ from: leftEnd, to: rightStart, expected, insert: escapeNativeText(seam, format) }];
 }
+/** Deleting one styled inline atom removes exactly its source; the wrapper's own tokens stay. */
+function styledAtomDeletePlan({ before, after, source, format, map, diff }) {
+  const { from, beforeTo, afterTo } = diff;
+  if (afterTo !== from || beforeTo !== from + 1) return null;
+  const atom = before.doc.nodeAt(from);
+  if (!atom || atom.type.name !== "raw_inline" || !atom.isInline || !atom.marks.length || atom.nodeSize !== 1) return null;
+  const sourceFrom = mapSource(map, from, -1), sourceTo = mapSource(map, beforeTo, 1);
+  if (sourceFrom == null || sourceTo == null || sourceTo < sourceFrom) return null;
+  const expected = source.slice(sourceFrom, sourceTo);
+  if (expected !== atom.attrs.value) return null;
+  return [{ from: sourceFrom, to: sourceTo, expected, insert: "" }];
+}
+
+/**
+ * Typing directly beside a styled inline atom. Text with the atom's marks goes inside its wrapper;
+ * unmarked text goes outside it. Anything else is declined rather than placed on a guessed side.
+ */
+function styledAtomInsertion({ doc, from, insertedText, insertedMarks, source, format, map, baseFrom }) {
+  const $at = doc.resolve(from);
+  const styled = node => node?.type.name === "raw_inline" && node.marks.length > 0;
+  const followsAtom = styled($at.nodeBefore), precedesAtom = styled($at.nodeAfter);
+  // At the right edge of styled Typst prose, the two mapped positions
+  // straddle the closing bracket. Preserve the inserted text’s actual mark.
+  if (format === "typst" && $at.nodeBefore?.isText && !precedesAtom) {
+    const mark = $at.nodeBefore.marks.find(item => item.attrs.sourceClose === "]");
+    if (mark && insertedMarks.some(item => item.eq(mark))) {
+      const at = mapSource(map, baseFrom, -1);
+      if (at != null && source[at] === "]" && mapSource(map, baseFrom, 1) === at + 1) {
+        return { changes: [{ from: at, to: at, expected: "", insert: escapeNativeText(insertedText, format) }] };
+      }
+    }
+  }
+  if (!followsAtom && !precedesAtom) return null;
+  const declined = { reason: "styled-atom-boundary" };
+  if (followsAtom && precedesAtom) return declined;
+  const atom = followsAtom ? $at.nodeBefore : $at.nodeAfter;
+  const atomFrom = followsAtom ? baseFrom - 1 : baseFrom;
+  const sourceFrom = mapSource(map, atomFrom, -1), sourceTo = mapSource(map, atomFrom + 1, 1);
+  if (sourceFrom == null || sourceTo == null || source.slice(sourceFrom, sourceTo) !== atom.attrs.value) return declined;
+  const sameMark = (a, b) => a.type === b.type && JSON.stringify(a.attrs) === JSON.stringify(b.attrs);
+  const insert = escapeNativeText(insertedText, format);
+  const inside = atom.marks.every(mark => insertedMarks.some(other => sameMark(mark, other))) &&
+    insertedMarks.every(mark => atom.marks.some(other => sameMark(mark, other)));
+  if (inside) {
+    const at = followsAtom ? sourceTo : sourceFrom;
+    return { changes: [{ from: at, to: at, expected: "", insert }] };
+  }
+  if (insertedMarks.length) return declined;
+  if (followsAtom) {
+    const closes = [...atom.marks].reverse().map(mark => markClose(mark, format)).join("");
+    if (source.slice(sourceTo, sourceTo + closes.length) !== closes) return declined;
+    const at = sourceTo + closes.length;
+    return { changes: [{ from: at, to: at, expected: "", insert }] };
+  }
+  const opens = atom.marks.map(mark => markOpen(mark, format)).join("");
+  if (source.slice(sourceFrom - opens.length, sourceFrom) !== opens) return declined;
+  const at = sourceFrom - opens.length;
+  return { changes: [{ from: at, to: at, expected: "", insert }] };
+}
+
 function sourceChangesForDiff({ before, after, source, format, map, window, transactions }) {
   const exact = transactionSplices({ before, after, source, format, map, transactions });
-  if (exact?.length) return exact;
+  if (exact && !Array.isArray(exact)) return null;
+  if (Array.isArray(exact) && exact.length) return exact;
   const diffStart = before.doc.content.findDiffStart(after.doc.content);
   if (diffStart == null) return [];
   const ends = before.doc.content.findDiffEnd(after.doc.content);
   if (!ends) return null;
   const diff = { from: diffStart, beforeTo: ends.a, afterTo: ends.b };
+  const removedAtom = styledAtomDeletePlan({ before, after, source, format, map, diff });
+  if (removedAtom) return removedAtom;
   const pending = pendingParagraphPlan({ window, source, format, map, transactions });
   if (pending) return pending;
   const split = splitParagraphPlan({ ...window, source, format, map });
@@ -259,7 +322,14 @@ function transactionSplices({ before, after, source, format, map, transactions }
     const step = tr.steps[0];
     const stepName = step.jsonID || "";
     const inverse = baseToCurrent.invert();
-    if (stepName === "replace" && step.slice && step.slice.openStart === 0 && step.slice.openEnd === 0) {
+    const insertedText = stepName === "replace" && step.from === step.to && step.slice?.openStart === 0 && step.slice.openEnd === 0
+      ? step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc") : "";
+    const boundary = insertedText && !insertedText.includes("\ufffc")
+      ? styledAtomInsertion({ doc: currentDoc, from: step.from, insertedText, insertedMarks: activeMarks(tr.doc, step.from, step.from + step.slice.size), source, format, map, baseFrom: inverse.map(step.from, 1) })
+      : null;
+    if (boundary?.reason) return boundary;
+    if (boundary) changes.push(...boundary.changes);
+    else if (stepName === "replace" && step.slice && step.slice.openStart === 0 && step.slice.openEnd === 0) {
       const oldParent = inlineParent(currentDoc, step.from);
       const oldEndParent = inlineParent(currentDoc, step.to);
       const insertedSize = step.slice.size;

@@ -36,6 +36,9 @@ function makePositionMap(data) {
     const exact = [];
     for (let i = index; i < items.length && items[i][key] === value; i++) exact.push(items[i]);
     if (exact.length) {
+      // A styled atom's edges share positions with its wrapper's hidden tokens.
+      const atoms = exact.filter(item => item.atom);
+      if (atoms.length) return association < 0 ? atoms[0] : atoms[atoms.length - 1];
       exact.sort((a, b) => a.association - b.association);
       return association < 0 ? exact[0] : exact[exact.length - 1];
     }
@@ -242,9 +245,9 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   const textIntervals = [];
   let failedVisualAt = null;
   let failedSourceAt = null;
-  const add = (visual, sourceOffset, association = 0) => {
-    visualPoints.push({ visual, source: sourceOffset, association });
-    sourcePoints.push({ source: sourceOffset, visual, association });
+  const add = (visual, sourceOffset, association = 0, atom = false) => {
+    visualPoints.push({ visual, source: sourceOffset, association, atom });
+    sourcePoints.push({ source: sourceOffset, visual, association, atom });
   };
   const hidden = (visual, start, end) => {
     if (end < start) return;
@@ -310,9 +313,10 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         if (!transition(textWrappers(child), visual)) return false;
         const raw = atomSource(child);
         if (raw == null || !source.startsWith(raw, sourceCursor)) return false;
-        add(visual, sourceCursor, -1);
+        // The atom's own edges win over the wrapper tokens that share its visual position.
+        add(visual, sourceCursor, -1, true);
         sourceOnlyHidden(visual, sourceCursor, sourceCursor + raw.length);
-        add(visual + child.nodeSize, sourceCursor + raw.length, 1);
+        add(visual + child.nodeSize, sourceCursor + raw.length, 1, true);
         sourceCursor += raw.length;
       } else return false;
       visual += child.nodeSize;

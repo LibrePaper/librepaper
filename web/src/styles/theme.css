@@ -262,3 +262,25 @@
   --default-ring-width: 1px;
   --default-outline-width: 1px;
 }
+
+/* Typst document colours stay the same across application themes. */
+:root {
+	--typst-black: #000000;
+	--typst-white: #ffffff;
+	--typst-gray: #aaaaaa;
+	--typst-silver: #dddddd;
+	--typst-navy: #001f3f;
+	--typst-blue: #0074d9;
+	--typst-aqua: #7fdbff;
+	--typst-teal: #39cccc;
+	--typst-eastern: #239dad;
+	--typst-purple: #b10dc9;
+	--typst-fuchsia: #f012be;
+	--typst-maroon: #85144b;
+	--typst-red: #ff4136;
+	--typst-orange: #ff851b;
+	--typst-yellow: #ffdc00;
+	--typst-olive: #3d9970;
+	--typst-green: #2ecc40;
+	--typst-lime: #01ff70;
+}

@@ -173,10 +173,14 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   const environment = opening[1];
   const builtin = new Set(["abstract", "questions", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption"]);
   if (!builtin.has(environment) && !declarations?.has(environment)) return null;
+  // A declared environment without a title argument takes no [..] after \begin.
+  const untitled = !builtin.has(environment) && declarations.get(environment) === null;
   const range = latexEnvironment(source, leading);
   if (!range || source.slice(range.end).trim()) return null;
   let at = leading + opening[0].length, title = "";
   if (environment !== "questions") while (/[ \t\r\n]/.test(source[at] || "")) at++;
+  // Written as a title, a leading [..] would be read back as `[title]`, so keep the source.
+  if (untitled && source[at] === "[") return { type: "raw_block", attrs: { value: source, format: "latex" } };
   if (source[at] === "[") {
     const end = optionalLabelEnd(source, at);
     if (end == null) return null;
@@ -195,6 +199,7 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
     type: "container",
     attrs: {
       environment, title, label: labelMatch?.[1] || prefixLabel, labelPrefix, tail, raw: source, format: "latex",
+      ...(untitled ? { titleMode: "none" } : {}),
     },
     content: content.length ? content : [{ type: "paragraph", content: [] }],
   };

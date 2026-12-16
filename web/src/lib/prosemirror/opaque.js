@@ -1,10 +1,13 @@
+import { typstLiteralRect } from "./typst-rect.js";
 import { parseLatexTableFloat } from "./texfloat.js";
 import { parseTypstHeadingCall } from "./headings.js";
 import { balancedGroupEnd, scanInlineCode, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { latexEnvironment, typstBlockQuoteArgs } from "./advanced.js";
 import { cvEntryRange } from "./latex-classes.js";
+import { latexEnvironmentDefinitionEnd } from "./latex-macros.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { typstLiteralBoxSpans } from "./styles.js";
+import { typstContentCall, typstScope } from "./typst-content-calls.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
 // blocks. Classification happens on complete lines so command arguments are
@@ -53,6 +56,7 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
 }
 
 function isTypstUnsafe(line, containers = new Map()) {
+  if (typstLiteralRect(line)) return false;
   if (/^\s*#(?:set|show|let|for|import|include)\b/.test(line)) return true;
   const blockQuote = typstBlockQuoteArgs(line, { closed: true }) != null;
   const customNames = new Set(["theorem", "assumption", "proof", "lemma", "proposition", "corollary", "definition", "example", "remark"]);
@@ -82,6 +86,17 @@ function isTypstUnsafe(line, containers = new Map()) {
   const dottedMethods = tokens.every(token => /^#[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)+/.test(token.value));
   if (scannedWhole && dottedMethods && /^[ \t]*\\[ \t]*(?:\r?\n)?$/.test(remainder)) return false;
   return !/[\p{L}\p{N}]/u.test(remainder);
+}
+
+// The first `#[` on a line that scopes it, when the text before it is safe prose.
+function typstScopeOnLine(source, line, lineStart, containers) {
+  for (const match of line.matchAll(/#\[/g)) {
+    const scope = typstScope(source, lineStart + match.index);
+    if (!scope) continue;
+    const before = line.slice(0, match.index);
+    return before.trim() && isTypstUnsafe(before, containers) ? null : scope;
+  }
+  return null;
 }
 
 function splitLines(source) {
@@ -121,7 +136,7 @@ function typstFenceEnd(source, from) {
   return lineEnd < 0 ? source.length : lineEnd + 1;
 }
 
-export function protect(source, format, { environments = new Map(), typstContainers = new Map() } = {}) {
+export function protect(source, format, { environments = new Map(), typstContainers = new Map(), typstFunctions = new Set() } = {}) {
   if (format !== "latex" && format !== "typst") throw new Error(`Unsupported format ${format}`);
   const lines = splitLines(source);
   const offsets = [];
@@ -133,10 +148,12 @@ export function protect(source, format, { environments = new Map(), typstContain
   const typstScripts = format === "typst" ? scanTypstScripts(source) : [];
   let typstScriptCursor = 0;
   let inLatexBracketMath = false;
-  const append = (raw, text) => {
+  // Whole chunks are self-contained: prose never joins them, and they never join each other.
+  // Blank lines after one still belong to it.
+  const append = (raw, text, whole = false) => {
     const last = chunks.at(-1);
-    if (last && (!text.trim() || (!raw && !last.raw))) last.text += text;
-    else chunks.push({ raw, text });
+    if (last && (!text.trim() || (!whole && !last.whole && !raw && !last.raw))) last.text += text;
+    else chunks.push(whole ? { raw, text, whole } : { raw, text });
   };
   for (let i = 0; i < lines.length; i++) {
     let text = lines[i];
@@ -164,6 +181,20 @@ export function protect(source, format, { environments = new Map(), typstContain
         append(false, text);
         continue;
       }
+      // A call or scope with its own lines is one whole chunk, so its brackets never show as prose.
+      const call = typstContentCall(source, lineStart, typstContainers, typstFunctions);
+      if (call) {
+        while (i + 1 < lines.length && offsets[i] + lines[i].length < call.end) text += lines[++i];
+        append(false, text, true);
+        continue;
+      }
+      const scope = typstScopeOnLine(source, lines[i], lineStart, typstContainers);
+      if (scope) {
+        if (scope.from > lineStart) append(false, source.slice(lineStart, scope.from));
+        while (i + 1 < lines.length && offsets[i] + lines[i].length < scope.end) i++;
+        append(false, source.slice(scope.from, offsets[i] + lines[i].length), true);
+        continue;
+      }
     }
     const env = latex && /^\s*\\begin\{([^}]+)\}/.exec(text)?.[1];
     if (env) {
@@ -179,6 +210,14 @@ export function protect(source, format, { environments = new Map(), typstContain
         continue;
       }
       append(!range || !latexEnvironments.has(env) || (!math && env !== "frontmatter" && isLatexUnsafe(text, latexEnvironments)), text);
+      continue;
+    }
+    // A user environment definition is one raw chunk across its lines, so its
+    // \par and \medskip code never leaks out as a paragraph.
+    const definitionEnd = latex ? latexEnvironmentDefinitionEnd(source, offsets[i]) : null;
+    if (definitionEnd != null) {
+      while (i + 1 < lines.length && offsets[i + 1] < definitionEnd) text += lines[++i];
+      append(true, text);
       continue;
     }
     // Consume multiline arguments as one unit. Never interpret their body as

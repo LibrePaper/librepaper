@@ -20,6 +20,10 @@
   background: var(--color-subtle);
   font-weight: 600;
 }
+.ProseMirror .pm-table-grid tr[data-rule-after="true"] > th,
+.ProseMirror .pm-table-grid tr[data-rule-after="true"] > td {
+  border-bottom: 1px solid currentColor;
+}
 
 .ProseMirror .pm-table-grid [data-align="center"] { text-align: center; }
 .ProseMirror .pm-table-grid [data-align="right"] { text-align: right; }

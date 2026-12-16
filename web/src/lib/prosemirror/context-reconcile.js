@@ -1,0 +1,90 @@
+const children = doc => {
+  const out = [];
+  doc?.forEach?.(node => out.push(node));
+  return out;
+};
+
+const declaration = (node, format) => {
+  if (node?.type?.name === "paragraph") return /^\s*\[\^[^\]]+\]:/.test(node.attrs.leading || "");
+  if (node?.type?.name !== "raw_block") return false;
+  const raw = String(node.attrs?.value || "");
+  if (format === "typst") return /^\s*#let\b/.test(raw);
+  if (format === "latex") return /^\s*\\(?:newenvironment|renewenvironment|provideenvironment|newtheorem)\b/.test(raw);
+  if (format === "markdown" || format === "quarto") return /^ {0,3}\[[^\]\r\n]+\]:[ \t]*\S/.test(raw);
+  return false;
+};
+
+/** Check only transaction-touched nodes, avoiding a document walk per keystroke. */
+export function transactionChangesContextDefinition(transactions, format) {
+  for (const transaction of transactions || []) {
+    for (const [index, step] of transaction.steps.entries()) {
+      const pos = Number.isInteger(step.from) ? step.from : step.pos;
+      if (!Number.isInteger(pos)) continue;
+      const doc = transaction.docs[index];
+      const old = doc.nodeAt(pos);
+      if (declaration(old, format)) return true;
+      // Deleting a raw block changes who owns its surrounding whitespace.
+      // Removing a styled atom can also leave an empty native wrapper.
+      if (step.to > pos && (old?.type.name === "raw_block" ||
+          (old?.type.name === "raw_inline" && old.marks.length))) return true;
+      const slice = step.slice?.content;
+      let found = false;
+      slice?.forEach?.(node => { if (declaration(node, format)) found = true; });
+      if (found) return true;
+    }
+  }
+  return false;
+}
+
+/** Apply only changed blocks, working backwards so each original offset stays valid. */
+export function applyProjectionUpdate(tr, doc) {
+  const previous = children(tr.doc), next = children(doc);
+  let end = tr.doc.content.size;
+  if (previous.length === next.length) {
+    for (let i = previous.length - 1; i >= 0; i--) {
+      const start = end - previous[i].nodeSize;
+      if (!previous[i].eq(next[i])) tr.replaceWith(start, end, next[i]);
+      end = start;
+    }
+  } else {
+    let start = 0, prefix = 0, suffix = 0;
+    while (prefix < Math.min(previous.length, next.length) && previous[prefix].eq(next[prefix])) start += previous[prefix++].nodeSize;
+    while (suffix < Math.min(previous.length, next.length) - prefix &&
+        previous[previous.length - 1 - suffix].eq(next[next.length - 1 - suffix])) {
+      end -= previous[previous.length - 1 - suffix++].nodeSize;
+    }
+    tr.replaceWith(start, end, next.slice(prefix, next.length - suffix));
+  }
+  for (const [key, value] of Object.entries(doc.attrs)) {
+    if (tr.doc.attrs[key] !== value) tr.setDocAttribute(key, value);
+  }
+  return tr;
+}
+
+/** Map a native source offset through validated base-coordinate splices. */
+export function mapSourceOffset(offset, changes, assoc = 1) {
+  if (!Number.isInteger(offset)) return null;
+  let delta = 0;
+  for (const change of [...(changes || [])].sort((a, b) => a.from - b.from || a.to - b.to)) {
+    const start = change.from + delta;
+    const end = start + change.insert.length;
+    if (offset < change.from) break;
+    if (offset <= change.to) return assoc < 0 ? start : end;
+    delta += change.insert.length - (change.to - change.from);
+  }
+  return offset + delta;
+}
+
+export function sourceChangeBetween(before, after) {
+  let from = 0;
+  while (from < before.length && from < after.length && before[from] === after[from]) from++;
+  let suffix = 0;
+  while (suffix < before.length - from && suffix < after.length - from &&
+    before[before.length - suffix - 1] === after[after.length - suffix - 1]) suffix++;
+  return [{
+    from,
+    to: before.length - suffix,
+    expected: before.slice(from, before.length - suffix),
+    insert: after.slice(from, after.length - suffix),
+  }];
+}

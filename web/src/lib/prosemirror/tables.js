@@ -43,8 +43,8 @@ function cellNode(raw, sourceFrom, sourceTo, format, parseInline, extra = {}, ma
   return cell;
 }
 
-function rowNode(raw, cells, header = false) {
-  return { type: "table_row", attrs: { raw, header }, content: cells };
+function rowNode(raw, cells, header = false, ruleAfter = false) {
+  return { type: "table_row", attrs: { raw, header, ...(ruleAfter ? { ruleAfter: true } : {}) }, content: cells };
 }
 
 function tableNode(raw, format, rows, attrs = {}) {
@@ -373,6 +373,7 @@ function parseTypstTable(raw, format, parseInline, base) {
   if (!Number.isInteger(columns) || columns < 1 || args.length < columns + 1) return null;
   let headerCells = null;
   const cells = [];
+  const ruleBoundaries = new Set();
   let alignment = null;
   const makeBracketCell = (from, to, header = false) => typstBracketCell(raw, from, to, format, parseInline, base, header);
   const makeBodyCell = (from, to) => {
@@ -389,6 +390,12 @@ function parseTypstTable(raw, format, parseInline, base) {
   for (const arg of args.slice(1)) {
     const trimmed = trimRange(raw, arg.from, arg.to);
     const value = raw.slice(trimmed.start, trimmed.end);
+    if (/^table\.hline\(\s*\)$/.test(value)) {
+      const rowIndex = (headerCells ? 1 : 0) + cells.length / columns - 1;
+      if (rowIndex < 0 || !Number.isInteger(rowIndex) || ruleBoundaries.has(rowIndex)) return null;
+      ruleBoundaries.add(rowIndex);
+      continue;
+    }
     if (/^align\s*:/.test(value)) {
       const match = /^align\s*:\s*\(([^()]*)\)$/.exec(value);
       if (!match) return null;
@@ -426,12 +433,20 @@ function parseTypstTable(raw, format, parseInline, base) {
   }
   const bodyRows = layoutTypstSpanCells(cells, columns, alignment);
   if (!bodyRows) return null;
+  if (ruleBoundaries.size) {
+    if (cells.length % columns !== 0 || cells.some(cell => cell.attrs.colspan != null || cell.attrs.rowspan != null)) return null;
+    const totalRows = bodyRows.length + (headerCells ? 1 : 0);
+    if (ruleBoundaries.has(totalRows - 1)) return null;
+  }
   if (alignment) {
     for (const cell of [...(headerCells || []), ...bodyRows.flat()]) cell.attrs.original = fingerprint(cell);
   }
   const rows = [];
-  if (headerCells) rows.push(rowNode("", headerCells, true));
-  for (const row of bodyRows) rows.push(rowNode("", row));
+  if (headerCells) rows.push(rowNode("", headerCells, true, ruleBoundaries.has(0)));
+  for (let i = 0; i < bodyRows.length; i++) {
+    const rowIndex = i + (headerCells ? 1 : 0);
+    rows.push(rowNode("", bodyRows[i], false, ruleBoundaries.has(rowIndex)));
+  }
   return tableNode(raw, format, rows, { environment: "typst-table", columns, align: alignment || [], callOpen: open, callClose: end });
 }
 
@@ -619,8 +634,11 @@ export const tableNodeSpecs = {
       : ["table", { class: "pm-table-grid" }, ["tbody", 0]],
   },
   table_row: {
-    content: "table_cell+", attrs: { raw: { default: "" }, header: { default: false } },
-    toDOM: node => ["tr", node.attrs.header ? { class: "pm-table-header-row" } : {}, 0],
+    content: "table_cell+", attrs: { raw: { default: "" }, header: { default: false }, ruleAfter: { default: null } },
+    toDOM: node => ["tr", {
+      ...(node.attrs.header ? { class: "pm-table-header-row" } : {}),
+      ...(node.attrs.ruleAfter ? { "data-rule-after": "true" } : {}),
+    }, 0],
   },
   table_cell: {
     content: "paragraph",

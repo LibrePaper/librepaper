@@ -8,6 +8,7 @@ import "./blockquote.css";
 import "./styles.css";
 import "./callouts.css";
 import { Schema } from "prosemirror-model";
+import { Mapping } from "prosemirror-transform";
 import { EditorState, NodeSelection, Selection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { undo, redo, history, closeHistory } from "prosemirror-history";
@@ -34,6 +35,7 @@ import { createSnapshotCache } from "./snapshot.js";
 import { visibleClipboardText } from "./clipboard.js";
 import { scanInlineCode } from "./inline-scanner.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
+import { transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, sourceChangeBetween } from "./context-reconcile.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -286,7 +288,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   title.addEventListener("focus", () => { titleBaseRaw = node.attrs.raw; });
   title.setAttribute("aria-label", node.attrs.environment);
   title.placeholder = node.attrs.environment;
-  title.hidden = sourceFrameTitle || format === "quarto" || format === "typst" && node.attrs.environment === "block" && !node.attrs.title;
+  title.hidden = sourceFrameTitle || ["none", "content-call"].includes(node.attrs.titleMode) || format === "quarto" || format === "typst" && node.attrs.environment === "block" && !node.attrs.title;
   title.addEventListener("input", () => {
     const pos = getPos();
     if (typeof pos !== "number") return;
@@ -313,25 +315,31 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   dom.append(heading, contentDOM);
   const updateLayout = current => {
     const environment = String(current.attrs.environment || "");
-    const layout = format === "typst" && ["align", "block", "columns", "quote", "figure"].includes(environment);
+    const layout = format === "typst" && ["align", "block", "columns", "quote", "figure", "scope", "rect"].includes(environment);
     dom.className = `pm-container${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
     dom.dataset.env = environment;
     if (format === "latex" && environment === "cventry") kind.textContent = String(current.attrs.title || environment);
     heading.hidden = layout;
     if (layout && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
     else if (!layout && frameAction.parentNode === dom) heading.insertBefore(frameAction, kind);
-    title.hidden = sourceFrameTitle || layout || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
+    title.hidden = sourceFrameTitle || ["none", "content-call"].includes(current.attrs.titleMode) || layout || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
     dom.style.textAlign = "";
     dom.style.width = "";
     dom.style.padding = "";
     dom.style.marginInline = "";
     dom.style.columnCount = "";
     dom.style.columnGap = "";
+    dom.style.backgroundColor = "";
     if (!layout) return;
     const args = String(current.attrs.args || "");
     if (environment === "align") {
       const align = /^\s*(left|center|right|start|end)(?:\s*\+\s*(?:left|center|right|top|middle|bottom|horizon|start|end))*\s*$/i.exec(args);
       if (align) dom.style.textAlign = align[1].toLowerCase();
+    } else if (environment === "rect") {
+      // The text colour is rendered by the text style, so the fill must back it up as a background.
+      const fill = /(?:^|,)\s*fill\s*:\s*([a-z]+)\s*(?:,|$)/i.exec(args)?.[1]?.toLowerCase();
+      dom.style.padding = "5pt";
+      if (fill) dom.style.backgroundColor = `var(--typst-${fill}, transparent)`;
     } else if (environment === "block") {
       const safeLength = /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%)$/;
       for (const part of args.split(",")) {
@@ -863,6 +871,84 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     try { onRejectedDraft(recoverableDraft, reason); } catch { /* Keep the draft even if a host callback fails. */ }
   };
 
+  function reconcileAfterCommit({ sourceForMap, nextSource, changes = [], transactions = [] }) {
+    if (composition.active || view.isDestroyed) return;
+    const currentState = view.state;
+    const snapshot = getSnapshot(nextSource);
+    const tr = applyProjectionUpdate(currentState.tr, snapshot.doc);
+    if (!tr.docChanged) return;
+    const map = getSnapshot(sourceForMap).map;
+    const transactionMapping = new Mapping();
+    for (const transaction of transactions) if (transaction?.mapping) transactionMapping.appendMapping(transaction.mapping);
+    const inverse = transactionMapping.invert();
+    const toNative = (pos, assoc) => {
+      const oldPos = inverse.map(pos, assoc);
+      const offset = map.toSource(oldPos, assoc);
+      if (!Number.isInteger(offset)) return null;
+      return mapSourceOffset(offset, changes, assoc);
+    };
+
+    const selection = currentState.selection;
+    const anchorAssoc = selection.empty ? 1 : selection.anchor <= selection.head ? -1 : 1;
+    const headAssoc = selection.empty ? anchorAssoc : selection.head >= selection.anchor ? 1 : -1;
+    const sourceAnchor = toNative(selection.anchor, anchorAssoc);
+    const sourceHead = toNative(selection.head, headAssoc);
+    const nextMap = snapshot.map;
+    const visualAnchor = sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc);
+    const visualHead = sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc);
+
+    const scrollPort = view.dom.closest(".pm-app-scroll");
+    let scrollAnchor = null;
+    if (scrollPort) {
+      const bounds = scrollPort.getBoundingClientRect();
+      const page = view.dom.getBoundingClientRect();
+      const y = Math.min(bounds.bottom - 24, bounds.top + Math.max(40, bounds.height * 0.32));
+      const point = view.posAtCoords({ left: Math.min(page.right - 12, page.left + 80), top: y });
+      if (point) {
+        const offset = toNative(point.pos, 1);
+        if (offset != null) {
+          try { scrollAnchor = { offset, y: view.coordsAtPos(point.pos).top }; } catch { /* Ignore a transient boundary. */ }
+        }
+      }
+    }
+
+    let restoredNodeSelection = false;
+    if (selection instanceof NodeSelection && visualAnchor != null) {
+      const candidate = tr.doc.nodeAt(visualAnchor);
+      if (candidate?.type === selection.node.type && NodeSelection.isSelectable(candidate)) {
+        try { tr.setSelection(NodeSelection.create(tr.doc, visualAnchor)); restoredNodeSelection = true; } catch { /* Fall back to a nearby text selection. */ }
+      }
+    }
+    if (!restoredNodeSelection) {
+      if (visualAnchor != null && visualHead != null) {
+        tr.setSelection(TextSelection.between(tr.doc.resolve(visualAnchor), tr.doc.resolve(visualHead)));
+      } else {
+        tr.setSelection(Selection.near(tr.doc.resolve(Math.min(selection.from, tr.doc.content.size))));
+      }
+    }
+    tr.setMeta("addToHistory", false).setMeta("contextReconcile", true);
+    updating = true;
+    try {
+      draft = nextSource;
+      view.dispatch(tr);
+      committedState = view.state;
+      pendingTransactions = [];
+      refreshPreviews(draft);
+      cellIntegration?.refresh();
+      refreshReview();
+    } finally {
+      updating = false;
+    }
+    if (scrollRestoreFrame) cancelAnimationFrame(scrollRestoreFrame);
+    scrollRestoreFrame = scrollAnchor && scrollPort?.isConnected ? requestAnimationFrame(() => {
+      scrollRestoreFrame = 0;
+      if (view.isDestroyed || !scrollPort.isConnected) return;
+      const pos = nextMap.toVisual(scrollAnchor.offset, 1);
+      if (pos == null) return;
+      try { scrollPort.scrollTop += view.coordsAtPos(pos).top - scrollAnchor.y; } catch { /* The boundary may not render. */ }
+    }) : 0;
+  }
+
   const finishComposition = () => {
     const session = composition.finish();
     if (!session || view.isDestroyed) return;
@@ -881,18 +967,25 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (sourceChanged) setSource(session.latestSource);
       return;
     }
+    const completedTransactions = compositionTransactions.slice();
     if (!plannerMode) {
       if (sourceChanged) {
         retainRejectedDraft(state, "composition-conflict");
         setSource(session.latestSource);
         return;
       }
+      const baseSource = session.source;
+      const contextChanged = transactionChangesContextDefinition(completedTransactions, format);
       draft = serialize(state.doc.toJSON(), format);
       committedState = state;
-      onChange(draft);
+      const accepted = onChange(draft) !== false;
       refreshPreviews(draft);
       cellIntegration?.refresh();
       refreshReview();
+      if (accepted && contextChanged) reconcileAfterCommit({
+        sourceForMap: baseSource, nextSource: draft, changes: sourceChangeBetween(baseSource, draft),
+        transactions: completedTransactions,
+      });
       return;
     }
     let plan;
@@ -903,7 +996,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         source: session.source,
         format,
         map: getSnapshot(session.source).map,
-        transactions: compositionTransactions,
+        transactions: completedTransactions,
       });
     } catch { plan = { reason: "planner-failed" }; }
     compositionTransactions = [];
@@ -926,6 +1019,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       cellIntegration?.refresh();
       refreshReview();
       refreshPreviews(draft);
+      if (transactionChangesContextDefinition(completedTransactions, format)) reconcileAfterCommit({
+        sourceForMap: session.source, nextSource: plan.source, changes: plan.changes, transactions: completedTransactions,
+      });
       return;
     }
     const rebased = rebaseCompositionChanges(plan.changes, session.mappings, session.latestSource, session.source);
@@ -963,28 +1059,36 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (changed && !updating) {
         if (composition.active) {
           compositionTransactions.push(...applied.transactions);
-          if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
+          if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(view.state);
           return;
         }
         if (!plannerMode) {
+          const baseSource = draft;
+          const contextChanged = transactionChangesContextDefinition(applied.transactions, format);
           draft = serialize(state.doc.toJSON(), format);
           committedState = state;
-          onChange(draft);
+          const accepted = onChange(draft) !== false;
           refreshPreviews(draft);
           cellIntegration?.refresh();
           refreshReview();
-          if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
+          if (accepted && contextChanged) reconcileAfterCommit({
+            sourceForMap: baseSource, nextSource: draft,
+            changes: sourceChangeBetween(baseSource, draft), transactions: applied.transactions.slice(),
+          });
+          if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(view.state);
           return;
         }
         pendingTransactions.push(...applied.transactions);
         if (tr.getMeta("pendingParagraph")?.action === "create") {
-          notifySelection(state);
+          notifySelection(view.state);
           return;
         }
+        const baseSource = draft;
+        const transactionsToCommit = pendingTransactions.slice();
         let plan;
         try {
-          const snapshot = getSnapshot(draft);
-          plan = planTransaction({ before: committedState, after: state, source: draft, format, map: snapshot.map, transactions: pendingTransactions });
+          const snapshot = getSnapshot(baseSource);
+          plan = planTransaction({ before: committedState, after: state, source: baseSource, format, map: snapshot.map, transactions: transactionsToCommit });
         } catch {
           plan = { reason: "planner-failed" };
         }
@@ -992,12 +1096,12 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           retainRejectedDraft(state, plan.reason);
         } else {
           let committed = false;
-          try { committed = onChange({ ...plan, baseSource: draft }) === true; } catch { committed = false; }
+          try { committed = onChange({ ...plan, baseSource }) === true; } catch { committed = false; }
           if (committed !== true) {
             retainRejectedDraft(state, "source-changed");
           } else {
             snapshots.advancePlainWordEdit({
-              source: draft, plan, beforeDoc: committedState.doc, afterDoc: state.doc, format,
+              source: baseSource, plan, beforeDoc: committedState.doc, afterDoc: state.doc, format,
             });
             draft = plan.source;
             if (typeof recoverableDraft === "string") {
@@ -1014,12 +1118,15 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
             cellIntegration?.refresh();
             refreshReview();
             refreshPreviews(draft);
+            if (transactionChangesContextDefinition(transactionsToCommit, format)) reconcileAfterCommit({
+              sourceForMap: baseSource, nextSource: plan.source, changes: plan.changes, transactions: transactionsToCommit,
+            });
           }
         }
       } else if (!changed && !pendingTransactions.length && !updating) {
         committedState = state;
       }
-      if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
+      if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(view.state);
     },
     attributes: { class: "pm-content", role: "textbox", "aria-multiline": "true", "aria-label": text.document },
     clipboardTextSerializer: slice => visibleClipboardText(slice, format),

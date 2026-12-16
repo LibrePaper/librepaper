@@ -70,8 +70,9 @@ const oneSplice = (from, to, expected, insert, spans) => {
 };
 
 // Remove one selected object while keeping the surrounding native separators.
-// This mirrors tools/pm/edits-lib.mjs's removedBlock behavior and only accepts
-// an exact node selection so a broader range cannot erase unowned source.
+// This mirrors tools/pm/edits-lib.mjs's removedBlock behavior, but deliberately
+// keeps the following block's indentation (only whole blank lines are consumed),
+// and only accepts an exact node selection so a broader range cannot erase unowned source.
 function objectDelete({ before, after, source, map, transactions }) {
   if (transactions.length !== 1) return fail();
   const tr = transactions[0];
@@ -112,7 +113,10 @@ function objectDelete({ before, after, source, map, transactions }) {
       parent.parent.child(index - 1).type.name === "paragraph" && parent.parent.child(index + 1).type.name === "paragraph";
     const blank = keepsParagraphs || [leftGap, rightGap].some(gap => /\n[ \t]*\r?\n/.test(gap));
     const spliceFrom = left.length;
-    const spliceTo = source.length - right.length;
+    // Keep the indentation of the next line (after its last newline) so an
+    // indented code block or nested list item that follows keeps its shape.
+    const keptIndent = right && rightGap.includes("\n") ? rightGap.match(/[ \t]*$/)[0] : "";
+    const spliceTo = source.length - right.length - keptIndent.length;
     const insert = !left ? "" : nativeNewline(source).repeat(right && blank ? 2 : 1);
     return oneSplice(spliceFrom, spliceTo, source.slice(spliceFrom, spliceTo), insert, map.spans || []);
   }
