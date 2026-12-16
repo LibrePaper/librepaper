@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { Schema } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { undo, redo, history } from "prosemirror-history";
-import { parse, serialize, nodeSpecs, markSpecs } from "./core.js";
+import { parse, serialize, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
 
 const root = new URL("../../", import.meta.url);
 const schema = new Schema({nodes: nodeSpecs, marks: markSpecs});

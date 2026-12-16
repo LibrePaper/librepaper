@@ -1,6 +1,9 @@
+import { fingerprint, joinBlocks } from "./native.js";
+import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
+/** @type {Record<string, import("prosemirror-model").NodeSpec>} */
 export const nodeSpecs = {
   doc: { content: "block*", attrs: { prefix: { default: "" }, suffix: { default: "" }, source: { default: null }, original: { default: null }, format: { default: "" } } },
   paragraph: { group: "block", content: "inline*", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: () => ["p", 0] },
@@ -17,6 +20,7 @@ export const nodeSpecs = {
   text: { group: "inline" },
 };
 
+/** @type {Record<string, import("prosemirror-model").MarkSpec>} */
 export const markSpecs = {
   strong: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, parseDOM: [{ tag: "strong" }, { tag: "b" }, { tag: "span.pm-strong" }], toDOM: () => ["strong", 0] },
   em: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, parseDOM: [{ tag: "em" }, { tag: "i" }, { tag: "span.pm-em" }], toDOM: () => ["em", 0] },
@@ -24,20 +28,6 @@ export const markSpecs = {
 
 const textNode = text => text ? ({ type: "text", text }) : null;
 const node = (type, attrs = {}, content) => ({ type, ...(Object.keys(attrs).length ? { attrs } : {}), ...(content ? { content } : {}) });
-const clean = n => {
-  if (Array.isArray(n)) return n.map(clean);
-  if (!n || typeof n !== "object") return n;
-  const out = { type: n.type };
-  if (n.type === "text") { out.text = n.text; if (n.marks?.length) out.marks = n.marks.map(m => ({ type: m.type })); return out; }
-  const attrs = { ...(n.attrs || {}) };
-  for (const key of ["raw", "original", "format", "source", "originalValue", "leading", "trailing"]) delete attrs[key];
-  for (const [key, value] of Object.entries(attrs)) if (value == null || value === "") delete attrs[key];
-  for (const [key, value] of Object.entries(attrs)) if (key === "level" && value === 1 || key === "environment" && value === "figure") delete attrs[key];
-  if (Object.keys(attrs).length) out.attrs = Object.fromEntries(Object.entries(attrs).sort(([a], [b]) => a.localeCompare(b)));
-  if (n.content?.length) out.content = n.content.map(clean);
-  return out;
-};
-const fingerprint = n => JSON.stringify(clean(n));
 function withOriginal(n, raw, fmt) {
   n.attrs ||= {};
   n.attrs.raw = raw;
@@ -183,6 +173,7 @@ function paragraphs(s, fmt) {
 }
 
 export function parse(source, format = "latex") {
+  if (["markdown", "quarto", "org"].includes(format)) return parseMarkdown(source, format);
   if (format !== "latex" && format !== "typst") throw new Error(`Unsupported prototype format: ${format}`);
   const start = format === "latex" ? source.search(/\\begin\{document\}/) : -1;
   const settings = format === "typst" && /^#(?:set|let|import)\b/.test(source)
@@ -230,7 +221,7 @@ function renderBlock(n, fmt) {
   if (n.type === "container") {
     const body = fmt === "typst"
       ? children.map(x => renderBlock(x, fmt).trim()).join("\n").replace(/^/gm, "  ")
-      : joinBlocks(children, fmt).trim();
+      : joinBlocks(renderBlock, children, fmt).trim();
     if (fmt === "latex") {
       const originalBody = a.raw?.trim().replace(/^\\begin\{[^}]+\}(?:\[[^\]]*\])?/, "").replace(/\\end\{[^}]+\}$/, "") ?? "\n";
       const inner = a.tail ? originalBody.slice(0, -a.tail.length) : originalBody;
@@ -262,26 +253,11 @@ function renderBlock(n, fmt) {
   if (n.type === "ordered_list" || n.type === "bullet_list") return fmt === "latex" ? `\\begin{${n.type === "ordered_list" ? "enumerate" : "itemize"}}\n${children.map(x => `\\item ${x.content?.map(y => renderBlock(y, fmt)).join("\n") || ""}`).join("\n")}\n\\end{${n.type === "ordered_list" ? "enumerate" : "itemize"}}` : children.map((x, i) => `${n.type === "ordered_list" ? "+ " : "- "}${x.content?.map(y => renderBlock(y, fmt)).join("\n") || ""}`).join("\n");
   return children.map(x => renderBlock(x, fmt)).join("\n\n");
 }
-// Native blocks retain their separators. PM-created blocks have none.
-function joinBlocks(nodes, fmt, newline = "\n") {
-  let result = "";
-  for (let i = 0; i < nodes.length; i++) {
-    const part = renderBlock(nodes[i], fmt);
-    if (i) {
-      const prev = nodes[i - 1];
-      const need = prev.type === "paragraph" && nodes[i].type === "paragraph" ? 2 : 1;
-      const boundary = (result.match(/\s*$/)?.[0] || "") + (part.match(/^\s*/)?.[0] || "");
-      result += newline.repeat(Math.max(0, need - (boundary.match(/\n/g)?.length || 0)));
-    }
-    result += part;
-  }
-  return result;
-}
-
 export function serialize(doc, format = "latex") {
+  if (["markdown", "quarto", "org"].includes(format)) return serializeMarkdown(doc, format);
   const nodes = doc.content || [];
   const a = doc.attrs || {};
   if (a.source && a.original && a.original === fingerprint(doc)) return a.source;
-  const body = joinBlocks(nodes, format, a.source?.includes("\r\n") ? "\r\n" : "\n");
+  const body = joinBlocks(renderBlock, nodes, format, a.source?.includes("\r\n") ? "\r\n" : "\n");
   return (a.prefix || "") + body + (a.suffix || "");
 }

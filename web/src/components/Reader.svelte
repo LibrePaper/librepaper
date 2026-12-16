@@ -78,7 +78,6 @@
   import { onMode } from "../lib/theme.js";
   import { menubar } from "../lib/menubar.svelte.js";
   import Nav from "./Nav.svelte";
-  import FormatToolbar from "./FormatToolbar.svelte";
   import Icon from "./Icon.svelte";
   import IconButton from "./IconButton.svelte";
   import { DOCUMENTATION_URL } from "../lib/site-links.js";
@@ -1894,8 +1893,6 @@
   let participants = $state([]);
   // Keep in step is on unless the reader turned it off, on desktop and phone alike.
   let linked = $state(read(LINKED, true) !== false);
-  // The formatting at the caret, from the Editor while visual mode is on.
-  let formatActive = $state(null);
 
   // Routine saving stays quiet; losing the connection still needs a warning,
   // and the warning has to say what is happening to the typing meanwhile.
@@ -4622,12 +4619,6 @@
   // The visual layer draws only the formats in VISUAL_FORMATS, so the toggle is offered for those alone.
   // The visual layer reads Quarto as Markdown.
   const visualAvailable = $derived(VISUAL_FORMATS.has(editorFormat === "quarto" ? "markdown" : editorFormat));
-  // The formatting row over the source: only while the source is open and editable in visual mode.
-  const formatBarShown = $derived(visual && sourceOpen && mayEdit && visualAvailable);
-  // At compact the bar is drawn only while the keyboard is open.
-  const formatBarVisible = $derived(formatBarShown && (!compact || keyboardOpen));
-  // The row stands at the top of the source pane, above the editor it formats: not over a comparison or a figure.
-  const formatBarInPane = $derived(formatBarVisible && !comparing && !shownFigure && Boolean(Editor) && sourceBound);
   // Says which file the pane shows when the open file is drawn inside the
   // file that includes it. A locked preview has no chip: the solid eye in
   // Files says it.
@@ -5497,7 +5488,7 @@
   </div>
 {/snippet}
 {#snippet visualModeControl()}
-  {#if sourceOpen && mayEdit && visualAvailable}
+  {#if sourceOpen && mayEdit && visualAvailable && !tracking && !suggestOnly}
     <label class="bar-toggle" data-tip={m.readerd_visual_mode_hint()}>
       <button type="button" role="switch" class="switch" aria-checked={visual} aria-label={m.common_visual_mode()} data-state={visual ? "checked" : "unchecked"} onclick={() => setVisual(!visual)}>
         <span class="switch-thumb" data-state={visual ? "checked" : "unchecked"}></span>
@@ -5838,7 +5829,7 @@
 
   {#if sourceOpen}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <section id="reader-source" class="editorpane" class:away={!shown.source} class:comparing={comparing !== ""} class:with-format-bar={formatBarInPane}
+    <section id="reader-source" class="editorpane" class:away={!shown.source} class:comparing={comparing !== ""}
              role={compact && modeSwitchShown ? "tabpanel" : undefined} aria-labelledby={compact && modeSwitchShown ? "mode-tab-source" : undefined}
              ondragover={(event) => event.preventDefault()} ondrop={dropped}>
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
@@ -5867,17 +5858,13 @@
       {:else if shownFigure}
         {@render figureBody()}
       {:else if Editor && sourceBound}
-        {#if formatBarInPane}
-          <FormatToolbar active={formatActive} {modalEditor} available={can} onformat={(id) => editor?.formatSelection?.(id)} oninsert={(id) => insertMenu?.insertAction?.(id)} oncommand={(id) => void runCommand(id)}
-                         onmenuselect={() => setTimeout(() => { if (!document.activeElement?.closest?.("#composer")) editor?.focus?.(); }, 60)} collapsed={compact && barHidden} />
-        {/if}
         <PanelBoundary name="the source editor">
         <Editor bind:this={editor} searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} imageUrl={figureUrlFor} figureBytes={(digests) => figures.gather(SLUG, digests, authHeaders(KEY), { urls: false }).then((held) => held.assets)} resultsFiles={() => resultsFilesFor(previewPath)} resultsRevision={runResults && runResults.path === previewPath ? `${runResults.path}|${runResults.updatedAt}` : ""} quartoResults={(path) => quartoResultsFor(path)} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
                   oncomment={(id) => focusAnnotation(comments.find((item) => String(item.id) === String(id))?.id, { focus: false })}
                   onchangeselect={selectChangeFromSource}
-                  onformatstate={(state) => { formatActive = state; refreshEditAvailability(); }}
+                  onformatstate={refreshEditAvailability}
                   authorship={authorsActive && authorsMap ? { authors: authorsMap, only: authorsOnly } : null}
                   onauthorship={(summary) => (authorsSummary = summary)}
                   onfilechange={(id) => { ws.openFile = id; outlineActiveFrom = null; ws.figure = null; noteSourceSelection(); }} />
@@ -6268,7 +6255,7 @@
 <style>
   .demo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing) calc(var(--spacing) * 3); padding: calc(var(--spacing) * 1.5) var(--panel-padding, calc(var(--spacing) * 4)); border-bottom: 1px solid var(--color-border-strong); background: var(--color-subtle); color: var(--color-text); font-size: var(--text-sm); }
   .demo-banner-actions { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); }
-  .editorpane.comparing, .editorpane.with-format-bar { grid-template-rows: auto minmax(0, 1fr); }
+  .editorpane.comparing { grid-template-rows: auto minmax(0, 1fr); }
   .bar-toggle { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; font-size: var(--text-sm); white-space: nowrap; }
   .nav-document {
     display: block;

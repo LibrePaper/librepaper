@@ -5,6 +5,12 @@
 @import "@fontsource/source-serif-4/latin-600.css";
 
 :root {
+  --color-text: #242426;
+  --color-text-secondary: #6f7074;
+  --color-brand: #236e60;
+  --color-border: #e5e3e0;
+  --color-subtle: #f4f3f1;
+  --color-raised: #fff;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   color: #202a35;
   background: #f6f5f2;

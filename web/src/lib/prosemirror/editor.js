@@ -10,6 +10,7 @@ import { keymap } from "prosemirror-keymap";
 import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { parse, serialize, nodeSpecs, markSpecs } from "./core.js";
 import { figureWidth } from "./figure-width.js";
+import { resolvePath } from "../completion/paths.js";
 import DOMPurify from "dompurify";
 import { createPreviews } from "./previews.js";
 
@@ -75,7 +76,7 @@ function mathNodeView({ node, view, getPos, label, display = false, open }) {
   };
   dom.addEventListener("click", event => { event.preventDefault(); select(); });
   dom.addEventListener("keydown", event => {
-    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(); }
+    if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); select(); }
   });
   return {
     dom,
@@ -113,7 +114,7 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
   };
   dom.addEventListener("click", event => { event.preventDefault(); select(); });
   dom.addEventListener("keydown", event => {
-    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(); }
+    if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); select(); }
   });
   return {
     dom,
@@ -127,14 +128,19 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
   };
 }
 
-function figureNodeView({ node, view, getPos, label }) {
+function figureNodeView({ node, view, getPos, label, imageUrl }) {
   const dom = document.createElement("figure");
   dom.className = "pm-figure";
   const imageSource = String(node.attrs.src ?? "");
   let image = null;
-  if (["effects.svg", "./effects.svg"].includes(imageSource)) {
+  const resolvedUrl = imageUrl ? imageUrl(imageSource) : (["effects.svg", "./effects.svg"].includes(imageSource) ? effectsImage : null);
+  if (resolvedUrl) {
     image = document.createElement("img");
-    image.src = effectsImage;
+    const img = image;
+    Promise.resolve(resolvedUrl).then(url => {
+      if (url) img.src = url;
+      else img.alt = imageSource;
+    }).catch(() => { img.alt = imageSource; });
     image.alt = "";
     image.draggable = false;
     image.style.width = figureWidth(node.attrs);
@@ -157,6 +163,7 @@ function figureNodeView({ node, view, getPos, label }) {
   return {
     dom,
     contentDOM,
+    ignoreMutation: mutation => mutation.type === "attributes" && mutation.target === image,
     update(next) {
       if (next.type !== node.type || String(next.attrs.src ?? "") !== imageSource) return false;
       if (image) image.style.width = figureWidth(next.attrs);
@@ -205,9 +212,11 @@ function containerNodeView({ node, view, getPos, label }) {
 function makeObjectEditor(view, labels) {
   let active = null;
   const close = () => {
+    const wasOpen = Boolean(active);
     if (active?.dialog.open) active.dialog.close();
     active?.dialog.remove();
     active = null;
+    return wasOpen;
   };
   const open = () => {
     const selection = view.state.selection;
@@ -265,7 +274,7 @@ function makeObjectEditor(view, labels) {
   return { open, close };
 }
 
-export function createEditor(host, { source, format, onChange = () => {}, onSelect = () => {}, labels = {} }) {
+export function createEditor(host, { source, format, onChange = (_source) => {}, onSelect = (_selection) => {}, labels = {}, project = null, onUndo = null, onRedo = null }) {
   const text = labelsFor(labels);
   const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
   const surface = document.createElement("div");
@@ -273,7 +282,7 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
   host.replaceChildren(surface);
   let updating = false;
   let draft = source;
-  const previews = createPreviews(format);
+  const previews = createPreviews(format, { project });
   let previewGeneration = 0;
   const displayed = new WeakMap();
   const refreshPreviews = nativeSource => {
@@ -287,7 +296,7 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
         if (!dom?.isConnected) continue;
         if (displayed.get(dom) === html) continue;
         displayed.set(dom, html);
-        const fallback = dom.querySelector(".pm-raw-source");
+        const fallback = /** @type {HTMLElement} */ (dom.querySelector(".pm-raw-source"));
         if (!html) {
           dom.querySelector(".pm-raw-rendered")?.remove();
           if (fallback) fallback.hidden = false;
@@ -318,7 +327,7 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
     return schema.nodeFromJSON(json);
   };
   const initialDoc = toDoc(source);
-  const objectEditor = { open: () => false, close: () => {} };
+  const objectEditor = { open: () => false, close: () => false };
 
   const heading = level => (state, dispatch, view) => {
     const block = state.selection.$from.parent;
@@ -330,6 +339,8 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
     }
     return setBlockType(schema.nodes.heading, attrs)(state, dispatch, view);
   };
+  const undoCommand = onUndo ? (_state, _dispatch, _view) => { onUndo(); return true; } : undo;
+  const redoCommand = onRedo ? (_state, _dispatch, _view) => { onRedo(); return true; } : redo;
   const commands = {
     bold: toggleMark(schema.marks.strong),
     italic: toggleMark(schema.marks.em),
@@ -339,8 +350,8 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
     h3: heading(3),
     bullet: wrapInList(schema.nodes.bullet_list),
     ordered: wrapInList(schema.nodes.ordered_list),
-    undo,
-    redo,
+    undo: undoCommand,
+    redo: redoCommand,
     math: insertAtom("math_inline", "x"),
     displayMath: insertAtom("math_display", "x"),
     editMath: () => objectEditor.open(),
@@ -350,7 +361,7 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
     const type = schema.nodes[name];
     if (!type) return () => false;
     return (state, dispatch) => {
-      const attrs = type.defaultAttrs ?? {};
+      const attrs = Object.fromEntries(Object.entries(type.spec.attrs ?? {}).map(([key, spec]) => [key, spec.default ?? null]));
       const attr = expressionAttr(attrs) ?? expressionAttr(Object.fromEntries(Object.keys(type.spec.attrs ?? {}).map(key => [key, null])));
       const nodeAttrs = { ...attrs, ...(attr ? { [attr]: value } : {}) };
       if ("format" in nodeAttrs) nodeAttrs.format = format;
@@ -361,10 +372,10 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
     };
   }
 
-  const plugins = [history(), keymap({
-    "Mod-z": undo,
-    "Mod-y": redo,
-    "Mod-Shift-z": redo,
+  const plugins = [...(onUndo ? [] : [history()]), keymap({
+    "Mod-z": undoCommand,
+    "Mod-y": redoCommand,
+    "Mod-Shift-z": redoCommand,
     "Mod-b": commands.bold,
     "Mod-i": commands.italic,
     ...baseKeymap,
@@ -396,7 +407,14 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
       math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, display: true, open: () => objectEditor.open() }),
       citation: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editCitation, className: "pm-citation", open: () => objectEditor.open() }),
       raw_block: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw", open: () => objectEditor.open() }),
-      figure: (node, view, getPos) => figureNodeView({ node, view, getPos, label: text.figure }),
+      figure: (node, view, getPos) => figureNodeView({
+        node, view, getPos, label: text.figure,
+        imageUrl: project ? (src) => {
+          const current = project();
+          const path = resolvePath(current?.main?.includes("/") ? current.main.slice(0, current.main.lastIndexOf("/")) : "", src);
+          return current?.assetUrl?.(path) ?? null;
+        } : null,
+      }),
       container: (node, view, getPos) => containerNodeView({ node, view, getPos, label: text.containerTitle }),
     },
     handleKeyDown(_view, event) {
@@ -433,12 +451,14 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
       const cmd = commands[name];
       if (typeof cmd === "function") {
         view.focus();
-        cmd(view.state, view.dispatch, view);
+        const done = cmd(view.state, view.dispatch, view);
         view.focus();
+        return done;
       }
     },
     getSource: () => draft,
     setSource(next) {
+      objectEditor.close();
       const doc = toDoc(next);
       const oldDoc = view.state.doc;
       const oldSelection = view.state.selection;

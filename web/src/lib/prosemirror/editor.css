@@ -1,12 +1,11 @@
 @import "prosemirror-view/style/prosemirror.css";
-@import "@fontsource/source-serif-4/latin-400-italic.css";
 .pm-paper {
-  --pm-ink: #242426;
-  --pm-muted: #6f7074;
-  --pm-rule: #e5e3e0;
-  --pm-accent: #315f82;
+  --pm-ink: var(--color-text);
+  --pm-muted: var(--color-text-secondary);
+  --pm-rule: var(--color-border);
+  --pm-accent: var(--color-brand);
   color: var(--pm-ink);
-  background: #fff;
+  background: var(--color-raised);
   font-family: "Source Serif 4", Georgia, serif;
   max-width: 900px;
   margin-inline: auto;
@@ -31,7 +30,7 @@
 .pm-paper .pm-content h1,
 .pm-paper .pm-content h2,
 .pm-paper .pm-content h3 {
-  color: #24272b;
+  color: var(--color-text);
   font-family: inherit;
   line-height: 1.25;
   letter-spacing: -.025em;
@@ -44,14 +43,14 @@
 .pm-paper .pm-content li { padding-inline-start: .2rem; }
 .pm-paper .pm-content li p { margin: .25rem 0; }
 .pm-paper .pm-content .pm-container {
-  border-inline-start: 2px solid #d7dce1;
+  border-inline-start: 2px solid var(--color-border);
   margin: 1.4rem 0;
   padding: .15rem 0 .15rem 1.15rem;
 }
 .pm-paper .pm-content .pm-container-title {
   background: transparent;
   border: 0;
-  color: #4f5962;
+  color: var(--color-text-secondary);
   display: block;
   font: 600 .93rem system-ui, sans-serif;
   margin: 0 0 .4rem;
@@ -60,7 +59,7 @@
   width: 100%;
 }
 .pm-paper .pm-content .pm-container-title:focus-visible { box-shadow: 0 1px var(--pm-accent); }
-.pm-paper .pm-content .pm-container-title::placeholder { color: #85878b; opacity: .8; }
+.pm-paper .pm-content .pm-container-title::placeholder { color: var(--color-text-secondary); opacity: .8; }
 .pm-paper .pm-content .pm-figure { margin: 1.6rem auto; text-align: center; }
 .pm-paper .pm-content .pm-figure img {
   display: block;
@@ -70,7 +69,7 @@
   object-fit: contain;
 }
 .pm-paper .pm-content .pm-caption {
-  color: #606065;
+  color: var(--color-text-secondary);
   font-size: .92rem;
   margin: .6rem 0 0;
   text-align: center;
@@ -90,15 +89,15 @@
 }
 .pm-paper .pm-content .pm-atom:hover,
 .pm-paper .pm-content .pm-atom:focus-visible {
-  background: #f3f6f8;
-  border-color: #d5dfe6;
+  background: var(--color-subtle);
+  border-color: var(--color-border);
   outline: none;
 }
 .pm-paper .pm-content .pm-math { white-space: nowrap; }
 .pm-paper .pm-content .pm-display-math { display: block; margin: 1.1rem 0; padding: .5rem; }
 .pm-paper .pm-content .pm-raw {
   display: block; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10rem; overflow: auto; margin-bottom: 1rem;
-  background: #f4f3f1;
+  background: var(--color-subtle);
   border-radius: .25rem;
   color: var(--pm-muted);
   cursor: pointer;
@@ -108,19 +107,20 @@
 .pm-paper .pm-content .ProseMirror-selectednode { outline: 2px solid var(--pm-accent); outline-offset: 3px; }
 
 .pm-object-editor {
-  --pm-rule: #cdd7df; --pm-ink: #253142; --pm-accent: #236e60;
-  --pm-ink: #242426;
-  --pm-rule: #e5e3e0;
-  --pm-accent: #315f82;
-  border: 1px solid #cdd7df;
+  background: var(--color-raised);
+  margin: auto;
+  --pm-ink: var(--color-text);
+  --pm-rule: var(--color-border);
+  --pm-accent: var(--color-brand);
+  border: 1px solid var(--color-border);
   border-radius: .6rem;
-  box-shadow: 0 12px 36px #0003;
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--color-text) 18%, transparent);
   color: var(--pm-ink);
   max-width: min(42rem, calc(100vw - 2rem));
   padding: .8rem;
   width: min(42rem, calc(100vw - 2rem));
 }
-.pm-object-editor::backdrop { background: #18222a24; }
+.pm-object-editor::backdrop { background: color-mix(in srgb, var(--color-text) 16%, transparent); }
 .pm-object-editor textarea {
   border: 1px solid var(--pm-rule);
   border-radius: .35rem;
@@ -135,7 +135,7 @@
   width: 100%;
 }
 .pm-object-editor button {
-  background: white;
+  background: var(--color-raised);
   border: 1px solid var(--pm-rule);
   border-radius: .35rem;
   color: inherit;
@@ -152,15 +152,14 @@
 .pm-paper .pm-content { min-height: 60vh; }
 .pm-paper .pm-content > :first-child { margin-top: 0; }
 .pm-paper .pm-content > h1:first-child { font-size: clamp(1.85rem, 3vw, 2.3rem); line-height: 1.13; }
-.pm-paper .pm-content > h1:first-child + p { color: #54716b; font: 500 .9rem/1.6 Inter, sans-serif; margin-bottom: 2rem; }
 .pm-paper .pm-content .pm-display-math { overflow-x: auto; }
-.pm-paper .pm-content .pm-citation { color: #236e60; font-size: .9em; background: #edf5f2; padding-inline: .25em; }
-.pm-object-editor button:first-of-type { background: #236e60; color: white; }
+.pm-paper .pm-content .pm-citation { color: var(--color-brand); font-size: .9em; background: var(--color-subtle); padding-inline: .25em; }
+.pm-object-editor button:first-of-type { background: var(--color-brand); color: white; }
 .pm-object-editor { padding: 1.4rem; }
 .pm-object-editor textarea { min-height: 7rem; }
 .pm-object-editor strong { display: block; margin-bottom: .9rem; }
 .pm-env-heading { display: flex; gap: .8rem; align-items: baseline; }
-.pm-env-heading span { font: 600 .76rem Inter, sans-serif; color: #236e60; text-transform: uppercase; letter-spacing: .05em; }
+.pm-env-heading span { font: 600 .76rem Inter, sans-serif; color: var(--color-brand); text-transform: uppercase; letter-spacing: .05em; }
 .pm-paper .pm-content .pm-container-title { min-width: 0; }
 .pm-env-heading span { flex-shrink: 0; }
 .pm-paper .pm-content .pm-raw-block { display:block; white-space:normal; cursor:pointer; font:inherit; }
@@ -171,3 +170,6 @@
 .pm-raw-rendered .ltx_font_bold { font-weight: bold; }
 .pm-raw-rendered .ltx_font_italic { font-style: italic; }
 .pm-paper .pm-content .pm-raw-rendered p:last-child { margin-bottom: 0; }
+
+.pm-paper .pm-content ul { list-style: disc; }
+.pm-paper .pm-content ol { list-style: decimal; }

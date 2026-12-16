@@ -1,6 +1,5 @@
 import { m } from "../../web/src/lib/paraglide/messages.js";
-import { createEditor } from "./editor.js";
-import "./editor.css";
+import { createEditor } from "../../web/src/lib/prosemirror/editor.js";
 import { samples } from "./samples.js";
 
 const $ = selector => document.querySelector(selector);

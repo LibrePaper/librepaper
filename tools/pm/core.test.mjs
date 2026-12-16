@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nodeSpecs, markSpecs, parse, serialize } from "./core.js";
-import { figureWidth } from "./figure-width.js";
+import { nodeSpecs, markSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
+import { figureWidth } from "../../web/src/lib/prosemirror/figure-width.js";
 
 test("figure width reads only simple supported source dimensions", () => {
   assert.equal(figureWidth({ format: "latex", graphicsOptions: "width=.78\\linewidth" }), "78%");

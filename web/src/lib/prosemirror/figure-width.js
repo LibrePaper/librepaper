@@ -12,6 +12,11 @@ function cssLength(value) {
 export function figureWidth(attrs = {}) {
   const format = attrs.format;
   const raw = String(attrs.raw || "");
+  if (format === "markdown" || format === "quarto") {
+    const width = attrs.graphicsOptions?.match(/(?:^|[\s{])width\s*=\s*"?([^"\s}]+)/)?.[1];
+    if (!width) return "";
+    return cssLength(/^\d+$/.test(width) ? width + "px" : width);
+  }
   if (format === "latex") {
     const source = String(attrs.graphicsOptions || raw.match(/\\includegraphics\s*\[([^\]]*)\]/)?.[1] || "");
     const option = source.match(/(?:^|\[|,)\s*width\s*=\s*([^,\]]+)/i)?.[1]?.trim();

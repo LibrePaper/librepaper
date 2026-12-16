@@ -39,12 +39,10 @@
   const checkCompartment = new Compartment();
   // The visual layer is drawn only for LaTeX, Typst and Markdown, and its colours follow
   // the page's mode, so it is brought into line when a file or the mode changes.
-  const visualCompartment = new Compartment();
   // The matches of the project search, marked while its panel is open.
   const searchCompartment = new Compartment();
   // The line numbers, active-line highlight and fold gutter are source-code chrome. They are left
   // off where the visual layer draws the file, so the page reads as a document rather than code.
-  const chromeCompartment = new Compartment();
   // The bracket keymap goes with auto-closing brackets. Its Backspace deletes an
   // empty pair even without closeBrackets, so leaving it in the main keymap
   // would leave the switch half off.
@@ -302,27 +300,26 @@
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
   import { ANCHORS_ORIGIN, composeEdits, fragmentRangesFor } from "../lib/anchors.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
-  import { openingFile, resolveInclude } from "../lib/opening.js";
+  import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
   import { attachEditorZoom } from "../lib/editor-zoom.js";
   import { start as startEditorType, onFont, onLineHeight, size, setSize, DEFAULT_SIZE } from "../lib/editor-type.js";
   import { snippetTemplate } from "../lib/snippet-template.js";
   import { FLASH_MS, flashPresence, presenceFlash } from "../lib/presence-flash.js";
   import { LANDING_FLASH_MS, flashLanding, landingFlash } from "../lib/landing-flash.js";
-  import { formatOf as documentFormat, sourceFormatOf } from "../lib/formats.js";
+  import { formatOf as documentFormat } from "../lib/formats.js";
   import { spellcheckExtension } from "../lib/spellcheck/extension.js";
   import { harperExtension } from "../lib/harper/extension.js";
   import { harperAvailable } from "../lib/harper/client.js";
   import { isEnglishDocument } from "../lib/harper/language.js";
   import { untrack } from "svelte";
   import { hasFoldLayer, toggleAllFolds } from "../lib/visual/folds.js";
-  import { VISUAL_FORMATS } from "../lib/visual-markup/formats.js";
   import "../lib/visual-markup/markup.css";
   import { applyFormat, formatState } from "../lib/visual-markup/formatting.js";
-  import { paperVisual } from "../lib/paper/index.js";
   import { m } from "../lib/paraglide/messages.js";
   import { report } from "../lib/crash.js";
   import { clipboardReadable } from "../lib/clipboard-readable.js";
+  import ProseMirrorPane from "./ProseMirrorPane.svelte";
 
   // Whether what is typed here is recorded as a tracked change is not a prop
   // to follow. It starts from `tracking` and is flipped by `startTracking` and
@@ -1042,6 +1039,10 @@
   }
 
   let host = $state(null);
+  /** @type {any} */
+  let pmTarget = $state.raw(null);
+  let pmPane = $state.raw(null);
+  const useProseMirror = $derived(visual && editable && !tracked && !suggestOnly && pmTarget && ["latex", "typst", "markdown", "quarto", "org"].includes(documentFormat(pmTarget.path)));
   let view = null;
   // One editor state per file, made the first time that file is opened and
   // kept afterwards. Switching files swaps the state rather than rebuilding
@@ -1346,6 +1347,7 @@
   }
 
   export function focus() {
+    if (pmPane) return pmPane.focus();
     view?.focus();
   }
 
@@ -1418,6 +1420,7 @@
   // formatSelection because `format` is the document's format prop.
   export function formatSelection(id) {
     if (!view || editable === false) return false;
+    if (pmPane) return pmPane.formatSelection(id);
     const done = applyFormat(view, formatOf(pathOfDoc(session.doc, showing)), id);
     view.focus();
     return done;
@@ -1805,7 +1808,7 @@
         // default keymap does, or `j` inserts a letter instead of moving.
         vimCompartment.of(resolvedKeys(untrack(() => keys)) || []),
         themeCompartment.of(themeFor(mode() === "dark")),
-        chromeCompartment.of(chromeOn(untrack(() => visual), path)),
+        lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), foldGutter(),
         drawSelection(),
         highlightSpecialChars(),
         dropCursor(),
@@ -1825,12 +1828,15 @@
         }),
         // Go to definition, hover, references and rename over the project index.
         indexEditing(indexContext),
-        EditorView.updateListener.of((update) => { if (update.docChanged) indexDirty = true; }),
+        EditorView.updateListener.of((update) => {
+          if (!update.docChanged) return;
+          indexDirty = true;
+          pmPane?.sync(update.state.doc.toString());
+        }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
         // the check is on.
         checkCompartment.of(checkOn(untrack(() => check), citationKeys, indexChecks)),
-        visualCompartment.of(visualOn(untrack(() => visual), path)),
         searchCompartment.of(searchMarks(untrack(() => searchQuery))),
         EditorView.lineWrapping,
         // Pending changes, drawn in the text they changed.
@@ -2014,49 +2020,9 @@
     });
   }
 
-  // The visual layer for a file, or nothing where it draws no such format. The
-  // colours depend on the page's mode, so this is read again on a theme change.
-  // Markdown, Quarto, Org, Typst and LaTeX files are drawn by the paper layer; formats.js says which file is which.
-  function visualOn(on, path) {
-    if (!on) return [];
-    const format = documentFormat(path);
-    if (format && format !== "html") {
-      return paperVisual({ format, path: () => path, imageUrl: untrack(() => imageUrl), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, resultsRevision: () => untrack(() => resultsRevision), quartoResults: format === "quarto" ? (p) => untrack(() => quartoResults)?.(p) ?? null : null, dark: mode() === "dark", project: format === "typst" || format === "latex" ? () => paperProject(path) : null, openInclude: (name) => openIncluded(path, name) });
-    }
-    return [];
-  }
-  // The source-code chrome for a file. It is dropped only where the visual layer draws the file,
-  // the same test visualOn applies, so a .bib or .py file keeps its line numbers in visual mode.
-  function chromeOn(on, path) {
-    if (on && VISUAL_FORMATS.has(formatOf(path))) return [];
-    return [lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), foldGutter()];
-  }
-  // Opens the project text an include names, for a click on it in the visual layer.
-  function openIncluded(from, name) {
-    const doc = session?.doc;
-    if (!doc) return;
-    // The file's own format decides how its include names resolve: LaTeX adds .tex and looks at the root,
-    // Typst reads a leading slash, Markdown, Quarto and Org read the name beside the file.
-    const id = textIdForPath(doc, resolveInclude(sourceFormatOf(from), from, name, treeForDoc(doc).texts));
-    if (id) openAt(id, 1);
-  }
-
   // Cached per-file states keep their old search marks, so each show redraws them.
   function syncSearch(target) {
     target?.dispatch({ effects: searchCompartment.reconfigure(searchMarks(untrack(() => searchQuery))) });
-  }
-
-  // Reconfigures the live view's visual layer for the file it shows.
-  function syncVisual(target, id = showing) {
-    if (!target) return;
-    const path = pathOfDoc(session.doc, id);
-    target.dispatch({
-      effects: [
-        visualCompartment.reconfigure(visualOn(untrack(() => visual), path)),
-        chromeCompartment.reconfigure(chromeOn(untrack(() => visual), path)),
-      ],
-    });
-    reportFormat(target, path);
   }
 
   // Tells the formatting toolbar the formatting at the caret. Only while visual mode is on.
@@ -2268,9 +2234,10 @@
     syncKeys(view);
     syncFeatures(view, id);
     syncTheme(view);
-    syncVisual(view, id);
+    reportFormat(view);
     syncSearch(view);
     showing = id;
+    pmTarget = { id, view, path: pathOfDoc(session.doc, id) };
     announced = "";
     // A file this browser has open is where its caret is, which is what the
     // file list shows beside each name.
@@ -2323,6 +2290,7 @@
         state: initial.state,
         parent: host,
       });
+      if (showing) pmTarget = { id: showing, view, path: pathOfDoc(session.doc, showing) };
       untrack(() => viewCallbacks.set(view, { onsave, onquit }));
       // Keeps lastSeen current while the editor is on screen, once a frame at most.
       let seenFrame = 0;
@@ -2332,7 +2300,7 @@
       view.scrollDOM.addEventListener("scroll", onScroll, { passive: true });
       syncKeys(view);
       syncFeatures(view, initial.first);
-      const unsubscribeMode = onMode(() => { syncTheme(view); syncVisual(view); });
+      const unsubscribeMode = onMode(() => { syncTheme(view); });
       // The font and line height are the person's, and a change in the settings row lands here.
       startEditorType();
       const unsubscribeFont = onFont(() => {
@@ -2391,6 +2359,8 @@
         tops = new WeakMap();
         lastSeen = null;
         view = null;
+        pmTarget = null;
+        pmPane = null;
         activeDocument = null;
         showing = "";
       };
@@ -2482,19 +2452,6 @@
     if (view) untrack(() => syncSearch(view));
   });
 
-  // The visual layer switch works the same way, and redraws nothing else.
-  $effect(() => {
-    void visual;
-    if (view) untrack(() => syncVisual(view));
-  });
-
-  // A new run's figures: reconfiguring the visual layer makes every figure
-  // widget resolve its image again.
-  $effect(() => {
-    void resultsRevision;
-    if (view && untrack(() => visual)) untrack(() => syncVisual(view));
-  });
-
   // typst-syntax.wasm loads after the first paint. The Typst files were seen
   // without a tree until now, so the index reads them again. The spellcheck
   // and Harper plugins rescan on their own, and the reader follows the load
@@ -2513,7 +2470,12 @@
 
 </script>
 
-<div class="editorhost" bind:this={host}></div>
+{#if useProseMirror && pmTarget}
+  {#key pmTarget.id}
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} change={textChange} />
+  {/key}
+{/if}
+<div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>
 
 <!-- A pending change is painted by `.change-added`, `.change-removed` and
      `.change-selected` in `styles/librepaper.css`, beside the rest of the

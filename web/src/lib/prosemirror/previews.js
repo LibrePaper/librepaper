@@ -1,7 +1,7 @@
 import { typstWhole } from "./typst-whole.js";
 import { parse } from "./core.js";
 import { compileLatex, loadTypst } from "./engines.js";
-import { createLatexPaperRenderer } from "../../web/src/lib/paper/latex-renderer.js";
+import { createLatexPaperRenderer } from "../paper/latex-renderer.js";
 import {
   latexBlockKey,
   latexFragment,
@@ -9,7 +9,7 @@ import {
   latexPreamble,
   splitLatexBlocks,
   splitMarkedHtml,
-} from "../../web/src/lib/paper/latex-blocks.js";
+} from "../paper/latex-blocks.js";
 
 function sameSpan(source, a, b) {
   const left = source.slice(a.from, a.to);
@@ -17,13 +17,13 @@ function sameSpan(source, a, b) {
   return a.from + left.search(/\S/) === b.from + right.search(/\S/) && left.trim() === right.trim();
 }
 
-export function createPreviews(format) {
+export function createPreviews(format, {project = null} = {}) {
   let revision = 0;
   let destroyed = false;
   let typstPromise;
   let timer;
   const latex = format === "latex"
-    ? createLatexPaperRenderer({ compile: compileLatex })
+    ? createLatexPaperRenderer({ compile: tree => compileLatex(tree, project) })
     : null;
 
   function targets(source, doc) {
@@ -83,7 +83,8 @@ export function createPreviews(format) {
           });
         }
 
-        const tree = { main: "main.tex", texts: {}, assets: {} };
+        const files = project?.();
+        const tree = { main: files?.main || "main.tex", texts: files?.texts || {}, assets: {} };
         let wholeReturned = false;
         const publish = () => {
           if (!active()) return;
@@ -125,12 +126,12 @@ export function createPreviews(format) {
           whole: wholeJob,
         }, publish);
       } else if (format === "typst") {
-        typstPromise ||= loadTypst();
+        typstPromise ||= loadTypst(project);
         const typstRenderer = await typstPromise;
         if (!active()) return;
         const directives = parsed.attrs?.prefix || "";
-        const project = { main: "main.typ", texts: { "main.typ": source }, assets: {} };
-        await typstRenderer.prepare(project, directives, () => {});
+        const files = project?.() ?? { main: "main.typ", texts: { "main.typ": source }, assets: {} };
+        await typstRenderer.prepare(files, directives, () => {});
         if (!active()) return;
         // Prefix definitions and show rules must be present when rendering an
         // unknown invocation. Include earlier raw definitions in source order.
@@ -160,6 +161,7 @@ export function createPreviews(format) {
 
   return {
     prepare(source, expected, onUpdate) {
+      if (format !== "latex" && format !== "typst") return;
       clearTimeout(timer);
       const mine = ++revision;
       timer = setTimeout(() => render(source, onUpdate, mine, expected), 100);
