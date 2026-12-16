@@ -27,6 +27,8 @@ export async function checkReaderReview(page, format) {
   const commentsPanel = page.locator(".comments-panel");
   const comment = commentsPanel.locator("article.comment-card").filter({ hasText: `Visual review thread: ${format}` }).first();
   await comment.waitFor({ state: "visible" });
+  assert.equal(await comment.locator(".run-author").first().textContent(), "Visual Reviewer",
+    `${format} comment retains its signed-in author identity`);
   await page.waitForFunction(() => Boolean(document.querySelector(".ProseMirror [data-review-comment]")));
 
   // Selecting the thread brings its source-backed passage forward in the
@@ -41,6 +43,9 @@ export async function checkReaderReview(page, format) {
   await replyField.fill(`Visual review reply: ${format}`);
   await replyField.press("Enter");
   await comment.getByText(`Visual review reply: ${format}`, { exact: true }).waitFor({ state: "visible" });
+  const replyRun = comment.locator(".run").filter({ hasText: `Visual review reply: ${format}` }).first();
+  assert.equal(await replyRun.locator(".run-author").first().textContent(), "Visual Reviewer",
+    `${format} reply retains its signed-in author identity`);
 
   await comment.getByRole("button", { name: "Resolve" }).click();
   const reopen = comment.getByRole("button", { name: "Reopen" });
@@ -64,7 +69,35 @@ export async function checkReaderReview(page, format) {
   assert.match(before, /A second paragraph\./);
   await visual.click();
   await surface.waitFor({ state: "visible" });
-  await page.locator(".ProseMirror [data-review-comment].pm-review-highlight").filter({ hasText: "A second paragraph." }).waitFor({ state: "visible" });
+  const highlightMark = surface.locator("[data-review-comment].pm-review-highlight").filter({ hasText: "A second paragraph." }).first();
+  await highlightMark.waitFor({ state: "visible" });
+
+  const deleteHighlight = async mark => {
+    const annotationId = await mark.getAttribute("data-review-comment");
+    await mark.click();
+    const card = page.locator(`#collaboration-highlight-${annotationId}`);
+    await card.waitFor({ state: "visible" });
+    await card.getByRole("button", { name: "Delete comment" }).click();
+    const confirmation = page.getByRole("dialog");
+    await confirmation.getByRole("button", { name: "Delete" }).click();
+    await card.waitFor({ state: "detached" });
+    await mark.waitFor({ state: "detached" });
+  };
+
+  // Replace the default highlight with a user-chosen color, then remove it.
+  // Selecting in the compiled preview exercises the Reader's color palette
+  // while the ProseMirror Visual editor remains active.
+  await deleteHighlight(highlightMark);
+  await page.waitForFunction(() => !document.querySelector(".ProseMirror [data-review-comment].pm-review-highlight"));
+  const preview = page.frameLocator('iframe[title="Document"]');
+  await preview.getByText("A second paragraph.", { exact: true }).selectText();
+  const selectionBar = page.locator("#selectionbar");
+  await selectionBar.waitFor({ state: "visible" });
+  await selectionBar.getByRole("button", { name: /choose highlight colour/i }).click();
+  await page.getByRole("group", { name: /highlight colour/i }).getByRole("button", { name: /green/i }).click();
+  await highlightMark.waitFor({ state: "visible" });
+  assert.equal(await highlightMark.evaluate(node => node.style.getPropertyValue("--pm-review-color").trim()), "#80cfb9",
+    `${format} changed highlight color in Visual mode`);
 
   const second = surface.locator("p").filter({ hasText: "A second paragraph." }).first();
   await second.click();
@@ -72,7 +105,6 @@ export async function checkReaderReview(page, format) {
   await page.keyboard.type("Edited: ");
   const previewUrl = await page.locator('iframe[title="Document"]').getAttribute("src");
   assert.match(previewUrl || "", /^http:\/\/docs\.localhost:\d+\/raw\//, `${format} uses the docs.localhost preview origin`);
-  const preview = page.frameLocator('iframe[title="Document"]');
   await preview.getByText("Edited: A second paragraph.", { exact: true }).waitFor({ state: "visible", timeout: 60000 });
   return "Edited: A second paragraph.";
 }

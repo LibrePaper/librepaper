@@ -19,6 +19,8 @@ export async function checkReaderPeer(page, peer, format) {
     const highlight = client.locator('.ProseMirror [data-review-comment].pm-review-highlight').filter({ hasText: "A second paragraph." }).first();
     await comment.waitFor({ state: "visible" });
     await highlight.waitFor({ state: "visible" });
+    assert.equal(await highlight.evaluate(node => node.style.getPropertyValue("--pm-review-color").trim()), "#80cfb9",
+      `${format}: ${phase} preserves the chosen highlight color`);
     assert.match(await comment.textContent(), /The first paragraph\./, `${format}: ${phase} comment passage`);
     assert.match(await highlight.textContent(), /A second paragraph\./, `${format}: ${phase} highlight passage`);
   };
