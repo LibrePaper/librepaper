@@ -667,7 +667,7 @@
   source: https://ctan.org/pkg/wrapfig
   notes: The width is a required argument. The first optional argument is the number of lines. Text that follows the environment is the wrapped paragraph, and the figure can run across page breaks.
 
-- id: latex.figure.sidecap-SCfigure
+- id: latex.figure.sidecap-scfigure
   concept: figure-side-caption
   name: Figure with a side caption
   syntax: '\begin{SCfigure} \includegraphics ... \caption ... \end{SCfigure}'
@@ -966,6 +966,7 @@
   requires: [graphicx]
   example: |
     \graphicspath{{images/}{./}}
+  body: |
     \begin{figure}[htbp]
       \centering
       \includegraphics[width=0.5\linewidth]{figure}
@@ -973,9 +974,9 @@
     \end{figure}
   variants:
     - |
-      \graphicspath{{../figures/}}
+      \graphicspath{{./}{../figures/}}
   source: https://ctan.org/pkg/graphicx
-  notes: The argument is a list of braced directory names, each ending in a slash. The directory need not exist for the file in the current folder to be found. The command belongs in the preamble.
+  notes: The argument is a list of braced directory names, each ending in a slash. The directory need not exist for the file in the current folder to be found. The command belongs in the preamble, so the example is a preamble line and the figure is the body.
 
 - id: latex.figure.captionsetup
   concept: caption
@@ -988,6 +989,7 @@
   requires: [graphicx, caption]
   example: |
     \captionsetup{font=small, labelfont=bf, justification=centering}
+  body: |
     \begin{figure}[htbp]
       \centering
       \includegraphics[width=0.5\linewidth]{figure.png}
@@ -996,11 +998,6 @@
   variants:
     - |
       \captionsetup[figure]{labelsep=period, width=0.8\linewidth}
-      \begin{figure}[htbp]
-        \centering
-        \includegraphics[width=0.5\linewidth]{figure.png}
-        \caption{Period after the number and a narrower caption.}
-      \end{figure}
   source: https://ctan.org/pkg/caption
   notes: The optional argument names a float type. Without it, the setting applies to all captions after the command. This is a document-wide setting that an editor should show as protected source.
 
@@ -1028,6 +1025,11 @@
     \end{figure}
   variants:
     - |
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.4\linewidth]{figure.png}
+        \caption{Results for the first sample.}
+      \end{figure}
       \begin{figure}[htbp]
         \ContinuedFloat
         \centering

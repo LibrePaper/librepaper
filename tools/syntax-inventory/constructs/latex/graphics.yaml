@@ -107,8 +107,9 @@
   requires: [tikz]
   setup: |
     \usetikzlibrary{positioning}
-    \tikzset{box/.style={draw, rounded corners, minimum width=2.5cm, align=center}}
   example: |
+    \tikzset{box/.style={draw, rounded corners, minimum width=2.5cm, align=center}}
+  body: |
     \begin{tikzpicture}
       \node[box] (raw) {Raw data};
       \node[box, below=of raw] (clean) {Cleaned data};
@@ -116,12 +117,9 @@
     \end{tikzpicture}
   variants:
     - |
-      \tikzset{every node/.style={font=\small}}
-      \begin{tikzpicture}
-        \node {Small text};
-      \end{tikzpicture}
+      \tikzset{box/.style={draw, double, minimum width=2cm}}
   source: https://ctan.org/pkg/pgf
-  notes: The style is a preamble command in the setup. The example uses below=of, which needs the positioning library, so the setup loads it too.
+  notes: The style is a preamble command, so the example is the definition and the picture is the body. The body uses below=of, which needs the positioning library, so the setup loads it.
 
 - id: latex.graphics.tikz-usetikzlibrary
   concept: drawing
@@ -132,21 +130,18 @@
   priority: P1
   behavior: protected
   requires: [tikz]
-  setup: |
-    \usetikzlibrary{arrows.meta, shapes.geometric}
   example: |
+    \usetikzlibrary{arrows.meta, shapes.geometric}
+  body: |
     \begin{tikzpicture}
       \node[draw, diamond] (d) at (0,0) {Decision};
       \draw[-{Stealth[length=3mm]}] (d) -- (2,0);
     \end{tikzpicture}
   variants:
     - |
-      \usetikzlibrary{calc}
-      \begin{tikzpicture}
-        \draw (0,0) -- ($(1,1)+(1,0)$);
-      \end{tikzpicture}
+      \usetikzlibrary{arrows.meta,shapes.geometric,calc}
   source: https://ctan.org/pkg/pgf
-  notes: Libraries add shapes, arrows and coordinate tools. The library names are comma separated, and calc supports the dollar-sign coordinate syntax.
+  notes: Libraries add shapes, arrows and coordinate tools. The library names are comma separated. The example loads the libraries that the body needs, and each variant loads them too so it compiles alone.
 
 - id: latex.graphics.tikz-positioning
   concept: drawing
@@ -315,19 +310,19 @@
     \pgfplotsset{compat=1.18}
   example: |
     \begin{tikzpicture}
-      \begin{axis}[xlabel={Year}, ylabel={Turnout}]
-        \addplot table[x=year, y=turnout, col sep=comma] {data.csv};
+      \begin{axis}[xlabel={Row index}, ylabel={Value}]
+        \addplot table[x expr=\coordindex, y=value, col sep=comma] {data.csv};
       \end{axis}
     \end{tikzpicture}
   variants:
     - |
       \begin{tikzpicture}
         \begin{axis}[xlabel={Year}]
-          \addplot+[mark=none] table[x index=0, y index=1, col sep=comma] {data.csv};
+          \addplot+[mark=none] table[x expr=\coordindex, y=value, col sep=comma] {data.csv};
         \end{axis}
       \end{tikzpicture}
   source: https://ctan.org/pkg/pgfplots
-  notes: The column names in the example are assumed, and the data.csv file supplied with the inventory is not known to have a year or turnout column, so the names may need changing. The file is a dependency to track. index forms select columns by position.
+  notes: The shared data.csv has the header item,group,value,note, and only value is numeric. The x coordinate is the row index from x expr, so non-numeric columns are never read as coordinates. The file is a dependency to track.
 
 - id: latex.graphics.forest-tree
   concept: tree-diagram
@@ -347,7 +342,8 @@
     \end{forest}
   variants:
     - |
-      \begin{forest for tree={draw, rounded corners, align=center}}
+      \begin{forest}
+        for tree={draw, rounded corners, align=center}
         [Root [A] [B [B1] [B2]]]
       \end{forest}
   source: https://ctan.org/pkg/forest
@@ -384,19 +380,17 @@
   priority: P2
   behavior: protected
   requires: [tcolorbox]
-  setup: |
-    \newtcolorbox{keybox}[1][]{colback=gray!10, colframe=black, title={#1}}
   example: |
+    \newtcolorbox{keybox}[1][]{colback=gray!10, colframe=black, title={#1}}
+  body: |
     \begin{keybox}[Definition]
       A regression coefficient measures the change in the mean outcome per unit change in the regressor.
     \end{keybox}
   variants:
     - |
-      \begin{keybox}
-        Without a title argument, the box has an empty title.
-      \end{keybox}
+      \newtcolorbox{keybox}[1][]{colback=gray!10, colframe=black, title={#1}, fonttitle=\bfseries}
   source: https://ctan.org/pkg/tcolorbox
-  notes: The definition is preamble source. The optional argument supplies the title, and an empty default keeps it optional.
+  notes: The definition is preamble source. The optional argument supplies the title, and an empty default keeps it optional. The body is the use of the new environment.
 
 - id: latex.graphics.mdframed
   concept: block-box
@@ -407,7 +401,7 @@
   priority: P3
   behavior: container
   editable: [content]
-  requires: [mdframed]
+  requires: ['[table]xcolor', mdframed]
   example: |
     \begin{mdframed}[linecolor=black, backgroundcolor=gray!10, roundcorner=4pt]
       A framed paragraph of text that sets off a definition for the reader.
@@ -537,7 +531,7 @@
   priority: P2
   behavior: container
   editable: [content]
-  requires: [graphicx]
+  requires: [graphicx, amsmath]
   example: |
     \resizebox{0.5\linewidth}{!}{$\displaystyle \int_0^1 x^2\,dx = \tfrac{1}{3}$}
   variants:
