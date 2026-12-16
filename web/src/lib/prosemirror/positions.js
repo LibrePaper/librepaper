@@ -12,6 +12,62 @@ const rawOf = node => node.attrs?.raw ?? (node.type?.name === "raw_block" ? node
 const sizeOf = node => node.nodeSize;
 const isText = node => node.isText || node.type?.name === "text";
 const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+const positionMapInternals = new WeakMap();
+
+function makePositionMap(data) {
+  const { visualPoints, sourcePoints, textIntervals, blocks, failedVisualAt, failedSourceAt } = data;
+  const lowerBound = (items, key, value) => {
+    let low = 0, high = items.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (items[middle][key] < value) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  const literal = (key, value) => {
+    const index = lowerBound(textIntervals, key, value);
+    return textIntervals[index]?.[key] === value ? textIntervals[index] : textIntervals[index - 1];
+  };
+  const choose = (items, key, value, association) => {
+    const index = lowerBound(items, key, value);
+    const exact = [];
+    for (let i = index; i < items.length && items[i][key] === value; i++) exact.push(items[i]);
+    if (exact.length) {
+      exact.sort((a, b) => a.association - b.association);
+      return association < 0 ? exact[0] : exact[exact.length - 1];
+    }
+    if (key === "visual") return null;
+    return association < 0 ? items[index - 1] ?? null : items[index] ?? null;
+  };
+  if (!data.sorted) {
+    visualPoints.sort((a, b) => a.visual - b.visual || a.association - b.association);
+    sourcePoints.sort((a, b) => a.source - b.source || a.association - b.association);
+  }
+  return {
+    blocks,
+    toSource(pos, assoc = 1) {
+      if (!Number.isFinite(pos)) return null;
+      if (failedVisualAt != null && pos >= failedVisualAt) return null;
+      const run = literal("visualStart", pos);
+      if (run && pos > run.visualStart && pos < run.visualEnd) {
+        const offset = pos - run.visualStart;
+        return !run.boundaries || run.boundaries.has(offset) ? run.sourceStart + offset : null;
+      }
+      return choose(visualPoints, "visual", pos, assoc)?.source ?? null;
+    },
+    toVisual(offset, assoc = 1) {
+      if (!Number.isFinite(offset)) return null;
+      if (failedSourceAt != null && offset >= failedSourceAt) return null;
+      const run = literal("sourceStart", offset);
+      if (run && offset >= run.sourceStart && offset <= run.sourceEnd) {
+        const delta = offset - run.sourceStart;
+        return !run.boundaries || run.boundaries.has(delta) ? run.visualStart + delta : null;
+      }
+      return choose(sourcePoints, "source", offset, assoc)?.visual ?? null;
+    },
+  };
+}
 
 function graphemeBoundaries(value) {
   if (segmenter) {
@@ -495,58 +551,10 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   sourceOnlyHidden(pmPos, bodyEnd, source.length);
   if (blocks.length && blocks[blocks.length - 1].end != null && bodyEnd > blocks[blocks.length - 1].end) blocks[blocks.length - 1].end = bodyEnd;
 
-  const lowerBound = (items, key, value) => {
-    let low = 0, high = items.length;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      if (items[middle][key] < value) low = middle + 1;
-      else high = middle;
-    }
-    return low;
-  };
-  // Literal runs are affine. Store only the endpoints and look up the
-  // containing run without allocating one record per character.
-  const literal = (key, value) => {
-    const index = lowerBound(textIntervals, key, value);
-    const run = textIntervals[index]?.[key] === value ? textIntervals[index] : textIntervals[index - 1];
-    return run;
-  };
-  const choose = (items, key, value, association) => {
-    const index = lowerBound(items, key, value);
-    const exact = [];
-    for (let i = index; i < items.length && items[i][key] === value; i++) exact.push(items[i]);
-    if (exact.length) {
-      exact.sort((a, b) => a.association - b.association);
-      return association < 0 ? exact[0] : exact[exact.length - 1];
-    }
-    if (key === "visual") return null;
-    return association < 0 ? items[index - 1] ?? null : items[index] ?? null;
-  };
-  visualPoints.sort((a, b) => a.visual - b.visual || a.association - b.association);
-  sourcePoints.sort((a, b) => a.source - b.source || a.association - b.association);
-  return {
-    toSource(pos, assoc = 1) {
-      if (!Number.isFinite(pos)) return null;
-      if (failedVisualAt != null && pos >= failedVisualAt) return null;
-      const run = literal("visualStart", pos);
-      if (run && pos > run.visualStart && pos < run.visualEnd) {
-        const offset = pos - run.visualStart;
-        return !run.boundaries || run.boundaries.has(offset) ? run.sourceStart + offset : null;
-      }
-      return choose(visualPoints, "visual", pos, assoc)?.source ?? null;
-    },
-    toVisual(offset, assoc = 1) {
-      if (!Number.isFinite(offset)) return null;
-      if (failedSourceAt != null && offset >= failedSourceAt) return null;
-      const run = literal("sourceStart", offset);
-      if (run && offset >= run.sourceStart && offset <= run.sourceEnd) {
-        const delta = offset - run.sourceStart;
-        return !run.boundaries || run.boundaries.has(delta) ? run.visualStart + delta : null;
-      }
-      return choose(sourcePoints, "source", offset, assoc)?.visual ?? null;
-    },
-    blocks,
-  };
+  const data = { format, visualPoints, sourcePoints, textIntervals, blocks, failedVisualAt, failedSourceAt, sorted: false };
+  const positionMap = makePositionMap(data);
+  positionMapInternals.set(positionMap, data);
+  return positionMap;
 }
 
 export function createPositionMap(doc, source, format = doc.attrs?.format || "latex") {
@@ -589,4 +597,108 @@ export function createPositionMap(doc, source, format = doc.attrs?.format || "la
       return projectedMap.toVisual(projectedOffset, assoc);
     },
   };
+}
+
+const plainAlphabet = /^[A-Za-z0-9 .,!?;:'"()-]+$/;
+const asciiWord = /^[A-Za-z0-9]+$/;
+const wordChar = value => value != null && /[A-Za-z0-9]/.test(value);
+
+function plainParagraphText(paragraph) {
+  if (paragraph?.type?.name !== "paragraph" || paragraph.childCount !== 1) return null;
+  const child = paragraph.child(0);
+  if (!isText(child) || child.marks?.length || !/^[\x20-\x7e]+$/.test(child.text)) return null;
+  return child.text;
+}
+
+/**
+ * Advance a literal source map after one provable ASCII word edit in a plain
+ * paragraph. All other structures and mappings conservatively return null.
+ */
+export function advancePlainMap(baseMap, blockIndex, newParagraph, change) {
+  const state = baseMap && positionMapInternals.get(baseMap);
+  if (!state || baseMap.spans?.length || state.failedVisualAt != null || state.failedSourceAt != null ||
+      !Number.isInteger(blockIndex) || blockIndex < 0 || blockIndex >= state.blocks.length ||
+      !change || !Number.isInteger(change.from) || !Number.isInteger(change.to) ||
+      change.to < change.from || typeof change.expected !== "string" || typeof change.insert !== "string") return null;
+  const entry = state.blocks[blockIndex];
+  const oldParagraph = entry?.node;
+  const oldText = plainParagraphText(oldParagraph);
+  const nextText = plainParagraphText(newParagraph);
+  if (!entry || entry.start == null || entry.end == null || entry.node.type.name !== "paragraph" ||
+      oldText == null || nextText == null || !plainAlphabet.test(oldText) || !plainAlphabet.test(nextText)) return null;
+  const attrs = oldParagraph.attrs || {};
+  const nextAttrs = newParagraph.attrs || {};
+  const leading = String(attrs.leading || ""), trailing = String(attrs.trailing || "");
+  const raw = attrs.raw;
+  if (typeof raw !== "string" || raw !== leading + oldText + trailing ||
+      String(nextAttrs.leading || "") !== leading || String(nextAttrs.trailing || "") !== trailing ||
+      nextAttrs.raw !== leading + nextText + trailing || entry.end - entry.start !== raw.length) return null;
+
+  const sourceTextStart = entry.start + leading.length;
+  const localFrom = change.from - sourceTextStart;
+  const localTo = change.to - sourceTextStart;
+  if (localFrom < 0 || localTo > oldText.length || oldText.slice(localFrom, localTo) !== change.expected ||
+      !asciiWord.test(change.expected) && change.expected !== "" ||
+      !asciiWord.test(change.insert) && change.insert !== "" ||
+      (!change.expected && !change.insert)) return null;
+  const before = oldText[localFrom - 1], after = oldText[localTo];
+  if (!wordChar(before) && !wordChar(after)) return null;
+  let wordStart = localFrom, wordEnd = localTo;
+  while (wordStart > 0 && wordChar(oldText[wordStart - 1])) wordStart--;
+  while (wordEnd < oldText.length && wordChar(oldText[wordEnd])) wordEnd++;
+  if (wordStart === wordEnd || !asciiWord.test(oldText.slice(wordStart, wordEnd)) ||
+      localFrom < wordStart || localTo > wordEnd) return null;
+  const expectedText = oldText.slice(0, localFrom) + change.insert + oldText.slice(localTo);
+  if (expectedText !== nextText) return null;
+
+  let intervalLow = 0, intervalHigh = state.textIntervals.length;
+  while (intervalLow < intervalHigh) {
+    const middle = (intervalLow + intervalHigh) >>> 1;
+    if (state.textIntervals[middle].visualStart < entry.from + 1) intervalLow = middle + 1;
+    else intervalHigh = middle;
+  }
+  const intervalIndex = intervalLow;
+  const matchingInterval = state.textIntervals[intervalIndex];
+  if (!matchingInterval || matchingInterval.visualStart !== entry.from + 1 || matchingInterval.visualEnd !== entry.to - 1 ||
+      matchingInterval.sourceStart !== sourceTextStart || matchingInterval.sourceEnd !== sourceTextStart + oldText.length) return null;
+  const interval = state.textIntervals[intervalIndex];
+  const visualDelta = nextText.length - oldText.length;
+  const sourceDelta = change.insert.length - change.expected.length;
+  if (visualDelta !== sourceDelta) return null;
+  const oldVisualEnd = interval.visualEnd, oldSourceEnd = interval.sourceEnd;
+  const nextVisualEnd = oldVisualEnd + visualDelta, nextSourceEnd = oldSourceEnd + sourceDelta;
+  const visualPoints = state.visualPoints.map(point => {
+    if (point.visual >= oldVisualEnd && point.source >= oldSourceEnd) return { ...point, visual: point.visual + visualDelta, source: point.source + sourceDelta };
+    return point;
+  });
+  const sourcePoints = state.sourcePoints.map(point => {
+    if (point.visual >= oldVisualEnd && point.source >= oldSourceEnd) return { ...point, visual: point.visual + visualDelta, source: point.source + sourceDelta };
+    return point;
+  });
+  const textIntervals = state.textIntervals.map((item, index) => {
+    if (index === intervalIndex) return { ...item, visualEnd: nextVisualEnd, sourceEnd: nextSourceEnd, boundaries: null };
+    if (item.visualStart >= oldVisualEnd && item.sourceStart >= oldSourceEnd) return {
+      ...item, visualStart: item.visualStart + visualDelta, visualEnd: item.visualEnd + visualDelta,
+      sourceStart: item.sourceStart + sourceDelta, sourceEnd: item.sourceEnd + sourceDelta,
+    };
+    return item;
+  });
+  const updatedBlocks = state.blocks.map((block, index) => {
+    if (index === blockIndex) {
+      return { ...block, to: block.to + visualDelta, end: block.end + sourceDelta, node: newParagraph };
+    }
+    if (index > blockIndex) return {
+      ...block, from: block.from + visualDelta, to: block.to + visualDelta,
+      start: block.start == null ? null : block.start + sourceDelta,
+      end: block.end == null ? null : block.end + sourceDelta,
+    };
+    return block;
+  });
+  const nextData = {
+    format: state.format, visualPoints, sourcePoints, textIntervals, blocks: updatedBlocks,
+    failedVisualAt: null, failedSourceAt: null, sorted: true,
+  };
+  const nextMap = makePositionMap(nextData);
+  positionMapInternals.set(nextMap, nextData);
+  return nextMap;
 }

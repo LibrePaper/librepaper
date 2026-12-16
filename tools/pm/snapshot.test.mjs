@@ -7,34 +7,70 @@ import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { createSnapshotCache } from "../../web/src/lib/prosemirror/snapshot.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
-const source = String.raw`\documentclass{article}
+const formats = {
+  latex: String.raw`\documentclass{article}
 \begin{document}
 Alpha Beta.
-\end{document}`;
-const toDoc = value => schema.nodeFromJSON(parse(value, "latex"));
+\end{document}`,
+  typst: "Alpha Beta.",
+  markdown: "Alpha Beta.",
+  quarto: "---\ntitle: Cached edit\n---\n\nAlpha Beta.\n",
+};
+const docFor = (source, format) => schema.nodeFromJSON(parse(source, format));
+
+function blockSummary(map) {
+  return map.blocks.map(({ from, to, start, end, projectedStart, projectedEnd, node }) => ({
+    from, to, start, end, projectedStart, projectedEnd,
+    type: node.type.name, raw: node.attrs?.raw, text: node.textContent,
+  }));
+}
+
+function assertEquivalentMaps(doc, source, format, actual) {
+  const fresh = createPositionMap(docFor(source, format), source, format);
+  assert.deepEqual(actual.spans || [], fresh.spans || [], `${format} comment spans`);
+  assert.deepEqual(blockSummary(actual), blockSummary(fresh), `${format} block ownership`);
+  for (let offset = 0; offset <= source.length; offset++) {
+    for (const assoc of [-1, 1]) {
+      assert.equal(actual.toVisual(offset, assoc), fresh.toVisual(offset, assoc), `${format} source ${offset}, assoc ${assoc}`);
+    }
+  }
+  for (let pos = 0; pos <= doc.content.size; pos++) {
+    for (const assoc of [-1, 1]) {
+      assert.equal(actual.toSource(pos, assoc), fresh.toSource(pos, assoc), `${format} visual ${pos}, assoc ${assoc}`);
+    }
+  }
+}
+
+function makeInsertion(source, format, cache, sourceOffset, insert) {
+  const base = cache.get(source);
+  const visual = base.map.toVisual(sourceOffset, 1);
+  assert.notEqual(visual, null, `${format}: source insertion point maps into Visual mode`);
+  const before = EditorState.create({ schema, doc: base.doc });
+  const after = before.apply(before.tr.insertText(insert, visual));
+  const nextSource = source.slice(0, sourceOffset) + insert + source.slice(sourceOffset);
+  const plan = {
+    source: nextSource,
+    changes: [{ from: sourceOffset, to: sourceOffset, expected: "", insert }],
+  };
+  return { base, before, after, plan, nextSource };
+}
 
 test("snapshot cache reuses one authoritative parse and map per source revision", () => {
   let parses = 0, maps = 0;
   const cache = createSnapshotCache({
-    parse(value) { parses++; return toDoc(value); },
+    parse(value) { parses++; return docFor(value, "latex"); },
     map(doc, value) { maps++; return createPositionMap(doc, value, "latex"); },
   });
-  const first = cache.get(source);
-  assert.equal(cache.get(source), first);
+  const first = cache.get(formats.latex);
+  assert.equal(cache.get(formats.latex), first);
   assert.equal(parses, 1);
   assert.equal(maps, 1);
 });
 
 test("repeated interior ASCII word typing stays equivalent without reparsing in all formats", () => {
-  const fixtures = {
-    latex: source,
-    typst: "Alpha Beta.",
-    markdown: "Alpha Beta.",
-    quarto: "---\ntitle: Cached edit\n---\n\nAlpha Beta.\n",
-  };
-  for (const [format, initialSource] of Object.entries(fixtures)) {
+  for (const [format, initialSource] of Object.entries(formats)) {
     let parses = 0;
-    const directParse = value => schema.nodeFromJSON(parse(value, format));
+    const directParse = value => docFor(value, format);
     const cache = createSnapshotCache({ parse(value) { parses++; return directParse(value); }, map: (doc, value) => createPositionMap(doc, value, format) });
     let liveDoc = cache.get(initialSource).doc;
     let currentSource = initialSource;
@@ -54,33 +90,228 @@ test("repeated interior ASCII word typing stays equivalent without reparsing in 
       wordAt++;
     }
     assert.equal(parses, 1, format);
-
     const fast = cache.get(currentSource);
     const fresh = directParse(currentSource);
     assert.equal(serialize(fast.doc.toJSON(), format), currentSource);
     assert.equal(serialize(fresh.toJSON(), format), currentSource);
-    const freshMap = createPositionMap(fresh, currentSource, format);
-    for (let position = 0; position <= fast.doc.content.size; position++) {
-      for (const association of [-1, 1]) assert.equal(fast.map.toSource(position, association), freshMap.toSource(position, association), format);
-    }
+    assertEquivalentMaps(fast.doc, currentSource, format, fast.map);
     assert.equal(cache.get(currentSource), fast);
     assert.equal(parses, 1, format);
   }
 });
 
-test("uncertain and nonword edits decline the snapshot fast path", () => {
-  const cache = createSnapshotCache({ parse: toDoc, map: (doc, value) => createPositionMap(doc, value, "latex") });
-  const base = cache.get(source);
-  const before = EditorState.create({ schema, doc: base.doc });
-  const wordAt = source.indexOf("Alpha") + 2;
-  const visualAt = base.map.toVisual(wordAt);
-  const after = before.apply(before.tr.insertText(" ", visualAt));
-  const nextSource = source.slice(0, wordAt) + " " + source.slice(wordAt);
-  assert.equal(cache.advancePlainWordEdit({
-    source,
-    plan: { source: nextSource, changes: [{ from: wordAt, to: wordAt, expected: "", insert: " " }] },
-    beforeDoc: before.doc,
-    afterDoc: after.doc,
-    format: "latex",
-  }), null);
+test("word-end typing before a space advances without calling the parse or map factories", () => {
+  for (const [format, source] of Object.entries(formats)) {
+    let parses = 0, maps = 0;
+    const cache = createSnapshotCache({
+      parse(value) { parses++; return docFor(value, format); },
+      map(doc, value) { maps++; return createPositionMap(doc, value, format); },
+    });
+    const sourceOffset = source.indexOf("Alpha") + "Alpha".length;
+    const edit = makeInsertion(source, format, cache, sourceOffset, "s");
+    const advanced = cache.advancePlainWordEdit({
+      source, plan: edit.plan, beforeDoc: edit.before.doc, afterDoc: edit.after.doc, format,
+    });
+    assert.ok(advanced, `${format}: a letter typed at a word end before the space uses the fast path`);
+    assert.equal(advanced.source, edit.nextSource);
+    assert.equal(cache.get(edit.nextSource), advanced);
+    assert.equal(parses, 1, `${format}: one parse for the unchanged paragraph`);
+    assert.equal(maps, 1, `${format}: the incremental map is advanced without calling the map factory`);
+    assert.equal(serialize(advanced.doc.toJSON(), format), edit.nextSource);
+    assertEquivalentMaps(advanced.doc, edit.nextSource, format, advanced.map);
+  }
+});
+
+test("punctuation declines but alphanumeric paragraph-end typing advances", () => {
+  for (const [format, source] of Object.entries(formats)) {
+    const cache = createSnapshotCache({ parse: value => docFor(value, format), map: (doc, value) => createPositionMap(doc, value, format) });
+    const wordEnd = source.indexOf("Alpha") + "Alpha".length;
+    const punctuation = makeInsertion(source, format, cache, wordEnd, ",");
+    assert.equal(cache.advancePlainWordEdit({
+      source, plan: punctuation.plan, beforeDoc: punctuation.before.doc, afterDoc: punctuation.after.doc, format,
+    }), null, `${format}: punctuation at the word-space boundary is outside the word-only fast path`);
+
+    const endFixtures = {
+      latex: String.raw`\documentclass{article}
+\begin{document}
+Alpha Beta
+\end{document}`,
+      typst: "Alpha Beta",
+      markdown: "Alpha Beta",
+      quarto: "---\ntitle: End edit\n---\n\nAlpha Beta\n",
+    };
+    const endSource = endFixtures[format];
+    const end = endSource.indexOf("Alpha Beta") + "Alpha Beta".length;
+    const paragraphEnd = makeInsertion(endSource, format, cache, end, "x");
+    const advanced = cache.advancePlainWordEdit({
+      source: endSource, plan: paragraphEnd.plan, beforeDoc: paragraphEnd.before.doc, afterDoc: paragraphEnd.after.doc, format,
+    });
+    assert.ok(advanced, `${format}: alphanumeric typing at the final paragraph edge uses the fast path`);
+    assert.equal(serialize(advanced.doc.toJSON(), format), paragraphEnd.nextSource);
+    assertEquivalentMaps(advanced.doc, paragraphEnd.nextSource, format, advanced.map);
+  }
+});
+
+test("uncertain and whitespace edits decline the snapshot fast path", () => {
+  for (const [format, source] of Object.entries(formats)) {
+    const cache = createSnapshotCache({ parse: value => docFor(value, format), map: (doc, value) => createPositionMap(doc, value, format) });
+    const sourceOffset = source.indexOf("Alpha") + 2;
+    const edit = makeInsertion(source, format, cache, sourceOffset, " ");
+    assert.equal(cache.advancePlainWordEdit({
+      source, plan: edit.plan, beforeDoc: edit.before.doc, afterDoc: edit.after.doc, format,
+    }), null, `${format}: whitespace typing declines the word-only fast path`);
+  }
+});
+
+test("incremental maps retain spans and block ownership across sibling styles, comments, emoji and repeats", () => {
+  const fixtures = {
+    latex: String.raw`\documentclass{article}
+\begin{document}
+Alpha Beta.
+
+Sibling \textbf{bold} and \emph{emphasis} same. % hidden review note
+
+Emoji 😀 repeats same same.
+\end{document}`,
+    typst: "Alpha Beta.\n\nSibling *bold* and _emphasis_ same. // hidden review note\n\nEmoji 😀 repeats same same.",
+    markdown: "Alpha Beta.\n\nSibling **bold** and *emphasis* same. <!-- hidden review note -->\n\nEmoji 😀 repeats same same.",
+    quarto: "---\ntitle: Map comparison\n---\n\nAlpha Beta.\n\nSibling **bold** and *emphasis* same. <!-- hidden review note -->\n\nEmoji 😀 repeats same same.\n",
+  };
+  for (const [format, source] of Object.entries(fixtures)) {
+    const cache = createSnapshotCache({ parse: value => docFor(value, format), map: (doc, value) => createPositionMap(doc, value, format) });
+    const snapshot = cache.get(source);
+    assert.ok(snapshot.map.spans?.length, `${format}: hidden comments retain native/projected spans`);
+    const edit = makeInsertion(source, format, cache, source.indexOf("Alpha") + 2, "x");
+    const advanced = cache.advancePlainWordEdit({
+      source, plan: edit.plan, beforeDoc: edit.before.doc, afterDoc: edit.after.doc, format,
+    });
+    assert.ok(advanced, `${format}: editing a plain paragraph before complex siblings uses the fast path`);
+    assert.equal(serialize(advanced.doc.toJSON(), format), edit.nextSource);
+    assert.match(serialize(advanced.doc.toJSON(), format), /hidden review note/);
+    assertEquivalentMaps(advanced.doc, edit.nextSource, format, advanced.map);
+  }
+});
+
+test("a long word-end edit sequence remains equivalent to fresh maps without recursive map growth", () => {
+  const length = 64;
+  for (const [format, initialSource] of Object.entries(formats)) {
+    let parses = 0, maps = 0;
+    const cache = createSnapshotCache({
+      parse(value) { parses++; return docFor(value, format); },
+      map(doc, value) { maps++; return createPositionMap(doc, value, format); },
+    });
+    let source = initialSource;
+    let liveDoc = cache.get(source).doc;
+    let sourceOffset = source.indexOf("Alpha") + "Alpha".length;
+    for (let index = 0; index < length; index++) {
+      const base = cache.get(source);
+      const before = EditorState.create({ schema, doc: liveDoc });
+      const visual = base.map.toVisual(sourceOffset, 1);
+      assert.notEqual(visual, null, `${format} step ${index}: word end maps`);
+      const after = before.apply(before.tr.insertText("x", visual));
+      const nextSource = source.slice(0, sourceOffset) + "x" + source.slice(sourceOffset);
+      const plan = { source: nextSource, changes: [{ from: sourceOffset, to: sourceOffset, expected: "", insert: "x" }] };
+      const next = cache.advancePlainWordEdit({ source, plan, beforeDoc: before.doc, afterDoc: after.doc, format });
+      assert.ok(next, `${format} sequence step ${index} advances`);
+      assert.equal(cache.get(nextSource), next);
+      assertEquivalentMaps(next.doc, nextSource, format, next.map);
+      assert.equal(serialize(next.doc.toJSON(), format), nextSource);
+      source = nextSource;
+      liveDoc = after.doc;
+      sourceOffset++;
+    }
+    assert.equal(parses, 1, `${format}: the long sequence did not reparse`);
+    assert.equal(maps, 1, `${format}: the long sequence did not call the full map factory`);
+  }
+});
+
+test("commented, marked, and non-ASCII paragraphs fall back instead of using the plain fast path", () => {
+  const fixtures = {
+    latex: [formats.latex.replace("Alpha Beta.", String.raw`Alpha \textbf{Beta}. % note`), "Alpha"],
+    typst: ["Alpha *Beta* and 😀.", "Alpha"],
+    markdown: ["Alpha **Beta** and 😀.", "Alpha"],
+    quarto: ["---\ntitle: Marked\n---\n\nAlpha **Beta** and 😀.\n", "Alpha"],
+  };
+  for (const [format, [source, needle]] of Object.entries(fixtures)) {
+    const cache = createSnapshotCache({ parse: value => docFor(value, format), map: (doc, value) => createPositionMap(doc, value, format) });
+    const sourceOffset = source.indexOf(needle) + needle.length;
+    const edit = makeInsertion(source, format, cache, sourceOffset, "x");
+    assert.equal(cache.advancePlainWordEdit({
+      source, plan: edit.plan, beforeDoc: edit.before.doc, afterDoc: edit.after.doc, format,
+    }), null, `${format}: syntax, comments or Unicode prevent the plain ASCII fast path`);
+  }
+});
+
+test("repeated insertion at the start of an identical-letter run stays exact without reparsing", () => {
+  const variants = {
+    latex: {
+      plain: String.raw`\documentclass{article}
+\begin{document}
+Alphaxxxxx Beta.
+
+Sibling \textbf{bold} and \emph{emphasis} same.
+
+Emoji 😀 repeats same same.
+\end{document}`,
+      commented: String.raw`\documentclass{article}
+\begin{document}
+Alphaxxxxx Beta.
+
+Sibling paragraph. % sibling note
+
+Tail paragraph.
+\end{document}`,
+    },
+    typst: {
+      plain: "Alphaxxxxx Beta.\n\nSibling *bold* and _emphasis_ same.\n\nEmoji 😀 repeats same same.",
+      commented: "Alphaxxxxx Beta.\n\nSibling paragraph. // sibling note\n\nTail paragraph.",
+    },
+    markdown: {
+      plain: "Alphaxxxxx Beta.\n\nSibling **bold** and *emphasis* same.\n\nEmoji 😀 repeats same same.",
+      commented: "Alphaxxxxx Beta.\n\nSibling paragraph. <!-- sibling note -->\n\nTail paragraph.",
+    },
+    quarto: {
+      plain: "---\ntitle: Repeated run\n---\n\nAlphaxxxxx Beta.\n\nSibling **bold** and *emphasis* same.\n\nEmoji 😀 repeats same same.\n",
+      commented: "---\ntitle: Repeated run\n---\n\nAlphaxxxxx Beta.\n\nSibling paragraph. <!-- sibling note -->\n\nTail paragraph.\n",
+    },
+  };
+  const repetitions = 20;
+  for (const [format, examples] of Object.entries(variants)) {
+    for (const [variant, initialSource] of Object.entries(examples)) {
+      let parses = 0, maps = 0;
+      const cache = createSnapshotCache({
+        parse(value) { parses++; return docFor(value, format); },
+        map(doc, value) { maps++; return createPositionMap(doc, value, format); },
+      });
+      let source = initialSource;
+      let liveDoc = cache.get(source).doc;
+      const sourceOffset = source.indexOf("Alpha") + "Alpha".length;
+      for (let index = 0; index < repetitions; index++) {
+        const base = cache.get(source);
+        const before = EditorState.create({ schema, doc: liveDoc });
+        const visual = base.map.toVisual(sourceOffset, 1);
+        assert.notEqual(visual, null, `${format}/${variant} step ${index}: insertion boundary maps`);
+        const after = before.apply(before.tr.insertText("x", visual));
+        const nextSource = source.slice(0, sourceOffset) + "x" + source.slice(sourceOffset);
+        const plan = { source: nextSource, changes: [{ from: sourceOffset, to: sourceOffset, expected: "", insert: "x" }] };
+        const next = cache.advancePlainWordEdit({ source, plan, beforeDoc: before.doc, afterDoc: after.doc, format });
+        assert.ok(next, `${format}/${variant} step ${index}: identical text does not obscure the splice position`);
+        assert.equal(next.source, nextSource);
+        assert.equal(serialize(next.doc.toJSON(), format), nextSource);
+        assert.equal(cache.get(nextSource), next);
+        assertEquivalentMaps(next.doc, nextSource, format, next.map);
+        source = nextSource;
+        liveDoc = after.doc;
+      }
+      assert.equal(parses, 1, `${format}/${variant}: repeated identical insertions never reparse`);
+      assert.equal(maps, variant === "plain" ? 1 : repetitions + 1,
+        `${format}/${variant}: only comment projection requires rebuilding the position map`);
+      assert.equal(source.slice(sourceOffset, sourceOffset + repetitions + 5), "x".repeat(repetitions + 5));
+      assert.ok(source.includes("Sibling"), `${format}/${variant}: later source blocks stay in place`);
+      if (variant === "plain") {
+        assert.ok(source.includes("bold") && source.includes("emphasis") && source.includes("😀"),
+          `${format}: sibling typography and emoji stay byte exact while the first paragraph grows`);
+      }
+    }
+  }
 });
