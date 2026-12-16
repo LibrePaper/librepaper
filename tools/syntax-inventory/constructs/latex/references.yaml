@@ -19,7 +19,7 @@
       x = 1
       \end{equation}
   source: https://latexref.xyz/_005clabel.html
-  notes: The key is a plain string with no spaces. Prefixes such as sec:, fig:, tab: and eq: are a convention, not a rule. A label inside a caption must come after the caption text.
+  notes: 'The key is a plain string with no spaces. Prefixes such as sec:, fig:, tab: and eq: are a convention, not a rule. A label inside a caption must come after the caption text.'
 
 - id: latex.references.ref
   concept: cross-reference
