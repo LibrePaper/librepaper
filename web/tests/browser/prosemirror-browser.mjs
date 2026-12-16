@@ -26,6 +26,7 @@ import { checkQuartoCells } from "../../../tools/pm/cells-browser-cases.mjs";
 import { checkTables } from "../../../tools/pm/table-browser-cases.mjs";
 import { runCases as checkBibliography } from "../../../tools/pm/bib-browser.mjs";
 import { runCases as checkFrontmatter } from "../../../tools/pm/frontmatter-browser.mjs";
+import { checkTypstRepro } from "../../../tools/pm/typst-repro.mjs";
 import { runCases as checkEditedDeletion } from "../../../tools/pm/table-delete-edited-browser.mjs";
 import { runCases as checkBlockDeletion } from "../../../tools/pm/delete-block-browser.mjs";
 import { runCases as checkToolbarFormatting } from "../../../tools/pm/toolbar-format-browser.mjs";
@@ -451,6 +452,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkVimObjects(page);
   await checkTables(page);
   await checkFrontmatter(page);
+  await checkTypstRepro(page);
   await checkBibliography(page);
   await checkToolbarFormatting(page);
   await checkBlockDeletion(page);

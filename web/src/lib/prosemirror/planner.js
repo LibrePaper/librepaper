@@ -116,16 +116,11 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
       text: oldText, format });
     return replacement ? [replacement] : null;
   }
-  if (expected !== oldText) {
-    // Mapping a soft wrap or hidden syntax to a visually equivalent range is
-    // not sufficient authority for replacing its native source.
-    if (oldText === newText) {
-      const replacement = wrapperChange({ source, from: sourceFrom, to: sourceTo, oldMarks: activeMarks(before.doc, from, beforeTo), newMarks: activeMarks(after.doc, from, afterTo), text: oldText, format });
-      return replacement ? [replacement] : null;
-    }
-    return null;
-  }
   const metadataParent = inlineParent(after.doc, from);
+  const quotedTypst = format === "typst" && (metadataParent?.type.name === "metadata_title" ||
+    (metadataParent?.type.name === "metadata_field" && metadataParent.attrs.kind !== "abstract"));
+  // Only replace native bytes accounted for by the visible selection.
+  if (expected !== (quotedTypst ? encodeMetadataTitle(oldText, { kind: format }) : oldText)) return null;
   let insert;
   if (metadataParent?.type?.name === "metadata_title") {
     const info = findMetadataTitle(source, format);
@@ -340,6 +335,8 @@ function transactionSplices({ before, after, source, format, map, transactions }
     if (boundary) changes.push(...boundary.changes);
     else if (stepName === "replace" && step.slice && step.slice.openStart === 0 && step.slice.openEnd === 0) {
       const oldParent = inlineParent(currentDoc, step.from);
+      // Metadata uses the literal encoder in inlineTextPlan, including escaped quotes.
+      if (oldParent?.type.name === "metadata_field" || oldParent?.type.name === "metadata_title") return null;
       const oldEndParent = inlineParent(currentDoc, step.to);
       const insertedSize = step.slice.size;
       const newParent = inlineParent(tr.doc, step.from);

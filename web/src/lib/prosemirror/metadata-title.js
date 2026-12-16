@@ -1,4 +1,4 @@
-import { typstFrontmatter } from "./typst-frontmatter.js";
+import { typstFrontmatter, decodeTypstString, encodeTypstString } from "./typst-frontmatter.js";
 import { splitTypstArgs } from "./tables.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
 
@@ -146,17 +146,19 @@ function typstTitle(source) {
   const titles = items.filter(item => /^\s*title\s*:/.test(item.text));
   if (titles.length !== 1) return null;
   const item = titles[0];
-  const literal = /^\s*title\s*:\s*"([^"\\\r\n]*)"\s*$/.exec(item.text);
+  const literal = /^\s*title\s*:\s*"((?:\\[\\"]|[^"\\\r\n])*)"\s*$/.exec(item.text);
   if (!literal) return null;
   const startAt = open + 1 + item.start + item.text.indexOf('"') + 1;
-  return { kind: "typst", value: literal[1], from: startAt, to: startAt + literal[1].length, fieldFrom: match.index, fieldTo: end };
+  const decoded = decodeTypstString(literal[1], startAt);
+  return decoded ? { kind: "typst", ...decoded, fieldFrom: match.index, fieldTo: end } : null;
 }
 
 export function replaceTypstField(prefix, index, value) {
   const field = typstFrontmatter(prefix)[index];
   if (!field || /[\r\n]/.test(value)) return null;
-  if (field.kind === "abstract" ? /[\[\]#]/.test(value) : /[\\"]/.test(value)) return null;
-  return prefix.slice(0, field.from) + value + prefix.slice(field.to);
+  if (field.kind === "abstract" && /[\[\]#]/.test(value)) return null;
+  const encoded = field.kind === "abstract" ? value : encodeTypstString(value);
+  return prefix.slice(0, field.from) + encoded + prefix.slice(field.to);
 }
 
 /** End the leading run of complete Typst setup declarations, if any. */
@@ -234,7 +236,7 @@ export function encodeMetadataTitle(value, info) {
   if (info.kind === "yaml" && info.quote === "'") return value.includes("'") ? null : value;
   if (info.kind === "yaml") return !value.trim() || /^[!&*|>{}\[\],?]/.test(value) || /:(?:[ \t]|$)/.test(value) || /(^|[ \t])#/.test(value) ? null : value;
   if (info.kind === "latex") return /[\\{}%$#&_]/.test(value) ? null : value;
-  if (info.kind === "typst") return /[\\"]/.test(value) ? null : value;
+  if (info.kind === "typst") return encodeTypstString(value);
   return null;
 }
 

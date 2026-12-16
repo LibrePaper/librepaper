@@ -108,3 +108,15 @@ test("Typst title edits leave nested arguments and quoted strings intact", () =>
   const source = '#set document(author: f(name: "Ada", title: "nested", note: "x, y"), title: "Actual")\n\nBody.\n';
   assert.equal(changeTitle(source, "typst", "Updated"), source.replace("Actual", "Updated"));
 });
+
+test("Typst title and author metadata map escaped quotes and backslashes", () => {
+  const source = '#set document(title: "A \\\"quoted\\\" title \\\\ path", author: "Ada \\\"A\\\" Writer")\n\nBody.\n';
+  const doc = docFor(source, "typst");
+  assert.equal(titleText(doc).text, 'A "quoted" title \\ path');
+  assert.equal(serialize(doc.toJSON(), "typst"), source);
+  assert.equal(changeTitle(source, "typst", 'A "new" title \\ path'), source.replace('A \\\"quoted\\\" title \\\\ path', 'A \\\"new\\\" title \\\\ path'));
+  const wrapper = '#show: article.with(authors: ((name: "Ada \\"A\\" Writer",),))';
+  const author = typstFrontmatter(wrapper).find(field => field.kind === "author");
+  assert.equal(author.value, 'Ada "A" Writer');
+  assert.equal(wrapper.slice(author.from, author.to), 'Ada \\\"A\\\" Writer');
+});

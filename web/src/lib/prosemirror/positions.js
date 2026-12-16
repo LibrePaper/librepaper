@@ -286,7 +286,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     if (item.type.name === "citation") return format === "latex" ? `\\cite{${attrs.value}}` : `@${attrs.value}`;
     return null;
   };
-  const mapInlineChildren = (parent, parentPos, start, end) => {
+  const mapInlineChildren = (parent, parentPos, start, end, metadataOffsets = null) => {
     let visual = parentPos + 1;
     let sourceCursor = start;
     let active = [];
@@ -312,10 +312,12 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       if (isText(child)) {
         const beforeWrappers = sourceCursor;
         if (!transition(textWrappers(child), visual)) return false;
-        const matchedDirectly = source.startsWith(child.text, sourceCursor) &&
+        const matchedDirectly = !metadataOffsets && source.startsWith(child.text, sourceCursor) &&
           !((format === "markdown" || format === "quarto") && child.text.includes("\\"));
         const mappedText = matchedDirectly
           ? { end: sourceCursor + child.text.length, offsets: null }
+          : metadataOffsets && metadataOffsets.length === child.text.length + 1
+            ? { end: sourceCursor + metadataOffsets.at(-1), offsets: metadataOffsets }
           : format === "markdown" || format === "quarto"
             ? markdownTextSourceOffsets(source, child.text, sourceCursor)
             : null;
@@ -674,11 +676,11 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         : (fields ??= format === "latex" ? findLatexMetadataAuthors(prefix) : typstFrontmatter(prefix))[block.attrs.fieldIndex];
       const end = pmPos + sizeOf(block);
       let ok = false;
-      if (info && info.value === block.attrs.originalValue && source.slice(info.from, info.to) === info.value) {
+      if (info && info.value === block.attrs.originalValue && (info.offsets || source.slice(info.from, info.to) === info.value)) {
         add(pmPos, info.fieldFrom, -1);
         add(end, info.fieldTo, 1);
         sourceOnlyHidden(pmPos + 1, info.fieldFrom, info.from);
-        ok = mapInlineChildren(block, pmPos, info.from, info.to);
+        ok = mapInlineChildren(block, pmPos, info.from, info.to, info.offsets);
         sourceOnlyHidden(end - 1, info.to, info.fieldTo);
       }
       blocks.push({ from: pmPos, to: end, start: info?.fieldFrom ?? null, end: info?.fieldTo ?? null, node: block });
