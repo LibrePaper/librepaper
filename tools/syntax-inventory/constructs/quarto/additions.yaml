@@ -1,0 +1,81 @@
+- id: quarto.cell.expr-option
+  concept: cell-option
+  name: Cell option computed by R code
+  syntax: '#| option: !expr r_code'
+  names: ['!expr']
+  context: cell
+  priority: P2
+  behavior: protected
+  example: |
+    ```{r}
+    #| fig-cap: !expr paste("Estimates for", nrow(df), "units")
+    plot(df)
+    ```
+  source: https://quarto.org/docs/computations/r.html
+  notes: A YAML tag that only the knitr engine evaluates. A YAML parser without a handler for the tag may reject or drop it.
+
+- id: quarto.cell.unexecuted-double-brace
+  concept: code-block
+  name: Cell shown with its braces and not executed
+  syntax: '```{{language}}'
+  names: []
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    ```{{r}}
+    #| echo: false
+    summary(x)
+    ```
+  variants:
+    - |
+      ````{{python}}
+      print("shown, not run")
+      ````
+  source: https://quarto.org/docs/computations/execution-options.html
+  notes: Never treat this as an executable cell. The output shows single braces.
+
+- id: quarto.page.landscape
+  concept: page-orientation
+  name: Landscape section
+  syntax: '::: {.landscape}'
+  names: [landscape]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    ::: {.landscape}
+    This wide section appears on a landscape page.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+  notes: Applies to paged formats.
+
+- id: quarto.conditional.unless-profile
+  concept: conditional-content
+  name: Content hidden for a project profile
+  syntax: '::: {.content-visible unless-profile="name"}'
+  names: [unless-profile, content-visible]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [content]
+  example: |
+    ::: {.content-visible unless-profile="advanced"}
+    Readers of the basic edition see this paragraph.
+    :::
+  source: https://quarto.org/docs/projects/profiles.html
+
+- id: quarto.typst.css-attribute
+  concept: custom-block
+  name: Typst property set through an attribute
+  syntax: '[text]{typst:text:property=value}'
+  names: ['typst:text:fill']
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [content]
+  example: |
+    The [flagged estimate]{typst:text:fill="red"} differs from the others.
+  source: https://quarto.org/docs/advanced/typst/typst-css.html
+  notes: Attributes with the typst prefix reach only Typst output.

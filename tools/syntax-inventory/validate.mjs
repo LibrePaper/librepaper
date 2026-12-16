@@ -15,6 +15,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CONSTRUCTS = join(HERE, 'constructs');
 const ASSETS = join(HERE, 'assets');
 const CONCEPTS = join(HERE, 'concepts.txt');
+const QUARTO_READER = join(HERE, 'quarto-reader.lua');
 
 export const LANGS = ['latex', 'typst', 'markdown', 'quarto'];
 const CONTEXTS = ['preamble', 'block', 'inline', 'math', 'table', 'metadata', 'cell'];
@@ -233,7 +234,9 @@ function buildTypst(rec, text) {
 }
 
 function buildMarkup(rec, text) {
-  const format = ['markdown', ...(rec.extensions ?? [])].join('+');
+  const format = rec.id.startsWith('quarto.')
+    ? QUARTO_READER
+    : ['markdown', ...(rec.extensions ?? [])].join('+');
   // Drop blank lines only: leading spaces on the first line can be syntax.
   const trimmed = text.replace(/^(?:[ \t]*\n)+/, '');
   if (rec.context !== 'metadata' || trimmed.startsWith('%')) {
@@ -322,8 +325,16 @@ async function runTypst(dir) {
   return (await exists(join(dir, 'out.pdf'))) ? null : 'no out.pdf produced';
 }
 
+// `quarto --paths` prints the bin directory, then the share directory.
+let quartoShare;
+async function findQuartoShare() {
+  const res = await exec('quarto', ['--paths'], HERE);
+  return res.stdout.trim().split('\n').at(-1);
+}
+
 async function runMarkup(dir, built) {
   if (built.yamlError) return built.yamlError;
+  process.env.QUARTO_SHARE ??= await (quartoShare ??= findQuartoShare());
   const res = await exec('quarto', ['pandoc', 'main.qmd', '-f', built.format, '-t', 'native'], dir);
   if (res.problem) return res.problem;
   await writeFile(join(dir, 'native.txt'), res.stdout);
