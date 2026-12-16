@@ -20,7 +20,7 @@ function hasComment(source) {
   return false;
 }
 
-/** Project a bounded raw-code or simple placed shape figure with editable caption prose. */
+/** Project a bounded image, raw-code or simple placed shape figure with editable caption prose. */
 export function parseTypstCaptionFigure(source, parseInline) {
   const head = /^\s*#figure\s*\(/.exec(source);
   if (!head) return null;
@@ -48,18 +48,20 @@ export function parseTypstCaptionFigure(source, parseInline) {
       body = text;
       continue;
     }
-    if (body || !/^(?:raw|rect)\s*\(/.test(text)) return null;
+    if (body || !/^(?:raw|rect|image)\s*\(/.test(text)) return null;
     const bodyOpen = part.from + text.indexOf("(");
     const bodyEnd = balancedGroupEnd(source, bodyOpen, "(", ")");
     if (bodyEnd !== part.to) return null;
     if (text.startsWith("rect") && !/^rect\(\s*width\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em)\s*\)$/.test(text)) return null;
+    if (text.startsWith("image") && !/^image\(\s*"[^"\r\n]+"(?:\s*,\s*width\s*:\s*\d+(?:\.\d+)?%?)?\s*\)$/.test(text)) return null;
     body = text;
   }
   if (!caption || !body) return null;
   const label = /^\s*<([^<>\s]+)>\s*$/.exec(source.slice(close))?.[1] || "";
+  const imageSource = /image\(\s*"([^"\r\n]+)"/.exec(source)?.[1] || "";
   return {
     type: "figure",
-    attrs: { src: "", raw: source, format: "typst", label },
+    attrs: { src: imageSource, raw: source, format: "typst", label },
     content: [{ type: "paragraph", content: parseInline(caption) ?? [] }],
   };
 }

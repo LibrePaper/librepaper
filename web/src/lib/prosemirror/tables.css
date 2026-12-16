@@ -55,6 +55,13 @@
 
 .ProseMirror .pm-layout-grid th,
 .ProseMirror .pm-layout-grid td { border: none; }
+.ProseMirror .pm-table-grid.pm-layout-grid {
+  width: 100%;
+  margin: .4rem 0;
+  border: 0;
+  table-layout: auto;
+}
+.ProseMirror .pm-table-grid.pm-layout-grid td { padding-inline: .45em; }
 @container (max-width: 640px) {
   /* Match the preview's intrinsic table width: keep columns readable and let
      the table itself scroll when a narrow paper cannot fit them. */

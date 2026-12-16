@@ -384,7 +384,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   const updateLayout = current => {
     const environment = String(current.attrs.environment || "");
     const latexAbstract = format === "latex" && environment === "abstract";
-    const layout = format === "typst" && (["align", "block", "columns", "quote", "figure", "scope", "rect"].includes(environment) || environment.startsWith("typst-list-"));
+    const layout = format === "typst" && (["align", "block", "columns", "quote", "figure", "scope", "rect", "typst-subfigures-grid"].includes(environment) || environment.startsWith("typst-list-"));
     dom.className = `pm-container${latexAbstract ? " pm-latex-abstract" : ""}${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
     dom.dataset.env = environment;
     if (format === "latex" && environment === "cventry") kind.textContent = String(current.attrs.title || environment);

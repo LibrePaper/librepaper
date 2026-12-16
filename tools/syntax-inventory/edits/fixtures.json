@@ -19454,6 +19454,159 @@
     "beside": true
   },
   {
+    "id": "typst.layout.stack-horizontal",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#stack(\n  dir: ltr,\n  spacing: 4pt,\n  [Alpha], [Beta], [Gamma],\n)\n\nAfter stays.\n",
+    "example": "#stack(\n  dir: ltr,\n  spacing: 4pt,\n  [Alpha], [Beta], [Gamma],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Alpha",
+        "at": 54
+      },
+      {
+        "text": "Beta",
+        "at": 63
+      },
+      {
+        "text": "Gamma",
+        "at": 71
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#stack(",
+      "dir: ltr",
+      "spacing: 4pt",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.grid-cell",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#grid(\n  columns: 2,\n  grid.cell(colspan: 2, fill: luma(230))[Full width banner],\n  [Left], grid.cell(align: right)[Right],\n)\n\nAfter stays.\n",
+    "example": "#grid(\n  columns: 2,\n  grid.cell(colspan: 2, fill: luma(230))[Full width banner],\n  [Left], grid.cell(align: right)[Right],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Full width banner",
+        "at": 77
+      },
+      {
+        "text": "Left",
+        "at": 100
+      },
+      {
+        "text": "Right",
+        "at": 131
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#grid(",
+      "columns: 2",
+      "grid.cell(colspan: 2, fill: luma(230))",
+      "grid.cell(align: right)",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.subfigures-grid",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#grid(\n  columns: 2,\n  gutter: 1em,\n  [#figure(image(\"figure.png\", width: 100%), caption: [Left panel.]) <fig-left>],\n  [#figure(image(\"figure.png\", width: 100%), caption: [Right panel.]) <fig-right>],\n)\nPanels @fig-left and @fig-right differ.\n\nAfter stays.\n",
+    "example": "#grid(\n  columns: 2,\n  gutter: 1em,\n  [#figure(image(\"figure.png\", width: 100%), caption: [Left panel.]) <fig-left>],\n  [#figure(image(\"figure.png\", width: 100%), caption: [Right panel.]) <fig-right>],\n)\nPanels @fig-left and @fig-right differ.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Left panel.",
+        "at": 106
+      },
+      {
+        "text": "Right panel.",
+        "at": 188
+      },
+      {
+        "text": "Panels",
+        "at": 219
+      },
+      {
+        "text": "differ.",
+        "at": 251
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(image(\"figure.png\", width: 100%), caption: [Left panel.]) <fig-left>",
+        "at": 54
+      },
+      {
+        "text": "#figure(image(\"figure.png\", width: 100%), caption: [Right panel.]) <fig-right>",
+        "at": 136
+      }
+    ],
+    "hidden": [
+      "#grid(",
+      "columns: 2",
+      "gutter: 1em",
+      "caption:",
+      "<fig-left>",
+      "<fig-right>",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.title.block-grid",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#align(center)[#text(size: 16pt)[Joint Study on Lakes]]\n#v(1em)\n#grid(\n  columns: (1fr, 1fr),\n  align: center,\n  [Ada Example \\ University A],\n  [Ben Sample \\ University B],\n)\n\nAfter stays.\n",
+    "example": "#align(center)[#text(size: 16pt)[Joint Study on Lakes]]\n#v(1em)\n#grid(\n  columns: (1fr, 1fr),\n  align: center,\n  [Ada Example \\ University A],\n  [Ben Sample \\ University B],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Joint Study on Lakes",
+        "at": 48
+      },
+      {
+        "text": "Ada Example",
+        "at": 129
+      },
+      {
+        "text": "University A",
+        "at": 143
+      },
+      {
+        "text": "Ben Sample",
+        "at": 161
+      },
+      {
+        "text": "University B",
+        "at": 174
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#align(center)[",
+      "#text(size: 16pt)[",
+      "#v(1em)",
+      "#grid(",
+      "columns: (1fr, 1fr)",
+      "align: center",
+      "\\",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.outline.depth",
     "format": "typst",
     "context": "block",

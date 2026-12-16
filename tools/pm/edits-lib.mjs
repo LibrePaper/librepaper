@@ -150,6 +150,7 @@ function normalize(json) {
   for (const [key, value] of Object.entries(json)) {
     out[key] = key === "attrs" ? Object.fromEntries(Object.entries(value).filter(([name, attr]) => {
       if (BOOKKEEPING.has(name)) return false;
+      if (json.type === "container" && name === "figureRanges") return false;
       // The original cell text and offsets are cached for splicing. Compare
       // the actual text, marks and alignment in the parsed children.
       if (json.type === "table_cell" && name === "visibleText") return false;
@@ -279,6 +280,7 @@ function checksFor(f) {
       const separator = nestedLine && parent.index() + 1 < parent.parent.childCount
         ? /^[ \t]*\r?\n(?:[ \t]*\r?\n)*/.exec(f.source.slice(end)) : nestedLine;
       const expected = separator ? splice(f.source, lineStart, end + separator[0].length, "")
+        : parent.parent.attrs.environment === "typst-subfigures-grid" ? splice(f.source, start, end, "")
         : found.node.isBlock ? removedBlock(f.source, start, end, preserveParagraphs) : splice(f.source, start, end, "");
       edit(ctx, (tr) => tr.delete(found.pos, found.pos + found.node.nodeSize), expected);
     });

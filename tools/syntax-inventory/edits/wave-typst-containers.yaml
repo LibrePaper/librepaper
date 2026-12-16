@@ -125,3 +125,22 @@
   type: ['Every bounded monotone sequence converges.', 'By', 'the limit exists.']
   objects: ['@thm-monotone']
   hidden: ['#figure(', 'kind:', 'supplement:', 'numbering:', '<thm-monotone>']
+
+- id: typst.layout.stack-horizontal
+  type: ["Alpha", "Beta", "Gamma"]
+  hidden: ["#stack(", "dir: ltr", "spacing: 4pt", ")"]
+
+- id: typst.layout.grid-cell
+  type: ["Full width banner", "Left", "Right"]
+  hidden: ["#grid(", "columns: 2", "grid.cell(colspan: 2, fill: luma(230))", "grid.cell(align: right)", ")"]
+
+- id: typst.figure.subfigures-grid
+  type: ["Left panel.", "Right panel.", "Panels", "differ."]
+  hidden: ["#grid(", "columns: 2", "gutter: 1em", "caption:", "<fig-left>", "<fig-right>", ")"]
+  objects:
+    - '#figure(image("figure.png", width: 100%), caption: [Left panel.]) <fig-left>'
+    - '#figure(image("figure.png", width: 100%), caption: [Right panel.]) <fig-right>'
+
+- id: typst.title.block-grid
+  type: ["Joint Study on Lakes", "Ada Example", "University A", "Ben Sample", "University B"]
+  hidden: ["#align(center)[", "#text(size: 16pt)[", "#v(1em)", "#grid(", "columns: (1fr, 1fr)", "align: center", "\\", ")"]

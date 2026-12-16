@@ -460,6 +460,24 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         sourceOnlyHidden(visual, rawStart + cursor, rawStart + raw.length);
         return true;
       }
+      if (format === "typst" && attrs.environment === "typst-subfigures-grid" && Array.isArray(attrs.figureRanges)) {
+        const ranges = attrs.figureRanges.filter(Array.isArray);
+        if (ranges.length !== block.childCount) return false;
+        let visual = pmPos + 1, sourceCursor = 0;
+        for (let index = 0; index < ranges.length; index++) {
+          const [from, to] = ranges[index], child = block.child(index), childRaw = rawOf(child);
+          if (child.type.name !== "figure" || !Number.isInteger(from) || !Number.isInteger(to) || to < from ||
+              raw.slice(from, to) !== childRaw) return false;
+          if (from > sourceCursor) sourceOnlyHidden(visual, rawStart + sourceCursor, rawStart + from);
+          add(visual, rawStart + from, -1);
+          add(visual + child.nodeSize, rawStart + to, 1);
+          if (!mapBlockContent(child, visual, rawStart + from, childRaw, rawStart + from, rawStart + to)) return false;
+          sourceCursor = to;
+          visual += child.nodeSize;
+        }
+        if (sourceCursor < raw.length) sourceOnlyHidden(visual, rawStart + sourceCursor, rawStart + raw.length);
+        return true;
+      }
       if (format === "latex" && /^table\*?$/.test(attrs.environment || "")) {
         return mapLatexTableFloat(block, pmPos, rawStart, raw);
       }
