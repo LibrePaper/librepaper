@@ -9714,5 +9714,1169 @@
     ],
     "note": null,
     "beside": true
+  },
+  {
+    "id": "latex.math.equation-star",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{equation*}\n  \\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}\n\\end{equation*}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{equation*}\n  \\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}\n\\end{equation*}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{equation*}\n  \\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}\n\\end{equation*}",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.aligned-inline",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{aligned}\n    x &= 2 + 3 \\\\\n      &= 5\n  \\end{aligned}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{aligned}\n    x &= 2 + 3 \\\\\n      &= 5\n  \\end{aligned}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{aligned}\n    x &= 2 + 3 \\\\\n      &= 5\n  \\end{aligned}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.gather-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{gather}\n  a + b = c \\\\\n  d = e^{f}\n\\end{gather}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{gather}\n  a + b = c \\\\\n  d = e^{f}\n\\end{gather}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{gather}\n  a + b = c \\\\\n  d = e^{f}\n\\end{gather}",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.split-env",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{equation}\n  \\begin{split}\n    a &= b + c \\\\\n      &= d\n  \\end{split}\n\\end{equation}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{equation}\n  \\begin{split}\n    a &= b + c \\\\\n      &= d\n  \\end{split}\n\\end{equation}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{equation}\n  \\begin{split}\n    a &= b + c \\\\\n      &= d\n  \\end{split}\n\\end{equation}",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.display-in-list-item",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{itemize}\n  \\item The energy is\n  \\[\n    E = \\frac{1}{2} m v^2\n  \\]\n  and the mass is $m$.\n\\end{itemize}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{itemize}\n  \\item The energy is\n  \\[\n    E = \\frac{1}{2} m v^2\n  \\]\n  and the mass is $m$.\n\\end{itemize}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The energy is",
+        "at": 81
+      },
+      {
+        "text": "and the mass is",
+        "at": 133
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\[\n    E = \\frac{1}{2} m v^2\n  \\]",
+        "at": 97
+      }
+    ],
+    "hidden": [
+      "\\begin{itemize}",
+      "\\item",
+      "\\]",
+      "\\end{itemize}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.placement-specifiers",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[tbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Residuals against fitted values.}\n  \\label{fig:resid}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[tbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Residuals against fitted values.}\n  \\label{fig:resid}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Residuals against fitted values.",
+        "at": 175
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[tbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Residuals against fitted values.}\n  \\label{fig:resid}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}[tbp]",
+      "\\centering",
+      "\\includegraphics[width=0.6\\linewidth]{figure.png}",
+      "\\label{fig:resid}",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.placement-force-h",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\usepackage{float}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[H]\n  \\centering\n  \\includegraphics[width=0.7\\linewidth]{figure.png}\n  \\caption{Sample composition, placed exactly here.}\n  \\label{fig:sample}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[H]\n  \\centering\n  \\includegraphics[width=0.7\\linewidth]{figure.png}\n  \\caption{Sample composition, placed exactly here.}\n  \\label{fig:sample}\n\\end{figure}",
+    "offset": 98,
+    "type": [
+      {
+        "text": "Sample composition, placed exactly here.",
+        "at": 192
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[H]\n  \\centering\n  \\includegraphics[width=0.7\\linewidth]{figure.png}\n  \\caption{Sample composition, placed exactly here.}\n  \\label{fig:sample}\n\\end{figure}",
+        "at": 98
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}[H]",
+      "\\centering",
+      "\\includegraphics[width=0.7\\linewidth]{figure.png}",
+      "\\label{fig:sample}",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.star-two-column",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure*}[t]\n  \\centering\n  \\includegraphics[width=0.9\\textwidth]{figure.png}\n  \\caption{Comparison across all four regions.}\n  \\label{fig:regions}\n\\end{figure*}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure*}[t]\n  \\centering\n  \\includegraphics[width=0.9\\textwidth]{figure.png}\n  \\caption{Comparison across all four regions.}\n  \\label{fig:regions}\n\\end{figure*}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Comparison across all four regions.",
+        "at": 174
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure*}[t]\n  \\centering\n  \\includegraphics[width=0.9\\textwidth]{figure.png}\n  \\caption{Comparison across all four regions.}\n  \\label{fig:regions}\n\\end{figure*}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure*}",
+      "\\includegraphics",
+      "\\caption",
+      "\\label",
+      "\\end{figure*}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.caption-short",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.7\\linewidth]{figure.png}\n  \\caption[Turnout forecast]{Predicted turnout by district size, with 95\\% prediction intervals and a note on the sample.}\n  \\label{fig:forecast}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.7\\linewidth]{figure.png}\n  \\caption[Turnout forecast]{Predicted turnout by district size, with 95\\% prediction intervals and a note on the sample.}\n  \\label{fig:forecast}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Predicted turnout by district size",
+        "at": 194
+      },
+      {
+        "text": "prediction intervals",
+        "at": 240
+      },
+      {
+        "text": "sample",
+        "at": 279
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.7\\linewidth]{figure.png}\n  \\caption[Turnout forecast]{Predicted turnout by district size, with 95\\% prediction intervals and a note on the sample.}\n  \\label{fig:forecast}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}",
+      "\\includegraphics",
+      "\\caption[",
+      "\\label",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.caption-formatted-nested",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Effect of $\\beta$ on \\textbf{mean} loss, \\emph{holding} the learning rate fixed.}\n  \\label{fig:beta}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Effect of $\\beta$ on \\textbf{mean} loss, \\emph{holding} the learning rate fixed.}\n  \\label{fig:beta}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Effect of",
+        "at": 176
+      },
+      {
+        "text": "mean",
+        "at": 205
+      },
+      {
+        "text": "loss",
+        "at": 211
+      },
+      {
+        "text": "holding",
+        "at": 223
+      },
+      {
+        "text": "the learning rate fixed.",
+        "at": 232
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Effect of $\\beta$ on \\textbf{mean} loss, \\emph{holding} the learning rate fixed.}\n  \\label{fig:beta}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}",
+      "\\includegraphics",
+      "\\caption",
+      "\\textbf{",
+      "}",
+      "\\label",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.label-inside-caption",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Distribution of household income\\label{fig:income3}}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Distribution of household income\\label{fig:income3}}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Distribution of household income",
+        "at": 176
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Distribution of household income\\label{fig:income3}}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}",
+      "\\includegraphics",
+      "\\caption",
+      "\\label{",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.note-below",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Survey response rates by region.}\n  \\label{fig:response}\n  \\par\\smallskip\n  {\\footnotesize \\emph{Note:} Rates use weighted respondents. Bars show 95\\% intervals.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Survey response rates by region.}\n  \\label{fig:response}\n  \\par\\smallskip\n  {\\footnotesize \\emph{Note:} Rates use weighted respondents. Bars show 95\\% intervals.}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Survey response rates by region.",
+        "at": 176
+      },
+      {
+        "text": "Rates use weighted respondents.",
+        "at": 280
+      },
+      {
+        "text": "Bars show",
+        "at": 312
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Survey response rates by region.}\n  \\label{fig:response}\n  \\par\\smallskip\n  {\\footnotesize \\emph{Note:} Rates use weighted respondents. Bars show 95\\% intervals.}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}",
+      "\\includegraphics",
+      "\\caption",
+      "\\label",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.figure-in-frame",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}{Map of the sites}\n  \\centering\n  \\includegraphics[width=0.6\\textwidth]{figure.png}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}{Map of the sites}\n  \\centering\n  \\includegraphics[width=0.6\\textwidth]{figure.png}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Map of the sites",
+        "at": 70
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\includegraphics[width=0.6\\textwidth]{figure.png}",
+        "at": 103
+      }
+    ],
+    "hidden": [
+      "\\begin{frame}",
+      "\\includegraphics",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.table-caption-below",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{table}[htbp]\n  \\centering\n  \\begin{tabular}{lr}\n    \\hline\n    Sample & N \\\\\n    \\hline\n    Full & 2400 \\\\\n    Restricted & 1800 \\\\\n    \\hline\n  \\end{tabular}\n  \\caption{Sample sizes by specification.}\n  \\label{tab:samples}\n\\end{table}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{table}[htbp]\n  \\centering\n  \\begin{tabular}{lr}\n    \\hline\n    Sample & N \\\\\n    \\hline\n    Full & 2400 \\\\\n    Restricted & 1800 \\\\\n    \\hline\n  \\end{tabular}\n  \\caption{Sample sizes by specification.}\n  \\label{tab:samples}\n\\end{table}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Sample sizes",
+        "at": 234
+      },
+      {
+        "text": "Full",
+        "at": 156
+      },
+      {
+        "text": "2400",
+        "at": 163
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{table}",
+      "\\begin{tabular}",
+      "\\caption",
+      "\\label",
+      "\\end{tabular}",
+      "\\end{table}"
+    ],
+    "note": "Like caption-above, the float contains a structured table and editable caption.",
+    "beside": true
+  },
+  {
+    "id": "latex.table.table-star",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{booktabs}\n\\begin{document}\n\nBefore stays.\n\n\\begin{table*}[t]\n  \\centering\n  \\caption{Results for all specifications.}\n  \\label{tab:all}\n  \\begin{tabular}{lcccc}\n    \\toprule\n    Model & (1) & (2) & (3) & (4) \\\\\n    \\midrule\n    Age & 0.03 & 0.04 & 0.02 & 0.05 \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table*}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{table*}[t]\n  \\centering\n  \\caption{Results for all specifications.}\n  \\label{tab:all}\n  \\begin{tabular}{lcccc}\n    \\toprule\n    Model & (1) & (2) & (3) & (4) \\\\\n    \\midrule\n    Age & 0.03 & 0.04 & 0.02 & 0.05 \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table*}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Results",
+        "at": 121
+      },
+      {
+        "text": "Model",
+        "at": 214
+      },
+      {
+        "text": "Age",
+        "at": 264
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{table*}",
+      "\\begin{tabular}",
+      "\\caption",
+      "\\label",
+      "\\end{tabular}",
+      "\\end{table*}"
+    ],
+    "note": "Like caption-above, the float contains a structured table and editable caption.",
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.newpage",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe first part ends here.\n\\newpage\nThe second part starts on a new page.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The first part ends here.\n\\newpage\nThe second part starts on a new page.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The first part ends here.",
+        "at": 57
+      },
+      {
+        "text": "The second part starts on a new page.",
+        "at": 92
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newpage",
+        "at": 83
+      }
+    ],
+    "hidden": [
+      "\\newpage"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.clearpage",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe table is shown below.\n\\clearpage\nText after the floats.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The table is shown below.\n\\clearpage\nText after the floats.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The table is shown below.",
+        "at": 57
+      },
+      {
+        "text": "Text after the floats.",
+        "at": 94
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\clearpage",
+        "at": 83
+      }
+    ],
+    "hidden": [
+      "\\clearpage"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.vspace",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe table ends here.\n\\vspace{1em}\nThe text resumes after a gap.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The table ends here.\n\\vspace{1em}\nThe text resumes after a gap.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The table ends here.",
+        "at": 57
+      },
+      {
+        "text": "The text resumes after a gap.",
+        "at": 91
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\vspace{1em}",
+        "at": 78
+      }
+    ],
+    "hidden": [
+      "\\vspace{1em}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.skips",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe first part ends.\n\n\\medskip\nThe second part follows after a medium gap.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The first part ends.\n\n\\medskip\nThe second part follows after a medium gap.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The first part ends.",
+        "at": 57
+      },
+      {
+        "text": "The second part follows after a medium gap.",
+        "at": 88
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\medskip",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\medskip"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.horizontal-rule.dashes",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nText above the rule.\n\n---\n\nText below the rule.\n\nAfter stays.\n",
+    "example": "Text above the rule.\n\n---\n\nText below the rule.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "above",
+        "at": 20
+      },
+      {
+        "text": "below",
+        "at": 47
+      }
+    ],
+    "objects": [
+      {
+        "text": "---",
+        "at": 37
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.figure.attributes",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n![Scatter plot of the data](figure.png){#fig-scatter width=\"60%\"}\n\nAfter stays.\n",
+    "example": "![Scatter plot of the data](figure.png){#fig-scatter width=\"60%\"}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Scatter",
+        "at": 17
+      },
+      {
+        "text": "plot",
+        "at": 25
+      },
+      {
+        "text": "of",
+        "at": 30
+      },
+      {
+        "text": "the",
+        "at": 33
+      },
+      {
+        "text": "data",
+        "at": 37
+      }
+    ],
+    "objects": [
+      {
+        "text": "![Scatter plot of the data](figure.png){#fig-scatter width=\"60%\"}",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "figure.png",
+      "#fig-scatter",
+      "width=\"60%\""
+    ],
+    "note": "The image and its attributes form one figure object; its alt caption remains literal editable text.",
+    "beside": true
+  },
+  {
+    "id": "quarto.diagram.mermaid-cell",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{mermaid}\nflowchart LR\n  A[Read] --> B[Clean]\n  B --> C[Model]\n```\n\nAfter stays.\n",
+    "example": "```{mermaid}\nflowchart LR\n  A[Read] --> B[Clean]\n  B --> C[Model]\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{mermaid}\nflowchart LR\n  A[Read] --> B[Clean]\n  B --> C[Model]\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{mermaid}",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.pagebreak",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\nContent before the break.\n\n{{< pagebreak >}}\n\nContent after the break.\n\nAfter stays.\n",
+    "example": "Content before the break.\n\n{{< pagebreak >}}\n\nContent after the break.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "before",
+        "at": 23
+      },
+      {
+        "text": "after",
+        "at": 69
+      }
+    ],
+    "objects": [
+      {
+        "text": "{{< pagebreak >}}",
+        "at": 42
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.tables-from-cell",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| label: tbl-stats\n#| tbl-cap: \"Descriptive statistics.\"\nknitr::kable(summary_df)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| label: tbl-stats\n#| tbl-cap: \"Descriptive statistics.\"\nknitr::kable(summary_df)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Descriptive",
+        "at": 55
+      },
+      {
+        "text": "statistics",
+        "at": 67
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| label: tbl-stats\n#| tbl-cap: \"Descriptive statistics.\"\nknitr::kable(summary_df)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| label:",
+      "#| tbl-cap:",
+      "knitr::kable(summary_df)",
+      "```"
+    ],
+    "note": "The cell is one executable object; its literal caption is the editable visible text.",
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.fig-div",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#fig-plot}\n\n![A plot of the data.](plot.png)\n\n:::\n\nAfter stays.\n",
+    "example": "::: {#fig-plot}\n\n![A plot of the data.](plot.png)\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A plot of the data",
+        "at": 34
+      }
+    ],
+    "objects": [
+      {
+        "text": "![A plot of the data.](plot.png)",
+        "at": 32
+      }
+    ],
+    "hidden": [
+      "::: {#fig-plot}",
+      "plot.png",
+      ":::"
+    ],
+    "note": "The figure stays one object while its caption text is editable.",
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.tbl-div",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#tbl-dates}\n\n| Date | Event |\n|------|-------|\n| 2024 | Start |\n\nKey dates.\n:::\n\nAfter stays.\n",
+    "example": "::: {#tbl-dates}\n\n| Date | Event |\n|------|-------|\n| 2024 | Start |\n\nKey dates.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Date",
+        "at": 35
+      },
+      {
+        "text": "Event",
+        "at": 42
+      },
+      {
+        "text": "2024",
+        "at": 69
+      },
+      {
+        "text": "Start",
+        "at": 76
+      },
+      {
+        "text": "Key dates",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {#tbl-dates}",
+      ":::"
+    ],
+    "note": "The labeled div wraps an editable pipe table and caption.",
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.lst-attribute",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\nSee @lst-example for the code.\n\n```{#lst-example .python lst-cap=\"Example Python code\"}\ndef hello():\n    print(\"Hello, world!\")\n```\n\nAfter stays.\n",
+    "example": "See @lst-example for the code.\n\n```{#lst-example .python lst-cap=\"Example Python code\"}\ndef hello():\n    print(\"Hello, world!\")\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "See",
+        "at": 15
+      },
+      {
+        "text": "for the code",
+        "at": 32
+      },
+      {
+        "text": "Example Python code",
+        "at": 81
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{#lst-example .python lst-cap=\"Example Python code\"}\ndef hello():\n    print(\"Hello, world!\")\n```",
+        "at": 47
+      }
+    ],
+    "hidden": [
+      "```{#lst-example .python lst-cap=\"Example Python code\"}",
+      "def hello():",
+      "print(\"Hello, world!\")",
+      "```"
+    ],
+    "note": "The code listing stays one object; its literal caption is editable text.",
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.horizontal-rule-slide",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\nFirst slide text.\n\n---\n\nSecond slide text.\n\nAfter stays.\n",
+    "example": "First slide text.\n\n---\n\nSecond slide text.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First slide",
+        "at": 15
+      },
+      {
+        "text": "Second slide",
+        "at": 39
+      }
+    ],
+    "objects": [
+      {
+        "text": "---",
+        "at": 34
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.fragment-class",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n- Shown first\n- Shown on click {.fragment}\n\nAfter stays.\n",
+    "example": "- Shown first\n- Shown on click {.fragment}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Shown first",
+        "at": 17
+      },
+      {
+        "text": "Shown on click",
+        "at": 31
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "- ",
+      "{.fragment}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.rect-content",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#rect[\n  Automatically sized \\\n  to fit the content.\n]\n\nAfter stays.\n",
+    "example": "#rect[\n  Automatically sized \\\n  to fit the content.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Automatically sized",
+        "at": 24
+      },
+      {
+        "text": "to fit the content.",
+        "at": 48
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#rect[",
+      "]"
+    ],
+    "note": "The rectangle is a content container with editable prose inside its brackets.",
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.rect-radius",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#rect(radius: 4pt, fill: aqua, inset: 8pt)[Rounded]\n\nAfter stays.\n",
+    "example": "#rect(radius: 4pt, fill: aqua, inset: 8pt)[Rounded]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Rounded",
+        "at": 58
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#rect(radius: 4pt, fill: aqua, inset: 8pt)[",
+      "]"
+    ],
+    "note": "The rectangle is a content container with editable prose inside its brackets.",
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.rect-stroke",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#rect(width: 4cm, height: 2cm, stroke: 2pt + red, fill: none)\n\nAfter stays.\n",
+    "example": "#rect(width: 4cm, height: 2cm, stroke: 2pt + red, fill: none)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#rect(width: 4cm, height: 2cm, stroke: 2pt + red, fill: none)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.square-size",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#square(size: 40pt, fill: blue.lighten(60%))\n\nAfter stays.\n",
+    "example": "#square(size: 40pt, fill: blue.lighten(60%))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#square(size: 40pt, fill: blue.lighten(60%))",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.line-end-point",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#line(end: (50%, 50%))\n\nAfter stays.\n",
+    "example": "#line(end: (50%, 50%))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#line(end: (50%, 50%))",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.curve-line",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#curve(\n  fill: blue.lighten(80%),\n  stroke: blue,\n  curve.move((0pt, 50pt)),\n  curve.line((100pt, 50pt)),\n  curve.line((50pt, 0pt)),\n  curve.close(),\n)\n\nAfter stays.\n",
+    "example": "#curve(\n  fill: blue.lighten(80%),\n  stroke: blue,\n  curve.move((0pt, 50pt)),\n  curve.line((100pt, 50pt)),\n  curve.line((50pt, 0pt)),\n  curve.close(),\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#curve(\n  fill: blue.lighten(80%),\n  stroke: blue,\n  curve.move((0pt, 50pt)),\n  curve.line((100pt, 50pt)),\n  curve.line((50pt, 0pt)),\n  curve.close(),\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.line-break",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ f(x) = x^2 + 2 x + 1 \\\n        = (x + 1)^2 $\n\nAfter stays.\n",
+    "example": "$ f(x) = x^2 + 2 x + 1 \\\n        = (x + 1)^2 $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ f(x) = x^2 + 2 x + 1 \\\n        = (x + 1)^2 $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.multiline-one-number",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set math.equation(numbering: \"(1)\")\n\n$ (a + b)^2 &= a^2 + 2 a b + b^2 \\\n            &= a^2 + b^2 + 2 a b $ <expand>\n\nAfter stays.\n",
+    "example": "#set math.equation(numbering: \"(1)\")\n\n$ (a + b)^2 &= a^2 + 2 a b + b^2 \\\n            &= a^2 + b^2 + 2 a b $ <expand>",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ (a + b)^2 &= a^2 + 2 a b + b^2 \\\n            &= a^2 + b^2 + 2 a b $ <expand>",
+        "at": 53
+      }
+    ],
+    "hidden": [
+      "#set math.equation(numbering: \"(1)\")",
+      "<expand>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.display-in-list-item",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n- The energy is\n  $ E = 1 / 2 m v^2 $\n  and the mass is $m$.\n- Next item.\n\nAfter stays.\n",
+    "example": "- The energy is\n  $ E = 1 / 2 m v^2 $\n  and the mass is $m$.\n- Next item.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The energy is",
+        "at": 17
+      },
+      {
+        "text": "and the mass is",
+        "at": 55
+      },
+      {
+        "text": "Next item.",
+        "at": 78
+      }
+    ],
+    "objects": [
+      {
+        "text": "$ E = 1 / 2 m v^2 $",
+        "at": 33
+      },
+      {
+        "text": "$m$",
+        "at": 71
+      }
+    ],
+    "hidden": [
+      "-"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.code-kind",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#figure(\n  raw(\"x = 1\\ny = 2\", lang: \"python\", block: true),\n  caption: [Two assignments.],\n)\n\nAfter stays.\n",
+    "example": "#figure(\n  raw(\"x = 1\\ny = 2\", lang: \"python\", block: true),\n  caption: [Two assignments.],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Two assignments.",
+        "at": 88
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  raw(\"x = 1\\ny = 2\", lang: \"python\", block: true),\n  caption: [Two assignments.],\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "caption: [",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.placement-option",
+    "format": "typst",
+    "context": "block",
+    "source": "#set page(height: 200pt)\n\nBefore stays.\n\n#figure(\n  placement: bottom,\n  caption: [A floating figure.],\n  rect(width: 3cm),\n)\nText that comes before the float. #lorem(40)\n\nAfter stays.\n",
+    "example": "#figure(\n  placement: bottom,\n  caption: [A floating figure.],\n  rect(width: 3cm),\n)\nText that comes before the float. #lorem(40)",
+    "offset": 41,
+    "type": [
+      {
+        "text": "A floating figure.",
+        "at": 83
+      },
+      {
+        "text": "Text that comes before the float.",
+        "at": 126
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  placement: bottom,\n  caption: [A floating figure.],\n  rect(width: 3cm),\n)",
+        "at": 41
+      },
+      {
+        "text": "#lorem(40)",
+        "at": 160
+      }
+    ],
+    "hidden": [
+      "placement: bottom",
+      "caption: [",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.alt-text",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#figure(\n  rect(width: 3cm),\n  caption: [A square with a label.],\n  alt: \"A plain grey rectangle standing for the sample site.\",\n)\n\nAfter stays.\n",
+    "example": "#figure(\n  rect(width: 3cm),\n  caption: [A square with a label.],\n  alt: \"A plain grey rectangle standing for the sample site.\",\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A square with a label.",
+        "at": 56
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  rect(width: 3cm),\n  caption: [A square with a label.],\n  alt: \"A plain grey rectangle standing for the sample site.\",\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "alt: \"A plain grey rectangle standing for the sample site.\"",
+      "caption: [",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.break.colbreak",
+    "format": "typst",
+    "context": "block",
+    "source": "#set page(columns: 2)\n\nBefore stays.\n\nText in the first column.\n#colbreak()\nText in the second column.\n\nAfter stays.\n",
+    "example": "Text in the first column.\n#colbreak()\nText in the second column.",
+    "offset": 38,
+    "type": [
+      {
+        "text": "Text in the first column.",
+        "at": 38
+      },
+      {
+        "text": "Text in the second column.",
+        "at": 76
+      }
+    ],
+    "objects": [
+      {
+        "text": "#colbreak()",
+        "at": 64
+      }
+    ],
+    "hidden": [
+      "#colbreak()"
+    ],
+    "note": null,
+    "beside": true
   }
 ]

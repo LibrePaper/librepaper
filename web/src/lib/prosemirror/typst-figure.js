@@ -1,0 +1,61 @@
+import { balancedGroupEnd } from "./inline-scanner.js";
+import { splitTypstArgs } from "./tables.js";
+
+const trimRange = (source, from, to) => {
+  let start = from, end = to;
+  while (start < end && /\s/.test(source[start])) start++;
+  while (end > start && /\s/.test(source[end - 1])) end--;
+  return { from: start, to: end };
+};
+
+function hasComment(source) {
+  let quote = false, escaped = false;
+  for (let at = 0; at < source.length; at++) {
+    const char = source[at];
+    if (escaped) { escaped = false; continue; }
+    if (char === "\\") { escaped = true; continue; }
+    if (char === '"') { quote = !quote; continue; }
+    if (!quote && (source.startsWith("//", at) || source.startsWith("/*", at))) return true;
+  }
+  return false;
+}
+
+/** Project a bounded raw-code or simple placed shape figure with editable caption prose. */
+export function parseTypstCaptionFigure(source, parseInline) {
+  const head = /^\s*#figure\s*\(/.exec(source);
+  if (!head) return null;
+  const open = head[0].lastIndexOf("(");
+  const close = balancedGroupEnd(source, open, "(", ")");
+  if (close == null || !/^\s*(?:<([^<>\s]+)>)?\s*$/.test(source.slice(close))) return null;
+  const args = splitTypstArgs(source, open + 1, close - 1);
+  if (!args?.length || hasComment(source.slice(open + 1, close - 1))) return null;
+
+  let caption = null, body = null;
+  for (const arg of args) {
+    const part = trimRange(source, arg.from, arg.to);
+    const text = source.slice(part.from, part.to);
+    const captionArg = /^caption\s*:\s*\[/.exec(text);
+    if (captionArg) {
+      if (caption) return null;
+      const captionOpen = part.from + captionArg[0].lastIndexOf("[");
+      const end = balancedGroupEnd(source, captionOpen, "[", "]");
+      if (end !== part.to || /\n[ \t\r]*\n/.test(source.slice(captionOpen + 1, end - 1))) return null;
+      caption = source.slice(captionOpen + 1, end - 1);
+      continue;
+    }
+    if (/^placement\s*:\s*(?:none|auto|top|bottom)$/.test(text)) continue;
+    if (body || !/^(?:raw|rect)\s*\(/.test(text)) return null;
+    const bodyOpen = part.from + text.indexOf("(");
+    const bodyEnd = balancedGroupEnd(source, bodyOpen, "(", ")");
+    if (bodyEnd !== part.to) return null;
+    if (text.startsWith("rect") && !/^rect\(\s*width\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em)\s*\)$/.test(text)) return null;
+    body = text;
+  }
+  if (!caption || !body) return null;
+  const label = /^\s*<([^<>\s]+)>\s*$/.exec(source.slice(close))?.[1] || "";
+  return {
+    type: "figure",
+    attrs: { src: "", raw: source, format: "typst", label },
+    content: [{ type: "paragraph", content: parseInline(caption) ?? [] }],
+  };
+}

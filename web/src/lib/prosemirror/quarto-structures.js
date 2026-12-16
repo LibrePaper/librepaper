@@ -1,6 +1,6 @@
 import { fingerprint, joinBlocks, nativeNewline } from "./native.js";
 
-const THEOREM_LABELS = /^(?:thm|lem|cor|prp|def|exm|rem|cnj|proof)-[\w:.-]+$/i;
+const DIV_LABELS = /^(?:thm|lem|cor|prp|def|exm|rem|cnj|proof|fig|tbl)-[\w:.-]+$/i;
 
 function rows(raw) {
   const out = [];
@@ -26,9 +26,11 @@ function opening(line) {
   const conditional = classes.length === 1 && ids.length === 0 &&
     ["content-hidden", "content-visible"].includes(classes[0]) &&
     tokens.every(token => token === `.${classes[0]}` || /^(?:when|unless)-(?:format|profile)=(?:"[\w,-]+"|'[\w,-]+')$/.test(token));
-  const theorem = ids.length === 1 && classes.length === 0 && THEOREM_LABELS.test(ids[0]) && tokens.length === 1;
-  if (!conditional && !theorem) return null;
-  return { fence: match[2], kind: conditional ? classes[0] : "theorem", label: ids[0] || "", attrs };
+  const labeled = ids.length === 1 && classes.length === 0 && DIV_LABELS.test(ids[0]) && tokens.length === 1;
+  if (!conditional && !labeled) return null;
+  const prefix = ids[0]?.split("-")[0].toLowerCase();
+  const kind = conditional ? classes[0] : prefix === "fig" ? "figure" : prefix === "tbl" ? "table" : "theorem";
+  return { fence: match[2], kind, label: ids[0] || "", attrs };
 }
 
 

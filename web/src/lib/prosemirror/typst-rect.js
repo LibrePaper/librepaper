@@ -36,8 +36,12 @@ function literalArgs(args) {
 }
 
 function literalBody(body) {
-  if (/[\r\n`$]/.test(body) || body.includes("//") || body.includes("/*")) return false;
-  if (!/[\p{L}\p{N}]/u.test(body)) return false;
+  // Outer content-block whitespace is formatting. Within prose, accept a
+  // native Typst hard break only when its backslash directly ends a line.
+  const content = body.trim();
+  const prose = content.replace(/\\[ \t]*\r?\n[ \t]*/g, " ");
+  if (/[\r\n`$\\]/.test(prose) || prose.includes("//") || prose.includes("/*")) return false;
+  if (!/[\p{L}\p{N}]/u.test(prose)) return false;
   const hashes = [...body.matchAll(/#/g)];
   if (!hashes.length) return true;
   if (hashes.length > 1) return false;

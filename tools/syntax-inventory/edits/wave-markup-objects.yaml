@@ -1,0 +1,70 @@
+- id: markdown.horizontal-rule.dashes
+  type: [above, below]
+  objects: ['---']
+  hidden: []
+
+- id: markdown.figure.attributes
+  type: [Scatter, plot, of, the, data]
+  objects: ['![Scatter plot of the data](figure.png){#fig-scatter width="60%"}']
+  hidden: ['figure.png', '#fig-scatter', 'width="60%"']
+  note: The image and its attributes form one figure object; its alt caption remains literal editable text.
+
+- id: quarto.diagram.mermaid-cell
+  type: []
+  objects:
+    - |-
+      ```{mermaid}
+      flowchart LR
+        A[Read] --> B[Clean]
+        B --> C[Model]
+      ```
+  hidden: ['```{mermaid}', '```']
+
+- id: quarto.shortcode.pagebreak
+  type: [before, after]
+  objects: ['{{< pagebreak >}}']
+  hidden: []
+
+- id: quarto.cell.tables-from-cell
+  type: [Descriptive, statistics]
+  objects:
+    - |-
+      ```{r}
+      #| label: tbl-stats
+      #| tbl-cap: "Descriptive statistics."
+      knitr::kable(summary_df)
+      ```
+  hidden: ['```{r}', '#| label:', '#| tbl-cap:', 'knitr::kable(summary_df)', '```']
+  note: The cell is one executable object; its literal caption is the editable visible text.
+
+- id: quarto.crossref.fig-div
+  type: [A plot of the data]
+  objects: ['![A plot of the data.](plot.png)']
+  hidden: ['::: {#fig-plot}', 'plot.png', ':::']
+  note: The figure stays one object while its caption text is editable.
+
+- id: quarto.crossref.tbl-div
+  type: [Date, Event, '2024', Start, Key dates]
+  note: The labeled div wraps an editable pipe table and caption.
+  hidden: ['::: {#tbl-dates}', ':::']
+
+- id: quarto.crossref.lst-attribute
+  type: [See, for the code, Example Python code]
+  objects:
+    - |-
+      ```{#lst-example .python lst-cap="Example Python code"}
+      def hello():
+          print("Hello, world!")
+      ```
+  hidden: ['```{#lst-example .python lst-cap="Example Python code"}', 'def hello():', 'print("Hello, world!")', '```']
+  note: The code listing stays one object; its literal caption is editable text.
+
+- id: quarto.revealjs.horizontal-rule-slide
+  type: [First slide, Second slide]
+  objects: ['---']
+  hidden: []
+
+- id: quarto.revealjs.fragment-class
+  type: [Shown first, Shown on click]
+  objects: []
+  hidden: ['- ', '{.fragment}']

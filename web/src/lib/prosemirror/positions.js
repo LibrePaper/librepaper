@@ -1,3 +1,4 @@
+import { figureNoteRange } from "./latex-figure.js";
 import { quartoMetadata } from "./quarto-metadata.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
@@ -205,7 +206,9 @@ function figureCaptionRange(raw, format) {
     if (!match) return null;
     const start = match.index + match[0].lastIndexOf("{");
     const end = findBalanced(raw, start, "{", "}");
-    return end == null ? null : [start + 1, end - 1];
+    if (end == null) return null;
+    const label = /\\label\s*\{[^}]+\}$/.exec(raw.slice(start + 1, end - 1));
+    return [start + 1, end - 1 - (label?.[0].length || 0)];
   }
   if (format === "typst") {
     const match = /caption:\s*\[/.exec(raw);
@@ -216,6 +219,8 @@ function figureCaptionRange(raw, format) {
   }
   return null;
 }
+
+
 
 function skipTrivia(source, cursor, format) {
   let at = cursor;
@@ -394,6 +399,15 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       const captionPos = pmPos + 1;
       sourceOnlyHidden(captionPos + 1, rawStart, rawStart + range[0]);
       const ok = mapInlineChildren(caption, captionPos, rawStart + range[0], rawStart + range[1]);
+      if (block.childCount > 1) {
+        const noteRange = figureNoteRange(raw);
+        if (!noteRange) return false;
+        const note = block.child(1), notePos = captionPos + caption.nodeSize;
+        sourceOnlyHidden(notePos + 1, rawStart + range[1], rawStart + noteRange.from);
+        if (!mapInlineChildren(note, notePos, rawStart + noteRange.from, rawStart + noteRange.to)) return false;
+        sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + noteRange.to, rawStart + raw.length);
+        return ok;
+      }
       sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + range[1], rawStart + raw.length);
       return ok;
     }
@@ -589,7 +603,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       const paragraph = list.child(i).firstChild;
       const paragraphPos = itemPos + 1;
       hidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + sourceCursor + marker.length);
-      const lineEnd = sourceCursor + row.replace(/[\r\n]+$/, "").length;
+      const lineEnd = sourceCursor + row.replace(/[\r\n]+$/, "").length - (list.child(i).attrs.trailing || "").length;
       if (!mapInlineChildren(paragraph, paragraphPos, rawStart + sourceCursor + marker.length, rawStart + lineEnd)) return false;
       sourceCursor += row.length;
       itemPos += list.child(i).nodeSize;

@@ -514,6 +514,11 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     const heading = /^(\*{1,6})[ \t]+([\s\S]*)$/.exec(body);
     if (heading) return withSource(node("heading", { level: heading[1].length, format }, inline(heading[2], format, context)), raw, format, lead, trail);
   }
+  // A standalone thematic break is an opaque selectable object. Keep this
+  // after heading recognition so `Title\n---` remains a setext heading.
+  if ((format === "markdown" || format === "quarto") && /^(?: {0,3}(?:-[ \t]*){3,}| {0,3}(?:\*[ \t]*){3,}| {0,3}(?:_[ \t]*){3,})$/.test(body)) {
+    return node("raw_block", { value: raw, format });
+  }
   const displayMath = format === "quarto"
     ? /^(\$\$[\s\S]*?\$\$)(?:[ \t]*(\{#[^{}\s]+\}))?$/.exec(body)
     : /^\$\$[\s\S]*\$\$$/.test(body) ? [body, body, ""] : null;
@@ -529,7 +534,9 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     const ordered = format !== "org" && /^\d/.test(first[1]);
     const items = listRows.map(row => {
       const m = listItem.exec(row);
-      return node("list_item", { raw: `${m[1]}${m[2]}` }, [node("paragraph", { raw: m[3] }, inline(m[3], format, context))]);
+      const fragment = format === "quarto" ? /[ \t]+\{\.fragment\}$/.exec(m[3]) : null;
+      const body = fragment ? m[3].slice(0, -fragment[0].length) : m[3];
+      return node("list_item", { raw: `${m[1]}${m[2]}`, trailing: fragment?.[0] || "" }, [node("paragraph", { raw: body }, inline(body, format, context))]);
     });
     return withSource(node(ordered ? "ordered_list" : "bullet_list", { format }, items), raw, format, lead, trail);
   }
@@ -771,7 +778,7 @@ function renderBlock(value, format) {
         const inline = inlineChildrenOut(block.content || [], format);
         return preserveUnchangedInlineSource(block, format, inline);
       }).join("\n");
-      return `${marker}${body}`;
+      return `${marker}${body}${item.attrs?.trailing || ""}`;
     }).join(attrs.raw?.includes("\r\n") ? "\r\n" : "\n");
   } else rendered = children.map(child => renderBlock(child, format)).join("\n\n");
   return `${attrs.leading ?? attrs.raw?.match(/^\s*/)?.[0] ?? ""}${rendered}${attrs.trailing ?? attrs.raw?.match(/\s*$/)?.[0] ?? ""}`;

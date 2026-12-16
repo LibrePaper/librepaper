@@ -1,1 +1,6 @@
-{}
+{
+  "quarto.cell.tables-from-cell type:Descriptive": "not-editable",
+  "quarto.cell.tables-from-cell type:statistics": "not-editable",
+  "quarto.cell.tables-from-cell typing": "not-editable",
+  "quarto.crossref.lst-attribute type:Example Python code": "not-editable"
+}

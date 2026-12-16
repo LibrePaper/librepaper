@@ -1,8 +1,8 @@
 # Edit fixtures
 
-One fixture per P0 construct. A fixture says what a person can change in Visual mode and exactly what the source must look like afterwards. The expected results come from `SPEC-visual-editor.md`, sections 2 and 5, never from what the code does today.
+One fixture per covered construct. The baseline is every P0 construct. P1 records are being added in focused extensions. A fixture says what a person can change in Visual mode and exactly what the source must look like afterwards. The expected results come from `SPEC-visual-editor.md`, sections 2 and 5, never from what the code does today.
 
-Files: `edits/latex.yaml`, `edits/typst.yaml`, `edits/markdown.yaml`, `edits/quarto.yaml`. Each is a YAML list.
+Files: `edits/latex.yaml`, `edits/typst.yaml`, `edits/markdown.yaml`, `edits/quarto.yaml`, plus focused extensions such as `edits/wave-markup-objects.yaml`. Each is a YAML list. The build script loads every `.yaml` file in this directory and resolves each ID against `constructs/`.
 
 ```yaml
 - id: latex.inline.textbf          # the record in constructs/
@@ -44,6 +44,14 @@ Every fixture also gets these checks without asking for them:
 - Records with context `math` are wrapped in a display equation by the runner when they have no math delimiters of their own. Use `objects: ['$whole']`. If the example also holds prose, list its targets as usual.
 
 ## Running
+
+Run the strict coverage report from the repository root.
+
+```sh
+bun tools/pm/inventory-coverage.mjs --json
+```
+
+The report includes all constructs and variants. It fails on any failed edit, including known gaps. The regression test below compares failures with `edits-known-gaps.json` and also flags resolved gaps.
 
 ```sh
 bun tools/syntax-inventory/edits/build.mjs             # rebuild fixtures.json after changing a fixture

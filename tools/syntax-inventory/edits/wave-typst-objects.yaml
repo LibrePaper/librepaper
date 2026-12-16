@@ -1,0 +1,54 @@
+- id: typst.graphics.rect-content
+  type: ['Automatically sized', 'to fit the content.']
+  note: The rectangle is a content container with editable prose inside its brackets.
+  hidden: ['#rect[', ']']
+- id: typst.graphics.rect-radius
+  type: [Rounded]
+  note: The rectangle is a content container with editable prose inside its brackets.
+  hidden: ['#rect(radius: 4pt, fill: aqua, inset: 8pt)[', ']']
+- id: typst.graphics.rect-stroke
+  objects: ['$whole']
+- id: typst.graphics.square-size
+  objects: ['$whole']
+- id: typst.graphics.line-end-point
+  objects: ['$whole']
+- id: typst.graphics.curve-line
+  objects: ['$whole']
+- id: typst.math.line-break
+  objects: ['$whole']
+- id: typst.math.multiline-one-number
+  objects:
+    - |-
+      $ (a + b)^2 &= a^2 + 2 a b + b^2 \
+                  &= a^2 + b^2 + 2 a b $ <expand>
+  hidden: ['#set math.equation(numbering: "(1)")', '<expand>']
+- id: typst.math.display-in-list-item
+  type: ['The energy is', 'and the mass is', 'Next item.']
+  objects:
+    - |-
+      $ E = 1 / 2 m v^2 $
+    - '$m$'
+  hidden: ['-']
+- id: typst.figure.code-kind
+  type: ['Two assignments.']
+  objects: ['$whole']
+  hidden: ['caption: [', ']']
+- id: typst.figure.placement-option
+  type: ['A floating figure.', 'Text that comes before the float.']
+  objects:
+    - |-
+      #figure(
+        placement: bottom,
+        caption: [A floating figure.],
+        rect(width: 3cm),
+      )
+    - '#lorem(40)'
+  hidden: ['placement: bottom', 'caption: [', ']']
+- id: typst.figure.alt-text
+  type: ['A square with a label.']
+  objects: ['$whole']
+  hidden: ['alt: "A plain grey rectangle standing for the sample site."', 'caption: [', ']']
+- id: typst.break.colbreak
+  type: ['Text in the first column.', 'Text in the second column.']
+  objects: ['#colbreak()']
+  hidden: ['#colbreak()']

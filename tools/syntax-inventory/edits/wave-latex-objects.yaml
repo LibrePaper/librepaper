@@ -1,0 +1,76 @@
+- id: latex.math.equation-star
+  type: []
+  objects: ['$whole']
+  hidden: []
+- id: latex.math.aligned-inline
+  type: []
+  objects: ['$whole']
+  hidden: []
+- id: latex.math.gather-env
+  type: []
+  objects: ['$whole']
+  hidden: []
+- id: latex.math.split-env
+  type: []
+  objects: ['$whole']
+  hidden: []
+- id: latex.math.display-in-list-item
+  type: ['The energy is', 'and the mass is']
+  objects: ["\\[\n    E = \\frac{1}{2} m v^2\n  \\]"]
+  hidden: ['\begin{itemize}', '\item', '\]', '\end{itemize}']
+- id: latex.figure.placement-specifiers
+  type: ['Residuals against fitted values.']
+  objects: ['$whole']
+  hidden: ['\begin{figure}[tbp]', '\centering', '\includegraphics[width=0.6\linewidth]{figure.png}', '\label{fig:resid}', '\end{figure}']
+- id: latex.figure.placement-force-h
+  type: ['Sample composition, placed exactly here.']
+  objects: ['$whole']
+  hidden: ['\begin{figure}[H]', '\centering', '\includegraphics[width=0.7\linewidth]{figure.png}', '\label{fig:sample}', '\end{figure}']
+- id: latex.figure.star-two-column
+  type: ['Comparison across all four regions.']
+  objects: ['$whole']
+  hidden: ['\begin{figure*}', '\includegraphics', '\caption', '\label', '\end{figure*}']
+- id: latex.figure.caption-short
+  type: ['Predicted turnout by district size', 'prediction intervals', 'sample']
+  objects: ['$whole']
+  hidden: ['\begin{figure}', '\includegraphics', '\caption[', '\label', '\end{figure}']
+- id: latex.figure.caption-formatted-nested
+  type: ['Effect of', 'mean', 'loss', 'holding', 'the learning rate fixed.']
+  objects: ['$whole']
+  hidden: ['\begin{figure}', '\includegraphics', '\caption', '\textbf{', '}', '\label', '\end{figure}']
+- id: latex.figure.label-inside-caption
+  type: ['Distribution of household income']
+  objects: ['$whole']
+  hidden: ['\begin{figure}', '\includegraphics', '\caption', '\label{', '\end{figure}']
+- id: latex.figure.note-below
+  type: ['Survey response rates by region.', 'Rates use weighted respondents.', 'Bars show']
+  objects: ['$whole']
+  hidden: ['\begin{figure}', '\includegraphics', '\caption', '\label', '\end{figure}']
+- id: latex.beamer.figure-in-frame
+  type: ['Map of the sites']
+  objects: ['\includegraphics[width=0.6\textwidth]{figure.png}']
+  hidden: ['\begin{frame}', '\includegraphics', '\end{frame}']
+- id: latex.table.table-caption-below
+  type: [Sample sizes, Full, '2400']
+  note: Like caption-above, the float contains a structured table and editable caption.
+  hidden: ['\begin{table}', '\begin{tabular}', '\caption', '\label', '\end{tabular}', '\end{table}']
+- id: latex.table.table-star
+  type: [Results, Model, Age]
+  note: Like caption-above, the float contains a structured table and editable caption.
+  hidden: ['\begin{table*}', '\begin{tabular}', '\caption', '\label', '\end{tabular}', '\end{table*}']
+- id: latex.paragraphs-lists.newpage
+  type: ['The first part ends here.', 'The second part starts on a new page.']
+  objects: ['\newpage']
+  hidden: ['\newpage']
+- id: latex.paragraphs-lists.clearpage
+  type: ['The table is shown below.', 'Text after the floats.']
+  objects: ['\clearpage']
+  hidden: ['\clearpage']
+- id: latex.paragraphs-lists.vspace
+  type: ['The table ends here.', 'The text resumes after a gap.']
+  objects: ['\vspace{1em}']
+  hidden: ['\vspace{1em}']
+- id: latex.paragraphs-lists.skips
+  type: ['The first part ends.', 'The second part follows after a medium gap.']
+  objects: ['\medskip']
+  hidden: ['\medskip']

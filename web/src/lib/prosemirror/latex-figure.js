@@ -64,3 +64,12 @@ export function parseLatexDrawnFigure(source, parseInline) {
     content: [contentChild, captionChild],
   };
 }
+
+export function figureNoteRange(source) {
+  const head = /\\par\s*\\smallskip\s*(\{\\footnotesize\s+)/.exec(source);
+  if (!head) return null;
+  const from = head.index + head[0].length;
+  const end = balancedGroupEnd(source, from - head[1].length, "{", "}");
+  if (!end || !/^\s*\\end\{figure\*?\}\s*$/.test(source.slice(end))) return null;
+  return { from, to: end - 1 };
+}

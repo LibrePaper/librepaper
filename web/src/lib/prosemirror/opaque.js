@@ -14,7 +14,7 @@ import { typstContentCall, typstScope } from "./typst-content-calls.js";
 // blocks. Classification happens on complete lines so command arguments are
 // never mistaken for independent commands.
 const supportedLatexEnvironments = new Set([
-  "figure", "equation", "equation*", "align", "align*",
+  "figure", "figure*", "equation", "equation*", "align", "align*",
   "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
   "frame",
   "proposition", "corollary", "definition", "example", "assumption", "tabular", "tabular*", "longtable",

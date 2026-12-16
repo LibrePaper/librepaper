@@ -1,5 +1,7 @@
+import { figureNoteRange } from "./latex-figure.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
 import { parseTypstTableFigure } from "./typst-table-figure.js";
+import { parseTypstCaptionFigure } from "./typst-figure.js";
 import { findLinkCandidates } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
@@ -35,10 +37,10 @@ export const nodeSpecs = {
   container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, args: { default: "" }, label: { default: "" }, labelPrefix: { default: "" }, bodyStart: { default: null }, bodyEnd: { default: null }, recipientFrom: { default: null }, recipientTo: { default: null }, bodyOriginal: { default: "" }, frameTitle: { default: false }, titleFrom: { default: null }, titleTo: { default: null }, titleMode: { default: "" }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment], ["div", { class: "pm-container-content" }, 0]] },
   ordered_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null } }, parseDOM: [{ tag: "ol" }], toDOM: () => ["ol", 0] },
   bullet_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null } }, parseDOM: [{ tag: "ul" }], toDOM: () => ["ul", 0] },
-  list_item: { content: "paragraph block*", defining: true, attrs: { raw: { default: null }, marker: { default: "" }, format: { default: null } }, parseDOM: [{ tag: "li" }], toDOM: () => ["li", 0] },
+  list_item: { content: "paragraph block*", defining: true, attrs: { raw: { default: null }, marker: { default: "" }, trailing: { default: "" }, format: { default: null } }, parseDOM: [{ tag: "li" }], toDOM: () => ["li", 0] },
   ...tableNodeSpecs,
   blockquote: blockquoteNodeSpec,
-  figure: { group: "block", content: "paragraph", atom: false, isolating: true, attrs: { src: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
+  figure: { group: "block", content: "paragraph paragraph?", atom: false, isolating: true, attrs: { src: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, labelInsideCaption: { default: false }, labelSource: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
   math_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-math-inline", "data-math": node.attrs.value }, node.attrs.value] },
   math_display: { group: "block", atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, environment: { default: "" }, label: { default: "" }, raw: { default: null }, format: { default: null }, inlineJoinBefore: { default: null }, inlineJoinAfter: { default: null } }, toDOM: node => ["div", { class: "pm-math-display", "data-math": node.attrs.value }, node.attrs.value] },
   literal: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, raw: { default: "" }, format: { default: null } }, toDOM: node =>
@@ -257,6 +259,7 @@ function replaceBracedCaption(source, pattern, opener, value) {
   return source.slice(0, match.open + 1) + value + source.slice(match.end - 1);
 }
 
+
 export const typstRectFigure = /^\s*#figure\(\s*(rect\(\s*width:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em)\s*\))\s*,\s*caption:\s*\[/;
 
 function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map() }) {
@@ -300,6 +303,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
       figure.content[1] = withOriginal(figure.content[1], figure.content[1].attrs.raw, fmt);
       return withOriginal(figure, s, fmt);
     }
+    const captionFigure = parseTypstCaptionFigure(s, value => parseInline(value, fmt, context));
+    if (captionFigure) return withOriginal(captionFigure, s, fmt);
     if (container) return withOriginal(container, s, fmt);
     const contentHelpers = {
       declared: context.typstContainers,
@@ -346,12 +351,19 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
       drawnFigure.content = drawnFigure.content.map(child => withOriginal(child, child.attrs.raw, fmt));
       return withOriginal(drawnFigure, s, fmt);
     }
-    if (/^\\begin\{(?:figure|table)\}/.test(trim)) {
+    if (/^\\begin\{(?:figure\*?|table\*?)\}/.test(trim)) {
       const src = /\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}/.exec(trim)?.[1] || "";
       const captionBlock = bracedCaption(trim, /\\caption(?:\[[^\]]*\])?\s*\{/, "{");
       const caption = captionBlock?.value || "";
       if (/\\caption\b/.test(trim) && !captionBlock) return node("raw_block", { value: s, format: fmt });
-      if (src) return withOriginal(node("figure", { ...rawAttrs, src, label: /\\label\{([^}]+)\}/.exec(trim)?.[1] || "", options: /\\begin\{(?:figure|table)\}(\[[^\]]*\])?/.exec(trim)?.[1] || "", graphicsOptions: /\\includegraphics(\[[^\]]*\])?/.exec(trim)?.[1] || "", environment: /^\\begin\{(figure|table)\}/.exec(trim)?.[1] || "figure", leading: trim.match(/^\\begin\{(?:figure|table)\}[^\n]*\n([\s\S]*?)\\includegraphics/)?.[1] || "", trailing: (trim.match(/\\caption(?:\[[^\]]*\])?\{[^}]*\}([\s\S]*?)\\end\{(?:figure|table)\}/)?.[1] || "").replace(/\\label\{[^}]+\}/, "") }, [node("paragraph", {}, parseInline(caption, fmt, context))]), s, fmt);
+      if (src) {
+        const labelInCaption = /\\label\s*\{([^}]+)\}$/.exec(caption);
+        const visibleCaption = labelInCaption ? caption.replace(labelInCaption[0], "") : caption;
+        const children = [node("paragraph", {}, parseInline(visibleCaption, fmt, context))];
+        const noteRange = figureNoteRange(trim);
+        if (noteRange && /\\par\\smallskip/.test(trim)) children.push(node("paragraph", {}, parseInline(trim.slice(noteRange.from, noteRange.to), fmt, context)));
+        return withOriginal(node("figure", { ...rawAttrs, src, label: labelInCaption?.[1] || /\\label\{([^}]+)\}/.exec(trim)?.[1] || "", labelInsideCaption: Boolean(labelInCaption), labelSource: labelInCaption?.[0] || "", options: /\\begin\{(?:figure\*?|table\*?)\}(\[[^\]]*\])?/.exec(trim)?.[1] || "", graphicsOptions: /\\includegraphics(\[[^\]]*\])?/.exec(trim)?.[1] || "", environment: /^\\begin\{(figure\*?|table\*?)\}/.exec(trim)?.[1] || "figure", leading: trim.match(/^\\begin\{(?:figure\*?|table\*?)\}[^\n]*\n([\s\S]*?)\\includegraphics/)?.[1] || "", trailing: (trim.match(/\\caption(?:\[[^\]]*\])?\{[^}]*\}([\s\S]*?)\\end\{(?:figure\*?|table\*?)\}/)?.[1] || "").replace(/\\label\{[^}]+\}/, "") }, children), s, fmt);
+      }
     }
   } else {
     const heading = parseTypstHeading(trim);
@@ -437,10 +449,29 @@ function parseTypstBody(s, fmt) {
 function splitBlocks(source, fmt, context = { theorems: new Map(), typstContainers: new Map() }) {
   const lines = source.match(/[^\n]*\n|[^\n]+$/g) || [];
   const chunks = [];
-  let pending = "", env = null, depth = 0, typst = 0, typstCallDepth = 0;
+  let pending = "", env = null, depth = 0, typst = 0, typstCallDepth = 0, typstMath = false;
   const push = () => { if (pending.trim()) chunks.push(pending); pending = ""; };
   for (const line of lines) {
     const t = line.trim();
+    if (!t) typstMath = false;
+    if (fmt === "typst" && typstMath) {
+      pending += line;
+      let dollars = 0;
+      for (let at = 0; at < line.length; at++) {
+        if (line[at] !== "$") continue;
+        let slashes = 0;
+        for (let back = at - 1; back >= 0 && line[back] === "\\"; back--) slashes++;
+        if (slashes % 2 === 0) dollars++;
+      }
+      if (dollars % 2) { typstMath = false; push(); }
+      continue;
+    }
+    if (fmt === "typst" && !typst && !typstCallDepth && /^\$(?:\s[^$]*)?$/.test(t)) {
+      if (pending.trim()) push();
+      pending += line;
+      typstMath = true;
+      continue;
+    }
     if (!t) { pending += line; if (!env && !typst && !typstCallDepth && pending.trim()) push(); continue; }
     // A label line right after a heading (blank lines allowed) belongs to that heading.
     if (fmt === "latex" && !env && !pending.trim() && chunks.length && /^(?:\\label\s*\{[^{}]*\}\s*)+$/.test(t) &&
@@ -456,7 +487,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       if (heading && !heading.label) { chunks[chunks.length - 1] += line; continue; }
     }
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       : /^(?:=+\s|#(?:set|show|let|import|include|for|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-])\s/.exec(str.trimStart())?.[1];
@@ -466,7 +497,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     if (fmt === "latex") {
       if (!env) {
         const m = /^\\begin\{([^}]+)\}/.exec(t);
-        if (m && (/^(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
+        if (m && (/^(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
       }
       if (env) {
         depth += line.split(`\\begin{${env}}`).length - 1;
@@ -914,7 +945,15 @@ function renderBlock(n, fmt) {
   if (n.type === "math_display") return a.raw && a.value === a.originalValue ? a.raw : (fmt === "latex" ? `\\begin{${a.environment || "equation"}}\n${a.value}${a.label ? `\n\\label{${a.label}}` : ""}\n\\end{${a.environment || "equation"}}` : `$\n${a.value}\n$`);
   if (n.type === "figure") {
     const caption = renderInlineChildren(children[0]?.content || [], fmt);
-    if (a.raw && fmt === "latex") return replaceBracedCaption(a.raw, /\\caption(?:\[[^\]]*\])?\s*\{/, "{", caption);
+    if (a.raw && fmt === "latex") {
+      let raw = replaceBracedCaption(a.raw, /\\caption(?:\[[^\]]*\])?\s*\{/, "{", caption + (a.labelInsideCaption ? a.labelSource || `\\label{${a.label}}` : ""));
+      const range = figureNoteRange(raw);
+      if (children.length > 1 && range) {
+        const note = renderInlineChildren(children[1].content || [], fmt);
+        raw = raw.slice(0, range.from) + note + raw.slice(range.to);
+      }
+      return raw;
+    }
     if (a.raw && fmt === "typst") return replaceBracedCaption(a.raw, /caption:\s*\[/, "[", caption);
     return fmt === "latex" ? `\\begin{${a.environment || "figure"}}${a.options || ""}\n${a.leading || ""}\\includegraphics${a.graphicsOptions || ""}{${a.src}}\n\\caption{${caption}}${a.trailing || ""}${a.label ? `\n\\label{${a.label}}` : ""}\n\\end{${a.environment || "figure"}}` : `#figure(image("${a.src}"), caption: [${caption}])${a.label ? ` <${a.label}>` : ""}`;
   }

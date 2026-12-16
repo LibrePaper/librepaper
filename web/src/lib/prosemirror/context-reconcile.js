@@ -23,6 +23,8 @@ export function transactionChangesContextDefinition(transactions, format) {
       const doc = transaction.docs[index];
       const old = doc.nodeAt(pos);
       if (declaration(old, format)) return true;
+      // Removing a nested display can join paragraphs or empty a fenced div.
+      if (old?.isBlock && step.to === pos + old.nodeSize && !step.slice?.content?.size && doc.resolve(pos).depth > 0) return true;
       // Deleting a raw block changes who owns its surrounding whitespace.
       // Removing a styled atom can also leave an empty native wrapper.
       if (step.to > pos && (old?.type.name === "raw_block" ||

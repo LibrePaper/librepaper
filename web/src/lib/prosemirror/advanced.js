@@ -230,6 +230,29 @@ function angleGroupEnd(source, start, limit) {
   return null;
 }
 
+function centeredBeamerImage(source) {
+  const body = source.trim();
+  const centered = /^\\centering(?![A-Za-z@])\s+/.exec(body);
+  if (!centered) return null;
+  let at = centered[0].length;
+  const imageStart = at;
+  const command = /^\\includegraphics\*?/.exec(body.slice(at));
+  if (!command) return null;
+  at += command[0].length;
+  if (body[at] === "[") {
+    const end = optionalLabelEnd(body, at);
+    if (end == null || /[\r\n%]/.test(body.slice(at, end))) return null;
+    at = end;
+  }
+  while (/[ \t]/.test(body[at] || "")) at++;
+  if (body[at] !== "{") return null;
+  const end = balancedGroupEnd(body, at, "{", "}");
+  if (end == null || body.slice(end).trim()) return null;
+  const path = body.slice(at + 1, end - 1);
+  if (!path.trim() || /[\r\n{}%\\]/.test(path)) return null;
+  return body.slice(imageStart, end);
+}
+
 /** Parse a bounded Beamer frame while keeping overlay and option bytes in its source owner. */
 export function parseLatexFrame(source, parseBlocks, parseInline) {
   const leading = source.match(/^\s*/)?.[0].length || 0;
@@ -308,7 +331,12 @@ export function parseLatexFrame(source, parseBlocks, parseInline) {
   if (!titleMode && /^\\[A-Za-z@]+\*?$/.test(bodySource.trim())) {
     return { type: "raw_block", attrs: { value: source, format: "latex" } };
   }
-  const body = parseBlocks(bodySource);
+  const imageCommand = centeredBeamerImage(bodySource);
+  const body = imageCommand
+    ? [{ type: "paragraph", attrs: { raw: bodySource, format: "latex", leading: bodySource.slice(0, bodySource.indexOf(imageCommand)), trailing: bodySource.slice(bodySource.indexOf(imageCommand) + imageCommand.length) }, content: [{ type: "raw_inline", attrs: { value: imageCommand, format: "latex" } }] }]
+    : bodySource.trim() === "\\centering"
+      ? [{ type: "paragraph", attrs: { raw: bodySource, leading: bodySource, format: "latex" }, content: [] }]
+      : parseBlocks(bodySource);
   const titleNode = titleMode ? {
     type: "heading",
     attrs: { level: 2, command: "frame-title", format: "latex" },

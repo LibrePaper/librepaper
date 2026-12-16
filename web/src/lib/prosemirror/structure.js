@@ -106,6 +106,27 @@ function objectDelete({ before, after, source, map, transactions }) {
   if (!expectedAfter.eq(after.doc)) return fail();
 
   if (node.isBlock) {
+    const resolved = before.doc.resolve(step.from);
+    // A nested object has no top-level `map.blocks` owner. Use the exact
+    // mapped node range, then widen only across its own indented line. This
+    // keeps the next line's indentation and leaves top-level deletion's
+    // separator policy below unchanged.
+    if (resolved.depth > 0) {
+      const from = sourceAt(map, step.from, -1);
+      const to = sourceAt(map, step.to, 1);
+      const raw = node.attrs?.raw ?? node.attrs?.value;
+      if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from ||
+          typeof raw !== "string" || source.slice(from, to) !== raw) return fail();
+      const lineStart = source.lastIndexOf("\n", from - 1) + 1;
+      const indentation = source.slice(lineStart, from);
+      if (!/^[ \t]*$/.test(indentation)) return fail();
+      const endsAtLineStart = to > 0 && source[to - 1] === "\n";
+      const lineEnd = endsAtLineStart ? -1 : source.indexOf("\n", to);
+      const trailing = source.slice(to, lineEnd < 0 ? (endsAtLineStart ? to : source.length) : lineEnd);
+      if (!/^[ \t\r]*$/.test(trailing)) return fail();
+      const spliceTo = endsAtLineStart ? to : lineEnd < 0 ? source.length : lineEnd + 1;
+      return oneSplice(lineStart, spliceTo, source.slice(lineStart, spliceTo), "", map.spans || []);
+    }
     const block = { from: found.pos, to: found.pos + node.nodeSize };
     const owner = entryAt(map, block);
     if (!owner || nodeType(owner.node) !== type || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return fail();

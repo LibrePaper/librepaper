@@ -10,13 +10,21 @@ This is an evidence summary for the implementation checklist and decision gates 
 
 ## Open gates
 
-- [`edits-known-gaps.json`](edits-known-gaps.json) records no remaining failures across 2,483 syntax-inventory checks. The small independent sample below passed. The 95% criterion across a representative corpus remains open.
+- The first 419 edit fixtures cover 293 P0 and 126 P1 records. Four direct typing checks remain open for Quarto table and listing captions. [Option and source tests](caption-options.test.mjs) exercise the available editing routes. The strict inventory report flags these two records as broken until their direct typing checks pass.
 - The seeded run exercised 10,000 sequences per format on a narrow family of marked paragraphs. Nested structures, invalid input, broader remote interleavings, held-out projects and writing sessions still need coverage.
 - Extended writing sessions, real IMEs, the desktop shell, physical mobile devices, screen readers and varied keyboard layouts remain unverified. Hardware and workload parity with the existing editor also remain to be established.
 - The performance harness measures synchronous `docChanged` dispatch work. Additional main-thread key-event work falls outside that window. The interval from `beforeinput` to the second animation frame approximates paint latency. Display presentation time remains unmeasured. The RAF geometry sample covers the measured scroller and one unaffected paragraph in this Chromium run. `performance.memory` is Chromium-specific when available.
 - Per-format opt-in, rollback and default-selection decisions remain open until every hard gate in [§8](../../SPEC-visual-editor.md) has evidence.
 
 ## Additional cross-browser and corpus evidence
+
+Run the strict inventory report from the repository root. Use `--json` for individual cases and `--names` for extracted name details.
+
+```sh
+bun tools/pm/inventory-coverage.mjs
+```
+
+The report checks schema validity, exact round trips and edits to adjacent prose across the inventory. Dedicated fixtures exercise typing, hidden markup, source edits, deletion, undo by reversal and reparsing. Name matches measure inventory overlap only. Rendering and representative manuscript coverage require separate checks.
 
 - The opt-in platform smoke cases passed for all four formats in Chromium, Firefox and WebKit. They exercised keyboard edits and undo with exact native-source checks, keyboard focus, source-overlay Escape restoration, and a keyboard edit after synthetic composition events. Composition events were dispatched synthetically. Real IME testing remains open. Run `node tools/pm/platforms.mjs` with Chromium and the Playwright Firefox and WebKit binaries installed. The Linux WebKitGTK 2.54.2 MiniBrowser also passed native key input, undo and focus checks in Xvfb. Run `LIBREPAPER_PM_NATIVE_WEBKIT=1 node web/tests/browser/prosemirror-browser.mjs` with WebKitWebDriver on port 4444 or specify `WEBKIT_WEBDRIVER_URL`. The desktop application shell remains untested.
 - Chromium touch emulation at 390 × 844 passed editing, undo, overflow and source dialog checks. The Chromium interaction-stability run passed its heading and figure overlay edits and Vim navigation cases across all four formats. Reproduce with `LIBREPAPER_PM_INTERACTIONS=1 node web/tests/browser/prosemirror-browser.mjs`.
