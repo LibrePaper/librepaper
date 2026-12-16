@@ -22,7 +22,7 @@ const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
 const BEHAVIORS = ['text', 'container', 'inline-object', 'block-object', 'generated', 'protected'];
 const ENGINES = ['pdflatex', 'lualatex', 'xelatex'];
 const REQUIRED = ['id', 'concept', 'name', 'syntax', 'names', 'context', 'priority', 'behavior', 'example', 'source'];
-const OPTIONAL = ['editable', 'requires', 'class', 'engine', 'setup', 'variants', 'notes', 'validate'];
+const OPTIONAL = ['editable', 'requires', 'class', 'engine', 'setup', 'variants', 'body', 'notes', 'validate'];
 const ALLOWED = new Set([...REQUIRED, ...OPTIONAL]);
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*){2,}$/;
 const COMPILE_TIMEOUT_MS = 90_000;
@@ -103,7 +103,7 @@ export function validateEntries(entries, conceptList) {
     for (const key of REQUIRED) if (!(key in rec)) fail(`missing field "${key}"`);
     for (const key of Object.keys(rec)) if (!ALLOWED.has(key)) fail(`unknown field "${key}"`);
 
-    for (const key of ['id', 'concept', 'name', 'syntax', 'source', 'example', 'class', 'setup', 'notes']) {
+    for (const key of ['id', 'concept', 'name', 'syntax', 'source', 'example', 'class', 'setup', 'body', 'notes']) {
       if (key in rec && typeof rec[key] !== 'string') fail(`${key} must be a string`);
     }
     for (const key of ['names', 'requires', 'editable', 'variants']) {
@@ -130,7 +130,9 @@ export function validateEntries(entries, conceptList) {
     }
 
     if (typeof rec.example === 'string') {
-      const norm = rec.example.replace(/\s+/g, ' ').trim();
+      const text = rec.example.replace(/\s+/g, ' ').trim();
+      // The same text can be legal in two languages.
+      const norm = text && `${String(rec.id).split('.')[0]}:${text}`;
       if (!norm) fail('example is empty');
       else if (examples.has(norm)) fail(`duplicate example (same as ${examples.get(norm)})`);
       else examples.set(norm, label());
@@ -205,7 +207,7 @@ function buildLatex(rec, text) {
     if (reqs.some((r) => r.name === 'biblatex')) lines.push('\\addbibresource{references.bib}');
     if (rec.setup) lines.push(rec.setup.replace(/\s+$/, ''));
     if (rec.context === 'preamble') {
-      lines.push(body, '\\begin{document}', 'Text.');
+      lines.push(body, '\\begin{document}', (rec.body ?? 'Text.').replace(/\s+$/, ''));
     } else {
       lines.push('\\begin{document}', body);
     }
@@ -219,6 +221,7 @@ function buildTypst(rec, text) {
   const parts = (rec.requires ?? []).map((r) => `#import "${r}": *`);
   if (rec.setup) parts.push(rec.setup.replace(/\s+$/, ''));
   parts.push(text.replace(/\s+$/, ''));
+  if (rec.body) parts.push(rec.body.replace(/\s+$/, ''));
   let source = `${parts.join('\n')}\n`;
   if (/(@smith2020|@jones2019|@lee2021|#cite\()/.test(source) && !source.includes('bibliography(')) {
     source += '#bibliography("references.bib")\n';
