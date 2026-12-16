@@ -1,0 +1,700 @@
+- id: latex.graphics.tikzpicture-basic
+  concept: drawing
+  name: TikZ picture environment with paths
+  syntax: '\begin{tikzpicture}[options] ... \end{tikzpicture}'
+  names: [tikzpicture, draw, fill]
+  context: block
+  priority: P0
+  behavior: protected
+  requires: [tikz]
+  example: |
+    \begin{tikzpicture}
+      \draw (0,0) -- (2,1) -- (3,0) -- cycle;
+      \draw[dashed] (1,0.5) circle (0.5);
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}[scale=0.8]
+        \fill[red!20] (0,0) rectangle (1,0.5);
+        \draw[thick, blue!60!black] (0,0) -- (2,0);
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgf
+  notes: The tikz package loads pgf and xcolor. Each path ends in a semicolon, and options in brackets come before the coordinates. The picture is a block with its own source language, so the editor should keep it as protected source.
+
+- id: latex.graphics.tikz-node
+  concept: drawing
+  name: Node with text, shape and name
+  syntax: '\node[options] (name) at (x,y) {text};'
+  names: [node]
+  context: block
+  priority: P0
+  behavior: protected
+  requires: [tikz]
+  example: |
+    \begin{tikzpicture}
+      \node[draw, circle, minimum size=8mm] (a) at (0,0) {$x$};
+      \node[draw, rectangle] (b) at (2,0) {Outcome};
+      \draw[->] (a) -- (b);
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \node[align=center, draw] at (0,0) {Line one\\Line two};
+      \end{tikzpicture}
+    - |
+      \begin{tikzpicture}
+        \node[draw, rounded corners] (n) {\textbf{Bold} and \emph{italic}};
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgf
+  notes: The text argument is a braced group that can hold marks and math. A double backslash inside it needs align=center to become a line break.
+
+- id: latex.graphics.tikz-path-options
+  concept: drawing
+  name: Path options for draw, fill and arrows
+  syntax: '\draw[options] (a) -- (b);'
+  names: [draw, fill]
+  context: block
+  priority: P1
+  behavior: protected
+  requires: [tikz]
+  example: |
+    \begin{tikzpicture}
+      \draw[thick, color=gray] (0,0) -- (3,0);
+      \draw[->, dashed] (0,1) -- (3,1);
+      \fill[yellow!40] (0,2) rectangle (1,3);
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \draw[line width=1.2pt, red] (0,0) .. controls (1,1) and (2,-1) .. (3,0);
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgf
+  notes: Options are a comma list in square brackets. Coordinates can be absolute or relative to a named node, and Bezier paths use controls keywords.
+
+- id: latex.graphics.tikz-foreach
+  concept: loop
+  name: Loop with foreach
+  syntax: '\foreach \x in {list} { ... }'
+  names: [foreach]
+  context: block
+  priority: P2
+  behavior: protected
+  requires: [tikz]
+  example: |
+    \begin{tikzpicture}
+      \foreach \x in {0,1,...,4} {
+        \fill (\x, 0) circle (2pt);
+      }
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \foreach \x/\y in {1/2, 2/4, 3/9} {
+          \node at (\x, \y) {$\y$};
+        }
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgf
+  notes: The loop body is a braced group that may hold drawing commands. Lists can use ellipses, and the variant unpacks two values per item with a slash.
+
+- id: latex.graphics.tikz-styles
+  concept: drawing-style
+  name: Reusable style with tikzset
+  syntax: '\tikzset{name/.style={options}}'
+  names: [tikzset, style]
+  context: preamble
+  priority: P1
+  behavior: protected
+  requires: [tikz]
+  setup: |
+    \usetikzlibrary{positioning}
+    \tikzset{box/.style={draw, rounded corners, minimum width=2.5cm, align=center}}
+  example: |
+    \begin{tikzpicture}
+      \node[box] (raw) {Raw data};
+      \node[box, below=of raw] (clean) {Cleaned data};
+      \draw[->] (raw) -- (clean);
+    \end{tikzpicture}
+  variants:
+    - |
+      \tikzset{every node/.style={font=\small}}
+      \begin{tikzpicture}
+        \node {Small text};
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgf
+  notes: The style is a preamble command in the setup. The example uses below=of, which needs the positioning library, so the setup loads it too.
+
+- id: latex.graphics.tikz-usetikzlibrary
+  concept: drawing
+  name: Loading TikZ libraries
+  syntax: '\usetikzlibrary{library, library}'
+  names: [usetikzlibrary]
+  context: preamble
+  priority: P1
+  behavior: protected
+  requires: [tikz]
+  setup: |
+    \usetikzlibrary{arrows.meta, shapes.geometric}
+  example: |
+    \begin{tikzpicture}
+      \node[draw, diamond] (d) at (0,0) {Decision};
+      \draw[-{Stealth[length=3mm]}] (d) -- (2,0);
+    \end{tikzpicture}
+  variants:
+    - |
+      \usetikzlibrary{calc}
+      \begin{tikzpicture}
+        \draw (0,0) -- ($(1,1)+(1,0)$);
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgf
+  notes: Libraries add shapes, arrows and coordinate tools. The library names are comma separated, and calc supports the dollar-sign coordinate syntax.
+
+- id: latex.graphics.tikz-positioning
+  concept: drawing
+  name: Relative node placement with positioning
+  syntax: '\node[right=of name] (x) {text};'
+  names: [node, positioning]
+  context: block
+  priority: P1
+  behavior: protected
+  requires: [tikz]
+  setup: |
+    \usetikzlibrary{positioning}
+  example: |
+    \begin{tikzpicture}[node distance=2cm]
+      \node[draw] (a) {Raw data};
+      \node[draw, right=of a] (b) {Cleaned};
+      \node[draw, below=of b] (c) {Model};
+      \draw[->] (a) -- (b);
+      \draw[->] (b) -- (c);
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \node[draw] (x) {X};
+        \node[draw, above left=1cm and 2cm of x] (y) {Y};
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgf
+  notes: The positioning library needs usetikzlibrary, placed in the setup. Options such as right=of work only after the reference node is defined, so the order of nodes matters.
+
+- id: latex.graphics.tikz-inline
+  concept: drawing
+  name: Inline TikZ command in a line of text
+  syntax: '\tikz \draw ...;'
+  names: [tikz, draw]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  requires: [tikz]
+  example: |
+    The arrow \tikz \draw[->] (0,0) -- (0.6,0); marks the direction of effect.
+  variants:
+    - |
+      Mark the node \tikz[baseline]{\node[draw, circle] {A};} here.
+  source: https://ctan.org/pkg/pgf
+  notes: The inline command takes a path or a braced group in a line of text. The baseline option aligns the picture with the text line.
+
+- id: latex.graphics.tikz-cd
+  concept: diagram
+  name: Commutative diagram with tikz-cd
+  syntax: '\begin{tikzcd} cell & cell \\ cell & cell \end{tikzcd}'
+  names: [tikzcd, arrow]
+  context: math
+  priority: P2
+  behavior: protected
+  requires: [tikz-cd]
+  example: |
+    \[
+      \begin{tikzcd}
+        X \arrow[r, "f"] \arrow[d, "g"'] & Y \arrow[d, "h"] \\
+        Z \arrow[r, "k"'] & W
+      \end{tikzcd}
+    \]
+  variants:
+    - |
+      \[
+        \begin{tikzcd}[column sep=large]
+          A \arrow[rr, "\phi", bend left] && B
+        \end{tikzcd}
+      \]
+  source: https://ctan.org/pkg/tikz-cd
+  notes: Cells are in math mode, so the diagram is placed inside display math. Arrows use an \arrow command with a direction in brackets and a label in quotes. A prime after a label places it on the other side of the arrow.
+
+- id: latex.graphics.pgfplots-axis-line
+  concept: plot
+  name: Line plot in a pgfplots axis
+  syntax: '\begin{axis}[options] \addplot coordinates {...}; \end{axis}'
+  names: [axis, addplot, addlegendentry]
+  context: block
+  priority: P1
+  behavior: protected
+  requires: [pgfplots]
+  setup: |
+    \pgfplotsset{compat=1.18}
+  example: |
+    \begin{tikzpicture}
+      \begin{axis}[xlabel={Year}, ylabel={Turnout (\%)}, legend pos=north west]
+        \addplot coordinates {(2010,61.2) (2014,58.9) (2018,62.4) (2022,64.0)};
+        \addlegendentry{Overall}
+      \end{axis}
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \begin{axis}[domain=0:4, samples=40, xlabel={$x$}, ylabel={$f(x)$}]
+          \addplot[blue, thick] {x^2 - 2*x};
+        \end{axis}
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgfplots
+  notes: The axis is inside a tikzpicture. Labels are braced and can hold math. The percent sign in the label needs escaping. The coordinates list is data the editor could show as a table.
+
+- id: latex.graphics.pgfplots-scatter
+  concept: plot
+  name: Scatter plot with only marks
+  syntax: '\addplot[only marks] coordinates {...};'
+  names: [addplot, axis]
+  context: block
+  priority: P2
+  behavior: protected
+  requires: [pgfplots]
+  setup: |
+    \pgfplotsset{compat=1.18}
+  example: |
+    \begin{tikzpicture}
+      \begin{axis}[xlabel={Schooling (years)}, ylabel={Log wage}]
+        \addplot[only marks, mark=o] coordinates {(8,2.1) (10,2.4) (12,2.6) (16,3.0)};
+      \end{axis}
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \begin{axis}[xmin=0, xmax=20]
+          \addplot+[only marks, mark=*] coordinates {(4,1) (9,3)};
+        \end{axis}
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgfplots
+  notes: only marks removes the line between points. The plus form adds a new cycle style. Coordinates can be plain numbers or symbolic labels.
+
+- id: latex.graphics.pgfplots-bar
+  concept: plot
+  name: Bar chart with pgfplots
+  syntax: '\begin{axis}[ybar, symbolic x coords={...}] \addplot coordinates {...}; \end{axis}'
+  names: [axis, addplot]
+  context: block
+  priority: P2
+  behavior: protected
+  requires: [pgfplots]
+  setup: |
+    \pgfplotsset{compat=1.18}
+  example: |
+    \begin{tikzpicture}
+      \begin{axis}[ybar, symbolic x coords={North,South,East}, xtick=data, ylabel={Respondents}]
+        \addplot coordinates {(North,312) (South,287) (East,198)};
+      \end{axis}
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \begin{axis}[ybar stacked, symbolic x coords={A,B}, xtick=data]
+          \addplot coordinates {(A,2) (B,3)};
+          \addplot coordinates {(A,1) (B,4)};
+        \end{axis}
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgfplots
+  notes: symbolic x coords lists the category labels. Each addplot is one series, and ybar stacked stacks series on top of each other.
+
+- id: latex.graphics.pgfplots-table-csv
+  concept: data-loading
+  name: Plot data from a CSV file
+  syntax: '\addplot table[x=col, y=col, col sep=comma] {file.csv};'
+  names: [addplot, table]
+  context: block
+  priority: P1
+  behavior: protected
+  requires: [pgfplots]
+  setup: |
+    \pgfplotsset{compat=1.18}
+  example: |
+    \begin{tikzpicture}
+      \begin{axis}[xlabel={Year}, ylabel={Turnout}]
+        \addplot table[x=year, y=turnout, col sep=comma] {data.csv};
+      \end{axis}
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \begin{axis}[xlabel={Year}]
+          \addplot+[mark=none] table[x index=0, y index=1, col sep=comma] {data.csv};
+        \end{axis}
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgfplots
+  notes: The column names in the example are assumed, and the data.csv file supplied with the inventory is not known to have a year or turnout column, so the names may need changing. The file is a dependency to track. index forms select columns by position.
+
+- id: latex.graphics.forest-tree
+  concept: tree-diagram
+  name: Tree diagram with forest
+  syntax: '\begin{forest} [root [child] [child [leaf] [leaf]]] \end{forest}'
+  names: [forest]
+  context: block
+  priority: P3
+  behavior: protected
+  requires: [forest]
+  example: |
+    \begin{forest}
+      [Economy
+        [Labour [Wages] [Employment]]
+        [Capital [Rent]]
+      ]
+    \end{forest}
+  variants:
+    - |
+      \begin{forest for tree={draw, rounded corners, align=center}}
+        [Root [A] [B [B1] [B2]]]
+      \end{forest}
+  source: https://ctan.org/pkg/forest
+  notes: Each node is a bracket group, and nesting the brackets builds the tree. The bracket is a structural token, so text inside a node that has brackets needs braces.
+
+- id: latex.graphics.tcolorbox
+  concept: block-box
+  name: Colored box with tcolorbox
+  syntax: '\begin{tcolorbox}[options] ... \end{tcolorbox}'
+  names: [tcolorbox]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  requires: [tcolorbox]
+  example: |
+    \begin{tcolorbox}[title={Key result}, colback=blue!5, colframe=blue!50!black]
+      The estimated effect is positive in all three waves, with a standard error of 0.02.
+    \end{tcolorbox}
+  variants:
+    - |
+      \begin{tcolorbox}[colback=gray!10, title={Note}]
+        Text with \emph{emphasis} and math $\beta > 0$ inside a box.
+      \end{tcolorbox}
+  source: https://ctan.org/pkg/tcolorbox
+  notes: The box content is ordinary text and can hold marks and math, so it is editable. The option list is a key-value group that can span lines.
+
+- id: latex.graphics.newtcolorbox
+  concept: block-box
+  name: Custom tcolorbox environment
+  syntax: '\newtcolorbox{name}[args]{options} ... \begin{name}[arg] ... \end{name}'
+  names: [newtcolorbox, tcolorbox]
+  context: preamble
+  priority: P2
+  behavior: protected
+  requires: [tcolorbox]
+  setup: |
+    \newtcolorbox{keybox}[1][]{colback=gray!10, colframe=black, title={#1}}
+  example: |
+    \begin{keybox}[Definition]
+      A regression coefficient measures the change in the mean outcome per unit change in the regressor.
+    \end{keybox}
+  variants:
+    - |
+      \begin{keybox}
+        Without a title argument, the box has an empty title.
+      \end{keybox}
+  source: https://ctan.org/pkg/tcolorbox
+  notes: The definition is preamble source. The optional argument supplies the title, and an empty default keeps it optional.
+
+- id: latex.graphics.mdframed
+  concept: block-box
+  name: Framed environment with mdframed
+  syntax: '\begin{mdframed}[options] ... \end{mdframed}'
+  names: [mdframed]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [content]
+  requires: [mdframed]
+  example: |
+    \begin{mdframed}[linecolor=black, backgroundcolor=gray!10, roundcorner=4pt]
+      A framed paragraph of text that sets off a definition for the reader.
+    \end{mdframed}
+  variants:
+    - |
+      \begin{mdframed}[frametitle={Remark}]
+        Titled frame with a short body.
+      \end{mdframed}
+  source: https://ctan.org/pkg/mdframed
+  notes: mdframed allows page breaks inside the frame, unlike many box packages. Its options are key-value pairs in brackets.
+
+- id: latex.graphics.fbox
+  concept: box
+  name: Framed text with fbox
+  syntax: '\fbox{text}'
+  names: [fbox]
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    The default value is \fbox{0.05} in this model.
+  variants:
+    - |
+      \fbox{\parbox{4cm}{A paragraph inside a frame with a fixed width.}}
+  source: https://latexref.xyz/_005cfbox.html
+  notes: A frame drawn around its argument. A paragraph inside needs a parbox or minipage, because the argument is in a horizontal box.
+
+- id: latex.graphics.framebox
+  concept: box
+  name: Box with fixed width and alignment with framebox
+  syntax: '\framebox[width][position]{text}'
+  names: [framebox]
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    Status: \framebox[3cm][c]{Pending} and \framebox[3cm][l]{Approved}.
+  variants:
+    - |
+      \framebox[1.5cm][r]{$p<0.05$}
+  source: https://latexref.xyz/_005cframebox.html
+  notes: The width and position are optional arguments, and the content is centered by default. Without a width the box is only as wide as its text.
+
+- id: latex.graphics.colorbox
+  concept: background-color
+  name: Colored background behind text with colorbox
+  syntax: '\colorbox{color}{text}'
+  names: [colorbox]
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  requires: [xcolor]
+  example: |
+    The coefficient is \colorbox{yellow!30}{significant at 5\%} in the second model.
+  variants:
+    - |
+      \colorbox[HTML]{E0F0FF}{\textbf{Highlighted} phrase}
+  source: https://ctan.org/pkg/xcolor
+  notes: The color is a first argument from xcolor, and it can be a named color or an expression. The background fills the box of the text, so it is editable as the second argument.
+
+- id: latex.graphics.fcolorbox
+  concept: background-color
+  name: Colored background with colored frame
+  syntax: '\fcolorbox{frame color}{background color}{text}'
+  names: [fcolorbox]
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  requires: [xcolor]
+  example: |
+    \fcolorbox{red}{yellow!10}{Warning: sample is small}
+  variants:
+    - |
+      \fcolorbox{blue!50!black}{white}{\parbox{5cm}{Framed text with a wrapped paragraph.}}
+  source: https://ctan.org/pkg/xcolor
+  notes: Two colors come first, then the content. The frame and background are both colored, and the content is editable prose.
+
+- id: latex.graphics.rotatebox
+  concept: rotation
+  name: Rotated text or image with rotatebox
+  syntax: '\rotatebox[options]{angle}{content}'
+  names: [rotatebox]
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  requires: [graphicx]
+  example: |
+    \rotatebox{90}{Turnout (percent)}
+  variants:
+    - |
+      \rotatebox[origin=c]{45}{Diagonal label}
+    - |
+      \rotatebox{-30}{\includegraphics[width=2cm]{figure.png}}
+  source: https://ctan.org/pkg/graphicx
+  notes: The angle is in degrees counterclockwise, and the origin option sets the pivot. The rotated content keeps its original width for layout, so it can overlap neighbours.
+
+- id: latex.graphics.scalebox
+  concept: scaling
+  name: Scaled content with scalebox
+  syntax: '\scalebox{h-factor}[v-factor]{content}'
+  names: [scalebox]
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  requires: [graphicx]
+  example: |
+    The legend text is \scalebox{0.8}{small but readable} here.
+  variants:
+    - |
+      \scalebox{1.5}[1]{Stretched horizontally}
+  source: https://ctan.org/pkg/graphicx
+  notes: The first factor scales both directions. The second, optional factor scales only the vertical direction, so the pair of arguments can stretch the content without changing its height.
+
+- id: latex.graphics.resizebox
+  concept: scaling
+  name: Content fitted to a size with resizebox
+  syntax: '\resizebox{width}{height}{content}'
+  names: [resizebox]
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [content]
+  requires: [graphicx]
+  example: |
+    \resizebox{0.5\linewidth}{!}{$\displaystyle \int_0^1 x^2\,dx = \tfrac{1}{3}$}
+  variants:
+    - |
+      \resizebox{\linewidth}{!}{Long label that must fit the line}
+  source: https://ctan.org/pkg/graphicx
+  notes: The exclamation mark keeps the aspect ratio. Unlike scalebox, the target is a size rather than a factor.
+
+- id: latex.graphics.rule
+  concept: horizontal-rule
+  name: Solid rule with the rule command
+  syntax: '\rule[raise]{width}{height}'
+  names: [rule]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    Results follow.
+
+    \rule{\linewidth}{0.4pt}
+
+    \rule[0.5ex]{4cm}{0.4pt} Signature line
+  variants:
+    - |
+      \noindent\rule{0.3\linewidth}{1pt}
+  source: https://latexref.xyz/_005crule.html
+  notes: A rule is a filled box, so it has no text content. The raise argument lifts it relative to the baseline, and the width and height are required lengths.
+
+- id: latex.graphics.picture-environment
+  concept: drawing
+  name: Picture environment with put and lines
+  syntax: '\begin{picture}(w,h) \put(x,y){object} \end{picture}'
+  names: [picture, put, line, circle]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \setlength{\unitlength}{1mm}
+    \begin{picture}(60,30)
+      \put(0,0){\line(1,0){50}}
+      \put(10,20){\circle{10}}
+      \put(30,5){\makebox(0,0){Label}}
+    \end{picture}
+  variants:
+    - |
+      \begin{picture}(40,20)
+        \put(5,5){\vector(1,1){15}}
+      \end{picture}
+  source: https://latexref.xyz/picture.html
+  notes: The picture environment is the original LaTeX drawing system. Its width and height are in units of unitlength, and its slopes and circle sizes are restricted, so most authors now use TikZ.
+
+- id: latex.graphics.picture-put-text
+  concept: drawing
+  name: Text placed at a position in a picture
+  syntax: '\put(x,y){\makebox(0,0){text}}'
+  names: [put, makebox]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \begin{picture}(50,20)
+      \put(25,10){\makebox(0,0){Centered label}}
+      \put(0,0){\framebox(50,20){}}
+    \end{picture}
+  variants:
+    - |
+      \begin{picture}(30,10)
+        \put(0,0){\parbox{30\unitlength}{Wrapped text in a picture}}
+      \end{picture}
+  source: https://latexref.xyz/picture.html
+  notes: A makebox of zero size is the usual way to center text on a point. Text placed with put is positioned but not flowed.
+
+- id: latex.graphics.tikz-scope
+  concept: drawing
+  name: Scope with shifted and rotated group
+  syntax: '\begin{scope}[options] ... \end{scope}'
+  names: [scope]
+  context: block
+  priority: P2
+  behavior: protected
+  requires: [tikz]
+  example: |
+    \begin{tikzpicture}
+      \begin{scope}[shift={(2,0)}, rotate=30]
+        \draw (0,0) rectangle (1,1);
+      \end{scope}
+      \draw (0,0) -- (2,0);
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \begin{scope}[local bounding box=group]
+          \node {Grouped};
+        \end{scope}
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgf
+  notes: Options in a scope apply only inside it. Transformations such as shift and rotate change the coordinate system for everything inside.
+
+- id: latex.graphics.tikz-plot-function
+  concept: plot
+  name: Function curve drawn with a plot command
+  syntax: '\draw[domain=a:b] plot (\x, {f(\x)});'
+  names: [draw, plot]
+  context: block
+  priority: P3
+  behavior: protected
+  requires: [tikz]
+  example: |
+    \begin{tikzpicture}
+      \draw[domain=0:2, samples=40, thick] plot (\x, {\x*\x});
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \draw[smooth, domain=-1:1, blue] plot (\x, {exp(\x)});
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgf
+  notes: The function is written in braces with the pgf math syntax, not LaTeX math. The variable is referred to as backslash-x.
+
+- id: latex.graphics.tikz-arrows-meta
+  concept: drawing
+  name: Arrow tips with arrows.meta
+  syntax: '-{Stealth[options]}'
+  names: [arrows]
+  context: block
+  priority: P3
+  behavior: protected
+  requires: [tikz]
+  setup: |
+    \usetikzlibrary{arrows.meta}
+  example: |
+    \begin{tikzpicture}
+      \draw[-{Stealth[length=3mm]}] (0,0) -- (2,0);
+      \draw[{Latex[width=2mm]}-{Latex[width=2mm]}] (0,1) -- (2,1);
+    \end{tikzpicture}
+  variants:
+    - |
+      \begin{tikzpicture}
+        \draw[-Triangle, thick] (0,0) -- (1,1);
+      \end{tikzpicture}
+  source: https://ctan.org/pkg/pgf
+  notes: The arrow tip is a brace group inside the arrow spec, so braces and brackets nest. The library must be loaded in the setup, or the arrow names are unknown.
+
+- id: latex.graphics.includestandalone
+  concept: file-include
+  name: Including a standalone figure file
+  syntax: '\includestandalone[options]{file}'
+  names: [includestandalone, standaloneconfig]
+  context: block
+  priority: P3
+  behavior: block-object
+  requires: [standalone]
+  validate: false
+  example: |
+    \includestandalone{figures/plot}
+  variants:
+    - |
+      \includestandalone[width=0.6\linewidth]{figures/model}
+  source: https://ctan.org/pkg/standalone
+  notes: validate is false because the example needs figures/plot.tex, a standalone document that is not part of the inventory. The file is compiled separately and included as a figure, so the editor must track it as a dependency.
