@@ -74,3 +74,42 @@ test("nested Markdown quotes keep repeated markers hidden and edits correctly ma
   const changed = edit(doc, source, "markdown", "Still inside", "Remains inside");
   assert.equal(changed, source.replace("Still inside", "Remains inside"));
 });
+
+test("Markdown block quotes expose list prose and preserve markers, indentation, and undo", () => {
+  const source = "> Points to remember:\n>\n> - first point\n> - second point\n";
+  const doc = schema.nodeFromJSON(parse(source, "markdown"));
+  assert.equal(serialize(doc.toJSON(), "markdown"), source);
+  let list;
+  doc.descendants(node => { if (!list && node.type.name === "bullet_list") list = node; });
+  assert(list, "the quoted list has list structure");
+  assert.equal(list.childCount, 2);
+  const changed = edit(doc, source, "markdown", "first point", "initial point");
+  assert.equal(changed, source.replace("first point", "initial point"));
+  const reversed = edit(schema.nodeFromJSON(parse(changed, "markdown")), changed, "markdown", "initial point", "first point");
+  assert.equal(reversed, source, "reversing the planned source edit restores every quote and list byte");
+});
+
+test("nested quoted lists retain CRLF markers and map nested prose after the parent item", () => {
+  const source = "> - first item\r\n>   - nested point\r\n> - final item\r\n";
+  const doc = schema.nodeFromJSON(parse(source, "markdown"));
+  assert.equal(serialize(doc.toJSON(), "markdown"), source);
+  let list;
+  doc.descendants(node => { if (!list && node.type.name === "bullet_list") list = node; });
+  assert(list);
+  assert.equal(list.child(0).childCount, 2, "the first item contains its nested list");
+  const changed = edit(doc, source, "markdown", "nested point", "nested idea");
+  assert.equal(changed, source.replace("nested point", "nested idea"));
+  assert.equal(edit(schema.nodeFromJSON(parse(changed, "markdown")), changed, "markdown", "nested idea", "nested point"), source);
+});
+
+test("quoted fenced code is one opaque object and literal quote markers inside remain intact", () => {
+  const source = `> Example:\r\n>\r\n> \`\`\`python\r\n> > print("quoted code")\r\n>\r\n> \`\`\`\r\n`;
+  const doc = schema.nodeFromJSON(parse(source, "markdown"));
+  assert.equal(serialize(doc.toJSON(), "markdown"), source);
+  let code;
+  doc.descendants(node => { if (!code && node.type.name === "raw_block") code = node; });
+  assert(code, "the fenced block is represented as a source object");
+  assert.equal(code.attrs.value, `> \`\`\`python\r\n> > print("quoted code")\r\n>\r\n> \`\`\``);
+  const changed = edit(doc, source, "markdown", "Example", "Example code");
+  assert.equal(changed, source.replace("Example:", "Example code:"));
+});

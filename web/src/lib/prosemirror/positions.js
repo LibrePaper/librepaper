@@ -359,6 +359,36 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     return true;
   };
 
+  const mapQuoteList = (list, listPos, rawStart, raw, start = 0) => {
+    let cursor = start, itemPos = listPos + 1;
+    for (let index = 0; index < list.childCount; index++) {
+      const item = list.child(index);
+      const marker = item.attrs?.raw;
+      const paragraph = item.firstChild;
+      if (typeof marker !== "string" || !paragraph || paragraph.type.name !== "paragraph" ||
+          !raw.startsWith(marker, cursor) || raw.slice(cursor + marker.length, cursor + marker.length + (paragraph.attrs.raw || "").length) !== (paragraph.attrs.raw || "")) return null;
+      const paragraphPos = itemPos + 1;
+      const textFrom = cursor + marker.length;
+      const textTo = textFrom + (paragraph.attrs.raw || "").length;
+      hidden(paragraphPos + 1, rawStart + cursor, rawStart + textFrom);
+      if (!mapInlineChildren(paragraph, paragraphPos, rawStart + textFrom, rawStart + textTo)) return null;
+      const ending = item.attrs?.trailing || "";
+      if (!raw.startsWith(ending, textTo)) return null;
+      hidden(paragraphPos + paragraph.nodeSize - 1, rawStart + textTo, rawStart + textTo + ending.length);
+      cursor = textTo + ending.length;
+      if (item.childCount > 1) {
+        const nested = item.child(1);
+        if (!["ordered_list", "bullet_list"].includes(nested.type.name)) return null;
+        const nestedEnd = mapQuoteList(nested, paragraphPos + paragraph.nodeSize, rawStart, raw, cursor);
+        if (nestedEnd == null || nestedEnd < cursor) return null;
+        cursor = nestedEnd;
+      }
+      if (item.childCount > 2) return null;
+      itemPos += item.nodeSize;
+    }
+    return cursor;
+  };
+
   const mapBlockquote = (block, pmPos, rawStart, raw) => {
     let visual = pmPos + 1;
     let sourceCursor = rawStart;
@@ -379,6 +409,11 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         hidden(visual + 1, at, at + range[0]);
         if (!mapInlineChildren(child, visual, at + range[0], at + range[1])) return false;
         hidden(visual + child.nodeSize - 1, at + range[1], at + childRaw.length);
+      } else if (child.type.name === "raw_block") {
+        sourceOnlyHidden(visual, at, at + childRaw.length);
+      } else if (child.type.name === "ordered_list" || child.type.name === "bullet_list") {
+        const consumed = mapQuoteList(child, visual, at, childRaw);
+        if (consumed !== childRaw.length) return false;
       } else return false;
       sourceCursor = at + childRaw.length;
       visual += child.nodeSize;

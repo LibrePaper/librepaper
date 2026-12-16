@@ -127,3 +127,100 @@ test("titlepage-only frames remain a single protected raw block", () => {
   assert.equal(doc.child(0).attrs.value, native);
   assert.equal(serialize(doc.toJSON(), "latex"), native);
 });
+
+test("plain frames keep formatting commands hidden and expose the body", () => {
+  const native = String.raw`\begin{frame}[plain]
+  \centering
+  \Huge Thank you
+\end{frame}`;
+  const doc = docFor(native);
+  assert.equal(doc.child(0).type.name, "container");
+  assert.equal(doc.child(0).attrs.environment, "latex-layout-beamer-frame");
+  assert.equal(doc.child(0).textContent, "Thank you");
+  assert.equal(serialize(doc.toJSON(), "latex"), native);
+  const edited = applyTextEdit(native, node => node.text === "Thank you", "Thanks");
+  assert.equal(edited, native.replace("Thank you", "Thanks"));
+});
+
+test("Beamer institute line-break groups expose each literal institute name", () => {
+  const native = String.raw`\documentclass{beamer}
+\institute{Department of Statistics \\ Example University}
+\begin{document}
+\begin{frame}{Title}
+Text.
+\end{frame}
+\end{document}`;
+  const doc = docFor(native);
+  const fields = [];
+  doc.descendants(node => { if (node.type.name === "metadata_field") fields.push(node.textContent); });
+  assert.ok(fields.includes("Department of Statistics"));
+  assert.ok(fields.includes("Example University"));
+  assert.equal(serialize(doc.toJSON(), "latex"), native);
+  const edited = applyTextEdit(native, node => node.text === "Department of Statistics", "Department of Economics");
+  assert.equal(edited, native.replace("Department of Statistics", "Department of Economics"));
+});
+
+test("alertblock and exampleblock keep frame, block title and body source editable", () => {
+  for (const [name, frameTitle, blockTitle, body] of [
+    ["alertblock", "Caveats", "Limitation", "The sample covers two sites only."],
+    ["exampleblock", "Illustration", "Worked case", "A sample of 40 yields a standard error of 0.1."],
+  ]) {
+    const native = String.raw`\begin{frame}{${frameTitle}}
+  \begin{${name}}{${blockTitle}}
+    ${body}
+  \end{${name}}
+\end{frame}`;
+    const doc = docFor(native);
+    assert.equal(doc.child(0).type.name, "container");
+    assert.equal(doc.child(0).attrs.environment, "latex-layout-beamer-block");
+    assert.ok(doc.child(0).textContent.includes(frameTitle));
+    assert.ok(doc.child(0).textContent.includes(blockTitle));
+    assert.ok(doc.child(0).textContent.includes(body));
+    assert.equal(serialize(doc.toJSON(), "latex"), native);
+    const edited = applyTextEdit(native, node => node.text === blockTitle, "Adjusted title");
+    assert.equal(edited, native.replace(blockTitle, "Adjusted title"));
+    const bodyEdited = applyTextEdit(native, node => node.text === body, "Updated body.");
+    assert.equal(bodyEdited, native.replace(body, "Updated body."));
+  }
+});
+
+test("standalone alertblock and exampleblock stay protected source", () => {
+  for (const name of ["alertblock", "exampleblock"]) {
+    const native = String.raw`\begin{${name}}{Standalone}
+This content has no frame context.
+\end{${name}}`;
+    const doc = docFor(native);
+    let editableText = "";
+    doc.descendants(node => { if (node.isText) editableText += node.text; });
+    assert.equal(editableText, "");
+    assert.equal(serialize(doc.toJSON(), "latex"), native);
+  }
+});
+
+test("onslide exposes literal content while preserving its overlay wrapper", () => {
+  const native = String.raw`\onslide<2>{This paragraph is set only on slide two.}`;
+  const doc = docFor(native);
+  assert.equal(doc.textContent, "This paragraph is set only on slide two.");
+  assert.equal(serialize(doc.toJSON(), "latex"), native);
+  const edited = applyTextEdit(native, node => node.text.includes("slide two"), "This paragraph is shown only on slide two.");
+  assert.equal(edited, String.raw`\onslide<2>{This paragraph is shown only on slide two.}`);
+});
+
+test("adjacent identical onslide wrappers retain distinct delimiters through edits", () => {
+  const native = String.raw`\onslide<2>{First sentence.}\onslide<2>{Second sentence.}`;
+  const doc = docFor(native);
+  assert.equal(serialize(doc.toJSON(), "latex"), native);
+  const edited = applyTextEdit(native, node => node.text === "First sentence.", "First statement.");
+  assert.equal(edited, String.raw`\onslide<2>{First statement.}\onslide<2>{Second sentence.}`);
+});
+
+test("visible and invisible remain exact editable source objects", () => {
+  const native = String.raw`Before. \visible<2>{Shown on slide two.} \invisible<3>{Hidden on slide three.} After.`;
+  const doc = docFor(native);
+  assert.equal(serialize(doc.toJSON(), "latex"), native);
+  const objects = [];
+  doc.descendants(node => { if (node.type.name === "raw_inline") objects.push(node.attrs.value); });
+  assert.deepEqual(objects, [String.raw`\visible<2>{Shown on slide two.}`, String.raw`\invisible<3>{Hidden on slide three.}`]);
+  const edited = applyTextEdit(native, node => node.text === "Before. ", "Earlier. ");
+  assert.equal(edited, native.replace("Before.", "Earlier."));
+});

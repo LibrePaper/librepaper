@@ -374,12 +374,12 @@
   inset-inline-start: .35em;
   position: absolute;
 }
-.pm-paper .pm-content .pm-container[data-env="latex-layout-algorithm-algpseudocode"] > .pm-container-body > p {
+.pm-paper .pm-content .pm-container[data-env^="latex-layout-algorithm-"] > .pm-container-body > p {
   margin: .2rem 0;
   padding-inline-start: 6.5em;
   position: relative;
 }
-.pm-paper .pm-content .pm-container[data-env="latex-layout-algorithm-algpseudocode"] > .pm-container-body > p::before {
+.pm-paper .pm-content .pm-container[data-env^="latex-layout-algorithm-"] > .pm-container-body > p::before {
   content: attr(data-layout-label);
   inset-inline-start: 0;
   position: absolute;

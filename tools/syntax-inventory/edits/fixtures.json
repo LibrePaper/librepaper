@@ -17497,6 +17497,62 @@
     "beside": true
   },
   {
+    "id": "markdown.block-quote.with-list",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n> Points to remember:\n>\n> - first point\n> - second point\n\nAfter stays.\n",
+    "example": "> Points to remember:\n>\n> - first point\n> - second point",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Points to remember:",
+        "at": 17
+      },
+      {
+        "text": "first point",
+        "at": 43
+      },
+      {
+        "text": "second point",
+        "at": 59
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      ">",
+      "- "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.block-quote.with-code",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n> Example:\n>\n> ```python\n> print(\"quoted code\")\n> ```\n\nAfter stays.\n",
+    "example": "> Example:\n>\n> ```python\n> print(\"quoted code\")\n> ```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Example:",
+        "at": 17
+      }
+    ],
+    "objects": [
+      {
+        "text": "> ```python\n> print(\"quoted code\")\n> ```",
+        "at": 28
+      }
+    ],
+    "hidden": [
+      "> ",
+      "```python",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.code-block.line-numbers",
     "format": "markdown",
     "context": "block",
@@ -19990,6 +20046,29 @@
     "beside": true
   },
   {
+    "id": "latex.beamer.frame-option-plain",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}[plain]\n  \\centering\n  \\Huge Thank you\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}[plain]\n  \\centering\n  \\Huge Thank you\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Thank you",
+        "at": 98
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}[plain]",
+      "\\centering",
+      "\\Huge",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.frame-option-allowframebreaks",
     "format": "latex",
     "context": "block",
@@ -20095,6 +20174,32 @@
     "beside": true
   },
   {
+    "id": "latex.beamer.institute",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{beamer}\n\\institute{Department of Statistics \\\\ Example University}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\institute{Department of Statistics \\\\ Example University}",
+    "offset": 23,
+    "type": [
+      {
+        "text": "Department of Statistics",
+        "at": 34
+      },
+      {
+        "text": "Example University",
+        "at": 62
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\institute{",
+      "\\\\",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.usecolortheme",
     "format": "latex",
     "context": "preamble",
@@ -20166,6 +20271,111 @@
     "hidden": [
       "\\setbeamertemplate{footline}[frame number]"
     ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.alertblock",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}{Caveats}\n  \\begin{alertblock}{Limitation}\n    The sample covers two sites only.\n  \\end{alertblock}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}{Caveats}\n  \\begin{alertblock}{Limitation}\n    The sample covers two sites only.\n  \\end{alertblock}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Caveats",
+        "at": 70
+      },
+      {
+        "text": "Limitation",
+        "at": 100
+      },
+      {
+        "text": "The sample covers two sites only.",
+        "at": 116
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}{",
+      "\\begin{alertblock}{",
+      "\\end{alertblock}",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.exampleblock",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}{Illustration}\n  \\begin{exampleblock}{Worked case}\n    A sample of 40 yields a standard error of 0.1.\n  \\end{exampleblock}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}{Illustration}\n  \\begin{exampleblock}{Worked case}\n    A sample of 40 yields a standard error of 0.1.\n  \\end{exampleblock}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Illustration",
+        "at": 70
+      },
+      {
+        "text": "Worked case",
+        "at": 107
+      },
+      {
+        "text": "A sample of 40 yields a standard error of 0.1.",
+        "at": 124
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}{",
+      "\\begin{exampleblock}{",
+      "\\end{exampleblock}",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.onslide",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\onslide<2>{This paragraph is set only on slide two.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\onslide<2>{This paragraph is set only on slide two.}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "This paragraph is set only on slide two.",
+        "at": 68
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\onslide<2>{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.visible",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\visible<2>{Shown on slide two.} \\invisible<3>{Hidden on slide three.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\visible<2>{Shown on slide two.} \\invisible<3>{Hidden on slide three.}",
+    "offset": 56,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\visible<2>{Shown on slide two.}",
+        "at": 56
+      },
+      {
+        "text": "\\invisible<3>{Hidden on slide three.}",
+        "at": 89
+      }
+    ],
+    "hidden": [],
     "note": null,
     "beside": true
   },
@@ -20431,6 +20641,423 @@
       }
     ],
     "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.algorithm.algpseudocode-loops",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{algorithm}\n\\usepackage{algpseudocode}\n\\begin{document}\n\nBefore stays.\n\n\\begin{algorithm}\n  \\caption{Selection of the largest value}\n  \\begin{algorithmic}[1]\n    \\State $m \\leftarrow x_1$\n    \\For{$i = 2$ to $n$}\n      \\If{$x_i > m$}\n        \\State $m \\leftarrow x_i$\n      \\EndIf\n    \\EndFor\n    \\While{$m > 10$}\n      \\State $m \\leftarrow m / 2$\n    \\EndWhile\n    \\ForAll{$j$ in $\\{1, \\dots, n\\}$}\n      \\State $y_j \\leftarrow x_j - m$\n    \\EndFor\n  \\end{algorithmic}\n\\end{algorithm}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{algorithm}\n  \\caption{Selection of the largest value}\n  \\begin{algorithmic}[1]\n    \\State $m \\leftarrow x_1$\n    \\For{$i = 2$ to $n$}\n      \\If{$x_i > m$}\n        \\State $m \\leftarrow x_i$\n      \\EndIf\n    \\EndFor\n    \\While{$m > 10$}\n      \\State $m \\leftarrow m / 2$\n    \\EndWhile\n    \\ForAll{$j$ in $\\{1, \\dots, n\\}$}\n      \\State $y_j \\leftarrow x_j - m$\n    \\EndFor\n  \\end{algorithmic}\n\\end{algorithm}",
+    "offset": 107,
+    "type": [
+      {
+        "text": "Selection of the largest value",
+        "at": 136
+      }
+    ],
+    "objects": [
+      {
+        "text": "$m \\leftarrow x_1$",
+        "at": 204
+      },
+      {
+        "text": "$i = 2$",
+        "at": 232
+      },
+      {
+        "text": "$x_i > m$",
+        "at": 258
+      },
+      {
+        "text": "$m \\leftarrow m / 2$",
+        "at": 362
+      },
+      {
+        "text": "$j$",
+        "at": 409
+      },
+      {
+        "text": "$\\{1, \\dots, n\\}$",
+        "at": 416
+      },
+      {
+        "text": "$y_j \\leftarrow x_j - m$",
+        "at": 448
+      }
+    ],
+    "hidden": [
+      "\\begin{algorithm}",
+      "\\caption{",
+      "}",
+      "\\begin{algorithmic}[1]",
+      "\\State",
+      "\\For{",
+      "\\If{",
+      "\\EndIf",
+      "\\EndFor",
+      "\\While{",
+      "\\EndWhile",
+      "\\ForAll{",
+      "\\end{algorithmic}",
+      "\\end{algorithm}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.algorithm.algpseudocode-conditions",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{algorithm}\n\\usepackage{algpseudocode}\n\\begin{document}\n\nBefore stays.\n\n\\begin{algorithm}\n  \\caption{Sign of a value}\n  \\begin{algorithmic}[1]\n    \\If{$x < 0$}\n      \\State $s \\leftarrow -1$\n    \\ElsIf{$x = 0$}\n      \\State $s \\leftarrow 0$\n    \\Else\n      \\State $s \\leftarrow 1$\n    \\EndIf\n  \\end{algorithmic}\n\\end{algorithm}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{algorithm}\n  \\caption{Sign of a value}\n  \\begin{algorithmic}[1]\n    \\If{$x < 0$}\n      \\State $s \\leftarrow -1$\n    \\ElsIf{$x = 0$}\n      \\State $s \\leftarrow 0$\n    \\Else\n      \\State $s \\leftarrow 1$\n    \\EndIf\n  \\end{algorithmic}\n\\end{algorithm}",
+    "offset": 107,
+    "type": [
+      {
+        "text": "Sign of a value",
+        "at": 136
+      }
+    ],
+    "objects": [
+      {
+        "text": "$x < 0$",
+        "at": 186
+      },
+      {
+        "text": "$s \\leftarrow -1$",
+        "at": 208
+      },
+      {
+        "text": "$x = 0$",
+        "at": 237
+      },
+      {
+        "text": "$s \\leftarrow 0$",
+        "at": 259
+      },
+      {
+        "text": "$s \\leftarrow 1$",
+        "at": 299
+      }
+    ],
+    "hidden": [
+      "\\begin{algorithm}",
+      "\\caption{",
+      "}",
+      "\\begin{algorithmic}[1]",
+      "\\If{",
+      "\\State",
+      "\\ElsIf{",
+      "\\Else",
+      "\\EndIf",
+      "\\end{algorithmic}",
+      "\\end{algorithm}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.algorithm.algpseudocode-comments",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{algorithm}\n\\usepackage{algpseudocode}\n\\begin{document}\n\nBefore stays.\n\n\\begin{algorithm}\n  \\caption{Running mean}\n  \\begin{algorithmic}[1]\n    \\State $m \\leftarrow 0$ \\Comment{initialize the running mean}\n    \\For{$i = 1$ to $n$}\n      \\State $m \\leftarrow m + (x_i - m)/i$ \\Comment{update with $x_i$}\n    \\EndFor\n  \\end{algorithmic}\n\\end{algorithm}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{algorithm}\n  \\caption{Running mean}\n  \\begin{algorithmic}[1]\n    \\State $m \\leftarrow 0$ \\Comment{initialize the running mean}\n    \\For{$i = 1$ to $n$}\n      \\State $m \\leftarrow m + (x_i - m)/i$ \\Comment{update with $x_i$}\n    \\EndFor\n  \\end{algorithmic}\n\\end{algorithm}",
+    "offset": 107,
+    "type": [
+      {
+        "text": "Running mean",
+        "at": 136
+      },
+      {
+        "text": "initialize the running mean",
+        "at": 212
+      },
+      {
+        "text": "update with",
+        "at": 319
+      }
+    ],
+    "objects": [
+      {
+        "text": "$m \\leftarrow 0$",
+        "at": 186
+      },
+      {
+        "text": "$i = 1$",
+        "at": 250
+      },
+      {
+        "text": "$m \\leftarrow m + (x_i - m)/i$",
+        "at": 279
+      },
+      {
+        "text": "$x_i$",
+        "at": 331
+      }
+    ],
+    "hidden": [
+      "\\begin{algorithm}",
+      "\\caption{",
+      "}",
+      "\\begin{algorithmic}[1]",
+      "\\State",
+      "\\Comment{",
+      "\\For{",
+      "\\EndFor",
+      "\\end{algorithmic}",
+      "\\end{algorithm}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.algorithm.algpseudocode-function",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{algorithm}\n\\usepackage{algpseudocode}\n\\begin{document}\n\nBefore stays.\n\n\\begin{algorithm}\n  \\caption{Sample mean}\n  \\begin{algorithmic}[1]\n    \\Function{Mean}{$x$}\n      \\State $s \\leftarrow 0$\n      \\For{$i = 1$ to $n$}\n        \\State $s \\leftarrow s + x_i$\n      \\EndFor\n      \\State \\Return $s / n$\n    \\EndFunction\n  \\end{algorithmic}\n\\end{algorithm}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{algorithm}\n  \\caption{Sample mean}\n  \\begin{algorithmic}[1]\n    \\Function{Mean}{$x$}\n      \\State $s \\leftarrow 0$\n      \\For{$i = 1$ to $n$}\n        \\State $s \\leftarrow s + x_i$\n      \\EndFor\n      \\State \\Return $s / n$\n    \\EndFunction\n  \\end{algorithmic}\n\\end{algorithm}",
+    "offset": 107,
+    "type": [
+      {
+        "text": "Sample mean",
+        "at": 136
+      },
+      {
+        "text": "Mean",
+        "at": 188
+      }
+    ],
+    "objects": [
+      {
+        "text": "$x$",
+        "at": 194
+      },
+      {
+        "text": "$s \\leftarrow 0$",
+        "at": 212
+      },
+      {
+        "text": "$i = 1$",
+        "at": 240
+      },
+      {
+        "text": "$n$",
+        "at": 251
+      },
+      {
+        "text": "$s \\leftarrow s + x_i$",
+        "at": 271
+      },
+      {
+        "text": "$s / n$",
+        "at": 329
+      }
+    ],
+    "hidden": [
+      "\\begin{algorithm}",
+      "\\caption{",
+      "}",
+      "\\begin{algorithmic}[1]",
+      "\\Function{",
+      "}{",
+      "\\State",
+      "\\For{",
+      "\\EndFor",
+      "\\Return",
+      "\\EndFunction",
+      "\\end{algorithmic}",
+      "\\end{algorithm}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.algorithm.algpseudocode-require-ensure",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{algorithm}\n\\usepackage{algpseudocode}\n\\begin{document}\n\nBefore stays.\n\n\\begin{algorithm}\n  \\caption{Binary search}\n  \\begin{algorithmic}[1]\n    \\Require sorted array $A$ of length $n$, target $t$\n    \\Ensure index $i$ with $A_i = t$, or $-1$\n    \\State $i \\leftarrow -1$\n  \\end{algorithmic}\n\\end{algorithm}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{algorithm}\n  \\caption{Binary search}\n  \\begin{algorithmic}[1]\n    \\Require sorted array $A$ of length $n$, target $t$\n    \\Ensure index $i$ with $A_i = t$, or $-1$\n    \\State $i \\leftarrow -1$\n  \\end{algorithmic}\n\\end{algorithm}",
+    "offset": 107,
+    "type": [
+      {
+        "text": "Binary search",
+        "at": 136
+      },
+      {
+        "text": "sorted array",
+        "at": 189
+      },
+      {
+        "text": "target",
+        "at": 221
+      },
+      {
+        "text": "index",
+        "at": 244
+      }
+    ],
+    "objects": [
+      {
+        "text": "$A$",
+        "at": 202
+      },
+      {
+        "text": "$n$",
+        "at": 216
+      },
+      {
+        "text": "$t$",
+        "at": 228
+      },
+      {
+        "text": "$A_i = t$",
+        "at": 259
+      },
+      {
+        "text": "$-1$",
+        "at": 273
+      },
+      {
+        "text": "$i \\leftarrow -1$",
+        "at": 289
+      }
+    ],
+    "hidden": [
+      "\\begin{algorithm}",
+      "\\caption{",
+      "}",
+      "\\begin{algorithmic}[1]",
+      "\\Require",
+      "\\Ensure",
+      "\\State",
+      "\\end{algorithmic}",
+      "\\end{algorithm}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.algorithm.algorithm2e-kwtypes",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{algorithm2e}\n\\begin{document}\n\nBefore stays.\n\n\\begin{algorithm}[H]\n  \\SetAlgoLined\n  \\KwIn{array $A$ of length $n$}\n  \\KwOut{sorted array $A$}\n  \\caption{Insertion sort}\n  \\For{$i \\leftarrow 2$ \\KwTo $n$}{\n    $key \\leftarrow A[i]$\\;\n    $j \\leftarrow i - 1$\\;\n    \\While{$j > 0 \\land A[j] > key$}{\n      $A[j+1] \\leftarrow A[j]$\\;\n      $j \\leftarrow j - 1$\\;\n    }\n    $A[j+1] \\leftarrow key$\\;\n  }\n\\end{algorithm}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{algorithm}[H]\n  \\SetAlgoLined\n  \\KwIn{array $A$ of length $n$}\n  \\KwOut{sorted array $A$}\n  \\caption{Insertion sort}\n  \\For{$i \\leftarrow 2$ \\KwTo $n$}{\n    $key \\leftarrow A[i]$\\;\n    $j \\leftarrow i - 1$\\;\n    \\While{$j > 0 \\land A[j] > key$}{\n      $A[j+1] \\leftarrow A[j]$\\;\n      $j \\leftarrow j - 1$\\;\n    }\n    $A[j+1] \\leftarrow key$\\;\n  }\n\\end{algorithm}",
+    "offset": 82,
+    "type": [
+      {
+        "text": "Insertion sort",
+        "at": 190
+      },
+      {
+        "text": "array",
+        "at": 127
+      },
+      {
+        "text": "sorted array",
+        "at": 161
+      }
+    ],
+    "objects": [
+      {
+        "text": "$A$",
+        "at": 133
+      },
+      {
+        "text": "$n$",
+        "at": 147
+      },
+      {
+        "text": "$i \\leftarrow 2$",
+        "at": 213
+      },
+      {
+        "text": "$key \\leftarrow A[i]$",
+        "at": 246
+      },
+      {
+        "text": "$j \\leftarrow i - 1$",
+        "at": 274
+      },
+      {
+        "text": "$j > 0 \\land A[j] > key$",
+        "at": 308
+      },
+      {
+        "text": "$A[j+1] \\leftarrow A[j]$",
+        "at": 341
+      },
+      {
+        "text": "$j \\leftarrow j - 1$",
+        "at": 374
+      },
+      {
+        "text": "$A[j+1] \\leftarrow key$",
+        "at": 407
+      }
+    ],
+    "hidden": [
+      "\\begin{algorithm}[H]",
+      "\\SetAlgoLined",
+      "\\KwIn{",
+      "}",
+      "\\KwOut{",
+      "\\caption{",
+      "\\For{",
+      "\\KwTo",
+      "}{",
+      "\\While{",
+      "\\;",
+      "\\end{algorithm}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.algorithm.algorithm2e-control",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{algorithm2e}\n\\begin{document}\n\nBefore stays.\n\n\\begin{algorithm}[H]\n  \\caption{Two-branch update}\n  \\eIf{$x > 0$}{\n    $y \\leftarrow \\log x$\\;\n  }{\n    $y \\leftarrow 0$\\;\n  }\n  \\For{$i \\in I$}{\n    $s \\leftarrow s + y_i$\\;\n  }\n\\end{algorithm}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{algorithm}[H]\n  \\caption{Two-branch update}\n  \\eIf{$x > 0$}{\n    $y \\leftarrow \\log x$\\;\n  }{\n    $y \\leftarrow 0$\\;\n  }\n  \\For{$i \\in I$}{\n    $s \\leftarrow s + y_i$\\;\n  }\n\\end{algorithm}",
+    "offset": 82,
+    "type": [
+      {
+        "text": "Two-branch update",
+        "at": 114
+      }
+    ],
+    "objects": [
+      {
+        "text": "$x > 0$",
+        "at": 140
+      },
+      {
+        "text": "$y \\leftarrow \\log x$",
+        "at": 154
+      },
+      {
+        "text": "$y \\leftarrow 0$",
+        "at": 187
+      },
+      {
+        "text": "$i \\in I$",
+        "at": 217
+      },
+      {
+        "text": "$s \\leftarrow s + y_i$",
+        "at": 233
+      }
+    ],
+    "hidden": [
+      "\\begin{algorithm}[H]",
+      "\\caption{",
+      "}",
+      "\\eIf{",
+      "}{",
+      "\\For{",
+      "\\;",
+      "\\end{algorithm}"
+    ],
     "note": null,
     "beside": true
   },

@@ -8,6 +8,19 @@
 - id: markdown.paragraph.interrupted-by-block-quote
   type: ["Paragraph text before the quote.", "This line is not a block quote."]
 
+- id: markdown.block-quote.with-list
+  type: ["Points to remember:", "first point", "second point"]
+  hidden: [">", "- "]
+
+- id: markdown.block-quote.with-code
+  type: ["Example:"]
+  objects:
+    - |-
+      > ```python
+      > print("quoted code")
+      > ```
+  hidden: ["> ", "```python", "```"]
+
 - id: markdown.code-block.line-numbers
   objects:
     - |-

@@ -1,5 +1,6 @@
 import { typstLiteralRect } from "./typst-rect.js";
 import { parseLatexTableFloat } from "./texfloat.js";
+import { parseLatexBeamerOrAlgorithm } from "./latex-beamer.js";
 import { parseLatexHeading, parseTypstHeadingCall } from "./headings.js";
 import { balancedGroupEnd, scanInlineCode, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { latexEnvironment, typstBlockQuoteArgs } from "./advanced.js";
@@ -27,6 +28,11 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   if (parseLatexBodyClassField(line, () => [])) return false;
   if (parseLatexCvItem(line) || parseLatexClassParagraph(line, () => []) || parseLatexHeading(line) || scanLatexRuninHeading(line)) return false;
   for (const span of scanLatexSidenotes(line).reverse()) line = line.slice(0, span.from) + line.slice(span.contentFrom, span.contentTo) + line.slice(span.to);
+  if (/\\onslide(?![A-Za-z@])/.test(line)) {
+    for (const span of scanStyleInline(line, "latex").filter(item => item.type === "beamer_overlay").reverse()) {
+      line = line.slice(0, span.from) + line.slice(span.contentFrom, span.contentTo) + line.slice(span.to);
+    }
+  }
   if (/^\s*\\(?:footnotetext|marginpar|alert)\b/.test(line) && scanStyleInline(line.trim(), "latex").some(span => span.from === 0 && span.to === line.trim().length)) return false;
   // A moderncv entry is safe when its editable description is; the fields are shown as structure.
   const entry = cvEntryRange(line);
@@ -61,6 +67,8 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   if (!tokens.length) return true;
   let remainder = line;
   for (const token of [...tokens].reverse()) remainder = remainder.slice(0, token.from) + remainder.slice(token.to);
+  const beamerVisibility = /^\\(?:visible|invisible)<[0-9,*+.-]+>\{[^{}\\%$\r\n]*\}$/;
+  if (tokens.every(token => beamerVisibility.test(token.value)) && !remainder.trim()) return false;
   return !/[\p{L}\p{N}]/u.test(remainder);
 }
 
@@ -269,6 +277,10 @@ export function protect(source, format, { environments = new Map(), typstContain
       const math = /^(equation|align|gather)\*?$/.test(env);
       if (range && /^table\*?$/.test(env)) {
         append(!parseLatexTableFloat(text, () => []), text);
+        continue;
+      }
+      if (range && env === "algorithm") {
+        append(!parseLatexBeamerOrAlgorithm(text, () => []), text);
         continue;
       }
       append(!range || !latexEnvironments.has(env) || (!math && env !== "frontmatter" && isLatexUnsafe(text, latexEnvironments)), text);

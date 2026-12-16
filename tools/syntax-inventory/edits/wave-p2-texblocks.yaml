@@ -1,3 +1,7 @@
+- id: latex.beamer.frame-option-plain
+  type: [Thank you]
+  hidden: ['\begin{frame}[plain]', '\centering', '\Huge', '\end{frame}']
+
 - id: latex.beamer.frame-option-allowframebreaks
   type: [References, J. Smith., Field methods, "2020.", A. Jones., Sampling theory, "2019."]
   hidden: ['\begin{frame}[allowframebreaks]{', '\begin{itemize}', '\item', '\emph{', '}', '\end{itemize}', '\end{frame}']
@@ -10,6 +14,10 @@
 - id: latex.beamer.frame-overlay-specification
   type: [Revealed step by step, Content appears from the second slide on.]
   hidden: ['\begin{frame}<2->{', '\end{frame}']
+
+- id: latex.beamer.institute
+  type: [Department of Statistics, Example University]
+  hidden: ['\institute{', '\\', '}']
 
 - id: latex.beamer.usecolortheme
   hidden: ['\usecolortheme{beaver}']
@@ -25,6 +33,21 @@
 
 - id: latex.beamer.setbeamertemplate-footline
   hidden: ['\setbeamertemplate{footline}[frame number]']
+
+- id: latex.beamer.alertblock
+  type: [Caveats, Limitation, The sample covers two sites only.]
+  hidden: ['\begin{frame}{', '\begin{alertblock}{', '\end{alertblock}', '\end{frame}']
+
+- id: latex.beamer.exampleblock
+  type: [Illustration, Worked case, A sample of 40 yields a standard error of 0.1.]
+  hidden: ['\begin{frame}{', '\begin{exampleblock}{', '\end{exampleblock}', '\end{frame}']
+
+- id: latex.beamer.onslide
+  type: [This paragraph is set only on slide two.]
+  hidden: ['\onslide<2>{', '}']
+
+- id: latex.beamer.visible
+  objects: ['\visible<2>{Shown on slide two.}', '\invisible<3>{Hidden on slide three.}']
 
 - id: latex.beamer.appendix
   type: ["Backup: robustness", Results with the alternative estimator.]
@@ -86,6 +109,41 @@
 
 - id: latex.code.inputminted
   objects: ['\inputminted[linenos]{python}{analysis.py}']
+
+- id: latex.algorithm.algpseudocode-loops
+  type: [Selection of the largest value]
+  hidden: ['\begin{algorithm}', '\caption{', '}', '\begin{algorithmic}[1]', '\State', '\For{', '\If{', '\EndIf', '\EndFor', '\While{', '\EndWhile', '\ForAll{', '\end{algorithmic}', '\end{algorithm}']
+  objects: ['$m \leftarrow x_1$', '$i = 2$', '$x_i > m$', '$m \leftarrow m / 2$', '$j$', '$\{1, \dots, n\}$', '$y_j \leftarrow x_j - m$']
+
+- id: latex.algorithm.algpseudocode-conditions
+  type: [Sign of a value]
+  hidden: ['\begin{algorithm}', '\caption{', '}', '\begin{algorithmic}[1]', '\If{', '\State', '\ElsIf{', '\Else', '\EndIf', '\end{algorithmic}', '\end{algorithm}']
+  objects: ['$x < 0$', '$s \leftarrow -1$', '$x = 0$', '$s \leftarrow 0$', '$s \leftarrow 1$']
+
+- id: latex.algorithm.algpseudocode-comments
+  type: [Running mean, initialize the running mean, update with]
+  hidden: ['\begin{algorithm}', '\caption{', '}', '\begin{algorithmic}[1]', '\State', '\Comment{', '\For{', '\EndFor', '\end{algorithmic}', '\end{algorithm}']
+  objects: ['$m \leftarrow 0$', '$i = 1$', '$m \leftarrow m + (x_i - m)/i$', '$x_i$']
+
+- id: latex.algorithm.algpseudocode-function
+  type: [Sample mean, Mean]
+  hidden: ['\begin{algorithm}', '\caption{', '}', '\begin{algorithmic}[1]', '\Function{', '}{', '\State', '\For{', '\EndFor', '\Return', '\EndFunction', '\end{algorithmic}', '\end{algorithm}']
+  objects: ['$x$', '$s \leftarrow 0$', '$i = 1$', '$n$', '$s \leftarrow s + x_i$', '$s / n$']
+
+- id: latex.algorithm.algpseudocode-require-ensure
+  type: [Binary search, sorted array, target, index]
+  hidden: ['\begin{algorithm}', '\caption{', '}', '\begin{algorithmic}[1]', '\Require', '\Ensure', '\State', '\end{algorithmic}', '\end{algorithm}']
+  objects: ['$A$', '$n$', '$t$', '$A_i = t$', '$-1$', '$i \leftarrow -1$']
+
+- id: latex.algorithm.algorithm2e-kwtypes
+  type: [Insertion sort, {text: array, nth: 1}, sorted array]
+  hidden: ['\begin{algorithm}[H]', '\SetAlgoLined', '\KwIn{', '}', '\KwOut{', '\caption{', '\For{', '\KwTo', '}{', '\While{', '\;', '\end{algorithm}']
+  objects: [{text: '$A$', nth: 1}, {text: '$n$', nth: 1}, '$i \leftarrow 2$', '$key \leftarrow A[i]$', '$j \leftarrow i - 1$', '$j > 0 \land A[j] > key$', '$A[j+1] \leftarrow A[j]$', '$j \leftarrow j - 1$', '$A[j+1] \leftarrow key$']
+
+- id: latex.algorithm.algorithm2e-control
+  type: [Two-branch update]
+  hidden: ['\begin{algorithm}[H]', '\caption{', '}', '\eIf{', '}{', '\For{', '\;', '\end{algorithm}']
+  objects: ['$x > 0$', '$y \leftarrow \log x$', '$y \leftarrow 0$', '$i \in I$', '$s \leftarrow s + y_i$']
 
 - id: latex.theorem.newtheorem-starred
   hidden: ['\newtheorem*{remark}{', '}']

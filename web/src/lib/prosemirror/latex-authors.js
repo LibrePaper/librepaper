@@ -64,7 +64,7 @@ export function findLatexClassFields(prefix) {
       const valueFrom = at + 1, valueTo = end - 1, raw = source.slice(valueFrom, valueTo);
       // Address has multiple structured fields; emit each proven literal argument.
       if (match[1] === "address" || match[1] === "institute") {
-        const separators = match[1] === "address" ? /\\\\/g : /\\and\b/g;
+        const separators = match[1] === "address" ? /\\\\/g : /(?:\\\\|\\and\b)/g;
         let cursor = 0;
         for (const sep of raw.matchAll(separators)) {
           const segment = raw.slice(cursor, sep.index), value = segment.trim();

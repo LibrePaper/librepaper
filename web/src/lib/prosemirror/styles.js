@@ -93,6 +93,7 @@ export const styleMarkSpecs = {
   upright: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-upright" }, 0] },
   medium: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-medium" }, 0] },
   enquote: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["q", { class: "pm-enquote" }, 0] },
+  beamer_overlay: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-beamer-overlay" }, 0] },
   text_style: {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, args: { default: "" } },
     toDOM(mark) {
@@ -159,6 +160,23 @@ export function scanStyleInline(source, format, context = {}) {
         open: source.slice(match.index, cursor + 1), close: "}",
         ...(name === "alert" ? { type: "text_color", color: "red" }
           : { type: "text_style", args: name === "marginpar" ? "style:italic" : "size:0.8em" }) });
+    }
+    const onslide = /\\onslide(?![A-Za-z@])[ \t]*/g;
+    for (const match of source.matchAll(onslide)) {
+      if (escapedAt(source, match.index)) continue;
+      let cursor = match.index + match[0].length;
+      if (source[cursor] !== "<") continue;
+      const overlayEnd = source.indexOf(">", cursor + 1);
+      if (overlayEnd < 0 || !/^[0-9,*+.-]+$/.test(source.slice(cursor + 1, overlayEnd))) continue;
+      cursor = overlayEnd + 1;
+      while (/[ \t]/.test(source[cursor] || "")) cursor++;
+      if (source[cursor] !== "{") continue;
+      const end = balancedGroupEnd(source, cursor, "{", "}");
+      if (end == null || /[\r\n\\{}%$]/.test(source.slice(cursor + 1, end - 1))) continue;
+      const content = source.slice(cursor + 1, end - 1);
+      if (!content.trim()) continue;
+      found.push({ from: match.index, to: end, contentFrom: cursor + 1, contentTo: end - 1,
+        type: "beamer_overlay", open: source.slice(match.index, cursor + 1), close: "}" });
     }
     const enquote = /\\(?:enquote\*?|textquote)\s*\{/g;
     for (const match of source.matchAll(enquote)) {
