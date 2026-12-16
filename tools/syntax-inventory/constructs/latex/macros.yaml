@@ -137,7 +137,7 @@
     - |
       \def\noargs{no arguments here}
       The macro \noargs{} takes nothing.
-  source: https://latexref.xyz/_005cdef.html
+  source: https://latexref.xyz/Definitions.html
   notes: 'Definitions made with def do no argument checking and are fragile. Prefer newcommand in documents.'
 
 - id: latex.macro.def-delimited
@@ -155,7 +155,7 @@
     - |
       \def\cite#1.{[#1]}
       See the appendix\cite{A}. and note 2.
-  source: https://latexref.xyz/_005cdef.html
+  source: https://latexref.xyz/Definitions.html
   notes: 'The argument stops at the first delimiter token. A delimiter inside braces is not seen, so the parser must track brace depth.'
 
 - id: latex.macro.edef
@@ -169,7 +169,7 @@
   example: |
     \edef\reportyear{\the\numexpr 2019+1\relax}
     The report covers data up to \reportyear.
-  source: https://latexref.xyz/_005cedef.html
+  source: https://latexref.xyz/Definitions.html
   notes: 'Everything in the body expands when the definition is made. Fragile commands in the body need \protect or they break.'
 
 - id: latex.macro.gdef
@@ -183,7 +183,7 @@
   example: |
     {\gdef\studytag{Study B}}
     The \studytag{} data were collected in spring.
-  source: https://latexref.xyz/_005cgdef.html
+  source: https://latexref.xyz/Definitions.html
   notes: 'A gdef inside a group keeps its definition after the group ends. Use it for values set inside a box or environment.'
 
 - id: latex.macro.xdef
@@ -198,7 +198,7 @@
     \def\shortlabel{B}
     \xdef\cohort{Cohort \shortlabel}
     Participants in \cohort{} were followed up.
-  source: https://latexref.xyz/_005cxdef.html
+  source: https://latexref.xyz/Definitions.html
   notes: 'Combines the effects of gdef and edef. The expansion happens at definition time.'
 
 - id: latex.macro.let
@@ -217,7 +217,7 @@
       \let\oldemph\emph
       \renewcommand{\emph}[1]{\oldemph{#1}}
       A \emph{key} word.
-  source: https://latexref.xyz/_005clet.html
+  source: https://latexref.xyz/Definitions.html
   notes: 'The alias copies the meaning at the time of the let. A later redefinition of the original does not change the alias.'
 
 - id: latex.macro.newenvironment
@@ -391,7 +391,7 @@
   priority: P1
   behavior: protected
   example: |
-    \NewDocumentCommand{\aside}{+m}{\par\noindent\emph{#1}\par}
+    \NewDocumentCommand{\aside}{+m}{\par\noindent\itshape #1\par}
     \aside{The first note spans
     two lines.
 
@@ -461,7 +461,7 @@
     \boxnote{First paragraph of the note.
 
     Second paragraph of the note.}
-  source: https://latexref.xyz/_005clong.html
+  source: https://latexref.xyz/Definitions.html
   notes: 'Without long a blank line in the argument stops the macro with a paragraph-ended error. The prefix is a TeX primitive.'
 
 - id: latex.macro.prose-macro
@@ -507,18 +507,18 @@
   syntax: '\DeclareMathOperator{\op}{text}'
   names: [DeclareMathOperator]
   requires: [amsmath]
-  context: math
+  context: preamble
   priority: P1
   behavior: protected
   example: |
     \DeclareMathOperator{\Var}{Var}
+  body: |
     The sampling variance is $\Var(\bar{x}) = \sigma^2/n$.
   variants:
     - |
-      \DeclareMathOperator*{\argmax}{arg\,max}
-      The estimate is $\hat\beta = \argmax_{\beta} L(\beta)$.
+      \DeclareMathOperator*{\Var}{Var}
   source: https://ctan.org/pkg/amsmath
-  notes: 'The starred form puts limits above and below the operator in display style.'
+  notes: 'Preamble only. The starred form puts the limits above and below the operator in display style. The body uses the operator, so each variant defines it too.'
 
 - id: latex.macro.macro-in-caption
   concept: macro-in-caption
@@ -544,6 +544,7 @@
   name: 'Custom command used inside a section heading'
   syntax: '\section{text with \cmd}'
   names: [section, newcommand, texorpdfstring]
+  requires: [hyperref]
   context: block
   priority: P1
   behavior: container
@@ -698,7 +699,7 @@
       \newif\ifdraft
       \draftfalse
       \ifdraft Draft: numbers may change. \fi
-  source: https://latexref.xyz/_005cnewif.html
+  source: https://latexref.xyz/Control-sequences.html
   notes: 'The switch is set with a true or false command. The conditional names start with if and the setters have no if.'
 
 - id: latex.macro.if-else-fi
@@ -716,7 +717,7 @@
     \else
     Shown only on the web.
     \fi
-  source: https://latexref.xyz/_005cfi.html
+  source: https://latexref.xyz/Control-sequences.html
   notes: 'The conditional is evaluated during expansion, so a parser sees both branches as source. The branches must be balanced.'
 
 - id: latex.macro.ifnum
@@ -735,7 +736,7 @@
   variants:
     - |
       \ifdim\textwidth>5in Wide text block.\else Narrow text block.\fi
-  source: https://latexref.xyz/_005cifnum.html
+  source: https://latexref.xyz/Control-sequences.html
   notes: 'A number is read up to the first space. A space after the number is needed before the text.'
 
 - id: latex.macro.iffalse-comment
@@ -752,7 +753,7 @@
     An earlier draft sentence that is kept for reference.
     \fi
     Visible sentence two.
-  source: https://latexref.xyz/_005ciffalse.html
+  source: https://latexref.xyz/Control-sequences.html
   notes: 'The skipped text must still tokenize. Unbalanced conditionals or a verbatim block inside it break the file, so the editor should treat the whole block as one source unit.'
 
 - id: latex.macro.csname
@@ -766,7 +767,7 @@
   example: |
     \expandafter\def\csname site-name\endcsname{Riverside Field Station}
     Data come from the \csname site-name\endcsname.
-  source: https://latexref.xyz/_005ccsname.html
+  source: https://latexref.xyz/Control-sequences.html
   notes: 'The name is formed by expansion, so an editor cannot know the defined name without running TeX. Show the source as opaque.'
 
 - id: latex.macro.csdef
@@ -796,7 +797,7 @@
     \def\shortlabel{Study Two}
     \expandafter\def\expandafter\runhead\expandafter{\shortlabel}
     Running head: \runhead.
-  source: https://latexref.xyz/_005cexpandafter.html
+  source: https://latexref.xyz/Definitions.html
   notes: 'Makes the value of the second macro be used, not its name. Opaque for an editor.'
 
 - id: latex.macro.counter-newcounter
@@ -898,21 +899,21 @@
   concept: counter
   name: 'Print a counter in roman numerals'
   syntax: '\renewcommand{\thecounter}{\Roman{counter}}'
-  names: [renewcommand, Roman, roman]
+  names: [renewcommand, Roman, roman, newcounter]
   context: block
   priority: P2
   behavior: generated
   example: |
-    \newcounter{part}
-    \renewcommand{\thepart}{\Roman{part}}
-    \setcounter{part}{3}
-    Part \thepart{} begins here.
+    \newcounter{phase}
+    \renewcommand{\thephase}{\Roman{phase}}
+    \setcounter{phase}{3}
+    Phase \thephase{} begins here.
   variants:
     - |
-      \renewcommand{\thepart}{\roman{part}}
-      \setcounter{part}{4}
-      Part \thepart{} is in lower case.
-  source: https://latexref.xyz/_005croman.html
+      \renewcommand{\thephase}{\roman{phase}}
+      \setcounter{phase}{4}
+      Phase \thephase{} is in lower case.
+  source: https://latexref.xyz/_005calph-_005cAlph-_005carabic-_005croman-_005cRoman-_005cfnsymbol.html
   notes: 'Roman upper case is Roman and lower case is roman. The style is applied to the printed form, not the counter.'
 
 - id: latex.macro.counter-style-alph
@@ -933,7 +934,7 @@
     - |
       \renewcommand{\thesection}{\Alph{section}}
       \section{Appendix material}
-  source: https://latexref.xyz/_005calph.html
+  source: https://latexref.xyz/_005calph-_005cAlph-_005carabic-_005croman-_005cRoman-_005cfnsymbol.html
   notes: 'Alph is upper case and alph is lower case. The change is local when made inside the list.'
 
 - id: latex.macro.counter-style-fnsymbol
@@ -947,7 +948,7 @@
   example: |
     \renewcommand{\thefootnote}{\fnsymbol{footnote}}
     Text\footnote{First note.} and more\footnote{Second note.}.
-  source: https://latexref.xyz/_005cfnsymbol.html
+  source: https://latexref.xyz/_005calph-_005cAlph-_005carabic-_005croman-_005cRoman-_005cfnsymbol.html
   notes: 'Gives a star, dagger and other symbols in sequence instead of numbers.'
 
 - id: latex.macro.length-newlength
@@ -1231,7 +1232,7 @@
     \catcode`\~=12
     Use the symbol ~ literally here.
     \endgroup
-  source: https://latexref.xyz/_005ccatcode.html
+  source: https://latexref.xyz/Control-sequences.html
   notes: 'Changes how the lexer reads characters, so an editor should keep the block as source. Always restore the change inside the group.'
 
 - id: latex.macro.begingroup-endgroup
@@ -1246,7 +1247,7 @@
   example: |
     \begingroup\bfseries\itshape Bold and italic inside.\endgroup
     Back to normal text.
-  source: https://latexref.xyz/_005cbegingroup.html
+  source: https://latexref.xyz/Control-sequences.html
   notes: 'Declarations inside the group end at endgroup. Use it with catcode changes and local definitions.'
 
 - id: latex.macro.bare-group
@@ -1263,7 +1264,7 @@
   variants:
     - |
       {\itshape This sentence is in italics.} The next one is not.
-  source: https://latexref.xyz/_005cbegingroup.html
+  source: https://latexref.xyz/Control-sequences.html
   notes: 'A group limits the effect of declarations such as bfseries. An editor must keep brace pairs balanced when it edits inside them.'
 
 - id: latex.macro.relax
@@ -1276,7 +1277,7 @@
   behavior: protected
   example: |
     \setlength{\parskip}{\dimexpr 0.5ex+1pt\relax}
-  source: https://latexref.xyz/_005crelax.html
+  source: https://latexref.xyz/Control-sequences.html
   notes: 'Ends a number or dimension expression and stops expansion. It is needed after expressions and after some counter values.'
 
 - id: latex.macro.ignorespaces

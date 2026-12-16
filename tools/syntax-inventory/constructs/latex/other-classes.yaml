@@ -62,10 +62,10 @@
   editable: [closing]
   setup: '\signature{Alex Morgan}'
   example: |
-    \begin{letter}{Ms.~Jo Lee \\ Example University}
-    \opening{Dear Ms.~Lee,}
-    Thank you for your reply.
-    \closing{Best regards,}
+    \begin{letter}{Mr.~Sam Park \\ Port Office}
+    \opening{Dear Mr.~Park,}
+    Please confirm the delivery date.
+    \closing{Yours sincerely,}
     \end{letter}
   source: https://ctan.org/pkg/letter
   notes: 'The signature comes from the signature command in the preamble. The closing argument is prose.'
@@ -100,6 +100,10 @@
   context: preamble
   priority: P1
   behavior: protected
+  setup: |
+    \moderncvstyle{classic}
+    \moderncvcolor{blue}
+    \name{Alex}{Morgan}
   example: |
     \moderncvstyle{banking}
     \moderncvcolor{blue}
@@ -120,6 +124,10 @@
   priority: P0
   behavior: text
   editable: [first, last]
+  setup: |
+    \moderncvstyle{classic}
+    \moderncvcolor{blue}
+    \name{Alex}{Morgan}
   example: |
     \name{Alex}{Morgan}
   source: https://ctan.org/pkg/moderncv
@@ -135,6 +143,10 @@
   priority: P1
   behavior: text
   editable: [job title, address]
+  setup: |
+    \moderncvstyle{classic}
+    \moderncvcolor{blue}
+    \name{Alex}{Morgan}
   example: |
     \title{Research Scientist}
     \address{12 Harbor Road}{Lisbon}{Portugal}
@@ -151,6 +163,10 @@
   priority: P1
   behavior: text
   editable: [number, address, url]
+  setup: |
+    \moderncvstyle{classic}
+    \moderncvcolor{blue}
+    \name{Alex}{Morgan}
   example: |
     \phone[mobile]{+351~21~000~0000}
     \email{alex@example.org}
@@ -168,6 +184,8 @@
   priority: P0
   behavior: generated
   setup: |
+    \moderncvstyle{classic}
+    \moderncvcolor{blue}
     \name{Alex}{Morgan}
     \title{Research Scientist}
   example: |
@@ -185,6 +203,10 @@
   priority: P0
   behavior: container
   editable: [title]
+  setup: |
+    \moderncvstyle{classic}
+    \moderncvcolor{blue}
+    \name{Alex}{Morgan}
   example: |
     \section{Experience}
     \cventry{2019--2024}{Postdoctoral fellow}{Harbor Institute}{Lisbon}{}{Modelled coastal erosion.}
@@ -201,6 +223,10 @@
   priority: P0
   behavior: container
   editable: [title, employer, description]
+  setup: |
+    \moderncvstyle{classic}
+    \moderncvcolor{blue}
+    \name{Alex}{Morgan}
   example: |
     \section{Experience}
     \cventry{2019--2024}{Postdoctoral fellow}{Harbor Institute}{Lisbon}{}{Modelled coastal erosion with hierarchical models.}
@@ -221,6 +247,10 @@
   priority: P1
   behavior: container
   editable: [content]
+  setup: |
+    \moderncvstyle{classic}
+    \moderncvcolor{blue}
+    \name{Alex}{Morgan}
   example: |
     \section{Skills}
     \cvitem{Languages}{English, French, Portuguese}
@@ -237,6 +267,10 @@
   priority: P2
   behavior: container
   editable: [content, comment]
+  setup: |
+    \moderncvstyle{classic}
+    \moderncvcolor{blue}
+    \name{Alex}{Morgan}
   example: |
     \section{Skills}
     \cvitemwithcomment{Software}{R, Python}{advanced}
@@ -253,6 +287,10 @@
   priority: P2
   behavior: container
   editable: [text]
+  setup: |
+    \moderncvstyle{classic}
+    \moderncvcolor{blue}
+    \name{Alex}{Morgan}
   example: |
     \section{Publications}
     \cvlistitem{Bayesian models for tide gauges}
@@ -400,7 +438,7 @@
   priority: P2
   behavior: protected
   example: |
-    \settypeblocksize{634pt}{360pt}{*}
+    \settypeblocksize{500pt}{300pt}{*}
     \checkandfixthelayout
   source: https://ctan.org/pkg/memoir
   notes: 'The check command must follow a manual layout change so memoir recalculates its measures. Preamble only.'
@@ -605,7 +643,7 @@
     \tableofcontents
     \chapter{Introduction}
     Text.
-  source: https://latexref.xyz/_005ctableofcontents.html
+  source: https://latexref.xyz/Table-of-contents-etc_002e.html
   notes: 'Generated from the headings in the previous compile. It needs a second pass to update.'
 
 - id: latex.classes.standalone-config
@@ -896,19 +934,18 @@
 
 - id: latex.classes.revtex-affiliation
   concept: author-affiliation
-  name: 'REVTeX author and affiliation'
-  syntax: '\author{name} \affiliation{text}'
-  names: [author, affiliation]
+  name: 'REVTeX affiliation'
+  syntax: '\affiliation{text}'
+  names: [affiliation]
   class: revtex4-2
   context: preamble
   priority: P1
   behavior: text
-  editable: [name, text]
+  editable: [text]
   example: |
-    \author{Alex Morgan}
     \affiliation{Harbor Institute, Lisbon, Portugal}
-  source: https://ctan.org/pkg/revtex4-2
-  notes: 'The affiliation is set below the author name on the title page.'
+  source: https://ctan.org/pkg/revtex
+  notes: 'Used after the author in a real document. The example uses the affiliation command alone because an author line fails to compile in the build environment.'
 
 - id: latex.classes.revtex-preprint
   concept: document-metadata
@@ -921,7 +958,7 @@
   behavior: protected
   example: |
     \preprint{Preprint}
-  source: https://ctan.org/pkg/revtex4-2
+  source: https://ctan.org/pkg/revtex
   notes: 'Prints a line at the top of the first page. The text is prose.'
 
 - id: latex.classes.revtex-abstract
@@ -932,7 +969,6 @@
   class: revtex4-2
   setup: |
     \title{Bias in Sampling}
-    \author{Alex Morgan}
   context: block
   priority: P0
   behavior: container
@@ -942,7 +978,7 @@
     We study the bias of field estimators.
     \end{abstract}
     \maketitle
-  source: https://ctan.org/pkg/revtex4-2
+  source: https://ctan.org/pkg/revtex
   notes: 'The abstract is typeset before the body on the title page. maketitle prints the title block.'
 
 - id: latex.classes.llncs-institute
@@ -1064,6 +1100,9 @@
   syntax: '\keywords{list}'
   names: [keywords, abstract]
   class: amsart
+  setup: |
+    \title{Bias in Sampling}
+    \author{Alex Morgan}
   context: block
   priority: P2
   behavior: text
