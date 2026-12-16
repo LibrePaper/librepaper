@@ -18887,6 +18887,358 @@
     "beside": true
   },
   {
+    "id": "latex.table.column-at-separator",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{@{}lr@{}}\nMean & 4.2 \\\\\nMedian & 3.9 \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{@{}lr@{}}\nMean & 4.2 \\\\\nMedian & 3.9 \\\\\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Mean",
+        "at": 83
+      },
+      {
+        "text": "4.2",
+        "at": 90
+      },
+      {
+        "text": "Median",
+        "at": 97
+      },
+      {
+        "text": "3.9",
+        "at": 106
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "@{}lr@{}",
+      "\\begin{tabular}",
+      "&",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.column-gt-before",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{array}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{>{\\bfseries}l r}\nVariable & Coefficient \\\\\nAge & 0.03 \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{>{\\bfseries}l r}\nVariable & Coefficient \\\\\nAge & 0.03 \\\\\n\\end{tabular}",
+    "offset": 76,
+    "type": [
+      {
+        "text": "Variable",
+        "at": 109
+      },
+      {
+        "text": "Coefficient",
+        "at": 120
+      },
+      {
+        "text": "Age",
+        "at": 135
+      },
+      {
+        "text": "0.03",
+        "at": 141
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      ">{\\bfseries}",
+      "\\begin{tabular}",
+      "&",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.column-arraybackslash",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{array}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{>{\\raggedright\\arraybackslash}p{4cm}r}\nA description that is left aligned and wraps to the next line & 9 \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{>{\\raggedright\\arraybackslash}p{4cm}r}\nA description that is left aligned and wraps to the next line & 9 \\\\\n\\end{tabular}",
+    "offset": 76,
+    "type": [
+      {
+        "text": "A description that is left aligned and wraps to the next line",
+        "at": 131
+      },
+      {
+        "text": "9",
+        "at": 195
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      ">{\\raggedright\\arraybackslash}p{4cm}",
+      "\\begin{tabular}",
+      "&",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.tabularx-x-column",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{tabularx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabularx}{\\linewidth}{l X r}\n\\hline\nVariable & Definition and source of the variable, which fills the remaining width & Mean \\\\\n\\hline\nAge & Respondent age in years at the time of the survey & 42.1 \\\\\n\\hline\n\\end{tabularx}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabularx}{\\linewidth}{l X r}\n\\hline\nVariable & Definition and source of the variable, which fills the remaining width & Mean \\\\\n\\hline\nAge & Respondent age in years at the time of the survey & 42.1 \\\\\n\\hline\n\\end{tabularx}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Variable",
+        "at": 122
+      },
+      {
+        "text": "Definition and source of the variable, which fills the remaining width",
+        "at": 133
+      },
+      {
+        "text": "Mean",
+        "at": 206
+      },
+      {
+        "text": "Age",
+        "at": 221
+      },
+      {
+        "text": "Respondent age in years at the time of the survey",
+        "at": 227
+      },
+      {
+        "text": "42.1",
+        "at": 279
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabularx}",
+      "\\linewidth",
+      "X",
+      "\\hline",
+      "&",
+      "\\\\",
+      "\\end{tabularx}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.siunitx-s-column",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{siunitx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{l S[table-format=1.3] S[table-format=2.1]}\n\\hline\n{Estimate} & {SE} & {N} \\\\\n\\hline\nAge & 0.031 & 12.4 \\\\\nIncome & -0.452 & 3.1 \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{l S[table-format=1.3] S[table-format=2.1]}\n\\hline\n{Estimate} & {SE} & {N} \\\\\n\\hline\nAge & 0.031 & 12.4 \\\\\nIncome & -0.452 & 3.1 \\\\\n\\hline\n\\end{tabular}",
+    "offset": 78,
+    "type": [
+      {
+        "text": "Estimate",
+        "at": 145
+      },
+      {
+        "text": "SE",
+        "at": 158
+      },
+      {
+        "text": "N",
+        "at": 165
+      },
+      {
+        "text": "Age",
+        "at": 178
+      },
+      {
+        "text": "0.031",
+        "at": 184
+      },
+      {
+        "text": "12.4",
+        "at": 192
+      },
+      {
+        "text": "Income",
+        "at": 200
+      },
+      {
+        "text": "-0.452",
+        "at": 209
+      },
+      {
+        "text": "3.1",
+        "at": 218
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "S[table-format=1.3]",
+      "S[table-format=2.1]",
+      "\\hline",
+      "&",
+      "\\\\",
+      "\\begin{tabular}",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.multirow",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{booktabs}\n\\usepackage{multirow}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{llc}\n\\toprule\nPanel & Model & Coef. \\\\\n\\midrule\n\\multirow{2}{*}{A} & OLS & 0.42 \\\\\n                   & Logit & 0.37 \\\\\n\\midrule\n\\multirow[t]{2}{2cm}{B} & Probit & 0.39 \\\\\n                        & Tobit & 0.40 \\\\\n\\bottomrule\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{llc}\n\\toprule\nPanel & Model & Coef. \\\\\n\\midrule\n\\multirow{2}{*}{A} & OLS & 0.42 \\\\\n                   & Logit & 0.37 \\\\\n\\midrule\n\\multirow[t]{2}{2cm}{B} & Probit & 0.39 \\\\\n                        & Tobit & 0.40 \\\\\n\\bottomrule\n\\end{tabular}",
+    "offset": 123,
+    "type": [
+      {
+        "text": "A",
+        "at": 203
+      },
+      {
+        "text": "OLS",
+        "at": 208
+      },
+      {
+        "text": "0.42",
+        "at": 214
+      },
+      {
+        "text": "Logit",
+        "at": 243
+      },
+      {
+        "text": "0.37",
+        "at": 251
+      },
+      {
+        "text": "B",
+        "at": 289
+      },
+      {
+        "text": "Probit",
+        "at": 294
+      },
+      {
+        "text": "0.39",
+        "at": 303
+      },
+      {
+        "text": "Tobit",
+        "at": 337
+      },
+      {
+        "text": "0.40",
+        "at": 345
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\multirow{2}{*}{",
+      "\\multirow[t]{2}{2cm}{",
+      "\\toprule",
+      "\\midrule",
+      "\\bottomrule",
+      "&",
+      "\\\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.resizebox-tabular",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{booktabs}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{table}[htbp]\n  \\centering\n  \\caption{Wide table scaled to the text width.}\n  \\resizebox{\\linewidth}{!}{%\n    \\begin{tabular}{lrrrrrr}\n      \\toprule\n      Model & (1) & (2) & (3) & (4) & (5) & (6) \\\\\n      \\midrule\n      Age & 0.03 & 0.04 & 0.02 & 0.05 & 0.01 & 0.02 \\\\\n      \\bottomrule\n    \\end{tabular}%\n  }\n\\end{table}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{table}[htbp]\n  \\centering\n  \\caption{Wide table scaled to the text width.}\n  \\resizebox{\\linewidth}{!}{%\n    \\begin{tabular}{lrrrrrr}\n      \\toprule\n      Model & (1) & (2) & (3) & (4) & (5) & (6) \\\\\n      \\midrule\n      Age & 0.03 & 0.04 & 0.02 & 0.05 & 0.01 & 0.02 \\\\\n      \\bottomrule\n    \\end{tabular}%\n  }\n\\end{table}",
+    "offset": 101,
+    "type": [
+      {
+        "text": "Wide table scaled to the text width.",
+        "at": 145
+      },
+      {
+        "text": "Model",
+        "at": 263
+      },
+      {
+        "text": "(1)",
+        "at": 271
+      },
+      {
+        "text": "(2)",
+        "at": 277
+      },
+      {
+        "text": "(3)",
+        "at": 283
+      },
+      {
+        "text": "(4)",
+        "at": 289
+      },
+      {
+        "text": "(5)",
+        "at": 295
+      },
+      {
+        "text": "(6)",
+        "at": 301
+      },
+      {
+        "text": "Age",
+        "at": 329
+      },
+      {
+        "text": "0.03",
+        "at": 335
+      },
+      {
+        "text": "0.04",
+        "at": 342
+      },
+      {
+        "text": "0.02",
+        "at": 349
+      },
+      {
+        "text": "0.05",
+        "at": 356
+      },
+      {
+        "text": "0.01",
+        "at": 363
+      },
+      {
+        "text": "0.02",
+        "at": 370
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{table}",
+      "\\caption{",
+      "\\resizebox{\\linewidth}{!}{%",
+      "\\begin{tabular}",
+      "\\toprule",
+      "\\midrule",
+      "\\bottomrule",
+      "&",
+      "\\\\",
+      "\\end{tabular}",
+      "\\end{table}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.layout.columns",
     "format": "typst",
     "context": "block",
@@ -19602,6 +19954,121 @@
       "align: center",
       "\\",
       ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.quote.inline",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nPlato wrote that #quote[I know that I know nothing] in the dialogue.\n\nAfter stays.\n",
+    "example": "Plato wrote that #quote[I know that I know nothing] in the dialogue.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Plato wrote that",
+        "at": 15
+      },
+      {
+        "text": "I know that I know nothing",
+        "at": 39
+      },
+      {
+        "text": "in the dialogue.",
+        "at": 67
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#quote[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.quote.attribution",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#quote(\n  block: true,\n  attribution: [René Descartes],\n)[\n  cogito, ergo sum\n]\n\nAfter stays.\n",
+    "example": "#quote(\n  block: true,\n  attribution: [René Descartes],\n)[\n  cogito, ergo sum\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "cogito, ergo sum",
+        "at": 76
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#quote(",
+      "block: true",
+      "attribution:",
+      ")[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.call.nested-brackets",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#block(inset: 4pt)[\n  Outer text with [inner brackets] and a\n  #box(stroke: 0.5pt)[boxed [nested] part].\n]\n\nAfter stays.\n",
+    "example": "#block(inset: 4pt)[\n  Outer text with [inner brackets] and a\n  #box(stroke: 0.5pt)[boxed [nested] part].\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Outer text with",
+        "at": 37
+      },
+      {
+        "text": "[inner brackets]",
+        "at": 53
+      },
+      {
+        "text": "and a",
+        "at": 70
+      },
+      {
+        "text": "boxed",
+        "at": 98
+      },
+      {
+        "text": "[nested]",
+        "at": 104
+      },
+      {
+        "text": "part",
+        "at": 113
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#block(inset: 4pt)[",
+      "#box(stroke: 0.5pt)["
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.paragraph.par-function",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#par[\n  A paragraph with its own settings.\n]\n\nAfter stays.\n",
+    "example": "#par[\n  A paragraph with its own settings.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A paragraph with its own settings.",
+        "at": 23
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#par[",
+      "]"
     ],
     "note": null,
     "beside": true

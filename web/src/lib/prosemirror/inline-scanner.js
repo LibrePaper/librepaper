@@ -216,6 +216,7 @@ export const supportedLatexCommands = new Set([
   "begin", "end", "noindent", "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
   "bf", "it", "em", "bfseries", "itshape", "texttt", "textsc", "textrm", "textsf", "textsuperscript", "textsubscript", "underline", "textcolor", "href", "verbatim",
   "opening", "closing", "question",
+  "hline", "toprule", "midrule", "bottomrule", "cline", "cmidrule", "multicolumn", "multirow", "resizebox", "raggedright", "arraybackslash",
   "lstinline",
 ]);
 export const supportedTypstCommands = new Set([
@@ -249,6 +250,17 @@ export function scanNestedMarkWrappers(source, format) {
     candidates.push({
       from: match.index, to: end, contentFrom: open + 1, contentTo: end - 1,
       markType: match[1] === "strong" ? "strong" : "em", open: source.slice(match.index, open + 1), close: "]",
+    });
+  }
+  for (const match of source.matchAll(/#quote\b/g)) {
+    let open = match.index + match[0].length;
+    while (/[ \t]/.test(source[open] || "")) open++;
+    if (source[open] !== "[") continue;
+    const end = balancedGroupEnd(source, open, "[", "]");
+    if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+    candidates.push({
+      from: match.index, to: end, contentFrom: open + 1, contentTo: end - 1,
+      markType: "enquote", open: source.slice(match.index, open + 1), close: "]",
     });
   }
   const escaped = index => {

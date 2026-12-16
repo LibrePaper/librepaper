@@ -159,7 +159,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
         (item.marks || []).every(mark => ["strong", "em"].includes(mark.type)));
       if (!safeInner) out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
       else {
-        const markType = candidate.name === "link" ? "link" : "typst_rotate";
+        const markType = candidate.name === "link" ? "link" : candidate.name === "box" ? "box" : "typst_rotate";
         const outer = { type: markType, attrs: {
           sourceOpen: candidate.sourceOpen, sourceClose: candidate.sourceClose,
           sourceId: `pm-native-${++markState.sequence}`, sourceOrder: 0,
@@ -336,6 +336,9 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (/^#(?:\{|if\b)/.test(trim) && scanTypstScripts(trim)[0]?.to === trim.length) {
       return node("raw_block", { value: s, format: fmt });
     }
+    if (/^\s*#quote(?![\w-])[ \t]*\(/.test(s) && !typstBlockQuoteArgs(s, { closed: true })) {
+      return node("raw_block", { value: s, format: fmt });
+    }
     const rect = parseTypstRect(s, value => paragraphs(value, fmt, context));
     if (rect) return withOriginal(rect, s, fmt);
     const theoremFigure = parseTypstTheoremFigure(s, value => paragraphs(value, fmt, context));
@@ -369,7 +372,7 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     const contentNode = parseTypstContentCall(s, contentHelpers) || parseTypstScope(s, contentHelpers);
     if (contentNode) return contentNode;
   }
-  if (/^\s*\\begin\{(?:tabular|tabular\*|longtable)\}/.test(s) || fmt === "typst" && /^\s*#(?:table|grid)\s*\(/.test(s)) {
+  if (/^\s*\\begin\{(?:tabular|tabular\*|tabularx|longtable)\}/.test(s) || fmt === "typst" && /^\s*#(?:table|grid)\s*\(/.test(s)) {
     const table = parseTable(s, fmt, { parseInline: value => parseInline(value, fmt, context) });
     if (table) return table;
     return node("raw_block", { value: s, format: fmt });
@@ -514,9 +517,16 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
   const lines = source.match(/[^\n]*\n|[^\n]+$/g) || [];
   const chunks = [];
   let pending = "", env = null, depth = 0, typst = 0, typstCallDepth = 0, typstMath = false;
+  let typstQuoteRecovery = false;
   const push = () => { if (pending.trim()) chunks.push(pending); pending = ""; };
-  for (const line of lines) {
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const line = lines[lineIndex];
     const t = line.trim();
+    if (fmt === "typst" && typstQuoteRecovery) {
+      pending += line;
+      if (!t) { push(); typstQuoteRecovery = false; }
+      continue;
+    }
     if (!t) typstMath = false;
     if (fmt === "typst" && typstMath) {
       pending += line;
@@ -536,6 +546,37 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       typstMath = true;
       continue;
     }
+    if (fmt === "typst" && !typst && !typstCallDepth && /^#quote(?![\w-])[ \t]*\(/.test(t)) {
+      const indent = line.search(/\S/);
+      const remainder = lines.slice(lineIndex).join("").slice(indent);
+      const call = scanContentCall(remainder, 0);
+      const quoteSource = call?.name === "quote" ? remainder.slice(0, call.end) : null;
+      const suffix = call ? remainder.slice(call.end).split(/[\r\n]/, 1)[0] : "";
+      if (quoteSource && !suffix.trim()) {
+        if (pending.trim()) push();
+        // The quote call can span lines; gather exactly through its closing line.
+        const sourceFromLine = lines.slice(lineIndex).join("");
+        const quoteEnd = indent + call.end;
+        const closeLine = sourceFromLine.slice(0, quoteEnd).split("\n").length - 1;
+        const quoteLines = lines.slice(lineIndex, lineIndex + closeLine + 1);
+        pending += quoteLines.join("");
+        push();
+        lineIndex += closeLine;
+        continue;
+      }
+      const argsOpen = remainder.indexOf("(", 6);
+      const argsEnd = argsOpen >= 0 ? balancedGroupEnd(remainder, argsOpen, "(", ")") : null;
+      if (argsEnd != null) {
+        let bodyOpen = argsEnd;
+        while (/[ \t]/.test(remainder[bodyOpen] || "")) bodyOpen++;
+        if (remainder[bodyOpen] === "[") {
+          if (pending.trim()) push();
+          pending += line;
+          typstQuoteRecovery = true;
+          continue;
+        }
+      }
+    }
     if (!t) { pending += line; if (!env && !typst && !typstCallDepth && pending.trim() && !(fmt === "typst" && /^\s*(?:[-+]\s|\d+\.\s|\/\s)/.test(pending))) push(); continue; }
     // A label line right after a heading (blank lines allowed) belongs to that heading.
     if (fmt === "latex" && !env && !pending.trim() && chunks.length && /^(?:\\label\s*\{[^{}]*\}\s*)+$/.test(t) &&
@@ -552,7 +593,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     }
     const boundary = fmt === "latex"
       ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
-      : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
+      : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
       const pendingIsTypstList = /^\s*(?:[-+]\s|\d+\.\s|\/\s)/.test(pending);
@@ -587,7 +628,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
         if (typstCallDepth <= 0) { push(); typstCallDepth = 0; }
         continue;
       }
-      if (/^#(?:align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typstBlockQuoteArgs(t) != null || typst > 0) {
+      if (/^#(?:align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typstBlockQuoteArgs(t) != null || typst > 0) {
         typst += (line.match(/\[/g) || []).length - (line.match(/\]/g) || []).length;
         if (typst <= 0 && /\]\s*(?:<[^>]+>)?\s*$/.test(t)) { push(); typst = 0; }
       }

@@ -86,6 +86,46 @@ test("Typst block quote accepts quotes argument and single-line bodies", () => {
   assert.equal(quotes(oneLine).length, 1);
 });
 
+test("incomplete Typst quote recovers at a blank line", () => {
+  const source = "#quote(block: true)[Oops\n\nAfter stays.\n";
+  const doc = docFor(source);
+  roundTrip(doc, source);
+  assert.equal(doc.childCount, 2);
+  assert.equal(doc.child(0).type.name, "raw_block");
+  assert.match(doc.child(0).attrs.value, /Oops/);
+  assert.equal(doc.child(1).type.name, "paragraph");
+  assert.equal(doc.child(1).textContent, "After stays.");
+});
+
+test("Typst paragraph function remains a supported editable container", () => {
+  const source = "#par(justify: true)[A paragraph with its own settings.]";
+  const doc = docFor(source);
+  roundTrip(doc, source);
+  let pos = null;
+  doc.descendants((item, offset) => {
+    if (item.type.name === "container" && item.attrs.environment === "par") pos = offset;
+  });
+  assert.ok(Number.isInteger(pos));
+  assert.equal(editWord(source, doc, "paragraph", pos, "passage"), source.replace("paragraph", "passage"));
+});
+
+test("Typst box content with nested literal brackets remains editable", () => {
+  const source = "#box(stroke: 0.5pt)[boxed [nested] part]";
+  const doc = docFor(source);
+  roundTrip(doc, source);
+  assert.equal(editWord(source, doc, "nested", 0, "inner"), source.replace("nested", "inner"));
+});
+
+test("Typst block quote exposes a simple literal attribution", () => {
+  const source = "#quote(\n  block: true,\n  attribution: [René Descartes],\n)[\n  cogito, ergo sum\n]";
+  const doc = docFor(source);
+  roundTrip(doc, source);
+  const pos = quotes(doc)[0];
+  assert.ok(Number.isInteger(pos));
+  assert.equal(doc.nodeAt(pos).attrs.title, "René Descartes");
+  assert.equal(doc.nodeAt(pos).attrs.titleMode, "typst-quote-attribution");
+});
+
 test("Typst block quote CRLF source round trips and edits in place", () => {
   const source = "Before.\r\n\r\n#quote(block: true)[\r\n  Windowed text.\r\n]\r\n\r\nAfter.\r\n";
   const doc = docFor(source);
@@ -95,7 +135,7 @@ test("Typst block quote CRLF source round trips and edits in place", () => {
 
 test("Typst block quote declines stay native source and expose no quote container", () => {
   const declined = [
-    "#quote(block: true, attribution: [Author])[\n  Words.\n]",
+    "#quote(block: true, attribution: [Author #ref(source)])[\n  Words.\n]",
     "#quote(block: false)[\n  Inline words.\n]",
     "#quote[\n  Plain.\n]",
     "#quote(block: true)[\n  Unclosed words.\n",

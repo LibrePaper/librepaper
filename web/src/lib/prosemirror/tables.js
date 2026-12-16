@@ -3,6 +3,7 @@ import { TextSelection } from "prosemirror-state";
 import { escapeNativeText, fingerprint } from "./native.js";
 import { layoutTypstSpanCells, scanTypstTableSpanCell } from "./typst-table-spans.js";
 import { parsePandocTable } from "./pandoc-tables.js";
+import { parseLatexColumnSpec, parseLatexTableStructure } from "./latex-tables.js";
 
 const textNode = text => text ? { type: "text", text } : null;
 const cellBreak = (source, at) => {
@@ -34,7 +35,7 @@ function cellNode(raw, sourceFrom, sourceTo, format, parseInline, extra = {}, ma
     attrs: {
       raw, format, sourceFrom, sourceTo,
       visibleText, alignment: "", header: false,
-      colspan: null, rowspan: null,
+      colspan: null, rowspan: null, coveredByRowspan: null,
       original: fingerprint({ type: "table_cell", attrs: { ...extra }, content: [paragraph] }),
       ...extra,
     },
@@ -220,31 +221,53 @@ function parseLatexMulticolumn(raw) {
   };
 }
 
-function parseLatexTable(raw, format, parseInline, base) {
-  if (/%|\\(?:multirow|tabularnewline)\b/.test(raw) || /\\(?:begin|end)\{(?!tabular\})/.test(raw)) return null;
-  const open = /^\s*\\begin\{tabular\}\s*\{((?:[|lcr]|p\{[^{}]+\})+)\}/.exec(raw);
-  if (!open) return null;
-  const closeText = "\\end{tabular}";
-  const close = raw.lastIndexOf(closeText);
-  if (close < open[0].length) return null;
-  const columnAlignments = [];
-  const spec = open[1];
-  for (let at = 0; at < spec.length;) {
-    if (spec[at] === "|") { at++; continue; }
-    if (/[lcr]/.test(spec[at])) {
-      columnAlignments.push(({ l: "left", c: "center", r: "right" })[spec[at++]]);
-      continue;
-    }
-    if (spec[at] === "p" && spec[at + 1] === "{") {
-      const widthEnd = balancedEnd(spec, at + 1, "{", "}");
-      if (widthEnd == null || !/^\{(?:\d+(?:\.\d+)?|\.\d+)(?:pt|mm|cm|in|em|ex)\}$/.test(spec.slice(at + 1, widthEnd))) return null;
-      columnAlignments.push("left");
-      at = widthEnd;
-      continue;
-    }
-    return null;
+function parseLatexMultirow(raw) {
+  let at = /^[ \t]*/.exec(raw)[0].length;
+  const command = /^\\multirow\b/.exec(raw.slice(at));
+  if (!command) return null;
+  at += command[0].length;
+  while (/[ \t]/.test(raw[at] || "")) at++;
+  let vertical = "";
+  if (raw[at] === "[") {
+    const end = balancedEnd(raw, at, "[", "]");
+    if (end == null) return null;
+    vertical = raw.slice(at, end);
+    at = end;
   }
-  const rows = splitTexCells(raw, open[0].length, close);
+  const group = () => {
+    while (/[ \t\r\n]/.test(raw[at] || "")) at++;
+    if (raw[at] !== "{") return null;
+    const end = balancedEnd(raw, at, "{", "}");
+    if (end == null) return null;
+    const item = { from: at, to: end, value: raw.slice(at + 1, end - 1) };
+    at = end;
+    return item;
+  };
+  const rows = group(), width = group(), content = group();
+  if (!rows || !/^\d+$/.test(rows.value.trim()) || Number(rows.value.trim()) < 1 || !width || !(width.value.trim() === "*" || /^\d+(?:\.\d+)?(?:pt|mm|cm|in|em|ex)$/.test(width.value.trim())) || !content || raw.slice(at).trim()) return null;
+  const leading = /^[ \t]*/.exec(content.value)[0];
+  const trailing = /[ \t]*$/.exec(content.value)[0];
+  const visible = content.value.slice(leading.length, content.value.length - trailing.length || content.value.length);
+  return {
+    rowspan: Number(rows.value.trim()),
+    mapping: {
+      leading: raw.slice(0, content.from + 1) + leading,
+      text: visible,
+      trailing: trailing + raw.slice(content.to - 1),
+    },
+    vertical,
+  };
+}
+
+function parseLatexTable(raw, format, parseInline, base) {
+  if (/\\tabularnewline\b/.test(raw)) return null;
+  const structure = parseLatexTableStructure(raw);
+  if (!structure) return null;
+  const tableBody = raw.slice(structure.bodyStart, structure.closeStart);
+  if (/%/.test(tableBody) || /\\\\\s*\[/.test(tableBody) || /\\(?:begin|end)\s*\{[^{}]+\}/.test(tableBody)) return null;
+  const columnAlignments = structure.columnAlignments || parseLatexColumnSpec(structure.columnSpec);
+  if (!columnAlignments) return null;
+  const rows = splitTexCells(raw, structure.bodyStart, structure.closeStart);
   if (!rows?.length) return null;
   const parsedRows = [];
   for (const row of rows) {
@@ -253,20 +276,40 @@ function parseLatexTable(raw, format, parseInline, base) {
     for (const range of row.cells) {
       const multicolumn = parseLatexMulticolumn(range.raw);
       if (/^[ \t]*\\multicolumn\b/.test(range.raw) && !multicolumn) return null;
+      const multirow = !multicolumn && parseLatexMultirow(range.raw);
+      if (/^[ \t]*\\multirow\b/.test(range.raw) && !multirow) return null;
       const span = multicolumn?.colspan || 1;
       if (column + span > columnAlignments.length) return null;
       const alignment = multicolumn?.alignment || columnAlignments[column];
       cells.push(cellNode(range.raw, range.from - base, range.to - base, format, parseInline, {
-        alignment, header: false, ...(multicolumn ? { colspan: multicolumn.colspan } : {}),
-        ...(multicolumn ? { leading: multicolumn.mapping.leading, trailing: multicolumn.mapping.trailing } : {}),
-      }, multicolumn?.mapping || null));
+        alignment, header: false, ...(multicolumn ? { colspan: multicolumn.colspan } : {}), ...(multirow ? { rowspan: multirow.rowspan } : {}),
+        ...(multicolumn || multirow ? { leading: (multicolumn || multirow).mapping.leading, trailing: (multicolumn || multirow).mapping.trailing } : {}),
+      }, (multicolumn || multirow)?.mapping || null));
       column += span;
     }
     if (column !== columnAlignments.length) return null;
     parsedRows.push(rowNode(row.raw, cells));
   }
+  const coveredUntil = Array(columnAlignments.length).fill(-1);
+  for (let rowIndex = 0; rowIndex < parsedRows.length; rowIndex++) {
+    let column = 0;
+    const cells = parsedRows[rowIndex].content;
+    for (const cell of cells) {
+      const span = cell.attrs.colspan || 1;
+      for (let offset = 0; offset < span; offset++) {
+        const covered = coveredUntil[column + offset] >= rowIndex;
+        if (covered) {
+          if (cell.attrs.raw.trim()) return null;
+          cell.attrs.coveredByRowspan = true;
+        }
+        if (cell.attrs.rowspan > 1) coveredUntil[column + offset] = Math.max(coveredUntil[column + offset], rowIndex + cell.attrs.rowspan - 1);
+      }
+      cell.attrs.original = fingerprint(cell);
+      column += span;
+    }
+  }
   return tableNode(raw, format, parsedRows, {
-    environment: "tabular", columnSpec: open[1], openEnd: open[0].length, closeStart: close,
+    environment: structure.environment, columnSpec: structure.columnSpec, openEnd: structure.openEnd, closeStart: structure.closeStart,
   });
 }
 
@@ -693,7 +736,7 @@ function tableCells(doc, tablePos, table) {
     for (let c = 0; c < row.childCount; c++) {
       const cell = row.child(c);
       const pos = tablePos + 1 + rowOffset + 1 + cellOffset;
-      cells.push({ node: cell, pos });
+      if (!cell.attrs.coveredByRowspan) cells.push({ node: cell, pos });
       cellOffset += cell.nodeSize;
     }
     rowOffset += row.nodeSize;
@@ -760,9 +803,10 @@ export const tableNodeSpecs = {
       raw: { default: "" }, format: { default: null }, sourceFrom: { default: null }, sourceTo: { default: null },
       alignment: { default: "" }, leading: { default: "" }, trailing: { default: "" }, header: { default: false }, original: { default: null },
       visibleText: { default: "" },
-      colspan: { default: null }, rowspan: { default: null },
+      colspan: { default: null }, rowspan: { default: null }, coveredByRowspan: { default: null },
     },
     toDOM: node => [node.attrs.header ? "th" : "td", {
+      ...(node.attrs.coveredByRowspan ? { hidden: "hidden" } : {}),
       ...(node.attrs.alignment ? { "data-align": node.attrs.alignment } : {}),
       ...(node.attrs.colspan ? { colspan: node.attrs.colspan } : {}),
       ...(node.attrs.rowspan ? { rowspan: node.attrs.rowspan } : {}),

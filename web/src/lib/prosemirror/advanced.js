@@ -385,13 +385,7 @@ export function typstContainerDeclarations(source) {
   return declarations;
 }
 
-/**
- * Typst `#quote(block: true)[...]` is editable prose only when its arguments
- * are exactly `block: true`, optionally with `quotes`. An `attribution`
- * argument prints text the reader sees, so it declines and the whole chunk
- * stays native source. Without `closed` only the opening form is required,
- * which is what block boundaries need. Returns the argument text or null.
- */
+/** Validate a literal Typst block quote and optional plain-text attribution. */
 export function typstBlockQuoteArgs(text, { closed = false } = {}) {
   const match = /^\s*#quote(?![\w-])[ \t]*\(/.exec(text);
   if (!match) return null;
@@ -399,7 +393,6 @@ export function typstBlockQuoteArgs(text, { closed = false } = {}) {
   const end = balancedGroupEnd(text, open, "(", ")");
   if (end == null) return null;
   const args = text.slice(open + 1, end - 1);
-  if (/[\r\n]/.test(args)) return null;
   let at = end;
   while (text[at] === " " || text[at] === "\t") at++;
   if (text[at] !== "[") return null;
@@ -423,14 +416,31 @@ export function typstBlockQuoteArgs(text, { closed = false } = {}) {
   let block = false;
   for (const part of parts) {
     if (!part.trim()) continue;
-    const named = /^\s*(block|quotes)\s*:\s*([\s\S]*?)\s*$/.exec(part);
+    const named = /^\s*(block|quotes|attribution)\s*:\s*([\s\S]*?)\s*$/.exec(part);
     if (!named) return null;
     if (named[1] === "block") {
       if (named[2] !== "true") return null;
       block = true;
+    } else if (named[1] === "attribution") {
+      if (!/^\[[^\[\]\r\n#@$`*_\\]+\]$/.test(named[2])) return null;
+    } else if (named[2] !== "true" && named[2] !== "false") {
+      return null;
     }
   }
   return block ? args : null;
+}
+
+function typstQuoteAttribution(text) {
+  const head = /^\s*#quote(?![\w-])[ \t]*\(/.exec(text);
+  if (!head) return null;
+  const open = head[0].lastIndexOf("(");
+  const end = balancedGroupEnd(text, open, "(", ")");
+  if (end == null) return null;
+  const args = text.slice(open + 1, end - 1);
+  const match = /(?:^|,)\s*attribution\s*:\s*\[([^\[\]\r\n]+)\]/.exec(args);
+  if (!match) return null;
+  const from = open + 1 + match.index + match[0].lastIndexOf("[") + 1;
+  return { from, to: from + match[1].length, value: match[1] };
 }
 
 /** Parse directly editable Typst layout wrappers and locally proven wrappers. */
@@ -439,7 +449,7 @@ export function parseTypstContainer(source, parseBlocks, declarations = new Map(
   if (!match) return null;
   const environment = match[1];
   const quote = environment === "quote" && typstBlockQuoteArgs(source, { closed: true }) != null;
-  const builtin = ["align", "block", "columns"].includes(environment) || quote;
+  const builtin = ["align", "block", "columns", "par"].includes(environment) || quote;
   const declaration = declarations.get(environment);
   if (!builtin && !declaration) return null;
   let at = match[0].length;
@@ -461,9 +471,13 @@ export function parseTypstContainer(source, parseBlocks, declarations = new Map(
     if (end == null || source.slice(end).trim()) return null;
     const bodyStart = at + 1, bodyEnd = end - 1;
     const content = parseBlocks(source.slice(bodyStart, bodyEnd));
+    const attribution = quote ? typstQuoteAttribution(source) : null;
     return {
       type: "container",
-      attrs: { environment, args, raw: source, format: "typst", bodyStart, bodyEnd },
+      attrs: {
+        environment, args, raw: source, format: "typst", bodyStart, bodyEnd,
+        ...(attribution ? { title: attribution.value, titleMode: "typst-quote-attribution", titleFrom: attribution.from, titleTo: attribution.to } : {}),
+      },
       content: content.length ? content : [{ type: "paragraph", content: [] }],
     };
   }

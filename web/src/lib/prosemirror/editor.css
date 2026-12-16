@@ -81,6 +81,16 @@
   margin: 1rem 0 1.2rem;
   padding-inline-start: 1rem;
 }
+.pm-paper .pm-content .pm-container.pm-typst-quote > .pm-typst-quote-attribution {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: .45rem;
+}
+.pm-paper .pm-content .pm-container.pm-typst-quote > .pm-typst-quote-attribution .pm-container-title {
+  color: var(--color-text-secondary);
+  font-style: italic;
+  text-align: end;
+}
 .pm-paper .pm-content .pm-figure { margin: 2.25rem auto; text-align: center; }
 .pm-paper .pm-content .pm-figure img {
   display: block;

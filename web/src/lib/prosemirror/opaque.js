@@ -8,7 +8,7 @@ import { latexEnvironmentDefinitionEnd } from "./latex-macros.js";
 import { scanSymbols } from "./symbols.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { scanStyleInline, typstLiteralBoxSpans } from "./styles.js";
-import { scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
+import { scanContentCall, scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
 // blocks. Classification happens on complete lines so command arguments are
@@ -17,10 +17,10 @@ const supportedLatexEnvironments = new Set([
   "figure", "figure*", "equation", "equation*", "align", "align*",
   "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
   "frame",
-  "proposition", "corollary", "definition", "example", "assumption", "tabular", "tabular*", "longtable",
+  "proposition", "corollary", "definition", "example", "assumption", "tabular", "tabular*", "tabularx", "longtable",
 
 ]);
-const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "list", "enum", "stack", "table"]);
+const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "par", "list", "enum", "stack", "table"]);
 function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   // These bounded class fields are projected as literal body paragraphs.
   if (parseLatexBodyClassField(line, () => [])) return false;
@@ -283,8 +283,13 @@ export function protect(source, format, { environments = new Map(), typstContain
         return (code.match(latex ? /\{/g : /[({\[]/g)?.length || 0) -
           (code.match(latex ? /\}/g : /[)}\]]/g)?.length || 0);
       };
+      const recoveringQuote = !latex && /^\s*#quote(?![\w-])[ \t]*\(/.test(text) && !scanContentCall(source, offsets[i] + text.search(/\S/));
       let depth = balance(text);
       while (depth > 0 && i + 1 < lines.length) {
+        if (recoveringQuote && !lines[i + 1].trim()) {
+          text += lines[++i];
+          break;
+        }
         const more = lines[++i];
         text += more;
         depth += balance(more);

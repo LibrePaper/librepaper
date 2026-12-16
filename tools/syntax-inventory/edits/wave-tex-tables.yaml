@@ -1,0 +1,27 @@
+- id: latex.table.column-at-separator
+  type: [Mean, '4.2', Median, '3.9']
+  hidden: ['@{}lr@{}', '\begin{tabular}', '&', '\\', '\end{tabular}']
+
+- id: latex.table.column-gt-before
+  type: [Variable, Coefficient, Age, '0.03']
+  hidden: ['>{\bfseries}', '\begin{tabular}', '&', '\\', '\end{tabular}']
+
+- id: latex.table.column-arraybackslash
+  type: ['A description that is left aligned and wraps to the next line', '9']
+  hidden: ['>{\raggedright\arraybackslash}p{4cm}', '\begin{tabular}', '&', '\\', '\end{tabular}']
+
+- id: latex.table.tabularx-x-column
+  type: [Variable, 'Definition and source of the variable, which fills the remaining width', Mean, Age, 'Respondent age in years at the time of the survey', '42.1']
+  hidden: ['\begin{tabularx}', '\linewidth', 'X', '\hline', '&', '\\', '\end{tabularx}']
+
+- id: latex.table.siunitx-s-column
+  type: [Estimate, SE, N, Age, '0.031', '12.4', Income, '-0.452', '3.1']
+  hidden: ['S[table-format=1.3]', 'S[table-format=2.1]', '\hline', '&', '\\', '\begin{tabular}', '\end{tabular}']
+
+- id: latex.table.multirow
+  type: [A, OLS, '0.42', Logit, '0.37', B, Probit, '0.39', Tobit, '0.40']
+  hidden: ['\multirow{2}{*}{', '\multirow[t]{2}{2cm}{', '\toprule', '\midrule', '\bottomrule', '&', '\\']
+
+- id: latex.table.resizebox-tabular
+  type: ['Wide table scaled to the text width.', Model, '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', Age, '0.03', '0.04', {text: '0.02', nth: 1}, '0.05', '0.01', {text: '0.02', nth: 2}]
+  hidden: ['\begin{table}', '\caption{', '\resizebox{\linewidth}{!}{%', '\begin{tabular}', '\toprule', '\midrule', '\bottomrule', '&', '\\', '\end{tabular}', '\end{table}']

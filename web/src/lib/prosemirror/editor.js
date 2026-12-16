@@ -381,17 +381,24 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   kind.textContent = callout ? node.attrs.environment.slice("callout-".length) : node.attrs.environment;
   heading.append(frameAction, kind, title);
   dom.append(heading, contentDOM);
+  if (format === "typst" && node.attrs.environment === "quote" && node.attrs.titleMode === "typst-quote-attribution") {
+    const attribution = document.createElement("div");
+    attribution.className = "pm-typst-quote-attribution";
+    attribution.append(title);
+    dom.append(attribution);
+  }
   const updateLayout = current => {
     const environment = String(current.attrs.environment || "");
     const latexAbstract = format === "latex" && environment === "abstract";
-    const layout = format === "typst" && (["align", "block", "columns", "quote", "figure", "scope", "rect", "typst-subfigures-grid"].includes(environment) || environment.startsWith("typst-list-"));
+    const layout = format === "typst" && (["align", "block", "columns", "par", "quote", "figure", "scope", "rect", "typst-subfigures-grid"].includes(environment) || environment.startsWith("typst-list-"));
+    const quoteAttribution = format === "typst" && environment === "quote" && current.attrs.titleMode === "typst-quote-attribution";
     dom.className = `pm-container${latexAbstract ? " pm-latex-abstract" : ""}${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
     dom.dataset.env = environment;
     if (format === "latex" && environment === "cventry") kind.textContent = String(current.attrs.title || environment);
     heading.hidden = layout;
     if (layout && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
     else if (!layout && frameAction.parentNode === dom) heading.insertBefore(frameAction, kind);
-    title.hidden = sourceFrameTitle || ["none", "content-call"].includes(current.attrs.titleMode) || layout || latexAbstract || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
+    title.hidden = sourceFrameTitle || ["none", "content-call"].includes(current.attrs.titleMode) || layout && !quoteAttribution || latexAbstract || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
     dom.style.textAlign = "";
     dom.style.width = "";
     dom.style.padding = "";

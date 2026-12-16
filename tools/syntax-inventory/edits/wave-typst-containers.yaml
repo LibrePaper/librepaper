@@ -144,3 +144,19 @@
 - id: typst.title.block-grid
   type: ["Joint Study on Lakes", "Ada Example", "University A", "Ben Sample", "University B"]
   hidden: ["#align(center)[", "#text(size: 16pt)[", "#v(1em)", "#grid(", "columns: (1fr, 1fr)", "align: center", "\\", ")"]
+
+- id: typst.quote.inline
+  type: ["Plato wrote that", "I know that I know nothing", "in the dialogue."]
+  hidden: ["#quote[", "]"]
+
+- id: typst.quote.attribution
+  type: ["cogito, ergo sum"]
+  hidden: ["#quote(", "block: true", "attribution:", ")[", "]"]
+
+- id: typst.call.nested-brackets
+  type: ["Outer text with", "[inner brackets]", "and a", "boxed", "[nested]", "part"]
+  hidden: ["#block(inset: 4pt)[", "#box(stroke: 0.5pt)["]
+
+- id: typst.paragraph.par-function
+  type: ["A paragraph with its own settings."]
+  hidden: ["#par[", "]"]

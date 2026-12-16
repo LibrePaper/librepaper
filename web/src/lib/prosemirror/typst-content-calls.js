@@ -38,7 +38,7 @@ function safeInlineArgs(name, args) {
   return false;
 }
 
-/** Bounded inline literal wrappers; box atoms are exposed only while empty. */
+/** Bounded inline literal wrappers and directly editable box content. */
 export function scanTypstInlineObjects(source) {
   const found = [];
   const pattern = /#(box|rotate|link)\b/g;
@@ -59,9 +59,10 @@ export function scanTypstInlineObjects(source) {
     const body = source.slice(cursor + 1, end - 1);
     if (/[#@$`]|\/\/|\/\*/.test(body)) continue;
     if (match[1] === "box") {
-      if (body.trim()) continue;
-      found.push({ from, to: end, inlineObjectAtom: true, value: source.slice(from, end) });
-      continue;
+      if (!body.trim()) {
+        found.push({ from, to: end, inlineObjectAtom: true, value: source.slice(from, end) });
+        continue;
+      }
     }
     if (!/[\p{L}\p{N}]/u.test(body)) continue;
     // Plain links already have a dedicated source-preserving parser.
