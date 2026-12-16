@@ -227,3 +227,26 @@ class jss
 class achemso
 class tufte-book
 class tufte-handout
+
+# Packages and classes that curated examples use
+package sidecap
+package accsupp
+package draftwatermark
+package multido
+package footmisc
+package endnotes
+package placeins
+package afterpage
+package lettrine
+package changes
+package diagbox
+package comment
+package xr
+package zref
+package acro
+package newtxtext
+package gensymb
+package tablefootnote
+package chngcntr
+class exam
+class scrlttr2

@@ -1,0 +1,181 @@
+name	kind	args
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterPreamble	command	unknown
+AtEndPreamble	command	unknown
+DeclareListParser	command	*?
+GlobalLetLtxMacro	command	unknown
+LetLtxMacro	command	unknown
+addtocounter	command	m m
+addtolength	command	m
+appto	command	m m
+apptocmd	command	unknown
+boolean	command	m m
+boolfalse	command	m
+booltrue	command	m
+csappto	command	m
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+defcounter	command	m m
+deflength	command	m m
+depthof	command	-
+dimdef	command	m m
+dimgdef	command	m m
+docsvlist	command	m
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+eappto	command	m m
+epreto	command	m m
+expandonce	command	m
+filedate	command	unknown
+fileversion	command	unknown
+forcsvlist	command	m m
+forlistcsloop	command	m m
+forlistloop	command	m m
+gappto	command	m m
+gluedef	command	m m
+gluegdef	command	m m
+gpreto	command	m m
+gundef	command	m
+heightof	command	-
+ifblank	command	m
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifinlist	command	m m
+ifinlistcs	command	m m
+ifltxcounter	command	m
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifpatchable	command	*?
+ifrmnum	command	m
+ifstrempty	command	m
+ifstrequal	command	m m
+ifthenelse	command	m
+iftoggle	command	m
+ifundef	command	m
+letcs	command	m m
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listgadd	command	m m
+listgremove	command	m m
+listremove	command	m m
+listxadd	command	m m
+maxof	command	-
+minof	command	-
+mudef	command	m m
+mugdef	command	m m
+newbool	command	m
+newboolean	command	m
+newrobustcmd	command	*?
+newtest	command	m [?
+newtoggle	command	m
+notblank	command	m
+notbool	command	m
+nottoggle	command	m
+numdef	command	m m
+numgdef	command	m m
+patchcmd	command	unknown
+preto	command	m m
+pretocmd	command	unknown
+protecting	command	{
+providebool	command	m
+provideboolean	command	m
+providerobustcmd	command	*?
+providetoggle	command	m
+ratio	command	-
+real	command	-
+renewrobustcmd	command	*?
+rmntonum	command	m
+robustify	command	m
+setbool	command	m m
+setboolean	command	m m
+setcounter	command	m m
+setlength	command	-
+settoggle	command	m m
+settototalheight	command	unknown
+stepcounter	command	m
+swtablemakefntext	command	m
+tablefootnote	command	o{} [#1]#2
+tablemakefntext	command	m
+togglefalse	command	m
+toggletrue	command	m
+totalheightof	command	-
+tracingpatches	command	unknown
+undef	command	m
+unlessboolexpr	command	m m
+whileboolexpr	command	m m
+whiledo	command	m m
+widthof	command	-
+xappto	command	m m
+xifinlist	command	m
+xifinlistcs	command	m
+xpreto	command	m m

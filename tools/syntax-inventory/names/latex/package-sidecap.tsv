@@ -1,0 +1,34 @@
+name	kind	args
+Center	environment	unknown
+CenteringLeftskip	length	-
+CenteringParfillskip	length	-
+CenteringParindent	length	-
+CenteringRightskip	length	-
+FlushLeft	environment	unknown
+FlushRight	environment	unknown
+JustifyingParfillskip	length	-
+JustifyingParindent	length	-
+RaggedLeftLeftskip	length	-
+RaggedLeftParfillskip	length	-
+RaggedLeftParindent	length	-
+RaggedLeftRightskip	length	-
+RaggedRightLeftskip	length	-
+RaggedRightParfillskip	length	-
+RaggedRightParindent	length	-
+RaggedRightRightskip	length	-
+SCfigure	environment	unknown
+SCfigure*	environment	unknown
+SCtable	environment	unknown
+SCtable*	environment	unknown
+boolean	command	m m
+ifthenelse	command	m
+justify	environment	unknown
+justifying	command	unknown
+newboolean	command	m
+provideboolean	command	m
+setboolean	command	m m
+sidecaptionrelwidth	command	unknown
+sidecaptionsep	command	unknown
+sidecaptionvpos	command	m m
+whiledo	command	m m
+wide	environment	unknown

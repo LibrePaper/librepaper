@@ -1,0 +1,301 @@
+name	kind	args
+AddtoDoHook	command	m m
+AddtoOneTimeDoHook	command	m m
+AfterAtEndOfClass	command	smo+m
+AfterAtEndOfPackage	command	smo+m
+AfterCalculatingTypearea	command	unknown
+AfterClass	command	unknown
+AfterFile	command	m
+AfterKOMAoptions	command	-
+AfterPackage	command	unknown
+AfterReadingMainAux	command	om
+AfterRestoreareas	command	unknown
+AfterSettingArea	command	unknown
+AtBeginLetter	command	unknown
+AtEndLetter	command	unknown
+AtEndOfFamilyOptions	command	unknown
+BeforeClass	command	m
+BeforeClosingMainAux	command	om
+BeforeFamilyProcessOptions	command	o{.\@currname .\@currext } [#1]#2#3
+BeforeFile	command	m
+BeforePackage	command	m
+BeforeRestoreareas	command	unknown
+ClassInfoNoLine	command	m m
+ClassName	command	unknown
+DefineFamily	command	m
+DefineFamilyKey	command	o{.\@currname .\@currext } [#1]#2#3
+DefineFamilyMember	command	o{.\@currname .\@currext } [#1]#2
+ExecuteDoHook	command	m
+FamilyBoolKey	command	o{.\@currname .\@currext } [#1]#2#3#4
+FamilyCSKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyCounterKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyCounterMacroKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyElseValue	command	unknown
+FamilyElseValues	command	-
+FamilyExecuteOptions	command	o{.\@currname .\@currext } [#1]#2
+FamilyInverseBoolKey	command	o{.\@currname .\@currext } [#1]#2#3#4
+FamilyKeyState	command	unknown
+FamilyKeyStateNeedValue	command	unknown
+FamilyKeyStateProcessed	command	unknown
+FamilyKeyStateUnknown	command	unknown
+FamilyKeyStateUnknownValue	command	unknown
+FamilyLengthKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyLengthMacroKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyMemberOfKey	command	unknown
+FamilyNumericalKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyOfKey	command	unknown
+FamilyOption	command	m m
+FamilyOptions	command	m
+FamilyProcessOptions	command	o{.\@currname .\@currext } [#1]#2
+FamilySetBool	command	m m m m
+FamilySetCounter	command	m m m m
+FamilySetCounterMacro	command	m m m m
+FamilySetInverseBool	command	m m m m
+FamilySetLength	command	m m m m
+FamilySetLengthMacro	command	m m m m
+FamilySetNumerical	command	m m m m m
+FamilySetUseLengthMacro	command	m m m m
+FamilyStringKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyUnknownKeyValue	command	m m m m
+FamilyUseLengthMacroKey	command	o{.\@currname .\@currext } [#1]#2#3
+ForDoHook	command	m m
+Huge	command	unknown
+IfActiveMkBoth	command	unknown
+IfArgIsEmpty	command	m
+IfExistskomafont	command	m
+IfIsAliaskomafont	command	m
+IfLTR	command	unknown
+IfLTXAtLeastTF	command	unknown
+IfRTL	command	unknown
+Ifdimen	command	m
+Ifdvioutput	command	-
+Ifintnumber	command	m
+Ifiscount	command	m
+Ifiscounter	command	m
+Ifisdefchar	command	m
+Ifisdimen	command	m
+Ifisdimension	command	m
+Ifisdimexpr	command	m
+Ifisglue	command	m
+Ifisglueexpr	command	m
+Ifisinteger	command	m
+Ifislengthprimitive	command	m
+Ifisnumexpr	command	m
+Ifisskip	command	m
+Ifkomavar	command	m
+Ifkomavarempty	command	sm
+Ifkomavarxempty	command	sm
+Ifnotundefined	command	m
+Ifnumber	command	m
+Ifpdfoutput	command	-
+Ifplength	command	m
+Ifpsoutput	command	-
+Ifstr	command	m m
+Ifstrstart	command	m m
+Ifthispageodd	command	unknown
+Ifundefinedorrelax	command	-
+KOMAClassFileName	command	unknown
+KOMAClassName	command	unknown
+KOMAExecuteOptions	command	o{\@currname .\@currext } [#1]
+KOMAProcessOptions	command	unknown
+KOMAScript	command	unknown
+KOMAScriptVersion	command	unknown
+KOMAoption	command	unknown
+KOMAoptionOf	command	o{\@firstofone } [#1]#2#3
+KOMAoptions	command	unknown
+KOMAoptionsOf	command	o{\@firstofone } [#1]#2
+LARGE	command	unknown
+LCOWarning	command	m m
+LCOWarningNoLine	command	m m
+Large	command	unknown
+LetterOptionNeedsPapersize	command	m m
+LoadLetterOption	command	m
+LoadLetterOptions	command	m
+PackageInfoNoLine	command	m m
+PaperNameToSize	command	o{warning} [#1]#2
+PreventPackageFromLoading	command	s+om
+ProvideUnknownPaperSizeError	command	m
+RelaxFamilyKey	command	o{.\@currname .\@currext } [#1]#2#3
+ReplaceClass	command	m m
+ReplaceInput	command	unknown
+ReplacePackage	command	m m
+ResetPreventPackageFromLoading	command	unknown
+SetDIVList	command	m
+SetXDIVList	command	m
+SplitDoHook	command	m m m
+StorePreventPackageFromLoading	command	m
+UnPreventPackageFromLoading	command	sm
+UnReplaceClass	command	m
+UnReplaceInput	command	unknown
+UnReplacePackage	command	m m
+XdivY	command	m m
+XmodY	command	m m
+activateareas	command	unknown
+addmargin	environment	unknown
+addmargin*	environment	unknown
+addrchar	command	m
+addrentry	command	m m m m m m m m m
+addtokomafont	command	m m
+addtokomafontgobblelist	command	m
+addtokomafontonearglist	command	m
+addtokomafontrelaxlist	command	m
+addtolengthplength	command	o{} [#1]#2#3
+addtoplength	command	o{} [#1]#2#3
+addtoreffields	command	m
+adrchar	command	unknown
+adrentry	command	m m m m m m m
+aliaskomafont	command	m m
+areaset	command	o{\z@ } [#1]#2#3
+cal	command	unknown
+cc	command	m
+changefontsizes	command	o{1.2\@tempdima }
+cleardoubleemptypage	command	unknown
+cleardoubleevenemptypage	command	unknown
+cleardoubleevenpage	command	-
+cleardoubleevenpageusingstyle	command	m
+cleardoubleevenplainpage	command	unknown
+cleardoubleevenstandardpage	command	unknown
+cleardoubleoddemptypage	command	unknown
+cleardoubleoddpage	command	-
+cleardoubleoddpageusingstyle	command	m
+cleardoubleoddplainpage	command	unknown
+cleardoubleoddstandardpage	command	unknown
+cleardoublepage	command	unknown
+cleardoublepageusingstyle	command	m
+cleardoubleplainpage	command	unknown
+cleardoublestandardpage	command	-
+closing	command	m
+date	command	m
+defaultpapersize	command	unknown
+defaultreffields	command	unknown
+defcaptionname	command	unknown
+deffootnote	command	o{} [#1]#2#3#4
+deffootnotemark	command	m
+descfont	command	unknown
+description	environment	unknown
+descriptionlabel	command	m
+encl	command	m
+firstfoot	command	unknown
+firsthead	command	unknown
+flushbottom	command	unknown
+footfont	command	-
+footheight	length	-
+footnoterule	command	unknown
+footnotesize	command	unknown
+foreachemptykomavar	command	m m
+foreachkomavar	command	m m
+foreachkomavarifempty	command	m m m
+foreachnonemptykomavar	command	m m
+headfont	command	unknown
+huge	command	unknown
+ifdimen	command	unknown
+ifdvioutput	command	unknown
+ifintnumber	command	unknown
+ifiscount	command	unknown
+ifiscounter	command	unknown
+ifisdefchar	command	unknown
+ifisdimen	command	unknown
+ifisdimension	command	unknown
+ifisdimexpr	command	unknown
+ifisglue	command	unknown
+ifisglueexpr	command	unknown
+ifisinteger	command	unknown
+ifislengthprimitive	command	unknown
+ifisnumexpr	command	unknown
+ifisskip	command	unknown
+ifkomavar	command	unknown
+ifkomavarempty	command	unknown
+ifnotundefined	command	unknown
+ifnumber	command	unknown
+ifpdfoutput	command	unknown
+ifpsoutput	command	unknown
+ifstr	command	unknown
+ifstrstart	command	unknown
+ifthispageodd	command	unknown
+ifthispagewasodd	command	-
+isopaper	command	o{a} [#1]#2
+labelenumi	command	unknown
+labelenumii	command	unknown
+labelenumiii	command	unknown
+labelenumiv	command	unknown
+labeling	environment	o{} [#1]#2
+labelinglabel	command	m
+labelitemfont	command	-
+labelitemi	command	unknown
+labelitemii	command	unknown
+labelitemiii	command	unknown
+labelitemiv	command	unknown
+large	command	unknown
+letter	environment	o{} [#1]#2
+letterlastpage	command	unknown
+letterpagestyle	command	-
+marginline	command	m
+maybesffamily	command	unknown
+mit	command	unknown
+multfootsep	command	-
+multiplefootnotemarker	command	unknown
+multiplefootnoteseparator	command	unknown
+newcaptionname	command	unknown
+newkomafont	command	o{\relax } [#1]#2#3
+newkomavar	command	som
+newplength	command	m
+nextfoot	command	unknown
+nexthead	command	unknown
+normalsize	command	unknown
+opening	command	m
+pagemark	command	unknown
+pdfstringdefPreHook	command	unknown
+pnumfont	command	unknown
+providecaptionname	command	unknown
+ps	command	unknown
+quotation	environment	unknown
+quote	environment	unknown
+raggedfootnote	command	-
+raggedsignature	command	unknown
+raggedsubject	command	-
+recalctypearea	command	unknown
+removereffields	command	unknown
+renewcaptionname	command	unknown
+rloop	command	#1\repeat
+scriptsize	command	unknown
+setfootnoterule	command	o{} [#1]#2
+setkeys	command	m m
+setkomafont	command	m m
+setkomavar	command	smo+m
+setlengthtoplength	command	o{} [#1]#2#3
+setparsizes	command	m m m
+setplength	command	o{} [#1]#2#3
+setplengthtodepth	command	o{} [#1]#2#3
+setplengthtoheight	command	o{} [#1]#2#3
+setplengthtototalheight	command	o{} [#1]#2#3
+setplengthtowidth	command	o{} [#1]#2#3
+sigalign	command	-
+sigspace	command	-
+small	command	unknown
+startbreaks	command	unknown
+stopbreaks	command	unknown
+stopletter	command	-
+storeareas	command	m
+textmaybesf	command	unknown
+theHletter	command	unknown
+theenumii	command	unknown
+theenumiii	command	unknown
+theenumiv	command	unknown
+thefootnotemark	command	-
+theletter	command	unknown
+thisletter	command	unknown
+thispagewasoddfalse	command	unknown
+thispagewasoddtrue	command	unknown
+tiny	command	unknown
+today	command	unknown
+typearea	command	o{\z@ } [#1]#2
+useencodingofkomafont	command	unknown
+usefamilyofkomafont	command	unknown
+usefontofkomafont	command	m
+usekomafont	command	m
+usekomavar	command	sO{\@firstofone }m
+useplength	command	m
+useseriesofkomafont	command	unknown
+useshapeofkomafont	command	unknown
+usesizeofkomafont	command	m
+verse	environment	unknown

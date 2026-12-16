@@ -1,0 +1,669 @@
+name	kind	args
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterPreamble	command	unknown
+ArgumentSpecification	command	-
+AtEndPreamble	command	unknown
+DeclareFontExtensions	command	m
+DeclareListParser	command	*?
+DeclareOptionX	command	unknown
+DeclareUnicodeEncoding	command	m m
+DefineNamedColor	command	m
+EncodingAccent	command	m m
+EncodingCommand	command	mO{}O{}m
+EncodingComposite	command	m m m
+EncodingCompositeCommand	command	m m m
+EncodingSymbol	command	m m
+ExecuteOptionsX	command	unknown
+ExplFileDate	command	unknown
+ExplFileDescription	command	unknown
+ExplFileExtension	command	unknown
+ExplFileName	command	unknown
+ExplFileVersion	command	unknown
+FontspecSetCheckBoolFalse	command	unknown
+FontspecSetCheckBoolTrue	command	unknown
+GetDocumentCommandArgSpec	command	m
+GetDocumentEnvironmentArgSpec	command	m
+GetGinDriver	command	unknown
+IfBeginWith	command	unknown
+IfDecimal	command	unknown
+IfEndWith	command	unknown
+IfEq	command	unknown
+IfEqCase	command	unknown
+IfFontExistsTF	command	m
+IfFontFeatureActiveTF	command	m m m
+IfInteger	command	unknown
+IfStrEq	command	unknown
+IfStrEqCase	command	unknown
+IfSubStr	command	unknown
+IfSubStrBefore	command	unknown
+IfSubStrBehind	command	unknown
+MPadjustdimen	command	unknown
+MPfshowcommand	command	-
+MPnumerator	counter-or-register	-
+MPreadjustdimen	command	unknown
+MPreciprocaldeterminant	command	unknown
+MPscratchCnt	counter-or-register	-
+MPscratchDim	length	-
+MPspacechar	command	unknown
+PDFMPformoffset	command	unknown
+PDFcode	command	m
+PSBeginProlog	command	unknown
+PSBoundingBox	command	unknown
+PSEndProlog	command	unknown
+PSEof	command	unknown
+PSExactBoundingBox	command	unknown
+PSHiResBoundingBox	command	unknown
+PSMetaPostSpecial	command	unknown
+PSMetaPostSpecials	command	unknown
+PSPage	command	unknown
+PSclip	command	unknown
+PSclosepath	command	unknown
+PSconcat	command	unknown
+PScurveto	command	unknown
+PSdtransform	command	unknown
+PSfill	command	unknown
+PSfshow	command	unknown
+PSgrestore	command	unknown
+PSgsave	command	unknown
+PSlineto	command	unknown
+PSmoveto	command	unknown
+PSnewpath	command	unknown
+PSnfont	command	unknown
+PSpop	command	unknown
+PSrlineto	command	unknown
+PSscale	command	unknown
+PSsetcmykcolor	command	unknown
+PSsetdash	command	unknown
+PSsetgray	command	unknown
+PSsetlinecap	command	unknown
+PSsetlinejoin	command	unknown
+PSsetlinewidth	command	unknown
+PSsetmiterlimit	command	unknown
+PSsetrgbcolor	command	unknown
+PSshowpage	command	unknown
+PSspecial	command	unknown
+PSstroke	command	unknown
+PStranslate	command	unknown
+ProcessOptionsX	command	unknown
+RequireAlephTeX	command	unknown
+RequireHINT	command	unknown
+RequireLuaHBTeX	command	unknown
+RequireLuaMetaTeX	command	unknown
+RequireLuaTeX	command	unknown
+RequirePDFTeX	command	unknown
+RequireProte	command	unknown
+RequireTUTeX	command	unknown
+RequireTexpadTeX	command	unknown
+RequireVTeX	command	unknown
+RequireXeTeX	command	unknown
+RequireeTeX	command	unknown
+RequirepTeX	command	unknown
+RequirepTeXng	command	unknown
+RequireupTeX	command	unknown
+ShowDocumentCommandArgSpec	command	m
+ShowDocumentEnvironmentArgSpec	command	m
+StrBefore	command	unknown
+StrBehind	command	unknown
+StrBetween	command	unknown
+StrChar	command	unknown
+StrCompare	command	unknown
+StrCount	command	unknown
+StrCut	command	unknown
+StrDel	command	unknown
+StrExpand	command	unknown
+StrFindGroup	command	unknown
+StrGobbleLeft	command	unknown
+StrGobbleRight	command	unknown
+StrLeft	command	unknown
+StrLen	command	unknown
+StrMid	command	unknown
+StrPosition	command	unknown
+StrRemoveBraces	command	unknown
+StrRight	command	unknown
+StrSplit	command	unknown
+StrSubstitute	command	unknown
+UTFencname	command	unknown
+UndeclareAccent	command	m
+UndeclareCommand	command	m
+UndeclareComposite	command	m m
+UndeclareSymbol	command	m
+XKVcatcodes	command	-
+XKeyValLoaded	command	-
+XKeyValUtilsCatcodes	command	-
+XKeyValUtilsLoaded	command	-
+addfontfeature	command	m
+addfontfeatures	command	m
+adjustUCRBG	command	unknown
+aftergroupdef	command	m m
+aftergroupedef	command	m m
+aliasfontfeature	command	m m
+aliasfontfeatureoption	command	m m m
+appto	command	m m
+apptocmd	command	unknown
+binary	command	unknown
+blackoutMPgraphic	symbol	-
+blendcolors	command	*?
+blendcolorsfalse	command	unknown
+blendcolorstrue	command	unknown
+boolean	command	m m
+boolfalse	command	m
+booltrue	command	m
+boxframe	command	m m m
+checkMPpath	command	unknown
+cleanupMPconcat	command	unknown
+color	command	[?
+colorblend	command	-
+colorbox	command	#1{
+colorlet	command	unknown
+colormask	command	-
+colornameprefix	command	unknown
+colorseriescycle	command	unknown
+comparenormal	command	unknown
+comparestrict	command	unknown
+convertcolorsDfalse	command	unknown
+convertcolorsDtrue	command	unknown
+convertcolorsUfalse	command	unknown
+convertcolorsUtrue	command	unknown
+convertcolorspec	command	m m m m
+csappto	command	m
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+currentMPboundingbox	symbol	-
+currentPDFresources	command	-
+cyrillicencoding	command	unknown
+defaultfontfeatures	command	t+om
+defcounter	command	m m
+defigures	command	unknown
+defineMPtoPDFfallbacks	command	unknown
+definecolor	command	unknown
+definecolors	command	m
+definecolorseries	command	m m m
+definecolorset	command	unknown
+definecolorsfalse	command	unknown
+definecolorstrue	command	unknown
+deflength	command	m m
+deleteMPgraphic	command	m
+delpresetkeys	command	unknown
+delsavekeys	command	unknown
+destyle	command	unknown
+dimdef	command	m m
+dimgdef	command	m m
+doMPadjustdimen	command	unknown
+doMPconcat	command	m m m m
+doMPreadjustdimen	command	unknown
+doMPreciprocal	command	unknown
+docleanupMPargument	command	m
+docsvlist	command	m
+dododododoflushMPtext	command	unknown
+dodododoflushMPtext	command	unknown
+dododoflushMPtext	command	unknown
+dodoflushMPtext	command	unknown
+doflushMPtext	command	m
+doflushsomeMPpath	command	unknown
+dogMPa	command	m
+dohandleMPfshow	command	unknown
+dohandleMPpath	command	m
+dohandleMPpathA	command	m
+dohandleMPpathB	command	m
+dohandleMPsequence	command	m
+dohandleMPsequenceA	command	m
+dohandleMPsequenceB	command	m
+dohandleMPsequenceC	command	m
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+donefalse	command	unknown
+donetrue	command	unknown
+dopackageMPgraphic	command	m
+doprocessMPtoPDFfile	command	m m m
+doresetMPstack	command	unknown
+eappto	command	m m
+emfontdeclare	command	m
+epreto	command	m m
+everyMPshowfont	counter-or-register	-
+everyMPtoPDFconversion	counter-or-register	-
+expandarg	command	unknown
+expandingroups	command	unknown
+expandonce	command	m
+exploregroups	command	unknown
+extractcolorspec	command	m m
+extractcolorspecs	command	m m m
+fcolorbox	command	#1{
+filedate	command	unknown
+fileversion	command	unknown
+finishMPgraphic	command	unknown
+finishMPpath	command	unknown
+flushconcatMPpath	command	unknown
+flushconcatMPsegment	command	unknown
+flushnormalMPpath	command	unknown
+flushnormalMPsegment	command	unknown
+flushsomeMPpath	command	unknown
+fontspec	command	O{}mO{}
+forcsvlist	command	m m
+forlistcsloop	command	m m
+forlistloop	command	m m
+fullexpandarg	command	unknown
+gMPa	command	m
+gMPs	command	m
+gappto	command	m m
+gdelpresetkeys	command	unknown
+gdelsavekeys	command	unknown
+getMPPDFobject	command	-
+getMPkeyword	command	unknown
+globalcolorsfalse	command	unknown
+globalcolorstrue	command	unknown
+gluedef	command	m m
+gluegdef	command	m m
+gpresetkeys	command	unknown
+gpreto	command	m m
+gsavekeys	command	unknown
+gundef	command	m
+gunpresetkeys	command	unknown
+gunsavekeys	command	unknown
+handleMPbegingraphic	command	unknown
+handleMPboundingbox	command	m m m m m
+handleMPcmykcolor	command	unknown
+handleMPdtransform	command	unknown
+handleMPendgraphic	command	unknown
+handleMPfshow	command	unknown
+handleMPgraphic	command	unknown
+handleMPgraycolor	command	unknown
+handleMPpage	command	m m
+handleMPpath	command	unknown
+handleMPpathconcat	command	unknown
+handleMPpathscale	command	unknown
+handleMPprolog	command	#1EndProlog
+handleMPrgbcolor	command	unknown
+handleMPsetdash	command	unknown
+handleMPspecialcommand	command	unknown
+handleMPspecialcomment	command	unknown
+handleMPspecialscomment	command	unknown
+handleMPspotcolor	command	unknown
+hbar	command	unknown
+hex	command	unknown
+ifAlephTeX	command	-
+ifHINT	command	-
+ifLuaHBTeX	command	-
+ifLuaMetaTeX	command	-
+ifLuaTeX	command	-
+ifPDFTeX	command	-
+ifProte	command	-
+ifTUTeX	command	-
+ifTexpadTeX	command	-
+ifVTeX	command	-
+ifXeTeX	command	-
+ifalephtex	command	-
+ifblank	command	m
+ifblendcolors	command	-
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifconvertcolorsD	command	-
+ifconvertcolorsU	command	-
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdefinecolors	command	-
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifdone	command	-
+ifeTeX	command	-
+ifetex	command	-
+ifglobalcolors	command	-
+ifhint	command	-
+ifinlist	command	m m
+ifinlistcs	command	m m
+ifltxcounter	command	m
+ifluahbtex	command	-
+ifluametatex	command	-
+ifluatex	command	-
+ifmaskcolors	command	-
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifpTeX	command	-
+ifpTeXng	command	-
+ifpatchable	command	*?
+ifpdf	command	-
+ifpdftex	command	-
+ifprote	command	-
+ifptex	command	-
+ifptexng	command	-
+ifrmnum	command	m
+ifskipemptyMPgraphic	command	-
+ifstrempty	command	m
+ifstrequal	command	m m
+iftexpadtex	command	-
+ifthenelse	command	m
+iftoggle	command	m
+iftutex	command	-
+ifundef	command	m
+ifupTeX	command	-
+ifuptex	command	-
+ifvtex	command	-
+ifxetex	command	-
+ignoreMPspecials	command	unknown
+infigures	command	unknown
+infstyle	command	unknown
+installMPSkeywordN	command	m m
+installMPSkeywordP	command	m m
+installMPSshortcutN	command	m m
+installMPSshortcutP	command	m m
+keepMPspecials	command	unknown
+lastMPmoveX	command	-
+lastMPmoveY	command	-
+lastPDFMPobject	command	-
+latinencoding	command	unknown
+letMPargument	command	unknown
+letcs	command	m m
+letterpercent	command	-
+lfstyle	command	unknown
+liningnums	command	unknown
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listgadd	command	m m
+listgremove	command	m m
+listremove	command	m m
+listxadd	command	m m
+llshift	command	m
+llshiftnum	command	m
+llshiftset	command	m m
+lshift	command	m
+lshiftnum	command	m
+lshiftset	command	m m
+makeMPintoPDFobject	counter-or-register	-
+maskcolors	command	unknown
+maskcolorsfalse	command	unknown
+maskcolorstrue	command	unknown
+mathcolor	command	omm
+mathcolordate	command	unknown
+mathcolorversion	command	unknown
+mptopdfstoredatcode	symbol	-
+mudef	command	m m
+mugdef	command	m m
+nbinary	command	m m
+nbinbased	command	m m m
+newAATfeature	command	m m m m
+newICUfeature	command	m m m
+newbool	command	m
+newboolean	command	m
+newfontface	command	mO{}mO{}
+newfontfamily	command	mO{}mO{}
+newfontfeature	command	m m
+newfontlanguage	command	m m
+newfontscript	command	m m
+newopentypefeature	command	m m m
+newrobustcmd	command	*?
+newtoggle	command	m
+next	command	m m
+nhex	command	unknown
+noMPtranslate	command	unknown
+noct	command	unknown
+noexpandarg	command	unknown
+noexpandingroups	command	unknown
+noexploregroups	command	unknown
+nofMParguments	counter-or-register	-
+nofMPsegments	counter-or-register	-
+nopagecolor	command	unknown
+normalcolor	command	unknown
+normalexpandarg	command	unknown
+notblank	command	m
+notbool	command	m
+nottoggle	command	m
+ntetra	command	unknown
+nufigures	command	unknown
+numdef	command	m m
+numgdef	command	m m
+nustyle	command	unknown
+obeyMPspecials	command	unknown
+oct	command	unknown
+octalMPcharacter	command	m m m
+oldstylenums	command	m
+osfstyle	command	unknown
+pagecolor	command	unknown
+paperquality	command	-
+patchcmd	command	unknown
+pdffalse	command	unknown
+pdftrue	command	unknown
+preparecolor	command	unknown
+preparecolorset	command	unknown
+presetMPconcat	command	unknown
+presetMPscale	command	unknown
+presetkeys	command	unknown
+preto	command	m m
+pretocmd	command	unknown
+processMPpath	command	unknown
+processMPtoPDFfile	command	unknown
+proportionalnums	command	unknown
+protecting	command	{
+providebool	command	m
+provideboolean	command	m
+providecolor	command	unknown
+providecolors	command	m
+providecolorset	command	unknown
+providefontface	command	mO{}mO{}
+providefontfamily	command	mO{}mO{}
+providerobustcmd	command	*?
+providetoggle	command	m
+rangeGray	command	unknown
+rangeHSB	command	unknown
+rangeHsb	command	unknown
+rangeRGB	command	unknown
+rangetHsb	command	unknown
+rdivide	command	m m
+renewfontface	command	mO{}mO{}
+renewfontfamily	command	mO{}mO{}
+renewrobustcmd	command	*?
+resetMPstack	command	unknown
+resetcolorseries	command	unknown
+restorecomparemode	command	unknown
+restoreexpandmode	command	unknown
+restoreexploremode	command	unknown
+restorexstringcatcode	command	unknown
+rmdefault	command	unknown
+rmntonum	command	m
+rmultiply	command	m m
+robustify	command	m
+rrshift	command	m
+rshift	command	m
+savecomparemode	command	unknown
+saveexpandmode	command	unknown
+saveexploremode	command	unknown
+savekeys	command	unknown
+scalefont	command	m
+scancs	command	unknown
+scitdefault	command	unknown
+scratchbox	symbol	-
+scratchcounter	counter-or-register	-
+scratchdimen	length	-
+scsldefault	command	unknown
+scswdefault	command	unknown
+selectcolormodel	command	m
+setMPPDFobject	command	m m
+setMPargument	command	unknown
+setMPextensions	command	-
+setMPfshowfont	command	m m
+setMPkeyword	command	m
+setMPsequence	command	m
+setMPspecials	command	unknown
+setboldmathrm	command	O{}mO{}
+setbool	command	m m
+setboolean	command	m m
+setfontface	command	mO{}mO{}
+setfontfamily	command	mO{}mO{}
+setkeys	command	unknown
+setmainfont	command	O{}mO{}
+setmathrm	command	O{}mO{}
+setmathsf	command	O{}mO{}
+setmathtt	command	O{}mO{}
+setmonofont	command	O{}mO{}
+setrmkeys	command	unknown
+setromanfont	command	O{}mO{}
+setsansfont	command	O{}mO{}
+setstate	command	m
+settoggle	command	m m
+setverbdelim	command	m
+skipemptyMPgraphicfalse	command	unknown
+skipemptyMPgraphictrue	command	unknown
+startMPconversion	command	unknown
+startMPresources	command	-
+startMPscanning	command	unknown
+stopMPresources	command	-
+strong	command	m
+strongenv	command	unknown
+strongfontdeclare	command	m
+strongreset	command	-
+substitutecolormodel	command	m m
+sufigures	command	unknown
+sustyle	command	unknown
+symlegacymaths	symbol	-
+tabularnums	command	unknown
+testcolors	environment	o{rgb,cmyk,hsb,HTML} [#1]
+tetra	command	unknown
+textcircled	command	m
+textcolor	command	#1{
+textde	command	m
+textdenominator	command	m
+textfrac	command	o{} [#1]#2#3
+textinf	command	m
+textinferior	command	m
+textlf	command	m
+textnu	command	m
+textnum	command	m
+textnumerator	command	m
+textosf	command	m
+textsfrac	command	o{} [#1]#2#3
+textsu	command	m
+textsub	command	m
+textsup	command	m
+textsups	command	m
+textth	command	m
+textthit	command	unknown
+texttlf	command	m
+texttosf	command	m
+tlfstyle	command	unknown
+togglefalse	command	m
+toggletrue	command	m
+tokenize	command	m m
+tosfstyle	command	unknown
+tracingcolors	command	unknown
+tracingpatches	command	unknown
+twodigitMPoutput	command	unknown
+undef	command	m
+unlessboolexpr	command	m m
+unpresetkeys	command	unknown
+unprotect	command	unknown
+unsavekeys	command	unknown
+useosf	command	-
+useproportional	command	-
+verbtocs	command	m
+whileboolexpr	command	m m
+whiledo	command	m m
+xappindextolistformat	command	O{*}m
+xappto	command	m m
+xapptobibdriver	command	m
+xapptobibmacro	command	m
+xapptocmd	command	unknown
+xapptofieldformat	command	O{*}m
+xapptoindexfieldformat	command	O{*}m
+xapptoindexnameformat	command	O{*}m
+xapptolistformat	command	O{*}m
+xapptonameformat	command	O{*}m
+xcolorcmd	command	-
+xdefinecolor	command	unknown
+xglobal	command	unknown
+xifinlist	command	m
+xifinlistcs	command	m
+xpatchbibdriver	command	m
+xpatchbibmacro	command	m
+xpatchcmd	command	unknown
+xpatchfieldformat	command	O{*}m
+xpatchindexfieldformat	command	O{*}m
+xpatchindexlistformat	command	O{*}m
+xpatchindexnameformat	command	O{*}m
+xpatchlistformat	command	O{*}m
+xpatchnameformat	command	O{*}m
+xpreto	command	m m
+xpretobibdriver	command	m
+xpretobibmacro	command	m
+xpretocmd	command	unknown
+xpretofieldformat	command	O{*}m
+xpretoindexfieldformat	command	O{*}m
+xpretoindexlistformat	command	O{*}m
+xpretoindexnameformat	command	O{*}m
+xpretolistformat	command	O{*}m
+xpretonameformat	command	O{*}m
+xshowbibdriver	command	m
+xshowbibmacro	command	m
+xshowcmd	command	unknown
+xshowfieldformat	command	O{*}m
+xshowindexfieldformat	command	O{*}m
+xshowindexlistformat	command	O{*}m
+xshowindexnameformat	command	O{*}m
+xshowlistformat	command	O{*}m
+xshownameformat	command	O{*}m
+xstringdate	command	unknown
+xstringname	command	unknown
+xstringversion	command	unknown

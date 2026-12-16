@@ -1,0 +1,17 @@
+name	kind	args
+FPadd	command	m m m
+FPsub	command	m m
+MMultido	command	unknown
+Multido	command	unknown
+MultidoCheckNames	command	unknown
+MultidoLoaded	command	-
+TheAtCode	command	unknown
+filedate	command	unknown
+fileversion	command	unknown
+fpAdd	command	m m m
+fpSub	command	m m
+mmultido	command	unknown
+multido	command	unknown
+multidocount	counter-or-register	-
+multidostop	command	unknown
+next	command	unknown

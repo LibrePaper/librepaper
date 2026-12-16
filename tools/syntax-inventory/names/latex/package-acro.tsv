@@ -1,0 +1,428 @@
+name	kind	args
+ACRO	command	m
+Ac	command	so
+Aca	command	so
+Acap	command	so
+Acf	command	so
+Acfp	command	so
+Acl	command	so
+Aclp	command	so
+Acp	command	so
+AcroAcronymsMap	command	m
+AcroAddRow	command	m
+AcroMap	command	unknown
+AcroMapBreak	command	unknown
+AcroModule	command	m m
+AcroModuleEnd	command	unknown
+AcroNeedPackage	command	m
+AcroPropertiesMap	command	m
+AcroPropertiesSet	command	unknown
+AcroRerun	command	unknown
+AcroStyle	command	smO{}
+AcronymID	command	-
+Acs	command	so
+Acsp	command	so
+AddAcroTranslations	command	unknown
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterPreamble	command	unknown
+AtEndPreamble	command	unknown
+DeclareAcroArticle	command	m m
+DeclareAcroCommand	command	unknown
+DeclareAcroEnding	command	m m m
+DeclareAcroPreset	command	unknown
+DeclareAcroProperty	command	st?t!t|t>m
+DeclareAcroPropertyAlias	command	st?t!t|t>mm
+DeclareAcroTranslation	command	unknown
+DeclareAcronym	command	unknown
+DeclareDictTranslation	command	m m
+DeclareLanguage	command	m
+DeclareLanguageAlias	command	m m
+DeclareLanguageDialect	command	m m
+DeclareListParser	command	*?
+DeclareTranslation	command	m m m
+DeclareTranslationFallback	command	unknown
+GetLCTranslation	command	m
+GetLCTranslationFor	command	m m
+GetLCTranslationForWarn	command	m m
+GetLCTranslationWarn	command	m
+GetTranslation	command	m
+GetTranslationFor	command	m m
+GetTranslationForWarn	command	m m
+GetTranslationWarn	command	m
+Iac	command	so
+Iaca	command	so
+Iacf	command	so
+Iacl	command	so
+Iacs	command	so
+IfTranslation	command	m m
+LoadDictionary	command	m
+LoadDictionaryFor	command	m m
+LoadDictionaryForDialect	command	m m
+MakeAcroPropertyAlias	command	m m
+NewAcroCommand	command	unknown
+NewAcroPreset	command	unknown
+NewAcroTemplate	command	O{acronym}m+m
+NewDictTranslation	command	m m
+NewTranslation	command	m m m
+NewTranslationFallback	command	unknown
+PrintDictionaryFor	command	m m m m m
+ProcessKeysOptions	command	m
+ProcessKeysPackageOptions	command	m
+ProvideAcroCommand	command	unknown
+ProvideDictTranslation	command	m m
+ProvideDictionaryFor	command	m m
+ProvideTranslation	command	m m m
+ProvideTranslationFallback	command	unknown
+RenewAcroCommand	command	unknown
+RenewAcroPreset	command	unknown
+RenewAcroTemplate	command	O{acronym}m+m
+RenewDictTranslation	command	m m
+RenewTranslation	command	m m m
+RenewTranslationFallback	command	unknown
+RequireAlephTeX	command	unknown
+RequireHINT	command	unknown
+RequireLuaHBTeX	command	unknown
+RequireLuaMetaTeX	command	unknown
+RequireLuaTeX	command	unknown
+RequirePDFTeX	command	unknown
+RequireProte	command	unknown
+RequireTUTeX	command	unknown
+RequireTexpadTeX	command	unknown
+RequireVTeX	command	unknown
+RequireXeTeX	command	unknown
+RequireeTeX	command	unknown
+RequirepTeX	command	unknown
+RequirepTeXng	command	unknown
+RequireupTeX	command	unknown
+SaveTranslation	command	m m
+SaveTranslationFor	command	m m m
+SetupAcroTemplate	command	O{acronym}m+m
+SetupNextAcroTemplate	command	O{acronym}m+m
+UseAcroTemplate	command	O{acronym}mO{1}
+abbrdot	command	unknown
+ac	command	so
+aca	command	so
+acap	command	so
+acbarrier	command	unknown
+acdot	command	unknown
+acf	command	so
+acfootnote	command	m
+acfp	command	so
+acgobbletrail	command	unknown
+aciftrailing	command	unknown
+acl	command	so
+aclp	command	so
+acp	command	so
+acreset	command	m
+acresetall	command	unknown
+acrocite	command	unknown
+acrodonotuse	command	unknown
+acrodotfill	command	unknown
+acroendfootnote	command	unknown
+acrofield	command	m m
+acroformat	command	m m
+acrofull	command	unknown
+acrogroupcite	command	unknown
+acroheading	command	unknown
+acroifF	command	m
+acroifT	command	m
+acroifTF	command	m
+acroifallF	command	unknown
+acroifallT	command	unknown
+acroifallTF	command	unknown
+acroifallfieldsTF	command	unknown
+acroifanyF	command	unknown
+acroifanyT	command	unknown
+acroifanyTF	command	unknown
+acroifanyfieldTF	command	unknown
+acroifbooleanF	command	m
+acroifbooleanT	command	m
+acroifbooleanTF	command	m
+acroifchapterF	command	unknown
+acroifchapterT	command	unknown
+acroifchapterTF	command	unknown
+acroiffieldTF	command	m m m m
+acroiffirstF	command	m
+acroiffirstT	command	m
+acroiffirstTF	command	m m
+acroifpagefieldTF	command	m
+acroifpagesF	command	unknown
+acroifpagesT	command	unknown
+acroifpagesTF	command	unknown
+acroifpropertyF	command	m
+acroifpropertyT	command	m
+acroifpropertyTF	command	m
+acroifsingleF	command	m
+acroifsingleT	command	m
+acroifsingleTF	command	m m
+acroifstarredF	command	unknown
+acroifstarredT	command	unknown
+acroifstarredTF	command	unknown
+acroiftagF	command	unknown
+acroiftagT	command	unknown
+acroiftagTF	command	unknown
+acroifusedF	command	m
+acroifusedT	command	m
+acroifusedTF	command	m
+acroindefinite	command	unknown
+acrolistname	command	unknown
+acroloadstyle	command	m
+acroneedpages	command	unknown
+acronopagerange	command	unknown
+acronymsmap	command	m
+acronymsmapF	command	m m
+acronymsmapT	command	m m
+acronymsmapTF	command	m m m
+acropagefill	command	unknown
+acropages	command	m m
+acroplural	command	unknown
+acropostamble	command	unknown
+acropreamble	command	unknown
+acroprintfield	command	m m
+acroshow	command	m
+acrotranslate	command	m
+acroupper	command	unknown
+acrowrite	command	m
+acs	command	so
+acsetup	command	m
+acshow	command	so
+acsimple	command	m m
+acsp	command	so
+acspace	command	unknown
+acswitchoff	command	unknown
+acswitchon	command	unknown
+acuse	command	m
+acuseall	command	unknown
+addtranslation	command	m m m
+addtranslationfallback	command	unknown
+appto	command	m m
+apptocmd	command	unknown
+baseAc	command	m
+baseAca	command	m
+baseAcap	command	m
+baseAcf	command	m
+baseAcfp	command	m
+baseAcl	command	m
+baseAclp	command	m
+baseAcp	command	m
+baseAcs	command	m
+baseAcsp	command	m
+baseIac	command	m
+baseIaca	command	m
+baseIacf	command	m
+baseIacl	command	m
+baseIacs	command	m
+baseac	command	m
+baseaca	command	m
+baseacap	command	m
+baseacf	command	m
+baseacfp	command	m
+baseacl	command	m
+baseaclp	command	m
+baseacp	command	m
+baseacs	command	m
+baseacshow	command	m
+baseacsp	command	m
+baseiac	command	m
+baseiaca	command	m
+baseiacf	command	m
+baseiacl	command	m
+baseiacs	command	m
+baselanguage	command	m
+boolfalse	command	m
+booltrue	command	m
+csappto	command	m
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+declaretranslation	command	m m m
+declaretranslationfallback	command	unknown
+defcounter	command	m m
+definetranslation	command	m m m
+definetranslationfallback	command	unknown
+deflength	command	m m
+dimdef	command	m m
+dimgdef	command	m m
+docsvlist	command	m
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+eappto	command	m m
+epreto	command	m m
+expandonce	command	m
+forcsvlist	command	m m
+forlistcsloop	command	m m
+forlistloop	command	m m
+gappto	command	m m
+gluedef	command	m m
+gluegdef	command	m m
+gpreto	command	m m
+gundef	command	m
+iac	command	so
+iaca	command	so
+iacf	command	so
+iacl	command	so
+iacs	command	so
+ifAlephTeX	command	-
+ifHINT	command	-
+ifLuaHBTeX	command	-
+ifLuaMetaTeX	command	-
+ifLuaTeX	command	-
+ifPDFTeX	command	-
+ifProte	command	-
+ifTUTeX	command	-
+ifTexpadTeX	command	-
+ifVTeX	command	-
+ifXeTeX	command	-
+ifalephtex	command	-
+ifblank	command	m
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifcurrentbaselang	command	m
+ifcurrentbaselanguage	command	m
+ifcurrentlang	command	m
+ifcurrentlanguage	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifeTeX	command	-
+ifetex	command	-
+ifhint	command	-
+ifinlist	command	m m
+ifinlistcs	command	m m
+ifltxcounter	command	m
+ifluahbtex	command	-
+ifluametatex	command	-
+ifluatex	command	-
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifpTeX	command	-
+ifpTeXng	command	-
+ifpatchable	command	*?
+ifpdf	command	-
+ifpdftex	command	-
+ifprote	command	-
+ifptex	command	-
+ifptexng	command	-
+ifrmnum	command	m
+ifstrempty	command	m
+ifstrequal	command	m m
+iftexpadtex	command	-
+iftoggle	command	m
+iftutex	command	-
+ifundef	command	m
+ifupTeX	command	-
+ifuptex	command	-
+ifvtex	command	-
+ifxetex	command	-
+letcs	command	m m
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listgadd	command	m m
+listgremove	command	m m
+listremove	command	m m
+listxadd	command	m m
+maketitle	command	unknown
+mudef	command	m m
+mugdef	command	m m
+newbool	command	m
+newrobustcmd	command	*?
+newtoggle	command	m
+nospace	command	unknown
+notblank	command	m
+notbool	command	m
+nottoggle	command	m
+numdef	command	m m
+numgdef	command	m m
+patchcmd	command	unknown
+pdffalse	command	unknown
+pdftrue	command	unknown
+preto	command	m m
+pretocmd	command	unknown
+printacronyms	command	o
+protecting	command	{
+providebool	command	m
+providerobustcmd	command	*?
+providetoggle	command	m
+redefinetranslation	command	m m m
+redefinetranslationfallback	command	unknown
+renewrobustcmd	command	*?
+rmntonum	command	m
+robustify	command	m
+setbool	command	m m
+settoggle	command	m m
+togglefalse	command	m
+toggletrue	command	m
+tracingpatches	command	unknown
+undef	command	m
+unlessboolexpr	command	m m
+whileboolexpr	command	m m
+xappto	command	m m
+xifinlist	command	m
+xifinlistcs	command	m
+xpreto	command	m m

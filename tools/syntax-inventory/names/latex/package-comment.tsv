@@ -1,0 +1,29 @@
+name	kind	args
+AftercommentComment	command	unknown
+CloseAndInputCutFile	command	unknown
+CommentCutFile	command	unknown
+CommentEndDef	command	m
+CommentStream	symbol	-
+DefaultCutFileName	command	unknown
+EndOfComment	command	m
+EndcommentTest	command	unknown
+FinalizeCutFile	command	-
+PrepareCutFile	command	-
+ProcessComment	command	m
+ProcessCommentLine	command	m
+ProcessCutFile	command	unknown
+SetUpCutFile	command	unknown
+ThisComment	command	m
+WriteCommentLine	command	m
+comment	command	unknown
+csarg	command	m m
+excludecomment	command	m
+generalcomment	command	m m m
+includecomment	command	m
+latexename	command	unknown
+latexname	command	unknown
+leveledcomment	command	m m
+makeinnocent	command	m
+processcomment	command	m m m m
+specialcomment	command	m m m
+xComment	command	m

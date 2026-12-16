@@ -8,6 +8,7 @@ class article	91	ok
 class beamer	3633	ok	amsbsy amsfonts amsgen amsmath amsopn amssymb amstext amsthm atbegshi-ltx beamerbaseauxtemplates beamerbaseboxes beamerbasecolor beamerbasecompatibility beamerbasedecode beamerbasefont beamerbaseframe beamerbaseframecomponents beamerbaseframesize beamerbaselocalstructure beamerbasemisc beamerbasemodes beamerbasenavigation beamerbasenotes beamerbaseoptions beamerbaseoverlay beamerbaserequires beamerbasesection beamerbasetemplates beamerbasethemes beamerbasetheorems beamerbasetitle beamerbasetoc beamerbasetranslator beamerbasetwoscreens beamerbaseverbatim beamercolorthemedefault beamerfontthemedefault beamerinnerthemedefault beamerouterthemedefault beamerthemedefault bigintcalc bitset enumerate etoolbox geometry gettitlestring graphics graphicx hycolor hyperref iftex ifvtex infwarerr intcalc keyval kvdefinekeys kvoptions kvsetkeys ltxcmds nameref pdfescape pdftexcmds pgfcore pgfkeys pgfmath pgfrcs pgfsys refcount rerunfilecheck sansmathaccent scrlfile scrlfile-hook scrlogo stringenc translator trig uniquecounter url xcolor xxcolor
 class book	101	ok	
 class elsarticle	668	ok	article etoolbox expl3 fontenc graphics graphicx keyval natbib trig xparse
+class exam	407	ok	article ifthen
 class jss	0	failed: ! LaTeX Error: File `jss.cls' not found.	
 class letter	69	ok	
 class llncs	259	ok	aliascnt article multicol
@@ -17,6 +18,7 @@ class report	99	ok
 class revtex4-2	400	ok	natbib revsymb4-2 textcase url
 class scrartcl	479	ok	keyval scrbase scrkbase scrlfile scrlfile-hook scrlogo tocbasic typearea
 class scrbook	511	ok	keyval scrbase scrkbase scrlfile scrlfile-hook scrlogo tocbasic typearea
+class scrlttr2	300	ok	keyval scrbase scrkbase scrlfile scrlfile-hook scrlogo typearea
 class scrreprt	509	ok	keyval scrbase scrkbase scrlfile scrlfile-hook scrlogo tocbasic typearea
 class sn-jnl	0	failed: ! LaTeX Error: File `sn-jnl.cls' not found.	
 class svjour3	0	failed: ! LaTeX Error: File `svjour3.cls' not found.	
@@ -24,6 +26,8 @@ class tufte-book	2540	ok	bibentry bigintcalc bitset book calc catchfile changepa
 class tufte-handout	2532	ok	article bibentry bigintcalc bitset calc catchfile changepage etexcmds etoolbox expl3 fancyhdr fontenc fontspec fontspec-luatex geometry gettitlestring hardwrap hycolor hyperref ifluatex ifmtarg ifpdf ifplatform iftex ifthen ifvtex ifxetex infwarerr intcalc kvdefinekeys kvoptions kvsetkeys ltxcmds mathpazo multicol nameref natbib optparams paralist pdfescape pdftexcmds placeins ragged2e refcount rerunfilecheck setspace shellesc soul soul-ori stringenc textcase titlesec titletoc uniquecounter url xcolor xifthen xkeyval xparse
 kernel	2162	ok	
 package abstract	15	ok	
+package accsupp	73	ok	iftex infwarerr keyval kvoptions kvsetkeys ltxcmds pdfescape pdftexcmds
+package acro	427	ok	etoolbox expl3 iftex infwarerr l3keys2e ltxcmds pdftexcmds translations
 package acronym	109	ok	suffix xstring
 package adjustbox	299	ok	adjcalc collectbox graphics graphicx ifoddpage trig trimclip varwidth xkeyval
 package afterpage	4	ok	
@@ -52,6 +56,7 @@ package cancel	6	ok
 package caption	65	ok	caption3 keyval
 package centernot	1	ok	
 package changepage	17	ok	
+package changes	1455	ok	calc etoolbox graphics graphicx ifthen pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfrcs pgfsys tikz todonotes trig truncate ulem xcolor xkeyval xstring
 package chemfig	1137	ok	graphics graphicx keyval pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfrcs pgfsys tikz trig xcolor
 package chngcntr	0	ok	
 package circuitikz	1225	ok	graphics graphicx keyval pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfrcs pgfsys tikz trig xcolor
@@ -61,13 +66,16 @@ package cmap	0	ok
 package color	166	ok	
 package colortbl	190	ok	array color
 package commath	263	ok	amsbsy amsgen amsmath amsopn amstext ifthen
+package comment	28	ok	
 package csquotes	248	ok	etoolbox keyval
 package dcolumn	13	ok	array
 package derivative	23	ok	expl3 l3keys2e
 package diagbox	219	ok	array calc keyval pict2e trig
+package draftwatermark	274	ok	graphics graphicx keyval kvoptions kvsetkeys ltxcmds trig xcolor
 package empheq	558	ok	amsbsy amsgen amsmath amsopn amstext calc keyval mathtools mhsetup
 package emptypage	1	ok	
 package endfloat	53	ok	keyval
+package endnotes	14	ok	
 package enumitem	21	ok	
 package environ	4	ok	trimspaces
 package epigraph	25	ok	nextpage
@@ -89,6 +97,7 @@ package forest	1565	ok	elocalloc environ etoolbox expl3 graphics graphicx inline
 package fourier	216	ok	fontenc fourier-orns iftex textcomp
 package framed	20	ok	
 package fullpage	0	ok	
+package gensymb	3	ok	
 package geometry	61	ok	iftex ifvtex keyval
 package glossaries	1489	ok	amsbsy amsgen amsmath amsopn amstext datatool-base etoolbox glossary-hypernav glossary-list glossary-long glossary-super glossary-tree ifthen longtable mfirstuc supertabular tracklang xfor xkeyval
 package glossaries-extra	2520	ok	amsbsy amsgen amsmath amsopn amstext datatool-base etoolbox glossaries glossary-hypernav glossary-list glossary-long glossary-super glossary-tree ifthen longtable mfirstuc supertabular tracklang xfor xkeyval
@@ -132,9 +141,11 @@ package microtype	182	ok	etoolbox keyval
 package minted	847	ok	catchfile etexcmds etoolbox fancyvrb float fvextra iftex infwarerr keyval kvoptions kvsetkeys latex2pydata lineno ltxcmds pdftexcmds pgfkeys pgfopts shellesc textcomp upquote
 package moreverb	18	ok	verbatim
 package multicol	22	ok	
+package multido	16	ok	
 package multirow	6	ok	
 package nameref	34	ok	gettitlestring infwarerr keyval kvoptions kvsetkeys ltxcmds refcount
 package natbib	64	ok	
+package newtxtext	668	ok	etoolbox expl3 fontenc fontspec fontspec-luatex iftex ifthen scalefnt textcomp xcolor xkeyval xparse xpatch xstring
 package nicefrac	7	ok	ifthen
 package nicematrix	1135	ok	amsbsy amsgen amsmath amsopn amstext array graphics graphicx keyval pgfcore pgfrcs pgfsys trig xcolor
 package nomencl	220	ok	ifthen scrbase scrlfile scrlfile-hook scrlogo tocbasic xkeyval
@@ -157,6 +168,7 @@ package remreset	0	ok
 package rotating	191	ok	graphics graphicx ifthen keyval trig
 package sectsty	25	ok	
 package setspace	12	ok	
+package sidecap	33	ok	ifthen
 package siunitx	459	ok	amsgen amstext array etoolbox iftex infwarerr ltxcmds pdftexcmds translations
 package soul	77	ok	etexcmds iftex infwarerr soul-ori
 package standalone	424	ok	adjcalc adjustbox collectbox currfile filehook filehook-2020 filemod-expmin gincltex graphics graphicx ifluatex ifoddpage iftex infwarerr kvoptions kvsetkeys ltxcmds pdftexcmds shellesc svn-prov trig trimclip varwidth xkeyval
@@ -165,6 +177,7 @@ package subcaption	84	ok	caption caption3 keyval
 package subfig	90	ok	caption caption3 keyval
 package subfiles	11	ok	import
 package supertabular	15	ok	
+package tablefootnote	180	ok	calc etoolbox ifmtarg ifthen letltxmacro ltxcmds xifthen
 package tabularray	126	ok	
 package tabularx	17	ok	array
 package tabulary	17	ok	array
@@ -197,3 +210,4 @@ package xr-hyper	2	ok
 package xspace	3	ok	
 package xstring	55	ok	
 package xurl	19	ok	url
+package zref	55	ok	auxhook etexcmds iftex infwarerr kvdefinekeys kvsetkeys ltxcmds pdftexcmds zref-base

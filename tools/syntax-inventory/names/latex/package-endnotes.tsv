@@ -1,0 +1,15 @@
+name	kind	args
+addtoendnotes	command	m
+endnote	command	[?
+endnotemark	command	[?
+endnotesep	length	-
+endnotetext	command	[?
+enoteformat	command	unknown
+enoteheading	command	unknown
+enotesize	command	-
+makeenmark	command	-
+notesname	command	unknown
+theHendnote	command	unknown
+theendnote	command	unknown
+theendnotes	command	unknown
+theenmark	command	-
