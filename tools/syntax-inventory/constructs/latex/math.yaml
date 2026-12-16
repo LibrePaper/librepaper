@@ -1,0 +1,2825 @@
+- id: latex.math.dollar-inline
+  concept: math-inline
+  name: Inline math with dollars
+  syntax: '$math$'
+  names: []
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    The ratio $a/b$ is positive when $a$ and $b$ share a sign.
+  variants:
+    - |
+      Use $x^2+1$ or $ \alpha_{i} $ with spaces inside the dollars.
+    - |
+      A dollar sign in text is written \$5 and does not open math.
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The TeX primitive form. Dollars inside a verbatim or a comment do not open math.
+
+- id: latex.math.paren-inline
+  concept: math-inline
+  name: Inline math with parentheses
+  syntax: '\(math\)'
+  names: []
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    The set \(\{x \in \mathbb{R} : x > 0\}\) is open.
+  variants:
+    - |
+      Parentheses inside math, \(f(x) = (x+1)^2\), need no escaping.
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Preferred by the LaTeX team. The closing delimiter must be the backslash form too.
+
+- id: latex.math.bracket-display
+  concept: math-display
+  name: Display math with brackets
+  syntax: '\[math\]'
+  names: []
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    The integral is
+    \[
+      \int_0^1 x^2 \, dx = \frac{1}{3}.
+    \]
+    as shown.
+  variants:
+    - |
+      \[ a^2 + b^2 = c^2 \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Unnumbered display math. The brackets must not be inside a dollar pair.
+
+- id: latex.math.double-dollar
+  concept: math-display
+  name: Display math with double dollars
+  syntax: '$$math$$'
+  names: []
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    We have
+    $$
+    \sum_{k=1}^{n} k = \frac{n(n+1)}{2}.
+    $$
+    Done.
+  variants:
+    - |
+      $$ x^{y^{z}} = 1 $$ on a single line.
+  source: https://latexref.xyz/Math-formulas.html
+  notes: TeX primitive form. Plain TeX behavior differs from brackets for spacing, so prefer brackets. A dollar sign in a comment after a closing pair is still a parser trap.
+
+- id: latex.math.math-env
+  concept: math-inline
+  name: Math environment inline
+  syntax: '\begin{math} ... \end{math}'
+  names: [math]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    A matrix entry \begin{math}a_{ij}\end{math} appears in the text.
+  variants:
+    - |
+      Mixed \begin{math}\frac{1}{2} + \begin{math}\text{nested}\end{math}\end{math} forms are not allowed.
+  validate: false
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Equivalent to dollars. The nested variant is not legal and is kept only for parser stress. It is not expected to compile.
+
+- id: latex.math.displaymath-env
+  concept: math-display
+  name: Displaymath environment
+  syntax: '\begin{displaymath} ... \end{displaymath}'
+  names: [displaymath]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    \begin{displaymath}
+      \sqrt{x^2 + y^2} \leq x + y
+    \end{displaymath}
+  variants:
+    - |
+      \begin{displaymath}
+        f(x) = \begin{cases} 0 & x < 0 \\ 1 & x \geq 0 \end{cases}
+      \end{displaymath}
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Unnumbered display. Behaves like the bracket form and is not affected by amsmath numbering.
+
+- id: latex.math.equation-env
+  concept: math-numbered
+  name: Numbered equation environment
+  syntax: '\begin{equation} ... \end{equation}'
+  names: [equation]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{equation}
+      E = mc^2
+    \end{equation}
+  variants:
+    - |
+      \begin{equation}
+        \frac{\partial u}{\partial t} = \nabla^2 u \, \label{eq:heat}
+      \end{equation}
+  source: https://ctan.org/pkg/amsmath
+  notes: The equation environment is numbered. The label must sit inside the environment to point at the number.
+
+- id: latex.math.equation-star
+  concept: math-unnumbered
+  name: Unnumbered equation environment
+  syntax: '\begin{equation*} ... \end{equation*}'
+  names: [equation*]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{equation*}
+      \nabla \cdot \mathbf{E} = \frac{\rho}{\varepsilon_0}
+    \end{equation*}
+  variants:
+    - |
+      \begin{equation*}
+        x = 1, \qquad y = 2.
+      \end{equation*}
+  source: https://ctan.org/pkg/amsmath
+  notes: The star suppresses the number and the entry in a list of equations. The asterisk belongs to the environment name.
+
+- id: latex.math.align-env
+  concept: math-aligned
+  name: Aligned multi-line equations
+  syntax: '\begin{align} ... \end{align}'
+  names: [align]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{align}
+      a &= b + c \\
+      d &= e - f
+    \end{align}
+  variants:
+    - |
+      \begin{align*}
+        x &= 1 \\
+        y &= 2
+      \end{align*}
+    - |
+      \begin{align}
+        f(x) &= (x+1)^2 \label{eq:sq} \\
+             &= x^2 + 2x + 1
+      \end{align}
+  source: https://ctan.org/pkg/amsmath
+  notes: Each row gets its own number unless starred. Alignment points come in pairs of ampersands. The star form is a variant.
+
+- id: latex.math.aligned-inline
+  concept: math-aligned
+  name: Aligned block inside a math environment
+  syntax: '\begin{aligned} ... \end{aligned}'
+  names: [aligned]
+  context: math
+  priority: P1
+  behavior: block-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[
+      \begin{aligned}
+        x &= 2 + 3 \\
+          &= 5
+      \end{aligned}
+    \]
+  variants:
+    - |
+      $\begin{aligned} a &= b \end{aligned}$
+  source: https://ctan.org/pkg/amsmath
+  notes: The aligned environment is used inside a single equation. It takes one number from the enclosing environment. The inline variant is legal but rarely useful.
+
+- id: latex.math.alignat-env
+  concept: math-aligned
+  name: Alignment with explicit column pairs
+  syntax: '\begin{alignat}{n} ... \end{alignat}'
+  names: [alignat]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{alignat}{2}
+      x &= y      && \quad \text{by definition} \\
+      a &= b + c  && \text{otherwise}
+    \end{alignat}
+  variants:
+    - |
+      \begin{alignat*}{3}
+        p &= q & r &= s & t &= u
+      \end{alignat*}
+  source: https://ctan.org/pkg/amsmath
+  notes: The argument gives the number of column pairs. Each pair needs its own double ampersand. The argument is a number, not prose.
+
+- id: latex.math.gather-env
+  concept: math-stacked
+  name: Centred stacked equations
+  syntax: '\begin{gather} ... \end{gather}'
+  names: [gather]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{gather}
+      a + b = c \\
+      d = e^{f}
+    \end{gather}
+  variants:
+    - |
+      \begin{gather*}
+        x = 1 \\
+        y = 2
+      \end{gather*}
+  source: https://ctan.org/pkg/amsmath
+  notes: Each row is centred and numbered. There is no alignment point, so ampersands are not allowed.
+
+- id: latex.math.gathered-block
+  concept: math-stacked
+  name: Centred stack inside a math block
+  syntax: '\begin{gathered} ... \end{gathered}'
+  names: [gathered]
+  context: math
+  priority: P2
+  behavior: block-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[
+      \begin{gathered}
+        a = b \\
+        c = d
+      \end{gathered}
+    \]
+  variants:
+    - |
+      $\begin{gathered} p \\ q \end{gathered}$
+  source: https://ctan.org/pkg/amsmath
+  notes: The inner form of gather. It is useful inside a bracket display or a split.
+
+- id: latex.math.multline-env
+  concept: math-multiline
+  name: Long equation split over lines
+  syntax: '\begin{multline} ... \end{multline}'
+  names: [multline]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{multline}
+      f(x) = x + x^2 + x^3 + x^4 + x^5 + x^6 \\
+      + x^7 + x^8 + x^9 + x^{10}
+    \end{multline}
+  variants:
+    - |
+      \begin{multline*}
+        a + b + c + d + e + f + g + h + i + j + k + l + m \\
+        + n + o + p
+      \end{multline*}
+  source: https://ctan.org/pkg/amsmath
+  notes: The first line is flush left, the last flush right and the middle centred. There is no ampersand.
+
+- id: latex.math.split-env
+  concept: math-multiline
+  name: Split equation inside one number
+  syntax: '\begin{split} ... \end{split}'
+  names: [split]
+  context: math
+  priority: P1
+  behavior: block-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{equation}
+      \begin{split}
+        a &= b + c \\
+          &= d
+      \end{split}
+    \end{equation}
+  variants:
+    - |
+      \begin{equation}
+        \begin{split}
+          x &= \frac{a}{b} \\
+            &= \frac{c}{d}
+        \end{split} \label{eq:split}
+      \end{equation}
+  source: https://ctan.org/pkg/amsmath
+  notes: Must be inside another display, which provides the number. It uses ampersands for alignment.
+
+- id: latex.math.flalign-env
+  concept: math-aligned
+  name: Full-width aligned equations
+  syntax: '\begin{flalign} ... \end{flalign}'
+  names: [flalign]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{flalign}
+      a &= b && \text{first} \\
+      c &= d && \text{second}
+    \end{flalign}
+  variants:
+    - |
+      \begin{flalign*}
+        x &= 1 && \text{starred}
+      \end{flalign*}
+  source: https://ctan.org/pkg/amsmath
+  notes: Like align, but the equation takes the full line width. The second column needs double ampersands.
+
+- id: latex.math.eqnarray-env
+  concept: math-aligned
+  name: Legacy eqnarray environment
+  syntax: '\begin{eqnarray} ... \end{eqnarray}'
+  names: [eqnarray]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    \begin{eqnarray}
+      a & = & b + c \\
+      d & = & e
+    \end{eqnarray}
+  variants:
+    - |
+      \begin{eqnarray*}
+        x & = & 1 \\
+        y & = & 2
+      \end{eqnarray*}
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Legacy. It puts extra space around the relation column and is kept for old documents. New work should use align.
+
+- id: latex.math.cases-env
+  concept: math-cases
+  name: Piecewise definition with cases
+  syntax: '\begin{cases} ... \end{cases}'
+  names: [cases]
+  context: math
+  priority: P1
+  behavior: container
+  editable: [content]
+  requires: [amsmath]
+  example: |
+    \[
+      f(x) = \begin{cases}
+        x^2 & \text{if } x \geq 0 \\
+        -x  & \text{otherwise}
+      \end{cases}
+    \]
+  variants:
+    - |
+      $\begin{cases} 1 & n = 0 \\ 2n & \text{else} \end{cases}$
+  source: https://ctan.org/pkg/amsmath
+  notes: The cell text is prose inside \text. Ampersands separate the value and the condition.
+
+- id: latex.math.dcases-env
+  concept: math-cases
+  name: Cases with display-style cells
+  syntax: '\begin{dcases} ... \end{dcases}'
+  names: [dcases]
+  context: math
+  priority: P3
+  behavior: container
+  editable: [content]
+  requires: [mathtools]
+  example: |
+    \[
+      g(x) = \begin{dcases}
+        \frac{1}{x} & x \neq 0 \\
+        0           & x = 0
+      \end{dcases}
+    \]
+  variants:
+    - |
+      $\begin{dcases} \sum_{i} a_i & \text{if } p \\ 0 & \text{else} \end{dcases}$
+  source: https://ctan.org/pkg/mathtools
+  notes: Like cases, but the cells are in display style so fractions and sums keep their full size.
+
+- id: latex.math.rcases-env
+  concept: math-cases
+  name: Right-brace cases
+  syntax: '\begin{rcases} ... \end{rcases}'
+  names: [rcases]
+  context: math
+  priority: P3
+  behavior: container
+  editable: [content]
+  requires: [amsmath]
+  example: |
+    \[
+      \begin{rcases}
+        a = 1 \\
+        b = 2
+      \end{rcases}
+      \Bigr\} \; \Rightarrow \; a + b = 3
+    \]
+  variants:
+    - |
+      $\begin{rcases} x \\ y \end{rcases} \rbrace$
+  source: https://ctan.org/pkg/amsmath
+  notes: Used with a closing right brace after the environment. It has no visible left brace.
+
+- id: latex.math.matrix-env
+  concept: math-matrix
+  name: Plain matrix
+  syntax: '\begin{matrix} ... \end{matrix}'
+  names: [matrix]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[
+      \begin{matrix}
+        a & b \\
+        c & d
+      \end{matrix}
+    \]
+  variants:
+    - |
+      $\begin{matrix} 1 & 2 & 3 \end{matrix}$
+  source: https://ctan.org/pkg/amsmath
+  notes: No delimiters. Rows end with double backslash and cells are separated by ampersands.
+
+- id: latex.math.pmatrix-env
+  concept: math-matrix
+  name: Parenthesised matrix
+  syntax: '\begin{pmatrix} ... \end{pmatrix}'
+  names: [pmatrix]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[
+      A = \begin{pmatrix}
+        1 & 0 \\
+        0 & 1
+      \end{pmatrix}
+    \]
+  variants:
+    - |
+      $\begin{pmatrix} x \\ y \end{pmatrix}$
+  source: https://ctan.org/pkg/amsmath
+  notes: Round parentheses around the cells. The most common matrix form.
+
+- id: latex.math.bmatrix-env
+  concept: math-matrix
+  name: Square-bracketed matrix
+  syntax: '\begin{bmatrix} ... \end{bmatrix}'
+  names: [bmatrix]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[
+      B = \begin{bmatrix}
+        2 & -1 \\
+        -1 & 2
+      \end{bmatrix}
+    \]
+  variants:
+    - |
+      $\begin{bmatrix} 1 & 2 \end{bmatrix}$
+  source: https://ctan.org/pkg/amsmath
+  notes: Square brackets. Common in linear algebra texts.
+
+- id: latex.math.Bmatrix-env
+  concept: math-matrix
+  name: Brace-delimited matrix
+  syntax: '\begin{Bmatrix} ... \end{Bmatrix}'
+  names: [Bmatrix]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[
+      \begin{Bmatrix}
+        x \\
+        y
+      \end{Bmatrix}
+    \]
+  variants:
+    - |
+      $\begin{Bmatrix} a & b \end{Bmatrix}$
+  source: https://ctan.org/pkg/amsmath
+  notes: Curly braces. Capital B distinguishes it from bmatrix.
+
+- id: latex.math.vmatrix-env
+  concept: math-matrix
+  name: Determinant-style matrix
+  syntax: '\begin{vmatrix} ... \end{vmatrix}'
+  names: [vmatrix]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[
+      \begin{vmatrix}
+        a & b \\
+        c & d
+      \end{vmatrix} = ad - bc
+    \]
+  variants:
+    - |
+      $\begin{vmatrix} x \end{vmatrix}$
+  source: https://ctan.org/pkg/amsmath
+  notes: Single vertical bars, used for determinants.
+
+- id: latex.math.Vmatrix-env
+  concept: math-matrix
+  name: Double-bar matrix norm
+  syntax: '\begin{Vmatrix} ... \end{Vmatrix}'
+  names: [Vmatrix]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[
+      \begin{Vmatrix}
+        1 & 0 \\
+        0 & 1
+      \end{Vmatrix}
+    \]
+  variants:
+    - |
+      $\begin{Vmatrix} u \\ v \end{Vmatrix}$
+  source: https://ctan.org/pkg/amsmath
+  notes: Double vertical bars, used for matrix norms.
+
+- id: latex.math.smallmatrix-env
+  concept: math-matrix
+  name: Small inline matrix
+  syntax: '\begin{smallmatrix} ... \end{smallmatrix}'
+  names: [smallmatrix]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    The matrix $\bigl(\begin{smallmatrix} 1 & 2 \\ 3 & 4 \end{smallmatrix}\bigr)$ is small.
+  variants:
+    - |
+      Use $\left(\begin{smallmatrix} a \\ b \end{smallmatrix}\right)$ in text.
+  source: https://ctan.org/pkg/amsmath
+  notes: Text-size matrix for use inside a line of prose. The surrounding delimiters need bigl or left.
+
+- id: latex.math.array-in-math
+  concept: math-array
+  name: Array in math
+  syntax: '\begin{array}{column spec} ... \end{array}'
+  names: [array]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    \[
+      \begin{array}{c|cc}
+        x & 1 & 2 \\
+        \hline
+        f(x) & 3 & 4
+      \end{array}
+    \]
+  variants:
+    - |
+      $\begin{array}{lr} a & \{b\} \end{array}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The column spec uses l, c, r and vertical bars. The braces in the variant are escaped on purpose.
+
+- id: latex.math.tag-command
+  concept: math-tag
+  name: Custom equation tag
+  syntax: '\tag{label}'
+  names: [tag]
+  context: math
+  priority: P2
+  behavior: container
+  editable: [label]
+  requires: [amsmath]
+  example: |
+    \begin{equation}
+      E = mc^2 \tag{A}
+    \end{equation}
+  variants:
+    - |
+      \begin{equation}
+        x = y \tag*{(star)}
+      \end{equation}
+    - |
+      \begin{align}
+        a &= b \tag{1.1} \\
+        c &= d \tag{1.2}
+      \end{align}
+  source: https://ctan.org/pkg/amsmath
+  notes: The tag replaces the automatic number. The starred form sets the tag without parentheses. Labels inside a tag are text, not references.
+
+- id: latex.math.notag-command
+  concept: math-tag
+  name: Suppress equation number on a row
+  syntax: '\notag'
+  names: [notag]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{align}
+      a &= b \notag \\
+      c &= d
+    \end{align}
+  variants:
+    - |
+      \begin{align}
+        x &= 1 \\
+        y &= 2 \notag
+      \end{align}
+  source: https://ctan.org/pkg/amsmath
+  notes: Removes the number for one row. Place it at the end of the row before the line break.
+
+- id: latex.math.nonumber-command
+  concept: math-tag
+  name: Suppress number on one equation
+  syntax: '\nonumber'
+  names: [nonumber]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{equation}
+      x = 1 \nonumber
+    \end{equation}
+  variants:
+    - |
+      \begin{equation}
+        a + b = c \nonumber
+      \end{equation}
+  source: https://ctan.org/pkg/amsmath
+  notes: The older name for notag. Both are kept because existing documents use either.
+
+- id: latex.math.label-eqref
+  concept: math-label
+  name: Equation label and reference
+  syntax: '\label{key} ... \eqref{key}'
+  names: [label, eqref]
+  context: math
+  priority: P0
+  behavior: protected
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{equation}\label{eq:energy}
+      E = mc^2
+    \end{equation}
+    By \eqref{eq:energy} the energy is finite.
+  variants:
+    - |
+      Equation \eqref{eq:energy} with a parenthesised number, after \ref{eq:energy} for the bare number.
+    - |
+      \begin{align}
+        a &= b \label{eq:a} \\
+        c &= d \label{eq:c}
+      \end{align}
+      Both \eqref{eq:a} and \eqref{eq:c} hold.
+  source: https://latexref.xyz/Cross-references.html
+  notes: The key is a plain string with no spaces. eqref adds parentheses, ref does not. Labels can break if placed after a double backslash on the same row.
+
+- id: latex.math.subequations-env
+  concept: math-numbered
+  name: Subequations with a shared number
+  syntax: '\begin{subequations} ... \end{subequations}'
+  names: [subequations]
+  context: block
+  priority: P3
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{subequations}\label{eq:pair}
+      \begin{align}
+        a &= 1 \label{eq:pair-a} \\
+        b &= 2 \label{eq:pair-b}
+      \end{align}
+    \end{subequations}
+  variants:
+    - |
+      \begin{subequations}
+        \begin{equation} x = 0 \end{equation}
+        \begin{equation} y = 0 \end{equation}
+      \end{subequations}
+  source: https://ctan.org/pkg/amsmath
+  notes: The inner numbers get letter suffixes, such as 1a and 1b. The label on the outer environment is the group number.
+
+- id: latex.math.intertext-command
+  concept: math-text
+  name: Text between aligned rows
+  syntax: '\intertext{text}'
+  names: [intertext]
+  context: math
+  priority: P2
+  behavior: container
+  editable: [text]
+  requires: [amsmath]
+  example: |
+    \begin{align}
+      a &= b \\
+      \intertext{where $c$ is a fixed constant} c &= d
+    \end{align}
+  variants:
+    - |
+      \begin{align}
+        x &= 1 \\
+        \intertext{with \textit{emphasis} in the text}
+        y &= 2
+      \end{align}
+  source: https://ctan.org/pkg/amsmath
+  notes: The argument is prose, and it may contain inline math. It sits between rows and is not numbered.
+
+- id: latex.math.shortintertext-command
+  concept: math-text
+  name: Short text between aligned rows
+  syntax: '\shortintertext{text}'
+  names: [shortintertext]
+  context: math
+  priority: P3
+  behavior: container
+  editable: [text]
+  requires: [mathtools]
+  example: |
+    \begin{align}
+      a &= b \\
+      \shortintertext{and} c &= d
+    \end{align}
+  variants:
+    - |
+      \begin{align}
+        x &= 1 \\
+        \shortintertext{so that} y &= 2
+      \end{align}
+  source: https://ctan.org/pkg/mathtools
+  notes: Like intertext but with less vertical space, for one short word between rows.
+
+- id: latex.math.numberwithin-command
+  concept: math-numbered
+  name: Equation numbers within a section
+  syntax: '\numberwithin{equation}{section}'
+  names: [numberwithin]
+  context: preamble
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: [amsmath]
+  example: |
+    \numberwithin{equation}{section}
+  variants:
+    - |
+      \numberwithin{equation}{subsection}
+  source: https://ctan.org/pkg/amsmath
+  notes: Restarts equation numbers at each section, giving numbers like 2.5. The outer counter must exist in the document class.
+
+- id: latex.math.frac-command
+  concept: math-fraction
+  name: Fraction
+  syntax: '\frac{numerator}{denominator}'
+  names: [frac]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\frac{a+b}{c-d}$
+  variants:
+    - |
+      $\frac{\frac{1}{x}}{\frac{2}{y}}$
+    - |
+      \[ \frac{\sqrt{x^2+1}}{\left(x+1\right)} \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Nested braces are common in fractions. Both arguments are math.
+
+- id: latex.math.dfrac-command
+  concept: math-fraction
+  name: Display-size fraction
+  syntax: '\dfrac{numerator}{denominator}'
+  names: [dfrac]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    $\dfrac{1}{2} + \dfrac{x}{y}$
+  variants:
+    - |
+      \[ \dfrac{\dfrac{a}{b}}{c} \]
+  source: https://ctan.org/pkg/amsmath
+  notes: Forces display size even in inline math, which can grow the line.
+
+- id: latex.math.tfrac-command
+  concept: math-fraction
+  name: Text-size fraction
+  syntax: '\tfrac{numerator}{denominator}'
+  names: [tfrac]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[ x = \tfrac{1}{2} \cdot \tfrac{3}{4} \]
+  variants:
+    - |
+      $\tfrac{a}{b}$
+  source: https://ctan.org/pkg/amsmath
+  notes: Forces text size inside display math, which keeps a line compact.
+
+- id: latex.math.cfrac-command
+  concept: math-fraction
+  name: Continued fraction
+  syntax: '\cfrac{numerator}{denominator}'
+  names: [cfrac]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[
+      x = a_0 + \cfrac{1}{a_1 + \cfrac{1}{a_2}}
+    \]
+  variants:
+    - |
+      \[ \cfrac{1}{1+\cfrac{1}{1+\cfrac{1}{x}}} \]
+  source: https://ctan.org/pkg/amsmath
+  notes: Stacks nested fractions at display size so each level stays readable.
+
+- id: latex.math.genfrac-command
+  concept: math-fraction
+  name: Generalised fraction with delimiters
+  syntax: '\genfrac{left}{right}{thickness}{style}{numerator}{denominator}'
+  names: [genfrac]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\genfrac{(}{)}{0pt}{}{n}{k}$
+  variants:
+    - |
+      $\genfrac{[}{]}{2pt}{0}{a}{b}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Six arguments. Empty braces mean default. The thickness 0pt removes the bar.
+
+- id: latex.math.binom-command
+  concept: math-binomial
+  name: Binomial coefficient
+  syntax: '\binom{n}{k}'
+  names: [binom]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    $\binom{n}{k} = \frac{n!}{k!(n-k)!}$
+  variants:
+    - |
+      \[ \binom{n}{\frac{k}{2}} \]
+  source: https://ctan.org/pkg/amsmath
+  notes: Provided by amsmath as a stacked fraction with no bar.
+
+- id: latex.math.sqrt-command
+  concept: math-root
+  name: Square root
+  syntax: '\sqrt{radicand}'
+  names: [sqrt]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\sqrt{x^2 + y^2}$
+  variants:
+    - |
+      $\sqrt{\sqrt{2}}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The radicand can nest. The root stretches to fit the content.
+
+- id: latex.math.nth-root
+  concept: math-root
+  name: Nth root
+  syntax: '\sqrt[index]{radicand}'
+  names: [sqrt]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\sqrt[3]{x + 1}$
+  variants:
+    - |
+      \[ \sqrt[n]{\frac{a}{b}} \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The optional argument in square brackets is the index. A closing bracket inside the index needs braces.
+
+- id: latex.math.superscript
+  concept: math-script
+  name: Superscript
+  syntax: '^{exponent}'
+  names: []
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $x^2 + e^{i\pi}$
+  variants:
+    - |
+      $x^{y^{z}} + a^b^c$
+  source: https://latexref.xyz/Subscripts-and-superscripts.html
+  notes: Without braces only one character is raised. Stacked superscripts without braces are an error in TeX, so the variant is for stress only and may not compile.
+  validate: false
+
+- id: latex.math.subscript
+  concept: math-script
+  name: Subscript
+  syntax: '_{index}'
+  names: []
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $a_1, a_{i,j}, x_{n+1}$
+  variants:
+    - |
+      $x_{i}^{2}$ and $x^{2}_{i}$ in either order.
+  source: https://latexref.xyz/Subscripts-and-superscripts.html
+  notes: Single characters need no braces. Index text can contain commas and other math.
+
+- id: latex.math.primes
+  concept: math-primes
+  name: Prime marks
+  syntax: 'f''(x)'
+  names: []
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $f'(x) + f''(x) = f^{\prime\prime\prime}(x)$
+  variants:
+    - |
+      $f'_{n}$ and $x^{\prime}$ are both valid.
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The apostrophe is a shorthand for a superscript prime. Use the prime command when the prime sits before a subscript.
+
+- id: latex.math.sum-operator
+  concept: math-sum-integral
+  name: Summation
+  syntax: '\sum_{lower}^{upper} body'
+  names: [sum]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    \[ \sum_{i=1}^{n} i = \frac{n(n+1)}{2} \]
+  variants:
+    - |
+      $\sum_{i=1}^{n} a_i$ in text puts limits beside.
+    - |
+      \[ \sum_{\substack{i \in I \\ j \in J}} x_{ij} \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: In display style the limits sit above and below. In inline style they sit as scripts.
+
+- id: latex.math.prod-operator
+  concept: math-sum-integral
+  name: Product
+  syntax: '\prod_{lower}^{upper} body'
+  names: [prod]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    \[ \prod_{k=1}^{n} k = n! \]
+  variants:
+    - |
+      $\prod_{p \text{ prime}} \frac{1}{1-p^{-s}}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Same limit rules as sum. The text inside a condition needs text mode.
+
+- id: latex.math.int-operator
+  concept: math-sum-integral
+  name: Integral
+  syntax: '\int_{lower}^{upper} integrand \, d x'
+  names: [int]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    \[ \int_0^1 x^2 \, dx = \frac{1}{3} \]
+  variants:
+    - |
+      $\int f(x)\,\mathrm{d}x$
+    - |
+      \[ \int_{-\infty}^{\infty} e^{-t^2}\, dt = \sqrt{\pi} \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Integrals keep their limits beside the sign by default. Thin space before the differential is conventional.
+
+- id: latex.math.multiple-integral
+  concept: math-sum-integral
+  name: Double and contour integrals
+  syntax: '\iint, \iiint, \oint'
+  names: [iint, iiint, oint]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[ \iint_{D} f(x,y)\,dx\,dy \]
+  variants:
+    - |
+      $\oint_C \mathbf{F}\cdot d\mathbf{r}$ and $\iiint_V \rho\, dV$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Multiple integrals with the same limits sit on the sign. Some fonts draw the contour sign smaller.
+
+- id: latex.math.limits-command
+  concept: math-limits
+  name: Force limits above and below
+  syntax: '\limits'
+  names: [limits]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    $\sum\limits_{i=1}^{n} a_i$
+  variants:
+    - |
+      $\int\limits_{0}^{1} f$ puts the bounds above and below.
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Forces the scripts of a large operator to sit above and below even in inline math.
+
+- id: latex.math.nolimits-command
+  concept: math-limits
+  name: Force limits beside the operator
+  syntax: '\nolimits'
+  names: [nolimits]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    \[ \sum\nolimits_{i=1}^{n} a_i \]
+  variants:
+    - |
+      \[ \lim\nolimits_{x \to 0} \frac{\sin x}{x} \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Puts the bounds as subscript and superscript, the opposite of limits.
+
+- id: latex.math.substack-command
+  concept: math-substack
+  name: Stacked subscript
+  syntax: '\substack{line1 \\ line2}'
+  names: [substack]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[ \sum_{\substack{0 < i < m \\ 0 < j < n}} P(i,j) \]
+  variants:
+    - |
+      $\sum_{\substack{1 \le k \le n \\ k \ne 2}} k$
+  source: https://ctan.org/pkg/amsmath
+  notes: Each line is math. Use it inside the limit of a large operator.
+
+- id: latex.math.operatorname
+  concept: math-operator
+  name: Named operator
+  syntax: '\operatorname{name}'
+  names: [operatorname]
+  context: math
+  priority: P1
+  behavior: container
+  editable: [name]
+  requires: [amsmath]
+  example: |
+    $\operatorname{sech}(x) = \frac{2}{e^x + e^{-x}}$
+  variants:
+    - |
+      $\operatorname*{argmax}_{x} f(x)$
+  source: https://ctan.org/pkg/amsmath
+  notes: The name is upright text. The starred form puts the limits above and below.
+
+- id: latex.math.operatorname-star
+  concept: math-operator
+  name: Named operator with limits above and below
+  syntax: '\operatorname*{name}'
+  names: [operatorname*]
+  context: math
+  priority: P2
+  behavior: container
+  editable: [name]
+  requires: [amsmath]
+  example: |
+    \[ \operatorname*{arg\,max}_{x \in X} f(x) \]
+  variants:
+    - |
+      \[ \operatorname*{Res}_{z=0} g(z) \]
+  source: https://ctan.org/pkg/amsmath
+  notes: Starred operatorname places the limits above and below the name, like sum.
+
+- id: latex.math.declare-math-operator
+  concept: math-operator-declaration
+  name: Declare a math operator
+  syntax: '\DeclareMathOperator{\name}{text}'
+  names: [DeclareMathOperator]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: [amsmath]
+  example: |
+    \DeclareMathOperator{\Tr}{Tr}
+    \DeclareMathOperator{\rank}{rank}
+  variants:
+    - |
+      \DeclareMathOperator*{\argmax}{arg\,max}
+  source: https://ctan.org/pkg/amsmath
+  notes: Defines a command that prints an upright name. The starred form gives limits above and below. The example is preamble only.
+
+- id: latex.math.declare-paired-delimiter
+  concept: math-delimiter
+  name: Declare a paired delimiter
+  syntax: '\DeclarePairedDelimiter{\name}{open}{close}'
+  names: [DeclarePairedDelimiter]
+  context: preamble
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: [mathtools]
+  example: |
+    \DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+    \DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+  variants:
+    - |
+      \DeclarePairedDelimiter{\ceil}{\lceil}{\rceil}
+  source: https://ctan.org/pkg/mathtools
+  notes: The new command takes an optional star for fixed size, and a body argument. Defined in mathtools, not in the kernel.
+
+- id: latex.math.left-right
+  concept: math-delimiter
+  name: Automatic delimiters
+  syntax: '\left( ... \right)'
+  names: [left, right]
+  context: math
+  priority: P0
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    \[ \left( \frac{a}{b} \right)^2 \]
+  variants:
+    - |
+      \[ \left[ \sum_{i} x_i \right] \quad \left\{ x \right. \]
+    - |
+      $\left\langle u, v \right\rangle$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Every left needs a right, and the invisible delimiter is written with a dot. Nested left and right pairs are legal and must match.
+
+- id: latex.math.big-sizes
+  concept: math-delimiter
+  name: Manual delimiter sizes
+  syntax: '\big, \Big, \bigg, \Bigg followed by a delimiter'
+  names: [big, Big, bigg, Bigg]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    \[ \big( \Big[ \bigg\{ \Bigg| x \Bigg| \bigg\} \Big] \big) \]
+  variants:
+    - |
+      $\big(\frac{1}{2}\big)$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Fixed sizes from smallest to largest. Used when left and right would stretch too far.
+
+- id: latex.math.bigl-bigr
+  concept: math-delimiter
+  name: Sized open and close delimiters
+  syntax: '\bigl( ... \bigr)'
+  names: [bigl, bigr, Bigl, Bigr, biggl, biggr]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    $\bigl( x + \Bigl[ y \Bigr] \bigr)$
+  variants:
+    - |
+      \[ \biggl\langle \sum a_i \biggr\rangle \]
+  source: https://ctan.org/pkg/amsmath
+  notes: Open and close forms that avoid the spacing of plain big. Use them in pairs.
+
+- id: latex.math.middle-delimiter
+  concept: math-delimiter
+  name: Middle delimiter inside left and right
+  syntax: '\middle|'
+  names: [middle]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    \[ \left\{ x \,\middle|\, x \in A \right\} \]
+  variants:
+    - |
+      \[ \left( \frac{a}{b} \middle\| c \right) \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Only valid between a left and a right. The bar must be followed by a delimiter character.
+
+- id: latex.math.hat-accent
+  concept: math-accent
+  name: Hat accent
+  syntax: '\hat{symbol}'
+  names: [hat]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\hat{x} + \hat\beta$
+  variants:
+    - |
+      $\widehat{ABC}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Single-character argument may omit braces. widehat stretches over several characters.
+
+- id: latex.math.widehat-accent
+  concept: math-accent
+  name: Wide hat accent
+  syntax: '\widehat{expression}'
+  names: [widehat]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    \[ \widehat{x+y} = \hat{x} + \hat{y} \]
+  variants:
+    - |
+      $\widehat{\text{AB}}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Stretches over the whole argument, unlike hat.
+
+- id: latex.math.bar-accent
+  concept: math-accent
+  name: Bar accent
+  syntax: '\bar{symbol}'
+  names: [bar]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\bar{x} = \frac{1}{n}\sum_{i} x_i$
+  variants:
+    - |
+      $\overline{x y}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Bar is short over one symbol. overline draws a bar over any expression.
+
+- id: latex.math.overline-command
+  concept: math-accent
+  name: Overline
+  syntax: '\overline{expression}'
+  names: [overline]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\overline{a+b} = \overline{a} + \overline{b}$
+  variants:
+    - |
+      $\overline{\overline{z}}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Draws a bar of arbitrary length over an expression, used for complex conjugates.
+
+- id: latex.math.tilde-accent
+  concept: math-accent
+  name: Tilde accent
+  syntax: '\tilde{symbol}'
+  names: [tilde]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\tilde{x} = x - \bar{x}$
+  variants:
+    - |
+      $\widetilde{xyz}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: widetilde stretches over several characters. The short form is for one symbol.
+
+- id: latex.math.vec-accent
+  concept: math-accent
+  name: Vector arrow
+  syntax: '\vec{symbol}'
+  names: [vec]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\vec{v} + \vec{w}$
+  variants:
+    - |
+      $\overrightarrow{AB} = \overleftarrow{BA}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Single arrow above a symbol. The overrightarrow form stretches over several characters.
+
+- id: latex.math.dot-accent
+  concept: math-accent
+  name: Dot accent for time derivatives
+  syntax: '\dot{symbol}'
+  names: [dot]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    $\dot{x} = v, \quad \ddot{x} = a$
+  variants:
+    - |
+      $\dddot{x}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Dot and double dot are used for time derivatives. The dddot form comes from amsmath.
+
+- id: latex.math.overbrace
+  concept: math-brace
+  name: Overbrace with label
+  syntax: '\overbrace{expression}^{label}'
+  names: [overbrace]
+  context: math
+  priority: P2
+  behavior: container
+  editable: [label]
+  requires: [amsmath]
+  example: |
+    \[ \overbrace{a + b + c}^{\text{sum}} = d \]
+  variants:
+    - |
+      $\overbrace{x_1 + \cdots + x_n}^{n \text{ terms}}$
+  source: https://ctan.org/pkg/amsmath
+  notes: The superscript is set above the brace and is prose.
+
+- id: latex.math.underbrace
+  concept: math-brace
+  name: Underbrace with label
+  syntax: '\underbrace{expression}_{label}'
+  names: [underbrace]
+  context: math
+  priority: P2
+  behavior: container
+  editable: [label]
+  requires: [amsmath]
+  example: |
+    \[ \underbrace{x + y}_{\text{pair}} + z \]
+  variants:
+    - |
+      $\underbrace{a b c}_{\text{product}}$
+  source: https://ctan.org/pkg/amsmath
+  notes: The subscript is set below the brace and is prose.
+
+- id: latex.math.overset
+  concept: math-stacked
+  name: Symbol over another symbol
+  syntax: '\overset{above}{base}'
+  names: [overset]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[ a \overset{\text{def}}{=} b + c \]
+  variants:
+    - |
+      $x \overset{!}{=} 0$
+  source: https://ctan.org/pkg/amsmath
+  notes: Places the first argument above the second, as a relation with a note.
+
+- id: latex.math.underset
+  concept: math-stacked
+  name: Symbol under another symbol
+  syntax: '\underset{below}{base}'
+  names: [underset]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[ \underset{x \to 0}{\lim} f(x) \]
+  variants:
+    - |
+      $\underset{n}{\max} a_n$
+  source: https://ctan.org/pkg/amsmath
+  notes: Places the first argument below the second. Common for a limit under an operator name.
+
+- id: latex.math.stackrel
+  concept: math-stacked
+  name: Stacked relation symbol
+  syntax: '\stackrel{above}{base}'
+  names: [stackrel]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    \[ X_n \stackrel{d}{\longrightarrow} X \]
+  variants:
+    - |
+      $a \stackrel{\text{def}}{=} b$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The kernel form of overset, with the same idea and a different argument order.
+
+- id: latex.math.xrightarrow
+  concept: math-arrow
+  name: Long right arrow with label
+  syntax: '\xrightarrow[below]{above}'
+  names: [xrightarrow]
+  context: math
+  priority: P2
+  behavior: container
+  editable: [above, below]
+  requires: [amsmath]
+  example: |
+    \[ A \xrightarrow{f} B \xrightarrow[\text{below}]{g} C \]
+  variants:
+    - |
+      $\xrightarrow{\quad} \;$
+  source: https://ctan.org/pkg/amsmath
+  notes: The arrow grows to fit the label. The optional argument is set below.
+
+- id: latex.math.xleftarrow
+  concept: math-arrow
+  name: Long left arrow with label
+  syntax: '\xleftarrow[below]{above}'
+  names: [xleftarrow]
+  context: math
+  priority: P3
+  behavior: container
+  editable: [above, below]
+  requires: [amsmath]
+  example: |
+    \[ X \xleftarrow{\phi} Y \]
+  variants:
+    - |
+      $\xleftarrow[k]{h} Z$
+  source: https://ctan.org/pkg/amsmath
+  notes: Mirror of xrightarrow. The optional and required arguments follow the same pattern.
+
+- id: latex.math.mathbf-font
+  concept: math-font
+  name: Bold roman in math
+  syntax: '\mathbf{text}'
+  names: [mathbf]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\mathbf{v} = (v_1, v_2)$
+  variants:
+    - |
+      $\mathbf{A}^{\mathbf{T}}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Bold roman for vectors and matrices. Digits and Greek letters do not change in every font.
+
+- id: latex.math.mathrm-font
+  concept: math-font
+  name: Roman in math
+  syntax: '\mathrm{text}'
+  names: [mathrm]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\mathrm{d}x + \mathrm{e}^{x}$
+  variants:
+    - |
+      $x_{\mathrm{max}}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Upright letters for differentials, units and subscripts that are words.
+
+- id: latex.math.mathit-font
+  concept: math-font
+  name: Italic in math
+  syntax: '\mathit{text}'
+  names: [mathit]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\mathit{ab} = a b$
+  variants:
+    - |
+      $\mathit{\alpha\beta}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Italic letters. Multi-letter words are better written with mathrm or operatorname.
+
+- id: latex.math.mathsf-font
+  concept: math-font
+  name: Sans serif in math
+  syntax: '\mathsf{text}'
+  names: [mathsf]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\mathsf{Cov}(X, Y)$
+  variants:
+    - |
+      $\mathsf{x}_{\mathsf{i}}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Sans serif letters for names such as operators or variables.
+
+- id: latex.math.mathtt-font
+  concept: math-font
+  name: Typewriter in math
+  syntax: '\mathtt{text}'
+  names: [mathtt]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\mathtt{code}(x) = \mathtt{0}$
+  variants:
+    - |
+      $\mathtt{A}_{\mathtt{B}}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Monospace letters for code-like symbols.
+
+- id: latex.math.mathcal-font
+  concept: math-font
+  name: Calligraphic in math
+  syntax: '\mathcal{text}'
+  names: [mathcal]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $\mathcal{L}(f) = \mathcal{F}\{f\}$
+  variants:
+    - |
+      $\mathcal{O}(n \log n)$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Uppercase letters only in the standard fonts. Lowercase calligraphic letters are not provided.
+
+- id: latex.math.mathbb-font
+  concept: math-font
+  name: Blackboard bold in math
+  syntax: '\mathbb{text}'
+  names: [mathbb]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: [amssymb]
+  example: |
+    $\mathbb{R}^n \supset \mathbb{Z}_{+}$
+  variants:
+    - |
+      $\mathbb{E}[X] = \int x\, \mathrm{d}F$
+  source: https://ctan.org/pkg/amssymb
+  notes: Used for number sets. amssymb provides the symbol font it needs.
+
+- id: latex.math.mathfrak-font
+  concept: math-font
+  name: Fraktur in math
+  syntax: '\mathfrak{text}'
+  names: [mathfrak]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: [amssymb]
+  example: |
+    $\mathfrak{g} \subset \mathfrak{gl}(n)$
+  variants:
+    - |
+      $\mathfrak{A}$
+  source: https://ctan.org/pkg/amssymb
+  notes: Fraktur letters for Lie algebras and some ideals. Provided by amssymb.
+
+- id: latex.math.boldsymbol-command
+  concept: math-font
+  name: Bold symbol in math
+  syntax: '\boldsymbol{expression}'
+  names: [boldsymbol]
+  context: math
+  priority: P1
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    $\boldsymbol{\alpha} + \boldsymbol{\beta}$
+  variants:
+    - |
+      $\boldsymbol{\nabla}\cdot\boldsymbol{x}$
+  source: https://ctan.org/pkg/amsmath
+  notes: Makes Greek letters and symbols bold, which mathbf does not do.
+
+- id: latex.math.bm-command
+  concept: math-font
+  name: Bold math with bm
+  syntax: '\bm{expression}'
+  names: [bm]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [bm]
+  example: |
+    $\bm{\alpha} \cdot \bm{x} = \bm{\beta}$
+  variants:
+    - |
+      $\bm{\sigma}_{\bm{i}}$
+  source: https://ctan.org/pkg/bm
+  notes: Works for Greek and operators. The package is the alternative to boldsymbol.
+
+- id: latex.math.text-command
+  concept: math-text
+  name: Text inside an equation
+  syntax: '\text{text}'
+  names: [text]
+  context: math
+  priority: P0
+  behavior: container
+  editable: [text]
+  requires: [amsmath]
+  example: |
+    \[ f(x) = \begin{cases} 1 & \text{if } x > 0 \end{cases} \]
+  variants:
+    - |
+      $x = 1 \text{ and } y = 2$
+    - |
+      \[ \text{Pr}(A \mid B) = \frac{\text{Pr}(A \cap B)}{\text{Pr}(B)} \]
+  source: https://ctan.org/pkg/amsmath
+  notes: The argument is upright text in the document font. Spaces are kept. Nested math should not be added inside.
+
+- id: latex.math.mbox-in-math
+  concept: math-text
+  name: Box text in math
+  syntax: '\mbox{text}'
+  names: [mbox]
+  context: math
+  priority: P3
+  behavior: container
+  editable: [text]
+  requires: []
+  example: |
+    $x = 1 \mbox{ with spaces}$
+  variants:
+    - |
+      $\mbox{a}\mbox{b}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: An older form of text. It does not change the font and does not wrap, so text is kept on one line.
+
+- id: latex.math.space-thin-medium
+  concept: math-space
+  name: Thin, medium and thick spaces
+  syntax: '\, \: \;'
+  names: []
+  context: math
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    $a\,b\:c\;d$
+  variants:
+    - |
+      $\int f(x)\!\,dx$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Thin, medium and thick spaces. The negative thin space backslash exclamation removes a small gap.
+
+- id: latex.math.space-quad
+  concept: math-space
+  name: Quad and explicit horizontal space
+  syntax: '\quad \qquad \hspace{length}'
+  names: [quad, qquad, hspace]
+  context: math
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    \[ a \quad b \qquad c \hspace{1em} d \]
+  variants:
+    - |
+      $x\ y$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Quad is one em, qquad is two. A control space before a letter in math is kept as a space.
+
+- id: latex.math.phantom-command
+  concept: math-phantom
+  name: Invisible spacing
+  syntax: '\phantom{expression}'
+  names: [phantom]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    $x \phantom{+ y} = z$
+  variants:
+    - |
+      \[ a^{\phantom{2}} + b \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Keeps the space of the argument without drawing it. Used to align text in equations.
+
+- id: latex.math.vphantom-hphantom
+  concept: math-phantom
+  name: Vertical and horizontal phantom
+  syntax: '\vphantom{expression} \hphantom{expression}'
+  names: [vphantom, hphantom]
+  context: math
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    \[ \vphantom{\frac{1}{2}} x \hphantom{\alpha} + y \]
+  variants:
+    - |
+      $\left(\vphantom{\frac{a}{b}}\right)$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The vphantom keeps the height and the hphantom keeps the width only. Both are invisible.
+
+- id: latex.math.mathchoice-command
+  concept: math-styles
+  name: Choose a form per math style
+  syntax: '\mathchoice{display}{text}{script}{scriptscript}'
+  names: [mathchoice]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $a \mathchoice{\frac{1}{2}}{1/2}{1/2}{1/2} b$
+  variants:
+    - |
+      \[ x \mathchoice{\displaystyle a}{b}{c}{d} \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Four arguments, one per style. Rarely needed except for custom layouts.
+
+- id: latex.math.style-switch
+  concept: math-styles
+  name: Switch math style
+  syntax: '\displaystyle \textstyle \scriptstyle'
+  names: [displaystyle, textstyle, scriptstyle]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    $\displaystyle \sum_{i} a_i \textstyle \sum_{j} b_j$
+  variants:
+    - |
+      {\scriptstyle a + b} = c
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Changes the size of everything after it in the current group. The braces limit the change.
+
+- id: latex.math.textcolor
+  concept: math-color
+  name: Coloured math with textcolor
+  syntax: '\textcolor{colour}{expression}'
+  names: [textcolor]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [xcolor]
+  example: |
+    $\textcolor{red}{x} + \textcolor{blue}{y} = 0$
+  variants:
+    - |
+      \[ \textcolor[rgb]{0.2,0.4,0.8}{a^2} + b \]
+  source: https://ctan.org/pkg/xcolor
+  notes: Colour applies to the argument only. The colour model can be given in brackets.
+
+- id: latex.math.color-switch
+  concept: math-color
+  name: Colour switch in math group
+  syntax: '{\color{colour} expression}'
+  names: [color]
+  context: math
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: [xcolor]
+  example: |
+    $a + {\color{red} b + c} = d$
+  variants:
+    - |
+      \[ {\color{green} \sum x_i} \]
+  source: https://ctan.org/pkg/xcolor
+  notes: Colour lasts until the closing brace of the group.
+
+- id: latex.math.boxed-command
+  concept: math-boxed
+  name: Boxed equation part
+  syntax: '\boxed{expression}'
+  names: [boxed]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[ \boxed{E = mc^2} \]
+  variants:
+    - |
+      \begin{align}
+        \boxed{a = b}
+      \end{align}
+  source: https://ctan.org/pkg/amsmath
+  notes: Draws a box around the argument. The argument is math.
+
+- id: latex.math.cancel-command
+  concept: math-cancel
+  name: Cancel a term
+  syntax: '\cancel{expression}'
+  names: [cancel]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [cancel]
+  example: |
+    \[ \frac{\cancel{x}\, y}{\cancel{x}} = y \]
+  variants:
+    - |
+      $\cancel{a+b}$
+  source: https://ctan.org/pkg/cancel
+  notes: Draws a diagonal line through the argument.
+
+- id: latex.math.bcancel-xcancel
+  concept: math-cancel
+  name: Cancel in other directions
+  syntax: '\bcancel{expression} \xcancel{expression}'
+  names: [bcancel, xcancel]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: [cancel]
+  example: |
+    \[ \bcancel{a} + \xcancel{b} \]
+  variants:
+    - |
+      $\xcancel{x + y}$
+  source: https://ctan.org/pkg/cancel
+  notes: bcancel draws the backward diagonal, xcancel draws both diagonals.
+
+- id: latex.math.ldots-dots
+  concept: math-dots
+  name: Baseline dots
+  syntax: '\ldots \dots'
+  names: [ldots, dots]
+  context: math
+  priority: P0
+  behavior: protected
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[ a_1, a_2, \ldots, a_n \]
+  variants:
+    - |
+      $x_1 + \dots + x_n$
+  source: https://ctan.org/pkg/amsmath
+  notes: Dots on the baseline. dots adapts to the surrounding operators in amsmath.
+
+- id: latex.math.cdots-dots
+  concept: math-dots
+  name: Centred dots
+  syntax: '\cdots'
+  names: [cdots]
+  context: math
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    \[ x_1 + x_2 + \cdots + x_n \]
+  variants:
+    - |
+      $\{1, \cdots, n\}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Dots centred on the math axis, used between plus and times.
+
+- id: latex.math.vdots-ddots
+  concept: math-dots
+  name: Vertical and diagonal dots
+  syntax: '\vdots \ddots'
+  names: [vdots, ddots]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    \[
+      \begin{pmatrix}
+        a_{11} & \cdots & a_{1n} \\
+        \vdots & \ddots & \vdots \\
+        a_{m1} & \cdots & a_{mn}
+      \end{pmatrix}
+    \]
+  variants:
+    - |
+      $\vdots$ alone
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Used inside matrices and arrays. ddots is the diagonal form.
+
+- id: latex.math.relation-order
+  concept: math-relation
+  name: Order relations
+  syntax: '\leq \geq \ll \gg'
+  names: [leq, geq, ll, gg]
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $x \leq y$, $y \geq z$, and $a \ll b$.
+  variants:
+    - |
+      $x \le y \ge z$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The short forms le and ge are also defined. Both spellings are common.
+
+- id: latex.math.relation-equivalence
+  concept: math-relation
+  name: Equivalence and proportionality
+  syntax: '\approx \sim \simeq \equiv \propto'
+  names: [approx, sim, simeq, equiv, propto]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $x \approx 1$, $X \sim N(0,1)$, $a \equiv b$, $y \propto x$.
+  variants:
+    - |
+      $f \simeq g$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Sim is used for distributions in statistics. Equiv is for congruence.
+
+- id: latex.math.relation-negated
+  concept: math-relation
+  name: Negated relations
+  syntax: '\not\relation'
+  names: [not, neq, nless]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $a \neq b$, $x \not\in A$, and $y \nless z$.
+  variants:
+    - |
+      $\not\subset$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The not command stacks a slash on the next relation. neq is a shorter form.
+
+- id: latex.math.arrows-simple
+  concept: math-arrow
+  name: Simple arrows
+  syntax: '\to \rightarrow \leftarrow \mapsto'
+  names: [to, rightarrow, leftarrow, mapsto]
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $f: A \to B$ and $x \mapsto x^2$.
+  variants:
+    - |
+      $a \rightarrow b \leftarrow c$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: To and rightarrow are the same symbol. Mapsto is for maps between sets.
+
+- id: latex.math.arrows-double
+  concept: math-arrow
+  name: Double arrows
+  syntax: '\Rightarrow \Leftarrow \Leftrightarrow'
+  names: [Rightarrow, Leftarrow, Leftrightarrow]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $p \Rightarrow q$ and $p \Leftrightarrow q$.
+  variants:
+    - |
+      $A \Leftarrow B$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Implication arrows used in logic.
+
+- id: latex.math.arrows-long
+  concept: math-arrow
+  name: Long arrows
+  syntax: '\longrightarrow \longleftrightarrow'
+  names: [longrightarrow, longleftrightarrow]
+  context: math
+  priority: P2
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    \[ A \longrightarrow B \longleftrightarrow C \]
+  variants:
+    - |
+      $x \longmapsto y$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Wider versions of the basic arrows.
+
+- id: latex.math.greek-lower
+  concept: math-greek
+  name: Lowercase Greek letters
+  syntax: '\alpha \beta \gamma'
+  names: [alpha, beta, gamma, delta, epsilon, lambda, mu, pi, sigma, omega]
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $\alpha + \beta = \gamma$ and $\lambda \mu \pi \sigma \omega$.
+  variants:
+    - |
+      $\delta \epsilon \zeta \eta \theta \iota \kappa \nu \xi \rho \tau \upsilon \phi \chi \psi$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Lowercase Greek letters are variables in math. Their names are not spelled out as text.
+
+- id: latex.math.greek-upper
+  concept: math-greek
+  name: Uppercase Greek letters
+  syntax: '\Gamma \Delta \Sigma \Omega'
+  names: [Gamma, Delta, Theta, Lambda, Xi, Pi, Sigma, Phi, Psi, Omega]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $\Gamma \Delta \Theta \Lambda \Xi \Pi \Sigma \Phi \Psi \Omega$
+  variants:
+    - |
+      $\Delta x = x_1 - x_0$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Uppercase letters that have Latin look-alikes are not defined, so A, B and similar are typed directly.
+
+- id: latex.math.greek-variants
+  concept: math-greek
+  name: Greek letter variants
+  syntax: '\varepsilon \varphi \vartheta'
+  names: [varepsilon, varphi, vartheta, varsigma, varpi, varrho]
+  context: math
+  priority: P2
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $\varepsilon > 0$, $\varphi(x)$, $\vartheta$.
+  variants:
+    - |
+      $\varrho \varsigma \varpi$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Alternative glyphs. Choose the variant the author uses, since the two forms are different symbols.
+
+- id: latex.math.logic-quantifiers
+  concept: math-logic
+  name: Quantifiers
+  syntax: '\forall \exists \nexists'
+  names: [forall, exists, nexists]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: [amssymb]
+  example: |
+    $\forall x \in \mathbb{R}\ \exists y : x < y$
+  variants:
+    - |
+      $\nexists z$
+  source: https://ctan.org/pkg/amssymb
+  notes: Nexists comes from amssymb. The others are in the kernel.
+
+- id: latex.math.logic-connectives
+  concept: math-logic
+  name: Logical connectives
+  syntax: '\neg \land \lor \implies \iff'
+  names: [neg, land, lor, implies, iff]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    $\neg p \land q \lor r \implies s \iff t$
+  variants:
+    - |
+      $p \wedge q \vee r$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Land and wedge are the same symbol under different names. Implies comes from amsmath.
+
+- id: latex.math.set-membership
+  concept: math-set
+  name: Set membership and inclusion
+  syntax: '\in \notin \subset \subseteq'
+  names: [in, notin, subset, subseteq, supset]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $x \in A$, $x \notin B$, $A \subseteq C$, $C \supset D$.
+  variants:
+    - |
+      $\{ x \mid x \in A \}$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The vertical bar inside set-builder notation needs mid or a plain bar, not a delimiter pair.
+
+- id: latex.math.set-operations
+  concept: math-set
+  name: Set operations
+  syntax: '\cup \cap \setminus \emptyset'
+  names: [cup, cap, setminus, emptyset, bigcup, bigcap]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: [amssymb]
+  example: |
+    $A \cup B$, $A \cap B$, $A \setminus B$, and $\emptyset$.
+  variants:
+    - |
+      \[ \bigcup_{i=1}^{n} A_i \]
+  source: https://ctan.org/pkg/amssymb
+  notes: Emptyset is in the kernel, and varnothing needs amssymb. Use the big forms in display for indexed unions.
+
+- id: latex.math.probability-expectation
+  concept: math-probability
+  name: Expectation and conditional expectation
+  syntax: '\mathbb{E}[X \mid Y]'
+  names: [mathbb, mid]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: [amssymb]
+  example: |
+    $\mathbb{E}[X \mid Y] = \int x\, f(x \mid Y)\, dx$
+  variants:
+    - |
+      \[ \operatorname{Var}(X) = \mathbb{E}\bigl[(X - \mathbb{E}[X])^2\bigr] \]
+  source: https://ctan.org/pkg/amssymb
+  notes: The mid command gives the spacing of a conditioning bar. It is not a delimiter.
+
+- id: latex.math.probability-independence
+  concept: math-probability
+  name: Independence symbol
+  syntax: '\perp'
+  names: [perp, not]
+  context: math
+  priority: P2
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $X \perp Y$ and $X \not\perp Y$ mean independent and dependent.
+  variants:
+    - |
+      $A \perp\!\!\!\perp B$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: The double perp form uses negative spaces. Some documents define it as a macro for reuse.
+
+- id: latex.math.probability-convergence
+  concept: math-probability
+  name: Convergence in distribution and probability
+  syntax: '\xrightarrow{d} \xrightarrow{p}'
+  names: [xrightarrow, stackrel]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[ X_n \xrightarrow{d} X \quad \text{and} \quad Y_n \xrightarrow{p} c \]
+  variants:
+    - |
+      $Z_n \stackrel{\text{a.s.}}{\longrightarrow} Z$
+  source: https://ctan.org/pkg/amsmath
+  notes: The label is the mode of convergence. Almost sure is prose, so it needs text.
+
+- id: latex.math.newcommand-zero-arg
+  concept: math-macro
+  name: Macro for a shorthand symbol
+  syntax: '\newcommand{\name}{definition}'
+  names: [newcommand, E]
+  context: math
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: [amssymb]
+  setup: '\newcommand{\E}{\mathbb{E}}'
+  example: |
+    $\E[X] = \mu$ and $\E\left[ X^2 \right]$.
+  variants:
+    - |
+      $\E[X \mid Y]$
+  source: https://latexref.xyz/Defining-new-commands.html
+  notes: Defined in the preamble. The definition of E uses mathbb, so the document needs amssymb.
+
+- id: latex.math.newcommand-with-argument
+  concept: math-macro
+  name: Macro with an argument
+  syntax: '\newcommand{\name}[1]{definition using #1}'
+  names: [newcommand, Var]
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: [amsmath]
+  setup: '\newcommand{\Var}[1]{\operatorname{Var}\left( #1 \right)}'
+  example: |
+    $\Var(X) = \mathbb{E}[X^2] - \mathbb{E}[X]^2$
+  variants:
+    - |
+      $\Var{X+Y}$
+  source: https://latexref.xyz/Defining-new-commands.html
+  notes: The hash one marks the first argument. Brace-delimited arguments are accepted, so braces in calls are optional.
+
+- id: latex.math.si-quantity
+  concept: unit-quantity
+  name: Number with unit
+  syntax: '\SI{number}{unit}'
+  names: [SI]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: [siunitx]
+  example: |
+    The speed is \SI{3e8}{\meter\per\second} in vacuum.
+  variants:
+    - |
+      Mass is \SI{2.5}{\kilo\gram} and \SI{1.2 \pm 0.1}{\volt}.
+  source: https://ctan.org/pkg/siunitx
+  notes: The number argument may contain an uncertainty, and the unit is a unit macro sequence, not prose.
+
+- id: latex.math.num-number
+  concept: unit-quantity
+  name: Number formatting
+  syntax: '\num{number}'
+  names: [num]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  requires: [siunitx]
+  example: |
+    The count is \num{123456.789} exactly.
+  variants:
+    - |
+      Use \num{1e-3} and \num[round-mode=places,round-precision=2]{3.14159}.
+  source: https://ctan.org/pkg/siunitx
+  notes: Formats the number with the document locale and spacing. Options come in square brackets.
+
+- id: latex.math.si-unit-only
+  concept: unit-quantity
+  name: Unit only
+  syntax: '\si{unit}'
+  names: [si]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  requires: [siunitx]
+  example: |
+    The area is measured in \si{\meter\squared}.
+  variants:
+    - |
+      Rate \si{\meter\per\second\squared} is an acceleration.
+  source: https://ctan.org/pkg/siunitx
+  notes: Prints only the unit, so it can follow a number typed elsewhere.
+
+- id: latex.math.ce-formula
+  concept: chemical-formula
+  name: Chemical formula
+  syntax: '\ce{formula}'
+  names: [ce]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  requires: [mhchem]
+  example: |
+    Water is \ce{H2O} and carbon dioxide is \ce{CO2}.
+  variants:
+    - |
+      The ion \ce{SO4^2-} has a charge.
+  source: https://ctan.org/pkg/mhchem
+  notes: Subscripts are typed as digits, and charges as superscripts after the atom.
+
+- id: latex.math.ce-reaction
+  concept: chemical-formula
+  name: Chemical reaction
+  syntax: '\ce{reactants -> products}'
+  names: [ce]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: []
+  requires: [mhchem]
+  example: |
+    \[ \ce{2H2 + O2 -> 2H2O} \]
+  variants:
+    - |
+      \[ \ce{N2 + 3H2 <=> 2NH3} \]
+  source: https://ctan.org/pkg/mhchem
+  notes: Reaction arrows are part of the mhchem syntax, not math arrows.
+
+- id: latex.math.tikzcd-diagram
+  concept: math-commutative-diagram
+  name: Commutative diagram with tikz-cd
+  syntax: '\begin{tikzcd} ... \end{tikzcd}'
+  names: [tikzcd, arrow]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  requires: [tikz-cd]
+  example: |
+    \[
+      \begin{tikzcd}
+        A \arrow[r, "f"] \arrow[d, "g"'] & B \arrow[d, "h"] \\
+        C \arrow[r, "k"'] & D
+      \end{tikzcd}
+    \]
+  variants:
+    - |
+      \[
+        \begin{tikzcd}
+          X \arrow[rr, "\phi"] & & Y
+        \end{tikzcd}
+      \]
+  source: https://ctan.org/pkg/tikz-cd
+  notes: Cells are separated by ampersands and rows by double backslash. Labels in quotes are math. An apostrophe after a label puts it on the other side, which is a documented quirk.
+
+- id: latex.math.tikzcd-labelled
+  concept: math-commutative-diagram
+  name: Diagram with labelled arrows
+  syntax: '\arrow[direction, "label"]'
+  names: [tikzcd, arrow]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [label]
+  requires: [tikz-cd]
+  example: |
+    \[
+      \begin{tikzcd}
+        S \arrow[r, "\alpha", hook] \arrow[dr, "\beta"'] & T \\
+        & U \arrow[u, "\gamma", two heads]
+      \end{tikzcd}
+    \]
+  variants:
+    - |
+      \[ \begin{tikzcd} P \arrow[r, equal] & Q \end{tikzcd} \]
+  source: https://ctan.org/pkg/tikz-cd
+  notes: The option list in brackets controls direction and style. Commas and quotes inside labels need care.
+
+- id: latex.math.ensuremath
+  concept: math-text
+  name: Force math mode from text
+  syntax: '\ensuremath{expression}'
+  names: [ensuremath]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    The symbol \ensuremath{\alpha} is used in prose.
+  variants:
+    - |
+      Mass in \ensuremath{x^2} units.
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Used in macros that may be called in text or math. Math already active is left alone.
+
+- id: latex.math.display-in-list-item
+  concept: math-display
+  name: Display math in a list item
+  syntax: '\item text \[ math \]'
+  names: [itemize, item]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    \begin{itemize}
+      \item The energy is
+      \[
+        E = \frac{1}{2} m v^2
+      \]
+      and the mass is $m$.
+    \end{itemize}
+  variants:
+    - |
+      \begin{enumerate}
+        \item[(a)] Solve
+        \[ x + 1 = 0 \]
+        \item Check the result.
+      \end{enumerate}
+  source: https://latexref.xyz/Itemize.html
+  notes: Display math inside a list item keeps the item text and continues after the display. A blank line before the display can break the list in some classes.
+
+- id: latex.math.trailing-punctuation-inline
+  concept: math-inline
+  name: Inline math with trailing punctuation
+  syntax: '$math$, or $math$.'
+  names: []
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    The variable is $x$, and the constant is $c$.
+    Both $x$ and $y$.
+  variants:
+    - |
+      Solve $x^2 = 1$; then check $x \ge 0$!
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Punctuation after the closing dollar is outside the math. The math parser must not swallow the comma or period.
+
+- id: latex.math.trailing-punctuation-display
+  concept: math-display
+  name: Display math with trailing punctuation
+  syntax: '\[ math, \]'
+  names: []
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  requires: []
+  example: |
+    We need
+    \[
+      x = 1,
+    \]
+    and then
+    \[
+      y = 2.
+    \]
+  variants:
+    - |
+      \[ a = b \; . \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Punctuation inside display math is part of the equation and is typeset as math punctuation with spacing.
+
+- id: latex.math.escaped-braces
+  concept: math-escape
+  name: Escaped braces and dollar sign in math
+  syntax: '\{ \} \$'
+  names: []
+  context: math
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    $\{x \mid x > 0\} \cup \{0\}$ and the price $\$5$.
+  variants:
+    - |
+      \[ \{ a, b \} = \lbrace a, b \rbrace \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Braces must be escaped to show them, because unescaped braces are groups. A dollar inside math needs backslash, or it closes the math.
+
+- id: latex.math.dollar-in-text
+  concept: math-escape
+  name: Dollar sign in prose
+  syntax: '\$'
+  names: []
+  context: inline
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: []
+  example: |
+    The lunch cost \$12 and the tip was \$3.
+  variants:
+    - |
+      Use the \$ sign twice: \$x\$.
+  source: https://latexref.xyz/Math-formulas.html
+  notes: A stress case for parsers, where unescaped dollar signs in prose open math and break the paragraph.
+
+- id: latex.math.comment-in-math
+  concept: comment
+  name: Comment inside a display
+  syntax: '% comment'
+  names: []
+  context: block
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{align}
+      a &= b % first step
+        &= c % second step, with $ in the comment
+    \end{align}
+  variants:
+    - |
+      \[
+        x = 1 % dollar $ in comment
+      \]
+  source: https://latexref.xyz/Comments.html
+  notes: A percent sign hides the rest of the line, including dollar signs, so a comment does not close math.
+
+- id: latex.math.user-macro-in-math
+  concept: math-macro
+  name: Custom operator via newcommand with optional argument
+  syntax: '\newcommand{\name}[2][default]{definition}'
+  names: [newcommand, norm]
+  context: math
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: [amsmath]
+  setup: '\newcommand{\norm}[2][2]{\left\lVert #2 \right\rVert_{#1}}'
+  example: |
+    $\norm{x}$ and $\norm[1]{y}$
+  variants:
+    - |
+      $\norm[\infty]{\vec{v}}$
+  source: https://latexref.xyz/Defining-new-commands.html
+  notes: The optional argument has a default. Braces around a macro argument can hide nested braces, so nested braces must balance.
+
+- id: latex.math.nested-braces-scripts
+  concept: math-script
+  name: Nested scripts and braces
+  syntax: '^{ ... } and _{ ... }'
+  names: []
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: []
+  example: |
+    $x_{i_{j}}^{\frac{a}{b}}$ and $\sum_{i=1}^{\substack{n}}$
+  variants:
+    - |
+      $a^{b^{c^{d}}}$
+  source: https://latexref.xyz/Subscripts-and-superscripts.html
+  notes: Deep nesting must balance braces. The parser needs to track depth, and a missing brace closes the wrong group.
+
+- id: latex.math.label-in-display-odd-position
+  concept: math-label
+  name: Label placed after the display
+  syntax: '\label inside the display environment'
+  names: [label]
+  context: block
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: [amsmath]
+  example: |
+    \begin{equation}
+      x = y
+      \label{eq:odd}
+    \end{equation}
+    See \eqref{eq:odd}.
+  variants:
+    - |
+      \begin{equation} x = y \end{equation}\label{eq:late}
+  source: https://latexref.xyz/Cross-references.html
+  notes: A label outside the environment takes the number of the enclosing paragraph, not of the equation. Parsers should keep it with the preceding display.
+  validate: false
+
+- id: latex.math.amsmath-mid-sets
+  concept: math-probability
+  name: Conditional bar in a set
+  syntax: '\{ x \mid \text{condition} \}'
+  names: [mid]
+  context: math
+  priority: P3
+  behavior: inline-object
+  editable: []
+  requires: [amsmath, amssymb]
+  example: |
+    \[ \{ x \in \mathbb{N} \mid x \text{ is prime} \} \]
+  variants:
+    - |
+      $\left\{ x \,\middle|\, x^2 < 2 \right\}$
+  source: https://ctan.org/pkg/amsmath
+  notes: The bar is a relation spacing command. The set form and the middle form give slightly different spacing.
+  validate: true
+
+- id: latex.math.pmod-operator
+  concept: math-operator
+  name: Modular congruence
+  syntax: '\pmod{n}'
+  names: [pmod, bmod]
+  context: math
+  priority: P3
+  behavior: container
+  editable: []
+  requires: [amsmath]
+  example: |
+    \[ a \equiv b \pmod{n} \]
+  variants:
+    - |
+      $x \bmod n$
+  source: https://ctan.org/pkg/amsmath
+  notes: Pmod adds parentheses and the modulus. Bmod is the binary operator form.
+
+- id: latex.math.named-operators
+  concept: math-operator
+  name: Standard named functions
+  syntax: '\sin \cos \log \lim'
+  names: [sin, cos, log, lim, max, min, arg, det, exp]
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $\sin x + \cos x = \log y$ and $\lim_{x \to 0} \frac{\sin x}{x} = 1$.
+  variants:
+    - |
+      \[ \det(A) = \max_{i} \lambda_i \]
+  source: https://latexref.xyz/Math-formulas.html
+  notes: These set upright text and place limits under lim, max and min in display style.
+
+- id: latex.math.symbols-calculus
+  concept: math-symbol
+  name: Calculus and analysis symbols
+  syntax: '\infty \partial \nabla'
+  names: [infty, partial, nabla, hbar, ell, aleph]
+  context: math
+  priority: P1
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $\partial f = \nabla f$ and $x \to \infty$, $\hbar\omega$.
+  variants:
+    - |
+      $\ell \aleph \Re z \Im z$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Some letters such as ell and hbar are symbols, not letters.
+
+- id: latex.math.binary-operators
+  concept: math-binary-operator
+  name: Binary operators
+  syntax: '\pm \times \cdot \div'
+  names: [pm, mp, times, cdot, div, circ, otimes, oplus]
+  context: math
+  priority: P0
+  behavior: inline-object
+  editable: []
+  requires: []
+  example: |
+    $a \pm b$, $a \times b$, $a \cdot b$, $a \div b$, and $f \circ g$.
+  variants:
+    - |
+      $A \otimes B \oplus C$
+  source: https://latexref.xyz/Math-formulas.html
+  notes: Binary operators have spacing on both sides. Used between two operands, not as relations.
+
+- id: latex.math.big-union-intersection
+  concept: math-sum-integral
+  name: Big union and intersection
+  syntax: '\bigcup_{lower}^{upper} \bigcap_{lower}^{upper}'
+  names: [bigcup, bigcap]
+  context: math
+  priority: P2
+  behavior: container
+  editable: []
+  requires: [amssymb]
+  example: |
+    \[ \bigcup_{i=1}^{n} A_i \supseteq \bigcap_{i=1}^{n} A_i \]
+  variants:
+    - |
+      $\bigcup_{\alpha \in I} U_\alpha$
+  source: https://ctan.org/pkg/amssymb
+  notes: Big set operators take limits like sum. The index variable is math.

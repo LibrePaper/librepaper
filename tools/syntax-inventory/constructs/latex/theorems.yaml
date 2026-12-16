@@ -1,0 +1,774 @@
+- id: latex.theorem.newtheorem-basic
+  concept: theorem-declaration
+  name: Declare a numbered theorem environment
+  syntax: '\newtheorem{name}{Title}'
+  names: [newtheorem]
+  context: preamble
+  priority: P0
+  behavior: protected
+  editable: [Title]
+  requires: [amsthm]
+  example: |
+    \newtheorem{theorem}{Theorem}
+  variants:
+    - |
+      \newtheorem{proposition}{Proposition}
+  source: https://ctan.org/pkg/amsthm
+  notes: The first argument is the environment name and the second is the heading printed in the document. The heading is prose and may be translated.
+
+- id: latex.theorem.newtheorem-shared-counter
+  concept: theorem-declaration
+  name: Theorem sharing a counter
+  syntax: '\newtheorem{name}[counter]{Title}'
+  names: [newtheorem]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: [Title]
+  requires: [amsthm]
+  example: |
+    \newtheorem{theorem}{Theorem}
+    \newtheorem{lemma}[theorem]{Lemma}
+  variants:
+    - |
+      \newtheorem{corollary}[theorem]{Corollary}
+  source: https://ctan.org/pkg/amsthm
+  notes: The bracketed name reuses the numbering of another environment, so lemmas and theorems share one sequence.
+
+- id: latex.theorem.newtheorem-within-section
+  concept: theorem-declaration
+  name: Theorem numbered within sections
+  syntax: '\newtheorem{name}{Title}[section]'
+  names: [newtheorem]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: [Title]
+  requires: [amsthm]
+  example: |
+    \newtheorem{definition}{Definition}[section]
+  variants:
+    - |
+      \newtheorem{example}{Example}[subsection]
+  source: https://ctan.org/pkg/amsthm
+  notes: The optional counter after the title resets the number at each section. The counter name must exist in the document class.
+
+- id: latex.theorem.newtheorem-starred
+  concept: theorem-declaration
+  name: Unnumbered theorem declaration
+  syntax: '\newtheorem*{name}{Title}'
+  names: [newtheorem*]
+  context: preamble
+  priority: P2
+  behavior: protected
+  editable: [Title]
+  requires: [amsthm]
+  example: |
+    \newtheorem*{remark}{Remark}
+  variants:
+    - |
+      \newtheorem*{claim}{Claim}
+  source: https://ctan.org/pkg/amsthm
+  notes: The starred form produces an environment with no number. It is the declared counterpart of the unnumbered theorem environment.
+
+- id: latex.theorem.theoremstyle
+  concept: theorem-style
+  name: Select a theorem style
+  syntax: '\theoremstyle{style}'
+  names: [theoremstyle]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: []
+  requires: [amsthm]
+  example: |
+    \theoremstyle{definition}
+    \newtheorem{definition}{Definition}
+    \theoremstyle{remark}
+    \newtheorem{remark}{Remark}
+  variants:
+    - |
+      \theoremstyle{plain}
+      \newtheorem{theorem}{Theorem}
+  source: https://ctan.org/pkg/amsthm
+  notes: Applies to every newtheorem declared after it. The built-in styles are plain, definition and remark. The setting persists until the next theoremstyle.
+
+- id: latex.theorem.newtheoremstyle
+  concept: theorem-style
+  name: Custom theorem style
+  syntax: '\newtheoremstyle{name}{space above}{space below}{body font}{indent}{head font}{punctuation}{space after}{head spec}'
+  names: [newtheoremstyle, theoremstyle]
+  context: preamble
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: [amsthm]
+  example: |
+    \newtheoremstyle{mystyle}
+      {6pt}{6pt}
+      {\itshape}{}
+      {\bfseries}{.}
+      {1em}{}
+    \theoremstyle{mystyle}
+    \newtheorem{claim}{Claim}
+  variants:
+    - |
+      \newtheoremstyle{plainbold}{}{}{\upshape}{}{\bfseries}{:}{ }{\thmname{#1}\thmnumber{ #2}\thmnote{ (#3)}}
+  source: https://ctan.org/pkg/amsthm
+  notes: Nine arguments, many of them spacing lengths. The head specification is a template with thmname, thmnumber and thmnote, and the variant uses a colon punctuation.
+
+- id: latex.theorem.theorem-env
+  concept: theorem
+  name: Theorem environment
+  syntax: '\begin{theorem} ... \end{theorem}'
+  names: [theorem]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem}
+      Every bounded monotone sequence converges.
+    \end{theorem}
+  variants:
+    - |
+      \begin{theorem}
+        Let $f$ be continuous on $[a,b]$. Then $f$ attains a maximum.
+      \end{theorem}
+  source: https://ctan.org/pkg/amsthm
+  notes: The body is prose with inline and display math. The heading number is generated.
+
+- id: latex.theorem.lemma-env
+  concept: theorem
+  name: Lemma environment
+  syntax: '\begin{lemma} ... \end{lemma}'
+  names: [lemma]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  setup: '\newtheorem{lemma}{Lemma}'
+  example: |
+    \begin{lemma}
+      If $x \leq y$, then $\exp(x) \leq \exp(y)$.
+    \end{lemma}
+  variants:
+    - |
+      \begin{lemma}[Gronwall]
+        Let $u \geq 0$ satisfy $u(t) \leq a + \int_0^t u(s)\,ds$.
+      \end{lemma}
+  source: https://ctan.org/pkg/amsthm
+  notes: The optional title in square brackets is prose.
+
+- id: latex.theorem.proposition-corollary
+  concept: theorem
+  name: Proposition and corollary environments
+  syntax: '\begin{proposition} ... \end{proposition}'
+  names: [proposition, corollary]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  setup: '\newtheorem{proposition}{Proposition} \newtheorem{corollary}[proposition]{Corollary}'
+  example: |
+    \begin{proposition}
+      The set of primes is infinite.
+    \end{proposition}
+    \begin{corollary}
+      There are arbitrarily large primes.
+    \end{corollary}
+  variants:
+    - |
+      \begin{corollary}\label{cor:bound}
+        The bound in \eqref{eq:b} holds.
+      \end{corollary}
+  source: https://ctan.org/pkg/amsthm
+  notes: Corollaries are numbered from the proposition they follow when they share its counter.
+
+- id: latex.theorem.definition-env
+  concept: definition
+  name: Definition environment
+  syntax: '\begin{definition} ... \end{definition}'
+  names: [definition]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  setup: '\theoremstyle{definition}
+    \newtheorem{definition}{Definition}'
+  example: |
+    \begin{definition}
+      A group is a set $G$ with an associative operation.
+    \end{definition}
+  variants:
+    - |
+      \begin{definition}[Metric space]
+        A set $X$ with a function $d$ satisfying the axioms.
+      \end{definition}
+  source: https://ctan.org/pkg/amsthm
+  notes: Definition style uses roman body text, which is conventional for definitions.
+
+- id: latex.theorem.remark-env
+  concept: remark
+  name: Remark environment
+  syntax: '\begin{remark} ... \end{remark}'
+  names: [remark]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  setup: '\theoremstyle{remark}
+    \newtheorem{remark}{Remark}'
+  example: |
+    \begin{remark}
+      The hypothesis cannot be dropped.
+    \end{remark}
+  variants:
+    - |
+      \begin{remark}
+        Note that $n \geq 1$ here.
+      \end{remark}
+  source: https://ctan.org/pkg/amsthm
+  notes: Remark style is upright text with an italic heading, not a numbered body.
+
+- id: latex.theorem.example-env
+  concept: example-environment
+  name: Example environment for theorem-like use
+  syntax: '\begin{example} ... \end{example}'
+  names: [example]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  setup: '\theoremstyle{definition}
+    \newtheorem{example}{Example}'
+  example: |
+    \begin{example}
+      Take $G = \mathbb{Z}/2\mathbb{Z}$.
+    \end{example}
+  variants:
+    - |
+      \begin{example}[Coin flip]
+        Let $X$ be a fair coin.
+      \end{example}
+  source: https://ctan.org/pkg/amsthm
+  notes: Declared by the author with newtheorem, so the name may be used for other purposes.
+
+- id: latex.theorem.exercise-env
+  concept: exercise
+  name: Numbered exercise environment
+  syntax: '\begin{exercise} ... \end{exercise}'
+  names: [exercise]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  setup: '\theoremstyle{definition}
+    \newtheorem{exercise}{Exercise}[section]'
+  example: |
+    \begin{exercise}
+      Show that $\sqrt{2}$ is irrational.
+    \end{exercise}
+  variants:
+    - |
+      \begin{exercise}[Hard]
+        Prove the converse.
+      \end{exercise}
+  source: https://ctan.org/pkg/amsthm
+  notes: Exercises are a declared theorem environment, not a built-in one.
+
+- id: latex.theorem.titled-theorem
+  concept: theorem-titled
+  name: Theorem with a title
+  syntax: '\begin{theorem}[Title] ... \end{theorem}'
+  names: [theorem]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title, body]
+  requires: [amsthm]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem}[Pythagoras]
+      For a right triangle, $a^2 + b^2 = c^2$.
+    \end{theorem}
+  variants:
+    - |
+      \begin{theorem}[Bolzano--Weierstrass]
+        Every bounded sequence in $\mathbb{R}^n$ has a convergent subsequence.
+      \end{theorem}
+  source: https://ctan.org/pkg/amsthm
+  notes: The title is set after the heading in the style font. Double hyphens render as an en dash.
+
+- id: latex.theorem.citation-in-title
+  concept: theorem-titled
+  name: Citation inside a theorem title
+  syntax: '\begin{theorem}[\cite{key}] ... \end{theorem}'
+  names: [theorem, cite]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  requires: [amsthm]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem}[\cite{smith2020}]
+      The bound of \cite[Section~3]{jones2019} is sharp.
+    \end{theorem}
+  variants:
+    - |
+      \begin{lemma}[Result of \cite{lee2021}]
+        Let $n \ge 2$.
+      \end{lemma}
+  source: https://ctan.org/pkg/amsthm
+  notes: A citation in the title makes the title an argument with a command, so the parser must read a nested command inside the optional argument. The example uses the shared bibliography keys.
+
+- id: latex.theorem.proof-env
+  concept: proof
+  name: Proof environment
+  syntax: '\begin{proof} ... \end{proof}'
+  names: [proof]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  example: |
+    \begin{proof}
+      Let $x \in A$. Then $x \in B$ by assumption.
+    \end{proof}
+  variants:
+    - |
+      \begin{proof}
+        Apply the lemma with $\varepsilon = 1$, and the result follows.
+      \end{proof}
+  source: https://ctan.org/pkg/amsthm
+  notes: Proof is built in to amsthm and ends with the end-of-proof mark by default.
+
+- id: latex.theorem.proof-custom-title
+  concept: proof
+  name: Proof with a custom title
+  syntax: '\begin{proof}[Title] ... \end{proof}'
+  names: [proof]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title, body]
+  requires: [amsthm]
+  example: |
+    \begin{proof}[Proof of Theorem~\ref{thm:main}]
+      The claim follows from the estimate above.
+    \end{proof}
+  variants:
+    - |
+      \begin{proof}[Sketch]
+        Only the main step is shown.
+      \end{proof}
+  source: https://ctan.org/pkg/amsthm
+  notes: The title replaces the word Proof. A reference in the title is a command the parser must track, and it needs the label to exist to resolve.
+
+- id: latex.theorem.qedhere
+  concept: proof
+  name: Place the end-of-proof mark in a display
+  syntax: '\qedhere'
+  names: [qedhere]
+  context: block
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: [amsthm]
+  example: |
+    \begin{proof}
+      We have
+      \[
+        f(x) = 0 \qedhere
+      \]
+    \end{proof}
+  variants:
+    - |
+      \begin{proof}
+        The sum is zero, \qedhere
+        \[
+          \sum_{i} a_i = 0.
+        \]
+      \end{proof}
+  source: https://ctan.org/pkg/amsthm
+  notes: Use at the end of a display that finishes the proof, so the box goes beside the equation instead of on a line of its own.
+
+- id: latex.theorem.proof-multi-paragraph
+  concept: proof
+  name: Proof spanning several paragraphs
+  syntax: '\begin{proof} paragraph one ... paragraph two ... \end{proof}'
+  names: [proof]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  example: |
+    \begin{proof}
+      First we bound $f$ from above.
+
+      Next we bound it from below, using the same constant.
+      This completes the argument.
+    \end{proof}
+  variants:
+    - |
+      \begin{proof}
+        Step one.
+        \begin{enumerate}
+          \item Compute $a$.
+          \item Compare with $b$.
+        \end{enumerate}
+        Step two follows.
+      \end{proof}
+  source: https://ctan.org/pkg/amsthm
+  notes: A blank line starts a new paragraph inside the proof. The end mark goes at the end of the last paragraph.
+
+- id: latex.theorem.nested-list-in-theorem
+  concept: theorem
+  name: List inside a theorem
+  syntax: '\begin{theorem} ... \begin{itemize} ... \end{itemize} ... \end{theorem}'
+  names: [theorem, itemize]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem}
+      The following are equivalent:
+      \begin{enumerate}
+        \item $A$ is invertible;
+        \item $\det A \neq 0$;
+        \item $0$ is not an eigenvalue of $A$.
+      \end{enumerate}
+    \end{theorem}
+  variants:
+    - |
+      \begin{theorem}
+        For each $x$:
+        \begin{itemize}
+          \item $x > 0$, and
+          \item $x$ is finite.
+        \end{itemize}
+      \end{theorem}
+  source: https://ctan.org/pkg/amsthm
+  notes: Lists and displays can nest inside the theorem body. A parser must track the theorem and list environments separately.
+
+- id: latex.theorem.equations-in-theorem
+  concept: theorem
+  name: Display equations inside a theorem
+  syntax: '\begin{theorem} ... \begin{equation} ... \end{equation} ... \end{theorem}'
+  names: [theorem, equation]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  requires: [amsthm, amsmath]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem}\label{thm:gauss}
+      For all $n$,
+      \begin{equation}\label{eq:gauss}
+        \sum_{k=1}^{n} k = \frac{n(n+1)}{2}.
+      \end{equation}
+    \end{theorem}
+  variants:
+    - |
+      \begin{theorem}
+        The identity \eqref{eq:gauss} with $n = 1$ gives $1$.
+      \end{theorem}
+  source: https://ctan.org/pkg/amsthm
+  notes: The equation inside a theorem is numbered in the same sequence as the equations in the rest of the document.
+
+- id: latex.theorem.label-and-reference
+  concept: math-theorem-reference
+  name: Label a theorem and reference it
+  syntax: '\label{key} ... \ref{key}'
+  names: [label, ref]
+  context: block
+  priority: P0
+  behavior: protected
+  editable: []
+  requires: [amsthm]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem}\label{thm:main}
+      The sequence converges.
+    \end{theorem}
+    By Theorem~\ref{thm:main}, the limit exists.
+  variants:
+    - |
+      \begin{theorem}\label{thm:two}
+        Two is prime.
+      \end{theorem}
+      See \ref{thm:two} and \pageref{thm:two}.
+  source: https://ctan.org/pkg/amsthm
+  notes: The reference prints the theorem number. The tilde keeps the number with the word Theorem.
+
+- id: latex.theorem.cleveref
+  concept: math-theorem-reference
+  name: Smart reference to a theorem
+  syntax: '\cref{key}'
+  names: [cref, Cref]
+  context: block
+  priority: P2
+  behavior: protected
+  editable: []
+  requires: [amsthm, cleveref]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem}\label{thm:cover}
+      Every cover has a finite subcover.
+    \end{theorem}
+    By \cref{thm:cover}, the claim holds.
+  variants:
+    - |
+      \Cref{thm:cover} starts a sentence.
+  source: https://ctan.org/pkg/cleveref
+  notes: Cleveref prints the environment name itself, so the word Theorem is not typed by hand.
+
+- id: latex.theorem.thmtools-declaretheorem
+  concept: theorem-declaration
+  name: Declare a theorem with thmtools
+  syntax: '\declaretheorem[options]{name}'
+  names: [declaretheorem]
+  context: preamble
+  priority: P2
+  behavior: protected
+  editable: [name]
+  requires: [thmtools]
+  example: |
+    \declaretheorem[name=Theorem,numberwithin=section]{thm}
+  variants:
+    - |
+      \declaretheorem[name=Lemma,sibling=thm]{lem}
+  source: https://ctan.org/pkg/thmtools
+  notes: Options are key value pairs. Sibling shares a counter with another environment, similar to the bracketed form of newtheorem.
+
+- id: latex.theorem.thmtools-restatable
+  concept: theorem-restatable
+  name: Restatable theorem
+  syntax: '\begin{restatable}{theorem}{label}{Title} ... \end{restatable}'
+  names: [restatable, restatable*]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  requires: [thmtools]
+  setup: '\declaretheorem[name=Theorem]{theorem}'
+  example: |
+    \begin{restatable}{theorem}{mainthm}{Main result}
+      The inequality holds.
+    \end{restatable}
+    Recall \ref{mainthm-thm}.
+  variants:
+    - |
+      \begin{restatable*}{theorem}{starthm}{}
+        Starred form, no title.
+      \end{restatable*}
+  validate: false
+  source: https://ctan.org/pkg/thmtools
+  notes: Restates a theorem in an appendix under the same number. The restated copy keeps the original label, and the example reference name is generated by the package, so it may not compile as written.
+
+- id: latex.theorem.tcolorbox-theorem
+  concept: theorem-box
+  name: Theorem in a coloured box
+  syntax: '\begin{tcolorbox}[theorem, title={Title}] ... \end{tcolorbox}'
+  names: [tcolorbox, newtcbtheorem]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  requires: [tcolorbox]
+  setup: '\usetcbslibrary{theorems}
+    \newtcbtheorem[number within=section]{theorem}{Theorem}{}{thm}'
+  example: |
+    \begin{theorem}{Lower bound}{lower}
+      Every chain has a minimal element.
+    \end{theorem}
+  variants:
+    - |
+      \begin{tcolorbox}[title={A box}]
+        Plain box with prose and $x^2$.
+      \end{tcolorbox}
+  validate: false
+  source: https://ctan.org/pkg/tcolorbox
+  notes: The theorems library of tcolorbox defines theorem boxes with a number. The title is a key value option and the body is the box text. The example needs the library loaded in setup.
+
+- id: latex.theorem.proof-in-theorem-environment
+  concept: proof
+  name: Proof directly after its theorem
+  syntax: '\begin{theorem} ... \end{theorem} \begin{proof} ... \end{proof}'
+  names: [theorem, proof]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem}
+      Every finite group has an identity element.
+    \end{theorem}
+    \begin{proof}
+      By definition of a group, the identity exists.
+    \end{proof}
+  variants:
+    - |
+      \begin{proof}[Proof of \cref{thm:x}]
+        Immediate.
+      \end{proof}
+  source: https://ctan.org/pkg/amsthm
+  notes: The usual pairing. The proof is a separate environment placed after the theorem, not inside it.
+
+- id: latex.theorem.theorem-unnumbered-declared
+  concept: theorem-unnumbered
+  name: Unnumbered claim environment
+  syntax: '\newtheorem*{claim}{Claim}'
+  names: [newtheorem*]
+  context: preamble
+  priority: P3
+  behavior: protected
+  editable: [Claim]
+  requires: [amsthm]
+  example: |
+    \newtheorem*{claim}{Claim}
+  variants:
+    - |
+      \newtheorem*{observation}{Observation}
+  source: https://ctan.org/pkg/amsthm
+  notes: Declared without a counter, so the claims in one proof are not numbered.
+
+- id: latex.theorem.theoremstyle-in-body
+  concept: theorem-style
+  name: Theorem style changed mid-document
+  syntax: '\theoremstyle{style} in the body'
+  names: [theoremstyle]
+  context: block
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: [amsthm]
+  setup: '\newtheorem{theorem}{Theorem}
+    \newtheorem{definition}{Definition}'
+  example: |
+    \theoremstyle{definition}
+    \begin{definition}
+      A tree is a connected graph without cycles.
+    \end{definition}
+    \theoremstyle{plain}
+    \begin{theorem}
+      Trees on $n$ vertices have $n-1$ edges.
+    \end{theorem}
+  variants:
+    - |
+      \theoremstyle{remark}
+      \begin{remark}
+        Note the change of style.
+      \end{remark}
+  source: https://ctan.org/pkg/amsthm
+  notes: A style set in the body applies to environments that start after it, not to ones already open.
+
+- id: latex.theorem.proof-with-qed-symbol
+  concept: proof
+  name: Custom end-of-proof symbol
+  syntax: '\qedsymbol'
+  names: [qedsymbol]
+  context: block
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: [amsthm]
+  example: |
+    \begin{proof}
+      Trivial.\qedhere
+    \end{proof}
+  variants:
+    - |
+      \renewcommand{\qedsymbol}{$\blacksquare$}
+      \begin{proof}
+        Done.
+      \end{proof}
+  source: https://ctan.org/pkg/amsthm
+  notes: The mark is a command that can be redefined in the preamble to a different symbol.
+
+- id: latex.theorem.theorem-with-footnote-title
+  concept: theorem-titled
+  name: Theorem title with a formatted name
+  syntax: '\begin{theorem}[\textbf{Name}] ... \end{theorem}'
+  names: [theorem, textbf]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  requires: [amsthm]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem}[\textbf{Key} \emph{lemma}]
+      The estimate holds for $t \geq 0$.
+    \end{theorem}
+  variants:
+    - |
+      \begin{theorem}[$L^p$ bound]
+        The norm is finite.
+      \end{theorem}
+  source: https://ctan.org/pkg/amsthm
+  notes: Commands and inline math inside the optional title. The title may also contain a bracket that closes early, so braces must wrap a title that contains one.
+
+- id: latex.theorem.theorem-odd-positions
+  concept: theorem
+  name: Label and comment inside a theorem
+  syntax: '\begin{theorem} % comment ... \end{theorem}'
+  names: [theorem]
+  context: block
+  priority: P3
+  behavior: protected
+  editable: []
+  requires: [amsthm]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem} % dollar $ sign in the comment
+      \label{thm:odd} For all $x$, the claim holds. % trailing comment
+    \end{theorem}
+    See \ref{thm:odd}.
+  variants:
+    - |
+      \begin{theorem}
+        Text with an escaped \$ sign.
+      \end{theorem}
+  source: https://ctan.org/pkg/amsthm
+  notes: A label placed before the body text still refers to the theorem number. A comment after the begin line must not swallow the body.
+
+- id: latex.theorem.dollar-in-theorem-text
+  concept: theorem
+  name: Dollar sign and inline math in prose body
+  syntax: '\begin{theorem} text with $ math $ and \$ \end{theorem}'
+  names: [theorem]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  requires: [amsthm]
+  setup: '\newtheorem{theorem}{Theorem}'
+  example: |
+    \begin{theorem}
+      The price of a unit is \$1, and $p \ge \$1$ is the price bound.
+    \end{theorem}
+  variants:
+    - |
+      \begin{theorem}
+        Let $f(x)=\$x$ denote the cost function.
+      \end{theorem}
+  source: https://ctan.org/pkg/amsthm
+  notes: A parser stress case. The escaped dollar stays in text while the unescaped pairs open math.
