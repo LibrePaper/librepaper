@@ -1,0 +1,1351 @@
+- id: markdown.heading.atx
+  concept: heading
+  name: ATX heading
+  syntax: '# Heading text'
+  names: []
+  context: block
+  priority: P0
+  behavior: container
+  editable: [content]
+  example: |
+    # Level one
+
+    ## Level two
+
+    ### Level three
+  variants:
+    - |
+      ###### Level six
+  source: https://pandoc.org/MANUAL.html#headings
+  notes: One to six hash marks. A blank line is required before the heading (blank_before_header, on by default).
+
+- id: markdown.heading.closing-hashes
+  concept: heading
+  name: ATX heading with closing hashes
+  syntax: '## Heading text ##'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    ## Methods ##
+
+    ### Results ###
+  variants:
+    - |
+      # Discussion #####
+  source: https://pandoc.org/MANUAL.html#headings
+  notes: The closing hashes are not part of the heading text. The count of closing hashes need not match the opening count.
+
+- id: markdown.heading.setext
+  concept: heading
+  name: Setext heading
+  syntax: 'Heading text, then a line of = or -'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    First level
+    ===========
+
+    Second level
+    ------------
+  variants:
+    - |
+      Underline longer than the text
+      ==============================
+  source: https://pandoc.org/MANUAL.html#headings
+  notes: Equals signs give level 1 and hyphens give level 2. The title line must not be preceded by a paragraph line without a blank line, or it becomes part of that paragraph.
+
+- id: markdown.heading.auto-identifier
+  concept: heading-label
+  name: Automatic heading identifier
+  syntax: '# Heading text'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    # Introduction to Results
+  variants:
+    - |
+      ## Results: 2025 & 2026
+  source: https://pandoc.org/MANUAL.html#heading-identifiers
+  notes: With auto_identifiers, the identifier is derived from the text (lowercase, spaces become hyphens, punctuation removed). Implicit identifiers are used for cross-references and links.
+
+- id: markdown.heading.attributes
+  concept: heading-label
+  name: Heading with identifier, classes and attributes
+  syntax: '# Heading text {#id .class key="value"}'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    # Introduction {#intro .section key="value"}
+  variants:
+    - |
+      ## Methods {.class1 .class2}
+  source: https://pandoc.org/MANUAL.html#extension-header_attributes
+  notes: Header attributes are on by default in pandoc markdown. The attribute block is removed from the heading text.
+
+- id: markdown.heading.identifier-only
+  concept: heading-label
+  name: Heading with an explicit identifier
+  syntax: '## Heading text {#id}'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    ## Methods {#methods}
+  variants:
+    - |
+      ### Data collection {#sec:data}
+  source: https://pandoc.org/MANUAL.html#extension-header_attributes
+  notes: An explicit identifier replaces the automatic one. Identifiers containing colons are accepted.
+
+- id: markdown.heading.unnumbered-dash
+  concept: heading-unnumbered
+  name: Unnumbered heading with the dash shorthand
+  syntax: '# Heading text {-}'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    # Introduction {-}
+  variants:
+    - |
+      ## Acknowledgments {-}
+  source: https://pandoc.org/MANUAL.html#extension-header_attributes
+  notes: The attribute {-} is shorthand for {.unnumbered}. It has effect only in writers and templates that number sections.
+
+- id: markdown.heading.unnumbered-class
+  concept: heading-unnumbered
+  name: Unnumbered heading with the class
+  syntax: '# Heading text {.unnumbered}'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    # Appendix notes {.unnumbered}
+  variants:
+    - |
+      ## Glossary {.unnumbered .unlisted}
+  source: https://pandoc.org/MANUAL.html#extension-header_attributes
+  notes: Same effect as {-}, written with the explicit class name.
+
+- id: markdown.paragraph.basic
+  concept: paragraph
+  name: Paragraph
+  syntax: 'Text lines, ended by a blank line'
+  names: []
+  context: block
+  priority: P0
+  behavior: text
+  editable: [content]
+  example: |
+    This is the first paragraph. It can run on
+    across several lines of source.
+
+    This is the second paragraph.
+  source: https://pandoc.org/MANUAL.html#paragraphs
+  notes: A paragraph ends at a blank line. A single line break in the source is a soft break and renders as a space.
+
+- id: markdown.paragraph.hard-wrapped
+  concept: paragraph
+  name: Hard-wrapped paragraph
+  syntax: 'Source lines broken at a fixed width'
+  names: []
+  context: block
+  priority: P1
+  behavior: text
+  editable: [content]
+  example: |
+    Pandoc does not need hard-wrapped lines. Authors often wrap
+    the source at seventy or eighty columns, and each wrapped
+    line joins the next with a space in the output.
+  variants:
+    - |
+      A line wrapped at a fixed width
+      and a second line that follows it
+      still form one paragraph.
+  source: https://pandoc.org/MANUAL.html#paragraphs
+  notes: The wrapping is only in the source. The output is one paragraph. East Asian line breaks are controlled by a separate extension (east_asian_line_breaks, off by default).
+
+- id: markdown.line-break.backslash
+  concept: line-break
+  name: Hard line break with a backslash
+  syntax: 'text\ then newline'
+  names: []
+  context: block
+  priority: P1
+  behavior: text
+  editable: [content]
+  example: |
+    First line of an address\
+    Second line of the address\
+    Third line
+  source: https://pandoc.org/MANUAL.html#extension-escaped_line_breaks
+  notes: A backslash at the end of a line forces a line break. escaped_line_breaks is on by default in pandoc markdown.
+
+- id: markdown.line-break.trailing-spaces
+  concept: line-break
+  name: Hard line break with two trailing spaces
+  syntax: 'text followed by two spaces, then newline'
+  names: []
+  context: block
+  priority: P1
+  behavior: text
+  editable: [content]
+  example: "First line of an address  \nSecond line of the address  \nThird line\n"
+  variants:
+    - "Three trailing spaces also break the line.   \nNext line.\n"
+  source: https://pandoc.org/MANUAL.html#paragraphs
+  notes: The trailing spaces are invisible in most editors and are often removed by formatters. Prefer the backslash form when the source is edited by tools that trim whitespace.
+
+- id: markdown.paragraph.interrupted-by-heading
+  concept: paragraph
+  name: Heading directly after a paragraph line
+  syntax: 'paragraph line, then # heading with no blank line'
+  names: []
+  context: block
+  priority: P2
+  behavior: text
+  editable: [content]
+  example: |
+    Paragraph text that ends here.
+    # This line is not a heading
+  source: https://pandoc.org/MANUAL.html#extension-blank_before_header
+  notes: With blank_before_header (on by default) an ATX heading must follow a blank line. Without it, the line is paragraph text. Editors that auto-insert headings should add the blank line.
+
+- id: markdown.paragraph.interrupted-by-list
+  concept: paragraph
+  name: List directly after a paragraph line
+  syntax: 'paragraph line, then - item with no blank line'
+  names: []
+  context: block
+  priority: P1
+  behavior: text
+  editable: [content]
+  example: |
+    The items are:
+    - first
+    - second
+  source: https://pandoc.org/MANUAL.html#lists
+  notes: A list needs a blank line before it in pandoc markdown (lists_without_preceding_blankline is off by default). Without the blank line the markers stay inside the paragraph.
+
+- id: markdown.paragraph.interrupted-by-block-quote
+  concept: paragraph
+  name: Block quote directly after a paragraph line
+  syntax: 'paragraph line, then > quote with no blank line'
+  names: []
+  context: block
+  priority: P2
+  behavior: text
+  editable: [content]
+  example: |
+    Paragraph text before the quote.
+    > This line is not a block quote.
+  source: https://pandoc.org/MANUAL.html#extension-blank_before_blockquote
+  notes: blank_before_blockquote is on by default, so the blank line before the quote is required.
+
+- id: markdown.block-quote.basic
+  concept: block-quote
+  name: Block quote
+  syntax: '> quoted text'
+  names: []
+  context: block
+  priority: P0
+  behavior: container
+  editable: [content]
+  example: |
+    > This is a block quote.
+    > It has two lines.
+  variants:
+    - |
+      >No space after the marker.
+  source: https://pandoc.org/MANUAL.html#block-quotations
+  notes: The space after > is optional. A blank line before the quote is required by default (blank_before_blockquote).
+
+- id: markdown.block-quote.lazy-continuation
+  concept: block-quote
+  name: Block quote with lazy continuation
+  syntax: '> first line, then unmarked continuation'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    > This paragraph in a quote is long
+    and the second line has no marker
+    but still belongs to the quote.
+  source: https://pandoc.org/MANUAL.html#block-quotations
+  notes: Only a paragraph continuation may omit the marker. A new paragraph inside the quote still needs > on its lines.
+
+- id: markdown.block-quote.nested
+  concept: block-quote
+  name: Nested block quote
+  syntax: '> > inner quote'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    > Outer quote.
+    >
+    > > Inner quote.
+    > >
+    > > Still inside the inner quote.
+    >
+    > Back in the outer quote.
+  source: https://pandoc.org/MANUAL.html#block-quotations
+  notes: Each level adds one > with a space. The blank line with a bare > separates the levels.
+
+- id: markdown.block-quote.with-list
+  concept: block-quote
+  name: Block quote containing a list
+  syntax: '> - item'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    > Points to remember:
+    >
+    > - first point
+    > - second point
+  source: https://pandoc.org/MANUAL.html#block-quotations
+  notes: A blank quoted line is needed between the paragraph and the list.
+
+- id: markdown.block-quote.with-code
+  concept: block-quote
+  name: Block quote containing a fenced code block
+  syntax: '> ```language'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: []
+  example: |
+    > Example:
+    >
+    > ```python
+    > print("quoted code")
+    > ```
+  source: https://pandoc.org/MANUAL.html#block-quotations
+  notes: The code inside keeps its own fence. Every line of the block, including the fences, carries the > marker.
+
+- id: markdown.code-block.backtick-fence
+  concept: code-block
+  name: Fenced code block with backticks
+  syntax: '``` then code then ```'
+  names: []
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    ```
+    plain text in a code block
+    with   spacing kept
+    ```
+  source: https://pandoc.org/MANUAL.html#extension-fenced_code_blocks
+  notes: The fence needs at least three backticks. The content is literal, with no inline markup.
+
+- id: markdown.code-block.tilde-fence
+  concept: code-block
+  name: Fenced code block with tildes
+  syntax: '~~~ then code then ~~~'
+  names: []
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    ~~~
+    a tilde-fenced block
+    ~~~
+  source: https://pandoc.org/MANUAL.html#extension-fenced_code_blocks
+  notes: Tilde fences and backtick fences are interchangeable. A tilde fence can contain backtick lines and the reverse.
+
+- id: markdown.code-block.language
+  concept: code-block-highlighted
+  name: Fenced code block with a language
+  syntax: '```language'
+  names: []
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    ```python
+    def greet(name):
+        return f"hello {name}"
+    ```
+  variants:
+    - |
+      ~~~r
+      x <- c(1, 2, 3)
+      ~~~
+  source: https://pandoc.org/MANUAL.html#extension-fenced_code_blocks
+  notes: The word after the opening fence becomes the class of the code block. The language is not validated by pandoc.
+
+- id: markdown.code-block.attributes
+  concept: code-block-highlighted
+  name: Fenced code block with attributes
+  syntax: '```{.language #id key="value"}'
+  names: []
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    ```{.python #listing-1 caption="Setup"}
+    import os
+    ```
+  variants:
+    - |
+      ```{.python .numberLines startFrom="10"}
+      x = 1
+      ```
+  source: https://pandoc.org/MANUAL.html#extension-fenced_code_attributes
+  notes: Fenced code attributes are on by default in pandoc markdown. Key-value pairs are passed to the writer as attributes.
+
+- id: markdown.code-block.line-numbers
+  concept: code-block-numbered
+  name: Fenced code block with line numbers
+  syntax: '```{.language .numberLines}'
+  names: [numberLines]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    ```{.python .numberLines}
+    a = 1
+    b = 2
+    ```
+  variants:
+    - |
+      ```{.r .numberLines startFrom="5"}
+      y <- 2
+      ```
+  source: https://pandoc.org/MANUAL.html#extension-fenced_code_attributes
+  notes: The numberLines class is honored by writers that number code. startFrom sets the first number.
+
+- id: markdown.code-block.longer-fence
+  concept: code-block
+  name: Longer fence containing shorter fences
+  syntax: '```` then content with ``` then ````'
+  names: []
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    ````markdown
+    ```python
+    print("the inner fence is three backticks")
+    ```
+    ````
+  variants:
+    - |
+      ~~~~
+      ~~~
+      inner tilde fence
+      ~~~
+      ~~~~
+  source: https://pandoc.org/MANUAL.html#extension-fenced_code_blocks
+  notes: The closing fence must be at least as long as the opening one, so a longer outer fence can hold shorter fences.
+
+- id: markdown.code-block.indented
+  concept: code-block
+  name: Indented code block
+  syntax: 'blank line, then four spaces before each code line'
+  names: []
+  context: block
+  priority: P0
+  behavior: protected
+  example: "Paragraph before the code.\n\n    indented code line one\n    indented code line two\n\nParagraph after the code.\n"
+  variants:
+    - "Text.\n\n        eight spaces keep four extra spaces\n"
+  source: https://pandoc.org/MANUAL.html#verbatim-code-blocks
+  notes: Four spaces or a tab. A blank line is needed before the block. There is no language attribute for indented code.
+
+- id: markdown.code-block.indented-tab
+  concept: code-block
+  name: Indented code block with a tab
+  syntax: 'blank line, then a tab before each code line'
+  names: []
+  context: block
+  priority: P2
+  behavior: protected
+  example: "Paragraph before.\n\n\tcode indented with one tab\n\tsecond line\n"
+  variants:
+    - "Paragraph.\n\n  \ttwo spaces then a tab\n"
+  source: https://pandoc.org/MANUAL.html#verbatim-code-blocks
+  notes: A tab counts as four columns of indentation. Written as a double-quoted YAML string here so the tab survives. Mixed tabs and spaces are legal.
+
+- id: markdown.list.bullet-dash
+  concept: bullet-list
+  name: Bullet list with hyphens
+  syntax: '- item'
+  names: []
+  context: block
+  priority: P0
+  behavior: container
+  editable: [content]
+  example: |
+    - Apples
+    - Oranges
+    - Pears
+  source: https://pandoc.org/MANUAL.html#bullet-lists
+  notes: A blank line is needed before the list when it follows a paragraph.
+
+- id: markdown.list.bullet-markers
+  concept: bullet-list
+  name: Bullet list with asterisks or plus signs
+  syntax: '* item  or  + item'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    * first with asterisk
+    * second with asterisk
+  variants:
+    - |
+      + first with plus
+      + second with plus
+  source: https://pandoc.org/MANUAL.html#bullet-lists
+  notes: The three markers - * + are equivalent. Keep one marker for each list, since changing markers can start a new list in some readers.
+
+- id: markdown.list.ordered-arabic
+  concept: numbered-list
+  name: Ordered list with Arabic numerals
+  syntax: '1. item'
+  names: []
+  context: block
+  priority: P0
+  behavior: container
+  editable: [content]
+  example: |
+    1. Install the tool.
+    2. Run the tool.
+    3. Read the output.
+  source: https://pandoc.org/MANUAL.html#ordered-lists
+  notes: The numbers in the source are not used for the output numbering, except the first (startnum). Writing 1. for every item is valid.
+
+- id: markdown.list.ordered-parenthesis
+  concept: numbered-list
+  name: Ordered list with parenthesis delimiter
+  syntax: '1) item  or  (1) item'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    1) First step
+    2) Second step
+  variants:
+    - |
+      (1) First step with parentheses
+      (2) Second step with parentheses
+  source: https://pandoc.org/MANUAL.html#extension-fancy_lists
+  notes: The three delimiter styles are all accepted in pandoc markdown. Lettered and roman lists need fancy_lists, which is on by default.
+
+- id: markdown.list.ordered-letters
+  concept: numbered-list
+  name: Ordered list with letters
+  syntax: 'a. item  or  (a) item'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    a. First item
+    b. Second item
+    c. Third item
+  variants:
+    - |
+      A) Upper case with parenthesis
+      B) Second upper case item
+  source: https://pandoc.org/MANUAL.html#extension-fancy_lists
+  notes: fancy_lists is on by default in pandoc markdown. Lettered lists are recognized by the letter, so a list that starts with a letter in a sentence can be read as a list.
+
+- id: markdown.list.ordered-roman
+  concept: numbered-list
+  name: Ordered list with roman numerals
+  syntax: 'i. item'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    i. First point
+    ii. Second point
+    iii. Third point
+  variants:
+    - |
+      I. Upper case roman
+      II. Second upper case roman
+  source: https://pandoc.org/MANUAL.html#extension-fancy_lists
+  notes: A roman numeral that is also a letter, such as i or v, is read as roman when followed by the delimiter and a space. fancy_lists is on by default.
+
+- id: markdown.list.ordered-auto-hash
+  concept: numbered-list
+  name: Ordered list with automatic numbering
+  syntax: '#. item'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    #. Numbered by the writer
+    #. Also numbered by the writer
+    #. Third item
+  source: https://pandoc.org/MANUAL.html#extension-fancy_lists
+  notes: The hash form is a placeholder meaning "next number". It works after a list that starts with an explicit number.
+
+- id: markdown.list.start-number
+  concept: list-start
+  name: Ordered list starting at a given number
+  syntax: 'N. item'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    5. Fifth item
+    6. Sixth item
+    7. Seventh item
+  variants:
+    - |
+      0. Zero item starts at zero
+      1. One
+  source: https://pandoc.org/MANUAL.html#extension-startnum
+  notes: The first number sets the start (startnum, on by default). Later numbers are not used for output.
+
+- id: markdown.list.example-list
+  concept: list-start
+  name: Example list with labelled references
+  syntax: '(@label) item, then @label elsewhere'
+  names: []
+  context: block
+  priority: P3
+  behavior: container
+  editable: [content]
+  example: |
+    (@good) This is a good example.
+
+    (@) This example is numbered sequentially.
+
+    As (@good) illustrates, the examples continue.
+  source: https://pandoc.org/MANUAL.html#extension-example_lists
+  notes: Off by default. Enable with markdown+example_lists. Numbering continues across the whole document. (@label) references are written in running text as (@label).
+
+- id: markdown.list.task
+  concept: task-list
+  name: Task list with checkboxes
+  syntax: '- [ ] open item  or  - [x] done item'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    - [ ] Write the draft
+    - [x] Collect the data
+    - [ ] Submit the paper
+  source: https://pandoc.org/MANUAL.html#extension-task_lists
+  notes: Extension task_lists. Not confirmed as on in the default pandoc markdown set; if it is off, enable with markdown+task_lists. Checked items render as checkboxes.
+
+- id: markdown.list.nested
+  concept: nested-list
+  name: Nested bullet list
+  syntax: '- item, then indented - child'
+  names: []
+  context: block
+  priority: P0
+  behavior: container
+  editable: [content]
+  example: |
+    - Fruit
+        - Apple
+        - Pear
+    - Vegetable
+        - Carrot
+  variants:
+    - |
+      - Fruit
+        - Apple
+        - Pear
+  source: https://pandoc.org/MANUAL.html#bullet-lists
+  notes: Children are indented to the column of the parent text. Four spaces and two spaces both nest under a dash plus one space.
+
+- id: markdown.list.tight
+  concept: bullet-list
+  name: Tight list
+  syntax: 'items on consecutive lines'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    - One
+    - Two
+    - Three
+  source: https://pandoc.org/MANUAL.html#bullet-lists
+  notes: A tight list has no blank lines between items. Each item's text is plain, not wrapped in paragraphs.
+
+- id: markdown.list.loose
+  concept: bullet-list
+  name: Loose list
+  syntax: 'items separated by blank lines'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    - One
+
+    - Two
+
+    - Three
+  source: https://pandoc.org/MANUAL.html#bullet-lists
+  notes: A blank line between items makes the list loose. Each item's text is wrapped in a paragraph, which changes the output spacing.
+
+- id: markdown.list.multi-paragraph-item
+  concept: multi-paragraph-list-item
+  name: List item with several paragraphs
+  syntax: '- first paragraph, blank line, indented paragraph'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    - First paragraph of the item.
+
+      Second paragraph, indented to the text column.
+
+    - Next item.
+  source: https://pandoc.org/MANUAL.html#bullet-lists
+  notes: Continuation paragraphs are indented to the column where the item text starts (two columns for "- ").
+
+- id: markdown.list.item-with-code
+  concept: list-item
+  name: List item containing a fenced code block
+  syntax: '1. text, then indented ```language block'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    1. Install the package:
+
+        ```bash
+        pip install example
+        ```
+
+    2. Run it.
+  variants:
+    - |
+      - Indented code under a bullet:
+
+            indented four spaces
+  source: https://pandoc.org/MANUAL.html#bullet-lists
+  notes: The fence is indented to the item's text column or further. Code blocks inside items are not required to be fenced.
+
+- id: markdown.list.item-with-table
+  concept: list-item
+  name: List item containing a table
+  syntax: '- text, then indented pipe table'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    - Item with a table:
+
+      | Key | Value |
+      |-----|-------|
+      | a   | 1     |
+  source: https://pandoc.org/MANUAL.html#pipe-tables
+  notes: The table is indented to the item text column and sits after a blank line.
+
+- id: markdown.list.separated-by-comment
+  concept: list-continuation
+  name: Two lists separated by a comment
+  syntax: 'list, blank line, <!-- -->, blank line, list'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    - one
+    - two
+
+    <!-- -->
+
+    - three
+    - four
+  source: https://pandoc.org/MANUAL.html#lists
+  notes: An empty HTML comment between two lists stops them from joining. The comment does not appear in the output.
+
+- id: markdown.list.lazy-continuation
+  concept: list-continuation
+  name: List item with unindented continuation line
+  syntax: '- text, next line with no indent'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    - A long item whose text
+    wraps onto a line with no indent.
+    - Next item.
+  source: https://pandoc.org/MANUAL.html#bullet-lists
+  notes: A paragraph continuation line may be unindented. The line still belongs to the item, which is a lazy continuation.
+
+- id: markdown.list.item-with-block-quote
+  concept: list-item
+  name: List item containing a block quote
+  syntax: '- text, blank line, indented > quote'
+  names: []
+  context: block
+  priority: P3
+  behavior: container
+  editable: [content]
+  example: |
+    - An item that quotes someone:
+
+      > A quoted line inside the item.
+  source: https://pandoc.org/MANUAL.html#block-quotations
+  notes: Block quotes nest inside list items when indented to the item text column.
+
+- id: markdown.list.indented-marker
+  concept: bullet-list
+  name: List with unusual marker indentation
+  syntax: '  - item (two leading spaces) or -   item (wide gap)'
+  names: []
+  context: block
+  priority: P3
+  behavior: container
+  editable: [content]
+  example: |2
+      - Indented by two spaces.
+      - Second item with the same indent.
+  variants:
+    - |
+      -   Wide gap after the marker.
+      -   Second wide item.
+  source: https://pandoc.org/MANUAL.html#bullet-lists
+  notes: Up to three spaces of indentation before a marker are allowed. The example uses an indentation indicator because its first line starts with spaces.
+
+- id: markdown.description-list.colon
+  concept: description-list
+  name: Definition list with colon definitions
+  syntax: 'Term, then :   definition'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    Apple
+    :   Red or green fruit.
+
+    Orange
+    :   Citrus fruit with a thick skin.
+  source: https://pandoc.org/MANUAL.html#definition-lists
+  notes: definition_lists is on by default. The term is one line. A colon followed by spaces starts the definition.
+
+- id: markdown.description-list.tilde
+  concept: description-list
+  name: Definition list with tilde definitions
+  syntax: 'Term, then ~   definition'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    Term
+    ~   A definition introduced by a tilde.
+
+    Another term
+    ~   Its definition.
+  source: https://pandoc.org/MANUAL.html#definition-lists
+  notes: Tilde and colon give the same list. Use one marker for a whole list.
+
+- id: markdown.description-list.multiple-definitions
+  concept: description-list
+  name: Term with several definitions
+  syntax: 'Term, then :   definition, blank line, :   definition'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    Term
+    :   First definition.
+
+    :   Second definition for the same term.
+  source: https://pandoc.org/MANUAL.html#definition-lists
+  notes: A second definition is marked by another colon line after a blank line.
+
+- id: markdown.description-list.blank-before-definition
+  concept: description-list
+  name: Definition after a blank line
+  syntax: 'Term, blank line, :   definition'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    Term
+
+    :   Definition that follows a blank line.
+  source: https://pandoc.org/MANUAL.html#definition-lists
+  notes: A blank line between the term and its definition makes the definition loose. Without it, the definition is tight.
+
+- id: markdown.description-list.multi-paragraph-definition
+  concept: description-list
+  name: Definition with several paragraphs and a nested list
+  syntax: 'Term, then :   definition with indented blocks'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    Term
+    :   The first paragraph of the definition.
+
+        A second paragraph, indented four spaces.
+
+        - a nested item
+        - another nested item
+  source: https://pandoc.org/MANUAL.html#definition-lists
+  notes: Blocks belonging to the definition are indented to the text column after the colon.
+
+- id: markdown.line-block.basic
+  concept: verse
+  name: Line block
+  syntax: '| line of text'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    | The Lord of the Rings
+    |   A poem for the ages
+    | Your name here
+  source: https://pandoc.org/MANUAL.html#line-blocks
+  notes: Each line keeps its line break. The space after the bar is removed, and extra leading spaces are kept as indentation.
+
+- id: markdown.line-block.indented
+  concept: verse
+  name: Line block with indented continuation
+  syntax: '| line, then | indented continuation'
+  names: []
+  context: block
+  priority: P3
+  behavior: container
+  editable: [content]
+  example: |
+    | First line that is long enough
+    |     to continue with indentation
+    | Last line
+  source: https://pandoc.org/MANUAL.html#line-blocks
+  notes: Leading spaces after the bar are preserved as indentation in the output. The block ends at the first line without a bar.
+
+- id: markdown.horizontal-rule.dashes
+  concept: horizontal-rule
+  name: Horizontal rule
+  syntax: '--- or *** or ___ alone on a line'
+  names: []
+  context: block
+  priority: P1
+  behavior: block-object
+  example: |
+    Text above the rule.
+
+    ---
+
+    Text below the rule.
+  variants:
+    - |
+      ***
+
+      Asterisks.
+
+      * * *
+
+      Spaced asterisks.
+
+      ___
+
+      Underscores.
+  source: https://pandoc.org/MANUAL.html#horizontal-rules
+  notes: Three or more marks, optionally with spaces between them. A line of dashes directly under a paragraph line is a setext heading instead, so keep a blank line before the rule.
+
+- id: markdown.div.fenced-colons
+  concept: custom-block
+  name: Fenced div
+  syntax: '::: then blocks then :::'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    ::: note
+    A note in a fenced div.
+
+    It can hold several blocks.
+    :::
+  variants:
+    - |
+      :::
+      A div with no class or attributes.
+      :::
+  source: https://pandoc.org/MANUAL.html#extension-fenced_divs
+  notes: fenced_divs is on by default. The closing fence is at least three colons and must not carry text.
+
+- id: markdown.div.fenced-bare-class
+  concept: custom-block
+  name: Fenced div with a bare class name
+  syntax: '::: classname'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    ::: warning
+    Be careful with this step.
+    :::
+  variants:
+    - |
+      ::: Warning
+      Capitalised names are kept as written.
+      :::
+  source: https://pandoc.org/MANUAL.html#extension-fenced_divs
+  notes: A single word after the opening colons is taken as the class of the div. No braces are needed.
+
+- id: markdown.div.fenced-class-attribute
+  concept: custom-block
+  name: Fenced div with a class in braces
+  syntax: '::: {.classname} then blocks then :::'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    ::: {.callout .important}
+    Braces allow several classes.
+    :::
+  source: https://pandoc.org/MANUAL.html#extension-fenced_divs
+  notes: Braces take the same attribute syntax as headings and links, including identifiers and key-value pairs.
+
+- id: markdown.div.fenced-attributes
+  concept: custom-block
+  name: Fenced div with identifier and key-value attributes
+  syntax: '::: {#id .class key="value"} then :::'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    ::: {#summary .box width="50%"}
+    Summary text with an identifier and a width.
+    :::
+  source: https://pandoc.org/MANUAL.html#extension-fenced_divs
+  notes: The identifier can be used by links and cross-references. Key-value pairs are passed to the writer.
+
+- id: markdown.div.nested
+  concept: custom-block
+  name: Nested fenced divs
+  syntax: ':::: outer then ::: inner then ::: then ::::'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    :::: outer
+    Outer text.
+
+    ::: inner
+    Inner text inside the nested div.
+    :::
+
+    Back in the outer div.
+    ::::
+  source: https://pandoc.org/MANUAL.html#extension-fenced_divs
+  notes: Use one more colon for each outer level. The closing fence matches its opening fence length.
+
+- id: markdown.div.native
+  concept: custom-block
+  name: Native HTML div with Markdown content
+  syntax: '<div attributes> then blank line, blocks, blank line, </div>'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    <div id="intro" class="note">
+
+    Native div with *Markdown* inside.
+
+    </div>
+  source: https://pandoc.org/MANUAL.html#extension-native_divs
+  notes: native_divs is on by default. Blank lines around the content make the inside parse as Markdown. Without them the content stays raw HTML.
+
+- id: markdown.raw-html.block
+  concept: raw-html
+  name: Raw HTML block
+  syntax: '<tag> ... </tag> on block-level lines'
+  names: []
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    <section class="note">
+    Raw HTML content passes through unchanged.
+    </section>
+  variants:
+    - |
+      <details>
+      <summary>Click to expand</summary>
+      Hidden text.
+      </details>
+  source: https://pandoc.org/MANUAL.html#raw-html
+  notes: Raw HTML is passed to HTML output and dropped by formats that cannot use it. Inside a raw HTML block, Markdown is not parsed unless markdown_in_html_blocks applies.
+
+- id: markdown.raw-html.markdown-attribute
+  concept: raw-html
+  name: HTML block with Markdown inside
+  syntax: '<tag markdown="1"> then blank line, Markdown, blank line, </tag>'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    <div class="box" markdown="1">
+
+    Markdown inside a *raw* HTML wrapper.
+
+    </div>
+  source: https://pandoc.org/MANUAL.html#extension-markdown_in_html_blocks
+  notes: The markdown attribute turns on Markdown parsing inside that element. markdown_in_html_blocks is on by default in pandoc markdown.
+
+- id: markdown.comment.html
+  concept: comment
+  name: HTML comment
+  syntax: '<!-- comment text -->'
+  names: []
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    Visible paragraph.
+
+    <!-- A comment that the reader does not see. -->
+
+    Another visible paragraph.
+  variants:
+    - |
+      <!--
+      A multi-line comment
+      can span several lines.
+      -->
+  source: https://pandoc.org/MANUAL.html#raw-html
+  notes: Comments are kept in the document as raw HTML and are not shown in most output formats.
+
+- id: markdown.raw-latex.environment
+  concept: raw-latex
+  name: Raw LaTeX environment
+  syntax: '\begin{name} ... \end{name}'
+  names: [center]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \begin{center}
+    Centered text passed to LaTeX output.
+    \end{center}
+  source: https://pandoc.org/MANUAL.html#raw-tex
+  notes: Passed through to LaTeX output and dropped by other writers. The environment name is arbitrary. Packages it needs are the author's responsibility.
+
+- id: markdown.raw-latex.command
+  concept: raw-latex
+  name: Raw LaTeX command on its own line
+  syntax: '\command on a line by itself'
+  names: [newpage]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    Text before the break.
+
+    \newpage
+
+    Text after the break.
+  variants:
+    - |
+      \vspace{1em}
+  source: https://pandoc.org/MANUAL.html#raw-tex
+  notes: raw_tex is on by default. A TeX command at the start of a block passes through to LaTeX output.
+
+- id: markdown.raw-attribute.latex
+  concept: raw-output
+  name: Fenced raw block for LaTeX
+  syntax: '```{=latex} then raw content then ```'
+  names: [latex]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    ```{=latex}
+    \begin{center}
+    Only in LaTeX output.
+    \end{center}
+    ```
+  variants:
+    - |
+      ~~~{=latex}
+      \clearpage
+      ~~~
+  source: https://pandoc.org/MANUAL.html#extension-raw_attribute
+  notes: The content is passed verbatim to the writer named in the attribute. Other writers drop it.
+
+- id: markdown.raw-attribute.html
+  concept: raw-output
+  name: Fenced raw block for HTML
+  syntax: '```{=html} then raw content then ```'
+  names: [html]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    ```{=html}
+    <div class="raw-block">Raw HTML only.</div>
+    ```
+  source: https://pandoc.org/MANUAL.html#extension-raw_attribute
+  notes: Same mechanism as the LaTeX form. The format name in braces is the writer's name, such as html or latex.
+
+- id: markdown.raw-attribute.typst
+  concept: raw-typst
+  name: Fenced raw block for Typst
+  syntax: '```{=typst} then raw content then ```'
+  names: [typst]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    ```{=typst}
+    #pagebreak()
+    ```
+  source: https://pandoc.org/MANUAL.html#extension-raw_attribute
+  notes: Passed to a Typst writer only. The format name typst is the name pandoc uses for the Typst output format.
+
+- id: markdown.figure.implicit
+  concept: figure
+  name: Implicit figure from an image alone
+  syntax: '![caption](path) alone in a paragraph'
+  names: []
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ![A caption for the figure](figure.png)
+  variants:
+    - |
+      ![Long caption text that continues onto
+      a second line of source](figure.png)
+  source: https://pandoc.org/MANUAL.html#extension-implicit_figures
+  notes: implicit_figures is on by default. A paragraph that holds only an image becomes a figure, and its alt text becomes the caption. Images mixed with text stay inline.
+
+- id: markdown.figure.attributes
+  concept: figure-label
+  name: Figure with attributes
+  syntax: '![caption](path){#id width="60%"}'
+  names: []
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ![Scatter plot of the data](figure.png){#fig-scatter width="60%"}
+  variants:
+    - |
+      ![Diagram](figure.png){.center height=3cm}
+  source: https://pandoc.org/MANUAL.html#images
+  notes: The attributes belong to the image, so the identifier and width are on the figure. Quote values that contain percent signs.
+
+- id: markdown.math.display
+  concept: math-display
+  name: Display math block
+  syntax: '$$ on its own line, TeX, $$ on its own line'
+  names: []
+  context: math
+  priority: P1
+  behavior: protected
+  example: |
+    $$
+    e^{i\pi} + 1 = 0
+    $$
+  variants:
+    - |
+      Text before. $$ \int_0^1 x \, dx = \tfrac{1}{2} $$ Text after.
+  source: https://pandoc.org/MANUAL.html#math
+  notes: tex_math_dollars is on by default. Two dollar signs mark display math. Inside the delimiters the text is TeX and is not escaped.
+
+- id: markdown.math.display-multiline
+  concept: math-aligned
+  name: Multi-line display math
+  syntax: '$$ then aligned TeX environment then $$'
+  names: [aligned]
+  context: math
+  priority: P2
+  behavior: protected
+  example: |
+    $$
+    \begin{aligned}
+    a &= b + c \\
+      &= d
+    \end{aligned}
+    $$
+  source: https://pandoc.org/MANUAL.html#math
+  notes: The body can span many lines. Backslashes are not escapes inside math, so \\ stays a line break for the TeX environment.

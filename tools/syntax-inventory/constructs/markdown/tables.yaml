@@ -1,0 +1,340 @@
+- id: markdown.table.pipe-basic
+  concept: table
+  name: Pipe table
+  syntax: '| header | header |, then |---|---|, then rows'
+  names: []
+  context: table
+  priority: P0
+  behavior: container
+  editable: [cells]
+  example: |
+    | Item   | Price |
+    |--------|------:|
+    | Apple  |  1.20 |
+    | Pear   |  0.85 |
+  variants:
+    - |
+      |a|b|
+      |-|-|
+      |1|2|
+  source: https://pandoc.org/MANUAL.html#extension-pipe_tables
+  notes: pipe_tables is on by default. The header row and the dashed separator row are required, and the body rows must each have the same number of cells.
+
+- id: markdown.table.pipe-alignment
+  concept: table-column-alignment
+  name: Pipe table column alignment
+  syntax: ':--- left, :---: centre, ---: right, in the separator row'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    | Left | Center | Right |
+    |:-----|:------:|------:|
+    | a    |   b    |     c |
+    | long |  text  | 12345 |
+  source: https://pandoc.org/MANUAL.html#extension-pipe_tables
+  notes: Colons in the separator row set alignment. Without a colon the column is left-aligned by default.
+
+- id: markdown.table.pipe-no-outer-pipes
+  concept: table
+  name: Pipe table without outer pipes
+  syntax: 'a | b, then :--- | ---:'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    Name  | Value
+    :---- | ----:
+    Alpha |     1
+    Beta  |    22
+  source: https://pandoc.org/MANUAL.html#extension-pipe_tables
+  notes: The leading and trailing pipes are optional. The separator row still needs at least one pipe to mark the column boundary.
+
+- id: markdown.table.pipe-inline-formatting
+  concept: table
+  name: Pipe table with inline formatting
+  syntax: 'cells with **bold**, *emphasis*, `code`, [links] and $math$'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    | Term         | Meaning                              |
+    |--------------|--------------------------------------|
+    | **bold**     | `code` and [a link](https://pandoc.org) |
+    | *emphasis*   | strong with **nested** marks         |
+  source: https://pandoc.org/MANUAL.html#extension-pipe_tables
+  notes: Each cell is inline Markdown. Block content such as lists cannot go in a pipe table cell.
+
+- id: markdown.table.pipe-escaped-pipe
+  concept: table
+  name: Escaped pipe inside a cell
+  syntax: '\| inside a cell'
+  names: []
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    | Expression | Meaning |
+    |------------|---------|
+    | a \| b     | a or b  |
+    | c \| d     | c or d  |
+  source: https://pandoc.org/MANUAL.html#extension-pipe_tables
+  notes: The backslash stops the pipe from splitting the cell. The backslash is removed from the output.
+
+- id: markdown.table.pipe-relative-widths
+  concept: table-column-width
+  name: Pipe table column widths from dashes
+  syntax: 'separator dashes set relative widths when a source line is long'
+  names: []
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    |------------------------------------------|----|
+    | A long description cell that makes the source line run well past the usual seventy-two column limit | Note |
+    |------------------------------------------|----|
+  source: https://pandoc.org/MANUAL.html#extension-pipe_tables
+  notes: When any line is longer than the columns setting, the table takes the full text width. Relative widths then come from the number of dashes in the separator row.
+
+- id: markdown.table.simple
+  concept: table
+  name: Simple table
+  syntax: 'header words over a row of dashes, then rows, then dashes'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    Item     Price
+    -------  -------
+    Apple       1.20
+    Pear        0.85
+  source: https://pandoc.org/MANUAL.html#simple-tables
+  notes: Column boundaries come from the dash groups. Cells cannot contain multiple lines. The last row must be followed by a dash line or a blank line.
+
+- id: markdown.table.simple-headerless
+  concept: table-header
+  name: Simple table without a header
+  syntax: 'dash line, rows, dash line'
+  names: []
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    -------  ------
+    Apple    1.20
+    Pear     0.85
+    -------  ------
+  source: https://pandoc.org/MANUAL.html#simple-tables
+  notes: A table with no header starts and ends with a dash line. The dash groups still set the column positions.
+
+- id: markdown.table.multiline
+  concept: table
+  name: Multiline table
+  syntax: 'dash line, header, dash line, rows separated by blank lines, dash line'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    -------------------------------------------------------------
+     Name            Notes
+    --------------- ---------------------------------------------
+     Alpha           The first line of a cell
+                     continues on a second line
+
+     Beta            Single line
+    -------------------------------------------------------------
+  variants:
+    - |
+      -------------  ------------------------
+       Apple          A red fruit
+                      that is sweet
+
+       Pear           A green fruit
+      -------------  ------------------------
+  source: https://pandoc.org/MANUAL.html#multiline-tables
+  notes: Cells may span several lines, and rows are separated by blank lines. The first variant has no header row, which is allowed for multiline tables.
+
+- id: markdown.table.grid
+  concept: table
+  name: Grid table
+  syntax: '+---+ border lines with | cells and +===+ after the header'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    +----------------+----------------+
+    | Name           | Notes          |
+    +================+================+
+    | Alpha          | First line of  |
+    |                | a cell         |
+    +----------------+----------------+
+    | Beta           | Single line    |
+    +----------------+----------------+
+  source: https://pandoc.org/MANUAL.html#grid-tables
+  notes: Grid tables keep their line breaks and can hold block content. Every line must have the same width, and the column borders must line up exactly.
+
+- id: markdown.table.grid-block-content
+  concept: table
+  name: Grid table cell with a list
+  syntax: '| - item |, with continuation lines in the same cell'
+  names: []
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    +----------------+----------------+
+    | Step           | Details        |
+    +================+================+
+    | Install        | - run the      |
+    |                |   installer    |
+    |                | - restart      |
+    +----------------+----------------+
+  source: https://pandoc.org/MANUAL.html#grid-tables
+  notes: A grid cell can hold lists, code blocks and several paragraphs. The cell content is indented to the cell's text column.
+
+- id: markdown.table.grid-alignment
+  concept: table-column-alignment
+  name: Grid table column alignment
+  syntax: '+:===+ for left, +===:+ for right in the header separator'
+  names: []
+  context: table
+  priority: P3
+  behavior: container
+  editable: [cells]
+  example: |
+    +----------------+----------------+
+    | Left           | Right          |
+    +:===============+===============:+
+    | a              | b              |
+    +----------------+----------------+
+  source: https://pandoc.org/MANUAL.html#grid-tables
+  notes: A colon at the start or end of the header separator row sets alignment for that column. Each column must keep the same width as the border above it.
+
+- id: markdown.table.grid-headerless
+  concept: table-header
+  name: Grid table without a header
+  syntax: '+---+ border lines with no +===+ line'
+  names: []
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    +----------------+----------------+
+    | Apple          | A red fruit    |
+    +----------------+----------------+
+    | Pear           | A green fruit  |
+    +----------------+----------------+
+  source: https://pandoc.org/MANUAL.html#grid-tables
+  notes: Without a row of equals signs under the first row, the table has no header.
+
+- id: markdown.table.caption-before
+  concept: table-caption
+  name: Table caption before the table
+  syntax: 'Table: caption text, blank line, table'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: [caption]
+  example: |
+    Table: Prices in dollars for each fruit.
+
+    | Item   | Price |
+    |--------|------:|
+    | Apple  |  1.20 |
+  source: https://pandoc.org/MANUAL.html#table-captions
+  notes: The caption paragraph starts with Table: and sits directly before the table, separated by a blank line.
+
+- id: markdown.table.caption-after
+  concept: table-caption
+  name: Table caption after the table
+  syntax: 'table, blank line, : caption text'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: [caption]
+  example: |
+    | Item   | Price |
+    |--------|------:|
+    | Apple  |  1.20 |
+
+    : Prices in dollars for each fruit.
+  variants:
+    - |
+      | Item   | Price |
+      |--------|------:|
+      | Apple  |  1.20 |
+
+      Table: Caption also works after the table.
+  source: https://pandoc.org/MANUAL.html#table-captions
+  notes: A caption line starting with a colon or with Table: after a table is the caption. A blank line between table and caption is needed.
+
+- id: markdown.table.citation-cells
+  concept: citation
+  name: Table cells with citations
+  syntax: '[@key] inside a pipe table cell'
+  names: []
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    | Study        | Finding          |
+    |--------------|------------------|
+    | [@smith2020] | Positive effect  |
+    | @jones2019   | Null effect      |
+  source: https://pandoc.org/MANUAL.html#citations
+  notes: Citations in cells are inline citations, so they render as formatted references in the output and need a bibliography.
+
+- id: markdown.table.math-cells
+  concept: table-math-cell
+  name: Table cells with inline math
+  syntax: '$tex$ inside a table cell'
+  names: []
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    | Quantity | Formula     |
+    |----------|-------------|
+    | Area     | $\pi r^2$   |
+    | Volume   | $\frac{4}{3}\pi r^3$ |
+  source: https://pandoc.org/MANUAL.html#math
+  notes: Math in a cell is inline math. Pipes inside the math need escaping, because they split the cell.
+
+- id: markdown.table.html
+  concept: table
+  name: HTML table
+  syntax: '<table> with <tr> and <td> rows'
+  names: []
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    <table>
+    <tr>
+    <td>Raw</td>
+    <td>cell</td>
+    </tr>
+    </table>
+  source: https://pandoc.org/MANUAL.html#raw-html
+  notes: An HTML table is kept as raw HTML. Only HTML output shows it faithfully, and other writers drop it or read it as raw content.
