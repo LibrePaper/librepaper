@@ -297,10 +297,15 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return true;
     }
     const rows = raw.split(/(?<=\n)/);
-    const contentRows = rows.filter(row => row.trim());
-    if (contentRows.length !== list.childCount) return false;
-    for (let i = 0; i < contentRows.length; i++) {
-      const row = contentRows[i];
+    let i = 0;
+    for (const row of rows) {
+      if (!row.trim()) {
+        const paragraphPos = itemPos + 1;
+        if (i < list.childCount) hidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + sourceCursor + row.length);
+        sourceCursor += row.length;
+        continue;
+      }
+      if (i >= list.childCount) return false;
       const marker = list.child(i).attrs.raw || /^\s*(?:[-+*]|\d+[.)])[ \t]+/.exec(row)?.[0];
       if (!marker || !raw.startsWith(marker, sourceCursor)) return false;
       const paragraph = list.child(i).firstChild;
@@ -310,7 +315,9 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       if (!mapInlineChildren(paragraph, paragraphPos, rawStart + sourceCursor + marker.length, rawStart + lineEnd)) return false;
       sourceCursor += row.length;
       itemPos += list.child(i).nodeSize;
+      i++;
     }
+    if (i !== list.childCount) return false;
     hidden(pmPos + list.nodeSize - 1, rawStart + sourceCursor, rawStart + raw.length);
     return true;
   };

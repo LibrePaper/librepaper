@@ -3777,5 +3777,12 @@
   "pm_reset_blocked": "请先应用或丢弃源代码草稿，再恢复示例。",
   "pm_resolve_source_first": "请先应用或丢弃源代码草稿，再继续。",
   "pm_reset_confirm": "恢复此格式的内置示例？这会替换已保存的本地草稿。",
-  "pm_reset_done": "示例已恢复"
+  "pm_reset_done": "示例已恢复",
+  "pm_search": "在文档中查找",
+  "pm_search_placeholder": "查找",
+  "pm_search_no_matches": "没有匹配项",
+  "pm_vim_mode": "Vim 模式：{mode}",
+  "pm_vim_normal": "普通",
+  "pm_vim_insert": "插入",
+  "pm_vim_unsupported": "不支持的 Vim 命令：{keys}"
 }

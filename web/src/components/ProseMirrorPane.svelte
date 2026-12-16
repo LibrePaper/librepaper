@@ -1,13 +1,19 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
   import { undo, redo } from "../lib/loro-undo.js";
 
-  let { target, format, project, fileId, activeFile, recoveryDraft = null, onRecovery = () => {} } = $props();
+  let { target, format, project, fileId, activeFile, keys = "default", recoveryDraft = null, onRecovery = () => {} } = $props();
   let host = $state(null);
   let editor;
   let applying = false;
+  let searchOpen = $state(false);
+  let searchQuery = $state("");
+  let searchResult = $state(null);
+  let vimMode = $state("insert");
+  let unsupportedKeys = $state("");
+  let searchInput = $state(null);
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid());
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
@@ -23,6 +29,25 @@
   ];
 
   export function focus() { editor?.focus(); }
+
+  export async function openSearch() {
+    searchOpen = true;
+    await tick();
+    searchInput?.focus();
+    searchInput?.select();
+  }
+
+  function closeSearch() {
+    searchOpen = false;
+    searchResult = null;
+    editor?.focus();
+  }
+
+  function search(direction = 1, restart = false) {
+    searchResult = searchQuery ? editor?.find(searchQuery, direction, restart) ?? { current: 0, total: 0 } : null;
+  }
+
+  $effect(() => { editor?.setVim(keys === "vim"); });
 
   export function formatSelection(id) {
     const command = ({ bullets: "bullet", numbers: "ordered", inlineMath: "math" })[id] ?? id;
@@ -66,9 +91,12 @@
       if (disposed || !host || !target) return;
       const selection = target.state.selection.main;
       editor = createEditor(host, {
-        source: target.state.doc.toString(), format, project,
+        source: target.state.doc.toString(), format, project, vim: keys === "vim",
         initialSourceSelection: { anchor: selection.anchor, head: selection.head, anchorAssoc: selection.assoc ?? 1, headAssoc: selection.assoc ?? 1 },
         labels, onChange: fromVisual,
+        onSearch: () => { void openSearch(); },
+        onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
+        onUnsupported: keys => { unsupportedKeys = keys; },
         onRejectedDraft: (source, reason) => onRecovery(fileId, source == null ? null : {source, reason}),
         onUndo: () => undo(target), onRedo: () => redo(target),
       });
@@ -94,6 +122,22 @@
       </button>
     {/each}
   </div>
+  {#if searchOpen}
+    <div class="pm-app-search" role="search">
+      <input bind:this={searchInput} data-pm-search type="search" value={searchQuery} aria-label={m.pm_search()} placeholder={m.pm_search_placeholder()}
+        oninput={event => { const value = event.currentTarget.value; const restart = value !== searchQuery; searchQuery = value; search(1, restart); }}
+        onkeydown={event => { if (event.key === "Enter") { event.preventDefault(); search(event.shiftKey ? -1 : 1); } else if (event.key === "Escape") { event.preventDefault(); closeSearch(); } }} />
+      <span data-pm-search-status data-search-matches={searchResult?.total ? "true" : "false"} aria-live="polite">
+        {#if searchResult?.total}{m.previewcontrols_find_count({current: searchResult.current, total: searchResult.total})}{:else if searchQuery}{m.pm_search_no_matches()}{/if}
+      </span>
+      <button type="button" data-pm-search-previous aria-label={m.previewcontrols_previous_match()} title={m.previewcontrols_previous_match()} onclick={() => search(-1)}>↑</button>
+      <button type="button" data-pm-search-next aria-label={m.previewcontrols_next_match()} title={m.previewcontrols_next_match()} onclick={() => search(1)}>↓</button>
+      <button type="button" aria-label={m.common_close_search()} title={m.common_close_search()} onclick={closeSearch}>×</button>
+    </div>
+  {/if}
+  {#if keys === "vim"}
+    <div class="pm-app-vim-status" aria-live="polite">{m.pm_vim_mode({mode: vimMode === "normal" ? m.pm_vim_normal() : m.pm_vim_insert()})}{#if unsupportedKeys} · {m.pm_vim_unsupported({keys: unsupportedKeys})}{/if}</div>
+  {/if}
   {#if recoveryDraft?.source}
     <details class="pm-app-recovery" open>
       <summary>{recoveryMessage}</summary>
@@ -104,10 +148,16 @@
 </div>
 
 <style>
-  .pm-app-pane { display:flex; flex-direction:column; width:100%; height:100%; min-height:0; background:var(--color-subtle); }
+  .pm-app-pane { position:relative; display:flex; flex-direction:column; width:100%; height:100%; min-height:0; background:var(--color-subtle); }
   .pm-app-toolbar { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:.2rem; min-height:2.75rem; padding:.35rem .6rem; border-bottom:1px solid var(--color-border); background:var(--color-raised); }
   .pm-app-toolbar button { min-width:2rem; height:2rem; padding:0 .45rem; border:1px solid transparent; border-radius:.35rem; background:transparent; color:inherit; cursor:pointer; }
   .pm-app-toolbar button:hover { border-color:var(--color-border); background:var(--color-row-hover); }
+  .pm-app-search { position:absolute; z-index:4; top:3.25rem; right:.75rem; display:flex; align-items:center; gap:.35rem; max-width:calc(100% - 1.5rem); padding:.4rem; border:1px solid var(--color-border); border-radius:.5rem; background:var(--color-raised); box-shadow:0 3px 14px color-mix(in srgb,var(--color-text) 15%,transparent); }
+  .pm-app-search input { width:min(18rem,40vw); min-width:7rem; padding:.4rem; border:1px solid var(--color-border); border-radius:.3rem; background:var(--color-raised); color:var(--color-text); }
+  .pm-app-search span { min-width:4rem; font-size:.8rem; white-space:nowrap; }
+  .pm-app-search button { min-width:1.8rem; height:1.8rem; border:0; border-radius:.3rem; background:transparent; color:inherit; cursor:pointer; }
+  .pm-app-search button:hover { background:var(--color-row-hover); }
+  .pm-app-vim-status { position:absolute; right:.8rem; bottom:.5rem; z-index:2; padding:.25rem .45rem; border-radius:.3rem; background:var(--color-raised); color:var(--color-muted); font-size:.75rem; }
   .pm-app-recovery { padding:.35rem .8rem; border-bottom:1px solid var(--color-border); background:var(--color-raised); color:var(--color-text); }
   .pm-app-recovery summary { cursor:pointer; font-size:.9rem; }
   .pm-app-recovery textarea { display:block; width:100%; max-height:9rem; margin-top:.4rem; padding:.4rem; resize:vertical; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:.8rem/1.4 ui-monospace,monospace; }

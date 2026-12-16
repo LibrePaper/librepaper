@@ -1533,6 +1533,7 @@
   }
 
   export async function editCommand(command) {
+    if (command === "find" && useProseMirror) { pmPane?.openSearch(); return; }
     if (!editAvailability()[command]) return;
     const target = view;
     const state = target.state;
@@ -1859,6 +1860,7 @@
         keymap.of([
           // Everyone tries Ctrl/Cmd-S in an editor.
           { key: "Mod-s", preventDefault: true, run: () => (onsave?.(), true) },
+          { key: "Mod-f", preventDefault: true, run: () => { if (useProseMirror) { pmPane?.openSearch(); return true; } return false; } },
           // Replace, which the search panel has always offered and no key
           // reached. The editor owns it, like everything else in the panel:
           // lib/commands.js names the binding so the menu and the shortcut
@@ -2480,7 +2482,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget.id}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} activeFile={() => pmTarget?.id} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} keys={keys} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} activeFile={() => pmTarget?.id} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

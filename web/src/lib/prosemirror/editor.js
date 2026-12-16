@@ -11,6 +11,7 @@ import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirr
 import { parse, serialize, nodeSpecs, markSpecs } from "./core.js";
 import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
+import { visualVim } from "./vim.js";
 import { figureWidth } from "./figure-width.js";
 import { resolvePath } from "../completion/paths.js";
 import DOMPurify from "dompurify";
@@ -276,7 +277,7 @@ function makeObjectEditor(view, labels) {
   return { open, close };
 }
 
-export function createEditor(host, { source, format, initialSourceSelection = null, onChange = (_plan) => false, onRejectedDraft = (_draft, _reason) => {}, onSelect = (_selection) => {}, labels = {}, project = null, onUndo = null, onRedo = null }) {
+export function createEditor(host, { source, format, initialSourceSelection = null, onChange = (_plan) => false, onRejectedDraft = (_draft, _reason) => {}, onSelect = (_selection) => {}, onSearch = () => {}, onMode = (_mode) => {}, onUnsupported = (_keys) => {}, vim = false, labels = {}, project = null, onUndo = null, onRedo = null }) {
   const text = labelsFor(labels);
   const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
   const surface = document.createElement("div");
@@ -402,10 +403,11 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     };
   }
 
-  const plugins = [...(onUndo ? [] : [history()]), keymap({
+  const basePlugins = [...(onUndo ? [] : [history()]), keymap({
     "Mod-z": undoCommand,
     "Mod-y": redoCommand,
     "Mod-Shift-z": redoCommand,
+    "Mod-f": () => { onSearch(); return true; },
     "Mod-b": commands.bold,
     "Mod-i": commands.italic,
     ...baseKeymap,
@@ -418,6 +420,13 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     Tab: schema.nodes.list_item ? sinkListItem(schema.nodes.list_item) : () => false,
     "Shift-Tab": schema.nodes.list_item ? liftListItem(schema.nodes.list_item) : () => false,
   })];
+  let vimEnabled = Boolean(vim);
+  const vimPlugin = visualVim({
+    onUndo: onUndo || (() => undoCommand(view.state, view.dispatch, view)),
+    onRedo: onRedo || (() => redoCommand(view.state, view.dispatch, view)),
+    onSearch, onMode, onUnsupported,
+  });
+  const plugins = () => [...(vimEnabled ? [vimPlugin] : []), ...basePlugins];
 
   const retainRejectedDraft = (state, reason) => {
     try { recoverableDraft = serialize(state.doc.toJSON(), format); }
@@ -429,7 +438,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   };
 
   const view = new EditorView(surface, {
-    state: initialState.reconfigure({ plugins }),
+    state: initialState.reconfigure({ plugins: plugins() }),
     dispatchTransaction(tr) {
       const before = view.state;
       const applied = before.applyTransaction(tr);
@@ -523,6 +532,69 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   return {
     view,
     focus: () => view.focus(),
+    find(query, direction = 1, restart = false) {
+      const needle = String(query ?? "");
+      if (!needle) return null;
+      let searchable = "";
+      const starts = [], ends = [], positionToIndex = new Map();
+      const appendText = (value, fromAt, toAt) => {
+        for (let offset = 0; offset < value.length; offset++) {
+          const index = searchable.length;
+          searchable += value[offset] === "\n" || value[offset] === "\r" ? " " : value[offset];
+          const from = fromAt(offset), to = toAt(offset);
+          starts.push(from);
+          ends.push(to);
+          if (from != null && !positionToIndex.has(from)) positionToIndex.set(from, index);
+          if (to != null) positionToIndex.set(to, index + 1);
+        }
+      };
+      let hadTextBlock = false;
+      view.state.doc.descendants((block, blockPos) => {
+        if (!block.isTextblock) return true;
+        if (hadTextBlock) {
+          searchable += "\n";
+          starts.push(null);
+          ends.push(null);
+        }
+        hadTextBlock = true;
+        block.descendants((child, relativePos) => {
+          const childPos = blockPos + 1 + relativePos;
+          if (child.isText) {
+            appendText(child.text, offset => childPos + offset, offset => childPos + offset + 1);
+          } else if (child.isInline && child.isAtom) {
+            const visible = view.nodeDOM(childPos)?.textContent ?? "";
+            appendText(visible, () => childPos, () => childPos + child.nodeSize);
+            return false;
+          }
+          return true;
+        });
+        return false;
+      });
+      const haystack = searchable.toLocaleLowerCase();
+      const queryText = needle.toLocaleLowerCase();
+      const matches = [];
+      for (let at = haystack.indexOf(queryText); at >= 0; at = haystack.indexOf(queryText, at + Math.max(1, queryText.length))) {
+        const from = starts[at], to = ends[at + queryText.length - 1];
+        if (from != null && to != null) matches.push({ at, from, to });
+      }
+      if (!matches.length) return { current: 0, total: 0 };
+      const selection = view.state.selection;
+      const cursorPos = direction < 0 ? selection.from : selection.to;
+      const cursor = restart ? (direction < 0 ? searchable.length : 0) : positionToIndex.get(cursorPos) ?? (direction < 0 ? searchable.length : 0);
+      const found = direction < 0
+        ? [...matches].reverse().find(match => match.at < cursor) ?? matches[matches.length - 1]
+        : matches.find(match => match.at >= cursor) ?? matches[0];
+      const index = matches.indexOf(found);
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, found.from, found.to)).scrollIntoView());
+      return { current: index + 1, total: matches.length };
+    },
+    setVim(enabled) {
+      const next = Boolean(enabled);
+      if (next === vimEnabled) return;
+      vimEnabled = next;
+      view.updateState(view.state.reconfigure({ plugins: plugins() }));
+      if (!next) onMode("insert");
+    },
     command(name) {
       const cmd = commands[name];
       if (typeof cmd === "function") {
