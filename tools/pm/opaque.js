@@ -23,7 +23,11 @@ const supportedTypstCommands = new Set([
 function isLatexUnsafe(line) {
   const env = /\\begin\s*\{([^}]+)\}/.exec(line);
   if (env && !supportedLatexEnvironments.has(env[1])) return true;
-  for (const m of line.matchAll(/\\([A-Za-z@]+)/g)) {
+  // Protect only the five simple legacy font groups. Nested braces remain
+  // ambiguous and therefore stay in a source block.
+  const withoutLegacy = line.replace(/\{\\(?:bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g, " ");
+  if (withoutLegacy !== line && /\{\\(?:bf|it|em|bfseries|itshape)\s+[^{}]*\{/.test(line)) return true;
+  for (const m of withoutLegacy.matchAll(/\\([A-Za-z@]+)/g)) {
     if (m[1] === "begin" || m[1] === "end") continue;
     if (!supportedLatexCommands.has(m[1])) return true;
   }

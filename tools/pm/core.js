@@ -50,17 +50,18 @@ function withOriginal(n, raw, fmt) {
 }
 function parseInline(s, fmt) {
   const out = [];
-  const re = fmt === "latex" ? /\\textbf\{([^{}]*)\}|\\emph\{([^{}]*)\}|\\textit\{([^{}]*)\}|\\cite\{([^{}]*)\}|\$([^$\n]+)\$/g : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|\*([^*\n]+)\*|_([^_\n]+)_|@([\w:.-]+)|\$([^$\n]+)\$/g;
+  const re = fmt === "latex" ? /\\textbf\{([^{}]*)\}|\\emph\{([^{}]*)\}|\\textit\{([^{}]*)\}|\\cite\{([^{}]*)\}|\$([^$\n]+)\$|\{\\(bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|\*([^*\n]+)\*|_([^_\n]+)_|@([\w:.-]+)|\$([^$\n]+)\$/g;
   let at = 0, m;
   while ((m = re.exec(s))) {
     if (m.index > at) out.push(textNode(s.slice(at, m.index)));
     if (fmt === "latex" && m[4] || fmt === "typst" && m[5]) { const value = (fmt === "latex" ? m[4] : m[5]).trim(); out.push(node("citation", { value, originalValue: value, raw: m[0], format: fmt })); }
     else if (fmt === "latex" && m[5] || fmt === "typst" && m[6]) { const value = fmt === "latex" ? m[5] : m[6]; out.push(node("math_inline", { value, originalValue: value, raw: m[0], format: fmt })); }
     else {
-      const value = (fmt === "latex" ? [m[1], m[2], m[3]] : [m[1], m[2], m[3], m[4]]).find(x => x !== undefined) ?? "";
-      const strong = fmt === "latex" ? Boolean(m[1]) : Boolean(m[1] || m[3]);
-      const open = fmt === "latex" ? (m[1] !== undefined ? "\\textbf{" : m[2] !== undefined ? "\\emph{" : "\\textit{") : (m[1] !== undefined ? "#strong[" : m[2] !== undefined ? "#emph[" : m[3] !== undefined ? "*" : "_");
-      const close = open.endsWith("{") ? "}" : open === "*" || open === "_" ? open : "]";
+      const value = (fmt === "latex" ? [m[1], m[2], m[3], m[7]] : [m[1], m[2], m[3], m[4]]).find(x => x !== undefined) ?? "";
+      const legacy = fmt === "latex" ? m[6] : undefined;
+      const strong = fmt === "latex" ? Boolean(m[1] || legacy === "bf" || legacy === "bfseries") : Boolean(m[1] || m[3]);
+      const open = fmt === "latex" ? (legacy ? m[0].slice(0, -value.length - 1) : m[1] !== undefined ? "\\textbf{" : m[2] !== undefined ? "\\emph{" : "\\textit{") : (m[1] !== undefined ? "#strong[" : m[2] !== undefined ? "#emph[" : m[3] !== undefined ? "*" : "_");
+      const close = legacy ? "}" : open.endsWith("{") ? "}" : open === "*" || open === "_" ? open : "]";
       if (value) out.push({ type: "text", text: value, marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: close } }] });
     }
     at = re.lastIndex;

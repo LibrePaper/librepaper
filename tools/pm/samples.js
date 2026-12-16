@@ -4,6 +4,7 @@ export const samples = {
     source: String.raw`\documentclass{article}
 \usepackage{amsmath,amsthm,graphicx}
 \newtheorem{assumption}{Assumption}
+\newcommand{\finding}[1]{\textbf{Main finding.} #1}
 \begin{document}
 \section*{Treatment effects under partial compliance}
 Alex Morgan and Sam Rivera
@@ -12,7 +13,7 @@ We study how assignment affects outcomes when some participants do not comply wi
 
 \section{Identification}
 
-We estimate the \textbf{average treatment effect} under the independence assumption below. Following \cite{smith2020}, we report the contrast $Y(1) - Y(0)$ and show how estimates vary across specifications. Lists, theorem-like environments, display equations, and figures remain editable as structured content.
+We estimate the {\bf average treatment effect} under the independence assumption below. Following \cite{smith2020}, we report the contrast $Y(1) - Y(0)$ and show how estimates vary across specifications. Lists, theorem-like environments, display equations, and figures remain editable as structured content.
 
 \begin{assumption}[Independence]
 Suppose outcomes are independent across units. Treatment assignment is independent of potential outcomes conditional on observed covariates.
@@ -36,6 +37,8 @@ The figure below summarizes the estimates. The interval excludes zero in the pri
 \label{fig:effects}
 \end{figure}
 
+\finding{The estimated effect is positive across all three specifications.}
+
 \section{Conclusion}
 
 The example keeps the authored source close at hand while presenting familiar document structure. The native source panel lets you inspect or edit the LaTeX directly, then explicitly apply those changes.
@@ -46,6 +49,7 @@ The example keeps the authored source close at hand while presenting familiar do
     source: String.raw`#set document(title: "Treatment effects under partial compliance", author: "Alex Morgan and Sam Rivera")
 #set heading(numbering: "1.")
 #set text(font: "Libertinus Serif", size: 11pt)
+#let finding(body) = [*Main finding.* #body]
 #let assumption(title, body) = block[
   #set text(weight: "bold")
   Assumption: #title
@@ -75,6 +79,8 @@ $
 Figure @fig-effects summarizes the estimates. The interval excludes zero in the primary specification and remains similar across the two sensitivity checks.
 
 #figure(image("effects.svg", width: 78%), caption: [Estimated average treatment effects with 95% confidence intervals.]) <fig-effects>
+
+#finding[The estimated effect is positive across all three specifications.]
 
 = Conclusion
 

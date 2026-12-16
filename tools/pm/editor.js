@@ -9,6 +9,8 @@ import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { parse, serialize, nodeSpecs, markSpecs } from "./core.js";
+import DOMPurify from "dompurify";
+import { createPreviews } from "./previews.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -94,8 +96,12 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
   dom.setAttribute("role", "button");
   dom.setAttribute("tabindex", "0");
   dom.setAttribute("aria-label", label);
-  const text = node.attrs.key ?? node.attrs.label ?? node.attrs.value ?? node.attrs.source ?? "";
-  dom.textContent = String(text);
+  const sourceOf = n => String(n.attrs.key ?? n.attrs.label ?? n.attrs.value ?? n.attrs.source ?? "");
+  const fallback = document.createElement(node.isBlock ? "pre" : "span");
+  if (node.isBlock) fallback.className = "pm-raw-source";
+  fallback.textContent = sourceOf(node);
+  dom.append(fallback);
+  if (node.isBlock) dom.classList.add("pm-raw-block");
   dom.title = label;
   const select = () => {
     const pos = getPos();
@@ -112,7 +118,8 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
     dom,
     update(next) {
       if (next.type !== node.type) return false;
-      dom.textContent = String(next.attrs.key ?? next.attrs.label ?? next.attrs.value ?? next.attrs.source ?? "");
+      const value = sourceOf(next);
+      if (fallback.textContent !== value) fallback.textContent = value;
       return true;
     },
     ignoreMutation: () => true,
@@ -259,6 +266,45 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
   host.replaceChildren(surface);
   let updating = false;
   let draft = source;
+  const previews = createPreviews(format);
+  let previewGeneration = 0;
+  const displayed = new WeakMap();
+  const refreshPreviews = nativeSource => {
+    const mine = ++previewGeneration;
+    const atoms = surface.querySelectorAll(".pm-raw-block");
+    const expected = Array.from(atoms, atom => atom.querySelector(".pm-raw-source").textContent);
+    previews.prepare(nativeSource, expected, results => {
+      if (mine !== previewGeneration) return;
+      for (const [ordinal, html] of results) {
+        const dom = atoms[ordinal];
+        if (!dom?.isConnected) continue;
+        if (displayed.get(dom) === html) continue;
+        displayed.set(dom, html);
+        const fallback = dom.querySelector(".pm-raw-source");
+        if (!html) {
+          dom.querySelector(".pm-raw-rendered")?.remove();
+          if (fallback) fallback.hidden = false;
+          continue;
+        }
+        const clean = DOMPurify.sanitize(html, {
+          ALLOWED_TAGS: ["span", "div", "p", "em", "strong", "b", "i", "sub", "sup", "code", "pre", "math", "mi", "mn", "mo", "mrow", "msup", "msub", "mfrac", "mtext", "annotation"],
+          ALLOWED_ATTR: ["class", "aria-hidden", "display", "xmlns", "mathvariant"],
+          FORBID_TAGS: ["a", "img", "iframe", "script", "style", "link", "svg", "audio", "video"],
+          FORBID_ATTR: ["href", "src", "style", "id"],
+        });
+        const template = document.createElement("template");
+        template.innerHTML = clean;
+        for (const element of template.content.querySelectorAll("[class]")) {
+          for (const name of [...element.classList]) if (!name.startsWith("ltx_")) element.classList.remove(name);
+        }
+        let rendered = dom.querySelector(".pm-raw-rendered");
+        if (!rendered) { rendered = document.createElement("div"); rendered.className = "pm-raw-rendered"; dom.prepend(rendered); }
+        if (!template.content.textContent.trim() || template.content.querySelector(".ltx_ERROR, .ltx_error")) { rendered.remove(); if (fallback) fallback.hidden = false; continue; }
+        rendered.replaceChildren(template.content);
+        if (fallback) fallback.hidden = true;
+      }
+    });
+  };
   const toDoc = value => {
     const json = parse(value, format);
     if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
@@ -333,6 +379,7 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
       if (tr.docChanged && !updating) {
         draft = serialize(state.doc.toJSON(), format);
         onChange(draft);
+        refreshPreviews(draft);
       }
       if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
     },
@@ -370,6 +417,7 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
   }
 
   host.pmEditor = view;
+  refreshPreviews(draft);
   notifySelection(view.state);
   return {
     view,
@@ -398,6 +446,7 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
         view.dispatch(tr);
         view.dispatch(closeHistory(view.state.tr));
         draft = serialize(view.state.doc.toJSON(), format);
+        refreshPreviews(draft);
       } finally {
         updating = false;
       }
@@ -405,6 +454,8 @@ export function createEditor(host, { source, format, onChange = () => {}, onSele
     },
     destroy() {
       objectEditor.close();
+      previewGeneration++;
+      previews.destroy();
       view.destroy();
       host.replaceChildren();
       delete host.pmEditor;

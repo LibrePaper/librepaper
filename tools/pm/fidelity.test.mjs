@@ -53,6 +53,25 @@ test("native wrappers, hard wraps, labels, comments and CRLF survive editing", (
   }
 });
 
+test("legacy LaTeX font groups remain visual marks with original spelling", () => {
+  for (const command of ["bf", "it", "em", "bfseries", "itshape"]) {
+    const source = `Before {\\${command}  legacy words} after.`;
+    const doc = schema.nodeFromJSON(parse(source, "latex"));
+    assert.equal(serialize(doc.toJSON(), "latex"), source);
+    const mark = doc.firstChild.child(1).marks[0];
+    assert.equal(mark.attrs.sourceOpen, `{\\${command}  `);
+    const after = edit(doc, "legacy", "updated");
+    assert.equal(serialize(after.doc.toJSON(), "latex"), source.replace("legacy", "updated"));
+  }
+});
+
+test("nested legacy font groups stay in native source", () => {
+  const source = String.raw`Before {\bf outer {\it inner}} after.`;
+  const doc = schema.nodeFromJSON(parse(source, "latex"));
+  assert.equal(doc.firstChild.type.name, "raw_block");
+  assert.equal(serialize(doc.toJSON(), "latex"), source);
+});
+
 test("tutorial phrase edits preserve surrounding native source and undo redo", async () => {
  for (const [path, format] of [
   ["docs/examples/tutorial-latex/librepaper.tex", "latex"],

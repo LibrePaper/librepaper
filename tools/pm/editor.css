@@ -163,3 +163,11 @@
 .pm-env-heading span { font: 600 .76rem Inter, sans-serif; color: #236e60; text-transform: uppercase; letter-spacing: .05em; }
 .pm-paper .pm-content .pm-container-title { min-width: 0; }
 .pm-env-heading span { flex-shrink: 0; }
+.pm-paper .pm-content .pm-raw-block { display:block; white-space:normal; cursor:pointer; font:inherit; }
+.pm-paper .pm-content .pm-raw-source { display:block; white-space:pre-wrap; overflow-wrap:anywhere; margin:0; font: .82em/1.5 ui-monospace,monospace; }
+.pm-paper .pm-content .pm-raw-rendered { cursor:pointer; }
+.pm-paper .pm-content .pm-raw-rendered + .pm-raw-source[hidden] { display:none; }
+.pm-paper .pm-content .pm-raw-block:has(.pm-raw-rendered) { background: transparent; color: inherit; padding: 0; max-height: none; overflow: visible; }
+.pm-raw-rendered .ltx_font_bold { font-weight: bold; }
+.pm-raw-rendered .ltx_font_italic { font-style: italic; }
+.pm-paper .pm-content .pm-raw-rendered p:last-child { margin-bottom: 0; }
