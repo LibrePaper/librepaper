@@ -1,0 +1,674 @@
+path	kind	context	contextual	returns	deprecated
+Dif	constant	math	false		
+Pr	constant	math	false		
+abs	function	math	false	content	
+accent	element	math	false	content	
+align	element	global	false	content	
+alignment	type	global	false		
+alignment.axis	method	global	false	"horizontal" | "vertical" | none	
+alignment.bottom	constant	global	false		
+alignment.center	constant	global	false		
+alignment.end	constant	global	false		
+alignment.horizon	constant	global	false		
+alignment.inv	method	global	false	alignment	
+alignment.left	constant	global	false		
+alignment.right	constant	global	false		
+alignment.start	constant	global	false		
+alignment.top	constant	global	false		
+angle	type	global	false		
+angle.deg	method	global	false	float	
+angle.rad	method	global	false	float	
+aqua	constant	global	false		
+arccos	constant	math	false		
+arcsin	constant	math	false		
+arctan	constant	math	false		
+arg	constant	math	false		
+arguments	type	global	false		
+arguments.at	method	global	false	any	
+arguments.filter	method	global	false	arguments	
+arguments.len	method	global	false	int	
+arguments.map	method	global	false	arguments	
+arguments.named	method	global	false	dictionary	
+arguments.pos	method	global	false	array	
+array	type	global	false		
+array.all	method	global	false	bool	
+array.any	method	global	false	bool	
+array.at	method	global	false	any	
+array.chunks	method	global	false	array	
+array.contains	method	global	false	bool	
+array.dedup	method	global	false	array	
+array.enumerate	method	global	false	array	
+array.filter	method	global	false	array	
+array.find	method	global	false	any | none	
+array.first	method	global	false	any	
+array.flatten	method	global	false	array	
+array.fold	method	global	false	any	
+array.insert	method	global	false	none	
+array.intersperse	method	global	false	array	
+array.join	method	global	false	any	
+array.last	method	global	false	any	
+array.len	method	global	false	int	
+array.map	method	global	false	array	
+array.pop	method	global	false	any	
+array.position	method	global	false	int | none	
+array.product	method	global	false	any	
+array.push	method	global	false	none	
+array.range	method	global	false	array	
+array.reduce	method	global	false	any	
+array.remove	method	global	false	any	
+array.rev	method	global	false	array	
+array.slice	method	global	false	array	
+array.sorted	method	global	false	array	
+array.split	method	global	false	array	
+array.sum	method	global	false	any	
+array.to-dict	method	global	false	dictionary	
+array.windows	method	global	false	array	
+array.zip	method	global	false	array	
+assert	function	global	false	none	
+assert.eq	function	global	false	none	
+assert.ne	function	global	false	none	
+attach	element	math	false	content	
+bb	function	math	false	content	
+bibliography	element	global	false	content	
+binom	element	math	false	content	
+black	constant	global	false		
+block	element	global	false	content	
+blue	constant	global	false		
+bold	function	math	false	content	
+bool	type	global	false		
+bottom	constant	global	false		
+box	element	global	false	content	
+btt	constant	global	false		
+bytes	type	global	false		
+bytes.at	method	global	false	any	
+bytes.len	method	global	false	int	
+bytes.slice	method	global	false	bytes	
+cal	function	math	false	content	
+calc	module	global	false		
+calc.abs	function	global	false	any	
+calc.acos	function	global	false	angle	
+calc.acosh	function	global	false	float	
+calc.asin	function	global	false	angle	
+calc.asinh	function	global	false	float	
+calc.atan	function	global	false	angle	
+calc.atan2	function	global	false	angle	
+calc.atanh	function	global	false	float	
+calc.binom	function	global	false	int	
+calc.ceil	function	global	false	int	
+calc.clamp	function	global	false	int | float | decimal	
+calc.cos	function	global	false	float	
+calc.cosh	function	global	false	float	
+calc.div-euclid	function	global	false	int | float | decimal	
+calc.e	constant	global	false		
+calc.erf	function	global	false	float	
+calc.even	function	global	false	bool	
+calc.exp	function	global	false	float	
+calc.fact	function	global	false	int	
+calc.floor	function	global	false	int	
+calc.fract	function	global	false	int | float | decimal	
+calc.gcd	function	global	false	int	
+calc.inf	constant	global	false		
+calc.lcm	function	global	false	int	
+calc.ln	function	global	false	float	
+calc.log	function	global	false	float	
+calc.max	function	global	false	any	
+calc.min	function	global	false	any	
+calc.norm	function	global	false	float	
+calc.odd	function	global	false	bool	
+calc.perm	function	global	false	int	
+calc.pi	constant	global	false		
+calc.pow	function	global	false	int | float | decimal	
+calc.quo	function	global	false	int	
+calc.rem	function	global	false	int | float | decimal	
+calc.rem-euclid	function	global	false	int | float | decimal	
+calc.root	function	global	false	float	
+calc.round	function	global	false	int | float | decimal	
+calc.sin	function	global	false	float	
+calc.sinh	function	global	false	float	
+calc.sqrt	function	global	false	float	
+calc.tan	function	global	false	float	
+calc.tanh	function	global	false	float	
+calc.tau	constant	global	false		
+calc.trunc	function	global	false	int	
+cancel	element	math	false	content	
+cases	element	math	false	content	
+cbor	function	global	false	any	
+cbor.encode	function	global	false	bytes	
+center	constant	global	false		
+circle	element	global	false	content	
+cite	element	global	false	content	
+class	element	math	false	content	
+cmyk	function	global	false	color	
+colbreak	element	global	false	content	
+color	type	global	false		
+color.aqua	constant	global	false		
+color.black	constant	global	false		
+color.blue	constant	global	false		
+color.cmyk	method	global	false	color	
+color.components	method	global	false	array	
+color.darken	method	global	false	color	
+color.desaturate	method	global	false	color	
+color.eastern	constant	global	false		
+color.fuchsia	constant	global	false		
+color.gray	constant	global	false		
+color.green	constant	global	false		
+color.hsl	method	global	false	color	
+color.hsv	method	global	false	color	
+color.lighten	method	global	false	color	
+color.lime	constant	global	false		
+color.linear-rgb	method	global	false	color	
+color.luma	method	global	false	color	
+color.map	module	global	false		
+color.map.cividis	constant	global	false		
+color.map.coolwarm	constant	global	false		
+color.map.crest	constant	global	false		
+color.map.flare	constant	global	false		
+color.map.icefire	constant	global	false		
+color.map.inferno	constant	global	false		
+color.map.magma	constant	global	false		
+color.map.mako	constant	global	false		
+color.map.plasma	constant	global	false		
+color.map.rainbow	constant	global	false		
+color.map.rocket	constant	global	false		
+color.map.spectral	constant	global	false		
+color.map.turbo	constant	global	false		
+color.map.viridis	constant	global	false		
+color.map.vlag	constant	global	false		
+color.maroon	constant	global	false		
+color.mix	method	global	false	color	
+color.navy	constant	global	false		
+color.negate	method	global	false	color	
+color.oklab	method	global	false	color	
+color.oklch	method	global	false	color	
+color.olive	constant	global	false		
+color.opacify	method	global	false	color	
+color.orange	constant	global	false		
+color.purple	constant	global	false		
+color.red	constant	global	false		
+color.rgb	method	global	false	color	
+color.rotate	method	global	false	color	
+color.saturate	method	global	false	color	
+color.silver	constant	global	false		
+color.space	method	global	false	spot | any	
+color.spot	type	global	false		
+color.spot.tint	method	global	false	color	
+color.teal	constant	global	false		
+color.to-hex	method	global	false	str	
+color.transparentize	method	global	false	color	
+color.white	constant	global	false		
+color.yellow	constant	global	false		
+columns	element	global	false	content	
+content	type	global	false		
+content.at	method	global	false	any	
+content.fields	method	global	false	dictionary	
+content.func	method	global	false	function	
+content.has	method	global	false	bool	
+content.location	method	global	false	location | none	
+control	module	math	false		
+cos	constant	math	false		
+cosh	constant	math	false		
+cot	constant	math	false		
+coth	constant	math	false		
+counter	type	global	false		
+counter.at	method	global	true	int | array	
+counter.display	method	global	true	any	
+counter.final	method	global	true	int | array	
+counter.get	method	global	true	int | array	
+counter.step	method	global	false	content	
+counter.update	method	global	false	content	
+csc	constant	math	false		
+csch	constant	math	false		
+csv	function	global	false	array	
+ctg	constant	math	false		
+curve	element	global	false	content	
+curve.close	element	global	false	content	
+curve.cubic	element	global	false	content	
+curve.line	element	global	false	content	
+curve.move	element	global	false	content	
+curve.quad	element	global	false	content	
+datetime	type	global	false		
+datetime.day	method	global	false	int | none	
+datetime.display	method	global	false	str	
+datetime.hour	method	global	false	int | none	
+datetime.minute	method	global	false	int | none	
+datetime.month	method	global	false	int | none	
+datetime.ordinal	method	global	false	int | none	
+datetime.second	method	global	false	int | none	
+datetime.today	method	global	false	datetime	
+datetime.weekday	method	global	false	int | none	
+datetime.year	method	global	false	int | none	
+decimal	type	global	false		
+deg	constant	math	false		
+det	constant	math	false		
+dictionary	type	global	false		
+dictionary.at	method	global	false	any	
+dictionary.filter	method	global	false	dictionary	
+dictionary.insert	method	global	false	none	
+dictionary.keys	method	global	false	array	
+dictionary.len	method	global	false	int	
+dictionary.map	method	global	false	dictionary	
+dictionary.pairs	method	global	false	array	
+dictionary.remove	method	global	false	any	
+dictionary.values	method	global	false	array	
+dif	constant	math	false		
+dim	constant	math	false		
+direction	type	global	false		
+direction.axis	method	global	false	"horizontal" | "vertical"	
+direction.btt	constant	global	false		
+direction.end	method	global	false	alignment	
+direction.from	method	global	false	direction	
+direction.inv	method	global	false	direction	
+direction.ltr	constant	global	false		
+direction.rtl	constant	global	false		
+direction.sign	method	global	false	int	
+direction.start	method	global	false	alignment	
+direction.to	method	global	false	direction	
+direction.ttb	constant	global	false		
+display	function	math	false	content	
+divider	element	global	false	content	
+document	element	global	false	content	
+duration	type	global	false		
+duration.days	method	global	false	float	
+duration.hours	method	global	false	float	
+duration.minutes	method	global	false	float	
+duration.seconds	method	global	false	float	
+duration.weeks	method	global	false	float	
+eastern	constant	global	false		
+ellipse	element	global	false	content	
+emoji	module	global	false		
+emph	element	global	false	content	
+end	constant	global	false		
+enum	element	global	false	content	
+enum.item	element	global	false	content	
+equation	element	math	false	content	
+eval	function	global	false	any	
+exp	constant	math	false		
+figure	element	global	false	content	
+figure.caption	element	global	false	content	
+float	type	global	false		
+float.from-bytes	method	global	false	float	
+float.inf	constant	global	false		
+float.is-infinite	method	global	false	bool	
+float.is-nan	method	global	false	bool	
+float.nan	constant	global	false		
+float.signum	method	global	false	float	
+float.to-bytes	method	global	false	bytes	
+footnote	element	global	false	content	
+footnote.entry	element	global	false	content	
+frac	element	math	false	content	
+fraction	type	global	false		
+frak	function	math	false	content	
+fuchsia	constant	global	false		
+function	type	global	false		
+function.where	method	global	false	selector	
+function.with	method	global	false	function	
+gcd	constant	math	false		
+gender	module	math	false		
+gradient	type	global	false		
+gradient.angle	method	global	false	angle | none	
+gradient.center	method	global	false	array | none	
+gradient.conic	method	global	false	gradient	
+gradient.focal-center	method	global	false	array | none	
+gradient.focal-radius	method	global	false	ratio | none	
+gradient.kind	method	global	false	function	
+gradient.linear	method	global	false	gradient	
+gradient.radial	method	global	false	gradient	
+gradient.radius	method	global	false	ratio | none	
+gradient.relative	method	global	false	"self" | "parent" | auto	
+gradient.repeat	method	global	false	gradient	
+gradient.sample	method	global	false	color	
+gradient.samples	method	global	false	array	
+gradient.sharp	method	global	false	gradient	
+gradient.space	method	global	false	spot | any	
+gradient.stops	method	global	false	array	
+gray	constant	global	false		
+green	constant	global	false		
+grid	element	global	false	content	
+grid.cell	element	global	false	content	
+grid.footer	element	global	false	content	
+grid.header	element	global	false	content	
+grid.hline	element	global	false	content	
+grid.vline	element	global	false	content	
+h	element	global	false	content	
+heading	element	global	false	content	
+here	function	global	true	location	
+hide	element	global	false	content	
+highlight	element	global	false	content	
+hom	constant	math	false		
+horizon	constant	global	false		
+id	constant	math	false		
+im	constant	math	false		
+image	element	global	false	content	
+inf	constant	math	false		
+inline	function	math	false	content	
+int	type	global	false		
+int.bit-and	method	global	false	int	
+int.bit-lshift	method	global	false	int	
+int.bit-not	method	global	false	int	
+int.bit-or	method	global	false	int	
+int.bit-rshift	method	global	false	int	
+int.bit-xor	method	global	false	int	
+int.from-bytes	method	global	false	int	
+int.max	constant	global	false		
+int.min	constant	global	false		
+int.signum	method	global	false	int	
+int.to-bytes	method	global	false	bytes	
+italic	function	math	false	content	
+json	function	global	false	any	
+json.encode	function	global	false	str	
+ker	constant	math	false		
+label	type	global	false		
+layout	function	global	false	content	
+lcm	constant	math	false		
+left	constant	global	false		
+length	type	global	false		
+length.cm	method	global	false	float	
+length.inches	method	global	false	float	
+length.mm	method	global	false	float	
+length.pt	method	global	false	float	
+length.to-absolute	method	global	false	length	
+lg	constant	math	false		
+lim	constant	math	false		
+lime	constant	global	false		
+liminf	constant	math	false		
+limits	element	math	false	content	
+limsup	constant	math	false		
+line	element	global	false	content	
+linebreak	element	global	false	content	
+link	element	global	false	content	
+list	element	global	false	content	
+list.item	element	global	false	content	
+ln	constant	math	false		
+locate	function	global	true	location	
+location	type	global	false		
+location.page	method	global	false	int	
+location.page-numbering	method	global	false	str | function | none	
+location.position	method	global	false	dictionary	
+log	constant	math	false		
+lorem	function	global	false	str	
+lower	function	global	false	str | content	
+lr	element	math	false	content	
+ltr	constant	global	false		
+luma	function	global	false	color	
+maroon	constant	global	false		
+mat	element	math	false	content	
+math	module	global	false		
+math.Dif	constant	global	false		
+math.Pr	constant	global	false		
+math.abs	function	global	false	content	
+math.accent	element	global	false	content	
+math.arccos	constant	global	false		
+math.arcsin	constant	global	false		
+math.arctan	constant	global	false		
+math.arg	constant	global	false		
+math.attach	element	global	false	content	
+math.bb	function	global	false	content	
+math.binom	element	global	false	content	
+math.bold	function	global	false	content	
+math.cal	function	global	false	content	
+math.cancel	element	global	false	content	
+math.cases	element	global	false	content	
+math.class	element	global	false	content	
+math.control	module	global	false		
+math.cos	constant	global	false		
+math.cosh	constant	global	false		
+math.cot	constant	global	false		
+math.coth	constant	global	false		
+math.csc	constant	global	false		
+math.csch	constant	global	false		
+math.ctg	constant	global	false		
+math.deg	constant	global	false		
+math.det	constant	global	false		
+math.dif	constant	global	false		
+math.dim	constant	global	false		
+math.display	function	global	false	content	
+math.equation	element	global	false	content	
+math.exp	constant	global	false		
+math.frac	element	global	false	content	
+math.frak	function	global	false	content	
+math.gcd	constant	global	false		
+math.gender	module	global	false		
+math.hom	constant	global	false		
+math.id	constant	global	false		
+math.im	constant	global	false		
+math.inf	constant	global	false		
+math.inline	function	global	false	content	
+math.italic	function	global	false	content	
+math.ker	constant	global	false		
+math.lcm	constant	global	false		
+math.lg	constant	global	false		
+math.lim	constant	global	false		
+math.liminf	constant	global	false		
+math.limits	element	global	false	content	
+math.limsup	constant	global	false		
+math.ln	constant	global	false		
+math.log	constant	global	false		
+math.lr	element	global	false	content	
+math.mat	element	global	false	content	
+math.max	constant	global	false		
+math.med	constant	global	false		
+math.mid	element	global	false	content	
+math.min	constant	global	false		
+math.mod	constant	global	false		
+math.mono	function	global	false	content	
+math.norm	function	global	false	content	
+math.op	element	global	false	content	
+math.overbrace	element	global	false	content	
+math.overbracket	element	global	false	content	
+math.overline	element	global	false	content	
+math.overparen	element	global	false	content	
+math.overshell	element	global	false	content	
+math.primes	element	global	false	content	
+math.quad	constant	global	false		
+math.root	element	global	false	content	
+math.round	function	global	false	content	
+math.sans	function	global	false	content	
+math.scr	function	global	false	content	
+math.script	function	global	false	content	
+math.scripts	element	global	false	content	
+math.sec	constant	global	false		
+math.sech	constant	global	false		
+math.serif	function	global	false	content	
+math.sin	constant	global	false		
+math.sinc	constant	global	false		
+math.sinh	constant	global	false		
+math.sqrt	function	global	false	content	
+math.sscript	function	global	false	content	
+math.stretch	element	global	false	content	
+math.sup	constant	global	false		
+math.tan	constant	global	false		
+math.tanh	constant	global	false		
+math.text	element	global	false	content	
+math.tg	constant	global	false		
+math.thick	constant	global	false		
+math.thin	constant	global	false		
+math.tr	constant	global	false		
+math.underbrace	element	global	false	content	
+math.underbracket	element	global	false	content	
+math.underline	element	global	false	content	
+math.underparen	element	global	false	content	
+math.undershell	element	global	false	content	
+math.upright	function	global	false	content	
+math.vec	element	global	false	content	
+math.wide	constant	global	false		
+max	constant	math	false		
+measure	function	global	true	dictionary	
+med	constant	math	false		
+metadata	element	global	false	content	
+mid	element	math	false	content	
+min	constant	math	false		
+mod	constant	math	false		
+module	type	global	false		
+mono	function	math	false	content	
+move	element	global	false	content	
+navy	constant	global	false		
+norm	function	math	false	content	
+numbering	function	global	false	any	
+oklab	function	global	false	color	
+oklch	function	global	false	color	
+olive	constant	global	false		
+op	element	math	false	content	
+orange	constant	global	false		
+outline	element	global	false	content	
+outline.entry	element	global	false	content	
+outline.entry.body	function	global	false	content	
+outline.entry.indented	function	global	true	content	
+outline.entry.inner	function	global	true	content	
+outline.entry.page	function	global	true	content	
+outline.entry.prefix	function	global	true	content | none	
+overbrace	element	math	false	content	
+overbracket	element	math	false	content	
+overline	element	global	false	content	
+overline	element	math	false	content	
+overparen	element	math	false	content	
+overshell	element	math	false	content	
+pad	element	global	false	content	
+page	element	global	false	content	
+pagebreak	element	global	false	content	
+panic	function	global	false		
+par	element	global	false	content	
+par.line	element	global	false	content	
+parbreak	element	global	false	content	
+path	type	global	false		
+pdf	module	global	false		
+pdf.artifact	element	global	false	content	
+pdf.attach	element	global	false	content	
+place	element	global	false	content	
+place.flush	element	global	false	content	
+plugin	function	global	false	module	
+plugin.transition	function	global	false	module	
+polygon	element	global	false	content	
+polygon.regular	function	global	false	content	
+primes	element	math	false	content	
+purple	constant	global	false		
+quad	constant	math	false		
+query	function	global	true	array	
+quote	element	global	false	content	
+range	function	global	false	array	
+ratio	type	global	false		
+raw	element	global	false	content	
+raw.line	element	global	false	content	
+read	function	global	false	str | bytes	
+rect	element	global	false	content	
+red	constant	global	false		
+ref	element	global	false	content	
+regex	type	global	false		
+relative	type	global	false		
+repeat	element	global	false	content	
+repr	function	global	false	str	
+rgb	function	global	false	color	
+right	constant	global	false		
+root	element	math	false	content	
+rotate	element	global	false	content	
+round	function	math	false	content	
+rtl	constant	global	false		
+sans	function	math	false	content	
+scale	element	global	false	content	
+scr	function	math	false	content	
+script	function	math	false	content	
+scripts	element	math	false	content	
+sec	constant	math	false		
+sech	constant	math	false		
+selector	type	global	false		
+selector.after	method	global	false	selector	
+selector.and	method	global	false	selector	
+selector.before	method	global	false	selector	
+selector.or	method	global	false	selector	
+selector.within	method	global	false	selector	
+serif	function	math	false	content	
+silver	constant	global	false		
+sin	constant	math	false		
+sinc	constant	math	false		
+sinh	constant	math	false		
+skew	element	global	false	content	
+smallcaps	element	global	false	content	
+smartquote	element	global	false	content	
+sqrt	function	math	false	content	
+square	element	global	false	content	
+sscript	function	math	false	content	
+stack	element	global	false	content	
+start	constant	global	false		
+state	type	global	false		
+state.at	method	global	true	any	
+state.final	method	global	true	any	
+state.get	method	global	true	any	
+state.update	method	global	false	content	
+str	type	global	false		
+str.at	method	global	false	any	
+str.clusters	method	global	false	array	
+str.codepoints	method	global	false	array	
+str.contains	method	global	false	bool	
+str.ends-with	method	global	false	bool	
+str.find	method	global	false	str | none	
+str.first	method	global	false	str	
+str.from-unicode	method	global	false	str	
+str.last	method	global	false	str	
+str.len	method	global	false	int	
+str.match	method	global	false	dictionary | none	
+str.matches	method	global	false	array	
+str.normalize	method	global	false	str	
+str.position	method	global	false	int | none	
+str.replace	method	global	false	str	
+str.rev	method	global	false	str	
+str.slice	method	global	false	str	
+str.split	method	global	false	array	
+str.starts-with	method	global	false	bool	
+str.to-unicode	method	global	false	int	
+str.trim	method	global	false	str	
+stretch	element	math	false	content	
+strike	element	global	false	content	
+stroke	type	global	false		
+strong	element	global	false	content	
+sub	element	global	false	content	
+sup	constant	math	false		
+super	element	global	false	content	
+sym	module	global	false		
+sym.control	module	global	false		
+sym.gender	module	global	false		
+symbol	type	global	false		
+sys	module	global	false		
+sys.inputs	constant	global	false		
+sys.version	constant	global	false		
+table	element	global	false	content	
+table.cell	element	global	false	content	
+table.footer	element	global	false	content	
+table.header	element	global	false	content	
+table.hline	element	global	false	content	
+table.vline	element	global	false	content	
+tan	constant	math	false		
+tanh	constant	math	false		
+target	function	global	true	"paged" | "html" | "bundle"	
+teal	constant	global	false		
+terms	element	global	false	content	
+terms.item	element	global	false	content	
+text	element	global	false	content	
+text	element	math	false	content	
+tg	constant	math	false		
+thick	constant	math	false		
+thin	constant	math	false		
+tiling	type	global	false		
+title	element	global	false	content	
+toml	function	global	false	dictionary	
+toml.encode	function	global	false	str	
+top	constant	global	false		
+tr	constant	math	false		
+ttb	constant	global	false		
+type	type	global	false		
+underbrace	element	math	false	content	
+underbracket	element	math	false	content	
+underline	element	global	false	content	
+underline	element	math	false	content	
+underparen	element	math	false	content	
+undershell	element	math	false	content	
+upper	function	global	false	str | content	
+upright	function	math	false	content	
+v	element	global	false	content	
+vec	element	math	false	content	
+version	type	global	false		
+version.at	method	global	false	int	
+white	constant	global	false		
+wide	constant	math	false		
+xml	function	global	false	any	
+yaml	function	global	false	any	
+yaml.encode	function	global	false	str	
+yellow	constant	global	false		

@@ -1,0 +1,5005 @@
+path	character	module
+AA	𝔸	
+Alpha	Α	
+BB	𝔹	
+Beta	Β	
+CC	ℂ	
+Chi	Χ	
+DD	𝔻	
+Delta	Δ	
+Digamma	Ϝ	
+EE	𝔼	
+Epsilon	Ε	
+Eta	Η	
+FF	𝔽	
+GG	𝔾	
+Gamma	Γ	
+HH	ℍ	
+II	𝕀	
+Im	ℑ	
+Iota	Ι	
+JJ	𝕁	
+KK	𝕂	
+Kappa	Κ	
+LL	𝕃	
+Lambda	Λ	
+MM	𝕄	
+Mu	Μ	
+NN	ℕ	
+Nu	Ν	
+OO	𝕆	
+Omega	Ω	
+Omega.inv	℧	
+Omicron	Ο	
+PP	ℙ	
+Phi	Φ	
+Pi	Π	
+Psi	Ψ	
+QQ	ℚ	
+RR	ℝ	
+Re	ℜ	
+Rho	Ρ	
+SS	𝕊	
+Sha	Ш	
+Sigma	Σ	
+TT	𝕋	
+Tau	Τ	
+Theta	Θ	
+Theta.alt	ϴ	
+UU	𝕌	
+Upsilon	Υ	
+VV	𝕍	
+WW	𝕎	
+XX	𝕏	
+Xi	Ξ	
+YY	𝕐	
+ZZ	ℤ	
+Zeta	Ζ	
+acute	´	
+acute.double	˝	
+afghani	؋	
+aleph	א	
+alpha	α	
+amp	&	
+amp.inv	⅋	
+and	∧	
+and.big	⋀	
+and.curly	⋏	
+and.dot	⟑	
+and.double	⩓	
+angle	∠	
+angle.acute	⦟	
+angle.arc	∡	
+angle.arc.rev	⦛	
+angle.azimuth	⍼	
+angle.obtuse	⦦	
+angle.rev	⦣	
+angle.right	∟	
+angle.right.arc	⊾	
+angle.right.dot	⦝	
+angle.right.rev	⯾	
+angle.right.square	⦜	
+angle.s	⦞	
+angle.spatial	⟀	
+angle.spheric	∢	
+angle.spheric.rev	⦠	
+angle.spheric.t	⦡	
+angstrom	Å	
+angzarr	⍼	
+approx	≈	
+approx.eq	≊	
+approx.hat	⩯	
+approx.not	≉	
+arrow.b	↓	
+arrow.b.bar	↧	
+arrow.b.curve	⤵︎	
+arrow.b.dashed	⇣	
+arrow.b.double	⇓	
+arrow.b.dstruck	⇟	
+arrow.b.filled	⬇︎	
+arrow.b.quad	⟱	
+arrow.b.stop	⤓	
+arrow.b.stroked	⇩	
+arrow.b.struck	⤈	
+arrow.b.triple	⤋	
+arrow.b.turn	⮏	
+arrow.b.twohead	↡	
+arrow.bl	↙︎	
+arrow.bl.bar	🢻	
+arrow.bl.double	⇙	
+arrow.bl.filled	⬋	
+arrow.bl.hook	⤦	
+arrow.bl.stroked	⬃	
+arrow.br	↘︎	
+arrow.br.bar	🢺	
+arrow.br.double	⇘	
+arrow.br.filled	⬊	
+arrow.br.hook	⤥	
+arrow.br.stroked	⬂	
+arrow.ccw	↺	
+arrow.ccw.half	↶	
+arrow.cw	↻	
+arrow.cw.half	↷	
+arrow.l	←	
+arrow.l.bar	↤	
+arrow.l.curve	⤶	
+arrow.l.dashed	⇠	
+arrow.l.dotted	⬸	
+arrow.l.double	⇐	
+arrow.l.double.bar	⤆	
+arrow.l.double.long	⟸	
+arrow.l.double.long.bar	⟽	
+arrow.l.double.not	⇍	
+arrow.l.double.struck	⤂	
+arrow.l.dstruck	⇺	
+arrow.l.filled	⬅︎	
+arrow.l.hook	↩︎	
+arrow.l.long	⟵	
+arrow.l.long.bar	⟻	
+arrow.l.long.squiggly	⬳	
+arrow.l.loop	↫	
+arrow.l.not	↚	
+arrow.l.open	⇽	
+arrow.l.quad	⭅	
+arrow.l.r	↔︎	
+arrow.l.r.double	⇔	
+arrow.l.r.double.long	⟺	
+arrow.l.r.double.not	⇎	
+arrow.l.r.double.struck	⤄	
+arrow.l.r.dstruck	⇼	
+arrow.l.r.filled	⬌	
+arrow.l.r.long	⟷	
+arrow.l.r.not	↮	
+arrow.l.r.open	⇿	
+arrow.l.r.stroked	⬄	
+arrow.l.r.struck	⇹	
+arrow.l.r.wave	↭	
+arrow.l.squiggly	⇜	
+arrow.l.stop	⇤	
+arrow.l.stroked	⇦	
+arrow.l.struck	⇷	
+arrow.l.tail	↢	
+arrow.l.tail.dstruck	⬺	
+arrow.l.tail.struck	⬹	
+arrow.l.tilde	⭉	
+arrow.l.triple	⇚	
+arrow.l.turn	⮌	
+arrow.l.twohead	↞	
+arrow.l.twohead.bar	⬶	
+arrow.l.twohead.dstruck	⬵	
+arrow.l.twohead.struck	⬴	
+arrow.l.twohead.tail	⬻	
+arrow.l.twohead.tail.dstruck	⬽	
+arrow.l.twohead.tail.struck	⬼	
+arrow.l.wave	↜	
+arrow.r	→	
+arrow.r.bar	↦	
+arrow.r.curve	⤷	
+arrow.r.dashed	⇢	
+arrow.r.dotted	⤑	
+arrow.r.double	⇒	
+arrow.r.double.bar	⤇	
+arrow.r.double.long	⟹	
+arrow.r.double.long.bar	⟾	
+arrow.r.double.not	⇏	
+arrow.r.double.struck	⤃	
+arrow.r.dstruck	⇻	
+arrow.r.filled	➡︎	
+arrow.r.hook	↪︎	
+arrow.r.long	⟶	
+arrow.r.long.bar	⟼	
+arrow.r.long.squiggly	⟿	
+arrow.r.loop	↬	
+arrow.r.not	↛	
+arrow.r.open	⇾	
+arrow.r.quad	⭆	
+arrow.r.squiggly	⇝	
+arrow.r.stop	⇥	
+arrow.r.stroked	⇨	
+arrow.r.struck	⇸	
+arrow.r.tail	↣	
+arrow.r.tail.dstruck	⤕	
+arrow.r.tail.struck	⤔	
+arrow.r.tilde	⥲	
+arrow.r.triple	⇛	
+arrow.r.turn	⮎	
+arrow.r.twohead	↠	
+arrow.r.twohead.bar	⤅	
+arrow.r.twohead.dstruck	⤁	
+arrow.r.twohead.struck	⤀	
+arrow.r.twohead.tail	⤖	
+arrow.r.twohead.tail.dstruck	⤘	
+arrow.r.twohead.tail.struck	⤗	
+arrow.r.wave	↝	
+arrow.t	↑	
+arrow.t.b	↕︎	
+arrow.t.b.double	⇕	
+arrow.t.b.filled	⬍	
+arrow.t.b.stroked	⇳	
+arrow.t.bar	↥	
+arrow.t.curve	⤴︎	
+arrow.t.dashed	⇡	
+arrow.t.double	⇑	
+arrow.t.dstruck	⇞	
+arrow.t.filled	⬆︎	
+arrow.t.quad	⟰	
+arrow.t.stop	⤒	
+arrow.t.stroked	⇧	
+arrow.t.struck	⤉	
+arrow.t.triple	⤊	
+arrow.t.turn	⮍	
+arrow.t.twohead	↟	
+arrow.tl	↖︎	
+arrow.tl.bar	🢸	
+arrow.tl.br	⤡	
+arrow.tl.double	⇖	
+arrow.tl.filled	⬉	
+arrow.tl.hook	⤣	
+arrow.tl.stroked	⬁	
+arrow.tr	↗︎	
+arrow.tr.bar	🢹	
+arrow.tr.bl	⤢	
+arrow.tr.double	⇗	
+arrow.tr.filled	⬈	
+arrow.tr.hook	⤤	
+arrow.tr.stroked	⬀	
+arrow.zigzag	↯	
+arrowhead.b	⌄	
+arrowhead.t	⌃	
+arrows.bb	⇊	
+arrows.bt	⇵	
+arrows.ll	⇇	
+arrows.lll	⬱	
+arrows.lr	⇆	
+arrows.lr.stop	↹	
+arrows.rl	⇄	
+arrows.rl.long	🣐	
+arrows.rr	⇉	
+arrows.rrr	⇶	
+arrows.tb	⇅	
+arrows.tt	⇈	
+ast.basic	*︎	
+ast.double	⁑	
+ast.low	⁎	
+ast.op	∗	
+ast.op.o	⊛	
+ast.square	⧆	
+ast.triple	⁂	
+asymp	≍	
+asymp.not	≭	
+at	@	
+backslash	\	
+backslash.not	⧷	
+backslash.o	⦸	
+bag.l	⟅	
+bag.r	⟆	
+baht	฿	
+ballot	☐	
+ballot.check	☑︎	
+ballot.check.heavy	🗹	
+ballot.cross	☒	
+bar.h	―	
+bar.v	|	
+bar.v.broken	¦	
+bar.v.double	‖	
+bar.v.o	⦶	
+bar.v.triple	⦀	
+because	∵	
+beta	β	
+beta.alt	ϐ	
+beth	ב	
+bitcoin	₿	
+bot	⊥	
+bowtie.filled	⧓	
+bowtie.filled.l	⧑	
+bowtie.filled.r	⧒	
+bowtie.stroked	⋈	
+bowtie.stroked.big	⨝	
+bowtie.stroked.big.l	⟕	
+bowtie.stroked.big.l.r	⟗	
+bowtie.stroked.big.r	⟖	
+brace.b	⏟	
+brace.l	{	
+brace.l.stroked	⦃	
+brace.r	}	
+brace.r.stroked	⦄	
+brace.t	⏞	
+bracket.b	⎵	
+bracket.l	[	
+bracket.l.stroked	⟦	
+bracket.l.tick.b	⦏	
+bracket.l.tick.t	⦍	
+bracket.r	]	
+bracket.r.stroked	⟧	
+bracket.r.tick.b	⦎	
+bracket.r.tick.t	⦐	
+bracket.t	⎴	
+breve	˘	
+bullet	•	
+bullet.hole	◘	
+bullet.hyph	⁃	
+bullet.l	⁌	
+bullet.o	⦿	
+bullet.op	∙	
+bullet.r	⁍	
+bullet.stroked	◦	
+bullet.stroked.o	⦾	
+bullet.tri	‣	
+caret	‸	
+caron	ˇ	
+cc	🅭	
+cc.by	🅯	
+cc.nc	🄏	
+cc.nd	⊜	
+cc.public	🅮	
+cc.sa	🄎	
+cc.zero	🄍	
+cedi	₵	
+ceil.l	⌈	
+ceil.r	⌉	
+cent	¢	
+checkmark	✓	
+checkmark.heavy	✔︎	
+checkmark.light	🗸	
+chevron.l	⟨	
+chevron.l.closed	⦉	
+chevron.l.curly	⧼	
+chevron.l.dot	⦑	
+chevron.l.double	⟪	
+chevron.r	⟩	
+chevron.r.closed	⦊	
+chevron.r.curly	⧽	
+chevron.r.dot	⦒	
+chevron.r.double	⟫	
+chi	χ	
+circle.dotted	◌	
+circle.filled	●	
+circle.filled.big	⬤	
+circle.filled.small	∙	
+circle.filled.tiny	⦁	
+circle.stroked	○	
+circle.stroked.big	◯	
+circle.stroked.small	⚬	
+circle.stroked.tiny	∘	
+co	℅	
+colon	:	
+colon.currency	₡	
+colon.double	∷	
+colon.double.eq	⩴	
+colon.eq	≔	
+colon.tri	⁝	
+colon.tri.op	⫶	
+comma	,	
+comma.inv	⸲	
+comma.rev	⹁	
+complement	∁	
+compose	∘	
+compose.o	⊚	
+control.ack	␆	control
+control.bel	␇	control
+control.bs	␈	control
+control.can	␘	control
+control.cr	␍	control
+control.dc.four	␔	control
+control.dc.one	␑	control
+control.dc.three	␓	control
+control.dc.two	␒	control
+control.del	␡	control
+control.dle	␐	control
+control.em	␙	control
+control.enq	␅	control
+control.eot	␄	control
+control.esc	␛	control
+control.etb	␗	control
+control.etx	␃	control
+control.ff	␌	control
+control.fs	␜	control
+control.gs	␝	control
+control.ht	␉	control
+control.lf	␊	control
+control.nak	␕	control
+control.nl	␤	control
+control.nul	␀	control
+control.rs	␞	control
+control.si	␏	control
+control.so	␎	control
+control.soh	␁	control
+control.sp	␠	control
+control.stx	␂	control
+control.sub	␚	control
+control.syn	␖	control
+control.us	␟	control
+control.vt	␋	control
+convolve	∗	
+convolve.o	⊛	
+copyleft	🄯	
+copyright	©︎	
+copyright.sound	℗	
+corner.l.b	⌞	
+corner.l.t	⌜	
+corner.r.b	⌟	
+corner.r.t	⌝	
+crossmark	✗	
+crossmark.heavy	✘	
+currency	¤	
+dagger	†	
+dagger.double	‡	
+dagger.inv	⸸	
+dagger.l	⸶	
+dagger.r	⸷	
+dagger.triple	⹋	
+daleth	ד	
+dash.colon	∹	
+dash.em	—	
+dash.em.three	⸻	
+dash.em.two	⸺	
+dash.en	–	
+dash.fig	‒	
+dash.o	⊝	
+dash.wave	〜	
+dash.wave.double	〰︎	
+degree	°	
+delta	δ	
+diaer	¨	
+diameter	⌀	
+diamond.filled	◆	
+diamond.filled.medium	⬥	
+diamond.filled.small	⬩	
+diamond.stroked	◇	
+diamond.stroked.dot	⟐	
+diamond.stroked.medium	⬦	
+diamond.stroked.small	⋄	
+die.five	⚄	
+die.four	⚃	
+die.one	⚀	
+die.six	⚅	
+die.three	⚂	
+die.two	⚁	
+digamma	ϝ	
+div	÷	
+div.o	⨸	
+div.slanted.o	⦼	
+divides	∣	
+divides.not	∤	
+divides.not.rev	⫮	
+divides.struck	⟊	
+dollar	$	
+dong	₫	
+dorome	߾	
+dot.basic	.	
+dot.c	·	
+dot.double	¨	
+dot.o	⊙	
+dot.o.big	⨀	
+dot.op	⋅	
+dot.quad	⃜	
+dot.square	⊡	
+dot.triple	⃛	
+dotless.i	ı	
+dotless.j	ȷ	
+dots.down	⋱	
+dots.h	…	
+dots.h.c	⋯	
+dots.up	⋰	
+dots.v	⋮	
+dram	֏	
+earth	🜨	
+earth.alt	♁	
+ell	ℓ	
+ellipse.filled.h	⬬	
+ellipse.filled.v	⬮	
+ellipse.stroked.h	⬭	
+ellipse.stroked.v	⬯	
+emoji.ABCD	🔠	emoji
+emoji.a	🅰️	emoji
+emoji.ab	🆎	emoji
+emoji.abacus	🧮	emoji
+emoji.abc	🔤	emoji
+emoji.abcd	🔡	emoji
+emoji.accordion	🪗	emoji
+emoji.aesculapius	⚕️	emoji
+emoji.airplane	✈️	emoji
+emoji.airplane.landing	🛬	emoji
+emoji.airplane.small	🛩️	emoji
+emoji.airplane.takeoff	🛫	emoji
+emoji.alembic	⚗️	emoji
+emoji.alien	👽️	emoji
+emoji.alien.monster	👾	emoji
+emoji.ambulance	🚑️	emoji
+emoji.amphora	🏺	emoji
+emoji.anchor	⚓️	emoji
+emoji.anger	💢	emoji
+emoji.ant	🐜	emoji
+emoji.apple.green	🍏	emoji
+emoji.apple.red	🍎	emoji
+emoji.arm.mech	🦾	emoji
+emoji.arm.muscle	💪	emoji
+emoji.arm.selfie	🤳	emoji
+emoji.arrow.b.curve	⤵️	emoji
+emoji.arrow.b.filled	⬇️	emoji
+emoji.arrow.bl	↙️	emoji
+emoji.arrow.br	↘️	emoji
+emoji.arrow.l.back	🔙	emoji
+emoji.arrow.l.end	🔚	emoji
+emoji.arrow.l.filled	⬅️	emoji
+emoji.arrow.l.hook	↩️	emoji
+emoji.arrow.l.r	↔️	emoji
+emoji.arrow.l.r.on	🔛	emoji
+emoji.arrow.r.filled	➡️	emoji
+emoji.arrow.r.hook	↪️	emoji
+emoji.arrow.r.soon	🔜	emoji
+emoji.arrow.t.b	↕️	emoji
+emoji.arrow.t.curve	⤴️	emoji
+emoji.arrow.t.filled	⬆️	emoji
+emoji.arrow.t.top	🔝	emoji
+emoji.arrow.tl	↖️	emoji
+emoji.arrow.tr	↗️	emoji
+emoji.arrows.cycle	🔄	emoji
+emoji.ast	*️	emoji
+emoji.ast.box	✳️	emoji
+emoji.atm	🏧	emoji
+emoji.atom	⚛️	emoji
+emoji.aubergine	🍆	emoji
+emoji.avocado	🥑	emoji
+emoji.axe	🪓	emoji
+emoji.b	🅱️	emoji
+emoji.baby	👶	emoji
+emoji.baby.angel	👼	emoji
+emoji.baby.box	🚼️	emoji
+emoji.babybottle	🍼	emoji
+emoji.backpack	🎒	emoji
+emoji.bacon	🥓	emoji
+emoji.badger	🦡	emoji
+emoji.badminton	🏸	emoji
+emoji.bagel	🥯	emoji
+emoji.baggageclaim	🛄	emoji
+emoji.baguette	🥖	emoji
+emoji.balloon	🎈	emoji
+emoji.ballot.check	☑️	emoji
+emoji.ballotbox	🗳️	emoji
+emoji.banana	🍌	emoji
+emoji.banjo	🪕	emoji
+emoji.bank	🏦	emoji
+emoji.barberpole	💈	emoji
+emoji.baseball	⚾️	emoji
+emoji.basecap	🧢	emoji
+emoji.basket	🧺	emoji
+emoji.basketball	⛹️	emoji
+emoji.basketball.ball	🏀	emoji
+emoji.bat	🦇	emoji
+emoji.bathtub	🛀	emoji
+emoji.bathtub.foam	🛁	emoji
+emoji.battery	🔋	emoji
+emoji.battery.low	🪫	emoji
+emoji.beach.palm	🏝️	emoji
+emoji.beach.umbrella	🏖️	emoji
+emoji.beads	📿	emoji
+emoji.beans	🫘	emoji
+emoji.bear	🐻	emoji
+emoji.beaver	🦫	emoji
+emoji.bed	🛏️	emoji
+emoji.bed.person	🛌	emoji
+emoji.bee	🐝	emoji
+emoji.beer	🍺	emoji
+emoji.beer.clink	🍻	emoji
+emoji.beet	🫜	emoji
+emoji.beetle	🪲	emoji
+emoji.beetle.lady	🐞	emoji
+emoji.bell	🔔	emoji
+emoji.bell.ding	🛎️	emoji
+emoji.bell.not	🔕	emoji
+emoji.bento	🍱	emoji
+emoji.bicyclist	🚴	emoji
+emoji.bicyclist.mountain	🚵	emoji
+emoji.bigfoot	🫈	emoji
+emoji.bike	🚲️	emoji
+emoji.bike.not	🚳	emoji
+emoji.bikini	👙	emoji
+emoji.billiards	🎱	emoji
+emoji.bin	🗑️	emoji
+emoji.biohazard	☣️	emoji
+emoji.bird	🐦️	emoji
+emoji.bison	🦬	emoji
+emoji.blood	🩸	emoji
+emoji.blouse	👚	emoji
+emoji.blowfish	🐡	emoji
+emoji.blueberries	🫐	emoji
+emoji.boar	🐗	emoji
+emoji.boat.canoe	🛶	emoji
+emoji.boat.motor	🛥️	emoji
+emoji.boat.row	🚣	emoji
+emoji.boat.sail	⛵️	emoji
+emoji.boat.speed	🚤	emoji
+emoji.bolt	🔩	emoji
+emoji.bomb	💣️	emoji
+emoji.bone	🦴	emoji
+emoji.book.blue	📘	emoji
+emoji.book.green	📗	emoji
+emoji.book.open	📖	emoji
+emoji.book.orange	📙	emoji
+emoji.book.red	📕	emoji
+emoji.book.spiral	📒	emoji
+emoji.bookmark	🔖	emoji
+emoji.books	📚️	emoji
+emoji.boomerang	🪃	emoji
+emoji.bordercontrol	🛂	emoji
+emoji.bouquet	💐	emoji
+emoji.bow	🏹	emoji
+emoji.bowl.spoon	🥣	emoji
+emoji.bowl.steam	🍜	emoji
+emoji.bowling	🎳	emoji
+emoji.boxing	🥊	emoji
+emoji.boy	👦	emoji
+emoji.brain	🧠	emoji
+emoji.bread	🍞	emoji
+emoji.brick	🧱	emoji
+emoji.bride	👰	emoji
+emoji.bridge.fog	🌁	emoji
+emoji.bridge.night	🌉	emoji
+emoji.briefcase	💼	emoji
+emoji.briefs	🩲	emoji
+emoji.brightness.high	🔆	emoji
+emoji.brightness.low	🔅	emoji
+emoji.broccoli	🥦	emoji
+emoji.broom	🧹	emoji
+emoji.brush	🖌️	emoji
+emoji.bubble.anger.r	🗯️	emoji
+emoji.bubble.speech.l	🗨️	emoji
+emoji.bubble.speech.r	💬	emoji
+emoji.bubble.thought	💭	emoji
+emoji.bubbles	🫧	emoji
+emoji.bubbletea	🧋	emoji
+emoji.bucket	🪣	emoji
+emoji.buffalo.water	🐃	emoji
+emoji.bug	🐛	emoji
+emoji.builder	👷	emoji
+emoji.burger	🍔	emoji
+emoji.burrito	🌯	emoji
+emoji.bus	🚌	emoji
+emoji.bus.front	🚍️	emoji
+emoji.bus.small	🚐	emoji
+emoji.bus.stop	🚏	emoji
+emoji.bus.trolley	🚎	emoji
+emoji.butter	🧈	emoji
+emoji.butterfly	🦋	emoji
+emoji.button	🔲	emoji
+emoji.button.alt	🔳	emoji
+emoji.button.radio	🔘	emoji
+emoji.cabinet.file	🗄️	emoji
+emoji.cablecar	🚠	emoji
+emoji.cablecar.small	🚡	emoji
+emoji.cactus	🌵	emoji
+emoji.cake	🎂	emoji
+emoji.cake.fish	🍥	emoji
+emoji.cake.moon	🥮	emoji
+emoji.cake.slice	🍰	emoji
+emoji.calendar	📅	emoji
+emoji.calendar.spiral	🗓️	emoji
+emoji.calendar.tearoff	📆	emoji
+emoji.camel	🐫	emoji
+emoji.camel.dromedar	🐪	emoji
+emoji.camera	📷️	emoji
+emoji.camera.flash	📸	emoji
+emoji.camera.movie	🎥	emoji
+emoji.camera.movie.box	🎦	emoji
+emoji.camera.video	📹️	emoji
+emoji.camping	🏕️	emoji
+emoji.can	🥫	emoji
+emoji.candle	🕯️	emoji
+emoji.candy	🍬	emoji
+emoji.cane	🦯	emoji
+emoji.car	🚗	emoji
+emoji.car.front	🚘️	emoji
+emoji.car.pickup	🛻	emoji
+emoji.car.police	🚓	emoji
+emoji.car.police.front	🚔️	emoji
+emoji.car.racing	🏎️	emoji
+emoji.car.rickshaw	🛺	emoji
+emoji.car.suv	🚙	emoji
+emoji.card.credit	💳️	emoji
+emoji.card.id	🪪	emoji
+emoji.cardindex	📇	emoji
+emoji.carrot	🥕	emoji
+emoji.cart	🛒	emoji
+emoji.cassette	📼	emoji
+emoji.castle.eu	🏰	emoji
+emoji.castle.jp	🏯	emoji
+emoji.cat	🐈️	emoji
+emoji.cat.face	🐱	emoji
+emoji.cat.face.angry	😾	emoji
+emoji.cat.face.cry	😿	emoji
+emoji.cat.face.heart	😻	emoji
+emoji.cat.face.joy	😹	emoji
+emoji.cat.face.kiss	😽	emoji
+emoji.cat.face.laugh	😸	emoji
+emoji.cat.face.shock	🙀	emoji
+emoji.cat.face.smile	😺	emoji
+emoji.cat.face.smirk	😼	emoji
+emoji.chain	🔗	emoji
+emoji.chains	⛓️	emoji
+emoji.chair	🪑	emoji
+emoji.champagne	🍾	emoji
+emoji.chart.bar	📊	emoji
+emoji.chart.down	📉	emoji
+emoji.chart.up	📈	emoji
+emoji.chart.yen.up	💹	emoji
+emoji.checkmark.box	✅️	emoji
+emoji.checkmark.heavy	✔️	emoji
+emoji.cheese	🧀	emoji
+emoji.cherries	🍒	emoji
+emoji.chess	♟️	emoji
+emoji.chestnut	🌰	emoji
+emoji.chicken	🐔	emoji
+emoji.chicken.baby	🐥	emoji
+emoji.chicken.baby.egg	🐣	emoji
+emoji.chicken.baby.head	🐤	emoji
+emoji.chicken.leg	🍗	emoji
+emoji.chicken.male	🐓	emoji
+emoji.child	🧒	emoji
+emoji.chipmunk	🐿️	emoji
+emoji.chocolate	🍫	emoji
+emoji.chopsticks	🥢	emoji
+emoji.church	⛪️	emoji
+emoji.church.love	💒	emoji
+emoji.cigarette	🚬	emoji
+emoji.cigarette.not	🚭️	emoji
+emoji.circle.black	⚫️	emoji
+emoji.circle.blue	🔵	emoji
+emoji.circle.brown	🟤	emoji
+emoji.circle.green	🟢	emoji
+emoji.circle.orange	🟠	emoji
+emoji.circle.purple	🟣	emoji
+emoji.circle.red	🔴	emoji
+emoji.circle.stroked	⭕️	emoji
+emoji.circle.white	⚪️	emoji
+emoji.circle.yellow	🟡	emoji
+emoji.circus	🎪	emoji
+emoji.city	🏙️	emoji
+emoji.city.dusk	🌆	emoji
+emoji.city.night	🌃	emoji
+emoji.city.sunset	🌇	emoji
+emoji.cl	🆑	emoji
+emoji.clamp	🗜️	emoji
+emoji.clapperboard	🎬️	emoji
+emoji.climbing	🧗	emoji
+emoji.clip	📎	emoji
+emoji.clipboard	📋️	emoji
+emoji.clips	🖇️	emoji
+emoji.clock.alarm	⏰️	emoji
+emoji.clock.eight	🕗️	emoji
+emoji.clock.eight.thirty	🕣️	emoji
+emoji.clock.eleven	🕚️	emoji
+emoji.clock.eleven.thirty	🕦️	emoji
+emoji.clock.five	🕔️	emoji
+emoji.clock.five.thirty	🕠️	emoji
+emoji.clock.four	🕓️	emoji
+emoji.clock.four.thirty	🕟️	emoji
+emoji.clock.nine	🕘️	emoji
+emoji.clock.nine.thirty	🕤️	emoji
+emoji.clock.old	🕰️	emoji
+emoji.clock.one	🕐️	emoji
+emoji.clock.one.thirty	🕜️	emoji
+emoji.clock.seven	🕖️	emoji
+emoji.clock.seven.thirty	🕢️	emoji
+emoji.clock.six	🕕️	emoji
+emoji.clock.six.thirty	🕡️	emoji
+emoji.clock.ten	🕙️	emoji
+emoji.clock.ten.thirty	🕥️	emoji
+emoji.clock.three	🕒️	emoji
+emoji.clock.three.thirty	🕞️	emoji
+emoji.clock.timer	⏲️	emoji
+emoji.clock.twelve	🕛️	emoji
+emoji.clock.twelve.thirty	🕧️	emoji
+emoji.clock.two	🕑️	emoji
+emoji.clock.two.thirty	🕝️	emoji
+emoji.cloud	☁️	emoji
+emoji.cloud.dust	💨	emoji
+emoji.cloud.rain	🌧️	emoji
+emoji.cloud.snow	🌨️	emoji
+emoji.cloud.storm	⛈️	emoji
+emoji.cloud.sun	⛅️	emoji
+emoji.cloud.sun.hidden	🌥️	emoji
+emoji.cloud.sun.rain	🌦️	emoji
+emoji.cloud.thunder	🌩️	emoji
+emoji.coat	🧥	emoji
+emoji.coat.lab	🥼	emoji
+emoji.cockroach	🪳	emoji
+emoji.cocktail.martini	🍸️	emoji
+emoji.cocktail.tropical	🍹	emoji
+emoji.coconut	🥥	emoji
+emoji.coffee	☕️	emoji
+emoji.coffin	⚰️	emoji
+emoji.coin	🪙	emoji
+emoji.comet	☄️	emoji
+emoji.compass	🧭	emoji
+emoji.computer	🖥️	emoji
+emoji.computermouse	🖱️	emoji
+emoji.confetti	🎊	emoji
+emoji.construction	🚧	emoji
+emoji.controller	🎮️	emoji
+emoji.cookie	🍪	emoji
+emoji.cookie.fortune	🥠	emoji
+emoji.cooking	🍳	emoji
+emoji.cool	🆒	emoji
+emoji.copyright	©️	emoji
+emoji.coral	🪸	emoji
+emoji.corn	🌽	emoji
+emoji.couch	🛋️	emoji
+emoji.couple	💑	emoji
+emoji.cow	🐄	emoji
+emoji.cow.face	🐮	emoji
+emoji.crab	🦀	emoji
+emoji.crane	🏗️	emoji
+emoji.crayon	🖍️	emoji
+emoji.cricket	🦗	emoji
+emoji.cricketbat	🏏	emoji
+emoji.crocodile	🐊	emoji
+emoji.croissant	🥐	emoji
+emoji.crossmark	❌️	emoji
+emoji.crossmark.box	❎️	emoji
+emoji.crown	👑	emoji
+emoji.crutch	🩼	emoji
+emoji.crystal	🔮	emoji
+emoji.cucumber	🥒	emoji
+emoji.cup.straw	🥤	emoji
+emoji.cupcake	🧁	emoji
+emoji.curling	🥌	emoji
+emoji.curry	🍛	emoji
+emoji.custard	🍮	emoji
+emoji.customs	🛃	emoji
+emoji.cutlery	🍴	emoji
+emoji.cyclone	🌀	emoji
+emoji.dancing.ballet	🧑‍🩰	emoji
+emoji.dancing.bunny	👯	emoji
+emoji.dancing.bunny.men	👯‍♂	emoji
+emoji.dancing.bunny.women	👯‍♀	emoji
+emoji.dancing.man	🕺	emoji
+emoji.dancing.woman	💃	emoji
+emoji.darts	🎯	emoji
+emoji.dash.wave.double	〰️	emoji
+emoji.deer	🦌	emoji
+emoji.desert	🏜️	emoji
+emoji.detective	🕵️	emoji
+emoji.diamond.blue	🔷	emoji
+emoji.diamond.blue.small	🔹	emoji
+emoji.diamond.dot	💠	emoji
+emoji.diamond.orange	🔶	emoji
+emoji.diamond.orange.small	🔸	emoji
+emoji.die	🎲	emoji
+emoji.dino.pod	🦕	emoji
+emoji.dino.rex	🦖	emoji
+emoji.disc.cd	💿️	emoji
+emoji.disc.dvd	📀	emoji
+emoji.disc.mini	💽	emoji
+emoji.discoball	🪩	emoji
+emoji.diving	🤿	emoji
+emoji.dodo	🦤	emoji
+emoji.dog	🐕️	emoji
+emoji.dog.face	🐶	emoji
+emoji.dog.guide	🦮	emoji
+emoji.dog.poodle	🐩	emoji
+emoji.dollar	💲	emoji
+emoji.dolphin	🐬	emoji
+emoji.donkey	🫏	emoji
+emoji.donut	🍩	emoji
+emoji.door	🚪	emoji
+emoji.dove.peace	🕊️	emoji
+emoji.dragon	🐉	emoji
+emoji.dragon.face	🐲	emoji
+emoji.dress	👗	emoji
+emoji.dress.kimono	👘	emoji
+emoji.dress.sari	🥻	emoji
+emoji.drop	💧	emoji
+emoji.drops	💦	emoji
+emoji.drum	🥁	emoji
+emoji.drum.big	🪘	emoji
+emoji.duck	🦆	emoji
+emoji.dumpling	🥟	emoji
+emoji.eagle	🦅	emoji
+emoji.ear	👂️	emoji
+emoji.ear.aid	🦻	emoji
+emoji.egg	🥚	emoji
+emoji.eighteen.not	🔞	emoji
+emoji.elephant	🐘	emoji
+emoji.elevator	🛗	emoji
+emoji.elf	🧝	emoji
+emoji.email	📧	emoji
+emoji.excl	❗️	emoji
+emoji.excl.double	‼️	emoji
+emoji.excl.quest	⁉️	emoji
+emoji.excl.white	❕️	emoji
+emoji.explosion	💥	emoji
+emoji.extinguisher	🧯	emoji
+emoji.eye	👁️	emoji
+emoji.eyes	👀	emoji
+emoji.face.angry	😠	emoji
+emoji.face.angry.red	😡	emoji
+emoji.face.anguish	😧	emoji
+emoji.face.astonish	😲	emoji
+emoji.face.bandage	🤕	emoji
+emoji.face.beam	😁	emoji
+emoji.face.blank	😶	emoji
+emoji.face.clown	🤡	emoji
+emoji.face.cold	🥶	emoji
+emoji.face.concern	😦	emoji
+emoji.face.cool	😎	emoji
+emoji.face.cover	🤭	emoji
+emoji.face.cowboy	🤠	emoji
+emoji.face.cry	😭	emoji
+emoji.face.devil.frown	👿	emoji
+emoji.face.devil.smile	😈	emoji
+emoji.face.diagonal	🫤	emoji
+emoji.face.disguise	🥸	emoji
+emoji.face.distorted	🫪	emoji
+emoji.face.distress	😫	emoji
+emoji.face.dizzy	😵	emoji
+emoji.face.dotted	🫥	emoji
+emoji.face.down	😞	emoji
+emoji.face.down.sweat	😓	emoji
+emoji.face.drool	🤤	emoji
+emoji.face.explode	🤯	emoji
+emoji.face.eyeroll	🙄	emoji
+emoji.face.fear	😨	emoji
+emoji.face.fear.sweat	😰	emoji
+emoji.face.fever	🤒	emoji
+emoji.face.flush	😳	emoji
+emoji.face.friendly	☺️	emoji
+emoji.face.frown	☹️	emoji
+emoji.face.frown.slight	🙁	emoji
+emoji.face.frust	😣	emoji
+emoji.face.goofy	🤪	emoji
+emoji.face.grin	😀	emoji
+emoji.face.halo	😇	emoji
+emoji.face.happy	😊	emoji
+emoji.face.heart	😍	emoji
+emoji.face.hearts	🥰	emoji
+emoji.face.heat	🥵	emoji
+emoji.face.hug	🤗	emoji
+emoji.face.inv	🙃	emoji
+emoji.face.joy	😂	emoji
+emoji.face.kiss	😗	emoji
+emoji.face.kiss.blush	😚	emoji
+emoji.face.kiss.heart	😘	emoji
+emoji.face.kiss.smile	😙	emoji
+emoji.face.lick	😋	emoji
+emoji.face.lie	🤥	emoji
+emoji.face.mask	😷	emoji
+emoji.face.meh	😒	emoji
+emoji.face.melt	🫠	emoji
+emoji.face.money	🤑	emoji
+emoji.face.monocle	🧐	emoji
+emoji.face.nausea	🤢	emoji
+emoji.face.nerd	🤓	emoji
+emoji.face.neutral	😐️	emoji
+emoji.face.open	😃	emoji
+emoji.face.party	🥳	emoji
+emoji.face.peek	🫣	emoji
+emoji.face.plead	🥺	emoji
+emoji.face.relief	😌	emoji
+emoji.face.rofl	🤣	emoji
+emoji.face.sad	😔	emoji
+emoji.face.salute	🫡	emoji
+emoji.face.shaking	🫨	emoji
+emoji.face.shock	😱	emoji
+emoji.face.shush	🤫	emoji
+emoji.face.skeptic	🤨	emoji
+emoji.face.sleep	😴	emoji
+emoji.face.sleepy	😪	emoji
+emoji.face.smile	😄	emoji
+emoji.face.smile.slight	🙂	emoji
+emoji.face.smile.sweat	😅	emoji
+emoji.face.smile.tear	🥲	emoji
+emoji.face.smirk	😏	emoji
+emoji.face.sneeze	🤧	emoji
+emoji.face.speak.not	🫢	emoji
+emoji.face.squint	😆	emoji
+emoji.face.stars	🤩	emoji
+emoji.face.straight	😑	emoji
+emoji.face.suffer	😖	emoji
+emoji.face.surprise	😯	emoji
+emoji.face.symbols	🤬	emoji
+emoji.face.tear	😢	emoji
+emoji.face.tear.relief	😥	emoji
+emoji.face.tear.withheld	🥹	emoji
+emoji.face.teeth	😬	emoji
+emoji.face.think	🤔	emoji
+emoji.face.tired	🫩	emoji
+emoji.face.tongue	😛	emoji
+emoji.face.tongue.squint	😝	emoji
+emoji.face.tongue.wink	😜	emoji
+emoji.face.triumph	😤	emoji
+emoji.face.unhappy	😕	emoji
+emoji.face.vomit	🤮	emoji
+emoji.face.weary	😩	emoji
+emoji.face.wink	😉	emoji
+emoji.face.woozy	🥴	emoji
+emoji.face.worry	😟	emoji
+emoji.face.wow	😮	emoji
+emoji.face.yawn	🥱	emoji
+emoji.face.zip	🤐	emoji
+emoji.factory	🏭️	emoji
+emoji.fairy	🧚	emoji
+emoji.faith.christ	✝️	emoji
+emoji.faith.dharma	☸️	emoji
+emoji.faith.islam	☪️	emoji
+emoji.faith.judaism	✡️	emoji
+emoji.faith.khanda	🪯	emoji
+emoji.faith.menorah	🕎	emoji
+emoji.faith.om	🕉️	emoji
+emoji.faith.orthodox	☦️	emoji
+emoji.faith.peace	☮️	emoji
+emoji.faith.star.dot	🔯	emoji
+emoji.faith.worship	🛐	emoji
+emoji.faith.yinyang	☯️	emoji
+emoji.falafel	🧆	emoji
+emoji.family	👪️	emoji
+emoji.fax	📠	emoji
+emoji.feather	🪶	emoji
+emoji.feeding.breast	🤱	emoji
+emoji.fencing	🤺	emoji
+emoji.ferriswheel	🎡	emoji
+emoji.fightcloud	🫯	emoji
+emoji.filebox	🗃️	emoji
+emoji.filedividers	🗂️	emoji
+emoji.film	🎞️	emoji
+emoji.finger.b	👇️	emoji
+emoji.finger.front	🫵	emoji
+emoji.finger.l	👈️	emoji
+emoji.finger.m	🖕	emoji
+emoji.finger.r	👉️	emoji
+emoji.finger.t	👆️	emoji
+emoji.finger.t.alt	☝️	emoji
+emoji.fingerprint	🫆	emoji
+emoji.fingers.cross	🤞	emoji
+emoji.fingers.pinch	🤌	emoji
+emoji.fingers.snap	🫰	emoji
+emoji.fire	🔥	emoji
+emoji.firecracker	🧨	emoji
+emoji.fireengine	🚒	emoji
+emoji.fireworks	🎆	emoji
+emoji.fish	🐟️	emoji
+emoji.fish.tropical	🐠	emoji
+emoji.fishing	🎣	emoji
+emoji.fist.front	👊	emoji
+emoji.fist.l	🤛	emoji
+emoji.fist.r	🤜	emoji
+emoji.fist.raised	✊️	emoji
+emoji.flag.black	🏴	emoji
+emoji.flag.goal	🏁	emoji
+emoji.flag.golf	⛳️	emoji
+emoji.flag.red	🚩	emoji
+emoji.flag.white	🏳️	emoji
+emoji.flags.jp.crossed	🎌	emoji
+emoji.flamingo	🦩	emoji
+emoji.flashlight	🔦	emoji
+emoji.flatbread	🫓	emoji
+emoji.fleur	⚜️	emoji
+emoji.floppy	💾	emoji
+emoji.flower.hibiscus	🌺	emoji
+emoji.flower.hyacinth	🪻	emoji
+emoji.flower.lotus	🪷	emoji
+emoji.flower.pink	🌸	emoji
+emoji.flower.rose	🌹	emoji
+emoji.flower.sun	🌻	emoji
+emoji.flower.tulip	🌷	emoji
+emoji.flower.white	💮	emoji
+emoji.flower.wilted	🥀	emoji
+emoji.flower.yellow	🌼	emoji
+emoji.flute	🪈	emoji
+emoji.fly	🪰	emoji
+emoji.fog	🌫️	emoji
+emoji.folder	📁	emoji
+emoji.folder.open	📂	emoji
+emoji.fondue	🫕	emoji
+emoji.foot	🦶	emoji
+emoji.football	⚽️	emoji
+emoji.football.am	🏈	emoji
+emoji.forex	💱	emoji
+emoji.fountain	⛲️	emoji
+emoji.fox	🦊	emoji
+emoji.free	🆓	emoji
+emoji.fries	🍟	emoji
+emoji.frisbee	🥏	emoji
+emoji.frog.face	🐸	emoji
+emoji.fuelpump	⛽️	emoji
+emoji.gachi	🈷️	emoji
+emoji.garlic	🧄	emoji
+emoji.gear	⚙️	emoji
+emoji.gem	💎	emoji
+emoji.genie	🧞	emoji
+emoji.ghost	👻	emoji
+emoji.ginger	🫚	emoji
+emoji.giraffe	🦒	emoji
+emoji.girl	👧	emoji
+emoji.glass.clink	🥂	emoji
+emoji.glass.milk	🥛	emoji
+emoji.glass.pour	🫗	emoji
+emoji.glass.tumbler	🥃	emoji
+emoji.glasses	👓️	emoji
+emoji.glasses.sun	🕶️	emoji
+emoji.globe.am	🌎️	emoji
+emoji.globe.as.au	🌏️	emoji
+emoji.globe.eu.af	🌍️	emoji
+emoji.globe.meridian	🌐	emoji
+emoji.gloves	🧤	emoji
+emoji.go	🈴	emoji
+emoji.goal	🥅	emoji
+emoji.goat	🐐	emoji
+emoji.goggles	🥽	emoji
+emoji.golfing	🏌️	emoji
+emoji.goose	🪿	emoji
+emoji.gorilla	🦍	emoji
+emoji.grapes	🍇	emoji
+emoji.guard.man	💂	emoji
+emoji.guitar	🎸	emoji
+emoji.gymnastics	🤸	emoji
+emoji.haircut	💇	emoji
+emoji.hairpick	🪮	emoji
+emoji.hammer	🔨	emoji
+emoji.hammer.pick	⚒️	emoji
+emoji.hammer.wrench	🛠️	emoji
+emoji.hamsa	🪬	emoji
+emoji.hamster.face	🐹	emoji
+emoji.hand.b	🫳	emoji
+emoji.hand.call	🤙	emoji
+emoji.hand.l	🫲	emoji
+emoji.hand.love	🤟	emoji
+emoji.hand.ok	👌	emoji
+emoji.hand.part	🖖	emoji
+emoji.hand.peace	✌️	emoji
+emoji.hand.pinch	🤏	emoji
+emoji.hand.pushing.l	🫷	emoji
+emoji.hand.pushing.r	🫸	emoji
+emoji.hand.r	🫱	emoji
+emoji.hand.raised	✋️	emoji
+emoji.hand.raised.alt	🤚	emoji
+emoji.hand.rock	🤘	emoji
+emoji.hand.splay	🖐️	emoji
+emoji.hand.t	🫴	emoji
+emoji.hand.wave	👋	emoji
+emoji.hand.write	✍️	emoji
+emoji.handbag	👜	emoji
+emoji.handball	🤾	emoji
+emoji.handfan	🪭	emoji
+emoji.handholding	🧑‍🤝‍🧑	emoji
+emoji.handholding.man.man	👬	emoji
+emoji.handholding.woman.man	👫	emoji
+emoji.handholding.woman.woman	👭	emoji
+emoji.hands.clap	👏	emoji
+emoji.hands.folded	🙏	emoji
+emoji.hands.heart	🫶	emoji
+emoji.hands.open	👐	emoji
+emoji.hands.palms	🤲	emoji
+emoji.hands.raised	🙌	emoji
+emoji.hands.shake	🤝	emoji
+emoji.harp	🪉	emoji
+emoji.hash	#️	emoji
+emoji.hat.ribbon	👒	emoji
+emoji.hat.top	🎩	emoji
+emoji.headphone	🎧️	emoji
+emoji.heart	❤️	emoji
+emoji.heart.arrow	💘	emoji
+emoji.heart.beat	💓	emoji
+emoji.heart.black	🖤	emoji
+emoji.heart.blue	💙	emoji
+emoji.heart.box	💟	emoji
+emoji.heart.broken	💔	emoji
+emoji.heart.brown	🤎	emoji
+emoji.heart.double	💕	emoji
+emoji.heart.excl	❣️	emoji
+emoji.heart.gray	🩶	emoji
+emoji.heart.green	💚	emoji
+emoji.heart.grow	💗	emoji
+emoji.heart.lightblue	🩵	emoji
+emoji.heart.orange	🧡	emoji
+emoji.heart.pink	🩷	emoji
+emoji.heart.purple	💜	emoji
+emoji.heart.real	🫀	emoji
+emoji.heart.revolve	💞	emoji
+emoji.heart.ribbon	💝	emoji
+emoji.heart.spark	💖	emoji
+emoji.heart.white	🤍	emoji
+emoji.heart.yellow	💛	emoji
+emoji.hedgehog	🦔	emoji
+emoji.helicopter	🚁	emoji
+emoji.helix	🧬	emoji
+emoji.helmet.cross	⛑️	emoji
+emoji.helmet.military	🪖	emoji
+emoji.hi	㊙️	emoji
+emoji.hippo	🦛	emoji
+emoji.hockey	🏑	emoji
+emoji.hole	🕳️	emoji
+emoji.honey	🍯	emoji
+emoji.hongbao	🧧	emoji
+emoji.hook	🪝	emoji
+emoji.horn.postal	📯	emoji
+emoji.horse	🐎	emoji
+emoji.horse.carousel	🎠	emoji
+emoji.horse.face	🐴	emoji
+emoji.horse.race	🏇	emoji
+emoji.hospital	🏥	emoji
+emoji.hotdog	🌭	emoji
+emoji.hotel	🏨	emoji
+emoji.hotel.love	🏩	emoji
+emoji.hotspring	♨️	emoji
+emoji.hourglass	⌛️	emoji
+emoji.hourglass.flow	⏳️	emoji
+emoji.house	🏠️	emoji
+emoji.house.derelict	🏚️	emoji
+emoji.house.garden	🏡	emoji
+emoji.house.multiple	🏘️	emoji
+emoji.hundred	💯	emoji
+emoji.hut	🛖	emoji
+emoji.ice	🧊	emoji
+emoji.icecream	🍨	emoji
+emoji.icecream.shaved	🍧	emoji
+emoji.icecream.soft	🍦	emoji
+emoji.icehockey	🏒	emoji
+emoji.id	🆔	emoji
+emoji.info	ℹ️	emoji
+emoji.izakaya	🏮	emoji
+emoji.jar	🫙	emoji
+emoji.jeans	👖	emoji
+emoji.jellyfish	🪼	emoji
+emoji.jigsaw	🧩	emoji
+emoji.joystick	🕹️	emoji
+emoji.juggling	🤹	emoji
+emoji.juice	🧃	emoji
+emoji.ka	🉑	emoji
+emoji.kaaba	🕋	emoji
+emoji.kachi	🈹	emoji
+emoji.kadomatsu	🎍	emoji
+emoji.kangaroo	🦘	emoji
+emoji.kara	🈳	emoji
+emoji.kebab	🥙	emoji
+emoji.key	🔑	emoji
+emoji.key.old	🗝️	emoji
+emoji.keyboard	⌨️	emoji
+emoji.kiss	💏	emoji
+emoji.kissmark	💋	emoji
+emoji.kite	🪁	emoji
+emoji.kiwi	🥝	emoji
+emoji.knife	🔪	emoji
+emoji.knife.dagger	🗡️	emoji
+emoji.knot	🪢	emoji
+emoji.koala	🐨	emoji
+emoji.koinobori	🎏	emoji
+emoji.koko	🈁	emoji
+emoji.kon	🈲	emoji
+emoji.label	🏷️	emoji
+emoji.lacrosse	🥍	emoji
+emoji.ladder	🪜	emoji
+emoji.lamp.diya	🪔	emoji
+emoji.landslide	🛘	emoji
+emoji.laptop	💻️	emoji
+emoji.leaf.clover.four	🍀	emoji
+emoji.leaf.clover.three	☘️	emoji
+emoji.leaf.fall	🍂	emoji
+emoji.leaf.herb	🌿	emoji
+emoji.leaf.maple	🍁	emoji
+emoji.leaf.wind	🍃	emoji
+emoji.leftluggage	🛅	emoji
+emoji.leg	🦵	emoji
+emoji.leg.mech	🦿	emoji
+emoji.lemon	🍋	emoji
+emoji.leopard	🐆	emoji
+emoji.letter.love	💌	emoji
+emoji.liberty	🗽	emoji
+emoji.lightbulb	💡	emoji
+emoji.lightning	⚡️	emoji
+emoji.lion	🦁	emoji
+emoji.lipstick	💄	emoji
+emoji.litter	🚮	emoji
+emoji.litter.not	🚯	emoji
+emoji.lizard	🦎	emoji
+emoji.llama	🦙	emoji
+emoji.lobster	🦞	emoji
+emoji.lock	🔒️	emoji
+emoji.lock.key	🔐	emoji
+emoji.lock.open	🔓️	emoji
+emoji.lock.pen	🔏	emoji
+emoji.lollipop	🍭	emoji
+emoji.lotion	🧴	emoji
+emoji.luggage	🧳	emoji
+emoji.lungs	🫁	emoji
+emoji.mage	🧙	emoji
+emoji.magnet	🧲	emoji
+emoji.magnify.l	🔍️	emoji
+emoji.magnify.r	🔎	emoji
+emoji.mahjong.dragon.red	🀄️	emoji
+emoji.mail	✉️	emoji
+emoji.mail.arrow	📩	emoji
+emoji.mailbox.closed.empty	📪️	emoji
+emoji.mailbox.closed.full	📫️	emoji
+emoji.mailbox.open.empty	📭️	emoji
+emoji.mailbox.open.full	📬️	emoji
+emoji.mammoth	🦣	emoji
+emoji.man	👨	emoji
+emoji.man.box	🚹️	emoji
+emoji.man.crown	🤴	emoji
+emoji.man.guapimao	👲	emoji
+emoji.man.levitate	🕴️	emoji
+emoji.man.old	👴	emoji
+emoji.man.pregnant	🫃	emoji
+emoji.man.turban	👳	emoji
+emoji.man.tuxedo	🤵	emoji
+emoji.mango	🥭	emoji
+emoji.map.jp	🗾	emoji
+emoji.map.world	🗺️	emoji
+emoji.maracas	🪇	emoji
+emoji.martialarts	🥋	emoji
+emoji.masks	🎭️	emoji
+emoji.mate	🧉	emoji
+emoji.matryoshka	🪆	emoji
+emoji.meat	🥩	emoji
+emoji.meat.bone	🍖	emoji
+emoji.medal.first	🥇	emoji
+emoji.medal.military	🎖️	emoji
+emoji.medal.second	🥈	emoji
+emoji.medal.sports	🏅	emoji
+emoji.medal.third	🥉	emoji
+emoji.megaphone	📢	emoji
+emoji.megaphone.simple	📣	emoji
+emoji.melon	🍈	emoji
+emoji.merperson	🧜	emoji
+emoji.metro	Ⓜ️	emoji
+emoji.microbe	🦠	emoji
+emoji.microphone	🎤	emoji
+emoji.microphone.studio	🎙️	emoji
+emoji.microscope	🔬	emoji
+emoji.milkyway	🌌	emoji
+emoji.mirror	🪞	emoji
+emoji.mixer	🎛️	emoji
+emoji.money.bag	💰️	emoji
+emoji.money.dollar	💵	emoji
+emoji.money.euro	💶	emoji
+emoji.money.pound	💷	emoji
+emoji.money.wings	💸	emoji
+emoji.money.yen	💴	emoji
+emoji.monkey	🐒	emoji
+emoji.monkey.face	🐵	emoji
+emoji.monkey.hear.not	🙉	emoji
+emoji.monkey.see.not	🙈	emoji
+emoji.monkey.speak.not	🙊	emoji
+emoji.moon.crescent	🌙	emoji
+emoji.moon.full	🌕️	emoji
+emoji.moon.full.face	🌝	emoji
+emoji.moon.new	🌑	emoji
+emoji.moon.new.face	🌚	emoji
+emoji.moon.wane.one	🌖	emoji
+emoji.moon.wane.three	🌘	emoji
+emoji.moon.wane.three.face	🌜️	emoji
+emoji.moon.wane.two	🌗	emoji
+emoji.moon.wax.one	🌒	emoji
+emoji.moon.wax.three	🌔	emoji
+emoji.moon.wax.two	🌓	emoji
+emoji.moon.wax.two.face	🌛	emoji
+emoji.moose	🫎	emoji
+emoji.mortarboard	🎓️	emoji
+emoji.mosque	🕌	emoji
+emoji.mosquito	🦟	emoji
+emoji.motorcycle	🏍️	emoji
+emoji.motorway	🛣️	emoji
+emoji.mountain	⛰️	emoji
+emoji.mountain.fuji	🗻	emoji
+emoji.mountain.snow	🏔️	emoji
+emoji.mountain.sunrise	🌄	emoji
+emoji.mouse	🐁	emoji
+emoji.mouse.face	🐭	emoji
+emoji.mousetrap	🪤	emoji
+emoji.mouth	👄	emoji
+emoji.mouth.bite	🫦	emoji
+emoji.moyai	🗿	emoji
+emoji.muryo	🈚️	emoji
+emoji.museum	🏛️	emoji
+emoji.mushroom	🍄	emoji
+emoji.musicalscore	🎼	emoji
+emoji.nails.polish	💅	emoji
+emoji.namebadge	📛	emoji
+emoji.nazar	🧿	emoji
+emoji.necktie	👔	emoji
+emoji.needle	🪡	emoji
+emoji.nest.eggs	🪺	emoji
+emoji.nest.empty	🪹	emoji
+emoji.new	🆕	emoji
+emoji.newspaper	📰	emoji
+emoji.newspaper.rolled	🗞️	emoji
+emoji.ng	🆖	emoji
+emoji.ningyo	🎎	emoji
+emoji.ninja	🥷	emoji
+emoji.noentry	⛔️	emoji
+emoji.nose	👃	emoji
+emoji.notebook	📓	emoji
+emoji.notebook.deco	📔	emoji
+emoji.notepad	🗒️	emoji
+emoji.notes	🎵	emoji
+emoji.notes.triple	🎶	emoji
+emoji.numbers	🔢	emoji
+emoji.o	🅾️	emoji
+emoji.octopus	🐙	emoji
+emoji.office	🏢	emoji
+emoji.oil	🛢️	emoji
+emoji.ok	🆗	emoji
+emoji.olive	🫒	emoji
+emoji.oni	👹	emoji
+emoji.onion	🧅	emoji
+emoji.orangutan	🦧	emoji
+emoji.orca	🫍	emoji
+emoji.otter	🦦	emoji
+emoji.owl	🦉	emoji
+emoji.ox	🐂	emoji
+emoji.oyster	🦪	emoji
+emoji.package	📦️	emoji
+emoji.paella	🥘	emoji
+emoji.page	📄	emoji
+emoji.page.curl	📃	emoji
+emoji.page.pencil	📝	emoji
+emoji.pager	📟️	emoji
+emoji.pages.tabs	📑	emoji
+emoji.painting	🖼️	emoji
+emoji.palette	🎨	emoji
+emoji.pancakes	🥞	emoji
+emoji.panda	🐼	emoji
+emoji.parachute	🪂	emoji
+emoji.park	🏞️	emoji
+emoji.parking	🅿️	emoji
+emoji.parrot	🦜	emoji
+emoji.partalteration	〽️	emoji
+emoji.party	🎉	emoji
+emoji.peach	🍑	emoji
+emoji.peacock	🦚	emoji
+emoji.peanuts	🥜	emoji
+emoji.peapod	🫛	emoji
+emoji.pear	🍐	emoji
+emoji.pedestrian	🚶	emoji
+emoji.pedestrian.not	🚷	emoji
+emoji.pen.ball	🖊️	emoji
+emoji.pen.fountain	🖋️	emoji
+emoji.pencil	✏️	emoji
+emoji.penguin	🐧	emoji
+emoji.pepper	🫑	emoji
+emoji.pepper.hot	🌶️	emoji
+emoji.person	🧑	emoji
+emoji.person.angry	🙎	emoji
+emoji.person.beard	🧔	emoji
+emoji.person.blonde	👱	emoji
+emoji.person.bow	🙇	emoji
+emoji.person.crown	🫅	emoji
+emoji.person.deaf	🧏	emoji
+emoji.person.facepalm	🤦	emoji
+emoji.person.frown	🙍	emoji
+emoji.person.hijab	🧕	emoji
+emoji.person.kneel	🧎	emoji
+emoji.person.lotus	🧘	emoji
+emoji.person.massage	💆	emoji
+emoji.person.no	🙅	emoji
+emoji.person.ok	🙆	emoji
+emoji.person.old	🧓	emoji
+emoji.person.pregnant	🫄	emoji
+emoji.person.raise	🙋	emoji
+emoji.person.sassy	💁	emoji
+emoji.person.shrug	🤷	emoji
+emoji.person.stand	🧍	emoji
+emoji.person.steam	🧖	emoji
+emoji.petri	🧫	emoji
+emoji.phone	📱	emoji
+emoji.phone.arrow	📲	emoji
+emoji.phone.classic	☎️	emoji
+emoji.phone.not	📵	emoji
+emoji.phone.off	📴	emoji
+emoji.phone.receiver	📞	emoji
+emoji.phone.signal	📶	emoji
+emoji.phone.vibrate	📳	emoji
+emoji.piano	🎹	emoji
+emoji.pick	⛏️	emoji
+emoji.pie	🥧	emoji
+emoji.pig	🐖	emoji
+emoji.pig.face	🐷	emoji
+emoji.pig.nose	🐽	emoji
+emoji.pill	💊	emoji
+emoji.pin	📌	emoji
+emoji.pin.round	📍	emoji
+emoji.pinata	🪅	emoji
+emoji.pineapple	🍍	emoji
+emoji.pingpong	🏓	emoji
+emoji.pistol	🔫	emoji
+emoji.pizza	🍕	emoji
+emoji.placard	🪧	emoji
+emoji.planet	🪐	emoji
+emoji.plant	🪴	emoji
+emoji.plaster	🩹	emoji
+emoji.plate.cutlery	🍽️	emoji
+emoji.playback.down	⏬️	emoji
+emoji.playback.eject	⏏️	emoji
+emoji.playback.forward	⏩️	emoji
+emoji.playback.pause	⏸️	emoji
+emoji.playback.record	⏺️	emoji
+emoji.playback.repeat	🔁	emoji
+emoji.playback.repeat.once	🔂	emoji
+emoji.playback.repeat.v	🔃	emoji
+emoji.playback.restart	⏮️	emoji
+emoji.playback.rewind	⏪️	emoji
+emoji.playback.shuffle	🔀	emoji
+emoji.playback.skip	⏭️	emoji
+emoji.playback.stop	⏹️	emoji
+emoji.playback.toggle	⏯️	emoji
+emoji.playback.up	⏫️	emoji
+emoji.playingcard.flower	🎴	emoji
+emoji.playingcard.joker	🃏	emoji
+emoji.plunger	🪠	emoji
+emoji.policeofficer	👮	emoji
+emoji.poo	💩	emoji
+emoji.popcorn	🍿	emoji
+emoji.post.eu	🏤	emoji
+emoji.post.jp	🏣	emoji
+emoji.postbox	📮	emoji
+emoji.potato	🥔	emoji
+emoji.potato.sweet	🍠	emoji
+emoji.pouch	👝	emoji
+emoji.powerplug	🔌	emoji
+emoji.present	🎁	emoji
+emoji.pretzel	🥨	emoji
+emoji.printer	🖨️	emoji
+emoji.prints.foot	👣	emoji
+emoji.prints.paw	🐾	emoji
+emoji.prohibited	🚫	emoji
+emoji.projector	📽️	emoji
+emoji.pumpkin.lantern	🎃	emoji
+emoji.purse	👛	emoji
+emoji.quest	❓️	emoji
+emoji.quest.white	❔️	emoji
+emoji.rabbit	🐇	emoji
+emoji.rabbit.face	🐰	emoji
+emoji.raccoon	🦝	emoji
+emoji.radio	📻️	emoji
+emoji.radioactive	☢️	emoji
+emoji.railway	🛤️	emoji
+emoji.rainbow	🌈	emoji
+emoji.ram	🐏	emoji
+emoji.rat	🐀	emoji
+emoji.razor	🪒	emoji
+emoji.receipt	🧾	emoji
+emoji.recycling	♻️	emoji
+emoji.reg	®️	emoji
+emoji.restroom	🚻	emoji
+emoji.rhino	🦏	emoji
+emoji.ribbon	🎀	emoji
+emoji.ribbon.remind	🎗️	emoji
+emoji.rice	🍚	emoji
+emoji.rice.cracker	🍘	emoji
+emoji.rice.ear	🌾	emoji
+emoji.rice.onigiri	🍙	emoji
+emoji.ring	💍	emoji
+emoji.ringbuoy	🛟	emoji
+emoji.robot	🤖	emoji
+emoji.rock	🪨	emoji
+emoji.rocket	🚀	emoji
+emoji.rollercoaster	🎢	emoji
+emoji.rosette	🏵️	emoji
+emoji.rugby	🏉	emoji
+emoji.ruler	📏	emoji
+emoji.ruler.triangle	📐	emoji
+emoji.running	🏃	emoji
+emoji.sa	🈂️	emoji
+emoji.safetypin	🧷	emoji
+emoji.safetyvest	🦺	emoji
+emoji.sake	🍶	emoji
+emoji.salad	🥗	emoji
+emoji.salt	🧂	emoji
+emoji.sandwich	🥪	emoji
+emoji.santa.man	🎅	emoji
+emoji.santa.woman	🤶	emoji
+emoji.satdish	📡	emoji
+emoji.satellite	🛰️	emoji
+emoji.saw	🪚	emoji
+emoji.saxophone	🎷	emoji
+emoji.scales	⚖️	emoji
+emoji.scarf	🧣	emoji
+emoji.school	🏫	emoji
+emoji.scissors	✂️	emoji
+emoji.scooter	🛴	emoji
+emoji.scooter.motor	🛵	emoji
+emoji.scorpion	🦂	emoji
+emoji.screwdriver	🪛	emoji
+emoji.scroll	📜	emoji
+emoji.seal	🦭	emoji
+emoji.seat	💺	emoji
+emoji.seedling	🌱	emoji
+emoji.shark	🦈	emoji
+emoji.sheep	🐑	emoji
+emoji.shell.spiral	🐚	emoji
+emoji.shield	🛡️	emoji
+emoji.shin	🈸	emoji
+emoji.ship	🚢	emoji
+emoji.ship.cruise	🛳️	emoji
+emoji.ship.ferry	⛴️	emoji
+emoji.shirt.sports	🎽	emoji
+emoji.shirt.t	👕	emoji
+emoji.shoe	👞	emoji
+emoji.shoe.ballet	🩰	emoji
+emoji.shoe.flat	🥿	emoji
+emoji.shoe.heel	👠	emoji
+emoji.shoe.hike	🥾	emoji
+emoji.shoe.ice	⛸️	emoji
+emoji.shoe.roller	🛼	emoji
+emoji.shoe.sandal.heel	👡	emoji
+emoji.shoe.ski	🎿	emoji
+emoji.shoe.sneaker	👟	emoji
+emoji.shoe.tall	👢	emoji
+emoji.shoe.thong	🩴	emoji
+emoji.shopping	🛍️	emoji
+emoji.shorts	🩳	emoji
+emoji.shoshinsha	🔰	emoji
+emoji.shovel	🪏	emoji
+emoji.shower	🚿	emoji
+emoji.shrimp	🦐	emoji
+emoji.shrimp.fried	🍤	emoji
+emoji.shrine	⛩️	emoji
+emoji.shuku	㊗️	emoji
+emoji.sign.crossing	🚸	emoji
+emoji.sign.stop	🛑	emoji
+emoji.silhouette	👤	emoji
+emoji.silhouette.double	👥	emoji
+emoji.silhouette.hug	🫂	emoji
+emoji.silhouette.speak	🗣️	emoji
+emoji.siren	🚨	emoji
+emoji.skateboard	🛹	emoji
+emoji.skewer.dango	🍡	emoji
+emoji.skewer.oden	🍢	emoji
+emoji.skiing	⛷️	emoji
+emoji.skull	💀	emoji
+emoji.skull.bones	☠️	emoji
+emoji.skunk	🦨	emoji
+emoji.sled	🛷	emoji
+emoji.slide	🛝	emoji
+emoji.slider	🎚️	emoji
+emoji.sloth	🦥	emoji
+emoji.slots	🎰	emoji
+emoji.snail	🐌	emoji
+emoji.snake	🐍	emoji
+emoji.snowboarding	🏂️	emoji
+emoji.snowflake	❄️	emoji
+emoji.snowman	⛄️	emoji
+emoji.snowman.snow	☃️	emoji
+emoji.soap	🧼	emoji
+emoji.socks	🧦	emoji
+emoji.softball	🥎	emoji
+emoji.sos	🆘	emoji
+emoji.soup	🍲	emoji
+emoji.spaghetti	🍝	emoji
+emoji.sparkle.box	❇️	emoji
+emoji.sparkler	🎇	emoji
+emoji.sparkles	✨️	emoji
+emoji.speaker	🔈️	emoji
+emoji.speaker.not	🔇	emoji
+emoji.speaker.wave	🔉	emoji
+emoji.speaker.waves	🔊	emoji
+emoji.spider	🕷️	emoji
+emoji.spiderweb	🕸️	emoji
+emoji.spinach	🥬	emoji
+emoji.splatter	🫟	emoji
+emoji.sponge	🧽	emoji
+emoji.spoon	🥄	emoji
+emoji.square.black	⬛️	emoji
+emoji.square.black.medium	◼️	emoji
+emoji.square.black.small	◾️	emoji
+emoji.square.black.tiny	▪️	emoji
+emoji.square.blue	🟦	emoji
+emoji.square.brown	🟫	emoji
+emoji.square.green	🟩	emoji
+emoji.square.orange	🟧	emoji
+emoji.square.purple	🟪	emoji
+emoji.square.red	🟥	emoji
+emoji.square.white	⬜️	emoji
+emoji.square.white.medium	◻️	emoji
+emoji.square.white.small	◽️	emoji
+emoji.square.white.tiny	▫️	emoji
+emoji.square.yellow	🟨	emoji
+emoji.squid	🦑	emoji
+emoji.stadium	🏟️	emoji
+emoji.star	⭐️	emoji
+emoji.star.arc	💫	emoji
+emoji.star.box	✴️	emoji
+emoji.star.glow	🌟	emoji
+emoji.star.shoot	🌠	emoji
+emoji.stethoscope	🩺	emoji
+emoji.store.big	🏬	emoji
+emoji.store.small	🏪	emoji
+emoji.strawberry	🍓	emoji
+emoji.suit.club	♣️	emoji
+emoji.suit.diamond	♦️	emoji
+emoji.suit.heart	♥️	emoji
+emoji.suit.spade	♠️	emoji
+emoji.sun	☀️	emoji
+emoji.sun.cloud	🌤️	emoji
+emoji.sun.face	🌞	emoji
+emoji.sunrise	🌅	emoji
+emoji.superhero	🦸	emoji
+emoji.supervillain	🦹	emoji
+emoji.surfing	🏄️	emoji
+emoji.sushi	🍣	emoji
+emoji.swan	🦢	emoji
+emoji.swimming	🏊️	emoji
+emoji.swimsuit	🩱	emoji
+emoji.swords	⚔️	emoji
+emoji.symbols	🔣	emoji
+emoji.synagogue	🕍	emoji
+emoji.syringe	💉	emoji
+emoji.taco	🌮	emoji
+emoji.takeout	🥡	emoji
+emoji.tamale	🫔	emoji
+emoji.tanabata	🎋	emoji
+emoji.tangerine	🍊	emoji
+emoji.tap	🚰	emoji
+emoji.tap.not	🚱	emoji
+emoji.taxi	🚕	emoji
+emoji.taxi.front	🚖	emoji
+emoji.teacup	🍵	emoji
+emoji.teapot	🫖	emoji
+emoji.teddy	🧸	emoji
+emoji.telescope	🔭	emoji
+emoji.temple	🛕	emoji
+emoji.ten	🔟	emoji
+emoji.tengu	👺	emoji
+emoji.tennis	🎾	emoji
+emoji.tent	⛺️	emoji
+emoji.testtube	🧪	emoji
+emoji.thermometer	🌡️	emoji
+emoji.thread	🧵	emoji
+emoji.thumb.down	👎️	emoji
+emoji.thumb.up	👍️	emoji
+emoji.ticket.event	🎟️	emoji
+emoji.ticket.travel	🎫	emoji
+emoji.tiger	🐅	emoji
+emoji.tiger.face	🐯	emoji
+emoji.tm	™️	emoji
+emoji.toilet	🚽	emoji
+emoji.toiletpaper	🧻	emoji
+emoji.toku	🉐	emoji
+emoji.tomato	🍅	emoji
+emoji.tombstone	🪦	emoji
+emoji.tongue	👅	emoji
+emoji.toolbox	🧰	emoji
+emoji.tooth	🦷	emoji
+emoji.toothbrush	🪥	emoji
+emoji.tornado	🌪️	emoji
+emoji.tower.tokyo	🗼	emoji
+emoji.trackball	🖲️	emoji
+emoji.tractor	🚜	emoji
+emoji.trafficlight.h	🚥	emoji
+emoji.trafficlight.v	🚦	emoji
+emoji.train	🚆	emoji
+emoji.train.car	🚃	emoji
+emoji.train.light	🚈	emoji
+emoji.train.metro	🚇️	emoji
+emoji.train.mono	🚝	emoji
+emoji.train.mountain	🚞	emoji
+emoji.train.speed	🚄	emoji
+emoji.train.speed.bullet	🚅	emoji
+emoji.train.steam	🚂	emoji
+emoji.train.stop	🚉	emoji
+emoji.train.suspend	🚟	emoji
+emoji.train.tram	🚊	emoji
+emoji.train.tram.car	🚋	emoji
+emoji.transgender	⚧️	emoji
+emoji.tray.inbox	📥️	emoji
+emoji.tray.mail	📨	emoji
+emoji.tray.outbox	📤️	emoji
+emoji.treasure	🪎	emoji
+emoji.tree.deciduous	🌳	emoji
+emoji.tree.evergreen	🌲	emoji
+emoji.tree.leafless	🪾	emoji
+emoji.tree.palm	🌴	emoji
+emoji.tree.xmas	🎄	emoji
+emoji.triangle.b	🔽	emoji
+emoji.triangle.b.red	🔻	emoji
+emoji.triangle.l	◀️	emoji
+emoji.triangle.r	▶️	emoji
+emoji.triangle.t	🔼	emoji
+emoji.triangle.t.red	🔺	emoji
+emoji.trident	🔱	emoji
+emoji.troll	🧌	emoji
+emoji.trombone	🪊	emoji
+emoji.trophy	🏆️	emoji
+emoji.truck	🚚	emoji
+emoji.truck.trailer	🚛	emoji
+emoji.trumpet	🎺	emoji
+emoji.tsukimi	🎑	emoji
+emoji.turkey	🦃	emoji
+emoji.turtle	🐢	emoji
+emoji.tv	📺️	emoji
+emoji.ufo	🛸	emoji
+emoji.umbrella.closed	🌂	emoji
+emoji.umbrella.open	☂️	emoji
+emoji.umbrella.rain	☔️	emoji
+emoji.umbrella.sun	⛱️	emoji
+emoji.unicorn	🦄	emoji
+emoji.unknown	🦳	emoji
+emoji.up	🆙	emoji
+emoji.urn	⚱️	emoji
+emoji.vampire	🧛	emoji
+emoji.violin	🎻	emoji
+emoji.volcano	🌋	emoji
+emoji.volleyball	🏐	emoji
+emoji.vs	🆚	emoji
+emoji.waffle	🧇	emoji
+emoji.wand	🪄	emoji
+emoji.warning	⚠️	emoji
+emoji.watch	⌚️	emoji
+emoji.watch.stop	⏱️	emoji
+emoji.watermelon	🍉	emoji
+emoji.waterpolo	🤽	emoji
+emoji.wave	🌊	emoji
+emoji.wc	🚾	emoji
+emoji.weightlifting	🏋️	emoji
+emoji.whale	🐋	emoji
+emoji.whale.spout	🐳	emoji
+emoji.wheel	🛞	emoji
+emoji.wheelchair	🦽	emoji
+emoji.wheelchair.box	♿️	emoji
+emoji.wheelchair.motor	🦼	emoji
+emoji.wind	🌬️	emoji
+emoji.windchime	🎐	emoji
+emoji.window	🪟	emoji
+emoji.wine	🍷	emoji
+emoji.wing	🪽	emoji
+emoji.wireless	🛜	emoji
+emoji.wolf	🐺	emoji
+emoji.woman	👩	emoji
+emoji.woman.box	🚺️	emoji
+emoji.woman.crown	👸	emoji
+emoji.woman.old	👵	emoji
+emoji.woman.pregnant	🤰	emoji
+emoji.wood	🪵	emoji
+emoji.worm	🪱	emoji
+emoji.wrench	🔧	emoji
+emoji.wrestling	🤼	emoji
+emoji.xray	🩻	emoji
+emoji.yarn	🧶	emoji
+emoji.yo	🈺	emoji
+emoji.yoyo	🪀	emoji
+emoji.yubi	🈯️	emoji
+emoji.yuryo	🈶	emoji
+emoji.zebra	🦓	emoji
+emoji.zodiac.aquarius	♒️	emoji
+emoji.zodiac.aries	♈️	emoji
+emoji.zodiac.cancer	♋️	emoji
+emoji.zodiac.capri	♑️	emoji
+emoji.zodiac.gemini	♊️	emoji
+emoji.zodiac.leo	♌️	emoji
+emoji.zodiac.libra	♎️	emoji
+emoji.zodiac.ophi	⛎️	emoji
+emoji.zodiac.pisces	♓️	emoji
+emoji.zodiac.sagit	♐️	emoji
+emoji.zodiac.scorpio	♏️	emoji
+emoji.zodiac.taurus	♉️	emoji
+emoji.zodiac.virgo	♍️	emoji
+emoji.zombie	🧟	emoji
+emoji.zzz	💤	emoji
+emptyset	∅	
+emptyset.arrow.l	⦴	
+emptyset.arrow.r	⦳	
+emptyset.bar	⦱	
+emptyset.circle	⦲	
+emptyset.rev	⦰	
+emptyset.zero	∅︀	
+epsilon	ε	
+epsilon.alt	ϵ	
+epsilon.alt.rev	϶	
+eq	=	
+eq.ast	⩮	
+eq.colon	≕	
+eq.def	≝	
+eq.delta	≜	
+eq.dot	≐	
+eq.dots	≑	
+eq.dots.down	≒	
+eq.dots.up	≓	
+eq.equi	≚	
+eq.est	≙	
+eq.gt	⋝	
+eq.lt	⋜	
+eq.m	≞	
+eq.not	≠	
+eq.o	⊜	
+eq.prec	⋞	
+eq.quad	≣	
+eq.quest	≟	
+eq.star	≛	
+eq.succ	⋟	
+eq.triple	≡	
+eq.triple.not	≢	
+equiv	≡	
+equiv.not	≢	
+errorbar.circle.filled	⧳	
+errorbar.circle.stroked	⧲	
+errorbar.diamond.filled	⧱	
+errorbar.diamond.stroked	⧰	
+errorbar.square.filled	⧯	
+errorbar.square.stroked	⧮	
+eta	η	
+euro	€	
+excl	!	
+excl.double	‼︎	
+excl.inv	¡	
+excl.quest	⁉︎	
+exists	∃	
+exists.not	∄	
+fence.dotted	⦙	
+fence.l	⧘	
+fence.l.double	⧚	
+fence.r	⧙	
+fence.r.double	⧛	
+flat	♭	
+flat.b	𝄭	
+flat.double	𝄫	
+flat.quarter	𝄳	
+flat.t	𝄬	
+floor.l	⌊	
+floor.r	⌋	
+floral	❦	
+floral.l	☙	
+floral.r	❧	
+forall	∀	
+forces	⊩	
+forces.not	⊮	
+frown	⌢	
+gamma	γ	
+gender.female	♀︎	gender
+gender.female.double	⚢	gender
+gender.female.male	⚤	gender
+gender.intersex	⚥	gender
+gender.male	♂︎	gender
+gender.male.double	⚣	gender
+gender.male.female	⚤	gender
+gender.male.stroke	⚦	gender
+gender.male.stroke.r	⚩	gender
+gender.male.stroke.t	⚨	gender
+gender.neuter	⚲	gender
+gender.trans	⚧︎	gender
+gimel	ג	
+gradient	∇	
+grave	`	
+gt	>	
+gt.approx	⪆	
+gt.arc	⪧	
+gt.arc.eq	⪩	
+gt.closed	⊳	
+gt.closed.eq	⊵	
+gt.closed.eq.not	⋭	
+gt.closed.not	⋫	
+gt.dot	⋗	
+gt.double	≫	
+gt.double.nested	⪢	
+gt.eq	≥	
+gt.eq.lt	⋛	
+gt.eq.not	≱	
+gt.eq.slant	⩾	
+gt.equiv	≧	
+gt.lt	≷	
+gt.lt.not	≹	
+gt.napprox	⪊	
+gt.neq	⪈	
+gt.nequiv	≩	
+gt.not	≯	
+gt.ntilde	⋧	
+gt.o	⧁	
+gt.quest	⩼	
+gt.tilde	≳	
+gt.tilde.not	≵	
+gt.tri	⊳	
+gt.tri.eq	⊵	
+gt.tri.eq.not	⋭	
+gt.tri.not	⋫	
+gt.triple	⋙	
+gt.triple.nested	⫸	
+guarani	₲	
+harpoon.bl	⇃	
+harpoon.bl.bar	⥡	
+harpoon.bl.stop	⥙	
+harpoon.br	⇂	
+harpoon.br.bar	⥝	
+harpoon.br.stop	⥕	
+harpoon.lb	↽	
+harpoon.lb.bar	⥞	
+harpoon.lb.rb	⥐	
+harpoon.lb.rt	⥋	
+harpoon.lb.stop	⥖	
+harpoon.lt	↼	
+harpoon.lt.bar	⥚	
+harpoon.lt.rb	⥊	
+harpoon.lt.rt	⥎	
+harpoon.lt.stop	⥒	
+harpoon.rb	⇁	
+harpoon.rb.bar	⥟	
+harpoon.rb.stop	⥗	
+harpoon.rt	⇀	
+harpoon.rt.bar	⥛	
+harpoon.rt.stop	⥓	
+harpoon.tl	↿	
+harpoon.tl.bar	⥠	
+harpoon.tl.bl	⥑	
+harpoon.tl.br	⥍	
+harpoon.tl.stop	⥘	
+harpoon.tr	↾	
+harpoon.tr.bar	⥜	
+harpoon.tr.bl	⥌	
+harpoon.tr.br	⥏	
+harpoon.tr.stop	⥔	
+harpoons.blbr	⥥	
+harpoons.bltr	⥯	
+harpoons.lbrb	⥧	
+harpoons.ltlb	⥢	
+harpoons.ltrb	⇋	
+harpoons.ltrt	⥦	
+harpoons.rblb	⥩	
+harpoons.rtlb	⇌	
+harpoons.rtlt	⥨	
+harpoons.rtrb	⥤	
+harpoons.tlbr	⥮	
+harpoons.tltr	⥣	
+hash	#︎	
+hat	^	
+hexa.filled	⬢	
+hexa.stroked	⬡	
+hourglass.filled	⧗	
+hourglass.stroked	⧖	
+hryvnia	₴	
+hyph	‐	
+hyph.minus	-	
+hyph.nobreak	‑	
+hyph.point	‧	
+hyph.soft	­	
+image	⊷	
+in	∈	
+in.not	∉	
+in.rev	∋	
+in.rev.not	∌	
+in.rev.small	∍	
+in.small	∊	
+infinity	∞	
+infinity.bar	⧞	
+infinity.incomplete	⧜	
+infinity.tie	⧝	
+integral	∫	
+integral.arrow.hook	⨗	
+integral.ccw	⨑	
+integral.cont	∮	
+integral.cont.ccw	∳	
+integral.cont.cw	∲	
+integral.cw	∱	
+integral.dash	⨍	
+integral.dash.double	⨎	
+integral.double	∬	
+integral.inter	⨙	
+integral.quad	⨌	
+integral.slash	⨏	
+integral.square	⨖	
+integral.surf	∯	
+integral.times	⨘	
+integral.triple	∭	
+integral.union	⨚	
+integral.vol	∰	
+inter	∩	
+inter.and	⩄	
+inter.big	⋂	
+inter.dot	⩀	
+inter.double	⋒	
+inter.serif	∩︀	
+inter.sq	⊓	
+inter.sq.big	⨅	
+inter.sq.double	⩎	
+inter.sq.serif	⊓︀	
+interleave	⫴	
+interleave.big	⫼	
+interleave.struck	⫵	
+interrobang	‽	
+interrobang.inv	⸘	
+iota	ι	
+iota.inv	℩	
+join	⨝	
+join.l	⟕	
+join.l.r	⟗	
+join.r	⟖	
+jupiter	♃	
+kappa	κ	
+kappa.alt	ϰ	
+kip	₭	
+lambda	λ	
+laplace	∆	
+lari	₾	
+lat	⪫	
+lat.eq	⪭	
+lira	₺	
+lozenge.filled	⧫	
+lozenge.filled.medium	⬧	
+lozenge.filled.small	⬪	
+lozenge.stroked	◊	
+lozenge.stroked.medium	⬨	
+lozenge.stroked.small	⬫	
+lrm	‎	
+lt	<	
+lt.approx	⪅	
+lt.arc	⪦	
+lt.arc.eq	⪨	
+lt.closed	⊲	
+lt.closed.eq	⊴	
+lt.closed.eq.not	⋬	
+lt.closed.not	⋪	
+lt.dot	⋖	
+lt.double	≪	
+lt.double.nested	⪡	
+lt.eq	≤	
+lt.eq.gt	⋚	
+lt.eq.not	≰	
+lt.eq.slant	⩽	
+lt.equiv	≦	
+lt.gt	≶	
+lt.gt.not	≸	
+lt.napprox	⪉	
+lt.neq	⪇	
+lt.nequiv	≨	
+lt.not	≮	
+lt.ntilde	⋦	
+lt.o	⧀	
+lt.quest	⩻	
+lt.tilde	≲	
+lt.tilde.not	≴	
+lt.tri	⊲	
+lt.tri.eq	⊴	
+lt.tri.eq.not	⋬	
+lt.tri.not	⋪	
+lt.triple	⋘	
+lt.triple.nested	⫷	
+macron	¯	
+maltese	✠	
+manat	₼	
+mapsfrom	↤	
+mapsfrom.long	⟻	
+mapsto	↦	
+mapsto.long	⟼	
+mars	♂︎	
+math.AA	𝔸	math
+math.Alpha	Α	math
+math.BB	𝔹	math
+math.Beta	Β	math
+math.CC	ℂ	math
+math.Chi	Χ	math
+math.DD	𝔻	math
+math.Delta	Δ	math
+math.Digamma	Ϝ	math
+math.EE	𝔼	math
+math.Epsilon	Ε	math
+math.Eta	Η	math
+math.FF	𝔽	math
+math.GG	𝔾	math
+math.Gamma	Γ	math
+math.HH	ℍ	math
+math.II	𝕀	math
+math.Im	ℑ	math
+math.Iota	Ι	math
+math.JJ	𝕁	math
+math.KK	𝕂	math
+math.Kappa	Κ	math
+math.LL	𝕃	math
+math.Lambda	Λ	math
+math.MM	𝕄	math
+math.Mu	Μ	math
+math.NN	ℕ	math
+math.Nu	Ν	math
+math.OO	𝕆	math
+math.Omega	Ω	math
+math.Omega.inv	℧	math
+math.Omicron	Ο	math
+math.PP	ℙ	math
+math.Phi	Φ	math
+math.Pi	Π	math
+math.Psi	Ψ	math
+math.QQ	ℚ	math
+math.RR	ℝ	math
+math.Re	ℜ	math
+math.Rho	Ρ	math
+math.SS	𝕊	math
+math.Sha	Ш	math
+math.Sigma	Σ	math
+math.TT	𝕋	math
+math.Tau	Τ	math
+math.Theta	Θ	math
+math.Theta.alt	ϴ	math
+math.UU	𝕌	math
+math.Upsilon	Υ	math
+math.VV	𝕍	math
+math.WW	𝕎	math
+math.XX	𝕏	math
+math.Xi	Ξ	math
+math.YY	𝕐	math
+math.ZZ	ℤ	math
+math.Zeta	Ζ	math
+math.acute	´	math
+math.acute.double	˝	math
+math.afghani	؋	math
+math.aleph	א	math
+math.alpha	α	math
+math.amp	&	math
+math.amp.inv	⅋	math
+math.and	∧	math
+math.and.big	⋀	math
+math.and.curly	⋏	math
+math.and.dot	⟑	math
+math.and.double	⩓	math
+math.angle	∠	math
+math.angle.acute	⦟	math
+math.angle.arc	∡	math
+math.angle.arc.rev	⦛	math
+math.angle.azimuth	⍼	math
+math.angle.obtuse	⦦	math
+math.angle.rev	⦣	math
+math.angle.right	∟	math
+math.angle.right.arc	⊾	math
+math.angle.right.dot	⦝	math
+math.angle.right.rev	⯾	math
+math.angle.right.square	⦜	math
+math.angle.s	⦞	math
+math.angle.spatial	⟀	math
+math.angle.spheric	∢	math
+math.angle.spheric.rev	⦠	math
+math.angle.spheric.t	⦡	math
+math.angstrom	Å	math
+math.angzarr	⍼	math
+math.approx	≈	math
+math.approx.eq	≊	math
+math.approx.hat	⩯	math
+math.approx.not	≉	math
+math.arrow.b	↓	math
+math.arrow.b.bar	↧	math
+math.arrow.b.curve	⤵︎	math
+math.arrow.b.dashed	⇣	math
+math.arrow.b.double	⇓	math
+math.arrow.b.dstruck	⇟	math
+math.arrow.b.filled	⬇︎	math
+math.arrow.b.quad	⟱	math
+math.arrow.b.stop	⤓	math
+math.arrow.b.stroked	⇩	math
+math.arrow.b.struck	⤈	math
+math.arrow.b.triple	⤋	math
+math.arrow.b.turn	⮏	math
+math.arrow.b.twohead	↡	math
+math.arrow.bl	↙︎	math
+math.arrow.bl.bar	🢻	math
+math.arrow.bl.double	⇙	math
+math.arrow.bl.filled	⬋	math
+math.arrow.bl.hook	⤦	math
+math.arrow.bl.stroked	⬃	math
+math.arrow.br	↘︎	math
+math.arrow.br.bar	🢺	math
+math.arrow.br.double	⇘	math
+math.arrow.br.filled	⬊	math
+math.arrow.br.hook	⤥	math
+math.arrow.br.stroked	⬂	math
+math.arrow.ccw	↺	math
+math.arrow.ccw.half	↶	math
+math.arrow.cw	↻	math
+math.arrow.cw.half	↷	math
+math.arrow.l	←	math
+math.arrow.l.bar	↤	math
+math.arrow.l.curve	⤶	math
+math.arrow.l.dashed	⇠	math
+math.arrow.l.dotted	⬸	math
+math.arrow.l.double	⇐	math
+math.arrow.l.double.bar	⤆	math
+math.arrow.l.double.long	⟸	math
+math.arrow.l.double.long.bar	⟽	math
+math.arrow.l.double.not	⇍	math
+math.arrow.l.double.struck	⤂	math
+math.arrow.l.dstruck	⇺	math
+math.arrow.l.filled	⬅︎	math
+math.arrow.l.hook	↩︎	math
+math.arrow.l.long	⟵	math
+math.arrow.l.long.bar	⟻	math
+math.arrow.l.long.squiggly	⬳	math
+math.arrow.l.loop	↫	math
+math.arrow.l.not	↚	math
+math.arrow.l.open	⇽	math
+math.arrow.l.quad	⭅	math
+math.arrow.l.r	↔︎	math
+math.arrow.l.r.double	⇔	math
+math.arrow.l.r.double.long	⟺	math
+math.arrow.l.r.double.not	⇎	math
+math.arrow.l.r.double.struck	⤄	math
+math.arrow.l.r.dstruck	⇼	math
+math.arrow.l.r.filled	⬌	math
+math.arrow.l.r.long	⟷	math
+math.arrow.l.r.not	↮	math
+math.arrow.l.r.open	⇿	math
+math.arrow.l.r.stroked	⬄	math
+math.arrow.l.r.struck	⇹	math
+math.arrow.l.r.wave	↭	math
+math.arrow.l.squiggly	⇜	math
+math.arrow.l.stop	⇤	math
+math.arrow.l.stroked	⇦	math
+math.arrow.l.struck	⇷	math
+math.arrow.l.tail	↢	math
+math.arrow.l.tail.dstruck	⬺	math
+math.arrow.l.tail.struck	⬹	math
+math.arrow.l.tilde	⭉	math
+math.arrow.l.triple	⇚	math
+math.arrow.l.turn	⮌	math
+math.arrow.l.twohead	↞	math
+math.arrow.l.twohead.bar	⬶	math
+math.arrow.l.twohead.dstruck	⬵	math
+math.arrow.l.twohead.struck	⬴	math
+math.arrow.l.twohead.tail	⬻	math
+math.arrow.l.twohead.tail.dstruck	⬽	math
+math.arrow.l.twohead.tail.struck	⬼	math
+math.arrow.l.wave	↜	math
+math.arrow.r	→	math
+math.arrow.r.bar	↦	math
+math.arrow.r.curve	⤷	math
+math.arrow.r.dashed	⇢	math
+math.arrow.r.dotted	⤑	math
+math.arrow.r.double	⇒	math
+math.arrow.r.double.bar	⤇	math
+math.arrow.r.double.long	⟹	math
+math.arrow.r.double.long.bar	⟾	math
+math.arrow.r.double.not	⇏	math
+math.arrow.r.double.struck	⤃	math
+math.arrow.r.dstruck	⇻	math
+math.arrow.r.filled	➡︎	math
+math.arrow.r.hook	↪︎	math
+math.arrow.r.long	⟶	math
+math.arrow.r.long.bar	⟼	math
+math.arrow.r.long.squiggly	⟿	math
+math.arrow.r.loop	↬	math
+math.arrow.r.not	↛	math
+math.arrow.r.open	⇾	math
+math.arrow.r.quad	⭆	math
+math.arrow.r.squiggly	⇝	math
+math.arrow.r.stop	⇥	math
+math.arrow.r.stroked	⇨	math
+math.arrow.r.struck	⇸	math
+math.arrow.r.tail	↣	math
+math.arrow.r.tail.dstruck	⤕	math
+math.arrow.r.tail.struck	⤔	math
+math.arrow.r.tilde	⥲	math
+math.arrow.r.triple	⇛	math
+math.arrow.r.turn	⮎	math
+math.arrow.r.twohead	↠	math
+math.arrow.r.twohead.bar	⤅	math
+math.arrow.r.twohead.dstruck	⤁	math
+math.arrow.r.twohead.struck	⤀	math
+math.arrow.r.twohead.tail	⤖	math
+math.arrow.r.twohead.tail.dstruck	⤘	math
+math.arrow.r.twohead.tail.struck	⤗	math
+math.arrow.r.wave	↝	math
+math.arrow.t	↑	math
+math.arrow.t.b	↕︎	math
+math.arrow.t.b.double	⇕	math
+math.arrow.t.b.filled	⬍	math
+math.arrow.t.b.stroked	⇳	math
+math.arrow.t.bar	↥	math
+math.arrow.t.curve	⤴︎	math
+math.arrow.t.dashed	⇡	math
+math.arrow.t.double	⇑	math
+math.arrow.t.dstruck	⇞	math
+math.arrow.t.filled	⬆︎	math
+math.arrow.t.quad	⟰	math
+math.arrow.t.stop	⤒	math
+math.arrow.t.stroked	⇧	math
+math.arrow.t.struck	⤉	math
+math.arrow.t.triple	⤊	math
+math.arrow.t.turn	⮍	math
+math.arrow.t.twohead	↟	math
+math.arrow.tl	↖︎	math
+math.arrow.tl.bar	🢸	math
+math.arrow.tl.br	⤡	math
+math.arrow.tl.double	⇖	math
+math.arrow.tl.filled	⬉	math
+math.arrow.tl.hook	⤣	math
+math.arrow.tl.stroked	⬁	math
+math.arrow.tr	↗︎	math
+math.arrow.tr.bar	🢹	math
+math.arrow.tr.bl	⤢	math
+math.arrow.tr.double	⇗	math
+math.arrow.tr.filled	⬈	math
+math.arrow.tr.hook	⤤	math
+math.arrow.tr.stroked	⬀	math
+math.arrow.zigzag	↯	math
+math.arrowhead.b	⌄	math
+math.arrowhead.t	⌃	math
+math.arrows.bb	⇊	math
+math.arrows.bt	⇵	math
+math.arrows.ll	⇇	math
+math.arrows.lll	⬱	math
+math.arrows.lr	⇆	math
+math.arrows.lr.stop	↹	math
+math.arrows.rl	⇄	math
+math.arrows.rl.long	🣐	math
+math.arrows.rr	⇉	math
+math.arrows.rrr	⇶	math
+math.arrows.tb	⇅	math
+math.arrows.tt	⇈	math
+math.ast.basic	*︎	math
+math.ast.double	⁑	math
+math.ast.low	⁎	math
+math.ast.op	∗	math
+math.ast.op.o	⊛	math
+math.ast.square	⧆	math
+math.ast.triple	⁂	math
+math.asymp	≍	math
+math.asymp.not	≭	math
+math.at	@	math
+math.backslash	\	math
+math.backslash.not	⧷	math
+math.backslash.o	⦸	math
+math.bag.l	⟅	math
+math.bag.r	⟆	math
+math.baht	฿	math
+math.ballot	☐	math
+math.ballot.check	☑︎	math
+math.ballot.check.heavy	🗹	math
+math.ballot.cross	☒	math
+math.bar.h	―	math
+math.bar.v	|	math
+math.bar.v.broken	¦	math
+math.bar.v.double	‖	math
+math.bar.v.o	⦶	math
+math.bar.v.triple	⦀	math
+math.because	∵	math
+math.beta	β	math
+math.beta.alt	ϐ	math
+math.beth	ב	math
+math.bitcoin	₿	math
+math.bot	⊥	math
+math.bowtie.filled	⧓	math
+math.bowtie.filled.l	⧑	math
+math.bowtie.filled.r	⧒	math
+math.bowtie.stroked	⋈	math
+math.bowtie.stroked.big	⨝	math
+math.bowtie.stroked.big.l	⟕	math
+math.bowtie.stroked.big.l.r	⟗	math
+math.bowtie.stroked.big.r	⟖	math
+math.brace.b	⏟	math
+math.brace.l	{	math
+math.brace.l.stroked	⦃	math
+math.brace.r	}	math
+math.brace.r.stroked	⦄	math
+math.brace.t	⏞	math
+math.bracket.b	⎵	math
+math.bracket.l	[	math
+math.bracket.l.stroked	⟦	math
+math.bracket.l.tick.b	⦏	math
+math.bracket.l.tick.t	⦍	math
+math.bracket.r	]	math
+math.bracket.r.stroked	⟧	math
+math.bracket.r.tick.b	⦎	math
+math.bracket.r.tick.t	⦐	math
+math.bracket.t	⎴	math
+math.breve	˘	math
+math.bullet	•	math
+math.bullet.hole	◘	math
+math.bullet.hyph	⁃	math
+math.bullet.l	⁌	math
+math.bullet.o	⦿	math
+math.bullet.op	∙	math
+math.bullet.r	⁍	math
+math.bullet.stroked	◦	math
+math.bullet.stroked.o	⦾	math
+math.bullet.tri	‣	math
+math.caret	‸	math
+math.caron	ˇ	math
+math.cc	🅭	math
+math.cc.by	🅯	math
+math.cc.nc	🄏	math
+math.cc.nd	⊜	math
+math.cc.public	🅮	math
+math.cc.sa	🄎	math
+math.cc.zero	🄍	math
+math.cedi	₵	math
+math.ceil.l	⌈	math
+math.ceil.r	⌉	math
+math.cent	¢	math
+math.checkmark	✓	math
+math.checkmark.heavy	✔︎	math
+math.checkmark.light	🗸	math
+math.chevron.l	⟨	math
+math.chevron.l.closed	⦉	math
+math.chevron.l.curly	⧼	math
+math.chevron.l.dot	⦑	math
+math.chevron.l.double	⟪	math
+math.chevron.r	⟩	math
+math.chevron.r.closed	⦊	math
+math.chevron.r.curly	⧽	math
+math.chevron.r.dot	⦒	math
+math.chevron.r.double	⟫	math
+math.chi	χ	math
+math.circle.dotted	◌	math
+math.circle.filled	●	math
+math.circle.filled.big	⬤	math
+math.circle.filled.small	∙	math
+math.circle.filled.tiny	⦁	math
+math.circle.stroked	○	math
+math.circle.stroked.big	◯	math
+math.circle.stroked.small	⚬	math
+math.circle.stroked.tiny	∘	math
+math.co	℅	math
+math.colon	:	math
+math.colon.currency	₡	math
+math.colon.double	∷	math
+math.colon.double.eq	⩴	math
+math.colon.eq	≔	math
+math.colon.tri	⁝	math
+math.colon.tri.op	⫶	math
+math.comma	,	math
+math.comma.inv	⸲	math
+math.comma.rev	⹁	math
+math.complement	∁	math
+math.compose	∘	math
+math.compose.o	⊚	math
+math.control.ack	␆	math.control
+math.control.bel	␇	math.control
+math.control.bs	␈	math.control
+math.control.can	␘	math.control
+math.control.cr	␍	math.control
+math.control.dc.four	␔	math.control
+math.control.dc.one	␑	math.control
+math.control.dc.three	␓	math.control
+math.control.dc.two	␒	math.control
+math.control.del	␡	math.control
+math.control.dle	␐	math.control
+math.control.em	␙	math.control
+math.control.enq	␅	math.control
+math.control.eot	␄	math.control
+math.control.esc	␛	math.control
+math.control.etb	␗	math.control
+math.control.etx	␃	math.control
+math.control.ff	␌	math.control
+math.control.fs	␜	math.control
+math.control.gs	␝	math.control
+math.control.ht	␉	math.control
+math.control.lf	␊	math.control
+math.control.nak	␕	math.control
+math.control.nl	␤	math.control
+math.control.nul	␀	math.control
+math.control.rs	␞	math.control
+math.control.si	␏	math.control
+math.control.so	␎	math.control
+math.control.soh	␁	math.control
+math.control.sp	␠	math.control
+math.control.stx	␂	math.control
+math.control.sub	␚	math.control
+math.control.syn	␖	math.control
+math.control.us	␟	math.control
+math.control.vt	␋	math.control
+math.convolve	∗	math
+math.convolve.o	⊛	math
+math.copyleft	🄯	math
+math.copyright	©︎	math
+math.copyright.sound	℗	math
+math.corner.l.b	⌞	math
+math.corner.l.t	⌜	math
+math.corner.r.b	⌟	math
+math.corner.r.t	⌝	math
+math.crossmark	✗	math
+math.crossmark.heavy	✘	math
+math.currency	¤	math
+math.dagger	†	math
+math.dagger.double	‡	math
+math.dagger.inv	⸸	math
+math.dagger.l	⸶	math
+math.dagger.r	⸷	math
+math.dagger.triple	⹋	math
+math.daleth	ד	math
+math.dash.colon	∹	math
+math.dash.em	—	math
+math.dash.em.three	⸻	math
+math.dash.em.two	⸺	math
+math.dash.en	–	math
+math.dash.fig	‒	math
+math.dash.o	⊝	math
+math.dash.wave	〜	math
+math.dash.wave.double	〰︎	math
+math.degree	°	math
+math.delta	δ	math
+math.diaer	¨	math
+math.diameter	⌀	math
+math.diamond.filled	◆	math
+math.diamond.filled.medium	⬥	math
+math.diamond.filled.small	⬩	math
+math.diamond.stroked	◇	math
+math.diamond.stroked.dot	⟐	math
+math.diamond.stroked.medium	⬦	math
+math.diamond.stroked.small	⋄	math
+math.die.five	⚄	math
+math.die.four	⚃	math
+math.die.one	⚀	math
+math.die.six	⚅	math
+math.die.three	⚂	math
+math.die.two	⚁	math
+math.digamma	ϝ	math
+math.div	÷	math
+math.div.o	⨸	math
+math.div.slanted.o	⦼	math
+math.divides	∣	math
+math.divides.not	∤	math
+math.divides.not.rev	⫮	math
+math.divides.struck	⟊	math
+math.dollar	$	math
+math.dong	₫	math
+math.dorome	߾	math
+math.dot.basic	.	math
+math.dot.c	·	math
+math.dot.double	¨	math
+math.dot.o	⊙	math
+math.dot.o.big	⨀	math
+math.dot.op	⋅	math
+math.dot.quad	⃜	math
+math.dot.square	⊡	math
+math.dot.triple	⃛	math
+math.dotless.i	ı	math
+math.dotless.j	ȷ	math
+math.dots.down	⋱	math
+math.dots.h	…	math
+math.dots.h.c	⋯	math
+math.dots.up	⋰	math
+math.dots.v	⋮	math
+math.dram	֏	math
+math.earth	🜨	math
+math.earth.alt	♁	math
+math.ell	ℓ	math
+math.ellipse.filled.h	⬬	math
+math.ellipse.filled.v	⬮	math
+math.ellipse.stroked.h	⬭	math
+math.ellipse.stroked.v	⬯	math
+math.emptyset	∅	math
+math.emptyset.arrow.l	⦴	math
+math.emptyset.arrow.r	⦳	math
+math.emptyset.bar	⦱	math
+math.emptyset.circle	⦲	math
+math.emptyset.rev	⦰	math
+math.emptyset.zero	∅︀	math
+math.epsilon	ε	math
+math.epsilon.alt	ϵ	math
+math.epsilon.alt.rev	϶	math
+math.eq	=	math
+math.eq.ast	⩮	math
+math.eq.colon	≕	math
+math.eq.def	≝	math
+math.eq.delta	≜	math
+math.eq.dot	≐	math
+math.eq.dots	≑	math
+math.eq.dots.down	≒	math
+math.eq.dots.up	≓	math
+math.eq.equi	≚	math
+math.eq.est	≙	math
+math.eq.gt	⋝	math
+math.eq.lt	⋜	math
+math.eq.m	≞	math
+math.eq.not	≠	math
+math.eq.o	⊜	math
+math.eq.prec	⋞	math
+math.eq.quad	≣	math
+math.eq.quest	≟	math
+math.eq.star	≛	math
+math.eq.succ	⋟	math
+math.eq.triple	≡	math
+math.eq.triple.not	≢	math
+math.equiv	≡	math
+math.equiv.not	≢	math
+math.errorbar.circle.filled	⧳	math
+math.errorbar.circle.stroked	⧲	math
+math.errorbar.diamond.filled	⧱	math
+math.errorbar.diamond.stroked	⧰	math
+math.errorbar.square.filled	⧯	math
+math.errorbar.square.stroked	⧮	math
+math.eta	η	math
+math.euro	€	math
+math.excl	!	math
+math.excl.double	‼︎	math
+math.excl.inv	¡	math
+math.excl.quest	⁉︎	math
+math.exists	∃	math
+math.exists.not	∄	math
+math.fence.dotted	⦙	math
+math.fence.l	⧘	math
+math.fence.l.double	⧚	math
+math.fence.r	⧙	math
+math.fence.r.double	⧛	math
+math.flat	♭	math
+math.flat.b	𝄭	math
+math.flat.double	𝄫	math
+math.flat.quarter	𝄳	math
+math.flat.t	𝄬	math
+math.floor.l	⌊	math
+math.floor.r	⌋	math
+math.floral	❦	math
+math.floral.l	☙	math
+math.floral.r	❧	math
+math.forall	∀	math
+math.forces	⊩	math
+math.forces.not	⊮	math
+math.frown	⌢	math
+math.gamma	γ	math
+math.gender.female	♀︎	math.gender
+math.gender.female.double	⚢	math.gender
+math.gender.female.male	⚤	math.gender
+math.gender.intersex	⚥	math.gender
+math.gender.male	♂︎	math.gender
+math.gender.male.double	⚣	math.gender
+math.gender.male.female	⚤	math.gender
+math.gender.male.stroke	⚦	math.gender
+math.gender.male.stroke.r	⚩	math.gender
+math.gender.male.stroke.t	⚨	math.gender
+math.gender.neuter	⚲	math.gender
+math.gender.trans	⚧︎	math.gender
+math.gimel	ג	math
+math.gradient	∇	math
+math.grave	`	math
+math.gt	>	math
+math.gt.approx	⪆	math
+math.gt.arc	⪧	math
+math.gt.arc.eq	⪩	math
+math.gt.closed	⊳	math
+math.gt.closed.eq	⊵	math
+math.gt.closed.eq.not	⋭	math
+math.gt.closed.not	⋫	math
+math.gt.dot	⋗	math
+math.gt.double	≫	math
+math.gt.double.nested	⪢	math
+math.gt.eq	≥	math
+math.gt.eq.lt	⋛	math
+math.gt.eq.not	≱	math
+math.gt.eq.slant	⩾	math
+math.gt.equiv	≧	math
+math.gt.lt	≷	math
+math.gt.lt.not	≹	math
+math.gt.napprox	⪊	math
+math.gt.neq	⪈	math
+math.gt.nequiv	≩	math
+math.gt.not	≯	math
+math.gt.ntilde	⋧	math
+math.gt.o	⧁	math
+math.gt.quest	⩼	math
+math.gt.tilde	≳	math
+math.gt.tilde.not	≵	math
+math.gt.tri	⊳	math
+math.gt.tri.eq	⊵	math
+math.gt.tri.eq.not	⋭	math
+math.gt.tri.not	⋫	math
+math.gt.triple	⋙	math
+math.gt.triple.nested	⫸	math
+math.guarani	₲	math
+math.harpoon.bl	⇃	math
+math.harpoon.bl.bar	⥡	math
+math.harpoon.bl.stop	⥙	math
+math.harpoon.br	⇂	math
+math.harpoon.br.bar	⥝	math
+math.harpoon.br.stop	⥕	math
+math.harpoon.lb	↽	math
+math.harpoon.lb.bar	⥞	math
+math.harpoon.lb.rb	⥐	math
+math.harpoon.lb.rt	⥋	math
+math.harpoon.lb.stop	⥖	math
+math.harpoon.lt	↼	math
+math.harpoon.lt.bar	⥚	math
+math.harpoon.lt.rb	⥊	math
+math.harpoon.lt.rt	⥎	math
+math.harpoon.lt.stop	⥒	math
+math.harpoon.rb	⇁	math
+math.harpoon.rb.bar	⥟	math
+math.harpoon.rb.stop	⥗	math
+math.harpoon.rt	⇀	math
+math.harpoon.rt.bar	⥛	math
+math.harpoon.rt.stop	⥓	math
+math.harpoon.tl	↿	math
+math.harpoon.tl.bar	⥠	math
+math.harpoon.tl.bl	⥑	math
+math.harpoon.tl.br	⥍	math
+math.harpoon.tl.stop	⥘	math
+math.harpoon.tr	↾	math
+math.harpoon.tr.bar	⥜	math
+math.harpoon.tr.bl	⥌	math
+math.harpoon.tr.br	⥏	math
+math.harpoon.tr.stop	⥔	math
+math.harpoons.blbr	⥥	math
+math.harpoons.bltr	⥯	math
+math.harpoons.lbrb	⥧	math
+math.harpoons.ltlb	⥢	math
+math.harpoons.ltrb	⇋	math
+math.harpoons.ltrt	⥦	math
+math.harpoons.rblb	⥩	math
+math.harpoons.rtlb	⇌	math
+math.harpoons.rtlt	⥨	math
+math.harpoons.rtrb	⥤	math
+math.harpoons.tlbr	⥮	math
+math.harpoons.tltr	⥣	math
+math.hash	#︎	math
+math.hat	^	math
+math.hexa.filled	⬢	math
+math.hexa.stroked	⬡	math
+math.hourglass.filled	⧗	math
+math.hourglass.stroked	⧖	math
+math.hryvnia	₴	math
+math.hyph	‐	math
+math.hyph.minus	-	math
+math.hyph.nobreak	‑	math
+math.hyph.point	‧	math
+math.hyph.soft	­	math
+math.image	⊷	math
+math.in	∈	math
+math.in.not	∉	math
+math.in.rev	∋	math
+math.in.rev.not	∌	math
+math.in.rev.small	∍	math
+math.in.small	∊	math
+math.infinity	∞	math
+math.infinity.bar	⧞	math
+math.infinity.incomplete	⧜	math
+math.infinity.tie	⧝	math
+math.integral	∫	math
+math.integral.arrow.hook	⨗	math
+math.integral.ccw	⨑	math
+math.integral.cont	∮	math
+math.integral.cont.ccw	∳	math
+math.integral.cont.cw	∲	math
+math.integral.cw	∱	math
+math.integral.dash	⨍	math
+math.integral.dash.double	⨎	math
+math.integral.double	∬	math
+math.integral.inter	⨙	math
+math.integral.quad	⨌	math
+math.integral.slash	⨏	math
+math.integral.square	⨖	math
+math.integral.surf	∯	math
+math.integral.times	⨘	math
+math.integral.triple	∭	math
+math.integral.union	⨚	math
+math.integral.vol	∰	math
+math.inter	∩	math
+math.inter.and	⩄	math
+math.inter.big	⋂	math
+math.inter.dot	⩀	math
+math.inter.double	⋒	math
+math.inter.serif	∩︀	math
+math.inter.sq	⊓	math
+math.inter.sq.big	⨅	math
+math.inter.sq.double	⩎	math
+math.inter.sq.serif	⊓︀	math
+math.interleave	⫴	math
+math.interleave.big	⫼	math
+math.interleave.struck	⫵	math
+math.interrobang	‽	math
+math.interrobang.inv	⸘	math
+math.iota	ι	math
+math.iota.inv	℩	math
+math.join	⨝	math
+math.join.l	⟕	math
+math.join.l.r	⟗	math
+math.join.r	⟖	math
+math.jupiter	♃	math
+math.kappa	κ	math
+math.kappa.alt	ϰ	math
+math.kip	₭	math
+math.lambda	λ	math
+math.laplace	∆	math
+math.lari	₾	math
+math.lat	⪫	math
+math.lat.eq	⪭	math
+math.lira	₺	math
+math.lozenge.filled	⧫	math
+math.lozenge.filled.medium	⬧	math
+math.lozenge.filled.small	⬪	math
+math.lozenge.stroked	◊	math
+math.lozenge.stroked.medium	⬨	math
+math.lozenge.stroked.small	⬫	math
+math.lrm	‎	math
+math.lt	<	math
+math.lt.approx	⪅	math
+math.lt.arc	⪦	math
+math.lt.arc.eq	⪨	math
+math.lt.closed	⊲	math
+math.lt.closed.eq	⊴	math
+math.lt.closed.eq.not	⋬	math
+math.lt.closed.not	⋪	math
+math.lt.dot	⋖	math
+math.lt.double	≪	math
+math.lt.double.nested	⪡	math
+math.lt.eq	≤	math
+math.lt.eq.gt	⋚	math
+math.lt.eq.not	≰	math
+math.lt.eq.slant	⩽	math
+math.lt.equiv	≦	math
+math.lt.gt	≶	math
+math.lt.gt.not	≸	math
+math.lt.napprox	⪉	math
+math.lt.neq	⪇	math
+math.lt.nequiv	≨	math
+math.lt.not	≮	math
+math.lt.ntilde	⋦	math
+math.lt.o	⧀	math
+math.lt.quest	⩻	math
+math.lt.tilde	≲	math
+math.lt.tilde.not	≴	math
+math.lt.tri	⊲	math
+math.lt.tri.eq	⊴	math
+math.lt.tri.eq.not	⋬	math
+math.lt.tri.not	⋪	math
+math.lt.triple	⋘	math
+math.lt.triple.nested	⫷	math
+math.macron	¯	math
+math.maltese	✠	math
+math.manat	₼	math
+math.mapsfrom	↤	math
+math.mapsfrom.long	⟻	math
+math.mapsto	↦	math
+math.mapsto.long	⟼	math
+math.mars	♂︎	math
+math.mercury	☿	math
+math.minus	−	math
+math.minus.dot	∸	math
+math.minus.o	⊖	math
+math.minus.plus	∓	math
+math.minus.square	⊟	math
+math.minus.tilde	≂	math
+math.minus.triangle	⨺	math
+math.miny	⧿	math
+math.models	⊧	math
+math.mu	μ	math
+math.multimap	⊸	math
+math.multimap.double	⧟	math
+math.mustache.l	⎰	math
+math.mustache.r	⎱	math
+math.nabla	∇	math
+math.naira	₦	math
+math.natural	♮	math
+math.natural.b	𝄯	math
+math.natural.t	𝄮	math
+math.neptune	♆	math
+math.neptune.alt	⯉	math
+math.not	¬	math
+math.note.down	🎝	math
+math.note.eighth	𝅘𝅥𝅮	math
+math.note.eighth.alt	♪	math
+math.note.eighth.beamed	♫	math
+math.note.grace	𝆕	math
+math.note.grace.slash	𝆔	math
+math.note.half	𝅗𝅥	math
+math.note.quarter	𝅘𝅥	math
+math.note.quarter.alt	♩	math
+math.note.sixteenth	𝅘𝅥𝅯	math
+math.note.sixteenth.beamed	♬	math
+math.note.up	🎜	math
+math.note.whole	𝅝	math
+math.nothing	∅	math
+math.nothing.arrow.l	⦴	math
+math.nothing.arrow.r	⦳	math
+math.nothing.bar	⦱	math
+math.nothing.circle	⦲	math
+math.nothing.rev	⦰	math
+math.nothing.zero	∅︀	math
+math.nu	ν	math
+math.numero	№	math
+math.omega	ω	math
+math.omicron	ο	math
+math.oo	∞	math
+math.or	∨	math
+math.or.big	⋁	math
+math.or.curly	⋎	math
+math.or.dot	⟇	math
+math.or.double	⩔	math
+math.original	⊶	math
+math.parallel	∥	math
+math.parallel.eq	⋕	math
+math.parallel.equiv	⩨	math
+math.parallel.not	∦	math
+math.parallel.o	⦷	math
+math.parallel.slanted.eq	⧣	math
+math.parallel.slanted.eq.tilde	⧤	math
+math.parallel.slanted.equiv	⧥	math
+math.parallel.struck	⫲	math
+math.parallel.tilde	⫳	math
+math.parallelogram.filled	▰	math
+math.parallelogram.stroked	▱	math
+math.paren.b	⏝	math
+math.paren.l	(	math
+math.paren.l.closed	⦇	math
+math.paren.l.flat	⟮	math
+math.paren.l.stroked	⦅	math
+math.paren.r	)	math
+math.paren.r.closed	⦈	math
+math.paren.r.flat	⟯	math
+math.paren.r.stroked	⦆	math
+math.paren.t	⏜	math
+math.partial	∂	math
+math.pataca	$	math
+math.pee	℘	math
+math.penta.filled	⬟	math
+math.penta.stroked	⬠	math
+math.percent	%	math
+math.permille	‰	math
+math.permyriad	‱	math
+math.perp	⟂	math
+math.perp.o	⦹	math
+math.peso	$	math
+math.peso.philippine	₱	math
+math.phi	φ	math
+math.phi.alt	ϕ	math
+math.pi	π	math
+math.pi.alt	ϖ	math
+math.pilcrow	¶	math
+math.pilcrow.rev	⁋	math
+math.planck	ħ	math
+math.plus	+	math
+math.plus.dot	∔	math
+math.plus.double	⧺	math
+math.plus.hat	⨣	math
+math.plus.minus	±	math
+math.plus.o	⊕	math
+math.plus.o.arrow	⟴	math
+math.plus.o.big	⨁	math
+math.plus.o.l	⨭	math
+math.plus.o.r	⨮	math
+math.plus.square	⊞	math
+math.plus.triangle	⨹	math
+math.plus.triple	⧻	math
+math.pound	£	math
+math.power.off	⭘	math
+math.power.on	⏽	math
+math.power.on.off	⏼	math
+math.power.sleep	⏾	math
+math.power.standby	⏻	math
+math.prec	≺	math
+math.prec.approx	⪷	math
+math.prec.curly.eq	≼	math
+math.prec.curly.eq.not	⋠	math
+math.prec.double	⪻	math
+math.prec.eq	⪯	math
+math.prec.equiv	⪳	math
+math.prec.napprox	⪹	math
+math.prec.neq	⪱	math
+math.prec.nequiv	⪵	math
+math.prec.not	⊀	math
+math.prec.ntilde	⋨	math
+math.prec.tilde	≾	math
+math.prime	′	math
+math.prime.double	″	math
+math.prime.double.rev	‶	math
+math.prime.quad	⁗	math
+math.prime.rev	‵	math
+math.prime.triple	‴	math
+math.prime.triple.rev	‷	math
+math.product	∏	math
+math.product.co	∐	math
+math.prop	∝	math
+math.psi	ψ	math
+math.qed	∎	math
+math.quest	?	math
+math.quest.double	⁇	math
+math.quest.excl	⁈	math
+math.quest.inv	¿	math
+math.quote.chevron.l.double	«	math
+math.quote.chevron.l.single	‹	math
+math.quote.chevron.r.double	»	math
+math.quote.chevron.r.single	›	math
+math.quote.double	"	math
+math.quote.high.double	‟	math
+math.quote.high.single	‛	math
+math.quote.l.double	“	math
+math.quote.l.single	‘	math
+math.quote.low.double	„	math
+math.quote.low.single	‚	math
+math.quote.r.double	”	math
+math.quote.r.single	’	math
+math.quote.single	'	math
+math.ratio	∶	math
+math.rect.filled.h	▬	math
+math.rect.filled.v	▮	math
+math.rect.stroked.h	▭	math
+math.rect.stroked.v	▯	math
+math.refmark	※	math
+math.rest.eighth	𝄾	math
+math.rest.half	𝄼	math
+math.rest.multiple	𝄺	math
+math.rest.multiple.measure	𝄩	math
+math.rest.quarter	𝄽	math
+math.rest.sixteenth	𝄿	math
+math.rest.whole	𝄻	math
+math.rho	ρ	math
+math.rho.alt	ϱ	math
+math.riel	៛	math
+math.riyal	⃁	math
+math.rlm	‏	math
+math.ruble	₽	math
+math.rupee.generic	₨	math
+math.rupee.indian	₹	math
+math.rupee.tamil	௹	math
+math.rupee.wancho	𞋿	math
+math.saturn	♄	math
+math.section	§	math
+math.semi	;	math
+math.semi.inv	⸵	math
+math.semi.rev	⁏	math
+math.sha	ш	math
+math.sharp	♯	math
+math.sharp.b	𝄱	math
+math.sharp.double	𝄪	math
+math.sharp.quarter	𝄲	math
+math.sharp.t	𝄰	math
+math.shekel	₪	math
+math.shell.b	⏡	math
+math.shell.l	❲	math
+math.shell.l.filled	⦗	math
+math.shell.l.stroked	⟬	math
+math.shell.r	❳	math
+math.shell.r.filled	⦘	math
+math.shell.r.stroked	⟭	math
+math.shell.t	⏠	math
+math.sigma	σ	math
+math.sigma.alt	ς	math
+math.slash	/	math
+math.slash.big	⧸	math
+math.slash.double	⫽	math
+math.slash.o	⊘	math
+math.slash.triple	⫻	math
+math.smash	⨳	math
+math.smile	⌣	math
+math.smt	⪪	math
+math.smt.eq	⪬	math
+math.som	⃀	math
+math.space	 	math
+math.space.en	 	math
+math.space.fig	 	math
+math.space.hair	 	math
+math.space.med	 	math
+math.space.nobreak	 	math
+math.space.nobreak.narrow	 	math
+math.space.punct	 	math
+math.space.quad	 	math
+math.space.quarter	 	math
+math.space.sixth	 	math
+math.space.thin	 	math
+math.space.third	 	math
+math.spacebar	␣	math
+math.square.filled	■	math
+math.square.filled.big	⬛︎	math
+math.square.filled.medium	◼︎	math
+math.square.filled.small	◾︎	math
+math.square.filled.tiny	▪︎	math
+math.square.stroked	□	math
+math.square.stroked.big	⬜︎	math
+math.square.stroked.dotted	⬚	math
+math.square.stroked.medium	◻︎	math
+math.square.stroked.rounded	▢	math
+math.square.stroked.small	◽︎	math
+math.square.stroked.tiny	▫︎	math
+math.star.filled	★	math
+math.star.op	⋆	math
+math.star.stroked	☆	math
+math.subset	⊂	math
+math.subset.approx	⫉	math
+math.subset.closed	⫏	math
+math.subset.closed.eq	⫑	math
+math.subset.dot	⪽	math
+math.subset.double	⋐	math
+math.subset.eq	⊆	math
+math.subset.eq.dot	⫃	math
+math.subset.eq.not	⊈	math
+math.subset.eq.sq	⊑	math
+math.subset.eq.sq.not	⋢	math
+math.subset.equiv	⫅	math
+math.subset.neq	⊊	math
+math.subset.nequiv	⫋	math
+math.subset.not	⊄	math
+math.subset.plus	⪿	math
+math.subset.sq	⊏	math
+math.subset.sq.neq	⋤	math
+math.subset.tilde	⫇	math
+math.subset.times	⫁	math
+math.succ	≻	math
+math.succ.approx	⪸	math
+math.succ.curly.eq	≽	math
+math.succ.curly.eq.not	⋡	math
+math.succ.double	⪼	math
+math.succ.eq	⪰	math
+math.succ.equiv	⪴	math
+math.succ.napprox	⪺	math
+math.succ.neq	⪲	math
+math.succ.nequiv	⪶	math
+math.succ.not	⊁	math
+math.succ.ntilde	⋩	math
+math.succ.tilde	≿	math
+math.suit.club.filled	♣︎	math
+math.suit.club.stroked	♧	math
+math.suit.diamond.filled	♦︎	math
+math.suit.diamond.stroked	♢	math
+math.suit.heart.filled	♥︎	math
+math.suit.heart.stroked	♡	math
+math.suit.spade.filled	♠︎	math
+math.suit.spade.stroked	♤	math
+math.sum	∑	math
+math.sum.integral	⨋	math
+math.sun	☉	math
+math.supset	⊃	math
+math.supset.approx	⫊	math
+math.supset.closed	⫐	math
+math.supset.closed.eq	⫒	math
+math.supset.dot	⪾	math
+math.supset.double	⋑	math
+math.supset.eq	⊇	math
+math.supset.eq.dot	⫄	math
+math.supset.eq.not	⊉	math
+math.supset.eq.sq	⊒	math
+math.supset.eq.sq.not	⋣	math
+math.supset.equiv	⫆	math
+math.supset.neq	⊋	math
+math.supset.nequiv	⫌	math
+math.supset.not	⊅	math
+math.supset.plus	⫀	math
+math.supset.sq	⊐	math
+math.supset.sq.neq	⋥	math
+math.supset.tilde	⫈	math
+math.supset.times	⫂	math
+math.tack.b	⊤	math
+math.tack.b.big	⟙	math
+math.tack.b.double	⫪	math
+math.tack.b.short	⫟	math
+math.tack.bb	⫪	math
+math.tack.l	⊣	math
+math.tack.l.double	⫤	math
+math.tack.l.long	⟞	math
+math.tack.l.r	⟛	math
+math.tack.l.short	⫞	math
+math.tack.ll	⫤	math
+math.tack.r	⊢	math
+math.tack.r.double	⊨	math
+math.tack.r.double.not	⊭	math
+math.tack.r.long	⟝	math
+math.tack.r.not	⊬	math
+math.tack.r.short	⊦	math
+math.tack.rr	⊨	math
+math.tack.rr.not	⊭	math
+math.tack.rrr	⫢	math
+math.tack.t	⊥	math
+math.tack.t.big	⟘	math
+math.tack.t.double	⫫	math
+math.tack.t.short	⫠	math
+math.tack.tt	⫫	math
+math.taka	৳	math
+math.taman	߿	math
+math.tau	τ	math
+math.tenge	₸	math
+math.therefore	∴	math
+math.theta	θ	math
+math.theta.alt	ϑ	math
+math.tilde.basic	~	math
+math.tilde.dot	⩪	math
+math.tilde.eq	≃	math
+math.tilde.eq.not	≄	math
+math.tilde.eq.rev	⋍	math
+math.tilde.equiv	≅	math
+math.tilde.equiv.not	≇	math
+math.tilde.nequiv	≆	math
+math.tilde.not	≁	math
+math.tilde.op	∼	math
+math.tilde.rev	∽	math
+math.tilde.rev.equiv	≌	math
+math.tilde.triple	≋	math
+math.times	×	math
+math.times.big	⨉	math
+math.times.div	⋇	math
+math.times.l	⋉	math
+math.times.o	⊗	math
+math.times.o.big	⨂	math
+math.times.o.hat	⨶	math
+math.times.o.l	⨴	math
+math.times.o.r	⨵	math
+math.times.r	⋊	math
+math.times.square	⊠	math
+math.times.three.l	⋋	math
+math.times.three.r	⋌	math
+math.times.triangle	⨻	math
+math.tiny	⧾	math
+math.togrog	₮	math
+math.top	⊤	math
+math.trademark	™︎	math
+math.trademark.registered	®︎	math
+math.trademark.service	℠	math
+math.triangle.filled.b	▼	math
+math.triangle.filled.bl	◣	math
+math.triangle.filled.br	◢	math
+math.triangle.filled.l	◀︎	math
+math.triangle.filled.r	▶︎	math
+math.triangle.filled.small.b	▾	math
+math.triangle.filled.small.l	◂	math
+math.triangle.filled.small.r	▸	math
+math.triangle.filled.small.t	▴	math
+math.triangle.filled.t	▲	math
+math.triangle.filled.tl	◤	math
+math.triangle.filled.tr	◥	math
+math.triangle.stroked.b	▽	math
+math.triangle.stroked.bl	◺	math
+math.triangle.stroked.br	◿	math
+math.triangle.stroked.dot	◬	math
+math.triangle.stroked.l	◁	math
+math.triangle.stroked.nested	⟁	math
+math.triangle.stroked.r	▷	math
+math.triangle.stroked.rounded	🛆	math
+math.triangle.stroked.small.b	▿	math
+math.triangle.stroked.small.l	◃	math
+math.triangle.stroked.small.r	▹	math
+math.triangle.stroked.small.t	▵	math
+math.triangle.stroked.t	△	math
+math.triangle.stroked.tl	◸	math
+math.triangle.stroked.tr	◹	math
+math.underscore	_	math
+math.union	∪	math
+math.union.arrow	⊌	math
+math.union.big	⋃	math
+math.union.dot	⊍	math
+math.union.dot.big	⨃	math
+math.union.double	⋓	math
+math.union.minus	⩁	math
+math.union.or	⩅	math
+math.union.plus	⊎	math
+math.union.plus.big	⨄	math
+math.union.serif	∪︀	math
+math.union.sq	⊔	math
+math.union.sq.big	⨆	math
+math.union.sq.double	⩏	math
+math.union.sq.serif	⊔︀	math
+math.upsilon	υ	math
+math.uranus	⛢	math
+math.uranus.alt	♅	math
+math.venus	♀︎	math
+math.without	∖	math
+math.wj	⁠	math
+math.won	₩	math
+math.wreath	≀	math
+math.xi	ξ	math
+math.xor	⊕	math
+math.xor.big	⨁	math
+math.yen	¥	math
+math.yuan	¥	math
+math.zero	0︎	math
+math.zero.slashed	0︀	math
+math.zeta	ζ	math
+math.zwj	‍	math
+math.zwnj	‌	math
+math.zws	​	math
+mercury	☿	
+minus	−	
+minus.dot	∸	
+minus.o	⊖	
+minus.plus	∓	
+minus.square	⊟	
+minus.tilde	≂	
+minus.triangle	⨺	
+miny	⧿	
+models	⊧	
+mu	μ	
+multimap	⊸	
+multimap.double	⧟	
+mustache.l	⎰	
+mustache.r	⎱	
+nabla	∇	
+naira	₦	
+natural	♮	
+natural.b	𝄯	
+natural.t	𝄮	
+neptune	♆	
+neptune.alt	⯉	
+not	¬	
+note.down	🎝	
+note.eighth	𝅘𝅥𝅮	
+note.eighth.alt	♪	
+note.eighth.beamed	♫	
+note.grace	𝆕	
+note.grace.slash	𝆔	
+note.half	𝅗𝅥	
+note.quarter	𝅘𝅥	
+note.quarter.alt	♩	
+note.sixteenth	𝅘𝅥𝅯	
+note.sixteenth.beamed	♬	
+note.up	🎜	
+note.whole	𝅝	
+nothing	∅	
+nothing.arrow.l	⦴	
+nothing.arrow.r	⦳	
+nothing.bar	⦱	
+nothing.circle	⦲	
+nothing.rev	⦰	
+nothing.zero	∅︀	
+nu	ν	
+numero	№	
+omega	ω	
+omicron	ο	
+oo	∞	
+or	∨	
+or.big	⋁	
+or.curly	⋎	
+or.dot	⟇	
+or.double	⩔	
+original	⊶	
+parallel	∥	
+parallel.eq	⋕	
+parallel.equiv	⩨	
+parallel.not	∦	
+parallel.o	⦷	
+parallel.slanted.eq	⧣	
+parallel.slanted.eq.tilde	⧤	
+parallel.slanted.equiv	⧥	
+parallel.struck	⫲	
+parallel.tilde	⫳	
+parallelogram.filled	▰	
+parallelogram.stroked	▱	
+paren.b	⏝	
+paren.l	(	
+paren.l.closed	⦇	
+paren.l.flat	⟮	
+paren.l.stroked	⦅	
+paren.r	)	
+paren.r.closed	⦈	
+paren.r.flat	⟯	
+paren.r.stroked	⦆	
+paren.t	⏜	
+partial	∂	
+pataca	$	
+pee	℘	
+penta.filled	⬟	
+penta.stroked	⬠	
+percent	%	
+permille	‰	
+permyriad	‱	
+perp	⟂	
+perp.o	⦹	
+peso	$	
+peso.philippine	₱	
+phi	φ	
+phi.alt	ϕ	
+pi	π	
+pi.alt	ϖ	
+pilcrow	¶	
+pilcrow.rev	⁋	
+planck	ħ	
+plus	+	
+plus.dot	∔	
+plus.double	⧺	
+plus.hat	⨣	
+plus.minus	±	
+plus.o	⊕	
+plus.o.arrow	⟴	
+plus.o.big	⨁	
+plus.o.l	⨭	
+plus.o.r	⨮	
+plus.square	⊞	
+plus.triangle	⨹	
+plus.triple	⧻	
+pound	£	
+power.off	⭘	
+power.on	⏽	
+power.on.off	⏼	
+power.sleep	⏾	
+power.standby	⏻	
+prec	≺	
+prec.approx	⪷	
+prec.curly.eq	≼	
+prec.curly.eq.not	⋠	
+prec.double	⪻	
+prec.eq	⪯	
+prec.equiv	⪳	
+prec.napprox	⪹	
+prec.neq	⪱	
+prec.nequiv	⪵	
+prec.not	⊀	
+prec.ntilde	⋨	
+prec.tilde	≾	
+prime	′	
+prime.double	″	
+prime.double.rev	‶	
+prime.quad	⁗	
+prime.rev	‵	
+prime.triple	‴	
+prime.triple.rev	‷	
+product	∏	
+product.co	∐	
+prop	∝	
+psi	ψ	
+qed	∎	
+quest	?	
+quest.double	⁇	
+quest.excl	⁈	
+quest.inv	¿	
+quote.chevron.l.double	«	
+quote.chevron.l.single	‹	
+quote.chevron.r.double	»	
+quote.chevron.r.single	›	
+quote.double	"	
+quote.high.double	‟	
+quote.high.single	‛	
+quote.l.double	“	
+quote.l.single	‘	
+quote.low.double	„	
+quote.low.single	‚	
+quote.r.double	”	
+quote.r.single	’	
+quote.single	'	
+ratio	∶	
+rect.filled.h	▬	
+rect.filled.v	▮	
+rect.stroked.h	▭	
+rect.stroked.v	▯	
+refmark	※	
+rest.eighth	𝄾	
+rest.half	𝄼	
+rest.multiple	𝄺	
+rest.multiple.measure	𝄩	
+rest.quarter	𝄽	
+rest.sixteenth	𝄿	
+rest.whole	𝄻	
+rho	ρ	
+rho.alt	ϱ	
+riel	៛	
+riyal	⃁	
+rlm	‏	
+ruble	₽	
+rupee.generic	₨	
+rupee.indian	₹	
+rupee.tamil	௹	
+rupee.wancho	𞋿	
+saturn	♄	
+section	§	
+semi	;	
+semi.inv	⸵	
+semi.rev	⁏	
+sha	ш	
+sharp	♯	
+sharp.b	𝄱	
+sharp.double	𝄪	
+sharp.quarter	𝄲	
+sharp.t	𝄰	
+shekel	₪	
+shell.b	⏡	
+shell.l	❲	
+shell.l.filled	⦗	
+shell.l.stroked	⟬	
+shell.r	❳	
+shell.r.filled	⦘	
+shell.r.stroked	⟭	
+shell.t	⏠	
+sigma	σ	
+sigma.alt	ς	
+slash	/	
+slash.big	⧸	
+slash.double	⫽	
+slash.o	⊘	
+slash.triple	⫻	
+smash	⨳	
+smile	⌣	
+smt	⪪	
+smt.eq	⪬	
+som	⃀	
+space	 	
+space.en	 	
+space.fig	 	
+space.hair	 	
+space.med	 	
+space.nobreak	 	
+space.nobreak.narrow	 	
+space.punct	 	
+space.quad	 	
+space.quarter	 	
+space.sixth	 	
+space.thin	 	
+space.third	 	
+spacebar	␣	
+square.filled	■	
+square.filled.big	⬛︎	
+square.filled.medium	◼︎	
+square.filled.small	◾︎	
+square.filled.tiny	▪︎	
+square.stroked	□	
+square.stroked.big	⬜︎	
+square.stroked.dotted	⬚	
+square.stroked.medium	◻︎	
+square.stroked.rounded	▢	
+square.stroked.small	◽︎	
+square.stroked.tiny	▫︎	
+star.filled	★	
+star.op	⋆	
+star.stroked	☆	
+subset	⊂	
+subset.approx	⫉	
+subset.closed	⫏	
+subset.closed.eq	⫑	
+subset.dot	⪽	
+subset.double	⋐	
+subset.eq	⊆	
+subset.eq.dot	⫃	
+subset.eq.not	⊈	
+subset.eq.sq	⊑	
+subset.eq.sq.not	⋢	
+subset.equiv	⫅	
+subset.neq	⊊	
+subset.nequiv	⫋	
+subset.not	⊄	
+subset.plus	⪿	
+subset.sq	⊏	
+subset.sq.neq	⋤	
+subset.tilde	⫇	
+subset.times	⫁	
+succ	≻	
+succ.approx	⪸	
+succ.curly.eq	≽	
+succ.curly.eq.not	⋡	
+succ.double	⪼	
+succ.eq	⪰	
+succ.equiv	⪴	
+succ.napprox	⪺	
+succ.neq	⪲	
+succ.nequiv	⪶	
+succ.not	⊁	
+succ.ntilde	⋩	
+succ.tilde	≿	
+suit.club.filled	♣︎	
+suit.club.stroked	♧	
+suit.diamond.filled	♦︎	
+suit.diamond.stroked	♢	
+suit.heart.filled	♥︎	
+suit.heart.stroked	♡	
+suit.spade.filled	♠︎	
+suit.spade.stroked	♤	
+sum	∑	
+sum.integral	⨋	
+sun	☉	
+supset	⊃	
+supset.approx	⫊	
+supset.closed	⫐	
+supset.closed.eq	⫒	
+supset.dot	⪾	
+supset.double	⋑	
+supset.eq	⊇	
+supset.eq.dot	⫄	
+supset.eq.not	⊉	
+supset.eq.sq	⊒	
+supset.eq.sq.not	⋣	
+supset.equiv	⫆	
+supset.neq	⊋	
+supset.nequiv	⫌	
+supset.not	⊅	
+supset.plus	⫀	
+supset.sq	⊐	
+supset.sq.neq	⋥	
+supset.tilde	⫈	
+supset.times	⫂	
+sym.AA	𝔸	sym
+sym.Alpha	Α	sym
+sym.BB	𝔹	sym
+sym.Beta	Β	sym
+sym.CC	ℂ	sym
+sym.Chi	Χ	sym
+sym.DD	𝔻	sym
+sym.Delta	Δ	sym
+sym.Digamma	Ϝ	sym
+sym.EE	𝔼	sym
+sym.Epsilon	Ε	sym
+sym.Eta	Η	sym
+sym.FF	𝔽	sym
+sym.GG	𝔾	sym
+sym.Gamma	Γ	sym
+sym.HH	ℍ	sym
+sym.II	𝕀	sym
+sym.Im	ℑ	sym
+sym.Iota	Ι	sym
+sym.JJ	𝕁	sym
+sym.KK	𝕂	sym
+sym.Kappa	Κ	sym
+sym.LL	𝕃	sym
+sym.Lambda	Λ	sym
+sym.MM	𝕄	sym
+sym.Mu	Μ	sym
+sym.NN	ℕ	sym
+sym.Nu	Ν	sym
+sym.OO	𝕆	sym
+sym.Omega	Ω	sym
+sym.Omega.inv	℧	sym
+sym.Omicron	Ο	sym
+sym.PP	ℙ	sym
+sym.Phi	Φ	sym
+sym.Pi	Π	sym
+sym.Psi	Ψ	sym
+sym.QQ	ℚ	sym
+sym.RR	ℝ	sym
+sym.Re	ℜ	sym
+sym.Rho	Ρ	sym
+sym.SS	𝕊	sym
+sym.Sha	Ш	sym
+sym.Sigma	Σ	sym
+sym.TT	𝕋	sym
+sym.Tau	Τ	sym
+sym.Theta	Θ	sym
+sym.Theta.alt	ϴ	sym
+sym.UU	𝕌	sym
+sym.Upsilon	Υ	sym
+sym.VV	𝕍	sym
+sym.WW	𝕎	sym
+sym.XX	𝕏	sym
+sym.Xi	Ξ	sym
+sym.YY	𝕐	sym
+sym.ZZ	ℤ	sym
+sym.Zeta	Ζ	sym
+sym.acute	´	sym
+sym.acute.double	˝	sym
+sym.afghani	؋	sym
+sym.aleph	א	sym
+sym.alpha	α	sym
+sym.amp	&	sym
+sym.amp.inv	⅋	sym
+sym.and	∧	sym
+sym.and.big	⋀	sym
+sym.and.curly	⋏	sym
+sym.and.dot	⟑	sym
+sym.and.double	⩓	sym
+sym.angle	∠	sym
+sym.angle.acute	⦟	sym
+sym.angle.arc	∡	sym
+sym.angle.arc.rev	⦛	sym
+sym.angle.azimuth	⍼	sym
+sym.angle.obtuse	⦦	sym
+sym.angle.rev	⦣	sym
+sym.angle.right	∟	sym
+sym.angle.right.arc	⊾	sym
+sym.angle.right.dot	⦝	sym
+sym.angle.right.rev	⯾	sym
+sym.angle.right.square	⦜	sym
+sym.angle.s	⦞	sym
+sym.angle.spatial	⟀	sym
+sym.angle.spheric	∢	sym
+sym.angle.spheric.rev	⦠	sym
+sym.angle.spheric.t	⦡	sym
+sym.angstrom	Å	sym
+sym.angzarr	⍼	sym
+sym.approx	≈	sym
+sym.approx.eq	≊	sym
+sym.approx.hat	⩯	sym
+sym.approx.not	≉	sym
+sym.arrow.b	↓	sym
+sym.arrow.b.bar	↧	sym
+sym.arrow.b.curve	⤵︎	sym
+sym.arrow.b.dashed	⇣	sym
+sym.arrow.b.double	⇓	sym
+sym.arrow.b.dstruck	⇟	sym
+sym.arrow.b.filled	⬇︎	sym
+sym.arrow.b.quad	⟱	sym
+sym.arrow.b.stop	⤓	sym
+sym.arrow.b.stroked	⇩	sym
+sym.arrow.b.struck	⤈	sym
+sym.arrow.b.triple	⤋	sym
+sym.arrow.b.turn	⮏	sym
+sym.arrow.b.twohead	↡	sym
+sym.arrow.bl	↙︎	sym
+sym.arrow.bl.bar	🢻	sym
+sym.arrow.bl.double	⇙	sym
+sym.arrow.bl.filled	⬋	sym
+sym.arrow.bl.hook	⤦	sym
+sym.arrow.bl.stroked	⬃	sym
+sym.arrow.br	↘︎	sym
+sym.arrow.br.bar	🢺	sym
+sym.arrow.br.double	⇘	sym
+sym.arrow.br.filled	⬊	sym
+sym.arrow.br.hook	⤥	sym
+sym.arrow.br.stroked	⬂	sym
+sym.arrow.ccw	↺	sym
+sym.arrow.ccw.half	↶	sym
+sym.arrow.cw	↻	sym
+sym.arrow.cw.half	↷	sym
+sym.arrow.l	←	sym
+sym.arrow.l.bar	↤	sym
+sym.arrow.l.curve	⤶	sym
+sym.arrow.l.dashed	⇠	sym
+sym.arrow.l.dotted	⬸	sym
+sym.arrow.l.double	⇐	sym
+sym.arrow.l.double.bar	⤆	sym
+sym.arrow.l.double.long	⟸	sym
+sym.arrow.l.double.long.bar	⟽	sym
+sym.arrow.l.double.not	⇍	sym
+sym.arrow.l.double.struck	⤂	sym
+sym.arrow.l.dstruck	⇺	sym
+sym.arrow.l.filled	⬅︎	sym
+sym.arrow.l.hook	↩︎	sym
+sym.arrow.l.long	⟵	sym
+sym.arrow.l.long.bar	⟻	sym
+sym.arrow.l.long.squiggly	⬳	sym
+sym.arrow.l.loop	↫	sym
+sym.arrow.l.not	↚	sym
+sym.arrow.l.open	⇽	sym
+sym.arrow.l.quad	⭅	sym
+sym.arrow.l.r	↔︎	sym
+sym.arrow.l.r.double	⇔	sym
+sym.arrow.l.r.double.long	⟺	sym
+sym.arrow.l.r.double.not	⇎	sym
+sym.arrow.l.r.double.struck	⤄	sym
+sym.arrow.l.r.dstruck	⇼	sym
+sym.arrow.l.r.filled	⬌	sym
+sym.arrow.l.r.long	⟷	sym
+sym.arrow.l.r.not	↮	sym
+sym.arrow.l.r.open	⇿	sym
+sym.arrow.l.r.stroked	⬄	sym
+sym.arrow.l.r.struck	⇹	sym
+sym.arrow.l.r.wave	↭	sym
+sym.arrow.l.squiggly	⇜	sym
+sym.arrow.l.stop	⇤	sym
+sym.arrow.l.stroked	⇦	sym
+sym.arrow.l.struck	⇷	sym
+sym.arrow.l.tail	↢	sym
+sym.arrow.l.tail.dstruck	⬺	sym
+sym.arrow.l.tail.struck	⬹	sym
+sym.arrow.l.tilde	⭉	sym
+sym.arrow.l.triple	⇚	sym
+sym.arrow.l.turn	⮌	sym
+sym.arrow.l.twohead	↞	sym
+sym.arrow.l.twohead.bar	⬶	sym
+sym.arrow.l.twohead.dstruck	⬵	sym
+sym.arrow.l.twohead.struck	⬴	sym
+sym.arrow.l.twohead.tail	⬻	sym
+sym.arrow.l.twohead.tail.dstruck	⬽	sym
+sym.arrow.l.twohead.tail.struck	⬼	sym
+sym.arrow.l.wave	↜	sym
+sym.arrow.r	→	sym
+sym.arrow.r.bar	↦	sym
+sym.arrow.r.curve	⤷	sym
+sym.arrow.r.dashed	⇢	sym
+sym.arrow.r.dotted	⤑	sym
+sym.arrow.r.double	⇒	sym
+sym.arrow.r.double.bar	⤇	sym
+sym.arrow.r.double.long	⟹	sym
+sym.arrow.r.double.long.bar	⟾	sym
+sym.arrow.r.double.not	⇏	sym
+sym.arrow.r.double.struck	⤃	sym
+sym.arrow.r.dstruck	⇻	sym
+sym.arrow.r.filled	➡︎	sym
+sym.arrow.r.hook	↪︎	sym
+sym.arrow.r.long	⟶	sym
+sym.arrow.r.long.bar	⟼	sym
+sym.arrow.r.long.squiggly	⟿	sym
+sym.arrow.r.loop	↬	sym
+sym.arrow.r.not	↛	sym
+sym.arrow.r.open	⇾	sym
+sym.arrow.r.quad	⭆	sym
+sym.arrow.r.squiggly	⇝	sym
+sym.arrow.r.stop	⇥	sym
+sym.arrow.r.stroked	⇨	sym
+sym.arrow.r.struck	⇸	sym
+sym.arrow.r.tail	↣	sym
+sym.arrow.r.tail.dstruck	⤕	sym
+sym.arrow.r.tail.struck	⤔	sym
+sym.arrow.r.tilde	⥲	sym
+sym.arrow.r.triple	⇛	sym
+sym.arrow.r.turn	⮎	sym
+sym.arrow.r.twohead	↠	sym
+sym.arrow.r.twohead.bar	⤅	sym
+sym.arrow.r.twohead.dstruck	⤁	sym
+sym.arrow.r.twohead.struck	⤀	sym
+sym.arrow.r.twohead.tail	⤖	sym
+sym.arrow.r.twohead.tail.dstruck	⤘	sym
+sym.arrow.r.twohead.tail.struck	⤗	sym
+sym.arrow.r.wave	↝	sym
+sym.arrow.t	↑	sym
+sym.arrow.t.b	↕︎	sym
+sym.arrow.t.b.double	⇕	sym
+sym.arrow.t.b.filled	⬍	sym
+sym.arrow.t.b.stroked	⇳	sym
+sym.arrow.t.bar	↥	sym
+sym.arrow.t.curve	⤴︎	sym
+sym.arrow.t.dashed	⇡	sym
+sym.arrow.t.double	⇑	sym
+sym.arrow.t.dstruck	⇞	sym
+sym.arrow.t.filled	⬆︎	sym
+sym.arrow.t.quad	⟰	sym
+sym.arrow.t.stop	⤒	sym
+sym.arrow.t.stroked	⇧	sym
+sym.arrow.t.struck	⤉	sym
+sym.arrow.t.triple	⤊	sym
+sym.arrow.t.turn	⮍	sym
+sym.arrow.t.twohead	↟	sym
+sym.arrow.tl	↖︎	sym
+sym.arrow.tl.bar	🢸	sym
+sym.arrow.tl.br	⤡	sym
+sym.arrow.tl.double	⇖	sym
+sym.arrow.tl.filled	⬉	sym
+sym.arrow.tl.hook	⤣	sym
+sym.arrow.tl.stroked	⬁	sym
+sym.arrow.tr	↗︎	sym
+sym.arrow.tr.bar	🢹	sym
+sym.arrow.tr.bl	⤢	sym
+sym.arrow.tr.double	⇗	sym
+sym.arrow.tr.filled	⬈	sym
+sym.arrow.tr.hook	⤤	sym
+sym.arrow.tr.stroked	⬀	sym
+sym.arrow.zigzag	↯	sym
+sym.arrowhead.b	⌄	sym
+sym.arrowhead.t	⌃	sym
+sym.arrows.bb	⇊	sym
+sym.arrows.bt	⇵	sym
+sym.arrows.ll	⇇	sym
+sym.arrows.lll	⬱	sym
+sym.arrows.lr	⇆	sym
+sym.arrows.lr.stop	↹	sym
+sym.arrows.rl	⇄	sym
+sym.arrows.rl.long	🣐	sym
+sym.arrows.rr	⇉	sym
+sym.arrows.rrr	⇶	sym
+sym.arrows.tb	⇅	sym
+sym.arrows.tt	⇈	sym
+sym.ast.basic	*︎	sym
+sym.ast.double	⁑	sym
+sym.ast.low	⁎	sym
+sym.ast.op	∗	sym
+sym.ast.op.o	⊛	sym
+sym.ast.square	⧆	sym
+sym.ast.triple	⁂	sym
+sym.asymp	≍	sym
+sym.asymp.not	≭	sym
+sym.at	@	sym
+sym.backslash	\	sym
+sym.backslash.not	⧷	sym
+sym.backslash.o	⦸	sym
+sym.bag.l	⟅	sym
+sym.bag.r	⟆	sym
+sym.baht	฿	sym
+sym.ballot	☐	sym
+sym.ballot.check	☑︎	sym
+sym.ballot.check.heavy	🗹	sym
+sym.ballot.cross	☒	sym
+sym.bar.h	―	sym
+sym.bar.v	|	sym
+sym.bar.v.broken	¦	sym
+sym.bar.v.double	‖	sym
+sym.bar.v.o	⦶	sym
+sym.bar.v.triple	⦀	sym
+sym.because	∵	sym
+sym.beta	β	sym
+sym.beta.alt	ϐ	sym
+sym.beth	ב	sym
+sym.bitcoin	₿	sym
+sym.bot	⊥	sym
+sym.bowtie.filled	⧓	sym
+sym.bowtie.filled.l	⧑	sym
+sym.bowtie.filled.r	⧒	sym
+sym.bowtie.stroked	⋈	sym
+sym.bowtie.stroked.big	⨝	sym
+sym.bowtie.stroked.big.l	⟕	sym
+sym.bowtie.stroked.big.l.r	⟗	sym
+sym.bowtie.stroked.big.r	⟖	sym
+sym.brace.b	⏟	sym
+sym.brace.l	{	sym
+sym.brace.l.stroked	⦃	sym
+sym.brace.r	}	sym
+sym.brace.r.stroked	⦄	sym
+sym.brace.t	⏞	sym
+sym.bracket.b	⎵	sym
+sym.bracket.l	[	sym
+sym.bracket.l.stroked	⟦	sym
+sym.bracket.l.tick.b	⦏	sym
+sym.bracket.l.tick.t	⦍	sym
+sym.bracket.r	]	sym
+sym.bracket.r.stroked	⟧	sym
+sym.bracket.r.tick.b	⦎	sym
+sym.bracket.r.tick.t	⦐	sym
+sym.bracket.t	⎴	sym
+sym.breve	˘	sym
+sym.bullet	•	sym
+sym.bullet.hole	◘	sym
+sym.bullet.hyph	⁃	sym
+sym.bullet.l	⁌	sym
+sym.bullet.o	⦿	sym
+sym.bullet.op	∙	sym
+sym.bullet.r	⁍	sym
+sym.bullet.stroked	◦	sym
+sym.bullet.stroked.o	⦾	sym
+sym.bullet.tri	‣	sym
+sym.caret	‸	sym
+sym.caron	ˇ	sym
+sym.cc	🅭	sym
+sym.cc.by	🅯	sym
+sym.cc.nc	🄏	sym
+sym.cc.nd	⊜	sym
+sym.cc.public	🅮	sym
+sym.cc.sa	🄎	sym
+sym.cc.zero	🄍	sym
+sym.cedi	₵	sym
+sym.ceil.l	⌈	sym
+sym.ceil.r	⌉	sym
+sym.cent	¢	sym
+sym.checkmark	✓	sym
+sym.checkmark.heavy	✔︎	sym
+sym.checkmark.light	🗸	sym
+sym.chevron.l	⟨	sym
+sym.chevron.l.closed	⦉	sym
+sym.chevron.l.curly	⧼	sym
+sym.chevron.l.dot	⦑	sym
+sym.chevron.l.double	⟪	sym
+sym.chevron.r	⟩	sym
+sym.chevron.r.closed	⦊	sym
+sym.chevron.r.curly	⧽	sym
+sym.chevron.r.dot	⦒	sym
+sym.chevron.r.double	⟫	sym
+sym.chi	χ	sym
+sym.circle.dotted	◌	sym
+sym.circle.filled	●	sym
+sym.circle.filled.big	⬤	sym
+sym.circle.filled.small	∙	sym
+sym.circle.filled.tiny	⦁	sym
+sym.circle.stroked	○	sym
+sym.circle.stroked.big	◯	sym
+sym.circle.stroked.small	⚬	sym
+sym.circle.stroked.tiny	∘	sym
+sym.co	℅	sym
+sym.colon	:	sym
+sym.colon.currency	₡	sym
+sym.colon.double	∷	sym
+sym.colon.double.eq	⩴	sym
+sym.colon.eq	≔	sym
+sym.colon.tri	⁝	sym
+sym.colon.tri.op	⫶	sym
+sym.comma	,	sym
+sym.comma.inv	⸲	sym
+sym.comma.rev	⹁	sym
+sym.complement	∁	sym
+sym.compose	∘	sym
+sym.compose.o	⊚	sym
+sym.control.ack	␆	sym.control
+sym.control.bel	␇	sym.control
+sym.control.bs	␈	sym.control
+sym.control.can	␘	sym.control
+sym.control.cr	␍	sym.control
+sym.control.dc.four	␔	sym.control
+sym.control.dc.one	␑	sym.control
+sym.control.dc.three	␓	sym.control
+sym.control.dc.two	␒	sym.control
+sym.control.del	␡	sym.control
+sym.control.dle	␐	sym.control
+sym.control.em	␙	sym.control
+sym.control.enq	␅	sym.control
+sym.control.eot	␄	sym.control
+sym.control.esc	␛	sym.control
+sym.control.etb	␗	sym.control
+sym.control.etx	␃	sym.control
+sym.control.ff	␌	sym.control
+sym.control.fs	␜	sym.control
+sym.control.gs	␝	sym.control
+sym.control.ht	␉	sym.control
+sym.control.lf	␊	sym.control
+sym.control.nak	␕	sym.control
+sym.control.nl	␤	sym.control
+sym.control.nul	␀	sym.control
+sym.control.rs	␞	sym.control
+sym.control.si	␏	sym.control
+sym.control.so	␎	sym.control
+sym.control.soh	␁	sym.control
+sym.control.sp	␠	sym.control
+sym.control.stx	␂	sym.control
+sym.control.sub	␚	sym.control
+sym.control.syn	␖	sym.control
+sym.control.us	␟	sym.control
+sym.control.vt	␋	sym.control
+sym.convolve	∗	sym
+sym.convolve.o	⊛	sym
+sym.copyleft	🄯	sym
+sym.copyright	©︎	sym
+sym.copyright.sound	℗	sym
+sym.corner.l.b	⌞	sym
+sym.corner.l.t	⌜	sym
+sym.corner.r.b	⌟	sym
+sym.corner.r.t	⌝	sym
+sym.crossmark	✗	sym
+sym.crossmark.heavy	✘	sym
+sym.currency	¤	sym
+sym.dagger	†	sym
+sym.dagger.double	‡	sym
+sym.dagger.inv	⸸	sym
+sym.dagger.l	⸶	sym
+sym.dagger.r	⸷	sym
+sym.dagger.triple	⹋	sym
+sym.daleth	ד	sym
+sym.dash.colon	∹	sym
+sym.dash.em	—	sym
+sym.dash.em.three	⸻	sym
+sym.dash.em.two	⸺	sym
+sym.dash.en	–	sym
+sym.dash.fig	‒	sym
+sym.dash.o	⊝	sym
+sym.dash.wave	〜	sym
+sym.dash.wave.double	〰︎	sym
+sym.degree	°	sym
+sym.delta	δ	sym
+sym.diaer	¨	sym
+sym.diameter	⌀	sym
+sym.diamond.filled	◆	sym
+sym.diamond.filled.medium	⬥	sym
+sym.diamond.filled.small	⬩	sym
+sym.diamond.stroked	◇	sym
+sym.diamond.stroked.dot	⟐	sym
+sym.diamond.stroked.medium	⬦	sym
+sym.diamond.stroked.small	⋄	sym
+sym.die.five	⚄	sym
+sym.die.four	⚃	sym
+sym.die.one	⚀	sym
+sym.die.six	⚅	sym
+sym.die.three	⚂	sym
+sym.die.two	⚁	sym
+sym.digamma	ϝ	sym
+sym.div	÷	sym
+sym.div.o	⨸	sym
+sym.div.slanted.o	⦼	sym
+sym.divides	∣	sym
+sym.divides.not	∤	sym
+sym.divides.not.rev	⫮	sym
+sym.divides.struck	⟊	sym
+sym.dollar	$	sym
+sym.dong	₫	sym
+sym.dorome	߾	sym
+sym.dot.basic	.	sym
+sym.dot.c	·	sym
+sym.dot.double	¨	sym
+sym.dot.o	⊙	sym
+sym.dot.o.big	⨀	sym
+sym.dot.op	⋅	sym
+sym.dot.quad	⃜	sym
+sym.dot.square	⊡	sym
+sym.dot.triple	⃛	sym
+sym.dotless.i	ı	sym
+sym.dotless.j	ȷ	sym
+sym.dots.down	⋱	sym
+sym.dots.h	…	sym
+sym.dots.h.c	⋯	sym
+sym.dots.up	⋰	sym
+sym.dots.v	⋮	sym
+sym.dram	֏	sym
+sym.earth	🜨	sym
+sym.earth.alt	♁	sym
+sym.ell	ℓ	sym
+sym.ellipse.filled.h	⬬	sym
+sym.ellipse.filled.v	⬮	sym
+sym.ellipse.stroked.h	⬭	sym
+sym.ellipse.stroked.v	⬯	sym
+sym.emptyset	∅	sym
+sym.emptyset.arrow.l	⦴	sym
+sym.emptyset.arrow.r	⦳	sym
+sym.emptyset.bar	⦱	sym
+sym.emptyset.circle	⦲	sym
+sym.emptyset.rev	⦰	sym
+sym.emptyset.zero	∅︀	sym
+sym.epsilon	ε	sym
+sym.epsilon.alt	ϵ	sym
+sym.epsilon.alt.rev	϶	sym
+sym.eq	=	sym
+sym.eq.ast	⩮	sym
+sym.eq.colon	≕	sym
+sym.eq.def	≝	sym
+sym.eq.delta	≜	sym
+sym.eq.dot	≐	sym
+sym.eq.dots	≑	sym
+sym.eq.dots.down	≒	sym
+sym.eq.dots.up	≓	sym
+sym.eq.equi	≚	sym
+sym.eq.est	≙	sym
+sym.eq.gt	⋝	sym
+sym.eq.lt	⋜	sym
+sym.eq.m	≞	sym
+sym.eq.not	≠	sym
+sym.eq.o	⊜	sym
+sym.eq.prec	⋞	sym
+sym.eq.quad	≣	sym
+sym.eq.quest	≟	sym
+sym.eq.star	≛	sym
+sym.eq.succ	⋟	sym
+sym.eq.triple	≡	sym
+sym.eq.triple.not	≢	sym
+sym.equiv	≡	sym
+sym.equiv.not	≢	sym
+sym.errorbar.circle.filled	⧳	sym
+sym.errorbar.circle.stroked	⧲	sym
+sym.errorbar.diamond.filled	⧱	sym
+sym.errorbar.diamond.stroked	⧰	sym
+sym.errorbar.square.filled	⧯	sym
+sym.errorbar.square.stroked	⧮	sym
+sym.eta	η	sym
+sym.euro	€	sym
+sym.excl	!	sym
+sym.excl.double	‼︎	sym
+sym.excl.inv	¡	sym
+sym.excl.quest	⁉︎	sym
+sym.exists	∃	sym
+sym.exists.not	∄	sym
+sym.fence.dotted	⦙	sym
+sym.fence.l	⧘	sym
+sym.fence.l.double	⧚	sym
+sym.fence.r	⧙	sym
+sym.fence.r.double	⧛	sym
+sym.flat	♭	sym
+sym.flat.b	𝄭	sym
+sym.flat.double	𝄫	sym
+sym.flat.quarter	𝄳	sym
+sym.flat.t	𝄬	sym
+sym.floor.l	⌊	sym
+sym.floor.r	⌋	sym
+sym.floral	❦	sym
+sym.floral.l	☙	sym
+sym.floral.r	❧	sym
+sym.forall	∀	sym
+sym.forces	⊩	sym
+sym.forces.not	⊮	sym
+sym.frown	⌢	sym
+sym.gamma	γ	sym
+sym.gender.female	♀︎	sym.gender
+sym.gender.female.double	⚢	sym.gender
+sym.gender.female.male	⚤	sym.gender
+sym.gender.intersex	⚥	sym.gender
+sym.gender.male	♂︎	sym.gender
+sym.gender.male.double	⚣	sym.gender
+sym.gender.male.female	⚤	sym.gender
+sym.gender.male.stroke	⚦	sym.gender
+sym.gender.male.stroke.r	⚩	sym.gender
+sym.gender.male.stroke.t	⚨	sym.gender
+sym.gender.neuter	⚲	sym.gender
+sym.gender.trans	⚧︎	sym.gender
+sym.gimel	ג	sym
+sym.gradient	∇	sym
+sym.grave	`	sym
+sym.gt	>	sym
+sym.gt.approx	⪆	sym
+sym.gt.arc	⪧	sym
+sym.gt.arc.eq	⪩	sym
+sym.gt.closed	⊳	sym
+sym.gt.closed.eq	⊵	sym
+sym.gt.closed.eq.not	⋭	sym
+sym.gt.closed.not	⋫	sym
+sym.gt.dot	⋗	sym
+sym.gt.double	≫	sym
+sym.gt.double.nested	⪢	sym
+sym.gt.eq	≥	sym
+sym.gt.eq.lt	⋛	sym
+sym.gt.eq.not	≱	sym
+sym.gt.eq.slant	⩾	sym
+sym.gt.equiv	≧	sym
+sym.gt.lt	≷	sym
+sym.gt.lt.not	≹	sym
+sym.gt.napprox	⪊	sym
+sym.gt.neq	⪈	sym
+sym.gt.nequiv	≩	sym
+sym.gt.not	≯	sym
+sym.gt.ntilde	⋧	sym
+sym.gt.o	⧁	sym
+sym.gt.quest	⩼	sym
+sym.gt.tilde	≳	sym
+sym.gt.tilde.not	≵	sym
+sym.gt.tri	⊳	sym
+sym.gt.tri.eq	⊵	sym
+sym.gt.tri.eq.not	⋭	sym
+sym.gt.tri.not	⋫	sym
+sym.gt.triple	⋙	sym
+sym.gt.triple.nested	⫸	sym
+sym.guarani	₲	sym
+sym.harpoon.bl	⇃	sym
+sym.harpoon.bl.bar	⥡	sym
+sym.harpoon.bl.stop	⥙	sym
+sym.harpoon.br	⇂	sym
+sym.harpoon.br.bar	⥝	sym
+sym.harpoon.br.stop	⥕	sym
+sym.harpoon.lb	↽	sym
+sym.harpoon.lb.bar	⥞	sym
+sym.harpoon.lb.rb	⥐	sym
+sym.harpoon.lb.rt	⥋	sym
+sym.harpoon.lb.stop	⥖	sym
+sym.harpoon.lt	↼	sym
+sym.harpoon.lt.bar	⥚	sym
+sym.harpoon.lt.rb	⥊	sym
+sym.harpoon.lt.rt	⥎	sym
+sym.harpoon.lt.stop	⥒	sym
+sym.harpoon.rb	⇁	sym
+sym.harpoon.rb.bar	⥟	sym
+sym.harpoon.rb.stop	⥗	sym
+sym.harpoon.rt	⇀	sym
+sym.harpoon.rt.bar	⥛	sym
+sym.harpoon.rt.stop	⥓	sym
+sym.harpoon.tl	↿	sym
+sym.harpoon.tl.bar	⥠	sym
+sym.harpoon.tl.bl	⥑	sym
+sym.harpoon.tl.br	⥍	sym
+sym.harpoon.tl.stop	⥘	sym
+sym.harpoon.tr	↾	sym
+sym.harpoon.tr.bar	⥜	sym
+sym.harpoon.tr.bl	⥌	sym
+sym.harpoon.tr.br	⥏	sym
+sym.harpoon.tr.stop	⥔	sym
+sym.harpoons.blbr	⥥	sym
+sym.harpoons.bltr	⥯	sym
+sym.harpoons.lbrb	⥧	sym
+sym.harpoons.ltlb	⥢	sym
+sym.harpoons.ltrb	⇋	sym
+sym.harpoons.ltrt	⥦	sym
+sym.harpoons.rblb	⥩	sym
+sym.harpoons.rtlb	⇌	sym
+sym.harpoons.rtlt	⥨	sym
+sym.harpoons.rtrb	⥤	sym
+sym.harpoons.tlbr	⥮	sym
+sym.harpoons.tltr	⥣	sym
+sym.hash	#︎	sym
+sym.hat	^	sym
+sym.hexa.filled	⬢	sym
+sym.hexa.stroked	⬡	sym
+sym.hourglass.filled	⧗	sym
+sym.hourglass.stroked	⧖	sym
+sym.hryvnia	₴	sym
+sym.hyph	‐	sym
+sym.hyph.minus	-	sym
+sym.hyph.nobreak	‑	sym
+sym.hyph.point	‧	sym
+sym.hyph.soft	­	sym
+sym.image	⊷	sym
+sym.in	∈	sym
+sym.in.not	∉	sym
+sym.in.rev	∋	sym
+sym.in.rev.not	∌	sym
+sym.in.rev.small	∍	sym
+sym.in.small	∊	sym
+sym.infinity	∞	sym
+sym.infinity.bar	⧞	sym
+sym.infinity.incomplete	⧜	sym
+sym.infinity.tie	⧝	sym
+sym.integral	∫	sym
+sym.integral.arrow.hook	⨗	sym
+sym.integral.ccw	⨑	sym
+sym.integral.cont	∮	sym
+sym.integral.cont.ccw	∳	sym
+sym.integral.cont.cw	∲	sym
+sym.integral.cw	∱	sym
+sym.integral.dash	⨍	sym
+sym.integral.dash.double	⨎	sym
+sym.integral.double	∬	sym
+sym.integral.inter	⨙	sym
+sym.integral.quad	⨌	sym
+sym.integral.slash	⨏	sym
+sym.integral.square	⨖	sym
+sym.integral.surf	∯	sym
+sym.integral.times	⨘	sym
+sym.integral.triple	∭	sym
+sym.integral.union	⨚	sym
+sym.integral.vol	∰	sym
+sym.inter	∩	sym
+sym.inter.and	⩄	sym
+sym.inter.big	⋂	sym
+sym.inter.dot	⩀	sym
+sym.inter.double	⋒	sym
+sym.inter.serif	∩︀	sym
+sym.inter.sq	⊓	sym
+sym.inter.sq.big	⨅	sym
+sym.inter.sq.double	⩎	sym
+sym.inter.sq.serif	⊓︀	sym
+sym.interleave	⫴	sym
+sym.interleave.big	⫼	sym
+sym.interleave.struck	⫵	sym
+sym.interrobang	‽	sym
+sym.interrobang.inv	⸘	sym
+sym.iota	ι	sym
+sym.iota.inv	℩	sym
+sym.join	⨝	sym
+sym.join.l	⟕	sym
+sym.join.l.r	⟗	sym
+sym.join.r	⟖	sym
+sym.jupiter	♃	sym
+sym.kappa	κ	sym
+sym.kappa.alt	ϰ	sym
+sym.kip	₭	sym
+sym.lambda	λ	sym
+sym.laplace	∆	sym
+sym.lari	₾	sym
+sym.lat	⪫	sym
+sym.lat.eq	⪭	sym
+sym.lira	₺	sym
+sym.lozenge.filled	⧫	sym
+sym.lozenge.filled.medium	⬧	sym
+sym.lozenge.filled.small	⬪	sym
+sym.lozenge.stroked	◊	sym
+sym.lozenge.stroked.medium	⬨	sym
+sym.lozenge.stroked.small	⬫	sym
+sym.lrm	‎	sym
+sym.lt	<	sym
+sym.lt.approx	⪅	sym
+sym.lt.arc	⪦	sym
+sym.lt.arc.eq	⪨	sym
+sym.lt.closed	⊲	sym
+sym.lt.closed.eq	⊴	sym
+sym.lt.closed.eq.not	⋬	sym
+sym.lt.closed.not	⋪	sym
+sym.lt.dot	⋖	sym
+sym.lt.double	≪	sym
+sym.lt.double.nested	⪡	sym
+sym.lt.eq	≤	sym
+sym.lt.eq.gt	⋚	sym
+sym.lt.eq.not	≰	sym
+sym.lt.eq.slant	⩽	sym
+sym.lt.equiv	≦	sym
+sym.lt.gt	≶	sym
+sym.lt.gt.not	≸	sym
+sym.lt.napprox	⪉	sym
+sym.lt.neq	⪇	sym
+sym.lt.nequiv	≨	sym
+sym.lt.not	≮	sym
+sym.lt.ntilde	⋦	sym
+sym.lt.o	⧀	sym
+sym.lt.quest	⩻	sym
+sym.lt.tilde	≲	sym
+sym.lt.tilde.not	≴	sym
+sym.lt.tri	⊲	sym
+sym.lt.tri.eq	⊴	sym
+sym.lt.tri.eq.not	⋬	sym
+sym.lt.tri.not	⋪	sym
+sym.lt.triple	⋘	sym
+sym.lt.triple.nested	⫷	sym
+sym.macron	¯	sym
+sym.maltese	✠	sym
+sym.manat	₼	sym
+sym.mapsfrom	↤	sym
+sym.mapsfrom.long	⟻	sym
+sym.mapsto	↦	sym
+sym.mapsto.long	⟼	sym
+sym.mars	♂︎	sym
+sym.mercury	☿	sym
+sym.minus	−	sym
+sym.minus.dot	∸	sym
+sym.minus.o	⊖	sym
+sym.minus.plus	∓	sym
+sym.minus.square	⊟	sym
+sym.minus.tilde	≂	sym
+sym.minus.triangle	⨺	sym
+sym.miny	⧿	sym
+sym.models	⊧	sym
+sym.mu	μ	sym
+sym.multimap	⊸	sym
+sym.multimap.double	⧟	sym
+sym.mustache.l	⎰	sym
+sym.mustache.r	⎱	sym
+sym.nabla	∇	sym
+sym.naira	₦	sym
+sym.natural	♮	sym
+sym.natural.b	𝄯	sym
+sym.natural.t	𝄮	sym
+sym.neptune	♆	sym
+sym.neptune.alt	⯉	sym
+sym.not	¬	sym
+sym.note.down	🎝	sym
+sym.note.eighth	𝅘𝅥𝅮	sym
+sym.note.eighth.alt	♪	sym
+sym.note.eighth.beamed	♫	sym
+sym.note.grace	𝆕	sym
+sym.note.grace.slash	𝆔	sym
+sym.note.half	𝅗𝅥	sym
+sym.note.quarter	𝅘𝅥	sym
+sym.note.quarter.alt	♩	sym
+sym.note.sixteenth	𝅘𝅥𝅯	sym
+sym.note.sixteenth.beamed	♬	sym
+sym.note.up	🎜	sym
+sym.note.whole	𝅝	sym
+sym.nothing	∅	sym
+sym.nothing.arrow.l	⦴	sym
+sym.nothing.arrow.r	⦳	sym
+sym.nothing.bar	⦱	sym
+sym.nothing.circle	⦲	sym
+sym.nothing.rev	⦰	sym
+sym.nothing.zero	∅︀	sym
+sym.nu	ν	sym
+sym.numero	№	sym
+sym.omega	ω	sym
+sym.omicron	ο	sym
+sym.oo	∞	sym
+sym.or	∨	sym
+sym.or.big	⋁	sym
+sym.or.curly	⋎	sym
+sym.or.dot	⟇	sym
+sym.or.double	⩔	sym
+sym.original	⊶	sym
+sym.parallel	∥	sym
+sym.parallel.eq	⋕	sym
+sym.parallel.equiv	⩨	sym
+sym.parallel.not	∦	sym
+sym.parallel.o	⦷	sym
+sym.parallel.slanted.eq	⧣	sym
+sym.parallel.slanted.eq.tilde	⧤	sym
+sym.parallel.slanted.equiv	⧥	sym
+sym.parallel.struck	⫲	sym
+sym.parallel.tilde	⫳	sym
+sym.parallelogram.filled	▰	sym
+sym.parallelogram.stroked	▱	sym
+sym.paren.b	⏝	sym
+sym.paren.l	(	sym
+sym.paren.l.closed	⦇	sym
+sym.paren.l.flat	⟮	sym
+sym.paren.l.stroked	⦅	sym
+sym.paren.r	)	sym
+sym.paren.r.closed	⦈	sym
+sym.paren.r.flat	⟯	sym
+sym.paren.r.stroked	⦆	sym
+sym.paren.t	⏜	sym
+sym.partial	∂	sym
+sym.pataca	$	sym
+sym.pee	℘	sym
+sym.penta.filled	⬟	sym
+sym.penta.stroked	⬠	sym
+sym.percent	%	sym
+sym.permille	‰	sym
+sym.permyriad	‱	sym
+sym.perp	⟂	sym
+sym.perp.o	⦹	sym
+sym.peso	$	sym
+sym.peso.philippine	₱	sym
+sym.phi	φ	sym
+sym.phi.alt	ϕ	sym
+sym.pi	π	sym
+sym.pi.alt	ϖ	sym
+sym.pilcrow	¶	sym
+sym.pilcrow.rev	⁋	sym
+sym.planck	ħ	sym
+sym.plus	+	sym
+sym.plus.dot	∔	sym
+sym.plus.double	⧺	sym
+sym.plus.hat	⨣	sym
+sym.plus.minus	±	sym
+sym.plus.o	⊕	sym
+sym.plus.o.arrow	⟴	sym
+sym.plus.o.big	⨁	sym
+sym.plus.o.l	⨭	sym
+sym.plus.o.r	⨮	sym
+sym.plus.square	⊞	sym
+sym.plus.triangle	⨹	sym
+sym.plus.triple	⧻	sym
+sym.pound	£	sym
+sym.power.off	⭘	sym
+sym.power.on	⏽	sym
+sym.power.on.off	⏼	sym
+sym.power.sleep	⏾	sym
+sym.power.standby	⏻	sym
+sym.prec	≺	sym
+sym.prec.approx	⪷	sym
+sym.prec.curly.eq	≼	sym
+sym.prec.curly.eq.not	⋠	sym
+sym.prec.double	⪻	sym
+sym.prec.eq	⪯	sym
+sym.prec.equiv	⪳	sym
+sym.prec.napprox	⪹	sym
+sym.prec.neq	⪱	sym
+sym.prec.nequiv	⪵	sym
+sym.prec.not	⊀	sym
+sym.prec.ntilde	⋨	sym
+sym.prec.tilde	≾	sym
+sym.prime	′	sym
+sym.prime.double	″	sym
+sym.prime.double.rev	‶	sym
+sym.prime.quad	⁗	sym
+sym.prime.rev	‵	sym
+sym.prime.triple	‴	sym
+sym.prime.triple.rev	‷	sym
+sym.product	∏	sym
+sym.product.co	∐	sym
+sym.prop	∝	sym
+sym.psi	ψ	sym
+sym.qed	∎	sym
+sym.quest	?	sym
+sym.quest.double	⁇	sym
+sym.quest.excl	⁈	sym
+sym.quest.inv	¿	sym
+sym.quote.chevron.l.double	«	sym
+sym.quote.chevron.l.single	‹	sym
+sym.quote.chevron.r.double	»	sym
+sym.quote.chevron.r.single	›	sym
+sym.quote.double	"	sym
+sym.quote.high.double	‟	sym
+sym.quote.high.single	‛	sym
+sym.quote.l.double	“	sym
+sym.quote.l.single	‘	sym
+sym.quote.low.double	„	sym
+sym.quote.low.single	‚	sym
+sym.quote.r.double	”	sym
+sym.quote.r.single	’	sym
+sym.quote.single	'	sym
+sym.ratio	∶	sym
+sym.rect.filled.h	▬	sym
+sym.rect.filled.v	▮	sym
+sym.rect.stroked.h	▭	sym
+sym.rect.stroked.v	▯	sym
+sym.refmark	※	sym
+sym.rest.eighth	𝄾	sym
+sym.rest.half	𝄼	sym
+sym.rest.multiple	𝄺	sym
+sym.rest.multiple.measure	𝄩	sym
+sym.rest.quarter	𝄽	sym
+sym.rest.sixteenth	𝄿	sym
+sym.rest.whole	𝄻	sym
+sym.rho	ρ	sym
+sym.rho.alt	ϱ	sym
+sym.riel	៛	sym
+sym.riyal	⃁	sym
+sym.rlm	‏	sym
+sym.ruble	₽	sym
+sym.rupee.generic	₨	sym
+sym.rupee.indian	₹	sym
+sym.rupee.tamil	௹	sym
+sym.rupee.wancho	𞋿	sym
+sym.saturn	♄	sym
+sym.section	§	sym
+sym.semi	;	sym
+sym.semi.inv	⸵	sym
+sym.semi.rev	⁏	sym
+sym.sha	ш	sym
+sym.sharp	♯	sym
+sym.sharp.b	𝄱	sym
+sym.sharp.double	𝄪	sym
+sym.sharp.quarter	𝄲	sym
+sym.sharp.t	𝄰	sym
+sym.shekel	₪	sym
+sym.shell.b	⏡	sym
+sym.shell.l	❲	sym
+sym.shell.l.filled	⦗	sym
+sym.shell.l.stroked	⟬	sym
+sym.shell.r	❳	sym
+sym.shell.r.filled	⦘	sym
+sym.shell.r.stroked	⟭	sym
+sym.shell.t	⏠	sym
+sym.sigma	σ	sym
+sym.sigma.alt	ς	sym
+sym.slash	/	sym
+sym.slash.big	⧸	sym
+sym.slash.double	⫽	sym
+sym.slash.o	⊘	sym
+sym.slash.triple	⫻	sym
+sym.smash	⨳	sym
+sym.smile	⌣	sym
+sym.smt	⪪	sym
+sym.smt.eq	⪬	sym
+sym.som	⃀	sym
+sym.space	 	sym
+sym.space.en	 	sym
+sym.space.fig	 	sym
+sym.space.hair	 	sym
+sym.space.med	 	sym
+sym.space.nobreak	 	sym
+sym.space.nobreak.narrow	 	sym
+sym.space.punct	 	sym
+sym.space.quad	 	sym
+sym.space.quarter	 	sym
+sym.space.sixth	 	sym
+sym.space.thin	 	sym
+sym.space.third	 	sym
+sym.spacebar	␣	sym
+sym.square.filled	■	sym
+sym.square.filled.big	⬛︎	sym
+sym.square.filled.medium	◼︎	sym
+sym.square.filled.small	◾︎	sym
+sym.square.filled.tiny	▪︎	sym
+sym.square.stroked	□	sym
+sym.square.stroked.big	⬜︎	sym
+sym.square.stroked.dotted	⬚	sym
+sym.square.stroked.medium	◻︎	sym
+sym.square.stroked.rounded	▢	sym
+sym.square.stroked.small	◽︎	sym
+sym.square.stroked.tiny	▫︎	sym
+sym.star.filled	★	sym
+sym.star.op	⋆	sym
+sym.star.stroked	☆	sym
+sym.subset	⊂	sym
+sym.subset.approx	⫉	sym
+sym.subset.closed	⫏	sym
+sym.subset.closed.eq	⫑	sym
+sym.subset.dot	⪽	sym
+sym.subset.double	⋐	sym
+sym.subset.eq	⊆	sym
+sym.subset.eq.dot	⫃	sym
+sym.subset.eq.not	⊈	sym
+sym.subset.eq.sq	⊑	sym
+sym.subset.eq.sq.not	⋢	sym
+sym.subset.equiv	⫅	sym
+sym.subset.neq	⊊	sym
+sym.subset.nequiv	⫋	sym
+sym.subset.not	⊄	sym
+sym.subset.plus	⪿	sym
+sym.subset.sq	⊏	sym
+sym.subset.sq.neq	⋤	sym
+sym.subset.tilde	⫇	sym
+sym.subset.times	⫁	sym
+sym.succ	≻	sym
+sym.succ.approx	⪸	sym
+sym.succ.curly.eq	≽	sym
+sym.succ.curly.eq.not	⋡	sym
+sym.succ.double	⪼	sym
+sym.succ.eq	⪰	sym
+sym.succ.equiv	⪴	sym
+sym.succ.napprox	⪺	sym
+sym.succ.neq	⪲	sym
+sym.succ.nequiv	⪶	sym
+sym.succ.not	⊁	sym
+sym.succ.ntilde	⋩	sym
+sym.succ.tilde	≿	sym
+sym.suit.club.filled	♣︎	sym
+sym.suit.club.stroked	♧	sym
+sym.suit.diamond.filled	♦︎	sym
+sym.suit.diamond.stroked	♢	sym
+sym.suit.heart.filled	♥︎	sym
+sym.suit.heart.stroked	♡	sym
+sym.suit.spade.filled	♠︎	sym
+sym.suit.spade.stroked	♤	sym
+sym.sum	∑	sym
+sym.sum.integral	⨋	sym
+sym.sun	☉	sym
+sym.supset	⊃	sym
+sym.supset.approx	⫊	sym
+sym.supset.closed	⫐	sym
+sym.supset.closed.eq	⫒	sym
+sym.supset.dot	⪾	sym
+sym.supset.double	⋑	sym
+sym.supset.eq	⊇	sym
+sym.supset.eq.dot	⫄	sym
+sym.supset.eq.not	⊉	sym
+sym.supset.eq.sq	⊒	sym
+sym.supset.eq.sq.not	⋣	sym
+sym.supset.equiv	⫆	sym
+sym.supset.neq	⊋	sym
+sym.supset.nequiv	⫌	sym
+sym.supset.not	⊅	sym
+sym.supset.plus	⫀	sym
+sym.supset.sq	⊐	sym
+sym.supset.sq.neq	⋥	sym
+sym.supset.tilde	⫈	sym
+sym.supset.times	⫂	sym
+sym.tack.b	⊤	sym
+sym.tack.b.big	⟙	sym
+sym.tack.b.double	⫪	sym
+sym.tack.b.short	⫟	sym
+sym.tack.bb	⫪	sym
+sym.tack.l	⊣	sym
+sym.tack.l.double	⫤	sym
+sym.tack.l.long	⟞	sym
+sym.tack.l.r	⟛	sym
+sym.tack.l.short	⫞	sym
+sym.tack.ll	⫤	sym
+sym.tack.r	⊢	sym
+sym.tack.r.double	⊨	sym
+sym.tack.r.double.not	⊭	sym
+sym.tack.r.long	⟝	sym
+sym.tack.r.not	⊬	sym
+sym.tack.r.short	⊦	sym
+sym.tack.rr	⊨	sym
+sym.tack.rr.not	⊭	sym
+sym.tack.rrr	⫢	sym
+sym.tack.t	⊥	sym
+sym.tack.t.big	⟘	sym
+sym.tack.t.double	⫫	sym
+sym.tack.t.short	⫠	sym
+sym.tack.tt	⫫	sym
+sym.taka	৳	sym
+sym.taman	߿	sym
+sym.tau	τ	sym
+sym.tenge	₸	sym
+sym.therefore	∴	sym
+sym.theta	θ	sym
+sym.theta.alt	ϑ	sym
+sym.tilde.basic	~	sym
+sym.tilde.dot	⩪	sym
+sym.tilde.eq	≃	sym
+sym.tilde.eq.not	≄	sym
+sym.tilde.eq.rev	⋍	sym
+sym.tilde.equiv	≅	sym
+sym.tilde.equiv.not	≇	sym
+sym.tilde.nequiv	≆	sym
+sym.tilde.not	≁	sym
+sym.tilde.op	∼	sym
+sym.tilde.rev	∽	sym
+sym.tilde.rev.equiv	≌	sym
+sym.tilde.triple	≋	sym
+sym.times	×	sym
+sym.times.big	⨉	sym
+sym.times.div	⋇	sym
+sym.times.l	⋉	sym
+sym.times.o	⊗	sym
+sym.times.o.big	⨂	sym
+sym.times.o.hat	⨶	sym
+sym.times.o.l	⨴	sym
+sym.times.o.r	⨵	sym
+sym.times.r	⋊	sym
+sym.times.square	⊠	sym
+sym.times.three.l	⋋	sym
+sym.times.three.r	⋌	sym
+sym.times.triangle	⨻	sym
+sym.tiny	⧾	sym
+sym.togrog	₮	sym
+sym.top	⊤	sym
+sym.trademark	™︎	sym
+sym.trademark.registered	®︎	sym
+sym.trademark.service	℠	sym
+sym.triangle.filled.b	▼	sym
+sym.triangle.filled.bl	◣	sym
+sym.triangle.filled.br	◢	sym
+sym.triangle.filled.l	◀︎	sym
+sym.triangle.filled.r	▶︎	sym
+sym.triangle.filled.small.b	▾	sym
+sym.triangle.filled.small.l	◂	sym
+sym.triangle.filled.small.r	▸	sym
+sym.triangle.filled.small.t	▴	sym
+sym.triangle.filled.t	▲	sym
+sym.triangle.filled.tl	◤	sym
+sym.triangle.filled.tr	◥	sym
+sym.triangle.stroked.b	▽	sym
+sym.triangle.stroked.bl	◺	sym
+sym.triangle.stroked.br	◿	sym
+sym.triangle.stroked.dot	◬	sym
+sym.triangle.stroked.l	◁	sym
+sym.triangle.stroked.nested	⟁	sym
+sym.triangle.stroked.r	▷	sym
+sym.triangle.stroked.rounded	🛆	sym
+sym.triangle.stroked.small.b	▿	sym
+sym.triangle.stroked.small.l	◃	sym
+sym.triangle.stroked.small.r	▹	sym
+sym.triangle.stroked.small.t	▵	sym
+sym.triangle.stroked.t	△	sym
+sym.triangle.stroked.tl	◸	sym
+sym.triangle.stroked.tr	◹	sym
+sym.underscore	_	sym
+sym.union	∪	sym
+sym.union.arrow	⊌	sym
+sym.union.big	⋃	sym
+sym.union.dot	⊍	sym
+sym.union.dot.big	⨃	sym
+sym.union.double	⋓	sym
+sym.union.minus	⩁	sym
+sym.union.or	⩅	sym
+sym.union.plus	⊎	sym
+sym.union.plus.big	⨄	sym
+sym.union.serif	∪︀	sym
+sym.union.sq	⊔	sym
+sym.union.sq.big	⨆	sym
+sym.union.sq.double	⩏	sym
+sym.union.sq.serif	⊔︀	sym
+sym.upsilon	υ	sym
+sym.uranus	⛢	sym
+sym.uranus.alt	♅	sym
+sym.venus	♀︎	sym
+sym.without	∖	sym
+sym.wj	⁠	sym
+sym.won	₩	sym
+sym.wreath	≀	sym
+sym.xi	ξ	sym
+sym.xor	⊕	sym
+sym.xor.big	⨁	sym
+sym.yen	¥	sym
+sym.yuan	¥	sym
+sym.zero	0︎	sym
+sym.zero.slashed	0︀	sym
+sym.zeta	ζ	sym
+sym.zwj	‍	sym
+sym.zwnj	‌	sym
+sym.zws	​	sym
+tack.b	⊤	
+tack.b.big	⟙	
+tack.b.double	⫪	
+tack.b.short	⫟	
+tack.bb	⫪	
+tack.l	⊣	
+tack.l.double	⫤	
+tack.l.long	⟞	
+tack.l.r	⟛	
+tack.l.short	⫞	
+tack.ll	⫤	
+tack.r	⊢	
+tack.r.double	⊨	
+tack.r.double.not	⊭	
+tack.r.long	⟝	
+tack.r.not	⊬	
+tack.r.short	⊦	
+tack.rr	⊨	
+tack.rr.not	⊭	
+tack.rrr	⫢	
+tack.t	⊥	
+tack.t.big	⟘	
+tack.t.double	⫫	
+tack.t.short	⫠	
+tack.tt	⫫	
+taka	৳	
+taman	߿	
+tau	τ	
+tenge	₸	
+therefore	∴	
+theta	θ	
+theta.alt	ϑ	
+tilde.basic	~	
+tilde.dot	⩪	
+tilde.eq	≃	
+tilde.eq.not	≄	
+tilde.eq.rev	⋍	
+tilde.equiv	≅	
+tilde.equiv.not	≇	
+tilde.nequiv	≆	
+tilde.not	≁	
+tilde.op	∼	
+tilde.rev	∽	
+tilde.rev.equiv	≌	
+tilde.triple	≋	
+times	×	
+times.big	⨉	
+times.div	⋇	
+times.l	⋉	
+times.o	⊗	
+times.o.big	⨂	
+times.o.hat	⨶	
+times.o.l	⨴	
+times.o.r	⨵	
+times.r	⋊	
+times.square	⊠	
+times.three.l	⋋	
+times.three.r	⋌	
+times.triangle	⨻	
+tiny	⧾	
+togrog	₮	
+top	⊤	
+trademark	™︎	
+trademark.registered	®︎	
+trademark.service	℠	
+triangle.filled.b	▼	
+triangle.filled.bl	◣	
+triangle.filled.br	◢	
+triangle.filled.l	◀︎	
+triangle.filled.r	▶︎	
+triangle.filled.small.b	▾	
+triangle.filled.small.l	◂	
+triangle.filled.small.r	▸	
+triangle.filled.small.t	▴	
+triangle.filled.t	▲	
+triangle.filled.tl	◤	
+triangle.filled.tr	◥	
+triangle.stroked.b	▽	
+triangle.stroked.bl	◺	
+triangle.stroked.br	◿	
+triangle.stroked.dot	◬	
+triangle.stroked.l	◁	
+triangle.stroked.nested	⟁	
+triangle.stroked.r	▷	
+triangle.stroked.rounded	🛆	
+triangle.stroked.small.b	▿	
+triangle.stroked.small.l	◃	
+triangle.stroked.small.r	▹	
+triangle.stroked.small.t	▵	
+triangle.stroked.t	△	
+triangle.stroked.tl	◸	
+triangle.stroked.tr	◹	
+underscore	_	
+union	∪	
+union.arrow	⊌	
+union.big	⋃	
+union.dot	⊍	
+union.dot.big	⨃	
+union.double	⋓	
+union.minus	⩁	
+union.or	⩅	
+union.plus	⊎	
+union.plus.big	⨄	
+union.serif	∪︀	
+union.sq	⊔	
+union.sq.big	⨆	
+union.sq.double	⩏	
+union.sq.serif	⊔︀	
+upsilon	υ	
+uranus	⛢	
+uranus.alt	♅	
+venus	♀︎	
+without	∖	
+wj	⁠	
+won	₩	
+wreath	≀	
+xi	ξ	
+xor	⊕	
+xor.big	⨁	
+yen	¥	
+yuan	¥	
+zero	0︎	
+zero.slashed	0︀	
+zeta	ζ	
+zwj	‍	
+zwnj	‌	
+zws	​	

@@ -1,0 +1,1210 @@
+path	param	types	positional	named	variadic	required	settable	default
+abs	body	content	true	false	false	true	false	
+abs	size	relative	false	true	false	false	false	
+accent	accent	str | content	true	false	false	true	false	
+accent	base	content	true	false	false	true	false	
+accent	dotless	bool	false	true	false	false	true	true
+accent	size	relative	false	true	false	false	true	100% + 0pt
+align	alignment	alignment	true	false	false	false	true	start + top
+align	body	content	true	false	false	true	false	
+alignment.axis	self	alignment	true	false	false	true	false	
+alignment.inv	self	alignment	true	false	false	true	false	
+angle.deg	self	angle	true	false	false	true	false	
+angle.rad	self	angle	true	false	false	true	false	
+arguments	arguments	any	true	false	true	true	false	
+arguments.at	default	any	false	true	false	false	false	
+arguments.at	key	int | str	true	false	false	true	false	
+arguments.at	self	arguments	true	false	false	true	false	
+arguments.filter	self	arguments	true	false	false	true	false	
+arguments.filter	test	function	true	false	false	true	false	
+arguments.len	self	arguments	true	false	false	true	false	
+arguments.map	mapper	function	true	false	false	true	false	
+arguments.map	self	arguments	true	false	false	true	false	
+arguments.named	self	arguments	true	false	false	true	false	
+arguments.pos	self	arguments	true	false	false	true	false	
+array	value	array | bytes | version	true	false	false	true	false	
+array.all	self	array	true	false	false	true	false	
+array.all	test	function	true	false	false	true	false	
+array.any	self	array	true	false	false	true	false	
+array.any	test	function	true	false	false	true	false	
+array.at	default	any	false	true	false	false	false	
+array.at	index	int	true	false	false	true	false	
+array.at	self	array	true	false	false	true	false	
+array.chunks	chunk-size	int	true	false	false	true	false	
+array.chunks	exact	bool	false	true	false	false	false	false
+array.chunks	self	array	true	false	false	true	false	
+array.contains	self	array	true	false	false	true	false	
+array.contains	value	any	true	false	false	true	false	
+array.dedup	key	function	false	true	false	false	false	
+array.dedup	self	array	true	false	false	true	false	
+array.enumerate	self	array	true	false	false	true	false	
+array.enumerate	start	int	false	true	false	false	false	0
+array.filter	self	array	true	false	false	true	false	
+array.filter	test	function	true	false	false	true	false	
+array.find	searcher	function	true	false	false	true	false	
+array.find	self	array	true	false	false	true	false	
+array.first	default	any	false	true	false	false	false	
+array.first	self	array	true	false	false	true	false	
+array.flatten	self	array	true	false	false	true	false	
+array.fold	folder	function	true	false	false	true	false	
+array.fold	init	any	true	false	false	true	false	
+array.fold	self	array	true	false	false	true	false	
+array.insert	index	int	true	false	false	true	false	
+array.insert	self	array	true	false	false	true	false	
+array.insert	value	any	true	false	false	true	false	
+array.intersperse	self	array	true	false	false	true	false	
+array.intersperse	separator	any	true	false	false	true	false	
+array.join	default	any | none	false	true	false	false	false	none
+array.join	last	any	false	true	false	false	false	
+array.join	self	array	true	false	false	true	false	
+array.join	separator	any | none	true	false	false	false	false	none
+array.last	default	any	false	true	false	false	false	
+array.last	self	array	true	false	false	true	false	
+array.len	self	array	true	false	false	true	false	
+array.map	mapper	function	true	false	false	true	false	
+array.map	self	array	true	false	false	true	false	
+array.pop	self	array	true	false	false	true	false	
+array.position	searcher	function	true	false	false	true	false	
+array.position	self	array	true	false	false	true	false	
+array.product	default	any	false	true	false	false	false	
+array.product	self	array	true	false	false	true	false	
+array.push	self	array	true	false	false	true	false	
+array.push	value	any	true	false	false	true	false	
+array.range	end	int	true	false	false	true	false	
+array.range	inclusive	bool	false	true	false	false	false	false
+array.range	start	int	true	false	false	false	false	0
+array.range	step	int	false	true	false	false	false	1
+array.reduce	reducer	function	true	false	false	true	false	
+array.reduce	self	array	true	false	false	true	false	
+array.remove	default	any	false	true	false	false	false	
+array.remove	index	int	true	false	false	true	false	
+array.remove	self	array	true	false	false	true	false	
+array.rev	self	array	true	false	false	true	false	
+array.slice	count	int	false	true	false	false	false	
+array.slice	end	int | none	true	false	false	false	false	none
+array.slice	self	array	true	false	false	true	false	
+array.slice	start	int	true	false	false	true	false	
+array.sorted	by	function	false	true	false	false	false	
+array.sorted	key	function	false	true	false	false	false	
+array.sorted	self	array	true	false	false	true	false	
+array.split	at	any	true	false	false	true	false	
+array.split	self	array	true	false	false	true	false	
+array.sum	default	any	false	true	false	false	false	
+array.sum	self	array	true	false	false	true	false	
+array.to-dict	self	array	true	false	false	true	false	
+array.windows	self	array	true	false	false	true	false	
+array.windows	window-size	int	true	false	false	true	false	
+array.zip	exact	bool	false	true	false	false	false	false
+array.zip	others	array	true	false	true	true	false	
+array.zip	self	array	true	false	false	true	false	
+assert	condition	bool	true	false	false	true	false	
+assert	message	str	false	true	false	false	false	
+assert.eq	left	any	true	false	false	true	false	
+assert.eq	message	str	false	true	false	false	false	
+assert.eq	right	any	true	false	false	true	false	
+assert.ne	left	any	true	false	false	true	false	
+assert.ne	message	str	false	true	false	false	false	
+assert.ne	right	any	true	false	false	true	false	
+attach	b	content | none	false	true	false	false	true	none
+attach	base	content	true	false	false	true	false	
+attach	bl	content | none	false	true	false	false	true	none
+attach	br	content | none	false	true	false	false	true	none
+attach	t	content | none	false	true	false	false	true	none
+attach	tl	content | none	false	true	false	false	true	none
+attach	tr	content | none	false	true	false	false	true	none
+bb	body	content	true	false	false	true	false	
+bibliography	full	bool	false	true	false	false	true	false
+bibliography	group	str | auto | none	false	true	false	false	true	auto
+bibliography	sources	path | str | bytes | array	true	false	false	true	false	
+bibliography	style	path | str | bytes | "alphanumeric" | "american-anthropological-association" | "american-chemical-society" | "american-geophysical-union" | "american-institute-of-aeronautics-and-astronautics" | "american-institute-of-physics" | "american-medical-association" | "american-meteorological-society" | "american-physics-society" | "american-physiological-society" | "american-political-science-association" | "american-psychological-association" | "apa" | "american-society-for-microbiology" | "american-society-of-civil-engineers" | "american-society-of-mechanical-engineers" | "american-sociological-association" | "angewandte-chemie" | "annual-reviews" | "annual-reviews-author-date" | "associacao-brasileira-de-normas-tecnicas" | "association-for-computing-machinery" | "biomed-central" | "bristol-university-press" | "british-medical-journal" | "bmj" | "cell" | "chicago-author-date" | "chicago-notes" | "chicago-fullnotes" | "chicago-shortened-notes" | "copernicus" | "cse-citation-sequence-brackets-8th-edition" | "council-of-science-editors" | "cse-name-year" | "council-of-science-editors-author-date" | "current-opinion" | "deutsche-gesellschaft-für-psychologie" | "deutsche-sprache" | "elsevier-harvard" | "elsevier-vancouver" | "elsevier-with-titles" | "frontiers" | "future-medicine" | "future-science" | "gb-7714-2005-numeric" | "gb-7714-2015-author-date" | "gb-7714-2015-note" | "gb-7714-2015-numeric" | "gost-r-705-2008-numeric" | "harvard-cite-them-right" | "institute-of-electrical-and-electronics-engineers" | "ieee" | "institute-of-physics-numeric" | "iso-690-author-date" | "iso-690-numeric" | "karger" | "mary-ann-liebert-vancouver" | "modern-humanities-research-association-notes" | "modern-humanities-research-association" | "modern-language-association" | "mla" | "modern-language-association-8" | "mla-8" | "multidisciplinary-digital-publishing-institute" | "nature" | "nlm-citation-sequence" | "vancouver" | "nlm-citation-sequence-superscript" | "vancouver-superscript" | "pensoft" | "public-library-of-science" | "plos" | "royal-society-of-chemistry" | "sage-vancouver" | "sist02" | "spie" | "springer-basic" | "springer-basic-author-date" | "springer-fachzeitschriften-medizin-psychologie" | "springer-humanities-author-date" | "springer-lecture-notes-in-computer-science" | "springer-mathphys" | "springer-socpsych-author-date" | "springer-vancouver" | "taylor-and-francis-chicago-author-date" | "taylor-and-francis-national-library-of-medicine" | "the-institution-of-engineering-and-technology" | "the-lancet" | "thieme" | "trends" | "turabian-author-date" | "turabian-fullnote-8"	false	true	false	false	true	"ieee"
+bibliography	target	label | function | location | selector | auto	false	true	false	false	true	auto
+bibliography	title	content | none | auto	false	true	false	false	true	auto
+binom	lower	content	true	false	true	true	false	
+binom	upper	content	true	false	false	true	false	
+block	above	relative | fraction | auto	false	true	false	false	true	auto
+block	below	relative | fraction | auto	false	true	false	false	true	auto
+block	body	content | none	true	false	false	false	true	none
+block	breakable	bool	false	true	false	false	true	true
+block	clip	bool	false	true	false	false	true	false
+block	fill	color | gradient | tiling | none	false	true	false	false	true	none
+block	height	auto | relative | fraction	false	true	false	false	true	auto
+block	inset	relative | dictionary	false	true	false	false	true	(:)
+block	outset	relative | dictionary	false	true	false	false	true	(:)
+block	radius	relative | dictionary	false	true	false	false	true	(:)
+block	spacing	relative | fraction | auto	false	true	false	false	false	1.2em
+block	sticky	bool	false	true	false	false	true	false
+block	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	(:)
+block	width	relative | auto	false	true	false	false	true	auto
+bold	body	content	true	false	false	true	false	
+box	baseline	alignment | auto | relative | dictionary	false	true	false	false	true	(at: auto, shift: 0% + 0pt)
+box	body	content | none	true	false	false	false	true	none
+box	clip	bool	false	true	false	false	true	false
+box	fill	color | gradient | tiling | none	false	true	false	false	true	none
+box	height	relative | auto	false	true	false	false	true	auto
+box	inset	relative | dictionary	false	true	false	false	true	(:)
+box	outset	relative | dictionary	false	true	false	false	true	(:)
+box	radius	relative | dictionary	false	true	false	false	true	(:)
+box	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	(:)
+box	width	auto | relative | fraction	false	true	false	false	true	auto
+bytes	value	str | array | bytes	true	false	false	true	false	
+bytes.at	default	any	false	true	false	false	false	
+bytes.at	index	int	true	false	false	true	false	
+bytes.at	self	bytes	true	false	false	true	false	
+bytes.len	self	bytes	true	false	false	true	false	
+bytes.slice	count	int	false	true	false	false	false	
+bytes.slice	end	int | none	true	false	false	false	false	none
+bytes.slice	self	bytes	true	false	false	true	false	
+bytes.slice	start	int	true	false	false	true	false	
+cal	body	content	true	false	false	true	false	
+calc.abs	value	int | float | length | angle | ratio | fraction | decimal	true	false	false	true	false	
+calc.acos	value	int | float	true	false	false	true	false	
+calc.acosh	value	float	true	false	false	true	false	
+calc.asin	value	int | float	true	false	false	true	false	
+calc.asinh	value	float	true	false	false	true	false	
+calc.atan	value	int | float	true	false	false	true	false	
+calc.atan2	x	int | float	true	false	false	true	false	
+calc.atan2	y	int | float	true	false	false	true	false	
+calc.atanh	value	float	true	false	false	true	false	
+calc.binom	k	int	true	false	false	true	false	
+calc.binom	n	int	true	false	false	true	false	
+calc.ceil	value	int | float | decimal	true	false	false	true	false	
+calc.clamp	max	int | float | decimal	true	false	false	true	false	
+calc.clamp	min	int | float | decimal	true	false	false	true	false	
+calc.clamp	value	int | float | decimal	true	false	false	true	false	
+calc.cos	angle	int | float | angle	true	false	false	true	false	
+calc.cosh	value	float	true	false	false	true	false	
+calc.div-euclid	dividend	int | float | decimal	true	false	false	true	false	
+calc.div-euclid	divisor	int | float | decimal	true	false	false	true	false	
+calc.erf	value	float	true	false	false	true	false	
+calc.even	value	int	true	false	false	true	false	
+calc.exp	exponent	int | float	true	false	false	true	false	
+calc.fact	number	int	true	false	false	true	false	
+calc.floor	value	int | float | decimal	true	false	false	true	false	
+calc.fract	value	int | float | decimal	true	false	false	true	false	
+calc.gcd	a	int	true	false	false	true	false	
+calc.gcd	b	int	true	false	false	true	false	
+calc.lcm	a	int	true	false	false	true	false	
+calc.lcm	b	int	true	false	false	true	false	
+calc.ln	value	int | float	true	false	false	true	false	
+calc.log	base	float	false	true	false	false	false	10.0
+calc.log	value	int | float	true	false	false	true	false	
+calc.max	values	any	true	false	true	true	false	
+calc.min	values	any	true	false	true	true	false	
+calc.norm	p	float	false	true	false	false	false	2.0
+calc.norm	values	float	true	false	true	true	false	
+calc.odd	value	int	true	false	false	true	false	
+calc.perm	base	int	true	false	false	true	false	
+calc.perm	numbers	int	true	false	false	true	false	
+calc.pow	base	int | float | decimal	true	false	false	true	false	
+calc.pow	exponent	int | float	true	false	false	true	false	
+calc.quo	dividend	int | float | decimal	true	false	false	true	false	
+calc.quo	divisor	int | float | decimal	true	false	false	true	false	
+calc.rem	dividend	int | float | decimal	true	false	false	true	false	
+calc.rem	divisor	int | float | decimal	true	false	false	true	false	
+calc.rem-euclid	dividend	int | float | decimal	true	false	false	true	false	
+calc.rem-euclid	divisor	int | float | decimal	true	false	false	true	false	
+calc.root	index	int	true	false	false	true	false	
+calc.root	radicand	float	true	false	false	true	false	
+calc.round	digits	int	false	true	false	false	false	0
+calc.round	value	int | float | decimal	true	false	false	true	false	
+calc.sin	angle	int | float | angle	true	false	false	true	false	
+calc.sinh	value	float	true	false	false	true	false	
+calc.sqrt	value	int | float	true	false	false	true	false	
+calc.tan	angle	int | float | angle	true	false	false	true	false	
+calc.tanh	value	float	true	false	false	true	false	
+calc.trunc	value	int | float | decimal	true	false	false	true	false	
+cancel	angle	angle | function | auto	false	true	false	false	true	auto
+cancel	body	content	true	false	false	true	false	
+cancel	cross	bool	false	true	false	false	true	false
+cancel	inverted	bool	false	true	false	false	true	false
+cancel	length	relative	false	true	false	false	true	100% + 0.3em
+cancel	stroke	length | color | gradient | tiling | dictionary | stroke	false	true	false	false	true	0.05em
+cases	children	content	true	false	true	true	false	
+cases	delim	array | none | symbol | str	false	true	false	false	true	("{", "}")
+cases	gap	relative	false	true	false	false	true	0% + 0.2em
+cases	reverse	bool	false	true	false	false	true	false
+cbor	source	path | str | bytes	true	false	false	true	false	
+cbor.encode	value	any	true	false	false	true	false	
+circle	body	content | none	true	false	false	false	true	none
+circle	fill	color | gradient | tiling | none	false	true	false	false	true	none
+circle	height	auto | relative | fraction	false	true	false	false	true	auto
+circle	inset	relative | dictionary	false	true	false	false	true	0% + 5pt
+circle	outset	relative | dictionary	false	true	false	false	true	(:)
+circle	radius	length	false	true	false	false	false	0pt
+circle	stroke	length | color | gradient | tiling | dictionary | stroke | none | auto	false	true	false	false	true	auto
+circle	width	relative | auto	false	true	false	false	true	auto
+cite	form	"normal" | "prose" | "full" | "author" | "year" | none	false	true	false	false	true	"normal"
+cite	key	label	true	false	false	true	false	
+cite	style	path | str | bytes | "alphanumeric" | "american-anthropological-association" | "american-chemical-society" | "american-geophysical-union" | "american-institute-of-aeronautics-and-astronautics" | "american-institute-of-physics" | "american-medical-association" | "american-meteorological-society" | "american-physics-society" | "american-physiological-society" | "american-political-science-association" | "american-psychological-association" | "apa" | "american-society-for-microbiology" | "american-society-of-civil-engineers" | "american-society-of-mechanical-engineers" | "american-sociological-association" | "angewandte-chemie" | "annual-reviews" | "annual-reviews-author-date" | "associacao-brasileira-de-normas-tecnicas" | "association-for-computing-machinery" | "biomed-central" | "bristol-university-press" | "british-medical-journal" | "bmj" | "cell" | "chicago-author-date" | "chicago-notes" | "chicago-fullnotes" | "chicago-shortened-notes" | "copernicus" | "cse-citation-sequence-brackets-8th-edition" | "council-of-science-editors" | "cse-name-year" | "council-of-science-editors-author-date" | "current-opinion" | "deutsche-gesellschaft-für-psychologie" | "deutsche-sprache" | "elsevier-harvard" | "elsevier-vancouver" | "elsevier-with-titles" | "frontiers" | "future-medicine" | "future-science" | "gb-7714-2005-numeric" | "gb-7714-2015-author-date" | "gb-7714-2015-note" | "gb-7714-2015-numeric" | "gost-r-705-2008-numeric" | "harvard-cite-them-right" | "institute-of-electrical-and-electronics-engineers" | "ieee" | "institute-of-physics-numeric" | "iso-690-author-date" | "iso-690-numeric" | "karger" | "mary-ann-liebert-vancouver" | "modern-humanities-research-association-notes" | "modern-humanities-research-association" | "modern-language-association" | "mla" | "modern-language-association-8" | "mla-8" | "multidisciplinary-digital-publishing-institute" | "nature" | "nlm-citation-sequence" | "vancouver" | "nlm-citation-sequence-superscript" | "vancouver-superscript" | "pensoft" | "public-library-of-science" | "plos" | "royal-society-of-chemistry" | "sage-vancouver" | "sist02" | "spie" | "springer-basic" | "springer-basic-author-date" | "springer-fachzeitschriften-medizin-psychologie" | "springer-humanities-author-date" | "springer-lecture-notes-in-computer-science" | "springer-mathphys" | "springer-socpsych-author-date" | "springer-vancouver" | "taylor-and-francis-chicago-author-date" | "taylor-and-francis-national-library-of-medicine" | "the-institution-of-engineering-and-technology" | "the-lancet" | "thieme" | "trends" | "turabian-author-date" | "turabian-fullnote-8" | auto	false	true	false	false	true	auto
+cite	supplement	content | none	false	true	false	false	true	none
+class	body	content	true	false	false	true	false	
+class	class	"normal" | "punctuation" | "opening" | "closing" | "fence" | "large" | "relation" | "unary" | "binary" | "vary"	true	false	false	true	false	
+cmyk	color	color	true	false	false	true	false	
+cmyk	cyan	ratio	true	false	false	true	false	
+cmyk	key	ratio	true	false	false	true	false	
+cmyk	magenta	ratio	true	false	false	true	false	
+cmyk	yellow	ratio	true	false	false	true	false	
+colbreak	weak	bool	false	true	false	false	true	false
+color.cmyk	color	color	true	false	false	true	false	
+color.cmyk	cyan	ratio	true	false	false	true	false	
+color.cmyk	key	ratio	true	false	false	true	false	
+color.cmyk	magenta	ratio	true	false	false	true	false	
+color.cmyk	yellow	ratio	true	false	false	true	false	
+color.components	alpha	bool	false	true	false	false	false	true
+color.components	self	color	true	false	false	true	false	
+color.darken	factor	ratio	true	false	false	true	false	
+color.darken	self	color	true	false	false	true	false	
+color.desaturate	factor	ratio	true	false	false	true	false	
+color.desaturate	self	color	true	false	false	true	false	
+color.hsl	alpha	int | ratio	true	false	false	true	false	
+color.hsl	color	color	true	false	false	true	false	
+color.hsl	hue	angle	true	false	false	true	false	
+color.hsl	lightness	int | ratio	true	false	false	true	false	
+color.hsl	saturation	int | ratio	true	false	false	true	false	
+color.hsv	alpha	int | ratio	true	false	false	true	false	
+color.hsv	color	color	true	false	false	true	false	
+color.hsv	hue	angle	true	false	false	true	false	
+color.hsv	saturation	int | ratio	true	false	false	true	false	
+color.hsv	value	int | ratio	true	false	false	true	false	
+color.lighten	factor	ratio	true	false	false	true	false	
+color.lighten	self	color	true	false	false	true	false	
+color.linear-rgb	alpha	int | ratio	true	false	false	true	false	
+color.linear-rgb	blue	int | ratio	true	false	false	true	false	
+color.linear-rgb	color	color	true	false	false	true	false	
+color.linear-rgb	green	int | ratio	true	false	false	true	false	
+color.linear-rgb	red	int | ratio	true	false	false	true	false	
+color.luma	alpha	ratio	true	false	false	true	false	
+color.luma	color	color	true	false	false	true	false	
+color.luma	lightness	int | ratio	true	false	false	true	false	
+color.mix	colors	color | array	true	false	true	true	false	
+color.mix	space	spot | any | auto	false	true	false	false	false	auto
+color.negate	self	color	true	false	false	true	false	
+color.negate	space	spot | any | auto	false	true	false	false	false	auto
+color.oklab	a	float | ratio	true	false	false	true	false	
+color.oklab	alpha	ratio	true	false	false	true	false	
+color.oklab	b	float | ratio	true	false	false	true	false	
+color.oklab	color	color	true	false	false	true	false	
+color.oklab	lightness	ratio	true	false	false	true	false	
+color.oklch	alpha	ratio	true	false	false	true	false	
+color.oklch	chroma	float | ratio	true	false	false	true	false	
+color.oklch	color	color	true	false	false	true	false	
+color.oklch	hue	angle	true	false	false	true	false	
+color.oklch	lightness	ratio	true	false	false	true	false	
+color.opacify	scale	ratio	true	false	false	true	false	
+color.opacify	self	color	true	false	false	true	false	
+color.rgb	alpha	int | ratio	true	false	false	true	false	
+color.rgb	blue	int | ratio	true	false	false	true	false	
+color.rgb	color	color	true	false	false	true	false	
+color.rgb	green	int | ratio	true	false	false	true	false	
+color.rgb	hex	str	true	false	false	true	false	
+color.rgb	red	int | ratio	true	false	false	true	false	
+color.rotate	angle	angle	true	false	false	true	false	
+color.rotate	self	color	true	false	false	true	false	
+color.rotate	space	any	false	true	false	false	false	oklch
+color.saturate	factor	ratio	true	false	false	true	false	
+color.saturate	self	color	true	false	false	true	false	
+color.space	self	color	true	false	false	true	false	
+color.spot	fallback	color	true	false	false	true	false	
+color.spot	name	"all" | str | none	true	false	false	true	false	
+color.spot.tint	self	spot	true	false	false	true	false	
+color.spot.tint	value	ratio	true	false	false	true	false	
+color.to-hex	self	color	true	false	false	true	false	
+color.transparentize	scale	ratio	true	false	false	true	false	
+color.transparentize	self	color	true	false	false	true	false	
+columns	body	content	true	false	false	true	false	
+columns	count	int	true	false	false	false	true	2
+columns	gutter	relative	false	true	false	false	true	4% + 0pt
+content.at	default	any	false	true	false	false	false	
+content.at	field	str	true	false	false	true	false	
+content.at	self	content	true	false	false	true	false	
+content.fields	self	content	true	false	false	true	false	
+content.func	self	content	true	false	false	true	false	
+content.has	field	str	true	false	false	true	false	
+content.has	self	content	true	false	false	true	false	
+content.location	self	content	true	false	false	true	false	
+counter	key	str | label | function | location | selector	true	false	false	true	false	
+counter.at	selector	label | function | location | selector	true	false	false	true	false	
+counter.at	self	counter	true	false	false	true	false	
+counter.display	at	label | function | location | selector | auto	false	true	false	false	false	auto
+counter.display	both	bool	false	true	false	false	false	false
+counter.display	numbering	str | function | auto	true	false	false	false	false	auto
+counter.display	self	counter	true	false	false	true	false	
+counter.final	self	counter	true	false	false	true	false	
+counter.get	self	counter	true	false	false	true	false	
+counter.step	level	int	false	true	false	false	false	1
+counter.step	self	counter	true	false	false	true	false	
+counter.update	self	counter	true	false	false	true	false	
+counter.update	update	int | array | function	true	false	false	true	false	
+csv	delimiter	str	false	true	false	false	false	","
+csv	row-type	type	false	true	false	false	false	array
+csv	source	path | str | bytes	true	false	false	true	false	
+curve	components	content	true	false	true	true	false	
+curve	fill	color | gradient | tiling | none	false	true	false	false	true	none
+curve	fill-rule	"non-zero" | "even-odd"	false	true	false	false	true	"non-zero"
+curve	stroke	length | color | gradient | tiling | dictionary | stroke | none | auto	false	true	false	false	true	auto
+curve.close	mode	"smooth" | "straight"	false	true	false	false	true	"smooth"
+curve.cubic	control-end	array | none	true	false	false	true	false	
+curve.cubic	control-start	array | auto | none	true	false	false	true	false	
+curve.cubic	end	array	true	false	false	true	false	
+curve.cubic	relative	bool	false	true	false	false	true	false
+curve.line	end	array	true	false	false	true	false	
+curve.line	relative	bool	false	true	false	false	true	false
+curve.move	relative	bool	false	true	false	false	true	false
+curve.move	start	array	true	false	false	true	false	
+curve.quad	control	array | none | auto	true	false	false	true	false	
+curve.quad	end	array	true	false	false	true	false	
+curve.quad	relative	bool	false	true	false	false	true	false
+datetime	day	int	false	true	false	false	false	
+datetime	hour	int	false	true	false	false	false	
+datetime	minute	int	false	true	false	false	false	
+datetime	month	int	false	true	false	false	false	
+datetime	second	int	false	true	false	false	false	
+datetime	year	int	false	true	false	false	false	
+datetime.day	self	datetime	true	false	false	true	false	
+datetime.display	pattern	str | auto	true	false	false	false	false	auto
+datetime.display	self	datetime	true	false	false	true	false	
+datetime.hour	self	datetime	true	false	false	true	false	
+datetime.minute	self	datetime	true	false	false	true	false	
+datetime.month	self	datetime	true	false	false	true	false	
+datetime.ordinal	self	datetime	true	false	false	true	false	
+datetime.second	self	datetime	true	false	false	true	false	
+datetime.today	offset	duration | int | auto	false	true	false	false	false	auto
+datetime.weekday	self	datetime	true	false	false	true	false	
+datetime.year	self	datetime	true	false	false	true	false	
+decimal	value	decimal | int | bool | float | str	true	false	false	true	false	
+dictionary	value	module	true	false	false	true	false	
+dictionary.at	default	any	false	true	false	false	false	
+dictionary.at	key	str	true	false	false	true	false	
+dictionary.at	self	dictionary	true	false	false	true	false	
+dictionary.filter	self	dictionary	true	false	false	true	false	
+dictionary.filter	test	function	true	false	false	true	false	
+dictionary.insert	key	str	true	false	false	true	false	
+dictionary.insert	self	dictionary	true	false	false	true	false	
+dictionary.insert	value	any	true	false	false	true	false	
+dictionary.keys	self	dictionary	true	false	false	true	false	
+dictionary.len	self	dictionary	true	false	false	true	false	
+dictionary.map	mapper	function	true	false	false	true	false	
+dictionary.map	self	dictionary	true	false	false	true	false	
+dictionary.pairs	self	dictionary	true	false	false	true	false	
+dictionary.remove	default	any	false	true	false	false	false	
+dictionary.remove	key	str	true	false	false	true	false	
+dictionary.remove	self	dictionary	true	false	false	true	false	
+dictionary.values	self	dictionary	true	false	false	true	false	
+direction.axis	self	direction	true	false	false	true	false	
+direction.end	self	direction	true	false	false	true	false	
+direction.from	side	alignment	true	false	false	true	false	
+direction.inv	self	direction	true	false	false	true	false	
+direction.sign	self	direction	true	false	false	true	false	
+direction.start	self	direction	true	false	false	true	false	
+direction.to	side	alignment	true	false	false	true	false	
+display	body	content	true	false	false	true	false	
+display	cramped	bool	false	true	false	false	false	false
+document	author	str | array	false	true	false	false	true	()
+document	body	content	true	false	false	true	false	
+document	date	datetime | none | auto	false	true	false	false	true	auto
+document	description	content | none	false	true	false	false	true	none
+document	format	"pdf" | "png" | "svg" | "html" | auto	false	true	false	false	true	auto
+document	keywords	str | array	false	true	false	false	true	()
+document	path	str	true	false	false	true	false	
+document	title	content | none	false	true	false	false	true	none
+duration	days	int	false	true	false	false	false	0
+duration	hours	int	false	true	false	false	false	0
+duration	minutes	int	false	true	false	false	false	0
+duration	seconds	int	false	true	false	false	false	0
+duration	weeks	int	false	true	false	false	false	0
+duration.days	self	duration	true	false	false	true	false	
+duration.hours	self	duration	true	false	false	true	false	
+duration.minutes	self	duration	true	false	false	true	false	
+duration.seconds	self	duration	true	false	false	true	false	
+duration.weeks	self	duration	true	false	false	true	false	
+ellipse	body	content | none	true	false	false	false	true	none
+ellipse	fill	color | gradient | tiling | none	false	true	false	false	true	none
+ellipse	height	auto | relative | fraction	false	true	false	false	true	auto
+ellipse	inset	relative | dictionary	false	true	false	false	true	0% + 5pt
+ellipse	outset	relative | dictionary	false	true	false	false	true	(:)
+ellipse	stroke	length | color | gradient | tiling | dictionary | stroke | none | auto	false	true	false	false	true	auto
+ellipse	width	relative | auto	false	true	false	false	true	auto
+emph	body	content	true	false	false	true	false	
+enum	body-indent	length	false	true	false	false	true	0.5em
+enum	children	array | content	true	false	true	true	false	
+enum	full	bool	false	true	false	false	true	false
+enum	indent	length	false	true	false	false	true	0pt
+enum	number-align	alignment	false	true	false	false	true	end
+enum	numbering	str | function	false	true	false	false	true	"1."
+enum	reversed	bool	false	true	false	false	true	false
+enum	spacing	length | auto	false	true	false	false	true	auto
+enum	start	int | auto	false	true	false	false	true	auto
+enum	tight	bool	false	true	false	false	true	true
+enum.item	body	content	true	false	false	true	false	
+enum.item	number	int | auto	true	false	false	false	true	auto
+equation	alt	str | none	false	true	false	false	true	none
+equation	block	bool	false	true	false	false	true	false
+equation	body	content	true	false	false	true	false	
+equation	number-align	alignment	false	true	false	false	true	end + horizon
+equation	numbering	str | function | none	false	true	false	false	true	none
+equation	supplement	content | function | none | auto	false	true	false	false	true	auto
+eval	mode	"markup" | "math" | "code"	false	true	false	false	false	"code"
+eval	scope	dictionary	false	true	false	false	false	(:)
+eval	source	str	true	false	false	true	false	
+figure	alt	str | none	false	true	false	false	true	none
+figure	body	content	true	false	false	true	false	
+figure	caption	content | none	false	true	false	false	true	none
+figure	gap	length	false	true	false	false	true	0.65em
+figure	kind	function | str | auto	false	true	false	false	true	auto
+figure	numbering	str | function | none	false	true	false	false	true	"1"
+figure	outlined	bool	false	true	false	false	true	true
+figure	placement	alignment | auto | none	false	true	false	false	true	none
+figure	scope	"column" | "parent"	false	true	false	false	true	"column"
+figure	supplement	content | function | none | auto	false	true	false	false	true	auto
+figure.caption	body	content	true	false	false	true	false	
+figure.caption	position	alignment	false	true	false	false	true	bottom
+figure.caption	separator	content | auto	false	true	false	false	true	auto
+float	value	float | bool | int | decimal | ratio | str	true	false	false	true	false	
+float.from-bytes	bytes	bytes	true	false	false	true	false	
+float.from-bytes	endian	"big" | "little"	false	true	false	false	false	"little"
+float.is-infinite	self	float	true	false	false	true	false	
+float.is-nan	self	float	true	false	false	true	false	
+float.signum	self	float	true	false	false	true	false	
+float.to-bytes	endian	"big" | "little"	false	true	false	false	false	"little"
+float.to-bytes	self	float	true	false	false	true	false	
+float.to-bytes	size	int	false	true	false	false	false	8
+footnote	body	content | label	true	false	false	true	false	
+footnote	numbering	str | function	false	true	false	false	true	"1"
+footnote.entry	clearance	length	false	true	false	false	true	1em
+footnote.entry	gap	length	false	true	false	false	true	0.5em
+footnote.entry	indent	length	false	true	false	false	true	1em
+footnote.entry	note	content	true	false	false	true	false	
+footnote.entry	separator	content	false	true	false	false	true	line(length: 30% + 0pt, stroke: 0.05em)
+frac	denom	content	true	false	false	true	false	
+frac	num	content	true	false	false	true	false	
+frac	style	"vertical" | "skewed" | "horizontal"	false	true	false	false	true	"vertical"
+frak	body	content	true	false	false	true	false	
+function.where	fields	any	true	false	true	true	false	
+function.where	self	function	true	false	false	true	false	
+function.with	arguments	any	true	false	true	true	false	
+function.with	self	function	true	false	false	true	false	
+gradient.angle	self	gradient	true	false	false	true	false	
+gradient.center	self	gradient	true	false	false	true	false	
+gradient.conic	angle	angle	false	true	false	false	false	0deg
+gradient.conic	center	array	false	true	false	false	false	(50%, 50%)
+gradient.conic	relative	"self" | "parent" | auto	false	true	false	false	false	auto
+gradient.conic	space	spot | any | auto	false	true	false	false	false	auto
+gradient.conic	stops	color | array	true	false	true	true	false	
+gradient.focal-center	self	gradient	true	false	false	true	false	
+gradient.focal-radius	self	gradient	true	false	false	true	false	
+gradient.kind	self	gradient	true	false	false	true	false	
+gradient.linear	angle	angle	true	false	false	true	false	
+gradient.linear	dir	direction	true	false	false	false	false	ltr
+gradient.linear	relative	"self" | "parent" | auto	false	true	false	false	false	auto
+gradient.linear	space	spot | any | auto	false	true	false	false	false	auto
+gradient.linear	stops	color | array	true	false	true	true	false	
+gradient.radial	center	array	false	true	false	false	false	(50%, 50%)
+gradient.radial	focal-center	array | auto	false	true	false	false	false	auto
+gradient.radial	focal-radius	ratio	false	true	false	false	false	0%
+gradient.radial	radius	ratio	false	true	false	false	false	50%
+gradient.radial	relative	"self" | "parent" | auto	false	true	false	false	false	auto
+gradient.radial	space	spot | any | auto	false	true	false	false	false	auto
+gradient.radial	stops	color | array	true	false	true	true	false	
+gradient.radius	self	gradient	true	false	false	true	false	
+gradient.relative	self	gradient	true	false	false	true	false	
+gradient.repeat	mirror	bool	false	true	false	false	false	false
+gradient.repeat	repetitions	int	true	false	false	true	false	
+gradient.repeat	self	gradient	true	false	false	true	false	
+gradient.sample	self	gradient	true	false	false	true	false	
+gradient.sample	t	ratio | angle	true	false	false	true	false	
+gradient.samples	self	gradient	true	false	false	true	false	
+gradient.samples	ts	ratio | angle	true	false	true	true	false	
+gradient.sharp	self	gradient	true	false	false	true	false	
+gradient.sharp	smoothness	ratio	false	true	false	false	false	0%
+gradient.sharp	steps	int	true	false	false	true	false	
+gradient.space	self	gradient	true	false	false	true	false	
+gradient.stops	self	gradient	true	false	false	true	false	
+grid	align	alignment | auto | array | function	false	true	false	false	true	auto
+grid	children	content	true	false	true	true	false	
+grid	column-gutter	auto | relative | fraction | int | array	false	true	false	false	true	()
+grid	columns	auto | relative | fraction | int | array	false	true	false	false	true	()
+grid	fill	color | gradient | tiling | none | array | function	false	true	false	false	true	none
+grid	gutter	auto | relative | fraction | int | array	false	true	false	false	false	()
+grid	inset	relative | dictionary | array | function	false	true	false	false	true	(:)
+grid	row-gutter	auto | relative | fraction | int | array	false	true	false	false	true	()
+grid	rows	auto | relative | fraction | int | array	false	true	false	false	true	()
+grid	stroke	length | color | gradient | tiling | dictionary | stroke | none | array | function	false	true	false	false	true	(:)
+grid.cell	align	alignment | auto	false	true	false	false	true	auto
+grid.cell	body	content	true	false	false	true	false	
+grid.cell	breakable	bool | auto	false	true	false	false	true	auto
+grid.cell	colspan	int	false	true	false	false	true	1
+grid.cell	fill	color | gradient | tiling | none | auto	false	true	false	false	true	auto
+grid.cell	inset	relative | dictionary | auto	false	true	false	false	true	auto
+grid.cell	rowspan	int	false	true	false	false	true	1
+grid.cell	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	(:)
+grid.cell	x	int | auto	false	true	false	false	true	auto
+grid.cell	y	int | auto	false	true	false	false	true	auto
+grid.footer	children	content	true	false	true	true	false	
+grid.footer	repeat	bool	false	true	false	false	true	true
+grid.header	children	content	true	false	true	true	false	
+grid.header	level	int	false	true	false	false	true	1
+grid.header	repeat	bool	false	true	false	false	true	true
+grid.hline	end	int | none	false	true	false	false	true	none
+grid.hline	position	alignment	false	true	false	false	true	top
+grid.hline	start	int	false	true	false	false	true	0
+grid.hline	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	1pt + black
+grid.hline	y	int | auto	false	true	false	false	true	auto
+grid.vline	end	int | none	false	true	false	false	true	none
+grid.vline	position	alignment	false	true	false	false	true	start
+grid.vline	start	int	false	true	false	false	true	0
+grid.vline	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	1pt + black
+grid.vline	x	int | auto	false	true	false	false	true	auto
+h	amount	relative | fraction	true	false	false	true	false	
+h	weak	bool	false	true	false	false	true	false
+heading	body	content	true	false	false	true	false	
+heading	bookmarked	bool | auto	false	true	false	false	true	auto
+heading	depth	int	false	true	false	false	true	1
+heading	hanging-indent	length | auto	false	true	false	false	true	auto
+heading	level	int | auto	false	true	false	false	true	auto
+heading	numbering	str | function | none	false	true	false	false	true	none
+heading	offset	int	false	true	false	false	true	0
+heading	outlined	bool	false	true	false	false	true	true
+heading	supplement	content | function | none | auto	false	true	false	false	true	auto
+hide	body	content	true	false	false	true	false	
+highlight	body	content	true	false	false	true	false	
+highlight	bottom-edge	"baseline" | "descender" | "bounds" | length	false	true	false	false	true	"descender"
+highlight	extent	length	false	true	false	false	true	0pt
+highlight	fill	color | gradient | tiling | none	false	true	false	false	true	rgb("#fffd11a1")
+highlight	radius	relative | dictionary	false	true	false	false	true	(:)
+highlight	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	(:)
+highlight	top-edge	"ascender" | "cap-height" | "x-height" | "baseline" | "bounds" | length	false	true	false	false	true	"ascender"
+image	alt	str | none	false	true	false	false	true	none
+image	fit	"cover" | "contain" | "stretch"	false	true	false	false	true	"cover"
+image	format	"png" | "jpg" | "gif" | "webp" | dictionary | "svg" | "pdf" | auto	false	true	false	false	true	auto
+image	height	auto | relative | fraction	false	true	false	false	true	auto
+image	icc	path | str | bytes | auto	false	true	false	false	true	auto
+image	page	int	false	true	false	false	true	1
+image	scaling	"smooth" | "pixelated" | auto	false	true	false	false	true	auto
+image	source	path | str | bytes	true	false	false	true	false	
+image	width	relative | auto	false	true	false	false	true	auto
+inline	body	content	true	false	false	true	false	
+inline	cramped	bool	false	true	false	false	false	false
+int	base	int	false	true	false	false	false	10
+int	value	int | bool | float | decimal | str	true	false	false	true	false	
+int.bit-and	rhs	int	true	false	false	true	false	
+int.bit-and	self	int	true	false	false	true	false	
+int.bit-lshift	self	int	true	false	false	true	false	
+int.bit-lshift	shift	int	true	false	false	true	false	
+int.bit-not	self	int	true	false	false	true	false	
+int.bit-or	rhs	int	true	false	false	true	false	
+int.bit-or	self	int	true	false	false	true	false	
+int.bit-rshift	logical	bool	false	true	false	false	false	false
+int.bit-rshift	self	int	true	false	false	true	false	
+int.bit-rshift	shift	int	true	false	false	true	false	
+int.bit-xor	rhs	int	true	false	false	true	false	
+int.bit-xor	self	int	true	false	false	true	false	
+int.from-bytes	bytes	bytes	true	false	false	true	false	
+int.from-bytes	endian	"big" | "little"	false	true	false	false	false	"little"
+int.from-bytes	signed	bool	false	true	false	false	false	true
+int.signum	self	int	true	false	false	true	false	
+int.to-bytes	endian	"big" | "little"	false	true	false	false	false	"little"
+int.to-bytes	self	int	true	false	false	true	false	
+int.to-bytes	size	int	false	true	false	false	false	8
+italic	body	content	true	false	false	true	false	
+json	source	path | str | bytes	true	false	false	true	false	
+json.encode	pretty	bool	false	true	false	false	false	true
+json.encode	value	any	true	false	false	true	false	
+label	name	str	true	false	false	true	false	
+layout	func	function	true	false	false	true	false	
+length.cm	self	length	true	false	false	true	false	
+length.inches	self	length	true	false	false	true	false	
+length.mm	self	length	true	false	false	true	false	
+length.pt	self	length	true	false	false	true	false	
+length.to-absolute	self	length	true	false	false	true	false	
+limits	body	content	true	false	false	true	false	
+limits	inline	bool	false	true	false	false	true	true
+line	angle	angle	false	true	false	false	true	0deg
+line	end	array | none	false	true	false	false	true	none
+line	length	relative	false	true	false	false	true	0% + 30pt
+line	start	array	false	true	false	false	true	(0% + 0pt, 0% + 0pt)
+line	stroke	length | color | gradient | tiling | dictionary | stroke	false	true	false	false	true	1pt + black
+linebreak	justify	bool	false	true	false	false	true	false
+link	body	content	true	false	false	true	false	
+link	dest	str | dictionary | location | label	true	false	false	true	false	
+list	body-indent	length	false	true	false	false	true	0.5em
+list	children	content	true	false	true	true	false	
+list	indent	length	false	true	false	false	true	0pt
+list	marker	content | array | function	false	true	false	false	true	([•], [‣], [–])
+list	marker-align	alignment	false	true	false	false	true	end
+list	spacing	length | auto	false	true	false	false	true	auto
+list	tight	bool	false	true	false	false	true	true
+list.item	body	content	true	false	false	true	false	
+locate	selector	label | function | location | selector	true	false	false	true	false	
+location.page	self	location	true	false	false	true	false	
+location.page-numbering	self	location	true	false	false	true	false	
+location.position	self	location	true	false	false	true	false	
+lorem	words	int	true	false	false	true	false	
+lower	text	str | content	true	false	false	true	false	
+lr	body	content	true	false	false	true	false	
+lr	size	relative	false	true	false	false	true	100% + 0pt
+luma	alpha	ratio	true	false	false	true	false	
+luma	color	color	true	false	false	true	false	
+luma	lightness	int | ratio	true	false	false	true	false	
+mat	align	alignment	false	true	false	false	true	center
+mat	augment	int | dictionary | none	false	true	false	false	true	none
+mat	column-gap	relative	false	true	false	false	true	0% + 0.5em
+mat	delim	array | none | symbol | str	false	true	false	false	true	("(", ")")
+mat	gap	relative	false	true	false	false	false	0% + 0pt
+mat	row-gap	relative	false	true	false	false	true	0% + 0.2em
+mat	rows	array	true	false	true	true	false	
+math.abs	body	content	true	false	false	true	false	
+math.abs	size	relative	false	true	false	false	false	
+math.accent	accent	str | content	true	false	false	true	false	
+math.accent	base	content	true	false	false	true	false	
+math.accent	dotless	bool	false	true	false	false	true	true
+math.accent	size	relative	false	true	false	false	true	100% + 0pt
+math.attach	b	content | none	false	true	false	false	true	none
+math.attach	base	content	true	false	false	true	false	
+math.attach	bl	content | none	false	true	false	false	true	none
+math.attach	br	content | none	false	true	false	false	true	none
+math.attach	t	content | none	false	true	false	false	true	none
+math.attach	tl	content | none	false	true	false	false	true	none
+math.attach	tr	content | none	false	true	false	false	true	none
+math.bb	body	content	true	false	false	true	false	
+math.binom	lower	content	true	false	true	true	false	
+math.binom	upper	content	true	false	false	true	false	
+math.bold	body	content	true	false	false	true	false	
+math.cal	body	content	true	false	false	true	false	
+math.cancel	angle	angle | function | auto	false	true	false	false	true	auto
+math.cancel	body	content	true	false	false	true	false	
+math.cancel	cross	bool	false	true	false	false	true	false
+math.cancel	inverted	bool	false	true	false	false	true	false
+math.cancel	length	relative	false	true	false	false	true	100% + 0.3em
+math.cancel	stroke	length | color | gradient | tiling | dictionary | stroke	false	true	false	false	true	0.05em
+math.cases	children	content	true	false	true	true	false	
+math.cases	delim	array | none | symbol | str	false	true	false	false	true	("{", "}")
+math.cases	gap	relative	false	true	false	false	true	0% + 0.2em
+math.cases	reverse	bool	false	true	false	false	true	false
+math.class	body	content	true	false	false	true	false	
+math.class	class	"normal" | "punctuation" | "opening" | "closing" | "fence" | "large" | "relation" | "unary" | "binary" | "vary"	true	false	false	true	false	
+math.display	body	content	true	false	false	true	false	
+math.display	cramped	bool	false	true	false	false	false	false
+math.equation	alt	str | none	false	true	false	false	true	none
+math.equation	block	bool	false	true	false	false	true	false
+math.equation	body	content	true	false	false	true	false	
+math.equation	number-align	alignment	false	true	false	false	true	end + horizon
+math.equation	numbering	str | function | none	false	true	false	false	true	none
+math.equation	supplement	content | function | none | auto	false	true	false	false	true	auto
+math.frac	denom	content	true	false	false	true	false	
+math.frac	num	content	true	false	false	true	false	
+math.frac	style	"vertical" | "skewed" | "horizontal"	false	true	false	false	true	"vertical"
+math.frak	body	content	true	false	false	true	false	
+math.inline	body	content	true	false	false	true	false	
+math.inline	cramped	bool	false	true	false	false	false	false
+math.italic	body	content	true	false	false	true	false	
+math.limits	body	content	true	false	false	true	false	
+math.limits	inline	bool	false	true	false	false	true	true
+math.lr	body	content	true	false	false	true	false	
+math.lr	size	relative	false	true	false	false	true	100% + 0pt
+math.mat	align	alignment	false	true	false	false	true	center
+math.mat	augment	int | dictionary | none	false	true	false	false	true	none
+math.mat	column-gap	relative	false	true	false	false	true	0% + 0.5em
+math.mat	delim	array | none | symbol | str	false	true	false	false	true	("(", ")")
+math.mat	gap	relative	false	true	false	false	false	0% + 0pt
+math.mat	row-gap	relative	false	true	false	false	true	0% + 0.2em
+math.mat	rows	array	true	false	true	true	false	
+math.mid	body	content	true	false	false	true	false	
+math.mono	body	content	true	false	false	true	false	
+math.norm	body	content	true	false	false	true	false	
+math.norm	size	relative	false	true	false	false	false	
+math.op	limits	bool	false	true	false	false	true	false
+math.op	text	content	true	false	false	true	false	
+math.overbrace	annotation	content | none	true	false	false	false	true	none
+math.overbrace	body	content	true	false	false	true	false	
+math.overbracket	annotation	content | none	true	false	false	false	true	none
+math.overbracket	body	content	true	false	false	true	false	
+math.overline	body	content	true	false	false	true	false	
+math.overparen	annotation	content | none	true	false	false	false	true	none
+math.overparen	body	content	true	false	false	true	false	
+math.overshell	annotation	content | none	true	false	false	false	true	none
+math.overshell	body	content	true	false	false	true	false	
+math.primes	count	int	true	false	false	true	false	
+math.root	index	content | none	true	false	false	false	true	none
+math.root	radicand	content	true	false	false	true	false	
+math.round	body	content	true	false	false	true	false	
+math.round	size	relative	false	true	false	false	false	
+math.sans	body	content	true	false	false	true	false	
+math.scr	body	content	true	false	false	true	false	
+math.script	body	content	true	false	false	true	false	
+math.script	cramped	bool	false	true	false	false	false	true
+math.scripts	body	content	true	false	false	true	false	
+math.serif	body	content	true	false	false	true	false	
+math.sqrt	radicand	content	true	false	false	true	false	
+math.sscript	body	content	true	false	false	true	false	
+math.sscript	cramped	bool	false	true	false	false	false	true
+math.stretch	body	content	true	false	false	true	false	
+math.stretch	size	relative	false	true	false	false	true	100% + 0pt
+math.text	alternates	bool | int	false	true	false	false	true	0
+math.text	baseline	length	false	true	false	false	true	0pt
+math.text	body	content	false	true	false	false	false	[]
+math.text	bottom-edge	"baseline" | "descender" | "bounds" | length	false	true	false	false	true	"baseline"
+math.text	cjk-latin-spacing	none | auto	false	true	false	false	true	auto
+math.text	costs	dictionary	false	true	false	false	true	(\n  hyphenation: 100%,\n  runt: 100%,\n  widow: 100%,\n  orphan: 100%,\n)
+math.text	dir	direction | auto	false	true	false	false	true	auto
+math.text	discretionary-ligatures	bool	false	true	false	false	true	false
+math.text	fallback	bool	false	true	false	false	true	true
+math.text	features	array | dictionary	false	true	false	false	true	(:)
+math.text	fill	color | gradient | tiling	false	true	false	false	true	luma(0%)
+math.text	font	str | dictionary | array	false	true	false	false	true	"libertinus serif"
+math.text	fractions	bool	false	true	false	false	true	false
+math.text	historical-ligatures	bool	false	true	false	false	true	false
+math.text	hyphenate	bool | auto	false	true	false	false	true	auto
+math.text	kerning	bool	false	true	false	false	true	true
+math.text	lang	str	false	true	false	false	true	"en"
+math.text	ligatures	bool	false	true	false	false	true	true
+math.text	number-type	"lining" | "old-style" | auto	false	true	false	false	true	auto
+math.text	number-width	"proportional" | "tabular" | auto	false	true	false	false	true	auto
+math.text	overhang	bool	false	true	false	false	true	true
+math.text	region	str | none	false	true	false	false	true	none
+math.text	script	str | auto	false	true	false	false	true	auto
+math.text	size	length	false	true	false	false	true	11pt
+math.text	slashed-zero	bool	false	true	false	false	true	false
+math.text	spacing	relative	false	true	false	false	true	100% + 0pt
+math.text	stretch	ratio	false	true	false	false	true	100%
+math.text	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	none
+math.text	style	"normal" | "italic" | "oblique"	false	true	false	false	true	"normal"
+math.text	stylistic-set	none | int | array	false	true	false	false	true	()
+math.text	text	str	true	false	false	true	false	
+math.text	top-edge	"ascender" | "cap-height" | "x-height" | "baseline" | "bounds" | length	false	true	false	false	true	"cap-height"
+math.text	tracking	length	false	true	false	false	true	0pt
+math.text	variations	dictionary	false	true	false	false	true	(:)
+math.text	weight	int | "thin" | "extralight" | "light" | "regular" | "medium" | "semibold" | "bold" | "extrabold" | "black"	false	true	false	false	true	"regular"
+math.underbrace	annotation	content | none	true	false	false	false	true	none
+math.underbrace	body	content	true	false	false	true	false	
+math.underbracket	annotation	content | none	true	false	false	false	true	none
+math.underbracket	body	content	true	false	false	true	false	
+math.underline	body	content	true	false	false	true	false	
+math.underparen	annotation	content | none	true	false	false	false	true	none
+math.underparen	body	content	true	false	false	true	false	
+math.undershell	annotation	content | none	true	false	false	false	true	none
+math.undershell	body	content	true	false	false	true	false	
+math.upright	body	content	true	false	false	true	false	
+math.vec	align	alignment	false	true	false	false	true	center
+math.vec	children	content	true	false	true	true	false	
+math.vec	delim	array | none | symbol | str	false	true	false	false	true	("(", ")")
+math.vec	gap	relative	false	true	false	false	true	0% + 0.2em
+measure	content	content	true	false	false	true	false	
+measure	height	length | auto	false	true	false	false	false	auto
+measure	width	length | auto	false	true	false	false	false	auto
+metadata	value	any	true	false	false	true	false	
+mid	body	content	true	false	false	true	false	
+mono	body	content	true	false	false	true	false	
+move	body	content	true	false	false	true	false	
+move	dx	relative	false	true	false	false	true	0% + 0pt
+move	dy	relative	false	true	false	false	true	0% + 0pt
+norm	body	content	true	false	false	true	false	
+norm	size	relative	false	true	false	false	false	
+numbering	numbering	str | function	true	false	false	true	false	
+numbering	numbers	int	true	false	true	true	false	
+oklab	a	float | ratio	true	false	false	true	false	
+oklab	alpha	ratio	true	false	false	true	false	
+oklab	b	float | ratio	true	false	false	true	false	
+oklab	color	color	true	false	false	true	false	
+oklab	lightness	ratio	true	false	false	true	false	
+oklch	alpha	ratio	true	false	false	true	false	
+oklch	chroma	float | ratio	true	false	false	true	false	
+oklch	color	color	true	false	false	true	false	
+oklch	hue	angle	true	false	false	true	false	
+oklch	lightness	ratio	true	false	false	true	false	
+op	limits	bool	false	true	false	false	true	false
+op	text	content	true	false	false	true	false	
+outline	depth	int | none	false	true	false	false	true	none
+outline	indent	relative | function | auto	false	true	false	false	true	auto
+outline	target	label | function | location | selector	false	true	false	false	true	heading
+outline	title	content | none | auto	false	true	false	false	true	auto
+outline.entry	element	content	true	false	false	true	false	
+outline.entry	fill	content | none	false	true	false	false	true	repeat(body: [.], gap: 0.15em)
+outline.entry	level	int	true	false	false	true	false	
+outline.entry.body	self	content	true	false	false	true	false	
+outline.entry.indented	gap	length	false	true	false	false	false	0.5em
+outline.entry.indented	inner	content	true	false	false	true	false	
+outline.entry.indented	prefix	content | none	true	false	false	true	false	
+outline.entry.indented	self	content	true	false	false	true	false	
+outline.entry.inner	self	content	true	false	false	true	false	
+outline.entry.page	self	content	true	false	false	true	false	
+outline.entry.prefix	self	content	true	false	false	true	false	
+overbrace	annotation	content | none	true	false	false	false	true	none
+overbrace	body	content	true	false	false	true	false	
+overbracket	annotation	content | none	true	false	false	false	true	none
+overbracket	body	content	true	false	false	true	false	
+overline	background	bool	false	true	false	false	true	false
+overline	body	content	true	false	false	true	false	
+overline	evade	bool	false	true	false	false	true	true
+overline	extent	length	false	true	false	false	true	0pt
+overline	offset	length | auto	false	true	false	false	true	auto
+overline	stroke	length | color | gradient | tiling | dictionary | stroke | auto	false	true	false	false	true	auto
+overparen	annotation	content | none	true	false	false	false	true	none
+overparen	body	content	true	false	false	true	false	
+overshell	annotation	content | none	true	false	false	false	true	none
+overshell	body	content	true	false	false	true	false	
+pad	body	content	true	false	false	true	false	
+pad	bottom	relative	false	true	false	false	true	0% + 0pt
+pad	left	relative	false	true	false	false	true	0% + 0pt
+pad	rest	relative	false	true	false	false	false	0% + 0pt
+pad	right	relative	false	true	false	false	true	0% + 0pt
+pad	top	relative	false	true	false	false	true	0% + 0pt
+pad	x	relative	false	true	false	false	false	0% + 0pt
+pad	y	relative	false	true	false	false	false	0% + 0pt
+page	background	content | none	false	true	false	false	true	none
+page	binding	alignment | auto	false	true	false	false	true	auto
+page	bleed	relative | dictionary	false	true	false	false	true	(:)
+page	body	content	false	true	false	false	false	[]
+page	columns	int	false	true	false	false	true	1
+page	fill	color | gradient | tiling | none | auto	false	true	false	false	true	auto
+page	flipped	bool	false	true	false	false	true	false
+page	footer	content | none | auto	false	true	false	false	true	auto
+page	footer-descent	relative	false	true	false	false	true	30% + 0pt
+page	foreground	content | none	false	true	false	false	true	none
+page	header	content | none | auto	false	true	false	false	true	auto
+page	header-ascent	relative	false	true	false	false	true	30% + 0pt
+page	height	length | auto	false	true	false	false	true	841.89pt
+page	margin	relative | auto | dictionary	false	true	false	false	true	auto
+page	number-align	alignment	false	true	false	false	true	center + bottom
+page	numbering	str | function | none	false	true	false	false	true	none
+page	paper	"a0" | "a1" | "a2" | "a3" | "a4" | "a5" | "a6" | "a7" | "a8" | "a9" | "a10" | "a11" | "iso-b1" | "iso-b2" | "iso-b3" | "iso-b4" | "iso-b5" | "iso-b6" | "iso-b7" | "iso-b8" | "iso-c3" | "iso-c4" | "iso-c5" | "iso-c6" | "iso-c7" | "iso-c8" | "din-d3" | "din-d4" | "din-d5" | "din-d6" | "din-d7" | "din-d8" | "sis-g5" | "sis-e5" | "ansi-a" | "ansi-b" | "ansi-c" | "ansi-d" | "ansi-e" | "arch-a" | "arch-b" | "arch-c" | "arch-d" | "arch-e1" | "arch-e" | "jis-b0" | "jis-b1" | "jis-b2" | "jis-b3" | "jis-b4" | "jis-b5" | "jis-b6" | "jis-b7" | "jis-b8" | "jis-b9" | "jis-b10" | "jis-b11" | "sac-d0" | "sac-d1" | "sac-d2" | "sac-d3" | "sac-d4" | "sac-d5" | "sac-d6" | "iso-id-1" | "iso-id-2" | "iso-id-3" | "asia-f4" | "jp-shiroku-ban-4" | "jp-shiroku-ban-5" | "jp-shiroku-ban-6" | "jp-kiku-4" | "jp-kiku-5" | "jp-business-card" | "cn-business-card" | "eu-business-card" | "fr-tellière" | "fr-couronne-écriture" | "fr-couronne-édition" | "fr-raisin" | "fr-carré" | "fr-jésus" | "uk-brief" | "uk-draft" | "uk-foolscap" | "uk-quarto" | "uk-crown" | "uk-book-a" | "uk-book-b" | "us-letter" | "us-legal" | "us-tabloid" | "us-executive" | "us-foolscap-folio" | "us-statement" | "us-ledger" | "us-oficio" | "us-gov-letter" | "us-gov-legal" | "us-business-card" | "us-digest" | "us-trade" | "newspaper-compact" | "newspaper-berliner" | "newspaper-broadsheet" | "presentation-16-9" | "presentation-4-3"	false	true	false	false	false	"a4"
+page	supplement	content | none | auto	false	true	false	false	true	auto
+page	width	length | auto	false	true	false	false	true	595.28pt
+pagebreak	to	"even" | "odd" | none	false	true	false	false	true	none
+pagebreak	weak	bool	false	true	false	false	true	false
+panic	values	any	true	false	true	true	false	
+par	body	content	true	false	false	true	false	
+par	first-line-indent	length | dictionary	false	true	false	false	true	(amount: 0pt, all: false)
+par	hanging-indent	length	false	true	false	false	true	0pt
+par	justification-limits	dictionary	false	true	false	false	true	(\n  spacing: (min: 66.67% + 0pt, max: 150% + 0pt),\n  tracking: (min: 0pt, max: 0pt),\n)
+par	justify	bool	false	true	false	false	true	false
+par	leading	length	false	true	false	false	true	0.65em
+par	linebreaks	"simple" | "optimized" | auto	false	true	false	false	true	auto
+par	spacing	length	false	true	false	false	true	1.2em
+par.line	number-align	alignment | auto	false	true	false	false	true	auto
+par.line	number-clearance	length | auto	false	true	false	false	true	auto
+par.line	number-margin	alignment	false	true	false	false	true	start
+par.line	numbering	str | function | none	false	true	false	false	true	none
+par.line	numbering-scope	"document" | "page"	false	true	false	false	true	"document"
+path	path	path | str	true	false	false	true	false	
+pdf.artifact	body	content	true	false	false	true	false	
+pdf.artifact	kind	"header" | "footer" | "watermark" | "page-number" | "line-number" | "redaction" | "bates" | "page" | "pagination-other" | "layout" | "background" | "other"	false	true	false	false	true	"other"
+pdf.attach	data	bytes	true	false	false	true	false	
+pdf.attach	description	str | none	false	true	false	false	true	none
+pdf.attach	mime-type	str | none	false	true	false	false	true	none
+pdf.attach	path	path | str	true	false	false	true	false	
+pdf.attach	relationship	"source" | "data" | "alternative" | "supplement" | none	false	true	false	false	true	none
+place	alignment	alignment | auto	true	false	false	false	true	start
+place	body	content	true	false	false	true	false	
+place	clearance	length	false	true	false	false	true	1.5em
+place	dx	relative	false	true	false	false	true	0% + 0pt
+place	dy	relative	false	true	false	false	true	0% + 0pt
+place	float	bool	false	true	false	false	true	false
+place	scope	"column" | "parent"	false	true	false	false	true	"column"
+plugin	source	path | str | bytes	true	false	false	true	false	
+plugin.transition	arguments	bytes	true	false	true	true	false	
+plugin.transition	func	function	true	false	false	true	false	
+polygon	fill	color | gradient | tiling | none	false	true	false	false	true	none
+polygon	fill-rule	"non-zero" | "even-odd"	false	true	false	false	true	"non-zero"
+polygon	stroke	length | color | gradient | tiling | dictionary | stroke | none | auto	false	true	false	false	true	auto
+polygon	vertices	array	true	false	true	true	false	
+polygon.regular	fill	color | gradient | tiling | none	false	true	false	false	false	
+polygon.regular	size	length	false	true	false	false	false	1em
+polygon.regular	stroke	length | color | gradient | tiling | dictionary | stroke | none | auto	false	true	false	false	false	
+polygon.regular	vertices	int	false	true	false	false	false	3
+primes	count	int	true	false	false	true	false	
+query	target	label | function | location | selector	true	false	false	true	false	
+quote	attribution	content | label | none	false	true	false	false	true	none
+quote	block	bool	false	true	false	false	true	false
+quote	body	content	true	false	false	true	false	
+quote	quotes	bool | auto	false	true	false	false	true	auto
+range	end	int	true	false	false	true	false	
+range	inclusive	bool	false	true	false	false	false	false
+range	start	int	true	false	false	false	false	0
+range	step	int	false	true	false	false	false	1
+raw	align	alignment	false	true	false	false	true	start
+raw	block	bool	false	true	false	false	true	false
+raw	lang	str | none	false	true	false	false	true	none
+raw	syntaxes	path | str | bytes | array	false	true	false	false	true	()
+raw	tab-size	int	false	true	false	false	true	2
+raw	text	str	true	false	false	true	false	
+raw	theme	path | str | bytes | none | auto	false	true	false	false	true	auto
+raw.line	body	content	true	false	false	true	false	
+raw.line	count	int	true	false	false	true	false	
+raw.line	number	int	true	false	false	true	false	
+raw.line	text	str	true	false	false	true	false	
+read	encoding	"utf8" | none	false	true	false	false	false	"utf8"
+read	path	path | str	true	false	false	true	false	
+rect	body	content | none	true	false	false	false	true	none
+rect	fill	color | gradient | tiling | none	false	true	false	false	true	none
+rect	height	auto | relative | fraction	false	true	false	false	true	auto
+rect	inset	relative | dictionary	false	true	false	false	true	0% + 5pt
+rect	outset	relative | dictionary	false	true	false	false	true	(:)
+rect	radius	relative | dictionary	false	true	false	false	true	(:)
+rect	stroke	length | color | gradient | tiling | dictionary | stroke | none | auto	false	true	false	false	true	auto
+rect	width	relative | auto	false	true	false	false	true	auto
+ref	form	"normal" | "page"	false	true	false	false	true	"normal"
+ref	supplement	content | function | none | auto	false	true	false	false	true	auto
+ref	target	label	true	false	false	true	false	
+regex	regex	str	true	false	false	true	false	
+repeat	body	content	true	false	false	true	false	
+repeat	gap	length	false	true	false	false	true	0pt
+repeat	justify	bool	false	true	false	false	true	true
+repr	value	any	true	false	false	true	false	
+rgb	alpha	int | ratio	true	false	false	true	false	
+rgb	blue	int | ratio	true	false	false	true	false	
+rgb	color	color	true	false	false	true	false	
+rgb	green	int | ratio	true	false	false	true	false	
+rgb	hex	str	true	false	false	true	false	
+rgb	red	int | ratio	true	false	false	true	false	
+root	index	content | none	true	false	false	false	true	none
+root	radicand	content	true	false	false	true	false	
+rotate	angle	angle	true	false	false	false	true	0deg
+rotate	body	content	true	false	false	true	false	
+rotate	origin	alignment	false	true	false	false	true	center + horizon
+rotate	reflow	bool	false	true	false	false	true	false
+round	body	content	true	false	false	true	false	
+round	size	relative	false	true	false	false	false	
+sans	body	content	true	false	false	true	false	
+scale	body	content	true	false	false	true	false	
+scale	factor	ratio | length | auto	false	true	false	false	false	100%
+scale	origin	alignment	false	true	false	false	true	center + horizon
+scale	reflow	bool	false	true	false	false	true	false
+scale	x	ratio | length | auto	false	true	false	false	true	100%
+scale	y	ratio | length | auto	false	true	false	false	true	100%
+scr	body	content	true	false	false	true	false	
+script	body	content	true	false	false	true	false	
+script	cramped	bool	false	true	false	false	false	true
+scripts	body	content	true	false	false	true	false	
+selector	target	str | function | label | regex | location | selector	true	false	false	true	false	
+selector.after	inclusive	bool	false	true	false	false	false	true
+selector.after	self	str | function | label | regex | location | selector	true	false	false	true	false	
+selector.after	start	label | function | location | selector	true	false	false	true	false	
+selector.and	others	str | function | label | regex | location | selector	true	false	true	true	false	
+selector.and	self	str | function | label | regex | location | selector	true	false	false	true	false	
+selector.before	end	label | function | location | selector	true	false	false	true	false	
+selector.before	inclusive	bool	false	true	false	false	false	true
+selector.before	self	str | function | label | regex | location | selector	true	false	false	true	false	
+selector.or	others	str | function | label | regex | location | selector	true	false	true	true	false	
+selector.or	self	str | function | label | regex | location | selector	true	false	false	true	false	
+selector.within	ancestor	label | function | location | selector	true	false	false	true	false	
+selector.within	self	str | function | label | regex | location | selector	true	false	false	true	false	
+serif	body	content	true	false	false	true	false	
+skew	ax	angle	false	true	false	false	true	0deg
+skew	ay	angle	false	true	false	false	true	0deg
+skew	body	content	true	false	false	true	false	
+skew	origin	alignment	false	true	false	false	true	center + horizon
+skew	reflow	bool	false	true	false	false	true	false
+smallcaps	all	bool	false	true	false	false	true	false
+smallcaps	body	content	true	false	false	true	false	
+smartquote	alternative	bool	false	true	false	false	true	false
+smartquote	double	bool	false	true	false	false	true	true
+smartquote	enabled	bool	false	true	false	false	true	true
+smartquote	quotes	dictionary | array | str | auto	false	true	false	false	true	auto
+sqrt	radicand	content	true	false	false	true	false	
+square	body	content | none	true	false	false	false	true	none
+square	fill	color | gradient | tiling | none	false	true	false	false	true	none
+square	height	auto | relative | fraction	false	true	false	false	true	auto
+square	inset	relative | dictionary	false	true	false	false	true	0% + 5pt
+square	outset	relative | dictionary	false	true	false	false	true	(:)
+square	radius	relative | dictionary	false	true	false	false	true	(:)
+square	size	length | auto	false	true	false	false	false	auto
+square	stroke	length | color | gradient | tiling | dictionary | stroke | none | auto	false	true	false	false	true	auto
+square	width	relative | auto	false	true	false	false	true	auto
+sscript	body	content	true	false	false	true	false	
+sscript	cramped	bool	false	true	false	false	false	true
+stack	children	relative | fraction | content	true	false	true	true	false	
+stack	dir	direction	false	true	false	false	true	ttb
+stack	spacing	relative | fraction | none	false	true	false	false	true	none
+state	init	any	true	false	false	false	false	none
+state	key	str	true	false	false	true	false	
+state.at	selector	label | function | location | selector	true	false	false	true	false	
+state.at	self	state	true	false	false	true	false	
+state.final	self	state	true	false	false	true	false	
+state.get	self	state	true	false	false	true	false	
+state.update	self	state	true	false	false	true	false	
+state.update	update	function | any	true	false	false	true	false	
+str	base	int	false	true	false	false	false	10
+str	value	int | float | decimal | version | bytes | label | type | str	true	false	false	true	false	
+str.at	default	any	false	true	false	false	false	
+str.at	index	int	true	false	false	true	false	
+str.at	self	str	true	false	false	true	false	
+str.clusters	self	str	true	false	false	true	false	
+str.codepoints	self	str	true	false	false	true	false	
+str.contains	pattern	str | regex	true	false	false	true	false	
+str.contains	self	str	true	false	false	true	false	
+str.ends-with	pattern	str | regex	true	false	false	true	false	
+str.ends-with	self	str	true	false	false	true	false	
+str.find	pattern	str | regex	true	false	false	true	false	
+str.find	self	str	true	false	false	true	false	
+str.first	default	str	false	true	false	false	false	
+str.first	self	str	true	false	false	true	false	
+str.from-unicode	value	int	true	false	false	true	false	
+str.last	default	str	false	true	false	false	false	
+str.last	self	str	true	false	false	true	false	
+str.len	self	str	true	false	false	true	false	
+str.match	pattern	str | regex	true	false	false	true	false	
+str.match	self	str	true	false	false	true	false	
+str.matches	pattern	str | regex	true	false	false	true	false	
+str.matches	self	str	true	false	false	true	false	
+str.normalize	form	"nfc" | "nfd" | "nfkc" | "nfkd"	false	true	false	false	false	"nfc"
+str.normalize	self	str	true	false	false	true	false	
+str.position	pattern	str | regex	true	false	false	true	false	
+str.position	self	str	true	false	false	true	false	
+str.replace	count	int	false	true	false	false	false	
+str.replace	pattern	str | regex	true	false	false	true	false	
+str.replace	replacement	str | function	true	false	false	true	false	
+str.replace	self	str	true	false	false	true	false	
+str.rev	self	str	true	false	false	true	false	
+str.slice	count	int	false	true	false	false	false	
+str.slice	end	int | none	true	false	false	false	false	none
+str.slice	self	str	true	false	false	true	false	
+str.slice	start	int	true	false	false	true	false	
+str.split	pattern	str | regex | none	true	false	false	false	false	none
+str.split	self	str	true	false	false	true	false	
+str.starts-with	pattern	str | regex	true	false	false	true	false	
+str.starts-with	self	str	true	false	false	true	false	
+str.to-unicode	character	str	true	false	false	true	false	
+str.trim	at	alignment	false	true	false	false	false	
+str.trim	pattern	str | regex | none	true	false	false	false	false	none
+str.trim	repeat	bool	false	true	false	false	false	true
+str.trim	self	str	true	false	false	true	false	
+stretch	body	content	true	false	false	true	false	
+stretch	size	relative	false	true	false	false	true	100% + 0pt
+strike	background	bool	false	true	false	false	true	false
+strike	body	content	true	false	false	true	false	
+strike	extent	length	false	true	false	false	true	0pt
+strike	offset	length | auto	false	true	false	false	true	auto
+strike	stroke	length | color | gradient | tiling | dictionary | stroke | auto	false	true	false	false	true	auto
+stroke	cap	"butt" | "round" | "square" | auto	true	false	false	true	false	
+stroke	dash	"solid" | "dotted" | "densely-dotted" | "loosely-dotted" | "dashed" | "densely-dashed" | "loosely-dashed" | "dash-dotted" | "densely-dash-dotted" | "loosely-dash-dotted" | array | dictionary | none | auto	true	false	false	true	false	
+stroke	join	"miter" | "round" | "bevel" | auto	true	false	false	true	false	
+stroke	miter-limit	float | auto	true	false	false	true	false	
+stroke	paint	color | gradient | tiling | auto	true	false	false	true	false	
+stroke	thickness	length | auto	true	false	false	true	false	
+strong	body	content	true	false	false	true	false	
+strong	delta	int	false	true	false	false	true	300
+sub	baseline	length | auto	false	true	false	false	true	auto
+sub	body	content	true	false	false	true	false	
+sub	size	length | auto	false	true	false	false	true	auto
+sub	typographic	bool	false	true	false	false	true	true
+super	baseline	length | auto	false	true	false	false	true	auto
+super	body	content	true	false	false	true	false	
+super	size	length | auto	false	true	false	false	true	auto
+super	typographic	bool	false	true	false	false	true	true
+symbol	variants	str | array	true	false	true	true	false	
+table	align	alignment | auto | array | function	false	true	false	false	true	auto
+table	children	content	true	false	true	true	false	
+table	column-gutter	auto | relative | fraction | int | array	false	true	false	false	true	()
+table	columns	auto | relative | fraction | int | array	false	true	false	false	true	()
+table	fill	color | gradient | tiling | none | array | function	false	true	false	false	true	none
+table	gutter	auto | relative | fraction | int | array	false	true	false	false	false	()
+table	inset	relative | dictionary | array | function	false	true	false	false	true	0% + 5pt
+table	row-gutter	auto | relative | fraction | int | array	false	true	false	false	true	()
+table	rows	auto | relative | fraction | int | array	false	true	false	false	true	()
+table	stroke	length | color | gradient | tiling | dictionary | stroke | none | array | function	false	true	false	false	true	1pt + black
+table.cell	align	alignment | auto	false	true	false	false	true	auto
+table.cell	body	content	true	false	false	true	false	
+table.cell	breakable	bool | auto	false	true	false	false	true	auto
+table.cell	colspan	int	false	true	false	false	true	1
+table.cell	fill	color | gradient | tiling | none | auto	false	true	false	false	true	auto
+table.cell	inset	relative | dictionary | auto	false	true	false	false	true	auto
+table.cell	rowspan	int	false	true	false	false	true	1
+table.cell	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	(:)
+table.cell	x	int | auto	false	true	false	false	true	auto
+table.cell	y	int | auto	false	true	false	false	true	auto
+table.footer	children	content	true	false	true	true	false	
+table.footer	repeat	bool	false	true	false	false	true	true
+table.header	children	content	true	false	true	true	false	
+table.header	level	int	false	true	false	false	true	1
+table.header	repeat	bool	false	true	false	false	true	true
+table.hline	end	int | none	false	true	false	false	true	none
+table.hline	position	alignment	false	true	false	false	true	top
+table.hline	start	int	false	true	false	false	true	0
+table.hline	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	1pt + black
+table.hline	y	int | auto	false	true	false	false	true	auto
+table.vline	end	int | none	false	true	false	false	true	none
+table.vline	position	alignment	false	true	false	false	true	start
+table.vline	start	int	false	true	false	false	true	0
+table.vline	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	1pt + black
+table.vline	x	int | auto	false	true	false	false	true	auto
+terms	children	array | content	true	false	true	true	false	
+terms	hanging-indent	length	false	true	false	false	true	2em
+terms	indent	length	false	true	false	false	true	0pt
+terms	separator	content	false	true	false	false	true	h(amount: 0.6em, weak: true)
+terms	spacing	length | auto	false	true	false	false	true	auto
+terms	tight	bool	false	true	false	false	true	true
+terms.item	description	content	true	false	false	true	false	
+terms.item	term	content	true	false	false	true	false	
+text	alternates	bool | int	false	true	false	false	true	0
+text	baseline	length	false	true	false	false	true	0pt
+text	body	content	false	true	false	false	false	[]
+text	bottom-edge	"baseline" | "descender" | "bounds" | length	false	true	false	false	true	"baseline"
+text	cjk-latin-spacing	none | auto	false	true	false	false	true	auto
+text	costs	dictionary	false	true	false	false	true	(\n  hyphenation: 100%,\n  runt: 100%,\n  widow: 100%,\n  orphan: 100%,\n)
+text	dir	direction | auto	false	true	false	false	true	auto
+text	discretionary-ligatures	bool	false	true	false	false	true	false
+text	fallback	bool	false	true	false	false	true	true
+text	features	array | dictionary	false	true	false	false	true	(:)
+text	fill	color | gradient | tiling	false	true	false	false	true	luma(0%)
+text	font	str | dictionary | array	false	true	false	false	true	"libertinus serif"
+text	fractions	bool	false	true	false	false	true	false
+text	historical-ligatures	bool	false	true	false	false	true	false
+text	hyphenate	bool | auto	false	true	false	false	true	auto
+text	kerning	bool	false	true	false	false	true	true
+text	lang	str	false	true	false	false	true	"en"
+text	ligatures	bool	false	true	false	false	true	true
+text	number-type	"lining" | "old-style" | auto	false	true	false	false	true	auto
+text	number-width	"proportional" | "tabular" | auto	false	true	false	false	true	auto
+text	overhang	bool	false	true	false	false	true	true
+text	region	str | none	false	true	false	false	true	none
+text	script	str | auto	false	true	false	false	true	auto
+text	size	length	false	true	false	false	true	11pt
+text	slashed-zero	bool	false	true	false	false	true	false
+text	spacing	relative	false	true	false	false	true	100% + 0pt
+text	stretch	ratio	false	true	false	false	true	100%
+text	stroke	length | color | gradient | tiling | dictionary | stroke | none	false	true	false	false	true	none
+text	style	"normal" | "italic" | "oblique"	false	true	false	false	true	"normal"
+text	stylistic-set	none | int | array	false	true	false	false	true	()
+text	text	str	true	false	false	true	false	
+text	top-edge	"ascender" | "cap-height" | "x-height" | "baseline" | "bounds" | length	false	true	false	false	true	"cap-height"
+text	tracking	length	false	true	false	false	true	0pt
+text	variations	dictionary	false	true	false	false	true	(:)
+text	weight	int | "thin" | "extralight" | "light" | "regular" | "medium" | "semibold" | "bold" | "extrabold" | "black"	false	true	false	false	true	"regular"
+tiling	body	content	true	false	false	true	false	
+tiling	offset	array	false	true	false	false	false	(0% + 0pt, 0% + 0pt)
+tiling	relative	"self" | "parent" | auto	false	true	false	false	false	auto
+tiling	size	array | auto	false	true	false	false	false	auto
+tiling	spacing	array	false	true	false	false	false	(0pt, 0pt)
+title	body	content | auto	true	false	false	false	true	auto
+toml	source	path | str | bytes	true	false	false	true	false	
+toml.encode	pretty	bool	false	true	false	false	false	true
+toml.encode	value	dictionary	true	false	false	true	false	
+type	value	any	true	false	false	true	false	
+underbrace	annotation	content | none	true	false	false	false	true	none
+underbrace	body	content	true	false	false	true	false	
+underbracket	annotation	content | none	true	false	false	false	true	none
+underbracket	body	content	true	false	false	true	false	
+underline	background	bool	false	true	false	false	true	false
+underline	body	content	true	false	false	true	false	
+underline	evade	bool	false	true	false	false	true	true
+underline	extent	length	false	true	false	false	true	0pt
+underline	offset	length | auto	false	true	false	false	true	auto
+underline	stroke	length | color | gradient | tiling | dictionary | stroke | auto	false	true	false	false	true	auto
+underparen	annotation	content | none	true	false	false	false	true	none
+underparen	body	content	true	false	false	true	false	
+undershell	annotation	content | none	true	false	false	false	true	none
+undershell	body	content	true	false	false	true	false	
+upper	text	str | content	true	false	false	true	false	
+upright	body	content	true	false	false	true	false	
+v	amount	relative | fraction	true	false	false	true	false	
+v	weak	bool	false	true	false	false	true	false
+vec	align	alignment	false	true	false	false	true	center
+vec	children	content	true	false	true	true	false	
+vec	delim	array | none | symbol | str	false	true	false	false	true	("(", ")")
+vec	gap	relative	false	true	false	false	true	0% + 0.2em
+version	components	int | array	true	false	true	true	false	
+version.at	index	int	true	false	false	true	false	
+version.at	self	version	true	false	false	true	false	
+xml	source	path | str | bytes	true	false	false	true	false	
+yaml	source	path | str | bytes	true	false	false	true	false	
+yaml.encode	value	any	true	false	false	true	false	
