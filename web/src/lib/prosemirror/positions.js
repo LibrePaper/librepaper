@@ -664,9 +664,61 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     return true;
   };
 
+  const mapListWithTable = (list, pmPos, rawStart, raw) => {
+    const lead = raw.match(/^\s*/)?.[0] || "";
+    const trailing = listTrail(raw);
+    const sourceEnd = rawStart + raw.length - trailing.length;
+    let sourceCursor = rawStart + lead.length;
+    let itemPos = pmPos + 1;
+    hidden(pmPos + 1, rawStart, sourceCursor);
+    for (let index = 0; index < list.childCount; index++) {
+      const item = list.child(index);
+      if (item.childCount < 2 || item.child(0).type.name !== "paragraph" || item.child(1).type.name !== "table") return false;
+      const marker = item.attrs.raw;
+      if (typeof marker !== "string" || !marker) return false;
+      const markerAt = locateSequential(source, sourceCursor, marker, format);
+      if (markerAt == null || markerAt + marker.length > sourceEnd) return false;
+      const paragraph = item.child(0);
+      const paragraphRaw = rawOf(paragraph);
+      if (typeof paragraphRaw !== "string") return false;
+      const textStart = markerAt + marker.length;
+      const textEnd = textStart + paragraphRaw.length;
+      if (textEnd > sourceEnd || !mapInlineChildren(paragraph, itemPos + 1, textStart, textEnd)) return false;
+      let visual = itemPos + 1 + paragraph.nodeSize;
+      let cursor = textEnd;
+      for (let childIndex = 1; childIndex < item.childCount; childIndex++) {
+        const child = item.child(childIndex);
+        const childRaw = rawOf(child);
+        const at = cursor + item.attrs.blockSeparator.length;
+        if (!childRaw || !source.startsWith(childRaw, at)) return false;
+        if (at == null || at + childRaw.length > sourceEnd) return false;
+        hidden(visual, cursor, at);
+        add(visual, at, -1);
+        add(visual + child.nodeSize, at + childRaw.length, 1);
+        if (!mapBlockContent(child, visual, at, childRaw, at, at + childRaw.length)) return false;
+        cursor = at + childRaw.length;
+        visual += child.nodeSize;
+      }
+      sourceCursor = cursor;
+      itemPos += item.nodeSize;
+      if (index + 1 < list.childCount) {
+        const nextMarker = list.child(index + 1).attrs.raw;
+        const nextAt = locateSequential(source, sourceCursor, nextMarker, format);
+        if (nextAt == null || nextAt > sourceEnd) return false;
+        hidden(itemPos - 1, sourceCursor, nextAt);
+        sourceCursor = nextAt;
+      }
+    }
+    hidden(pmPos + list.nodeSize - 1, sourceCursor, sourceEnd);
+    hidden(pmPos + list.nodeSize - 1, sourceEnd, rawStart + raw.length);
+    return true;
+  };
+
   const mapList = (list, pmPos, rawStart, raw) => {
     // Live ProseMirror nodes: content is a Fragment, so test children by index.
     const nested = Array.from({ length: list.childCount }, (_, i) => list.child(i)).some(item => item.childCount > 1);
+    const hasTableContinuation = Array.from({ length: list.childCount }, (_, i) => list.child(i)).some(item => item.childCount > 1 && item.child(1)?.type.name === "table");
+    if ((format === "markdown" || format === "quarto") && hasTableContinuation) return mapListWithTable(list, pmPos, rawStart, raw);
     if ((format === "markdown" || format === "quarto") && nested) return mapNestedList(list, pmPos, rawStart, raw);
     const latex = format === "latex";
     let sourceCursor = 0;

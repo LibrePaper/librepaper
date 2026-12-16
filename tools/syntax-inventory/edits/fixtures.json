@@ -17565,6 +17565,94 @@
     "beside": true
   },
   {
+    "id": "markdown.list.ordered-letters",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\na. First item\nb. Second item\nc. Third item\n\nAfter stays.\n",
+    "example": "a. First item\nb. Second item\nc. Third item",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First item",
+        "at": 18
+      },
+      {
+        "text": "Second item",
+        "at": 32
+      },
+      {
+        "text": "Third item",
+        "at": 47
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "a. ",
+      "b. ",
+      "c. "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.ordered-roman",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\ni. First point\nii. Second point\niii. Third point\n\nAfter stays.\n",
+    "example": "i. First point\nii. Second point\niii. Third point",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First point",
+        "at": 18
+      },
+      {
+        "text": "Second point",
+        "at": 34
+      },
+      {
+        "text": "Third point",
+        "at": 52
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "i. ",
+      "ii. ",
+      "iii. "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.ordered-auto-hash",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n#. Numbered by the writer\n#. Also numbered by the writer\n#. Third item\n\nAfter stays.\n",
+    "example": "#. Numbered by the writer\n#. Also numbered by the writer\n#. Third item",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Numbered by the writer",
+        "at": 18
+      },
+      {
+        "text": "Also numbered by the writer",
+        "at": 44
+      },
+      {
+        "text": "Third item",
+        "at": 75
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#. "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.list.task",
     "format": "markdown",
     "context": "block",
@@ -17589,6 +17677,44 @@
     "hidden": [
       "- [ ]",
       "- [x]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.item-with-table",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n- Item with a table:\n\n  | Key | Value |\n  |-----|-------|\n  | a   | 1     |\n\nAfter stays.\n",
+    "example": "- Item with a table:\n\n  | Key | Value |\n  |-----|-------|\n  | a   | 1     |",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Item with a table:",
+        "at": 17
+      },
+      {
+        "text": "Key",
+        "at": 41
+      },
+      {
+        "text": "Value",
+        "at": 47
+      },
+      {
+        "text": "a",
+        "at": 48
+      },
+      {
+        "text": "1",
+        "at": 83
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "- ",
+      "|",
+      "---"
     ],
     "note": null,
     "beside": true
@@ -18227,6 +18353,40 @@
     "beside": true
   },
   {
+    "id": "markdown.table.pipe-escaped-pipe",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n| Expression | Meaning |\n|------------|---------|\n| a \\| b     | a or b  |\n| c \\| d     | c or d  |\n\nAfter stays.\n",
+    "example": "| Expression | Meaning |\n|------------|---------|\n| a \\| b     | a or b  |\n| c \\| d     | c or d  |",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Expression",
+        "at": 17
+      },
+      {
+        "text": "Meaning",
+        "at": 30
+      },
+      {
+        "text": "c",
+        "at": 105
+      },
+      {
+        "text": "d",
+        "at": 110
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "| Expression |",
+      "---",
+      "\\|"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.table.pipe-relative-widths",
     "format": "markdown",
     "context": "table",
@@ -18255,6 +18415,113 @@
     "hidden": [
       "|",
       "---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.simple-headerless",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n-------  ------\nApple    1.20\nPear     0.85\n-------  ------\n\nAfter stays.\n",
+    "example": "-------  ------\nApple    1.20\nPear     0.85\n-------  ------",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Apple",
+        "at": 31
+      },
+      {
+        "text": "Pear",
+        "at": 45
+      },
+      {
+        "text": "1.20",
+        "at": 40
+      },
+      {
+        "text": "0.85",
+        "at": 54
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "-------",
+      "------"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.grid-block-content",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n+----------------+----------------+\n| Step           | Details        |\n+================+================+\n| Install        | - run the      |\n|                |   installer    |\n|                | - restart      |\n+----------------+----------------+\n\nAfter stays.\n",
+    "example": "+----------------+----------------+\n| Step           | Details        |\n+================+================+\n| Install        | - run the      |\n|                |   installer    |\n|                | - restart      |\n+----------------+----------------+",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Step",
+        "at": 53
+      },
+      {
+        "text": "Details",
+        "at": 70
+      },
+      {
+        "text": "Install",
+        "at": 125
+      },
+      {
+        "text": "run the",
+        "at": 144
+      },
+      {
+        "text": "installer",
+        "at": 180
+      },
+      {
+        "text": "restart",
+        "at": 216
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "+",
+      "|"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.grid-headerless",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n+----------------+----------------+\n| Apple          | A red fruit    |\n+----------------+----------------+\n| Pear           | A green fruit  |\n+----------------+----------------+\n\nAfter stays.\n",
+    "example": "+----------------+----------------+\n| Apple          | A red fruit    |\n+----------------+----------------+\n| Pear           | A green fruit  |\n+----------------+----------------+",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Apple",
+        "at": 53
+      },
+      {
+        "text": "A red fruit",
+        "at": 70
+      },
+      {
+        "text": "Pear",
+        "at": 125
+      },
+      {
+        "text": "A green fruit",
+        "at": 142
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "+",
+      "|"
     ],
     "note": null,
     "beside": true
@@ -18339,6 +18606,65 @@
     "hidden": [
       "|",
       "---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.grid-footer",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n+---------------+---------------+\n| Fruit         | Price         |\n+===============+===============+\n| Bananas       | $1.34         |\n+---------------+---------------+\n| Oranges       | $2.10         |\n+===============+===============+\n| Sum           | $3.44         |\n+===============+===============+\n\nAfter stays.\n",
+    "example": "+---------------+---------------+\n| Fruit         | Price         |\n+===============+===============+\n| Bananas       | $1.34         |\n+---------------+---------------+\n| Oranges       | $2.10         |\n+===============+===============+\n| Sum           | $3.44         |\n+===============+===============+",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Fruit",
+        "at": 51
+      },
+      {
+        "text": "Price",
+        "at": 67
+      },
+      {
+        "text": "Bananas",
+        "at": 119
+      },
+      {
+        "text": "Oranges",
+        "at": 187
+      },
+      {
+        "text": "Sum",
+        "at": 255
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "+",
+      "|",
+      "==============="
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.caption-attributes",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n| Item   | Price |\n|--------|------:|\n| Apple  |  1.20 |\n\n: Prices in dollars. {#tbl-prices .wide}\n\nAfter stays.\n",
+    "example": "| Item   | Price |\n|--------|------:|\n| Apple  |  1.20 |\n\n: Prices in dollars. {#tbl-prices .wide}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Prices in dollars.",
+        "at": 75
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "{#tbl-prices .wide}",
+      ":"
     ],
     "note": null,
     "beside": true
@@ -19664,6 +19990,33 @@
     "beside": true
   },
   {
+    "id": "typst.figure.custom-kind",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#figure(\n  circle(radius: 10pt),\n  caption: [A curious atom.],\n  kind: \"atom\",\n  supplement: [Atom],\n)\n\nAfter stays.\n",
+    "example": "#figure(\n  circle(radius: 10pt),\n  caption: [A curious atom.],\n  kind: \"atom\",\n  supplement: [Atom],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A curious atom.",
+        "at": 60
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  circle(radius: 10pt),\n  caption: [A curious atom.],\n  kind: \"atom\",\n  supplement: [Atom],\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "caption: [",
+      "kind: \"atom\"",
+      "supplement: [Atom]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.figure.caption-show-rule",
     "format": "typst",
     "context": "preamble",
@@ -19684,6 +20037,74 @@
     ],
     "hidden": [
       "#show figure.caption: emph",
+      "caption: ["
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.counter-update",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#figure(\n  table(columns: 2)[n][1],\n  caption: [The first table.],\n)\n#counter(figure.where(kind: table)).update(41)\n#figure(\n  table(columns: 2)[n][42],\n  caption: [The 42nd table.],\n)\n\nAfter stays.\n",
+    "example": "#figure(\n  table(columns: 2)[n][1],\n  caption: [The first table.],\n)\n#counter(figure.where(kind: table)).update(41)\n#figure(\n  table(columns: 2)[n][42],\n  caption: [The 42nd table.],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The first table.",
+        "at": 63
+      },
+      {
+        "text": "The 42nd table.",
+        "at": 180
+      },
+      {
+        "text": "1",
+        "at": 47
+      },
+      {
+        "text": "42",
+        "at": 163
+      }
+    ],
+    "objects": [
+      {
+        "text": "#counter(figure.where(kind: table)).update(41)",
+        "at": 84
+      }
+    ],
+    "hidden": [
+      "caption: ["
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.scope-parent",
+    "format": "typst",
+    "context": "block",
+    "source": "#set page(height: 250pt, columns: 2)\n\nBefore stays.\n\n#figure(\n  placement: bottom,\n  scope: \"parent\",\n  caption: [A figure across both columns.],\n  rect(width: 60%),\n)\n#lorem(60)\n\nAfter stays.\n",
+    "example": "#figure(\n  placement: bottom,\n  scope: \"parent\",\n  caption: [A figure across both columns.],\n  rect(width: 60%),\n)\n#lorem(60)",
+    "offset": 53,
+    "type": [
+      {
+        "text": "A figure across both columns.",
+        "at": 114
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  placement: bottom,\n  scope: \"parent\",\n  caption: [A figure across both columns.],\n  rect(width: 60%),\n)",
+        "at": 53
+      },
+      {
+        "text": "#lorem(60)",
+        "at": 168
+      }
+    ],
+    "hidden": [
+      "placement: bottom",
+      "scope: \"parent\"",
       "caption: ["
     ],
     "note": null,
@@ -20396,6 +20817,30 @@
     "beside": true
   },
   {
+    "id": "typst.styling.set-figure-supplement",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set figure(supplement: [Exhibit])\n\n#figure(\n  rect(width: 3cm, height: 2cm),\n  caption: [A box.],\n) <box>\n\nSee @box.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set figure(supplement: [Exhibit])\n\n#figure(\n  rect(width: 3cm, height: 2cm),\n  caption: [A box.],\n) <box>\n\nSee @box.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "A box.",
+        "at": 90
+      },
+      {
+        "text": "See",
+        "at": 108
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set figure(supplement: [Exhibit])"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.styling.set-rect-stroke",
     "format": "typst",
     "context": "preamble",
@@ -20481,6 +20926,26 @@
     "objects": [],
     "hidden": [
       "#show regex(\"\\\\d+\"): set text(red)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.show-link",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show link: underline\n\n#link(\"https://example.com\")[See example.com]\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show link: underline\n\n#link(\"https://example.com\")[See example.com]",
+    "offset": 0,
+    "type": [
+      {
+        "text": "See example.com",
+        "at": 52
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#show link: underline"
     ],
     "note": null,
     "beside": true

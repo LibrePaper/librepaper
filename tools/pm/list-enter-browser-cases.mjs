@@ -25,6 +25,15 @@ export async function checkListEnter(page) {
   const repeatedNumbers = await runSequence(page, "markdown", "1. First.\n1. Second.\n");
   assert.equal(repeatedNumbers, "1. First.\n1. Second.\n1. Third.\n\nNext.\n");
 
+  for (const [format, first, second, third] of [
+    ["markdown", "a.", "b.", "c."],
+    ["markdown", "i.", "ii.", "iii."],
+    ["quarto", "#.", "#.", "#."],
+  ]) {
+    const source = first + " First.\n" + second + " Second.\n";
+    assert.equal(await runSequence(page, format, source), source + third + " Third.\n\nNext.\n");
+  }
+
   const typst = await runSequence(page, "typst", "#block[\n+ First.\n+ Second.\n]");
   assert.equal(typst, "#block[\n+ First.\n+ Second.\n+ Third.\nNext.\n]");
   const typstTopLevel = await runSequence(page, "typst", "+ First.\n+ Second.\n");

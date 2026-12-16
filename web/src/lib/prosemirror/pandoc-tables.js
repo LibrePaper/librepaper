@@ -13,6 +13,7 @@ const lineRecords = source => {
 const dashRuns = text => [...text.matchAll(/-{3,}/g)].map(match => ({ from: match.index, to: match.index + match[0].length }));
 const isRule = text => /^[ \t-]+$/.test(text) && dashRuns(text).length > 0;
 const isFullRule = text => /^[ \t]*-{3,}[ \t]*$/.test(text);
+const isMultiColumnRule = text => isRule(text) && dashRuns(text).length >= 2;
 const isGridBorder = text => /^\+[=+\-]+\+$/.test(text);
 
 function makeCell(source, from, to, format, parseInline, header, alignment = "") {
@@ -145,6 +146,18 @@ function fixedLineRanges(line, columns) {
 function parseSimple(raw, format, parseInline, helpers) {
   const lines = lineRecords(raw);
   const first = lines.findIndex(line => line.text.trim());
+  const lastNonblank = lines.findLastIndex(line => line.text.trim());
+  const headerless = first >= 0 && isMultiColumnRule(lines[first].text) && lastNonblank > first + 1 &&
+    isMultiColumnRule(lines[lastNonblank].text) && lines.slice(first + 1, lastNonblank).every(line => line.text.trim() && !isRule(line.text));
+  if (headerless) {
+    const columns = columnRanges(lines[first].text);
+    if (!columns || columns.length < 2) return null;
+    const rangesFor = line => fixedLineRanges(line, columns);
+    const bodyLines = lines.slice(first + 1, lastNonblank);
+    if (bodyLines.some(line => rangesFor(line).every(range => !raw.slice(line.from + range.from, line.from + range.to).trim()))) return null;
+    const rows = bodyLines.map(line => rowFromRanges(raw, line, rangesFor(line), format, parseInline, false, helpers));
+    return helpers.tableNode(raw, format, rows, { environment: "markdown-simple-table", rowEnding: raw.includes("\r\n") ? "\r\n" : "\n" });
+  }
   const multiline = first >= 0 && isFullRule(lines[first]?.text || "") && lines[first + 1]?.text.trim() && isRule(lines[first + 2]?.text || "");
   let headerLine, ruleLine, bodyLines, environment;
   if (multiline) {
@@ -200,7 +213,8 @@ function parseGrid(raw, format, parseInline, helpers) {
   if (first < 0 || !isGridBorder(lines[first]?.text || "") || !isGridBorder(lines[last]?.text || "") ||
       lines.slice(0, first).some(line => line.text.trim())) return null;
   const rows = [];
-  let header = true, columns = null;
+  const hasHeader = lines.slice(first + 1, last).some(line => isGridBorder(line.text) && line.text.includes("="));
+  let header = hasHeader, columns = null;
   let physicalRows = [];
   const flushRows = () => {
     if (!physicalRows.length) return;

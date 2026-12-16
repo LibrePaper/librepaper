@@ -1,3 +1,15 @@
+- id: typst.figure.custom-kind
+  type: ['A curious atom.']
+  objects:
+    - |-
+      #figure(
+        circle(radius: 10pt),
+        caption: [A curious atom.],
+        kind: "atom",
+        supplement: [Atom],
+      )
+  hidden: ['caption: [', 'kind: "atom"', 'supplement: [Atom]']
+
 - id: typst.figure.caption-show-rule
   type: ['I am emphasized!']
   objects:
@@ -7,6 +19,24 @@
         caption: [I am emphasized!],
       )
   hidden: ['#show figure.caption: emph', 'caption: [']
+
+- id: typst.figure.counter-update
+  type: ['The first table.', 'The 42nd table.', {text: '1', nth: 1}, {text: '42', nth: 1}]
+  objects: ['#counter(figure.where(kind: table)).update(41)']
+  hidden: ['caption: [']
+
+- id: typst.figure.scope-parent
+  type: ['A figure across both columns.']
+  objects:
+    - |-
+      #figure(
+        placement: bottom,
+        scope: "parent",
+        caption: [A figure across both columns.],
+        rect(width: 60%),
+      )
+    - '#lorem(60)'
+  hidden: ['placement: bottom', 'scope: "parent"', 'caption: [']
 
 - id: typst.figure.unnumbered
   type: ['Unnumbered logo.']

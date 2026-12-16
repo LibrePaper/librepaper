@@ -9,6 +9,7 @@ import { scanSymbols } from "./symbols.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { scanStyleInline, typstLiteralBoxSpans } from "./styles.js";
 import { scanContentCall, scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
+import { findLinkCandidates } from "./links.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
 // blocks. Classification happens on complete lines so command arguments are
@@ -111,6 +112,12 @@ function isTypstUnsafe(line, containers = new Map()) {
   // Classify surrounding prose independently of supported calls and their URL arguments.
   for (const wrapper of scanTypstInlineObjects(line).reverse()) {
     line = line.slice(0, wrapper.from) + " " + line.slice(wrapper.to);
+  }
+  // Plain #link(...)[label] is parsed by the dedicated link candidate in
+  // core.js. Remove only complete, bounded links before unknown-call checks
+  // so the block classifier does not demote an editable standalone link.
+  for (const link of findLinkCandidates(line, "typst").reverse()) {
+    if (link.editable) line = line.slice(0, link.from) + " " + line.slice(link.to);
   }
   if (/^\s*#(?:set|show|let|for|import|include)\b/.test(line)) return true;
   const blockQuote = typstBlockQuoteArgs(line, { closed: true }) != null;

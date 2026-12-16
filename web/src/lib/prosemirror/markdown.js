@@ -7,8 +7,8 @@ import { parseMarkdownDiv, parseQuartoDiv, serializeMarkdownDiv, serializeQuarto
 import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
 import { findMetadataTitle, pandocPercentTitleBlock, replaceMetadataTitle } from "./metadata-title.js";
 import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
-import { needsNestedRender, parseNestedList, renderNestedList } from "./markdown-lists.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
+import { listTrail, markdownListMarker, needsNestedRender, nextMarkdownListMarker, parseNestedList, renderNestedList, validMarkdownListRows } from "./markdown-lists.js";
 import { parseColonDefinition } from "./markdown-definition-list.js";
 // Lossless Markdown-family projection for the ProseMirror prototype. Anything
 // outside the small supported subset stays as an opaque native source block.
@@ -525,7 +525,26 @@ function splitBlocks(source, format, blockKinds = null) {
     start = end;
   };
   const isHeading = value => format === "org" ? /^\*+\s/.test(value) : /^#{1,6}[ \t]+/.test(value);
-  const isList = value => format === "org" ? /^[-+]\s+/.test(value) : /^(?:[-+*]|\d+[.)])(?:[ \t]+.*)?$/.test(value);
+  const isList = (value, index) => {
+    if (format === "org") return /^[-+]\s+/.test(value);
+    const marker = markdownListMarker(value);
+    if (!marker) return false;
+    if (marker.bullet || /^\d+[.)]$/.test(marker.token) || /^\([0-9]+\)$/.test(marker.token)) return true;
+    // A word followed by a period is also common prose (for example, Dr. Smith).
+    // Treat letter, Roman, and auto-number markers as lists only with a validated
+    // adjacent run, never from an isolated line.
+    const adjacent = i => lines[i]?.value.replace(/\r?\n$/, "") || "";
+    return validMarkdownListRows([value, adjacent(index + 1)]) ||
+      (inList && validMarkdownListRows([adjacent(index - 1), value]));
+  };
+  const indentedPipeTableAt = index => {
+    const first = lines[index]?.value.replace(/\r?\n$/, "") || "";
+    if (!/^[ \t]+\|/.test(first)) return false;
+    let end = index;
+    while (end < lines.length && /^[ \t]+\|/.test(lines[end].value.replace(/\r?\n$/, ""))) end++;
+    if (end - index < 2) return false;
+    return Boolean(parseTable(source.slice(lines[index].start, lines[end - 1].end), format));
+  };
   for (let i = 0; i < lines.length; i++) {
     const { value, start: lineStart, end } = lines[i];
     const trimmed = value.trim();
@@ -593,7 +612,7 @@ function splitBlocks(source, format, blockKinds = null) {
       continue;
     }
     if (inFootnoteContinuation && trimmed && !indentedLine && !/^\[\^[^\]]+\]:/.test(trimmed)) inFootnoteContinuation = false;
-    if (afterList && trimmed && !indentedLine && !isList(trimmed)) afterList = false;
+    if (afterList && trimmed && !indentedLine && !isList(value.trimStart().replace(/\r?\n$/, ""), i)) afterList = false;
     if ((format === "markdown" || format === "quarto") && indentedLine && trimmed && !inList && !afterList && !inQuote && !inFootnoteContinuation && !source.slice(start, lineStart).trim()) {
       inIndentedCode = true;
       continue;
@@ -605,6 +624,7 @@ function splitBlocks(source, format, blockKinds = null) {
       continue;
     }
     if (!trimmed) {
+      if ((format === "markdown" || format === "quarto") && inList && indentedPipeTableAt(i + 1)) continue;
       if (source.slice(start, lineStart).trim()) push(end);
       else if (result.length) { result[result.length - 1] += value; start = end; }
       inList = false;
@@ -622,7 +642,7 @@ function splitBlocks(source, format, blockKinds = null) {
       push(end);
       continue;
     }
-    if (isList(trimmed)) {
+    if (isList(value.trimStart().replace(/\r?\n$/, ""), i)) {
       if (source.slice(start, lineStart).trim() && !inList) push(lineStart);
       inList = true;
       afterList = true;
@@ -637,14 +657,52 @@ function splitBlocks(source, format, blockKinds = null) {
 }
 
 const markdownImage = /^!\[([^\]]*)\]\(([^\s)]+)([ \t]+"[^"]*")?\)(\{[^{}]*\})?$/;
+const validCaptionAttributes = value => {
+  if (typeof value !== "string" || !/^\{[^{}\r\n]+\}$/.test(value)) return false;
+  const body = value.slice(1, -1).trim();
+  const token = /(?:[A-Za-z][\w-]*=(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s{}]+)|#[A-Za-z0-9_.:-]+|\.[A-Za-z0-9_-]+)/y;
+  let at = 0, count = 0;
+  while (at < body.length) {
+    while (/[ \t]/.test(body[at] || "")) at++;
+    if (at >= body.length) break;
+    token.lastIndex = at;
+    const match = token.exec(body);
+    if (!match) return false;
+    at = token.lastIndex;
+    count++;
+  }
+  return count > 0;
+};
+function parseMarkdownListWithTable(body, format, context) {
+  if (format !== "markdown" && format !== "quarto") return null;
+  const lines = linesWithOffsets(body);
+  const firstText = lines[0]?.value.replace(/\r?\n$/, "") || "";
+  const first = markdownListMarker(firstText);
+  if (!first?.bullet) return null;
+  let tableLine = 1;
+  while (tableLine < lines.length && !lines[tableLine].value.trim()) tableLine++;
+  if (tableLine === 1 || tableLine >= lines.length || !/^\s+\|/.test(lines[tableLine].value)) return null;
+  const tableStart = lines[tableLine].start;
+  let tableEndLine = tableLine;
+  while (tableEndLine < lines.length && /^\s*\|/.test(lines[tableEndLine].value.replace(/\r?\n$/, ""))) tableEndLine++;
+  const tableEnd = lines[tableEndLine - 1].end;
+  if (body.slice(tableEnd).trim()) return null;
+  const tableRaw = body.slice(tableStart, tableEnd);
+  const table = parseTable(tableRaw, format, { parseInline: value => inline(value, format, context) });
+  if (!table) return null;
+  const itemText = first.text;
+  const paragraph = node("paragraph", { raw: itemText, format }, inline(itemText, format, context));
+  const item = node("list_item", {
+    raw: first.marker,
+    blockSeparator: body.slice(first.marker.length + itemText.length, tableStart),
+  }, [paragraph, table]);
+  return node("bullet_list", { format }, [item]);
+}
+
 function parseBlock(raw, format, context, blockKind = "normal") {
   if (blockKind === "indented-code") return node("raw_block", { value: raw, format });
   const lead = raw.match(/^\s*/)?.[0] || "";
-  let trail = raw.match(/\s*$/)?.[0] || "";
-  if (format === "markdown" || format === "quarto") {
-    const emptyLastItem = /(?:^|\r?\n)[ \t]*(?:[-+*]|\d+[.)])([ \t]+)(\r?\n*)$/.exec(raw);
-    if (emptyLastItem) trail = emptyLastItem[2];
-  }
+  const trail = format === "markdown" || format === "quarto" ? listTrail(raw) : raw.match(/\s*$/)?.[0] || "";
   const body = raw.slice(lead.length, raw.length - trail.length || raw.length);
   if (!body) return null;
   if (format === "markdown" || format === "quarto") {
@@ -659,11 +717,12 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     if (quote) return quote;
   }
   if (format === "quarto") {
-    const tableCaption = /^(Table:[ \t]*|:[ \t]+)([\s\S]*?)([ \t]+\{#tbl-[A-Za-z0-9_.:-]+\})?$/.exec(body);
+    const tableCaption = /^(Table:[ \t]*|:[ \t]+)([\s\S]*?)([ \t]+\{[^{}\r\n]*\})?$/.exec(body);
     if (tableCaption && tableCaption[2] && tableCaption[3]) {
+      const attrs = validCaptionAttributes(tableCaption[3].trim());
       const leading = lead + tableCaption[1];
-      const trailing = (tableCaption[3] || "") + trail;
-      return withSource(node("paragraph", { format }, inline(tableCaption[2], format, context)), raw, format, leading, trailing);
+      const trailing = (attrs ? tableCaption[3] : "") + trail;
+      return withSource(node("paragraph", { format }, inline(tableCaption[2] + (attrs ? "" : tableCaption[3]), format, context)), raw, format, leading, trailing);
     }
     const cell = parseQuartoCell(raw, { cellIndex: context.cellIndex });
     if (cell) { context.cellIndex++; return cell; }
@@ -701,6 +760,8 @@ function parseBlock(raw, format, context, blockKind = "normal") {
   if (format === "markdown" || format === "quarto") {
     const table = parseTable(raw, format, { parseInline: text => inline(text, format, context) });
     if (table) return table;
+    const listTable = parseMarkdownListWithTable(body, format, context);
+    if (listTable) return withSource(listTable, raw, format, lead, trail);
     const definition = parseColonDefinition(raw, format, text => inline(text, format, context));
     if (definition) return withSource(definition, raw, format, lead, trail);
   }
@@ -741,16 +802,15 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     return withSource(node("math_display", { value, originalValue: value, label: displayMath[2]?.slice(2, -1) || "", format }), raw, format, lead, trail);
   }
   const listRows = body.split(/\r?\n/);
-  const listItem = format === "org" ? /^([-+])(\s+)(.*)$/ : /^([-+*]|\d+[.)])([ \t]+)(.*)$/;
-  if (listRows.length && listRows.every(row => listItem.test(row))) {
-    const first = listItem.exec(listRows[0]);
-    const ordered = format !== "org" && /^\d/.test(first[1]);
-    const items = listRows.map(row => {
-      const m = listItem.exec(row);
-      const fragment = format === "quarto" ? /[ \t]+\{\.fragment\}$/.exec(m[3]) : null;
-      const body = fragment ? m[3].slice(0, -fragment[0].length) : m[3];
-      return node("list_item", { raw: `${m[1]}${m[2]}`, trailing: fragment?.[0] || "" }, [node("paragraph", { raw: body }, inline(body, format, context))]);
+  const legacyItems = format === "org" ? listRows.map(row => /^([-+])(\s+)(.*)$/.exec(row)) : null;
+  if (format !== "org" && listRows.every(row => !/^[ \t]/.test(row)) && validMarkdownListRows(listRows) || format === "org" && legacyItems?.every(Boolean)) {
+    const items = listRows.map((row, index) => {
+      const marker = format === "org" ? { marker: legacyItems[index][1] + legacyItems[index][2], text: legacyItems[index][3], ordered: false } : markdownListMarker(row);
+      const fragment = format === "quarto" ? /[ \t]+\{\.fragment\}$/.exec(marker.text) : null;
+      const itemBody = fragment ? marker.text.slice(0, -fragment[0].length) : marker.text;
+      return node("list_item", { raw: marker.marker, trailing: fragment?.[0] || "" }, [node("paragraph", { raw: itemBody }, inline(itemBody, format, context))]);
     });
+    const ordered = format !== "org" && markdownListMarker(listRows[0]).ordered;
     return withSource(node(ordered ? "ordered_list" : "bullet_list", { format }, items), raw, format, lead, trail);
   }
   // An indented first row is lead whitespace, not a nested child: decline.
@@ -778,8 +838,9 @@ function attachTableCaptions(blocks, format, context) {
     const leading = block.attrs.leading || "";
     const trailing = block.attrs.trailing || "";
     const body = raw.slice(leading.length, raw.length - trailing.length);
-    const caption = /^(Table:[ \t]*|:[ \t]+)([\s\S]*?)([ \t]+\{#tbl-[A-Za-z0-9_.:-]+\})?$/.exec(body);
+    const caption = /^(Table:[ \t]*|:[ \t]+)([\s\S]*?)([ \t]+\{[^{}\r\n]*\})?$/.exec(body);
     if (!caption || !caption[2].trim()) continue;
+    if (caption[3] && !validCaptionAttributes(caption[3].trim())) continue;
     const beforeTable = blocks[index - 1]?.type === "table";
     const afterTable = blocks[index + 1]?.type === "table";
     const attached = caption[1].startsWith("Table:") ? beforeTable || afterTable : beforeTable;
@@ -1022,6 +1083,21 @@ function renderBlock(value, format) {
     const caption = inlineChildrenOut(children[0]?.content || [], format);
     rendered = `![${caption}](${attrs.src}${attrs.options || ""})${attrs.graphicsOptions || ""}`;
   } else if (value.type === "math_display") rendered = `$$\n${attrs.value}\n$$`;
+  else if ((value.type === "ordered_list" || value.type === "bullet_list") &&
+      children.some(item => item.content?.length > 1 && item.content[1]?.type === "table") &&
+      (format === "markdown" || format === "quarto")) {
+    const newline = attrs.raw?.includes("\r\n") ? "\r\n" : "\n";
+    rendered = children.map(item => {
+      const marker = item.attrs?.raw || "- ";
+      const first = item.content?.[0];
+      const inline = inlineChildrenOut(first?.content || [], format);
+      let row = marker + (first ? preserveUnchangedInlineSource(first, format, inline) : "");
+      for (const block of (item.content || []).slice(1)) {
+        row += (item.attrs?.blockSeparator || newline) + renderBlock(block, format);
+      }
+      return row + (item.attrs?.trailing || "");
+    }).join(newline);
+  }
   else if ((value.type === "ordered_list" || value.type === "bullet_list") && needsNestedRender(value) && (format === "markdown" || format === "quarto")) {
     const newline = attrs.raw?.includes("\r\n") ? "\r\n" : "\n";
     rendered = renderNestedList(value, {
@@ -1029,25 +1105,12 @@ function renderBlock(value, format) {
     }).join(newline);
   }
   else if (value.type === "ordered_list" || value.type === "bullet_list") {
-    const nativeMarkers = [...(attrs.raw || "").matchAll(/^([ \t]*(?:[-+*]|\d+[.)])[ \t]+)/gm)].map(match => match[1]);
-    const firstMarker = /^(?:[-+*]|(\d+)([.)]))[ \t]+/.exec(nativeMarkers[0] || children[0]?.attrs?.raw || "");
-    const orderedPunctuation = firstMarker?.[2] || ".";
-    const orderedSpacing = /[ \t]+$/.exec(nativeMarkers[0] || "")?.[0] || " ";
-    const sourceNumbers = nativeMarkers.map(marker => /^(\d+)[.)]/.exec(marker)?.[1]).filter(Boolean).map(Number);
-    const repeatNumber = sourceNumbers.length > 0 && sourceNumbers.every(number => number === sourceNumbers[0]);
-    const bulletMarker = /^(?:[-+*])[ \t]+/.exec(nativeMarkers[0] || children[0]?.attrs?.raw || "")?.[0] || "- ";
-    let previousOrdered = Number(firstMarker?.[1]) || 1;
-    const repeatedOrdered = sourceNumbers.at(-1) || previousOrdered;
-    let previousMarker = bulletMarker;
+    const nativeMarkers = (attrs.raw || "").split(/\r?\n/).map(line => markdownListMarker(line)?.marker).filter(Boolean);
+    const markers = [];
     rendered = children.map((item, index) => {
-      let marker;
-      if (index < nativeMarkers.length) marker = item.attrs?.raw || nativeMarkers[index];
-      else if (value.type === "ordered_list") marker = `${repeatNumber ? repeatedOrdered : ++previousOrdered}${orderedPunctuation}${orderedSpacing}`;
-      else marker = previousMarker;
-      if (value.type === "ordered_list") {
-        const number = /^(\d+)[.)]/.exec(marker)?.[1];
-        if (number) previousOrdered = Number(number);
-      } else previousMarker = marker;
+      const marker = index < nativeMarkers.length ? item.attrs?.raw || nativeMarkers[index]
+        : value.type === "ordered_list" ? nextMarkdownListMarker(markers) : markers.at(-1) || "- ";
+      markers.push(marker);
       const body = (item.content || []).map(block => {
         const inline = inlineChildrenOut(block.content || [], format);
         return preserveUnchangedInlineSource(block, format, inline);

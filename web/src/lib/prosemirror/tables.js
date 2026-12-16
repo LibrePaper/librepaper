@@ -1,6 +1,6 @@
 import { Plugin } from "prosemirror-state";
 import { TextSelection } from "prosemirror-state";
-import { escapeNativeText, fingerprint } from "./native.js";
+import { escapeNativeText, fingerprint, markdownTextSourceOffsets, minimalChange } from "./native.js";
 import { layoutTypstSpanCells, scanTypstTableSpanCell } from "./typst-table-spans.js";
 import { parsePandocTable } from "./pandoc-tables.js";
 import { parseLatexColumnSpec, parseLatexTableStructure } from "./latex-tables.js";
@@ -67,8 +67,8 @@ function typstFillCss(fill) {
 
 function splitPipeRow(line, base) {
   const end = line.endsWith("\r") ? line.length - 1 : line.length;
-  let start = 0;
-  if (line[0] === "|") start = 1;
+  const indentation = /^[ \t]*/.exec(line)?.[0].length || 0;
+  const start = line[indentation] === "|" ? indentation + 1 : 0;
   const cells = [];
   let cellStart = start, escaped = false;
   for (let i = start; i < end; i++) {
@@ -80,7 +80,7 @@ function splitPipeRow(line, base) {
     cellStart = i + 1;
   }
   if (cellStart < end || line[end - 1] !== "|") cells.push({ from: base + cellStart, to: base + end, raw: line.slice(cellStart, end) });
-  const singleColumnPipes = line[0] === "|" && line[end - 1] === "|" && cells.length === 1;
+  const singleColumnPipes = line[indentation] === "|" && line[end - 1] === "|" && cells.length === 1;
   return cells.length >= 2 || singleColumnPipes ? cells : null;
 }
 
@@ -129,7 +129,7 @@ function parsePipeTable(raw, format, parseInline, base) {
   const sepFrom = lines[1].from, sepTo = sepFrom + lines[1].line.length;
   return tableNode(raw, format, rows, {
     separator: raw.slice(sepFrom, sepTo), separatorFrom: sepFrom, separatorTo: sepTo,
-    rowEnding: raw.includes("\r\n") ? "\r\n" : "\n", outerPipes: lines[0].line.startsWith("|") && lines[0].line.trimEnd().endsWith("|"),
+    rowEnding: raw.includes("\r\n") ? "\r\n" : "\n", outerPipes: lines[0].line.trimStart().startsWith("|") && lines[0].line.trimEnd().endsWith("|"),
   });
 }
 
@@ -696,14 +696,18 @@ export function serializeCell(cell, format, { serializeInline = null } = {}) {
   const leading = paragraph.attrs?.leading || "";
   const trailing = paragraph.attrs?.trailing || "";
   const contentEnd = raw.length - trailing.length;
-  if (raw.slice(leading.length, contentEnd) !== original) return null;
-  let prefix = 0;
-  while (prefix < original.length && prefix < visible.length && original[prefix] === visible[prefix]) prefix++;
-  let suffix = 0;
-  while (suffix < original.length - prefix && suffix < visible.length - prefix && original[original.length - 1 - suffix] === visible[visible.length - 1 - suffix]) suffix++;
-  const from = leading.length + prefix;
-  const to = raw.length - trailing.length - suffix;
-  const insert = escapeNativeText(visible.slice(prefix, visible.length - suffix), format);
+  const change = minimalChange(original, visible);
+  let from = leading.length + change.from;
+  let to = leading.length + change.to;
+  if (raw.slice(leading.length, contentEnd) !== original) {
+    if (format !== "markdown" && format !== "quarto") return null;
+    const mapped = markdownTextSourceOffsets(raw, original, leading.length);
+    if (mapped?.end !== contentEnd || !Number.isInteger(mapped.offsets[change.from]) ||
+        !Number.isInteger(mapped.offsets[change.to])) return null;
+    from = leading.length + mapped.offsets[change.from];
+    to = leading.length + mapped.offsets[change.to];
+  }
+  const insert = escapeNativeText(change.insert, format);
   return raw.slice(0, from) + insert + raw.slice(to);
 }
 

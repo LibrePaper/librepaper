@@ -1,6 +1,22 @@
+- id: markdown.table.pipe-escaped-pipe
+  type: ["Expression", "Meaning", {text: "c", nth: 2}, {text: "d", nth: 2}]
+  hidden: ["| Expression |", "---", "\\|"]
+
 - id: markdown.table.pipe-relative-widths
   type: ["A long description of the item", "Note", "A body cell with enough text", "1"]
   hidden: ["|", "---"]
+
+- id: markdown.table.simple-headerless
+  type: ["Apple", "Pear", "1.20", "0.85"]
+  hidden: ["-------", "------"]
+
+- id: markdown.table.grid-block-content
+  type: ["Step", "Details", "Install", "run the", "installer", "restart"]
+  hidden: ["+", "|"]
+
+- id: markdown.table.grid-headerless
+  type: ["Apple", "A red fruit", "Pear", "A green fruit"]
+  hidden: ["+", "|"]
 
 - id: markdown.table.citation-cells
   type: ["Study", "Finding", "Positive effect", "Null effect"]
@@ -11,3 +27,11 @@
   type: ["Quantity", "Formula", "Area", "Volume"]
   objects: ["$\\pi r^2$", "$\\frac{4}{3}\\pi r^3$"]
   hidden: ["|", "---"]
+
+- id: markdown.table.grid-footer
+  type: ["Fruit", "Price", "Bananas", "Oranges", "Sum"]
+  hidden: ["+", "|", "==============="]
+
+- id: markdown.table.caption-attributes
+  type: ["Prices in dollars."]
+  hidden: ["{#tbl-prices .wide}", ":"]

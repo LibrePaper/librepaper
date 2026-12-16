@@ -25,9 +25,25 @@
   type: ["First step", "Second step"]
   hidden: ["1) ", "2) "]
 
+- id: markdown.list.ordered-letters
+  type: ["First item", "Second item", "Third item"]
+  hidden: ["a. ", "b. ", "c. "]
+
+- id: markdown.list.ordered-roman
+  type: ["First point", "Second point", "Third point"]
+  hidden: ["i. ", "ii. ", "iii. "]
+
+- id: markdown.list.ordered-auto-hash
+  type: ["Numbered by the writer", "Also numbered by the writer", "Third item"]
+  hidden: ["#. "]
+
 - id: markdown.list.task
   type: ["Write the draft", "Collect the data", "Submit the paper"]
   hidden: ["- [ ]", "- [x]"]
+
+- id: markdown.list.item-with-table
+  type: ["Item with a table:", "Key", "Value", {text: "a", nth: 3}, "1"]
+  hidden: ["- ", "|", "---"]
 
 - id: markdown.list.separated-by-comment
   type: ["one", "two", "three", "four"]

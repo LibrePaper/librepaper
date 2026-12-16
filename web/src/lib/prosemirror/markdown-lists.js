@@ -3,8 +3,104 @@ import { fingerprint } from "./native.js";
 // its indent column lies between that item's content column and three columns
 // past it; a row is a sibling when its indent equals an open level's indent.
 // Every other shape declines, so the caller keeps the literal paragraph.
-const ROW = /^([ \t]*)([-+*]|\d+[.)])([ \t]+)/;
+const ROW = /^([ \t]*)([-+*]|#(?:[.)])|(?:\d+|[A-Za-z]+)[.)]|\([A-Za-z0-9]+\))([ \t]+)/;
 const LIST_TYPES = ["ordered_list", "bullet_list"];
+
+export function markdownListMarker(row) {
+  const match = ROW.exec(row ?? "");
+  if (!match) return null;
+  const token = match[2];
+  const bullet = /^[-+*]$/.test(token);
+  return { marker: match[0], token, text: row.slice(match[0].length), ordered: !bullet, bullet,
+    indentation: match[1], spacing: match[3] };
+}
+
+function romanValue(value) {
+  const symbols = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+  const lower = value.toLowerCase();
+  if (!/^(?=[ivxlcdm]+$)m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$/i.test(value)) return null;
+  let total = 0;
+  for (let i = 0; i < lower.length; i++) total += (symbols[lower[i]] < (symbols[lower[i + 1]] || 0) ? -1 : 1) * symbols[lower[i]];
+  return total;
+}
+
+/** Reject isolated letter/roman/hash rows and ordinary sentence initials. */
+export function validMarkdownListRows(rows) {
+  if (!rows.length) return false;
+  const markers = rows.map(markdownListMarker);
+  if (markers.some(marker => !marker)) return false;
+  const first = markers[0];
+  if (markers.some(marker => marker.ordered !== first.ordered || marker.bullet !== first.bullet)) return false;
+  if (!first.ordered) return true;
+  const tokens = markers.map(marker => marker.token);
+  if (tokens.every(token => /^[0-9]+[.)]$/.test(token) || /^\([0-9]+\)$/.test(token))) return true;
+  if (tokens.every(token => /^#[.)]$/.test(token))) return tokens.length >= 2;
+  if (tokens.length < 2) return false;
+  if (tokens.some(token => /^\([A-Za-z0-9]+\)$/.test(token))) return false;
+  const bare = tokens.map(token => token.slice(0, -1));
+  const delimiter = first.token.at(-1);
+  if (tokens.some(token => token.at(-1) !== delimiter)) return false;
+  if (bare.every(token => /^[A-Za-z]$/.test(token)) && bare.every((token, index) => index === 0 || token === String.fromCharCode(bare[index - 1].charCodeAt(0) + 1))) {
+    if (bare[0] === bare[0].toUpperCase() && delimiter === "." && markers[0].spacing.length < 2) return false;
+    return true;
+  }
+  const roman = bare.map(romanValue);
+  return roman.every((value, index) => value != null && (index === 0 || value === roman[index - 1] + 1));
+}
+
+export function markdownOrderedListAttributes(markers) {
+  const parsed = markers.map(marker => markdownListMarker(marker));
+  if (!parsed.length || parsed.some(item => !item?.ordered)) return {};
+  const tokens = parsed.map(item => item.token);
+  const numeric = tokens.map(token => /^(\d+)[.)]$/.exec(token));
+  if (numeric.every(Boolean)) return Number(numeric[0][1]) > 1 ? { start: Number(numeric[0][1]) } : {};
+  if (tokens.every(token => /^#[.)]$/.test(token))) return {};
+  const bare = tokens.map(token => token.slice(0, -1));
+  const delimiter = parsed[0].token.at(-1);
+  if (bare.every(token => /^[A-Za-z]$/.test(token)) && bare.every((token, index) => index === 0 || token === String.fromCharCode(bare[index - 1].charCodeAt(0) + 1))) {
+    return { type: bare[0] === bare[0].toUpperCase() ? "A" : "a", start: bare[0].toLowerCase().charCodeAt(0) - 96, "data-marker-delimiter": delimiter };
+  }
+  const roman = bare.map(romanValue);
+  if (roman.every((value, index) => value != null && (index === 0 || value === roman[index - 1] + 1))) {
+    return { type: bare[0] === bare[0].toUpperCase() ? "I" : "i", start: roman[0], "data-marker-delimiter": delimiter };
+  }
+  return {};
+}
+
+function romanText(number) {
+  if (!Number.isInteger(number) || number < 1 || number > 3999) return null;
+  /** @type {[number, string][]} */
+  const values = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]];
+  let output = "";
+  for (const [value, token] of values) while (number >= value) { output += token; number -= value; }
+  return output;
+}
+
+export function nextMarkdownListMarker(markers) {
+  const parsed = markers.map(marker => markdownListMarker(marker)).filter(Boolean);
+  const last = parsed.at(-1);
+  if (!last) return "1. ";
+  if (!last.ordered) return `${last.token}${last.spacing}`;
+  const sourceTokens = parsed.map(item => item.token);
+  const delimiter = last.token.at(-1);
+  const spacing = last.spacing;
+  if (sourceTokens.every(token => /^#[.)]$/.test(token))) return `${last.token}${spacing}`;
+  if (sourceTokens.every(token => /^\d+[.)]$/.test(token))) {
+    const values = sourceTokens.map(token => Number(token.slice(0, -1)));
+    return `${values.every(value => value === values[0]) ? values[0] : values.at(-1) + 1}${delimiter}${spacing}`;
+  }
+  const bare = sourceTokens.map(token => token.slice(0, -1));
+  if (bare.every(token => /^[A-Za-z]$/.test(token))) {
+    const next = String.fromCharCode(bare.at(-1).charCodeAt(0) + 1);
+    return `${next}${delimiter}${spacing}`;
+  }
+  const roman = bare.map(romanValue);
+  if (roman.every(value => value != null)) {
+    const rendered = romanText(roman.at(-1) + 1);
+    return rendered ? `${bare[0] === bare[0].toUpperCase() ? rendered.toUpperCase() : rendered}${delimiter}${spacing}` : `1.${spacing}`;
+  }
+  return `1.${spacing}`;
+}
 
 export function columnWidth(text) {
   let column = 0;
@@ -14,7 +110,7 @@ export function columnWidth(text) {
 
 // Trailing text that parseBlock keeps outside the list body.
 export function listTrail(raw) {
-  const emptyLastItem = /(?:^|\r?\n)[ \t]*(?:[-+*]|\d+[.)])([ \t]+)(\r?\n*)$/.exec(raw);
+  const emptyLastItem = /(?:^|\r?\n)[ \t]*(?:[-+*]|(?:\d+|[A-Za-z]+|#)[.)])([ \t]+)((?:\r?\n)*)$/.exec(raw);
   return emptyLastItem ? emptyLastItem[2] : raw.match(/\s*$/)?.[0] || "";
 }
 
@@ -22,7 +118,7 @@ function markerInfo(prefix) {
   const match = ROW.exec(prefix ?? "");
   if (!match || match[0] !== prefix) return null;
   const bullet = match[2];
-  const ordered = /^\d/.test(bullet);
+  const ordered = !/^[-+*]$/.test(bullet);
   return {
     prefix,
     width: columnWidth(match[1]),
@@ -46,6 +142,7 @@ export function parseNestedListTree(body) {
     if (!match) return null;
     rows.push({
       start, textEnd, next: newline < 0 ? body.length : newline + 1,
+      value,
       prefix: match[0], textStart: start + match[0].length,
       indented: match[1] !== "", indentWidth: columnWidth(match[1]), contentCol: columnWidth(match[0]),
       info: markerInfo(match[0]),
@@ -73,6 +170,9 @@ export function parseNestedListTree(body) {
     previous = { row, child: null };
     level.items.push(previous);
   }
+  const validLevels = level => validMarkdownListRows(level.items.map(item => item.row.value)) &&
+    level.items.every(item => !item.child || validLevels(item.child));
+  if (!validLevels(levels[0])) return null;
   const build = level => {
     const items = level.items.map(({ row, child }) => ({
       marker: row.prefix, start: row.start, textStart: row.textStart, textEnd: row.textEnd, lineEnd: row.next,

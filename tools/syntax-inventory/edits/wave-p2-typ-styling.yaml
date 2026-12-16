@@ -10,6 +10,10 @@
   type: ['First', 'Second']
   hidden: ['#set enum(numbering: "a)")']
 
+- id: typst.styling.set-figure-supplement
+  type: ['A box.', 'See']
+  hidden: ['#set figure(supplement: [Exhibit])']
+
 - id: typst.styling.set-rect-stroke
   type: ['Boxed']
   hidden: ['#set rect(stroke: 1pt + gray, radius: 2pt)']
@@ -25,6 +29,10 @@
 - id: typst.styling.show-regex
   type: ['The numbers 1 to 10 are red.']
   hidden: ['#show regex("\\d+"): set text(red)']
+
+- id: typst.styling.show-link
+  type: ['See example.com']
+  hidden: ['#show link: underline']
 
 - id: typst.styling.show-raw-set
   type: ['Inline', 'and a block:']

@@ -134,3 +134,50 @@ test("grid Pandoc table cell edits keep neighboring columns and borders aligned"
   assert.equal(changed.split("\n")[4], source.split("\n")[4]);
   assert.equal(changed.split("\n").length, source.split("\n").length);
 });
+
+test("headerless simple tables retain editable cells and fixed column positions", () => {
+  const source = "-------  ------\nApple    1.20\nPear     0.85\n-------  ------\n";
+  const doc = schema.nodeFromJSON(parse(source, "markdown"));
+  let table;
+  doc.descendants(node => { if (node.type.name === "table") table = node; });
+  assert.ok(table, "the headerless dash table is semantic");
+  assert.equal(table.childCount, 2);
+  assert.equal(table.child(0).attrs.header, false);
+  assert.equal(serialize(doc.toJSON(), "markdown"), source);
+  const changed = editCell(source, "Apple", "Apples");
+  assert.equal(changed, source.replace("Apple    1.20", "Apples   1.20"));
+  assert.equal(changed.split("\n")[1].indexOf("1.20"), source.split("\n")[1].indexOf("1.20"));
+});
+
+test("headerless grid tables retain editable data rows", () => {
+  const source = "+----------------+----------------+\n| Apple          | A red fruit    |\n+----------------+----------------+\n| Pear           | A green fruit  |\n+----------------+----------------+\n";
+  const doc = schema.nodeFromJSON(parse(source, "markdown"));
+  let table;
+  doc.descendants(node => { if (node.type.name === "table") table = node; });
+  assert.ok(table, "a grid without an equals separator is a table");
+  assert.equal(table.childCount, 2);
+  assert.equal(table.child(0).attrs.header, false);
+  assert.equal(serialize(doc.toJSON(), "markdown"), source);
+  assert.equal(editCell(source, "Pear", "Pear fruit"), source.replace("Pear           |", "Pear fruit     |"));
+});
+
+test("escaped pipe delimiters stay inside editable cells", () => {
+  const source = "| Expression | Meaning |\n|------------|---------|\n| a \\| b     | a or b  |\n| c \\| d     | c or d  |\n";
+  const doc = schema.nodeFromJSON(parse(source, "markdown"));
+  let table;
+  doc.descendants(node => { if (node.type.name === "table") table = node; });
+  assert.ok(table);
+  assert.equal(table.child(1).child(0).textContent, "a | b");
+  assert.equal(serialize(doc.toJSON(), "markdown"), source);
+  assert.equal(editCell(source, "a | b", "a || b"), source.replace("a \\| b", "a \\|\\| b"));
+});
+
+test("Markdown caption attribute suffix remains exact during caption edits", () => {
+  const source = "| Item  | Price |\n|-------|------:|\n| Apple | 1.20  |\n\n: Prices in dollars. {#tbl-prices .wide}\n";
+  const doc = schema.nodeFromJSON(parse(source, "markdown"));
+  let caption;
+  doc.descendants(node => { if (node.type.name === "paragraph" && node.textContent === "Prices in dollars.") caption = node; });
+  assert.ok(caption, "caption text is editable prose");
+  assert.equal(caption.attrs.trailing, " {#tbl-prices .wide}\n");
+  assert.equal(editCell(source, "Prices", "Costs"), source.replace("Prices in dollars.", "Costs in dollars."));
+});

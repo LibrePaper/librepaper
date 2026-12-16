@@ -193,8 +193,8 @@ function edit(ctx, build, expected) {
 // In the fixed-width examples a longer word consumes following padding.
 // The last column can grow freely unless the row ends in a grid border.
 function expectedTextEdit(f, at, text, replacement) {
-  const grid = f.id === "markdown.table.grid";
-  const firstColumn = ["markdown.table.simple", "markdown.table.multiline"].includes(f.id) &&
+  const grid = f.id.startsWith("markdown.table.grid");
+  const firstColumn = ["markdown.table.simple", "markdown.table.simple-headerless", "markdown.table.multiline"].includes(f.id) &&
     ["Item", "Apple", "Pear", "Name", "Alpha", "Beta"].includes(text);
   if (grid || firstColumn) {
     const spaces = /^ */.exec(f.source.slice(at + text.length))[0];

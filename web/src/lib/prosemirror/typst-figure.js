@@ -30,7 +30,7 @@ export function parseTypstCaptionFigure(source, parseInline) {
   const args = splitTypstArgs(source, open + 1, close - 1);
   if (!args?.length || hasComment(source.slice(open + 1, close - 1))) return null;
 
-  let caption = null, body = null;
+  let caption = null, body = null, kind = false, supplement = false, placement = false, scope = false;
   for (const arg of args) {
     const part = trimRange(source, arg.from, arg.to);
     const text = source.slice(part.from, part.to);
@@ -43,17 +43,38 @@ export function parseTypstCaptionFigure(source, parseInline) {
       caption = source.slice(captionOpen + 1, end - 1);
       continue;
     }
-    if (/^placement\s*:\s*(?:none|auto|top|bottom)$/.test(text)) continue;
+    if (/^placement\s*:\s*(?:none|auto|top|bottom)$/.test(text)) {
+      if (placement) return null;
+      placement = true;
+      continue;
+    }
+    if (/^scope\s*:\s*"parent"$/.test(text)) {
+      if (scope) return null;
+      scope = true;
+      continue;
+    }
+    if (/^kind\s*:\s*"[A-Za-z][A-Za-z0-9_-]*"$/.test(text)) {
+      if (kind) return null;
+      kind = true;
+      continue;
+    }
+    const supplementArg = /^supplement\s*:\s*\[([A-Za-z][A-Za-z0-9 .-]*)\]$/.exec(text);
+    if (supplementArg) {
+      if (supplement) return null;
+      supplement = true;
+      continue;
+    }
     if (!body && /^rect\[[^\[\]\r\n]+\]$/.test(text)) {
       body = text;
       continue;
     }
-    if (body || !/^(?:raw|rect|image)\s*\(/.test(text)) return null;
+    if (body || !/^(?:raw|rect|image|circle)\s*\(/.test(text)) return null;
     const bodyOpen = part.from + text.indexOf("(");
     const bodyEnd = balancedGroupEnd(source, bodyOpen, "(", ")");
     if (bodyEnd !== part.to) return null;
-    if (text.startsWith("rect") && !/^rect\(\s*width\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em)\s*\)$/.test(text)) return null;
+    if (text.startsWith("rect") && !/^rect\(\s*width\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em|%)(?:\s*,\s*height\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em|%))?\s*\)$/.test(text)) return null;
     if (text.startsWith("image") && !/^image\(\s*"[^"\r\n]+"(?:\s*,\s*width\s*:\s*\d+(?:\.\d+)?%?)?\s*\)$/.test(text)) return null;
+    if (text.startsWith("circle") && !/^circle\(\s*radius\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em)\s*\)$/.test(text)) return null;
     body = text;
   }
   if (!caption || !body) return null;
