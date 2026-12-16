@@ -664,12 +664,12 @@ export function parse(source, format = "latex") {
   );
   const metadataEnd = format === "latex" ? start : format === "typst" ? settings : 0;
   const metadata = metadataEnd > 0 ? findMetadataTitle(source.slice(0, metadataEnd), format) : null;
-  const hasTitle = metadata?.value.trim() && titleNotDuplicated(blocks, metadata.value);
-  if (hasTitle) blocks.unshift(node("metadata_title", { format, originalValue: metadata.value }, [textNode(metadata.value)]));
+  const hasTitle = metadata && (metadata.value.trim() ? titleNotDuplicated(blocks, metadata.value) : format === "typst");
+  if (hasTitle) blocks.unshift(node("metadata_title", { format, originalValue: metadata.value }, metadata.value ? [textNode(metadata.value)] : []));
   const fields = metadataEnd <= 0 ? [] : format === "latex" ? findLatexMetadataAuthors(source.slice(0, metadataEnd)) : format === "typst" ? typstFrontmatter(source.slice(0, metadataEnd)) : [];
   for (let index = fields.length - 1; index >= 0; index--) {
     const field = fields[index];
-    blocks.splice(hasTitle ? 1 : 0, 0, node("metadata_field", { format, originalValue: field.value, fieldIndex: index, kind: field.kind }, [textNode(field.value)]));
+    blocks.splice(hasTitle ? 1 : 0, 0, node("metadata_field", { format, originalValue: field.value, fieldIndex: index, kind: field.kind }, field.value ? [textNode(field.value)] : []));
   }
   if (!blocks.length) blocks.push(node("paragraph"));
   const doc = node("doc", { prefix: source.slice(0, bodyStart) + leading, suffix: source.slice(bodyEnd), source: nativeSource, format, ...(context.latexBookLike ? { latexBookLike: true } : {}) }, blocks);

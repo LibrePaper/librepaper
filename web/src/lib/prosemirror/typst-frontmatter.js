@@ -30,7 +30,7 @@ export function typstFrontmatter(prefix) {
         if (!end || end > author.to) continue;
         for (const item of splitTypstArgs(source, opening + 1, end - 1) || []) {
           const rawItem = source.slice(item.from, item.to);
-          const literal = /^\s*(name|affiliation)\s*:\s*"([^"\\\r\n]+)"\s*$/.exec(rawItem);
+          const literal = /^\s*(name|affiliation)\s*:\s*"([^"\\\r\n]*)"\s*$/.exec(rawItem);
           if (!literal) continue;
           const from = item.from + rawItem.indexOf('"') + 1;
           results.push({ kind: literal[1] === "name" ? "author" : "affiliation", value: literal[2], from, to: from + literal[2].length, fieldFrom: item.from, fieldTo: item.to });
@@ -41,11 +41,11 @@ export function typstFrontmatter(prefix) {
       if (close !== valueStart + valueRaw.length) continue;
       const body = source.slice(valueStart + 1, close - 1);
       const value = body.trim();
-      if (!value || /[\r\n#\[\]]/.test(value)) continue;
+      if (/[\r\n#\[\]]/.test(value)) continue;
       const from = valueStart + 1 + body.indexOf(value);
       results.push({ kind, value, from, to: from + value.length, fieldFrom: arg.from, fieldTo: arg.to });
     } else if (kind === "affiliation") {
-      const literal = /^"([^"\\\r\n]+)"$/.exec(valueRaw);
+      const literal = /^"([^"\\\r\n]*)"$/.exec(valueRaw);
       if (!literal) continue;
       const from = valueStart + source.slice(valueStart, arg.to).indexOf('"') + 1;
       results.push({ kind, value: literal[1], from, to: from + literal[1].length, fieldFrom: arg.from, fieldTo: arg.to });
@@ -53,7 +53,7 @@ export function typstFrontmatter(prefix) {
       const close = balancedGroupEnd(source, valueStart, "(", ")");
       if (close !== valueStart + valueRaw.length) continue;
       for (const item of splitTypstArgs(source, valueStart + 1, close - 1) || []) {
-        const literal = /^\s*"([^"\\\r\n]+)"\s*$/.exec(source.slice(item.from, item.to));
+        const literal = /^\s*"([^"\\\r\n]*)"\s*$/.exec(source.slice(item.from, item.to));
         if (!literal) continue;
         const from = item.from + source.slice(item.from, item.to).indexOf('"') + 1;
         results.push({ kind, value: literal[1], from, to: from + literal[1].length, fieldFrom: item.from, fieldTo: item.to });

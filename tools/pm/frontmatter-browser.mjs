@@ -24,6 +24,26 @@ export async function runCases(page) {
     assert.equal(await page.evaluate(() => window.currentText()), source.replace("A. Visitor", "A. Visitor Jr"), `${format}: author edit changes only its native source`);
     assert.equal(await author.textContent(), "A. Visitor Jr");
     if (format === "typst") {
+      // Replacing a whole metadata field must remain a native source edit,
+      // without opening recovery or leaving Visual mode.
+      const replacements = [
+        ["A. Visitor", "Replacement"],
+        ["Test Article", "Replacement"],
+        ["Department of Statistics, University of Example", "Replacement"],
+        ["causal inference", "Replacement"],
+      ];
+      for (const [original, replacement] of replacements) {
+        await page.evaluate(source => window.mountCustomPaper("typst", source), source);
+        await title.waitFor({ state: "visible" });
+        await page.evaluate(value => window.caretAt(value, 0), original);
+        await page.keyboard.press("Home");
+        await page.keyboard.press("Shift+End");
+        await page.keyboard.press("Backspace");
+        await page.keyboard.type(replacement);
+        const expected = source.replace(original, replacement);
+        assert.equal(await page.evaluate(() => window.currentText()), expected, `typst: replacing ${original} preserves exact native source`);
+        assert.equal(await page.locator(".pm-app-recovery").count(), 0, `typst: replacing ${original} does not open recovery`);
+      }
       const math = page.locator(".ProseMirror math");
       await math.first().waitFor({ state: "attached" });
       const mathText = await page.locator(".ProseMirror math").allTextContents();
