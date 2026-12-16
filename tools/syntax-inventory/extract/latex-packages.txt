@@ -1,0 +1,229 @@
+# LaTeX packages and classes that extract/latex.mjs inventories.
+#
+# One entry per line: `package <name>` or `class <name>`. Blank lines and
+# lines starting with # are ignored. Each name appears once. Grouped by use.
+
+# Mathematics
+package amsmath
+package amssymb
+package amsfonts
+package amsthm
+package mathtools
+package bm
+package physics
+package cancel
+package siunitx
+package mhchem
+package esint
+package mathrsfs
+package stmaryrd
+package mathdots
+package nicematrix
+package empheq
+package commath
+package derivative
+package centernot
+package nicefrac
+
+# Tables
+package booktabs
+package longtable
+package tabularx
+package tabulary
+package xltabular
+package supertabular
+package multirow
+package makecell
+package threeparttable
+package tabularray
+package array
+package colortbl
+package dcolumn
+package arydshln
+package hhline
+package diagbox
+
+# Floats, figures and captions
+package graphicx
+package graphics
+package subcaption
+package subfig
+package caption
+package wrapfig
+package float
+package rotating
+package adjustbox
+package epsfig
+package floatrow
+package placeins
+package afterpage
+package flafter
+package endfloat
+package pict2e
+
+# References, links and notes
+package hyperref
+package bookmark
+package xurl
+package hypcap
+package cleveref
+package varioref
+package url
+package nameref
+package xr
+package xr-hyper
+package natbib
+package biblatex
+package apacite
+package harvard
+package cite
+package bibentry
+package csquotes
+package footnote
+package footmisc
+package bigfoot
+
+# Lists and code
+package enumitem
+package paralist
+package listings
+package minted
+package fancyvrb
+package moreverb
+package verbatim
+package upquote
+package algorithm
+package algorithmicx
+package algpseudocode
+package algorithm2e
+
+# Diagrams and plots
+package tikz
+package tikz-cd
+package pgfplots
+package pgf
+package circuitikz
+package chemfig
+package forest
+package pgfkeys
+
+# Colour and boxes
+package xcolor
+package color
+package tcolorbox
+package mdframed
+package framed
+package soul
+package ulem
+
+# Page layout and typography
+package geometry
+package fancyhdr
+package titlesec
+package titletoc
+package tocloft
+package sectsty
+package setspace
+package parskip
+package indentfirst
+package titling
+package changepage
+package microtype
+package ragged2e
+package hyphenat
+package lastpage
+package pdflscape
+package lscape
+package fullpage
+package emptypage
+package chngcntr
+package remreset
+
+# Fonts and encodings
+package fontenc
+package inputenc
+package fontspec
+package unicode-math
+package lmodern
+package times
+package mathptmx
+package mathpazo
+package libertine
+package kpfonts
+package fourier
+package helvet
+package cmap
+package textcomp
+
+# Languages
+package babel
+package polyglossia
+
+# Document structure and extras
+package multicol
+package paracol
+package lineno
+package todonotes
+package marginnote
+package appendix
+package authblk
+package abstract
+package import
+package subfiles
+package standalone
+package pdfpages
+package xspace
+package epigraph
+package lettrine
+package pifont
+package fontawesome5
+package marvosym
+
+# Glossaries and indexes
+package glossaries
+package glossaries-extra
+package acronym
+package nomencl
+package makeidx
+package imakeidx
+
+# Programming and utilities
+package xparse
+package expl3
+package etoolbox
+package ifthen
+package xifthen
+package calc
+package iftex
+package ifluatex
+package kvoptions
+package xkeyval
+package xstring
+package environ
+package thmtools
+package ntheorem
+
+# Classes
+class article
+class report
+class book
+class letter
+class beamer
+class amsart
+class amsproc
+class memoir
+class scrartcl
+class scrreprt
+class scrbook
+class IEEEtran
+class acmart
+class elsarticle
+class revtex4-2
+class moderncv
+class llncs
+class svjour3
+class sn-jnl
+class jss
+class achemso
+class tufte-book
+class tufte-handout
