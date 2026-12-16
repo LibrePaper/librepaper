@@ -1,5 +1,5 @@
 import { serialize } from "./core.js";
-import { parseTypstHeading } from "./headings.js";
+import { latexHeadingCommandForLevel, parseTypstHeading } from "./headings.js";
 import { escapeNativeText, nativeNewline } from "./native.js";
 import { Slice } from "prosemirror-model";
 
@@ -69,6 +69,20 @@ const oneSplice = (from, to, expected, insert, spans) => {
   return [{ from, to, expected, insert }];
 };
 
+function tableDeleteObject(node) {
+  if (node?.type?.name === "table") return true;
+  if (node?.type?.name !== "container" || !["figure", "table", "table*"].includes(node.attrs?.environment)) return false;
+  let count = 0;
+  node.descendants(child => { if (child.type?.name === "table") count++; });
+  return count === 1;
+}
+function sameEditableTree(a, b) {
+  if (!a || !b || nodeType(a) !== nodeType(b) || a.childCount !== b.childCount || a.text !== b.text) return false;
+  if (a.isLeaf) return a.eq(b);
+  for (let i = 0; i < a.childCount; i++) if (!sameEditableTree(a.child(i), b.child(i))) return false;
+  return true;
+}
+
 // Remove one selected object while keeping the surrounding native separators.
 // This mirrors tools/pm/edits-lib.mjs's removedBlock behavior, but deliberately
 // keeps the following block's indentation (only whole blank lines are consumed),
@@ -82,7 +96,8 @@ function objectDelete({ before, after, source, map, transactions }) {
   const node = before.doc.nodeAt(step.from);
   const type = nodeType(node);
   const footnoteDefinition = type === "paragraph" && ["markdown", "quarto"].includes(node?.attrs?.format) && /^\[\^[^\]\r\n]+\]:/.test(node?.attrs?.leading || "");
-  const object = node?.isAtom || node?.type?.spec?.atom || node?.isLeaf || type === "figure" || type === "raw_block" || type === "math_display" || footnoteDefinition;
+  const tableObject = tableDeleteObject(node);
+  const object = node?.isAtom || node?.type?.spec?.atom || node?.isLeaf || type === "figure" || type === "raw_block" || type === "math_display" || tableObject || footnoteDefinition;
   if (!node || step.from + node.nodeSize !== step.to || !object || type === "text" || type === "paragraph" && !footnoteDefinition || type === "heading") return fail();
   const found = { node, pos: step.from };
 
@@ -94,11 +109,12 @@ function objectDelete({ before, after, source, map, transactions }) {
     const block = { from: found.pos, to: found.pos + node.nodeSize };
     const owner = entryAt(map, block);
     if (!owner || nodeType(owner.node) !== type || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return fail();
+    if (tableObject && !sameEditableTree(owner.node, node)) return fail();
     const rawValue = owner.node.attrs?.raw ?? owner.node.attrs?.value;
     const nodeValue = node.attrs?.raw ?? node.attrs?.value;
     const raw = footnoteDefinition ? rawValue : rawValue?.trim();
     const nodeRaw = footnoteDefinition ? nodeValue : nodeValue?.trim();
-    if (typeof raw !== "string" || !raw || raw !== nodeRaw) return fail();
+    if (typeof raw !== "string" || !raw || !tableObject && raw !== nodeRaw) return fail();
     const from = source.indexOf(raw, owner.start);
     const to = from < 0 ? null : from + raw.length;
     if (to == null || from < owner.start || to > owner.end || source.slice(from, to) !== raw) return fail();
@@ -204,7 +220,7 @@ function paragraphHeading({ before, after, source, format, map, window }) {
       const trailing = content.match(/\s*$/)?.[0] || "";
       const body = content.slice(leading.length, content.length - trailing.length);
       if (!body || /(?:^|[^\\])[%]/.test(body)) return fail();
-      const command = ["section", "subsection", "subsubsection"][Math.max(0, Math.min(2, (next.node.attrs.level || 1) - 1))];
+      const command = latexHeadingCommandForLevel(next.node.attrs.level || 1, before.doc.attrs.latexBookLike);
       insert = `${leading}\\${command}{${body}}${trailing}`;
     } else {
       const prefixLength = content.match(/^\s*/)?.[0].length || 0;
@@ -219,7 +235,7 @@ function paragraphHeading({ before, after, source, format, map, window }) {
     // A Typst label would stay behind as visible prose once the heading marker goes.
     if (format === "typst" && parseTypstHeading(raw)?.label) return fail();
     if (format === "latex") {
-      match = /^(\s*)(\\(?:chapter|section|subsection|subsubsection)\*?)(?:\s*(?:\[[^\]]*\])?\s*)\{([\s\S]*)\}(?:\s*\\label\{[^{}]+\})?(\s*)$/.exec(raw);
+      match = /^(\s*)(\\(?:chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?)(?:\s*(?:\[[^\]]*\])?\s*)\{([\s\S]*)\}(?:\s*\\label\{[^{}]+\})?(\s*)$/.exec(raw);
       if (!match || /\\label|\[[^\]]*\]/.test(raw)) return fail();
       insert = match[1] + match[3] + match[4];
     } else {

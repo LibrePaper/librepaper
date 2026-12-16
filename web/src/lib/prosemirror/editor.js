@@ -112,17 +112,17 @@ function mathNodeView({ node, view, getPos, label, actionLabel = label, display 
     }
   };
   render();
-  const select = () => {
+  const select = (edit = true) => {
     const pos = getPos();
     if (typeof pos !== "number") return;
     const context = captureEditorContext(view);
     const tr = view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos));
     view.dispatch(tr);
     view.focus();
-    open?.(context);
+    if (edit) open?.(context);
   };
   if (display) dom.append(createFrameAction(actionLabel, select), content);
-  content.addEventListener("click", event => { event.preventDefault(); select(); });
+  content.addEventListener("click", event => { event.preventDefault(); select(!display); });
   content.addEventListener("keydown", event => {
     if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); select(); }
   });
@@ -469,10 +469,14 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
     };
     apply.addEventListener("click", commit);
     const cancelDraft = () => { close({ discard: input.value !== initialValue }); };
+    const dismissDialog = () => {
+      if (input.value !== initialValue) { cancel.focus(); return; }
+      close();
+    };
     cancel.addEventListener("click", cancelDraft);
-    dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
+    dialog.addEventListener("cancel", event => { event.preventDefault(); dismissDialog(); });
     input.addEventListener("keydown", event => {
-      if (event.key === "Escape") { event.preventDefault(); close(); }
+      if (event.key === "Escape") { event.preventDefault(); dismissDialog(); }
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); commit(); }
     });
     const heading = document.createElement("strong");
@@ -480,7 +484,7 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
     dialog.append(heading, input, apply, cancel);
     document.body.append(dialog);
     dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
-    dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
+    dialog.addEventListener("click", event => { if (event.target === dialog) dismissDialog(); });
     active = { dialog, input, initialValue, baseSource, owner, recovered: Boolean(recovered), committed: false, restoreContext: restoreContext || captureEditorContext(view) };
     const updateCancelLabel = () => { cancel.textContent = input.value !== initialValue ? labels.discard : labels.cancel; };
     input.addEventListener("input", updateCancelLabel);
@@ -599,12 +603,16 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
     };
     apply.addEventListener("click", commit);
     const cancelDraft = () => { close({ discard: input.value !== normalizedOriginal }); };
+    const dismissDialog = () => {
+      if (input.value !== normalizedOriginal) { cancel.focus(); return; }
+      close();
+    };
     cancel.addEventListener("click", cancelDraft);
     dialog.addEventListener("cancel", event => {
-      event.preventDefault(); close();
+      event.preventDefault(); dismissDialog();
     });
     dialog.addEventListener("click", event => {
-      if (event.target === dialog) close();
+      if (event.target === dialog) dismissDialog();
     });
     input.addEventListener("keydown", event => {
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); commit(); }
@@ -757,9 +765,33 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     for (const child of node.content || []) exposeTrailingWhitespace(child, insideTable);
     return node;
   };
+  // The parser trims cell padding. Re-expose only spaces present in the
+  // committed view, so typing the next letter still maps to the same cell.
+  const exposeCommittedTableSpaces = (node, live) => {
+    if (!live || node.type !== live.type.name) return;
+    if (node.type === "table_cell") {
+      const paragraph = node.content?.[0];
+      if (!paragraph || !live.firstChild) return;
+      const parsed = (paragraph.content || []).map(child => child.text || "").join("");
+      const visible = live.firstChild.textContent;
+      if (visible === parsed || !visible.trim()) return;
+      const left = /^[ \t]*/.exec(visible)[0], right = /[ \t]*$/.exec(visible)[0];
+      if (left + parsed + right !== visible) return;
+      const { leading, trailing } = paragraph.attrs;
+      if (!leading.endsWith(left) || !trailing.startsWith(right)) return;
+      paragraph.attrs.leading = leading.slice(0, leading.length - left.length);
+      paragraph.attrs.trailing = trailing.slice(right.length);
+      if (left) paragraph.content.unshift({ type: "text", text: left });
+      if (right) paragraph.content.push({ type: "text", text: right });
+      return;
+    }
+    if (!["doc", "container", "table", "table_row"].includes(node.type) || node.content?.length !== live.childCount) return;
+    node.content?.forEach((child, i) => exposeCommittedTableSpaces(child, live.child(i)));
+  };
   const toDoc = value => {
     const json = parse(value, format);
     if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
+    if (plannerMode && value === draft && committedState) exposeCommittedTableSpaces(json, committedState.doc);
     return schema.nodeFromJSON(exposeTrailingWhitespace(json));
   };
   const snapshots = createSnapshotCache({
@@ -795,13 +827,33 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   };
   const undoCommand = onUndo ? (_state, _dispatch, _view) => { onUndo(); return true; } : undo;
   const redoCommand = onRedo ? (_state, _dispatch, _view) => { onRedo(); return true; } : redo;
+  const scriptMark = (type, name, delimiter) => toggleMark(type, format === "latex"
+    ? { sourceOpen: "\\text" + type.name + "{", sourceClose: "}" }
+    : format === "typst" ? { sourceOpen: "#" + name + "[", sourceClose: "]" }
+    : { sourceOpen: delimiter, sourceClose: delimiter });
+  function blockTarget(sel) {
+    if (sel instanceof NodeSelection && ["math_display", "table"].includes(sel.node.type.name)) return { from: sel.from, node: sel.node };
+    const { $from, $to } = sel;
+    for (let depth = $from.sharedDepth($to.pos); depth > 0; depth--) {
+      if ($from.node(depth).type.name !== "table") continue;
+      const parent = $from.node(depth - 1);
+      if (parent.type.name === "container" && ["figure", "table", "table*"].includes(parent.attrs.environment)) depth--;
+      return { from: $from.before(depth), node: $from.node(depth) };
+    }
+    return null;
+  }
   const commands = {
     bold: toggleMark(schema.marks.strong),
     italic: toggleMark(schema.marks.em),
+    superscript: scriptMark(schema.marks.superscript, "super", "^"),
+    subscript: scriptMark(schema.marks.subscript, "sub", "~"),
     paragraph: setBlockType(schema.nodes.paragraph),
     h1: heading(1),
     h2: heading(2),
     h3: heading(3),
+    h4: heading(4),
+    h5: heading(5),
+    h6: heading(6),
     bullet: wrapInList(schema.nodes.bullet_list),
     ordered: wrapInList(schema.nodes.ordered_list),
     undo: undoCommand,
@@ -809,6 +861,18 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     math: insertAtom("math_inline", "x"),
     displayMath: insertAtom("math_display", "x"),
     editMath: () => objectEditor.open(),
+    selectBlock: (state, dispatch) => {
+      const target = blockTarget(state.selection);
+      if (!target) return false;
+      dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, target.from)));
+      return true;
+    },
+    deleteBlock: (state, dispatch) => {
+      const target = blockTarget(state.selection);
+      if (!target) return false;
+      dispatch?.(state.tr.delete(target.from, target.from + target.node.nodeSize).setMeta("isolateUndo", true));
+      return true;
+    },
   };
 
   function insertAtom(name, value) {
@@ -836,6 +900,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     "Mod-y": redoCommand,
     "Mod-Shift-z": redoCommand,
     "Mod-f": () => { onSearch(); return true; },
+    "Mod-Shift-a": commands.selectBlock,
     "Mod-b": commands.bold,
     "Mod-i": commands.italic,
     ...baseKeymap,
@@ -858,7 +923,16 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (item && splitListItem(item)(state, dispatch, view)) return true;
       return baseKeymap.Enter(state, dispatch, view);
     },
-    Backspace: baseKeymap.Backspace,
+    Backspace: (state, dispatch, view) => {
+      const selected = state.selection instanceof NodeSelection ? state.selection.node.type.name : "";
+      if (["math_display", "table"].includes(selected)) return commands.deleteBlock(state, dispatch);
+      return baseKeymap.Backspace(state, dispatch, view);
+    },
+    Delete: (state, dispatch, view) => {
+      const selected = state.selection instanceof NodeSelection ? state.selection.node.type.name : "";
+      if (["math_display", "table"].includes(selected)) return commands.deleteBlock(state, dispatch);
+      return baseKeymap.Delete(state, dispatch, view);
+    },
     Tab: schema.nodes.list_item ? sinkListItem(schema.nodes.list_item) : () => false,
     "Shift-Tab": schema.nodes.list_item ? liftListItem(schema.nodes.list_item) : () => false,
   })];
@@ -1104,7 +1178,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           retainRejectedDraft(state, plan.reason);
         } else {
           let committed = false;
-          try { committed = onChange({ ...plan, baseSource }) === true; } catch { committed = false; }
+          try { committed = onChange({ ...plan, baseSource, isolateUndo: tr.getMeta("isolateUndo") }) === true; } catch { committed = false; }
           if (committed !== true) {
             retainRejectedDraft(state, "source-changed");
           } else {
@@ -1205,10 +1279,12 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const marks = state.storedMarks ?? $from.marks();
     onSelect({
       level: block.type.name === "heading" ? block.attrs.level : 0,
+      maxHeading: format === "latex" && !state.doc.attrs.latexBookLike ? 5 : 6,
       strong: marks.some(mark => mark.type.name === "strong"),
       em: marks.some(mark => mark.type.name === "em"),
       from: sel.from,
       to: sel.to,
+      canDeleteBlock: Boolean(blockTarget(sel)),
     });
   }
 

@@ -42,3 +42,16 @@ test("Quarto pipe-table caption prose is editable while its prefix and label rem
   assert(output.includes("{#tbl-results}"));
   assert.equal(serialize(schema.nodeFromJSON(parse(output, "quarto")).toJSON(), "quarto"), output);
 });
+
+test("Quarto colon captions remain source-safe while editing a table cell", () => {
+  const input = "| Group | Mean |\n|-------|------|\n| A | 1.2 |\n\n: Results by group. {#tbl-results}\n";
+  const doc = schema.nodeFromJSON(parse(input, "quarto"));
+  assert.equal(serialize(doc.toJSON(), "quarto"), input);
+  let caption;
+  doc.descendants(node => { if (node.type.name === "paragraph" && node.textContent === "Results by group.") caption = node; });
+  assert.ok(caption);
+  assert.equal(caption.attrs.leading, ": ");
+  assert.equal(caption.attrs.trailing, " {#tbl-results}\n");
+  const edited = editText(doc, "1.2", "1.3");
+  assert.equal(serialize(edited.toJSON(), "quarto"), input.replace("1.2", "1.3"));
+});

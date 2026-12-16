@@ -204,7 +204,7 @@ async function checkFormat(page, format, failures) {
   const titleNow = [titled, TITLE].find(text => occurrences(start2, f.heading(2, text)) === 1) ?? TITLE;
   const after2 = deriveEdit("2 heading level", start2, f.heading(2, titleNow), f.heading(3, titleNow));
   if (after2 !== null) {
-    const s2 = await sampleStep(page, failures, label("2 heading level"), [tracked.above], () => page.locator('.pm-app-toolbar button[aria-label="Heading 3"]').click());
+    const s2 = await sampleStep(page, failures, label("2 heading level"), [tracked.above], () => page.locator('.pm-app-toolbar select').selectOption('h3'));
     stillCheck(failures, label("2 heading level"), s2);
     await expectSource("2 heading level", after2);
   }

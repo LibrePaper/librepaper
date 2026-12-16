@@ -65,6 +65,19 @@ test("cell edits replace only the selected cell content in each native format", 
   }
 });
 
+test("Markdown empty cells accept text and edited pipes stay inside their cell", () => {
+  const source = "| Metric | Value | Note |\n| --- | --- | --- |\n| Rate |  | plain |";
+  const table = schemaTable(source, "markdown");
+  const ranges = tableCellRanges(table);
+  const empty = ranges.find(range => range.row === 1 && range.column === 1);
+  assert(empty);
+  assert.equal(serializeCell(empty.node, "markdown"), "  ", "empty cell retains its source whitespace until edited");
+  const json = table.toJSON();
+  json.content[1].content[1].content[0].content = [{ type: "text", text: "left|right" }];
+  const edited = schema.nodeFromJSON(json);
+  assert.equal(serializeTable(edited, "markdown"), source.replace("| Rate |  | plain |", "| Rate | left\\|right | plain |"));
+});
+
 test("table parsing declines ambiguous grids without dropping their original source", () => {
   const unsupported = [
     ["latex", String.raw`\begin{tabular}{lr}

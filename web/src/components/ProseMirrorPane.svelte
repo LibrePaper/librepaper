@@ -2,7 +2,8 @@
   import { onMount, tick } from "svelte";
   import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
-  import { undo, redo } from "../lib/loro-undo.js";
+  import Icon from "./Icon.svelte";
+  import { undo, redo, undoManagerField } from "../lib/loro-undo.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
@@ -16,6 +17,9 @@
   let vimMode = $state("insert");
   let unsupportedKeys = $state("");
   let searchInput = $state(null);
+  let canDeleteBlock = $state(false);
+  let maxHeading = $state(6);
+  let blockStyle = $state("paragraph");
   let selectedText = $state(false);
   let canCopyNativeSource = $state(false);
   let nativeCopyFailed = $state(false);
@@ -36,8 +40,8 @@
   const toolbar = [
     ["undo", m.pm_undo(), "↶"], ["redo", m.pm_redo(), "↷"],
     ["bold", m.pm_bold(), "B"], ["italic", m.pm_italic(), "I"],
-    ["h1", m.pm_heading1(), "H1"], ["h2", m.pm_heading2(), "H2"], ["h3", m.pm_heading3(), "H3"],
-    ["paragraph", m.pm_paragraph(), "¶"], ["bullet", m.pm_bullet(), "•≡"],
+    ["superscript", m.pm_superscript(), "x²"], ["subscript", m.pm_subscript(), "x₂"],
+    ["bullet", m.pm_bullet(), "•≡"],
     ["ordered", m.pm_ordered(), "1≡"], ["displayMath", m.pm_math(), "∑"],
   ];
 
@@ -169,10 +173,12 @@
       text.slice(0, change.from) + change.insert + text.slice(change.to), old);
     if (result !== plan.source) return false;
     if (!changes.length) return result === old;
+    const manager = plan.isolateUndo ? view.state.field(undoManagerField, false) : null;
+    manager?.groupStart();
     applying = true;
     try {
       view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
-    } finally { applying = false; }
+    } finally { applying = false; manager?.groupEnd(); }
     return view.state.doc.toString() === plan.source;
   }
 
@@ -196,6 +202,9 @@
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
         onSelect: selection => {
+          canDeleteBlock = Boolean(selection.canDeleteBlock);
+          maxHeading = selection.maxHeading;
+          blockStyle = selection.level ? "h" + selection.level : "paragraph";
           selectedText = selection.from < selection.to;
           updateNativeCopyAvailability();
           onCaret();
@@ -221,6 +230,14 @@
 
 <div class="pm-app-pane">
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
+    <label class="pm-heading-control">
+      <select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => editor?.command(event.currentTarget.value)}>
+        <option value="paragraph">{m.pm_paragraph()}</option>
+        <option value="h1">{m.pm_heading1()}</option><option value="h2">{m.pm_heading2()}</option>
+        <option value="h3">{m.pm_heading3()}</option><option value="h4">{m.pm_heading4()}</option>
+        <option value="h5">{m.pm_heading5()}</option>{#if maxHeading >= 6}<option value="h6">{m.pm_heading6()}</option>{/if}
+      </select>
+    </label>
     {#each toolbar as [command, label, icon]}
       <button type="button" title={label} aria-label={label} onclick={() => editor?.command(command)}>
         {#if command === "bold"}<strong>{icon}</strong>
@@ -232,8 +249,9 @@
       ⧉
     </button>
     <button type="button" data-pm-insert-citation title={m.pm_insert_citation()} aria-label={m.pm_insert_citation()} onclick={() => void openCitationPicker()}>
-      @
+      <Icon name="quote" size="18" />
     </button>
+    <button type="button" data-pm-delete-block disabled={!canDeleteBlock} title={m.common_delete()} aria-label={m.common_delete()} onclick={() => editor?.command("deleteBlock")}><Icon name="trash" size="18" /></button>
     {#if nativeCopyFailed}<span role="status">{m.pm_copy_native_failed()}</span>{/if}
   </div>
   <dialog bind:this={citationDialog} class="pm-citation-picker" aria-label={m.pm_insert_citation()} onclose={() => { citationOpen = false; }} oncancel={event => { event.preventDefault(); closeCitationPicker(); }}>
@@ -309,8 +327,10 @@
 
 <style>
   .pm-app-pane { position:relative; display:flex; flex-direction:column; width:100%; height:100%; min-height:0; background:var(--color-subtle); }
-  .pm-app-toolbar { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:.2rem; min-height:2.75rem; padding:.35rem .6rem; border-bottom:1px solid var(--color-border); background:var(--color-raised); }
-  .pm-app-toolbar button { min-width:2rem; height:2rem; padding:0 .45rem; border:1px solid transparent; border-radius:.35rem; background:transparent; color:inherit; cursor:pointer; }
+  .pm-app-toolbar { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:.1rem; min-height:2.75rem; padding:.35rem .4rem; border-bottom:1px solid var(--color-border); background:var(--color-raised); }
+  .pm-app-toolbar button { width:1.9rem; height:2rem; padding:0; border:1px solid transparent; border-radius:.35rem; background:transparent; color:inherit; cursor:pointer; }
+  .pm-app-toolbar select { width:7rem; height:2rem; padding:0 .25rem; border:1px solid var(--color-border); border-radius:.35rem; background:var(--color-raised); color:inherit; }
+  .pm-app-toolbar button:disabled { cursor:default; opacity:.5; }
   .pm-app-toolbar button:hover { border-color:var(--color-border); background:var(--color-row-hover); }
   .pm-citation-picker { width:min(34rem,calc(100vw - 2rem)); max-height:min(75vh,42rem); padding:0; border:1px solid var(--color-border); border-radius:.65rem; background:var(--color-raised); color:var(--color-text); box-shadow:0 12px 40px color-mix(in srgb,var(--color-text) 20%,transparent); }
   .pm-citation-picker::backdrop { background:color-mix(in srgb,var(--color-text) 30%,transparent); }

@@ -17,8 +17,9 @@ const trimRange = (source, from, to) => {
 const emptyInline = source => source ? [textNode(source)] : [];
 function cellNode(raw, sourceFrom, sourceTo, format, parseInline, extra = {}, mapping = null) {
   const trimmed = trimRange(raw, 0, raw.length);
-  const leading = mapping?.leading ?? trimmed.leading;
-  const trailing = mapping?.trailing ?? trimmed.trailing;
+  const blankPipe = ["markdown", "quarto"].includes(format) && /^[ \t]+$/.test(raw);
+  const leading = mapping?.leading ?? (blankPipe ? raw.slice(0, 1) : trimmed.leading);
+  const trailing = mapping?.trailing ?? (blankPipe ? raw.slice(1) : trimmed.trailing);
   const visible = mapping?.text ?? raw.slice(trimmed.start, trimmed.end);
   const content = parseInline(visible, format);
   const paragraph = {
@@ -204,12 +205,28 @@ function parseLatexMulticolumn(raw) {
 
 function parseLatexTable(raw, format, parseInline, base) {
   if (/%|\\(?:cline|multirow|cmidrule|tabularnewline)\b/.test(raw) || /\\(?:begin|end)\{(?!tabular\})/.test(raw)) return null;
-  const open = /^\s*\\begin\{tabular\}\s*\{([^{}]+)\}/.exec(raw);
-  if (!open || !/^[|lcr]+$/.test(open[1])) return null;
+  const open = /^\s*\\begin\{tabular\}\s*\{((?:[|lcr]|p\{[^{}]+\})+)\}/.exec(raw);
+  if (!open) return null;
   const closeText = "\\end{tabular}";
   const close = raw.lastIndexOf(closeText);
   if (close < open[0].length) return null;
-  const columnAlignments = [...open[1]].filter(char => /[lcr]/.test(char)).map(char => ({ l: "left", c: "center", r: "right" })[char]);
+  const columnAlignments = [];
+  const spec = open[1];
+  for (let at = 0; at < spec.length;) {
+    if (spec[at] === "|") { at++; continue; }
+    if (/[lcr]/.test(spec[at])) {
+      columnAlignments.push(({ l: "left", c: "center", r: "right" })[spec[at++]]);
+      continue;
+    }
+    if (spec[at] === "p" && spec[at + 1] === "{") {
+      const widthEnd = balancedEnd(spec, at + 1, "{", "}");
+      if (widthEnd == null || !/^\{(?:\d+(?:\.\d+)?|\.\d+)(?:pt|mm|cm|in|em|ex)\}$/.test(spec.slice(at + 1, widthEnd))) return null;
+      columnAlignments.push("left");
+      at = widthEnd;
+      continue;
+    }
+    return null;
+  }
   const rows = splitTexCells(raw, open[0].length, close);
   if (!rows?.length) return null;
   const parsedRows = [];
@@ -367,13 +384,21 @@ function parseTypstTable(raw, format, parseInline, base) {
   if (end == null || raw.slice(end).trim()) return null;
   const args = splitTypstArgs(raw, open + 1, end - 1);
   if (!args?.length) return null;
-  const columnsMatch = /^\s*columns\s*:\s*(\d+)\s*$/.exec(raw.slice(args[0].from, args[0].to));
-  if (!columnsMatch) return null;
-  const columns = Number(columnsMatch[1]);
+  const columnsValue = /^\s*columns\s*:\s*/.exec(raw.slice(args[0].from, args[0].to));
+  if (!columnsValue) return null;
+  const columnsRaw = raw.slice(args[0].from + columnsValue[0].length, args[0].to).trim();
+  let columns;
+  if (/^\d+$/.test(columnsRaw)) columns = Number(columnsRaw);
+  else {
+    const tracks = typstTupleItems(columnsRaw, 0, columnsRaw.length);
+    if (!tracks?.length || !tracks.every(track => typstTrackSize.test(track))) return null;
+    columns = tracks.length;
+  }
   if (!Number.isInteger(columns) || columns < 1 || args.length < columns + 1) return null;
   let headerCells = null;
   const cells = [];
   const ruleBoundaries = new Set();
+  let outerTopRule = false, outerBottomRule = false, strokeNone = false;
   let alignment = null;
   const makeBracketCell = (from, to, header = false) => typstBracketCell(raw, from, to, format, parseInline, base, header);
   const makeBodyCell = (from, to) => {
@@ -391,6 +416,8 @@ function parseTypstTable(raw, format, parseInline, base) {
     const trimmed = trimRange(raw, arg.from, arg.to);
     const value = raw.slice(trimmed.start, trimmed.end);
     if (/^table\.hline\(\s*\)$/.test(value)) {
+      if (!outerTopRule && !headerCells && !cells.length) { outerTopRule = true; continue; }
+      if (arg === args.at(-1) && (headerCells || cells.length)) { outerBottomRule = true; continue; }
       const rowIndex = (headerCells ? 1 : 0) + cells.length / columns - 1;
       if (rowIndex < 0 || !Number.isInteger(rowIndex) || ruleBoundaries.has(rowIndex)) return null;
       ruleBoundaries.add(rowIndex);
@@ -403,6 +430,10 @@ function parseTypstTable(raw, format, parseInline, base) {
       if (alignment.length !== columns || alignment.some(item => !["left", "center", "right", "auto"].includes(item))) return null;
       continue;
     }
+    // Preserve ordinary table styling options such as `stroke: none` around
+    // directly editable cells. Their values remain part of the raw table.
+    if (/^stroke\s*:\s*none$/.test(value)) { strokeNone = true; continue; }
+
     if (value.startsWith("table.header")) {
       if (headerCells) return null;
       const found = [];
@@ -442,6 +473,7 @@ function parseTypstTable(raw, format, parseInline, base) {
     if (!cell) return null;
     cells.push(cell);
   }
+  if (outerTopRule !== outerBottomRule || outerTopRule && !strokeNone) return null;
   if (cells.length === 0) return null;
   if (headerCells && headerCells.length !== columns) return null;
   if (alignment && headerCells) {
@@ -451,8 +483,7 @@ function parseTypstTable(raw, format, parseInline, base) {
   if (!bodyRows) return null;
   if (ruleBoundaries.size) {
     if (cells.length % columns !== 0 || cells.some(cell => cell.attrs.colspan != null || cell.attrs.rowspan != null)) return null;
-    const totalRows = bodyRows.length + (headerCells ? 1 : 0);
-    if (ruleBoundaries.has(totalRows - 1)) return null;
+
   }
   if (alignment) {
     for (const cell of [...(headerCells || []), ...bodyRows.flat()]) cell.attrs.original = fingerprint(cell);

@@ -30,13 +30,21 @@ function inline(source, format, context = {}) {
     : /\$([^$\n]+)\$|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+)\*|_([^_\n]+)_/g;
   const result = [];
   const rawInline = (value) => node("raw_inline", { value, format });
-  const inlineMarkupBasic = (plain) => {
+  const inlineMarkupBasic = (plain, validPairs = null) => {
     const items = [];
     let cursor = 0;
     // Mask escaped emphasis delimiters without shifting indices. Read the
     // contents from the original string so math keeps its native spelling.
-    const scan = format !== "org" && plain.includes("\\")
+    let scan = format !== "org" && plain.includes("\\")
       ? plain.replace(/\\[\\*_]/g, "  ") : plain;
+    if (format !== "org" && validPairs) {
+      const allowed = new Set();
+      for (const pair of validPairs) {
+        for (let at = pair.from; at < pair.openEnd; at++) allowed.add(at);
+        for (let at = pair.closeStart; at < pair.closeEnd; at++) allowed.add(at);
+      }
+      scan = scan.replace(/[*_]/g, (char, at) => allowed.has(at) ? char : " ");
+    }
     for (const match of scan.matchAll(pattern)) {
       const start = match.index;
       if (start > cursor) items.push(text(plain.slice(cursor, start), format));
@@ -106,6 +114,11 @@ function inline(source, format, context = {}) {
   const inlineMarkup = plain => {
     if (format === "org" || !/[*_]/.test(plain)) return inlineMarkupBasic(plain);
     const pairs = emphasisPairs(plain);
+    // The fallback regex cannot tell an unmatched opener from a closer, so
+    // it may turn malformed text such as `*bold stuff *blah blah` into a mark.
+    // Keep malformed delimiter runs literal while still parsing other inline
+    // syntax such as math in the same text range.
+    if (!pairs.length) return inlineMarkupBasic(plain, pairs);
     let furthest = -1, nested = false;
     const outer = [];
     for (const pair of pairs) {
@@ -115,12 +128,12 @@ function inline(source, format, context = {}) {
         furthest = pair.to;
       }
     }
-    if (!nested) return inlineMarkupBasic(plain);
+    if (!nested) return inlineMarkupBasic(plain, pairs);
     const items = [];
     let cursor = 0;
     for (const pair of outer) {
       if (pair.from < cursor) continue;
-      items.push(...inlineMarkupBasic(plain.slice(cursor, pair.from)));
+      items.push(...inlineMarkupBasic(plain.slice(cursor, pair.from), []));
       const original = plain.slice(pair.from, pair.to);
       const inner = inlineMarkup(plain.slice(pair.openEnd, pair.closeStart));
       if (!inner.length || inner.some(item => item.type !== "text" || (item.marks || []).some(mark =>
@@ -140,7 +153,7 @@ function inline(source, format, context = {}) {
       }
       cursor = pair.to;
     }
-    items.push(...inlineMarkupBasic(plain.slice(cursor)));
+    items.push(...inlineMarkupBasic(plain.slice(cursor), []));
     return items.filter(Boolean);
   };
   const inlineStyles = (plain) => {
@@ -445,7 +458,7 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     if (quote) return quote;
   }
   if (format === "quarto") {
-    const tableCaption = /^(Table:[ \t]*)([\s\S]*?)([ \t]+\{#tbl-[A-Za-z0-9_.:-]+\})?$/.exec(body);
+    const tableCaption = /^(Table:[ \t]*|:[ \t]+)([\s\S]*?)([ \t]+\{#tbl-[A-Za-z0-9_.:-]+\})?$/.exec(body);
     if (tableCaption && tableCaption[2] && tableCaption[3]) {
       const leading = lead + tableCaption[1];
       const trailing = (tableCaption[3] || "") + trail;

@@ -110,13 +110,13 @@ test("grids next to prose stay separate blocks", () => {
   assert.equal(serialize(doc.toJSON(), "typst"), source);
 });
 
-test("#table keeps its typst-table environment and column tuples stay raw", () => {
+test("#table keeps its typst-table environment and literal column tuples are editable", () => {
   const table = "#table(columns: 2, [Alpha], [Beta])";
   assert.equal(tablesOf(docFor(table))[0].attrs.environment, "typst-table");
   const tuple = "#table(columns: (1fr, 2fr), [Alpha], [Beta])";
   const doc = docFor(tuple);
-  assert.equal(tablesOf(doc).length, 0);
-  assert.equal(doc.firstChild.type.name, "raw_block");
+  assert.equal(tablesOf(doc).length, 1);
+  assert.equal(doc.firstChild.type.name, "table");
   assert.equal(serialize(doc.toJSON(), "typst"), tuple);
 });
 

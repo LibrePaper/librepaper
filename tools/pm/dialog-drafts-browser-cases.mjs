@@ -28,16 +28,11 @@ export async function checkDialogDraftRecovery(page) {
   await dialog.waitFor();
   await dialog.locator("textarea").fill("x+2");
   await page.keyboard.press("Escape");
-  let recovery = page.locator(".pm-app-recovery");
-  await recovery.waitFor();
-  assert.equal(await recovery.locator("textarea").inputValue(), "x+2");
+  assert.equal(await dialog.getByRole("button", { name: "Discard draft" }).evaluate(el => el === document.activeElement), true, "dirty Escape focuses the explicit discard action");
+  assert.equal(await page.locator(".pm-app-recovery").count(), 0, "ordinary Escape does not create an unfinished draft banner");
   assert.equal(await page.evaluate(() => window.currentText()), equationSource, "dismissal keeps the authoritative source unchanged");
-  await recovery.getByRole("button", { name: "Resume edit" }).click();
-  dialog = page.locator("dialog.pm-object-editor");
-  await dialog.waitFor();
-  assert.equal(await dialog.locator("textarea").inputValue(), "x+2", "resume restores the exact object draft");
-  await dialog.getByRole("button", { name: "Apply changes" }).click();
-  assert.equal(await page.evaluate(() => window.currentText()), equationSource.replace("x+1", "x+2"));
+  await dialog.getByRole("button", { name: "Discard draft" }).click();
+  assert.equal(await page.locator(".pm-app-recovery").count(), 0, "explicit discard closes without recovery banner");
 
   await page.evaluate(source => window.mountCustomPaper("latex", source), figureSource);
   await page.locator(".pm-frame-action").click();
@@ -46,12 +41,10 @@ export async function checkDialogDraftRecovery(page) {
   const original = await frame.locator("textarea").inputValue();
   await frame.locator("textarea").fill(original.replace("Original caption", "Updated caption"));
   await page.keyboard.press("Escape");
-  recovery = page.locator(".pm-app-recovery");
-  await recovery.waitFor();
-  assert.match(await recovery.locator("textarea").inputValue(), /Updated caption/);
+  assert.equal(await frame.getByRole("button", { name: "Discard draft" }).evaluate(el => el === document.activeElement), true, "dirty frame Escape focuses the explicit discard action");
   await page.evaluate(() => window.switchSource(false));
   await page.evaluate(() => window.switchSource(true));
-  recovery = page.locator(".pm-app-recovery");
+  let recovery = page.locator(".pm-app-recovery");
   await recovery.waitFor();
   await recovery.getByRole("button", { name: "Resume edit" }).click();
   frame = page.locator("dialog.pm-frame-source-editor");

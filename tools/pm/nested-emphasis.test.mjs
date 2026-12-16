@@ -74,3 +74,26 @@ test("simple Markdown and Org emphasis keep their existing parse shape", () => {
   assert.deepEqual(locate(org, "emphasis").node.marks.map(mark => mark.type.name), ["em"]);
   assert.equal(serialize(org.toJSON(), "org"), "*strong* /emphasis/");
 });
+
+test("unmatched Markdown and Quarto emphasis delimiters remain literal", () => {
+  const malformed = "*bold stuff *blah blah";
+  for (const format of ["markdown", "quarto"]) {
+    const source = format === "quarto" ? `---\ntitle: Literal delimiters\n---\n\n${malformed}` : malformed;
+    const doc = schema.nodeFromJSON(parse(source, format));
+    const literal = locate(doc, malformed);
+    assert.deepEqual(literal.node.marks.map(mark => mark.type.name), [], `${format}: unmatched delimiters do not create emphasis`);
+    assert.equal(serialize(doc.toJSON(), format), source, `${format}: malformed delimiter text round trips exactly`);
+  }
+});
+
+test("malformed emphasis stays literal beside valid emphasis and inline math", () => {
+  const source = "*bold stuff *blah blah; **valid** and $x + 1$.";
+  for (const format of ["markdown", "quarto"]) {
+    const document = format === "quarto" ? `---\ntitle: Mixed inline syntax\n---\n\n${source}` : source;
+    const doc = schema.nodeFromJSON(parse(document, format));
+    assert.deepEqual(locate(doc, "bold stuff ").node.marks.map(mark => mark.type.name), []);
+    assert.deepEqual(locate(doc, "valid").node.marks.map(mark => mark.type.name), ["strong"]);
+    assert.match(JSON.stringify(doc.toJSON()), /math_inline/);
+    assert.equal(serialize(doc.toJSON(), format), document);
+  }
+});
