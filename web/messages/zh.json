@@ -3793,6 +3793,8 @@
   "pm_cell_output": "代码单元格输出",
   "pm_vim_unsupported": "不支持的 Vim 命令：{keys}",
   "pm_clean_view": "清洁视图",
+  "pm_copy_native_source": "复制原生源代码",
+  "pm_copy_native_failed": "无法复制原生源代码",
   "pm_show_review": "显示审阅标记",
   "pm_annotation_tools": "批注和高亮"
 }

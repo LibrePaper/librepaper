@@ -3793,6 +3793,8 @@
   "pm_cell_output": "コードセルの出力",
   "pm_vim_unsupported": "未対応の Vim コマンド: {keys}",
   "pm_clean_view": "クリーン表示",
+  "pm_copy_native_source": "ネイティブソースをコピー",
+  "pm_copy_native_failed": "ネイティブソースをコピーできませんでした",
   "pm_show_review": "レビューを表示",
   "pm_annotation_tools": "コメントとハイライト"
 }

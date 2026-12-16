@@ -3808,6 +3808,8 @@
   "pm_cell_output": "Code cell output",
   "pm_vim_unsupported": "Unsupported Vim command: {keys}",
   "pm_clean_view": "Clean view",
+  "pm_copy_native_source": "Copy native source",
+  "pm_copy_native_failed": "Could not copy native source",
   "pm_show_review": "Show review",
   "pm_annotation_tools": "Comment and highlight"
 }

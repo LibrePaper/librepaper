@@ -3808,6 +3808,8 @@
   "pm_cell_output": "Sortie de la cellule de code",
   "pm_vim_unsupported": "Commande Vim non prise en charge : {keys}",
   "pm_clean_view": "Vue épurée",
+  "pm_copy_native_source": "Copier le code source natif",
+  "pm_copy_native_failed": "Impossible de copier le code source natif",
   "pm_show_review": "Afficher les annotations",
   "pm_annotation_tools": "Commenter et surligner"
 }

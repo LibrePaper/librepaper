@@ -208,12 +208,18 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     return node("raw_block", { value: s, format: fmt });
   }
   if (fmt === "typst" && /^[+-]\s/.test(trim)) {
-    const lines = trim.split("\n");
-    if (lines.every(line => line.trimStart().startsWith(trim[0] + " "))) {
-      const items = lines.map(line => node("list_item", {}, [
-        node("paragraph", {}, parseInline(line.trim().slice(2), fmt, context))
-      ]));
-      return withOriginal(node(trim[0] === "+" ? "ordered_list" : "bullet_list", {}, items), s, fmt);
+    const lines = s.split(/\r?\n/);
+    const rows = lines.map(line => ({ line, match: /^([ \t]*)([+-])([ \t]+)(.*)$/.exec(line) }));
+    const items = rows.filter(row => row.match);
+    if (items.length && rows.every(row => row.match || !row.line.trim())) {
+      const first = items[0].match;
+      const content = items.map(({ match }) => {
+        const marker = match[1] + match[2] + match[3];
+        return node("list_item", { raw: marker, format: fmt }, [
+          node("paragraph", {}, parseInline(match[4], fmt, context))
+        ]);
+      });
+      return withOriginal(node(first[2] === "+" ? "ordered_list" : "bullet_list", { format: fmt }, content), s, fmt);
     }
   }
   if (fmt === "latex") {
@@ -285,8 +291,8 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       ? latexHeadingBoundary(t) || /^\\begin\{(?:abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       : /^(?:=+\s|#(?:set|show|let|import|include|for|block|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table)\b)/.test(t);
     if (!env && !typst && !typstCallDepth && pending.trim()) {
-      const marker = str => /^([+-])\s/.exec(str.trim())?.[1];
-      if (boundary || (fmt === "typst" && marker(pending) !== marker(t))) push();
+      const marker = str => /^([+-])\s/.exec(str.trimStart())?.[1];
+      if (boundary || (fmt === "typst" && marker(pending) !== marker(line))) push();
     }
     pending += line;
     if (fmt === "latex") {
@@ -552,7 +558,16 @@ function renderBlock(n, fmt) {
       return `${a.leading || ""}\\begin{${a.environment}}${a.title ? `[${a.title}]` : ""}${labelPrefix}${leadingBody}${body}${trailingBody}${a.tail || ""}\\end{${a.environment}}${a.trailing || ""}`;
     }
     if (a.raw && Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
-      return a.raw.slice(0, a.bodyStart) + children.map(child => renderBlock(child, fmt)).join("") + a.raw.slice(a.bodyEnd);
+      const newline = a.raw.includes("\r\n") ? "\r\n" : "\n";
+      let body = joinBlocks(renderBlock, children, fmt, newline);
+      if (fmt === "typst") {
+        const originalBody = a.raw.slice(a.bodyStart, a.bodyEnd);
+        const leading = /^(?:\r?\n)+/.exec(originalBody)?.[0] || "";
+        const removedEmptyListItem = /(?:^|\r?\n)[ \t]*[+-][ \t]+[ \t]*(?:\r?\n)*$/.test(originalBody);
+        const trailing = removedEmptyListItem ? newline : /(?:\r?\n)+$/.exec(originalBody)?.[0] || "";
+        body = leading + body.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "") + trailing;
+      }
+      return a.raw.slice(0, a.bodyStart) + body + a.raw.slice(a.bodyEnd);
     }
     return `${a.leading || ""}#${a.environment}[${a.title || ""}][\n${body}\n]${a.trailing || ""}`;
   }
@@ -573,14 +588,26 @@ function renderBlock(n, fmt) {
   if ((n.type === "ordered_list" || n.type === "bullet_list") && a.raw) {
     if (fmt === "latex") {
       const parts = latexListParts(a.raw);
-      if (parts && parts.items.length === children.length) {
+      if (parts) {
         let rendered = a.raw.slice(0, parts.items[0].start);
-        for (let index = 0; index < parts.items.length; index++) {
+        const retained = Math.min(parts.items.length, children.length);
+        for (let index = 0; index < retained; index++) {
           const itemRange = parts.items[index];
-          rendered += a.raw.slice(itemRange.start, itemRange.contentStart);
-          rendered += (children[index].content || []).map(child => renderBlock(child, fmt)).join("");
+          const marker = a.raw.slice(itemRange.start, itemRange.contentStart);
+          const newContent = (children[index].content || []).map(child => renderBlock(child, fmt)).join("");
+          rendered += marker + newContent;
         }
-        rendered += a.raw.slice(parts.items.at(-1).end);
+        if (children.length > parts.items.length) {
+          const lastItem = parts.items.at(-1);
+          const lineStart = a.raw.lastIndexOf("\n", lastItem.start - 1) + 1;
+          const indent = /^[ \t]*$/.test(a.raw.slice(lineStart, lastItem.start)) ? a.raw.slice(lineStart, lastItem.start) : "";
+          const newline = a.raw.includes("\r\n") ? "\r\n" : "\n";
+          for (let index = parts.items.length; index < children.length; index++) {
+            const content = (children[index].content || []).map(child => renderBlock(child, fmt)).join("").replace(/(?:\r?\n)+$/, "");
+            rendered += `${indent}\\item ${content}${newline}`;
+          }
+        }
+        rendered += a.raw.slice(parts.closeStart);
         return rendered;
       }
     }
@@ -592,7 +619,21 @@ function renderBlock(n, fmt) {
       return a.raw.replace(item, (_, marker) => marker + renderBlock(children[index++], fmt));
     }
   }
-  if (n.type === "ordered_list" || n.type === "bullet_list") return fmt === "latex" ? `\\begin{${n.type === "ordered_list" ? "enumerate" : "itemize"}}\n${children.map(x => `\\item ${x.content?.map(y => renderBlock(y, fmt)).join("\n") || ""}`).join("\n")}\n\\end{${n.type === "ordered_list" ? "enumerate" : "itemize"}}` : children.map((x, i) => `${n.type === "ordered_list" ? "+ " : "- "}${x.content?.map(y => renderBlock(y, fmt)).join("\n") || ""}`).join("\n");
+  if (n.type === "ordered_list" || n.type === "bullet_list") {
+    if (fmt === "latex") return `\\begin{${n.type === "ordered_list" ? "enumerate" : "itemize"}}\n${children.map(x => `\\item ${(x.content || []).map(y => renderBlock(y, fmt)).join("\n").replace(/(?:\r?\n)+$/, "")}`).join("\n")}\n\\end{${n.type === "ordered_list" ? "enumerate" : "itemize"}}`;
+    const markers = [...(a.raw || "").matchAll(/^([ \t]*[+-][ \t]+)/gm)].map(match => match[1]);
+    const newline = a.raw?.includes("\r\n") ? "\r\n" : "\n";
+    const rendered = children.map((x, i) => {
+      const marker = x.attrs?.raw || markers[i] || markers.at(-1) || (n.type === "ordered_list" ? "+ " : "- ");
+      return `${marker}${x.content?.map(y => renderBlock(y, fmt)).join("\n") || ""}`;
+    }).join(newline);
+    if (fmt === "typst") {
+      const leading = /^(?:\r?\n)+/.exec(a.raw || "")?.[0] || "";
+      const trailing = /(?:\r?\n)+$/.exec(a.raw || "")?.[0] || "";
+      return leading + rendered + trailing;
+    }
+    return rendered;
+  }
   return children.map(x => renderBlock(x, fmt)).join("\n\n");
 }
 export function serialize(doc, format = "latex") {

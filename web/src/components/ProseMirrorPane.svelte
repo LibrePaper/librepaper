@@ -16,6 +16,8 @@
   let unsupportedKeys = $state("");
   let searchInput = $state(null);
   let selectedText = $state(false);
+  let canCopyNativeSource = $state(false);
+  let nativeCopyFailed = $state(false);
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid());
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
@@ -60,6 +62,35 @@
   function discardRecovery() {
     editor?.discardDraft(recoveryDraft);
     onRecovery(fileId, null);
+  }
+
+  async function copyNativeSource() {
+    const range = editor?.getSourceSelection();
+    if (!range || !Number.isInteger(range.anchor) || !Number.isInteger(range.head) || range.anchor === range.head || !target?.state?.doc?.sliceString) return;
+    const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head);
+    const value = target.state.doc.sliceString(from, to);
+    nativeCopyFailed = false;
+    try {
+      if (typeof navigator?.clipboard?.writeText === "function") {
+        await navigator.clipboard.writeText(value);
+        return;
+      }
+    } catch { /* Try the browser's selection-based clipboard fallback. */ }
+    const input = document.createElement("textarea");
+    input.value = value;
+    input.setAttribute("readonly", "");
+    input.style.position = "fixed";
+    input.style.opacity = "0";
+    document.body.append(input);
+    input.select();
+    try { nativeCopyFailed = !document.execCommand("copy"); }
+    catch { nativeCopyFailed = true; }
+    input.remove();
+  }
+
+  function updateNativeCopyAvailability() {
+    const range = editor?.getSourceSelection();
+    canCopyNativeSource = Boolean(range && Number.isInteger(range.anchor) && Number.isInteger(range.head) && range.anchor !== range.head);
   }
 
   function search(direction = 1, restart = false) {
@@ -135,13 +166,17 @@
         onSearch: () => { void openSearch(); },
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
-        onSelect: selection => { selectedText = selection.from < selection.to; },
+        onSelect: selection => {
+          selectedText = selection.from < selection.to;
+          updateNativeCopyAvailability();
+        },
         onRejectedDraft: (source, reason) => {
           if (source == null && recoveryDraft?.kind) return;
           onRecovery(fileId, source == null ? null : typeof source === "object" ? source : {source, reason});
         },
         onUndo: () => undo(target), onRedo: () => redo(target),
       });
+      updateNativeCopyAvailability();
     }
     void start();
     return () => {
@@ -163,6 +198,10 @@
         {:else}{icon}{/if}
       </button>
     {/each}
+    <button type="button" data-pm-copy-native-source disabled={!canCopyNativeSource} title={m.pm_copy_native_source()} aria-label={m.pm_copy_native_source()} onclick={copyNativeSource}>
+      ⧉
+    </button>
+    {#if nativeCopyFailed}<span role="status">{m.pm_copy_native_failed()}</span>{/if}
   </div>
   {#if review?.annotating && selectedText && !review.clean}
     <div class="pm-app-annotation-tools" role="toolbar" aria-label={m.pm_annotation_tools()}>

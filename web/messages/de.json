@@ -3808,6 +3808,8 @@
   "pm_cell_output": "Ausgabe der Codezelle",
   "pm_vim_unsupported": "Nicht unterstützter Vim-Befehl: {keys}",
   "pm_clean_view": "Saubere Ansicht",
+  "pm_copy_native_source": "Nativen Quelltext kopieren",
+  "pm_copy_native_failed": "Nativer Quelltext konnte nicht kopiert werden",
   "pm_show_review": "Überarbeitung anzeigen",
   "pm_annotation_tools": "Kommentieren und hervorheben"
 }

@@ -29,6 +29,7 @@ import { createQuartoCellIntegration } from "./cell-integration.js";
 import { createFrameAction, replaceTypstContainerTitle } from "./frame-controls.js";
 import { latexHeadingCommandForLevel } from "./headings.js";
 import { createSnapshotCache } from "./snapshot.js";
+import { visibleClipboardText } from "./clipboard.js";
 import { scanInlineCode } from "./inline-scanner.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
 
@@ -690,6 +691,20 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     ...baseKeymap,
     Enter: (state, dispatch, view) => {
       const item = schema.nodes.list_item;
+      if (item && state.selection.empty && state.selection.$from.parent.type.name === "paragraph" && state.selection.$from.parentOffset === 0 && state.selection.$from.parent.content.size === 0) {
+        for (let depth = state.selection.$from.depth; depth > 0; depth--) {
+          if (state.selection.$from.node(depth).type !== item) continue;
+          const listItem = state.selection.$from.node(depth);
+          if (listItem.childCount === 1 && listItem.firstChild?.type.name === "paragraph") {
+            const exit = liftListItem(item);
+            if (exit(state, tr => {
+              tr.setMeta("pendingParagraph", { action: "create", format });
+              dispatch?.(tr);
+            }, view)) return true;
+          }
+          break;
+        }
+      }
       if (item && splitListItem(item)(state, dispatch, view)) return true;
       return baseKeymap.Enter(state, dispatch, view);
     },
@@ -873,6 +888,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
     },
     attributes: { class: "pm-content", role: "textbox", "aria-multiline": "true", "aria-label": text.document },
+    clipboardTextSerializer: slice => visibleClipboardText(slice, format),
     nodeViews: {
       ...(cellIntegration?.nodeViews || {}),
       math_inline: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, open: () => objectEditor.open() }),

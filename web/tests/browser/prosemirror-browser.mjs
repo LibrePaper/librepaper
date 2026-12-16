@@ -1,6 +1,8 @@
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
 import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browser-cases.mjs";
+import { checkListEnter } from "../../../tools/pm/list-enter-browser-cases.mjs";
+import { checkClipboard } from "../../../tools/pm/clipboard-browser-cases.mjs";
 import { checkImeComposition } from "../../../tools/pm/ime-browser-cases.mjs";
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
 import { checkPeerReview } from "../../../tools/pm/peers-browser-cases.mjs";
@@ -363,6 +365,8 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkFrameControls(page);
   await checkDialogDraftRecovery(page);
   await checkImeComposition(page);
+  await checkListEnter(page);
+  await checkClipboard(page);
   await checkPeerReview(page);
   assert.deepEqual(errors, []);
 } finally {

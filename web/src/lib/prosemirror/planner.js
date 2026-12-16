@@ -221,6 +221,8 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   if (joined) return joined;
   const structural = structuralChanges({ before, after, source, format, map, transactions });
   if (structural) return structural;
+  const listExit = listExitPlan({ ...window, source, format, map });
+  if (listExit) return listExit;
   const bounded = serializeOwnedBlocks({ ...window, source, format, map });
   if (bounded?.length) return bounded;
   return null;
@@ -323,6 +325,42 @@ function serializeOwnedBlocks({ oldChanged, newChanged, source, format, map }) {
     changes.push(change);
   }
   return changes.length ? changes : null;
+}
+
+function listExitPlan({ oldChanged, newChanged, source, format, map }) {
+  if (oldChanged.length !== 1 || newChanged.length !== 2) return null;
+  const oldList = oldChanged[0].node;
+  const nextList = newChanged[0].node;
+  const paragraph = newChanged[1].node;
+  const oldLast = oldList.lastChild;
+  if (!["ordered_list", "bullet_list"].includes(blockType(oldChanged[0])) ||
+      blockType(newChanged[0]) !== blockType(oldChanged[0]) || blockType(newChanged[1]) !== "paragraph" ||
+      oldList.childCount < 2 || nextList.childCount !== oldList.childCount - 1 || textOf(paragraph) == null ||
+      oldLast?.childCount !== 1 || oldLast.firstChild?.type.name !== "paragraph" || oldLast.firstChild.content.size !== 0 ||
+      Array.from({ length: nextList.childCount }, (_, index) => oldList.child(index).eq(nextList.child(index))).some(equal => !equal)) return null;
+  const owner = mapBlockAt(map, oldChanged[0]);
+  if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return null;
+  const oldSource = source.slice(owner.start, owner.end);
+  if (serializeOneBlock(oldList, format) !== oldSource) return null;
+  const newline = nativeNewline(source);
+  let projected;
+  if (format === "markdown" || format === "quarto") {
+    const listText = serializeOneBlock(nextList, format).replace(/[ \t]*(?:\r?\n)*$/, "");
+    const paragraphText = serializeOneBlock(paragraph, format).replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "");
+    const terminal = /(?:\r?\n)+$/.exec(oldSource)?.[0] || "";
+    projected = `${listText}${newline}${newline}${paragraphText}${terminal}`;
+  } else {
+    projected = serialize({
+      type: "doc",
+      attrs: { prefix: "", suffix: "", source: newline, original: null, format },
+      content: newChanged.map(block => asJSON(block.node)),
+    }, format);
+    const terminal = /(?:\r?\n)+$/.exec(oldSource)?.[0] || "";
+    if (terminal && !projected.endsWith(terminal)) projected += terminal;
+  }
+  if (typeof projected !== "string" || !projected) return null;
+  const change = minimalChange(oldSource, projected, owner.start);
+  return change.expected || change.insert ? [change] : null;
 }
 function sameNodeType(a, b) {
   const type = node => node?.type?.name || node?.type;

@@ -192,7 +192,7 @@ function splitBlocks(source, format) {
     start = end;
   };
   const isHeading = value => format === "org" ? /^\*+\s/.test(value) : /^#{1,6}[ \t]+/.test(value);
-  const isList = value => format === "org" ? /^[-+]\s+/.test(value) : /^(?:[-+*]|\d+[.)])[ \t]+/.test(value);
+  const isList = value => format === "org" ? /^[-+]\s+/.test(value) : /^(?:[-+*]|\d+[.)])(?:[ \t]+.*)?$/.test(value);
   for (let i = 0; i < lines.length; i++) {
     const { value, start: lineStart, end } = lines[i];
     const trimmed = value.trim();
@@ -256,7 +256,11 @@ function splitBlocks(source, format) {
 const markdownImage = /^!\[([^\]]*)\]\(([^\s)]+)([ \t]+"[^"]*")?\)(\{[^{}]*\})?$/;
 function parseBlock(raw, format, context) {
   const lead = raw.match(/^\s*/)?.[0] || "";
-  const trail = raw.match(/\s*$/)?.[0] || "";
+  let trail = raw.match(/\s*$/)?.[0] || "";
+  if (format === "markdown" || format === "quarto") {
+    const emptyLastItem = /(?:^|\r?\n)[ \t]*(?:[-+*]|\d+[.)])([ \t]+)(\r?\n*)$/.exec(raw);
+    if (emptyLastItem) trail = emptyLastItem[2];
+  }
   const body = raw.slice(lead.length, raw.length - trail.length || raw.length);
   if (!body) return null;
   if (format === "quarto") {
@@ -408,8 +412,25 @@ function renderBlock(value, format) {
     rendered = `![${caption}](${attrs.src}${attrs.options || ""})${attrs.graphicsOptions || ""}`;
   } else if (value.type === "math_display") rendered = `$$\n${attrs.value}\n$$`;
   else if (value.type === "ordered_list" || value.type === "bullet_list") {
+    const nativeMarkers = [...(attrs.raw || "").matchAll(/^([ \t]*(?:[-+*]|\d+[.)])[ \t]+)/gm)].map(match => match[1]);
+    const firstMarker = /^(?:[-+*]|(\d+)([.)]))[ \t]+/.exec(nativeMarkers[0] || children[0]?.attrs?.raw || "");
+    const orderedPunctuation = firstMarker?.[2] || ".";
+    const orderedSpacing = /[ \t]+$/.exec(nativeMarkers[0] || "")?.[0] || " ";
+    const sourceNumbers = nativeMarkers.map(marker => /^(\d+)[.)]/.exec(marker)?.[1]).filter(Boolean).map(Number);
+    const repeatNumber = sourceNumbers.length > 0 && sourceNumbers.every(number => number === sourceNumbers[0]);
+    const bulletMarker = /^(?:[-+*])[ \t]+/.exec(nativeMarkers[0] || children[0]?.attrs?.raw || "")?.[0] || "- ";
+    let previousOrdered = Number(firstMarker?.[1]) || 1;
+    const repeatedOrdered = sourceNumbers.at(-1) || previousOrdered;
+    let previousMarker = bulletMarker;
     rendered = children.map((item, index) => {
-      const marker = /^(?:[-+*]|\d+[.)])[ \t]+/.exec(item.attrs?.raw || "")?.[0] ?? `${value.type === "ordered_list" ? `${index + 1}.` : "-"} `;
+      let marker;
+      if (index < nativeMarkers.length) marker = item.attrs?.raw || nativeMarkers[index];
+      else if (value.type === "ordered_list") marker = `${repeatNumber ? repeatedOrdered : ++previousOrdered}${orderedPunctuation}${orderedSpacing}`;
+      else marker = previousMarker;
+      if (value.type === "ordered_list") {
+        const number = /^(\d+)[.)]/.exec(marker)?.[1];
+        if (number) previousOrdered = Number(number);
+      } else previousMarker = marker;
       return `${marker}${(item.content || []).map(block => (block.content || []).map(x => inlineOut(x, format)).join("")).join("\n")}`;
     }).join(attrs.raw?.includes("\r\n") ? "\r\n" : "\n");
   } else rendered = children.map(child => renderBlock(child, format)).join("\n\n");

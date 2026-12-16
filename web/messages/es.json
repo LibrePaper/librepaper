@@ -3808,6 +3808,8 @@
   "pm_cell_output": "Salida de la celda de código",
   "pm_vim_unsupported": "Comando de Vim no compatible: {keys}",
   "pm_clean_view": "Vista limpia",
+  "pm_copy_native_source": "Copiar el código fuente nativo",
+  "pm_copy_native_failed": "No se pudo copiar el código fuente nativo",
   "pm_show_review": "Mostrar revisión",
   "pm_annotation_tools": "Comentar y resaltar"
 }
