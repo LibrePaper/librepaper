@@ -108,6 +108,7 @@
         \framebreak
         \item A. Jones. \emph{Sampling theory}. 2019.
       \end{itemize}
+    \end{frame}
   source: https://ctan.org/pkg/beamer
   notes: 'A framebreak command starts a new slide with the same title, with (cont.) added. Each break is a point where an editor can split the frame.'
 
@@ -490,10 +491,12 @@
   behavior: container
   editable: [body]
   example: |
-    \begin{itemize}
-      \item First point.
-      \item<2-> Second point, revealed later.
-    \end{itemize}
+    \begin{frame}{Overlay items}
+      \begin{itemize}
+        \item First point.
+        \item<2-> Second point, revealed later.
+      \end{itemize}
+    \end{frame}
   source: https://ctan.org/pkg/beamer
   notes: 'The specification sits between the item and the text. It sets when the item is visible.'
 
@@ -508,11 +511,13 @@
   behavior: container
   editable: [body]
   example: |
-    \begin{itemize}[<+->]
-      \item One claim.
-      \item A second claim.
-      \item A third claim.
-    \end{itemize}
+    \begin{frame}{Claims}
+      \begin{itemize}[<+->]
+        \item One claim.
+        \item A second claim.
+        \item A third claim.
+      \end{itemize}
+    \end{frame}
   source: https://ctan.org/pkg/beamer
   notes: 'The plus arrow specification makes each item appear on its own slide. It is an overlay default set on the list.'
 
