@@ -30,6 +30,15 @@ export async function checkListEnter(page) {
   const typstTopLevel = await runSequence(page, "typst", "+ First.\n+ Second.\n");
   assert.equal(typstTopLevel, "+ First.\n+ Second.\n+ Third.\nNext.\n");
 
+  for (const source of [
+    "#let assumption(title, body) = block[For #title: #body]\n#assumption[Title][\n  Suppose that $X$ is measured.\n  + First.\n  + Second.\n]",
+    "#block[\n  *Assumption (Title).* Suppose that $X$ is measured.\n  + First.\n  + Second.\n]",
+  ]) {
+    const nested = await runSequence(page, "typst", source);
+    const expected = source.replace("  + Second.\n]", "  + Second.\n  + Third.\n  Next.\n]");
+    assert.equal(nested, expected, "Typst list exit retains the enclosing block indentation");
+  }
+
   const latexSource = String.raw`\begin{proof}
 \begin{enumerate}
 \item First.

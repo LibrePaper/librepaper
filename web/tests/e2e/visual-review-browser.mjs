@@ -9,6 +9,9 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { ephemeralMirror } from "../helpers/ephemeral-mirror.mjs";
 import { deploymentBinary, sessionCookie, startDeployment, until } from "../helpers/deployment.mjs";
+import { publishWriting } from "../../../tools/pm/writing-fixtures.mjs";
+import { checkWritingPeer } from "../../../tools/pm/writing-peer.mjs";
+import { checkWriting } from "../../../tools/pm/writing-session.mjs";
 import { checkReaderComments } from "../../../tools/pm/reader-comments.mjs";
 import { checkMobile } from "../../../tools/pm/reader-mobile.mjs";
 import { checkIncluded } from "../../../tools/pm/reader-include.mjs";
@@ -117,6 +120,14 @@ try {
   }
 
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    if (format === "latex" || format === "typst") {
+      const project = await publishWriting(deployment, format);
+      await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
+      await peer.goto(await share(project.slug, "editor"));
+      await checkWritingPeer(page, peer, project.source, format, async () => (await snapshot(project.slug))[format === "latex" ? "main.tex" : "main.typ"]);
+      console.log(format, "peer writing passed");
+      await checkWriting(page, deployment, format, snapshot);
+    }
     await checkReaderComments(page, deployment, format);
     console.log(format, "hidden comments passed");
     if (format === "latex" || format === "typst") {

@@ -163,6 +163,10 @@
   }
 
 
+  // Loro starts a new undo item on the first change in a group. Closing
+  // the group alone still lets subsequent typing merge into that item.
+  let isolatedManager = null;
+
   function fromVisual(plan) {
     if (applying || !target || target.state.readOnly || !plan || typeof plan.baseSource !== "string") return false;
     const view = target;
@@ -179,12 +183,14 @@
       text.slice(0, change.from) + change.insert + text.slice(change.to), old);
     if (result !== plan.source) return false;
     if (!changes.length) return result === old;
-    const manager = plan.isolateUndo ? view.state.field(undoManagerField, false) : null;
+    const currentManager = view.state.field(undoManagerField, false);
+    const manager = plan.isolateUndo || currentManager === isolatedManager ? currentManager : null;
     manager?.groupStart();
     applying = true;
     try {
       view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
     } finally { applying = false; manager?.groupEnd(); }
+    isolatedManager = plan.isolateUndo ? currentManager : null;
     return view.state.doc.toString() === plan.source;
   }
 

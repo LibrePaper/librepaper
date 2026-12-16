@@ -524,6 +524,9 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
         tr.setSelection(NodeSelection.create(tr.doc, pos));
       }
       if (active) active.committed = true;
+      // Dialog edits are deliberate source transactions. Keep each one in
+      // its own undo group so it cannot merge with neighboring typing.
+      tr.setMeta("isolateUndo", true);
       view.dispatch(tr);
       if (active && getSource() === baseSource && input.value !== initialValue) {
         active.committed = false;
@@ -676,6 +679,7 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
       }
       const transaction = view.state.tr.replaceWith(pos, pos + currentNode.nodeSize, nextOwner.node);
       transaction.setSelection(NodeSelection.create(transaction.doc, pos));
+      transaction.setMeta("isolateUndo", true);
       if (active) active.committed = true;
       view.dispatch(transaction);
       close({ discard: true, restore: false });
@@ -1006,6 +1010,12 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           if (listItem.childCount === 1 && listItem.firstChild?.type.name === "paragraph") {
             const exit = liftListItem(item);
             if (exit(state, tr => {
+              const pos = tr.selection.$from;
+              if (format === "typst" && pos.depth > 1 && pos.node(-1).type.name === "container") {
+                const marker = state.selection.$from.node(depth - 1).firstChild?.attrs.raw || "";
+                const leading = /^[ \t]+(?=[+-][ \t])/.exec(marker)?.[0];
+                if (leading) tr.setNodeMarkup(pos.before(), undefined, { ...pos.parent.attrs, leading });
+              }
               tr.setMeta("pendingParagraph", { action: "create", format });
               dispatch?.(tr);
             }, view)) return true;
