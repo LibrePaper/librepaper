@@ -37,6 +37,8 @@
   const latexAssistCompartment = new Compartment();
   const spellcheckCompartment = new Compartment();
   const checkCompartment = new Compartment();
+  const sourceLanguageCompartment = new Compartment();
+  const noSourceLanguage = [];
   // The visual layer is drawn only for LaTeX, Typst and Markdown, and its colours follow
   // the page's mode, so it is brought into line when a file or the mode changes.
   // The matches of the project search, marked while its panel is open.
@@ -1876,7 +1878,7 @@
         indentOnInput(),
         highlightSelectionMatches(),
         sourceHighlighting,
-        sourceLanguage(path, format),
+        sourceLanguageCompartment.of(sourceLanguage(path, format)),
         completionCompartment.of(completionOn(untrack(() => completion), completionProject)),
         completionExtension({
           project: completionProject,
@@ -2075,6 +2077,23 @@
         checkCompartment.reconfigure(checkOn(untrack(() => check), citationKeys, indexChecks)),
       ],
     });
+  }
+
+  // Markdown's language parser is useful while source is visible, but it
+  // reparses every edit even though the ProseMirror surface is authoritative
+  // in Visual mode. Keep the CodeMirror view and all its other extensions
+  // alive, and suspend only this compartment until source mode returns.
+  function syncSourceLanguage(target, id, activeVisual = visual, canEdit = editable, fallback = format) {
+    if (!target || !id) return;
+    const path = pathOfDoc(session.doc, id);
+    const sourceKind = sourceFormat(path, fallback);
+    const isMarkdown = sourceKind === "markdown" || sourceKind === "quarto";
+    if (!isMarkdown) return;
+    const visualOwnsEditing = activeVisual && canEdit && pmTarget?.id === id && isMarkdown;
+    const suspended = sourceLanguageCompartment.get(target.state) === noSourceLanguage;
+    if (suspended === visualOwnsEditing) return;
+    const extension = visualOwnsEditing ? noSourceLanguage : sourceLanguage(path, fallback);
+    target.dispatch({ effects: sourceLanguageCompartment.reconfigure(extension) });
   }
 
   // Cached per-file states keep their old search marks, so each show redraws them.
@@ -2295,6 +2314,7 @@
     syncSearch(view);
     showing = id;
     pmTarget = { id, view, path: pathOfDoc(session.doc, id) };
+    syncSourceLanguage(view, id);
     announced = "";
     // A file this browser has open is where its caret is, which is what the
     // file list shows beside each name.
@@ -2347,7 +2367,10 @@
         state: initial.state,
         parent: host,
       });
-      if (showing) pmTarget = { id: showing, view, path: pathOfDoc(session.doc, showing) };
+      if (showing) {
+        pmTarget = { id: showing, view, path: pathOfDoc(session.doc, showing) };
+        syncSourceLanguage(view, showing);
+      }
       untrack(() => viewCallbacks.set(view, { onsave, onquit }));
       // Keeps lastSeen current while the editor is on screen, once a frame at most.
       let seenFrame = 0;
@@ -2433,6 +2456,12 @@
       show(file);
       scheduleBibliography();
     }
+  });
+
+  $effect(() => {
+    const activeVisual = visual, canEdit = editable, fallback = format;
+    const target = untrack(() => view), id = untrack(() => pmTarget?.id);
+    if (target && id) untrack(() => syncSourceLanguage(target, id, activeVisual, canEdit, fallback));
   });
 
   $effect(() => {

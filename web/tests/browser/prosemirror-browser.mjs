@@ -12,6 +12,7 @@ import { checkQuartoCells } from "../../../tools/pm/cells-browser-cases.mjs";
 import { checkTables } from "../../../tools/pm/table-browser-cases.mjs";
 import { checkVimObjects } from "../../../tools/pm/vim-browser-cases.mjs";
 import { checkReview } from "../../../tools/pm/review-browser-cases.mjs";
+import { checkHiddenLanguageMode } from "../../../tools/pm/hidden-language-browser-cases.mjs";
 import { checkParagraphs } from "../../../tools/pm/paragraph-browser-cases.mjs";
 import { checkLinkedNavigation } from "../../../tools/pm/linked-navigation-browser-cases.mjs";
 import { checkPerformance, performanceFilters } from "../../../tools/pm/performance-browser-cases.mjs";
@@ -104,6 +105,8 @@ const pageSource = [
   };`,
   `window.editorComponent = () => current.component;`,
   `window.activePeer = () => current.session.doc.peerIdStr; window.activeFile = () => current.file; window.changes = () => listChanges(current.session.doc); window.decide = (id,yes) => (yes ? accept : reject)(current.session.doc,id);`,
+  `window.addTestFile = (path,text) => current.session.addText(path,text);
+  window.showTestFile = async (id,format) => { current.file=id; current.format=format; current.component.$set({file:id,format}); await tick(); };`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
   `window.nativePositionAt = (x,y) => { const pm=document.querySelector(".pm-paper").pmEditor; const point=pm.posAtCoords({left:x,top:y}); const map=createPositionMap(pm.state.doc,window.currentText(),current.format); return point ? map.toSource(point.pos,1) : null; }; window.coordsAtNative = offset => { const pm=document.querySelector(".pm-paper").pmEditor; const map=createPositionMap(pm.state.doc,window.currentText(),current.format); const pos=map.toVisual(offset,1); return pos == null ? null : pm.coordsAtPos(pos); };`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
@@ -390,4 +393,5 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkClipboard(page);
   await checkPeerReview(page);
   await checkLinkedNavigation(page);
+  await checkHiddenLanguageMode(page);
 }
