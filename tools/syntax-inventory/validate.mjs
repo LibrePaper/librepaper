@@ -195,7 +195,10 @@ function buildLatex(rec, text) {
   const body = text.replace(/\s+$/, '');
   let source;
   if (/\\documentclass\b/.test(text)) {
-    source = `${body}\n`;
+    // A bare \documentclass example still needs a body to compile.
+    source = /\\begin\{document\}/.test(body)
+      ? `${body}\n`
+      : `${body}\n\\begin{document}\n${(rec.body ?? 'Text.').trimEnd()}\n\\end{document}\n`;
   } else {
     const cls = rec.class ?? 'article';
     const reqs = (rec.requires ?? []).map(parseRequire);
@@ -303,7 +306,9 @@ async function runLatex(dir, built) {
   const res = await exec(built.tool, ['-interaction=nonstopmode', '-halt-on-error', '-no-shell-escape', built.main], dir);
   if (res.problem) return res.problem;
   if (res.code !== 0) return latexProblem(`${res.stdout}\n${res.stderr}`, res.code);
-  return (await exists(join(dir, 'main.pdf'))) ? null : 'no main.pdf produced';
+  // Declarations such as \title print nothing, so a clean run without pages passes.
+  if (await exists(join(dir, 'main.pdf'))) return null;
+  return /No pages of output/.test(res.stdout) ? null : 'no main.pdf produced';
 }
 
 async function runTypst(dir) {
