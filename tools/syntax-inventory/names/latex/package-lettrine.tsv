@@ -1,0 +1,35 @@
+name	kind	args
+DefaultFindent	length	-
+DefaultLhang	command	-
+DefaultLoversize	command	-
+DefaultLraise	command	-
+DefaultNindent	length	-
+DefaultOptionsFile	command	-
+DefaultSlope	length	-
+DiscardVskip	length	-
+LettrineDepth	length	-
+LettrineFont	command	unknown
+LettrineFontHook	command	-
+LettrineHeight	length	-
+LettrineImagefalse	command	unknown
+LettrineImagetrue	command	unknown
+LettrineMoveAtEOPfalse	command	unknown
+LettrineMoveAtEOPtrue	command	unknown
+LettrineOnGridfalse	command	unknown
+LettrineOnGridtrue	command	unknown
+LettrineOptionsFor	command	m m
+LettrineRealHeightfalse	command	unknown
+LettrineRealHeighttrue	command	unknown
+LettrineSecondString	command	-
+LettrineTestString	command	unknown
+LettrineTextFont	command	-
+LettrineWidth	length	-
+ifLettrineImage	command	-
+ifLettrineMoveAtEOP	command	-
+ifLettrineOnGrid	command	-
+ifLettrineRealHeight	command	-
+lettrine	command	O{} m m
+theDefaultDepth	command	unknown
+theDefaultLines	command	unknown
+theHDefaultDepth	command	unknown
+theHDefaultLines	command	unknown

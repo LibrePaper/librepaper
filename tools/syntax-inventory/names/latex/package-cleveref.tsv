@@ -1,0 +1,42 @@
+name	kind	args
+Cpageref	command	m
+Cpagerefrange	command	m m
+Cref	command	m
+Crefformat	command	m m
+Crefmultiformat	command	m m m m m
+Crefname	command	m m m
+Crefrange	command	m m
+Crefrangeformat	command	m m
+Crefrangemultiformat	command	m m m m m
+appendix	command	unknown
+cpageref	command	m
+cpagerefrange	command	m m
+cref	command	m
+crefalias	command	m m
+crefdefaultlabelformat	command	m
+crefformat	command	m m
+creflabelformat	command	m m
+crefmultiformat	command	m m m m m
+crefname	command	m m m
+crefrange	command	m m
+crefrangeformat	command	m m
+crefrangelabelformat	command	m m
+crefrangemultiformat	command	m m m m m
+crefstripprefix	command	m m
+extrasenglish	command	-
+label	command	[?
+labelcpageref	command	m
+labelcref	command	m
+labelcrefformat	command	m m
+labelcrefmultiformat	command	m m m m m
+labelcrefrangeformat	command	m m
+labelcrefrangemultiformat	command	m m m m m
+lcnamecref	command	m
+lcnamecrefs	command	m
+nameCref	command	m
+nameCrefs	command	m
+namecref	command	m
+namecrefs	command	m
+packagedate	command	unknown
+packageversion	command	unknown
+refstepcounter	command	[?

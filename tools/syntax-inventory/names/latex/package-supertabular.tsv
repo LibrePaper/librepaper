@@ -1,0 +1,16 @@
+name	kind	args
+bottomcaption	command	unknown
+mpsupertabular	environment	[?
+mpsupertabular*	environment	m [?
+setSTheight	command	m
+shrinkheight	command	m
+sttraceoff	command	unknown
+sttraceon	command	unknown
+supertabular	environment	[?
+supertabular*	environment	m [?
+tablecaption	command	o m
+tablefirsthead	command	m
+tablehead	command	m
+tablelasttail	command	m
+tabletail	command	m
+topcaption	command	unknown

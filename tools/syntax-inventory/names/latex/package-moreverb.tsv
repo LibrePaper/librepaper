@@ -1,0 +1,19 @@
+name	kind	args
+boxedverbatim	environment	unknown
+comment	environment	unknown
+endverbatimcmd	command	-
+listing	environment	o{1} [#1]#2
+listing*	environment	o{1} [#1]#2
+listingcont	environment	unknown
+listingcont*	environment	unknown
+listinginput	command	[?
+listinglabel	command	m
+listingoffset	command	unknown
+verbatim	environment	unknown
+verbatim*	environment	unknown
+verbatimcmd	command	unknown
+verbatiminput	command	*?
+verbatimtab	environment	unknown
+verbatimtabinput	command	[?
+verbatimtabsize	command	unknown
+verbatimwrite	environment	m

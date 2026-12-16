@@ -1,0 +1,29 @@
+name	kind	args
+boolean	command	m m
+citationmode	command	m
+citationstyle	command	m
+cite	command	*?
+citeaffixed	command	*?
+citeasnoun	command	*?
+citename	command	*?
+citeyear	command	*?
+codeof	command	m
+harvardand	command	unknown
+harvardcite	command	m m m m
+harvarditem	command	o{\null } [#1]#2#3#4
+harvardleft	command	unknown
+harvardparenthesis	command	m
+harvardpreambledefs	command	m
+harvardpreambletext	command	unknown
+harvardright	command	unknown
+harvardurl	command	m
+harvardyearleft	command	unknown
+harvardyearparenthesis	command	m
+harvardyearright	command	unknown
+ifthenelse	command	m
+newboolean	command	m
+nocite	command	m
+possessivecite	command	*?
+provideboolean	command	m
+setboolean	command	m m
+whiledo	command	m m

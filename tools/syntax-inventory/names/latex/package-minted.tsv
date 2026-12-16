@@ -1,0 +1,848 @@
+name	kind	args
+AddToKeyvalOption	command	*?
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterPreamble	command	unknown
+AtEndPreamble	command	unknown
+BUseVerbatim	command	unknown
+BVerbatim	environment	unknown
+BVerbatim*	environment	unknown
+BVerbatimInput	command	unknown
+BufferMdfivesum	command	unknown
+CatchFileDef	command	m m m
+CatchFileEdef	command	m m m
+ClearBuffer	command	o{}
+CustomVerbatimCommand	command	unknown
+CustomVerbatimEnvironment	command	unknown
+DeclareBoolOption	command	o{false} [#1]#2
+DeclareComplementaryOption	command	m m
+DeclareDefaultOption	command	unknown
+DeclareListParser	command	*?
+DeclareLocalOptions	command	m
+DeclareStringOption	command	o{} [#1]#2 [?
+DeclareVoidOption	command	m m
+DefineNamedColor	command	m
+DefineShortVerb	command	unknown
+DefineVerbatimEnvironment	command	m m m
+DelayedShellEscape	command	unknown
+DisableKeyvalOption	command	o{} [#1]#2#3
+EscVerb	command	unknown
+FVExtraAlwaysUnexpanded	command	m
+FVExtraDetokenizeEscVArg	command	m m
+FVExtraDetokenizeREscVArg	command	m m
+FVExtraDetokenizeVArg	command	m m
+FVExtraDoSpecials	command	unknown
+FVExtraEscapedVerbatimDetokenize	command	m
+FVExtraPDFStringEscapeChar	command	m
+FVExtraPDFStringEscapeChars	command	m
+FVExtraPDFStringEscapedVerbatimDetokenize	command	m
+FVExtraPDFStringVerbatimDetokenize	command	m
+FVExtraReadOArgBeforeVArg	command	o{} [#1]#2
+FVExtraReadOArgBeforeVEnv	command	o{} [#1]#2 [?
+FVExtraReadVArg	command	m
+FVExtraReadVArgSingleLine	command	m
+FVExtraRetokenizeVArg	command	m m m
+FVExtraRobustCommand	command	m m
+FVExtraRobustCommandExpandedfalse	command	unknown
+FVExtraRobustCommandExpandedtrue	command	unknown
+FVExtraSaveCodes	command	o{} [#1]#2
+FVExtraUnexpandedReadStarOArgBEscVArg	command	#1{
+FVExtraUnexpandedReadStarOArgBVArg	command	#1{
+FVExtraUnexpandedReadStarOArgMArg	command	#1{
+FVExtraUnexpandedReadStarOArgMArgBVArg	command	#1{
+FVExtraUseCodes	command	o{} [#1]#2
+FVExtraUseVerbUnexpandedReadStarOArgMArg	command	#1{
+FVExtraVerbatimDetokenize	command	m
+FVExtrapdfstringdef	command	m m
+FVExtrapdfstringdefDisableCommands	command	m
+FancyVerbAfterSave	command	-
+FancyVerbBackgroundColor	command	-
+FancyVerbBackgroundColorPadding	command	-
+FancyVerbBackgroundColorVPhantom	command	unknown
+FancyVerbBeamerOverlays	command	-
+FancyVerbBreakAfterBreak	command	unknown
+FancyVerbBreakAfterSymbolPost	command	-
+FancyVerbBreakAfterSymbolPre	command	unknown
+FancyVerbBreakAnywhereBreak	command	unknown
+FancyVerbBreakAnywhereSymbolPost	command	-
+FancyVerbBreakAnywhereSymbolPre	command	unknown
+FancyVerbBreakBeforeBreak	command	unknown
+FancyVerbBreakBeforeSymbolPost	command	-
+FancyVerbBreakBeforeSymbolPre	command	unknown
+FancyVerbBreakByTokenAnywhereBreak	command	unknown
+FancyVerbBreakStart	command	-
+FancyVerbBreakStop	command	-
+FancyVerbBreakSymbolLeft	command	unknown
+FancyVerbBreakSymbolLeftLogic	command	m
+FancyVerbBreakSymbolRight	command	-
+FancyVerbBreakSymbolRightLogic	command	m
+FancyVerbBufferDepth	command	-
+FancyVerbBufferIndex	command	-
+FancyVerbBufferLength	command	-
+FancyVerbBufferLengthName	command	unknown
+FancyVerbBufferLineName	command	unknown
+FancyVerbCodes	command	-
+FancyVerbCurlyQuotes	command	unknown
+FancyVerbDefaultBufferer	command	m
+FancyVerbDefaultWriter	command	m
+FancyVerbDefineActive	command	-
+FancyVerbFileExtension	command	unknown
+FancyVerbFillColor	command	-
+FancyVerbFormatCom	command	-
+FancyVerbFormatInline	command	m
+FancyVerbFormatLine	command	m
+FancyVerbFormatText	command	m
+FancyVerbGetLine	command	m
+FancyVerbHFuzz	command	unknown
+FancyVerbHighlightColor	command	-
+FancyVerbHighlightLine	command	m
+FancyVerbHighlightLineFirst	command	m
+FancyVerbHighlightLineLast	command	m
+FancyVerbHighlightLineMiddle	command	m
+FancyVerbHighlightLineNormal	command	m
+FancyVerbHighlightLineSingle	command	m
+FancyVerbMathEscape	command	-
+FancyVerbRestoreCodes	command	unknown
+FancyVerbRuleColor	command	-
+FancyVerbSpace	command	unknown
+FancyVerbSpaceBreak	command	unknown
+FancyVerbStartNum	length	-
+FancyVerbStartString	command	-
+FancyVerbStopNum	counter-or-register	-
+FancyVerbStopString	command	-
+FancyVerbTab	command	unknown
+FancyVerbTabSize	command	-
+FancyVerbVspace	command	-
+FancyVerbWriteFileHandle	command	-
+GetGinDriver	command	unknown
+InsertBuffer	command	o{} [#1]
+IterateBuffer	command	o{} [#1]#2
+LUseVerbatim	command	unknown
+LVerbatim	environment	unknown
+LVerbatim*	environment	unknown
+LVerbatimInput	command	unknown
+LastNumberedPage	command	unknown
+LineNoLaTeXOutput	command	unknown
+LineNoTest	command	unknown
+LineNumber	command	unknown
+LineNumbersfalse	command	unknown
+LineNumberstrue	command	unknown
+MPadjustdimen	command	unknown
+MPfshowcommand	command	-
+MPnumerator	counter-or-register	-
+MPreadjustdimen	command	unknown
+MPreciprocaldeterminant	command	unknown
+MPscratchCnt	counter-or-register	-
+MPscratchDim	length	-
+MPspacechar	command	unknown
+MakeLineNo	command	unknown
+MintedBegin	command	m m
+MintedCacheIndexFilename	command	unknown
+MintedConfigFilename	command	unknown
+MintedDataFilename	command	unknown
+MintedEnd	command	unknown
+MintedErrlogFilename	command	unknown
+MintedExecutable	command	unknown
+MintedJobnameMdfive	command	unknown
+MintedMessageFilename	command	unknown
+NumberedPageCache	command	-
+PDFMPformoffset	command	unknown
+PDFcode	command	m
+PSBeginProlog	command	unknown
+PSBoundingBox	command	unknown
+PSEndProlog	command	unknown
+PSEof	command	unknown
+PSExactBoundingBox	command	unknown
+PSHiResBoundingBox	command	unknown
+PSMetaPostSpecial	command	unknown
+PSMetaPostSpecials	command	unknown
+PSPage	command	unknown
+PSclip	command	unknown
+PSclosepath	command	unknown
+PSconcat	command	unknown
+PScurveto	command	unknown
+PSdtransform	command	unknown
+PSfill	command	unknown
+PSfshow	command	unknown
+PSgrestore	command	unknown
+PSgsave	command	unknown
+PSlineto	command	unknown
+PSmoveto	command	unknown
+PSnewpath	command	unknown
+PSnfont	command	unknown
+PSpop	command	unknown
+PSrlineto	command	unknown
+PSscale	command	unknown
+PSsetcmykcolor	command	unknown
+PSsetdash	command	unknown
+PSsetgray	command	unknown
+PSsetlinecap	command	unknown
+PSsetlinejoin	command	unknown
+PSsetlinewidth	command	unknown
+PSsetmiterlimit	command	unknown
+PSsetrgbcolor	command	unknown
+PSshowpage	command	unknown
+PSspecial	command	unknown
+PSstroke	command	unknown
+PStranslate	command	unknown
+PassVadjustList	command	unknown
+PostponeVadjust	command	m
+ProcessKeyvalOptions	command	*?
+ProcessLocalKeyvalOptions	command	*?
+ProcessPgfOptions	command	unknown
+ProcessPgfPackageOptions	command	unknown
+RecustomVerbatimCommand	command	unknown
+RecustomVerbatimEnvironment	command	unknown
+RequireAlephTeX	command	unknown
+RequireHINT	command	unknown
+RequireLuaHBTeX	command	unknown
+RequireLuaMetaTeX	command	unknown
+RequireLuaTeX	command	unknown
+RequirePDFTeX	command	unknown
+RequireProte	command	unknown
+RequireTUTeX	command	unknown
+RequireTexpadTeX	command	unknown
+RequireVTeX	command	unknown
+RequireXeTeX	command	unknown
+RequireeTeX	command	unknown
+RequirepTeX	command	unknown
+RequirepTeXng	command	unknown
+RequireupTeX	command	unknown
+RobustEscVerb	command	unknown
+RobustInputMinted	command	unknown
+RobustInputMintedProcess	command	m m m
+RobustMint	command	unknown
+RobustMintInline	command	unknown
+RobustMintInlineProcess	command	m m m
+RobustMintProcess	command	m m m
+RobustUseVerb	command	unknown
+RobustVerb	command	unknown
+SaveGVerb	command	unknown
+SaveMVerb	command	unknown
+SaveVerb	command	unknown
+SaveVerbatim	environment	unknown
+SaveVerbatim*	environment	unknown
+SetupKeyvalOptions	command	unknown
+ShellEscape	command	unknown
+ShellEscapeStatus	symbol	-
+UndefineShortVerb	command	m
+UseMVerb	command	unknown
+UseVerb	command	unknown
+UseVerbatim	command	unknown
+Verb	command	unknown
+VerbEnv	environment	unknown
+Verbatim	environment	unknown
+Verbatim*	environment	unknown
+VerbatimBuffer	environment	unknown
+VerbatimClearBuffer	command	o{} [#1]
+VerbatimEnvironment	command	unknown
+VerbatimFootnotes	command	unknown
+VerbatimInput	command	unknown
+VerbatimInsertBuffer	command	o{} [#1]
+VerbatimOut	environment	unknown
+VerbatimOut*	environment	unknown
+VerbatimPygments	command	m m
+VerbatimWrite	environment	unknown
+WriteBuffer	command	unknown
+WriteLineNo	command	unknown
+adjustUCRBG	command	unknown
+aftergroupdef	command	m m
+aftergroupedef	command	m m
+appto	command	m m
+apptocmd	command	unknown
+bframe	environment	unknown
+bframebox	symbol	-
+bframerule	length	-
+bframesep	length	-
+blackoutMPgraphic	symbol	-
+blendcolors	command	*?
+blendcolorsfalse	command	unknown
+blendcolorstrue	command	unknown
+boolfalse	command	m
+booltrue	command	m
+boxframe	command	m m m
+caption	command	o m
+checkMPpath	command	unknown
+cleanupMPconcat	command	unknown
+colorblend	command	-
+colorlet	command	unknown
+colormask	command	-
+colornameprefix	command	unknown
+colorseriescycle	command	unknown
+columnwiselinenumbersfalse	command	unknown
+columnwiselinenumberstrue	command	unknown
+convertMPtoPDF	command	unknown
+convertcolorsDfalse	command	unknown
+convertcolorsDtrue	command	unknown
+convertcolorsUfalse	command	unknown
+convertcolorsUtrue	command	unknown
+convertcolorspec	command	m m m m
+csappto	command	m
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+currentMPboundingbox	symbol	-
+currentPDFresources	command	-
+defcounter	command	m m
+defineMPtoPDFfallbacks	command	unknown
+definecolors	command	m
+definecolorseries	command	m m m
+definecolorset	command	unknown
+definecolorsfalse	command	unknown
+definecolorstrue	command	unknown
+deflength	command	m m
+deleteMPgraphic	command	m
+dimdef	command	m m
+dimgdef	command	m m
+doMPadjustdimen	command	unknown
+doMPconcat	command	m m m m
+doMPreadjustdimen	command	unknown
+doMPreciprocal	command	unknown
+docleanupMPargument	command	m
+docsvlist	command	m
+dododododoflushMPtext	command	unknown
+dodododoflushMPtext	command	unknown
+dododoflushMPtext	command	unknown
+dodoflushMPtext	command	unknown
+doflushMPtext	command	m
+doflushsomeMPpath	command	unknown
+dogMPa	command	m
+dohandleMPfshow	command	unknown
+dohandleMPpath	command	m
+dohandleMPpathA	command	m
+dohandleMPpathB	command	m
+dohandleMPsequence	command	m
+dohandleMPsequenceA	command	m
+dohandleMPsequenceB	command	m
+dohandleMPsequenceC	command	m
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+donefalse	command	unknown
+donetrue	command	unknown
+dopackageMPgraphic	command	m
+doprocessMPtoPDFfile	command	m m m
+doresetMPstack	command	unknown
+eappto	command	m m
+epreto	command	m m
+eqnarray	environment	unknown
+equation	environment	unknown
+everyMPshowfont	counter-or-register	-
+everyMPtoPDFconversion	counter-or-register	-
+expandonce	command	m
+extractcolorspec	command	m m
+extractcolorspecs	command	m m m
+fcolorbox	command	#1{
+filedate	command	unknown
+fileversion	command	unknown
+finishMPgraphic	command	unknown
+finishMPpath	command	unknown
+firstLN	command	-
+firstlinenumber	command	m
+floatevery	command	m m
+floatname	command	m m
+floatplacement	command	m m
+floatstyle	command	m
+flushconcatMPpath	command	unknown
+flushconcatMPsegment	command	unknown
+flushnormalMPpath	command	unknown
+flushnormalMPsegment	command	unknown
+flushsomeMPpath	command	unknown
+forcsvlist	command	m m
+forlistcsloop	command	m m
+forlistloop	command	m m
+fvinlineset	command	m
+fvset	command	m
+gMPa	command	m
+gMPs	command	m
+gappto	command	m m
+getLineNumber	command	unknown
+getMPPDFobject	command	-
+getMPkeyword	command	unknown
+getpagewiselinenumber	command	m
+globalcolorsfalse	command	unknown
+globalcolorstrue	command	unknown
+gluedef	command	m m
+gluegdef	command	m m
+gotNumberedPage	command	m m m m
+gpreto	command	m m
+gundef	command	m
+handleMPbegingraphic	command	unknown
+handleMPboundingbox	command	m m m m m
+handleMPcmykcolor	command	unknown
+handleMPdtransform	command	unknown
+handleMPendgraphic	command	unknown
+handleMPfshow	command	unknown
+handleMPgraphic	command	unknown
+handleMPgraycolor	command	unknown
+handleMPpage	command	m m
+handleMPpath	command	unknown
+handleMPpathconcat	command	unknown
+handleMPpathscale	command	unknown
+handleMPprolog	command	#1EndProlog
+handleMPrgbcolor	command	unknown
+handleMPsetdash	command	unknown
+handleMPspecialcommand	command	unknown
+handleMPspecialcomment	command	unknown
+handleMPspecialscomment	command	unknown
+handleMPspotcolor	command	unknown
+ifAlephTeX	command	-
+ifFVExtraRobustCommandExpanded	command	-
+ifHINT	command	-
+ifLineNumbers	command	-
+ifLuaHBTeX	command	-
+ifLuaMetaTeX	command	-
+ifLuaTeX	command	-
+ifPDFTeX	command	-
+ifProte	command	-
+ifTUTeX	command	-
+ifTexpadTeX	command	-
+ifVTeX	command	-
+ifXeTeX	command	-
+ifalephtex	command	-
+ifblank	command	m
+ifblendcolors	command	-
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifcolumnwiselinenumbers	command	-
+ifconvertcolorsD	command	-
+ifconvertcolorsU	command	-
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdefinecolors	command	-
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifdone	command	-
+ifeTeX	command	-
+ifetex	command	-
+ifglobalcolors	command	-
+ifhint	command	-
+ifinlist	command	m m
+ifinlistcs	command	m m
+ifltxcounter	command	m
+ifluahbtex	command	-
+ifluametatex	command	-
+ifluatex	command	-
+ifmaskcolors	command	-
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifoddNumberedPage	command	-
+ifpTeX	command	-
+ifpTeXng	command	-
+ifpatchable	command	*?
+ifpdf	command	-
+ifpdftex	command	-
+ifpgfkeysaddeddefaultpath	command	-
+ifpgfkeysfiltercontinue	command	-
+ifpgfkeysfilteringisactive	command	-
+ifpgfkeyssuccess	command	-
+ifprote	command	-
+ifptex	command	-
+ifptexng	command	-
+ifrmnum	command	m
+ifskipemptyMPgraphic	command	-
+ifstrempty	command	m
+ifstrequal	command	m m
+iftexpadtex	command	-
+iftoggle	command	m
+iftutex	command	-
+ifundef	command	m
+ifupTeX	command	-
+ifuptex	command	-
+ifvtex	command	-
+ifxetex	command	-
+ignoreMPspecials	command	unknown
+inputminted	command	unknown
+installMPSkeywordN	command	m m
+installMPSkeywordP	command	m m
+installMPSshortcutN	command	m m
+installMPSshortcutP	command	m m
+internallinenumberpar	command	unknown
+internallinenumbers	environment	unknown
+internallinenumbers*	environment	unknown
+keepMPspecials	command	unknown
+kvsetkeys	command	m m
+kvsetknownkeys	command	unknown
+lastLN	command	-
+lastMPmoveX	command	-
+lastMPmoveY	command	-
+lastPDFMPobject	command	-
+leftlinenumbers	command	unknown
+letMPargument	command	unknown
+letcs	command	m m
+letterpercent	command	-
+linelabel	command	unknown
+linenomath	environment	-
+linenomath*	environment	-
+linenomathNonumbers	command	unknown
+linenomathWithnumbers	command	unknown
+linenopenalty	counter-or-register	-
+linenopenaltypar	symbol	-
+linenoprevgraf	counter-or-register	-
+linenumberdisplaymath	command	unknown
+linenumberfont	command	unknown
+linenumberpar	command	unknown
+linenumbers	environment	unknown
+linenumbers*	environment	unknown
+linenumbersep	length	-
+linenumberwidth	length	-
+lineref	command	unknown
+linerefp	command	o{\z@ } [#1]#2
+linerefr	command	o{\z@ } [#1]#2
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listgadd	command	m m
+listgremove	command	m m
+listing	environment	unknown
+listing*	environment	unknown
+listingscaption	command	unknown
+listof	command	m m
+listoflistings	command	unknown
+listoflistingscaption	command	unknown
+listremove	command	m m
+listxadd	command	m m
+llshift	command	m
+llshiftnum	command	m
+llshiftset	command	m m
+logtheLineNumber	command	unknown
+lshift	command	m
+lshiftnum	command	m
+lshiftset	command	m m
+makeLineNumber	command	-
+makeLineNumberEven	command	unknown
+makeLineNumberLeft	command	unknown
+makeLineNumberOdd	command	unknown
+makeLineNumberRight	command	unknown
+makeLineNumberRunning	command	unknown
+makeMPintoPDFobject	counter-or-register	-
+makePagewiseLineNumber	command	unknown
+makeRunningLineNumber	command	-
+makeinternalLinenumbers	command	unknown
+maskcolors	command	unknown
+maskcolorsfalse	command	unknown
+maskcolorstrue	command	unknown
+mathcolor	command	omm
+mathcolordate	command	unknown
+mathcolorversion	command	unknown
+mint	command	unknown
+minted	environment	o{} [#1]#2
+mintedoldcachechecksum	command	-
+mintedpgfkeyscreate	command	o{} [#1]#2#3
+mintedpyoptvalueof	command	m
+mintedtexoptvalueof	command	m
+mintinline	command	unknown
+modulolinenumbers	command	*?
+mptopdfstoredatcode	symbol	-
+mudef	command	m m
+mugdef	command	m m
+myFont	command	-
+newbool	command	m
+newfloat	command	m m m
+newmint	command	o{} [#1]#2#3
+newminted	command	o{} [#1]#2#3
+newmintedfile	command	o{} [#1]#2#3
+newmintinline	command	o{} [#1]#2#3
+newrobustcmd	command	*?
+newtoggle	command	m
+nextLN	command	-
+noMPtranslate	command	unknown
+nofMParguments	counter-or-register	-
+nofMPsegments	counter-or-register	-
+nolinenumberdisplaymath	command	unknown
+nolinenumbers	environment	unknown
+nopagebreak	command	unknown
+nopagecolor	command	unknown
+normalcolor	command	unknown
+notblank	command	m
+notbool	command	m
+nottoggle	command	m
+numdef	command	m m
+numgdef	command	m m
+numquotation	environment	unknown
+numquotation*	environment	unknown
+numquote	environment	unknown
+numquote*	environment	unknown
+numquotelist	command	unknown
+obeyMPspecials	command	unknown
+octalMPcharacter	command	m m m
+oddNumberedPagefalse	command	unknown
+oddNumberedPagetrue	command	unknown
+pUseMVerb	command	unknown
+pageLN	command	-
+pagebreak	command	unknown
+pagecolor	command	unknown
+pagewiselinenumbers	environment	unknown
+paperquality	command	-
+patchcmd	command	unknown
+pdffalse	command	unknown
+pdftrue	command	unknown
+pgfkeys	command	unknown
+pgfkeysactivatefamilies	command	m m
+pgfkeysactivatefamiliesandfilteroptions	command	m m
+pgfkeysactivatefamily	command	m
+pgfkeysactivatesinglefamilyandfilteroptions	command	m m
+pgfkeysaddeddefaultpathfalse	command	unknown
+pgfkeysaddeddefaultpathtrue	command	unknown
+pgfkeysaddhandleonlyexistingexception	command	m
+pgfkeysaddvalue	command	m m m
+pgfkeysalso	command	m
+pgfkeysalsofiltered	command	m
+pgfkeysalsofilteredfrom	command	m
+pgfkeysalsofrom	command	m
+pgfkeyscurrentkey	command	-
+pgfkeyscurrentkeyRAW	command	unknown
+pgfkeyscurrentkeyfilter	command	unknown
+pgfkeyscurrentkeyfilterargs	command	-
+pgfkeyscurrentkeyfilterhandler	command	unknown
+pgfkeyscurrentkeyfilterhandlerargs	command	-
+pgfkeyscurrentname	command	unknown
+pgfkeyscurrentpath	command	unknown
+pgfkeyscurrentvalue	command	unknown
+pgfkeysdeactivatefamily	command	m
+pgfkeysdef	command	m m
+pgfkeysdefargs	command	m m m
+pgfkeysdefaultpath	command	-
+pgfkeysdefnargs	command	m m m
+pgfkeysedef	command	m m
+pgfkeysedefargs	command	m m m
+pgfkeysedefnargs	command	m m m
+pgfkeysevalkeyfilterwith	command	m
+pgfkeysfiltercontinuefalse	command	unknown
+pgfkeysfiltercontinuetrue	command	unknown
+pgfkeysfiltered	command	unknown
+pgfkeysfilteringisactivefalse	command	unknown
+pgfkeysfilteringisactivetrue	command	unknown
+pgfkeysgetfamily	command	m m
+pgfkeysgetvalue	command	m m
+pgfkeysifassignable	command	m m m
+pgfkeysifdefined	command	m
+pgfkeysiffamilydefined	command	m m m
+pgfkeysinstallkeyfilter	command	m m
+pgfkeysinstallkeyfilterhandler	command	m m
+pgfkeysinterruptkeyfilter	environment	unknown
+pgfkeysisfamilyactive	command	m
+pgfkeyslet	command	m m
+pgfkeysloaded	command	-
+pgfkeysnovalue	command	-
+pgfkeyssavekeyfilterstateto	command	m
+pgfkeyssetevalue	command	m m
+pgfkeyssetfamily	command	m m
+pgfkeyssetvalue	command	m m
+pgfkeyssplitpath	command	-
+pgfkeyssuccessfalse	command	unknown
+pgfkeyssuccesstrue	command	unknown
+pgfkeysvalueof	command	m
+pgfkeysvaluerequired	command	-
+pgfqkeys	command	unknown
+pgfqkeysactivatefamiliesandfilteroptions	command	m m m
+pgfqkeysactivatesinglefamilyandfilteroptions	command	m m m
+pgfqkeysalso	command	m m
+pgfqkeysfiltered	command	m
+preparecolor	command	unknown
+preparecolorset	command	unknown
+presetMPconcat	command	unknown
+presetMPscale	command	unknown
+preto	command	m m
+pretocmd	command	unknown
+processMPpath	command	unknown
+processMPtoPDFfile	command	unknown
+protecting	command	{
+providebool	command	m
+providecolor	command	unknown
+providecolors	command	m
+providecolorset	command	unknown
+providerobustcmd	command	*?
+providetoggle	command	m
+pydatabufferkey	command	unknown
+pydatabufferkeyedefvalue	command	unknown
+pydatabufferkeyvalue	command	unknown
+pydatabuffermdfivesum	command	unknown
+pydatabuffermlvalue	environment	unknown
+pydatabuffermlvalueclose	command	unknown
+pydatabuffermlvalueend	command	unknown
+pydatabuffermlvalueline	command	m
+pydatabuffermlvalueopen	command	unknown
+pydatabuffermlvaluestart	command	unknown
+pydatabuffervalue	command	unknown
+pydataclearbuffername	command	m
+pydataclearmeta	command	unknown
+pydataclearschema	command	unknown
+pydataclosefilename	command	m
+pydatareleasefilehandle	command	m
+pydatasetbuffername	command	m
+pydatasetfilehandle	command	m
+pydatasetfilename	command	m
+pydatasetschemakeytype	command	m m
+pydatasetschemamissing	command	m
+pydatawritebuffer	command	unknown
+pydatawritedictclose	command	unknown
+pydatawritedictopen	command	unknown
+pydatawritekey	command	unknown
+pydatawritekeyedefvalue	command	unknown
+pydatawritekeyvalue	command	unknown
+pydatawritelistclose	command	unknown
+pydatawritelistopen	command	unknown
+pydatawritemeta	command	unknown
+pydatawritemlvalue	environment	unknown
+pydatawritemlvalueclose	command	unknown
+pydatawritemlvalueend	command	unknown
+pydatawritemlvalueline	command	m
+pydatawritemlvalueopen	command	unknown
+pydatawritemlvaluestart	command	unknown
+pydatawritevalue	command	unknown
+quotelinenumberfont	command	unknown
+quotelinenumbers	command	*? [?
+quotelinenumbersep	length	-
+rangeGray	command	unknown
+rangeHSB	command	unknown
+rangeHsb	command	unknown
+rangeRGB	command	unknown
+rangetHsb	command	unknown
+rdivide	command	m m
+realpagewiselinenumbers	command	unknown
+renewrobustcmd	command	*?
+resetMPstack	command	unknown
+resetcolorseries	command	unknown
+resetlinenumber	command	o{\@ne } [#1]
+restylefloat	command	*?
+rightlinenumbers	command	unknown
+rmntonum	command	m
+rmultiply	command	m m
+robustify	command	m
+rrshift	command	m
+rshift	command	m
+runninglinenumbers	environment	unknown
+runninglinenumbers*	environment	unknown
+runningpagewiselinenumbers	command	unknown
+scratchbox	symbol	-
+scratchcounter	counter-or-register	-
+scratchdimen	length	-
+selectcolormodel	command	m
+setMPPDFobject	command	m m
+setMPargument	command	unknown
+setMPextensions	command	-
+setMPfshowfont	command	m m
+setMPkeyword	command	m
+setMPsequence	command	m
+setMPspecials	command	unknown
+setbool	command	m m
+setkeys	command	m m
+setmakelinenumbers	command	m *?
+setminted	command	o{} [#1]#2
+setmintedinline	command	o{} [#1]#2
+setpagewiselinenumbers	command	unknown
+setrunninglinenumbers	command	unknown
+settoggle	command	m m
+skipemptyMPgraphicfalse	command	unknown
+skipemptyMPgraphictrue	command	unknown
+startMPconversion	command	unknown
+startMPresources	command	-
+startMPscanning	command	unknown
+stepLineNumber	command	unknown
+stopMPresources	command	-
+substitutecolormodel	command	m m
+subtractlinenumberoffset	command	m
+switchlinenumbers	command	*?
+testFirstNumberedPage	command	m
+testLastNumberedPage	command	m
+testNextNumberedPage	command	m
+testNumberedPage	command	unknown
+testcolors	environment	o{rgb,cmyk,hsb,HTML} [#1]
+theFancyVerbBufferLine	command	unknown
+theFancyVerbLine	command	unknown
+theFancyVerbLineBreakLast	command	unknown
+theFancyVerbWriteLine	command	unknown
+theHFancyVerbBufferLine	command	unknown
+theHFancyVerbLine	command	unknown
+theHFancyVerbLineBreakLast	command	unknown
+theHFancyVerbWriteLine	command	unknown
+theHlinenumber	command	unknown
+theHlisting	command	unknown
+theLineNumber	command	-
+thePagewiseLineNumber	command	unknown
+thelinenumber	command	unknown
+thelisting	command	unknown
+themodulolinenumber	command	unknown
+togglefalse	command	m
+toggletrue	command	m
+tracingcolors	command	unknown
+tracingpatches	command	unknown
+twodigitMPoutput	command	unknown
+undef	command	m
+unlessboolexpr	command	m m
+unprotect	command	unknown
+usemintedstyle	command	o{} [#1]#2
+usepgfkeyslibrary	command	unknown
+vspace	command	unknown
+whileboolexpr	command	m m
+write	command	unknown
+xappto	command	m m
+xcolorcmd	command	-
+xdefinecolor	command	unknown
+xglobal	command	unknown
+xifinlist	command	m
+xifinlistcs	command	m
+xpreto	command	m m

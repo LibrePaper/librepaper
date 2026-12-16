@@ -1,0 +1,16 @@
+name	kind	args
+abslabeldelim	command	m
+absleftindent	length	-
+absnamepos	command	unknown
+absparindent	length	-
+absparsep	length	-
+absrightindent	length	-
+abstitleskip	length	-
+abstitlestyle	command	m
+abstract	environment	unknown
+abstractnamefont	command	unknown
+abstracttextfont	command	unknown
+appendiargdef	command	m m
+onecolabstract	environment	unknown
+saythanks	command	unknown
+thanks	command	m

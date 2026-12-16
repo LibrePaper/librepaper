@@ -1,0 +1,264 @@
+name	kind	args
+Acute	command	-
+AmS	command	unknown
+AmSfont	command	unknown
+And	command	unknown
+Bar	command	-
+Bmatrix	environment	unknown
+Breve	command	-
+Check	command	-
+DOTSB	command	-
+DOTSI	command	-
+DOTSX	command	-
+Ddot	command	-
+DeclareMathOperator	command	*?
+Dif	command	unknown
+Dot	command	-
+GenericError	command	unknown
+GenericInfo	command	unknown
+GenericWarning	command	unknown
+Grave	command	-
+Hat	command	-
+LastDeclaredEncoding	command	unknown
+Longleftarrow	command	unknown
+Longleftrightarrow	command	unknown
+Longrightarrow	command	unknown
+MultiIntegral	command	m
+Pr	command	unknown
+Tilde	command	-
+Vec	command	-
+Vmatrix	environment	unknown
+above	command	unknown
+abovewithdelims	command	unknown
+abs	command	o{-1}
+addtocounter	command	m m
+align	environment	unknown
+align*	environment	unknown
+alignat	environment	unknown
+alignat*	environment	unknown
+aligned	environment	unknown
+alignedat	environment	unknown
+allowdisplaybreaks	command	o{4}
+appref	command	m
+arccos	command	unknown
+arcsin	command	unknown
+arctan	command	unknown
+arg	command	unknown
+assref	command	m
+atop	command	unknown
+atopwithdelims	command	unknown
+bigcap	command	unknown
+bigcup	command	unknown
+bigodot	command	unknown
+bigoplus	command	unknown
+bigotimes	command	unknown
+bigsqcup	command	unknown
+biguplus	command	unknown
+bigvee	command	unknown
+bigwedge	command	unknown
+binom	command	unknown
+bmatrix	environment	unknown
+boldsymbol	command	m
+boolean	command	m m
+boxed	command	m
+cases	environment	unknown
+cbr	command	o{-1}
+cfrac	command	o{c}
+colon	command	unknown
+colref	command	m
+coprod	command	unknown
+cos	command	unknown
+cosh	command	unknown
+cot	command	unknown
+coth	command	unknown
+csc	command	unknown
+dbinom	command	unknown
+ddddot	command	m
+dddot	command	m
+defnref	command	m
+deg	command	unknown
+del	command	o{-1} [#1]#2
+det	command	unknown
+dfrac	command	unknown
+dif	command	unknown
+dim	command	unknown
+displaybreak	command	unknown
+dmd	command	m m m m m m
+do	command	m
+dod	command	o{} [#1]#2#3
+doteq	command	unknown
+dotsb	command	unknown
+dotsc	command	unknown
+dotsi	command	unknown
+dotsm	command	unknown
+dotso	command	unknown
+dpd	command	o{} [#1]#2#3
+enVert	command	o{-1} [#1]#2
+envert	command	o{-1} [#1]#2
+eqno	command	unknown
+eqref	command	m
+equation	environment	unknown
+equation*	environment	unknown
+eval	command	o{-1} [#1]#2
+exp	command	unknown
+exref	command	m
+figref	command	m
+flalign	environment	unknown
+flalign*	environment	unknown
+frenchspacing	command	unknown
+fullfunction	command	m m m m m
+gather	environment	unknown
+gather*	environment	unknown
+gathered	environment	o{c} [#1]
+gcd	command	unknown
+genfrac	command	m m m m m m
+hdots	command	-
+hdotsfor	command	m
+hom	command	unknown
+hookleftarrow	command	unknown
+hookrightarrow	command	unknown
+idotsint	command	unknown
+iff	command	unknown
+ifthenelse	command	m
+iiiint	command	unknown
+iiint	command	unknown
+iint	command	unknown
+impliedby	command	unknown
+implies	command	unknown
+inf	command	unknown
+injlim	command	unknown
+int	command	unknown
+intcc	command	o{-1} [#1]#2
+intco	command	o{-1} [#1]#2
+intertext	command	unknown
+intoc	command	o{-1} [#1]#2
+intoo	command	o{-1} [#1]#2
+ker	command	unknown
+lVert	command	unknown
+ldots	command	unknown
+leftroot	command	unknown
+lemref	command	m
+leqno	command	unknown
+lg	command	unknown
+lim	command	unknown
+liminf	command	unknown
+limsup	command	unknown
+ln	command	unknown
+log	command	unknown
+longleftarrow	command	unknown
+longleftrightarrow	command	unknown
+longmapsto	command	unknown
+longrightarrow	command	unknown
+lvert	command	unknown
+mapsto	command	unknown
+mathaccentV	command	m m m m m
+mathdisplay	environment	m
+mathhexbox	command	m m m
+matrix	environment	unknown
+max	command	unknown
+md	command	m m m m m m
+min	command	unknown
+minalignsep	command	unknown
+mintagsep	command	unknown
+mod	command	m
+mspace	command	m
+multline	environment	unknown
+multline*	environment	unknown
+multlinegap	length	-
+multlinetaggap	length	-
+newboolean	command	m
+nobreakdash	command	unknown
+nonumber	command	unknown
+norm	command	o{-1}
+notag	command	-
+numberwithin	command	sO{\arabic }mm
+od	command	o{} [#1]#2#3
+oint	command	unknown
+operatorfont	command	-
+operatorname	command	*?
+operatornamewithlimits	command	unknown
+ordinarycolon	symbol	-
+over	command	unknown
+overleftarrow	command	unknown
+overleftrightarrow	command	unknown
+overline	command	m
+overrightarrow	command	unknown
+overset	command	m m
+overunderset	command	m m m
+overwithdelims	command	unknown
+pd	command	o{} [#1]#2#3
+pmatrix	environment	unknown
+pmb	command	unknown
+pod	command	m
+primfrac	command	m
+prod	command	unknown
+projlim	command	unknown
+propref	command	m
+provideboolean	command	m
+qopname	command	m m m
+rVert	command	unknown
+raisetag	command	m
+remref	command	m
+root	command	unknown
+rvert	command	unknown
+sVert	command	o{0} [#1]
+sbr	command	o{-1} [#1]#2
+sec	command	unknown
+secref	command	m
+set	command	o{-1} [#1]#2
+setboolean	command	m m
+shoveleft	command	m
+shoveright	command	m
+sideset	command	m m m
+sin	command	unknown
+sinh	command	unknown
+smallmatrix	environment	unknown
+split	environment	unknown
+stepcounter	command	m
+subarray	environment	m
+subequations	environment	unknown
+substack	command	m
+sum	command	unknown
+sup	command	unknown
+tag	command	unknown
+tan	command	unknown
+tanh	command	unknown
+tbinom	command	unknown
+text	command	unknown
+tfrac	command	unknown
+theHparentequation	command	unknown
+theparentequation	command	unknown
+thetag	command	unknown
+thickspace	command	unknown
+thmref	command	m
+tmd	command	m m m m m m
+tod	command	o{} [#1]#2#3
+tpd	command	o{} [#1]#2#3
+underleftarrow	command	unknown
+underleftrightarrow	command	unknown
+underrightarrow	command	unknown
+underset	command	m m
+uproot	command	unknown
+varDelta	symbol	-
+varGamma	symbol	-
+varLambda	symbol	-
+varOmega	symbol	-
+varPhi	symbol	-
+varPi	symbol	-
+varPsi	symbol	-
+varSigma	symbol	-
+varTheta	symbol	-
+varUpsilon	symbol	-
+varXi	symbol	-
+varinjlim	command	unknown
+varliminf	command	unknown
+varlimsup	command	unknown
+varprojlim	command	unknown
+veqno	command	unknown
+vmatrix	environment	unknown
+whiledo	command	m m
+xalignat	environment	unknown
+xalignat*	environment	unknown
+xleftarrow	command	o{}
+xrightarrow	command	o{}
+xxalignat	environment	unknown

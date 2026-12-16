@@ -1,0 +1,86 @@
+name	kind	args
+BState	command	unknown
+Call	command	unknown
+Comment	command	-
+ElsIf	command	unknown
+Else	command	unknown
+EndFor	command	unknown
+EndFunction	command	unknown
+EndIf	command	unknown
+EndLoop	command	unknown
+EndProcedure	command	unknown
+EndWhile	command	unknown
+Ensure	command	unknown
+For	command	unknown
+ForAll	command	unknown
+Function	command	unknown
+If	command	unknown
+Loop	command	unknown
+Procedure	command	unknown
+Repeat	command	unknown
+Require	command	unknown
+Return	command	unknown
+State	command	unknown
+Statex	command	unknown
+Until	command	unknown
+While	command	unknown
+algblock	command	unknown
+algblockdefx	command	unknown
+algblockx	command	unknown
+algbreak	command	-
+algcblock	command	unknown
+algcblockdefx	command	unknown
+algcblockx	command	unknown
+algcloop	command	unknown
+algcloopdefx	command	unknown
+algcloopx	command	unknown
+algdef	command	m
+algdefaulttext	command	o{} [#1]#2
+algdeflanguage	command	m
+alglanguage	command	m
+alglinenumber	command	unknown
+algloop	command	unknown
+algloopdefx	command	unknown
+algnewcommand	command	unknown
+algnewlanguage	command	m
+algnotext	command	o{} [#1]#2
+algorithmic	environment	o{0} [#1]
+algorithmiccomment	command	unknown
+algorithmicdo	command	unknown
+algorithmicelse	command	unknown
+algorithmicend	command	unknown
+algorithmicensure	command	unknown
+algorithmicfor	command	unknown
+algorithmicforall	command	unknown
+algorithmicfunction	command	unknown
+algorithmicif	command	unknown
+algorithmicindent	command	unknown
+algorithmicloop	command	unknown
+algorithmicprocedure	command	unknown
+algorithmicrepeat	command	unknown
+algorithmicrequire	command	unknown
+algorithmicreturn	command	unknown
+algorithmicthen	command	unknown
+algorithmicuntil	command	unknown
+algorithmicwhile	command	unknown
+algref	command	m m
+algrenewcommand	command	unknown
+algrenewcomment	command	unknown
+algrenewtext	command	o{} [#1]#2
+algrestore	command	*?
+algsetblock	command	unknown
+algsetblockdefx	command	unknown
+algsetblockx	command	unknown
+algsetcblock	command	unknown
+algsetcblockdefx	command	unknown
+algsetcblockx	command	unknown
+algsetlanguage	command	m
+algstore	command	*?
+algtext	command	unknown
+boolean	command	m m
+ifthenelse	command	m
+newboolean	command	m
+provideboolean	command	m
+setboolean	command	m m
+textproc	command	unknown
+whiledo	command	m m

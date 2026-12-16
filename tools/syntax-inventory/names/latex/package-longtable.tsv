@@ -1,0 +1,14 @@
+name	kind	args
+LTcaptype	command	unknown
+LTcapwidth	length	-
+LTchunksize	counter-or-register	-
+LTleft	length	-
+LTpost	length	-
+LTpre	length	-
+LTright	length	-
+endfirsthead	command	unknown
+endfoot	command	unknown
+endhead	command	unknown
+endlastfoot	command	unknown
+longtable	environment	unknown
+setlongtables	command	-

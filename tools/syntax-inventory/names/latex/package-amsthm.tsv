@@ -1,0 +1,24 @@
+name	kind	args
+frenchspacing	command	unknown
+mathqed	command	unknown
+newtheorem	command	*?
+newtheoremstyle	command	m m m m m m m m m
+nonslanted	command	unknown
+nopunct	command	unknown
+openbox	command	unknown
+popQED	command	unknown
+proof	environment	o{\proofname } [#1]
+proofname	command	unknown
+pushQED	command	m
+qed	command	unknown
+qedhere	command	unknown
+qedsymbol	command	-
+swapnumbers	command	unknown
+swappedhead	command	m m m
+textsquare	command	unknown
+theoremstyle	command	m
+thmhead	command	m m m
+thmheadnl	command	-
+thmname	command	m
+thmnote	command	m
+thmnumber	command	m

@@ -1,0 +1,2521 @@
+name	kind	args
+ACRfull	command	unknown
+ACRfullfmt	command	m m m
+ACRfullpl	command	unknown
+ACRfullplfmt	command	m m m
+ACRlong	command	unknown
+ACRlongpl	command	unknown
+ACRshort	command	unknown
+ACRshortpl	command	unknown
+Acrfull	command	unknown
+Acrfullfmt	command	m m m
+Acrfullpl	command	unknown
+Acrfullplfmt	command	m m m
+Acrlong	command	unknown
+Acrlongpl	command	unknown
+Acrshort	command	unknown
+Acrshortpl	command	unknown
+Acute	command	-
+AddTrackedCountryIsoCode	command	m
+AddTrackedDialect	command	m m
+AddTrackedIsoLanguage	command	m m m
+AddTrackedLanguage	command	m
+AddTrackedLanguageIsoCodes	command	m
+AddTrackedRegion	command	m m
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterPreamble	command	unknown
+AmS	command	unknown
+AmSfont	command	unknown
+And	command	unknown
+AnyTrackedLanguages	command	m m
+AnyTrackedRegions	command	m m
+AtEndPreamble	command	unknown
+Bar	command	-
+BibGlsOptions	command	m
+Bmatrix	environment	unknown
+Breve	command	-
+Check	command	-
+CustomAbbreviationFields	command	unknown
+DOTSB	command	-
+DOTSI	command	-
+DOTSX	command	-
+DTLCurrencyCode	command	unknown
+DTLCurrencySymbol	command	-
+DTLCurrentLocaleCurrencyDP	command	-
+DTLCurrentLocaleFormatDate	command	m m m m
+DTLCurrentLocaleFormatTime	command	m m m
+DTLCurrentLocaleFormatTimeStampNoZone	command	m m m m m m m
+DTLCurrentLocaleFormatTimeStampWithZone	command	m m m m m m m m m
+DTLCurrentLocaleFormatTimeZone	command	m m
+DTLCurrentLocaleGetGroupString	command	m m m
+DTLCurrentLocaleGetInitialLetter	command	m m
+DTLCurrentLocaleGetMonthNameMap	command	m
+DTLCurrentLocaleGetTimeZoneMap	command	m
+DTLCurrentLocaleIfpmTF	command	m m m
+DTLCurrentLocaleParseDate	command	m m m m
+DTLCurrentLocaleParseTime	command	m m m m
+DTLCurrentLocaleParseTimeStamp	command	m m m m
+DTLCurrentLocaleTimeStampFmtSep	command	-
+DTLCurrentLocaleWordHandler	command	m
+DTLDefaultLocaleWordHandler	command	m
+DTLGetInitialLetter	command	m m
+DTLPreProcessCurrencyGroup	command	m m m
+DTLPreProcessDateGroup	command	m m
+DTLPreProcessDateTimeGroup	command	m m
+DTLPreProcessDecimalGroup	command	m m
+DTLPreProcessIntegerGroup	command	m m
+DTLPreProcessLetterGroup	command	m
+DTLPreProcessNonLetterGroup	command	m
+DTLPreProcessTimeGroup	command	m m
+DTLStoreInitialGetLetter	command	m m
+DTLabs	command	m m
+DTLadd	command	m m m
+DTLaddall	command	m m
+DTLafterinitialbeforehyphen	command	-
+DTLafterinitials	command	-
+DTLandname	command	-
+DTLaposinitialpunc	command	m m m
+DTLassignlettergroup	command	m m m
+DTLbetweeninitials	command	-
+DTLclip	command	m m
+DTLconverttodecimal	command	m m
+DTLcurr	command	m
+DTLcurrChar	command	m
+DTLcurrCodeOrSymOrChar	command	m m m
+DTLcurrEUR	command	unknown
+DTLcurrStr	command	m
+DTLcurrSym	command	m
+DTLcurrXXX	command	unknown
+DTLcurrency	command	m
+DTLdatatypecurrencyname	command	unknown
+DTLdatatypedatename	command	unknown
+DTLdatatypedatetimename	command	unknown
+DTLdatatypedecimalname	command	unknown
+DTLdatatypeintegername	command	unknown
+DTLdatatypeinvalidname	command	unknown
+DTLdatatypestringname	command	unknown
+DTLdatatypetimename	command	unknown
+DTLdatatypeunsetname	command	unknown
+DTLdatumcurrency	command	m
+DTLdatumtoDTM	command	m m
+DTLdatumtype	command	m
+DTLdatumvalue	command	m
+DTLdecimaltocurrency	command	O{}mm
+DTLdecimaltodate	command	m m
+DTLdecimaltodatetime	command	m m
+DTLdecimaltolocale	command	m m
+DTLdecimaltotime	command	m m
+DTLdefaultEURcurrencyfmt	command	-
+DTLdefcurrency	command	O{\dtlcurrdefaultfmt }mm
+DTLdiv	command	m m m
+DTLfetchlistelement	command	m m m
+DTLfmtcurr	command	m m
+DTLfmtcurrency	command	-
+DTLformatlist	command	*?
+DTLgabs	command	m m
+DTLgadd	command	m m m
+DTLgaddall	command	m m
+DTLgclip	command	m m
+DTLgdiv	command	m m m
+DTLgetDataTypeName	command	m
+DTLgmax	command	m m m
+DTLgmaxall	command	m m
+DTLgmeanforall	command	m m
+DTLgmin	command	m m m
+DTLgminall	command	m m
+DTLgmul	command	m m m
+DTLgneg	command	m m
+DTLground	command	m m m
+DTLgsdforall	command	m m
+DTLgsqrt	command	m m
+DTLgsub	command	m m m
+DTLgtrunc	command	m m m
+DTLgvarianceforall	command	m m
+DTLifAllLowerCase	command	m m m
+DTLifAllUpperCase	command	m m m
+DTLifEndsWith	command	*?
+DTLifFPclosedbetween	command	m m m m m
+DTLifFPopenbetween	command	m m m m m
+DTLifStartsWith	command	*?
+DTLifSubString	command	*?
+DTLifcasedatatype	command	m m m m m
+DTLifclosedbetween	command	smmmmm
+DTLifcurrency	command	m m m
+DTLifcurrencyunit	command	m m m m
+DTLifdate	command	m m m
+DTLifeq	command	smmmm
+DTLifgt	command	smmmm
+DTLifinlist	command	m m m m
+DTLifint	command	m m m
+DTLiflt	command	smmmm
+DTLifnumclosedbetween	command	m m m m m
+DTLifnumeq	command	m m m m
+DTLifnumerical	command	m m m
+DTLifnumgt	command	m m m m
+DTLifnumlt	command	m m m m
+DTLifnumopenbetween	command	m m m m m
+DTLifopenbetween	command	smmmmm
+DTLifreal	command	m m m
+DTLifstring	command	m m m
+DTLifstringclosedbetween	command	smmmmmm
+DTLifstringeq	command	smmmm
+DTLifstringgt	command	smmmm
+DTLifstringlt	command	smmmm
+DTLifstringopenbetween	command	smmmmmm
+DTLiftemporal	command	m m m
+DTLiftime	command	m m m
+DTLiftimestamp	command	m m m
+DTLinitialhyphen	command	-
+DTLinitialpunc	command	m m
+DTLinitials	command	m
+DTLisFPclosedbetween	command	m m m
+DTLisFPeq	command	m m
+DTLisFPgt	command	m m
+DTLisFPgteq	command	m m
+DTLisFPlt	command	m m
+DTLisFPlteq	command	m m
+DTLisFPopenbetween	command	m m m
+DTLisPrefix	command	m m
+DTLisSubString	command	m m
+DTLisSuffix	command	m m
+DTLisclosedbetween	command	m m m
+DTLiscurrency	command	m
+DTLiscurrencyunit	command	m m
+DTLiseq	command	m m
+DTLisgt	command	m m
+DTLisiPrefix	command	m m
+DTLisiSubString	command	m m
+DTLisiSuffix	command	m m
+DTLisiclosedbetween	command	m m m
+DTLisieq	command	m m
+DTLisigt	command	m m
+DTLisilt	command	m m
+DTLisinlist	command	m m
+DTLisint	command	m
+DTLisiopenbetween	command	m m m
+DTLislt	command	m m
+DTLisnumclosedbetween	command	m m m
+DTLisnumeq	command	m m
+DTLisnumerical	command	m
+DTLisnumgt	command	m m
+DTLisnumgteq	command	m m
+DTLisnumlt	command	m m
+DTLisnumlteq	command	m m
+DTLisnumopenbetween	command	m m m
+DTLisopenbetween	command	m m m
+DTLisreal	command	m
+DTLisstring	command	m
+DTLlistand	command	unknown
+DTLlistelement	command	m m
+DTLlistformatitem	command	m
+DTLlistformatlastsep	command	unknown
+DTLlistformatoxford	command	-
+DTLlistformatsep	command	-
+DTLlistskipemptyfalse	command	unknown
+DTLlistskipemptytrue	command	unknown
+DTLmax	command	m m m
+DTLmaxall	command	m m
+DTLmeanforall	command	m m
+DTLmin	command	m m m
+DTLminall	command	m m
+DTLmul	command	m m m
+DTLneg	command	m m
+DTLnewcurrencysymbol	command	m
+DTLnumbernull	command	-
+DTLnumcompare	command	m m m
+DTLnumitemsinlist	command	m m
+DTLparse	command	m m
+DTLresetLanguage	command	unknown
+DTLresetRegion	command	unknown
+DTLround	command	m m m
+DTLscinum	command	m
+DTLsdforall	command	m m
+DTLsetLocaleOptions	command	sO{}mm
+DTLsetcurrencydatum	command	m m m m
+DTLsetdecimaldatum	command	m m m
+DTLsetdefaultcurrency	command	m
+DTLsetfpdatum	command	m m m
+DTLsetintegerdatum	command	m m m
+DTLsetnumberchars	command	m m
+DTLsetstringdatum	command	m m
+DTLsettemporaldatum	command	m m m
+DTLsetup	command	m
+DTLshufflelist	command	m
+DTLsortedactual	command	m
+DTLsortedletter	command	m
+DTLsortedvalue	command	m
+DTLsortlettercasehandler	command	m m
+DTLsortletterhandler	command	m m
+DTLsortwordcasehandler	command	m m
+DTLsortwordhandler	command	m m
+DTLsortwordlist	command	m m
+DTLsplitstring	command	m m m m
+DTLsqrt	command	m m
+DTLstoreinitials	command	m m
+DTLstringnull	command	-
+DTLsub	command	m m m
+DTLsubstitute	command	m m m
+DTLsubstituteall	command	m m m
+DTLtemporalvalue	command	m m
+DTLtrunc	command	m m m
+DTLusedatum	command	m
+DTLvarianceforall	command	m m
+DTLxparse	command	m m
+DTLxsetcurrencydatum	command	m m m m
+DTLxsetdecimaldatum	command	m m m
+DTLxsetintegerdatum	command	m m m
+DTLxsetstringdatum	command	m m
+DTLxsettemporaldatum	command	m m m
+DTLxsplitstring	command	m m
+DataToolDateFmt	command	m m m m
+DataToolDateTimeFmt	command	m m m
+DataToolTimeFmt	command	m m m
+DataToolTimeStampFmtSep	command	-
+DataToolTimeStampNoZoneFmt	command	m m m m m m m
+DataToolTimeStampWithZoneFmt	command	m m m m m m m m m
+DataToolTimeZoneFmt	command	m m
+Ddot	command	-
+DeclareAcronymList	command	m
+DeclareListParser	command	*?
+DeclareMathOperator	command	*?
+DeclareOptionX	command	unknown
+DefineAcronymSynonyms	command	unknown
+Dot	command	-
+ExecuteOptionsX	command	unknown
+ForEachTrackedDialect	command	m m
+ForEachTrackedLanguage	command	m m
+ForEachTrackedRegion	command	m m
+GLOSSentrydesc	command	m
+GLOSSentryname	command	m
+GLOSSentrynameother	command	m m
+GLOSSentrysymbol	command	m
+GLS	command	unknown
+GLSXTRhiername	command	m
+GLSaccessdesc	command	m
+GLSaccessdescplural	command	m
+GLSaccessfirst	command	m
+GLSaccessfirstplural	command	m
+GLSaccessfmtdesc	command	m m m
+GLSaccessfmtdescplural	command	m m m
+GLSaccessfmtfirst	command	m m m
+GLSaccessfmtfirstplural	command	m m m
+GLSaccessfmtlong	command	m m m
+GLSaccessfmtlongpl	command	m m m
+GLSaccessfmtname	command	m m m
+GLSaccessfmtplural	command	m m m
+GLSaccessfmtshort	command	m m m
+GLSaccessfmtshortpl	command	m m m
+GLSaccessfmtsymbol	command	m m m
+GLSaccessfmtsymbolplural	command	m m m
+GLSaccessfmttext	command	m m m
+GLSaccessfmtuseri	command	m m m
+GLSaccessfmtuserii	command	m m m
+GLSaccessfmtuseriii	command	m m m
+GLSaccessfmtuseriv	command	m m m
+GLSaccessfmtuserv	command	m m m
+GLSaccessfmtuservi	command	m m m
+GLSaccesslong	command	m
+GLSaccesslongpl	command	m
+GLSaccessname	command	m
+GLSaccessplural	command	m
+GLSaccessshort	command	m
+GLSaccessshortpl	command	m
+GLSaccesssymbol	command	m
+GLSaccesssymbolplural	command	m
+GLSaccesstext	command	m
+GLSaccessuseri	command	m
+GLSaccessuserii	command	m
+GLSaccessuseriii	command	m
+GLSaccessuseriv	command	m
+GLSaccessuserv	command	m
+GLSaccessuservi	command	m
+GLSdesc	command	unknown
+GLSdescplural	command	unknown
+GLSfirst	command	unknown
+GLSfirstplural	command	unknown
+GLSfmtfield	command	m m m m
+GLSfmtfirst	command	m
+GLSfmtfirstpl	command	m
+GLSfmtfull	command	m
+GLSfmtfullpl	command	m
+GLSfmtinsert	command	unknown
+GLSfmtlong	command	m
+GLSfmtlongpl	command	m
+GLSfmtname	command	m
+GLSfmtplural	command	m
+GLSfmtshort	command	m
+GLSfmtshortpl	command	m
+GLSfmttext	command	m
+GLSname	command	unknown
+GLSpl	command	unknown
+GLSplural	command	unknown
+GLSps	command	unknown
+GLSpt	command	unknown
+GLSsymbol	command	unknown
+GLSsymbolplural	command	unknown
+GLStext	command	unknown
+GLSuseri	command	unknown
+GLSuserii	command	unknown
+GLSuseriii	command	unknown
+GLSuseriv	command	unknown
+GLSuserv	command	unknown
+GLSuservi	command	unknown
+GLSxtrdefaultsubsequentfmt	command	m m
+GLSxtrdefaultsubsequentplfmt	command	m m
+GLSxtrfull	command	unknown
+GLSxtrfullformat	command	m m
+GLSxtrfullpl	command	unknown
+GLSxtrfullplformat	command	m m
+GLSxtrheadfirst	command	m
+GLSxtrheadfirstplural	command	m
+GLSxtrheadfull	command	m
+GLSxtrheadfullpl	command	m
+GLSxtrheadlong	command	m
+GLSxtrheadlongpl	command	m
+GLSxtrheadname	command	m
+GLSxtrheadplural	command	m
+GLSxtrheadshort	command	m
+GLSxtrheadshortpl	command	m
+GLSxtrheadtext	command	m
+GLSxtrhiername	command	m
+GLSxtrinlinefullformat	command	m m
+GLSxtrinlinefullplformat	command	m m
+GLSxtrlong	command	unknown
+GLSxtrlongformat	command	m m m
+GLSxtrlongformatgrp	command	m m m
+GLSxtrlonghyphennoshort	command	m m m
+GLSxtrlonghyphenshort	command	m m m m
+GLSxtrlongpl	command	unknown
+GLSxtrlongplformat	command	m m m
+GLSxtrlongplformatgrp	command	m m m
+GLSxtrlongshortformat	command	m m m m
+GLSxtrlongshortplformat	command	m m m m
+GLSxtrp	command	m m
+GLSxtrposthyphenlong	command	m m
+GLSxtrposthyphenlongpl	command	m m
+GLSxtrposthyphenshort	command	m m
+GLSxtrposthyphenshortpl	command	m m
+GLSxtrposthyphensubsequent	command	m m
+GLSxtrshort	command	unknown
+GLSxtrshortformat	command	m m m
+GLSxtrshortformatgrp	command	m m m
+GLSxtrshorthyphenlong	command	m m m m
+GLSxtrshorthyphennolong	command	m m m
+GLSxtrshortlongformat	command	m m m m
+GLSxtrshortlongplformat	command	m m m m
+GLSxtrshortpl	command	unknown
+GLSxtrshortplformat	command	m m m
+GLSxtrshortplformatgrp	command	m m m
+GLSxtrsubsequentfmt	command	m m
+GLSxtrsubsequentplfmt	command	m m
+GLSxtrtitlefirst	command	m
+GLSxtrtitlefirstplural	command	m
+GLSxtrtitlefull	command	m
+GLSxtrtitlefullpl	command	m
+GLSxtrtitlelong	command	m
+GLSxtrtitlelongpl	command	m
+GLSxtrtitlename	command	m
+GLSxtrtitleplural	command	m
+GLSxtrtitleshort	command	m
+GLSxtrtitleshortpl	command	m
+GLSxtrtitletext	command	m
+GLSxtrusefield	command	m m
+GLSxtruserlongformat	command	m m
+GLSxtruserlongplformat	command	m m
+GLSxtruserlongshortformat	command	m m m m
+GLSxtruserlongshortplformat	command	m m m m
+GLSxtruserparen	command	m m
+GLSxtrusershortformat	command	m m
+GLSxtrusershortlongformat	command	m m m m
+GLSxtrusershortlongplformat	command	m m m m
+GLSxtrusershortplformat	command	m m
+Genacrfullformat	command	m m
+GenericAcronymFields	command	unknown
+GenericError	command	unknown
+GenericInfo	command	unknown
+GenericWarning	command	unknown
+Genplacrfullformat	command	m m
+GetTrackedDialectAdditional	command	m
+GetTrackedDialectFromLanguageTag	command	m m
+GetTrackedDialectFromMapping	command	m
+GetTrackedDialectModifier	command	m
+GetTrackedDialectScript	command	m
+GetTrackedDialectSubLang	command	m
+GetTrackedDialectToMapping	command	m
+GetTrackedDialectVariant	command	m
+GetTrackedLanguageTag	command	m
+GlossEntryDesc	command	m
+GlossEntryName	command	m
+GlossEntryNameOther	command	m m
+GlossEntrySymbol	command	m
+GlossariesAbbrStyleTooComplexWarning	command	m m
+GlossariesExtraInfo	command	m
+GlossariesExtraWarning	command	m
+GlossariesExtraWarningNoLine	command	m
+GlossariesWarning	command	m
+GlossariesWarningNoLine	command	m
+Glossentrydesc	command	m
+Glossentryname	command	m
+Glossentrynameother	command	m m
+Glossentrysymbol	command	m
+Gls	command	unknown
+GlsAddLetterGroup	command	m m
+GlsAddSortRule	command	m m
+GlsAddXdyAlphabet	command	m m
+GlsAddXdyAttribute	command	m
+GlsAddXdyCounters	command	m
+GlsAddXdyLocation	command	m m
+GlsAddXdyStyle	command	m
+GlsDeclareNoHyperList	command	m
+GlsEntryCounterLabelPrefix	command	unknown
+GlsNoIdxDoRerunCheck	command	unknown
+GlsNoIdxMissingAction	command	m
+GlsSetQuote	command	m
+GlsSetWriteIstHook	command	m
+GlsSetXdyCodePage	command	m
+GlsSetXdyFirstLetterAfterDigits	command	*?
+GlsSetXdyLanguage	command	o{} [#1]#2
+GlsSetXdyLocationClassOrder	command	m
+GlsSetXdyMinRangeLength	command	m
+GlsSetXdyNumberGroupOrder	command	m *?
+GlsSetXdyStyles	command	m
+GlsTreeSetup	command	m
+GlsTreeStarBox	command	m
+GlsTreeStarItemCounterBox	command	m
+GlsTreeStarNameBox	command	m
+GlsTreeStarOuterBox	command	m
+GlsTreeStarSubItemCounterBox	command	m
+GlsTreeStarSymbolBox	command	m
+GlsTreeUpdateWidestNameAndSymbol	command	om
+GlsTreeUpdateWidestNameOrSymbol	command	om
+GlsUseAcrEntryDispStyle	command	m
+GlsUseAcrStyleDefs	command	m
+GlsWarnAddProtectedPageFmt	command	unknown
+GlsXtrAppToDefaultGlsOpts	command	m
+GlsXtrAutoAddOnFormat	command	o{\glslabel } [#1]#2#3
+GlsXtrClearAutoAddOnFormat	command	unknown
+GlsXtrClearUnsetBuffer	command	unknown
+GlsXtrDefaultResourceOptions	command	-
+GlsXtrDefineAbbreviationShortcuts	command	unknown
+GlsXtrDefineAcShortcuts	command	unknown
+GlsXtrDefineOtherShortcuts	command	unknown
+GlsXtrDiscardUnsetBuffering	command	unknown
+GlsXtrEnableEntryCounting	command	m m
+GlsXtrEnableEntryUnitCounting	command	m m m
+GlsXtrEnableIndexFormatOverride	command	-
+GlsXtrEnableInitialTagging	command	*?
+GlsXtrEnableLinkCounting	command	o{} [#1]#2
+GlsXtrEnableOnTheFly	command	*?
+GlsXtrEnablePreLocationTag	command	m m
+GlsXtrExpandedFmt	command	m m
+GlsXtrFmtDefaultOptions	command	unknown
+GlsXtrFmtField	command	unknown
+GlsXtrForUnsetBufferedList	command	m
+GlsXtrForeignText	command	m m
+GlsXtrForeignTextField	command	unknown
+GlsXtrFormatLocationList	command	m
+GlsXtrIfFieldCmpNum	command	*?
+GlsXtrIfFieldEqNum	command	*?
+GlsXtrIfFieldEqStr	command	*?
+GlsXtrIfFieldEqXpStr	command	*?
+GlsXtrIfFieldNonZero	command	*?
+GlsXtrIfFieldUndef	command	m m
+GlsXtrIfFieldValueInCsvList	command	*?
+GlsXtrIfInGlossary	command	m m m m
+GlsXtrIfLinkCounterDef	command	m m m
+GlsXtrIfUnusedOrUndefined	command	m m m
+GlsXtrIfValueInFieldCsvList	command	*?
+GlsXtrIfXpFieldEqXpStr	command	*?
+GlsXtrInternalLocationHyperlink	command	m m m
+GlsXtrLetField	command	m m m
+GlsXtrLetFieldToField	command	m m m m
+GlsXtrLinkCounterName	command	m
+GlsXtrLinkCounterValue	command	m
+GlsXtrLoadResources	command	O{}
+GlsXtrLocationField	command	unknown
+GlsXtrLocationRecordCount	command	m m m
+GlsXtrMglsOrGls	command	m m *?
+GlsXtrNoGlsWarningAutoMake	command	m
+GlsXtrNoGlsWarningBuildInfo	command	unknown
+GlsXtrNoGlsWarningCheckFile	command	m
+GlsXtrNoGlsWarningEmptyMain	command	unknown
+GlsXtrNoGlsWarningEmptyNotMain	command	m
+GlsXtrNoGlsWarningEmptyStart	command	unknown
+GlsXtrNoGlsWarningHead	command	m m
+GlsXtrNoGlsWarningMisMatch	command	unknown
+GlsXtrNoGlsWarningNoOut	command	m
+GlsXtrNoGlsWarningTail	command	unknown
+GlsXtrPostNewAbbreviation	command	unknown
+GlsXtrPreToDefaultGlsOpts	command	m
+GlsXtrRecordCount	command	m m
+GlsXtrRecordCounter	command	m
+GlsXtrRecordWarning	command	m
+GlsXtrResetLocalBuffer	command	unknown
+GlsXtrSetActualChar	command	m
+GlsXtrSetAltModifier	command	m m
+GlsXtrSetDefaultGlsOpts	command	m
+GlsXtrSetDefaultNumberFormat	command	m
+GlsXtrSetDefaultRangeFormat	command	m
+GlsXtrSetEncapChar	command	m
+GlsXtrSetEscChar	command	m
+GlsXtrSetField	command	m m m
+GlsXtrSetLevelChar	command	m
+GlsXtrSetPlusModifier	command	m
+GlsXtrSetRecordCountAttribute	command	m m
+GlsXtrSetStarModifier	command	m
+GlsXtrStandaloneEntryHeadName	command	m
+GlsXtrStandaloneEntryHeadNameFirstUc	command	m
+GlsXtrStandaloneEntryHeadOther	command	m m
+GlsXtrStandaloneEntryHeadOtherFirstUc	command	m m
+GlsXtrStandaloneEntryName	command	m
+GlsXtrStandaloneEntryNameFirstUc	command	m
+GlsXtrStandaloneEntryOther	command	m m
+GlsXtrStandaloneEntryOtherFirstUc	command	m m
+GlsXtrStandaloneEntryPdfName	command	m
+GlsXtrStandaloneEntryPdfNameFirstUc	command	m
+GlsXtrStandaloneEntryPdfOther	command	m m
+GlsXtrStandaloneEntryPdfOtherFirstUc	command	m m
+GlsXtrStandaloneGlossaryType	command	unknown
+GlsXtrStandaloneSubEntryItem	command	m
+GlsXtrStartUnsetBuffering	command	*?
+GlsXtrStopUnsetBuffering	command	*?
+GlsXtrTheLinkCounter	command	m
+GlsXtrTotalRecordCount	command	m
+GlsXtrUnknownDialectWarning	command	m m
+GlsXtrUnsetBufferDisableRepeatLocal	command	unknown
+GlsXtrUnsetBufferEnableRepeatLocal	command	unknown
+GlsXtrUseAbbrStyleFmts	command	m
+GlsXtrUseAbbrStyleSetup	command	m
+GlsXtrWarnDeprecatedAbbrStyle	command	m m
+GlsXtrhiername	command	m
+Glsaccessdesc	command	m
+Glsaccessdescplural	command	m
+Glsaccessfirst	command	m
+Glsaccessfirstplural	command	m
+Glsaccessfmtdesc	command	m m m
+Glsaccessfmtdescplural	command	m m m
+Glsaccessfmtfirst	command	m m m
+Glsaccessfmtfirstplural	command	m m m
+Glsaccessfmtlong	command	m m m
+Glsaccessfmtlongpl	command	m m m
+Glsaccessfmtname	command	m m m
+Glsaccessfmtplural	command	m m m
+Glsaccessfmtshort	command	m m m
+Glsaccessfmtshortpl	command	m m m
+Glsaccessfmtsymbol	command	m m m
+Glsaccessfmtsymbolplural	command	m m m
+Glsaccessfmttext	command	m m m
+Glsaccessfmtuseri	command	m m m
+Glsaccessfmtuserii	command	m m m
+Glsaccessfmtuseriii	command	m m m
+Glsaccessfmtuseriv	command	m m m
+Glsaccessfmtuserv	command	m m m
+Glsaccessfmtuservi	command	m m m
+Glsaccesslong	command	m
+Glsaccesslongpl	command	m
+Glsaccessname	command	m
+Glsaccessplural	command	m
+Glsaccessshort	command	m
+Glsaccessshortpl	command	m
+Glsaccesssymbol	command	m
+Glsaccesssymbolplural	command	m
+Glsaccesstext	command	m
+Glsaccessuseri	command	m
+Glsaccessuserii	command	m
+Glsaccessuseriii	command	m
+Glsaccessuseriv	command	m
+Glsaccessuserv	command	m
+Glsaccessuservi	command	m
+Glsdesc	command	unknown
+Glsdescplural	command	unknown
+Glsdisp	command	unknown
+Glsentrydesc	command	m
+Glsentrydescplural	command	m
+Glsentryfirst	command	m
+Glsentryfirstplural	command	m
+Glsentryfull	command	m
+Glsentryfullpl	command	m
+Glsentrylong	command	m
+Glsentrylongpl	command	m
+Glsentryname	command	m
+Glsentryplural	command	m
+Glsentryshort	command	m
+Glsentryshortpl	command	m
+Glsentrysymbol	command	m
+Glsentrysymbolplural	command	m
+Glsentrytext	command	m
+Glsentryuseri	command	m
+Glsentryuserii	command	m
+Glsentryuseriii	command	m
+Glsentryuseriv	command	m
+Glsentryuserv	command	m
+Glsentryuservi	command	m
+Glsfirst	command	unknown
+Glsfirstplural	command	unknown
+Glsfmtfield	command	m m m m
+Glsfmtfirst	command	m
+Glsfmtfirstpl	command	m
+Glsfmtfull	command	m
+Glsfmtfullpl	command	m
+Glsfmtlong	command	m
+Glsfmtlongpl	command	m
+Glsfmtname	command	m
+Glsfmtplural	command	m
+Glsfmtshort	command	m
+Glsfmtshortpl	command	m
+Glsfmttext	command	m
+Glslink	command	unknown
+Glsname	command	unknown
+Glspl	command	unknown
+Glsplural	command	unknown
+Glsps	command	unknown
+Glspt	command	unknown
+Glssymbol	command	unknown
+Glssymbolplural	command	unknown
+Glstext	command	unknown
+Glsuseri	command	unknown
+Glsuserii	command	unknown
+Glsuseriii	command	unknown
+Glsuseriv	command	unknown
+Glsuserv	command	unknown
+Glsuservi	command	unknown
+Glsxtrdefaultsubsequentfmt	command	m m
+Glsxtrdefaultsubsequentplfmt	command	m m
+Glsxtrentryfmt	command	m m
+Glsxtrfmt	command	*?
+Glsxtrfull	command	unknown
+Glsxtrfullformat	command	m m
+Glsxtrfullpl	command	unknown
+Glsxtrfullplformat	command	m m
+Glsxtrglossentry	command	m
+Glsxtrglossentryother	command	m m m
+Glsxtrheadfirst	command	m
+Glsxtrheadfirstplural	command	m
+Glsxtrheadfull	command	m
+Glsxtrheadfullpl	command	m
+Glsxtrheadlong	command	m
+Glsxtrheadlongpl	command	m
+Glsxtrheadname	command	m
+Glsxtrheadplural	command	m
+Glsxtrheadshort	command	m
+Glsxtrheadshortpl	command	m
+Glsxtrheadtext	command	m
+Glsxtrhiername	command	m
+Glsxtrinlinefullformat	command	m m
+Glsxtrinlinefullplformat	command	m m
+Glsxtrlong	command	unknown
+Glsxtrlongformat	command	m m m
+Glsxtrlongformatgrp	command	m m m
+Glsxtrlongpl	command	unknown
+Glsxtrlongplformat	command	m m m
+Glsxtrlongplformatgrp	command	m m m
+Glsxtrlongshortformat	command	m m m m
+Glsxtrlongshortplformat	command	m m m m
+Glsxtrp	command	m m
+Glsxtrpdfentryfmt	command	m m
+Glsxtrshort	command	unknown
+Glsxtrshortformat	command	m m m
+Glsxtrshortformatgrp	command	m m m
+Glsxtrshortlongformat	command	m m m m
+Glsxtrshortlongplformat	command	m m m m
+Glsxtrshortpl	command	unknown
+Glsxtrshortplformat	command	m m m
+Glsxtrshortplformatgrp	command	m m m
+Glsxtrsubsequentfmt	command	m m
+Glsxtrsubsequentplfmt	command	m m
+Glsxtrtitlefirst	command	m
+Glsxtrtitlefirstplural	command	m
+Glsxtrtitlefull	command	m
+Glsxtrtitlefullpl	command	m
+Glsxtrtitlelong	command	m
+Glsxtrtitlelongpl	command	m
+Glsxtrtitlename	command	m
+Glsxtrtitleplural	command	m
+Glsxtrtitleshort	command	m
+Glsxtrtitleshortpl	command	m
+Glsxtrtitletext	command	m
+Glsxtrusefield	command	m m
+Glsxtruserlongshortformat	command	m m m m
+Glsxtruserlongshortplformat	command	m m m m
+Glsxtrusershortlongformat	command	m m m m
+Glsxtrusershortlongplformat	command	m m m m
+Grave	command	-
+Hat	command	-
+IfHasTrackedDialectAdditional	command	m m m
+IfHasTrackedDialectModifier	command	m m m
+IfHasTrackedDialectScript	command	m m m
+IfHasTrackedDialectSubLang	command	m m m
+IfHasTrackedDialectVariant	command	m m m
+IfHookHasMappingFromTrackedDialect	command	m m m
+IfTrackedDialect	command	m m m
+IfTrackedDialectHasMapping	command	m m m
+IfTrackedDialectIsScriptCs	command	m m m m
+IfTrackedIsoCode	command	m m m m
+IfTrackedLanguage	command	m m m
+IfTrackedLanguageFileExists	command	m m m m m
+IfTrackedLanguageFileExistsOmitDialectLabel	command	m m m m m
+IfTrackedLanguageFileExistsOmitDialectLabelOmitOnlyRegion	command	m m m m m
+IfTrackedLanguageFileExistsOmitOnlyRegion	command	m m m m m
+IfTrackedLanguageHasIsoCode	command	m m m m
+LTcaptype	command	unknown
+LTcapwidth	length	-
+LTchunksize	counter-or-register	-
+LTleft	length	-
+LTpost	length	-
+LTpre	length	-
+LTright	length	-
+LastDeclaredEncoding	command	unknown
+LetTrackLangOption	command	m m
+LetTrackLangSynonym	command	m m
+Longleftarrow	command	unknown
+Longleftrightarrow	command	unknown
+Longrightarrow	command	unknown
+MFUaddmap	command	m m
+MFUapplytofirst	command	m m
+MFUblocker	command	m
+MFUcapword	command	m
+MFUcapwordfirstuc	command	m
+MFUclear	command	unknown
+MFUexcl	command	m
+MFUhyphencapword	command	m
+MFUhyphenfalse	command	unknown
+MFUhyphentrue	command	unknown
+MFUnocap	command	m
+MFUsave	command	unknown
+MFUsaveatend	command	unknown
+MFUsentencecase	command	m
+MFUskippunc	command	m
+MFUwordbreak	command	m
+MGLS	command	unknown
+MGLSmainpl	command	unknown
+MGLSpl	command	unknown
+MGls	command	unknown
+MGlsmainpl	command	unknown
+MGlsname	command	unknown
+MGlspl	command	unknown
+MGlssymbol	command	unknown
+MGlsusefield	command	unknown
+MPGLS	command	unknown
+MPGLSmainpl	command	unknown
+MPGLSpl	command	unknown
+MPGls	command	unknown
+MPGlsmainpl	command	unknown
+MPGlspl	command	unknown
+MakeAcronymsAbbreviations	command	unknown
+Mgls	command	unknown
+Mglsfull	command	unknown
+Mglslong	command	unknown
+Mglsmainpl	command	unknown
+Mglsname	command	unknown
+Mglspl	command	unknown
+Mglsshort	command	unknown
+Mglssymbol	command	unknown
+Mglsusefield	command	unknown
+Mpgls	command	unknown
+Mpglsmainpl	command	unknown
+Mpglspl	command	unknown
+MultiIntegral	command	m
+PGLSfmtlong	command	m
+PGLSfmtlongpl	command	m
+PGLSfmtshort	command	m
+PGLSfmtshortpl	command	m
+PGLSprefix	command	m m
+PGLSxtrlong	command	unknown
+PGLSxtrlongpl	command	unknown
+PGLSxtrshort	command	unknown
+PGLSxtrshortpl	command	unknown
+Pglsfmtlong	command	m
+Pglsfmtlongpl	command	m
+Pglsfmtshort	command	m
+Pglsfmtshortpl	command	m
+Pglsprefix	command	m m
+Pglsxtrlong	command	unknown
+Pglsxtrlongpl	command	unknown
+Pglsxtrshort	command	unknown
+Pglsxtrshortpl	command	unknown
+Pglsxtrtitlelong	command	m
+Pglsxtrtitlelongpl	command	m
+Pglsxtrtitleshort	command	m
+Pglsxtrtitleshortpl	command	m
+Pr	command	unknown
+ProcessOptionsX	command	unknown
+ProvidesGlossariesExtraLang	command	m
+ProvidesGlossariesLang	command	m
+RequireDatatoolDialect	command	m
+RequireGlossariesExtraLang	command	m
+RequireGlossariesLang	command	m
+RestoreAcronyms	command	unknown
+SetAcronymLists	command	m
+SetCurrentTrackedDialect	command	m
+SetDefaultAcronymDisplayStyle	command	m
+SetGenericNewAcronym	command	unknown
+SetTrackedDialectAdditional	command	m m
+SetTrackedDialectLabelMap	command	m m
+SetTrackedDialectModifier	command	m m
+SetTrackedDialectScript	command	m m
+SetTrackedDialectSubLang	command	m m
+SetTrackedDialectVariant	command	m m
+ThreeLetterExtIsoLanguageCode	command	unknown
+ThreeLetterIsoLanguageCode	command	unknown
+Tilde	command	-
+TrackIfKnownLanguage	command	m m m
+TrackLangAddExtraRegionFile	command	m
+TrackLangAddExtraScriptFile	command	m
+TrackLangAddToCaptions	command	m
+TrackLangAddToHook	command	-
+TrackLangDeclareDialectOption	command	m m m m m m m
+TrackLangDeclareLanguageOption	command	m m m m m m m
+TrackLangEncodingName	command	unknown
+TrackLangFromEnv	command	unknown
+TrackLangGetDefaultScript	command	m
+TrackLangGetKnownCountry	command	m
+TrackLangGetKnownIsoThreeLetterLang	command	m
+TrackLangGetKnownIsoThreeLetterLangB	command	m
+TrackLangGetKnownIsoTwoLetterLang	command	m
+TrackLangGetKnownLangFromIso	command	m
+TrackLangIfAlphaNumericChar	command	m m m
+TrackLangIfHasDefaultScript	command	m m m
+TrackLangIfHasKnownCountry	command	m m m
+TrackLangIfKnownIsoThreeLetterLang	command	m m m
+TrackLangIfKnownIsoThreeLetterLangB	command	m m m
+TrackLangIfKnownIsoTwoLetterLang	command	m m m
+TrackLangIfKnownLang	command	m m m
+TrackLangIfKnownLangFromIso	command	m m m
+TrackLangIfLanguageTag	command	m m m
+TrackLangIfRegionTag	command	m m m
+TrackLangIfScriptTag	command	m m m
+TrackLangIfVariantTag	command	m m m
+TrackLangNewLanguage	command	m m m m m m m
+TrackLangParseFromEnv	command	unknown
+TrackLangProvidePredefinedDialect	command	m m m m m m m
+TrackLangProvidePredefinedLanguage	command	m
+TrackLangProvidesResource	command	m
+TrackLangQueryEnv	command	unknown
+TrackLangQueryOtherEnv	command	m
+TrackLangRedefHook	command	-
+TrackLangRequestResource	command	-
+TrackLangRequireDialect	command	-
+TrackLangRequireDialectOmitDialectLabel	command	-
+TrackLangRequireDialectOmitDialectLabelOmitOnlyRegion	command	-
+TrackLangRequireDialectOmitOnlyRegion	command	-
+TrackLangRequireResource	command	-
+TrackLangRequireResourceOrDo	command	-
+TrackLangShowInfofalse	command	unknown
+TrackLangShowInfotrue	command	unknown
+TrackLangShowVerbosefalse	command	unknown
+TrackLangShowVerbosetrue	command	unknown
+TrackLangShowWarningsfalse	command	unknown
+TrackLangShowWarningstrue	command	unknown
+TrackLanguageTag	command	m
+TrackLocale	command	m
+TrackPredefinedDialect	command	m
+TrackedDialectsFromLanguage	command	m
+TrackedIsoCodeFromLanguage	command	m m
+TrackedLanguageFromDialect	command	m
+TrackedLanguageFromIsoCode	command	m m
+TwoLetterIsoCountryCode	command	unknown
+TwoLetterIsoLanguageCode	command	unknown
+Vec	command	-
+Vmatrix	environment	unknown
+XKVcatcodes	command	-
+XKeyValLoaded	command	-
+XKeyValUtilsCatcodes	command	-
+XKeyValUtilsLoaded	command	-
+abbreviationsname	command	unknown
+abbrvpluralsuffix	command	-
+above	command	unknown
+abovewithdelims	command	unknown
+acrfootnote	command	m m m
+acrfull	command	unknown
+acrfullfmt	command	m m m
+acrfullformat	command	m m
+acrfullpl	command	unknown
+acrfullplfmt	command	m m m
+acrlinkfootnote	command	m m m
+acrlinkfullformat	command	m m m m m
+acrlong	command	unknown
+acrlongpl	command	unknown
+acrnameformat	command	m m
+acrnolinkfootnote	command	m m m
+acronymentry	command	m
+acronymfont	command	m
+acronymname	command	unknown
+acronymsort	command	m m
+acronymtype	command	-
+acrpluralsuffix	command	-
+acrshort	command	unknown
+acrshortpl	command	unknown
+addglossarytocaptions	command	m
+addtocounter	command	m m
+align	environment	unknown
+align*	environment	unknown
+alignat	environment	unknown
+alignat*	environment	unknown
+aligned	environment	unknown
+alignedat	environment	unknown
+allowdisplaybreaks	command	o{4}
+altnewglossary	command	m m m
+andname	command	unknown
+appto	command	m m
+apptocmd	command	unknown
+apptoglossarypreamble	command	o{\glsdefaulttype } [#1]#2
+arccos	command	unknown
+arcsin	command	unknown
+arctan	command	unknown
+arg	command	unknown
+atop	command	unknown
+atopwithdelims	command	unknown
+bigcap	command	unknown
+bigcup	command	unknown
+bigodot	command	unknown
+bigoplus	command	unknown
+bigotimes	command	unknown
+bigsqcup	command	unknown
+biguplus	command	unknown
+bigvee	command	unknown
+bigwedge	command	unknown
+binom	command	unknown
+bmatrix	environment	unknown
+boldsymbol	command	m
+boolean	command	m m
+boolfalse	command	m
+booltrue	command	m
+bottomcaption	command	unknown
+boxed	command	m
+cGLS	command	unknown
+cGLSformat	command	m m
+cGLSpl	command	unknown
+cGLSplformat	command	m m
+cGls	command	unknown
+cGlsformat	command	m m
+cGlspl	command	unknown
+cGlsplformat	command	m m
+capitalisefmtwords	command	*?
+capitalisewords	command	m
+cases	environment	unknown
+cfrac	command	o{c}
+cgls	command	unknown
+cglsformat	command	m m
+cglspl	command	unknown
+cglsplformat	command	m m
+colon	command	unknown
+coprod	command	unknown
+cos	command	unknown
+cosh	command	unknown
+cot	command	unknown
+coth	command	unknown
+csGlsXtrLetField	command	m m m
+csappto	command	m
+csc	command	unknown
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+datatoolSetCurrencySort	command	unknown
+datatoolasciiend	command	-
+datatoolasciistart	command	-
+datatoolctrlboundary	command	-
+datatoolcurrencysymbolprefixfmt	command	m
+datatoolparen	command	m
+datatoolparenstart	command	-
+datatoolpersoncomma	command	unknown
+datatoolplacecomma	command	unknown
+datatoolsubjectcomma	command	unknown
+dbinom	command	unknown
+ddddot	command	m
+dddot	command	m
+defcounter	command	m m
+defglsentryfmt	command	o{\glsdefaulttype } [#1]#2
+deflength	command	m m
+deg	command	unknown
+delimN	command	-
+delimR	command	unknown
+delpresetkeys	command	unknown
+delsavekeys	command	unknown
+descriptionname	command	unknown
+det	command	unknown
+dfrac	command	unknown
+dim	command	unknown
+dimdef	command	m m
+dimgdef	command	m m
+displaybreak	command	unknown
+do	command	m
+docsvlist	command	m
+doifglossarynoexistsordo	command	m m m
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+doteq	command	unknown
+dotsb	command	unknown
+dotsc	command	unknown
+dotsi	command	unknown
+dotsm	command	unknown
+dotso	command	unknown
+dtlSortWordCommands	command	unknown
+dtlabs	command	m m
+dtladd	command	m m m
+dtladdall	command	m m
+dtlbreak	command	unknown
+dtlclip	command	m m
+dtlcompare	command	m m m
+dtlcompareskipcsfalse	command	unknown
+dtlcompareskipcstrue	command	unknown
+dtlcomparewords	command	m m m
+dtlcurrdefaultfmt	command	-
+dtlcurrencygroup	command	m m
+dtlcurrfmtsep	command	unknown
+dtlcurrfmtsymsep	command	-
+dtlcurrprefixfmt	command	m m
+dtlcurrsuffixfmt	command	m m
+dtldategroup	command	m
+dtldatetimegroup	command	m
+dtldisableUTFviii	command	unknown
+dtldiv	command	m m m
+dtlenableUTFviii	command	unknown
+dtlenvgforint	environment	unknown
+dtlenvgforint*	environment	unknown
+dtlfallbackaction	command	m m m m
+dtlforint	command	#1=#2\to #3\step #4\do #5
+dtlgforint	command	#1=#2\to #3\step #4\do #5
+dtlicompare	command	m m m
+dtlicomparewords	command	m m m
+dtlifcasechargroup	command	m m m m
+dtlifintclosedbetween	command	m m m m m
+dtlifintopenbetween	command	m m m m m
+dtlifnumclosedbetween	command	m m m m m
+dtlifnumeq	command	m m m m
+dtlifnumgt	command	m m m m
+dtlifnumlt	command	m m m m
+dtlifnumopenbetween	command	m m m m m
+dtlinsertinto	command	m m m
+dtllettergroup	command	m
+dtlletterindexcompare	command	m m m
+dtlmax	command	m m m
+dtlmaxall	command	m m
+dtlmeanforall	command	m m
+dtlmin	command	m m m
+dtlminall	command	m m
+dtlmul	command	m m m
+dtlneg	command	m m
+dtlnonlettergroup	command	m
+dtlnovalue	command	unknown
+dtlnumbergroup	command	m
+dtlpadleadingzeros	command	m m
+dtlpadleadingzerosminus	command	-
+dtlpadleadingzerosplus	command	-
+dtlparsewords	command	m m
+dtlroot	command	m m m
+dtlround	command	m m m
+dtlsdforall	command	o m m
+dtlsetUTFviiicharcode	command	m m
+dtlsetUTFviiilccharcode	command	m m
+dtlsetcharcode	command	m m
+dtlsetdefaultUTFviiicharcode	command	m m
+dtlsetdefaultUTFviiilccharcode	command	m m
+dtlsetlccharcode	command	m m
+dtlsortlist	command	m m
+dtlsqrt	command	m m
+dtlsub	command	m m m
+dtltexorsort	command	m m
+dtltimegroup	command	m
+dtltrunc	command	m m m
+dtlvarianceforall	command	o m m
+dtlverbosefalse	command	unknown
+dtlverbosetrue	command	unknown
+dtlwordindexcompare	command	m m m
+eGlsXtrSetField	command	m m m
+eappto	command	m m
+ecapitalisefmtwords	command	*?
+ecapitalisewords	command	m
+edtlinsertinto	command	m m m
+emakefirstuc	command	m
+endfirsthead	command	unknown
+endfoot	command	unknown
+endhead	command	unknown
+endlastfoot	command	unknown
+entryname	command	unknown
+epreto	command	m m
+eqno	command	unknown
+eqref	command	m
+equation	environment	unknown
+equation*	environment	unknown
+exp	command	unknown
+expandonce	command	m
+firstacronymfont	command	m
+flalign	environment	unknown
+flalign*	environment	unknown
+forallabbreviationlists	command	m m
+forallacronyms	command	m m
+forallglossaries	command	o{\@glo@types } [#1]#2#3
+forallglsentries	command	o{\@glo@types } [#1]#2#3
+forcsvlist	command	m m
+forglsentries	command	o{\glsdefaulttype } [#1]#2#3
+forlistcsloop	command	m m
+forlistloop	command	m m
+frenchspacing	command	unknown
+gGlsXtrSetField	command	m m m
+gMFUnocap	command	m
+gappto	command	m m
+gather	environment	unknown
+gather*	environment	unknown
+gathered	environment	o{c} [#1]
+gcd	command	unknown
+gdelpresetkeys	command	unknown
+gdelsavekeys	command	unknown
+genacrfullformat	command	m m
+genfrac	command	m m m m m m
+genplacrfullformat	command	m m
+glolinkprefix	command	unknown
+glosortentrieswarning	command	unknown
+glossariesextrasetup	command	m
+glossaryentrynumbers	command	m
+glossaryheader	command	-
+glossarymark	command	m
+glossaryname	command	unknown
+glossarypostamble	command	-
+glossarypreamble	command	unknown
+glossarysection	command	om
+glossentry	command	m m
+glossentrydesc	command	m
+glossentryname	command	m
+glossentrynameother	command	m m
+glossentrysymbol	command	m
+glossxtrsetpopts	command	unknown
+gls	command	unknown
+glsIfListOfAcronyms	command	m
+glsSetAlphaCompositor	command	m
+glsSetCompositor	command	m
+glsSetSuffixF	command	m
+glsSetSuffixFF	command	m
+glsabbrvdefaultfont	command	m
+glsabbrvemfont	command	m
+glsabbrvfont	command	m
+glsabbrvhyphenfont	command	-
+glsabbrvonlyfont	command	-
+glsabbrvscfont	command	-
+glsabbrvsconlyfont	command	-
+glsabbrvscuserfont	command	-
+glsabbrvsmfont	command	-
+glsabbrvuserfont	command	m
+glsabspace	command	m
+glsaccessdesc	command	m
+glsaccessdescplural	command	m
+glsaccessfirst	command	m
+glsaccessfirstplural	command	m
+glsaccessfmtdesc	command	m m m
+glsaccessfmtdescplural	command	m m m
+glsaccessfmtfirst	command	m m m
+glsaccessfmtfirstplural	command	m m m
+glsaccessfmtlong	command	m m m
+glsaccessfmtlongpl	command	m m m
+glsaccessfmtname	command	m m m
+glsaccessfmtplural	command	m m m
+glsaccessfmtshort	command	m m m
+glsaccessfmtshortpl	command	m m m
+glsaccessfmtsymbol	command	m m m
+glsaccessfmtsymbolplural	command	m m m
+glsaccessfmttext	command	m m m
+glsaccessfmtuseri	command	m m m
+glsaccessfmtuserii	command	m m m
+glsaccessfmtuseriii	command	m m m
+glsaccessfmtuseriv	command	m m m
+glsaccessfmtuserv	command	m m m
+glsaccessfmtuservi	command	m m m
+glsaccesslong	command	m
+glsaccesslongpl	command	m
+glsaccessname	command	m
+glsaccessplural	command	m
+glsaccessshort	command	m
+glsaccessshortpl	command	m
+glsaccesssymbol	command	m
+glsaccesssymbolplural	command	m
+glsaccesstext	command	m
+glsaccessuseri	command	m
+glsaccessuserii	command	m
+glsaccessuseriii	command	m
+glsaccessuseriv	command	m
+glsaccessuserv	command	m
+glsaccessuservi	command	m
+glsacrdescriptionfalse	command	unknown
+glsacrdescriptiontrue	command	unknown
+glsacrduafalse	command	unknown
+glsacrduatrue	command	unknown
+glsacrfootnotefalse	command	unknown
+glsacrfootnotetrue	command	unknown
+glsacronymfalse	command	unknown
+glsacronymtrue	command	unknown
+glsacrpluralsuffix	command	-
+glsacrshortcutsfalse	command	unknown
+glsacrshortcutstrue	command	unknown
+glsacrsmallcapsfalse	command	unknown
+glsacrsmallcapstrue	command	unknown
+glsacrsmallerfalse	command	unknown
+glsacrsmallertrue	command	unknown
+glsacspace	command	m
+glsacspacemax	command	unknown
+glsadd	command	unknown
+glsaddall	command	unknown
+glsaddallunindexed	command	o{\@glo@types } [#1]
+glsaddallunused	command	unknown
+glsaddeach	command	unknown
+glsaddkey	command	*?
+glsaddpostsetkeys	command	-
+glsaddpresetkeys	command	-
+glsaddprotectedpagefmt	command	m
+glsaddstoragekey	command	*?
+glsapptopostlink	command	m m
+glsautomakefalse	command	unknown
+glsautomaketrue	command	unknown
+glsautoprefix	command	-
+glsbackslash	command	unknown
+glsbibdata	command	om
+glscapitalisewords	command	m
+glscategory	command	m
+glscategorylabel	command	unknown
+glsclearpage	command	-
+glsclosebrace	command	-
+glscombinedfirstsep	command	m m
+glscombinedfirstsepfirst	command	m m
+glscombinedsep	command	m m
+glscombinedsepfirst	command	m m
+glscompositor	command	-
+glscounter	command	unknown
+glscurrentfieldvalue	command	-
+glsdefaulttype	command	unknown
+glsdefmain	command	unknown
+glsdefpostdesc	command	m m
+glsdefpostlink	command	m m
+glsdefpostname	command	m m
+glsdesc	command	unknown
+glsdescplural	command	unknown
+glsdescwidth	length	-
+glsdetoklabel	command	m
+glsdisablehyper	command	unknown
+glsdisp	command	unknown
+glsdisplaynumberlist	command	m
+glsdohyperlink	command	m m
+glsdohyperlinkhook	command	m m
+glsdohypertarget	command	m m
+glsdohypertargethook	command	m m
+glsdoifexists	command	m m
+glsdoifexistsordo	command	m m m
+glsdoifexistsorwarn	command	m m
+glsdoifnoexists	command	m m
+glsdonohyperlink	command	m m
+glsdoparenifnotempty	command	m m
+glsdoshowtarget	command	-
+glsenableentrycount	command	unknown
+glsenableentryunitcount	command	unknown
+glsenablehyper	command	unknown
+glsencapwrcontent	command	m
+glsendrange	command	unknown
+glsentrycounter	command	-
+glsentrycounterfalse	command	unknown
+glsentrycounterlabel	command	unknown
+glsentrycountertrue	command	unknown
+glsentrydesc	command	m
+glsentrydescplural	command	m
+glsentryfirst	command	m
+glsentryfirstplural	command	m
+glsentryfmt	command	unknown
+glsentryfull	command	m
+glsentryfullpl	command	m
+glsentryindexcount	command	m
+glsentryitem	command	m
+glsentrylong	command	m
+glsentrylongpl	command	m
+glsentryname	command	m
+glsentrynumberlist	command	m
+glsentryparent	command	m
+glsentrypdfsymbol	command	m
+glsentryplural	command	m
+glsentryshort	command	m
+glsentryshortpl	command	m
+glsentrysort	command	m
+glsentrysymbol	command	m
+glsentrysymbolplural	command	m
+glsentrytext	command	m
+glsentrytitlecase	command	m m
+glsentrytype	command	m
+glsentryuseri	command	m
+glsentryuserii	command	m
+glsentryuseriii	command	m
+glsentryuseriv	command	m
+glsentryuserv	command	m
+glsentryuservi	command	m
+glsesclocationsfalse	command	unknown
+glsesclocationstrue	command	unknown
+glsexclapplyinnerfmtfield	command	m m
+glsexpandfields	command	unknown
+glsextrapostnamehook	command	m
+glsfielddef	command	m m m
+glsfieldedef	command	m m m
+glsfieldfetch	command	m m m
+glsfieldgdef	command	m m m
+glsfieldxdef	command	m m m
+glsfindwidesttoplevelname	command	unknown
+glsfirst	command	unknown
+glsfirstabbrvdefaultfont	command	m
+glsfirstabbrvemfont	command	m
+glsfirstabbrvfont	command	m
+glsfirstabbrvhyphenfont	command	-
+glsfirstabbrvonlyfont	command	-
+glsfirstabbrvscfont	command	-
+glsfirstabbrvsconlyfont	command	-
+glsfirstabbrvscuserfont	command	-
+glsfirstabbrvsmfont	command	-
+glsfirstabbrvuserfont	command	m
+glsfirstinnerfmtabbrvfont	command	m
+glsfirstinnerfmtlongfont	command	m
+glsfirstlongdefaultfont	command	m
+glsfirstlongemfont	command	m
+glsfirstlongfont	command	m
+glsfirstlongfootnotefont	command	m
+glsfirstlonghyphenfont	command	-
+glsfirstlongonlyfont	command	-
+glsfirstlonguserfont	command	m
+glsfirstplural	command	unknown
+glsfirstxpabbrvfont	command	m m
+glsfirstxplongfont	command	m m
+glsfmtfield	command	m m m m
+glsfmtfirst	command	m
+glsfmtfirstpl	command	m
+glsfmtfull	command	m
+glsfmtfullpl	command	m
+glsfmtinsert	command	unknown
+glsfmtlong	command	m
+glsfmtlongpl	command	m
+glsfmtname	command	m
+glsfmtplural	command	m
+glsfmtshort	command	m
+glsfmtshortpl	command	m
+glsfmttext	command	m
+glsforeachincategory	command	o{\@glo@types } [#1]#2#3#4#5
+glsforeachwithattribute	command	o{\@glo@types } [#1]#2#3#4#5#6
+glsgenacfmt	command	unknown
+glsgenentryfmt	command	unknown
+glsgetattribute	command	m m
+glsgetcategoryattribute	command	m m
+glsgetgrouplabel	command	m
+glsgetgrouptitle	command	m
+glsglossarymark	command	m
+glsgroupheading	command	m
+glsgroupskip	command	unknown
+glshasattribute	command	m m m m
+glshascategoryattribute	command	m m m m
+glshyperfirstfalse	command	unknown
+glshyperfirsttrue	command	unknown
+glshyperlink	command	unknown
+glshypernavsep	command	unknown
+glshypernumber	command	m
+glsifapplyinnerfmtfield	command	m m m m
+glsifattribute	command	m m m m m
+glsifattributetrue	command	m m m m
+glsifcategory	command	m m m m
+glsifcategoryattribute	command	m m m m m
+glsifcategoryattributehasitem	command	m m m m m
+glsifcategoryattributetrue	command	m m m m
+glsifhyperon	command	m m
+glsifindexed	command	m m m
+glsifmeasuring	command	-
+glsifnotregular	command	m m m
+glsifnotregularcategory	command	m m m
+glsifregular	command	m m m
+glsifregularcategory	command	m m m
+glsifusedtranslatordict	command	m m m
+glsifusetranslator	command	m m
+glsignore	command	m
+glsindexingsetting	command	unknown
+glsindexonlyfirstfalse	command	unknown
+glsindexonlyfirsttrue	command	unknown
+glsinitreunsets	command	unknown
+glsinnerfmtabbrvfont	command	m
+glsinnerfmtlongfont	command	m
+glskeylisttok	counter-or-register	-
+glslabelhypertarget	command	m m
+glslabelhypertargetdefs	command	unknown
+glslabelhypertargetprefix	command	-
+glslabelhypertargetvalue	command	unknown
+glslabeltok	counter-or-register	-
+glsletentryfield	command	m m m
+glslink	command	unknown
+glslinkcheckfirsthyperhook	command	-
+glslinkpostsetkeys	command	-
+glslinkpresetkeys	command	-
+glslinkvar	command	m m m
+glslinkwrcontent	command	m
+glslistdottedwidth	length	-
+glslistexpandedname	command	m
+glslistgroupheaderfmt	command	m
+glslistinit	command	unknown
+glslistnavigationitem	command	m
+glslocalreset	command	m
+glslocalresetall	command	o{\@glo@types } [#1]
+glslocalreseteach	command	m
+glslocalunset	command	m
+glslocalunsetall	command	o{\@glo@types } [#1]
+glslocalunseteach	command	m
+glslocationcstoencap	command	m m m
+glslongdefaultfont	command	m
+glslongemfont	command	m
+glslongfont	command	m
+glslongfootnotefont	command	m
+glslonghyphenfont	command	-
+glslongkey	command	unknown
+glslongonlyfont	command	-
+glslongpltok	counter-or-register	-
+glslongpluralkey	command	unknown
+glslongtok	counter-or-register	-
+glslonguserfont	command	m
+glslowercase	command	m
+glsmakefirstuc	command	m
+glsmeasuredepth	command	m m
+glsmeasureheight	command	m m
+glsmeasurewidth	command	m m
+glsmfuaddmap	command	m m
+glsmfublocker	command	m
+glsmfuexcl	command	m
+glsmoveentry	command	m m
+glsname	command	unknown
+glsnamefont	command	m
+glsnavhypergroupdotarget	command	m m m
+glsnavhyperlink	command	o{\@glo@type } [#1]#2#3
+glsnavhyperlinkname	command	m m
+glsnavhypertarget	command	unknown
+glsnavigation	command	unknown
+glsnavigationitem	command	m
+glsnextpages	command	-
+glsnoexpandfields	command	unknown
+glsnogroupskipfalse	command	unknown
+glsnogroupskiptrue	command	unknown
+glsnoidxdisplayloc	command	m m m m
+glsnoidxdisplayloclisthandler	command	m
+glsnoidxinithook	command	-
+glsnoidxitemhook	command	m m
+glsnoidxloclist	command	m
+glsnoidxloclisthandler	command	m
+glsnoidxnumberlistloophandler	command	m
+glsnoidxprecontenthook	command	-
+glsnoidxprenumberlist	command	m
+glsnoidxstripaccents	command	unknown
+glsnomakeindexwarning	command	m
+glsnonextpages	command	-
+glsnonumberlistfalse	command	unknown
+glsnonumberlisttrue	command	unknown
+glsnopostdotfalse	command	unknown
+glsnopostdottrue	command	unknown
+glsnoxindywarning	command	m
+glsnumberformat	command	m
+glsnumberlinefalse	command	unknown
+glsnumberlinetrue	command	unknown
+glsnumberlistloop	command	m m m
+glsnumbersgroupname	command	unknown
+glsnumlistlastsep	command	unknown
+glsnumlistsep	command	-
+glsopenbrace	command	-
+glsorder	command	unknown
+glspagelistwidth	length	-
+glspar	command	-
+glspatchtabularx	command	unknown
+glspdffmtfull	command	m
+glspdffmtfullpl	command	m
+glspdfsentencecase	command	m
+glspercentchar	command	-
+glspl	command	unknown
+glsplural	command	unknown
+glspluralsuffix	command	-
+glspostdescription	command	unknown
+glspostlinkhook	command	unknown
+glsprestandardsort	command	m m m
+glspretopostlink	command	m m
+glsps	command	unknown
+glspt	command	unknown
+glsquote	command	m
+glsrefentry	command	m
+glsreset	command	m
+glsresetall	command	o{\@glo@types } [#1]
+glsresetcurrcountfalse	command	unknown
+glsresetcurrcounttrue	command	unknown
+glsresetentrycounter	command	unknown
+glsresetentrylist	command	unknown
+glsresetsubentrycounter	command	unknown
+glssanitizesortfalse	command	unknown
+glssanitizesorttrue	command	unknown
+glssavenumberlistfalse	command	unknown
+glssavenumberlisttrue	command	unknown
+glssavewritesfalse	command	unknown
+glssavewritestrue	command	unknown
+glssee	command	unknown
+glsseefirstitem	command	-
+glsseeformat	command	unknown
+glsseeitem	command	m
+glsseeitemformat	command	m
+glsseelastoxfordsep	command	-
+glsseelastsep	command	unknown
+glsseelist	command	m
+glsseesep	command	-
+glssentencecase	command	m
+glssetabbrvfmt	command	m
+glssetattribute	command	m m m
+glssetcategoriesattribute	command	m m m
+glssetcategoriesattributes	command	m m m
+glssetcategoryattribute	command	m m m
+glssetcategoryattributes	command	m m m
+glssetcombinedsepabbrvnbsp	command	unknown
+glssetcombinedsepabbrvnone	command	unknown
+glssetcombinedsepnarrow	command	m m
+glssetexpandfield	command	m
+glssetnoexpandfield	command	m
+glssetregularcategory	command	m
+glssettoctitle	command	m
+glssetwidest	command	O{0}m
+glsshortkey	command	unknown
+glsshortpltok	counter-or-register	-
+glsshortpluralkey	command	unknown
+glsshorttok	counter-or-register	-
+glsshowaccsupp	command	m m m
+glsshowtarget	command	m
+glsshowtargetfont	command	unknown
+glsshowtargetfonttext	command	m
+glsshowtargetinner	command	m
+glsshowtargetinnersymleft	command	m
+glsshowtargetinnersymright	command	m
+glsshowtargetouter	command	m
+glsshowtargetsymbol	command	unknown
+glssortnumberfmt	command	m
+glsspace	command	-
+glsstartrange	command	unknown
+glsstepentry	command	m
+glsstepsubentry	command	m
+glssubentrycounterfalse	command	unknown
+glssubentrycounterlabel	command	unknown
+glssubentrycountertrue	command	unknown
+glssubentryitem	command	m
+glssubgroupheading	command	m m m m
+glssymbol	command	unknown
+glssymbolnav	command	unknown
+glssymbolplural	command	unknown
+glssymbolsgroupname	command	unknown
+glstarget	command	m m
+glstexorpdfstring	command	m m
+glstext	command	unknown
+glstextformat	command	m
+glstextup	command	m
+glstildechar	command	-
+glstocfalse	command	unknown
+glstoctrue	command	unknown
+glstranslatefalse	command	unknown
+glstranslatetrue	command	unknown
+glstreechildpredesc	command	-
+glstreegroupheaderfmt	command	m
+glstreeindent	length	-
+glstreeitem	command	-
+glstreenamebox	command	m m
+glstreenamefmt	command	m
+glstreenavigationfmt	command	m
+glstreepredesc	command	-
+glstreesubitem	command	unknown
+glstreesubsubitem	command	unknown
+glstriggerrecordformat	command	m
+glsucmarkfalse	command	unknown
+glsucmarktrue	command	unknown
+glsunexpandedfieldvalue	command	m m
+glsunset	command	m
+glsunsetall	command	o{\@glo@types } [#1]
+glsunsetcategoryattribute	command	m m
+glsupacrpluralsuffix	command	unknown
+glsuppercase	command	m
+glsuseabbrvfont	command	m m
+glsuselongfont	command	m m
+glsuserdescription	command	m m
+glsuseri	command	unknown
+glsuserii	command	unknown
+glsuseriii	command	unknown
+glsuseriv	command	unknown
+glsuserv	command	unknown
+glsuservi	command	unknown
+glswrallowprimitivemodsfalse	command	unknown
+glswrallowprimitivemodstrue	command	unknown
+glswrglossdisableanchorcmds	command	unknown
+glswrglossdisablelocationcmds	command	-
+glswrglosslocationtarget	command	m
+glswrglosslocationtextfmt	command	m
+glswritedefhook	command	-
+glswriteentry	command	m m
+glswritefiles	command	-
+glsxindyfalse	command	unknown
+glsxindytrue	command	unknown
+glsxpabbrvfont	command	m m
+glsxplongfont	command	m m
+glsxtrAccSuppAbbrSetFirstLongAttrs	command	m
+glsxtrAccSuppAbbrSetNameLongAttrs	command	m
+glsxtrAccSuppAbbrSetNameShortAttrs	command	m
+glsxtrAccSuppAbbrSetNoLongAttrs	command	m
+glsxtrAccSuppAbbrSetTextShortAttrs	command	m
+glsxtrAddCounterRecordHook	command	m m m
+glsxtrMFUsave	command	unknown
+glsxtrNoGlossaryWarning	command	m
+glsxtrRevertMarks	command	unknown
+glsxtrRevertTocMarks	command	unknown
+glsxtrabbreviationfont	command	m
+glsxtrabbrvfootnote	command	m m
+glsxtrabbrvpluralsuffix	command	-
+glsxtrabbrvtype	command	-
+glsxtractivatenopost	command	unknown
+glsxtraddallcrossrefs	command	unknown
+glsxtraddgroup	command	m m
+glsxtraddpunctuationmark	command	m
+glsxtraddunusedxrefs	command	m
+glsxtralias	command	m
+glsxtraliashook	command	m
+glsxtrapptocsvfield	command	m m m
+glsxtrassignfieldfont	command	m
+glsxtrassignlinktextfmt	command	-
+glsxtrattrentrytextfmt	command	m
+glsxtrautoindex	command	-
+glsxtrautoindexassignsort	command	m m
+glsxtrautoindexentry	command	m
+glsxtrautoindexesc	command	unknown
+glsxtrchecknohyperfirst	command	m
+glsxtrcontinuedname	command	unknown
+glsxtrcopytoglossary	command	*?
+glsxtrcurrentfield	command	-
+glsxtrdefaultentrytextfmt	command	m
+glsxtrdefaultrevert	command	m
+glsxtrdefaultsubsequentfmt	command	m m
+glsxtrdefaultsubsequentplfmt	command	m m
+glsxtrdeffield	command	m m
+glsxtrdetoklocation	command	m
+glsxtrdiscardperiod	command	m m m
+glsxtrdiscardperiodretainfirstuse	command	m m m
+glsxtrdisplayendloc	command	m m
+glsxtrdisplayendlochook	command	m m
+glsxtrdisplaysingleloc	command	m m
+glsxtrdisplaystartloc	command	m m
+glsxtrdoautoindexname	command	m m
+glsxtrdohyperlink	command	m m
+glsxtrdoidentify	command	m
+glsxtrdopostpunc	command	m
+glsxtrdowrglossaryhook	command	m
+glsxtredeffield	command	m m
+glsxtremrevert	command	m
+glsxtremsuffix	command	-
+glsxtrenablerecordcount	command	unknown
+glsxtrentryfmt	command	m m
+glsxtrentryparentname	command	m
+glsxtrfielddolistloop	command	m m
+glsxtrfieldforlistloop	command	m m m
+glsxtrfieldformatcsvlist	command	m m
+glsxtrfieldformatlist	command	m m
+glsxtrfieldifinlist	command	m m m m m
+glsxtrfieldlistadd	command	m m m
+glsxtrfieldlisteadd	command	m m m
+glsxtrfieldlistgadd	command	m m m
+glsxtrfieldlistxadd	command	m m m
+glsxtrfieldtitlecase	command	m m
+glsxtrfieldtitlecasecs	command	m
+glsxtrfieldxifinlist	command	m m m m m
+glsxtrfirstscfont	command	m
+glsxtrfirstsmfont	command	m
+glsxtrfmt	command	*?
+glsxtrfmtdisplay	command	m m m
+glsxtrfootnotedescname	command	unknown
+glsxtrfootnotedescsort	command	unknown
+glsxtrfootnotelongformat	command	m m
+glsxtrfootnotelongplformat	command	m m
+glsxtrfootnotename	command	unknown
+glsxtrforcsvfield	command	*?
+glsxtrfull	command	unknown
+glsxtrfullformat	command	m m
+glsxtrfullpl	command	unknown
+glsxtrfullplformat	command	m m
+glsxtrfullsaveinsert	command	-
+glsxtrfullsep	command	m
+glsxtrgenabbrvfmt	command	unknown
+glsxtrgenentrytextfmt	command	-
+glsxtrgetgrouptitle	command	m m
+glsxtrglossentry	command	m
+glsxtrglossentryother	command	m m m
+glsxtrgroupfield	command	unknown
+glsxtrheadfirst	command	m
+glsxtrheadfirstplural	command	m
+glsxtrheadfull	command	m
+glsxtrheadfullpl	command	m
+glsxtrheadlong	command	m
+glsxtrheadlongpl	command	m
+glsxtrheadname	command	m
+glsxtrheadplural	command	m
+glsxtrheadshort	command	m
+glsxtrheadshortpl	command	m
+glsxtrheadtext	command	m
+glsxtrhiername	command	m
+glsxtrhiernamesep	command	unknown
+glsxtrhyperlink	command	m m
+glsxtrhyphensuffix	command	-
+glsxtridentifyglsfamily	command	m m m m m m m m
+glsxtridentifyglslike	command	m m
+glsxtridentifyglslink	command	m m
+glsxtrifallcaps	command	m m
+glsxtrifcounttrigger	command	m m m
+glsxtrifcustomdiscardperiod	command	m m
+glsxtrifemptyglossary	command	m m m
+glsxtrifhasfield	command	*?
+glsxtrifheaduc	command	m m m
+glsxtrifhyphenstart	command	m m m
+glsxtrifindexing	command	m m
+glsxtrifinmark	command	m m
+glsxtrifintoc	command	m m
+glsxtrifkeydefined	command	m m m
+glsxtriflabelinlist	command	m m m m
+glsxtrifmulti	command	m m m
+glsxtrifnextpunc	command	m m
+glsxtrifperiod	command	m
+glsxtrifrecordtrigger	command	m m m
+glsxtrifwasglslike	command	m m
+glsxtrifwasglslikeandfirstuse	command	m m
+glsxtrifwassubsequentorshort	command	m m
+glsxtrifwassubsequentuse	command	m m
+glsxtrinclinkcounter	command	m
+glsxtrindexaliased	command	unknown
+glsxtrindexseealso	command	unknown
+glsxtrinithyperoutside	command	unknown
+glsxtrinitwrgloss	command	unknown
+glsxtrinitwrglossbeforefalse	command	unknown
+glsxtrinitwrglossbeforetrue	command	unknown
+glsxtrinlinefullformat	command	m m
+glsxtrinlinefullplformat	command	m m
+glsxtrinsertinsidefalse	command	unknown
+glsxtrinsertinsidetrue	command	unknown
+glsxtrlocalsetgrouptitle	command	m m
+glsxtrlocationhyperlink	command	m m m
+glsxtrlocrangefmt	command	-
+glsxtrlong	command	unknown
+glsxtrlongformat	command	m m m
+glsxtrlongformatgrp	command	m m m
+glsxtrlonghyphen	command	m m m
+glsxtrlonghyphennoshort	command	m m m
+glsxtrlonghyphennoshortdescsort	command	unknown
+glsxtrlonghyphennoshortsort	command	unknown
+glsxtrlonghyphenshort	command	m m m m
+glsxtrlonghyphenshortsort	command	unknown
+glsxtrlongnoshortdescname	command	unknown
+glsxtrlongnoshortname	command	unknown
+glsxtrlongpl	command	unknown
+glsxtrlongplformat	command	m m m
+glsxtrlongplformatgrp	command	m m m
+glsxtrlongshortdescname	command	unknown
+glsxtrlongshortdescsort	command	unknown
+glsxtrlongshortformat	command	m m m m
+glsxtrlongshortname	command	unknown
+glsxtrlongshortplformat	command	m m m m
+glsxtrlongshortscuserdescname	command	unknown
+glsxtrlongshortscusername	command	unknown
+glsxtrlongshortuserdescname	command	unknown
+glsxtrmarkhook	command	unknown
+glsxtrmglsWarnAllSkipped	command	m m m
+glsxtrmglswrite	command	m
+glsxtrmultilastotherindex	command	m
+glsxtrmultilist	command	m
+glsxtrmultimain	command	m
+glsxtrmultimainindex	command	m
+glsxtrmultitotalelements	command	m
+glsxtrnewGLSlike	command	unknown
+glsxtrnewabbrevpresetkeyhook	command	m m m
+glsxtrnewgls	command	unknown
+glsxtrnewglsdisp	command	unknown
+glsxtrnewglslike	command	unknown
+glsxtrnewglslink	command	unknown
+glsxtrnewrGLSlike	command	unknown
+glsxtrnewrgls	command	unknown
+glsxtrnewrglslike	command	unknown
+glsxtrnoidxgroups	command	unknown
+glsxtrnopostpunc	command	-
+glsxtronlydescname	command	unknown
+glsxtronlydescsort	command	unknown
+glsxtronlyname	command	unknown
+glsxtronlysuffix	command	-
+glsxtrp	command	m m
+glsxtrpInit	command	m m
+glsxtrpageref	command	m
+glsxtrparen	command	m
+glsxtrpdfentryfmt	command	m m
+glsxtrpostabbrvfootnote	command	m m
+glsxtrpostdescabbreviation	command	-
+glsxtrpostdescacronym	command	-
+glsxtrpostdescgeneral	command	-
+glsxtrpostdescription	command	unknown
+glsxtrpostdescterm	command	-
+glsxtrpostfootnotelongformat	command	-
+glsxtrposthyphenlong	command	m m
+glsxtrposthyphenlongpl	command	m m
+glsxtrposthyphenshort	command	m m
+glsxtrposthyphenshortpl	command	m m
+glsxtrposthyphensubsequent	command	m m
+glsxtrpostlink	command	unknown
+glsxtrpostlinkAddDescOnFirstUse	command	unknown
+glsxtrpostlinkAddSymbolDescOnFirstUse	command	unknown
+glsxtrpostlinkAddSymbolOnFirstUse	command	unknown
+glsxtrpostlinkSymbolDescSep	command	-
+glsxtrpostlinkendsentence	command	unknown
+glsxtrpostlinkhook	command	unknown
+glsxtrpostlocalreset	command	m
+glsxtrpostlocalunset	command	m
+glsxtrpostlongdescription	command	unknown
+glsxtrpostnamehook	command	m
+glsxtrpostreset	command	m
+glsxtrpostunset	command	m
+glsxtrpostuserlongformat	command	m m
+glsxtrpostusershortformat	command	m m
+glsxtrpreglossarystyle	command	unknown
+glsxtrprenamehook	command	m
+glsxtrprintglossflattenfalse	command	unknown
+glsxtrprintglossflattentrue	command	unknown
+glsxtrprotectlinks	command	unknown
+glsxtrprovidestoragekey	command	*?
+glsxtrrecordtriggervalue	command	m
+glsxtrregularfont	command	m
+glsxtrresourcecount	counter-or-register	-
+glsxtrresourcefile	command	o{} [#1]#2
+glsxtrresourceinit	command	-
+glsxtrrestoremarkhook	command	unknown
+glsxtrrestorepostpunc	command	-
+glsxtrrevert	command	m
+glsxtrsaveinsert	command	m m
+glsxtrscfont	command	m
+glsxtrsconlydescname	command	-
+glsxtrsconlydescsort	command	-
+glsxtrsconlyname	command	unknown
+glsxtrsconlyrevert	command	-
+glsxtrsconlysuffix	command	-
+glsxtrscrevert	command	m
+glsxtrscsuffix	command	unknown
+glsxtrscuserrevert	command	-
+glsxtrscusersuffix	command	-
+glsxtrseealsolabels	command	m
+glsxtrseeitemformat	command	m
+glsxtrseelist	command	m
+glsxtrseelists	command	m
+glsxtrseelistsdelim	command	-
+glsxtrseelistsencap	command	m
+glsxtrsetaliasnoindex	command	-
+glsxtrsetbibglsaux	command	m
+glsxtrsetcategory	command	m m
+glsxtrsetcategoryforall	command	m m
+glsxtrsetcomplexstyle	command	m m
+glsxtrsetfieldifexists	command	m m m
+glsxtrsetglossarylabel	command	m
+glsxtrsetgrouptitle	command	m m
+glsxtrsetlongfirstuse	command	m
+glsxtrsetpopts	command	m
+glsxtrsetpunctuationmarks	command	m
+glsxtrsetupfulldefs	command	unknown
+glsxtrshort	command	unknown
+glsxtrshortdescname	command	unknown
+glsxtrshortformat	command	m m m
+glsxtrshortformatgrp	command	m m m
+glsxtrshorthyphen	command	m m m
+glsxtrshorthyphenlong	command	m m m m
+glsxtrshorthyphenlongsort	command	unknown
+glsxtrshorthyphennoinsert	command	m m m
+glsxtrshorthyphennolong	command	m m m
+glsxtrshortlongdescname	command	unknown
+glsxtrshortlongdescsort	command	unknown
+glsxtrshortlongformat	command	m m m m
+glsxtrshortlongname	command	unknown
+glsxtrshortlongplformat	command	m m m m
+glsxtrshortlonguserdescname	command	unknown
+glsxtrshortnolongname	command	unknown
+glsxtrshortpl	command	unknown
+glsxtrshortplformat	command	m m m
+glsxtrshortplformatgrp	command	m m m
+glsxtrshowtargetinner	command	m
+glsxtrshowtargetouter	command	-
+glsxtrshowtargetsymbolleft	command	unknown
+glsxtrshowtargetsymbolright	command	unknown
+glsxtrsmfont	command	m
+glsxtrsmrevert	command	m
+glsxtrsmsuffix	command	-
+glsxtrstarflywarn	command	unknown
+glsxtrsubsequentfmt	command	m m
+glsxtrsubsequentplfmt	command	m m
+glsxtrsupphypernumber	command	m
+glsxtrtagfont	command	m
+glsxtrtaggedlist	command	m m m m
+glsxtrtaggedlistsep	command	-
+glsxtrtarget	command	m m
+glsxtrtargetdup	command	m m
+glsxtrtargetfield	command	unknown
+glsxtrtitlefirst	command	m
+glsxtrtitlefirstplural	command	m
+glsxtrtitlefull	command	m
+glsxtrtitlefullpl	command	m
+glsxtrtitlelong	command	m
+glsxtrtitlelongpl	command	m
+glsxtrtitlename	command	m
+glsxtrtitleopts	command	unknown
+glsxtrtitleorpdforheading	command	m m m
+glsxtrtitleplural	command	m
+glsxtrtitleshort	command	m
+glsxtrtitleshortpl	command	m
+glsxtrtitletext	command	m
+glsxtrundefaction	command	m m
+glsxtrundefdebug	command	m
+glsxtrundeftag	command	unknown
+glsxtrunsrtdo	command	-
+glsxtrunusedformat	command	m
+glsxtrusealias	command	m
+glsxtrusefield	command	m m
+glsxtruserfield	command	unknown
+glsxtruserfieldfmt	command	m
+glsxtruserlongformat	command	m m
+glsxtruserlongplformat	command	m m
+glsxtruserlongshortformat	command	m m m m
+glsxtruserlongshortplformat	command	m m m m
+glsxtruserparen	command	m m
+glsxtruserparensep	command	-
+glsxtrusershortformat	command	m m
+glsxtrusershortlongformat	command	m m m m
+glsxtrusershortlongplformat	command	m m m m
+glsxtrusershortplformat	command	m m
+glsxtrusersuffix	command	-
+glsxtrusesee	command	m
+glsxtruseseealso	command	m
+glsxtruseseealsoformat	command	m
+glsxtruseseeformat	command	m m
+glsxtrword	command	m
+glsxtrwordsep	command	unknown
+glsxtrwordsephyphen	command	unknown
+glsxtrwrglosscountermark	command	m
+glsxtrwrglossmark	command	unknown
+gluedef	command	m m
+gluegdef	command	m m
+gpresetkeys	command	unknown
+gpreto	command	m m
+gsavekeys	command	unknown
+gundef	command	m
+gunpresetkeys	command	unknown
+gunsavekeys	command	unknown
+hdots	command	-
+hdotsfor	command	m
+hom	command	unknown
+hookleftarrow	command	unknown
+hookrightarrow	command	unknown
+hyperbf	command	m
+hyperemph	command	m
+hyperit	command	m
+hypermd	command	m
+hyperrm	command	m
+hypersc	command	m
+hypersf	command	m
+hypersl	command	m
+hypertt	command	m
+hyperup	command	m
+idotsint	command	unknown
+ifDTLlistskipempty	command	-
+ifMFUhyphen	command	-
+ifTrackLangShowInfo	command	-
+ifTrackLangShowVerbose	command	-
+ifTrackLangShowWarnings	command	-
+ifblank	command	m
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifdtlcompareskipcs	command	-
+ifdtlverbose	command	-
+iff	command	unknown
+ifglossaryexists	command	*?
+ifglsacrdescription	command	-
+ifglsacrdua	command	-
+ifglsacrfootnote	command	-
+ifglsacronym	command	-
+ifglsacrshortcuts	command	-
+ifglsacrsmallcaps	command	-
+ifglsacrsmaller	command	-
+ifglsautomake	command	-
+ifglsdescsuppressed	command	m m m
+ifglsentrycounter	command	-
+ifglsentryexists	command	m m m
+ifglsesclocations	command	-
+ifglsfieldcseq	command	m m m m m
+ifglsfielddefeq	command	m m m m m
+ifglsfieldeq	command	m m m m m
+ifglsfieldvoid	command	m m m m
+ifglshaschildren	command	m m m
+ifglshasdesc	command	m m m
+ifglshasfield	command	m m m m
+ifglshaslong	command	m m m
+ifglshasparent	command	m m m
+ifglshasshort	command	m m m
+ifglshassymbol	command	m m m
+ifglshyperfirst	command	-
+ifglsindexonlyfirst	command	-
+ifglsnogroupskip	command	-
+ifglsnonumberlist	command	-
+ifglsnopostdot	command	-
+ifglsnumberline	command	-
+ifglsresetcurrcount	command	-
+ifglssanitizesort	command	-
+ifglssavenumberlist	command	-
+ifglssavewrites	command	-
+ifglssubentrycounter	command	-
+ifglstoc	command	-
+ifglstranslate	command	-
+ifglsucmark	command	-
+ifglsused	command	m m m
+ifglswrallowprimitivemods	command	-
+ifglsxindy	command	-
+ifglsxtrinitwrglossbefore	command	-
+ifglsxtrinsertinside	command	-
+ifglsxtrprintglossflatten	command	-
+ifignoredglossary	command	m m m
+ifinlist	command	m m
+ifinlistcs	command	m m
+ifltxcounter	command	m
+ifmglsused	command	m m m
+ifmultiglossaryentryglobal	command	-
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifpatchable	command	*?
+ifrmnum	command	m
+ifstrempty	command	m
+ifstrequal	command	m m
+ifthenelse	command	m
+iftoggle	command	m
+ifundef	command	m
+iiiint	command	unknown
+iiint	command	unknown
+iint	command	unknown
+impliedby	command	unknown
+implies	command	unknown
+inf	command	unknown
+injlim	command	unknown
+int	command	unknown
+intertext	command	unknown
+istfilename	command	unknown
+ker	command	unknown
+lVert	command	unknown
+ldots	command	unknown
+leftroot	command	unknown
+leqno	command	unknown
+letabbreviationstyle	command	m m
+letcs	command	m m
+lg	command	unknown
+lim	command	unknown
+liminf	command	unknown
+limsup	command	unknown
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listgadd	command	m m
+listgremove	command	m m
+listremove	command	m m
+listxadd	command	m m
+ln	command	unknown
+loadglsentries	command	o{\@gls@default } [#1]#2
+log	command	unknown
+longleftarrow	command	unknown
+longleftrightarrow	command	unknown
+longmapsto	command	unknown
+longnewglossaryentry	command	*?
+longprovideglossaryentry	command	m m m
+longrightarrow	command	unknown
+longtable	environment	unknown
+lvert	command	unknown
+makefirstuc	command	m
+makeglossaries	command	o{} [#1]
+makenoidxglossaries	command	unknown
+mapsto	command	unknown
+markboth	command	m m
+markright	command	m
+mathaccentV	command	m m m m m
+mathdisplay	environment	m
+mathhexbox	command	m m m
+matrix	environment	unknown
+max	command	unknown
+mfirstucMakeUppercase	command	m
+mfugrabfirstuc	command	m
+mgls	command	unknown
+mglsAddOptions	command	m m
+mglsSetMain	command	m m
+mglsSetOptions	command	m m
+mglsWriteSeparateRefsFalse	command	unknown
+mglsWriteSeparateRefsTrue	command	unknown
+mglscustompostlinkhook	command	-
+mglsdefcategoryprefix	command	m m
+mglsdefcategorysuffix	command	m m
+mglselementindex	counter-or-register	-
+mglselementposthook	command	-
+mglselementprehook	command	-
+mglselementreset	command	m
+mglselementunset	command	m
+mglsfield	command	unknown
+mglsforelements	command	m m m
+mglsforotherelements	command	m m m
+mglsfull	command	unknown
+mglshascategoryprefix	command	m m m
+mglshascategorysuffix	command	m m m
+mglslastelementpostlinkhook	command	unknown
+mglslastmainpostlinkhook	command	unknown
+mglslocalreset	command	m
+mglslocalunset	command	m
+mglslocalunsetothers	command	m
+mglslong	command	unknown
+mglsmainpl	command	unknown
+mglsname	command	unknown
+mglspl	command	unknown
+mglsprefix	command	unknown
+mglsreset	command	m
+mglsresetall	command	unknown
+mglsseefirstitem	command	-
+mglsseeitem	command	m
+mglsshort	command	unknown
+mglssuffix	command	unknown
+mglssymbol	command	unknown
+mglsunset	command	m
+mglsunsetall	command	unknown
+mglsunsetothers	command	m
+mglsusecategoryprefix	command	m
+mglsusecategorysuffix	command	m
+mglsusefield	command	unknown
+min	command	unknown
+minalignsep	command	unknown
+mintagsep	command	unknown
+mod	command	m
+mpgls	command	unknown
+mpglsWarning	command	unknown
+mpglsmainpl	command	unknown
+mpglspl	command	unknown
+mpsupertabular	environment	[?
+mpsupertabular*	environment	m [?
+mspace	command	m
+mudef	command	m m
+mugdef	command	m m
+multiglossaryentry	command	unknown
+multiglossaryentryglobalfalse	command	unknown
+multiglossaryentryglobaltrue	command	unknown
+multiglossaryentrysetup	command	m
+multline	environment	unknown
+multline*	environment	unknown
+multlinegap	length	-
+multlinetaggap	length	-
+newabbreviation	command	o{} [#1]#2#3#4
+newabbreviationhook	command	-
+newabbreviationstyle	command	m m m
+newacronym	command	o{} [#1]#2#3#4
+newacronymhook	command	-
+newacronymstyle	command	m
+newbool	command	m
+newboolean	command	m
+newglossary	command	*?
+newglossaryentry	command	m m
+newglossarystyle	command	m m
+newignoredglossary	command	*?
+newrobustcmd	command	*?
+newtoggle	command	m
+nobreakdash	command	unknown
+noist	command	unknown
+nonumber	command	unknown
+nopostdesc	command	-
+notag	command	-
+notblank	command	m
+notbool	command	m
+nottoggle	command	m
+numberwithin	command	sO{\arabic }mm
+numdef	command	m m
+numgdef	command	m m
+oint	command	unknown
+oldacronym	command	o{\gls@label } [#1]#2#3#4 *?
+operatorfont	command	-
+operatorname	command	*?
+operatornamewithlimits	command	unknown
+over	command	unknown
+overleftarrow	command	unknown
+overleftrightarrow	command	unknown
+overline	command	m
+overrightarrow	command	unknown
+overset	command	m m
+overunderset	command	m m m
+overwithdelims	command	unknown
+pagelistname	command	unknown
+patchcmd	command	unknown
+pglsfmtlong	command	m
+pglsfmtlongpl	command	m
+pglsfmtshort	command	m
+pglsfmtshortpl	command	m
+pglsprefix	command	m m
+pglsxtrlong	command	unknown
+pglsxtrlongpl	command	unknown
+pglsxtrshort	command	unknown
+pglsxtrshortpl	command	unknown
+pmatrix	environment	unknown
+pmb	command	unknown
+pod	command	m
+preglossarypreamble	command	-
+presetkeys	command	unknown
+preto	command	m m
+pretocmd	command	unknown
+pretoglossarypreamble	command	o{\glsdefaulttype } [#1]#2
+primfrac	command	m
+printglossaries	command	unknown
+printglossary	command	o{type=\glsdefaulttype } [#1]
+printnoidxglossaries	command	unknown
+printnoidxglossary	command	o{type=\glsdefaulttype } [#1]
+printunsrtglossaries	command	unknown
+printunsrtglossary	command	*?
+printunsrtglossaryentryprocesshook	command	m
+printunsrtglossarygrouphook	command	m
+printunsrtglossaryhandler	command	m
+printunsrtglossarypostbegin	command	m
+printunsrtglossarypostentryprocesshook	command	m
+printunsrtglossarypredoglossary	command	-
+printunsrtglossarypreend	command	m
+printunsrtglossarypreentryprocesshook	command	m
+printunsrtglossaryskipentry	command	unknown
+printunsrtglossaryunit	command	-
+printunsrtglossaryunitpostskip	command	unknown
+printunsrtglossaryunitsetup	command	m
+printunsrtglossarywrap	environment	o{} [#1]
+printunsrtinnerglossary	command	o{} [#1]#2#3
+prod	command	unknown
+projlim	command	unknown
+protecting	command	{
+providebool	command	m
+provideboolean	command	m
+provideglossaryentry	command	m m
+provideignoredglossary	command	*?
+providemultiglossaryentry	command	unknown
+providerobustcmd	command	*?
+providetoggle	command	m
+qopname	command	m m m
+rGLS	command	unknown
+rGLSformat	command	m m
+rGLSpl	command	unknown
+rGLSplformat	command	m m
+rGls	command	unknown
+rGlsformat	command	m m
+rGlspl	command	unknown
+rGlsplformat	command	m m
+rVert	command	unknown
+raisetag	command	m
+renewabbreviationstyle	command	m m m
+renewacronymstyle	command	m m m
+renewglossarystyle	command	m m
+renewrobustcmd	command	*?
+rgls	command	unknown
+rglsformat	command	m m
+rglspl	command	unknown
+rglsplformat	command	m m
+rmntonum	command	m
+robustify	command	m
+root	command	unknown
+rvert	command	unknown
+savekeys	command	unknown
+sec	command	unknown
+seealsoname	command	unknown
+seename	command	unknown
+setSTheight	command	m
+setStyleFile	command	m
+setabbreviationstyle	command	o{abbreviation} [#1]#2
+setacronymstyle	command	m
+setbool	command	m m
+setboolean	command	m m
+setentrycounter	command	o{} [#1]#2
+setglossarypreamble	command	o{\glsdefaulttype } [#1]#2
+setglossarysection	command	m
+setglossarystyle	command	m
+setkeys	command	unknown
+setlongtables	command	-
+setrmkeys	command	unknown
+settoggle	command	m m
+setupglossaries	command	m
+setupglsadd	command	m
+setupglslink	command	m
+shoveleft	command	m
+shoveright	command	m
+showacronymlists	command	unknown
+showglocounter	command	m
+showglodesc	command	m
+showglodescplural	command	m
+showglofield	command	m m
+showglofirst	command	m
+showglofirstpl	command	m
+showgloflag	command	m
+showgloindex	command	m
+showglolevel	command	m
+showgloloclist	command	m
+showglolong	command	m
+showgloname	command	m
+showgloparent	command	m
+showgloplural	command	m
+showgloshort	command	m
+showglosort	command	m
+showglossaries	command	unknown
+showglossarycounter	command	m
+showglossaryentries	command	m
+showglossaryin	command	m
+showglossaryout	command	m
+showglossarytitle	command	m
+showglosymbol	command	m
+showglosymbolplural	command	m
+showglotext	command	m
+showglotype	command	m
+showglouseri	command	m
+showglouserii	command	m
+showglouseriii	command	m
+showglouseriv	command	m
+showglouserv	command	m
+showglouservi	command	m
+shrinkheight	command	m
+sideset	command	m m m
+sin	command	unknown
+sinh	command	unknown
+smallmatrix	environment	unknown
+split	environment	unknown
+stepcounter	command	m
+sttraceoff	command	unknown
+sttraceon	command	unknown
+subarray	environment	m
+subequations	environment	unknown
+subglossentry	command	m m m
+substack	command	m
+sum	command	unknown
+sup	command	unknown
+supertabular	environment	[?
+supertabular*	environment	m [?
+symbolname	command	unknown
+tablecaption	command	o m
+tablefirsthead	command	m
+tablehead	command	m
+tablelasttail	command	m
+tabletail	command	m
+tag	command	unknown
+tan	command	unknown
+tanh	command	unknown
+tbinom	command	unknown
+text	command	unknown
+tfrac	command	unknown
+theHparentequation	command	unknown
+theglossary	environment	unknown
+theparentequation	command	unknown
+thetag	command	unknown
+thickspace	command	unknown
+togglefalse	command	m
+toggletrue	command	m
+topcaption	command	unknown
+tracingpatches	command	unknown
+tracklangparseenvatmod	command	#1@#2@#3\tracklangendparseenvatmod
+tracklangparsemod	command	m
+undef	command	m
+underleftarrow	command	unknown
+underleftrightarrow	command	unknown
+underrightarrow	command	unknown
+underset	command	m m
+unlessboolexpr	command	m m
+unpresetkeys	command	unknown
+unsavekeys	command	unknown
+uproot	command	unknown
+varDelta	symbol	-
+varGamma	symbol	-
+varLambda	symbol	-
+varOmega	symbol	-
+varPhi	symbol	-
+varPi	symbol	-
+varPsi	symbol	-
+varSigma	symbol	-
+varTheta	symbol	-
+varUpsilon	symbol	-
+varXi	symbol	-
+varinjlim	command	unknown
+varliminf	command	unknown
+varlimsup	command	unknown
+varprojlim	command	unknown
+veqno	command	unknown
+vmatrix	environment	unknown
+whileboolexpr	command	m m
+whiledo	command	m m
+writeist	command	unknown
+writemultiglossentry	command	m m m m
+xDTLinitials	command	m
+xGlsXtrIfValueInFieldCsvList	command	*?
+xGlsXtrSetField	command	m m m
+xalignat	environment	unknown
+xalignat*	environment	unknown
+xappto	command	m m
+xcapitalisefmtwords	command	*?
+xcapitalisewords	command	m
+xifinlist	command	m
+xifinlistcs	command	m
+xleftarrow	command	o{}
+xmakefirstuc	command	m
+xpglsxtrpostabbrvfootnote	command	unknown
+xpglsxtrposthyphenlong	command	unknown
+xpglsxtrposthyphenshort	command	unknown
+xpglsxtrposthyphensubsequent	command	unknown
+xpreto	command	m m
+xrightarrow	command	o{}
+xxalignat	environment	unknown

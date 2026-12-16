@@ -1,0 +1,559 @@
+name	kind	args
+Aboxed	command	m
+Acute	command	-
+AmS	command	unknown
+AmSequation	environment	unknown
+AmSequation*	environment	unknown
+AmSfont	command	unknown
+And	command	unknown
+ArrowBetweenLines	command	*?
+Bar	command	-
+Bmatrix	environment	unknown
+Bmatrix*	environment	unknown
+Breve	command	-
+Bsmallmatrix	environment	unknown
+Bsmallmatrix*	environment	unknown
+CalculateCos	command	m
+CalculateSin	command	m
+CalculateTan	command	m
+Check	command	-
+DOTSB	command	-
+DOTSI	command	-
+DOTSX	command	-
+Ddot	command	-
+DeclareGraphicsExtensions	command	m
+DeclareGraphicsRule	command	m m m m
+DeclareLeftDelimiter	command	o{} [#1]#2
+DeclareMathOperator	command	*?
+DeclarePairedDelimiter	command	m m m
+DeclarePairedDelimiterX	command	#1[#2]#3#4#5
+DeclarePairedDelimiterXPP	command	#1[#2]#3#4#5#6#7
+DeclareRightDelimiter	command	o{} [#1]#2
+Dot	command	-
+EmphEqMainEnv	environment	unknown
+EmphEqdelimiterfactor	counter-or-register	-
+EmphEqdelimitershortfall	length	-
+EmphEqdisplaydepth	command	unknown
+EmphEqdisplayheight	command	unknown
+EmphEqdisplaywidth	command	unknown
+EmphEqtagwidth	command	unknown
+GenericError	command	unknown
+GenericInfo	command	unknown
+GenericWarning	command	unknown
+Grave	command	-
+Hat	command	-
+LaTeXoverbrace	command	unknown
+LaTeXunderbrace	command	unknown
+LastDeclaredEncoding	command	unknown
+Longleftarrow	command	unknown
+Longleftrightarrow	command	unknown
+Longrightarrow	command	unknown
+MHInternalSyntaxOff	command	unknown
+MHInternalSyntaxOn	command	unknown
+MHPrecedingSpacesOff	command	unknown
+MHPrecedingSpacesOn	command	unknown
+MPadjustdimen	command	unknown
+MPfshowcommand	command	-
+MPnumerator	counter-or-register	-
+MPreadjustdimen	command	unknown
+MPreciprocaldeterminant	command	unknown
+MPscratchCnt	counter-or-register	-
+MPscratchDim	length	-
+MPspacechar	command	unknown
+MTFlushSpaceAbove	command	unknown
+MTFlushSpaceBelow	command	unknown
+MTmultlined	environment	unknown
+MakeAboxedCommand	command	m m
+MaybeMHPrecedingSpacesOff	command	unknown
+MoveEqLeft	command	o{2} [#1]
+MultiIntegral	command	m
+MultlinedHook	command	unknown
+PDFMPformoffset	command	unknown
+PDFcode	command	m
+PSBeginProlog	command	unknown
+PSBoundingBox	command	unknown
+PSEndProlog	command	unknown
+PSEof	command	unknown
+PSExactBoundingBox	command	unknown
+PSHiResBoundingBox	command	unknown
+PSMetaPostSpecial	command	unknown
+PSMetaPostSpecials	command	unknown
+PSPage	command	unknown
+PSclip	command	unknown
+PSclosepath	command	unknown
+PSconcat	command	unknown
+PScurveto	command	unknown
+PSdtransform	command	unknown
+PSfill	command	unknown
+PSfshow	command	unknown
+PSgrestore	command	unknown
+PSgsave	command	unknown
+PSlineto	command	unknown
+PSmoveto	command	unknown
+PSnewpath	command	unknown
+PSnfont	command	unknown
+PSpop	command	unknown
+PSrlineto	command	unknown
+PSscale	command	unknown
+PSsetcmykcolor	command	unknown
+PSsetdash	command	unknown
+PSsetgray	command	unknown
+PSsetlinecap	command	unknown
+PSsetlinejoin	command	unknown
+PSsetlinewidth	command	unknown
+PSsetmiterlimit	command	unknown
+PSsetrgbcolor	command	unknown
+PSshowpage	command	unknown
+PSspecial	command	unknown
+PSstroke	command	unknown
+PStranslate	command	unknown
+Pr	command	unknown
+SwapAboveDisplaySkip	command	unknown
+Tilde	command	-
+UseCos	command	m
+UseSin	command	m
+UseTan	command	m
+Vec	command	-
+Vmatrix	environment	unknown
+Vmatrix*	environment	unknown
+Vsmallmatrix	environment	unknown
+Vsmallmatrix*	environment	unknown
+above	command	unknown
+abovewithdelims	command	unknown
+addtocounter	command	m m
+addtolength	command	m
+adjustlimits	command	m m m m m m
+align	environment	unknown
+align*	environment	unknown
+alignat	environment	unknown
+alignat*	environment	unknown
+aligned	environment	unknown
+alignedat	environment	unknown
+allowdisplaybreaks	command	o{4}
+arccos	command	unknown
+arcsin	command	unknown
+arctan	command	unknown
+arg	command	unknown
+atop	command	unknown
+atopwithdelims	command	unknown
+bigcap	command	unknown
+bigcup	command	unknown
+bigodot	command	unknown
+bigoplus	command	unknown
+bigotimes	command	unknown
+bigsqcup	command	unknown
+biguplus	command	unknown
+bigvee	command	unknown
+bigwedge	command	unknown
+binom	command	unknown
+blackoutMPgraphic	symbol	-
+bmatrix	environment	unknown
+bmatrix*	environment	unknown
+boldsymbol	command	m
+boxed	command	m
+bsmallmatrix	environment	unknown
+bsmallmatrix*	environment	unknown
+cases	environment	unknown
+cases*	environment	unknown
+cfrac	command	o{c}
+checkMPpath	command	unknown
+cleanupMPconcat	command	unknown
+colon	command	unknown
+convertMPtoPDF	command	unknown
+coprod	command	unknown
+cos	command	unknown
+cosh	command	unknown
+cot	command	unknown
+coth	command	unknown
+cramped	command	o{\@empty } [#1]
+crampedclap	command	o{\@empty } [#1]
+crampedllap	command	o{\@empty } [#1]
+crampedrlap	command	o{\@empty } [#1]
+crampedsubarray	environment	m
+crampedsubstack	command	m
+csc	command	unknown
+currentMPboundingbox	symbol	-
+currentPDFresources	command	-
+dbinom	command	unknown
+dcases	environment	unknown
+dcases*	environment	unknown
+ddddot	command	m
+dddot	command	m
+defineMPtoPDFfallbacks	command	unknown
+deg	command	unknown
+deleteMPgraphic	command	m
+depthof	command	-
+det	command	unknown
+dfrac	command	unknown
+dim	command	unknown
+displaybreak	command	unknown
+do	command	m
+doMPadjustdimen	command	unknown
+doMPconcat	command	m m m m
+doMPreadjustdimen	command	unknown
+doMPreciprocal	command	unknown
+docleanupMPargument	command	m
+dododododoflushMPtext	command	unknown
+dodododoflushMPtext	command	unknown
+dododoflushMPtext	command	unknown
+dodoflushMPtext	command	unknown
+doflushMPtext	command	m
+doflushsomeMPpath	command	unknown
+dogMPa	command	m
+dohandleMPfshow	command	unknown
+dohandleMPpath	command	m
+dohandleMPpathA	command	m
+dohandleMPpathB	command	m
+dohandleMPsequence	command	m
+dohandleMPsequenceA	command	m
+dohandleMPsequenceB	command	m
+dohandleMPsequenceC	command	m
+donefalse	command	unknown
+donetrue	command	unknown
+dopackageMPgraphic	command	m
+doprocessMPtoPDFfile	command	m m m
+doresetMPstack	command	unknown
+doteq	command	unknown
+dotsb	command	unknown
+dotsc	command	unknown
+dotsi	command	unknown
+dotsm	command	unknown
+dotso	command	unknown
+downbracketend	command	m m
+downbracketfill	command	m m
+drcases	environment	unknown
+drcases*	environment	unknown
+empheq	environment	o{} [#1]#2
+empheqbiglVert	command	unknown
+empheqbiglangle	command	unknown
+empheqbiglbrace	command	unknown
+empheqbiglbrack	command	unknown
+empheqbiglceil	command	unknown
+empheqbiglfloor	command	unknown
+empheqbiglparen	command	unknown
+empheqbiglvert	command	unknown
+empheqbigrVert	command	unknown
+empheqbigrangle	command	unknown
+empheqbigrbrace	command	unknown
+empheqbigrbrack	command	unknown
+empheqbigrceil	command	unknown
+empheqbigrfloor	command	unknown
+empheqbigrparen	command	unknown
+empheqbigrvert	command	unknown
+empheqeqrefbase	command	unknown
+empheqlVert	command	unknown
+empheqlangle	command	unknown
+empheqlbrace	command	unknown
+empheqlbrack	command	unknown
+empheqlceil	command	unknown
+empheqlfloor	command	unknown
+empheqlparen	command	unknown
+empheqlvert	command	unknown
+empheqrVert	command	unknown
+empheqrangle	command	unknown
+empheqrbrace	command	unknown
+empheqrbrack	command	unknown
+empheqrceil	command	unknown
+empheqrfloor	command	unknown
+empheqrparen	command	unknown
+empheqrvert	command	unknown
+empheqset	command	m
+epstopdfDeclareGraphicsRule	command	m m m m
+epstopdfcall	command	m
+epstopdfsetup	command	m
+eqno	command	unknown
+eqref	command	m
+equation	environment	unknown
+equation*	environment	unknown
+everyMPshowfont	counter-or-register	-
+everyMPtoPDFconversion	counter-or-register	-
+exp	command	unknown
+finishMPgraphic	command	unknown
+finishMPpath	command	unknown
+flalign	environment	unknown
+flalign*	environment	unknown
+flushconcatMPpath	command	unknown
+flushconcatMPsegment	command	unknown
+flushnormalMPpath	command	unknown
+flushnormalMPsegment	command	unknown
+flushsomeMPpath	command	unknown
+frenchspacing	command	unknown
+gMPa	command	m
+gMPs	command	m
+gather	environment	unknown
+gather*	environment	unknown
+gathered	environment	unknown
+gcd	command	unknown
+genfrac	command	m m m m m m
+getMPPDFobject	command	-
+getMPkeyword	command	unknown
+graphicspath	command	m
+handleMPbegingraphic	command	unknown
+handleMPboundingbox	command	m m m m m
+handleMPcmykcolor	command	unknown
+handleMPdtransform	command	unknown
+handleMPendgraphic	command	unknown
+handleMPfshow	command	unknown
+handleMPgraphic	command	unknown
+handleMPgraycolor	command	unknown
+handleMPpage	command	m m
+handleMPpath	command	unknown
+handleMPpathconcat	command	unknown
+handleMPpathscale	command	unknown
+handleMPprolog	command	#1EndProlog
+handleMPrgbcolor	command	unknown
+handleMPsetdash	command	unknown
+handleMPspecialcommand	command	unknown
+handleMPspecialcomment	command	unknown
+handleMPspecialscomment	command	unknown
+handleMPspotcolor	command	unknown
+hdots	command	-
+hdotsfor	command	m
+heightof	command	-
+hom	command	unknown
+hookleftarrow	command	unknown
+hookrightarrow	command	unknown
+idotsint	command	unknown
+ifdone	command	-
+iff	command	unknown
+ifskipemptyMPgraphic	command	-
+ignoreMPspecials	command	unknown
+iiiint	command	unknown
+iiint	command	unknown
+iint	command	unknown
+impliedby	command	unknown
+implies	command	unknown
+includegraphics	command	*?
+inf	command	unknown
+injlim	command	unknown
+installMPSkeywordN	command	m m
+installMPSkeywordP	command	m m
+installMPSshortcutN	command	m m
+installMPSshortcutP	command	m m
+int	command	unknown
+intertext	command	unknown
+keepMPspecials	command	unknown
+ker	command	unknown
+lVert	command	unknown
+lastMPmoveX	command	-
+lastMPmoveY	command	-
+lastPDFMPobject	command	-
+ldots	command	unknown
+leftroot	command	unknown
+leqno	command	unknown
+letMPargument	command	unknown
+letterpercent	command	-
+lg	command	unknown
+lgathered	environment	unknown
+lim	command	unknown
+liminf	command	unknown
+limsup	command	unknown
+ln	command	unknown
+log	command	unknown
+longleftarrow	command	unknown
+longleftrightarrow	command	unknown
+longmapsto	command	unknown
+longrightarrow	command	unknown
+lparen	command	-
+lvert	command	unknown
+makeMPintoPDFobject	counter-or-register	-
+mapsto	command	unknown
+mathaccentV	command	m m m m m
+mathclap	command	o{\@empty } [#1]
+mathdisplay	environment	m
+mathhexbox	command	m m m
+mathllap	command	o{\@empty } [#1]
+mathmakebox	command	[?
+mathmbox	command	unknown
+mathrlap	command	o{\@empty } [#1]
+mathtoolsset	command	m
+matrix	environment	unknown
+matrix*	environment	unknown
+max	command	unknown
+maxof	command	-
+min	command	unknown
+minalignsep	command	unknown
+minof	command	-
+mintagsep	command	unknown
+mod	command	m
+mptopdfstoredatcode	symbol	-
+mspace	command	m
+multline	environment	unknown
+multline*	environment	unknown
+multlined	environment	unknown
+multlinegap	length	-
+multlinetaggap	length	-
+newcases	command	m m m m m m
+newgathered	command	m m m m
+newtagform	command	m [?
+noMPtranslate	command	unknown
+noPT	command	#1pt
+nobreakdash	command	unknown
+noeqref	command	m
+nofMParguments	counter-or-register	-
+nofMPsegments	counter-or-register	-
+nonumber	command	unknown
+notag	command	-
+numberwithin	command	sO{\arabic }mm
+obeyMPspecials	command	unknown
+octalMPcharacter	command	m m m
+oint	command	unknown
+operatorfont	command	-
+operatorname	command	*?
+operatornamewithlimits	command	unknown
+ordinarycolon	command	-
+origjot	length	-
+over	command	unknown
+overbrace	command	m
+overbracket	command	[?
+overleftarrow	command	unknown
+overleftrightarrow	command	unknown
+overline	command	m
+overrightarrow	command	unknown
+overset	command	m m
+overunderset	command	m m m
+overwithdelims	command	unknown
+pmatrix	environment	unknown
+pmatrix*	environment	unknown
+pmb	command	unknown
+pod	command	m
+prescript	command	m m m
+presetMPconcat	command	unknown
+presetMPscale	command	unknown
+primfrac	command	m
+processMPpath	command	unknown
+processMPtoPDFfile	command	unknown
+prod	command	unknown
+projlim	command	unknown
+psmallmatrix	environment	unknown
+psmallmatrix*	environment	unknown
+qopname	command	m m m
+rVert	command	unknown
+raisetag	command	m
+ratio	command	-
+rcases	environment	unknown
+rcases*	environment	unknown
+reDeclarePairedDelimiterInnerWrapper	command	m m m
+real	command	-
+refeq	command	m
+reflectbox	command	unknown
+renewcases	command	m m m m m m
+renewgathered	command	m m m m
+renewtagform	command	m
+resetMPstack	command	unknown
+resizebox	command	*?
+rgathered	environment	unknown
+root	command	unknown
+rparen	command	-
+rvert	command	unknown
+scalebox	command	m [?
+scratchbox	symbol	-
+scratchcounter	counter-or-register	-
+scratchdimen	length	-
+sec	command	unknown
+setMPPDFobject	command	m m
+setMPargument	command	unknown
+setMPextensions	command	-
+setMPfshowfont	command	m m
+setMPkeyword	command	m
+setMPsequence	command	m
+setMPspecials	command	unknown
+setcounter	command	m m
+setkeys	command	m m
+setlength	command	-
+settototalheight	command	unknown
+shortintertext	command	unknown
+shortvdotswithin	command	*?
+shoveleft	command	m
+shoveright	command	m
+sideset	command	m m m
+sin	command	unknown
+sinh	command	unknown
+skipemptyMPgraphicfalse	command	unknown
+skipemptyMPgraphictrue	command	unknown
+smallmatrix	environment	unknown
+smallmatrix*	environment	unknown
+smashoperator	command	o{lr} [#1]#2
+split	environment	unknown
+splitdfrac	command	m m
+splitfrac	command	m m
+spreadlines	environment	m
+startMPconversion	command	unknown
+startMPresources	command	-
+startMPscanning	command	unknown
+stepcounter	command	m
+stopMPresources	command	-
+subarray	environment	m
+subequations	environment	unknown
+substack	command	m
+sum	command	unknown
+sup	command	unknown
+tag	command	unknown
+tan	command	unknown
+tanh	command	unknown
+tbinom	command	unknown
+text	command	unknown
+tfrac	command	unknown
+theHparentequation	command	unknown
+theparentequation	command	unknown
+thetag	command	unknown
+thickspace	command	unknown
+totalheightof	command	-
+twodigitMPoutput	command	unknown
+underbrace	command	m
+underbracket	command	[?
+underleftarrow	command	unknown
+underleftrightarrow	command	unknown
+underrightarrow	command	unknown
+underset	command	m m
+unprotect	command	unknown
+upbracketend	command	m m
+upbracketfill	command	m m
+uproot	command	unknown
+usetagform	command	m
+varDelta	symbol	-
+varGamma	symbol	-
+varLambda	symbol	-
+varOmega	symbol	-
+varPhi	symbol	-
+varPi	symbol	-
+varPsi	symbol	-
+varSigma	symbol	-
+varTheta	symbol	-
+varUpsilon	symbol	-
+varXi	symbol	-
+varinjlim	command	unknown
+varliminf	command	unknown
+varlimsup	command	unknown
+varprojlim	command	unknown
+vcentcolon	command	unknown
+vdotswithin	command	m
+veqno	command	unknown
+vmatrix	environment	unknown
+vmatrix*	environment	unknown
+vsmallmatrix	environment	unknown
+vsmallmatrix*	environment	unknown
+widthof	command	-
+xLeftarrow	command	o{} [#1]#2
+xLeftrightarrow	command	o{} [#1]#2
+xLongleftarrow	command	o{} [#1]#2
+xLongrightarrow	command	o{} [#1]#2
+xRightarrow	command	o{} [#1]#2
+xalignat	environment	unknown
+xalignat*	environment	unknown
+xhookleftarrow	command	o{} [#1]#2
+xhookrightarrow	command	o{} [#1]#2
+xleftarrow	command	o{}
+xleftharpoondown	command	o{} [#1]#2
+xleftharpoonup	command	o{} [#1]#2
+xleftrightarrow	command	o{} [#1]#2
+xleftrightharpoons	command	o{} [#1]#2
+xlongleftarrow	command	o{} [#1]#2
+xlongrightarrow	command	o{} [#1]#2
+xmapsto	command	o{} [#1]#2
+xmathstrut	command	o m
+xrightarrow	command	o{}
+xrightharpoondown	command	o{} [#1]#2
+xrightharpoonup	command	o{} [#1]#2
+xrightleftharpoons	command	o{} [#1]#2
+xxalignat	environment	unknown

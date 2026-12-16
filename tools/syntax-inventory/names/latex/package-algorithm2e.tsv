@@ -1,0 +1,250 @@
+name	kind	args
+AlCapFnt	command	-
+AlCapHSkip	length	-
+AlCapNameFnt	command	-
+AlCapNameSty	command	m
+AlCapSkip	length	-
+AlCapSty	command	m
+AlFnt	command	-
+AlTitleFnt	command	-
+AlTitleSty	command	m
+AlgoDisplayBlockMarkers	command	unknown
+AlgoDisplayGroupMarkers	command	unknown
+AlgoDontDisplayBlockMarkers	command	unknown
+AlgoDontDisplayGroupMarkers	command	unknown
+AlgoLineautorefname	command	-
+ArgSty	command	m
+Begin	command	(?
+BlankLine	command	unknown
+BlockMarkersSty	command	m
+Case	command	(?
+CommentSty	command	m
+DataSty	command	m
+DecMargin	command	m
+DontPrintSemicolon	command	unknown
+Else	command	(?
+ElseIf	command	(?
+For	command	(?
+ForAll	command	(?
+ForEach	command	(?
+ForPar	command	(?
+FuncArgSty	command	m
+FuncSty	command	m
+Hlne	command	-
+If	command	(?
+IncMargin	command	m
+Indentp	command	m
+Indm	command	unknown
+Indmm	command	unknown
+Indp	command	unknown
+Indpp	command	unknown
+KwData	command	m
+KwHData	command	m
+KwIn	command	m
+KwOut	command	m
+KwResult	command	m
+KwRet	command	unknown
+KwSty	command	m
+KwTo	command	unknown
+LinesNotNumbered	command	unknown
+LinesNumbered	command	unknown
+LinesNumberedHidden	command	unknown
+NlSty	command	m
+NoCaptionOfAlgo	command	unknown
+Other	command	(?
+PrintSemicolon	command	unknown
+ProcArgFnt	command	-
+ProcArgSty	command	m
+ProcFnt	command	-
+ProcNameFnt	command	-
+ProcNameSty	command	m
+ProcSty	command	m
+ProgSty	command	m
+RSlargest	command	unknown
+RSpercentTolerance	command	-
+RSsmallest	command	unknown
+Repeat	command	(?
+ResetInOut	command	m
+RestoreCaptionOfAlgo	command	unknown
+RestyleAlgo	command	m
+Return	command	unknown
+SetAlCapFnt	command	m
+SetAlCapHSkip	command	m
+SetAlCapNameFnt	command	m
+SetAlCapNameSty	command	m
+SetAlCapSkip	command	m
+SetAlCapSty	command	m
+SetAlFnt	command	m
+SetAlTitleFnt	command	m
+SetAlTitleSty	command	m
+SetAlgoBlockMarkers	command	m m
+SetAlgoCaptionLayout	command	m
+SetAlgoCaptionSeparator	command	m
+SetAlgoFuncName	command	m m
+SetAlgoHangIndent	command	m
+SetAlgoInsideSkip	command	m
+SetAlgoLined	command	unknown
+SetAlgoLongEnd	command	unknown
+SetAlgoNlRelativeSize	command	m
+SetAlgoNoEnd	command	unknown
+SetAlgoNoLine	command	unknown
+SetAlgoProcName	command	m m
+SetAlgoRefName	command	m
+SetAlgoRefRelativeSize	command	m
+SetAlgoShortEnd	command	unknown
+SetAlgoSkip	command	m
+SetAlgoVlined	command	unknown
+SetAlgorithmName	command	m m m
+SetArgSty	command	m
+SetBlockMarkersSty	command	m
+SetCommentSty	command	m
+SetCustomAlgoRuledWidth	command	m
+SetDataSty	command	m
+SetEndCharOfAlgoLine	command	m
+SetFillComment	command	unknown
+SetFuncArgSty	command	m
+SetFuncSty	command	m
+SetInd	command	m m
+SetKw	command	m m
+SetKwArray	command	m m
+SetKwBlock	command	m m m
+SetKwComment	command	m m m *?
+SetKwData	command	m m
+SetKwFor	command	m m m m *?
+SetKwFunction	command	m m
+SetKwHangingKw	command	m m
+SetKwIF	command	m m m m m m m m
+SetKwInOut	command	m m
+SetKwInput	command	m m
+SetKwProg	command	m m m m *?
+SetKwProgFn	command	m m m m
+SetKwRepeat	command	m m m
+SetKwSty	command	m
+SetKwSwitch	command	m m m m m m m m m
+SetNlSkip	command	m
+SetNlSty	command	m m m
+SetNoFillComment	command	unknown
+SetNothing	command	unknown
+SetProcArgFnt	command	m
+SetProcArgSty	command	m
+SetProcFnt	command	m
+SetProcNameFnt	command	m
+SetProcNameSty	command	m
+SetProcSty	command	m
+SetProgSty	command	m
+SetSideCommentLeft	command	unknown
+SetSideCommentRight	command	unknown
+SetStartEndCondition	command	m m m
+SetTitleSty	command	m m
+SetVlineSkip	command	m
+ShowLn	command	unknown
+ShowLnLabel	command	m
+Switch	command	(?
+TitleOfAlgo	command	m
+TitleSty	command	m
+While	command	(?
+algocf	environment	unknown
+algocf*	environment	unknown
+algocfautorefname	command	-
+algocffuncautorefname	command	-
+algocfprocautorefname	command	-
+algoheightrule	length	-
+algoheightruledefault	length	-
+algomargin	length	-
+algomathdisplay	environment	unknown
+algorithm	environment	o{htbp} [#1]
+algorithm*	environment	o{htbp} [#1]
+algorithmautorefname	command	unknown
+algorithmcflinename	command	unknown
+algorithmcfname	command	unknown
+algoskipindent	length	-
+algotitleheightrule	length	-
+algotitleheightruledefault	length	-
+algowidth	length	-
+boolean	command	m m
+checkoddpage	command	unknown
+eIf	command	(?
+enl	command	unknown
+function	environment	o{htbp} [#1]
+function*	environment	o{htbp} [#1]
+functionautorefname	command	unknown
+ifArgumentEmpty	command	m
+ifoddpage	command	-
+ifoddpageoroneside	command	-
+ifthenelse	command	m
+inoutindent	length	-
+inoutsize	length	-
+interspacealgoruled	length	-
+interspacetitleboxruled	length	-
+interspacetitleruled	length	-
+lCase	command	*?
+lElse	command	*?
+lElseIf	command	*?
+lFor	command	*?
+lForAll	command	*?
+lForEach	command	*?
+lForPar	command	*?
+lIf	command	*?
+lOther	command	*?
+lRepeat	command	*?
+lWhile	command	*?
+larger	command	o{\@ne }
+leIf	command	*?
+listalgorithmcfname	command	unknown
+listofalgocfs	command	unknown
+listofalgorithms	command	unknown
+lnl	command	m
+lnlset	command	m m
+mathlarger	command	m
+mathsmaller	command	m
+newboolean	command	m
+nl	command	unknown
+nllabel	command	m
+nlset	command	m
+noalgocaption	command	unknown
+oddpagefalse	command	unknown
+oddpageoronesidefalse	command	unknown
+oddpageoronesidetrue	command	unknown
+oddpagetrue	command	unknown
+procedure	environment	o{htbp} [#1]
+procedure*	environment	o{htbp} [#1]
+procedureautorefname	command	unknown
+provideboolean	command	m
+relscale	command	m
+relsize	command	m
+setLeftLinesNumbers	command	unknown
+setRightLinesNumbers	command	unknown
+setboolean	command	m m
+skipalgocfslide	length	-
+skiphlne	length	-
+skiplength	length	-
+skiplinenumber	length	-
+skiprule	length	-
+skiptext	length	-
+skiptotal	length	-
+smaller	command	o{\@ne }
+tcc	command	*?
+tcp	command	*?
+textlarger	command	o{\@ne }
+textscale	command	m m
+textsmaller	command	o{\@ne }
+theAlgoLine	command	unknown
+theHAlgoLine	command	unknown
+theHalgocf	command	unknown
+theHalgocffunc	command	-
+theHalgocfline	command	unknown
+theHalgocfproc	command	unknown
+thealgocf	command	unknown
+thealgocfline	command	unknown
+thealgocfproc	command	unknown
+thecheckoddpage	command	unknown
+uCase	command	(?
+uElse	command	(?
+uElseIf	command	(?
+uIf	command	(?
+uOther	command	(?
+vespace	command	unknown
+whiledo	command	m m
+xspace	command	unknown
+xspaceaddexceptions	command	unknown
+xspaceremoveexception	command	m

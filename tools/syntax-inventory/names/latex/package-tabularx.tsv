@@ -1,0 +1,18 @@
+name	kind	args
+UseMathForPositioningText	command	-
+array	environment	unknown
+arraybackslash	command	unknown
+endtabular*	command	unknown
+endtabularx	command	-
+extrarowheight	length	-
+extratabsurround	length	-
+firsthline	command	unknown
+lasthline	command	unknown
+multicolumn	command	m m m
+newcolumntype	command	m
+next	command	-
+showcols	command	unknown
+tabular	environment	unknown
+tabularx	command	m
+tabularxcolumn	command	m
+tracingtabularx	command	unknown

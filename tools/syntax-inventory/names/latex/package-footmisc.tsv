@@ -1,0 +1,9 @@
+name	kind	args
+DefineFNsymbols	command	smO{text}m
+DefineFNsymbolsTM	command	smm
+footnotelayout	command	-
+footnotemargin	length	-
+hangfootparindent	command	unknown
+hangfootparskip	command	unknown
+mpfootnotemark	command	[?
+setfnsymbol	command	m

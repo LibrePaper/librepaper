@@ -1,0 +1,24 @@
+name	kind	args
+addtocounter	command	m m
+addtolength	command	m
+boolean	command	m m
+depthof	command	-
+filedate	command	unknown
+fileversion	command	unknown
+heightof	command	-
+ifthenelse	command	m
+maxof	command	-
+minof	command	-
+newboolean	command	m
+newtest	command	m [?
+provideboolean	command	m
+ratio	command	-
+real	command	-
+setboolean	command	m m
+setcounter	command	m m
+setlength	command	-
+settototalheight	command	unknown
+stepcounter	command	m
+totalheightof	command	-
+whiledo	command	m m
+widthof	command	-

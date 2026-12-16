@@ -1,0 +1,35 @@
+name	kind	args
+AddToKeyvalOption	command	*?
+DeclareBoolOption	command	o{false} [#1]#2
+DeclareComplementaryOption	command	m m
+DeclareDefaultOption	command	unknown
+DeclareLocalOptions	command	m
+DeclareStringOption	command	o{} [#1]#2 [?
+DeclareVoidOption	command	m m
+DisableKeyvalOption	command	o{} [#1]#2#3
+GetTitleString	command	unknown
+GetTitleStringDisableCommands	command	unknown
+GetTitleStringExpand	command	m
+GetTitleStringNonExpand	command	m
+GetTitleStringSetup	command	unknown
+IfRefUndefinedBabel	command	m
+IfRefUndefinedExpandable	command	m
+Nameref	command	m
+ProcessKeyvalOptions	command	*?
+ProcessLocalKeyvalOptions	command	*?
+Sectionformat	command	m m
+SetupKeyvalOptions	command	unknown
+addtocounterpageref	command	unknown
+addtocounterref	command	unknown
+descriptionlabel	command	m
+getpagerefnumber	command	m
+getrefbykeydefault	command	m m
+getrefnumber	command	m
+kvsetkeys	command	m m
+kvsetknownkeys	command	unknown
+nameref	command	s
+refused	command	m
+setcounterpageref	command	unknown
+setcounterref	command	unknown
+setkeys	command	m m
+setrefcountdefault	command	m

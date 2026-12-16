@@ -1,0 +1,7 @@
+name	kind	args
+CancelColor	command	-
+OriginalPictureCmds	command	-
+bcancel	command	m
+cancel	command	m
+cancelto	command	m m
+xcancel	command	m

@@ -1,0 +1,5 @@
+name	kind	args
+DeclareInputMath	command	m
+DeclareInputText	command	m m
+IeC	command	unknown
+inputencoding	command	m

@@ -1,0 +1,33 @@
+name	kind	args
+aftertitleunit	length	-
+assignpagestyle	command	m m
+beforetitleunit	length	-
+bottomtitlespace	command	unknown
+chaptertitlename	command	-
+filcenter	command	unknown
+filinner	command	unknown
+fillast	command	unknown
+filleft	command	unknown
+filouter	command	unknown
+filright	command	unknown
+iftitlemeasuring	command	m m
+newpagestyle	command	unknown
+paragraph	command	unknown
+partmark	command	m
+renewpagestyle	command	unknown
+secdef	command	o m
+section	command	unknown
+subparagraph	command	unknown
+subsection	command	unknown
+subsubsection	command	unknown
+titleclass	command	m [?
+titleformat	command	*?
+titlelabel	command	m
+titleline	command	*?
+titlerule	command	*?
+titlespacing	command	*?
+titlewidth	length	-
+titlewidthfirst	length	-
+titlewidthlast	length	-
+widenhead	command	unknown
+wordsep	command	unknown

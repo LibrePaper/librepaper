@@ -1,0 +1,425 @@
+name	kind	args
+AddToKeyvalOption	command	*?
+AfterIncludeFile	command	m
+AfterIncludes	command	unknown
+AtBeginOfClassFile	command	unknown
+AtBeginOfEveryFile	command	unknown
+AtBeginOfFile	command	unknown
+AtBeginOfFiles	command	unknown
+AtBeginOfIncludeFile	command	m
+AtBeginOfIncludes	command	unknown
+AtBeginOfInputFile	command	unknown
+AtBeginOfInputs	command	unknown
+AtBeginOfPackageFile	command	unknown
+AtEndOfClassFile	command	unknown
+AtEndOfEveryFile	command	unknown
+AtEndOfFile	command	unknown
+AtEndOfFiles	command	unknown
+AtEndOfIncludeFile	command	m
+AtEndOfIncludes	command	unknown
+AtEndOfInputFile	command	unknown
+AtEndOfInputs	command	unknown
+AtEndOfPackageFile	command	unknown
+CalculateCos	command	m
+CalculateSin	command	m
+CalculateTan	command	m
+ClearHook	command	unknown
+DeclareAdjustImage	command	unknown
+DeclareBoolOption	command	o{false} [#1]#2
+DeclareComplementaryOption	command	m m
+DeclareDefaultOption	command	unknown
+DeclareGraphicsExtensions	command	m
+DeclareGraphicsRule	command	m m m m
+DeclareLocalOptions	command	m
+DeclareOptionX	command	unknown
+DeclareStringOption	command	o{} [#1]#2 [?
+DeclareVoidOption	command	m m
+DefineFileInfoSVN	command	o{\svnprov@filemask } [#1]
+DelayedShellEscape	command	unknown
+DisableKeyvalOption	command	o{} [#1]#2#3
+ExecuteOptionsX	command	unknown
+GetFileInfoSVN	command	m
+IfStandalone	command	m m
+Largestside	command	unknown
+MPadjustdimen	command	unknown
+MPfshowcommand	command	-
+MPnumerator	counter-or-register	-
+MPreadjustdimen	command	unknown
+MPreciprocaldeterminant	command	unknown
+MPscratchCnt	counter-or-register	-
+MPscratchDim	length	-
+MPspacechar	command	unknown
+NewAdjustImage	command	unknown
+PDFMPformoffset	command	unknown
+PDFcode	command	m
+PSBeginProlog	command	unknown
+PSBoundingBox	command	unknown
+PSEndProlog	command	unknown
+PSEof	command	unknown
+PSExactBoundingBox	command	unknown
+PSHiResBoundingBox	command	unknown
+PSMetaPostSpecial	command	unknown
+PSMetaPostSpecials	command	unknown
+PSPage	command	unknown
+PSclip	command	unknown
+PSclosepath	command	unknown
+PSconcat	command	unknown
+PScurveto	command	unknown
+PSdtransform	command	unknown
+PSfill	command	unknown
+PSfshow	command	unknown
+PSgrestore	command	unknown
+PSgsave	command	unknown
+PSlineto	command	unknown
+PSmoveto	command	unknown
+PSnewpath	command	unknown
+PSnfont	command	unknown
+PSpop	command	unknown
+PSrlineto	command	unknown
+PSscale	command	unknown
+PSsetcmykcolor	command	unknown
+PSsetdash	command	unknown
+PSsetgray	command	unknown
+PSsetlinecap	command	unknown
+PSsetlinejoin	command	unknown
+PSsetlinewidth	command	unknown
+PSsetmiterlimit	command	unknown
+PSsetrgbcolor	command	unknown
+PSshowpage	command	unknown
+PSspecial	command	unknown
+PSstroke	command	unknown
+PStranslate	command	unknown
+ProcessKeyvalOptions	command	*?
+ProcessLocalKeyvalOptions	command	*?
+ProcessOptionsX	command	unknown
+ProvideAdjustImage	command	unknown
+ProvidesClassSVN	command	unknown
+ProvidesFileSVN	command	unknown
+ProvidesPackageSVN	command	unknown
+RenewAdjustImage	command	unknown
+RequireAlephTeX	command	unknown
+RequireHINT	command	unknown
+RequireLuaHBTeX	command	unknown
+RequireLuaMetaTeX	command	unknown
+RequireLuaTeX	command	unknown
+RequirePDFTeX	command	unknown
+RequireProte	command	unknown
+RequireTUTeX	command	unknown
+RequireTexpadTeX	command	unknown
+RequireVTeX	command	unknown
+RequireXeTeX	command	unknown
+RequireeTeX	command	unknown
+RequirepTeX	command	unknown
+RequirepTeXng	command	unknown
+RequireupTeX	command	unknown
+SetupKeyvalOptions	command	unknown
+ShellEscape	command	unknown
+ShellEscapeStatus	symbol	-
+Smallestside	command	unknown
+UseCos	command	m
+UseSin	command	m
+UseTan	command	m
+XKVcatcodes	command	-
+XKeyValLoaded	command	-
+XKeyValUtilsCatcodes	command	-
+XKeyValUtilsLoaded	command	-
+adjaddtocounter	command	m m
+adjaddtolength	command	m m
+adjboxvbottom	command	unknown
+adjboxvcenter	command	unknown
+adjboxvtop	command	unknown
+adjcalcset	command	unknown
+adjincludegraphics	command	o{} [#1]#2
+adjnofloat	environment	m
+adjsetcounter	command	m m
+adjsetlength	command	m m
+adjsetlengthdefault	command	m m
+adjustbox	command	unknown
+adjustboxset	command	*?
+adjustimage	command	m m
+backgroundbox	command	*?
+backgroundbox*	command	o{} [#1]#2
+bgcolorbox	command	*?
+bgcolorbox*	command	m
+bgimagebox	command	*?
+bgimagebox*	command	o{} [#1]#2
+blackoutMPgraphic	symbol	-
+centerbox	command	o{\linewidth } [#1]
+checkMPpath	command	unknown
+checkoddpage	command	unknown
+cleanupMPconcat	command	unknown
+clipbox	command	*?
+clipbox*	command	unknown
+collectbox	command	*?
+collectboxarray	command	m m
+collectboxcheckenv	command	m
+collectboxenvend	command	unknown
+collectboxenvfalse	command	unknown
+collectboxenvtrue	command	unknown
+collectboxtabular	command	o{c} [#1]#2#3
+collectboxtabularstar	command	o{c} [#1]#2#3#4
+collectboxto	command	m [?
+collectedbox	symbol	-
+currentMPboundingbox	symbol	-
+currentPDFresources	command	-
+currfileabsdir	command	-
+currfileabspath	command	-
+currfilebase	command	unknown
+currfiledir	command	-
+currfileext	command	unknown
+currfilename	command	unknown
+currfilepath	command	unknown
+declareadjustboxcmd	command	unknown
+declareadjustboxenv	command	*?
+declareadjustimage	command	unknown
+defadjustboxkey	command	unknown
+defineMPtoPDFfallbacks	command	unknown
+deleteMPgraphic	command	m
+delpresetkeys	command	unknown
+delsavekeys	command	unknown
+doMPadjustdimen	command	unknown
+doMPconcat	command	m m m m
+doMPreadjustdimen	command	unknown
+doMPreciprocal	command	unknown
+docleanupMPargument	command	m
+document	command	unknown
+documentclass	command	o{}
+dododododoflushMPtext	command	unknown
+dodododoflushMPtext	command	unknown
+dododoflushMPtext	command	unknown
+dodoflushMPtext	command	unknown
+doflushMPtext	command	m
+doflushsomeMPpath	command	unknown
+dogMPa	command	m
+dohandleMPfshow	command	unknown
+dohandleMPpath	command	m
+dohandleMPpathA	command	m
+dohandleMPpathB	command	m
+dohandleMPsequence	command	m
+dohandleMPsequenceA	command	m
+dohandleMPsequenceB	command	m
+dohandleMPsequenceC	command	m
+donefalse	command	unknown
+donetrue	command	unknown
+dopackageMPgraphic	command	m
+doprocessMPtoPDFfile	command	m m m
+doresetMPstack	command	unknown
+epstopdfDeclareGraphicsRule	command	m m m m
+epstopdfcall	command	m
+epstopdfsetup	command	unknown
+everyMPshowfont	counter-or-register	-
+everyMPtoPDFconversion	counter-or-register	-
+fgimagebox	command	*?
+fgimagebox*	command	o{} [#1]#2
+filemodCmp	command	m m
+filemodNumdate	command	m
+filemodNumtime	command	m
+finishMPgraphic	command	unknown
+finishMPpath	command	unknown
+flushconcatMPpath	command	unknown
+flushconcatMPsegment	command	unknown
+flushnormalMPpath	command	unknown
+flushnormalMPsegment	command	unknown
+flushsomeMPpath	command	unknown
+foregroundbox	command	*?
+foregroundbox*	command	o{} [#1]#2
+gMPa	command	m
+gMPs	command	m
+gdelpresetkeys	command	unknown
+gdelsavekeys	command	unknown
+getMPPDFobject	command	-
+getMPkeyword	command	unknown
+gpresetkeys	command	unknown
+graphicspath	command	m
+gsavekeys	command	unknown
+gunpresetkeys	command	unknown
+gunsavekeys	command	unknown
+handleMPbegingraphic	command	unknown
+handleMPboundingbox	command	m m m m m
+handleMPcmykcolor	command	unknown
+handleMPdtransform	command	unknown
+handleMPendgraphic	command	unknown
+handleMPfshow	command	unknown
+handleMPgraphic	command	unknown
+handleMPgraycolor	command	unknown
+handleMPpage	command	m m
+handleMPpath	command	unknown
+handleMPpathconcat	command	unknown
+handleMPpathscale	command	unknown
+handleMPprolog	command	#1EndProlog
+handleMPrgbcolor	command	unknown
+handleMPsetdash	command	unknown
+handleMPspecialcommand	command	unknown
+handleMPspecialcomment	command	unknown
+handleMPspecialscomment	command	unknown
+handleMPspotcolor	command	unknown
+ifAlephTeX	command	-
+ifHINT	command	-
+ifLuaHBTeX	command	-
+ifLuaMetaTeX	command	-
+ifLuaTeX	command	-
+ifPDFTeX	command	-
+ifProte	command	-
+ifTUTeX	command	-
+ifTexpadTeX	command	-
+ifVTeX	command	-
+ifXeTeX	command	-
+ifalephtex	command	-
+ifcollectboxenv	command	-
+ifcurrfile	command	m
+ifcurrfilebase	command	unknown
+ifcurrfiledir	command	unknown
+ifcurrfileext	command	unknown
+ifcurrfilename	command	unknown
+ifcurrfilepath	command	unknown
+ifdone	command	-
+ifeTeX	command	-
+ifetex	command	-
+ifhint	command	-
+ifluahbtex	command	-
+ifluametatex	command	-
+ifluatex	command	-
+ifoddpage	command	-
+ifoddpageoroneside	command	-
+ifpTeX	command	-
+ifpTeXng	command	-
+ifpdf	command	-
+ifpdftex	command	-
+ifprote	command	-
+ifptex	command	-
+ifptexng	command	-
+ifskipemptyMPgraphic	command	-
+ifstandalone	command	-
+ifstandalonebeamer	command	-
+iftexpadtex	command	-
+iftutex	command	-
+ifupTeX	command	-
+ifuptex	command	-
+ifvtex	command	-
+ifxetex	command	-
+ignoreMPspecials	command	unknown
+includegraphics	command	*?
+includestandalone	command	o{} [#1]#2
+innersidebox	command	o{\linewidth } [#1]
+installMPSkeywordN	command	m m
+installMPSkeywordP	command	m m
+installMPSshortcutN	command	m m
+installMPSshortcutP	command	m m
+keepMPspecials	command	unknown
+kvsetkeys	command	m m
+kvsetknownkeys	command	unknown
+lapbox	command	o{\width -\@tempdimb } [#1]#2
+largestside	command	unknown
+lastMPmoveX	command	-
+lastMPmoveY	command	-
+lastPDFMPobject	command	-
+leftalignbox	command	o{\linewidth } [#1]
+letMPargument	command	unknown
+letterpercent	command	-
+makeMPintoPDFobject	counter-or-register	-
+marginbox	command	*?
+marginbox*	command	unknown
+maxsizebox	command	*?
+maxsizebox*	command	unknown
+minsizebox	command	*?
+minsizebox*	command	unknown
+mptopdfstoredatcode	symbol	-
+narrowragged	command	unknown
+newadjustboxcmd	command	unknown
+newadjustboxenv	command	*?
+newadjustboxkey	command	unknown
+newadjustimage	command	unknown
+next	command	unknown
+noMPtranslate	command	unknown
+noPT	command	#1pt
+nofMParguments	counter-or-register	-
+nofMPsegments	counter-or-register	-
+obeyMPspecials	command	unknown
+octalMPcharacter	command	m m m
+oddpagefalse	command	unknown
+oddpageoronesidefalse	command	unknown
+oddpageoronesidetrue	command	unknown
+oddpagetrue	command	unknown
+onlyifstandalone	command	m
+outersidebox	command	o{\linewidth } [#1]
+pagebreakbox	command	unknown
+pagebreakboxoffset	command	unknown
+pagecenterbox	command	o{\linewidth } [#1]
+pageinnerbox	command	unknown
+pageleftalignbox	command	o{\linewidth } [#1]
+pageouterbox	command	unknown
+pagerightalignbox	command	o{\linewidth } [#1]
+pdffalse	command	unknown
+pdftrue	command	unknown
+phantombox	command	m m m
+presetMPconcat	command	unknown
+presetMPscale	command	unknown
+presetkeys	command	unknown
+processMPpath	command	unknown
+processMPtoPDFfile	command	unknown
+provideadjustboxcmd	command	unknown
+provideadjustboxenv	command	*?
+provideadjustboxkey	command	unknown
+provideadjustimage	command	unknown
+reflectbox	command	unknown
+renewadjustboxcmd	command	unknown
+renewadjustboxenv	command	*?
+renewadjustboxkey	command	unknown
+renewadjustimage	command	unknown
+resetMPstack	command	unknown
+resizebox	command	*?
+rightalignbox	command	o{\linewidth } [#1]
+rndcornersbox	command	unknown
+rndfbox	command	unknown
+rndframebox	command	unknown
+rotatebox	command	[?
+savekeys	command	unknown
+scalebox	command	m [?
+scratchbox	symbol	-
+scratchcounter	counter-or-register	-
+scratchdimen	length	-
+setMPPDFobject	command	m m
+setMPargument	command	unknown
+setMPextensions	command	-
+setMPfshowfont	command	m m
+setMPkeyword	command	m
+setMPsequence	command	m
+setMPspecials	command	unknown
+setkeys	command	unknown
+setrmkeys	command	unknown
+skipemptyMPgraphicfalse	command	unknown
+skipemptyMPgraphictrue	command	unknown
+smallestside	command	unknown
+splitbox	command	m m
+splitboxcmd	command	-
+splitboxlastnewline	command	-
+splitboxnewline	command	unknown
+stackbox	command	o{c} [#1] [?
+standalone	environment	o{} [#1]
+standalonebeamerfalse	command	unknown
+standalonebeamertrue	command	unknown
+standaloneconfig	command	unknown
+standalonefalse	command	unknown
+standaloneframe	environment	o{} [#1] [?
+standaloneignore	command	#1\documentclass
+standalonetrue	command	unknown
+startMPconversion	command	unknown
+startMPresources	command	-
+startMPscanning	command	unknown
+stopMPresources	command	-
+textareacenterbox	command	o{\linewidth } [#1]
+textareainnerbox	command	unknown
+textarealeftalignbox	command	o{\linewidth } [#1]
+textareaouterbox	command	unknown
+textarearightalignbox	command	o{\linewidth } [#1]
+theHcurrfiledepth	command	unknown
+thecheckoddpage	command	unknown
+thecurrfiledepth	command	unknown
+trimbox	command	*?
+trimbox*	command	unknown
+twodigitMPoutput	command	unknown
+unpresetkeys	command	unknown
+unprotect	command	unknown
+unsavekeys	command	unknown
+varwidth	environment	unknown
+write	command	unknown

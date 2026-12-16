@@ -1,0 +1,269 @@
+name	kind	args
+AddToKeyvalOption	command	*?
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterPreamble	command	unknown
+AtEndPreamble	command	unknown
+DeclareBoolOption	command	o{false} [#1]#2
+DeclareComplementaryOption	command	m m
+DeclareDefaultOption	command	unknown
+DeclareListParser	command	*?
+DeclareLocalOptions	command	m
+DeclareStringOption	command	o{} [#1]#2 [?
+DeclareVoidOption	command	m m
+DisableKeyvalOption	command	o{} [#1]#2#3
+LastNumberedPage	command	unknown
+LineNoLaTeXOutput	command	unknown
+LineNoTest	command	unknown
+LineNumber	command	unknown
+LineNumbersfalse	command	unknown
+LineNumberstrue	command	unknown
+MakeLineNo	command	unknown
+NumberedPageCache	command	-
+PassVadjustList	command	unknown
+PostponeVadjust	command	m
+ProcessKeyvalOptions	command	*?
+ProcessLocalKeyvalOptions	command	*?
+SetupKeyvalOptions	command	unknown
+WriteLineNo	command	unknown
+appto	command	m m
+apptocmd	command	unknown
+bframe	environment	unknown
+bframebox	symbol	-
+bframerule	length	-
+bframesep	length	-
+boolfalse	command	m
+booltrue	command	m
+columnwiselinenumbersfalse	command	unknown
+columnwiselinenumberstrue	command	unknown
+csappto	command	m
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+defcounter	command	m m
+deflength	command	m m
+dimdef	command	m m
+dimgdef	command	m m
+docsvlist	command	m
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+eappto	command	m m
+epreto	command	m m
+eqnarray	environment	unknown
+equation	environment	unknown
+expandonce	command	m
+filedate	command	unknown
+fileversion	command	unknown
+firstLN	command	-
+firstlinenumber	command	m
+forcsvlist	command	m m
+forlistcsloop	command	m m
+forlistloop	command	m m
+gappto	command	m m
+getLineNumber	command	unknown
+getpagewiselinenumber	command	m
+gluedef	command	m m
+gluegdef	command	m m
+gotNumberedPage	command	m m m m
+gpreto	command	m m
+gundef	command	m
+ifLineNumbers	command	-
+ifblank	command	m
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifcolumnwiselinenumbers	command	-
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifinlist	command	m m
+ifinlistcs	command	m m
+ifltxcounter	command	m
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifoddNumberedPage	command	-
+ifpatchable	command	*?
+ifrmnum	command	m
+ifstrempty	command	m
+ifstrequal	command	m m
+iftoggle	command	m
+ifundef	command	m
+internallinenumberpar	command	unknown
+internallinenumbers	environment	unknown
+internallinenumbers*	environment	unknown
+kvsetkeys	command	m m
+kvsetknownkeys	command	unknown
+lastLN	command	-
+leftlinenumbers	command	unknown
+letcs	command	m m
+linelabel	command	unknown
+linenomath	environment	-
+linenomath*	environment	-
+linenomathNonumbers	command	unknown
+linenomathWithnumbers	command	unknown
+linenopenalty	counter-or-register	-
+linenopenaltypar	symbol	-
+linenoprevgraf	counter-or-register	-
+linenumberdisplaymath	command	unknown
+linenumberfont	command	unknown
+linenumberpar	command	unknown
+linenumbers	environment	unknown
+linenumbers*	environment	unknown
+linenumbersep	length	-
+linenumberwidth	length	-
+lineref	command	unknown
+linerefp	command	o{\z@ } [#1]#2
+linerefr	command	o{\z@ } [#1]#2
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listgadd	command	m m
+listgremove	command	m m
+listremove	command	m m
+listxadd	command	m m
+logtheLineNumber	command	unknown
+makeLineNumber	command	-
+makeLineNumberEven	command	unknown
+makeLineNumberLeft	command	unknown
+makeLineNumberOdd	command	unknown
+makeLineNumberRight	command	unknown
+makeLineNumberRunning	command	unknown
+makePagewiseLineNumber	command	unknown
+makeRunningLineNumber	command	-
+makeinternalLinenumbers	command	unknown
+modulolinenumbers	command	*?
+mudef	command	m m
+mugdef	command	m m
+newbool	command	m
+newrobustcmd	command	*?
+newtoggle	command	m
+nextLN	command	-
+nolinenumberdisplaymath	command	unknown
+nolinenumbers	environment	unknown
+nopagebreak	command	unknown
+notblank	command	m
+notbool	command	m
+nottoggle	command	m
+numdef	command	m m
+numgdef	command	m m
+numquotation	environment	unknown
+numquotation*	environment	unknown
+numquote	environment	unknown
+numquote*	environment	unknown
+numquotelist	command	unknown
+oddNumberedPagefalse	command	unknown
+oddNumberedPagetrue	command	unknown
+pageLN	command	-
+pagebreak	command	unknown
+pagewiselinenumbers	environment	unknown
+patchcmd	command	unknown
+preto	command	m m
+pretocmd	command	unknown
+protecting	command	{
+providebool	command	m
+providerobustcmd	command	*?
+providetoggle	command	m
+quotelinenumberfont	command	unknown
+quotelinenumbers	command	*? [?
+quotelinenumbersep	length	-
+realpagewiselinenumbers	command	unknown
+renewrobustcmd	command	*?
+resetlinenumber	command	o{\@ne } [#1]
+rightlinenumbers	command	unknown
+rmntonum	command	m
+robustify	command	m
+runninglinenumbers	environment	unknown
+runninglinenumbers*	environment	unknown
+runningpagewiselinenumbers	command	unknown
+setbool	command	m m
+setkeys	command	m m
+setmakelinenumbers	command	m *?
+setpagewiselinenumbers	command	unknown
+setrunninglinenumbers	command	unknown
+settoggle	command	m m
+stepLineNumber	command	unknown
+subtractlinenumberoffset	command	m
+switchlinenumbers	command	*?
+testFirstNumberedPage	command	m
+testLastNumberedPage	command	m
+testNextNumberedPage	command	m
+testNumberedPage	command	unknown
+theHlinenumber	command	unknown
+theLineNumber	command	-
+thePagewiseLineNumber	command	unknown
+thelinenumber	command	unknown
+themodulolinenumber	command	unknown
+togglefalse	command	m
+toggletrue	command	m
+tracingpatches	command	unknown
+undef	command	m
+unlessboolexpr	command	m m
+vspace	command	unknown
+whileboolexpr	command	m m
+xappto	command	m m
+xifinlist	command	m
+xifinlistcs	command	m
+xpreto	command	m m

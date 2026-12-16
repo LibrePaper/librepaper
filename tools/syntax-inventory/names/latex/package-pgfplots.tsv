@@ -1,0 +1,1749 @@
+name	kind	args
+CalculateCos	command	m
+CalculateSin	command	m
+CalculateTan	command	m
+DeclareGraphicsExtensions	command	m
+DeclareGraphicsRule	command	m m m m
+DefineNamedColor	command	m
+GetGinDriver	command	unknown
+MPadjustdimen	command	unknown
+MPfshowcommand	command	-
+MPnumerator	counter-or-register	-
+MPreadjustdimen	command	unknown
+MPreciprocaldeterminant	command	unknown
+MPscratchCnt	counter-or-register	-
+MPscratchDim	length	-
+MPspacechar	command	unknown
+PDFMPformoffset	command	unknown
+PDFcode	command	m
+PSBeginProlog	command	unknown
+PSBoundingBox	command	unknown
+PSEndProlog	command	unknown
+PSEof	command	unknown
+PSExactBoundingBox	command	unknown
+PSHiResBoundingBox	command	unknown
+PSMetaPostSpecial	command	unknown
+PSMetaPostSpecials	command	unknown
+PSPage	command	unknown
+PSclip	command	unknown
+PSclosepath	command	unknown
+PSconcat	command	unknown
+PScurveto	command	unknown
+PSdtransform	command	unknown
+PSfill	command	unknown
+PSfshow	command	unknown
+PSgrestore	command	unknown
+PSgsave	command	unknown
+PSlineto	command	unknown
+PSmoveto	command	unknown
+PSnewpath	command	unknown
+PSnfont	command	unknown
+PSpop	command	unknown
+PSrlineto	command	unknown
+PSscale	command	unknown
+PSsetcmykcolor	command	unknown
+PSsetdash	command	unknown
+PSsetgray	command	unknown
+PSsetlinecap	command	unknown
+PSsetlinejoin	command	unknown
+PSsetlinewidth	command	unknown
+PSsetmiterlimit	command	unknown
+PSsetrgbcolor	command	unknown
+PSshowpage	command	unknown
+PSspecial	command	unknown
+PSstroke	command	unknown
+PStranslate	command	unknown
+ProvidesClassRCS	command	unknown
+ProvidesFileRCS	command	unknown
+ProvidesPackageRCS	command	unknown
+UseCos	command	m
+UseSin	command	m
+UseTan	command	m
+adjustUCRBG	command	unknown
+aftergroupdef	command	m m
+aftergroupedef	command	m m
+autoplotspeclist	command	unknown
+axisdefaultheight	command	unknown
+axisdefaulttickwidth	command	unknown
+axisdefaulttryminticks	command	-
+axisdefaultwidth	command	unknown
+axispreset	command	m
+beginpgfplotsverbatim	command	unknown
+blackoutMPgraphic	symbol	-
+blendcolors	command	*?
+blendcolorsfalse	command	unknown
+blendcolorstrue	command	unknown
+boxframe	command	m m m
+breakforeach	command	unknown
+checkMPpath	command	unknown
+cleanupMPconcat	command	unknown
+color	command	[?
+colorblend	command	-
+colorbox	command	#1{
+colorlet	command	unknown
+colormask	command	-
+colornameprefix	command	unknown
+colorseriescycle	command	unknown
+convertcolorsDfalse	command	unknown
+convertcolorsDtrue	command	unknown
+convertcolorsUfalse	command	unknown
+convertcolorsUtrue	command	unknown
+convertcolorspec	command	m m m m
+currentMPboundingbox	symbol	-
+currentPDFresources	command	-
+defineMPtoPDFfallbacks	command	unknown
+definecolor	command	unknown
+definecolors	command	m
+definecolorseries	command	m m m
+definecolorset	command	unknown
+definecolorsfalse	command	unknown
+definecolorstrue	command	unknown
+deleteMPgraphic	command	m
+doMPadjustdimen	command	unknown
+doMPconcat	command	m m m m
+doMPreadjustdimen	command	unknown
+doMPreciprocal	command	unknown
+docleanupMPargument	command	m
+dododododoflushMPtext	command	unknown
+dodododoflushMPtext	command	unknown
+dododoflushMPtext	command	unknown
+dodoflushMPtext	command	unknown
+doflushMPtext	command	m
+doflushsomeMPpath	command	unknown
+dogMPa	command	m
+dohandleMPfshow	command	unknown
+dohandleMPpath	command	m
+dohandleMPpathA	command	m
+dohandleMPpathB	command	m
+dohandleMPsequence	command	m
+dohandleMPsequenceA	command	m
+dohandleMPsequenceB	command	m
+dohandleMPsequenceC	command	m
+donefalse	command	unknown
+donetrue	command	unknown
+dopackageMPgraphic	command	m
+doprocessMPtoPDFfile	command	m m m
+doresetMPstack	command	unknown
+endpgfplotsverbatim	command	-
+endrectangleaxis	command	-
+epstopdfDeclareGraphicsRule	command	m m m m
+epstopdfcall	command	m
+epstopdfsetup	command	m
+everyMPshowfont	counter-or-register	-
+everyMPtoPDFconversion	counter-or-register	-
+extractcolorspec	command	m m
+extractcolorspecs	command	m m m
+fcolorbox	command	#1{
+finishMPgraphic	command	unknown
+finishMPpath	command	unknown
+flushconcatMPpath	command	unknown
+flushconcatMPsegment	command	unknown
+flushnormalMPpath	command	unknown
+flushnormalMPsegment	command	unknown
+flushsomeMPpath	command	unknown
+foreach	command	unknown
+gMPa	command	m
+gMPs	command	m
+getMPPDFobject	command	-
+getMPkeyword	command	unknown
+globalcolorsfalse	command	unknown
+globalcolorstrue	command	unknown
+graphicspath	command	m
+handleMPbegingraphic	command	unknown
+handleMPboundingbox	command	m m m m m
+handleMPcmykcolor	command	unknown
+handleMPdtransform	command	unknown
+handleMPendgraphic	command	unknown
+handleMPfshow	command	unknown
+handleMPgraphic	command	unknown
+handleMPgraycolor	command	unknown
+handleMPpage	command	m m
+handleMPpath	command	unknown
+handleMPpathconcat	command	unknown
+handleMPpathscale	command	unknown
+handleMPprolog	command	#1EndProlog
+handleMPrgbcolor	command	unknown
+handleMPsetdash	command	unknown
+handleMPspecialcommand	command	unknown
+handleMPspecialcomment	command	unknown
+handleMPspecialscomment	command	unknown
+handleMPspotcolor	command	unknown
+ifblendcolors	command	-
+ifconvertcolorsD	command	-
+ifconvertcolorsU	command	-
+ifdefinecolors	command	-
+ifdone	command	-
+ifglobalcolors	command	-
+ifmaskcolors	command	-
+ifpgfallowupsidedownattime	command	-
+ifpgfarrowharpoon	command	-
+ifpgfarrowopen	command	-
+ifpgfarrowreversed	command	-
+ifpgfarrowswap	command	-
+ifpgfdecoratepathhascorners	command	-
+ifpgfdecoraterectangleclockwise	command	-
+ifpgfexternalreadmainaux	command	-
+ifpgfkeysaddeddefaultpath	command	-
+ifpgfkeysfiltercontinue	command	-
+ifpgfkeysfilteringisactive	command	-
+ifpgfkeyssuccess	command	-
+ifpgflatenodepositioning	command	-
+ifpgfluamathcomputationactive	command	-
+ifpgfluamathenableTeXfallback	command	-
+ifpgfluamathparseractive	command	-
+ifpgfluamathshowerrormessage	command	-
+ifpgfluamathunitsdeclared	command	-
+ifpgfluamathusedTeXfallback	command	-
+ifpgfmathcomparison	command	-
+ifpgfmathcontinueloop	command	-
+ifpgfmathfloat	command	-
+ifpgfmathfloatcomparison	command	-
+ifpgfmathfloatparseactive	command	-
+ifpgfmathfloatparsenumberpendingperiod	command	-
+ifpgfmathfloatroundhasperiod	command	-
+ifpgfmathfloatroundmayneedrenormalize	command	-
+ifpgfmathignoreunitscale	command	-
+ifpgfmathmathunitsdeclared	command	-
+ifpgfmathprintnumberskipzeroperiod	command	-
+ifpgfmathunitsdeclared	command	-
+ifpgfmatrix	command	-
+ifpgfpicture	command	-
+ifpgfplotsarrayempty	command	-
+ifpgfplotsaxisparsecoordinateok	command	-
+ifpgfplotscolorbarCMYKworkaround	command	-
+ifpgfplotsforeachungroupedassumenumeric	command	-
+ifpgfplotslistempty	command	-
+ifpgfplotsloopcontinue	command	-
+ifpgfplotsthreedim	command	-
+ifpgfrememberpicturepositiononpage	command	-
+ifpgfresetnontranslationattime	command	-
+ifpgfshadingmodelcmyk	command	-
+ifpgfshadingmodelgray	command	-
+ifpgfshadingmodelrgb	command	-
+ifpgfshapeborderusesincircle	command	-
+ifpgfslopedattime	command	-
+ifpgfsysanimationsupported	command	-
+ifpgfsyssoftpathmovetorelevant	command	-
+ifskipemptyMPgraphic	command	-
+ignoreMPspecials	command	unknown
+includegraphics	command	*?
+installMPSkeywordN	command	m m
+installMPSkeywordP	command	m m
+installMPSshortcutN	command	m m
+installMPSshortcutP	command	m m
+keepMPspecials	command	unknown
+lastMPmoveX	command	-
+lastMPmoveY	command	-
+lastPDFMPobject	command	-
+legendpreset	command	m
+letMPargument	command	unknown
+letterchar	command	-
+letterpercent	command	-
+llshift	command	m
+llshiftnum	command	m
+llshiftset	command	m m
+logtologten	command	m
+logtologtentomacro	command	m m
+lshift	command	m
+lshiftnum	command	m
+lshiftset	command	m m
+makeMPintoPDFobject	counter-or-register	-
+maskcolors	command	unknown
+maskcolorsfalse	command	unknown
+maskcolorstrue	command	unknown
+mathcolor	command	omm
+mathcolordate	command	unknown
+mathcolorversion	command	unknown
+mptopdfstoredatcode	symbol	-
+next	command	unknown
+noMPtranslate	command	unknown
+noPT	command	#1pt
+nofMParguments	counter-or-register	-
+nofMPsegments	counter-or-register	-
+nopagecolor	command	unknown
+normalcolor	command	unknown
+obeyMPspecials	command	unknown
+octalMPcharacter	command	m m m
+pagecolor	command	unknown
+paperquality	command	-
+pgfaliasid	command	m m
+pgfaliasimage	command	m m
+pgfaliasshading	command	m m
+pgfallowupsidedownattimefalse	command	unknown
+pgfallowupsidedownattimetrue	command	unknown
+pgfalternateextension	command	-
+pgfapplistlet	command	#1=#2
+pgfapplistnewempty	command	m
+pgfapplistpushback	command	#1\to #2
+pgfapproximatenonlineartransformation	command	-
+pgfapproximatenonlineartranslation	command	-
+pgfarc	command	m m m
+pgfarrowbar	command	unknown
+pgfarrowcircle	command	m
+pgfarrowcombine	command	m m
+pgfarrowcombineloose	command	m m
+pgfarrowdiamond	command	unknown
+pgfarrowdot	command	unknown
+pgfarrowdouble	command	m
+pgfarrowdraw	command	m
+pgfarrowharpoonfalse	command	unknown
+pgfarrowharpoontrue	command	unknown
+pgfarrowlargepointed	command	m
+pgfarrowlinewidthscale	command	m
+pgfarrowopenfalse	command	unknown
+pgfarrowopentrue	command	unknown
+pgfarrowpointed	command	unknown
+pgfarrowreversedfalse	command	unknown
+pgfarrowreversedtrue	command	unknown
+pgfarrowround	command	unknown
+pgfarrowsaddtolateoptions	command	m
+pgfarrowsaddtolengthscalelist	command	m
+pgfarrowsaddtooptions	command	m
+pgfarrowsaddtowidthscalelist	command	m
+pgfarrowsdeclare	command	m m m m
+pgfarrowsdeclarealias	command	m m m m
+pgfarrowsdeclarecombine	command	unknown
+pgfarrowsdeclaredouble	command	unknown
+pgfarrowsdeclarereversed	command	m m m m
+pgfarrowsdeclaretriple	command	unknown
+pgfarrowsep	length	-
+pgfarrowsfourparameters	command	m
+pgfarrowshullpoint	command	m m
+pgfarrowsingle	command	unknown
+pgfarrowsleftextend	command	m
+pgfarrowslengthdependent	command	m m m m
+pgfarrowslinewidthdependent	command	m m m
+pgfarrowsquare	command	unknown
+pgfarrowsrightextend	command	m
+pgfarrowssave	command	m
+pgfarrowssavethe	command	m
+pgfarrowssetbackend	command	m
+pgfarrowssetlineend	command	m
+pgfarrowssettipend	command	m
+pgfarrowssetvisualbackend	command	m
+pgfarrowssetvisualtipend	command	m
+pgfarrowstheparameters	command	unknown
+pgfarrowsthreeparameters	command	m
+pgfarrowsupperhullpoint	command	m m
+pgfarrowswap	command	m
+pgfarrowswapfalse	command	unknown
+pgfarrowswaptrue	command	unknown
+pgfarrowto	command	unknown
+pgfarrowtotallength	command	m
+pgfarrowtriangle	command	m
+pgfarrowtriple	command	m
+pgfbackoff	command	m m m
+pgfbezier	command	m m m
+pgfbox	command	[#1,#2]#3
+pgfcircle	command	o{} [#1]#2#3
+pgfclearendarrow	command	unknown
+pgfclearid	command	-
+pgfclearstartarrow	command	unknown
+pgfclip	command	unknown
+pgfclosepath	command	unknown
+pgfclosestroke	command	unknown
+pgfclosestrokeclip	command	unknown
+pgfcoordinate	command	m m
+pgfcorner	command	o{sw} [#1]#2#3
+pgfcreateplotcyclelist	command	m m
+pgfcurveto	command	m m m
+pgfdeclarearrow	command	m
+pgfdeclaredecoration	command	m m m
+pgfdeclarefading	command	m m
+pgfdeclarefunctionalshading	command	unknown
+pgfdeclaregenericanchor	command	m m
+pgfdeclarehorizontalshading	command	unknown
+pgfdeclareimage	command	unknown
+pgfdeclarelayer	command	m
+pgfdeclaremask	command	unknown
+pgfdeclaremetadecoration	command	m m m
+pgfdeclarepatternformonly	command	unknown
+pgfdeclarepatterninherentlycolored	command	unknown
+pgfdeclareplothandler	command	m m m
+pgfdeclareplotmark	command	m m
+pgfdeclareradialshading	command	unknown
+pgfdeclareshape	command	m m
+pgfdeclaresnake	command	m m m
+pgfdeclareverticalshading	command	unknown
+pgfdecorateaftercode	command	-
+pgfdecoratebeforecode	command	-
+pgfdecoratecurrentpath	command	m
+pgfdecoratedcompleteddistance	length	-
+pgfdecoratedinputsegmentclosepathcode	command	-
+pgfdecoratedinputsegmentcompleteddistance	length	-
+pgfdecoratedinputsegmentcurvetocode	command	-
+pgfdecoratedinputsegmentlinetocode	command	-
+pgfdecoratedinputsegmentmovetocode	command	-
+pgfdecoratedinputsegmentremainingdistance	length	-
+pgfdecoratedpath	command	-
+pgfdecoratedremainingdistance	length	-
+pgfdecorateexisitingpath	command	-
+pgfdecoratepath	command	m m
+pgfdecoratepathhascornersfalse	command	unknown
+pgfdecoratepathhascornerstrue	command	unknown
+pgfdecoraterectangleclockwisefalse	command	unknown
+pgfdecoraterectangleclockwisetrue	command	unknown
+pgfdecoration	environment	m
+pgfdecorationinputsegmentclosepath	command	unknown
+pgfdecorationinputsegmentcurveto	command	unknown
+pgfdecorationinputsegmentlast	command	unknown
+pgfdecorationinputsegmentlineto	command	unknown
+pgfdecorationinputsegmentmoveto	command	unknown
+pgfdecorationpath	command	-
+pgfdecorationsegmentamplitude	length	-
+pgfdecorationsegmentangle	command	unknown
+pgfdecorationsegmentaspect	command	unknown
+pgfdecorationsegmentlength	length	-
+pgfdefarrow	command	m m m m
+pgfdefarrowabs	command	m m m m
+pgfdefobject	command	m m m m
+pgfdegree	command	m
+pgfdiff	command	m m
+pgfdirection	command	m
+pgfdiscardlayername	command	unknown
+pgfellipse	command	o{} [#1]#2#3#4
+pgfeofill	command	unknown
+pgfeofillstroke	command	unknown
+pgferror	command	m
+pgfexternalreaddpth	command	m
+pgfexternalreadmainauxfalse	command	unknown
+pgfexternalreadmainauxtrue	command	unknown
+pgfexternalstorecommand	command	m
+pgfextra	environment	unknown
+pgfextractx	command	m m
+pgfextracty	command	m m
+pgffakenode	command	m
+pgffill	command	unknown
+pgffillclip	command	unknown
+pgffillstroke	command	unknown
+pgffillstrokeclip	command	unknown
+pgffuncshadingcmyktogray	command	unknown
+pgffuncshadingcmyktorgb	command	unknown
+pgffuncshadinggraytocmyk	command	unknown
+pgffuncshadinggraytorgb	command	unknown
+pgffuncshadingrgbtocmyk	command	unknown
+pgffuncshadingrgbtogray	command	unknown
+pgfgaliasid	command	m m
+pgfgetarrowoptions	command	m
+pgfgetlastxy	command	m m
+pgfgetnodeparts	command	m m
+pgfgetpath	command	m
+pgfgettransform	command	m
+pgfgettransformentries	command	m m m m m m
+pgfgrid	command	o{} [#1]#2#3
+pgfhorizontaltransformationadjustment	command	unknown
+pgfidrefnextuse	command	m m
+pgfidrefprevuse	command	m m
+pgfidscope	environment	-
+pgfifdecoration	command	m m m
+pgfifidreferenced	command	m m m
+pgfifmetadecoration	command	m m m
+pgfimage	command	unknown
+pgfincludeexternalgraphics	command	m
+pgfinnerlinewidth	command	unknown
+pgfinnerstrokecolor	command	unknown
+pgfintabs	command	m
+pgfintdivfloor	command	m m
+pgfintdivround	command	m m
+pgfintdivtruncate	command	m m
+pgfinterruptboundingbox	environment	unknown
+pgfinterruptpath	environment	unknown
+pgfinterruptpicture	environment	unknown
+pgfinteval	command	m
+pgfintloaded	command	-
+pgfintmax	command	m m
+pgfintmin	command	m m
+pgfintmod	command	m m
+pgfintset	command	m m
+pgfkeys	command	unknown
+pgfkeysactivatefamilies	command	m m
+pgfkeysactivatefamiliesandfilteroptions	command	m m
+pgfkeysactivatefamily	command	m
+pgfkeysactivatesinglefamilyandfilteroptions	command	m m
+pgfkeysaddeddefaultpathfalse	command	unknown
+pgfkeysaddeddefaultpathtrue	command	unknown
+pgfkeysaddhandleonlyexistingexception	command	m
+pgfkeysaddvalue	command	m m m
+pgfkeysalso	command	m
+pgfkeysalsofiltered	command	m
+pgfkeysalsofilteredfrom	command	m
+pgfkeysalsofrom	command	m
+pgfkeyscurrentkey	command	-
+pgfkeyscurrentkeyRAW	command	unknown
+pgfkeyscurrentkeyfilter	command	unknown
+pgfkeyscurrentkeyfilterargs	command	-
+pgfkeyscurrentkeyfilterhandler	command	unknown
+pgfkeyscurrentkeyfilterhandlerargs	command	-
+pgfkeyscurrentname	command	unknown
+pgfkeyscurrentpath	command	unknown
+pgfkeyscurrentvalue	command	unknown
+pgfkeysdeactivatefamily	command	m
+pgfkeysdef	command	m m
+pgfkeysdefargs	command	m m m
+pgfkeysdefaultpath	command	-
+pgfkeysdefnargs	command	m m m
+pgfkeysedef	command	m m
+pgfkeysedefargs	command	m m m
+pgfkeysedefnargs	command	m m m
+pgfkeysevalkeyfilterwith	command	m
+pgfkeysfiltercontinuefalse	command	unknown
+pgfkeysfiltercontinuetrue	command	unknown
+pgfkeysfiltered	command	unknown
+pgfkeysfilteringisactivefalse	command	unknown
+pgfkeysfilteringisactivetrue	command	unknown
+pgfkeysgetfamily	command	m m
+pgfkeysgetvalue	command	m m
+pgfkeysifassignable	command	m m m
+pgfkeysifdefined	command	m
+pgfkeysiffamilydefined	command	m m m
+pgfkeysinstallkeyfilter	command	m m
+pgfkeysinstallkeyfilterhandler	command	m m
+pgfkeysinterruptkeyfilter	environment	unknown
+pgfkeysisfamilyactive	command	m
+pgfkeyslet	command	m m
+pgfkeysloaded	command	-
+pgfkeysnovalue	command	-
+pgfkeyssavekeyfilterstateto	command	m
+pgfkeyssetevalue	command	m m
+pgfkeyssetfamily	command	m m
+pgfkeyssetvalue	command	m m
+pgfkeyssplitpath	command	-
+pgfkeyssuccessfalse	command	unknown
+pgfkeyssuccesstrue	command	unknown
+pgfkeysvalueof	command	m
+pgfkeysvaluerequired	command	-
+pgflabel	command	m m m m
+pgflatenodepositioningfalse	command	unknown
+pgflatenodepositioningtrue	command	unknown
+pgflibraryfpuifactive	command	m m
+pgflibrarysurfshadingifactive	command	m m
+pgfline	command	m m
+pgflineto	command	m
+pgflinewidth	length	-
+pgflowlevel	command	m
+pgflowlevelobj	command	m m
+pgflowlevelscope	environment	m
+pgflowlevelsynccm	command	unknown
+pgfluamathcomputationactivefalse	command	unknown
+pgfluamathcomputationactivetrue	command	unknown
+pgfluamathenableTeXfallbackfalse	command	unknown
+pgfluamathenableTeXfallbacktrue	command	unknown
+pgfluamathfloatone	command	unknown
+pgfluamathgetresult	command	m
+pgfluamathone	command	unknown
+pgfluamathparse	command	m
+pgfluamathparseractivefalse	command	unknown
+pgfluamathparseractivetrue	command	unknown
+pgfluamathpointnormalised	command	m
+pgfluamathreciprocal	command	m
+pgfluamathshowerrormessagefalse	command	unknown
+pgfluamathshowerrormessagetrue	command	unknown
+pgfluamathunitsdeclaredfalse	command	unknown
+pgfluamathunitsdeclaredtrue	command	unknown
+pgfluamathusedTeXfallbackfalse	command	unknown
+pgfluamathusedTeXfallbacktrue	command	unknown
+pgfmagnify	environment	m m
+pgfmathHex	command	m
+pgfmathINF	command	-
+pgfmathInf	command	-
+pgfmathMod	command	m m
+pgfmathNaN	command	-
+pgfmathabs	command	m
+pgfmathacos	command	m
+pgfmathadd	command	m m
+pgfmathaddtocount	command	m m
+pgfmathaddtocounter	command	m m
+pgfmathaddtolength	command	m m
+pgfmathand	command	m m
+pgfmathanglebetweenlines	command	m m m m
+pgfmathanglebetweenpoints	command	m m
+pgfmathangleonellipse	command	m m
+pgfmathapproxequalto	command	m m
+pgfmatharray	command	m m
+pgfmathasin	command	m
+pgfmathatan	command	m
+pgfmathatantwo	command	m m
+pgfmathbasetoBase	command	m m m m
+pgfmathbasetobase	command	m m m m
+pgfmathbasetodec	command	m m m
+pgfmathbin	command	m
+pgfmathbreakloop	command	unknown
+pgfmathceil	command	m
+pgfmathcomparisonfalse	command	unknown
+pgfmathcomparisontrue	command	unknown
+pgfmathcontinueloopfalse	command	unknown
+pgfmathcontinuelooptrue	command	unknown
+pgfmathcos	command	m
+pgfmathcosec	command	m
+pgfmathcosh	command	m
+pgfmathcot	command	m
+pgfmathcounter	command	-
+pgfmathdeclarefunction	command	unknown
+pgfmathdeclareoperator	command	m m m m m
+pgfmathdeclarepseudoconstant	command	m m
+pgfmathdeclarerandomlist	command	m m
+pgfmathdectoBase	command	m m m
+pgfmathdectobase	command	m m m
+pgfmathdeg	command	m
+pgfmathdepth	command	m
+pgfmathdim	command	m
+pgfmathdiv	command	m m
+pgfmathdivide	command	m m
+pgfmathe	command	-
+pgfmathequal	command	m m
+pgfmathequalto	command	m m
+pgfmathexp	command	m
+pgfmathfactorial	command	m
+pgfmathfalse	command	-
+pgfmathfloatHex	command	m
+pgfmathfloatabserror	command	m m
+pgfmathfloatacos	command	m
+pgfmathfloatadd	command	m m
+pgfmathfloatand	command	m m
+pgfmathfloatasin	command	m
+pgfmathfloatatan	command	m
+pgfmathfloatatantwo	command	m m
+pgfmathfloatbin	command	m
+pgfmathfloatceil	command	m
+pgfmathfloatcomparisonfalse	command	unknown
+pgfmathfloatcomparisontrue	command	unknown
+pgfmathfloatcos	command	m
+pgfmathfloatcosec	command	m
+pgfmathfloatcot	command	m
+pgfmathfloatcreate	command	m m m
+pgfmathfloatdeg	command	m
+pgfmathfloatdivide	command	m m
+pgfmathfloate	command	unknown
+pgfmathfloatexp	command	m
+pgfmathfloatfalse	command	unknown
+pgfmathfloatfloor	command	m
+pgfmathfloatgetexponent	command	m m
+pgfmathfloatgetflags	command	m m
+pgfmathfloatgetflagstomacro	command	m m
+pgfmathfloatgetfrac	command	m
+pgfmathfloatgetmantissa	command	m m
+pgfmathfloatgetmantissatok	command	m m
+pgfmathfloatgetmantisse	command	m m
+pgfmathfloatgetmantissetok	command	m m
+pgfmathfloatgreaterthan	command	m m
+pgfmathfloathex	command	m
+pgfmathfloatifapproxequalrel	command	m m m m
+pgfmathfloatiffinite	command	m m m
+pgfmathfloatifflags	command	m m m m
+pgfmathfloatifzero	command	m m m
+pgfmathfloatint	command	m
+pgfmathfloatlessthan	command	m m
+pgfmathfloatln	command	m
+pgfmathfloatlogten	command	m
+pgfmathfloatlogtwo	command	m
+pgfmathfloatmax	command	m m
+pgfmathfloatmaxtwo	command	m m
+pgfmathfloatmin	command	m m
+pgfmathfloatmintwo	command	m m
+pgfmathfloatmod	command	m m
+pgfmathfloatmodknowsinverse	command	m m m
+pgfmathfloatmultiply	command	m m
+pgfmathfloatmultiplyfixed	command	m m
+pgfmathfloatnot	command	m
+pgfmathfloatoct	command	m
+pgfmathfloatone	command	unknown
+pgfmathfloator	command	m m
+pgfmathfloatparse	command	unknown
+pgfmathfloatparseactivefalse	command	unknown
+pgfmathfloatparseactivetrue	command	unknown
+pgfmathfloatparsenumber	command	m
+pgfmathfloatparsenumberpendingperiodfalse	command	unknown
+pgfmathfloatparsenumberpendingperiodtrue	command	unknown
+pgfmathfloatpi	command	unknown
+pgfmathfloatplotscalex	command	-
+pgfmathfloatplotscaley	command	-
+pgfmathfloatplotscalez	command	-
+pgfmathfloatqparsenumber	command	m
+pgfmathfloatrad	command	m
+pgfmathfloatrand	command	unknown
+pgfmathfloatrelerror	command	m m
+pgfmathfloatrnd	command	unknown
+pgfmathfloatround	command	m
+pgfmathfloatrounddisplaystyle	command	#1#2e#3\relax
+pgfmathfloatroundhasperiodfalse	command	unknown
+pgfmathfloatroundhasperiodtrue	command	unknown
+pgfmathfloatroundmayneedrenormalizefalse	command	unknown
+pgfmathfloatroundmayneedrenormalizetrue	command	unknown
+pgfmathfloatroundzerofill	command	m
+pgfmathfloatscale	command	unknown
+pgfmathfloatscientific	command	m m
+pgfmathfloatsec	command	m
+pgfmathfloatsetextprecision	command	m
+pgfmathfloatshift	command	m m
+pgfmathfloatsign	command	m
+pgfmathfloatsin	command	m
+pgfmathfloatsqrt	command	m
+pgfmathfloatsubtract	command	m m
+pgfmathfloattan	command	m
+pgfmathfloattoextentedprecision	command	m
+pgfmathfloattofixed	command	m
+pgfmathfloattoint	command	m
+pgfmathfloattomacro	command	m m m m
+pgfmathfloattoregisters	command	m m m m
+pgfmathfloattoregisterstok	command	m m m m
+pgfmathfloattosci	command	m
+pgfmathfloattrue	command	unknown
+pgfmathfloatvalueof	command	m
+pgfmathfloor	command	m
+pgfmathfrac	command	m
+pgfmathgcd	command	m m
+pgfmathgeneratepseudorandomnumber	command	unknown
+pgfmathgreater	command	m m
+pgfmathgreaterthan	command	m m
+pgfmathgreatestcommondivisor	command	m m
+pgfmathheight	command	m
+pgfmathhex	command	m
+pgfmathifexpression	command	m m m
+pgfmathifisint	command	m m m
+pgfmathifthenelse	command	m m m
+pgfmathiftrigonometricusesdeg	command	m m
+pgfmathignoreunitscalefalse	command	unknown
+pgfmathignoreunitscaletrue	command	unknown
+pgfmathincluded	command	-
+pgfmathinf	command	-
+pgfmathinfty	command	-
+pgfmathint	command	m
+pgfmathiseven	command	m
+pgfmathisodd	command	m
+pgfmathisprime	command	m
+pgfmathless	command	m m
+pgfmathlessthan	command	m m
+pgfmathln	command	m
+pgfmathloaded	command	-
+pgfmathlog	command	m
+pgfmathlogten	command	m
+pgfmathlogtologten	command	m
+pgfmathlogtwo	command	m
+pgfmathloop	command	#1\repeatpgfmathloop
+pgfmathmakecounterglobal	command	m
+pgfmathmathunitsdeclaredfalse	command	unknown
+pgfmathmathunitsdeclaredtrue	command	unknown
+pgfmathmax	command	m m
+pgfmathmin	command	m m
+pgfmathmod	command	m m
+pgfmathmultiply	command	m m
+pgfmathnan	command	-
+pgfmathneg	command	m
+pgfmathnewcounter	command	m
+pgfmathnot	command	m
+pgfmathnotequal	command	m m
+pgfmathnotgreater	command	m m
+pgfmathnotifynewdeclarefunction	command	m m m
+pgfmathnotless	command	m m
+pgfmathoct	command	m
+pgfmathor	command	m m
+pgfmathparse	command	unknown
+pgfmathparsex	command	m
+pgfmathpgfplotsbarshiftgeneric	command	-
+pgfmathpgfplotsbarwidthgeneric	command	-
+pgfmathpgfplotsxbarshift	command	-
+pgfmathpgfplotsxbarwidth	command	-
+pgfmathpgfplotsybarshift	command	-
+pgfmathpgfplotsybarwidth	command	-
+pgfmathpi	command	-
+pgfmathpointintersectionoflineandarc	command	m m m m m m
+pgfmathpostparse	command	-
+pgfmathpow	command	m m
+pgfmathprint	command	m
+pgfmathprintnumber	command	unknown
+pgfmathprintnumberskipzeroperiodfalse	command	unknown
+pgfmathprintnumberskipzeroperiodtrue	command	unknown
+pgfmathprintnumberto	command	unknown
+pgfmathqparse	command	unknown
+pgfmathrad	command	m
+pgfmathradians	command	m
+pgfmathrand	command	-
+pgfmathrandom	command	m
+pgfmathrandominteger	command	m m m
+pgfmathrandomitem	command	m m
+pgfmathreal	command	m
+pgfmathreciprocal	command	m
+pgfmathredeclarefunction	command	m m
+pgfmathredeclarepseudoconstant	command	m m
+pgfmathreflectpointalongaxis	command	m m m
+pgfmathresult	command	unknown
+pgfmathresultunitscale	command	-
+pgfmathreturn	command	#1\endgroup
+pgfmathrnd	command	-
+pgfmathrotatepointaround	command	m m m
+pgfmathround	command	m
+pgfmathroundto	command	m
+pgfmathroundtozerofill	command	m
+pgfmathscalar	command	m
+pgfmathscaleresult	command	unknown
+pgfmathscientific	command	m m
+pgfmathsec	command	m
+pgfmathsetbasenumberlength	command	m
+pgfmathsetcount	command	m m
+pgfmathsetcounter	command	m m
+pgfmathsetlength	command	m m
+pgfmathsetlengthmacro	command	m m
+pgfmathsetmacro	command	m m
+pgfmathsetresultunitscale	command	m
+pgfmathsetseed	command	m
+pgfmathsign	command	m
+pgfmathsin	command	m
+pgfmathsincos	command	m
+pgfmathsinh	command	m
+pgfmathsmuggle	command	#1\endgroup
+pgfmathsqrt	command	m
+pgfmathsubtract	command	m m
+pgfmathtan	command	m
+pgfmathtanh	command	m
+pgfmathtodigitlist	command	m m
+pgfmathtrue	command	-
+pgfmathtruncatemacro	command	m m
+pgfmathunitsdeclaredfalse	command	unknown
+pgfmathunitsdeclaredtrue	command	unknown
+pgfmathveclen	command	m m
+pgfmathwidth	command	m
+pgfmatrix	command	m m m m m m
+pgfmatrixbeforeassemblenode	command	m
+pgfmatrixbegincode	command	-
+pgfmatrixcolumnsep	command	unknown
+pgfmatrixcurrentcolumn	counter-or-register	-
+pgfmatrixcurrentrow	counter-or-register	-
+pgfmatrixemptycode	command	-
+pgfmatrixendcode	command	-
+pgfmatrixendrow	command	unknown
+pgfmatrixfalse	command	unknown
+pgfmatrixnextcell	command	unknown
+pgfmatrixrowsep	command	unknown
+pgfmatrixtrue	command	unknown
+pgfmetadecoration	environment	m
+pgfmetadecorationsegmentamplitude	command	unknown
+pgfmetadecorationsegmentlength	command	unknown
+pgfmoveto	command	m
+pgfmultipartnode	command	m m m m
+pgfnode	command	m m m m m
+pgfnodealias	command	m m
+pgfnodeborder	command	m m m
+pgfnodebox	command	#1[#2]#3#4#5#6
+pgfnodecenter	command	m
+pgfnodecircle	command	#1[#2]#3#4
+pgfnodeconncurve	command	m m m m m m
+pgfnodeconnline	command	m m
+pgfnodeconnstart	command	[#1]#2#3
+pgfnodelabel	command	#1#2[#3][#4]#5
+pgfnodelabelrotated	command	#1#2[#3][#4]#5
+pgfnodepartimagebox	symbol	-
+pgfnodeparttextbox	symbol	-
+pgfnodepostsetupcode	command	m m
+pgfnoderect	command	#1[#2]#3#4
+pgfnoderelative	command	#1[#2]#3
+pgfnoderename	command	m m
+pgfnodesetsepend	command	m
+pgfnodesetsepstart	command	m
+pgfnormalise	command	m
+pgfnumtableread	command	unknown
+pgfonlayer	environment	m
+pgforigin	command	unknown
+pgfpartway	command	m m m
+pgfpatharc	command	m m m
+pgfpatharcaxes	command	m m m m
+pgfpatharcto	command	m m m m m m
+pgfpatharctomaxstepsize	command	unknown
+pgfpatharctoprecomputed	command	m m m m m m m m
+pgfpathcircle	command	m m
+pgfpathclose	command	unknown
+pgfpathcosine	command	m
+pgfpathcurvebetweentime	command	unknown
+pgfpathcurvebetweentimecontinue	command	unknown
+pgfpathcurveto	command	m m m
+pgfpathellipse	command	m m m
+pgfpathgrid	command	unknown
+pgfpathlineto	command	m
+pgfpathmoveto	command	m
+pgfpathparabola	command	m m
+pgfpathqcircle	command	m
+pgfpathqcurveto	command	m m m m m m
+pgfpathqlineto	command	m m
+pgfpathqmoveto	command	m m
+pgfpathquadraticcurveto	command	m m
+pgfpathrectangle	command	unknown
+pgfpathrectanglecorners	command	m m
+pgfpathsine	command	m
+pgfpathsnakealongvector	command	m m m
+pgfpathsnakesto	command	m m
+pgfpathsnaketo	command	m m
+pgfpatternreleasename	command	m
+pgfpic	symbol	-
+pgfpicture	environment	unknown
+pgfpictureboxed	environment	m m m m
+pgfpicturefalse	command	unknown
+pgfpicturetrue	command	unknown
+pgfplotbarshift	command	unknown
+pgfplotbarwidth	command	unknown
+pgfplotfunction	command	m m m
+pgfplotgnuplot	command	unknown
+pgfplothandlerclosedcurve	command	unknown
+pgfplothandlerconstantlineto	command	unknown
+pgfplothandlerconstantlinetomarkmid	command	unknown
+pgfplothandlerconstantlinetomarkright	command	unknown
+pgfplothandlercurveto	command	unknown
+pgfplothandlerdiscard	command	unknown
+pgfplothandlergapcycle	command	unknown
+pgfplothandlergaplineto	command	unknown
+pgfplothandlerjumpmarkleft	command	unknown
+pgfplothandlerjumpmarkmid	command	unknown
+pgfplothandlerjumpmarkright	command	unknown
+pgfplothandlerlineto	command	unknown
+pgfplothandlermark	command	m
+pgfplothandlermarklisted	command	m m
+pgfplothandlerpolarcomb	command	unknown
+pgfplothandlerpolygon	command	unknown
+pgfplothandlerrecord	command	m
+pgfplothandlerxbar	command	unknown
+pgfplothandlerxbarinterval	command	unknown
+pgfplothandlerxcomb	command	unknown
+pgfplothandlerybar	command	unknown
+pgfplothandlerybarinterval	command	unknown
+pgfplothandlerycomb	command	unknown
+pgfplotmarksize	length	-
+pgfplotsDQ	command	-
+pgfplotsHASH	command	-
+pgfplotsPERCENT	command	-
+pgfplotsVERTBAR	command	-
+pgfplotsaftergroupcollectinto	command	#1#2\pgfplots@EOI
+pgfplotsapplistXXclear	command	unknown
+pgfplotsapplistXXedefcontenttomacro	command	m
+pgfplotsapplistXXexecute	command	m
+pgfplotsapplistXXflushbuffers	command	unknown
+pgfplotsapplistXXglobal	command	-
+pgfplotsapplistXXglobalclear	command	unknown
+pgfplotsapplistXXglobaledefcontenttomacro	command	m
+pgfplotsapplistXXglobalexecute	command	m
+pgfplotsapplistXXglobalflushbuffers	command	unknown
+pgfplotsapplistXXgloballet	command	m
+pgfplotsapplistXXglobalnewempty	command	unknown
+pgfplotsapplistXXglobalpushback	command	m
+pgfplotsapplistXXglobalxdefcontenttomacro	command	m
+pgfplotsapplistXXlet	command	m
+pgfplotsapplistXXnewempty	command	unknown
+pgfplotsapplistXXpushback	command	m
+pgfplotsapplistXXxdefcontenttomacro	command	m
+pgfplotsapplistXedefcontenttomacro	command	#1\to #2
+pgfplotsapplistXexecute	command	m
+pgfplotsapplistXflushbuffers	command	m
+pgfplotsapplistXglobalflushbuffers	command	m
+pgfplotsapplistXgloballet	command	#1=#2
+pgfplotsapplistXglobalnewempty	command	m
+pgfplotsapplistXglobalpushback	command	#1\to #2
+pgfplotsapplistXlet	command	#1=#2
+pgfplotsapplistXnewempty	command	unknown
+pgfplotsapplistXpushback	command	#1\to #2
+pgfplotsapplistXxdefcontenttomacro	command	#1\to #2
+pgfplotsapplistedefcontenttomacro	command	#1\to #2
+pgfplotsapplistexecute	command	m
+pgfplotsapplistnewempty	command	m
+pgfplotsapplistpushback	command	#1\to #2
+pgfplotsapplistxdefcontenttomacro	command	#1\to #2
+pgfplotsarraybinarysearch	command	m m m m
+pgfplotsarraycheckempty	command	m
+pgfplotsarraycopy	command	#1\to #2
+pgfplotsarrayemptyfalse	command	unknown
+pgfplotsarrayemptytrue	command	unknown
+pgfplotsarrayforeach	command	#1\as #2#3
+pgfplotsarrayforeachreversed	command	#1\as #2#3
+pgfplotsarrayforeachreversedungrouped	command	#1\as #2#3
+pgfplotsarrayforeachungrouped	command	#1\as #2#3
+pgfplotsarrayfrompgfplotslist	command	m m
+pgfplotsarrayifdefined	command	m m m
+pgfplotsarrayinsertionsort	command	m
+pgfplotsarrayletentry	command	#1\of #2=#3
+pgfplotsarrayletentryglobal	command	#1\of #2=#3
+pgfplotsarraynew	command	m m
+pgfplotsarraynewempty	command	m
+pgfplotsarraynewemptyglobal	command	m
+pgfplotsarraypushback	command	#1\to #2
+pgfplotsarraypushbackglobal	command	#1\to #2
+pgfplotsarrayresize	command	m m
+pgfplotsarrayresizeglobal	command	m m
+pgfplotsarrayselect	command	#1\of #2\to #3
+pgfplotsarrayset	command	#1\of #2\to #3
+pgfplotsarraysetglobal	command	#1\of #2\to #3
+pgfplotsarraysize	command	#1\to #2
+pgfplotsarraysizeof	command	m
+pgfplotsarraysizetomacro	command	#1\to #2
+pgfplotsarraysort	command	unknown
+pgfplotsarraytotext	command	m
+pgfplotsarrayvalueofelem	command	#1\of #2
+pgfplotsautocompletemeshkeys	command	unknown
+pgfplotsaxisdeserializedatapointfrom	command	m
+pgfplotsaxisfilteredcoordsaway	command	-
+pgfplotsaxisifcontainspoint	command	m m
+pgfplotsaxisifhaspointmeta	command	m m
+pgfplotsaxisparsecoordinateokfalse	command	unknown
+pgfplotsaxisparsecoordinateoktrue	command	unknown
+pgfplotsaxisplothasjumps	command	-
+pgfplotsaxisplothasunboundedpointmeta	command	-
+pgfplotsaxisplotphase	command	-
+pgfplotsaxisserializedatapoint	command	unknown
+pgfplotsaxisserializedatapointtostring	command	unknown
+pgfplotsaxistransformcs	command	m m
+pgfplotsaxistransformfromdatacs	command	unknown
+pgfplotsaxisupdatelimitsforpointmeta	command	m
+pgfplotsaxisvisphasegetpoint	command	unknown
+pgfplotsaxisvisphasetransformcoordinateentry	command	m m
+pgfplotsaxisvisphasetransformpointmeta	command	unknown
+pgfplotsaxisvisphasetransformpointmetaifany	command	unknown
+pgfplotsbinaryatcode	command	unknown
+pgfplotsbinaryempty	command	-
+pgfplotsbinaryencodedimenmaplinearly	command	m
+pgfplotsbinaryencodesignedmaplinearly	command	m
+pgfplotsbinaryencodeunsigned	command	m
+pgfplotsbinarysetbytes	command	m
+pgfplotsbinarytoluabinary	command	m
+pgfplotscharno	command	m
+pgfplotscoloraddweighted	command	m m m m
+pgfplotscolorbarCMYKworkaroundfalse	command	unknown
+pgfplotscolorbarCMYKworkaroundtrue	command	unknown
+pgfplotscolorbardrawstandalone	command	unknown
+pgfplotscolorbarfromname	command	m
+pgfplotscolormapaccess	command	[#1:#2]
+pgfplotscolormapassertexists	command	m
+pgfplotscolormapcolorcompsof	command	m
+pgfplotscolormapcolorspaceof	command	m
+pgfplotscolormapdefinemappedcolor	command	m
+pgfplotscolormapfind	command	[#1:#2]
+pgfplotscolormapfindpiecewiseconst	command	[#1:#2]
+pgfplotscolormapgetcolor	command	m m
+pgfplotscolormapgetcolorcomps	command	m
+pgfplotscolormapgetcolorspace	command	m
+pgfplotscolormapgetindex	command	m m
+pgfplotscolormapgetmeshwidth	command	m
+pgfplotscolormapgetpositions	command	[#1:#2]#3
+pgfplotscolormapifdefined	command	m m m
+pgfplotscolormapifdrawslastcolor	command	m m m
+pgfplotscolormapifisuniform	command	m m m
+pgfplotscolormapifrequiresextrainterval	command	m m m
+pgfplotscolormaplastindexof	command	m
+pgfplotscolormappdfmax	command	unknown
+pgfplotscolormaprange	command	unknown
+pgfplotscolormapreversedtoshadingspec	command	m m m
+pgfplotscolormapserializeXtomacro	command	m m
+pgfplotscolormapserializecomponentstomacro	command	m m
+pgfplotscolormapserializetomacro	command	m m
+pgfplotscolormapsetadditionalintervalwidth	command	m m
+pgfplotscolormapsizeof	command	m
+pgfplotscolormaptodatafile	command	unknown
+pgfplotscolormaptopdffunction	command	m
+pgfplotscolormaptoshadingspec	command	m m m
+pgfplotscolormaptoshadingspectorgb	command	-
+pgfplotscolornormalizesequence	environment	[#1]
+pgfplotscolornormalizesequenceaddweighted	command	m m m
+pgfplotscolornormalizesequencegetnumcomponents	command	unknown
+pgfplotscolornormalizesequencenext	command	m
+pgfplotscolornormalizesequencenextbycomponents	command	m m
+pgfplotscolornormalizesequencezero	command	unknown
+pgfplotscolorspacegetcomponents	command	m
+pgfplotscolorzero	command	m
+pgfplotscommandtostring	command	m m
+pgfplotscontourfilledcolormap	command	unknown
+pgfplotscontourpopulateallkeys	command	unknown
+pgfplotsconvertunittocoordinate	command	m m
+pgfplotscoordmath	command	m m
+pgfplotscoordmathclassfor	command	m
+pgfplotscoordmathid	command	unknown
+pgfplotscoordmathnotifydatascalesetfor	command	m
+pgfplotscoordmathparsemacro	command	m m
+pgfplotscreatecolormap	command	{
+pgfplotscreateplotcyclelist	command	m m
+pgfplotsdeclareborderanchorforaxis	command	m m m
+pgfplotsdeclareborderanchorforticklabelaxis	command	m m
+pgfplotsdeclarecoordmath	command	m m
+pgfplotsdeclarepatchclass	command	m m
+pgfplotsdeclarepointmetasource	command	m m
+pgfplotsdefineaxistype	command	unknown
+pgfplotsdefinecstransform	command	m m m
+pgfplotsdeprecatedstylecheck	command	m
+pgfplotsdequecopy	command	#1\to #2
+pgfplotsdequeforeach	command	#1\as #2#3
+pgfplotsdequeifempty	command	m m m
+pgfplotsdequenewempty	command	m
+pgfplotsdequepopfront	command	#1\to #2
+pgfplotsdequepushback	command	#1\to #2
+pgfplotsdetermineemptylinehandler	command	unknown
+pgfplotsexceptionmsg	command	-
+pgfplotsextra	command	unknown
+pgfplotsforeachentryinCSV	command	m m m
+pgfplotsforeachentryinCSVisterminated	command	m m m
+pgfplotsforeachlogarithmicformatresultwith	command	m
+pgfplotsforeachlogarithmicmathid	command	unknown
+pgfplotsforeachlogarithmicungrouped	command	[#1]
+pgfplotsforeachtodomain	command	m
+pgfplotsforeachungrouped	command	m
+pgfplotsforeachungroupedassumenumericfalse	command	unknown
+pgfplotsforeachungroupedassumenumerictrue	command	unknown
+pgfplotsgetadjacentsurfsforaxisline	command	#1\to #2#3
+pgfplotsgetchar	command	m
+pgfplotsgetcoordmathfor	command	m
+pgfplotsgetlayerforstyle	command	m
+pgfplotsgetnormalforcurrentview	command	unknown
+pgfplotsgloballet	command	unknown
+pgfplotsglobalretval	symbol	-
+pgfplotsifaxislineisforeground	command	m m m
+pgfplotsifaxislineisonconvexhull	command	m m m
+pgfplotsifaxissurfaceisforeground	command	m m m
+pgfplotsifaxisthreedim	command	m m
+pgfplotsifcurplotthreedim	command	m m
+pgfplotsifcyclelistexists	command	m m m
+pgfplotsiffileexists	command	m m m
+pgfplotsifinaddplottablestruct	command	m m
+pgfplotsifinaxis	command	m m
+pgfplotsifinplot	command	m m
+pgfplotsifissurveyphase	command	m m
+pgfplotsifisvisualizationphase	command	m m
+pgfplotsiflibraryloaded	command	m m m
+pgfplotsifnodeexists	command	m m m
+pgfplotsifpointmetaisbounded	command	m m m
+pgfplotsinvokeforeach	command	m m
+pgfplotslegendfromname	command	m
+pgfplotslibrarysurfactivateshadefill	command	unknown
+pgfplotslibrarysurfdraw	command	unknown
+pgfplotslibrarysurfdrawinpicture	command	unknown
+pgfplotslibrarysurfprocesscoordinate	command	m
+pgfplotslibrarysurfstreamcoord	command	m m
+pgfplotslibrarysurfstreamend	command	unknown
+pgfplotslibrarysurfstreamstart	command	unknown
+pgfplotslibrarysurfusepath	command	unknown
+pgfplotslistcheckempty	command	m
+pgfplotslistconcat	command	#1=#2&#3
+pgfplotslistcopy	command	#1\to #2
+pgfplotslistemptyfalse	command	unknown
+pgfplotslistemptytrue	command	unknown
+pgfplotslistforeach	command	#1\as #2#3
+pgfplotslistforeachungrouped	command	#1\as #2#3
+pgfplotslistfront	command	#1\to #2
+pgfplotslistnew	command	m m
+pgfplotslistnewempty	command	m
+pgfplotslistpopfront	command	#1\to #2
+pgfplotslistpushback	command	#1\to #2
+pgfplotslistpushbackglobal	command	#1\to #2
+pgfplotslistpushfront	command	#1\to #2
+pgfplotslistpushfrontglobal	command	#1\to #2
+pgfplotslistselect	command	#1\of #2\to #3
+pgfplotslistselectorempty	command	#1\of #2\to #3
+pgfplotslistset	command	#1\of #2\to #3
+pgfplotslistsize	command	#1\to #2
+pgfplotsloglevel	command	-
+pgfplotsloop	command	m m
+pgfplotsloopcontinuefalse	command	unknown
+pgfplotsloopcontinuetrue	command	unknown
+pgfplotsmarklistfill	command	unknown
+pgfplotsmatchcubeparts	command	m m m
+pgfplotsmathcarttopol	command	m m m m
+pgfplotsmathcarttopolbasic	command	m m m m
+pgfplotsmathdeclarepseudoconstant	command	m m
+pgfplotsmathdefinemacrolnbase	command	m m
+pgfplotsmathfloatmax	command	m m
+pgfplotsmathfloatmin	command	m m
+pgfplotsmathfloatviewdepthxyz	command	m m m
+pgfplotsmathlessthan	command	m m
+pgfplotsmathmax	command	m m
+pgfplotsmathmin	command	m m
+pgfplotsmathmodint	command	m m
+pgfplotsmathpoltocart	command	m m m m
+pgfplotsmathpoltocartbasic	command	m m m m
+pgfplotsmathredeclarepseudoconstant	command	m m
+pgfplotsmathvectoradd	command	m m m
+pgfplotsmathvectorcompwise	command	m m m m
+pgfplotsmathvectorcrossprod	command	m m m
+pgfplotsmathvectordatascaletrafoinverse	command	m m
+pgfplotsmathvectorfromstring	command	m m
+pgfplotsmathvectorlength	command	m m
+pgfplotsmathvectorscalarproduct	command	m m m
+pgfplotsmathvectorscale	command	m m m
+pgfplotsmathvectorscaleindividually	command	m m m
+pgfplotsmathvectorsubtract	command	m m m
+pgfplotsmathvectorsum	command	m m
+pgfplotsmathvectortocomponents	command	m m m
+pgfplotsmathvectortostring	command	m m
+pgfplotsmathvectorviewdepth	command	m
+pgfplotsmathviewdepthxyz	command	m m m
+pgfplotsmatrixLUbacksubst	command	#1\perm #2\inout #3
+pgfplotsmatrixLUdecomp	command	#1\perm #2\sign #3
+pgfplotsmatrixLUdecompwarnsingular	command	unknown
+pgfplotsmatrixforeach	command	#1\as #2#3
+pgfplotsmatrixforeachrowend	command	-
+pgfplotsmatrixifdefined	command	m m m
+pgfplotsmatrixletentry	command	#1,#2\of #3=#4
+pgfplotsmatrixnewempty	command	m
+pgfplotsmatrixresize	command	m m m
+pgfplotsmatrixselect	command	#1,#2\of #3\to #4
+pgfplotsmatrixset	command	#1,#2\of #3\to #4
+pgfplotsmatrixsize	command	#1\to #2#3
+pgfplotsmatrixsizetomacro	command	#1\to #2#3
+pgfplotsmatrixsolveLEQS	command	#1=#2
+pgfplotsmatrixtotext	command	m
+pgfplotsmatrixvalueofelem	command	#1,#2\of #3
+pgfplotsonlayer	environment	m
+pgfplotspatchclass	command	m m
+pgfplotspatchclasserror	command	m m
+pgfplotspatchready	command	-
+pgfplotspatchvertex	command	#1#2#3#4:#5\endvertex
+pgfplotspatchvertexaccumstart	command	unknown
+pgfplotspatchvertexadd	command	#1#2#3#4:#5\times #6
+pgfplotspatchvertexaddXY	command	#1#2#3#4:#5\times #6
+pgfplotspatchvertexcopymeta	command	#1\to #2
+pgfplotspatchvertexcopymetaifbounded	command	#1\to #2
+pgfplotspatchvertexfinish	command	m
+pgfplotspatchvertexfinishXY	command	m
+pgfplotspathaxisoutline	command	unknown
+pgfplotsplotfromname	command	m
+pgfplotsplothandlerLUAfactory	command	-
+pgfplotsplothandlerLUAvisualizerfactory	command	-
+pgfplotsplothandlerappendjumpmarker	command	unknown
+pgfplotsplothandlercontourexternal	command	unknown
+pgfplotsplothandlercontourfilled	command	unknown
+pgfplotsplothandlercontourplacelabels	command	m
+pgfplotsplothandlercontourprepared	command	unknown
+pgfplotsplothandlerdeserializepointfrom	command	m
+pgfplotsplothandlerdeserializestatefrom	command	m
+pgfplotsplothandlergraphics	command	unknown
+pgfplotsplothandlergraphicspointmapcomputerequiredview	command	unknown
+pgfplotsplothandlergraphicspointmappoint	command	(#1,#2,#3)(#4,#5)
+pgfplotsplothandlerhistadvancebin	command	m
+pgfplotsplothandlerhistgetbinfor	command	m
+pgfplotsplothandlerhistgetintervalstartfor	command	m
+pgfplotsplothandlerhistogram	command	unknown
+pgfplotsplothandlerhistsettol	command	m
+pgfplotsplothandlerifcurrentpointcanbefirstlast	command	m m
+pgfplotsplothandlermesh	command	unknown
+pgfplotsplothandlermeshusepathfill	command	-
+pgfplotsplothandlermeshusepathfillstroke	command	-
+pgfplotsplothandlermeshusepathstroke	command	-
+pgfplotsplothandlername	command	unknown
+pgfplotsplothandlernotifyscanlinecomplete	command	-
+pgfplotsplothandlerpointtokeys	command	m
+pgfplotsplothandlerquiver	command	unknown
+pgfplotsplothandlerquivererror	command	unknown
+pgfplotsplothandlerserializepointto	command	m
+pgfplotsplothandlerserializestateto	command	m
+pgfplotsplothandlersurveyaddoptions	command	m
+pgfplotsplothandlersurveyaftersetpointmeta	command	-
+pgfplotsplothandlersurveybeforesetpointmeta	command	-
+pgfplotsplothandlersurveydifflen	command	m m
+pgfplotsplothandlersurveyend	command	-
+pgfplotsplothandlersurveypoint	command	unknown
+pgfplotsplothandlersurveypointattime	command	m m m
+pgfplotsplothandlersurveystart	command	-
+pgfplotsplothandlertofile	command	m
+pgfplotsplothandlertransformslopedattime	command	m m m
+pgfplotsplothandlervisualizejump	command	unknown
+pgfplotspointaxisdirectionxy	command	m m
+pgfplotspointaxisdirectionxyz	command	m m m
+pgfplotspointaxisxy	command	m m
+pgfplotspointaxisxyz	command	m m m
+pgfplotspointbbdiagonal	command	unknown
+pgfplotspointbblowerleft	command	unknown
+pgfplotspointbbupperright	command	unknown
+pgfplotspointdescriptionbyanchor	command	m
+pgfplotspointfromcsvvector	command	m m
+pgfplotspointgetcoordinates	command	unknown
+pgfplotspointgetcoordinatesfromnormalized	command	unknown
+pgfplotspointgetnormalizedcoordinates	command	unknown
+pgfplotspointgetnormalizedzerolevelcoordinates	command	unknown
+pgfplotspointgetzerolevelcoordinates	command	unknown
+pgfplotspointmeta	command	unknown
+pgfplotspointmetainputhandler	command	-
+pgfplotspointmetatransformed	command	unknown
+pgfplotspointmetatransformedrange	command	unknown
+pgfplotspointnormalizedaxisxy	command	m m
+pgfplotspointnormalizedaxisxyz	command	m m m
+pgfplotspointonorientedsurfaceab	command	m m
+pgfplotspointonorientedsurfaceabgetcontainedaxisline	command	m m
+pgfplotspointonorientedsurfaceabmatchaxisline	command	m m
+pgfplotspointonorientedsurfaceabsetupfor	command	m m m
+pgfplotspointonorientedsurfaceabsetupforsetx	command	m m
+pgfplotspointonorientedsurfaceabsetupforsety	command	m m
+pgfplotspointonorientedsurfaceabsetupforsetz	command	m m
+pgfplotspointonorientedsurfaceabtolinespec	command	m m
+pgfplotspointonorientedsurfaceabwithbshift	command	m m m
+pgfplotspointonorientedsurfacespec	command	-
+pgfplotspointonorientedsurfacespecsymbol	command	-
+pgfplotspointonorientedsurfacespecunordered	command	-
+pgfplotspointouternormalvectorofaxis	command	m
+pgfplotspointouternormalvectorofaxisgetv	command	m
+pgfplotspointouternormalvectorofaxissetv	command	m m
+pgfplotspointouternormalvectorofticklabelaxis	command	m
+pgfplotspointpatchvertex	command	#1#2#3#4:#5\endvertex
+pgfplotspointplotattime	command	unknown
+pgfplotspointplotattimeaddtocache	command	m
+pgfplotspointplotattimeclearcache	command	unknown
+pgfplotspointplotattimegetfromcache	command	m
+pgfplotspointrelaxisxy	command	m m
+pgfplotspointrelaxisxyz	command	m m m
+pgfplotspointticklabelcs	command	unknown
+pgfplotspointticklabelnoshiftcs	command	m m
+pgfplotspointviewdir	command	unknown
+pgfplotspreparemeshkeydefaults	command	unknown
+pgfplotsprependlistXflushbuffers	command	m
+pgfplotsprependlistXlet	command	#1=#2
+pgfplotsprependlistXnewempty	command	m
+pgfplotsprependlistXpushfront	command	#1\to #2
+pgfplotsqaftergroupeach	command	m
+pgfplotsqpointaxisxy	command	m m
+pgfplotsqpointaxisxyz	command	m m m
+pgfplotsqpointoutsideofaxis	command	m m m
+pgfplotsqpointoutsideofaxisrel	command	m m m
+pgfplotsqpointoutsideofaxistransformed	command	m m m
+pgfplotsqpointoutsideofticklabelaxis	command	m m m
+pgfplotsqpointoutsideofticklabelaxisrel	command	m m m
+pgfplotsqpointoutsideofticklabelaxistransformed	command	m m m
+pgfplotsqpointxy	command	m m
+pgfplotsqpointxyz	command	m m m
+pgfplotsqpointxyzabsolutesize	command	m m m
+pgfplotsreplacepdfmark	command	m m
+pgfplotsresetplothandler	command	unknown
+pgfplotsrethrow	command	unknown
+pgfplotsretval	command	unknown
+pgfplotsretvalb	command	-
+pgfplotsrevision	command	unknown
+pgfplotsrevisiondate	command	unknown
+pgfplotsrevisiondatetime	command	unknown
+pgfplotsscalarproductofvectors	command	m m
+pgfplotsscanlinedisablechanges	command	unknown
+pgfplotsscanlinelengthinitzero	command	unknown
+pgfplotsset	command	{
+pgfplotssetaxesfromazel	command	m m m
+pgfplotssetaxistype	command	m
+pgfplotssetcoordmathfor	command	m m
+pgfplotssetlateoptions	command	m
+pgfplotssetlayers	command	unknown
+pgfplotssetpointmetainput	command	m m
+pgfplotssurveyphaseaddoptionsbeforesurveybegins	command	m
+pgfplotssurveyphaseinputclass	command	unknown
+pgfplotstablecollectoneargwithpreparecatcodes	command	m
+pgfplotstablecollectoneargwithpreparecatcodesnorestore	command	m
+pgfplotstablecopy	command	#1\to #2
+pgfplotstablecreatecol	command	unknown
+pgfplotstableforeachcolumn	command	#1\as #2#3
+pgfplotstableforeachcolumnelement	command	#1\of #2\as #3#4
+pgfplotstablegenerateuniquecolnamefor	command	m
+pgfplotstablegetcolsof	command	m
+pgfplotstablegetcolumn	command	#1\of #2\to #3
+pgfplotstablegetcolumnbyindex	command	#1\of #2\to #3
+pgfplotstablegetcolumnbyname	command	#1\of #2\to #3
+pgfplotstablegetcolumnfromstruct	command	#1\of #2\to #3
+pgfplotstablegetcolumnindexforname	command	#1\of #2\to #3
+pgfplotstablegetcolumnlist	command	#1\to #2
+pgfplotstablegetcolumnnamebyindex	command	#1\of #2\to #3
+pgfplotstablegetelem	command	#1#2\of #3
+pgfplotstablegetname	command	m m
+pgfplotstablegetrowsof	command	m
+pgfplotstablegetscanlinelength	command	m m
+pgfplotstableifiscreateonuse	command	m m m
+pgfplotstableinstallignorechars	command	unknown
+pgfplotstablemodifyeachcolumnelement	command	#1\of #2\as #3#4
+pgfplotstablenameof	command	m
+pgfplotstableread	command	unknown
+pgfplotstablereadpreparecatcodes	command	unknown
+pgfplotstablereadrestorecatcodes	command	-
+pgfplotstableresolvecolname	command	#1\of #2\to #3
+pgfplotstablescanlinelengthof	command	m
+pgfplotstableset	command	unknown
+pgfplotstabletypeset	command	unknown
+pgfplotstabletypesetfile	command	unknown
+pgfplotstableuninstallignorechars	command	-
+pgfplotsthreedimfalse	command	unknown
+pgfplotsthreedimtrue	command	unknown
+pgfplotsthrow	command	#1#2\pgfeov
+pgfplotsticklabelaxisspec	command	m
+pgfplotstransformcoordinatex	command	m
+pgfplotstransformcoordinatey	command	m
+pgfplotstransformcoordinatez	command	m
+pgfplotstransformdirectionx	command	m
+pgfplotstransformdirectiony	command	m
+pgfplotstransformdirectionz	command	m
+pgfplotstransformplotattime	command	m
+pgfplotstransformtoaxisdirection	command	unknown
+pgfplotstreamend	command	-
+pgfplotstreamnewdataset	command	unknown
+pgfplotstreampoint	command	m
+pgfplotstreampointoutlier	command	m
+pgfplotstreampointundefined	command	unknown
+pgfplotstreamspecial	command	-
+pgfplotstreamstart	command	-
+pgfplotstry	command	#1\catch #2\endpgfplotstry
+pgfplotsusecompatibilityfile	command	m
+pgfplotsutilforeachcommasep	command	#1\as #2#3
+pgfplotsutilifcontainsmacro	command	m m m
+pgfplotsutilifdategreaterthan	command	#1-#2-#3\cmp #4-#5-#6\relax #7#8
+pgfplotsutilifdatelessthan	command	#1-#2-#3\cmp #4-#5-#6\relax #7#8
+pgfplotsutilifstartswith	command	m m m m
+pgfplotsutilifstringequal	command	m m m m
+pgfplotsutilsortfour	command	m m m m
+pgfplotsutilsortthree	command	m m m
+pgfplotsutilstrcmp	command	m m
+pgfplotsutilstrreplace	command	m m m
+pgfplotsvalueoflargesttickdimen	command	m
+pgfplotsversion	command	unknown
+pgfplotsversiondate	command	unknown
+pgfplotsversiondatetime	command	unknown
+pgfplotswarning	command	#1#2\pgfeov
+pgfplotxyfile	command	m
+pgfplotxyzfile	command	m
+pgfplotxzerolevelstreamconstant	command	m
+pgfplotxzerolevelstreamend	command	-
+pgfplotxzerolevelstreamnext	command	-
+pgfplotxzerolevelstreamstart	command	-
+pgfplotyzerolevelstreamconstant	command	m
+pgfplotyzerolevelstreamend	command	-
+pgfplotyzerolevelstreamnext	command	-
+pgfplotyzerolevelstreamstart	command	-
+pgfpoint	command	m m
+pgfpointadd	command	m m
+pgfpointanchor	command	m m
+pgfpointarcaxesattime	command	m m m m m m
+pgfpointborderellipse	command	m m
+pgfpointborderrectangle	command	m m
+pgfpointcurveattime	command	m m m m m
+pgfpointcylindrical	command	m m m
+pgfpointdecoratedinputsegmentfirst	command	unknown
+pgfpointdecoratedinputsegmentlast	command	unknown
+pgfpointdecoratedpathfirst	command	unknown
+pgfpointdecoratedpathlast	command	unknown
+pgfpointdiff	command	m m
+pgfpointintersectionofcircles	command	m m m m m
+pgfpointintersectionoflines	command	m m m m
+pgfpointlineatdistance	command	m m m
+pgfpointlineattime	command	m m m
+pgfpointnormalised	command	m
+pgfpointorigin	command	unknown
+pgfpointpolar	command	m m
+pgfpointpolarxy	command	m m
+pgfpointscale	command	m m
+pgfpointshapeborder	command	m m
+pgfpointspherical	command	m m m
+pgfpointtransformed	command	m
+pgfpointtransformednonlinear	command	m
+pgfpointxy	command	m m
+pgfpointxyz	command	m m m
+pgfpolar	command	m m
+pgfpoptype	command	-
+pgfpositionnodelater	command	m
+pgfpositionnodelaterbox	command	-
+pgfpositionnodenow	command	m
+pgfprependlistlet	command	#1=#2
+pgfprependlistnewempty	command	m
+pgfprependlistpushfront	command	#1\to #2
+pgfprocesscheckclosed	command	m m
+pgfprocesspathextractpoints	command	m
+pgfprocesspathreplacestartandend	command	m m m
+pgfprocessround	command	m m
+pgfprocesssplitpath	command	m
+pgfprocesssplitsubpath	command	m
+pgfpushtype	command	-
+pgfputarrow	command	m m m
+pgfputat	command	m m
+pgfputlabelrotated	command	m m m m m
+pgfqbezier	command	m m m m m m
+pgfqbox	command	m
+pgfqboxsynced	command	m
+pgfqcurveto	command	m m m m m m
+pgfqkeys	command	unknown
+pgfqkeysactivatefamiliesandfilteroptions	command	m m m
+pgfqkeysactivatesinglefamilyandfilteroptions	command	m m m
+pgfqkeysalso	command	m m
+pgfqkeysfiltered	command	m
+pgfqlineto	command	m m
+pgfqmoveto	command	m m
+pgfqpoint	command	m m
+pgfqpointpolar	command	m m
+pgfqpointscale	command	m m
+pgfqpointxy	command	m m
+pgfqpointxyz	command	m m m
+pgfqstroke	command	unknown
+pgfrcsatcode	command	unknown
+pgfrcsloaded	command	-
+pgfrdfabout	command	m
+pgfrdfcontent	command	m
+pgfrdfdatatype	command	m
+pgfrdfhref	command	m
+pgfrdfinlist	command	-
+pgfrdfprefix	command	m
+pgfrdfproperty	command	m
+pgfrdfrel	command	m
+pgfrdfresource	command	m
+pgfrdfrev	command	m
+pgfrdfsrc	command	m
+pgfrdftypeof	command	m
+pgfrdfvocab	command	m
+pgfrealjobname	command	m
+pgfrect	command	o{} [#1]#2#3
+pgfrelative	command	m m
+pgfrememberpicturepositiononpagefalse	command	unknown
+pgfrememberpicturepositiononpagetrue	command	unknown
+pgfresetboundingbox	command	unknown
+pgfresetnontranslationattimefalse	command	unknown
+pgfresetnontranslationattimetrue	command	unknown
+pgfretval	command	unknown
+pgfrevision	command	unknown
+pgfrevisiondate	command	unknown
+pgfrotateby	environment	m
+pgfscope	environment	unknown
+pgfset	command	unknown
+pgfsetadditionalshadetransform	command	m
+pgfsetarrowoptions	command	m m
+pgfsetarrows	command	m
+pgfsetarrowsend	command	m
+pgfsetarrowsstart	command	m
+pgfsetbaseline	command	m
+pgfsetbaselinepointlater	command	m
+pgfsetbaselinepointnow	command	m
+pgfsetbeveljoin	command	unknown
+pgfsetblendmode	command	m
+pgfsetbuttcap	command	unknown
+pgfsetcolor	command	m
+pgfsetcornersarced	command	m
+pgfsetdash	command	m m
+pgfsetdecorationsegmenttransformation	command	m
+pgfsetendarrow	command	m
+pgfseteorule	command	unknown
+pgfsetfading	command	m m
+pgfsetfadingforcurrentpath	command	m m
+pgfsetfadingforcurrentpathstroked	command	m m
+pgfsetfillcolor	command	m
+pgfsetfillopacity	command	m
+pgfsetfillpattern	command	m m
+pgfsetinnerlinewidth	command	m
+pgfsetinnerstrokecolor	command	m
+pgfsetlayers	command	m
+pgfsetlinetofirstplotpoint	command	unknown
+pgfsetlinewidth	command	m
+pgfsetmatrixcolumnsep	command	m
+pgfsetmatrixrowsep	command	m
+pgfsetmiterjoin	command	unknown
+pgfsetmiterlimit	command	m
+pgfsetmovetofirstplotpoint	command	unknown
+pgfsetnonzerorule	command	unknown
+pgfsetpath	command	m
+pgfsetplotmarkphase	command	m
+pgfsetplotmarkrepeat	command	m
+pgfsetplotmarksize	command	m
+pgfsetplottension	command	m
+pgfsetrectcap	command	unknown
+pgfsetroundcap	command	unknown
+pgfsetroundjoin	command	unknown
+pgfsetshapeinnerxsep	command	m
+pgfsetshapeinnerysep	command	m
+pgfsetshapeminheight	command	m
+pgfsetshapeminwidth	command	m
+pgfsetshapeouterxsep	command	m
+pgfsetshapeouterysep	command	m
+pgfsetshortenend	command	m
+pgfsetshortenstart	command	m
+pgfsetsnakesegmenttransformation	command	m
+pgfsetstartarrow	command	m
+pgfsetstrokecolor	command	m
+pgfsetstrokeopacity	command	m
+pgfsettransform	command	m
+pgfsettransformentries	command	m m m m m m
+pgfsettrimleft	command	m
+pgfsettrimleftpointlater	command	m
+pgfsettrimleftpointnow	command	m
+pgfsettrimright	command	m
+pgfsettrimrightpointlater	command	m
+pgfsettrimrightpointnow	command	m
+pgfsetxvec	command	m
+pgfsetyvec	command	m
+pgfsetzvec	command	m
+pgfshadecolortocmyk	command	m m
+pgfshadecolortogray	command	m m
+pgfshadecolortorgb	command	m m
+pgfshadepath	command	m m
+pgfshadingmodelcmykfalse	command	unknown
+pgfshadingmodelcmyktrue	command	unknown
+pgfshadingmodelgrayfalse	command	unknown
+pgfshadingmodelgraytrue	command	unknown
+pgfshadingmodelrgbfalse	command	unknown
+pgfshadingmodelrgbtrue	command	unknown
+pgfshapeborderusesincirclefalse	command	unknown
+pgfshapeborderusesincircletrue	command	unknown
+pgfshapeinnerxsep	command	unknown
+pgfshapeinnerysep	command	unknown
+pgfshapeminheight	command	unknown
+pgfshapeminwidth	command	unknown
+pgfshapeouterxsep	command	unknown
+pgfshapeouterysep	command	unknown
+pgfshell	command	unknown
+pgfsincos	command	m
+pgfslopedattimefalse	command	unknown
+pgfslopedattimetrue	command	unknown
+pgfsnakeangle	command	-
+pgfsnakecompleteddistance	length	-
+pgfsnakeremainingdistance	length	-
+pgfsnakesegmentamplitude	length	-
+pgfsnakesegmentangle	command	-
+pgfsnakesegmentaspect	command	-
+pgfsnakesegmentlength	length	-
+pgfsnakesegmentobjectlength	command	unknown
+pgfstroke	command	unknown
+pgfstrokeclip	command	unknown
+pgfsysanimationsupportedfalse	command	unknown
+pgfsysanimationsupportedtrue	command	unknown
+pgfsysdriver	command	unknown
+pgfsyspdfmark	command	m m m
+pgfsyssoftpathmovetorelevantfalse	command	unknown
+pgfsyssoftpathmovetorelevanttrue	command	unknown
+pgftext	command	unknown
+pgftransformarcaxesattime	command	m m m m m m
+pgftransformarrow	command	m m
+pgftransformationadjustments	command	unknown
+pgftransformcm	command	m m m m m
+pgftransformcurveattime	command	m m m m m
+pgftransforminvert	command	unknown
+pgftransformlineattime	command	m m m
+pgftransformnonlinear	command	m
+pgftransformreset	command	unknown
+pgftransformresetnontranslations	command	unknown
+pgftransformrotate	command	m
+pgftransformscale	command	m
+pgftransformshift	command	m
+pgftransformtriangle	command	m m m
+pgftransformxscale	command	m
+pgftransformxshift	command	m
+pgftransformxslant	command	m
+pgftransformyscale	command	m
+pgftransformyshift	command	m
+pgftransformyslant	command	m
+pgftranslate	environment	m
+pgftranslateto	command	m
+pgftransparencygroup	environment	unknown
+pgftypesetversion	command	unknown
+pgfuseid	command	m
+pgfuseimage	command	m
+pgfuseobject	command	m
+pgfuseobjectmagnify	command	m
+pgfusepath	command	m
+pgfusepathqclip	command	unknown
+pgfusepathqfill	command	unknown
+pgfusepathqfillstroke	command	unknown
+pgfusepathqstroke	command	unknown
+pgfuseplotmark	command	m
+pgfuseshading	command	m
+pgfusetype	command	m
+pgfutilconvertdcolon	command	unknown
+pgfutilensuremath	command	m
+pgfutilifcontainsmacro	command	m m m
+pgfutilifstartswith	command	m m m m
+pgfutilpreparefilename	command	m
+pgfutilsolvetwotwoleq	command	m m
+pgfutilsolvetwotwoleqfloat	command	m m
+pgfutilstrreplace	command	m m m
+pgfversion	command	unknown
+pgfversiondate	command	unknown
+pgfverticaltransformationadjustment	command	unknown
+pgfviewboxscope	environment	m m m m m
+pgfwarning	command	m
+pgfxy	command	(#1,#2)
+pgfxycurve	command	(#1,#2)(#3,#4)(#5,#6)(#7,#8)
+pgfxyline	command	(#1,#2)(#3,#4)
+pgfxyz	command	(#1,#2,#3)
+pgfzerocircle	command	m
+pgfzeroellipse	command	m m
+preparecolor	command	unknown
+preparecolorset	command	unknown
+presetMPconcat	command	unknown
+presetMPscale	command	unknown
+prettyprintnumber	command	unknown
+processMPpath	command	unknown
+processMPtoPDFfile	command	unknown
+providecolor	command	unknown
+providecolors	command	m
+providecolorset	command	unknown
+rangeGray	command	unknown
+rangeHSB	command	unknown
+rangeHsb	command	unknown
+rangeRGB	command	unknown
+rangetHsb	command	unknown
+rdivide	command	m m
+rectangleaxis	command	-
+reflectbox	command	unknown
+repeatpgfmathloop	command	-
+resetMPstack	command	unknown
+resetcolorseries	command	unknown
+resizebox	command	*?
+rmultiply	command	m m
+rotatebox	command	[?
+rrshift	command	m
+rshift	command	m
+scalebox	command	m [?
+scratchbox	symbol	-
+scratchcounter	counter-or-register	-
+scratchdimen	length	-
+selectcolormodel	command	m
+setMPPDFobject	command	m m
+setMPargument	command	unknown
+setMPextensions	command	-
+setMPfshowfont	command	m m
+setMPkeyword	command	m
+setMPsequence	command	m
+setMPspecials	command	unknown
+setkeys	command	m m
+skipemptyMPgraphicfalse	command	unknown
+skipemptyMPgraphictrue	command	unknown
+skipsuffixzero	command	#1.#2|
+startMPconversion	command	unknown
+startMPresources	command	-
+startMPscanning	command	unknown
+startpgfdecoration	command	m
+startpgfidscope	command	-
+startpgfmetadecoration	command	m
+startpgfonlayer	command	m
+startpgftransparencygroup	command	unknown
+startpgfviewboxscope	command	m m m m m
+startrectangleaxis	command	-
+stopMPresources	command	-
+stoppgfdecoration	command	unknown
+stoppgfmetadecoration	command	unknown
+stoppgfonlayer	command	unknown
+stoppgftransparencygroup	command	unknown
+stoppgfviewboxscope	command	-
+stoprectangleaxis	command	-
+substitutecolormodel	command	m m
+testcolors	environment	o{rgb,cmyk,hsb,HTML} [#1]
+textcolor	command	#1{
+theHpgfplotslink	command	unknown
+tikz	command	unknown
+tikzaddafternodepathoption	command	m
+tikzaddtikzonlycommandshortcutdef	command	m m
+tikzaddtikzonlycommandshortcutlet	command	m m
+tikzaliascoordinatesystem	command	m m
+tikzchildanchor	command	-
+tikzdeclarecoordinatesystem	command	m m
+tikzdeclarepic	command	m m
+tikzerror	command	m
+tikzgdeventcallback	command	m m
+tikzgdeventgroupcallback	command	m
+tikzgdlatenodeoptionacallback	command	m
+tikzifinpicture	command	m m
+tikzleveldistance	length	-
+tikznumberofchildren	counter-or-register	-
+tikznumberofcurrentchild	counter-or-register	-
+tikzoption	command	m
+tikzparentanchor	command	-
+tikzpictext	command	-
+tikzpictextoptions	command	-
+tikzpicture	environment	unknown
+tikzset	command	unknown
+tikzsiblingdistance	length	-
+tikzstyle	command	unknown
+tikztreelevel	counter-or-register	-
+tracingcolors	command	unknown
+twodigitMPoutput	command	unknown
+unprotect	command	unknown
+usepgfkeyslibrary	command	unknown
+usepgflibrary	command	unknown
+usepgfmodule	command	unknown
+usepgfplotslibrary	command	unknown
+usetikzlibrary	command	unknown
+xcolorcmd	command	-
+xdefinecolor	command	unknown
+xglobal	command	unknown

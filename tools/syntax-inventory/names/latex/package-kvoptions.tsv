@@ -1,0 +1,15 @@
+name	kind	args
+AddToKeyvalOption	command	*?
+DeclareBoolOption	command	o{false} [#1]#2
+DeclareComplementaryOption	command	m m
+DeclareDefaultOption	command	unknown
+DeclareLocalOptions	command	m
+DeclareStringOption	command	o{} [#1]#2 [?
+DeclareVoidOption	command	m m
+DisableKeyvalOption	command	o{} [#1]#2#3
+ProcessKeyvalOptions	command	*?
+ProcessLocalKeyvalOptions	command	*?
+SetupKeyvalOptions	command	unknown
+kvsetkeys	command	m m
+kvsetknownkeys	command	unknown
+setkeys	command	m m

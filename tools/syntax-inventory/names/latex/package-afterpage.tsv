@@ -1,0 +1,5 @@
+name	kind	args
+addboxcontents	command	m
+afterpage	command	m
+clearpage	command	unknown
+enddocument	command	unknown

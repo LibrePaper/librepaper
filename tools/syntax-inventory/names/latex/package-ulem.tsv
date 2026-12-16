@@ -1,0 +1,20 @@
+name	kind	args
+ULdepth	length	-
+ULforem	command	unknown
+ULleaders	command	-
+ULon	command	unknown
+ULset	command	unknown
+ULthickness	command	unknown
+dashuline	command	unknown
+dotuline	command	unknown
+em	command	unknown
+emph	command	-
+markoverwith	command	m
+normalem	command	unknown
+sixly	command	-
+sout	command	unknown
+uline	command	unknown
+useunder	command	m m m
+uuline	command	unknown
+uwave	command	unknown
+xout	command	unknown

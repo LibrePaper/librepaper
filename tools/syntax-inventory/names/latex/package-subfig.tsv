@@ -1,0 +1,91 @@
+name	kind	args
+AfterCaptionPackage	command	m
+AtBeginCaption	command	unknown
+AtCaptionPackage	command	m
+AtCaptionSingleLineCheck	command	unknown
+AtEndCaption	command	unknown
+ContinuedFloat	command	-
+DeclareCaptionAutoPosition	command	unknown
+DeclareCaptionBox	command	m m
+DeclareCaptionFont	command	unknown
+DeclareCaptionFormat	command	unknown
+DeclareCaptionJustification	command	unknown
+DeclareCaptionLabelFormat	command	m m
+DeclareCaptionLabelSeparator	command	*?
+DeclareCaptionLength	command	m
+DeclareCaptionListFormat	command	m m
+DeclareCaptionListOfFormat	command	m
+DeclareCaptionOption	command	unknown
+DeclareCaptionOptionNoValue	command	unknown
+DeclareCaptionPosition	command	m m m
+DeclareCaptionSinglelinecheck	command	m m
+DeclareCaptionStyle	command	m
+DeclareCaptionSubType	command	unknown
+DeclareCaptionTextFormat	command	m m
+DeclareCaptionType	command	unknown
+DeclareSubrefFormat	command	m
+ForEachCaptionSubType	command	*?
+ForEachCaptionType	command	*?
+IfCaptionOptionCheck	command	m m
+LTcaptype	command	unknown
+ProcessPackageOptions	command	-
+SetCaptionDefault	command	unknown
+SetCaptionFallback	command	unknown
+bothIfFirst	command	m m
+bothIfSecond	command	m m
+caption	command	unknown
+captionblock	environment	-
+captionbox	command	unknown
+captionfont	command	unknown
+captiongroup	environment	-
+captiongroup*	environment	unknown
+captionlabelfont	command	unknown
+captionlistentry	command	unknown
+captionmargin	length	-
+captionnewline	command	unknown
+captionsetup	command	*?
+captionsize	command	unknown
+captiontext	command	unknown
+captiontextfont	command	unknown
+centerfirst	command	unknown
+centerlast	command	unknown
+clearcaptionsetup	command	*?
+continuedfloat	command	unknown
+flushsubcaptionlistentries	command	unknown
+hyperrefloadedfalse	command	unknown
+hyperrefloadedtrue	command	unknown
+ifhyperrefloaded	command	-
+ifmaincaptiontop	command	-
+ifsinglelinecaption	command	-
+listsubcaptions	command	*?
+maincaptiontopfalse	command	unknown
+maincaptiontoptrue	command	unknown
+memcaptioninfo	command	m m m m
+newsubfloat	command	[?
+nextfloat	command	unknown
+phantomcaption	command	unknown
+piccaptiontype	command	m
+setcaptionsubtype	command	unknown
+setcaptiontype	command	unknown
+setkeys	command	m m
+showcaptionsetup	command	o{\@firstofone } [#1]#2
+singlelinecaptionfalse	command	unknown
+singlelinecaptiontrue	command	unknown
+subcaptionsetup	command	unknown
+subfigurename	command	-
+subfloat	command	unknown
+subref	command	*?
+subtablename	command	-
+theContinuedFloat	command	-
+theHKVtest	command	unknown
+theHcontinuedfloat	command	unknown
+theHlofdepth	command	unknown
+theHlotdepth	command	unknown
+theHsubfigure	command	unknown
+theHsubtable	command	unknown
+theKVtest	command	unknown
+thecontinuedfloat	command	-
+thelofdepth	command	unknown
+thelotdepth	command	unknown
+thesubfigure	command	unknown
+thesubtable	command	unknown

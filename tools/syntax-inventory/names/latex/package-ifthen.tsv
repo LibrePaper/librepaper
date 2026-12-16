@@ -1,0 +1,7 @@
+name	kind	args
+boolean	command	m m
+ifthenelse	command	m
+newboolean	command	m
+provideboolean	command	m
+setboolean	command	m m
+whiledo	command	m m

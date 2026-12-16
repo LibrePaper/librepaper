@@ -1,0 +1,26 @@
+name	kind	args
+Autoref	command	unknown
+addtotheorempostfoothook	command	o{generic} [#1]
+addtotheorempostheadhook	command	o{generic} [#1]
+addtotheoremprefoothook	command	o{generic} [#1]
+addtotheorempreheadhook	command	o{generic} [#1]
+declaretheorem	command	o{} [#1]#2 [?
+declaretheoremstyle	command	o{} [#1]#2
+ignoretheorems	command	m
+kvsetkeys	command	m m
+kvsetknownkeys	command	unknown
+listoftheorems	command	o{} [#1]
+listtheoremname	command	unknown
+newtheorem	command	unknown
+onlynamedtheorems	command	m
+parse	command	m
+parseFlag	command	m m m
+parseMand	command	m
+parseOpt	command	m m m m
+restatable	environment	unknown
+restatable*	environment	unknown
+setkeys	command	m m
+setlisttheoremstyle	command	m
+showtheorems	command	m
+thmcontinues	command	m
+thmtformatoptarg	command	m

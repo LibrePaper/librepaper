@@ -1,0 +1,19 @@
+name	kind	args
+aboverulesep	length	-
+abovetopsep	length	-
+addlinespace	command	[?
+belowbottomsep	length	-
+belowrulesep	length	-
+bottomrule	command	[?
+cmidrule	command	[?
+cmidrulekern	length	-
+cmidrulesep	length	-
+cmidrulewidth	length	-
+defaultaddspace	length	-
+futurenonspacelet	command	m
+heavyrulewidth	length	-
+lightrulewidth	length	-
+midrule	command	[?
+morecmidrules	command	unknown
+specialrule	command	m m m
+toprule	command	[?

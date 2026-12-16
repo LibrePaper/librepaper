@@ -1,0 +1,40 @@
+name	kind	args
+appendiargdef	command	m m
+author	command	m
+calccentering	command	m m
+cancelthanksrule	command	unknown
+continuousmarks	command	unknown
+date	command	m
+droptitle	length	-
+emptythanks	command	unknown
+keepthetitle	command	unknown
+killtitle	command	unknown
+makethanksmark	command	unknown
+makethanksmarkhook	command	-
+maketitle	command	unknown
+maketitlehooka	command	-
+maketitlehookb	command	-
+maketitlehookc	command	-
+maketitlehookd	command	-
+postauthor	command	m
+postdate	command	m
+posttitle	command	m
+preauthor	command	m
+predate	command	m
+pretitle	command	m
+symbolthanksmark	command	unknown
+tamark	command	-
+thanksfootextra	command	m m
+thanksfootmark	command	unknown
+thanksfootpost	command	-
+thanksfootpre	command	-
+thanksgap	command	m
+thanksheadextra	command	m m
+thanksmargin	length	-
+thanksmark	command	m
+thanksmarkseries	command	m
+thanksmarkwidth	length	-
+thanksscript	command	m
+title	command	m
+titlingpage	environment	unknown
+usethanksrule	command	unknown

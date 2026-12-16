@@ -1,0 +1,512 @@
+name	kind	args
+AddToDeclareTOCEntryStylePreCheckNeeds	command	-
+AddToSectionCommandOptionsDoList	command	m
+AddtoDoHook	command	m m
+AddtoOneTimeDoHook	command	m m
+AfterAtEndOfClass	command	smo+m
+AfterAtEndOfPackage	command	smo+m
+AfterBibliographyPreamble	command	unknown
+AfterCalculatingTypearea	command	unknown
+AfterClass	command	unknown
+AfterFile	command	m
+AfterKOMAoptions	command	-
+AfterPackage	command	unknown
+AfterReadingMainAux	command	om
+AfterRestoreareas	command	unknown
+AfterSettingArea	command	unknown
+AfterStartingTOC	command	o{} [#1]#2
+AfterTOCHead	command	o{} [#1]#2
+AtAddToTocList	command	o
+AtEndBibliography	command	unknown
+AtEndOfFamilyOptions	command	unknown
+BeforeClass	command	m
+BeforeClosingMainAux	command	om
+BeforeFamilyProcessOptions	command	o{.\@currname .\@currext } [#1]#2#3
+BeforeFile	command	m
+BeforePackage	command	m
+BeforeRestoreareas	command	unknown
+BeforeStartingTOC	command	o{} [#1]#2
+BeforeTOCHead	command	o{} [#1]#2
+BreakBibliography	command	m
+ClassInfoNoLine	command	m m
+ClassName	command	unknown
+CloneTOCEntryStyle	command	m m
+DeclareNewSectionCommand	command	o{} [#1]#2
+DeclareNewSectionCommands	command	o{} [#1]#2
+DeclareNewTOC	command	o{} [#1]#2
+DeclareSectionCommand	command	o{} [#1]#2
+DeclareSectionCommandStyleFontOption	command	m m m m
+DeclareSectionCommandStyleFuzzyOption	command	m m m m m
+DeclareSectionCommandStyleLengthOption	command	m m m m
+DeclareSectionCommandStyleNumberOption	command	m m m m
+DeclareSectionCommandStyleOption	command	m m m
+DeclareSectionCommands	command	o{} [#1]#2
+DeclareTOCEntryStyle	command	m+O{}+m
+DeclareTOCStyleEntries	command	+omm
+DeclareTOCStyleEntry	command	+omm
+DefineFamily	command	m
+DefineFamilyKey	command	o{.\@currname .\@currext } [#1]#2#3
+DefineFamilyMember	command	o{.\@currname .\@currext } [#1]#2
+DefineTOCEntryBooleanOption	command	-
+DefineTOCEntryCommandOption	command	-
+DefineTOCEntryIfOption	command	-
+DefineTOCEntryLengthOption	command	-
+DefineTOCEntryListOption	command	-
+DefineTOCEntryNumberOption	command	-
+DefineTOCEntryOption	command	-
+ExecuteDoHook	command	m
+FamilyBoolKey	command	o{.\@currname .\@currext } [#1]#2#3#4
+FamilyCSKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyCounterKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyCounterMacroKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyElseValue	command	unknown
+FamilyElseValues	command	-
+FamilyExecuteOptions	command	o{.\@currname .\@currext } [#1]#2
+FamilyInverseBoolKey	command	o{.\@currname .\@currext } [#1]#2#3#4
+FamilyKeyState	command	unknown
+FamilyKeyStateNeedValue	command	unknown
+FamilyKeyStateProcessed	command	unknown
+FamilyKeyStateUnknown	command	unknown
+FamilyKeyStateUnknownValue	command	unknown
+FamilyLengthKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyLengthMacroKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyMemberOfKey	command	unknown
+FamilyNumericalKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyOfKey	command	unknown
+FamilyOption	command	m m
+FamilyOptions	command	m
+FamilyProcessOptions	command	o{.\@currname .\@currext } [#1]#2
+FamilySetBool	command	m m m m
+FamilySetCounter	command	m m m m
+FamilySetCounterMacro	command	m m m m
+FamilySetInverseBool	command	m m m m
+FamilySetLength	command	m m m m
+FamilySetLengthMacro	command	m m m m
+FamilySetNumerical	command	m m m m m
+FamilySetUseLengthMacro	command	m m m m
+FamilyStringKey	command	o{.\@currname .\@currext } [#1]#2#3
+FamilyUnknownKeyValue	command	m m m m
+FamilyUseLengthMacroKey	command	o{.\@currname .\@currext } [#1]#2#3
+ForDoHook	command	m m
+Huge	command	unknown
+IfActiveMkBoth	command	unknown
+IfArgIsEmpty	command	m
+IfChapterUsesPrefixLine	command	unknown
+IfExistskomafont	command	m
+IfIsAliaskomafont	command	m
+IfLTR	command	unknown
+IfLTXAtLeastTF	command	unknown
+IfRTL	command	unknown
+IfSectionCommandStyleIs	command	m m
+IfUseNumber	command	m m
+IfUsePrefixLine	command	m m
+Ifattoclist	command	m
+Ifdimen	command	m
+Ifdvioutput	command	-
+Ifintnumber	command	m
+Ifiscount	command	m
+Ifiscounter	command	m
+Ifisdefchar	command	m
+Ifisdimen	command	m
+Ifisdimension	command	m
+Ifisdimexpr	command	m
+Ifisglue	command	m
+Ifisglueexpr	command	m
+Ifisinteger	command	m
+Ifislengthprimitive	command	m
+Ifisnumexpr	command	m
+Ifisskip	command	m
+Ifnotundefined	command	m
+Ifnumber	command	m
+Ifnumbered	command	m
+Ifpdfoutput	command	-
+Ifpsoutput	command	-
+Ifstr	command	m m
+Ifstrstart	command	m m
+Ifthispageodd	command	unknown
+Iftocfeature	command	m m
+Ifundefinedorrelax	command	-
+Ifunnumbered	command	m
+KOMAClassFileName	command	unknown
+KOMAClassName	command	unknown
+KOMAExecuteOptions	command	o{\@currname .\@currext } [#1]
+KOMAProcessOptions	command	unknown
+KOMAScript	command	unknown
+KOMAScriptVersion	command	unknown
+KOMAoption	command	unknown
+KOMAoptionOf	command	o{\@firstofone } [#1]#2#3
+KOMAoptions	command	unknown
+KOMAoptionsOf	command	o{\@firstofone } [#1]#2
+LARGE	command	unknown
+Large	command	unknown
+LastTOCLevelWasHigher	command	unknown
+LastTOCLevelWasLower	command	-
+LastTOCLevelWasSame	command	unknown
+MakeCaptionLabelCase	command	m
+MakeCaptionTextCase	command	m
+PackageInfoNoLine	command	m m
+PaperNameToSize	command	o{warning} [#1]#2
+PreToDeclareTOCEntryStylePreCheckNeeds	command	-
+PreventPackageFromLoading	command	s+om
+ProvideSectionCommand	command	o{} [#1]#2
+ProvideSectionCommands	command	o{} [#1]#2
+ProvideUnknownPaperSizeError	command	m
+RedeclareSectionCommand	command	o{} [#1]#2
+RedeclareSectionCommands	command	o{} [#1]#2
+RelaxFamilyKey	command	o{.\@currname .\@currext } [#1]#2#3
+RelaxSectionCommandOptions	command	unknown
+ReplaceClass	command	m m
+ReplaceInput	command	unknown
+ReplacePackage	command	m m
+ResetPreventPackageFromLoading	command	unknown
+SecDef	command	m m
+SetDIVList	command	m
+SetXDIVList	command	m
+SplitDoHook	command	m m m
+StorePreventPackageFromLoading	command	m
+TOCEntryStyleInitCode	command	sm
+TOCEntryStyleNeedsCommandByOption	command	-
+TOCEntryStyleStartInitCode	command	m
+TOCLineLeaderFill	command	o{.} [#1]
+UnPreventPackageFromLoading	command	sm
+UnReplaceClass	command	m
+UnReplaceInput	command	unknown
+UnReplacePackage	command	m m
+UseNumberUsageError	command	m m
+XdivY	command	m m
+XmodY	command	m m
+abovecaptionskip	length	-
+activateareas	command	unknown
+addchap	command	unknown
+addchapmark	command	m
+addchaptertocentry	command	m m
+addcontentslinetoeachtocfile	command	omm
+addmargin	environment	unknown
+addmargin*	environment	unknown
+addparagraphtocentry	command	m m
+addpart	command	unknown
+addpartmark	command	m
+addparttocentry	command	m m
+addsec	command	unknown
+addsecmark	command	m
+addsectiontocentry	command	m m
+addsubparagraphtocentry	command	m m
+addsubsectiontocentry	command	m m
+addsubsubsectiontocentry	command	m m
+addtocentrydefault	command	m m m
+addtoeachtocfile	command	o+m
+addtokomafont	command	m m
+addtokomafontgobblelist	command	m
+addtokomafontonearglist	command	m
+addtokomafontrelaxlist	command	m
+addtotoclist	command	om
+addxcontentsline	command	mmO{}m
+addxcontentslinetoeachtocfile	command	omom
+aliaskomafont	command	m m
+appendix	command	unknown
+appendixname	command	unknown
+areaset	command	o{\z@ } [#1]#2#3
+autodot	command	unknown
+backmatter	command	sO{}
+belowcaptionskip	length	-
+bibindent	length	-
+bibname	command	unknown
+bibpreamble	command	-
+cal	command	unknown
+capfont	command	unknown
+caplabelfont	command	unknown
+caption	command	so+m
+captionabove	command	sO{##3}+m
+captionaboveof	command	smO{##4}+m
+captionbelow	command	sO{##3}+m
+captionbelowof	command	smO{##4}+m
+captionbeside	environment	o m
+captionformat	command	unknown
+captionnopagebreak	command	-
+captionof	command	smo+m
+captionofbeside	environment	m
+categoryoftoc	command	-
+changefontsizes	command	o{1.2\@tempdima }
+chapapp	command	-
+chapappifchapterprefix	command	m
+chapter	command	unknown
+chapterformat	command	unknown
+chapterheadendvskip	command	unknown
+chapterheadmidvskip	command	unknown
+chapterheadstartvskip	command	unknown
+chapterlinesformat	command	m m m
+chapterlineswithprefixformat	command	m m m
+chaptermark	command	m
+chaptermarkformat	command	unknown
+chaptername	command	unknown
+chapternumdepth	command	-
+chapterpagestyle	command	unknown
+chaptertocdepth	command	-
+cleardoubleemptypage	command	unknown
+cleardoubleevenemptypage	command	unknown
+cleardoubleevenpage	command	-
+cleardoubleevenpageusingstyle	command	m
+cleardoubleevenplainpage	command	unknown
+cleardoubleevenstandardpage	command	unknown
+cleardoubleoddemptypage	command	unknown
+cleardoubleoddpage	command	-
+cleardoubleoddpageusingstyle	command	m
+cleardoubleoddplainpage	command	unknown
+cleardoubleoddstandardpage	command	unknown
+cleardoublepage	command	unknown
+cleardoublepageusingstyle	command	m
+cleardoubleplainpage	command	unknown
+cleardoublestandardpage	command	-
+contentsname	command	unknown
+coverpagebottommargin	command	unknown
+coverpageleftmargin	command	unknown
+coverpagerightmargin	command	-
+coverpagetopmargin	command	unknown
+dedication	command	m
+defaultpapersize	command	unknown
+defcaptionname	command	unknown
+deffootnote	command	o{} [#1]#2#3#4
+deffootnotemark	command	m
+deftocheading	command	m
+descfont	command	unknown
+description	environment	unknown
+descriptionlabel	command	m
+dictum	command	o{} [#1]#2
+dictumauthorformat	command	m
+dictumrule	command	unknown
+dictumwidth	command	unknown
+doforeachtocfile	command	o+m
+extratitle	command	m
+figure	environment	unknown
+figure*	environment	unknown
+figureformat	command	unknown
+figurename	command	unknown
+figuretocdepth	command	-
+footfont	command	-
+footheight	length	-
+footnoterule	command	unknown
+footnotesize	command	unknown
+frontispiece	command	m
+frontmatter	command	so
+headfont	command	unknown
+huge	command	unknown
+ifattoclist	command	unknown
+ifdimen	command	unknown
+ifdvioutput	command	unknown
+ifintnumber	command	unknown
+ifiscount	command	unknown
+ifiscounter	command	unknown
+ifisdefchar	command	unknown
+ifisdimen	command	unknown
+ifisdimension	command	unknown
+ifisdimexpr	command	unknown
+ifisglue	command	unknown
+ifisglueexpr	command	unknown
+ifisinteger	command	unknown
+ifislengthprimitive	command	unknown
+ifisnumexpr	command	unknown
+ifisskip	command	unknown
+ifnotundefined	command	unknown
+ifnumber	command	unknown
+ifnumbered	command	unknown
+ifonelinecaptions	command	-
+ifpdfoutput	command	unknown
+ifpsoutput	command	unknown
+ifstr	command	unknown
+ifstrstart	command	unknown
+ifthispageodd	command	unknown
+ifthispagewasodd	command	-
+iftocfeature	command	unknown
+ifunnumbered	command	unknown
+indexname	command	unknown
+indexpagestyle	command	unknown
+indexspace	command	unknown
+isopaper	command	o{a} [#1]#2
+kerneltmpDoNotUse	command	o m
+labelenumi	command	unknown
+labelenumii	command	unknown
+labelenumiii	command	unknown
+labelenumiv	command	unknown
+labeling	environment	o{} [#1]#2
+labelinglabel	command	m
+labelitemfont	command	-
+labelitemi	command	unknown
+labelitemii	command	unknown
+labelitemiii	command	unknown
+labelitemiv	command	unknown
+large	command	unknown
+listfigurename	command	unknown
+listofeachtoc	command	o
+listoffigures	command	unknown
+listoflofentryname	command	-
+listoflofname	command	-
+listoflotentryname	command	-
+listoflotname	command	-
+listofname	command	unknown
+listoftables	command	unknown
+listoftoc	command	unknown
+listoftocname	command	-
+listtablename	command	unknown
+lowertitleback	command	m
+mainmatter	command	so
+maketitle	command	o{1} [#1]
+marginline	command	m
+maybesffamily	command	unknown
+minisec	command	m
+mit	command	unknown
+multfootsep	command	-
+multiplefootnotemarker	command	unknown
+multiplefootnoteseparator	command	unknown
+newbibstyle	command	o{} [#1]#2#3
+newblock	command	unknown
+newcaptionname	command	unknown
+newkomafont	command	o{\relax } [#1]#2#3
+nonumberline	command	-
+normalsize	command	unknown
+numberline	command	m
+onelinecaptionsfalse	command	unknown
+onelinecaptionstrue	command	unknown
+othersectionlevelsformat	command	m m m
+owneroftoc	command	o{\@firstofone } [#1]#2
+pagemark	command	unknown
+paragraph	command	unknown
+paragraphformat	command	unknown
+paragraphmarkformat	command	unknown
+paragraphnumdepth	command	-
+paragraphtocdepth	command	-
+part	command	unknown
+partformat	command	unknown
+partheademptypage	command	unknown
+partheadendvskip	command	unknown
+partheadmidvskip	command	unknown
+partheadstartvskip	command	unknown
+partlineswithprefixformat	command	m m m
+partmark	command	m
+partmarkformat	command	unknown
+partname	command	unknown
+partnumdepth	command	unknown
+partpagestyle	command	unknown
+parttocdepth	command	unknown
+pdfstringdefPreHook	command	unknown
+pnumfont	command	unknown
+providecaptionname	command	unknown
+publishers	command	m
+quotation	environment	unknown
+quote	environment	unknown
+raggedcaption	command	-
+raggedchapter	command	-
+raggedchapterentry	command	-
+raggeddictum	command	-
+raggeddictumauthor	command	-
+raggeddictumtext	command	-
+raggedfootnote	command	-
+raggedpart	command	unknown
+raggedsection	command	unknown
+recalctypearea	command	unknown
+removefromtoclist	command	om
+renewcaptionname	command	unknown
+rloop	command	#1\repeat
+scriptsize	command	unknown
+secdef	command	m m
+sectfont	command	unknown
+section	command	unknown
+sectioncatchphraseformat	command	m m m m
+sectionformat	command	unknown
+sectionlinesformat	command	m m m m
+sectionmark	command	m
+sectionmarkformat	command	unknown
+sectionnumdepth	command	-
+sectiontocdepth	command	-
+setbibpreamble	command	m
+setcapdynwidth	command	om
+setcaphanging	command	unknown
+setcapindent	command	sm
+setcapmargin	command	sO{##3}m
+setcaptionalignment	command	unknown
+setcapwidth	command	om
+setchapterpreamble	command	unknown
+setfootnoterule	command	o{} [#1]#2
+setindexpreamble	command	m
+setkeys	command	m m
+setkomafont	command	m m
+setparsizes	command	m m m
+setpartpreamble	command	unknown
+setupfigures	command	unknown
+setuptables	command	unknown
+setuptoc	command	m m
+small	command	unknown
+storeareas	command	m
+subitem	command	unknown
+subject	command	m
+subparagraph	command	unknown
+subparagraphformat	command	unknown
+subparagraphmarkformat	command	unknown
+subparagraphnumdepth	command	-
+subparagraphtocdepth	command	-
+subsection	command	unknown
+subsectionformat	command	unknown
+subsectionmarkformat	command	unknown
+subsectionnumdepth	command	-
+subsectiontocdepth	command	-
+subsubitem	command	unknown
+subsubsection	command	unknown
+subsubsectionformat	command	unknown
+subsubsectionmarkformat	command	unknown
+subsubsectionnumdepth	command	-
+subsubsectiontocdepth	command	-
+subtitle	command	m
+table	environment	unknown
+table*	environment	unknown
+tableformat	command	unknown
+tablename	command	unknown
+tableofcontents	command	unknown
+tabletocdepth	command	-
+textmaybesf	command	unknown
+theHchapter	command	unknown
+theHequation	command	unknown
+theHfigure	command	unknown
+theHfootnote	command	unknown
+theHparagraph	command	unknown
+theHpart	command	unknown
+theHsection	command	unknown
+theHsubparagraph	command	unknown
+theHsubsection	command	unknown
+theHsubsubsection	command	unknown
+theHtable	command	unknown
+thebibliography	environment	m
+thechapter	command	unknown
+theenumii	command	unknown
+theenumiii	command	unknown
+theenumiv	command	unknown
+theequation	command	unknown
+thefigure	command	unknown
+thefootnotemark	command	-
+theindex	environment	unknown
+theparagraph	command	unknown
+thepart	command	unknown
+thesection	command	unknown
+thesubparagraph	command	unknown
+thesubsection	command	unknown
+thesubsubsection	command	unknown
+thetable	command	unknown
+thispagewasoddfalse	command	unknown
+thispagewasoddtrue	command	unknown
+tiny	command	unknown
+titlefont	command	-
+titlehead	command	m
+titlepage	environment	unknown
+titlepagestyle	command	unknown
+tocbasicautomode	command	unknown
+today	command	unknown
+typearea	command	o{\z@ } [#1]#2
+unsettoc	command	m m
+uppertitleback	command	m
+useencodingofkomafont	command	unknown
+usefamilyofkomafont	command	unknown
+usefontofkomafont	command	m
+usekomafont	command	m
+useseriesofkomafont	command	unknown
+useshapeofkomafont	command	unknown
+usesizeofkomafont	command	m
+usetocbasicnumberline	command	o{\PackageInfo {tocbasic}{Using my definition of `\string \numberline '}} [#1]
+verse	environment	unknown

@@ -1,0 +1,147 @@
+name	kind	args
+AddBabelHook	command	o{} [#1]#2#3
+AfterBabelLanguage	command	unknown
+BCPdata	command	m
+BabelBeforeIni	command	m m
+BabelCaseHack	command	-
+BabelContentsFiles	command	unknown
+BabelDateDot	command	unknown
+BabelDateM	command	m
+BabelDateMM	command	m
+BabelDateMMMM	command	m
+BabelDateSpace	command	-
+BabelDateU	command	m
+BabelDated	command	m
+BabelDatedd	command	m
+BabelDatey	command	m
+BabelDateyy	command	m
+BabelDateyyyy	command	m
+BabelDebugGermanfalse	command	unknown
+BabelDebugGermantrue	command	unknown
+BabelDefinitionFile	command	m m m
+BabelEnsureInfo	command	-
+BabelFootnote	command	m m m m
+BabelIniTag	command	unknown
+BabelLanguages	command	-
+BabelLocalesTentative	command	unknown
+BabelLower	command	m m
+BabelLowerMM	command	m m m m
+BabelLowerMO	command	m m m m
+BabelLowercaseMapping	command	m m m
+BabelModifiers	command	-
+BabelNonASCII	command	unknown
+BabelNonText	command	unknown
+BabelOptions	command	-
+BabelPatchSection	command	o m
+BabelStringsDefault	command	unknown
+BabelTitlecaseMapping	command	m m m
+BabelUppercaseMapping	command	m m m
+BabelWrapText	command	m
+DJ	command	unknown
+DisableBabelHook	command	m
+EnableBabelHook	command	m
+EndBabelCommands	command	unknown
+IJ	command	unknown
+IfBabelLayout	command	m m m
+IfBabelSelectorTF	command	m
+LdfInit	command	m m
+LocaleForEach	command	unknown
+PassOptionsToLocale	command	m m
+ProvidesLanguage	command	m [?
+SS	command	unknown
+SetTransformValue	command	m m m
+ShowBabelTransforms	command	m
+ShowLocaleProperties	command	m
+StartBabelCommands	command	unknown
+adddialect	command	m m
+addto	command	m m
+aliasshorthand	command	m m
+allowhyphens	command	unknown
+asciiencoding	command	-
+atcatcode	command	-
+babeladjust	command	m
+babelcalendar	command	o{\the \year -\the \month -\the \day } [#1]#2
+babelcatcodetablenum	symbol	-
+babelcharproperty	command	m
+babelensure	command	o{} [#1]#2
+babelfont	command	O{}mO{}mO{}
+babelhyphen	command	unknown
+babelhyphenation	command	o{\@empty } [#1]#2
+babelhyphenmins	command	sommo
+babelnullhyphen	command	unknown
+babelpatterns	command	o{\@empty } [#1]#2
+babelposthyphenation	command	[?
+babelprehyphenation	command	[?
+babelprovide	command	o{} [#1]#2
+babelshorthand	command	unknown
+babelsublr	command	m
+babeltags	command	m
+bibcite	command	unknown
+captionsnil	command	-
+datenil	command	-
+defineshorthand	command	o{user} [#1]#2#3
+disablelocaletransform	command	m
+dj	command	unknown
+enablelocaletransform	command	m
+endotherlanguage*	command	-
+endselectlanguage	command	-
+ensureascii	command	m
+eqcatcode	command	-
+extrasnil	command	-
+flq	command	unknown
+flqq	command	unknown
+foreignlanguage	command	*?
+frq	command	unknown
+frqq	command	unknown
+getlocaleproperty	command	*?
+glq	command	unknown
+glqq	command	unknown
+grq	command	unknown
+grqq	command	unknown
+guillemetleft	command	unknown
+guillemetright	command	unknown
+guillemotleft	command	unknown
+guillemotright	command	unknown
+guilsinglleft	command	unknown
+guilsinglright	command	unknown
+hyphenrules	environment	m
+ifBabelDebugGerman	command	-
+ifbabelshorthand	command	m m m
+iflanguage	command	m
+ij	command	unknown
+languageattribute	command	m m
+languagename	command	unknown
+languageshorthands	command	m
+latinencoding	command	unknown
+latintext	command	unknown
+loadlocalcfg	command	m
+localebox	command	m
+localecounter	command	m m
+localedate	command	o{}
+localeid	symbol	-
+localeinfo	command	m
+localename	command	unknown
+localenumeral	command	m m
+localeprehyphenation	command	m
+localerestoredirs	command	unknown
+mainlocalename	command	unknown
+nilhyphenmins	command	unknown
+nocite	command	m
+noextrasnil	command	-
+originalTeX	command	-
+otherlanguage	environment	*?
+otherlanguage*	command	[?
+quotedblbase	command	unknown
+quotesinglbase	command	unknown
+selectlanguage	command	[?
+setlocalecaption	command	*?
+shorthandoff	command	*?
+shorthandon	command	m
+substitutefontfamily	command	m m m
+textlatin	command	m
+textormath	command	unknown
+umlautelow	command	unknown
+umlauthigh	command	unknown
+umlautlow	command	unknown
+useshorthands	command	*?
+xstring	command	-

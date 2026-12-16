@@ -1,0 +1,669 @@
+name	kind	args
+ABD	command	-
+AddToKeyvalOption	command	*?
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterPreamble	command	unknown
+AppendGraphicsExtensions	command	*?
+ArgumentSpecification	command	-
+AtEndPreamble	command	unknown
+BibitemOpen	command	-
+BibitemShut	command	m
+CalculateCos	command	m
+CalculateSin	command	m
+CalculateTan	command	m
+Citealp	command	*?
+Citealt	command	*?
+Citeauthor	command	*?
+Citep	command	*?
+Citet	command	*?
+Columnwidth	length	-
+CurrentOption	command	unknown
+DeclareBoolOption	command	o{false} [#1]#2
+DeclareComplementaryOption	command	m m
+DeclareDefaultOption	command	unknown
+DeclareGraphicsExtensions	command	m
+DeclareGraphicsRule	command	m m m m
+DeclareListParser	command	*?
+DeclareLocalOptions	command	m
+DeclareStringOption	command	o{} [#1]#2 [?
+DeclareVoidOption	command	m m
+DisableKeyvalOption	command	o{} [#1]#2#3
+FNtext	command	m
+GetDocumentCommandArgSpec	command	m
+GetDocumentEnvironmentArgSpec	command	m
+Huge	command	unknown
+LARGE	command	unknown
+Large	command	unknown
+MPadjustdimen	command	unknown
+MPfshowcommand	command	-
+MPnumerator	counter-or-register	-
+MPreadjustdimen	command	unknown
+MPreciprocaldeterminant	command	unknown
+MPscratchCnt	counter-or-register	-
+MPscratchDim	length	-
+MPspacechar	command	unknown
+MaketitleBox	command	unknown
+Newlabel	command	m m
+PDFMPformoffset	command	unknown
+PDFcode	command	m
+PSBeginProlog	command	unknown
+PSBoundingBox	command	unknown
+PSEndProlog	command	unknown
+PSEof	command	unknown
+PSExactBoundingBox	command	unknown
+PSHiResBoundingBox	command	unknown
+PSMetaPostSpecial	command	unknown
+PSMetaPostSpecials	command	unknown
+PSPage	command	unknown
+PSclip	command	unknown
+PSclosepath	command	unknown
+PSconcat	command	unknown
+PScurveto	command	unknown
+PSdtransform	command	unknown
+PSfill	command	unknown
+PSfshow	command	unknown
+PSgrestore	command	unknown
+PSgsave	command	unknown
+PSlineto	command	unknown
+PSmoveto	command	unknown
+PSnewpath	command	unknown
+PSnfont	command	unknown
+PSpop	command	unknown
+PSrlineto	command	unknown
+PSscale	command	unknown
+PSsetcmykcolor	command	unknown
+PSsetdash	command	unknown
+PSsetgray	command	unknown
+PSsetlinecap	command	unknown
+PSsetlinejoin	command	unknown
+PSsetlinewidth	command	unknown
+PSsetmiterlimit	command	unknown
+PSsetrgbcolor	command	unknown
+PSshowpage	command	unknown
+PSspecial	command	unknown
+PSstroke	command	unknown
+PStranslate	command	unknown
+PrependGraphicsExtensions	command	*?
+PrintGraphicsExtensions	command	unknown
+ProcessKeyvalOptions	command	*?
+ProcessLocalKeyvalOptions	command	*?
+RCSdate	command	unknown
+RCSfile	command	unknown
+RCSversion	command	unknown
+RemoveGraphicsExtensions	command	m
+RequireAlephTeX	command	unknown
+RequireHINT	command	unknown
+RequireLuaHBTeX	command	unknown
+RequireLuaMetaTeX	command	unknown
+RequireLuaTeX	command	unknown
+RequirePDFTeX	command	unknown
+RequireProte	command	unknown
+RequireTUTeX	command	unknown
+RequireTexpadTeX	command	unknown
+RequireVTeX	command	unknown
+RequireXeTeX	command	unknown
+RequireeTeX	command	unknown
+RequirepTeX	command	unknown
+RequirepTeXng	command	unknown
+RequireupTeX	command	unknown
+SetupKeyvalOptions	command	unknown
+ShowDocumentCommandArgSpec	command	m
+ShowDocumentEnvironmentArgSpec	command	m
+UseCos	command	m
+UseSin	command	m
+UseTan	command	m
+abovecaptionskip	length	-
+absbox	symbol	-
+abstract	environment	unknown
+abstractname	command	unknown
+abstracttitle	command	m
+address	command	[?
+addsep	command	unknown
+affiliation	command	om
+alarm	command	m
+appdef	command	m m
+appendix	command	unknown
+appendixname	command	unknown
+appnamewidth	length	-
+appto	command	m m
+apptocmd	command	unknown
+astroncite	command	#1#2(@)(@)\@nil #3
+author	command	[?
+authorsep	command	-
+belowcaptionskip	length	-
+betweenauthors	command	unknown
+bf	command	unknown
+bibcite	command	m m
+bibcleanup	command	unknown
+bibfield	command	unknown
+bibfont	command	-
+bibhang	length	-
+bibindent	length	-
+bibinfo	command	m
+bibitem	command	[?
+bibitemContinue	command	unknown
+bibitemNoStop	command	unknown
+bibitemOpen	command	-
+bibitemShut	command	-
+bibitemStop	command	-
+bibname	command	unknown
+bibnumfmt	command	-
+biboptions	command	m
+bibpostamble	command	-
+bibpreamble	command	-
+bibpunct	command	o{, } [#1]#2#3#4#5#6#7
+bibsection	command	unknown
+bibsep	length	-
+blackoutMPgraphic	symbol	-
+boolfalse	command	m
+booltrue	command	m
+cal	command	unknown
+checkMPpath	command	unknown
+citealp	command	*?
+citealt	command	*?
+citeauthor	command	*?
+citeauthoryear	command	#1#2#3(@)(@)\@nil #4
+citeends	command	-
+citefullauthor	command	unknown
+citeindexfalse	command	unknown
+citeindextrue	command	unknown
+citeindextype	command	unknown
+citename	command	#1#2(@)(@)\@nil #3
+citenum	command	unknown
+citenumfont	command	-
+citep	command	*?
+citepalias	command	unknown
+citestarts	command	-
+citestyle	command	m
+citet	command	*?
+citetalias	command	unknown
+citetext	command	m
+citeyear	command	unknown
+citeyearpar	command	unknown
+cleanupMPconcat	command	unknown
+comma	command	-
+contentsname	command	unknown
+cormark	command	[#1]
+corref	command	m
+cortext	command	[#1]#2
+csappto	command	m
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+currentMPboundingbox	symbol	-
+currentPDFresources	command	-
+defcitealias	command	m m
+defcounter	command	m m
+defineMPtoPDFfallbacks	command	unknown
+deflength	command	m m
+deleteMPgraphic	command	m
+description	environment	unknown
+descriptionlabel	command	m
+dimdef	command	m m
+dimgdef	command	m m
+doMPadjustdimen	command	unknown
+doMPconcat	command	m m m m
+doMPreadjustdimen	command	unknown
+doMPreciprocal	command	unknown
+docleanupMPargument	command	m
+docsvlist	command	m
+dododododoflushMPtext	command	unknown
+dodododoflushMPtext	command	unknown
+dododoflushMPtext	command	unknown
+dodoflushMPtext	command	unknown
+doflushMPtext	command	m
+doflushsomeMPpath	command	unknown
+dogMPa	command	m
+dohandleMPfshow	command	unknown
+dohandleMPpath	command	m
+dohandleMPpathA	command	m
+dohandleMPpathB	command	m
+dohandleMPsequence	command	m
+dohandleMPsequenceA	command	m
+dohandleMPsequenceB	command	m
+dohandleMPsequenceC	command	m
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+donefalse	command	unknown
+donetrue	command	unknown
+dopackageMPgraphic	command	m
+doprocessMPtoPDFfile	command	m m m
+doresetMPstack	command	unknown
+doubleblindfalse	command	unknown
+doubleblindtrue	command	unknown
+ead	command	[?
+eadsep	command	-
+eappto	command	m m
+elsLabel	command	m
+elsRef	command	m
+elsaddress	command	-
+elsarticlegrabsbox	symbol	-
+elsarticlehighlightsbox	symbol	-
+elsarticleprelims	command	unknown
+elsauthors	command	-
+elsparagraph	command	s o m
+elsprelimauthors	command	-
+elsprelimpagegrabsfalse	command	unknown
+elsprelimpagegrabstrue	command	unknown
+elsprelimpagehlfalse	command	unknown
+elsprelimpagehltrue	command	unknown
+emailauthor	command	m m
+encodingdefault	command	unknown
+enumerate	environment	[?
+epreto	command	m m
+epstopdfDeclareGraphicsRule	command	m m m m
+epstopdfcall	command	m
+epstopdfsetup	command	unknown
+everyMPshowfont	counter-or-register	-
+everyMPtoPDFconversion	counter-or-register	-
+expandonce	command	m
+figure	environment	unknown
+figure*	environment	unknown
+figurename	command	unknown
+finalMaketitle	command	unknown
+finishMPgraphic	command	unknown
+finishMPpath	command	unknown
+flushconcatMPpath	command	unknown
+flushconcatMPsegment	command	unknown
+flushnormalMPpath	command	unknown
+flushnormalMPsegment	command	unknown
+flushsomeMPpath	command	unknown
+fnmark	command	[#1]
+fnref	command	m
+fntext	command	[#1]#2
+footnoterule	command	unknown
+footnotesize	command	unknown
+forcsvlist	command	m m
+forlistcsloop	command	m m
+forlistloop	command	m m
+frontmatter	environment	-
+gMPa	command	m
+gMPs	command	m
+gappto	command	m m
+getMPPDFobject	command	-
+getMPkeyword	command	unknown
+getSpaceLeft	command	unknown
+gluedef	command	m m
+gluegdef	command	m m
+gpreto	command	m m
+graphicalabstract	environment	unknown
+graphicspath	command	m
+gundef	command	m
+handleMPbegingraphic	command	unknown
+handleMPboundingbox	command	m m m m m
+handleMPcmykcolor	command	unknown
+handleMPdtransform	command	unknown
+handleMPendgraphic	command	unknown
+handleMPfshow	command	unknown
+handleMPgraphic	command	unknown
+handleMPgraycolor	command	unknown
+handleMPpage	command	m m
+handleMPpath	command	unknown
+handleMPpathconcat	command	unknown
+handleMPpathscale	command	unknown
+handleMPprolog	command	#1EndProlog
+handleMPrgbcolor	command	unknown
+handleMPsetdash	command	unknown
+handleMPspecialcommand	command	unknown
+handleMPspecialcomment	command	unknown
+handleMPspecialscomment	command	unknown
+handleMPspotcolor	command	unknown
+harvarditem	command	o{} [#1]#2#3#4
+harvardleft	command	-
+harvardright	command	-
+harvardurl	command	m
+harvardyearleft	command	-
+harvardyearright	command	-
+hashchar	command	unknown
+highlights	environment	unknown
+huge	command	unknown
+ifAlephTeX	command	-
+ifHINT	command	-
+ifLuaHBTeX	command	-
+ifLuaMetaTeX	command	-
+ifLuaTeX	command	-
+ifPDFTeX	command	-
+ifProte	command	-
+ifTUTeX	command	-
+ifTexpadTeX	command	-
+ifVTeX	command	-
+ifXeTeX	command	-
+ifalephtex	command	-
+ifblank	command	m
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifciteindex	command	-
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifdone	command	-
+ifdoubleblind	command	-
+ifeTeX	command	-
+ifelsprelimpagegrabs	command	-
+ifelsprelimpagehl	command	-
+ifetex	command	-
+ifhint	command	-
+ifinlist	command	m m
+ifinlistcs	command	m m
+iflongmktitle	command	-
+ifltxcounter	command	m
+ifluahbtex	command	-
+ifluametatex	command	-
+ifluatex	command	-
+ifnonatbib	command	-
+ifnopreprintline	command	-
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifpTeX	command	-
+ifpTeXng	command	-
+ifpatchable	command	*?
+ifpdf	command	-
+ifpdftex	command	-
+ifpreprint	command	-
+ifprote	command	-
+ifptex	command	-
+ifptexng	command	-
+ifrmnum	command	m
+ifskipemptyMPgraphic	command	-
+ifstrempty	command	m
+ifstrequal	command	m m
+iftexpadtex	command	-
+iftoggle	command	m
+iftutex	command	-
+ifundef	command	m
+ifupTeX	command	-
+ifuptex	command	-
+ifuseexplthreefunctions	command	-
+ifvtex	command	-
+ifxetex	command	-
+ignoreMPspecials	command	unknown
+includegraphics	command	*?
+indexname	command	unknown
+indexspace	command	unknown
+installMPSkeywordN	command	m m
+installMPSkeywordP	command	m m
+installMPSshortcutN	command	m m
+installMPSshortcutP	command	m m
+it	command	unknown
+itemize	command	[?
+journal	command	m
+jtype	command	-
+keepMPspecials	command	unknown
+keybox	symbol	-
+keyword	environment	[?
+keywordtitle	command	m
+keywordtitlesep	command	m
+kvsetkeys	command	m m
+kvsetknownkeys	command	unknown
+labelenumi	command	unknown
+labelenumii	command	unknown
+labelenumiii	command	unknown
+labelenumiv	command	unknown
+labelitemfont	command	-
+labelitemi	command	unknown
+labelitemii	command	unknown
+labelitemiii	command	unknown
+labelitemiv	command	unknown
+large	command	unknown
+lastMPmoveX	command	-
+lastMPmoveY	command	-
+lastPDFMPobject	command	-
+lbracechar	command	unknown
+leftMargin	length	-
+letMPargument	command	unknown
+letcs	command	m m
+letterpercent	command	-
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listfigurename	command	unknown
+listgadd	command	m m
+listgremove	command	m m
+listoffigures	command	unknown
+listoftables	command	unknown
+listremove	command	m m
+listtablename	command	unknown
+listxadd	command	m m
+longmktitlefalse	command	unknown
+longmktitletrue	command	unknown
+makeMPintoPDFobject	counter-or-register	-
+makeindex	command	unknown
+maketitle	command	unknown
+mit	command	unknown
+mptopdfstoredatcode	symbol	-
+mudef	command	m m
+mugdef	command	m m
+myfooter	command	[#1]#2
+myfooterfont	command	m
+myfor	command	m m m
+newblock	command	unknown
+newbool	command	m
+newdefinition	command	m [?
+newpageafter	command	m
+newproof	command	m [?
+newrobustcmd	command	*?
+newtoggle	command	m
+noMPtranslate	command	unknown
+noPT	command	#1pt
+nocite	command	m
+nofMParguments	counter-or-register	-
+nofMPsegments	counter-or-register	-
+nonatbibfalse	command	unknown
+nonatbibtrue	command	unknown
+nonumnote	command	m
+nopreprintlinefalse	command	unknown
+nopreprintlinetrue	command	unknown
+normalsize	command	unknown
+notblank	command	m
+notbool	command	m
+nottoggle	command	m
+numdef	command	m m
+numgdef	command	m m
+obeyMPspecials	command	unknown
+octalMPcharacter	command	m m m
+paragraph	command	unknown
+part	command	unknown
+partname	command	unknown
+patchcmd	command	unknown
+pdffalse	command	unknown
+pdftrue	command	unknown
+pprintMaketitle	command	unknown
+pprinttitle	command	-
+prelimauthorsep	command	-
+preprintfalse	command	unknown
+preprinttrue	command	unknown
+presetMPconcat	command	unknown
+presetMPscale	command	unknown
+preto	command	m m
+pretocmd	command	unknown
+printFirstPageNotes	command	unknown
+printWarning	command	unknown
+processMPpath	command	unknown
+processMPtoPDFfile	command	unknown
+protecting	command	{
+providebool	command	m
+providerobustcmd	command	*?
+providetoggle	command	m
+qed	command	unknown
+quotation	environment	unknown
+quote	environment	unknown
+rbracechar	command	unknown
+reflectbox	command	unknown
+refname	command	unknown
+renewrobustcmd	command	*?
+resetMPstack	command	unknown
+resetTitleCounters	command	unknown
+resizebox	command	*?
+rm	command	unknown
+rmntonum	command	m
+robustify	command	m
+rotatebox	command	[?
+sc	command	unknown
+scalebox	command	m [?
+scratchbox	symbol	-
+scratchcounter	counter-or-register	-
+scratchdimen	length	-
+scriptsize	command	unknown
+section	command	s o m
+sep	command	-
+setMPPDFobject	command	m m
+setMPargument	command	unknown
+setMPextensions	command	-
+setMPfshowfont	command	m m
+setMPkeyword	command	m
+setMPsequence	command	m
+setMPspecials	command	unknown
+setbool	command	m m
+setcitestyle	command	m
+setkeys	command	m m
+settoggle	command	m m
+sf	command	unknown
+sfbc	command	unknown
+sfn	command	unknown
+shortcites	command	m
+sitem	command	unknown
+skipemptyMPgraphicfalse	command	unknown
+skipemptyMPgraphictrue	command	unknown
+sl	command	unknown
+small	command	unknown
+splwrite	symbol	-
+startMPconversion	command	unknown
+startMPresources	command	-
+startMPscanning	command	unknown
+stopMPresources	command	-
+subitem	command	unknown
+subparagraph	command	s o m
+subsection	command	s o m
+subsubitem	command	unknown
+subsubsection	command	s o m
+table	environment	unknown
+table*	environment	unknown
+tablename	command	unknown
+tableofcontents	command	unknown
+textmarker	command	m m
+theHaffn	command	unknown
+theHcnote	command	unknown
+theHead	command	unknown
+theHfigure	command	unknown
+theHfnote	command	unknown
+theHparagraph	command	unknown
+theHpart	command	unknown
+theHsection	command	unknown
+theHsubparagraph	command	unknown
+theHsubsection	command	unknown
+theHsubsubsection	command	unknown
+theHtable	command	unknown
+theHtnote	command	unknown
+theaffn	command	unknown
+thebibliography	environment	m
+thecnote	command	unknown
+theead	command	unknown
+theenumii	command	unknown
+theenumiii	command	unknown
+theenumiv	command	unknown
+thefigure	command	unknown
+thefnote	command	unknown
+theindex	environment	unknown
+theparagraph	command	unknown
+thepart	command	unknown
+thesection	command	unknown
+thesubparagraph	command	unknown
+thesubsection	command	unknown
+thesubsubsection	command	unknown
+thetable	command	unknown
+thetnote	command	unknown
+tiny	command	unknown
+title	command	m
+titlepage	environment	unknown
+titlespancalculator	command	m m m m
+tmptocnumberline	command	m
+tnotemark	command	[#1]
+tnoteref	command	m
+tnotesep	command	-
+tnotetext	command	[#1]#2
+today	command	unknown
+togglefalse	command	m
+toggletrue	command	m
+tracingpatches	command	unknown
+tt	command	unknown
+twodigitMPoutput	command	unknown
+undef	command	m
+underscorechar	command	unknown
+unlessboolexpr	command	m m
+unprotect	command	unknown
+urlauthor	command	m m
+useauthors	command	-
+useelstitle	command	-
+useexplthreefunctionsfalse	command	unknown
+useexplthreefunctionstrue	command	unknown
+verse	environment	unknown
+whileboolexpr	command	m m
+xappto	command	m m
+xifinlist	command	m
+xifinlistcs	command	m
+xpreto	command	m m

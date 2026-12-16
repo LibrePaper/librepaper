@@ -1,0 +1,4 @@
+name	kind	args
+bibentry	command	m
+bibliography	command	unknown
+nobibliography	command	*?

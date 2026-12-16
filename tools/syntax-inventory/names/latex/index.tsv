@@ -1,0 +1,199 @@
+entry	count	status	also_loads
+class IEEEtran	331	ok	
+class achemso	0	failed: ! LaTeX Error: No \title given.	
+class acmart	3816	ok	amsart amsbsy amsfonts amsgen amsmath amsopn amssymb amstext bigintcalc bitset booktabs caption caption3 comment ctablestack environ etoolbox everyshi expl3 fancyhdr fix-cm float fontenc fontspec fontspec-luatex geometry gettitlestring graphics graphicx hycolor hyperref hyperxmp ifdraft ifluatex ifmtarg iftex ifthen ifvtex ifxetex infwarerr intcalc kvdefinekeys kvoptions kvsetkeys l3keys2e libertine ltxcmds luacode lualatex-math luatexbase manyfoot microtype nameref natbib nccfoots pdfescape pdftexcmds refcount rerunfilecheck setspace stringenc textcomp totpages trig trimspaces unicode-math unicode-math-luatex uniquecounter url xcolor xkeyval xparse xstring
+class amsart	492	ok	amsbsy amsfonts amsgen amsmath amsopn amstext
+class amsproc	489	ok	amsbsy amsfonts amsgen amsmath amsopn amstext
+class article	91	ok	
+class beamer	3633	ok	amsbsy amsfonts amsgen amsmath amsopn amssymb amstext amsthm atbegshi-ltx beamerbaseauxtemplates beamerbaseboxes beamerbasecolor beamerbasecompatibility beamerbasedecode beamerbasefont beamerbaseframe beamerbaseframecomponents beamerbaseframesize beamerbaselocalstructure beamerbasemisc beamerbasemodes beamerbasenavigation beamerbasenotes beamerbaseoptions beamerbaseoverlay beamerbaserequires beamerbasesection beamerbasetemplates beamerbasethemes beamerbasetheorems beamerbasetitle beamerbasetoc beamerbasetranslator beamerbasetwoscreens beamerbaseverbatim beamercolorthemedefault beamerfontthemedefault beamerinnerthemedefault beamerouterthemedefault beamerthemedefault bigintcalc bitset enumerate etoolbox geometry gettitlestring graphics graphicx hycolor hyperref iftex ifvtex infwarerr intcalc keyval kvdefinekeys kvoptions kvsetkeys ltxcmds nameref pdfescape pdftexcmds pgfcore pgfkeys pgfmath pgfrcs pgfsys refcount rerunfilecheck sansmathaccent scrlfile scrlfile-hook scrlogo stringenc translator trig uniquecounter url xcolor xxcolor
+class book	101	ok	
+class elsarticle	668	ok	article etoolbox expl3 fontenc graphics graphicx keyval natbib trig xparse
+class jss	0	failed: ! LaTeX Error: File `jss.cls' not found.	
+class letter	69	ok	
+class llncs	259	ok	aliascnt article multicol
+class memoir	2243	ok	array booktabs dcolumn delarray etoolbox expl3 gettitlestring iftex infwarerr keyval kvoptions kvsetkeys ltxcmds nameref refcount shortvrb tabularx verbatim xparse xpatch
+class moderncv	0	failed: ! Undefined control sequence.	
+class report	99	ok	
+class revtex4-2	400	ok	natbib revsymb4-2 textcase url
+class scrartcl	479	ok	keyval scrbase scrkbase scrlfile scrlfile-hook scrlogo tocbasic typearea
+class scrbook	511	ok	keyval scrbase scrkbase scrlfile scrlfile-hook scrlogo tocbasic typearea
+class scrreprt	509	ok	keyval scrbase scrkbase scrlfile scrlfile-hook scrlogo tocbasic typearea
+class sn-jnl	0	failed: ! LaTeX Error: File `sn-jnl.cls' not found.	
+class svjour3	0	failed: ! LaTeX Error: File `svjour3.cls' not found.	
+class tufte-book	2540	ok	bibentry bigintcalc bitset book calc catchfile changepage etexcmds etoolbox expl3 fancyhdr fontenc fontspec fontspec-luatex geometry gettitlestring hardwrap hycolor hyperref ifluatex ifmtarg ifpdf ifplatform iftex ifthen ifvtex ifxetex infwarerr intcalc kvdefinekeys kvoptions kvsetkeys ltxcmds mathpazo multicol nameref natbib optparams paralist pdfescape pdftexcmds placeins ragged2e refcount rerunfilecheck setspace shellesc soul soul-ori stringenc textcase titlesec titletoc uniquecounter url xcolor xifthen xkeyval xparse
+class tufte-handout	2532	ok	article bibentry bigintcalc bitset calc catchfile changepage etexcmds etoolbox expl3 fancyhdr fontenc fontspec fontspec-luatex geometry gettitlestring hardwrap hycolor hyperref ifluatex ifmtarg ifpdf ifplatform iftex ifthen ifvtex ifxetex infwarerr intcalc kvdefinekeys kvoptions kvsetkeys ltxcmds mathpazo multicol nameref natbib optparams paralist pdfescape pdftexcmds placeins ragged2e refcount rerunfilecheck setspace shellesc soul soul-ori stringenc textcase titlesec titletoc uniquecounter url xcolor xifthen xkeyval xparse
+kernel	2162	ok	
+package abstract	15	ok	
+package acronym	109	ok	suffix xstring
+package adjustbox	299	ok	adjcalc collectbox graphics graphicx ifoddpage trig trimclip varwidth xkeyval
+package afterpage	4	ok	
+package algorithm	20	ok	float ifthen
+package algorithm2e	249	ok	ifoddpage ifthen relsize xspace
+package algorithmicx	47	ok	ifthen
+package algpseudocode	85	ok	algorithmicx ifthen
+package amsfonts	42	ok	
+package amsmath	219	ok	amsbsy amsgen amsopn amstext
+package amssymb	245	ok	amsfonts
+package amsthm	23	ok	
+package apacite	177	ok	
+package appendix	22	ok	
+package array	13	ok	
+package arydshln	24	ok	
+package authblk	19	ok	
+package babel	146	ok	
+package bibentry	3	ok	
+package biblatex	1130	ok	blx-case-expl3 etoolbox expl3 iftex ifthen infwarerr keyval kvoptions kvsetkeys logreq ltxcmds pdftexcmds url xparse
+package bigfoot	36	ok	manyfoot nccfoots perpage suffix
+package bm	12	ok	
+package bookmark	1714	ok	bigintcalc bitset etoolbox gettitlestring hycolor hyperref iftex infwarerr intcalc keyval kvdefinekeys kvoptions kvsetkeys ltxcmds nameref pdfescape pdftexcmds refcount rerunfilecheck stringenc uniquecounter url
+package booktabs	18	ok	
+package calc	14	ok	
+package cancel	6	ok	
+package caption	65	ok	caption3 keyval
+package centernot	1	ok	
+package changepage	17	ok	
+package chemfig	1137	ok	graphics graphicx keyval pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfrcs pgfsys tikz trig xcolor
+package chngcntr	0	ok	
+package circuitikz	1225	ok	graphics graphicx keyval pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfrcs pgfsys tikz trig xcolor
+package cite	16	ok	
+package cleveref	41	ok	
+package cmap	0	ok	
+package color	166	ok	
+package colortbl	190	ok	array color
+package commath	263	ok	amsbsy amsgen amsmath amsopn amstext ifthen
+package csquotes	248	ok	etoolbox keyval
+package dcolumn	13	ok	array
+package derivative	23	ok	expl3 l3keys2e
+package diagbox	219	ok	array calc keyval pict2e trig
+package empheq	558	ok	amsbsy amsgen amsmath amsopn amstext calc keyval mathtools mhsetup
+package emptypage	1	ok	
+package endfloat	53	ok	keyval
+package enumitem	21	ok	
+package environ	4	ok	trimspaces
+package epigraph	25	ok	nextpage
+package epsfig	189	ok	graphics graphicx keyval trig
+package esint	34	ok	
+package etoolbox	152	ok	
+package expl3	0	ok	
+package fancyhdr	40	ok	
+package fancyvrb	57	ok	keyval
+package flafter	0	ok	
+package float	8	ok	
+package floatrow	336	ok	caption3 keyval
+package fontawesome5	1441	ok	ctablestack expl3 fontawesome5-utex-helper l3keys2e luatexbase xparse
+package fontenc	0	ok	
+package fontspec	63	ok	expl3 fontenc fontspec-luatex xparse
+package footmisc	8	ok	
+package footnote	7	ok	
+package forest	1565	ok	elocalloc environ etoolbox expl3 graphics graphicx inlinedef keyval pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfopts pgfrcs pgfsys tikz trig trimspaces xcolor xparse
+package fourier	216	ok	fontenc fourier-orns iftex textcomp
+package framed	20	ok	
+package fullpage	0	ok	
+package geometry	61	ok	iftex ifvtex keyval
+package glossaries	1489	ok	amsbsy amsgen amsmath amsopn amstext datatool-base etoolbox glossary-hypernav glossary-list glossary-long glossary-super glossary-tree ifthen longtable mfirstuc supertabular tracklang xfor xkeyval
+package glossaries-extra	2520	ok	amsbsy amsgen amsmath amsopn amstext datatool-base etoolbox glossaries glossary-hypernav glossary-list glossary-long glossary-super glossary-tree ifthen longtable mfirstuc supertabular tracklang xfor xkeyval
+package graphics	172	ok	trig
+package graphicx	173	ok	graphics keyval trig
+package harvard	28	ok	ifthen
+package helvet	3	ok	keyval
+package hhline	1	ok	
+package hypcap	0	failed: ! Package hypcap Error: You have to load 'hyperref' first.	
+package hyperref	1707	ok	bigintcalc bitset etoolbox gettitlestring hycolor iftex infwarerr intcalc keyval kvdefinekeys kvoptions kvsetkeys ltxcmds nameref pdfescape pdftexcmds refcount rerunfilecheck stringenc uniquecounter url
+package hyphenat	17	ok	
+package ifluatex	48	ok	iftex
+package iftex	48	ok	
+package ifthen	6	ok	
+package imakeidx	105	ok	ifluatex iftex ifxetex multicol xkeyval
+package import	6	ok	
+package indentfirst	0	ok	
+package inputenc	4	ok	
+package kpfonts	1115	ok	amsbsy amsgen amsmath amsopn amstext etoolbox expl3 fix-cm fontenc fontspec fontspec-luatex iftex kpfonts-otf l3keys2e lualatex-math realscripts unicode-math unicode-math-luatex xparse
+package kvoptions	14	ok	keyval kvsetkeys ltxcmds
+package lastpage	3	ok	lastpage2e lastpagemodern
+package lettrine	34	ok	
+package libertine	231	ok	expl3 fontenc fontspec fontspec-luatex ifluatex iftex ifxetex textcomp xkeyval xparse
+package lineno	268	ok	etoolbox keyval kvoptions kvsetkeys ltxcmds
+package listings	25	ok	keyval lstmisc lstpatch
+package lmodern	1	ok	
+package longtable	13	ok	
+package lscape	173	ok	graphics trig
+package makecell	51	ok	array
+package makeidx	5	ok	
+package marginnote	7	ok	
+package marvosym	269	ok	
+package mathdots	14	ok	
+package mathpazo	23	ok	
+package mathptmx	25	ok	
+package mathrsfs	2	ok	
+package mathtools	511	ok	amsbsy amsgen amsmath amsopn amstext calc keyval mhsetup
+package mdframed	450	ok	auxhook color etexcmds etoolbox expl3 iftex infwarerr keyval kvdefinekeys kvoptions kvsetkeys ltxcmds needspace pdftexcmds xparse zref-abspage zref-base
+package mhchem	522	ok	amsbsy amsgen amsmath amsopn amstext calc chemgreek expl3 graphics l3keys2e trig xparse
+package microtype	182	ok	etoolbox keyval
+package minted	847	ok	catchfile etexcmds etoolbox fancyvrb float fvextra iftex infwarerr keyval kvoptions kvsetkeys latex2pydata lineno ltxcmds pdftexcmds pgfkeys pgfopts shellesc textcomp upquote
+package moreverb	18	ok	verbatim
+package multicol	22	ok	
+package multirow	6	ok	
+package nameref	34	ok	gettitlestring infwarerr keyval kvoptions kvsetkeys ltxcmds refcount
+package natbib	64	ok	
+package nicefrac	7	ok	ifthen
+package nicematrix	1135	ok	amsbsy amsgen amsmath amsopn amstext array graphics graphicx keyval pgfcore pgfrcs pgfsys trig xcolor
+package nomencl	220	ok	ifthen scrbase scrlfile scrlfile-hook scrlogo tocbasic xkeyval
+package ntheorem	56	ok	ifthen
+package paracol	32	ok	
+package paralist	26	ok	
+package parskip	166	ok	etoolbox keyval kvoptions kvsetkeys ltxcmds
+package pdflscape	222	ok	graphics iftex lscape pdflscape-nometadata trig
+package pdfpages	494	ok	calc eso-pic etoolbox graphics graphicx ifthen keyval trig xcolor
+package pgf	990	ok	graphics graphicx keyval pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgfrcs pgfsys trig xcolor
+package pgfkeys	67	ok	
+package pgfplots	1748	ok	graphics graphicx keyval pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfrcs pgfsys tikz trig xcolor
+package physics	414	ok	amsbsy amsgen amsmath amsopn amstext expl3 xparse
+package pict2e	188	ok	trig
+package pifont	12	ok	
+package placeins	1	ok	
+package polyglossia	337	ok	etoolbox expl3 fontenc fontspec fontspec-luatex iftex xparse
+package ragged2e	22	ok	
+package remreset	0	ok	
+package rotating	191	ok	graphics graphicx ifthen keyval trig
+package sectsty	25	ok	
+package setspace	12	ok	
+package siunitx	459	ok	amsgen amstext array etoolbox iftex infwarerr ltxcmds pdftexcmds translations
+package soul	77	ok	etexcmds iftex infwarerr soul-ori
+package standalone	424	ok	adjcalc adjustbox collectbox currfile filehook filehook-2020 filemod-expmin gincltex graphics graphicx ifluatex ifoddpage iftex infwarerr kvoptions kvsetkeys ltxcmds pdftexcmds shellesc svn-prov trig trimclip varwidth xkeyval
+package stmaryrd	113	ok	
+package subcaption	84	ok	caption caption3 keyval
+package subfig	90	ok	caption caption3 keyval
+package subfiles	11	ok	import
+package supertabular	15	ok	
+package tabularray	126	ok	
+package tabularx	17	ok	array
+package tabulary	17	ok	array
+package tcolorbox	1287	ok	environ etoolbox graphics graphicx keyval pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfrcs pgfsys tikz trig trimspaces verbatim xcolor
+package textcomp	0	ok	
+package thmtools	25	ok	aliasctr keyval kvsetkeys parseargs thm-autoref thm-kv thm-listof thm-patch thm-restate
+package threeparttable	11	ok	
+package tikz	1071	ok	graphics graphicx keyval pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfrcs pgfsys trig xcolor
+package tikz-cd	1085	ok	graphics graphicx keyval pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfrcs pgfsys tikz trig xcolor
+package times	3	ok	
+package titlesec	32	ok	
+package titletoc	23	ok	
+package titling	39	ok	
+package tocloft	157	ok	
+package todonotes	1118	ok	calc graphics graphicx ifthen pgf pgfcomp-version-0-65 pgfcomp-version-1-18 pgfcore pgffor pgfkeys pgfmath pgfrcs pgfsys tikz trig xcolor xkeyval
+package ulem	19	ok	
+package unicode-math	951	ok	amsbsy amsgen amsmath amsopn amstext etoolbox expl3 fix-cm fontenc fontspec fontspec-luatex l3keys2e lualatex-math unicode-math-luatex xparse
+package upquote	0	ok	textcomp
+package url	18	ok	
+package varioref	33	ok	
+package verbatim	4	ok	
+package wrapfig	6	ok	
+package xcolor	231	ok	
+package xifthen	23	ok	calc ifmtarg ifthen
+package xkeyval	21	ok	
+package xltabular	186	ok	array etoolbox longtable ltablex tabularx
+package xparse	5	ok	expl3
+package xr	2	ok	
+package xr-hyper	2	ok	
+package xspace	3	ok	
+package xstring	55	ok	
+package xurl	19	ok	url

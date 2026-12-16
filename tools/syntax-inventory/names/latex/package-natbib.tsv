@@ -1,0 +1,65 @@
+name	kind	args
+BibitemOpen	command	-
+BibitemShut	command	m
+Citealp	command	*?
+Citealt	command	*?
+Citeauthor	command	*?
+Citep	command	*?
+Citet	command	*?
+appdef	command	m m
+astroncite	command	#1#2(@)(@)\@nil #3
+betweenauthors	command	unknown
+bibcite	command	m m
+bibcleanup	command	unknown
+bibfield	command	unknown
+bibfont	command	-
+bibhang	length	-
+bibinfo	command	m
+bibitem	command	[?
+bibitemContinue	command	unknown
+bibitemNoStop	command	unknown
+bibitemOpen	command	-
+bibitemShut	command	-
+bibitemStop	command	-
+bibname	command	unknown
+bibnumfmt	command	-
+bibpostamble	command	-
+bibpreamble	command	-
+bibpunct	command	o{, } [#1]#2#3#4#5#6#7
+bibsection	command	unknown
+bibsep	length	-
+bibstyle	command	m
+citealp	command	*?
+citealt	command	*?
+citeauthor	command	*?
+citeauthoryear	command	#1#2#3(@)(@)\@nil #4
+citeends	command	-
+citefullauthor	command	unknown
+citeindexfalse	command	unknown
+citeindextrue	command	unknown
+citeindextype	command	unknown
+citename	command	#1#2(@)(@)\@nil #3
+citenum	command	unknown
+citenumfont	command	-
+citep	command	*?
+citepalias	command	unknown
+citestarts	command	-
+citestyle	command	m
+citet	command	*?
+citetalias	command	unknown
+citetext	command	m
+citeyear	command	unknown
+citeyearpar	command	unknown
+defcitealias	command	m m
+harvarditem	command	o{} [#1]#2#3#4
+harvardleft	command	-
+harvardright	command	-
+harvardurl	command	m
+harvardyearleft	command	-
+harvardyearright	command	-
+ifciteindex	command	-
+makeindex	command	unknown
+nocite	command	m
+setcitestyle	command	m
+shortcites	command	m
+thebibliography	environment	m

@@ -1,0 +1,3634 @@
+name	kind	args
+AE	command	unknown
+Acrobatmenu	command	m m
+Acute	command	-
+AddToDocumentProperties	command	O{\@currname }mm
+AddToKeyvalOption	command	*?
+AfterAtEndOfClass	command	smo+m
+AfterAtEndOfPackage	command	smo+m
+AfterBeginDocument	command	-
+AfterClass	command	unknown
+AfterEndDocument	command	unknown
+AfterEndPreamble	command	unknown
+AfterFile	command	m
+AfterPackage	command	unknown
+AfterPreamble	command	unknown
+AfterReadingMainAux	command	om
+AmS	command	unknown
+AmSfont	command	unknown
+And	command	unknown
+AtBeginLecture	command	m
+AtBeginNote	command	m
+AtBeginPart	command	m
+AtBeginSection	command	[?
+AtBeginShipout	command	m
+AtBeginShipoutAddToBox	command	m
+AtBeginShipoutAddToBoxForeground	command	m
+AtBeginShipoutBox	symbol	-
+AtBeginShipoutDiscard	command	unknown
+AtBeginShipoutFirst	command	unknown
+AtBeginShipoutInit	command	-
+AtBeginShipoutNext	command	m
+AtBeginShipoutOriginalShipout	command	-
+AtBeginShipoutUpperLeft	command	m
+AtBeginShipoutUpperLeftForeground	command	m
+AtBeginSubsection	command	[?
+AtBeginSubsubsection	command	[?
+AtEndNote	command	m
+AtEndPreamble	command	unknown
+BOOKMARK	command	[?
+Bar	command	-
+Bbb	command	m
+Bbbk	symbol	-
+BeforeClass	command	m
+BeforeClosingMainAux	command	om
+BeforeFile	command	m
+BeforePackage	command	m
+Beispiel	environment	unknown
+BeispielInline	command	m
+Beispiele	environment	unknown
+Beweis	environment	unknown
+BigIntCalcAdd	command	#1!#2!
+BigIntCalcDec	command	#1!
+BigIntCalcDiv	command	#1!#2!
+BigIntCalcInc	command	#1!
+BigIntCalcMod	command	#1!#2!
+BigIntCalcMul	command	#1!#2!
+BigIntCalcOdd	command	#1!
+BigIntCalcShl	command	#1!
+BigIntCalcShr	command	#1!
+BigIntCalcSub	command	#1!#2!
+Bmatrix	environment	unknown
+Box	symbol	-
+Breve	command	-
+Bumpeq	symbol	-
+CalculateCos	command	m
+CalculateSin	command	m
+CalculateTan	command	m
+Cap	symbol	-
+Check	command	-
+CheckBox	command	[?
+ChoiceMenu	command	[?
+Corollary	environment	unknown
+Cup	symbol	-
+CurrentBorderColor	command	unknown
+CurrentOption	command	unknown
+DH	command	unknown
+DJ	command	unknown
+DOTSB	command	-
+DOTSI	command	-
+DOTSX	command	-
+Ddot	command	-
+DeclareBoolOption	command	o{false} [#1]#2
+DeclareComplementaryOption	command	m m
+DeclareDefaultOption	command	unknown
+DeclareGraphicsExtensions	command	m
+DeclareGraphicsRule	command	m m m m
+DeclareListParser	command	*?
+DeclareLocalOptions	command	m
+DeclareMathOperator	command	*?
+DeclareOptionBeamer	command	m [?
+DeclareStringOption	command	o{} [#1]#2 [?
+DeclareUrlCommand	command	m m
+DeclareVoidOption	command	m m
+DefaultHeightofCheckBox	command	-
+DefaultHeightofChoiceMenu	command	-
+DefaultHeightofReset	command	unknown
+DefaultHeightofSubmit	command	unknown
+DefaultHeightofText	command	-
+DefaultHeightofTextMultiline	command	unknown
+DefaultOptionsofCheckBox	command	unknown
+DefaultOptionsofComboBox	command	unknown
+DefaultOptionsofListBox	command	unknown
+DefaultOptionsofPopdownBox	command	unknown
+DefaultOptionsofPushButton	command	unknown
+DefaultOptionsofRadio	command	unknown
+DefaultOptionsofReset	command	unknown
+DefaultOptionsofSubmit	command	unknown
+DefaultOptionsofText	command	unknown
+DefaultWidthofCheckBox	command	-
+DefaultWidthofChoiceMenu	command	-
+DefaultWidthofReset	command	unknown
+DefaultWidthofSubmit	command	unknown
+DefaultWidthofText	command	unknown
+DefineNamedColor	command	m
+Definition	environment	unknown
+Diamond	symbol	-
+DisableKeyvalOption	command	o{} [#1]#2#3
+Dot	command	-
+Doteq	symbol	-
+EdefEscapeHex	command	m m
+EdefEscapeName	command	m m
+EdefEscapeString	command	m m
+EdefSanitize	command	m m
+EdefUnescapeHex	command	m m
+EdefUnescapeName	command	m m
+EdefUnescapeString	command	m m
+Example	environment	unknown
+ExampleInline	command	m
+Examples	environment	unknown
+ExecuteOptionsBeamer	command	m
+Fakt	environment	unknown
+Finv	symbol	-
+Folgerung	environment	unknown
+Form	environment	[?
+Game	symbol	-
+Gauge	command	[?
+GenericError	command	unknown
+GenericInfo	command	unknown
+GenericWarning	command	unknown
+GetDocumentProperties	command	m
+GetGinDriver	command	unknown
+GetTitleString	command	unknown
+GetTitleStringDisableCommands	command	unknown
+GetTitleStringExpand	command	m
+GetTitleStringNonExpand	command	m
+GetTitleStringSetup	command	unknown
+Grave	command	-
+H	command	unknown
+Hat	command	-
+Huge	command	unknown
+Hurl	command	unknown
+HyOptarabic	command	unknown
+HyOptdvipdfm	command	unknown
+HyOptdvipdfmx	command	unknown
+HyOptdvips	command	unknown
+HyOptdvipsone	command	unknown
+HyOptdviwindo	command	unknown
+HyOpthidelinks	command	unknown
+HyOpthitex	command	unknown
+HyOpthypertex	command	unknown
+HyOptluatex	command	unknown
+HyOptnativepdf	command	unknown
+HyOptpdfmark	command	unknown
+HyOptpdftex	command	unknown
+HyOpttextures	command	unknown
+HyOptvietnam	command	unknown
+HyOptvietnamese	command	unknown
+HyOptvtex	command	unknown
+HyOptvtexpdfmark	command	unknown
+HyOptxetex	command	unknown
+HyperDestLabelReplace	command	m
+HyperDestNameFilter	command	m
+HyperDestRename	command	m m
+HyperRaiseLinkDefault	command	-
+HyperRaiseLinkHook	command	-
+IJ	command	unknown
+IfHyperBoolean	command	m
+IfHyperBooleanExists	command	m
+IfRefUndefinedBabel	command	m
+IfRefUndefinedExpandable	command	m
+IntCalcAdd	command	#1!#2!
+IntCalcDec	command	#1!
+IntCalcDiv	command	#1!#2!
+IntCalcInc	command	#1!
+IntCalcMod	command	#1!#2!
+IntCalcMul	command	#1!#2!
+IntCalcShl	command	#1!
+IntCalcShr	command	#1!
+IntCalcSub	command	#1!#2!
+Join	command	unknown
+KOMAScript	command	unknown
+L	command	unknown
+LARGE	command	unknown
+Large	command	unknown
+LastDeclaredEncoding	command	unknown
+LayoutCheckField	command	m m
+LayoutChoiceField	command	m m
+LayoutPushButtonField	command	m
+LayoutTextField	command	m m
+Lemma	environment	unknown
+Lleftarrow	symbol	-
+Loesung	environment	unknown
+Longleftarrow	command	unknown
+Longleftrightarrow	command	unknown
+Longrightarrow	command	unknown
+Lsh	symbol	-
+MPadjustdimen	command	unknown
+MPfshowcommand	command	-
+MPnumerator	counter-or-register	-
+MPreadjustdimen	command	unknown
+MPreciprocaldeterminant	command	unknown
+MPscratchCnt	counter-or-register	-
+MPscratchDim	length	-
+MPspacechar	command	unknown
+MakeButtonField	command	m
+MakeCheckField	command	m m
+MakeChoiceField	command	m m
+MakeFieldObject	command	m m
+MakeLowercaseUnsupportedInPdfStrings	command	m
+MakeRadioField	command	m m
+MakeTextField	command	m m
+MakeUppercaseUnsupportedInPdfStrings	command	m
+MaybeStopEarly	command	unknown
+MultiIntegral	command	m
+NG	command	unknown
+Nameref	command	m
+NoHyper	environment	unknown
+O	command	unknown
+OE	command	unknown
+PDFMPformoffset	command	unknown
+PDFcode	command	m
+PSBeginProlog	command	unknown
+PSBoundingBox	command	unknown
+PSEndProlog	command	unknown
+PSEof	command	unknown
+PSExactBoundingBox	command	unknown
+PSHiResBoundingBox	command	unknown
+PSMetaPostSpecial	command	unknown
+PSMetaPostSpecials	command	unknown
+PSPage	command	unknown
+PSclip	command	unknown
+PSclosepath	command	unknown
+PSconcat	command	unknown
+PScurveto	command	unknown
+PSdtransform	command	unknown
+PSfill	command	unknown
+PSfshow	command	unknown
+PSgrestore	command	unknown
+PSgsave	command	unknown
+PSlineto	command	unknown
+PSmoveto	command	unknown
+PSnewpath	command	unknown
+PSnfont	command	unknown
+PSpop	command	unknown
+PSrlineto	command	unknown
+PSscale	command	unknown
+PSsetcmykcolor	command	unknown
+PSsetdash	command	unknown
+PSsetgray	command	unknown
+PSsetlinecap	command	unknown
+PSsetlinejoin	command	unknown
+PSsetlinewidth	command	unknown
+PSsetmiterlimit	command	unknown
+PSsetrgbcolor	command	unknown
+PSshowpage	command	unknown
+PSspecial	command	unknown
+PSstroke	command	unknown
+PStranslate	command	unknown
+PU	command	-
+Pr	command	unknown
+PreventPackageFromLoading	command	s+om
+Problem	environment	unknown
+ProcessKeyvalOptions	command	*?
+ProcessLocalKeyvalOptions	command	*?
+ProcessOptionsBeamer	command	unknown
+ProcessOptionsKV	command	[?
+Proof	environment	unknown
+ProvidesClassRCS	command	unknown
+ProvidesDictionary	command	m m [?
+ProvidesFileRCS	command	unknown
+ProvidesPackageRCS	command	unknown
+PushButton	command	[?
+ReadBookmarks	command	unknown
+ReplaceClass	command	m m
+ReplaceInput	command	unknown
+ReplacePackage	command	m m
+RequireAlephTeX	command	unknown
+RequireHINT	command	unknown
+RequireLuaHBTeX	command	unknown
+RequireLuaMetaTeX	command	unknown
+RequireLuaTeX	command	unknown
+RequirePDFTeX	command	unknown
+RequireProte	command	unknown
+RequireTUTeX	command	unknown
+RequireTexpadTeX	command	unknown
+RequireVTeX	command	unknown
+RequireXeTeX	command	unknown
+RequireeTeX	command	unknown
+RequirepTeX	command	unknown
+RequirepTeXng	command	unknown
+RequireupTeX	command	unknown
+RerunFileCheck	command	unknown
+RerunFileCheckSetup	command	unknown
+Reset	command	[?
+ResetPreventPackageFromLoading	command	unknown
+Rrightarrow	symbol	-
+Rsh	symbol	-
+SS	command	unknown
+Satz	environment	unknown
+Sectionformat	command	m m
+SetLinkTargetFilter	command	m
+SetupKeyvalOptions	command	unknown
+ShipoutBoxDepth	command	unknown
+ShipoutBoxHeight	command	unknown
+ShipoutBoxWidth	command	unknown
+StorePreventPackageFromLoading	command	m
+StringEncodingConvert	command	m m m m
+StringEncodingConvertTest	command	m m m m
+StringEncodingList	command	unknown
+StringEncodingLoad	command	m
+StringEncodingSuccessFailure	command	unknown
+Submit	command	[?
+Subset	symbol	-
+Supset	symbol	-
+TH	command	unknown
+TINY	command	unknown
+TextField	command	[?
+Theorem	environment	unknown
+Tilde	command	-
+Tiny	command	unknown
+UnPreventPackageFromLoading	command	sm
+UnReplaceClass	command	m
+UnReplaceInput	command	unknown
+UnReplacePackage	command	m m
+UniqueCounterCall	command	m
+UniqueCounterGet	command	m
+UniqueCounterIncrement	command	m
+UniqueCounterNew	command	m
+Url	command	unknown
+UrlBigBreakPenalty	symbol	-
+UrlBigBreaks	command	unknown
+UrlBreakPenalty	symbol	-
+UrlBreaks	command	unknown
+UrlFont	command	-
+UrlLeft	command	-
+UrlNoBreaks	command	unknown
+UrlOrds	command	unknown
+UrlRight	command	-
+UrlSpecials	command	unknown
+UrlTildeSpecial	command	unknown
+Urlmuskip	length	-
+UseCos	command	m
+UseSin	command	m
+UseTan	command	m
+Vdash	symbol	-
+Vec	command	-
+Vmatrix	environment	unknown
+Vvdash	symbol	-
+WriteBookmarks	command	-
+XeTeXLinkBox	command	m
+XeTeXLinkMargin	length	-
+above	command	unknown
+abovecaptionskip	length	-
+abovewithdelims	command	unknown
+abstract	environment	unknown
+abstractname	command	unknown
+action	command	<?>
+actionenv	environment	unknown
+addtobeamertemplate	command	m m m
+addtocounter	command	m m
+addtocounterpageref	command	unknown
+addtocounterref	command	unknown
+addtofoottemplate	command	unknown
+addtoheadtemplate	command	unknown
+addtolist	command	unknown
+adjustUCRBG	command	unknown
+ae	command	unknown
+aftergroupdef	command	m m
+aftergroupedef	command	m m
+againframe	command	<?>
+alert	command	unknown
+alertblock	environment	unknown
+alertenv	environment	unknown
+algorithmname	command	unknown
+align	environment	unknown
+align*	environment	unknown
+alignat	environment	unknown
+alignat*	environment	unknown
+aligned	environment	unknown
+alignedat	environment	unknown
+allowdisplaybreaks	command	o{4}
+alt	command	<?>
+altenv	environment	<?>
+angle	symbol	-
+animate	command	<#1>
+animatevalue	command	<#1-#2>#3#4#5
+appendix	command	unknown
+appendixname	command	unknown
+applycolormixins	command	m
+approxeq	symbol	-
+appto	command	m m
+apptocmd	command	unknown
+arccos	command	unknown
+arcsin	command	unknown
+arctan	command	unknown
+arg	command	unknown
+article	command	unknown
+atop	command	unknown
+atopwithdelims	command	unknown
+author	command	o m
+b	command	unknown
+backepsilon	symbol	-
+backprime	symbol	-
+backsim	symbol	-
+backsimeq	symbol	-
+barwedge	symbol	-
+baselinestretch	command	-
+beamerbackfindforwardnav	command	unknown
+beamerboxesdeclarecolorscheme	command	m m m
+beamerboxesrounded	environment	o{} [#1]#2
+beamerbutton	command	m
+beamerclosesubstitutedenvironement	command	m
+beamercolorbox	environment	o{} [#1]#2
+beamerdefaultoverlayspecification	command	m
+beamerdocnavlight	command	unknown
+beamerdocnavstrong	command	unknown
+beamerdocnavstrongsingle	command	unknown
+beamerframenavlight	command	unknown
+beamerframenavstrong	command	unknown
+beamergotobutton	command	m
+beamergotosymbol	command	unknown
+beamerline	command	m
+beameroriginal	command	m
+beamerreturnbutton	command	m
+beamerreturnsymbol	command	unknown
+beamersectionnavlight	command	unknown
+beamersectionnavstrong	command	unknown
+beamersetaveragebackground	command	m
+beamersetleftmargin	command	m
+beamersetrightmargin	command	m
+beamersetuncovermixins	command	m m
+beamerskipbutton	command	m
+beamerskipsymbol	command	unknown
+beamerslidenavlight	command	unknown
+beamerslidenavstrong	command	unknown
+beamersubsectionnavlight	command	unknown
+beamersubsectionnavstrong	command	unknown
+beamertemplatearrowbibitems	command	unknown
+beamertemplatearticlebibitems	command	unknown
+beamertemplateballitem	command	unknown
+beamertemplateballtoc	command	unknown
+beamertemplateboldblocks	command	unknown
+beamertemplateboldcenterframetitle	command	unknown
+beamertemplateboldframetitle	command	unknown
+beamertemplateboldpartpage	command	unknown
+beamertemplateboldtitlepage	command	unknown
+beamertemplatebookbibitems	command	unknown
+beamertemplateboxminiframe	command	unknown
+beamertemplatecaptionnwithnumber	command	unknown
+beamertemplatecaptionownline	command	unknown
+beamertemplatecircleminiframe	command	unknown
+beamertemplatecircleminiframeinverted	command	unknown
+beamertemplatecontinuationroman	command	unknown
+beamertemplatecontinuationtext	command	unknown
+beamertemplatedefaultsectionheads	command	unknown
+beamertemplatedefaulttoc	command	unknown
+beamertemplatedotitem	command	unknown
+beamertemplateenumeratealpha	command	unknown
+beamertemplateenumeratecircle	command	unknown
+beamertemplateenumeratesquare	command	unknown
+beamertemplatefootempty	command	unknown
+beamertemplatefootpagenumber	command	unknown
+beamertemplategridbackground	command	o{} [#1]
+beamertemplateheadempty	command	unknown
+beamertemplatelargeblocks	command	unknown
+beamertemplatelargeframetitle	command	unknown
+beamertemplatelargepartpage	command	unknown
+beamertemplatelargetitlepage	command	unknown
+beamertemplatelightsectionheads	command	unknown
+beamertemplatenavigationsymbolsempty	command	unknown
+beamertemplatenavigationsymbolsframe	command	unknown
+beamertemplatenavigationsymbolshorizontal	command	unknown
+beamertemplatenavigationsymbolsvertical	command	unknown
+beamertemplatenumberedballsectiontoc	command	unknown
+beamertemplatenumberedcirclesectiontoc	command	unknown
+beamertemplatenumberedsectiontoc	command	unknown
+beamertemplatenumberedsquaresectiontoc	command	unknown
+beamertemplatenumberedsubsectiontoc	command	unknown
+beamertemplateonlinebibitems	command	unknown
+beamertemplateoutlinebuttons	command	unknown
+beamertemplateplaintoc	command	-
+beamertemplaterightsidebarlogonavigation	command	unknown
+beamertemplateroundedblocks	command	unknown
+beamertemplateroundedbuttons	command	unknown
+beamertemplateshadingbackground	command	m m
+beamertemplateshadowblocks	command	unknown
+beamertemplatesidebarcolor	command	o{left} [#1]#2
+beamertemplatesidebarhorizontalshading	command	o{left} [#1]#2#3
+beamertemplatesidebarverticalshading	command	o{left} [#1]#2#3
+beamertemplatesolidbackgroundcolor	command	m
+beamertemplatesolidbuttons	command	unknown
+beamertemplatesphereminiframe	command	-
+beamertemplatesphereminiframeinverted	command	-
+beamertemplatesquareitem	command	unknown
+beamertemplatetextbibitems	command	unknown
+beamertemplatetheoremsamslike	command	unknown
+beamertemplatetheoremsnumbered	command	unknown
+beamertemplatetheoremssimple	command	unknown
+beamertemplatetheoremsunnumbered	command	unknown
+beamertemplateticksminiframe	command	unknown
+beamertemplatetransparentcovered	command	unknown
+beamertemplatetransparentcovereddynamic	command	unknown
+beamertemplatetransparentcovereddynamicmedium	command	unknown
+beamertemplatetransparentcoveredhigh	command	unknown
+beamertemplatetransparentcoveredhighest	command	unknown
+beamertemplatetransparentcoveredmedium	command	unknown
+beamertemplatetriangleitem	command	unknown
+because	symbol	-
+belowcaptionskip	length	-
+belowpdfbookmark	command	m m
+beth	symbol	-
+between	symbol	-
+bf	command	unknown
+bibitem	command	<?>
+bibname	command	unknown
+bigcap	command	unknown
+bigcup	command	unknown
+bigintcalcAbs	command	m
+bigintcalcAdd	command	m
+bigintcalcCmp	command	m m
+bigintcalcDec	command	m
+bigintcalcDiv	command	m
+bigintcalcFac	command	m
+bigintcalcInc	command	m
+bigintcalcInv	command	m
+bigintcalcMax	command	m
+bigintcalcMin	command	m
+bigintcalcMod	command	m
+bigintcalcMul	command	m m
+bigintcalcNum	command	m
+bigintcalcOdd	command	m
+bigintcalcPow	command	m
+bigintcalcSgn	command	m
+bigintcalcShl	command	m
+bigintcalcShr	command	m
+bigintcalcSqr	command	m
+bigintcalcSub	command	m m
+bigodot	command	unknown
+bigoplus	command	unknown
+bigotimes	command	unknown
+bigsqcup	command	unknown
+bigstar	symbol	-
+biguplus	command	unknown
+bigvee	command	unknown
+bigwedge	command	unknown
+binom	command	unknown
+bitsetAnd	command	m m
+bitsetAndNot	command	m m
+bitsetCardinality	command	m
+bitsetClear	command	unknown
+bitsetClearRange	command	unknown
+bitsetEquals	command	m m
+bitsetFlip	command	unknown
+bitsetFlipRange	command	unknown
+bitsetGet	command	m m
+bitsetGetBin	command	m m
+bitsetGetDec	command	m
+bitsetGetHex	command	m m
+bitsetGetOct	command	m m
+bitsetGetSetBitList	command	m
+bitsetIntersects	command	m m
+bitsetIsDefined	command	m
+bitsetIsEmpty	command	m
+bitsetLet	command	m m
+bitsetNextClearBit	command	m m
+bitsetNextSetBit	command	m m
+bitsetOr	command	m m
+bitsetQuery	command	m m
+bitsetReset	command	m
+bitsetSet	command	unknown
+bitsetSetBin	command	m m
+bitsetSetDec	command	m m
+bitsetSetHex	command	unknown
+bitsetSetOct	command	unknown
+bitsetSetRange	command	unknown
+bitsetSetValue	command	m m m
+bitsetSetValueRange	command	m m m m
+bitsetShiftLeft	command	m m
+bitsetShiftRight	command	m m
+bitsetSize	command	m
+bitsetXor	command	m m
+blacklozenge	symbol	-
+blackoutMPgraphic	symbol	-
+blacksquare	symbol	-
+blacktriangle	symbol	-
+blacktriangledown	symbol	-
+blacktriangleleft	symbol	-
+blacktriangleright	symbol	-
+blendcolors	command	*?
+blendcolorsfalse	command	unknown
+blendcolorstrue	command	unknown
+block	environment	unknown
+bmatrix	environment	unknown
+bold	command	m
+boldsymbol	command	m
+boolfalse	command	m
+booltrue	command	m
+boxdot	symbol	-
+boxed	command	m
+boxframe	command	m m m
+boxminus	symbol	-
+boxplus	symbol	-
+boxtimes	symbol	-
+breakhere	command	unknown
+breaklinkstrue	command	-
+bumpeq	symbol	-
+c	command	unknown
+cal	command	unknown
+capitalacute	command	unknown
+capitalbreve	command	unknown
+capitalcaron	command	unknown
+capitalcedilla	command	unknown
+capitalcircumflex	command	unknown
+capitaldieresis	command	unknown
+capitaldotaccent	command	unknown
+capitalgrave	command	unknown
+capitalhungarumlaut	command	unknown
+capitalmacron	command	unknown
+capitalnewtie	command	unknown
+capitalogonek	command	unknown
+capitalring	command	unknown
+capitaltie	command	unknown
+capitaltilde	command	unknown
+caption	command	o m
+cases	environment	unknown
+centerdot	symbol	-
+cfrac	command	o{c}
+chaptername	command	unknown
+checkMPpath	command	unknown
+checkmark	command	unknown
+circeq	symbol	-
+circlearrowleft	symbol	-
+circlearrowright	symbol	-
+circledR	command	unknown
+circledS	symbol	-
+circledast	symbol	-
+circledcirc	symbol	-
+circleddash	symbol	-
+cleanupMPconcat	command	unknown
+colon	command	unknown
+color	command	unknown
+colorblend	command	-
+colorbox	command	#1{
+colorcurrentmixin	command	-
+colorlet	command	unknown
+colormask	command	-
+colormixin	environment	m
+colornameprefix	command	unknown
+colorseriescycle	command	unknown
+colouredline	command	m m
+column	environment	unknown
+columns	environment	unknown
+columnsonlytextwidth	environment	unknown
+common	command	unknown
+complement	symbol	-
+contentsname	command	unknown
+convertcolorsDfalse	command	unknown
+convertcolorsDtrue	command	unknown
+convertcolorsUfalse	command	unknown
+convertcolorsUtrue	command	unknown
+convertcolorspec	command	m m m m
+coprod	command	unknown
+corollary	environment	unknown
+cos	command	unknown
+cosh	command	unknown
+cot	command	unknown
+coth	command	unknown
+csappto	command	m
+csc	command	unknown
+csdef	command	m
+csdimdef	command	m
+csdimgdef	command	m
+cseappto	command	m
+csedef	command	m
+csepreto	command	m
+csexpandonce	command	m
+csgappto	command	m
+csgdef	command	m
+csgluedef	command	m
+csgluegdef	command	m
+csgpreto	command	m
+csgundef	command	m
+cslet	command	m m
+csletcs	command	m m
+csmeaning	command	m
+csmudef	command	m
+csmugdef	command	m
+csnumdef	command	m
+csnumgdef	command	m
+cspreto	command	m
+csshow	command	m
+csundef	command	m
+csuse	command	m
+csxappto	command	m
+csxdef	command	m
+csxpreto	command	m
+curlyeqprec	symbol	-
+curlyeqsucc	symbol	-
+curlyvee	symbol	-
+curlywedge	symbol	-
+currentMPboundingbox	symbol	-
+currentPDFresources	command	-
+currentpdfbookmark	command	unknown
+curvearrowleft	symbol	-
+curvearrowright	symbol	-
+d	command	unknown
+daleth	symbol	-
+dasharrow	command	unknown
+dashleftarrow	command	unknown
+dashrightarrow	command	unknown
+date	command	o m
+dbinom	command	unknown
+ddddot	command	m
+dddot	command	m
+defbeameroption	command	unknown
+defbeamertemplate	command	unknown
+defbeamertemplatealias	command	m m m
+defbeamertemplateparent	command	m [?
+defcounter	command	m m
+defineMPtoPDFfallbacks	command	unknown
+definecolor	command	unknown
+definecolors	command	m
+definecolorseries	command	m m m
+definecolorset	command	unknown
+definecolorsfalse	command	unknown
+definecolorstrue	command	unknown
+definition	environment	unknown
+definitions	environment	unknown
+deflength	command	m m
+deftranslation	command	o{} [#1]#2#3
+defverb	command	m
+defverbatim	command	o{} [#1]#2
+deg	command	unknown
+deleteMPgraphic	command	m
+description	environment	[?
+det	command	unknown
+dfrac	command	unknown
+dh	command	unknown
+diagdown	symbol	-
+diagup	symbol	-
+digamma	symbol	-
+dim	command	unknown
+dimdef	command	m m
+dimgdef	command	m m
+displaybreak	command	unknown
+divideontimes	symbol	-
+dj	command	unknown
+do	command	m
+doMPadjustdimen	command	unknown
+doMPconcat	command	m m m m
+doMPreadjustdimen	command	unknown
+doMPreciprocal	command	unknown
+docleanupMPargument	command	m
+docsvlist	command	m
+dododododoflushMPtext	command	unknown
+dodododoflushMPtext	command	unknown
+dododoflushMPtext	command	unknown
+dodoflushMPtext	command	unknown
+doflushMPtext	command	m
+doflushsomeMPpath	command	unknown
+dogMPa	command	m
+dohandleMPfshow	command	unknown
+dohandleMPpath	command	m
+dohandleMPpathA	command	m
+dohandleMPpathB	command	m
+dohandleMPsequence	command	m
+dohandleMPsequenceA	command	m
+dohandleMPsequenceB	command	m
+dohandleMPsequenceC	command	m
+dohead	command	unknown
+dolistcsloop	command	unknown
+dolistloop	command	unknown
+donefalse	command	unknown
+donetrue	command	unknown
+donotcolorouterdisplaymaths	command	unknown
+donotcoloroutermaths	command	unknown
+dopackageMPgraphic	command	m
+doprocessMPtoPDFfile	command	m m m
+doresetMPstack	command	unknown
+doteq	command	unknown
+doteqdot	symbol	-
+dotplus	symbol	-
+dotsb	command	unknown
+dotsc	command	unknown
+dotsi	command	unknown
+dotsm	command	unknown
+dotso	command	unknown
+doublebarwedge	symbol	-
+doublecap	symbol	-
+doublecup	symbol	-
+downdownarrows	symbol	-
+downharpoonleft	symbol	-
+downharpoonright	symbol	-
+eappto	command	m m
+emph	command	unknown
+endtrivlist	command	unknown
+enumerate	environment	unknown
+epreto	command	m m
+epstopdfDeclareGraphicsRule	command	m m m m
+epstopdfcall	command	m
+epstopdfsetup	command	unknown
+eqcirc	symbol	-
+eqnarray	command	unknown
+eqno	command	unknown
+eqref	command	m
+eqsim	symbol	-
+eqslantgtr	symbol	-
+eqslantless	symbol	-
+equation	environment	unknown
+equation*	environment	unknown
+eth	symbol	-
+everyMPshowfont	counter-or-register	-
+everyMPtoPDFconversion	counter-or-register	-
+example	environment	unknown
+exampleblock	environment	unknown
+examples	environment	unknown
+exp	command	unknown
+expandbeamertemplate	command	m
+expandonce	command	m
+extractcolorspec	command	m m
+extractcolorspecs	command	m m m
+fact	environment	unknown
+fakeslideentry	command	m m m m m m
+fallingdotseq	symbol	-
+familydefault	command	-
+fcolorbox	command	#1{
+figure	environment	o{} [#1]
+figurename	command	unknown
+finishMPgraphic	command	unknown
+finishMPpath	command	unknown
+flalign	environment	unknown
+flalign*	environment	unknown
+floatpagefraction	command	unknown
+flushconcatMPpath	command	unknown
+flushconcatMPsegment	command	unknown
+flushnormalMPpath	command	unknown
+flushnormalMPsegment	command	unknown
+flushsomeMPpath	command	unknown
+footheight	length	-
+footnote	command	unknown
+footnoterule	command	unknown
+footnotesize	command	unknown
+forcsvlist	command	m m
+forlistcsloop	command	m m
+forlistloop	command	m m
+frak	command	m
+frame	environment	unknown
+framebreak	command	unknown
+framelatex	command	unknown
+framesubtitle	command	unknown
+frametitle	command	unknown
+framewidth	length	-
+framezoom	command	<#1><#2> [?
+frenchspacing	command	unknown
+gMPa	command	m
+gMPs	command	m
+gappto	command	m m
+gather	environment	unknown
+gather*	environment	unknown
+gathered	environment	o{c} [#1]
+gcd	command	unknown
+genfrac	command	m m m m m m
+geometry	command	m
+geqq	symbol	-
+geqslant	symbol	-
+getMPPDFobject	command	-
+getMPkeyword	command	unknown
+getpagerefnumber	command	m
+getrefbykeydefault	command	m m
+getrefnumber	command	m
+ggg	symbol	-
+gggtr	symbol	-
+gimel	symbol	-
+globalcolorsfalse	command	unknown
+globalcolorstrue	command	unknown
+gluedef	command	m m
+gluegdef	command	m m
+gnapprox	symbol	-
+gneq	symbol	-
+gneqq	symbol	-
+gnsim	symbol	-
+gpreto	command	m m
+graphicspath	command	m
+gtrapprox	symbol	-
+gtrdot	symbol	-
+gtreqless	symbol	-
+gtreqqless	symbol	-
+gtrless	symbol	-
+gtrsim	symbol	-
+guillemetleft	command	unknown
+guillemetright	command	unknown
+guillemotleft	command	unknown
+guillemotright	command	unknown
+guilsinglleft	command	unknown
+guilsinglright	command	unknown
+gundef	command	m
+gvertneqq	symbol	-
+handleMPbegingraphic	command	unknown
+handleMPboundingbox	command	m m m m m
+handleMPcmykcolor	command	unknown
+handleMPdtransform	command	unknown
+handleMPendgraphic	command	unknown
+handleMPfshow	command	unknown
+handleMPgraphic	command	unknown
+handleMPgraycolor	command	unknown
+handleMPpage	command	m m
+handleMPpath	command	unknown
+handleMPpathconcat	command	unknown
+handleMPpathscale	command	unknown
+handleMPprolog	command	#1EndProlog
+handleMPrgbcolor	command	unknown
+handleMPsetdash	command	unknown
+handleMPspecialcommand	command	unknown
+handleMPspecialcomment	command	unknown
+handleMPspecialscomment	command	unknown
+handleMPspotcolor	command	unknown
+hbar	symbol	-
+hdots	command	-
+hdotsfor	command	m
+headcommand	command	m
+headdp	length	-
+hom	command	unknown
+hookleftarrow	command	unknown
+hookrightarrow	command	unknown
+href	command	o{}
+hslash	symbol	-
+huge	command	unknown
+hyperbaseurl	command	m
+hypercalcbp	command	m
+hypercalcbpdef	command	-
+hyperdef	command	[?
+hyperget	command	m m
+hyperimage	command	unknown
+hyperlink	command	unknown
+hyperlinkappendixend	command	unknown
+hyperlinkappendixstart	command	unknown
+hyperlinkdocumentend	command	unknown
+hyperlinkdocumentstart	command	unknown
+hyperlinkfileprefix	command	m
+hyperlinkframeend	command	unknown
+hyperlinkframeendprev	command	unknown
+hyperlinkframestart	command	unknown
+hyperlinkframestartnext	command	unknown
+hyperlinkpartend	command	unknown
+hyperlinkpartendprev	command	unknown
+hyperlinkpartstart	command	unknown
+hyperlinkpartstartnext	command	unknown
+hyperlinkpresentationend	command	unknown
+hyperlinkpresentationstart	command	unknown
+hyperlinksectionend	command	unknown
+hyperlinksectionendprev	command	unknown
+hyperlinksectionstart	command	unknown
+hyperlinksectionstartnext	command	unknown
+hyperlinkslidenext	command	unknown
+hyperlinkslideprev	command	unknown
+hyperlinksubsectionend	command	unknown
+hyperlinksubsectionendprev	command	unknown
+hyperlinksubsectionstart	command	unknown
+hyperlinksubsectionstartnext	command	unknown
+hyperref	command	[?
+hyperrefundefinedlink	command	m
+hypersetup	command	unknown
+hypertarget	command	unknown
+i	command	unknown
+idotsint	command	unknown
+ifAlephTeX	command	-
+ifHINT	command	-
+ifLuaHBTeX	command	-
+ifLuaMetaTeX	command	-
+ifLuaTeX	command	-
+ifPDFTeX	command	-
+ifProte	command	-
+ifTUTeX	command	-
+ifTexpadTeX	command	-
+ifVTeX	command	-
+ifXeTeX	command	-
+ifalephtex	command	-
+ifbeamercolorempty	command	o{} [#1]#2
+ifbeamertemplateempty	command	m m m
+ifblank	command	m
+ifblendcolors	command	-
+ifbool	command	m
+ifboolexpe	command	m
+ifboolexpr	command	m
+ifconvertcolorsD	command	-
+ifconvertcolorsU	command	-
+ifcscounter	command	m
+ifcsdef	command	m
+ifcsdimen	command	m
+ifcsempty	command	m
+ifcsequal	command	m m
+ifcslength	command	m
+ifcsltxprotect	command	m
+ifcsmacro	command	m
+ifcsparam	command	m
+ifcsprefix	command	m
+ifcsprotected	command	m
+ifcsstrequal	command	m m
+ifcsstring	command	m m
+ifcsundef	command	m
+ifcsvoid	command	m
+ifdef	command	m
+ifdefcounter	command	m
+ifdefdimen	command	m
+ifdefempty	command	m
+ifdefequal	command	m m
+ifdefinecolors	command	-
+ifdeflength	command	m
+ifdefltxprotect	command	m
+ifdefmacro	command	m
+ifdefparam	command	m
+ifdefprefix	command	m
+ifdefprotected	command	m
+ifdefstrequal	command	m m
+ifdefstring	command	m m
+ifdefvoid	command	m
+ifdimcomp	command	m m m
+ifdimequal	command	m
+ifdimgreater	command	m
+ifdimless	command	m
+ifdone	command	-
+ifeTeX	command	-
+ifetex	command	-
+iff	command	unknown
+ifglobalcolors	command	-
+ifhint	command	-
+ifinlist	command	m m
+ifinlistcs	command	m m
+ifltxcounter	command	m
+ifluahbtex	command	-
+ifluametatex	command	-
+ifluatex	command	-
+ifmaskcolors	command	-
+ifnumcomp	command	m m m
+ifnumequal	command	m
+ifnumgreater	command	m
+ifnumless	command	m
+ifnumodd	command	m
+ifpTeX	command	-
+ifpTeXng	command	-
+ifpatchable	command	*?
+ifpdf	command	-
+ifpdftex	command	-
+ifpgfallowupsidedownattime	command	-
+ifpgfarrowharpoon	command	-
+ifpgfarrowopen	command	-
+ifpgfarrowreversed	command	-
+ifpgfarrowswap	command	-
+ifpgfexternalreadmainaux	command	-
+ifpgfkeysaddeddefaultpath	command	-
+ifpgfkeysfiltercontinue	command	-
+ifpgfkeysfilteringisactive	command	-
+ifpgfkeyssuccess	command	-
+ifpgfmathcomparison	command	-
+ifpgfmathcontinueloop	command	-
+ifpgfmathfloat	command	-
+ifpgfmathfloatcomparison	command	-
+ifpgfmathfloatparsenumberpendingperiod	command	-
+ifpgfmathfloatroundhasperiod	command	-
+ifpgfmathfloatroundmayneedrenormalize	command	-
+ifpgfmathignoreunitscale	command	-
+ifpgfmathmathunitsdeclared	command	-
+ifpgfmathprintnumberskipzeroperiod	command	-
+ifpgfmathunitsdeclared	command	-
+ifpgfpicture	command	-
+ifpgfrememberpicturepositiononpage	command	-
+ifpgfresetnontranslationattime	command	-
+ifpgfshadingmodelcmyk	command	-
+ifpgfshadingmodelgray	command	-
+ifpgfshadingmodelrgb	command	-
+ifpgfslopedattime	command	-
+ifpgfsysanimationsupported	command	-
+ifpgfsyssoftpathmovetorelevant	command	-
+ifprote	command	-
+ifptex	command	-
+ifptexng	command	-
+ifrmnum	command	m
+ifskipemptyMPgraphic	command	-
+ifstrempty	command	m
+ifstrequal	command	m m
+iftexpadtex	command	-
+iftoggle	command	m
+iftranslationdefined	command	o{} [#1]#2#3#4
+iftutex	command	-
+ifundef	command	m
+ifupTeX	command	-
+ifuptex	command	-
+ifvtex	command	-
+ifvtexdvi	command	-
+ifvtexgex	command	-
+ifvtexhtml	command	-
+ifvtexpdf	command	-
+ifvtexps	command	-
+ifxetex	command	-
+ignoreMPspecials	command	unknown
+iiiint	command	unknown
+iiint	command	unknown
+iint	command	unknown
+ij	command	unknown
+impliedby	command	unknown
+implies	command	unknown
+includegraphics	command	*?
+includeonlyframes	command	m
+includeonlylecture	command	m
+includeslide	command	unknown
+indexname	command	unknown
+inf	command	unknown
+injlim	command	unknown
+insertappendixendpage	command	-
+insertappendixframenumber	command	unknown
+insertappendixstartpage	command	unknown
+insertaspectratio	command	unknown
+insertauthor	command	unknown
+insertbackfindforwardnavigationsymbol	command	unknown
+insertblockname	command	-
+insertcontinuationcount	command	unknown
+insertcontinuationcountroman	command	unknown
+insertcontinuationtext	command	unknown
+insertdate	command	-
+insertdocnavigationsymbol	command	unknown
+insertdocumentendpage	command	-
+insertdocumentstartpage	command	-
+insertenumlabel	command	-
+insertframeendpage	command	-
+insertframenavigationsymbol	command	unknown
+insertframenumber	command	unknown
+insertframenumberinappendix	command	unknown
+insertframestartpage	command	-
+insertgotosymbol	command	unknown
+insertinstitute	command	-
+insertlecture	command	-
+insertlecturenumber	command	unknown
+insertlogo	command	unknown
+insertmainframenumber	command	-
+insertnavigation	command	m
+insertnavigationsymbols	command	unknown
+insertoverlaynumber	command	-
+insertpagenumber	command	-
+insertpart	command	-
+insertpartendpage	command	-
+insertpartnumber	command	unknown
+insertpartstartpage	command	-
+insertpresentationendpage	command	unknown
+insertpresentationstartpage	command	-
+insertreturnsymbol	command	unknown
+insertromanpartnumber	command	unknown
+insertsection	command	-
+insertsectionendpage	command	-
+insertsectionhead	command	-
+insertsectionnavigation	command	m
+insertsectionnavigationhorizontal	command	m m m
+insertsectionnavigationsymbol	command	unknown
+insertsectionnumber	command	unknown
+insertsectionstartpage	command	-
+insertshortauthor	command	o{} [#1]
+insertshortdate	command	o{} [#1]
+insertshortframetitle	command	o{} [#1]
+insertshortinstitute	command	o{} [#1]
+insertshortlecture	command	unknown
+insertshortpart	command	unknown
+insertshortsubtitle	command	o{} [#1]
+insertshorttitle	command	o{} [#1]
+insertskipsymbol	command	unknown
+insertslideintonotes	command	m
+insertslidenavigationsymbol	command	unknown
+insertslidenumber	command	-
+insertsubenumlabel	command	-
+insertsubsection	command	-
+insertsubsectionendpage	command	-
+insertsubsectionhead	command	-
+insertsubsectionnavigation	command	m
+insertsubsectionnavigationhorizontal	command	m m m
+insertsubsectionnavigationsymbol	command	unknown
+insertsubsectionnumber	command	unknown
+insertsubsectionstartpage	command	-
+insertsubsubenumlabel	command	-
+insertsubsubsection	command	-
+insertsubsubsectionhead	command	-
+insertsubsubsectionnumber	command	unknown
+insertsubtitle	command	-
+inserttheoremblockenv	command	unknown
+inserttheoremheadfont	command	unknown
+inserttitle	command	-
+inserttitlegraphic	command	-
+inserttotalframenumber	command	-
+insertverticalnavigation	command	m
+insertvrule	command	m m
+installMPSkeywordN	command	m m
+installMPSkeywordP	command	m m
+installMPSshortcutN	command	m m
+installMPSshortcutP	command	m m
+institute	command	o m
+int	command	unknown
+intcalcAbs	command	m
+intcalcAdd	command	m m
+intcalcCmp	command	m m
+intcalcDec	command	m
+intcalcDiv	command	m m
+intcalcFac	command	m
+intcalcInc	command	m
+intcalcInv	command	m
+intcalcMax	command	m m
+intcalcMin	command	m m
+intcalcMod	command	m m
+intcalcMul	command	m m
+intcalcNum	command	m
+intcalcPow	command	m m
+intcalcSgn	command	m
+intcalcShl	command	m
+intcalcShr	command	m
+intcalcSqr	command	m
+intcalcSub	command	m m
+intercal	symbol	-
+intertext	command	unknown
+invisible	command	unknown
+invisibleenv	environment	unknown
+it	command	unknown
+item	command	<?>
+itemize	environment	o{} [#1]
+j	command	unknown
+jobnamebeamerversion	command	-
+k	command	unknown
+keepMPspecials	command	unknown
+ker	command	unknown
+keywords	command	m
+kvsetkeys	command	m m
+kvsetknownkeys	command	unknown
+l	command	unknown
+lVert	command	unknown
+label	command	<?>
+languagealias	command	m m
+languagepath	command	m
+large	command	unknown
+lastMPmoveX	command	-
+lastMPmoveY	command	-
+lastPDFMPobject	command	-
+lastsubsection	command	-
+ldots	command	unknown
+leadsto	symbol	-
+lecture	command	o m
+leftarrowtail	symbol	-
+leftleftarrows	symbol	-
+leftrightarrows	symbol	-
+leftrightharpoons	symbol	-
+leftrightsquigarrow	symbol	-
+leftroot	command	unknown
+leftthreetimes	symbol	-
+lemma	environment	unknown
+leqno	command	unknown
+leqq	symbol	-
+leqslant	symbol	-
+lessapprox	symbol	-
+lessdot	symbol	-
+lesseqgtr	symbol	-
+lesseqqgtr	symbol	-
+lessgtr	symbol	-
+lesssim	symbol	-
+letMPargument	command	unknown
+letcs	command	m m
+letterpercent	command	-
+lg	command	unknown
+lhd	symbol	-
+lim	command	unknown
+liminf	command	unknown
+limsup	command	unknown
+listadd	command	m m
+listbreak	command	#1&
+listcsadd	command	m
+listcseadd	command	m
+listcsgadd	command	m
+listcsgremove	command	m
+listcsremove	command	m
+listcsxadd	command	m
+listeadd	command	m m
+listfigurename	command	unknown
+listgadd	command	m m
+listgremove	command	m m
+listoffigures	command	-
+listoftables	command	-
+listremove	command	m m
+listtablename	command	unknown
+listxadd	command	m m
+llcorner	command	unknown
+lll	symbol	-
+llless	symbol	-
+llshift	command	m
+llshiftnum	command	m
+llshiftset	command	m m
+ln	command	unknown
+lnapprox	symbol	-
+lneq	symbol	-
+lneqq	symbol	-
+lnsim	symbol	-
+loadgeometry	command	m
+log	command	unknown
+logo	command	unknown
+longleftarrow	command	unknown
+longleftrightarrow	command	unknown
+longmapsto	command	unknown
+longrightarrow	command	unknown
+looparrowleft	symbol	-
+looparrowright	symbol	-
+lozenge	symbol	-
+lrcorner	command	unknown
+lshift	command	m
+lshiftnum	command	m
+lshiftset	command	m m
+ltimes	symbol	-
+lvert	command	unknown
+lvertneqq	symbol	-
+makeMPintoPDFobject	counter-or-register	-
+maketitle	command	unknown
+maltese	command	unknown
+mapsto	command	unknown
+maskcolors	command	unknown
+maskcolorsfalse	command	unknown
+maskcolorstrue	command	unknown
+mathaccentV	command	m m m m m
+mathbb	command	unknown
+mathcolor	command	omm
+mathcolordate	command	unknown
+mathcolorversion	command	unknown
+mathdisplay	environment	m
+mathfamilydefault	command	-
+mathfrak	command	unknown
+mathhexbox	command	m m m
+mathqed	command	unknown
+matrix	environment	unknown
+max	command	unknown
+measuredangle	symbol	-
+mho	symbol	-
+min	command	unknown
+minalignsep	command	unknown
+mintagsep	command	unknown
+mit	command	unknown
+mod	command	m
+mode	command	*?
+mptopdfstoredatcode	symbol	-
+mspace	command	m
+mudef	command	m m
+mugdef	command	m m
+multimap	symbol	-
+multline	environment	unknown
+multline*	environment	unknown
+multlinegap	length	-
+multlinetaggap	length	-
+nLeftarrow	symbol	-
+nLeftrightarrow	symbol	-
+nRightarrow	symbol	-
+nVDash	symbol	-
+nVdash	symbol	-
+nameref	command	s
+ncong	symbol	-
+newblock	command	-
+newbool	command	m
+newcolormixin	command	m
+newcommand	command	<?>
+newenvironment	command	<?>
+newgeometry	command	m
+newoverlaycommand	command	m m m
+newoverlayenvironment	command	m m m m m
+newrobustcmd	command	*?
+newsymbol	command	m m m m m
+newtheorem	command	*?
+newtheoremstyle	command	m m m m m m m m m
+newtie	command	unknown
+newtoggle	command	m
+newtranslation	command	o{} [#1]#2#3
+nexists	symbol	-
+ng	command	unknown
+ngeq	symbol	-
+ngeqq	symbol	-
+ngeqslant	symbol	-
+ngtr	symbol	-
+nleftarrow	symbol	-
+nleftrightarrow	symbol	-
+nleq	symbol	-
+nleqq	symbol	-
+nleqslant	symbol	-
+nless	symbol	-
+nmid	symbol	-
+noMPtranslate	command	unknown
+noPT	command	#1pt
+nobreakdash	command	unknown
+nofMParguments	counter-or-register	-
+nofMPsegments	counter-or-register	-
+noframebreak	command	unknown
+nolinkurl	command	unknown
+nonslanted	command	unknown
+nonumber	command	unknown
+nopagebreak	command	unknown
+nopagecolor	command	unknown
+nopunct	command	unknown
+normalcolor	command	unknown
+normalsize	command	unknown
+notag	command	-
+notblank	command	m
+notbool	command	m
+note	command	unknown
+noteitems	command	unknown
+nottoggle	command	m
+nparallel	symbol	-
+nprec	symbol	-
+npreceq	symbol	-
+nrightarrow	symbol	-
+nshortmid	symbol	-
+nshortparallel	symbol	-
+nsim	symbol	-
+nsubseteq	symbol	-
+nsubseteqq	symbol	-
+nsucc	symbol	-
+nsucceq	symbol	-
+nsupseteq	symbol	-
+nsupseteqq	symbol	-
+ntriangleleft	symbol	-
+ntrianglelefteq	symbol	-
+ntriangleright	symbol	-
+ntrianglerighteq	symbol	-
+numberwithin	command	sO{\arabic }mm
+numdef	command	m m
+numgdef	command	m m
+nvDash	symbol	-
+nvdash	symbol	-
+o	command	unknown
+obeyMPspecials	command	unknown
+octalMPcharacter	command	m m m
+oe	command	unknown
+oint	command	unknown
+only	command	<?>
+onlyenv	environment	unknown
+onslide	command	*?
+openbox	command	unknown
+operatorfont	command	-
+operatorname	command	*?
+operatornamewithlimits	command	unknown
+originalproof	environment	o{\proofname }
+over	command	unknown
+overlayarea	environment	m m
+overleftarrow	command	unknown
+overleftrightarrow	command	unknown
+overline	command	m
+overprint	environment	o{\textwidth } [#1]
+overrightarrow	command	unknown
+overset	command	m m
+overunderset	command	m m m
+overwithdelims	command	unknown
+pagebreak	command	unknown
+pagecolor	command	unknown
+paperquality	command	-
+part	command	unknown
+partentry	command	m m
+partlinkshort	command	unknown
+partname	command	unknown
+partpage	command	unknown
+patchcmd	command	unknown
+path	command	unknown
+pauses	environment	o{\c@beamerpauses } [#1]
+pdfbookmark	command	o{0} [#1]#2#3
+pdfcatalog	command	unknown
+pdfcompresslevel	command	unknown
+pdfendlink	command	unknown
+pdffalse	command	unknown
+pdflastannot	command	unknown
+pdflastlink	command	unknown
+pdflastobj	command	unknown
+pdflinkmargin	command	unknown
+pdfliteral	command	unknown
+pdfobj	command	unknown
+pdfoutline	command	unknown
+pdfpageattr	command	unknown
+pdfpageresources	command	unknown
+pdfpagesattr	command	unknown
+pdfrefobj	command	unknown
+pdfstartlink	command	unknown
+pdfstringdef	command	m m
+pdfstringdefDisableCommands	command	unknown
+pdfstringdefPostHook	command	m
+pdfstringdefPreHook	command	unknown
+pdfstringdefWarn	command	m
+pdftrue	command	unknown
+pgfaliasid	command	m m
+pgfaliasimage	command	m m
+pgfaliasshading	command	m m
+pgfallowupsidedownattimefalse	command	unknown
+pgfallowupsidedownattimetrue	command	unknown
+pgfalternateextension	command	unknown
+pgfapproximatenonlineartransformation	command	-
+pgfapproximatenonlineartranslation	command	-
+pgfarrowdraw	command	m
+pgfarrowharpoonfalse	command	unknown
+pgfarrowharpoontrue	command	unknown
+pgfarrowopenfalse	command	unknown
+pgfarrowopentrue	command	unknown
+pgfarrowreversedfalse	command	unknown
+pgfarrowreversedtrue	command	unknown
+pgfarrowsaddtolateoptions	command	m
+pgfarrowsaddtolengthscalelist	command	m
+pgfarrowsaddtooptions	command	m
+pgfarrowsaddtowidthscalelist	command	m
+pgfarrowsdeclare	command	m m m m
+pgfarrowsdeclarealias	command	m m m m
+pgfarrowsdeclarecombine	command	unknown
+pgfarrowsdeclaredouble	command	unknown
+pgfarrowsdeclarereversed	command	m m m m
+pgfarrowsdeclaretriple	command	unknown
+pgfarrowsep	length	-
+pgfarrowsfourparameters	command	m
+pgfarrowshullpoint	command	m m
+pgfarrowsleftextend	command	m
+pgfarrowslengthdependent	command	m m m m
+pgfarrowslinewidthdependent	command	m m m
+pgfarrowsrightextend	command	m
+pgfarrowssave	command	m
+pgfarrowssavethe	command	m
+pgfarrowssetbackend	command	m
+pgfarrowssetlineend	command	m
+pgfarrowssettipend	command	m
+pgfarrowssetvisualbackend	command	m
+pgfarrowssetvisualtipend	command	m
+pgfarrowstheparameters	command	unknown
+pgfarrowsthreeparameters	command	m
+pgfarrowsupperhullpoint	command	m m
+pgfarrowswapfalse	command	unknown
+pgfarrowswaptrue	command	unknown
+pgfarrowtotallength	command	m
+pgfclearid	command	-
+pgfdeclarearrow	command	m
+pgfdeclarefading	command	m m
+pgfdeclarefunctionalshading	command	unknown
+pgfdeclarehorizontalshading	command	unknown
+pgfdeclareimage	command	unknown
+pgfdeclarelayer	command	m
+pgfdeclaremask	command	unknown
+pgfdeclarepatternformonly	command	unknown
+pgfdeclarepatterninherentlycolored	command	unknown
+pgfdeclareradialshading	command	unknown
+pgfdeclareverticalshading	command	unknown
+pgfdefobject	command	m m m m
+pgfdiscardlayername	command	unknown
+pgferror	command	m
+pgfexternalreaddpth	command	m
+pgfexternalreadmainauxfalse	command	unknown
+pgfexternalreadmainauxtrue	command	unknown
+pgfexternalstorecommand	command	m
+pgfextractx	command	m m
+pgfextracty	command	m m
+pgffuncshadingcmyktogray	command	unknown
+pgffuncshadingcmyktorgb	command	unknown
+pgffuncshadinggraytocmyk	command	unknown
+pgffuncshadinggraytorgb	command	unknown
+pgffuncshadingrgbtocmyk	command	unknown
+pgffuncshadingrgbtogray	command	unknown
+pgfgaliasid	command	m m
+pgfgetarrowoptions	command	m
+pgfgetlastxy	command	m m
+pgfgetpath	command	m
+pgfgettransform	command	m
+pgfgettransformentries	command	m m m m m m
+pgfhorizontaltransformationadjustment	command	unknown
+pgfidrefnextuse	command	m m
+pgfidrefprevuse	command	m m
+pgfidscope	environment	-
+pgfifidreferenced	command	m m m
+pgfimage	command	unknown
+pgfincludeexternalgraphics	command	m
+pgfinnerlinewidth	command	unknown
+pgfinnerstrokecolor	command	unknown
+pgfintabs	command	m
+pgfintdivfloor	command	m m
+pgfintdivround	command	m m
+pgfintdivtruncate	command	m m
+pgfinterruptboundingbox	environment	unknown
+pgfinterruptpath	environment	unknown
+pgfinterruptpicture	environment	unknown
+pgfinteval	command	m
+pgfintloaded	command	-
+pgfintmax	command	m m
+pgfintmin	command	m m
+pgfintmod	command	m m
+pgfintset	command	m m
+pgfkeys	command	unknown
+pgfkeysactivatefamilies	command	m m
+pgfkeysactivatefamiliesandfilteroptions	command	m m
+pgfkeysactivatefamily	command	m
+pgfkeysactivatesinglefamilyandfilteroptions	command	m m
+pgfkeysaddeddefaultpathfalse	command	unknown
+pgfkeysaddeddefaultpathtrue	command	unknown
+pgfkeysaddhandleonlyexistingexception	command	m
+pgfkeysaddvalue	command	m m m
+pgfkeysalso	command	m
+pgfkeysalsofiltered	command	m
+pgfkeysalsofilteredfrom	command	m
+pgfkeysalsofrom	command	m
+pgfkeyscurrentkey	command	unknown
+pgfkeyscurrentkeyRAW	command	unknown
+pgfkeyscurrentkeyfilter	command	unknown
+pgfkeyscurrentkeyfilterargs	command	-
+pgfkeyscurrentkeyfilterhandler	command	unknown
+pgfkeyscurrentkeyfilterhandlerargs	command	-
+pgfkeyscurrentname	command	unknown
+pgfkeyscurrentpath	command	unknown
+pgfkeyscurrentvalue	command	unknown
+pgfkeysdeactivatefamily	command	m
+pgfkeysdef	command	m m
+pgfkeysdefargs	command	m m m
+pgfkeysdefaultpath	command	-
+pgfkeysdefnargs	command	m m m
+pgfkeysedef	command	m m
+pgfkeysedefargs	command	m m m
+pgfkeysedefnargs	command	m m m
+pgfkeysevalkeyfilterwith	command	m
+pgfkeysfiltercontinuefalse	command	unknown
+pgfkeysfiltercontinuetrue	command	unknown
+pgfkeysfiltered	command	unknown
+pgfkeysfilteringisactivefalse	command	unknown
+pgfkeysfilteringisactivetrue	command	unknown
+pgfkeysgetfamily	command	m m
+pgfkeysgetvalue	command	m m
+pgfkeysifassignable	command	m m m
+pgfkeysifdefined	command	m
+pgfkeysiffamilydefined	command	m m m
+pgfkeysinstallkeyfilter	command	m m
+pgfkeysinstallkeyfilterhandler	command	m m
+pgfkeysinterruptkeyfilter	environment	unknown
+pgfkeysisfamilyactive	command	m
+pgfkeyslet	command	m m
+pgfkeysloaded	command	-
+pgfkeysnovalue	command	-
+pgfkeyssavekeyfilterstateto	command	m
+pgfkeyssetevalue	command	m m
+pgfkeyssetfamily	command	m m
+pgfkeyssetvalue	command	m m
+pgfkeyssplitpath	command	-
+pgfkeyssuccessfalse	command	unknown
+pgfkeyssuccesstrue	command	unknown
+pgfkeysvalueof	command	m
+pgfkeysvaluerequired	command	-
+pgflinewidth	length	-
+pgflowlevel	command	m
+pgflowlevelobj	command	m m
+pgflowlevelscope	environment	m
+pgflowlevelsynccm	command	unknown
+pgfmathHex	command	m
+pgfmathMod	command	m m
+pgfmathabs	command	m
+pgfmathacos	command	m
+pgfmathadd	command	m m
+pgfmathaddtocount	command	m m
+pgfmathaddtocounter	command	m m
+pgfmathaddtolength	command	m m
+pgfmathand	command	m m
+pgfmathanglebetweenlines	command	m m m m
+pgfmathanglebetweenpoints	command	m m
+pgfmathangleonellipse	command	m m
+pgfmathapproxequalto	command	m m
+pgfmatharray	command	m m
+pgfmathasin	command	m
+pgfmathatan	command	m
+pgfmathatantwo	command	m m
+pgfmathbasetoBase	command	m m m m
+pgfmathbasetobase	command	m m m m
+pgfmathbasetodec	command	m m m
+pgfmathbin	command	m
+pgfmathbreakloop	command	unknown
+pgfmathceil	command	m
+pgfmathcomparisonfalse	command	unknown
+pgfmathcomparisontrue	command	unknown
+pgfmathcontinueloopfalse	command	unknown
+pgfmathcontinuelooptrue	command	unknown
+pgfmathcos	command	m
+pgfmathcosec	command	m
+pgfmathcosh	command	m
+pgfmathcot	command	m
+pgfmathcounter	command	-
+pgfmathdeclarefunction	command	unknown
+pgfmathdeclareoperator	command	m m m m m
+pgfmathdeclarepseudoconstant	command	m m
+pgfmathdeclarerandomlist	command	m m
+pgfmathdectoBase	command	m m m
+pgfmathdectobase	command	m m m
+pgfmathdeg	command	m
+pgfmathdepth	command	m
+pgfmathdim	command	m
+pgfmathdiv	command	m m
+pgfmathdivide	command	m m
+pgfmathe	command	-
+pgfmathequal	command	m m
+pgfmathequalto	command	m m
+pgfmathexp	command	m
+pgfmathfactorial	command	m
+pgfmathfalse	command	-
+pgfmathfloatcomparisonfalse	command	unknown
+pgfmathfloatcomparisontrue	command	unknown
+pgfmathfloatcreate	command	m m m
+pgfmathfloatfalse	command	unknown
+pgfmathfloatgetexponent	command	m m
+pgfmathfloatgetflags	command	m m
+pgfmathfloatgetflagstomacro	command	m m
+pgfmathfloatgetfrac	command	m
+pgfmathfloatgetmantissa	command	m m
+pgfmathfloatgetmantissatok	command	m m
+pgfmathfloatgetmantisse	command	m m
+pgfmathfloatgetmantissetok	command	m m
+pgfmathfloatparsenumber	command	m
+pgfmathfloatparsenumberpendingperiodfalse	command	unknown
+pgfmathfloatparsenumberpendingperiodtrue	command	unknown
+pgfmathfloatqparsenumber	command	m
+pgfmathfloatround	command	m
+pgfmathfloatrounddisplaystyle	command	#1#2e#3\relax
+pgfmathfloatroundhasperiodfalse	command	unknown
+pgfmathfloatroundhasperiodtrue	command	unknown
+pgfmathfloatroundmayneedrenormalizefalse	command	unknown
+pgfmathfloatroundmayneedrenormalizetrue	command	unknown
+pgfmathfloatroundzerofill	command	m
+pgfmathfloattofixed	command	m
+pgfmathfloattoint	command	m
+pgfmathfloattomacro	command	m m m m
+pgfmathfloattoregisters	command	m m m m
+pgfmathfloattoregisterstok	command	m m m m
+pgfmathfloattosci	command	m
+pgfmathfloattrue	command	unknown
+pgfmathfloatvalueof	command	m
+pgfmathfloor	command	m
+pgfmathfrac	command	m
+pgfmathgcd	command	m m
+pgfmathgeneratepseudorandomnumber	command	unknown
+pgfmathgreater	command	m m
+pgfmathgreaterthan	command	m m
+pgfmathgreatestcommondivisor	command	m m
+pgfmathheight	command	m
+pgfmathhex	command	m
+pgfmathifexpression	command	m m m
+pgfmathifisint	command	m m m
+pgfmathifthenelse	command	m m m
+pgfmathiftrigonometricusesdeg	command	m m
+pgfmathignoreunitscalefalse	command	unknown
+pgfmathignoreunitscaletrue	command	unknown
+pgfmathincluded	command	-
+pgfmathint	command	m
+pgfmathiseven	command	m
+pgfmathisodd	command	m
+pgfmathisprime	command	m
+pgfmathless	command	m m
+pgfmathlessthan	command	m m
+pgfmathln	command	m
+pgfmathloaded	command	-
+pgfmathlogten	command	m
+pgfmathlogtwo	command	m
+pgfmathloop	command	#1\repeatpgfmathloop
+pgfmathmakecounterglobal	command	m
+pgfmathmathunitsdeclaredfalse	command	unknown
+pgfmathmathunitsdeclaredtrue	command	unknown
+pgfmathmax	command	m m
+pgfmathmin	command	m m
+pgfmathmod	command	m m
+pgfmathmultiply	command	m m
+pgfmathneg	command	m
+pgfmathnewcounter	command	m
+pgfmathnot	command	m
+pgfmathnotequal	command	m m
+pgfmathnotgreater	command	m m
+pgfmathnotifynewdeclarefunction	command	m m m
+pgfmathnotless	command	m m
+pgfmathoct	command	m
+pgfmathor	command	m m
+pgfmathparse	command	unknown
+pgfmathpi	command	-
+pgfmathpointintersectionoflineandarc	command	m m m m m m
+pgfmathpostparse	command	-
+pgfmathpow	command	m m
+pgfmathprint	command	m
+pgfmathprintnumber	command	unknown
+pgfmathprintnumberskipzeroperiodfalse	command	unknown
+pgfmathprintnumberskipzeroperiodtrue	command	unknown
+pgfmathprintnumberto	command	unknown
+pgfmathqparse	command	unknown
+pgfmathrad	command	m
+pgfmathradians	command	m
+pgfmathrand	command	-
+pgfmathrandom	command	m
+pgfmathrandominteger	command	m m m
+pgfmathrandomitem	command	m m
+pgfmathreal	command	m
+pgfmathreciprocal	command	m
+pgfmathredeclarefunction	command	m m
+pgfmathredeclarepseudoconstant	command	m m
+pgfmathreflectpointalongaxis	command	m m m
+pgfmathresult	command	unknown
+pgfmathresultunitscale	command	-
+pgfmathreturn	command	#1\endgroup
+pgfmathrnd	command	-
+pgfmathrotatepointaround	command	m m m
+pgfmathround	command	m
+pgfmathroundto	command	m
+pgfmathroundtozerofill	command	m
+pgfmathscalar	command	m
+pgfmathscaleresult	command	unknown
+pgfmathscientific	command	m m
+pgfmathsec	command	m
+pgfmathsetbasenumberlength	command	m
+pgfmathsetcount	command	m m
+pgfmathsetcounter	command	m m
+pgfmathsetlength	command	m m
+pgfmathsetlengthmacro	command	m m
+pgfmathsetmacro	command	m m
+pgfmathsetresultunitscale	command	m
+pgfmathsetseed	command	m
+pgfmathsign	command	m
+pgfmathsin	command	m
+pgfmathsincos	command	m
+pgfmathsinh	command	m
+pgfmathsmuggle	command	#1\endgroup
+pgfmathsqrt	command	m
+pgfmathsubtract	command	m m
+pgfmathtan	command	m
+pgfmathtanh	command	m
+pgfmathtodigitlist	command	m m
+pgfmathtrue	command	-
+pgfmathtruncatemacro	command	m m
+pgfmathunitsdeclaredfalse	command	unknown
+pgfmathunitsdeclaredtrue	command	unknown
+pgfmathveclen	command	m m
+pgfmathwidth	command	m
+pgfonlayer	environment	m
+pgfonly	command	-
+pgfpatharc	command	m m m
+pgfpatharcaxes	command	m m m m
+pgfpatharcto	command	m m m m m m
+pgfpatharctomaxstepsize	command	unknown
+pgfpatharctoprecomputed	command	m m m m m m m m
+pgfpathcircle	command	m m
+pgfpathclose	command	unknown
+pgfpathcosine	command	m
+pgfpathcurvebetweentime	command	unknown
+pgfpathcurvebetweentimecontinue	command	unknown
+pgfpathcurveto	command	m m m
+pgfpathellipse	command	m m m
+pgfpathgrid	command	unknown
+pgfpathlineto	command	m
+pgfpathmoveto	command	m
+pgfpathparabola	command	m m
+pgfpathqcircle	command	m
+pgfpathqcurveto	command	m m m m m m
+pgfpathqlineto	command	m m
+pgfpathqmoveto	command	m m
+pgfpathquadraticcurveto	command	m m
+pgfpathrectangle	command	unknown
+pgfpathrectanglecorners	command	m m
+pgfpathsine	command	m
+pgfpatternreleasename	command	m
+pgfpic	symbol	-
+pgfpicture	environment	unknown
+pgfpicturefalse	command	unknown
+pgfpicturetrue	command	unknown
+pgfpoint	command	m m
+pgfpointadd	command	m m
+pgfpointarcaxesattime	command	m m m m m m
+pgfpointborderellipse	command	m m
+pgfpointborderrectangle	command	m m
+pgfpointcurveattime	command	m m m m m
+pgfpointcylindrical	command	m m m
+pgfpointdiff	command	m m
+pgfpointintersectionofcircles	command	m m m m m
+pgfpointintersectionoflines	command	m m m m
+pgfpointlineatdistance	command	m m m
+pgfpointlineattime	command	m m m
+pgfpointnormalised	command	m
+pgfpointorigin	command	unknown
+pgfpointpolar	command	m m
+pgfpointpolarxy	command	m m
+pgfpointscale	command	m m
+pgfpointspherical	command	m m m
+pgfpointtransformed	command	m
+pgfpointtransformednonlinear	command	m
+pgfpointxy	command	m m
+pgfpointxyz	command	m m m
+pgfpoptype	command	-
+pgfprocesscheckclosed	command	m m
+pgfprocesspathextractpoints	command	m
+pgfprocesspathreplacestartandend	command	m m m
+pgfprocessround	command	m m
+pgfprocesssplitpath	command	m
+pgfprocesssplitsubpath	command	m
+pgfpushtype	command	-
+pgfqbox	command	m
+pgfqboxsynced	command	m
+pgfqkeys	command	unknown
+pgfqkeysactivatefamiliesandfilteroptions	command	m m m
+pgfqkeysactivatesinglefamilyandfilteroptions	command	m m m
+pgfqkeysalso	command	m m
+pgfqkeysfiltered	command	m
+pgfqpoint	command	m m
+pgfqpointpolar	command	m m
+pgfqpointscale	command	m m
+pgfqpointxy	command	m m
+pgfqpointxyz	command	m m m
+pgfrcsatcode	command	unknown
+pgfrcsloaded	command	-
+pgfrdfabout	command	m
+pgfrdfcontent	command	m
+pgfrdfdatatype	command	m
+pgfrdfhref	command	m
+pgfrdfinlist	command	-
+pgfrdfprefix	command	m
+pgfrdfproperty	command	m
+pgfrdfrel	command	m
+pgfrdfresource	command	m
+pgfrdfrev	command	m
+pgfrdfsrc	command	m
+pgfrdftypeof	command	m
+pgfrdfvocab	command	m
+pgfrealjobname	command	m
+pgfrememberpicturepositiononpagefalse	command	unknown
+pgfrememberpicturepositiononpagetrue	command	unknown
+pgfresetboundingbox	command	unknown
+pgfresetnontranslationattimefalse	command	unknown
+pgfresetnontranslationattimetrue	command	unknown
+pgfretval	command	unknown
+pgfrevision	command	unknown
+pgfrevisiondate	command	unknown
+pgfscope	environment	unknown
+pgfset	command	unknown
+pgfsetadditionalshadetransform	command	m
+pgfsetarrowoptions	command	m m
+pgfsetarrows	command	m
+pgfsetarrowsend	command	m
+pgfsetarrowsstart	command	m
+pgfsetbaseline	command	m
+pgfsetbaselinepointlater	command	m
+pgfsetbaselinepointnow	command	m
+pgfsetbeveljoin	command	unknown
+pgfsetblendmode	command	m
+pgfsetbuttcap	command	unknown
+pgfsetcolor	command	m
+pgfsetcornersarced	command	m
+pgfsetdash	command	m m
+pgfseteorule	command	unknown
+pgfsetfading	command	m m
+pgfsetfadingforcurrentpath	command	m m
+pgfsetfadingforcurrentpathstroked	command	m m
+pgfsetfillcolor	command	m
+pgfsetfillopacity	command	m
+pgfsetfillpattern	command	m m
+pgfsetinnerlinewidth	command	m
+pgfsetinnerstrokecolor	command	m
+pgfsetlayers	command	m
+pgfsetlinewidth	command	m
+pgfsetmiterjoin	command	unknown
+pgfsetmiterlimit	command	m
+pgfsetnonzerorule	command	unknown
+pgfsetpath	command	m
+pgfsetrectcap	command	unknown
+pgfsetroundcap	command	unknown
+pgfsetroundjoin	command	unknown
+pgfsetshortenend	command	m
+pgfsetshortenstart	command	m
+pgfsetstrokecolor	command	m
+pgfsetstrokeopacity	command	m
+pgfsettransform	command	m
+pgfsettransformentries	command	m m m m m m
+pgfsettrimleft	command	m
+pgfsettrimleftpointlater	command	m
+pgfsettrimleftpointnow	command	m
+pgfsettrimright	command	m
+pgfsettrimrightpointlater	command	m
+pgfsettrimrightpointnow	command	m
+pgfsetxvec	command	m
+pgfsetyvec	command	m
+pgfsetzvec	command	m
+pgfshadecolortocmyk	command	m m
+pgfshadecolortogray	command	m m
+pgfshadecolortorgb	command	m m
+pgfshadepath	command	m m
+pgfshadingmodelcmykfalse	command	unknown
+pgfshadingmodelcmyktrue	command	unknown
+pgfshadingmodelgrayfalse	command	unknown
+pgfshadingmodelgraytrue	command	unknown
+pgfshadingmodelrgbfalse	command	unknown
+pgfshadingmodelrgbtrue	command	unknown
+pgfslopedattimefalse	command	unknown
+pgfslopedattimetrue	command	unknown
+pgfsysanimationsupportedfalse	command	unknown
+pgfsysanimationsupportedtrue	command	unknown
+pgfsysdriver	command	unknown
+pgfsyspdfmark	command	m m m
+pgfsyssoftpathmovetorelevantfalse	command	unknown
+pgfsyssoftpathmovetorelevanttrue	command	unknown
+pgftext	command	unknown
+pgftransformarcaxesattime	command	m m m m m m
+pgftransformarrow	command	m m
+pgftransformationadjustments	command	unknown
+pgftransformcm	command	m m m m m
+pgftransformcurveattime	command	m m m m m
+pgftransforminvert	command	unknown
+pgftransformlineattime	command	m m m
+pgftransformnonlinear	command	m
+pgftransformreset	command	unknown
+pgftransformresetnontranslations	command	unknown
+pgftransformrotate	command	m
+pgftransformscale	command	m
+pgftransformshift	command	m
+pgftransformtriangle	command	m m m
+pgftransformxscale	command	m
+pgftransformxshift	command	m
+pgftransformxslant	command	m
+pgftransformyscale	command	m
+pgftransformyshift	command	m
+pgftransformyslant	command	m
+pgftransparencygroup	environment	unknown
+pgftypesetversion	command	unknown
+pgfuseid	command	m
+pgfuseimage	command	m
+pgfuseobject	command	m
+pgfuseobjectmagnify	command	m
+pgfusepath	command	m
+pgfusepathqclip	command	unknown
+pgfusepathqfill	command	unknown
+pgfusepathqfillstroke	command	unknown
+pgfusepathqstroke	command	unknown
+pgfuseshading	command	m
+pgfusetype	command	m
+pgfutilconvertdcolon	command	unknown
+pgfutilensuremath	command	m
+pgfutilifcontainsmacro	command	m m m
+pgfutilifstartswith	command	m m m m
+pgfutilpreparefilename	command	m
+pgfutilsolvetwotwoleq	command	m m
+pgfutilsolvetwotwoleqfloat	command	m m
+pgfutilstrreplace	command	m m m
+pgfversion	command	unknown
+pgfversiondate	command	unknown
+pgfverticaltransformationadjustment	command	unknown
+pgfviewboxscope	environment	m m m m m
+pgfwarning	command	m
+phantomsection	command	-
+pitchfork	symbol	-
+plainframe	command	unknown
+pmatrix	environment	unknown
+pmb	command	unknown
+pod	command	m
+popQED	command	unknown
+precapprox	symbol	-
+preccurlyeq	symbol	-
+precnapprox	symbol	-
+precneqq	symbol	-
+precnsim	symbol	-
+precsim	symbol	-
+preparecolor	command	unknown
+preparecolorset	command	unknown
+presentation	command	unknown
+presetMPconcat	command	unknown
+presetMPscale	command	unknown
+preto	command	m m
+pretocmd	command	unknown
+primfrac	command	m
+problem	environment	unknown
+processMPpath	command	unknown
+processMPtoPDFfile	command	unknown
+prod	command	unknown
+projlim	command	unknown
+proof	environment	unknown
+proofname	command	unknown
+protecting	command	{
+providebool	command	m
+providecolor	command	unknown
+providecolors	command	m
+providecolorset	command	unknown
+providerobustcmd	command	*?
+providetoggle	command	m
+providetranslation	command	o{} [#1]#2#3
+pushQED	command	m
+qed	command	unknown
+qedhere	command	unknown
+qedsymbol	command	unknown
+qopname	command	m m m
+quotation	environment	unknown
+quote	environment	unknown
+quotedblbase	command	unknown
+quotesinglbase	command	unknown
+r	command	unknown
+rVert	command	unknown
+raisetag	command	m
+rangeGray	command	unknown
+rangeHSB	command	unknown
+rangeHsb	command	unknown
+rangeRGB	command	unknown
+rangetHsb	command	unknown
+rdivide	command	m m
+ref	command	*?
+refcounter	command	m
+reflectbox	command	unknown
+refname	command	unknown
+refused	command	m
+renewcommand	command	<?>
+renewenvironment	command	<?>
+renewrobustcmd	command	*?
+renewtranslation	command	o{} [#1]#2#3
+repeatpgfmathloop	command	-
+resetMPstack	command	unknown
+resetcolorseries	command	unknown
+resetcounteronoverlays	command	m
+resetcountonoverlays	command	m
+resizebox	command	*?
+restoregeometry	command	unknown
+restriction	symbol	-
+rhd	symbol	-
+rightarrowtail	symbol	-
+rightleftarrows	symbol	-
+rightleftharpoons	symbol	-
+rightrightarrows	symbol	-
+rightsquigarrow	symbol	-
+rightthreetimes	symbol	-
+risingdotseq	symbol	-
+rm	command	unknown
+rmntonum	command	m
+rmultiply	command	m m
+robustify	command	m
+root	command	unknown
+rotatebox	command	[?
+rrshift	command	m
+rshift	command	m
+rtimes	symbol	-
+rvert	command	unknown
+savegeometry	command	m
+sc	command	unknown
+scalebox	command	m [?
+scratchbox	symbol	-
+scratchcounter	counter-or-register	-
+scratchdimen	length	-
+scriptsize	command	unknown
+sec	command	unknown
+secname	command	-
+section	command	unknown
+sectionentry	command	m m m m m
+sectionintoc	command	-
+sectionname	command	unknown
+sectionpage	command	unknown
+selectcolormodel	command	m
+semiverbatim	environment	unknown
+setMPPDFobject	command	m m
+setMPargument	command	unknown
+setMPextensions	command	-
+setMPfshowfont	command	m m
+setMPkeyword	command	m
+setMPsequence	command	m
+setMPspecials	command	unknown
+setbeamercolor	command	*?
+setbeamercovered	command	m
+setbeamerfont	command	*?
+setbeameroption	command	unknown
+setbeamersize	command	m
+setbeamertemplate	command	m [?
+setbool	command	m m
+setcounterpageref	command	unknown
+setcounterref	command	unknown
+setjobnamebeamerversion	command	m
+setkeys	command	m m
+setpdflinkmargin	command	m
+setrefcountdefault	command	m
+settoggle	command	m m
+sf	command	unknown
+shortmid	symbol	-
+shortparallel	symbol	-
+shoveleft	command	m
+shoveright	command	m
+sidebarheight	length	-
+sideset	command	m m m
+sin	command	unknown
+sinh	command	unknown
+skipemptyMPgraphicfalse	command	unknown
+skipemptyMPgraphictrue	command	unknown
+sl	command	unknown
+slideentry	command	m m m m m m
+small	command	unknown
+smallfrown	symbol	-
+smallmatrix	environment	unknown
+smallsetminus	symbol	-
+smallsmile	symbol	-
+solution	environment	unknown
+sphericalangle	symbol	-
+split	environment	unknown
+sqsubset	symbol	-
+sqsupset	symbol	-
+square	symbol	-
+ss	command	unknown
+startMPconversion	command	unknown
+startMPresources	command	-
+startMPscanning	command	unknown
+startpgfidscope	command	-
+startpgfonlayer	command	m
+startpgftransparencygroup	command	unknown
+startpgfviewboxscope	command	m m m m m
+stepcounter	command	m
+stopMPresources	command	-
+stoppgfonlayer	command	unknown
+stoppgftransparencygroup	command	unknown
+stoppgfviewboxscope	command	-
+structure	command	unknown
+structureenv	environment	unknown
+subarray	environment	m
+subequations	environment	unknown
+subject	command	m
+subpdfbookmark	command	unknown
+subsecname	command	-
+subsection	command	unknown
+subsectionintoc	command	-
+subsectionname	command	unknown
+subsectionpage	command	unknown
+subseteqq	symbol	-
+subsetneq	symbol	-
+subsetneqq	symbol	-
+substack	command	m
+substitutecolormodel	command	m m
+subsubsecname	command	-
+subsubsection	command	unknown
+subsubsectionintoc	command	-
+subtitle	command	o m
+succapprox	symbol	-
+succcurlyeq	symbol	-
+succnapprox	symbol	-
+succneqq	symbol	-
+succnsim	symbol	-
+succsim	symbol	-
+sum	command	unknown
+sup	command	unknown
+supseteqq	symbol	-
+supsetneq	symbol	-
+supsetneqq	symbol	-
+swapnumbers	command	unknown
+swappedhead	command	m m m
+symAMSa	symbol	-
+symAMSb	symbol	-
+symnumbers	symbol	-
+sympureletters	symbol	-
+t	command	unknown
+table	environment	o{} [#1]
+tablename	command	unknown
+tableofcontents	command	[?
+tableofcontentscurrent	command	unknown
+tag	command	unknown
+tan	command	unknown
+tanh	command	unknown
+tbinom	command	unknown
+temporal	command	<#1>#2#3#4
+testcolors	environment	o{rgb,cmyk,hsb,HTML} [#1]
+texorpdfstring	command	unknown
+text	command	unknown
+textAPLbox	command	unknown
+textAPLdownarrowbox	command	unknown
+textAPLinput	command	unknown
+textAPLinv	command	unknown
+textAPLleftarrowbox	command	unknown
+textAPLrightarrowbox	command	unknown
+textAPLuparrowbox	command	unknown
+textAcPa	command	unknown
+textAcht	command	unknown
+textAnkh	command	unknown
+textAsterisk	command	unknown
+textAsteriskBold	command	unknown
+textAsteriskCenterOpen	command	unknown
+textAsteriskRoundedEnds	command	unknown
+textBeam	command	unknown
+textBicycle	command	unknown
+textBiohazard	command	unknown
+textBumpeq	command	unknown
+textCESign	command	unknown
+textCR	command	unknown
+textCap	command	unknown
+textCheckedbox	command	unknown
+textCheckmark	command	unknown
+textCheckmarkBold	command	unknown
+textCircleShadow	command	unknown
+textCircledA	command	unknown
+textCleaningF	command	unknown
+textCleaningFF	command	unknown
+textCleaningP	command	unknown
+textCleaningPP	command	unknown
+textCloud	command	unknown
+textClowerTips	command	unknown
+textCoffeecup	command	unknown
+textCross	command	unknown
+textCrossMaltese	command	unknown
+textCrossOpenShadow	command	unknown
+textCrossOutline	command	unknown
+textCrossedbox	command	unknown
+textCup	command	unknown
+textCuttingLine	command	unknown
+textDOWNarrow	command	unknown
+textDashV	command	unknown
+textDashv	command	unknown
+textDavidStar	command	unknown
+textDeleatur	command	unknown
+textDiamondSolid	command	unknown
+textDivides	command	unknown
+textDividesNot	command	unknown
+textDownarrow	command	unknown
+textEightAsterisk	command	unknown
+textEightFlowerPetal	command	unknown
+textEightFlowerPetalRemoved	command	unknown
+textEightStar	command	unknown
+textEightStarBold	command	unknown
+textEightStarConvex	command	unknown
+textEightStarTaper	command	unknown
+textEnvelope	command	unknown
+textEreversed	command	unknown
+textFax	command	unknown
+textFemaleFemale	command	unknown
+textFemaleMale	command	unknown
+textFinv	command	unknown
+textFire	command	unknown
+textFiveFlowerOpen	command	unknown
+textFiveFlowerPetal	command	unknown
+textFiveStar	command	unknown
+textFiveStarCenterOpen	command	unknown
+textFiveStarConvex	command	unknown
+textFiveStarOpen	command	unknown
+textFiveStarOpenCircled	command	unknown
+textFiveStarOpenDotted	command	unknown
+textFiveStarOutline	command	unknown
+textFiveStarOutlineHeavy	command	unknown
+textFiveStarShadow	command	unknown
+textFlag	command	unknown
+textForward	command	unknown
+textForwardToIndex	command	unknown
+textFourAsterisk	command	unknown
+textFourStar	command	unknown
+textFourStarOpen	command	unknown
+textGaPa	command	unknown
+textGame	command	unknown
+textGentsroom	command	unknown
+textGslash	command	unknown
+textHT	command	unknown
+textHaPa	command	unknown
+textHandCuffLeft	command	unknown
+textHandCuffRight	command	unknown
+textHandLeft	command	unknown
+textHandRight	command	unknown
+textHermaphrodite	command	unknown
+textHslash	command	unknown
+textIm	command	unknown
+textInfo	command	unknown
+textJackStar	command	unknown
+textJackStarBold	command	unknown
+textJoin	command	unknown
+textKeyboard	command	unknown
+textLEFTCIRCLE	command	unknown
+textLF	command	unknown
+textLHD	command	unknown
+textLadiesroom	command	unknown
+textLeftarrow	command	unknown
+textLeftrightarrow	command	unknown
+textLleftarrow	command	unknown
+textLongleftarrow	command	unknown
+textLongleftrightarrow	command	unknown
+textLongmapsfrom	command	unknown
+textLongmapsto	command	unknown
+textLongrightarrow	command	unknown
+textMVAt	command	unknown
+textMVComma	command	unknown
+textMVDivision	command	unknown
+textMVEight	command	unknown
+textMVFive	command	unknown
+textMVFour	command	unknown
+textMVMinus	command	unknown
+textMVNine	command	unknown
+textMVOne	command	unknown
+textMVPeriod	command	unknown
+textMVPlus	command	unknown
+textMVSeven	command	unknown
+textMVSix	command	unknown
+textMVThree	command	unknown
+textMVTwo	command	unknown
+textMVZero	command	unknown
+textMaleMale	command	unknown
+textManFace	command	unknown
+textMineSign	command	unknown
+textMoon	command	unknown
+textMountain	command	unknown
+textMundus	command	unknown
+textNearrow	command	unknown
+textNeutral	command	unknown
+textNibRight	command	unknown
+textNibSolidRight	command	unknown
+textNoChemicalCleaning	command	unknown
+textNwarrow	command	unknown
+textPUaolig	command	unknown
+textPUdblig	command	unknown
+textPUfemale	command	unknown
+textPUheng	command	unknown
+textPUlhookfour	command	unknown
+textPUnrleg	command	unknown
+textPUqplig	command	unknown
+textPUrevscr	command	unknown
+textPUrhooka	command	unknown
+textPUrhooke	command	unknown
+textPUrhookepsilon	command	unknown
+textPUrhookopeno	command	unknown
+textPUscf	command	unknown
+textPUsck	command	unknown
+textPUscm	command	unknown
+textPUscp	command	unknown
+textPUuncrfemale	command	unknown
+textPeace	command	unknown
+textPencilRight	command	unknown
+textPencilRightDown	command	unknown
+textPencilRightUp	command	unknown
+textPhone	command	unknown
+textPhoneHandset	command	unknown
+textPlane	command	unknown
+textPlus	command	unknown
+textPlusCenterOpen	command	unknown
+textPlusOutline	command	unknown
+textPlusThinCenterOpen	command	unknown
+textRHD	command	unknown
+textRIGHTCIRCLE	command	unknown
+textRadioactivity	command	unknown
+textRain	command	unknown
+textRe	command	unknown
+textRectangle	command	unknown
+textRectangleBold	command	unknown
+textRectangleThin	command	unknown
+textRequest	command	unknown
+textRewind	command	unknown
+textRewindToIndex	command	unknown
+textRightarrow	command	unknown
+textRrightarrow	command	unknown
+textScissorHollowRight	command	unknown
+textScissorRight	command	unknown
+textScissorRightBrokenBottom	command	unknown
+textScissorRightBrokenTop	command	unknown
+textSePa	command	unknown
+textSearrow	command	unknown
+textSech	command	unknown
+textSixFlowerAltPetal	command	unknown
+textSixFlowerAlternate	command	unknown
+textSixFlowerOpenCenter	command	unknown
+textSixFlowerPetalRemoved	command	unknown
+textSixStar	command	unknown
+textSixteenStarLight	command	unknown
+textSnowflake	command	unknown
+textSnowflakeChevron	command	unknown
+textSnowflakeChevronBold	command	unknown
+textSoccerBall	command	unknown
+textSparkle	command	unknown
+textSparkleBold	command	unknown
+textSquareCastShadowBottomRight	command	unknown
+textSquareCastShadowTopRight	command	unknown
+textSquareShadowBottomRight	command	unknown
+textSquareTopRight	command	unknown
+textSubset	command	unknown
+textSunCload	command	unknown
+textSunshineOpenCircled	command	unknown
+textSupset	command	unknown
+textSwarrow	command	unknown
+textTape	command	unknown
+textTent	command	unknown
+textThorn	command	unknown
+textTslash	command	unknown
+textTumbler	command	unknown
+textTwelveStar	command	unknown
+textUParrow	command	unknown
+textUparrow	command	unknown
+textUpdownarrow	command	unknown
+textVDash	command	unknown
+textValve	command	unknown
+textVdash	command	unknown
+textViPa	command	unknown
+textVier	command	unknown
+textVvdash	command	unknown
+textWheelchair	command	unknown
+textWomanFace	command	unknown
+textWritingHand	command	unknown
+textXSolid	command	unknown
+textXSolidBold	command	unknown
+textXSolidBrush	command	unknown
+textYinYang	command	unknown
+textZwPa	command	unknown
+textZwdr	command	unknown
+textacute	command	unknown
+textacutedbl	command	unknown
+textacutemacron	command	unknown
+textainferior	command	unknown
+textaleph	command	unknown
+textamalg	command	unknown
+textampersand	command	unknown
+textangle	command	unknown
+textangstrom	command	unknown
+textapprox	command	unknown
+textapproxeq	command	unknown
+textaquarius	command	unknown
+textaries	command	unknown
+textasciiacute	command	unknown
+textasciibreve	command	unknown
+textasciicaron	command	unknown
+textasciicircum	command	unknown
+textasciidieresis	command	unknown
+textasciigrave	command	unknown
+textasciimacron	command	unknown
+textasciitilde	command	unknown
+textast	command	unknown
+textasteriskcentered	command	unknown
+textasymp	command	unknown
+textbabygamma	command	unknown
+textbackcong	command	unknown
+textbackneg	command	unknown
+textbackprime	command	unknown
+textbacksim	command	unknown
+textbacksimeq	command	unknown
+textbackslash	command	unknown
+textbaht	command	unknown
+textbar	command	unknown
+textbardbl	command	unknown
+textbardotlessj	command	unknown
+textbarglotstop	command	unknown
+textbari	command	unknown
+textbarin	command	unknown
+textbarl	command	unknown
+textbarleftharpoon	command	unknown
+textbaro	command	unknown
+textbarp	command	unknown
+textbarrevglotstop	command	unknown
+textbarrightharpoon	command	unknown
+textbarsci	command	unknown
+textbarscu	command	unknown
+textbaru	command	unknown
+textbarwedge	command	unknown
+textbbslash	command	unknown
+textbecause	command	unknown
+textbeltl	command	unknown
+textbeta	command	unknown
+textbetainferior	command	unknown
+textbeth	command	unknown
+textbetween	command	unknown
+textbf	command	unknown
+textbigcircle	command	unknown
+textbigdoublevee	command	unknown
+textbigdoublewedge	command	unknown
+textbigtriangledown	command	unknown
+textbigtriangleup	command	unknown
+textblacksmiley	command	unknown
+textblank	command	unknown
+textbot	command	unknown
+textbowtie	command	unknown
+textboxast	command	unknown
+textboxbackslash	command	unknown
+textboxbar	command	unknown
+textboxbox	command	unknown
+textboxbslash	command	unknown
+textboxcircle	command	unknown
+textboxdot	command	unknown
+textboxempty	command	unknown
+textboxminus	command	unknown
+textboxplus	command	unknown
+textboxslash	command	unknown
+textboxtimes	command	unknown
+textbraceleft	command	unknown
+textbraceright	command	unknown
+textbrokenbar	command	unknown
+textbullet	command	unknown
+textbulletoperator	command	unknown
+textbullseye	command	unknown
+textbumpeq	command	unknown
+textcancer	command	unknown
+textcap	command	unknown
+textcapdot	command	unknown
+textcapricornus	command	unknown
+textccnc	command	unknown
+textccnd	command	unknown
+textccsa	command	unknown
+textcdot	command	unknown
+textcdots	command	unknown
+textcedilla	command	unknown
+textcelsius	command	unknown
+textcent	command	unknown
+textchiinferior	command	unknown
+textcirc	command	unknown
+textcirceq	command	unknown
+textcirclearrowleft	command	unknown
+textcirclearrowright	command	unknown
+textcircled	command	unknown
+textcircledP	command	unknown
+textcircledast	command	unknown
+textcircledcirc	command	unknown
+textcircleddash	command	unknown
+textcircplus	command	unknown
+textcircumflex	command	unknown
+textcircumlow	command	unknown
+textclock	command	unknown
+textcloseepsilon	command	unknown
+textcloseomega	command	unknown
+textcloserevepsilon	command	unknown
+textclubsuitblack	command	unknown
+textclubsuitwhite	command	unknown
+textcoloncolonequals	command	unknown
+textcolonequals	command	unknown
+textcolonmonetary	command	unknown
+textcolor	command	#1{
+textcommatailz	command	unknown
+textcomplement	command	unknown
+textcompwordmark	command	unknown
+textcong	command	unknown
+textcopyleft	command	unknown
+textcopyright	command	unknown
+textcorner	command	unknown
+textcrb	command	unknown
+textcrd	command	unknown
+textcrinvglotstop	command	unknown
+textcrlambda	command	unknown
+textcrtwo	command	unknown
+textctc	command	unknown
+textctd	command	unknown
+textctesh	command	unknown
+textctj	command	unknown
+textctn	command	unknown
+textctt	command	unknown
+textctyogh	command	unknown
+textctz	command	unknown
+textcup	command	unknown
+textcupdot	command	unknown
+textcupplus	command	unknown
+textcurlyeqprec	command	unknown
+textcurlyeqsucc	command	unknown
+textcurlyvee	command	unknown
+textcurlywedge	command	unknown
+textcurrency	command	unknown
+textcurvearrowleft	command	unknown
+textcurvearrowright	command	unknown
+textdagger	command	unknown
+textdaggerdbl	command	unknown
+textdaleth	command	unknown
+textdanger	command	unknown
+textdashV	command	unknown
+textdasheddownarrow	command	unknown
+textdasheduparrow	command	unknown
+textdashleftarrow	command	unknown
+textdashrightarrow	command	unknown
+textdashv	command	unknown
+textdctzlig	command	unknown
+textddagger	command	unknown
+textddots	command	unknown
+textdegree	command	unknown
+textdiameter	command	unknown
+textdiamond	command	unknown
+textdiamonddots	command	unknown
+textdiamondsuitblack	command	unknown
+textdiamondsuitwhite	command	unknown
+textdiscount	command	unknown
+textdiv	command	unknown
+textdivide	command	unknown
+textdivideontimes	command	unknown
+textdivorced	command	unknown
+textdlsh	command	unknown
+textdollar	command	unknown
+textdong	command	unknown
+textdotaccent	command	unknown
+textdotbelow	command	unknown
+textdoteq	command	unknown
+textdoteqdot	command	unknown
+textdotminus	command	unknown
+textdotplus	command	unknown
+textdottimes	command	unknown
+textdoublebarpipe	command	unknown
+textdoublebarwedge	command	unknown
+textdoublegrave	command	unknown
+textdoublepipe	command	unknown
+textdoublevee	command	unknown
+textdoublewedge	command	unknown
+textdownarrow	command	unknown
+textdowndownarrows	command	unknown
+textdowndownharpoons	command	unknown
+textdownharpoonleft	command	unknown
+textdownharpoonright	command	unknown
+textdownmodels	command	unknown
+textdownstep	command	unknown
+textdownuparrows	command	unknown
+textdownupharpoons	command	unknown
+textdsbiological	command	unknown
+textdschemical	command	unknown
+textdscommercial	command	unknown
+textdsjuridical	command	unknown
+textdsmedical	command	unknown
+textdsmilitary	command	unknown
+textdtimes	command	unknown
+textdyoghlig	command	unknown
+textdzlig	command	unknown
+textearth	command	unknown
+texteightinferior	command	unknown
+texteightsuperior	command	unknown
+texteinferior	command	unknown
+textell	command	unknown
+textellipsis	command	unknown
+textemdash	command	unknown
+textemptyset	command	unknown
+textendash	command	unknown
+texteqcirc	command	unknown
+texteqcolon	command	unknown
+texteqdot	command	unknown
+texteqsim	command	unknown
+texteqslantgtr	command	unknown
+texteqslantless	command	unknown
+textequalscolon	command	unknown
+textequalsinferior	command	unknown
+textequalsuperior	command	unknown
+textequiv	command	unknown
+textesh	command	unknown
+textestimated	command	unknown
+texteuro	command	unknown
+textexclamdown	command	unknown
+textexists	command	unknown
+textfallingdoteq	command	unknown
+textfatsemi	command	unknown
+textfax	command	unknown
+textfi	command	unknown
+textfishhookr	command	unknown
+textfivedots	command	unknown
+textfiveeighths	command	unknown
+textfiveinferior	command	unknown
+textfivesixths	command	unknown
+textfivesuperior	command	unknown
+textfl	command	unknown
+textflat	command	unknown
+textflorin	command	unknown
+textflq	command	unknown
+textflqq	command	unknown
+textforall	command	unknown
+textfourfifths	command	unknown
+textfourinferior	command	unknown
+textfoursuperior	command	unknown
+textfourth	command	unknown
+textfraction	command	unknown
+textfractionsolidus	command	unknown
+textfrown	command	unknown
+textfrownie	command	unknown
+textfrq	command	unknown
+textfrqq	command	unknown
+textfullnote	command	unknown
+textgammainferior	command	unknown
+textge	command	unknown
+textgemini	command	unknown
+textgeq	command	unknown
+textgeqq	command	unknown
+textgeqslant	command	unknown
+textgg	command	unknown
+textggg	command	unknown
+textgimel	command	unknown
+textglotstop	command	unknown
+textglq	command	unknown
+textglqq	command	unknown
+textgnapprox	command	unknown
+textgneq	command	unknown
+textgneqq	command	unknown
+textgnsim	command	unknown
+textgravedbl	command	unknown
+textgravemacron	command	unknown
+textgreater	command	unknown
+textgrq	command	unknown
+textgrqq	command	unknown
+textgslash	command	unknown
+textgtrapprox	command	unknown
+textgtrdot	command	unknown
+textgtreqless	command	unknown
+textgtreqqless	command	unknown
+textgtrless	command	unknown
+textgtrsim	command	unknown
+textguarani	command	unknown
+texthalflength	command	unknown
+texthalfnote	command	unknown
+texthateq	command	unknown
+texthausaB	command	unknown
+texthausaD	command	unknown
+texthausaK	command	unknown
+texthbar	command	unknown
+texthdotfor	command	unknown
+textheartsuitblack	command	unknown
+textheartsuitwhite	command	unknown
+texthexagon	command	unknown
+texthexstar	command	unknown
+texthinferior	command	unknown
+texthookleftarrow	command	unknown
+texthookrightarrow	command	unknown
+texthslash	command	unknown
+texthtb	command	unknown
+texthtbardotlessj	command	unknown
+texthtc	command	unknown
+texthtd	command	unknown
+texthtg	command	unknown
+texthth	command	unknown
+texththeng	command	unknown
+texthtk	command	unknown
+texthtp	command	unknown
+texthtq	command	unknown
+texthtrtaild	command	unknown
+texthtscg	command	unknown
+texthtt	command	unknown
+texthungarumlaut	command	unknown
+texthvlig	command	unknown
+textiiint	command	unknown
+textiinferior	command	unknown
+textiint	command	unknown
+textinfty	command	unknown
+textinsymbol	command	unknown
+textint	command	unknown
+textinterleave	command	unknown
+textinterrobang	command	unknown
+textinterrobangdown	command	unknown
+textinvamp	command	unknown
+textinvbackneg	command	unknown
+textinvbreve	command	unknown
+textinvdiameter	command	unknown
+textinve	command	unknown
+textinvglotstop	command	unknown
+textinvneg	command	unknown
+textinvscr	command	unknown
+textipagamma	command	unknown
+textisuperior	command	unknown
+textit	command	unknown
+textjinferior	command	unknown
+textjupiter	command	unknown
+textkinferior	command	unknown
+textkra	command	unknown
+textlangle	command	unknown
+textlatin	command	-
+textlbrackdbl	command	unknown
+textlcurvearrowdown	command	unknown
+textlcurvearrowse	command	unknown
+textlcurvearrowsw	command	unknown
+textle	command	unknown
+textleadsto	command	unknown
+textleftarrow	command	unknown
+textleftarrowtail	command	unknown
+textleftarrowtriangle	command	unknown
+textleftbarharpoon	command	unknown
+textleftharpoondown	command	unknown
+textleftharpoonup	command	unknown
+textleftleftarrows	command	unknown
+textleftleftharpoons	command	unknown
+textleftmoon	command	unknown
+textleftrightarrow	command	unknown
+textleftrightarrows	command	unknown
+textleftrightarrowtriangle	command	unknown
+textleftrightharpoon	command	unknown
+textleftrightharpoons	command	unknown
+textleftslice	command	unknown
+textleftspoon	command	unknown
+textleftsquigarrow	command	unknown
+textlefttherefore	command	unknown
+textleftthreetimes	command	unknown
+textlengthmark	command	unknown
+textleo	command	unknown
+textleq	command	unknown
+textleqq	command	unknown
+textleqslant	command	unknown
+textless	command	unknown
+textlessapprox	command	unknown
+textlessdot	command	unknown
+textlesseqgtr	command	unknown
+textlesseqqgtr	command	unknown
+textlessgtr	command	unknown
+textlesssim	command	unknown
+textlhd	command	unknown
+textlhooknwarrow	command	unknown
+textlhooksearrow	command	unknown
+textlhookt	command	unknown
+textlhtlongi	command	unknown
+textlhtlongy	command	unknown
+textlibra	command	unknown
+textlightning	command	unknown
+textlinferior	command	unknown
+textlira	command	unknown
+textll	command	unknown
+textllcorner	command	unknown
+textlll	command	unknown
+textllparenthesis	command	unknown
+textlnapprox	command	unknown
+textlneq	command	unknown
+textlneqq	command	unknown
+textlnot	command	unknown
+textlnsim	command	unknown
+textlogicalnot	command	unknown
+textlongleftarrow	command	unknown
+textlongleftrightarrow	command	unknown
+textlonglegr	command	unknown
+textlongmapsto	command	unknown
+textlongrightarrow	command	unknown
+textlongs	command	unknown
+textlooparrowleft	command	unknown
+textlooparrowright	command	unknown
+textlozenge	command	unknown
+textlptr	command	unknown
+textlquill	command	unknown
+textlrcorner	command	unknown
+textltailm	command	unknown
+textltailn	command	unknown
+textltilde	command	unknown
+textltimes	command	unknown
+textlyoghlig	command	unknown
+textmacronbelow	command	unknown
+textmale	command	unknown
+textmanstar	command	unknown
+textmapsto	command	unknown
+textmarried	command	unknown
+textmd	command	unknown
+textmeasuredangle	command	unknown
+textmercury	command	unknown
+textmho	command	unknown
+textmid	command	unknown
+textminferior	command	unknown
+textminus	command	unknown
+textminusdot	command	unknown
+textminusinferior	command	unknown
+textminussuperior	command	unknown
+textmoo	command	unknown
+textmp	command	unknown
+textmu	command	unknown
+textmultimap	command	unknown
+textmultimapboth	command	unknown
+textmultimapdotbothA	command	unknown
+textmultimapdotbothB	command	unknown
+textmultiply	command	unknown
+textmusicalnote	command	unknown
+textnBumpeq	command	unknown
+textnDashV	command	unknown
+textnDashv	command	unknown
+textnDoteq	command	unknown
+textnLeftarrow	command	unknown
+textnLeftrightarrow	command	unknown
+textnRightarrow	command	unknown
+textnSubset	command	unknown
+textnSupset	command	unknown
+textnVDash	command	unknown
+textnVdash	command	unknown
+textnVvash	command	unknown
+textnabla	command	unknown
+textnaira	command	unknown
+textnapostrophe	command	unknown
+textnapprox	command	unknown
+textnapproxeq	command	unknown
+textnasymp	command	unknown
+textnatural	command	unknown
+textnbackcong	command	unknown
+textnbacksim	command	unknown
+textnbacksimeq	command	unknown
+textnbumpeq	command	unknown
+textncirceq	command	unknown
+textncong	command	unknown
+textncurlyeqprec	command	unknown
+textncurlyeqsucc	command	unknown
+textndashV	command	unknown
+textndashv	command	unknown
+textndoteq	command	unknown
+textndownmodels	command	unknown
+textndownvdash	command	unknown
+textne	command	unknown
+textnearrow	command	unknown
+textneg	command	unknown
+textneptune	command	unknown
+textneq	command	unknown
+textneqcirc	command	unknown
+textneqdot	command	unknown
+textneqsim	command	unknown
+textnequiv	command	unknown
+textneswarrow	command	unknown
+textnewtie	command	unknown
+textnexists	command	unknown
+textnfallingdoteq	command	unknown
+textngeq	command	unknown
+textngeqq	command	unknown
+textngeqslant	command	unknown
+textngg	command	unknown
+textngtr	command	unknown
+textngtrapprox	command	unknown
+textngtrless	command	unknown
+textngtrsim	command	unknown
+textnhateq	command	unknown
+textni	command	unknown
+textniepsilon	command	unknown
+textniiota	command	unknown
+textnineinferior	command	unknown
+textninesuperior	command	unknown
+textninferior	command	unknown
+textniphi	command	unknown
+textniupsilon	command	unknown
+textnleftarrow	command	unknown
+textnleftrightarrow	command	unknown
+textnleq	command	unknown
+textnleqq	command	unknown
+textnleqslant	command	unknown
+textnless	command	unknown
+textnlessapprox	command	unknown
+textnlessgtr	command	unknown
+textnlesssim	command	unknown
+textnll	command	unknown
+textnmid	command	unknown
+textnormal	command	unknown
+textnotbackslash	command	unknown
+textnotin	command	unknown
+textnotowner	command	unknown
+textnotperp	command	unknown
+textnotslash	command	unknown
+textnoway	command	unknown
+textnparallel	command	unknown
+textnprec	command	unknown
+textnprecapprox	command	unknown
+textnpreccurlyeq	command	unknown
+textnpreceq	command	unknown
+textnpreceqq	command	unknown
+textnprecsim	command	unknown
+textnqsubseteq	command	unknown
+textnqsupseteq	command	unknown
+textnrightarrow	command	unknown
+textnrisingdoteq	command	unknown
+textnsim	command	unknown
+textnsimeq	command	unknown
+textnsqsubset	command	unknown
+textnsqsubseteq	command	unknown
+textnsqsupset	command	unknown
+textnsqsupseteq	command	unknown
+textnsubset	command	unknown
+textnsubseteq	command	unknown
+textnsubseteqq	command	unknown
+textnsucc	command	unknown
+textnsuccapprox	command	unknown
+textnsucccurlyeq	command	unknown
+textnsucceq	command	unknown
+textnsucceqq	command	unknown
+textnsuccsim	command	unknown
+textnsuperior	command	unknown
+textnsupset	command	unknown
+textnsupseteq	command	unknown
+textnsupseteqq	command	unknown
+textntriangleleft	command	unknown
+textntrianglelefteq	command	unknown
+textntriangleright	command	unknown
+textntrianglerighteq	command	unknown
+textntriplesim	command	unknown
+textntwoheadleftarrow	command	unknown
+textntwoheadrightarrow	command	unknown
+textnumbersign	command	unknown
+textnumero	command	unknown
+textnupmodels	command	unknown
+textnupvdash	command	unknown
+textnvDash	command	unknown
+textnvdash	command	unknown
+textnwarrow	command	unknown
+textnwsearrow	command	unknown
+textobar	command	unknown
+textobot	command	unknown
+textobslash	command	unknown
+textodiv	command	unknown
+textodot	command	unknown
+textogonek	command	unknown
+textogreaterthan	command	unknown
+textohm	command	unknown
+textoiint	command	unknown
+textoinferior	command	unknown
+textoint	command	unknown
+textointclockwise	command	unknown
+textointctrclockwise	command	unknown
+textolessthan	command	unknown
+textominus	command	unknown
+textoneeighth	command	unknown
+textonefifth	command	unknown
+textonehalf	command	unknown
+textoneinferior	command	unknown
+textoneninth	command	unknown
+textonequarter	command	unknown
+textoneseventh	command	unknown
+textonesixth	command	unknown
+textonesuperior	command	unknown
+textonetenth	command	unknown
+textonethird	command	unknown
+textoo	command	unknown
+textopenbullet	command	unknown
+textopencorner	command	unknown
+textopeno	command	unknown
+textoplus	command	unknown
+textordfeminine	command	unknown
+textordmasculine	command	unknown
+textoslash	command	unknown
+textotimes	command	unknown
+textovee	command	unknown
+textowedge	command	unknown
+textparagraph	command	unknown
+textparallel	command	unknown
+textparenleft	command	unknown
+textparenleftinferior	command	unknown
+textparenleftsuperior	command	unknown
+textparenright	command	unknown
+textparenrightinferior	command	unknown
+textparenrightsuperior	command	unknown
+textpartial	command	unknown
+textpentagon	command	unknown
+textpercent	command	unknown
+textperiodcentered	command	unknown
+textperp	command	unknown
+textpertenthousand	command	unknown
+textperthousand	command	unknown
+textpeseta	command	unknown
+textpeso	command	unknown
+textphiinferior	command	unknown
+textpinferior	command	unknown
+textpipe	command	unknown
+textpisces	command	unknown
+textpitchfork	command	unknown
+textplusinferior	command	unknown
+textplusminus	command	unknown
+textplussuperior	command	unknown
+textpluto	command	unknown
+textpm	command	unknown
+textpointer	command	unknown
+textprec	command	unknown
+textprecapprox	command	unknown
+textpreccurlyeq	command	unknown
+textpreceq	command	unknown
+textpreceqq	command	unknown
+textprecnapprox	command	unknown
+textprecneq	command	unknown
+textprecneqq	command	unknown
+textprecnsim	command	unknown
+textprecsim	command	unknown
+textprime	command	unknown
+textprimstress	command	unknown
+textprod	command	unknown
+textpropto	command	unknown
+textquarternote	command	unknown
+textquestiondown	command	unknown
+textquotedbl	command	unknown
+textquotedblleft	command	unknown
+textquotedblright	command	unknown
+textquoteleft	command	unknown
+textquoteright	command	unknown
+textquotesingle	command	unknown
+textraiseglotstop	command	unknown
+textrangle	command	unknown
+textrbrackdbl	command	unknown
+textrcurvearrowdown	command	unknown
+textrcurvearrowleft	command	unknown
+textrcurvearrowne	command	unknown
+textrcurvearrowright	command	unknown
+textrcurvearrowse	command	unknown
+textrecipe	command	unknown
+textrecycle	command	unknown
+textreferencemark	command	unknown
+textregistered	command	unknown
+textrevE	command	unknown
+textrevapostrophe	command	unknown
+textrevc	command	unknown
+textreve	command	unknown
+textrevepsilon	command	unknown
+textrevglotstop	command	unknown
+textrevyogh	command	unknown
+textrhd	command	unknown
+textrhoinferior	command	unknown
+textrhooknearrow	command	unknown
+textrhookrevepsilon	command	unknown
+textrhookschwa	command	unknown
+textrhookswarrow	command	unknown
+textrightarrow	command	unknown
+textrightarrowtail	command	unknown
+textrightarrowtriangle	command	unknown
+textrightbarharpoon	command	unknown
+textrightharpoondown	command	unknown
+textrightharpoonup	command	unknown
+textrightleftarrows	command	unknown
+textrightleftharpoon	command	unknown
+textrightleftharpoons	command	unknown
+textrightmoon	command	unknown
+textrightrightarrows	command	unknown
+textrightrightharpoons	command	unknown
+textrightslice	command	unknown
+textrightsquigarrow	command	unknown
+textrightthreetimes	command	unknown
+textrinferior	command	unknown
+textring	command	unknown
+textringlow	command	unknown
+textriota	command	unknown
+textrisingdoteq	command	unknown
+textrm	command	unknown
+textrptr	command	unknown
+textrquill	command	unknown
+textrrparenthesis	command	unknown
+textrtaild	command	unknown
+textrtaill	command	unknown
+textrtailn	command	unknown
+textrtailr	command	unknown
+textrtails	command	unknown
+textrtailt	command	unknown
+textrtailz	command	unknown
+textrtimes	command	unknown
+textsagittarius	command	unknown
+textsaturn	command	unknown
+textsc	command	unknown
+textsca	command	unknown
+textscb	command	unknown
+textscd	command	unknown
+textsce	command	unknown
+textscg	command	unknown
+textsch	command	unknown
+textschwa	command	unknown
+textschwainferior	command	unknown
+textsci	command	unknown
+textscj	command	unknown
+textscl	command	unknown
+textscn	command	unknown
+textscoelig	command	unknown
+textscorpio	command	unknown
+textscr	command	unknown
+textscripta	command	unknown
+textscriptg	command	unknown
+textscriptv	command	unknown
+textscu	command	unknown
+textscy	command	unknown
+textsearrow	command	unknown
+textsecond	command	unknown
+textsecstress	command	unknown
+textsection	command	unknown
+textservicemark	command	unknown
+textsetminus	command	unknown
+textseveneighths	command	unknown
+textseveninferior	command	unknown
+textsevensuperior	command	unknown
+textsf	command	unknown
+textsharp	command	unknown
+textshuffle	command	unknown
+textsim	command	unknown
+textsimeq	command	unknown
+textsinferior	command	unknown
+textsixinferior	command	unknown
+textsixsuperior	command	unknown
+textsixteenthnote	command	unknown
+textsl	command	unknown
+textslashc	command	unknown
+textslashdiv	command	unknown
+textsmallin	command	unknown
+textsmallowns	command	unknown
+textsmile	command	unknown
+textsmiley	command	unknown
+textspadesuitblack	command	unknown
+textspadesuitwhite	command	unknown
+textsphericalangle	command	unknown
+textsqcap	command	unknown
+textsqcup	command	unknown
+textsqdoublecap	command	unknown
+textsqdoublecup	command	unknown
+textsqsubset	command	unknown
+textsqsubseteq	command	unknown
+textsqsubsetneq	command	unknown
+textsqsupset	command	unknown
+textsqsupseteq	command	unknown
+textsqsupsetneq	command	unknown
+textsquare	command	unknown
+textsquaredots	command	unknown
+textsslash	command	unknown
+textstar	command	unknown
+textsterling	command	unknown
+textstmaryrdbaro	command	unknown
+textstretchc	command	unknown
+textsubbreve	command	unknown
+textsubcircum	command	unknown
+textsubring	command	unknown
+textsubset	command	unknown
+textsubseteq	command	unknown
+textsubseteqq	command	unknown
+textsubsetneq	command	unknown
+textsubtilde	command	unknown
+textsubumlaut	command	unknown
+textsucc	command	unknown
+textsuccapprox	command	unknown
+textsucccurlyeq	command	unknown
+textsucceq	command	unknown
+textsucceqq	command	unknown
+textsuccnapprox	command	unknown
+textsuccneq	command	unknown
+textsuccneqq	command	unknown
+textsuccnsim	command	unknown
+textsuccsim	command	unknown
+textsum	command	unknown
+textsun	command	unknown
+textsupset	command	unknown
+textsupseteq	command	unknown
+textsupseteqq	command	unknown
+textsupsetneq	command	unknown
+textsurd	command	unknown
+textswarrow	command	unknown
+texttaurus	command	unknown
+texttctclig	command	unknown
+textteshlig	command	unknown
+texttherefore	command	unknown
+textthird	command	unknown
+textthorn	command	unknown
+textthreeeighths	command	unknown
+textthreefifths	command	unknown
+textthreeinferior	command	unknown
+textthreequarters	command	unknown
+textthreesuperior	command	unknown
+texttie	command	unknown
+texttilde	command	unknown
+texttildelow	command	unknown
+texttimes	command	unknown
+texttinferior	command	unknown
+texttop	command	unknown
+texttrademark	command	unknown
+texttriangle	command	unknown
+texttriangleeq	command	unknown
+texttriangleleft	command	unknown
+texttriangleright	command	unknown
+texttriplesim	command	unknown
+texttslash	command	unknown
+texttslig	command	unknown
+texttt	command	unknown
+textturna	command	unknown
+textturnh	command	unknown
+textturnk	command	unknown
+textturnlonglegr	command	unknown
+textturnm	command	unknown
+textturnmrleg	command	unknown
+textturnr	command	unknown
+textturnrrtail	command	unknown
+textturnscripta	command	unknown
+textturnt	command	unknown
+textturnv	command	unknown
+textturnw	command	unknown
+textturny	command	unknown
+texttwofifths	command	unknown
+texttwoheaddownarrow	command	unknown
+texttwoheadleftarrow	command	unknown
+texttwoheadrightarrow	command	unknown
+texttwoheaduparrow	command	unknown
+texttwoinferior	command	unknown
+texttwonotes	command	unknown
+texttwosuperior	command	unknown
+texttwothirds	command	unknown
+textudots	command	unknown
+textuinferior	command	unknown
+textulcorner	command	unknown
+textunderscore	command	unknown
+textunlhd	command	unknown
+textunrhd	command	unknown
+textup	command	unknown
+textuparrow	command	unknown
+textupdownarrow	command	unknown
+textupdownarrows	command	unknown
+textupdownharpoonleftright	command	unknown
+textupdownharpoonrightleft	command	unknown
+textupdownharpoons	command	unknown
+textupharpoonleft	command	unknown
+textupharpoonright	command	unknown
+textuplus	command	unknown
+textupmodels	command	unknown
+textupspoon	command	unknown
+textupstep	command	unknown
+textupuparrows	command	unknown
+textupupharpoons	command	unknown
+texturanus	command	unknown
+texturcorner	command	unknown
+textvDash	command	unknown
+textvarhexagon	command	unknown
+textvdash	command	unknown
+textvdotdot	command	unknown
+textvdots	command	unknown
+textvee	command	unknown
+textveebar	command	unknown
+textveedot	command	unknown
+textveedoublebar	command	unknown
+textvibyi	command	unknown
+textvibyy	command	unknown
+textvinferior	command	unknown
+textvirgo	command	unknown
+textvisiblespace	command	unknown
+textwasylozenge	command	unknown
+textwedge	command	unknown
+textwedgedot	command	unknown
+textwon	command	unknown
+textwp	command	unknown
+textwr	command	unknown
+textwynn	command	unknown
+textxinferior	command	unknown
+textyen	command	unknown
+textyogh	command	unknown
+textzeroinferior	command	unknown
+textzerosuperior	command	unknown
+textzerothirds	command	unknown
+tfrac	command	unknown
+th	command	unknown
+theBeispiel	command	-
+theBeispiele	command	-
+theFakt	command	-
+theFolgerung	command	-
+theHbeamerpauses	command	unknown
+theHfigure	command	unknown
+theHframenumber	command	unknown
+theHlecture	command	unknown
+theHparentequation	command	unknown
+theHpart	command	unknown
+theHsection	command	unknown
+theHsubsection	command	unknown
+theHsubsectionslide	command	unknown
+theHsubsubsection	command	unknown
+theHtable	command	unknown
+theHtheorem	command	unknown
+theLoesung	command	-
+theSatz	command	-
+thebeamerpauses	command	unknown
+thebibliography	environment	m
+thecorollary	command	-
+thedefinition	command	-
+thedefinitions	command	-
+theexample	command	-
+theexamples	command	-
+thefact	command	-
+thefigure	command	unknown
+theframenumber	command	unknown
+thelecture	command	unknown
+thelemma	command	-
+theorem	environment	unknown
+theoremstyle	command	m
+theparagraph	command	-
+theparentequation	command	unknown
+thepart	command	unknown
+theproblem	command	-
+therefore	symbol	-
+thesection	command	unknown
+thesolution	command	-
+thesubparagraph	command	-
+thesubsection	command	unknown
+thesubsectionslide	command	unknown
+thesubsubsection	command	unknown
+thetable	command	unknown
+thetag	command	unknown
+thetheorem	command	unknown
+thickapprox	symbol	-
+thicksim	symbol	-
+thickspace	command	unknown
+thispdfpagelabel	command	m
+thmhead	command	m m m
+thmheadnl	command	-
+thmname	command	m
+thmnote	command	m
+thmnumber	command	m
+tiny	command	unknown
+tinycolouredline	command	m m
+tinyline	command	m
+title	command	o m
+titlegraphic	command	m
+titlepage	command	unknown
+today	command	unknown
+togglefalse	command	m
+toggletrue	command	m
+tracingcolors	command	unknown
+tracingpatches	command	unknown
+transblindshorizontal	command	unknown
+transblindsvertical	command	unknown
+transboxin	command	unknown
+transboxout	command	unknown
+transcover	command	unknown
+transdissolve	command	unknown
+transduration	command	unknown
+transfade	command	unknown
+transfly	command	unknown
+transglitter	command	unknown
+translate	command	o{}
+translatelet	command	o{} [#1]#2#3
+transpush	command	unknown
+transreplace	command	unknown
+transsplithorizontalin	command	unknown
+transsplithorizontalout	command	unknown
+transsplitverticalin	command	unknown
+transsplitverticalout	command	unknown
+transuncover	command	unknown
+transwipe	command	unknown
+triangledown	symbol	-
+trianglelefteq	symbol	-
+triangleq	symbol	-
+trianglerighteq	symbol	-
+tt	command	unknown
+twodigitMPoutput	command	unknown
+twoheadleftarrow	symbol	-
+twoheadrightarrow	symbol	-
+u	command	unknown
+ulcorner	command	unknown
+uncover	command	unknown
+uncoverenv	environment	unknown
+undef	command	m
+underleftarrow	command	unknown
+underleftrightarrow	command	unknown
+underline	command	m
+underrightarrow	command	unknown
+underset	command	m m
+unlessboolexpr	command	m m
+unlhd	symbol	-
+unpause	command	unknown
+unprotect	command	unknown
+unrhd	symbol	-
+untitledsubsection	command	unknown
+upharpoonleft	symbol	-
+upharpoonright	symbol	-
+uproot	command	unknown
+upuparrows	symbol	-
+urcorner	command	unknown
+url	command	unknown
+urldef	command	m m
+urlstyle	command	m
+usealertblocktemplate	command	m m
+usealerttemplate	command	m m
+usebackgroundtemplate	command	unknown
+usebeamercolor	command	*?
+usebeamerfont	command	*?
+usebeamertemplate	command	*?
+usebibitemtemplate	command	unknown
+usebibliographyblocktemplate	command	m m m m
+useblocktemplate	command	m m
+usebuttontemplate	command	unknown
+usecaptiontemplate	command	unknown
+usecolortheme	command	unknown
+usecontinuationtemplate	command	unknown
+usedescriptionitemofwidthas	command	m
+usedescriptionitemtemplate	command	m m
+usedictionary	command	m
+useenumerateitemminitemplate	command	unknown
+useenumerateitemtemplate	command	unknown
+useenumeratetemplate	command	m m
+useexampleblocktemplate	command	m m
+usefonttheme	command	unknown
+usefootnotetemplate	command	unknown
+usefoottemplate	command	*?
+useframetemplate	command	m m
+useframetitletemplate	command	unknown
+useheadtemplate	command	*?
+useinnertheme	command	unknown
+useitemizeitemtemplate	command	unknown
+useitemizetemplate	command	m m
+uselanguage	command	o{} [#1]#2
+useleftsidebarbackgroundtemplate	command	unknown
+useleftsidebarcolortemplate	command	m
+useleftsidebarhorizontalshadingtemplate	command	unknown
+useleftsidebartemplate	command	unknown
+useleftsidebarverticalshadingtemplate	command	unknown
+useminislidetemplate	command	m m m m m
+usenavigationsymbolstemplate	command	unknown
+useoutertheme	command	unknown
+usepartpagetemplate	command	unknown
+usepgfkeyslibrary	command	unknown
+usepgflibrary	command	unknown
+usepgfmodule	command	unknown
+useprooftemplate	command	m m
+useqedsymboltemplate	command	unknown
+userightsidebarbackgroundtemplate	command	unknown
+userightsidebarcolortemplate	command	m
+userightsidebarhorizontalshadingtemplate	command	unknown
+userightsidebartemplate	command	unknown
+userightsidebarverticalshadingtemplate	command	unknown
+usesectionheadtemplate	command	m m
+usesectionsidetemplate	command	m m
+usesidebarbackgroundtemplate	command	o{left} [#1]#2
+usesidebartemplate	command	o{left} [#1]#2#3
+usestructuretemplate	command	m m
+usesubenumerateitemtemplate	command	unknown
+usesubenumeratetemplate	command	m m
+usesubitemizeitemtemplate	command	unknown
+usesubitemizetemplate	command	m m
+usesubsectionheadtemplate	command	m m
+usesubsectionsidetemplate	command	m m
+usesubsubenumerateitemtemplate	command	unknown
+usesubsubenumeratetemplate	command	m m
+usesubsubitemizeitemtemplate	command	unknown
+usesubsubitemizetemplate	command	m m
+usetemplateabstract	command	m m
+usetemplatenote	command	unknown
+usetemplatequotation	command	m m
+usetemplatetocsection	command	[?
+usetemplatetocsubsection	command	[?
+usetemplateverse	command	m m
+usetheme	command	unknown
+usetheoremtemplate	command	m m
+usetitlepagetemplate	command	unknown
+v	command	unknown
+vDash	symbol	-
+varDelta	symbol	-
+varGamma	symbol	-
+varLambda	symbol	-
+varOmega	symbol	-
+varPhi	symbol	-
+varPi	symbol	-
+varPsi	symbol	-
+varSigma	symbol	-
+varTheta	symbol	-
+varUpsilon	symbol	-
+varXi	symbol	-
+varinjlim	command	unknown
+varkappa	symbol	-
+varliminf	command	unknown
+varlimsup	command	unknown
+varnothing	symbol	-
+varprojlim	command	unknown
+varpropto	symbol	-
+varsubsetneq	symbol	-
+varsubsetneqq	symbol	-
+varsupsetneq	symbol	-
+varsupsetneqq	symbol	-
+vartriangle	symbol	-
+vartriangleleft	symbol	-
+vartriangleright	symbol	-
+veebar	symbol	-
+veqno	command	unknown
+verse	environment	unknown
+visible	command	unknown
+visibleenv	environment	unknown
+vmatrix	environment	unknown
+whileboolexpr	command	m m
+widehat	command	m
+widetilde	command	m
+xalignat	environment	unknown
+xalignat*	environment	unknown
+xappto	command	m m
+xcolorcmd	command	-
+xdefinecolor	command	unknown
+xglobal	command	unknown
+xifinlist	command	m
+xifinlistcs	command	m
+xleftarrow	command	o{}
+xpreto	command	m m
+xrightarrow	command	o{}
+xxalignat	environment	unknown
+yen	command	unknown

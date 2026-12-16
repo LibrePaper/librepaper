@@ -1,0 +1,26 @@
+name	kind	args
+filedate	command	unknown
+fileversion	command	unknown
+lstDeleteShortInline	command	m
+lstMakeShortInline	command	o{} [#1]
+lstalias	command	[?
+lstaspectfiles	command	unknown
+lstdefinelanguage	command	unknown
+lstdefinestyle	command	unknown
+lstindexmacro	command	m
+lstinline	command	o{} [#1]
+lstinputlisting	command	unknown
+lstlanguagefiles	command	unknown
+lstlisting	environment	unknown
+lstlistingname	command	unknown
+lstlistingnamestyle	command	-
+lstlistlistingname	command	unknown
+lstlistoflistings	command	unknown
+lstloadaspects	command	m
+lstloadlanguages	command	m
+lstnewenvironment	command	#1#2{
+lstset	command	unknown
+lststylefiles	command	unknown
+setkeys	command	m m
+theHlstnumber	command	unknown
+thelstnumber	command	unknown

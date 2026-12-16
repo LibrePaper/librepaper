@@ -1,0 +1,9 @@
+name	kind	args
+caption	command	o m
+floatevery	command	m m
+floatname	command	m m
+floatplacement	command	m m
+floatstyle	command	m
+listof	command	m m
+newfloat	command	m m m
+restylefloat	command	*?

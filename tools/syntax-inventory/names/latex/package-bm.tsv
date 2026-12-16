@@ -1,0 +1,13 @@
+name	kind	args
+DeclareBoldMathCommand	command	unknown
+bm	command	m
+bmdefine	command	unknown
+bmmax	symbol	-
+boldsymbol	command	m
+heavymath	command	unknown
+heavysymbol	command	m
+hm	command	m
+hmmax	symbol	-
+symboldletters	symbol	-
+symboldoperators	symbol	-
+symboldsymbols	symbol	-

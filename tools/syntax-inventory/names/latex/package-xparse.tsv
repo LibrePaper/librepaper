@@ -1,0 +1,6 @@
+name	kind	args
+ArgumentSpecification	command	-
+GetDocumentCommandArgSpec	command	m
+GetDocumentEnvironmentArgSpec	command	m
+ShowDocumentCommandArgSpec	command	m
+ShowDocumentEnvironmentArgSpec	command	m

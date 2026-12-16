@@ -1,0 +1,24 @@
+name	kind	args
+contentsfinish	command	unknown
+contentslabel	command	o{\thecontentslabel \ttl@idot } [#1]#2
+contentsmargin	command	o{\z@ } [#1]
+contentspage	command	o{\thecontentspage } [#1]
+contentspush	command	m
+contentsuse	command	m m
+dottedcontents	command	#1[#2]#3#4#5
+filcenter	command	unknown
+fillast	command	unknown
+filleft	command	unknown
+filright	command	unknown
+numberline	command	m
+printcontents	command	o{default} [#1]#2#3
+printlist	command	o{default} [#1]#2#3
+resumecontents	command	o{default} [#1]
+resumelist	command	o{default} [#1]#2
+startcontents	command	o{default} [#1]
+startlist	command	o{default} [#1]#2
+stopcontents	command	o{default} [#1]
+stoplist	command	o{default} [#1]#2
+titlecontents	command	*?
+titleline	command	*?
+titlerule	command	*?
