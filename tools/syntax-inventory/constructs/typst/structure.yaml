@@ -181,9 +181,9 @@
   priority: P3
   behavior: protected
   example: |
-    #set heading(numbering: "1.")
+    #set heading(numbering: "1.", hanging-indent: 2em)
   body: |
-    ### A very, very, very, very, very, very long heading that wraps onto a second line
+    = A very, very, very, very, very, very long heading that wraps onto a second line
   source: https://typst.app/docs/reference/model/heading/
   notes: The default auto uses the width of the number as the indent for start-aligned headings.
 
