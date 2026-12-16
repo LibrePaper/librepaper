@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+
+/** Exercise the real Reader review flow on a signed-in, already-open document. */
+export async function checkReaderReview(page, format) {
+  const visual = page.getByRole("switch", { name: "Visual mode" });
+  const surface = page.locator(".pm-paper .ProseMirror");
+  await surface.waitFor({ state: "visible" });
+  assert.equal(await visual.getAttribute("aria-checked"), "true", `${format} opens in Visual mode`);
+  const originalNativeSource = await page.locator(".cm-content").evaluate(node => node.textContent);
+
+  const selectPassage = async (text) => {
+    const paragraph = surface.locator("p").filter({ hasText: text }).first();
+    await paragraph.waitFor({ state: "visible" });
+    await paragraph.selectText();
+    await page.waitForFunction((expected) => document.getSelection()?.toString().trim() === expected, text);
+    await page.locator(".pm-app-annotation-tools").waitFor({ state: "visible" });
+  };
+
+  await selectPassage("The first paragraph.");
+  await page.locator('.pm-app-annotation-tools button[aria-label="Comment"]').click();
+  const composer = page.locator("#composer");
+  const commentField = composer.getByRole("textbox", { name: "Comment" });
+  await commentField.waitFor({ state: "visible" });
+  await commentField.fill(`Visual review thread: ${format}`);
+  await composer.locator("button[data-send]").click();
+
+  const commentsPanel = page.locator(".comments-panel");
+  const comment = commentsPanel.locator("article.comment-card").filter({ hasText: `Visual review thread: ${format}` }).first();
+  await comment.waitFor({ state: "visible" });
+  await page.waitForFunction(() => Boolean(document.querySelector(".ProseMirror [data-review-comment]")));
+
+  // Selecting the thread brings its source-backed passage forward in the
+  // editing view and marks the matching decoration as selected.
+  await comment.getByRole("button", { name: "Show in document" }).click();
+  const selectedMark = page.locator(".ProseMirror [data-review-comment].pm-review-selected").filter({ hasText: "The first paragraph." });
+  await selectedMark.waitFor({ state: "visible" });
+  assert.match(await selectedMark.textContent(), /The first paragraph\./);
+
+  await comment.getByRole("button", { name: "Reply" }).click();
+  const replyField = comment.getByRole("textbox", { name: "Reply" });
+  await replyField.fill(`Visual review reply: ${format}`);
+  await replyField.press("Enter");
+  await comment.getByText(`Visual review reply: ${format}`, { exact: true }).waitFor({ state: "visible" });
+
+  await comment.getByRole("button", { name: "Resolve" }).click();
+  const reopen = comment.getByRole("button", { name: "Reopen" });
+  await reopen.waitFor({ state: "visible" });
+  await reopen.click();
+  await comment.getByRole("button", { name: "Resolve" }).waitFor({ state: "visible" });
+
+  await selectPassage("A second paragraph.");
+  await page.locator('.pm-app-annotation-tools button[aria-label="Highlight"]').click();
+  const highlight = page.locator(".ProseMirror [data-review-comment].pm-review-highlight").filter({ hasText: "A second paragraph." }).first();
+  await highlight.waitFor({ state: "visible" });
+
+  // Moving between Visual and Source does not turn review data into document
+  // text or rewrite the native spelling.
+  await visual.click();
+  const source = page.locator(".cm-content");
+  await source.waitFor({ state: "visible" });
+  const before = await source.evaluate(node => node.textContent);
+  assert.equal(before, originalNativeSource, `${format} review annotations leave source bytes unchanged`);
+  assert.match(before, /The first paragraph\./);
+  assert.match(before, /A second paragraph\./);
+  await visual.click();
+  await surface.waitFor({ state: "visible" });
+  await page.locator(".ProseMirror [data-review-comment].pm-review-highlight").filter({ hasText: "A second paragraph." }).waitFor({ state: "visible" });
+
+  const second = surface.locator("p").filter({ hasText: "A second paragraph." }).first();
+  await second.click();
+  await page.keyboard.press("Home");
+  await page.keyboard.type("Edited: ");
+  const previewUrl = await page.locator('iframe[title="Document"]').getAttribute("src");
+  assert.match(previewUrl || "", /^http:\/\/docs\.localhost:\d+\/raw\//, `${format} uses the docs.localhost preview origin`);
+  const preview = page.frameLocator('iframe[title="Document"]');
+  await preview.getByText("Edited: A second paragraph.", { exact: true }).waitFor({ state: "visible", timeout: 60000 });
+  return "Edited: A second paragraph.";
+}

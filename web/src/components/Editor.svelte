@@ -334,7 +334,7 @@
     tracking = false, me = { who: "", author: "" }, selectedChange = null,
     // A suggester's typing is always tracked: tracking starts on and cannot be stopped.
     suggestOnly = false,
-    visual = false, imageUrl = null,
+    visual = false, cleanView = false, oncleanview = undefined, imageUrl = null,
     // (digests) => Promise of path -> bytes, for formats that compile figures in the paper view (or null).
     figureBytes = null,
     // { query, caseSensitive, wholeWord, regex } | null: the search whose matches are marked.
@@ -365,6 +365,8 @@
     entry = "" } = $props();
 
   let tracked = $state(untrack(() => tracking || suggestOnly));
+  let localCleanView = $state(false);
+  const effectiveCleanView = $derived(oncleanview ? cleanView : localCleanView);
 
   // One field instance for the component, because it is one editor: a state
   // field is identified by the object, so building a fresh one per file would
@@ -408,7 +410,6 @@
   const authorMarks = authorshipMarks();
   let pmReviewAuthors = $state.raw(null);
   let pmReviewChanges = $state.raw({ changes: [], gaps: [], orphans: [] });
-  let pmClean = $state(false);
 
   /// Redraw the pending changes over whichever file is on screen.
   ///
@@ -1057,14 +1058,17 @@
     comments: pmReviewComments,
     authors: pmReviewAuthors,
     changes: { ...pmReviewChanges, me, selected: selectedChange },
-    clean: pmClean,
+    clean: effectiveCleanView,
     tracked: tracked || suggestOnly,
     selectedChange,
     annotating,
     onComment: (id) => oncomment?.(id),
     onChangeSelect: (id) => onchangeselect?.(id),
     onAnnotate: (which) => onannotate?.(which, selection()),
-    onToggleClean: () => { pmClean = !pmClean; },
+    onToggleClean: (value) => {
+      if (oncleanview) oncleanview(Boolean(value));
+      else localCleanView = Boolean(value);
+    },
   });
   function updatePMRecovery(id, recovery) {
     if (!id) return;

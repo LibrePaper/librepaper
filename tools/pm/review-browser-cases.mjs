@@ -23,6 +23,7 @@ Beta paragraph.
     window.reviewEvents = [];
     await window.mountCustomPaper("latex", source, "default", {
       annotating: true, tracking: true, me: {who:"writer", author:"Writer"},
+      oncleanview: value => window.editorComponent().$set({ cleanView: value }),
       oncomment: id => window.reviewEvents.push(["comment", id]),
       onchangeselect: id => window.reviewEvents.push(["change", id]),
       onannotate: (action, selection) => window.reviewEvents.push([action, selection]),
@@ -57,6 +58,8 @@ Beta paragraph.
   const clean = page.locator("[data-pm-clean-view]");
   await clean.click();
   await page.waitForFunction(() => !document.querySelector(".pm-review-comment, .pm-review-highlight, .pm-review-author, .pm-review-added, .pm-review-removed"));
+  assert.equal(await page.locator("[data-pm-tracking-status]").textContent(), "Tracking changes");
+  assert.equal(await page.locator(".pm-app-annotation-tools").count(), 0);
   assert.equal(await page.evaluate(() => window.currentText()), edited);
   assert.deepEqual(await ids(), pending);
   await page.evaluate(() => window.caretAt("Beta",4));
