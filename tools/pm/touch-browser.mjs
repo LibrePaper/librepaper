@@ -75,4 +75,24 @@ export async function runCases(page) {
       console.log(`Touch ${format}: edit, undo, no overflow, labeled pencil open/close, keyboard focus`);
     }
   } finally { await context.close(); }
+
+  const tableSource = "| A | B | C | D | E | F | G |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 2 | 3 | 4 | 5 | 6 | finalcell |\n";
+  await page.setViewportSize(originalViewport);
+  await page.evaluate(source => window.mountCustomPaper("markdown", source), tableSource);
+  const scroll = page.locator(".pm-app-scroll");
+  await scroll.evaluate(el => { el.style.width = "320px"; el.style.maxWidth = "320px"; });
+  const table = page.locator(".ProseMirror table.pm-table-grid");
+  await table.waitFor();
+  const geometry = await table.evaluate(el => ({
+    scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,
+    pageWidth: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth,
+    overflowX: getComputedStyle(el).overflowX,
+  }));
+  assert.equal(geometry.overflowX, "auto");
+  assert(geometry.scrollWidth > geometry.clientWidth, `seven-column table scrolls locally: ${JSON.stringify(geometry)}`);
+  assert(geometry.pageWidth <= geometry.viewport, `table does not widen the page: ${JSON.stringify(geometry)}`);
+  const target = "finalcell";
+  await page.evaluate(text => window.caretAt(text, text.length), target);
+  await page.keyboard.type(" x");
+  assert.equal(await page.evaluate(() => window.currentText()), tableSource.replace(target, `${target} x`));
 }

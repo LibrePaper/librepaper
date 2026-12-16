@@ -89,6 +89,9 @@
   margin: auto;
   object-fit: contain;
   height: auto;
+  background: var(--lp-img-background);
+  padding: var(--lp-img-pad);
+  filter: var(--lp-img-filter);
   border-radius: 6px;
   outline: 1px solid var(--pm-rule);
 }

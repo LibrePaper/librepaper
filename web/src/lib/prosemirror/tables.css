@@ -54,6 +54,8 @@
 
 .ProseMirror .pm-layout-grid th,
 .ProseMirror .pm-layout-grid td { border: none; }
-@media (max-width: 640px) {
-  .ProseMirror .pm-table-grid { display: block; overflow-x: auto; table-layout: auto; }
+@container (max-width: 640px) {
+  /* Match the preview's intrinsic table width: keep columns readable and let
+     the table itself scroll when a narrow paper cannot fit them. */
+  .ProseMirror .pm-table-grid { display: block; width: max-content; max-width: 100%; overflow-x: auto; table-layout: auto; }
 }

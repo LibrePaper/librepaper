@@ -15,6 +15,7 @@ export async function runCases(page) {
   const scroll = page.locator(".pm-app-scroll");
   const figure = editor.locator(".pm-figure").first();
   const caption = editor.locator(".pm-caption").first();
+  const image = figure.locator("img").first();
   await figure.waitFor({ state: "visible" });
   const width = await scroll.evaluate(el => el.clientWidth);
   const markup = `<header id="title-block-header"><h1 class="title">Style check title</h1></header><h1>Style check heading</h1><p>A paragraph of article prose.</p><ul><li>A list item</li></ul><figure><img style="width:78%" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt=""><figcaption>A figure caption.</figcaption></figure>`;
@@ -27,6 +28,7 @@ export async function runCases(page) {
     return iframe;
   }, { css, width, markup });
   const originalScrollWidth = await scroll.evaluate(el => el.style.width);
+  const originalTheme = await page.locator("html").evaluate(el => ({ theme: el.getAttribute("data-theme"), mode: el.getAttribute("data-mode") }));
   try {
     const probe = page.frameLocator('iframe[data-pm-style-probe="true"]');
     const pairs = [
@@ -65,8 +67,25 @@ export async function runCases(page) {
       const previewFont = await captionProbe.evaluate(el => getComputedStyle(el).fontFamily);
       assert.equal(editorFont, previewFont, `caption font matches at ${availableWidth}px`);
     }
+    await page.locator("html").evaluate(el => { el.dataset.theme = "librepaper"; el.dataset.mode = "dark"; });
+    await page.locator('iframe[data-pm-style-probe="true"]').evaluate(el => el.contentDocument.documentElement.classList.add("lp-dark", "librepaper-dark"));
+    const [editorBackground, previewBackground] = await Promise.all([
+      image.evaluate(el => getComputedStyle(el).backgroundColor),
+      probe.locator("img").evaluate(el => getComputedStyle(el).backgroundColor),
+    ]);
+    assert.notEqual(editorBackground, "rgba(0, 0, 0, 0)", "dark editor figure image has a readable background");
+    assert.notEqual(previewBackground, "rgba(0, 0, 0, 0)", "dark preview figure image has a readable background");
+    assert.equal(editorBackground, previewBackground, "dark figure image backgrounds match");
+    const appearance = el => { const s = getComputedStyle(el); return [s.padding, s.filter]; };
+    const darkImage = await image.evaluate(appearance);
+    assert.deepEqual(darkImage, await probe.locator("img").evaluate(appearance));
+    assert.notEqual(darkImage[1], "none", "dark plot filter applied");
   } finally {
     await scroll.evaluate((el, width) => { el.style.width = width; }, originalScrollWidth);
+    await page.locator("html").evaluate((el, attrs) => {
+      if (attrs.theme == null) delete el.dataset.theme; else el.dataset.theme = attrs.theme;
+      if (attrs.mode == null) delete el.dataset.mode; else el.dataset.mode = attrs.mode;
+    }, originalTheme);
     await page.evaluate(() => document.querySelector('iframe[data-pm-style-probe="true"]')?.remove());
     await frame.dispose();
   }
