@@ -599,10 +599,10 @@
     iii. Third point
   variants:
     - |
-      I. Upper case roman
-      II. Second upper case roman
+      I.  Upper case roman
+      II.  Second upper case roman
   source: https://pandoc.org/MANUAL.html#extension-fancy_lists
-  notes: A roman numeral that is also a letter, such as i or v, is read as roman when followed by the delimiter and a space. fancy_lists is on by default.
+  notes: A roman numeral that is also a letter, such as i or v, is read as roman when followed by the delimiter and a space. fancy_lists is on by default. Trap: a single capital letter followed by a period and one space (I. text) is read as a plain paragraph, not a list item, because it looks like an initial. Pandoc wants two spaces after the period for an uppercase letter or roman numeral that is a single capital, as in I.  text. The variant uses two spaces.
 
 - id: markdown.list.ordered-auto-hash
   concept: numbered-list
@@ -723,13 +723,13 @@
   behavior: container
   editable: [content]
   example: |
-    - One
+    - One item, followed by a blank line.
 
-    - Two
+    - Two item, also followed by a blank line.
 
-    - Three
+    - Three item, the last item of the list.
   source: https://pandoc.org/MANUAL.html#bullet-lists
-  notes: A blank line between items makes the list loose. Each item's text is wrapped in a paragraph, which changes the output spacing.
+  notes: Every item is separated from the next by a blank line, so the list is loose. The text of each item is wrapped in a paragraph. Contrast the tight list record, whose items are on consecutive lines. Each item's text is wrapped in a paragraph, which changes the output spacing.
 
 - id: markdown.list.multi-paragraph-item
   concept: multi-paragraph-list-item
@@ -1031,11 +1031,27 @@
     :::
   variants:
     - |
-      :::
-      A div with no class or attributes.
+      ::: {.note}
+      A div with a class in braces, shown with a short form.
       :::
   source: https://pandoc.org/MANUAL.html#extension-fenced_divs
-  notes: fenced_divs is on by default. The closing fence is at least three colons and must not carry text.
+  notes: fenced_divs is on by default. The closing fence is at least three colons and must not carry text. Bare colons without attributes are a separate record, markdown.div.bare-colons.
+
+- id: markdown.div.bare-colons
+  concept: custom-block
+  name: Bare colons without attributes are not a div
+  syntax: ':::, then text, then :::'
+  names: []
+  context: block
+  priority: P2
+  behavior: text
+  editable: [content]
+  example: |
+    :::
+    A bare fence with no attributes.
+    :::
+  source: https://pandoc.org/MANUAL.html#extension-fenced_divs
+  notes: A div needs attributes, either a bare class word or braces, after the opening colons. A bare ::: line with no attributes is read as paragraph text, so this example comes out as a paragraph, not a div. Add a class such as ::: note or ::: {.note} to make a div.
 
 - id: markdown.div.fenced-bare-class
   concept: custom-block
@@ -1349,3 +1365,19 @@
     $$
   source: https://pandoc.org/MANUAL.html#math
   notes: The body can span many lines. Backslashes are not escapes inside math, so \\ stays a line break for the TeX environment.
+
+- id: markdown.line-break.hard-line-breaks
+  concept: line-break
+  name: Every newline is a hard line break
+  syntax: 'newline inside a paragraph'
+  names: []
+  context: block
+  priority: P3
+  behavior: text
+  editable: [content]
+  example: |
+    First line of a poem
+    second line with its own break
+    third line
+  source: https://pandoc.org/MANUAL.html#extension-hard_line_breaks
+  notes: Off by default. Enable with markdown+hard_line_breaks, which turns each source newline inside a paragraph into a line break instead of a space. Documents written this way will change output when the extension is on.

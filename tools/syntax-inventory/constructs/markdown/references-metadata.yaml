@@ -590,7 +590,7 @@
   name: Metadata block in the middle of a document
   syntax: 'blank line, ---, key: value lines, ---'
   names: [title]
-  context: metadata
+  context: block
   priority: P3
   behavior: protected
   example: |
@@ -598,8 +598,8 @@
 
     ---
     title: Second section
-    ---
+    ...
 
     Text after the metadata block.
   source: https://pandoc.org/MANUAL.html#extension-yaml_metadata_block
-  notes: A YAML block may sit later in the document, but it must follow a blank line. Keys from a later block are merged into the document metadata.
+  notes: A YAML block may sit later in the document, but it must follow a blank line. It is closed with ... here, and --- also closes it. Keys from a later block are merged into the document metadata. Whether a later block's keys override earlier ones is a writer and template detail.
