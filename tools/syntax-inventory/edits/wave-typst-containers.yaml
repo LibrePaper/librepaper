@@ -1,0 +1,82 @@
+- id: typst.layout.columns
+  type: ["Back to one column."]
+  hidden: ["#columns(2)[", "]"]
+
+- id: typst.layout.stack-vertical
+  hidden: ["#stack(", "dir: ttb", "spacing: 1em", "rect(width: 40pt)", "rect(width: 120pt)", "rect(width: 90pt)", ")"]
+  objects:
+    - |-
+      #stack(
+        dir: ttb,
+        spacing: 1em,
+        rect(width: 40pt),
+        rect(width: 120pt),
+        rect(width: 90pt),
+      )
+
+- id: typst.list.mixed-nesting
+  type: ["First step", "Check the sample", "Record the time", "Second step", "Numbered inside numbered"]
+  hidden: ["+", "-"]
+
+- id: typst.list.multi-paragraph-item
+  type: ["The first paragraph of the item.", "The second paragraph, indented to the item text.", "Next item."]
+  hidden: ["-", "  "]
+
+- id: typst.enum.function
+  type: ["First", "Second", "Third"]
+  hidden: ["#enum[", "][", "]"]
+
+- id: typst.label.code-figure
+  type: ["A short listing."]
+  hidden: ["caption:", "<code-sum>"]
+  objects:
+    - |-
+      #figure(
+        raw("print(1 + 1)", lang: "python", block: true),
+        caption: [A short listing.],
+      ) <code-sum>
+    - '@code-sum'
+
+- id: typst.figure.supplement-option
+  type: ["A rectangle."]
+  hidden: ["caption:", "supplement: [Fig.]", "<fig-rect>"]
+  objects:
+    - |-
+      #figure(
+        rect(width: 3cm),
+        caption: [A rectangle.],
+        supplement: [Fig.],
+      ) <fig-rect>
+
+- id: typst.scripting.for-dictionary
+  hidden: ["#let ages = (Ada: 36, Alan: 41)", "#for (name, age) in ages [", "#name", "#age", "\\", "]"]
+  objects:
+    - |-
+      #for (name, age) in ages [
+        #name is #age. \
+      ]
+
+- id: typst.heading.level-argument
+  type: ["Chapter opener", "Section inside it"]
+  hidden: ["#heading(level: 2)[", "]"]
+
+- id: typst.heading.outlined-false
+  type: ["Visible section", "Hidden from the contents"]
+  hidden: ["#outline()", "=", "#heading(outlined: false)[", "]"]
+
+- id: typst.columns.function
+  type: ["Column one text that flows down before the next column starts.", "Column two text."]
+  hidden: ["#columns(2)[", "#colbreak()", "]"]
+
+- id: typst.styling.callout-box
+  type: ["Check the units before you publish."]
+  hidden: ["#callout[", "#let callout(body) = block(", "fill: luma(245)", "inset: 10pt", "radius: 3pt", "stroke: (left: 3pt + blue)", "width: 100%", "#body", "]"]
+  objects:
+    - |-
+      #let callout(body) = block(
+        fill: luma(245),
+        inset: 10pt,
+        radius: 3pt,
+        stroke: (left: 3pt + blue),
+        width: 100%,
+      )[#body]

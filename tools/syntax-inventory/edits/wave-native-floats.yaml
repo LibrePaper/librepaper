@@ -1,0 +1,39 @@
+- id: latex.table.column-paragraph
+  type: ['Description of the variable, which wraps across several lines in the cell.', '12', Short, '3']
+  hidden: ['\begin{tabular}', 'p{4cm}', '&', '\\', '\end{tabular}']
+
+- id: latex.table.column-vertical-rule
+  type: [Model, Coef., SE, Age, '0.03', '0.01']
+  hidden: ['|l|c|r|', '\hline', '&', '\\', '\begin{tabular}', '\end{tabular}']
+
+- id: latex.table.font-size-in-cells
+  type: [Source, '2020', 'Sample size', '1204']
+  hidden: ['{\footnotesize', '{\small', '\begin{tabular}', '&', '\\', '\hline', '\end{tabular}']
+
+- id: latex.table.math-in-cell
+  type: [Parameter, Estimate]
+  objects: ['$R^2$', '$\beta$', '$0.42$', '$0.31$', '$\alpha \times 10^{-3}$', '$-1.2$', '$0.04$']
+  hidden: ['\begin{tabular}', '\hline', '&', '\\', '\end{tabular}']
+
+- id: latex.table.regression-stars-se
+  type: ['(1)', '(2)', Age, '0.028', '(0.008)', '(0.011)', Income, '0.452', '0.210', '(0.221)', '(0.240)', Observations, {text: '1204', nth: 1}, {text: '1204', nth: 2}, '0.031', '0.31', '0.34']
+  objects: ['$^{***}$', '$^{**}$', '$^{*}$', '$R^2$']
+  hidden: ['\begin{tabular}', '\toprule', '\midrule', '\bottomrule', '&', '\\']
+
+- id: latex.table.empty-cells
+  type: [Model, Coef., SE, OLS, '0.42', Logit, '0.05']
+  hidden: ['\begin{tabular}', '\hline', '&', '\\', '\end{tabular}']
+
+- id: latex.figure.subfigure-environment
+  type: ['Tokyo sample', 'Osaka sample', 'Two city samples.']
+  objects: ['$whole']
+  hidden: ['\begin{figure}[htbp]', '\begin{subfigure}[b]{0.45\linewidth}', '\includegraphics[width=\linewidth]{figure.png}', '\subcaption{', '\label{fig:tokyo}', '\label{fig:osaka}', '\end{subfigure}', '\caption{', '\label{fig:cities}', '\end{figure}']
+
+- id: typst.table.cell-math
+  type: [Area, Volume]
+  objects: ['$pi r^2$', '$4/3 pi r^3$']
+  hidden: ['#table(', 'columns: 2,', '[', ']']
+
+- id: typst.table.cell-trailing-block
+  type: [Left, Right, Up, Down]
+  hidden: ['#table(', 'columns: 2)[', '][', ']']

@@ -16296,6 +16296,449 @@
     "beside": true
   },
   {
+    "id": "latex.table.column-paragraph",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{p{4cm}r}\nDescription of the variable, which wraps across several lines in the cell. & 12 \\\\\nShort & 3 \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{p{4cm}r}\nDescription of the variable, which wraps across several lines in the cell. & 12 \\\\\nShort & 3 \\\\\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Description of the variable, which wraps across several lines in the cell.",
+        "at": 82
+      },
+      {
+        "text": "12",
+        "at": 159
+      },
+      {
+        "text": "Short",
+        "at": 165
+      },
+      {
+        "text": "3",
+        "at": 173
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}",
+      "p{4cm}",
+      "&",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.column-vertical-rule",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{|l|c|r|}\n\\hline\nModel & Coef. & SE \\\\\n\\hline\nAge & 0.03 & 0.01 \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{|l|c|r|}\n\\hline\nModel & Coef. & SE \\\\\n\\hline\nAge & 0.03 & 0.01 \\\\\n\\hline\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Model",
+        "at": 89
+      },
+      {
+        "text": "Coef.",
+        "at": 97
+      },
+      {
+        "text": "SE",
+        "at": 105
+      },
+      {
+        "text": "Age",
+        "at": 118
+      },
+      {
+        "text": "0.03",
+        "at": 124
+      },
+      {
+        "text": "0.01",
+        "at": 131
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "|l|c|r|",
+      "\\hline",
+      "&",
+      "\\\\",
+      "\\begin{tabular}",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.font-size-in-cells",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lr}\n\\hline\n{\\footnotesize Source} & {\\footnotesize 2020} \\\\\n\\hline\n{\\small Sample size} & {\\small 1204} \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{lr}\n\\hline\n{\\footnotesize Source} & {\\footnotesize 2020} \\\\\n\\hline\n{\\small Sample size} & {\\small 1204} \\\\\n\\hline\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Source",
+        "at": 99
+      },
+      {
+        "text": "2020",
+        "at": 124
+      },
+      {
+        "text": "Sample size",
+        "at": 148
+      },
+      {
+        "text": "1204",
+        "at": 171
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "{\\footnotesize",
+      "{\\small",
+      "\\begin{tabular}",
+      "&",
+      "\\\\",
+      "\\hline",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.math-in-cell",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lcc}\n\\hline\nParameter & Estimate & $R^2$ \\\\\n\\hline\n$\\beta$ & $0.42$ & $0.31$ \\\\\n$\\alpha \\times 10^{-3}$ & $-1.2$ & $0.04$ \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{lcc}\n\\hline\nParameter & Estimate & $R^2$ \\\\\n\\hline\n$\\beta$ & $0.42$ & $0.31$ \\\\\n$\\alpha \\times 10^{-3}$ & $-1.2$ & $0.04$ \\\\\n\\hline\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Parameter",
+        "at": 85
+      },
+      {
+        "text": "Estimate",
+        "at": 97
+      }
+    ],
+    "objects": [
+      {
+        "text": "$R^2$",
+        "at": 108
+      },
+      {
+        "text": "$\\beta$",
+        "at": 124
+      },
+      {
+        "text": "$0.42$",
+        "at": 134
+      },
+      {
+        "text": "$0.31$",
+        "at": 143
+      },
+      {
+        "text": "$\\alpha \\times 10^{-3}$",
+        "at": 153
+      },
+      {
+        "text": "$-1.2$",
+        "at": 179
+      },
+      {
+        "text": "$0.04$",
+        "at": 188
+      }
+    ],
+    "hidden": [
+      "\\begin{tabular}",
+      "\\hline",
+      "&",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.regression-stars-se",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{booktabs}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lcc}\n\\toprule\n& (1) & (2) \\\\\n\\midrule\nAge & 0.031$^{***}$ & 0.028$^{**}$ \\\\\n        & (0.008) & (0.011) \\\\\nIncome & 0.452$^{*}$ & 0.210 \\\\\n        & (0.221) & (0.240) \\\\\n\\midrule\nObservations & 1204 & 1204 \\\\\n$R^2$ & 0.31 & 0.34 \\\\\n\\bottomrule\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{lcc}\n\\toprule\n& (1) & (2) \\\\\n\\midrule\nAge & 0.031$^{***}$ & 0.028$^{**}$ \\\\\n        & (0.008) & (0.011) \\\\\nIncome & 0.452$^{*}$ & 0.210 \\\\\n        & (0.221) & (0.240) \\\\\n\\midrule\nObservations & 1204 & 1204 \\\\\n$R^2$ & 0.31 & 0.34 \\\\\n\\bottomrule\n\\end{tabular}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "(1)",
+        "at": 111
+      },
+      {
+        "text": "(2)",
+        "at": 117
+      },
+      {
+        "text": "Age",
+        "at": 133
+      },
+      {
+        "text": "0.028",
+        "at": 155
+      },
+      {
+        "text": "(0.008)",
+        "at": 181
+      },
+      {
+        "text": "(0.011)",
+        "at": 191
+      },
+      {
+        "text": "Income",
+        "at": 202
+      },
+      {
+        "text": "0.452",
+        "at": 211
+      },
+      {
+        "text": "0.210",
+        "at": 225
+      },
+      {
+        "text": "(0.221)",
+        "at": 244
+      },
+      {
+        "text": "(0.240)",
+        "at": 254
+      },
+      {
+        "text": "Observations",
+        "at": 274
+      },
+      {
+        "text": "1204",
+        "at": 289
+      },
+      {
+        "text": "1204",
+        "at": 296
+      },
+      {
+        "text": "0.031",
+        "at": 139
+      },
+      {
+        "text": "0.31",
+        "at": 312
+      },
+      {
+        "text": "0.34",
+        "at": 319
+      }
+    ],
+    "objects": [
+      {
+        "text": "$^{***}$",
+        "at": 144
+      },
+      {
+        "text": "$^{**}$",
+        "at": 160
+      },
+      {
+        "text": "$^{*}$",
+        "at": 216
+      },
+      {
+        "text": "$R^2$",
+        "at": 304
+      }
+    ],
+    "hidden": [
+      "\\begin{tabular}",
+      "\\toprule",
+      "\\midrule",
+      "\\bottomrule",
+      "&",
+      "\\\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.empty-cells",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lcc}\n\\hline\nModel & Coef. & SE \\\\\n\\hline\nOLS & 0.42 & \\\\\nLogit & & 0.05 \\\\\n & & \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{lcc}\n\\hline\nModel & Coef. & SE \\\\\n\\hline\nOLS & 0.42 & \\\\\nLogit & & 0.05 \\\\\n & & \\\\\n\\hline\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Model",
+        "at": 85
+      },
+      {
+        "text": "Coef.",
+        "at": 93
+      },
+      {
+        "text": "SE",
+        "at": 101
+      },
+      {
+        "text": "OLS",
+        "at": 114
+      },
+      {
+        "text": "0.42",
+        "at": 120
+      },
+      {
+        "text": "Logit",
+        "at": 130
+      },
+      {
+        "text": "0.05",
+        "at": 140
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}",
+      "\\hline",
+      "&",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.subfigure-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\usepackage{subcaption}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\centering\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Tokyo sample}\n    \\label{fig:tokyo}\n  \\end{subfigure}\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\centering\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Osaka sample}\n    \\label{fig:osaka}\n  \\end{subfigure}\n  \\caption{Two city samples.}\n  \\label{fig:cities}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\centering\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Tokyo sample}\n    \\label{fig:tokyo}\n  \\end{subfigure}\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\centering\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Osaka sample}\n    \\label{fig:osaka}\n  \\end{subfigure}\n  \\caption{Two city samples.}\n  \\label{fig:cities}\n\\end{figure}",
+    "offset": 103,
+    "type": [
+      {
+        "text": "Tokyo sample",
+        "at": 258
+      },
+      {
+        "text": "Osaka sample",
+        "at": 433
+      },
+      {
+        "text": "Two city samples.",
+        "at": 498
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\centering\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Tokyo sample}\n    \\label{fig:tokyo}\n  \\end{subfigure}\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\centering\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Osaka sample}\n    \\label{fig:osaka}\n  \\end{subfigure}\n  \\caption{Two city samples.}\n  \\label{fig:cities}\n\\end{figure}",
+        "at": 103
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}[htbp]",
+      "\\begin{subfigure}[b]{0.45\\linewidth}",
+      "\\includegraphics[width=\\linewidth]{figure.png}",
+      "\\subcaption{",
+      "\\label{fig:tokyo}",
+      "\\label{fig:osaka}",
+      "\\end{subfigure}",
+      "\\caption{",
+      "\\label{fig:cities}",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.cell-math",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 2,\n  [Area], [$pi r^2$],\n  [Volume], [$4/3 pi r^3$],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 2,\n  [Area], [$pi r^2$],\n  [Volume], [$4/3 pi r^3$],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Area",
+        "at": 40
+      },
+      {
+        "text": "Volume",
+        "at": 62
+      }
+    ],
+    "objects": [
+      {
+        "text": "$pi r^2$",
+        "at": 48
+      },
+      {
+        "text": "$4/3 pi r^3$",
+        "at": 72
+      }
+    ],
+    "hidden": [
+      "#table(",
+      "columns: 2,",
+      "[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.cell-trailing-block",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(columns: 2)[Left][Right][Up][Down]\n\nAfter stays.\n",
+    "example": "#table(columns: 2)[Left][Right][Up][Down]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Left",
+        "at": 34
+      },
+      {
+        "text": "Right",
+        "at": 40
+      },
+      {
+        "text": "Up",
+        "at": 47
+      },
+      {
+        "text": "Down",
+        "at": 51
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#table(",
+      "columns: 2)[",
+      "][",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.outline",
     "format": "latex",
     "context": "block",
@@ -17785,6 +18228,342 @@
       "    - index.qmd",
       "    - intro.qmd",
       "    - methods.qmd"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.columns",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#columns(2)[\n  #lorem(20)\n]\n\nBack to one column.\n\nAfter stays.\n",
+    "example": "#columns(2)[\n  #lorem(20)\n]\n\nBack to one column.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Back to one column.",
+        "at": 44
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#columns(2)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.stack-vertical",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#stack(\n  dir: ttb,\n  spacing: 1em,\n  rect(width: 40pt),\n  rect(width: 120pt),\n  rect(width: 90pt),\n)\n\nAfter stays.\n",
+    "example": "#stack(\n  dir: ttb,\n  spacing: 1em,\n  rect(width: 40pt),\n  rect(width: 120pt),\n  rect(width: 90pt),\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#stack(\n  dir: ttb,\n  spacing: 1em,\n  rect(width: 40pt),\n  rect(width: 120pt),\n  rect(width: 90pt),\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#stack(",
+      "dir: ttb",
+      "spacing: 1em",
+      "rect(width: 40pt)",
+      "rect(width: 120pt)",
+      "rect(width: 90pt)",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.mixed-nesting",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n+ First step\n  - Check the sample\n  - Record the time\n+ Second step\n  + Numbered inside numbered\n\nAfter stays.\n",
+    "example": "+ First step\n  - Check the sample\n  - Record the time\n+ Second step\n  + Numbered inside numbered",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First step",
+        "at": 17
+      },
+      {
+        "text": "Check the sample",
+        "at": 32
+      },
+      {
+        "text": "Record the time",
+        "at": 53
+      },
+      {
+        "text": "Second step",
+        "at": 71
+      },
+      {
+        "text": "Numbered inside numbered",
+        "at": 87
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "+",
+      "-"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.multi-paragraph-item",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n- The first paragraph of the item.\n\n  The second paragraph, indented to the item text.\n- Next item.\n\nAfter stays.\n",
+    "example": "- The first paragraph of the item.\n\n  The second paragraph, indented to the item text.\n- Next item.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The first paragraph of the item.",
+        "at": 17
+      },
+      {
+        "text": "The second paragraph, indented to the item text.",
+        "at": 53
+      },
+      {
+        "text": "Next item.",
+        "at": 104
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "-",
+      "  "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.enum.function",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#enum[First][Second][Third]\n\nAfter stays.\n",
+    "example": "#enum[First][Second][Third]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First",
+        "at": 21
+      },
+      {
+        "text": "Second",
+        "at": 28
+      },
+      {
+        "text": "Third",
+        "at": 36
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#enum[",
+      "][",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.label.code-figure",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#figure(\n  raw(\"print(1 + 1)\", lang: \"python\", block: true),\n  caption: [A short listing.],\n) <code-sum>\n\nListing @code-sum prints two.\n\nAfter stays.\n",
+    "example": "#figure(\n  raw(\"print(1 + 1)\", lang: \"python\", block: true),\n  caption: [A short listing.],\n) <code-sum>\n\nListing @code-sum prints two.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A short listing.",
+        "at": 88
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  raw(\"print(1 + 1)\", lang: \"python\", block: true),\n  caption: [A short listing.],\n) <code-sum>",
+        "at": 15
+      },
+      {
+        "text": "@code-sum",
+        "at": 129
+      }
+    ],
+    "hidden": [
+      "caption:",
+      "<code-sum>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.supplement-option",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#figure(\n  rect(width: 3cm),\n  caption: [A rectangle.],\n  supplement: [Fig.],\n) <fig-rect>\nSee @fig-rect.\n\nAfter stays.\n",
+    "example": "#figure(\n  rect(width: 3cm),\n  caption: [A rectangle.],\n  supplement: [Fig.],\n) <fig-rect>\nSee @fig-rect.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A rectangle.",
+        "at": 56
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  rect(width: 3cm),\n  caption: [A rectangle.],\n  supplement: [Fig.],\n) <fig-rect>",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "caption:",
+      "supplement: [Fig.]",
+      "<fig-rect>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.for-dictionary",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let ages = (Ada: 36, Alan: 41)\n#for (name, age) in ages [\n  #name is #age. \\\n]\n\nAfter stays.\n",
+    "example": "#let ages = (Ada: 36, Alan: 41)\n#for (name, age) in ages [\n  #name is #age. \\\n]",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#for (name, age) in ages [\n  #name is #age. \\\n]",
+        "at": 47
+      }
+    ],
+    "hidden": [
+      "#let ages = (Ada: 36, Alan: 41)",
+      "#for (name, age) in ages [",
+      "#name",
+      "#age",
+      "\\",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.heading.level-argument",
+    "format": "typst",
+    "context": "block",
+    "source": "#set heading(numbering: \"1.\")\n\nBefore stays.\n\n#heading(level: 1)[Chapter opener]\n#heading(level: 2)[Section inside it]\n\nAfter stays.\n",
+    "example": "#heading(level: 1)[Chapter opener]\n#heading(level: 2)[Section inside it]",
+    "offset": 46,
+    "type": [
+      {
+        "text": "Chapter opener",
+        "at": 65
+      },
+      {
+        "text": "Section inside it",
+        "at": 100
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#heading(level: 2)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.heading.outlined-false",
+    "format": "typst",
+    "context": "block",
+    "source": "#set heading(numbering: \"1.\")\n\nBefore stays.\n\n#outline()\n= Visible section\n#heading(outlined: false)[Hidden from the contents]\n\nAfter stays.\n",
+    "example": "#outline()\n= Visible section\n#heading(outlined: false)[Hidden from the contents]",
+    "offset": 46,
+    "type": [
+      {
+        "text": "Visible section",
+        "at": 59
+      },
+      {
+        "text": "Hidden from the contents",
+        "at": 101
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#outline()",
+      "=",
+      "#heading(outlined: false)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.columns.function",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#columns(2)[\n  Column one text that flows down before the next column starts.\n  #colbreak()\n  Column two text.\n]\n\nAfter stays.\n",
+    "example": "#columns(2)[\n  Column one text that flows down before the next column starts.\n  #colbreak()\n  Column two text.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Column one text that flows down before the next column starts.",
+        "at": 30
+      },
+      {
+        "text": "Column two text.",
+        "at": 109
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#columns(2)[",
+      "#colbreak()",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.callout-box",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let callout(body) = block(\n  fill: luma(245),\n  inset: 10pt,\n  radius: 3pt,\n  stroke: (left: 3pt + blue),\n  width: 100%,\n)[#body]\n\n#callout[Check the units before you publish.]\n\nAfter stays.\n",
+    "example": "#let callout(body) = block(\n  fill: luma(245),\n  inset: 10pt,\n  radius: 3pt,\n  stroke: (left: 3pt + blue),\n  width: 100%,\n)[#body]\n\n#callout[Check the units before you publish.]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Check the units before you publish.",
+        "at": 156
+      }
+    ],
+    "objects": [
+      {
+        "text": "#let callout(body) = block(\n  fill: luma(245),\n  inset: 10pt,\n  radius: 3pt,\n  stroke: (left: 3pt + blue),\n  width: 100%,\n)[#body]",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#callout[",
+      "#let callout(body) = block(",
+      "fill: luma(245)",
+      "inset: 10pt",
+      "radius: 3pt",
+      "stroke: (left: 3pt + blue)",
+      "width: 100%",
+      "#body",
+      "]"
     ],
     "note": null,
     "beside": true
