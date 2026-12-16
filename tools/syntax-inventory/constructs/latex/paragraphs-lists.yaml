@@ -17,7 +17,7 @@
 
 
       The next paragraph starts after them.
-  source: https://latexref.xyz/Paragraphs.html
+  source: https://latexref.xyz/Making-paragraphs.html
   notes: One or more empty lines end a paragraph. A line with only spaces counts as empty.
 
 - id: latex.paragraphs-lists.par-command
@@ -90,7 +90,7 @@
   variants:
     - |
       Do not split \nolinebreak[4]this phrase.
-  source: https://latexref.xyz/_005clinebreak.html
+  source: https://latexref.xyz/_005clinebreak-_0026-_005cnolinebreak.html
   notes: The optional number from 0 to 4 sets how strongly the break is requested or forbidden.
 
 - id: latex.paragraphs-lists.pagebreak-nopagebreak
@@ -110,7 +110,7 @@
     - |
       \nopagebreak[4]
       Keep this sentence with the one above.
-  source: https://latexref.xyz/_005cpagebreak.html
+  source: https://latexref.xyz/_005cpagebreak-_0026-_005cnopagebreak.html
   notes: These are hints. LaTeX may ignore them when the page is already full.
 
 - id: latex.paragraphs-lists.newpage
@@ -148,7 +148,7 @@
     - |
       \cleardoublepage
       Text on a right-hand page in a two-sided book.
-  source: https://latexref.xyz/_005cclearpage.html
+  source: https://latexref.xyz/_005cclearpage-_0026-_005ccleardoublepage.html
   notes: Prints all floats waiting to be placed and starts a new page. \cleardoublepage does the same and starts a right-hand page.
 
 - id: latex.paragraphs-lists.noindent-indent
@@ -167,7 +167,7 @@
   variants:
     - |
       \noindent{}Text after an empty group is not indented.
-  source: https://latexref.xyz/_005cnoindent.html
+  source: https://latexref.xyz/_005cindent-_0026-_005cnoindent.html
   notes: \noindent applies to the current paragraph only. \indent adds an indent to a paragraph that would not have one.
 
 - id: latex.paragraphs-lists.parindent-parskip
@@ -184,7 +184,7 @@
   variants:
     - |
       \setlength{\parskip}{0.5\baselineskip}
-  source: https://latexref.xyz/_005cparindent.html
+  source: https://latexref.xyz/_005cparindent-_0026-_005cparskip.html
   notes: Setting the indent to zero and a skip between paragraphs is a common layout. The length arguments are sets of numbers with units.
 
 - id: latex.paragraphs-lists.vspace
@@ -257,7 +257,7 @@
   variants:
     - |
       Label\quad{}value.
-  source: https://latexref.xyz/_005cquad.html
+  source: https://latexref.xyz/_005censpace-_0026-_005cquad-_0026-_005cqquad.html
   notes: One quad is an em in the current font. Two quads is twice that.
 
 - id: latex.paragraphs-lists.skips
@@ -277,7 +277,7 @@
     - |
       \bigskip
       A big gap before a new topic.
-  source: https://latexref.xyz/_005csmallskip.html
+  source: https://latexref.xyz/_005cbigskip-_0026-_005cmedskip-_0026-_005csmallskip.html
   notes: These are fixed spaces that depend on the font size. They are removed at the top of a page.
 
 - id: latex.paragraphs-lists.center-environment
@@ -363,7 +363,7 @@
 
       Second paragraph of the quote.
       \end{quote}
-  source: https://latexref.xyz/quote.html
+  source: https://latexref.xyz/quotation-_0026-quote.html
   notes: The quote environment has no paragraph indent and no first-line indent. Use quotation for paragraphs that are indented.
 
 - id: latex.paragraphs-lists.quotation-environment
@@ -387,7 +387,7 @@
 
       Second paragraph of the quotation is indented.
       \end{quotation}
-  source: https://latexref.xyz/quotation.html
+  source: https://latexref.xyz/quotation-_0026-quote.html
   notes: Paragraphs in a quotation are indented. The difference from quote matters when the quoted text is more than one paragraph.
 
 - id: latex.paragraphs-lists.verse-environment
@@ -744,7 +744,7 @@
   name: Inline list
   syntax: '\begin{enumerate*}[label=...] \item ... \end{enumerate*}'
   names: [enumerate*, itemize*, item]
-  requires: [enumitem]
+  requires: ['[inline]enumitem']
   context: block
   priority: P2
   behavior: container
@@ -864,13 +864,16 @@
   context: preamble
   priority: P3
   behavior: protected
-  setup: |
-    \renewcommand{\labelitemi}{--}
-  example: |
+  body: |
     \begin{itemize}
     \item Dash bullets from the setting above.
     \end{itemize}
-  source: https://latexref.xyz/_005clabelitemi.html
+  example: |
+    \renewcommand{\labelitemi}{--}
+  variants:
+    - |
+      \renewcommand{\labelitemi}{$\circ$}
+  source: https://latexref.xyz/list.html
   notes: labelitemi, labelitemii and so on set the bullet at each depth. The label is a whole piece of text.
 
 - id: latex.paragraphs-lists.labelenumi
@@ -881,13 +884,16 @@
   context: preamble
   priority: P3
   behavior: protected
-  setup: |
-    \renewcommand{\labelenumi}{(\alph{enumi})}
-  example: |
+  body: |
     \begin{enumerate}
     \item Letter labels from the setting above.
     \end{enumerate}
-  source: https://latexref.xyz/_005clabelenumi.html
+  example: |
+    \renewcommand{\labelenumi}{(\alph{enumi})}
+  variants:
+    - |
+      \renewcommand{\labelenumi}{\Roman{enumi}.}
+  source: https://latexref.xyz/list.html
   notes: The counter enumi is the value used by the label. The \alph command formats it as a letter.
 
 - id: latex.paragraphs-lists.compactitem
@@ -978,7 +984,7 @@
   variants:
     - |
       {\samepage Keep these two lines together. Do not split them.}
-  source: https://latexref.xyz/_005csloppy.html
+  source: https://latexref.xyz/_005cfussy-_0026-_005csloppy.html
   notes: \sloppy allows looser word spacing to avoid overfull lines. \samepage asks for a page break to be avoided inside the group.
 
 - id: latex.paragraphs-lists.enlargethispage
