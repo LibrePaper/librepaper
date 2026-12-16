@@ -1037,7 +1037,22 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   });
   const plugins = () => [...(vimEnabled ? [vimPlugin] : []), ...basePlugins];
 
-  const retainRejectedDraft = (state, reason) => {
+  const retainRejectedDraft = (state, reason, plan = null, baseSource = draft) => {
+    if (reason === "transaction-crosses-hidden-comment") {
+      // Serializing a transaction that crossed hidden native syntax is
+      // intentionally rejected. Keep the user's visible proposal readable
+      // instead of exposing an implementation-shaped JSON fallback.
+      recoverableDraft = visibleClipboardText(state.doc, format);
+      const record = {
+        source: recoverableDraft,
+        reason,
+        from: plan?.from ?? null,
+        to: plan?.to ?? null,
+        baseSource,
+      };
+      try { onRejectedDraft(record, reason); } catch { /* Keep the draft even if a host callback fails. */ }
+      return;
+    }
     try { recoverableDraft = serialize(state.doc.toJSON(), format); }
     catch {
       try { recoverableDraft = JSON.stringify(state.doc.toJSON()); }
@@ -1176,7 +1191,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     } catch { plan = { reason: "planner-failed" }; }
     compositionTransactions = [];
     if (plan.reason) {
-      retainRejectedDraft(state, plan.reason);
+      retainRejectedDraft(state, plan.reason, plan, session.source);
       if (sourceChanged) setSource(session.latestSource);
       return;
     }
@@ -1268,7 +1283,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           plan = { reason: "planner-failed" };
         }
         if (plan.reason) {
-          retainRejectedDraft(state, plan.reason);
+          retainRejectedDraft(state, plan.reason, plan, baseSource);
         } else {
           let committed = false;
           try { committed = onChange({ ...plan, baseSource, isolateUndo: tr.getMeta("isolateUndo") }) === true; } catch { committed = false; }
@@ -1592,7 +1607,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       return resumed;
     },
     discardDraft(record) {
+      const restore = pendingTransactions.length > 0 && typeof recoverableDraft === "string" && recoverableDraft === record?.source;
       clearRetainedDraft(record);
+      if (restore) setSource(draft);
     },
     getSource: () => draft,
     getRecoverableDraft: () => recoverableDraft,

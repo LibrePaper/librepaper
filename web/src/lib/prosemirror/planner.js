@@ -5,6 +5,7 @@ import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } fr
 import { encodeMetadataTitle, findMetadataTitle } from "./metadata-title.js";
 
 const fail = reason => ({ reason });
+const hiddenCommentFailure = span => ({ reason: "transaction-crosses-hidden-comment", from: span.from, to: span.to });
 const asJSON = node => node?.toJSON ? node.toJSON() : node;
 const sameNode = (a, b) => a?.eq ? a.eq(b) : JSON.stringify(asJSON(a)) === JSON.stringify(asJSON(b));
 const textOf = node => {
@@ -451,8 +452,8 @@ function sameNodeType(a, b) {
   const type = node => node?.type?.name || node?.type;
   return type(a) === type(b);
 }
-function crossesHiddenComment(change, spans) {
-  return spans.some(span => {
+function crossedHiddenComment(change, spans) {
+  return spans.find(span => {
     if (!Number.isInteger(span.from) || !Number.isInteger(span.to) || span.to < span.from) return true;
     if (change.from === change.to) return change.from > span.from && change.from < span.to;
     return change.from < span.to && change.to > span.from;
@@ -477,8 +478,22 @@ export function planTransaction({ before, after, source, format, map, transactio
   if (!window.oldChanged.length && !window.newChanged.length) return fail("unresolved-document-change");
   if (!window.oldChanged.every(block => mapBlockAt(map, block))) return fail("source-owner-not-in-snapshot");
   const changes = sourceChangesForDiff({ before, after, source, format, map, window, transactions });
-  if (!changes?.length) return fail("transaction-has-no-safe-native-mapping");
-  if (changes.some(change => crossesHiddenComment(change, map.spans || []))) return fail("transaction-crosses-hidden-comment");
+  if (!changes?.length) {
+    const diffFrom = before.doc.content.findDiffStart(after.doc.content);
+    const diffEnds = diffFrom == null ? null : before.doc.content.findDiffEnd(after.doc.content);
+    if (diffFrom != null && diffEnds) {
+      const nativeFrom = mapSource(map, diffFrom, -1);
+      const nativeTo = mapSource(map, diffEnds.a, 1);
+      const crossed = (map.spans || []).find(span => Number.isInteger(nativeFrom) && Number.isInteger(nativeTo) &&
+        nativeFrom <= span.from && nativeTo >= span.to);
+      if (crossed) return hiddenCommentFailure(crossed);
+    }
+    return fail("transaction-has-no-safe-native-mapping");
+  }
+  for (const change of changes) {
+    const crossed = crossedHiddenComment(change, map.spans || []);
+    if (crossed) return hiddenCommentFailure(crossed);
+  }
   const result = applySourceChanges(source, changes);
   if (result == null) return fail("source-guard-mismatch");
   return { changes, source: result };

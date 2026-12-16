@@ -3,6 +3,7 @@ import { checkCitationInsertion } from "../../../tools/pm/citation-browser-cases
 // document as the existing CodeMirror editor.
 import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browser-cases.mjs";
 import { checkListEnter } from "../../../tools/pm/list-enter-browser-cases.mjs";
+import { checkHiddenComments } from "../../../tools/pm/hidden-comments-browser.mjs";
 import { checkClipboard } from "../../../tools/pm/clipboard-browser-cases.mjs";
 import { checkImeComposition } from "../../../tools/pm/ime-browser-cases.mjs";
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
@@ -460,6 +461,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkDialogDraftRecovery(page);
   await checkImeComposition(page);
   await checkListEnter(page);
+  await checkHiddenComments(page);
   await checkClipboard(page);
   await checkPeerReview(page);
   await checkLinkedNavigation(page);

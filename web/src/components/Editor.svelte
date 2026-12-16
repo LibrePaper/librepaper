@@ -348,7 +348,7 @@
     // Names which run those files are of; when it changes, figure widgets draw again.
     resultsRevision = "",
     analyze = analyzeBibliography,
-    onchange, oncaret, onfilechange, onbibliography, onsave, onquit, oncomment, onchangeselect,
+    onchange, oncaret, onfilechange, onbibliography, onsave, onquit, oncomment, onchangeselect, onEditInSource = null,
     // Called with the caret's formatting (formatState) while visual mode is on.
     onformatstate,
     // Whether the bar over a selection offers the annotating verbs, and what
@@ -2561,7 +2561,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget.id}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

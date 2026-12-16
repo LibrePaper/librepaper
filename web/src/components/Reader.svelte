@@ -3889,6 +3889,16 @@
     visual = on;
   }
 
+  async function editRejectedVisualInSource(recovery) {
+    if (tracking || suggestOnly || !recovery || !Number.isInteger(recovery.from) || !Number.isInteger(recovery.to)) return;
+    const id = openFile;
+    visual = false;
+    await tick();
+    if (id === openFile && editor?.text() === recovery.baseSource) {
+      editor.selectIn(id, recovery.from, recovery.to, { focus: true });
+    }
+  }
+
   /* ------------------------------------------------------------------ panes */
 
   // Which side the source is on, which keys the editor answers to and how
@@ -5872,7 +5882,7 @@
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
                   oncomment={(id) => focusAnnotation(comments.find((item) => String(item.id) === String(id))?.id, { focus: false })}
-                  onchangeselect={selectChangeFromSource}
+                  onchangeselect={selectChangeFromSource} onEditInSource={editRejectedVisualInSource}
                   onformatstate={refreshEditAvailability}
                   authorship={authorsActive && authorsMap ? { authors: authorsMap, only: authorsOnly } : null}
                   onauthorship={(summary) => (authorsSummary = summary)}

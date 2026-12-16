@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { ephemeralMirror } from "../helpers/ephemeral-mirror.mjs";
 import { deploymentBinary, sessionCookie, startDeployment, until } from "../helpers/deployment.mjs";
+import { checkReaderComments } from "../../../tools/pm/reader-comments.mjs";
 import { checkMobile } from "../../../tools/pm/reader-mobile.mjs";
 import { checkIncluded } from "../../../tools/pm/reader-include.mjs";
 import { checkReaderSync } from "../../../tools/pm/reader-sync.mjs";
@@ -116,6 +117,8 @@ try {
   }
 
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    await checkReaderComments(page, deployment, format);
+    console.log(format, "hidden comments passed");
     if (format === "latex" || format === "typst") {
       await checkIncluded(page, deployment, format);
       console.log(format, "included file passed");

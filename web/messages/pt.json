@@ -1,5 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "pm_hidden_comment_conflict": "Esta edição atravessa um comentário oculto. O código-fonte permanece inalterado. Abra o modo Código-fonte para editar em torno do comentário.",
+  "pm_edit_in_source": "Editar no modo Código-fonte",
   "accessibilitysetting_section": "Acessibilidade",
   "accessibilitysetting_title": "Verificar a acessibilidade do PDF",
   "accessibilitysetting_description": "Verificar cada pré-visualização em PDF segundo o PDF/UA-1, o padrão de acessibilidade, e listar o que falha junto com os outros problemas. Aplica-se ao LaTeX e ao Typst quando pré-visualizam como PDF.",

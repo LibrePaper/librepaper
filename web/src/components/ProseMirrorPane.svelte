@@ -8,7 +8,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, project, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {} } = $props();
+  let { target, format, project, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false } = $props();
   let host = $state(null);
   let editor;
   let pendingSourceSelection = null;
@@ -30,7 +30,7 @@
   let citationQuery = $state("");
   let citationFailed = $state(false);
   const citationMatches = $derived(rankEntries(bibliography, citationQuery).slice(0, 100));
-  const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid());
+  const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : recoveryDraft?.reason === "transaction-crosses-hidden-comment" && canEditInSource ? m.pm_hidden_comment_conflict() : m.pm_source_invalid());
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
     apply: m.pm_apply(), cancel: m.pm_cancel(), discard: m.pm_discard(), delete: m.common_delete(), editCitation: m.pm_edit_citation(),
@@ -324,11 +324,14 @@
         <button type="button" onclick={discardRecovery}>{m.pm_discard()}</button>
       </div>
     </details>
-  {:else if recoveryDraft?.source}
+  {:else if recoveryDraft?.source != null}
     <details class="pm-app-recovery" open>
       <summary>{recoveryMessage}</summary>
       <textarea readonly aria-label={m.pm_source()} value={recoveryDraft.source}></textarea>
-      <div class="pm-app-recovery-actions"><button type="button" onclick={discardRecovery}>{m.pm_discard()}</button></div>
+      <div class="pm-app-recovery-actions">
+        {#if recoveryDraft.reason === "transaction-crosses-hidden-comment" && canEditInSource}<button type="button" onclick={() => onEditInSource(recoveryDraft)}>{m.pm_edit_in_source()}</button>{/if}
+        <button type="button" onclick={discardRecovery}>{m.pm_discard()}</button>
+      </div>
     </details>
   {/if}
   <div class="pm-app-scroll"><article class="pm-app-page"><div bind:this={host} class="pm-paper"></div></article></div>

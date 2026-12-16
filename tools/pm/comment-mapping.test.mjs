@@ -89,6 +89,21 @@ Beta
   const tr = before.tr.join(boundary);
   const result = planTransaction({ before, after: before.apply(tr), source, format: "latex", map, transactions: [tr] });
   assert.equal(typeof result.reason, "string");
+  assert.equal(result.reason, "transaction-crosses-hidden-comment");
+  const commentAt = source.indexOf("% keep this note");
+  assert.equal(result.from, commentAt);
+  assert.equal(result.to, commentAt + "% keep this note\n".length);
   assert.equal(result.source, undefined);
   assert(source.includes("% keep this note"));
+});
+
+test("replacement spanning an inline hidden comment reports its full native range", () => {
+  const source = "Alpha<!-- secret -->Beta";
+  const { doc, map } = setup(source, "markdown");
+  const before = EditorState.create({ schema, doc });
+  const tr = before.tr.insertText("xyz", 3, 8);
+  const result = planTransaction({ before, after: before.apply(tr), source, format: "markdown", map, transactions: [tr] });
+  assert.equal(result.reason, "transaction-crosses-hidden-comment");
+  const start = source.indexOf("<!-- secret -->");
+  assert.deepEqual([result.from, result.to], [start, start + "<!-- secret -->".length]);
 });
