@@ -11,6 +11,7 @@ import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirr
 import { parse, serialize, nodeSpecs, markSpecs } from "./core.js";
 import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
+import { paragraphKeys } from "./paragraphs.js";
 import { visualVim } from "./vim.js";
 import { figureWidth } from "./figure-width.js";
 import { resolvePath } from "../completion/paths.js";
@@ -403,7 +404,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     };
   }
 
-  const basePlugins = [...(onUndo ? [] : [history()]), keymap({
+  const basePlugins = [...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
     "Mod-z": undoCommand,
     "Mod-y": redoCommand,
     "Mod-Shift-z": redoCommand,
@@ -455,6 +456,10 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           return;
         }
         pendingTransactions.push(...applied.transactions);
+        if (tr.getMeta("pendingParagraph")?.action === "create") {
+          notifySelection(state);
+          return;
+        }
         let plan;
         try {
           const sourceDoc = toDoc(draft);

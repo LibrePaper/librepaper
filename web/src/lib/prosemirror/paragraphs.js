@@ -1,0 +1,170 @@
+import { Plugin, PluginKey, Selection, TextSelection } from "prosemirror-state";
+
+const pendingKey = new PluginKey("librepaper-pending-paragraph");
+const META = "pendingParagraph";
+const isComposing = (view, event) => Boolean(event.isComposing || event.keyCode === 229 || view.composing);
+const isWordChar = value => /[\p{L}\p{N}]/u.test(value || "");
+
+function paragraphAt(selection) {
+  if (!selection.empty || selection.$from.parent.type.name !== "paragraph") return null;
+  const $from = selection.$from;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name === "list_item") return null;
+  }
+  const depth = $from.depth;
+  return {
+    node: $from.parent,
+    from: $from.before(depth),
+    to: $from.after(depth),
+    depth,
+    offset: $from.parentOffset,
+  };
+}
+function setCaret(tr, pos, bias = 1) {
+  const safe = Math.max(0, Math.min(pos, tr.doc.content.size));
+  try { tr.setSelection(Selection.near(tr.doc.resolve(safe), bias)); }
+  catch { tr.setSelection(Selection.atStart(tr.doc)); }
+  return tr;
+}
+function emptyPending(view, pending) {
+  if (!pending || !Number.isInteger(pending.pos)) return null;
+  const node = view.state.doc.nodeAt(pending.pos);
+  return node?.type.name === "paragraph" && node.content.size === 0 ? node : null;
+}
+function startPending(view, format, block) {
+  const state = view.state;
+  const paragraph = state.schema.nodes.paragraph.create({ format });
+  const at = block.to;
+  const pending = { action: "create", format, from: at, pos: at, resumePos: at - 1 };
+  const tr = state.tr.insert(at, paragraph);
+  tr.setSelection(TextSelection.create(tr.doc, at + 1));
+  tr.setMeta(META, pending);
+  tr.setMeta(pendingKey, pending);
+  tr.setMeta("addToHistory", false);
+  view.dispatch(tr);
+}
+function cancelPending(view, pending) {
+  const node = emptyPending(view, pending);
+  if (!node) return false;
+  const tr = view.state.tr.delete(pending.pos, pending.pos + node.nodeSize);
+  setCaret(tr, pending.resumePos, -1);
+  tr.setMeta(META, { ...pending, action: "cancel" });
+  tr.setMeta(pendingKey, { action: "clear" });
+  tr.setMeta("addToHistory", false);
+  view.dispatch(tr);
+  return true;
+}
+function splitParagraph(view, block) {
+  const { state } = view;
+  const text = block.node.textBetween(0, block.node.content.size, "", "\ufffc");
+  const offset = block.offset;
+  const left = text.slice(0, offset);
+  const right = text.slice(offset);
+  const leftSpace = /[ \t]+$/.exec(left)?.[0] || "";
+  const rightSpace = /^[ \t]+/.exec(right)?.[0] || "";
+  const selectionPos = state.selection.from;
+  let splitPos = selectionPos;
+  const tr = state.tr;
+  if (leftSpace) {
+    tr.delete(splitPos - leftSpace.length, splitPos);
+    splitPos -= leftSpace.length;
+  }
+  if (rightSpace) tr.delete(splitPos, splitPos + rightSpace.length);
+  try { tr.split(splitPos); }
+  catch { return false; }
+  setCaret(tr, splitPos + 2, 1);
+  tr.setMeta("paragraphSplit", { format: state.doc.attrs.format, from: selectionPos, splitAt: splitPos });
+  view.dispatch(tr);
+  return true;
+}
+function parentSiblings(doc, selection) {
+  if (!selection.empty) return null;
+  const $pos = selection.$from;
+  if ($pos.parent.type.name !== "paragraph") return null;
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    if ($pos.node(depth).type.name === "list_item") return null;
+  }
+  const depth = $pos.depth;
+  if (depth < 1) return null;
+  const parent = $pos.node(depth - 1);
+  const index = $pos.index(depth - 1);
+  const current = $pos.node(depth);
+  return { $pos, depth, parent, index, current, from: $pos.before(depth), to: $pos.after(depth) };
+}
+function joinAt(view, current, direction) {
+  const { state } = view;
+  const { parent, index, from, to } = current;
+  const neighborIndex = direction < 0 ? index - 1 : index + 1;
+  if (neighborIndex < 0 || neighborIndex >= parent.childCount) return false;
+  const neighbor = parent.child(neighborIndex);
+  if (neighbor.type.name !== "paragraph" || current.current.type.name !== "paragraph") return false;
+  const left = direction < 0 ? neighbor : current.current;
+  const right = direction < 0 ? current.current : neighbor;
+  const leftLast = [...left.textContent].at(-1) || "";
+  const rightFirst = [...right.textContent][0] || "";
+  const addSpace = isWordChar(leftLast) && isWordChar(rightFirst);
+  const joinPos = direction < 0 ? from : to;
+  const leftStart = direction < 0 ? from - neighbor.nodeSize : from;
+  const seam = leftStart + 1 + left.content.size;
+  let tr;
+  try { tr = state.tr.join(joinPos); }
+  catch { return false; }
+  if (addSpace) tr.insertText(" ", seam);
+  setCaret(tr, seam + (addSpace && direction < 0 ? 1 : 0), -1);
+  tr.setMeta("paragraphJoin", { direction, addSpace, from: joinPos });
+  view.dispatch(tr);
+  return true;
+}
+
+/** Handle paragraph split, pending end Enter, and safe same-parent joins. */
+export function paragraphKeys({ format }) {
+  return new Plugin({
+    key: pendingKey,
+    state: {
+      init: () => null,
+      apply(tr, value) {
+        const meta = tr.getMeta(pendingKey);
+        if (meta?.action === "clear") return null;
+        if (meta?.action === "create") return meta;
+        if (value && tr.docChanged) return { ...value, pos: tr.mapping.map(value.pos, 1), resumePos: tr.mapping.map(value.resumePos, -1) };
+        return value;
+      },
+    },
+    appendTransaction(transactions, oldState, newState) {
+      const pending = pendingKey.getState(oldState);
+      if (!pending || transactions.some(tr => tr.getMeta(META))) return null;
+      if (!transactions.some(tr => tr.docChanged)) return null;
+      const pos = pendingKey.getState(newState)?.pos;
+      if (!Number.isInteger(pos)) return null;
+      const node = newState.doc.nodeAt(pos);
+      if (node?.type.name !== "paragraph" || node.content.size === 0) return null;
+      const commit = { ...pending, pos, action: "commit" };
+      return newState.tr.setMeta(META, commit).setMeta(pendingKey, { action: "clear" }).setMeta("addToHistory", false);
+    },
+    props: {
+      handleKeyDown(view, event) {
+        if (isComposing(view, event)) return false;
+        const pending = pendingKey.getState(view.state);
+        if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const empty = emptyPending(view, pending);
+          if (empty && view.state.selection.empty && view.state.selection.from === pending.pos + 1) return true;
+          const block = paragraphAt(view.state.selection);
+          if (!block) return false;
+          if (block.offset === block.node.content.size) { startPending(view, format, block); return true; }
+          if (view.state.selection.empty) return splitParagraph(view, block);
+          return false;
+        }
+        if (event.key === "Backspace" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          if (emptyPending(view, pending) && view.state.selection.empty && view.state.selection.from === pending.pos + 1) return cancelPending(view, pending);
+          const current = parentSiblings(view.state.doc, view.state.selection);
+          if (current && current.$pos.parentOffset === 0) return joinAt(view, current, -1);
+        }
+        if (event.key === "Delete" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const current = parentSiblings(view.state.doc, view.state.selection);
+          if (current && current.$pos.parentOffset === current.current.content.size) return joinAt(view, current, 1);
+        }
+        return false;
+      },
+    },
+  });
+}

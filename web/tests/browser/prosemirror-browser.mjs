@@ -1,5 +1,6 @@
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
+import { checkParagraphs } from "../../../tools/pm/paragraph-browser-cases.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -78,6 +79,12 @@ const pageSource = [
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current;`,
   `window.mountPaper = async (name, withComments=false, keys="default", useVimCase=false) => { if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); } const spec=(withComments?commentCases:useVimCase?vimCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true}}); await tick(); current={host,session,file,component}; return session.textOf(file).toString(); };`,
+  `window.mountCustomPaper = async (format,source,keys="default") => {
+    const saved = samples[format];
+    samples[format] = { ...saved, source };
+    try { return await window.mountPaper(format,false,keys); }
+    finally { samples[format] = saved; }
+  };`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.switchSource = async visual => { current.component.$set({visual}); await tick(); };`,
@@ -303,6 +310,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
     });
     assert.equal(await page.evaluate(() => window.currentText()), spec.source, `${name} search does not alter source`);
   }
+  await checkParagraphs(page);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
