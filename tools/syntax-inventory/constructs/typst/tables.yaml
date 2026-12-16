@@ -1,0 +1,1007 @@
+- id: typst.table.columns-count
+  concept: table-column-width
+  name: Table with a number of equal columns
+  syntax: '#table(columns: n, cells...)'
+  names: [table]
+  context: table
+  priority: P0
+  behavior: container
+  editable: [cells]
+  example: |
+    #table(
+      columns: 3,
+      [Name], [Age], [City],
+      [Ada], [36], [London],
+      [Alan], [41], [Manchester],
+    )
+  variants:
+    - |
+      #table(columns: 2)[A][B][C][D]
+  source: https://typst.app/docs/reference/model/table/
+  notes: Cells fill rows in row-major order. A bare integer gives equal columns. Trailing content blocks are cells too.
+
+- id: typst.table.columns-auto
+  concept: table-column-width
+  name: Columns sized to their content
+  syntax: '#table(columns: (auto, auto), cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: (auto, auto),
+      [Short], [A longer cell that sets the width],
+      [Second row], [Done],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: auto sizes a column to its widest cell.
+
+- id: typst.table.columns-fr
+  concept: table-column-width
+  name: Columns sharing free space in fractions
+  syntax: '#table(columns: (1fr, 2fr), cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: (1fr, 2fr),
+      [Left], [Takes one share],
+      [Left], [Takes two shares],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: fr shares the width left over after fixed and auto columns are placed.
+
+- id: typst.table.columns-length
+  concept: table-column-width
+  name: Columns with fixed lengths
+  syntax: '#table(columns: (length, length), cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: (2cm, 5cm),
+      [Code], [Meaning],
+      [A1], [First cell],
+    )
+  variants:
+    - |
+      #table(columns: (12pt, 40%), [a], [b])
+  source: https://typst.app/docs/reference/model/table/
+  notes: Relative lengths such as 40% are accepted as well as absolute lengths.
+
+- id: typst.table.columns-mixed
+  concept: table-column-width
+  name: Mixed auto, fraction and fixed columns
+  syntax: '#table(columns: (auto, 1fr, length), cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: (auto, 1fr, 4cm),
+      [ID], [Description that wraps to use the leftover width], [Notes],
+      [1], [Short], [Fixed],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Track sizes are read in order. Auto columns are measured first, then fr columns share what remains.
+
+- id: typst.table.align-single
+  concept: table-column-alignment
+  name: Alignment for all cells
+  syntax: '#table(align: alignment, cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      align: right,
+      [Revenue], [1000],
+      [Costs], [500],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Alignment values are left, center, right, top, horizon, bottom, and combinations such as bottom + right.
+
+- id: typst.table.align-per-column
+  concept: table-column-alignment
+  name: Alignment per column
+  syntax: '#table(align: (alignment, alignment, ...), cells...)'
+  names: [table]
+  context: table
+  priority: P0
+  behavior: protected
+  example: |
+    #table(
+      columns: 3,
+      align: (left, center, right),
+      [Left], [Center], [Right],
+      [a], [b], [c],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: The array has one entry per column and repeats the pattern as needed.
+
+- id: typst.table.align-function
+  concept: table-column-alignment
+  name: Alignment from a function of cell position
+  syntax: '#table(align: (x, y) => alignment, cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: 3,
+      align: (x, y) => if y == 0 { center } else if x == 0 { left } else { right },
+      [Item], [Q1], [Q2],
+      [Rent], [100], [120],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: x and y are zero-based and y = 0 is the first row. The function receives both positions.
+
+- id: typst.table.align-cell
+  concept: table-cell-style
+  name: Alignment for one cell
+  syntax: '#table.cell(align: alignment)[content]'
+  names: ['table.cell']
+  context: table
+  priority: P1
+  behavior: protected
+  editable: [body]
+  example: |
+    #table(
+      columns: 2,
+      [Name], table.cell(align: right)[Right aligned],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: The cell alignment overrides the table alignment for that cell only.
+
+- id: typst.table.stroke-none
+  concept: table-rule
+  name: Table with no borders
+  syntax: '#table(stroke: none, cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      stroke: none,
+      [Key], [Value],
+      [a], [1],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Tables draw strokes by default. Grids draw none by default.
+
+- id: typst.table.stroke-length-color
+  concept: table-rule
+  name: Table stroke with width and color
+  syntax: '#table(stroke: length + color, cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      stroke: 0.5pt + rgb("#666675"),
+      [A], [B],
+      [C], [D],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: A stroke can be a length, a color, or length + color.
+
+- id: typst.table.stroke-sides
+  concept: table-rule
+  name: Stroke on selected sides with a dictionary
+  syntax: '#table(stroke: (top: stroke, bottom: stroke), cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      stroke: (top: 0.8pt, bottom: 0.8pt),
+      [A], [B],
+      [C], [D],
+    )
+  variants:
+    - |
+      #table(
+        columns: 2,
+        stroke: (x: none),
+        [A], [B],
+        [C], [D],
+      )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Keys include top, bottom, left, right, x and y. The x key sets vertical rules and y sets horizontal rules.
+
+- id: typst.table.stroke-function
+  concept: table-rule
+  name: Stroke by row or column function
+  syntax: '#table(stroke: (x, y) => dictionary-or-none, cells...)'
+  names: [table]
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    #table(
+      columns: 3,
+      stroke: (x, y) => if y == 0 { (bottom: 1pt) },
+      [Substance], [Subcritical], [Supercritical],
+      [Water], [374], [647],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Returning none from the function draws no stroke for that cell.
+
+- id: typst.table.fill-single
+  concept: table-row-color
+  name: Fill for all cells
+  syntax: '#table(fill: paint, cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      fill: luma(235),
+      [A], [B],
+      [C], [D],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Use none as the value to leave cells unfilled.
+
+- id: typst.table.fill-array
+  concept: table-row-color
+  name: Fill per column
+  syntax: '#table(fill: (paint, paint), cells...)'
+  names: [table]
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      fill: (luma(240), white),
+      [A], [B],
+      [C], [D],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: The array is indexed by column.
+
+- id: typst.table.fill-stripes
+  concept: table-row-color
+  name: Striped rows from a fill function
+  syntax: '#table(fill: (x, y) => if calc.odd(y) { color } else { color }, cells...)'
+  names: [table, calc.odd]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: 3,
+      fill: (x, y) => if calc.odd(y) { luma(240) },
+      [Row], [Value], [Unit],
+      [a], [1], [m],
+      [b], [2], [m],
+      [c], [3], [m],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: The function returns none for rows that should keep the default fill.
+
+- id: typst.table.inset-length
+  concept: table-cell-style
+  name: Cell padding for all cells
+  syntax: '#table(inset: length, cells...)'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      inset: 10pt,
+      [Hello], [World],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: The inset pads the content of every cell. Use inset per cell or per axis to vary it.
+
+- id: typst.table.inset-sides
+  concept: table-cell-style
+  name: Cell padding per axis
+  syntax: '#table(inset: (x: length, y: length), cells...)'
+  names: [table]
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      inset: (x: 20pt, y: 10pt),
+      [Hello], [World],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Keys are top, right, bottom, left, x, y and rest.
+
+- id: typst.table.gutter
+  concept: table-gutter
+  name: Space between rows and columns
+  syntax: '#table(gutter: length, cells...)'
+  names: [table]
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      gutter: 4pt,
+      [A], [B],
+      [C], [D],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: gutter is shorthand for column-gutter and row-gutter together.
+
+- id: typst.table.column-gutter-row-gutter
+  concept: table-gutter
+  name: Separate column and row gutters
+  syntax: '#table(column-gutter: length, row-gutter: length, cells...)'
+  names: [table]
+  context: table
+  priority: P3
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      column-gutter: 8pt,
+      row-gutter: 2pt,
+      [A], [B],
+      [C], [D],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: column-gutter and row-gutter take precedence over gutter.
+
+- id: typst.table.header
+  concept: table-header
+  name: Header rows
+  syntax: '#table.header(cells...)'
+  names: ['table.header']
+  context: table
+  priority: P0
+  behavior: container
+  editable: [cells]
+  example: |
+    #table(
+      columns: 2,
+      table.header[Item][Price],
+      [Coffee], [3.50],
+      [Tea], [2.80],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Wrap header rows in table.header even when the table does not cross pages. Accessibility tools use it to announce column labels.
+
+- id: typst.table.header-repeat
+  concept: table-header
+  name: Header repeated on each page
+  syntax: '#table.header(repeat: true, cells...)'
+  names: ['table.header']
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    #set page(height: 8em)
+    #table(
+      columns: 2,
+      table.header(repeat: true)[Item][Price],
+      ..range(12).map(i => ([Item #i], [#(i * 3)])).flatten(),
+    )
+  variants:
+    - |
+      #table(
+        columns: 2,
+        table.header(level: 2)[A][B],
+        [a], [b],
+      )
+  source: https://typst.app/docs/reference/model/table/
+  notes: repeat controls repetition on later pages. level lets several headers repeat together when their levels ascend.
+
+- id: typst.table.footer
+  concept: table-footer
+  name: Footer row
+  syntax: '#table.footer(cells...)'
+  names: ['table.footer']
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    #table(
+      columns: 2,
+      [Apples], [3],
+      [Pears], [5],
+      table.footer[_Total_][_8_],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: No other table cells may be placed after the footer.
+
+- id: typst.table.footer-repeat
+  concept: table-footer
+  name: Footer repeated on each page
+  syntax: '#table.footer(repeat: true, cells...)'
+  names: ['table.footer']
+  context: table
+  priority: P2
+  behavior: container
+  editable: [cells]
+  example: |
+    #set page(height: 8em)
+    #table(
+      columns: 2,
+      table.header[Day][Hours],
+      ..range(1, 16).map(d => ([Day #d], [#(d)])).flatten(),
+      table.footer(repeat: true)[_Goal_][_42_],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Useful for totals or a column label row that should appear on every page.
+
+- id: typst.table.hline
+  concept: table-rule
+  name: Horizontal rule between rows
+  syntax: '#table.hline(y: row, start: column, end: column, stroke: stroke)'
+  names: ['table.hline']
+  context: table
+  priority: P0
+  behavior: protected
+  example: |
+    #table(
+      columns: 2,
+      [Name], [Score],
+      table.hline(),
+      [Ada], [9],
+      [Alan], [8],
+    )
+  variants:
+    - |
+      #set table.hline(stroke: 0.6pt)
+      #table(
+        columns: 2,
+        [Name], [Score],
+        table.hline(),
+        [Ada], [9],
+      )
+  source: https://typst.app/docs/reference/model/table/
+  notes: A table.hline placed in the argument list draws below the preceding row. Overrides per-cell strokes.
+
+- id: typst.table.hline-partial
+  concept: table-rule
+  name: Horizontal rule across some columns
+  syntax: '#table.hline(start: column, end: column)'
+  names: ['table.hline']
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    #table(
+      columns: 3,
+      stroke: none,
+      [A], [B], [C],
+      table.hline(start: 1),
+      [D], [E], [F],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: start is zero-based and inclusive. end is exclusive and may be omitted to run to the last column.
+
+- id: typst.table.vline
+  concept: table-rule
+  name: Vertical rule before a column
+  syntax: '#table.vline(x: column, start: row, end: row)'
+  names: ['table.vline']
+  context: table
+  priority: P1
+  behavior: protected
+  example: |
+    #table(
+      columns: 3,
+      stroke: none,
+      table.vline(x: 1, start: 1),
+      [Name], [Age], [City],
+      [Ada], [36], [London],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: x is the column before which the line is drawn, zero-based. The example starts the line at the second row.
+
+- id: typst.table.cell-colspan
+  concept: table-cell-span
+  name: Cell spanning several columns
+  syntax: '#table.cell(colspan: n)[content]'
+  names: ['table.cell']
+  context: table
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    #table(
+      columns: 3,
+      [Substance], [Subcritical], [Supercritical],
+      [Water], table.cell(colspan: 2)[374 to 647],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: The cell body is prose. The colspan value is a positive integer.
+
+- id: typst.table.cell-rowspan
+  concept: table-row-span
+  name: Cell spanning several rows
+  syntax: '#table.cell(rowspan: n)[content]'
+  names: ['table.cell']
+  context: table
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    #table(
+      columns: 2,
+      table.cell(rowspan: 2)[Group A],
+      [Ada], [9],
+      [Alan], [8],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Cells covered by a rowspan are omitted from the row that follows.
+
+- id: typst.table.cell-rowspan-rotated
+  concept: table-row-span
+  name: Vertical label spanning rows
+  syntax: '#table.cell(rowspan: n, align: alignment)[rotated content]'
+  names: ['table.cell', rotate]
+  context: table
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #table(
+      columns: 4,
+      table.cell(
+        rowspan: 3,
+        align: horizon,
+        rotate(-90deg, reflow: true)[*Units*],
+      ),
+      [0.2], [104], [5],
+      [3.2], [108], [4],
+      [1.6], [84], [1],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: 'rotate with reflow: true makes the rotated body affect layout, so the cell is sized to the rotated text.'
+
+- id: typst.table.cell-fill
+  concept: table-cell-style
+  name: Fill for one cell
+  syntax: '#table.cell(fill: paint)[content]'
+  names: ['table.cell']
+  context: table
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    #table(
+      columns: 2,
+      [Status], table.cell(fill: green.lighten(70%))[Passed],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: The cell fill overrides the table fill for that cell.
+
+- id: typst.table.cell-inset
+  concept: table-cell-style
+  name: Padding for one cell
+  syntax: '#table.cell(inset: length)[content]'
+  names: ['table.cell']
+  context: table
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #table(
+      columns: 2,
+      [A], table.cell(inset: 0.06em)[B],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Overrides the table inset for this cell.
+
+- id: typst.table.cell-stroke
+  concept: table-rule
+  name: Stroke on one side of one cell
+  syntax: '#table.cell(stroke: (side: stroke))[content]'
+  names: ['table.cell']
+  context: table
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #table(
+      columns: 2,
+      stroke: none,
+      table.cell(stroke: (bottom: 1pt + black))[Head],
+      [Body],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Per-cell stroke is overridden by table.hline and table.vline when those are placed.
+
+- id: typst.table.cell-breakable
+  concept: table-long
+  name: Cell allowed to break across pages
+  syntax: '#table.cell(breakable: bool)[content]'
+  names: ['table.cell']
+  context: table
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    #set page(height: 9em)
+    #table(
+      columns: 2,
+      [Notes], table.cell(breakable: true)[#lorem(60)],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: With auto, a cell is breakable only when it spans an auto-sized row.
+
+- id: typst.table.cell-math
+  concept: table-math-cell
+  name: Math inside a cell
+  syntax: '[$ equation $]'
+  names: []
+  context: table
+  priority: P1
+  behavior: container
+  editable: []
+  example: |
+    #table(
+      columns: 2,
+      [Area], [$pi r^2$],
+      [Volume], [$4/3 pi r^3$],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Math is out of scope for this inventory. The record shows only the cell placement.
+
+- id: typst.table.cell-list
+  concept: table-cell-list
+  name: Bulleted list inside a cell
+  syntax: '[- item newline - item]'
+  names: []
+  context: table
+  priority: P2
+  behavior: container
+  editable: [items]
+  example: |
+    #table(
+      columns: 2,
+      [Tasks], [
+        - Draft
+        - Review
+      ],
+      [Owner], [Ada],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: A content block in a cell can hold any markup, including lists.
+
+- id: typst.table.cell-trailing-block
+  concept: table-cell-body
+  name: Cell body given as a trailing content block
+  syntax: '#table(columns: n)[cell][cell]...'
+  names: [table]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    #table(columns: 2)[Left][Right][Up][Down]
+  variants:
+    - |
+      #table(
+        columns: 2,
+        table.cell(colspan: 2)[Merged across both columns],
+        [a], [b],
+      )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Each trailing block is one cell in row-major order. A table.cell with a trailing block passes its body the same way.
+
+- id: typst.table.import-cell-header
+  concept: table-cell-style
+  name: Importing table.cell and table.header by name
+  syntax: '#import table: cell, header'
+  names: [table, cell, header]
+  context: table
+  priority: P3
+  behavior: protected
+  example: |
+    #import table: cell, header
+    #table(
+      columns: 2,
+      align: center,
+      header([*Trip*], [*Plan*]),
+      cell(align: right)[Start],
+      [Go],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: The short names are the same elements. Use the full table.cell form in editor output so the element is clear.
+
+- id: typst.table.booktabs
+  concept: table-booktabs
+  name: Booktabs style table with three rules
+  syntax: '#table(stroke: none, table.hline(stroke: thick), table.header(...), table.hline(stroke: thin), ... table.hline(stroke: thick))'
+  names: [table, 'table.hline', 'table.header']
+  context: table
+  priority: P1
+  behavior: container
+  editable: [cells]
+  example: |
+    #set table(stroke: none, align: (left, right, right))
+    #table(
+      columns: 3,
+      table.hline(stroke: 1.2pt),
+      table.header[Model][Mean][SD],
+      table.hline(stroke: 0.6pt),
+      [A], [1.20], [0.30],
+      [B], [1.45], [0.28],
+      table.hline(stroke: 1.2pt),
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Booktabs rules are three horizontal lines, thick at top and bottom and thin under the header. Typst has no booktabs package here, so it is built from table.hline.
+
+- id: typst.table.figure-caption-label
+  concept: table-caption
+  name: Table in a figure with caption and label
+  syntax: '#figure(table(...), caption: [text]) <label>'
+  names: [figure, table]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    #figure(
+      table(
+        columns: 2,
+        [Group], [N],
+        [Control], [48],
+        [Treatment], [52],
+      ),
+      caption: [Sample sizes by group.],
+    ) <tab-sample>
+
+    As @tab-sample shows, the groups are balanced.
+  source: https://typst.app/docs/reference/model/figure/
+  notes: A figure with a table body gets the table kind, so its numbering and list of tables work automatically.
+
+- id: typst.table.figure-breakable
+  concept: table-long
+  name: Long table in a figure that can break across pages
+  syntax: '#show figure: set block(breakable: true)'
+  names: [figure, block]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #show figure: set block(breakable: true)
+    #figure(
+      table(
+        columns: 2,
+        table.header[Week][Hours],
+        ..range(1, 31).map(w => ([Week #w], [#(w * 2)])).flatten(),
+      ),
+      caption: [Hours per week.],
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: A figure block cannot break by default. This show rule lets the figure split, and header rows then repeat.
+
+- id: typst.table.csv-rows
+  concept: table-from-data
+  name: Table built from a CSV file
+  syntax: '#let rows = csv("data.csv")'
+  names: [csv, table]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    #let rows = csv("data.csv")
+    #table(
+      columns: rows.first().len(),
+      table.header(..rows.first().map(h => strong(h))),
+      ..rows.slice(1).flatten(),
+    )
+  source: https://typst.app/docs/reference/data-loading/csv/
+  notes: csv returns an array of rows, and each row is an array of strings. The first row is the header and is not stripped.
+
+- id: typst.table.csv-mapped-cells
+  concept: table-from-data
+  name: Mapping CSV cells before display
+  syntax: '#table(..rows.map(r => r.map(f)).flatten())'
+  names: [csv, table, align]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #let rows = csv("data.csv")
+    #table(
+      columns: rows.first().len(),
+      align: right,
+      ..rows.map(r => r.map(c => [#c])).flatten(),
+    )
+  variants:
+    - |
+      #let rows = csv("data.csv")
+      #table(
+        columns: rows.first().len(),
+        ..rows.slice(1).map(r => r.map(c => align(right, c))).flatten(),
+      )
+  source: https://typst.app/docs/reference/data-loading/csv/
+  notes: Each row is mapped to an array of cells and flatten removes the row level. The spread operator passes the cells in order.
+
+- id: typst.table.spread-generated-cells
+  concept: table-spread-cells
+  name: Cells generated by a loop and spread
+  syntax: '#table(..for item in items { (cell,) })'
+  names: [table]
+  context: table
+  priority: P2
+  behavior: protected
+  example: |
+    #table(
+      columns: 4,
+      ..range(12).map(i => [Cell #i]),
+    )
+  variants:
+    - |
+      #table(
+        columns: 3,
+        ..for n in range(1, 4) {
+          for m in range(1, 4) {
+            ([#(n * m)],)
+          }
+        },
+      )
+  source: https://typst.app/docs/reference/model/table/
+  notes: The spread operator takes an array, so an expression that yields one can be used directly.
+
+- id: typst.table.rotated-header
+  concept: table-rotated
+  name: Rotated header label
+  syntax: '#table.cell(align: alignment)[#rotate(angle, reflow: true)[label]]'
+  names: ['table.cell', rotate, 'table.header']
+  context: table
+  priority: P2
+  behavior: container
+  editable: [label]
+  example: |
+    #table(
+      columns: 3,
+      table.header(
+        [Name],
+        table.cell(align: bottom + center, rotate(-90deg, reflow: true)[Score]),
+        [Note],
+      ),
+      [Ada], [9], [Strong],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: 'Without reflow: true the rotated label keeps the layout of the unrotated text and may overlap.'
+
+- id: typst.table.notes-below
+  concept: table-notes
+  name: Note line below a table
+  syntax: '#text(size: size)[Note text]'
+  names: [text]
+  context: block
+  priority: P1
+  behavior: text
+  editable: [note]
+  example: |
+    #figure(
+      table(
+        columns: 2,
+        [Variable], [Coefficient],
+        [Income], [0.52],
+      ),
+      caption: [Estimates.],
+    )
+    #text(size: 8pt)[Note: standard errors in parentheses.]
+  source: https://typst.app/docs/reference/text/text/
+  notes: A note placed under a figure is ordinary text. Put it in a block if it should stay with the table.
+
+- id: typst.table.nested
+  concept: table-nested
+  name: Table nested in a table cell
+  syntax: '#table(columns: n, ..., table(...), ...)'
+  names: [table]
+  context: table
+  priority: P3
+  behavior: container
+  editable: [cells]
+  example: |
+    #table(
+      columns: 2,
+      [Outer], table(
+        columns: 2,
+        [a], [1],
+        [b], [2],
+      ),
+      [Next], [Row],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: An inner table is a content value. It keeps its own columns and strokes.
+
+- id: typst.table.regression-standard-errors
+  concept: table-regression
+  name: Regression table with standard errors
+  syntax: '#table(columns: n, ..., estimate, (se), ...)'
+  names: [table, 'table.hline', 'table.header', super]
+  context: table
+  priority: P1
+  behavior: container
+  editable: [labels, estimates]
+  example: |
+    #table(
+      columns: 4,
+      align: (left, center, center, center),
+      stroke: none,
+      table.hline(stroke: 1pt),
+      table.header([], [(1)], [(2)], [(3)]),
+      table.hline(stroke: 0.5pt),
+      [Income], [0.52], [0.48], [0.41],
+      [], [(0.09)], [(0.11)], [(0.13)],
+      [Age], [0.02], [0.03], [0.01],
+      [], [(0.01)], [(0.01)], [(0.02)],
+      table.hline(stroke: 1pt),
+      [Observations], [1200], [1200], [1200],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Standard errors sit in the row below each estimate, in parentheses. Parentheses are ordinary text in markup.
+
+- id: typst.table.regression-stars
+  concept: table-star-notes
+  name: Significance stars as superscript
+  syntax: '#super[\*\*\*]'
+  names: [super]
+  context: table
+  priority: P2
+  behavior: text
+  editable: [stars]
+  example: |
+    #table(
+      columns: 2,
+      stroke: none,
+      [Income], [0.52#super[\*\*\*]],
+      [], [(0.09)],
+    )
+  variants:
+    - |
+      #table(
+        columns: 2,
+        stroke: none,
+        [Age], [0.03#super[\*]],
+      )
+  source: https://typst.app/docs/reference/text/shift/
+  notes: The asterisk is escaped with a backslash because a bare asterisk in markup starts strong text. Keep the stars with the estimate they mark.
+
+- id: typst.table.grid-cell-span
+  concept: grid-layout
+  name: Grid cell spanning columns
+  syntax: '#grid(columns: n, grid.cell(colspan: n)[content])'
+  names: [grid, 'grid.cell']
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #grid(
+      columns: 3,
+      gutter: 4pt,
+      grid.cell(colspan: 3)[Wide heading],
+      [Left], [Middle], [Right],
+    )
+  source: https://typst.app/docs/reference/layout/grid/
+  notes: A grid is for layout, not tabular data. The grid has no strokes and no inset by default.

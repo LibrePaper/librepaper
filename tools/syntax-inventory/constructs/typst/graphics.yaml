@@ -1,0 +1,934 @@
+- id: typst.graphics.rect-size
+  concept: drawing
+  name: Rectangle with a width and height
+  syntax: '#rect(width: length, height: length, fill: paint)'
+  names: [rect]
+  context: inline
+  priority: P0
+  behavior: block-object
+  example: |
+    #rect(width: 35%, height: 30pt, fill: luma(230))
+  source: https://typst.app/docs/reference/visualize/rect/
+  notes: Shapes are block-level unless wrapped in a box. The width can be a relative length such as 35%.
+
+- id: typst.graphics.rect-content
+  concept: drawing
+  name: Rectangle sized to its content
+  syntax: '#rect[content]'
+  names: [rect]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [body]
+  example: |
+    #rect[
+      Automatically sized \
+      to fit the content.
+    ]
+  source: https://typst.app/docs/reference/visualize/rect/
+  notes: Without a width or height the rectangle wraps its body.
+
+- id: typst.graphics.rect-radius
+  concept: drawing
+  name: Rounded rectangle corners
+  syntax: '#rect(radius: length)[content]'
+  names: [rect]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [body]
+  example: |
+    #rect(radius: 4pt, fill: aqua, inset: 8pt)[Rounded]
+  variants:
+    - |
+      #rect(radius: (top-left: 8pt, bottom-right: 8pt), fill: aqua)[Two corners]
+  source: https://typst.app/docs/reference/visualize/rect/
+  notes: A dictionary gives radii per corner with top-left, top-right, bottom-right and bottom-left, or per side with left, top, right and bottom. rest covers the others.
+
+- id: typst.graphics.rect-inset-outset
+  concept: drawing
+  name: Padding inside and around a rectangle
+  syntax: '#rect(inset: length, outset: length)[content]'
+  names: [rect]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [body]
+  example: |
+    #rect(inset: 10pt, outset: 2pt, stroke: 0.5pt)[Padded text]
+  source: https://typst.app/docs/reference/visualize/rect/
+  notes: inset is space between the stroke and the content. outset extends the shape beyond the content without changing layout.
+
+- id: typst.graphics.rect-stroke
+  concept: stroke-style
+  name: Rectangle outline with stroke
+  syntax: '#rect(stroke: stroke, fill: paint)'
+  names: [rect]
+  context: block
+  priority: P1
+  behavior: block-object
+  example: |
+    #rect(width: 4cm, height: 2cm, stroke: 2pt + red, fill: none)
+  source: https://typst.app/docs/reference/visualize/rect/
+  notes: 'fill: none leaves the inside unpainted.'
+
+- id: typst.graphics.square-size
+  concept: drawing
+  name: Square of a given side length
+  syntax: '#square(size: length, fill: paint)'
+  names: [square]
+  context: inline
+  priority: P1
+  behavior: block-object
+  example: |
+    #square(size: 40pt, fill: blue.lighten(60%))
+  source: https://typst.app/docs/reference/visualize/square/
+  notes: size is the side length. Without it, the square wraps its content.
+
+- id: typst.graphics.square-content
+  concept: drawing
+  name: Square wrapping its content
+  syntax: '#square[content]'
+  names: [square]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [body]
+  example: |
+    #square[
+      Automatically \
+      sized to fit.
+    ]
+  source: https://typst.app/docs/reference/visualize/square/
+  notes: The square grows to make the content fit with equal sides.
+
+- id: typst.graphics.circle-radius
+  concept: drawing
+  name: Circle of a given radius
+  syntax: '#circle(radius: length, fill: paint)'
+  names: [circle]
+  context: inline
+  priority: P0
+  behavior: block-object
+  example: |
+    #circle(radius: 25pt, fill: orange)
+  source: https://typst.app/docs/reference/visualize/circle/
+  notes: radius is half the diameter. A circle with content sizes itself to fit the content.
+
+- id: typst.graphics.circle-content
+  concept: drawing
+  name: Circle holding centred content
+  syntax: '#circle[#set align(center + horizon) content]'
+  names: [circle, align]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [body]
+  example: |
+    #circle[
+      #set align(center + horizon)
+      Automatically \
+      sized to fit.
+    ]
+  source: https://typst.app/docs/reference/visualize/circle/
+  notes: The circle grows to fit its body. The set rule centres the body inside it.
+
+- id: typst.graphics.ellipse-size
+  concept: drawing
+  name: Ellipse with width and height
+  syntax: '#ellipse(width: length, height: length, fill: paint)'
+  names: [ellipse]
+  context: inline
+  priority: P2
+  behavior: block-object
+  example: |
+    #ellipse(width: 35%, height: 30pt, fill: teal.lighten(50%))
+  source: https://typst.app/docs/reference/visualize/ellipse/
+  notes: Width and height are independent, unlike a circle.
+
+- id: typst.graphics.ellipse-content
+  concept: drawing
+  name: Ellipse wrapping its content
+  syntax: '#ellipse[content]'
+  names: [ellipse]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [body]
+  example: |
+    #ellipse[
+      #set align(center)
+      Automatically sized \
+      to fit the content.
+    ]
+  source: https://typst.app/docs/reference/visualize/ellipse/
+  notes: Sizes itself to its body.
+
+- id: typst.graphics.line-length
+  concept: horizontal-rule
+  name: Horizontal line of a given length
+  syntax: '#line(length: length, stroke: stroke)'
+  names: [line]
+  context: block
+  priority: P0
+  behavior: block-object
+  example: |
+    #line(length: 100%)
+    #line(length: 4cm, stroke: 2pt + maroon)
+  source: https://typst.app/docs/reference/visualize/line/
+  notes: A line with only a length runs horizontally from the origin.
+
+- id: typst.graphics.line-end-point
+  concept: drawing
+  name: Line to an end point
+  syntax: '#line(end: (x, y))'
+  names: [line]
+  context: block
+  priority: P1
+  behavior: block-object
+  example: |
+    #line(end: (50%, 50%))
+  source: https://typst.app/docs/reference/visualize/line/
+  notes: end is an array of two relative lengths measured from the start point.
+
+- id: typst.graphics.line-start-end
+  concept: drawing
+  name: Line between two absolute points
+  syntax: '#line(start: (x, y), end: (x, y), stroke: stroke)'
+  names: [line]
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    #box(width: 4cm, height: 2cm)[
+      #line(start: (0pt, 0pt), end: (4cm, 2cm), stroke: 1pt + blue)
+    ]
+  source: https://typst.app/docs/reference/visualize/line/
+  notes: Points are relative to the containing box. The box gives the line a bounded space.
+
+- id: typst.graphics.line-angle
+  concept: drawing
+  name: Line at an angle
+  syntax: '#line(length: length, angle: angle)'
+  names: [line]
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    #line(length: 3cm, angle: 30deg, stroke: 0.8pt)
+  source: https://typst.app/docs/reference/visualize/line/
+  notes: The angle is measured from the horizontal axis.
+
+- id: typst.graphics.polygon
+  concept: drawing
+  name: Closed polygon from vertices
+  syntax: '#polygon(vertices..., fill: paint, stroke: stroke)'
+  names: [polygon]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  example: |
+    #polygon(
+      fill: blue.lighten(80%),
+      stroke: blue,
+      (20%, 0pt),
+      (60%, 0pt),
+      (80%, 2cm),
+      (0%, 2cm),
+    )
+  source: https://typst.app/docs/reference/visualize/polygon/
+  notes: The polygon is closed automatically. Vertices are positional arrays of two lengths.
+
+- id: typst.graphics.polygon-fill-rule
+  concept: drawing
+  name: Polygon with an even-odd fill rule
+  syntax: '#polygon(fill-rule: "even-odd", vertices...)'
+  names: [polygon]
+  context: block
+  priority: P3
+  behavior: block-object
+  example: |
+    #polygon(
+      fill: teal,
+      fill-rule: "even-odd",
+      (0pt, 0pt), (3cm, 0pt), (3cm, 3cm), (0pt, 3cm),
+    )
+  source: https://typst.app/docs/reference/visualize/polygon/
+  notes: The non-zero rule is the default. Even-odd leaves overlapping regions unfilled.
+
+- id: typst.graphics.curve-line
+  concept: drawing
+  name: Path with move and line segments
+  syntax: '#curve(curve.move(start), curve.line(point), curve.close())'
+  names: [curve, 'curve.move', 'curve.line', 'curve.close']
+  context: block
+  priority: P1
+  behavior: block-object
+  example: |
+    #curve(
+      fill: blue.lighten(80%),
+      stroke: blue,
+      curve.move((0pt, 50pt)),
+      curve.line((100pt, 50pt)),
+      curve.line((50pt, 0pt)),
+      curve.close(),
+    )
+  source: https://typst.app/docs/reference/visualize/curve/
+  notes: The pen starts at the origin unless a move is given. Close draws a straight line back to the last move.
+
+- id: typst.graphics.curve-cubic
+  concept: drawing
+  name: Cubic Bezier segment in a curve
+  syntax: '#curve(curve.cubic(control-start, control-end, end))'
+  names: [curve, 'curve.cubic']
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    #curve(
+      fill: blue.lighten(80%),
+      stroke: blue,
+      curve.move((0pt, 50pt)),
+      curve.line((100pt, 50pt)),
+      curve.cubic(none, (90pt, 0pt), (50pt, 0pt)),
+      curve.close(),
+    )
+  source: https://typst.app/docs/reference/visualize/curve/
+  notes: Passing none skips a control point. Passing auto mirrors the previous one.
+
+- id: typst.graphics.curve-quad
+  concept: drawing
+  name: Quadratic Bezier segment in a curve
+  syntax: '#curve(curve.quad(control, end))'
+  names: [curve, 'curve.quad']
+  context: block
+  priority: P3
+  behavior: block-object
+  example: |
+    #curve(
+      stroke: red,
+      curve.move((0pt, 40pt)),
+      curve.quad((30pt, 0pt), (60pt, 40pt)),
+    )
+  source: https://typst.app/docs/reference/visualize/curve/
+  notes: One control point. The stroke is drawn without fill here.
+
+- id: typst.graphics.curve-relative
+  concept: drawing
+  name: Curve segment with relative coordinates
+  syntax: '#curve(curve.line(offset, relative: true))'
+  names: [curve, 'curve.line']
+  context: block
+  priority: P3
+  behavior: block-object
+  example: |
+    #curve(
+      stroke: 1pt,
+      curve.move((0pt, 0pt)),
+      curve.line((40pt, 0pt), relative: true),
+      curve.line((0pt, 30pt), relative: true),
+    )
+  source: https://typst.app/docs/reference/visualize/curve/
+  notes: A relative point is measured from the current pen position, where the previous segment ended.
+
+- id: typst.graphics.curve-even-odd
+  concept: drawing
+  name: Curve with a hole using a second subpath
+  syntax: '#curve(fill-rule: "even-odd", curve.move(...), ..., curve.move(...), ...)'
+  names: [curve, 'curve.move', 'curve.close']
+  context: block
+  priority: P3
+  behavior: block-object
+  example: |
+    #curve(
+      fill: blue.lighten(80%),
+      fill-rule: "even-odd",
+      curve.line((50pt, 0pt)),
+      curve.line((50pt, 50pt)),
+      curve.line((0pt, 50pt)),
+      curve.close(),
+      curve.move((10pt, 10pt)),
+      curve.line((40pt, 10pt)),
+      curve.line((40pt, 40pt)),
+      curve.line((10pt, 40pt)),
+      curve.close(),
+    )
+  source: https://typst.app/docs/reference/visualize/curve/
+  notes: The second move starts a new subpath. Even-odd makes it a hole.
+
+- id: typst.graphics.stroke-length
+  concept: stroke-style
+  name: Stroke as a thickness only
+  syntax: '#rect(stroke: length)'
+  names: [stroke]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    #rect(width: 3cm, height: 1cm, stroke: 2pt)
+  source: https://typst.app/docs/reference/visualize/stroke/
+  notes: A length sets thickness and inherits the colour, which defaults to black.
+
+- id: typst.graphics.stroke-color-sum
+  concept: stroke-style
+  name: Stroke as thickness plus colour
+  syntax: '#rect(stroke: length + color)'
+  names: [stroke]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    #rect(width: 3cm, height: 1cm, stroke: 2pt + red)
+  source: https://typst.app/docs/reference/visualize/stroke/
+  notes: The plus operator builds a stroke from a length and a colour.
+
+- id: typst.graphics.stroke-dictionary
+  concept: stroke-style
+  name: Stroke with cap and paint as a dictionary
+  syntax: '#rect(stroke: (paint: color, thickness: length, cap: "round"))'
+  names: [stroke]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #line(length: 4cm, stroke: (paint: blue, thickness: 4pt, cap: "round"))
+  source: https://typst.app/docs/reference/visualize/stroke/
+  notes: Keys are paint, thickness, cap, join, dash and miter-limit.
+
+- id: typst.graphics.stroke-dash-named
+  concept: stroke-style
+  name: Named dash pattern
+  syntax: '#line(stroke: (paint: color, dash: "dashed"))'
+  names: [stroke]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #line(length: 4cm, stroke: (paint: blue, thickness: 1pt, dash: "dashed"))
+  variants:
+    - |
+      #line(length: 4cm, stroke: (thickness: 1pt, dash: "dotted"))
+    - |
+      #line(length: 4cm, stroke: (thickness: 1pt, dash: "dash-dotted"))
+  source: https://typst.app/docs/reference/visualize/stroke/
+  notes: Named patterns include solid, dotted, densely-dotted, loosely-dotted, dashed, densely-dashed, loosely-dashed, dash-dotted and the dense and loose forms of dash-dotted.
+
+- id: typst.graphics.stroke-dash-array
+  concept: stroke-style
+  name: Custom dash array with phase
+  syntax: '#line(stroke: (dash: (array: (length, length), phase: length)))'
+  names: [stroke]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #line(length: 4cm, stroke: (thickness: 1pt, dash: (array: (6pt, 2pt), phase: 0pt)))
+  source: https://typst.app/docs/reference/visualize/stroke/
+  notes: The array lists alternating dash and gap lengths. phase shifts where the pattern starts.
+
+- id: typst.graphics.stroke-join-cap
+  concept: stroke-style
+  name: Line join and cap styles
+  syntax: '#stroke(join: "round", cap: "square")'
+  names: [stroke]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #polygon(
+      stroke: (thickness: 4pt, join: "round", cap: "round"),
+      (0pt, 0pt), (2cm, 0pt), (1cm, 1.5cm),
+    )
+  source: https://typst.app/docs/reference/visualize/stroke/
+  notes: Join applies at corners and cap at line ends. Miter joins are the default and need miter-limit to control spikes.
+
+- id: typst.graphics.color-rgb-hex
+  concept: color-model
+  name: RGB colour from a hex string
+  syntax: '#rgb("#rrggbb")'
+  names: [rgb]
+  context: inline
+  priority: P0
+  behavior: protected
+  example: |
+    #text(fill: rgb("#1f6feb"))[Blue text]
+  variants:
+    - |
+      #rgb("#1f6feb80")
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Hex codes may have a fourth pair for alpha. The to-hex method gives the string back.
+
+- id: typst.graphics.color-rgb-components
+  concept: color-model
+  name: RGB colour from numeric components
+  syntax: '#rgb(red, green, blue)'
+  names: [rgb]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #square(size: 1cm, fill: rgb(10, 120, 200))
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Each component is an integer from 0 to 255 or a percentage.
+
+- id: typst.graphics.color-luma
+  concept: color-model
+  name: Grey colour with luma
+  syntax: '#luma(value)'
+  names: [luma]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #square(size: 1cm, fill: luma(200))
+    #square(size: 1cm, fill: luma(50%))
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Luma takes a lightness from 0 to 255 or a percentage.
+
+- id: typst.graphics.color-oklch
+  concept: color-model
+  name: Perceptual colour in Oklch
+  syntax: '#oklch(lightness, chroma, hue, alpha)'
+  names: [oklch]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #square(size: 1cm, fill: oklch(40%, 0.2, 160deg))
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Lightness and chroma can be ratios. Hue is an angle, and alpha is optional.
+
+- id: typst.graphics.color-cmyk
+  concept: color-model
+  name: Print colour in CMYK
+  syntax: '#cmyk(cyan, magenta, yellow, key)'
+  names: [cmyk]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #square(size: 1cm, fill: cmyk(0%, 60%, 80%, 0%))
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Each component is a ratio. Device CMYK is not the same as sRGB on screen.
+
+- id: typst.graphics.color-hsl
+  concept: color-model
+  name: Colour in HSL
+  syntax: '#color.hsl(hue, saturation, lightness)'
+  names: ['color.hsl']
+  context: inline
+  priority: P3
+  behavior: protected
+  example: |
+    #square(size: 1cm, fill: color.hsl(30deg, 50%, 60%))
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Hue is an angle, and saturation and lightness are ratios.
+
+- id: typst.graphics.color-named
+  concept: named-color
+  name: Predefined named colour
+  syntax: 'red, blue, black, gray, navy, and others'
+  names: [red, blue, black, white, gray, navy]
+  context: inline
+  priority: P0
+  behavior: protected
+  example: |
+    #rect(fill: navy, stroke: 1pt + black)[#text(fill: white)[Navy box]]
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Named colours are fixed values and are not part of any colour space.
+
+- id: typst.graphics.color-lighten
+  concept: color-tint
+  name: Lighter variant of a colour
+  syntax: 'color.lighten(ratio)'
+  names: [lighten]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #block(fill: red.lighten(60%), inset: 4pt)[Lighter red]
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: The factor is the amount of lightening. Lighten and darken work in a perceptual space.
+
+- id: typst.graphics.color-darken
+  concept: color-tint
+  name: Darker variant of a colour
+  syntax: 'color.darken(ratio)'
+  names: [darken]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #block(fill: blue.darken(20%), inset: 4pt, text(fill: white)[Darker blue])
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Use darken to create a stroke colour that matches a fill.
+
+- id: typst.graphics.color-mix-method
+  concept: color-mix
+  name: Mix two colours with a method
+  syntax: 'color.mix(other)'
+  names: [mix]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #block(fill: red.mix(blue), inset: 4pt)[Mixed]
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: The mix happens in oklab by default. In hue spaces only two colours can be mixed at once.
+
+- id: typst.graphics.color-mix-weighted
+  concept: color-mix
+  name: Weighted mix of several colours
+  syntax: '#color.mix((color, weight), (color, weight), ...)'
+  names: ['color.mix']
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #block(fill: color.mix((red, 70%), (blue, 30%)), inset: 4pt)[Weighted]
+  variants:
+    - |
+      #block(fill: color.mix(red, blue, white), inset: 4pt)[Three colours]
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Weights do not need to add to 100%. They are relative to their sum.
+
+- id: typst.graphics.color-transparentize
+  concept: color-transparency
+  name: Transparent colour
+  syntax: 'color.transparentize(ratio)'
+  names: [transparentize]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #block(fill: red.transparentize(50%), inset: 4pt)[Half red]
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: The scale is relative to the existing alpha value. opacify is the reverse.
+
+- id: typst.graphics.color-map
+  concept: color-map
+  name: Predefined colour map
+  syntax: 'color.map.name'
+  names: ['color.map']
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #square(size: 2cm, fill: gradient.linear(..color.map.crest))
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Maps are arrays of colours that can be spread into gradient.linear. Names such as rainbow, viridis and crest are documented there.
+
+- id: typst.graphics.gradient-linear
+  concept: gradient
+  name: Linear gradient with two colours
+  syntax: '#gradient.linear(color, color, angle: angle)'
+  names: ['gradient.linear']
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #rect(
+      width: 100%,
+      height: 20pt,
+      fill: gradient.linear(red, blue, angle: 45deg),
+    )
+  source: https://typst.app/docs/reference/visualize/gradient/
+  notes: The angle sets the direction. Stops can carry explicit offsets with a colour and a ratio.
+
+- id: typst.graphics.gradient-linear-map
+  concept: gradient
+  name: Linear gradient from a colour map
+  syntax: '#gradient.linear(..color.map.viridis)'
+  names: ['gradient.linear', 'color.map']
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #rect(
+      width: 100%,
+      height: 20pt,
+      fill: gradient.linear(..color.map.viridis),
+    )
+  source: https://typst.app/docs/reference/visualize/gradient/
+  notes: Spread a colour array into the constructor so each colour becomes a stop.
+
+- id: typst.graphics.gradient-radial
+  concept: gradient
+  name: Radial gradient in a circle
+  syntax: '#circle(fill: gradient.radial(color, color))'
+  names: ['gradient.radial', circle]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #circle(radius: 40pt, fill: gradient.radial(aqua, white))
+  source: https://typst.app/docs/reference/visualize/gradient/
+  notes: Radial gradients take a centre and radius, and the defaults centre them in the shape.
+
+- id: typst.graphics.gradient-conic
+  concept: gradient
+  name: Conic gradient around a centre
+  syntax: '#gradient.conic(..colors)'
+  names: ['gradient.conic']
+  context: inline
+  priority: P3
+  behavior: protected
+  example: |
+    #square(size: 40pt, fill: gradient.conic(..color.map.rainbow))
+  source: https://typst.app/docs/reference/visualize/gradient/
+  notes: Colours change around the centre point rather than along a line.
+
+- id: typst.graphics.gradient-sharp
+  concept: gradient
+  name: Sharp gradient with discrete steps
+  syntax: '#gradient.linear(...).sharp(steps)'
+  names: ['gradient.linear', sharp]
+  context: inline
+  priority: P3
+  behavior: protected
+  example: |
+    #rect(width: 100%, height: 20pt, fill: gradient.linear(..color.map.rainbow).sharp(5))
+  source: https://typst.app/docs/reference/visualize/gradient/
+  notes: Sharp gradients have hard jumps between colours instead of smooth transitions.
+
+- id: typst.graphics.gradient-repeat
+  concept: gradient
+  name: Gradient repeated several times
+  syntax: '#gradient.radial(...).repeat(count)'
+  names: ['gradient.radial', repeat]
+  context: inline
+  priority: P3
+  behavior: protected
+  example: |
+    #circle(
+      radius: 40pt,
+      fill: gradient.radial(aqua, white).repeat(4),
+    )
+  source: https://typst.app/docs/reference/visualize/gradient/
+  notes: 'mirror: true reverses every second repetition.'
+
+- id: typst.graphics.tiling
+  concept: pattern-fill
+  name: Repeated tile pattern as a fill
+  syntax: '#tiling(size: (w, h), body)'
+  names: [tiling, place, line]
+  context: block
+  priority: P3
+  behavior: protected
+  editable: [pattern body]
+  example: |
+    #let pat = tiling(size: (30pt, 30pt), {
+      place(line(start: (0%, 0%), end: (100%, 100%)))
+      place(line(start: (0%, 100%), end: (100%, 0%)))
+    })
+
+    #rect(fill: pat, width: 100%, height: 60pt, stroke: 1pt)
+  source: https://typst.app/docs/reference/visualize/tiling/
+  notes: The tile is drawn repeatedly over the shape it fills. Tilings also work on text when relative is set to parent.
+
+- id: typst.graphics.tiling-text
+  concept: pattern-fill
+  name: Tiling used as text colour
+  syntax: '#tiling(size: (w, h), relative: "parent", body)'
+  names: [tiling, square, gradient]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #let pat = tiling(
+      size: (30pt, 30pt),
+      relative: "parent",
+      square(size: 30pt, fill: gradient.conic(..color.map.rainbow)),
+    )
+
+    #set text(fill: pat)
+    #lorem(10)
+  source: https://typst.app/docs/reference/visualize/tiling/
+  notes: Text tilings need relative set to parent or auto.
+
+- id: typst.graphics.image-file
+  concept: image
+  name: Image from a file with width
+  syntax: '#image("file", width: size)'
+  names: [image]
+  context: block
+  priority: P0
+  behavior: block-object
+  example: |
+    #image("figure.png", width: 80%)
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: Images are block-level by default. Wrap an image in box to keep it inline.
+
+- id: typst.graphics.image-figure
+  concept: figure
+  name: Image inside a captioned figure
+  syntax: '#figure(image("file", width: size), caption: [text]) <label>'
+  names: [figure, image]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    #figure(
+      image("figure.png", width: 80%),
+      caption: [A step in the molecular testing pipeline.],
+    ) <fig-pipeline>
+
+    See @fig-pipeline for the pipeline.
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The figure gives the image a number and a caption that can be referenced.
+
+- id: typst.graphics.image-fit
+  concept: image-size
+  name: Image fitted into a fixed box
+  syntax: '#image("file", width: length, height: length, fit: "cover" | "contain" | "stretch")'
+  names: [image]
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    #image("figure.png", width: 4cm, height: 3cm, fit: "contain")
+  variants:
+    - |
+      #image("figure.png", width: 4cm, height: 3cm, fit: "stretch")
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: cover crops to fill the box, contain keeps the whole image, and stretch distorts it.
+
+- id: typst.graphics.image-alt
+  concept: alt-text
+  name: Image with alternative text
+  syntax: '#image("file", alt: string)'
+  names: [image]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    #image("figure.png", width: 50%, alt: "Bar chart of monthly sales")
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: Alternative text is what assistive technology reads. Write it as a description of the content.
+
+- id: typst.graphics.image-inline
+  concept: image
+  name: Small image inside a line of text
+  syntax: '#box(image("file", height: length))'
+  names: [box, image]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    Icon #box(image("figure.png", height: 1em)) in the text.
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: A box makes the image part of the line rather than a block.
+
+- id: typst.graphics.chart-bars-loop
+  concept: plot
+  name: Bar chart drawn with rectangles in a loop
+  syntax: '#for v in values { rect(height: v * unit) }'
+  names: [rect, stack, 'for']
+  context: block
+  priority: P2
+  behavior: generated
+  editable: [values]
+  example: |
+    #let values = (30, 80, 55, 95)
+    #stack(
+      dir: ltr,
+      spacing: 6pt,
+      ..values.map(v => rect(width: 20pt, height: v * 1pt, fill: navy)),
+    )
+  variants:
+    - |
+      #let values = (30, 80, 55, 95)
+      #box(height: 100pt, stack(
+        dir: ltr,
+        spacing: 6pt,
+        ..for v in values {
+          (rect(width: 20pt, height: v * 1pt, fill: blue.lighten(30%)),)
+        },
+      ))
+  source: https://typst.app/docs/reference/visualize/rect/
+  notes: Bars are plain shapes, so the editor can treat the chart as generated output and keep its data as source.
+
+- id: typst.graphics.chart-axis-placed-bars
+  concept: plot
+  name: Bar chart with an axis line and placed bars
+  syntax: '#box(width: w, height: h)[#line(...) #for ... { place(...) }]'
+  names: [box, line, place, rect, 'for']
+  context: block
+  priority: P3
+  behavior: generated
+  editable: [values]
+  example: |
+    #let values = (30, 80, 55, 95)
+    #box(width: 200pt, height: 110pt)[
+      #line(start: (0pt, 100pt), end: (200pt, 100pt))
+      #for (i, v) in values.enumerate() {
+        place(
+          bottom + left,
+          dx: i * 45pt + 10pt,
+          rect(width: 25pt, height: v * 1pt, fill: navy),
+        )
+      }
+    ]
+  source: https://typst.app/docs/reference/visualize/rect/
+  notes: The source is a set of places inside a box. Keep the data array as the single source of truth for the chart.
+
+- id: typst.graphics.cetz-canvas
+  concept: plot
+  name: Canvas drawing with the cetz package
+  syntax: '#import "@preview/cetz:0.4.2": canvas, draw'
+  names: [canvas, 'draw.line', 'draw.circle']
+  context: block
+  priority: P3
+  behavior: generated
+  requires: ['@preview/cetz:0.4.2']
+  example: |
+    #import "@preview/cetz:0.4.2": canvas, draw
+    #canvas({
+      draw.line((0, 0), (2, 1))
+      draw.circle((1, 0.5), radius: 0.2)
+    })
+  validate: false
+  source: https://typst.app/docs/reference/visualize/line/
+  notes: Package version 0.4.2 is not checked against Typst Universe. Check the version and the canvas and draw API before relying on this record. The source page is the Typst reference, and the package has its own manual.
+
+- id: typst.graphics.fletcher-diagram
+  concept: diagram
+  name: Node and edge diagram with the fletcher package
+  syntax: '#import "@preview/fletcher:0.5.8": diagram, node, edge'
+  names: [diagram, node, edge]
+  context: block
+  priority: P3
+  behavior: generated
+  requires: ['@preview/fletcher:0.5.8']
+  example: |
+    #import "@preview/fletcher:0.5.8": diagram, node, edge
+    #diagram(
+      node((0, 0), [Input]),
+      edge("->"),
+      node((1, 0), [Output]),
+    )
+  validate: false
+  source: https://typst.app/docs/reference/visualize/shape/
+  notes: Package version 0.5.8 is not checked against Typst Universe. The node and edge signatures need a check. The source page is the Typst reference for shapes, which the package builds on.
+
+- id: typst.graphics.lilaq-plot
+  concept: plot
+  name: Plot with the lilaq package
+  syntax: '#import "@preview/lilaq:0.5.0" as lq'
+  names: [lq]
+  context: block
+  priority: P3
+  behavior: generated
+  requires: ['@preview/lilaq:0.5.0']
+  example: |
+    #import "@preview/lilaq:0.5.0" as lq
+    #lq.diagram(
+      width: 8cm,
+      height: 5cm,
+      lq.plot((1, 2, 3), (2, 4, 9)),
+    )
+  validate: false
+  source: https://typst.app/docs/reference/visualize/line/
+  notes: Package version 0.5.0 is not checked against Typst Universe, and the diagram and plot functions are unverified. Check the package manual before using it.

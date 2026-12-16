@@ -1,0 +1,1196 @@
+- id: typst.scripting.let-binding
+  concept: variable
+  name: Variable binding
+  syntax: '#let name = value'
+  names: [let]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    #let name = "Typst"
+    This is #name's documentation.
+  source: https://typst.app/docs/reference/scripting/
+  notes: A variable is visible for the rest of its containing block, or the rest of the file at top level. Without a value it is none.
+
+- id: typst.scripting.let-no-value
+  concept: variable
+  name: Binding without a value
+  syntax: '#let name'
+  names: [let]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #let empty
+    The value is #repr(empty).
+  source: https://typst.app/docs/reference/scripting/
+  notes: The variable is initialised to none.
+
+- id: typst.scripting.destructure-array
+  concept: variable
+  name: Destructuring an array into several names
+  syntax: '#let (a, b) = array'
+  names: [let]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    #let (x, y) = (1, 2)
+    The coordinates are #x, #y.
+  variants:
+    - |
+      #let (a, .., b) = (1, 2, 3, 4)
+      The first is #a and the last is #b.
+  source: https://typst.app/docs/reference/scripting/
+  notes: The .. operator collects the remaining items once in the pattern.
+
+- id: typst.scripting.destructure-dictionary
+  concept: variable
+  name: Destructuring a dictionary by key
+  syntax: '#let (key: name) = dictionary'
+  names: [let]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #let books = (Austen: "Persuasion", Homer: "The Odyssey")
+    #let (Homer: h) = books
+    Homer wrote #h.
+  source: https://typst.app/docs/reference/scripting/
+  notes: Keys bind by name. A rest pattern collects the other keys into a dictionary.
+
+- id: typst.scripting.destructure-discard
+  concept: variable
+  name: Discarding items in a destructuring pattern
+  syntax: '#let (_, y, _) = array'
+  names: [let]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #let (_, y, _) = (1, 2, 3)
+    The y coordinate is #y.
+  source: https://typst.app/docs/reference/scripting/
+  notes: The underscore binds nothing.
+
+- id: typst.scripting.swap-assignment
+  concept: variable
+  name: Swapping variables by destructuring assignment
+  syntax: '(a, b) = (b, a)'
+  names: [let]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #{
+      let a = 1
+      let b = 2
+      (a, b) = (b, a)
+      [a = #a, b = #b]
+    }
+  source: https://typst.app/docs/reference/scripting/
+  notes: Destructuring works on the left of a plain assignment too, not only in let.
+
+- id: typst.scripting.function-positional
+  concept: function-definition
+  name: Function with positional parameters
+  syntax: '#let name(a, b) = expression'
+  names: [let]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    #let my-add(x, y) = x + y
+    Sum is #my-add(2, 3).
+  source: https://typst.app/docs/reference/scripting/
+  notes: Positional parameters are required unless they have a default.
+
+- id: typst.scripting.function-named-default
+  concept: function-definition
+  name: Function with a named parameter and default value
+  syntax: '#let name(body, fill: default) = ...'
+  names: [let]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    #let alert(body, fill: red) = {
+      rect(fill: fill, inset: 8pt, radius: 4pt, [*Warning:* #body])
+    }
+
+    #alert[Danger is imminent!]
+    #alert(fill: blue)[Keep off the tracks]
+  source: https://typst.app/docs/reference/scripting/
+  notes: 'Named arguments are written as name: value at the call site and can come in any order.'
+
+- id: typst.scripting.function-content-argument
+  concept: function-definition
+  name: Function taking a content block argument
+  syntax: '#let name(body) = [...]'
+  names: [let]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    #let note(body) = block(fill: luma(235), inset: 6pt)[#body]
+    #note[This is a note with *markup* in it.]
+  source: https://typst.app/docs/reference/scripting/
+  notes: A trailing content block is passed as the last positional argument, so the call can omit parentheses.
+
+- id: typst.scripting.function-variadic
+  concept: function-definition
+  name: Function with variadic arguments
+  syntax: '#let name(..args) = ...'
+  names: [let, args]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    #let total(..nums) = nums.pos().sum()
+    Total: #total(1, 2, 3, 4).
+  variants:
+    - |
+      #let show-named(..args) = args.named()
+      #show-named(width: 2cm, height: 1cm)
+  source: https://typst.app/docs/reference/scripting/
+  notes: The sink collects extra positional and named arguments. pos() and named() split them.
+
+- id: typst.scripting.call-spread
+  concept: function-call
+  name: Spreading an array into arguments
+  syntax: 'func(..array)'
+  names: [table]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    #let cells = ([A], [B], [C], [D])
+    #table(columns: 2, ..cells)
+  source: https://typst.app/docs/reference/scripting/
+  notes: Spread works with arrays and dictionaries, as positional and named arguments respectively.
+
+- id: typst.scripting.call-trailing-content
+  concept: function-call
+  name: Call with trailing content blocks
+  syntax: 'func(args)[content][content]'
+  names: [enum]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [items]
+  example: |
+    #enum(start: 2)[First][Second]
+  variants:
+    - |
+      #list[A][B]
+  source: https://typst.app/docs/reference/foundations/func/
+  notes: The parentheses can be dropped when there are no other arguments. Each trailing block is a positional argument.
+
+- id: typst.scripting.closure-unnamed
+  concept: anonymous-function
+  name: Anonymous function with the arrow syntax
+  syntax: '(params) => expression'
+  names: []
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #let nums = (1, 2, 3)
+    #nums.map(x => x * 10)
+  variants:
+    - |
+      #((a, b) => a + b)(2, 3)
+  source: https://typst.app/docs/reference/foundations/func/
+  notes: With one parameter the parentheses are optional. Anonymous functions are mainly used in show rules and as arguments.
+
+- id: typst.scripting.closure-capture
+  concept: anonymous-function
+  name: Closure that captures an outer variable
+  syntax: '(x) => x + outer'
+  names: []
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #let factor = 3
+    #let scale = x => x * factor
+    #scale(4)
+  source: https://typst.app/docs/reference/foundations/func/
+  notes: A closure reads the value of the variable when it is called from its defining scope.
+
+- id: typst.scripting.if-else
+  concept: conditional
+  name: Conditional with else
+  syntax: '#if condition [then] else [else]'
+  names: [if, else]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [branches]
+  example: |
+    #let n = 3
+    #if n > 2 [
+      Many.
+    ] else [
+      Few.
+    ]
+  variants:
+    - |
+      #if false {
+        "code branch"
+      } else if 1 < 2 {
+        "else if branch"
+      } else {
+        "else branch"
+      }
+  source: https://typst.app/docs/reference/scripting/
+  notes: Each branch can be a code block or a content block. Without an else the expression yields none.
+
+- id: typst.scripting.if-inline
+  concept: conditional
+  name: Conditional value inside an expression
+  syntax: 'if condition { value } else { value }'
+  names: [if]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #let weather = "sunny"
+    #box(fill: if weather == "sunny" { yellow } else { aqua })[#weather]
+  source: https://typst.app/docs/reference/scripting/
+  notes: The branches are code blocks that yield a value. Used as a fill, it picks a colour per element.
+
+- id: typst.scripting.for-array
+  concept: loop
+  name: Loop over an array
+  syntax: '#for item in array [content]'
+  names: [for]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    #for c in ("A", "B", "C") [
+      #c is a letter.
+    ]
+  variants:
+    - |
+      #for (i, value) in ("A", "B").enumerate() {
+        [#i: #value \ ]
+      }
+  source: https://typst.app/docs/reference/scripting/
+  notes: Each iteration produces a value, and the values are joined into one.
+
+- id: typst.scripting.for-dictionary
+  concept: loop
+  name: Loop over dictionary pairs
+  syntax: '#for (key, value) in dictionary [content]'
+  names: [for]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    #let ages = (Ada: 36, Alan: 41)
+    #for (name, age) in ages [
+      #name is #age. \
+    ]
+  source: https://typst.app/docs/reference/scripting/
+  notes: Destructuring the pair in the for header is more efficient than calling pairs().
+
+- id: typst.scripting.for-string
+  concept: loop
+  name: Loop over the characters of a string
+  syntax: '#for letter in "text" { ... }'
+  names: [for]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #for letter in "abc nope" {
+      if letter == " " {
+        break
+      }
+      letter
+    }
+  source: https://typst.app/docs/reference/scripting/
+  notes: The loop goes over grapheme clusters, so a flag emoji is one item.
+
+- id: typst.scripting.for-bytes
+  concept: loop
+  name: Loop over the bytes of a string
+  syntax: '#for byte in bytes(string) { ... }'
+  names: [for, bytes]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #for byte in bytes("ok") [
+      #byte
+    ]
+  source: https://typst.app/docs/reference/scripting/
+  notes: Each byte is an integer from 0 to 255.
+
+- id: typst.scripting.while-loop
+  concept: loop
+  name: While loop
+  syntax: '#while condition { ... }'
+  names: [while]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #let n = 2
+    #while n < 10 {
+      n = (n * 2) - 1
+      (n,)
+    }
+  source: https://typst.app/docs/reference/scripting/
+  notes: The loop joins its values, so length-1 arrays form one larger array. Make sure the condition changes.
+
+- id: typst.scripting.break-continue
+  concept: loop
+  name: Break and continue inside a loop
+  syntax: 'break | continue'
+  names: [break, continue]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #for n in range(10) {
+      if calc.odd(n) { continue }
+      if n > 6 { break }
+      [#n ]
+    }
+  source: https://typst.app/docs/reference/scripting/
+  notes: break leaves the loop early and continue skips to the next iteration.
+
+- id: typst.scripting.return-early
+  concept: function-definition
+  name: Early return from a function
+  syntax: '#let f(x) = { if cond { return value } ... }'
+  names: [let, return]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #let sign(x) = {
+      if x < 0 { return "negative" }
+      "not negative"
+    }
+    #sign(-3) and #sign(4)
+  source: https://typst.app/docs/reference/foundations/func/
+  notes: Without return the body yields the joined value of its expressions.
+
+- id: typst.scripting.code-block
+  concept: code-block-expression
+  name: Code block in markup
+  syntax: '#{ statements }'
+  names: []
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    #{
+      let a = [from]
+      let b = [*world*]
+      [hello ]
+      a + [ the ] + b
+    }
+  source: https://typst.app/docs/reference/scripting/
+  notes: Statements are separated by line breaks or semicolons. The value of the block is the joined value of its expressions.
+
+- id: typst.scripting.content-block
+  concept: content-block
+  name: Content block as a value
+  syntax: '[markup]'
+  names: []
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [markup]
+  example: |
+    #let greeting = [*Hey* there!]
+    #greeting and #greeting
+  source: https://typst.app/docs/reference/scripting/
+  notes: A content block is a value of type content. It can be stored, passed and joined.
+
+- id: typst.scripting.content-join
+  concept: content-block
+  name: Joining content and code values
+  syntax: '[text ] + value + [text]'
+  names: []
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    #{
+      [Hello ]
+      let who = [*world*]
+      who + [!]
+    }
+  source: https://typst.app/docs/reference/scripting/
+  notes: Joining uses plus on content values. Expressions without a useful output, such as let, join as none.
+
+- id: typst.scripting.expression-embed
+  concept: code-expression
+  name: Code expression in markup
+  syntax: '#expression'
+  names: []
+  context: inline
+  priority: P0
+  behavior: generated
+  example: |
+    #emph[Hello] \
+    #"hello".len()
+  source: https://typst.app/docs/reference/scripting/
+  notes: The expression ends where markup parsing resumes. Use a semicolon to end it before text that would continue it.
+
+- id: typst.scripting.expression-parenthesised
+  concept: code-expression
+  name: Parenthesised expression inside text
+  syntax: '#(expression)'
+  names: []
+  context: inline
+  priority: P1
+  behavior: generated
+  example: |
+    Number: #(1 + 2) and [#(3 * 4)].
+  source: https://typst.app/docs/reference/scripting/
+  notes: Binary operators need parentheses after a hash, as in the example.
+
+- id: typst.scripting.array-methods
+  concept: array
+  name: Common array methods
+  syntax: 'array.method(...)'
+  names: [map, filter, enumerate, zip, fold, sorted, join, slice, at, first, last, rev, flatten]
+  context: inline
+  priority: P0
+  behavior: protected
+  example: |
+    #let values = (1, 7, 4, -3, 2)
+    #values.map(calc.abs) \
+    #values.filter(calc.odd) \
+    #values.rev() \
+    #values.sorted() \
+    #values.slice(1, 3) \
+    #values.at(0) \
+    #values.first() and #values.last()
+  source: https://typst.app/docs/reference/foundations/array/
+  notes: Methods that change an array, such as push and pop, must be called in method form and are shown in array-mutation.
+
+- id: typst.scripting.array-fold
+  concept: array
+  name: Reducing an array with fold
+  syntax: 'array.fold(initial, (acc, x) => ...)'
+  names: [fold]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #let array = (1, 2, 3, 4)
+    #array.fold(0, (acc, x) => acc + x)
+  source: https://typst.app/docs/reference/foundations/array/
+  notes: fold takes the initial value first, then the reducer function.
+
+- id: typst.scripting.array-enumerate-zip
+  concept: array
+  name: Pairing items with indices or another array
+  syntax: 'array.enumerate() / array.zip(other)'
+  names: [enumerate, zip]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #for (i, value) in ("A", "B", "C").enumerate() [
+      #i: #value \
+    ]
+    #(1, 2).zip((3, 4))
+  source: https://typst.app/docs/reference/foundations/array/
+  notes: 'enumerate takes start: to change the first index.'
+
+- id: typst.scripting.array-mutation
+  concept: array
+  name: Array mutation by method call
+  syntax: 'array.push(value) / array.pop() / array.insert(index, value)'
+  names: [push, pop, insert, remove]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #let items = (1, 2)
+    #items.push(3)
+    #items.insert(0, 0)
+    #let last = items.pop()
+    #let _ = items.remove(1)
+    Last removed: #last.
+  source: https://typst.app/docs/reference/foundations/array/
+  notes: These methods change the array in place and return none or the removed value. Discard the return value with let _ = ... when it is not needed.
+
+- id: typst.scripting.array-spread-range
+  concept: array
+  name: Range of integers
+  syntax: 'range(start, end, step: n)'
+  names: [range]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #range(5) \
+    #range(2, 5) \
+    #range(5, 2, step: -1)
+  source: https://typst.app/docs/reference/foundations/array/
+  notes: The end is exclusive unless inclusive is true.
+
+- id: typst.scripting.array-join-chunks
+  concept: array
+  name: Joining array items into one string
+  syntax: 'array.join(separator, last: string)'
+  names: [join]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #("A", "B", "C").join(", ", last: " and ")
+  source: https://typst.app/docs/reference/foundations/array/
+  notes: The last key sets the separator before the final item.
+
+- id: typst.scripting.dictionary-methods
+  concept: dictionary
+  name: Common dictionary methods
+  syntax: 'dict.keys() / dict.values() / dict.pairs() / dict.at(key)'
+  names: [keys, values, pairs, at, len, insert, remove]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #let dict = (name: "Typst", born: 2019)
+    #dict.name \
+    #dict.at("born") \
+    #dict.keys() \
+    #dict.values() \
+    #dict.len()
+  source: https://typst.app/docs/reference/foundations/dict/
+  notes: Dot access reads a key with a fixed name. at reads a key held in a variable or computed.
+
+- id: typst.scripting.dictionary-insert
+  concept: dictionary
+  name: Insert a key into a dictionary
+  syntax: 'dict.insert(key, value)'
+  names: [insert]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #let dict = (name: "Typst")
+    #dict.insert("city", "Berlin")
+    #dict.city
+  source: https://typst.app/docs/reference/foundations/dict/
+  notes: insert changes the dictionary in place.
+
+- id: typst.scripting.dictionary-map
+  concept: dictionary
+  name: Mapping over dictionary values
+  syntax: '(key: value, ...).map(f)'
+  names: [map]
+  context: inline
+  priority: P3
+  behavior: protected
+  example: |
+    #(a: 0, b: 1, c: 2).map(v => v + 1)
+  source: https://typst.app/docs/reference/foundations/dict/
+  notes: map applies the function to each value and keeps the keys.
+
+- id: typst.scripting.string-methods
+  concept: string
+  name: Common string methods
+  syntax: 'string.method(...)'
+  names: [split, replace, trim, slice, len, contains, starts-with, ends-with, find, position, rev, repeat]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #"a,b;c".split(regex("[,;]")) \
+    #"  padded  ".trim() \
+    #"hello".slice(0, 2) \
+    #"hello".replace("l", "L") \
+    #"hello".starts-with("he") \
+    #"hello".len()
+  source: https://typst.app/docs/reference/foundations/str/
+  notes: Strings have positions counted in characters and grapheme clusters, so check the page for a method before using it on bytes.
+
+- id: typst.scripting.string-regex-match
+  concept: regex-match
+  name: String match and find with a regular expression
+  syntax: 'string.match(pattern) / string.find(pattern)'
+  names: [match, find, regex]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #"The time of my life.".match(regex("[mit]+e")) \
+    #"a1b22".find(regex("\\d+"))
+  source: https://typst.app/docs/reference/foundations/str/
+  notes: The regex pattern is a string, so backslashes need doubling. match returns none when nothing matches.
+
+- id: typst.scripting.regex-replace
+  concept: regex-match
+  name: Replacing text with a regular expression
+  syntax: 'string.replace(regex(pattern), replacement)'
+  names: [replace, regex]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #"2024-01-05".replace(regex("\\d{4}"), "YEAR")
+  source: https://typst.app/docs/reference/foundations/str/
+  notes: The same regex value can be used in string methods and in show rules.
+
+- id: typst.scripting.operators
+  concept: operator
+  name: Arithmetic, comparison and logical operators
+  syntax: 'a + b, a - b, a * b, a / b, a == b, a and b, a or b, not a'
+  names: []
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #(2 + 3 * 4) \
+    #(7 / 2) \
+    #(1 < 2 and not 3 == 4)
+  source: https://typst.app/docs/reference/scripting/
+  notes: Multiplication and division bind tighter than addition. Comparison binds tighter than the logical operators. Use parentheses around binary operators after a hash.
+
+- id: typst.scripting.compound-assignment
+  concept: operator
+  name: Compound assignment
+  syntax: 'name += value'
+  names: [let]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #{
+      let count = 1
+      count += 4
+      count *= 2
+      [count = #count]
+    }
+  source: https://typst.app/docs/reference/scripting/
+  notes: Compound forms exist for +, -, * and / assignment.
+
+- id: typst.scripting.type-check
+  concept: value-type
+  name: Checking the type of a value
+  syntax: 'type(value) == type'
+  names: [type]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #let x = 10
+    #if type(x) == int [
+      #x is an integer.
+    ] else [
+      #x is another type.
+    ]
+  source: https://typst.app/docs/reference/foundations/type/
+  notes: Types include int, float, str, array, dictionary, content, length, and function, and the page lists the rest.
+
+- id: typst.scripting.method-chain
+  concept: method-chain
+  name: Chained method calls
+  syntax: 'value.method(...).method(...)'
+  names: [split, join, map]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #("a, b, c"
+      .split(", ")
+      .map(s => upper(s))
+      .join[ --- ])
+  source: https://typst.app/docs/reference/scripting/
+  notes: Each method returns a value, so the chain continues from it. A line break before the dot is allowed.
+
+- id: typst.scripting.import-module-rename
+  concept: file-import
+  name: Import a module item with a new name
+  syntax: '#import module: item as name'
+  names: [import]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #import emoji: face as smile
+    #smile.grin
+  source: https://typst.app/docs/reference/scripting/
+  notes: The same as clause works for file modules. Module values are used here so the example needs no extra file.
+
+- id: typst.scripting.import-file-items
+  concept: file-import
+  name: Import named items from a file
+  syntax: '#import "file.typ": name, other'
+  names: [import]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #import "chapter.typ": *
+    Imported definitions are now in scope.
+  variants:
+    - |
+      #import "chapter.typ": *
+      #import "chapter.typ" as ch
+  source: https://typst.app/docs/reference/scripting/
+  notes: The file name is an example that is always present in the inventory. Its definitions are not known, so the star import shows the form only.
+
+- id: typst.scripting.import-wildcard
+  concept: file-import
+  name: Import every definition with a star
+  syntax: '#import "file.typ": *'
+  names: [import]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #import emoji: *
+    #face.grin
+  source: https://typst.app/docs/reference/scripting/
+  notes: The star loads every variable in the module, so name clashes with local definitions are possible.
+
+- id: typst.scripting.include-file
+  concept: file-include
+  name: Include another file as content
+  syntax: '#include "file.typ"'
+  names: [include]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    #include "chapter.typ"
+  source: https://typst.app/docs/reference/scripting/
+  notes: include evaluates the file and inserts its content at that point, unlike import which only defines names.
+
+- id: typst.scripting.eval-string
+  concept: eval
+  name: Evaluate a string as Typst code
+  syntax: '#eval("code", mode: "code")'
+  names: [eval]
+  context: inline
+  priority: P3
+  behavior: protected
+  example: |
+    #eval("1 + 1") \
+    #eval("(1, 2, 3, 4)").len() \
+    #eval("*Markup!*", mode: "markup")
+  source: https://typst.app/docs/reference/foundations/mod/
+  notes: The mode argument chooses markup, code or math parsing. Evaluated strings are not visible to the editor as source.
+
+- id: typst.scripting.assert
+  concept: assertion
+  name: Assert a condition
+  syntax: '#assert(condition, message: string)'
+  names: [assert]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #assert(1 + 1 == 2, message: "arithmetic works")
+    #assert.eq(2 * 2, 4)
+  validate: false
+  notes: Marked validate false as requested. The assert.eq form is shown on the mod page. A failing assert stops compilation, so the example is not safe to build as-is.
+  source: https://typst.app/docs/reference/foundations/mod/
+
+- id: typst.scripting.panic
+  concept: assertion
+  name: Stop compilation with a message
+  syntax: '#panic(message)'
+  names: [panic]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #panic("not implemented")
+  validate: false
+  notes: Marked validate false because it always fails. Use only in a template that is never reached.
+  source: https://typst.app/docs/reference/foundations/mod/
+
+- id: typst.scripting.context-expression
+  concept: context-expression
+  name: Context expression for location-dependent values
+  syntax: '#context expression'
+  names: [context]
+  context: inline
+  priority: P0
+  behavior: generated
+  example: |
+    #set text(lang: "de")
+    #context text.lang
+  source: https://typst.app/docs/reference/context/
+  notes: The result is opaque content and can only be placed, not inspected. Everything that depends on context must be inside the block.
+
+- id: typst.scripting.context-block-nested
+  concept: context-expression
+  name: Context block around several contextual calls
+  syntax: '#context { ... }'
+  names: [context, counter]
+  context: block
+  priority: P1
+  behavior: generated
+  example: |
+    #set heading(numbering: "1.")
+    = Introduction
+    #context [
+      Heading number: #counter(heading).get().first()
+    ]
+  source: https://typst.app/docs/reference/context/
+  notes: Nested context blocks always see the innermost context.
+
+- id: typst.scripting.counter-heading
+  concept: counter
+  name: Counter value at a location
+  syntax: '#context counter(key).get()'
+  names: [counter, get, display]
+  context: inline
+  priority: P0
+  behavior: generated
+  example: |
+    #set heading(numbering: "1.")
+    = Introduction <intro>
+    Text.
+    = Background
+    #context [
+      Now: #counter(heading).get() \
+      Intro: #counter(heading).at(<intro>)
+    ]
+  source: https://typst.app/docs/reference/introspection/counter/
+  notes: get returns an array of numbers at the current location. at takes a location or label.
+
+- id: typst.scripting.counter-step-update
+  concept: counter
+  name: Step and update a custom counter
+  syntax: '#counter(name).step() / #counter(name).update(n)'
+  names: [counter, step, update, display]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #let figs = counter("figures")
+    #figs.step()
+    Figure number #context figs.display().
+    #figs.update(5)
+    Now #context figs.display().
+  source: https://typst.app/docs/reference/introspection/counter/
+  notes: Counter updates take effect where the returned content is placed.
+
+- id: typst.scripting.state-update-get
+  concept: state
+  name: State value that changes through the document
+  syntax: '#let s = state(key, init)'
+  names: [state, update, get, final]
+  context: block
+  priority: P2
+  behavior: generated
+  example: |
+    #let star = state("star", 0)
+    #star.update(10)
+    Value: #context star.get().
+  source: https://typst.app/docs/reference/introspection/state/
+  notes: State can be read at any location. Overuse can cause the compiler to need extra passes.
+
+- id: typst.scripting.state-functional-update
+  concept: state
+  name: State updated by a function of the old value
+  syntax: '#state.update(old => new)'
+  names: [state, update, get]
+  context: block
+  priority: P3
+  behavior: generated
+  example: |
+    #let star = state("star", 0)
+    #star.update(old => old + 3)
+    Now #context star.get().
+  source: https://typst.app/docs/reference/introspection/state/
+  notes: The function receives the current value and returns the new one.
+
+- id: typst.scripting.query-selector
+  concept: query
+  name: Query elements in the document
+  syntax: '#context query(selector)'
+  names: [query, heading]
+  context: inline
+  priority: P1
+  behavior: generated
+  example: |
+    #set heading(numbering: "1.")
+    = One
+    = Two
+    #context query(heading.where(level: 1)).len()
+  source: https://typst.app/docs/reference/introspection/query/
+  notes: A query returns an array of elements. first, last and len are common follow-ups.
+
+- id: typst.scripting.query-location-loop
+  concept: query
+  name: Loop over query results with locations
+  syntax: '#context for el in query(selector) { el.location() }'
+  names: [query, location, counter]
+  context: block
+  priority: P2
+  behavior: generated
+  example: |
+    #set heading(numbering: "1.")
+    = Alpha
+    #pagebreak()
+    = Beta
+    #context for h in query(heading) [
+      #h.body on page #counter(page).at(h.location()).first() \
+    ]
+  source: https://typst.app/docs/reference/introspection/query/
+  notes: Each element has a location that can be used with counter.at.
+
+- id: typst.scripting.locate-label
+  concept: location
+  name: Position of a labelled element on the page
+  syntax: '#context locate(<label>).position()'
+  names: [locate]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    Background is at: \
+    #context locate(<back>).position()
+
+    = Introduction <intro>
+    #pagebreak()
+
+    = Background <back>
+  source: https://typst.app/docs/reference/introspection/locate/
+  notes: The selector must match exactly one element.
+
+- id: typst.scripting.here-position
+  concept: location
+  name: Current location
+  syntax: '#context here().position()'
+  names: [here]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #context [
+      I am located at
+      #here().position()
+    ]
+  source: https://typst.app/docs/reference/introspection/here/
+  notes: here inside counter.at or query selects the current location.
+
+- id: typst.scripting.metadata-label
+  concept: metadata
+  name: Invisible metadata with a label
+  syntax: '#metadata(value) <label>'
+  names: [metadata, query]
+  context: metadata
+  priority: P2
+  behavior: generated
+  example: |
+    #metadata("This is a note") <note>
+
+    #context {
+      query(<note>).first().value
+    }
+  source: https://typst.app/docs/reference/introspection/metadata/
+  notes: Metadata produces no visible output. Query finds it from elsewhere in the document.
+
+- id: typst.scripting.target
+  concept: target
+  name: Output target check
+  syntax: '#context target()'
+  names: [target]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #context [Output target: #target()]
+  source: https://typst.app/docs/reference/foundations/target/
+  notes: target returns a string that identifies the output format. Use it to choose a different rendering per format.
+
+- id: typst.scripting.html-element
+  concept: html-output
+  name: HTML element for the HTML target
+  syntax: '#html.elem(tag, body)'
+  names: ['html.elem', target]
+  context: inline
+  priority: P3
+  behavior: protected
+  example: |
+    #let kbd(it) = context {
+      if target() == "html" {
+        html.elem("kbd", it)
+      } else {
+        box(inset: (x: 3pt), radius: 3pt, fill: luma(240), raw(it))
+      }
+    }
+
+    Press #kbd("F1") for help.
+  validate: false
+  notes: Marked validate false because the html module is only available for the HTML target, and the paged example uses another branch. The shape is taken from the target page.
+  source: https://typst.app/docs/reference/foundations/target/
+
+- id: typst.scripting.plugin-load
+  concept: plugin
+  name: Load a WebAssembly plugin
+  syntax: '#let p = plugin("file.wasm")'
+  names: [plugin]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #let p = plugin("plugin.wasm")
+  validate: false
+  notes: Marked validate false because the plugin file is not part of the inventory. The plugin's exported functions depend on the file.
+  source: https://typst.app/docs/reference/foundations/plugin/
+
+- id: typst.scripting.csv-data
+  concept: data-loading
+  name: Load a CSV file as rows
+  syntax: '#csv("file.csv")'
+  names: [csv]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    #let rows = csv("data.csv")
+    #rows.len() rows and #rows.first().len() columns.
+  source: https://typst.app/docs/reference/data-loading/csv/
+  notes: Every cell is a string. Convert with int, float or the methods on those types before doing arithmetic.
+
+- id: typst.scripting.json-bytes
+  concept: data-loading
+  name: Parse JSON from bytes
+  syntax: '#json(bytes(string))'
+  names: [json, bytes]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #let data = json(bytes("{\"name\": \"Ada\", \"age\": 36}"))
+    #data.name is #data.age.
+  source: https://typst.app/docs/reference/data-loading/json/
+  notes: Only data.csv is in the inventory, so other formats are parsed from bytes. A file path works the same way in a document.
+
+- id: typst.scripting.yaml-bytes
+  concept: data-loading
+  name: Parse YAML from bytes
+  syntax: '#yaml(bytes(string))'
+  names: [yaml, bytes]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #let cfg = yaml(bytes("title: Notes\nauthor: Ada"))
+    #cfg.title by #cfg.author.
+  source: https://typst.app/docs/reference/data-loading/yaml/
+  notes: Keys become dictionary keys. Nested mappings become nested dictionaries.
+
+- id: typst.scripting.toml-bytes
+  concept: data-loading
+  name: Parse TOML from bytes
+  syntax: '#toml(bytes(string))'
+  names: [toml, bytes]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #let cfg = toml(bytes("title = \"Notes\"\nyear = 2026"))
+    #cfg.title, #cfg.year
+  source: https://typst.app/docs/reference/data-loading/toml/
+  notes: The string inside bytes is a normal Typst string, so inner quotes are escaped.
+
+- id: typst.scripting.read-text
+  concept: data-loading
+  name: Read a file as raw text
+  syntax: '#read("file.txt")'
+  names: [read, raw]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #raw(read("data.csv"), block: true, lang: "csv")
+  source: https://typst.app/docs/reference/data-loading/read/
+  notes: read returns a string for text and bytes when encoding is none.
+
+- id: typst.scripting.datetime-construct
+  concept: date-format
+  name: Construct a date
+  syntax: '#datetime(year: y, month: m, day: d)'
+  names: [datetime]
+  context: inline
+  priority: P3
+  behavior: protected
+  example: |
+    #let d = datetime(year: 2026, month: 1, day: 15)
+    #d.year() \
+    #d.display()
+  source: https://typst.app/docs/reference/foundations/datetime/
+  notes: Year, month and day make a date. Hour, minute and second make a time. Give all six for a datetime.
+
+- id: typst.scripting.datetime-today
+  concept: date-format
+  name: Current date
+  syntax: '#datetime.today().display()'
+  names: [datetime, today]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    Printed on #context datetime.today().display().
+  source: https://typst.app/docs/reference/foundations/datetime/
+  notes: The output changes between builds, so it is not reproducible. Avoid it in fixtures.
+
+- id: typst.scripting.calc-rounding
+  concept: arithmetic
+  name: Rounding and clamping numbers
+  syntax: 'calc.round(value, digits: n) / calc.clamp(value, min, max)'
+  names: ['calc.round', 'calc.clamp', 'calc.floor', 'calc.ceil']
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #calc.round(3.14159, digits: 2) \
+    #calc.floor(2.7) \
+    #calc.ceil(2.1) \
+    #calc.clamp(15, 0, 10)
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Round needs the digits key to round to a decimal place.
+
+- id: typst.scripting.calc-powers
+  concept: arithmetic
+  name: Powers, roots and absolute value
+  syntax: 'calc.pow(base, exp) / calc.sqrt(x) / calc.abs(x)'
+  names: ['calc.pow', 'calc.sqrt', 'calc.abs']
+  context: inline
+  priority: P3
+  behavior: protected
+  example: |
+    #calc.pow(2, 10) \
+    #calc.sqrt(16) \
+    #calc.abs(-3)
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Math mode has its own syntax for powers. Use calc in markup and code.
+
+- id: typst.scripting.calc-min-max-rem
+  concept: arithmetic
+  name: Minimum, maximum and remainder
+  syntax: 'calc.min(a, b) / calc.max(a, b) / calc.rem(a, b)'
+  names: ['calc.min', 'calc.max', 'calc.rem', 'calc.odd']
+  context: inline
+  priority: P3
+  behavior: protected
+  example: |
+    #calc.min(3, 7) \
+    #calc.max(3, 7) \
+    #calc.rem(7, 3) \
+    #calc.odd(5)
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: rem keeps the sign of the dividend. rem-euclid is the always-positive version.
