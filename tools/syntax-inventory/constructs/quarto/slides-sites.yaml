@@ -288,21 +288,32 @@
 
 - id: quarto.revealjs.code-line-highlight
   concept: code-block-highlighted
-  name: Highlight steps in a slide code block
-  syntax: '```{.python code-line-numbers="..."}'
+  name: Highlight lines in a slide code block
+  syntax: '```{.python code-line-numbers="6-8"}'
   names: [code-line-numbers]
   context: block
   priority: P2
   behavior: protected
   editable: []
   example: |
-    ```{.python code-line-numbers="1|2|3-4"}
-    import pandas as pd
-    df = pd.read_csv("data.csv")
-    df.describe()
+    ```{.python code-line-numbers="|6|9"}
+    import numpy as np
+    import matplotlib.pyplot as plt
+    r = np.arange(0, 2, 0.01)
+    theta = 2 * np.pi * r
+    fig, ax = plt.subplots()
     ```
+  variants:
+    - |
+      ```{.python code-line-numbers="6-8"}
+      import numpy as np
+      import matplotlib.pyplot as plt
+      r = np.arange(0, 2, 0.01)
+      theta = 2 * np.pi * r
+      fig, ax = plt.subplots()
+      ```
   source: https://quarto.org/docs/presentations/revealjs/index.html
-  notes: The code-line-numbers value is a string in the schema. The step syntax with vertical bars is a revealjs convention that the local schema does not spell out, so verify it.
+  notes: A leading bar with numbers gives progressive steps, so the highlight moves through the slide's fragments. Ranges and comma lists work the same way.
 
 - id: quarto.revealjs.title-slide-attributes
   concept: slide-title
@@ -699,7 +710,7 @@
       dashboard:
         orientation: columns
     ---
-  source: https://quarto.org/docs/dashboard/layouts.html
+  source: https://quarto.org/docs/dashboards/layout.html
 
 - id: quarto.dashboard.rows
   concept: dashboard-row
@@ -721,7 +732,7 @@
     ## Row
 
     Text in a second row.
-  source: https://quarto.org/docs/dashboard/layouts.html
+  source: https://quarto.org/docs/dashboards/layout.html
   notes: A level-2 heading starts a row in rows orientation. The height attribute is read from the heading.
 
 - id: quarto.dashboard.columns
@@ -741,7 +752,7 @@
     ## Column
 
     Wide content.
-  source: https://quarto.org/docs/dashboard/layouts.html
+  source: https://quarto.org/docs/dashboards/layout.html
 
 - id: quarto.dashboard.card
   concept: dashboard-card
@@ -759,50 +770,160 @@
     #| title: "Totals"
     print(total)
     ```
-  source: https://quarto.org/docs/dashboard/components.html
+  source: https://quarto.org/docs/dashboards/data-display.html
   notes: The card title and the cell title option are both read. The cell options come from the cell-card schema.
 
 - id: quarto.dashboard.valuebox
   concept: dashboard-valuebox
   name: Valuebox cell
-  syntax: "```{r}\n#| context: valuebox"
-  names: [valuebox, context, color, title]
+  syntax: "```{r}\n#| content: valuebox"
+  names: [valuebox, content, color, title]
   context: cell
   priority: P2
   behavior: generated
-  editable: [title, value]
+  editable: [title]
   example: |
     ```{r}
     #| title: "Revenue"
-    #| context: valuebox
+    #| content: valuebox
     #| color: success
     paste0("$", format(total, big.mark = ","))
     ```
   variants:
     - |
       ```{python}
-      #| context: valuebox
+      #| content: valuebox
       #| title: "Users"
       #| color: primary
       len(users)
       ```
-  source: https://quarto.org/docs/dashboard/components.html
-  notes: The context option takes valuebox, sidebar, toolbar, card-sidebar or card-toolbar, from the cell-card schema. The color list is primary, secondary, success, info, warning, danger, light and dark.
+  source: https://quarto.org/docs/dashboards/data-display.html
+  notes: The content option takes valuebox, sidebar, toolbar, card-sidebar or card-toolbar, from the cell-card schema. The color values are primary, secondary, success, info, warning, danger, light and dark. The context option is a separate jupyter execution setting and does not select the element.
 
-- id: quarto.manuscript.article
+- id: quarto.manuscript.code-links
   concept: manuscript
-  name: Manuscript project main article
-  syntax: 'manuscript: article: index.qmd'
-  names: [manuscript, article]
+  name: Manuscript code links and MECA bundle
+  syntax: 'manuscript: code-links: ... meca-bundle: true'
+  names: [manuscript, code-links, meca-bundle]
   context: metadata
   priority: P3
   behavior: protected
-  editable: []
+  editable: [link-text]
   example: |
     project:
       type: manuscript
 
     manuscript:
-      article: index.qmd
-  source: https://quarto.org/docs/manuscripts/
-  notes: The manuscript project type renders an article with its code and data. Other manuscript keys are not covered here.
+      code-links:
+        - text: "Repository"
+          href: https://github.com/example/project
+          icon: github
+      meca-bundle: true
+  source: https://quarto.org/docs/manuscripts/index.html
+  notes: code-links is listed in the manuscript schema with text, href, icon, rel and target keys. meca-bundle asks for a MECA archive. The article file itself is the article key, covered by the project-type record in metadata.
+
+- id: quarto.revealjs.r-stack
+  concept: slide-stack
+  name: Stack layout for overlapping fragments
+  syntax: '::: {.r-stack}'
+  names: [r-stack, fragment]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [children]
+  example: |
+    ::: {.r-stack}
+    ![](image1.png){.fragment width="450" height="300"}
+
+    ![](image2.png){.fragment width="450" height="300"}
+    :::
+  source: https://quarto.org/docs/presentations/revealjs/advanced.html
+  notes: Elements are centered on top of each other. Pair with fragments to reveal them one at a time.
+
+- id: quarto.revealjs.r-stretch
+  concept: slide-stretch
+  name: Stretch an image to fill the slide
+  syntax: '![](image.png){.r-stretch}'
+  names: [r-stretch, nostretch]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ![A full-height figure](figure.png){.r-stretch}
+  variants:
+    - |
+      ## Scrollable slide {.scrollable .nostretch}
+
+      ![Not stretched](figure.png)
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: Use r-stretch on individual images when auto-stretch is off or the slide is scrollable. The nostretch class on a slide turns auto-stretch off for that slide.
+
+- id: quarto.revealjs.auto-animate-id
+  concept: slide-auto-animate
+  name: Matching animation ids across slides
+  syntax: '::: {data-id="name"}'
+  names: [data-id, auto-animate-id, auto-animate-delay]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [body]
+  example: |
+    ## Step one {auto-animate=true}
+
+    ::: {data-id="box1" style="width: 200px; height: 150px;"}
+    :::
+
+    ## Step two {auto-animate=true}
+
+    ::: {data-id="box1" auto-animate-delay="0.1" style="width: 300px; height: 150px;"}
+    :::
+  source: https://quarto.org/docs/presentations/revealjs/advanced.html
+  notes: data-id gives matching elements an identity when automatic matching has nothing to go on. The revealjs advanced page uses data-id, while the classes list also names auto-animate-id on headings. Confirm which one a given Quarto version accepts.
+
+- id: quarto.revealjs.fragment-effects
+  concept: slide-fragment
+  name: Fragment effect classes
+  syntax: '{.fragment .fade-out}'
+  names: [fragment, fade-out, fade-up, fade-in-then-out, highlight-red, grow]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [body]
+  example: |
+    ::: {.fragment .fade-out}
+    Fade out.
+    :::
+
+    ::: {.fragment .highlight-red}
+    Highlight red.
+    :::
+
+    ::: {.fragment .fade-up}
+    Slide up while fading in.
+    :::
+  source: https://quarto.org/docs/presentations/revealjs/advanced.html
+  notes: The effect is a second class next to fragment. Other names listed in the class table are grow, shrink, strike, semi-fade-out and highlight colors.
+
+- id: quarto.revealjs.incremental-div
+  concept: slide-incremental
+  name: Incremental or non-incremental list block
+  syntax: '::: {.incremental}  or  ::: {.nonincremental}'
+  names: [incremental, nonincremental]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [items]
+  example: |
+    ::: {.nonincremental}
+    - Eat spaghetti
+    - Drink coffee
+    :::
+  variants:
+    - |
+      ::: {.incremental}
+      - First item
+      - Second item
+      :::
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The div class overrides the document incremental option for the list inside it.

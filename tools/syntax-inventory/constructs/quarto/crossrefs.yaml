@@ -89,7 +89,7 @@
     :::
 
     See @fig-animals, specifically @fig-cat.
-  source: https://quarto.org/docs/authoring/subfigures.html
+  source: https://quarto.org/docs/authoring/figures.html
   notes: Each labeled child becomes a subfigure with its own number. The paragraph after the children is the caption of the group.
 
 - id: quarto.crossref.fig-subfig-cell
@@ -124,7 +124,7 @@
       plt.plot(x)
       plt.plot(y)
       ```
-  source: https://quarto.org/docs/authoring/subfigures.html
+  source: https://quarto.org/docs/authoring/figures.html
   notes: fig-subcap accepts a list of strings, one per plot, or true for automatic letter labels.
 
 - id: quarto.crossref.fig-subcap-true
@@ -146,7 +146,7 @@
     plot(x)
     plot(y)
     ```
-  source: https://quarto.org/docs/authoring/subfigures.html
+  source: https://quarto.org/docs/authoring/figures.html
   notes: Subfigures get (a), (b) style letters automatically. The schema allows the value true or a list of strings.
 
 - id: quarto.crossref.tbl-cell-label
@@ -1042,7 +1042,7 @@
 
     Grid of plots.
     :::
-  source: https://quarto.org/docs/authoring/subfigures.html
+  source: https://quarto.org/docs/authoring/figures.html
   notes: The subfigure labels are referenced inside the parent caption or in prose.
 
 - id: quarto.crossref.ref-section-bracketed
@@ -1059,3 +1059,69 @@
 
     ## Methods {#sec-methods}
   source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.rem
+  concept: remark
+  name: Remark block reference kind
+  syntax: '::: {#rem-x}'
+  names: [rem-x]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#rem-note}
+
+    ## Remark
+
+    The bound is not tight.
+
+    :::
+
+    See @rem-note for the caveat.
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: rem is a block-style kind in the cross-reference prefix table. It is numbered and referenceable like the theorem kinds.
+
+- id: quarto.crossref.sol
+  concept: solution
+  name: Solution block reference kind
+  syntax: '::: {#sol-x}'
+  names: [sol-x]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#sol-exercise}
+
+    ## Solution
+
+    Substitute the values and simplify.
+
+    :::
+
+    Compare with @sol-exercise.
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: sol is listed with the block-style kinds. The heading inside the div gives the title.
+
+- id: quarto.crossref.alg
+  concept: algorithm
+  name: Algorithm block reference kind
+  syntax: '::: {#alg-x}'
+  names: [alg-x]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#alg-sort}
+
+    ## Insertion sort
+
+    Repeatedly insert each item into the sorted prefix.
+
+    :::
+
+    The method is given in @alg-sort.
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: alg is a theorem-style kind in the prefix table. The example body is prose, not code, so it parses as a plain div.
