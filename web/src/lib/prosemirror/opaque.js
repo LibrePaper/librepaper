@@ -1,12 +1,13 @@
 import { balancedGroupEnd, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { latexEnvironment } from "./advanced.js";
+import { scanTypstScripts } from "./typst-script.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
 // blocks. Classification happens on complete lines so command arguments are
 // never mistaken for independent commands.
 const supportedLatexEnvironments = new Set([
   "figure", "equation", "equation*", "align", "align*",
-  "gather", "gather*", "enumerate", "itemize", "abstract", "letter", "theorem", "proof", "lemma",
+  "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
   "frame",
   "proposition", "corollary", "definition", "example", "assumption", "tabular", "tabular*", "longtable",
 
@@ -45,6 +46,7 @@ function isTypstUnsafe(line, containers = new Map()) {
   const custom = /^\s*#([A-Za-z_][\w-]*)\b/.exec(line)?.[1];
   if (custom && customNames.has(custom) && !containers.has(custom)) return true;
   line = line.replace(/(?<!\\)\/\/[^\n]*$/, "");
+  for (const script of scanTypstScripts(line).reverse()) line = line.slice(0, script.from) + line.slice(script.to);
   const known = new Set([...supportedTypstBlockCommands, ...(containers instanceof Map ? containers.keys() : containers)]);
   const unknown = [...line.matchAll(/(?<!\\)#([A-Za-z_][\w-]*)\b/g)].some(m => !known.has(m[1]));
   if (!unknown) return false;
@@ -77,6 +79,8 @@ export function protect(source, format, { environments = new Map(), typstContain
   const extraEnvironments = environments instanceof Map ? environments.keys() : environments;
   const latexEnvironments = new Set([...supportedLatexEnvironments, ...extraEnvironments]);
   const chunks = [];
+  const typstScripts = format === "typst" ? scanTypstScripts(source) : [];
+  let typstScriptCursor = 0;
   const append = (raw, text) => {
     const last = chunks.at(-1);
     if (last && (!text.trim() || (!raw && !last.raw))) last.text += text;
@@ -85,6 +89,17 @@ export function protect(source, format, { environments = new Map(), typstContain
   for (let i = 0; i < lines.length; i++) {
     let text = lines[i];
     const latex = format === "latex";
+    if (!latex) {
+      const lineStart = offsets[i], lineEnd = lineStart + text.length;
+      while (typstScriptCursor < typstScripts.length && typstScripts[typstScriptCursor].from < lineStart) typstScriptCursor++;
+      const range = typstScripts[typstScriptCursor];
+      const script = range?.from >= lineStart && range.from < lineEnd && range.to > lineEnd ? range : null;
+      if (script) {
+        while (i + 1 < lines.length && offsets[i + 1] < script.to) text += lines[++i];
+        append(false, text);
+        continue;
+      }
+    }
     const env = latex && /^\s*\\begin\{([^}]+)\}/.exec(text)?.[1];
     if (env) {
       const range = latexEnvironment(source, offsets[i] + (text.match(/^\s*/)?.[0].length || 0));
@@ -94,7 +109,7 @@ export function protect(source, format, { environments = new Map(), typstContain
         while (i + 1 < lines.length) text += lines[++i];
       }
       const math = /^(equation|align|gather)\*?$/.test(env);
-      append(!range || !latexEnvironments.has(env) || (!math && isLatexUnsafe(text, latexEnvironments)), text);
+      append(!range || !latexEnvironments.has(env) || (!math && env !== "frontmatter" && isLatexUnsafe(text, latexEnvironments)), text);
       continue;
     }
     // Consume multiline arguments as one unit. Never interpret their body as

@@ -4,6 +4,7 @@ import { latexEnvironment, latexListParts } from "./advanced.js";
 import { parseQuartoCallout } from "./callouts.js";
 import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
+import { blockquoteSourceLines } from "./blockquote.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -316,9 +317,31 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     return true;
   };
 
+  const mapBlockquote = (block, pmPos, rawStart, raw) => {
+    const trailing = block.attrs?.trailing || "";
+    const lines = blockquoteSourceLines(raw.slice(0, raw.length - trailing.length));
+    if (!lines || lines.length !== block.childCount) return false;
+    let visual = pmPos + 1;
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
+      const paragraph = block.child(index);
+      if (paragraph.type.name !== "paragraph" || paragraph.attrs.leading !== line.prefix || paragraph.attrs.trailing !== line.ending ||
+          paragraph.attrs.raw !== raw.slice(line.from, line.to)) return false;
+      const textFrom = line.from + line.prefix.length;
+      const textTo = line.to - line.ending.length;
+      hidden(visual + 1, rawStart + line.from, rawStart + textFrom);
+      if (!mapInlineChildren(paragraph, visual, rawStart + textFrom, rawStart + textTo)) return false;
+      hidden(visual + paragraph.nodeSize - 1, rawStart + textTo, rawStart + line.to);
+      visual += paragraph.nodeSize;
+    }
+    hidden(pmPos + block.nodeSize - 1, rawStart + lines.at(-1).to, rawStart + raw.length);
+    return true;
+  };
+
   const mapBlockContent = (block, pmPos, rawStart, raw, start, end) => {
     const type = block.type.name;
     const attrs = block.attrs || {};
+    if (type === "blockquote") return mapBlockquote(block, pmPos, rawStart, raw);
     if (type === "paragraph") {
       const range = inlineRange(block, raw, format);
       return range && mapInlineChildren(block, pmPos, rawStart + range[0], rawStart + range[1]);

@@ -4,6 +4,7 @@ import "./editor.css";
 import "./tables.css";
 import "./cells.css";
 import "./frame-controls.css";
+import "./blockquote.css";
 import "./styles.css";
 import "./callouts.css";
 import { Schema } from "prosemirror-model";
@@ -235,7 +236,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   dom.className = "pm-container";
   const title = document.createElement("input");
   title.className = "pm-container-title";
-  const sourceFrameTitle = format === "latex" && ["frame", "letter"].includes(node.attrs.environment);
+  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions"].includes(node.attrs.environment);
   title.type = "text";
   title.value = String(node.attrs.title ?? "");
   let titleBaseRaw = node.attrs.raw;

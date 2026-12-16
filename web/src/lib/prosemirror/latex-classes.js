@@ -1,0 +1,114 @@
+import { latexEnvironment, parseLatexContainer } from "./advanced.js";
+import { balancedGroupEnd } from "./inline-scanner.js";
+import { fingerprint } from "./native.js";
+
+const rawBlock = value => ({ type: "raw_block", attrs: { value, format: "latex" } });
+
+/** Parse the conventional letter environment while keeping its recipient visible. */
+export function parseLatexLetter(source, parseBlocks, parseInline) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const range = latexEnvironment(source, leading);
+  if (!range || range.environment !== "letter" || source.slice(range.end).trim()) return null;
+  let at = range.openEnd;
+  while (/[ \t\r\n]/.test(source[at] || "")) at++;
+  if (source[at] !== "{") return null;
+  const addressEnd = balancedGroupEnd(source, at, "{", "}");
+  if (addressEnd == null || addressEnd > range.closeStart) return null;
+  const recipientFrom = at + 1;
+  const recipientTo = addressEnd - 1;
+  const recipientRaw = source.slice(recipientFrom, recipientTo);
+  const recipientLeading = recipientRaw.match(/^\s*/)?.[0] || "";
+  const recipientTrailing = recipientRaw.match(/\s*$/)?.[0] || "";
+  const content = parseBlocks(source.slice(addressEnd, range.closeStart));
+  content.unshift({
+    type: "paragraph",
+    attrs: { raw: recipientRaw, format: "latex", leading: recipientLeading, trailing: recipientTrailing },
+    content: parseInline(recipientRaw.slice(recipientLeading.length, recipientRaw.length - recipientTrailing.length || recipientRaw.length)),
+  });
+  return {
+    type: "container",
+    attrs: {
+      environment: "letter", title: "", raw: source, format: "latex",
+      bodyStart: addressEnd, bodyEnd: range.closeStart, recipientFrom, recipientTo,
+    },
+    content,
+  };
+}
+
+/** Parse only the bounded editable title and abstract in an Elsevier frontmatter block. */
+export function parseLatexFrontmatter(source, parseBlocks, parseInline) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const range = latexEnvironment(source, leading);
+  if (!range || range.environment !== "frontmatter" || source.slice(range.end).trim()) return null;
+  const opaque = () => rawBlock(source);
+  const titles = [...source.slice(range.openEnd, range.closeStart).matchAll(/\\title\b\s*/g)];
+  if (titles.length !== 1) return opaque();
+  const titleStart = range.openEnd + titles[0].index;
+  const open = titleStart + titles[0][0].length;
+  if (source[open] !== "{") return opaque();
+  const titleEnd = balancedGroupEnd(source, open, "{", "}");
+  if (titleEnd == null || titleEnd > range.closeStart) return opaque();
+  const abstractStart = source.indexOf("\\begin{abstract}", titleEnd);
+  if (abstractStart < 0 || abstractStart >= range.closeStart) return opaque();
+  const abstractRange = latexEnvironment(source, abstractStart);
+  if (!abstractRange || abstractRange.environment !== "abstract" || abstractRange.end > range.closeStart) return opaque();
+
+  const children = [];
+  const before = source.slice(range.openEnd, titleStart);
+  if (before.trim()) children.push(rawBlock(before));
+  const titleFrom = before.trim() ? titleStart : range.openEnd;
+  const gap = source.slice(titleEnd, abstractStart);
+  const titleTrailing = `}${gap.trim() ? "" : gap}`;
+  const titleRaw = source.slice(titleFrom, titleEnd + (gap.trim() ? 0 : gap.length));
+  const titleNode = {
+    type: "paragraph",
+    attrs: { raw: titleRaw, format: "latex", leading: source.slice(titleFrom, open + 1), trailing: titleTrailing },
+    content: parseInline(source.slice(open + 1, titleEnd - 1)),
+  };
+  titleNode.attrs.original = fingerprint(titleNode);
+  children.push(titleNode);
+  if (gap.trim()) children.push(rawBlock(gap));
+  const abstractRaw = source.slice(abstractStart, abstractRange.end);
+  const abstractNode = parseLatexContainer(abstractRaw, new Map(), parseBlocks);
+  if (!abstractNode || abstractNode.attrs.environment !== "abstract") return opaque();
+  const afterAbstract = source.slice(abstractRange.end, range.closeStart);
+  if (!afterAbstract.trim()) {
+    abstractNode.attrs.raw += afterAbstract;
+    abstractNode.attrs.trailing = afterAbstract;
+  }
+  abstractNode.attrs.original = fingerprint(abstractNode);
+  children.push(abstractNode);
+  if (afterAbstract.trim()) children.push(rawBlock(afterAbstract));
+  return {
+    type: "container",
+    attrs: { environment: "frontmatter", raw: source, format: "latex", bodyStart: range.openEnd, bodyEnd: range.closeStart },
+    content: children,
+  };
+}
+
+/** Parse only bounded one-argument letter commands into editable paragraph content. */
+export function parseLatexClassParagraph(source, parseInline) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const command = /^\\(opening|closing|question)\b/.exec(source.slice(leading));
+  if (!command) return null;
+  let open = leading + command[0].length;
+  while (/[ \t]/.test(source[open] || "")) open++;
+  if (command[1] === "question") {
+    const trailing = source.match(/\s*$/)?.[0] || "";
+    const end = source.length - trailing.length;
+    if (end <= open) return null;
+    return {
+      type: "paragraph",
+      attrs: { raw: source, format: "latex", leading: source.slice(0, open), trailing },
+      content: parseInline(source.slice(open, end)),
+    };
+  }
+  if (source[open] !== "{") return null;
+  const end = balancedGroupEnd(source, open, "{", "}");
+  if (end == null || source.slice(end).trim()) return null;
+  return {
+    type: "paragraph",
+    attrs: { raw: source, format: "latex", leading: source.slice(0, open + 1), trailing: source.slice(end - 1) },
+    content: parseInline(source.slice(open + 1, end - 1)),
+  };
+}

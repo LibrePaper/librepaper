@@ -5,6 +5,7 @@ import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { parseQuartoDiv, serializeQuartoDiv, isQuartoDivOpening } from "./quarto-structures.js";
 import { findMetadataTitle, replaceMetadataTitle } from "./metadata-title.js";
+import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
 // Lossless Markdown-family projection for the ProseMirror prototype. Anything
 // outside the small supported subset stays as an opaque native source block.
 const node = (type, attrs = {}, content) => ({
@@ -302,7 +303,7 @@ function linesWithOffsets(source) {
 function splitBlocks(source, format) {
   const lines = linesWithOffsets(source);
   const result = [];
-  let start = 0, fence = null, math = false, inList = false, divFences = [];
+  let start = 0, fence = null, math = false, inList = false, inQuote = false, divFences = [];
   const push = end => {
     if (end > start) result.push(source.slice(start, end));
     start = end;
@@ -317,6 +318,8 @@ function splitBlocks(source, format) {
       if (fenceMark?.[0] === fence[0] && fenceMark.length >= fence.length && trimmed === fenceMark) { fence = null; if (!divFences.length) push(end); }
       continue;
     }
+    const quoteLine = (format === "markdown" || format === "quarto") && /^ {0,3}>/.test(value);
+    if (inQuote && !quoteLine) { push(lineStart); inQuote = false; }
     if (fenceMark) {
       if (!divFences.length && source.slice(start, lineStart).trim()) push(lineStart);
       inList = false;
@@ -342,6 +345,12 @@ function splitBlocks(source, format) {
       if (source.slice(start, lineStart).trim()) push(lineStart);
       const fence = /^\s*(:{3,})/.exec(value)?.[1];
       divFences = [fence.length];
+      inList = false;
+      continue;
+    }
+    if (quoteLine) {
+      if (!inQuote && source.slice(start, lineStart).trim()) push(lineStart);
+      inQuote = true;
       inList = false;
       continue;
     }
@@ -392,6 +401,8 @@ function parseBlock(raw, format, context) {
       return withSource(node("paragraph", { format, leading: prefix }, inline(footnote[3], format, context)), raw, format, prefix, trail);
     }
     if (parseReferenceDefinition(body)) return node("raw_block", { value: raw, format });
+    const quote = parseBlockquote(raw, format, (value, fmt) => inline(value, fmt, context), trail);
+    if (quote) return quote;
   }
   if (format === "quarto") {
     const tableCaption = /^(Table:[ \t]*)([\s\S]*?)([ \t]+\{#tbl-[A-Za-z0-9_.:-]+\})?$/.exec(body);
@@ -600,6 +611,7 @@ function renderBlock(value, format) {
   const children = value.content || [];
   let rendered;
   if (value.type === "raw_block") return attrs.value;
+  if (value.type === "blockquote") return serializeBlockquote(value, children => inlineChildrenOut(children, format));
   if (value.type === "quarto_cell") return renderQuartoCell(value);
   if (value.type === "table") return serializeTable(value, format, { serializeInline: item => inlineOut(item, format) }) ?? attrs.raw ?? "";
   if (value.type === "heading") {
