@@ -1,0 +1,256 @@
+// Runs the edit fixtures (tools/syntax-inventory/edits/fixtures.json) through the planner.
+// The contract is tools/syntax-inventory/edits/README.md.
+import { isDeepStrictEqual } from "node:util";
+import { Schema } from "prosemirror-model";
+import { EditorState } from "prosemirror-state";
+import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
+import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
+import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
+
+const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
+const KINDS = ["unchanged", "beside", "type", "typing", "hidden", "object-delete", "object-source"];
+const FORMATS = ["latex", "typst", "markdown", "quarto"];
+const OBJECT_TYPES = new Set(["math_inline", "math_display", "citation", "raw_inline", "raw_block", "figure"]);
+// Types the object dialog edits, through the first of EXPRESSION_ATTRS they carry (editor.js).
+const DIALOG_TYPES = new Set(["math_inline", "math_display", "citation", "raw_inline", "raw_block"]);
+const EXPRESSION_ATTRS = ["expression", "value", "tex", "source"];
+const BOOKKEEPING = new Set(["raw", "original", "originalValue", "leading", "trailing", "source", "prefix", "suffix", "tail"]);
+
+class Failure extends Error {
+  constructor(reason, message) {
+    super(message);
+    this.reason = reason;
+  }
+}
+const fail = (reason, message) => {
+  throw new Failure(reason, message);
+};
+const show = (text) => text.replace(/\n/g, "\\n");
+const splice = (text, from, to, insert) => text.slice(0, from) + insert + text.slice(to);
+const docFor = (source, format) => schema.nodeFromJSON(parse(source, format));
+
+function context(f) {
+  const doc = docFor(f.source, f.format);
+  return {
+    source: f.source,
+    format: f.format,
+    doc,
+    map: createPositionMap(doc, f.source, f.format),
+    state: EditorState.create({ schema, doc }),
+  };
+}
+
+// Visual span of `text` at source offset `at`. Fails unless editable text really holds it there.
+function editableSpan(ctx, at, text) {
+  const from = ctx.map.toVisual(at, 1);
+  const to = ctx.map.toVisual(at + text.length, -1);
+  if (!Number.isInteger(from) || !Number.isInteger(to)) fail("not-editable", `${JSON.stringify(text)} has no visual position`);
+  let atom = false;
+  ctx.doc.nodesBetween(from, to, (node) => {
+    if (node.isLeaf && !node.isText) atom = true;
+  });
+  if (atom || ctx.doc.textBetween(from, to, "", "") !== text) fail("not-editable", `${JSON.stringify(text)} is not editable text`);
+  return { from, to };
+}
+
+function sourceRange(ctx, pos, node) {
+  if (node.isBlock) {
+    const block = ctx.map.blocks.find((entry) => entry.from === pos);
+    if (block) return Number.isInteger(block.start) ? { from: block.start, to: block.end } : null;
+  }
+  const from = ctx.map.toSource(pos, -1);
+  const to = ctx.map.toSource(pos + node.nodeSize, 1);
+  return Number.isInteger(from) && Number.isInteger(to) ? { from, to } : null;
+}
+
+// The object node whose source is exactly `text` (blocks compared without their blank lines).
+function findObject(ctx, text, start) {
+  let found = null;
+  ctx.doc.descendants((node, pos) => {
+    if (found || !OBJECT_TYPES.has(node.type.name)) return;
+    const range = sourceRange(ctx, pos, node);
+    if (!range) return;
+    const actual = ctx.source.slice(range.from, range.to);
+    if (node.isBlock ? actual.trim() === text : range.from === start && actual === text) found = { node, pos };
+  });
+  return found;
+}
+
+// A block removed: one blank line between its neighbours, nothing else changed.
+function removedBlock(source, from, to) {
+  const left = source.slice(0, from).replace(/\s+$/, "");
+  const right = source.slice(to).replace(/^\s+/, "");
+  if (!left) return right;
+  return right ? `${left}\n\n${right}` : `${left}\n`;
+}
+
+function checkUndo(source, result) {
+  let shift = 0;
+  const inverse = [...(result.changes ?? [])]
+    .sort((a, b) => a.from - b.from)
+    .map((change) => {
+      const from = change.from + shift;
+      shift += change.insert.length - (change.to - change.from);
+      return { from, to: from + change.insert.length, insert: change.expected, expected: change.insert };
+    });
+  let value = result.source;
+  for (const change of inverse.reverse()) {
+    if (value.slice(change.from, change.to) !== change.expected) fail("undo", `undo: the splice at ${change.from} does not match the edited source`);
+    value = splice(value, change.from, change.to, change.insert);
+  }
+  if (value !== source) fail("undo", `undo: reversing the change gives ${JSON.stringify(value)}, not the original`);
+}
+
+// Bookkeeping attrs are dropped; the rest of the JSON must match a fresh parse exactly.
+function normalize(json) {
+  if (Array.isArray(json)) return json.map(normalize);
+  if (!json || typeof json !== "object") return json;
+  const out = {};
+  for (const [key, value] of Object.entries(json)) {
+    out[key] = key === "attrs" ? Object.fromEntries(Object.entries(value).filter(([name]) => !BOOKKEEPING.has(name))) : normalize(value);
+  }
+  return out;
+}
+
+function checkReparse(doc, source, format) {
+  let fresh;
+  try {
+    fresh = normalize(docFor(source, format).toJSON());
+  } catch (err) {
+    fail("reparse", `reparse: parsing the edited source failed: ${err.message}`);
+  }
+  if (!isDeepStrictEqual(normalize(doc.toJSON()), fresh)) fail("reparse", `reparse: the edited document differs from parsing ${JSON.stringify(source)}`);
+}
+
+// Plans one transaction and checks the source, then undo and reparse.
+function edit(ctx, build, expected) {
+  const tr = build(ctx.state.tr);
+  const after = ctx.state.apply(tr);
+  const result = planTransaction({ before: ctx.state, after, source: ctx.source, format: ctx.format, map: ctx.map, transactions: [tr] });
+  if (typeof result.reason === "string") fail(result.reason, `planner rejected the edit: ${result.reason}`);
+  if (result.source !== expected) fail("wrong-source", `expected ${JSON.stringify(expected)}\n     got ${JSON.stringify(result.source)}`);
+  checkUndo(ctx.source, result);
+  checkReparse(after.doc, result.source, ctx.format);
+}
+
+function checksFor(f) {
+  const checks = [];
+  const add = (name, kind, run) => checks.push({ name, kind, run });
+  const sourceAt = (text) => f.offset + f.example.indexOf(text);
+
+  add(`${f.id} unchanged`, "unchanged", () => {
+    const out = serialize(parse(f.source, f.format), f.format);
+    if (out !== f.source) fail("round-trip", `serialize gave ${JSON.stringify(out)}`);
+  });
+
+  for (const text of f.type) {
+    add(`${f.id} type:${text}`, "type", (ctx) => {
+      const at = sourceAt(text);
+      const span = editableSpan(ctx, at, text);
+      edit(ctx, (tr) => tr.insertText("Zebra", span.from, span.to), splice(f.source, at, at + text.length, "Zebra"));
+    });
+  }
+  if (f.type.length) {
+    const text = f.type[0];
+    add(`${f.id} typing`, "typing", (ctx) => {
+      const at = sourceAt(text);
+      editableSpan(ctx, at, text);
+      const middle = at + Math.floor(text.length / 2);
+      const pos = ctx.map.toVisual(middle, 1);
+      if (!Number.isInteger(pos)) fail("not-editable", `no visual position inside ${JSON.stringify(text)}`);
+      edit(ctx, (tr) => tr.insertText("x", pos), splice(f.source, middle, middle, "x"));
+    });
+  }
+
+  if (f.beside) {
+    for (const word of ["Before", "After"]) {
+      add(`${f.id} beside:${word.toLowerCase()}`, "beside", (ctx) => {
+        const at = f.source.indexOf(`${word} stays.`);
+        if (at < 0) fail("not-editable", `"${word} stays." is missing from the document`);
+        const span = editableSpan(ctx, at, word);
+        const end = at + word.length;
+        edit(ctx, (tr) => tr.insertText("x", span.to), splice(f.source, end, end, "x"));
+      });
+    }
+  }
+
+  for (const text of f.hidden) {
+    add(`${f.id} hidden:${text}`, "hidden", (ctx) => {
+      const from = ctx.map.toVisual(f.offset, 1);
+      const to = ctx.map.toVisual(f.offset + f.example.length, -1);
+      const range = Number.isInteger(from) && Number.isInteger(to) ? [from, to] : [0, ctx.doc.content.size];
+      const textblocks = [];
+      ctx.doc.nodesBetween(range[0], range[1], (node) => {
+        if (node.isTextblock) textblocks.push(node.textContent);
+      });
+      if (textblocks.some((value) => value.includes(text))) fail("markup-visible", `${JSON.stringify(text)} is editable text`);
+    });
+  }
+
+  for (const text of f.objects) {
+    const start = sourceAt(text);
+    const end = start + text.length;
+    const name = show(text);
+    add(`${f.id} object:${name} delete`, "object-delete", (ctx) => {
+      const found = findObject(ctx, text, start);
+      if (!found) fail("no-object-node", `no object node owns exactly ${JSON.stringify(text)}`);
+      const expected = found.node.isBlock ? removedBlock(f.source, start, end) : splice(f.source, start, end, "");
+      edit(ctx, (tr) => tr.delete(found.pos, found.pos + found.node.nodeSize), expected);
+    });
+    add(`${f.id} object:${name} source`, "object-source", (ctx) => {
+      const found = findObject(ctx, text, start);
+      if (!found) fail("no-object-node", `no object node owns exactly ${JSON.stringify(text)}`);
+      const attr = EXPRESSION_ATTRS.find((key) => key in found.node.attrs);
+      if (!DIALOG_TYPES.has(found.node.type.name) || !attr) fail("not-editable", `${found.node.type.name} has no source the object dialog edits`);
+      const value = String(found.node.attrs[attr]);
+      const core = value.trim();
+      const index = text.indexOf(core);
+      if (!core || index < 0) fail("wrong-source", `the ${attr} attribute is not in the object's source`);
+      const at = start + index + core.length;
+      const updated = value.replace(core, () => `${core}Zq`);
+      edit(ctx, (tr) => tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, [attr]: updated }), splice(f.source, at, at, "Zq"));
+    });
+  }
+  return checks;
+}
+
+function runCheck(fixture, check) {
+  try {
+    check.run(context(fixture));
+    return { ok: true, reason: null, message: "" };
+  } catch (err) {
+    if (err instanceof Failure) return { ok: false, reason: err.reason, message: err.message };
+    return { ok: false, reason: "threw", message: `${err.name}: ${err.message}` };
+  }
+}
+
+export function runFixtures(fixtures) {
+  return fixtures.flatMap((f) =>
+    checksFor(f).map((check) => ({ id: f.id, format: f.format, kind: check.kind, name: check.name, ...runCheck(f, check) })),
+  );
+}
+
+export function reportMarkdown(results) {
+  const tally = new Map();
+  for (const r of results) {
+    const key = `${r.format} ${r.kind}`;
+    const row = tally.get(key) ?? { format: r.format, kind: r.kind, passed: 0, failed: 0 };
+    row[r.ok ? "passed" : "failed"] += 1;
+    tally.set(key, row);
+  }
+  const rows = [...tally.values()].sort(
+    (a, b) => FORMATS.indexOf(a.format) - FORMATS.indexOf(b.format) || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind),
+  );
+  const ids = [...new Set(results.map((r) => r.id))];
+  const clean = ids.filter((id) => results.every((r) => r.id !== id || r.ok));
+  const reasons = new Map();
+  for (const r of results.filter((r) => !r.ok)) reasons.set(r.reason, [...(reasons.get(r.reason) ?? []), r.name]);
+
+  const lines = ["# Edit fixture results", "", "## Checks by format", "", "| Format | Check | Passed | Failed |", "| --- | --- | ---: | ---: |"];
+  for (const row of rows) lines.push(`| ${row.format} | ${row.kind} | ${row.passed} | ${row.failed} |`);
+  lines.push("", "## Constructs with every check passing", "", ...(clean.length ? clean.map((id) => `- ${id}`) : ["None."]));
+  lines.push("", "## Failures by reason", "");
+  if (!reasons.size) lines.push("None.");
+  for (const reason of [...reasons.keys()].sort()) lines.push(`### ${reason}`, "", ...reasons.get(reason).map((name) => `- \`${name}\``), "");
+  return `${lines.join("\n")}\n`;
+}
