@@ -1,0 +1,203 @@
+- id: latex.math.displaymath-env
+  objects:
+    - |-
+      \begin{displaymath}
+        \sqrt{x^2 + y^2} \leq x + y
+      \end{displaymath}
+  hidden: ['\begin{displaymath}', '\end{displaymath}']
+
+- id: latex.math.alignat-env
+  objects:
+    - |-
+      \begin{alignat}{2}
+        x &= y      && \quad \text{by definition} \\
+        a &= b + c  && \text{otherwise}
+      \end{alignat}
+  hidden: ['\begin{alignat}', '\end{alignat}']
+
+- id: latex.math.gathered-block
+  objects: ['$whole']
+
+- id: latex.math.multline-env
+  objects:
+    - |-
+      \begin{multline}
+        f(x) = x + x^2 + x^3 + x^4 + x^5 + x^6 \\
+        + x^7 + x^8 + x^9 + x^{10}
+      \end{multline}
+  hidden: ['\begin{multline}', '\end{multline}']
+
+- id: latex.math.vmatrix-env
+  objects: ['$whole']
+
+- id: latex.math.tag-command
+  objects: ['$whole']
+
+- id: latex.math.notag-command
+  objects: ['$whole']
+
+- id: latex.math.nonumber-command
+  objects: ['$whole']
+
+- id: latex.math.intertext-command
+  objects: ['$whole']
+
+- id: latex.math.numberwithin-command
+  hidden:
+    - |-
+      \numberwithin{equation}{section}
+
+- id: latex.math.dfrac-command
+  objects: ['$whole']
+
+- id: latex.math.tfrac-command
+  objects: ['$whole']
+
+- id: latex.math.cfrac-command
+  objects: ['$whole']
+
+- id: latex.math.multiple-integral
+  objects: ['$whole']
+
+- id: latex.math.limits-command
+  objects: ['$whole']
+
+- id: latex.math.nolimits-command
+  objects: ['$whole']
+
+- id: latex.math.substack-command
+  objects: ['$whole']
+
+- id: latex.math.operatorname-star
+  objects: ['$whole']
+
+- id: latex.math.declare-paired-delimiter
+  hidden:
+    - |-
+      \DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+      \DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+
+- id: latex.math.big-sizes
+  objects: ['$whole']
+
+- id: latex.math.bigl-bigr
+  objects: ['$whole']
+
+- id: latex.math.middle-delimiter
+  objects: ['$whole']
+
+- id: latex.math.widehat-accent
+  objects: ['$whole']
+
+- id: latex.math.bar-accent
+  objects: ['$whole']
+
+- id: latex.math.overline-command
+  objects: ['$whole']
+
+- id: latex.math.tilde-accent
+  objects: ['$whole']
+
+- id: latex.math.dot-accent
+  objects: ['$whole']
+
+- id: latex.math.overbrace
+  objects: ['$whole']
+
+- id: latex.math.underbrace
+  objects: ['$whole']
+
+- id: latex.math.overset
+  objects: ['$whole']
+
+- id: latex.math.stackrel
+  objects: ['$whole']
+
+- id: latex.math.xrightarrow
+  objects: ['$whole']
+
+- id: latex.math.mathit-font
+  objects: ['$whole']
+
+- id: latex.math.mathsf-font
+  objects: ['$whole']
+
+- id: latex.math.bm-command
+  objects: ['$whole']
+
+- id: latex.math.phantom-command
+  objects: ['$whole']
+
+- id: latex.math.style-switch
+  objects: ['$whole']
+
+- id: latex.math.textcolor
+  objects: ['$whole']
+
+- id: latex.math.boxed-command
+  objects: ['$whole']
+
+- id: latex.math.cancel-command
+  objects: ['$whole']
+
+- id: latex.math.vdots-ddots
+  objects: ['$whole']
+
+- id: latex.math.arrows-long
+  objects: ['$whole']
+
+- id: latex.math.greek-variants
+  objects: ['$\varepsilon > 0$', '$\varphi(x)$', '$\vartheta$']
+
+- id: latex.math.probability-independence
+  type: ['mean independent and dependent.']
+  objects: ['$X \perp Y$', '$X \not\perp Y$']
+
+- id: latex.math.newcommand-with-argument
+  objects: ['$whole']
+
+- id: latex.math.num-number
+  type: ['The count is', exactly.]
+  objects: ['\num{123456.789}']
+
+- id: latex.math.si-unit-only
+  type: ['The area is measured in', '.']
+  objects: ['\si{\meter\squared}']
+
+- id: latex.math.ce-formula
+  type: ['Water is', 'and carbon dioxide is', '.']
+  objects: ['\ce{H2O}', '\ce{CO2}']
+
+- id: latex.math.tikzcd-diagram
+  objects:
+    - |-
+      \[
+        \begin{tikzcd}
+          A \arrow[r, "f"] \arrow[d, "g"'] & B \arrow[d, "h"] \\
+          C \arrow[r, "k"'] & D
+        \end{tikzcd}
+      \]
+  hidden: ['\begin{tikzcd}', '\end{tikzcd}']
+
+- id: latex.math.ensuremath
+  type: ['The symbol', 'is used in prose.']
+  objects: ['\ensuremath{\alpha}']
+
+- id: latex.math.trailing-punctuation-display
+  type: [We need, and then]
+  objects:
+    - |-
+      \[
+        x = 1,
+      \]
+    - |-
+      \[
+        y = 2.
+      \]
+
+- id: latex.math.nested-braces-scripts
+  type: ['and']
+  objects: ['$x_{i_{j}}^{\frac{a}{b}}$', '$\sum_{i=1}^{\substack{n}}$']
+
+- id: latex.math.big-union-intersection
+  objects: ['$whole']

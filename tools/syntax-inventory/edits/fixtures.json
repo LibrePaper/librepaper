@@ -19990,6 +19990,1049 @@
     "beside": true
   },
   {
+    "id": "latex.math.displaymath-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{displaymath}\n  \\sqrt{x^2 + y^2} \\leq x + y\n\\end{displaymath}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{displaymath}\n  \\sqrt{x^2 + y^2} \\leq x + y\n\\end{displaymath}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{displaymath}\n  \\sqrt{x^2 + y^2} \\leq x + y\n\\end{displaymath}",
+        "at": 78
+      }
+    ],
+    "hidden": [
+      "\\begin{displaymath}",
+      "\\end{displaymath}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.alignat-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{alignat}{2}\n  x &= y      && \\quad \\text{by definition} \\\\\n  a &= b + c  && \\text{otherwise}\n\\end{alignat}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{alignat}{2}\n  x &= y      && \\quad \\text{by definition} \\\\\n  a &= b + c  && \\text{otherwise}\n\\end{alignat}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{alignat}{2}\n  x &= y      && \\quad \\text{by definition} \\\\\n  a &= b + c  && \\text{otherwise}\n\\end{alignat}",
+        "at": 78
+      }
+    ],
+    "hidden": [
+      "\\begin{alignat}",
+      "\\end{alignat}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.gathered-block",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{gathered}\n    a = b \\\\\n    c = d\n  \\end{gathered}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{gathered}\n    a = b \\\\\n    c = d\n  \\end{gathered}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{gathered}\n    a = b \\\\\n    c = d\n  \\end{gathered}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.multline-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{multline}\n  f(x) = x + x^2 + x^3 + x^4 + x^5 + x^6 \\\\\n  + x^7 + x^8 + x^9 + x^{10}\n\\end{multline}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{multline}\n  f(x) = x + x^2 + x^3 + x^4 + x^5 + x^6 \\\\\n  + x^7 + x^8 + x^9 + x^{10}\n\\end{multline}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{multline}\n  f(x) = x + x^2 + x^3 + x^4 + x^5 + x^6 \\\\\n  + x^7 + x^8 + x^9 + x^{10}\n\\end{multline}",
+        "at": 78
+      }
+    ],
+    "hidden": [
+      "\\begin{multline}",
+      "\\end{multline}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.vmatrix-env",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{vmatrix}\n    a & b \\\\\n    c & d\n  \\end{vmatrix} = ad - bc\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{vmatrix}\n    a & b \\\\\n    c & d\n  \\end{vmatrix} = ad - bc\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{vmatrix}\n    a & b \\\\\n    c & d\n  \\end{vmatrix} = ad - bc\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.tag-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{equation}\n  E = mc^2 \\tag{A}\n\\end{equation}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{equation}\n  E = mc^2 \\tag{A}\n\\end{equation}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{equation}\n  E = mc^2 \\tag{A}\n\\end{equation}",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.notag-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{align}\n  a &= b \\notag \\\\\n  c &= d\n\\end{align}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{align}\n  a &= b \\notag \\\\\n  c &= d\n\\end{align}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{align}\n  a &= b \\notag \\\\\n  c &= d\n\\end{align}",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.nonumber-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{equation}\n  x = 1 \\nonumber\n\\end{equation}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{equation}\n  x = 1 \\nonumber\n\\end{equation}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{equation}\n  x = 1 \\nonumber\n\\end{equation}",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.intertext-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{align}\n  a &= b \\\\\n  \\intertext{where $c$ is a fixed constant} c &= d\n\\end{align}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{align}\n  a &= b \\\\\n  \\intertext{where $c$ is a fixed constant} c &= d\n\\end{align}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{align}\n  a &= b \\\\\n  \\intertext{where $c$ is a fixed constant} c &= d\n\\end{align}",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.numberwithin-command",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\numberwithin{equation}{section}\n\n\\begin{document}\n\nBefore stays.\n\n\\section{Results}\n\\begin{equation}\n  x = 1\n\\end{equation}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\numberwithin{equation}{section}",
+    "offset": 45,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\numberwithin{equation}{section}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.dfrac-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n$\\dfrac{1}{2} + \\dfrac{x}{y}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\dfrac{1}{2} + \\dfrac{x}{y}$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\dfrac{1}{2} + \\dfrac{x}{y}$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.tfrac-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ x = \\tfrac{1}{2} \\cdot \\tfrac{3}{4} \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ x = \\tfrac{1}{2} \\cdot \\tfrac{3}{4} \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ x = \\tfrac{1}{2} \\cdot \\tfrac{3}{4} \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.cfrac-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  x = a_0 + \\cfrac{1}{a_1 + \\cfrac{1}{a_2}}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  x = a_0 + \\cfrac{1}{a_1 + \\cfrac{1}{a_2}}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  x = a_0 + \\cfrac{1}{a_1 + \\cfrac{1}{a_2}}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.multiple-integral",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\iint_{D} f(x,y)\\,dx\\,dy \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\iint_{D} f(x,y)\\,dx\\,dy \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\iint_{D} f(x,y)\\,dx\\,dy \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.limits-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\sum\\limits_{i=1}^{n} a_i$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\sum\\limits_{i=1}^{n} a_i$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\sum\\limits_{i=1}^{n} a_i$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.nolimits-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\sum\\nolimits_{i=1}^{n} a_i \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\sum\\nolimits_{i=1}^{n} a_i \\]",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\sum\\nolimits_{i=1}^{n} a_i \\]",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.substack-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\sum_{\\substack{0 < i < m \\\\ 0 < j < n}} P(i,j) \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\sum_{\\substack{0 < i < m \\\\ 0 < j < n}} P(i,j) \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\sum_{\\substack{0 < i < m \\\\ 0 < j < n}} P(i,j) \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.operatorname-star",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\operatorname*{arg\\,max}_{x \\in X} f(x) \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\operatorname*{arg\\,max}_{x \\in X} f(x) \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\operatorname*{arg\\,max}_{x \\in X} f(x) \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.declare-paired-delimiter",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{mathtools}\n\\DeclarePairedDelimiter{\\abs}{\\lvert}{\\rvert}\n\\DeclarePairedDelimiter{\\norm}{\\lVert}{\\rVert}\n\n\\begin{document}\n\nBefore stays.\n\n$\\abs{x - y} \\le \\norm{v}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\DeclarePairedDelimiter{\\abs}{\\lvert}{\\rvert}\n\\DeclarePairedDelimiter{\\norm}{\\lVert}{\\rVert}",
+    "offset": 47,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\DeclarePairedDelimiter{\\abs}{\\lvert}{\\rvert}\n\\DeclarePairedDelimiter{\\norm}{\\lVert}{\\rVert}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.big-sizes",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\big( \\Big[ \\bigg\\{ \\Bigg| x \\Bigg| \\bigg\\} \\Big] \\big) \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\big( \\Big[ \\bigg\\{ \\Bigg| x \\Bigg| \\bigg\\} \\Big] \\big) \\]",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\big( \\Big[ \\bigg\\{ \\Bigg| x \\Bigg| \\bigg\\} \\Big] \\big) \\]",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.bigl-bigr",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n$\\bigl( x + \\Bigl[ y \\Bigr] \\bigr)$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\bigl( x + \\Bigl[ y \\Bigr] \\bigr)$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\bigl( x + \\Bigl[ y \\Bigr] \\bigr)$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.middle-delimiter",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\left\\{ x \\,\\middle|\\, x \\in A \\right\\} \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\left\\{ x \\,\\middle|\\, x \\in A \\right\\} \\]",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\left\\{ x \\,\\middle|\\, x \\in A \\right\\} \\]",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.widehat-accent",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\widehat{x+y} = \\hat{x} + \\hat{y} \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\widehat{x+y} = \\hat{x} + \\hat{y} \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\widehat{x+y} = \\hat{x} + \\hat{y} \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.bar-accent",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\bar{x} = \\frac{1}{n}\\sum_{i} x_i$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\bar{x} = \\frac{1}{n}\\sum_{i} x_i$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\bar{x} = \\frac{1}{n}\\sum_{i} x_i$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.overline-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\overline{a+b} = \\overline{a} + \\overline{b}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\overline{a+b} = \\overline{a} + \\overline{b}$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\overline{a+b} = \\overline{a} + \\overline{b}$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.tilde-accent",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\tilde{x} = x - \\bar{x}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\tilde{x} = x - \\bar{x}$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\tilde{x} = x - \\bar{x}$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.dot-accent",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n$\\dot{x} = v, \\quad \\ddot{x} = a$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\dot{x} = v, \\quad \\ddot{x} = a$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\dot{x} = v, \\quad \\ddot{x} = a$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.overbrace",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\overbrace{a + b + c}^{\\text{sum}} = d \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\overbrace{a + b + c}^{\\text{sum}} = d \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\overbrace{a + b + c}^{\\text{sum}} = d \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.underbrace",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\underbrace{x + y}_{\\text{pair}} + z \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\underbrace{x + y}_{\\text{pair}} + z \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\underbrace{x + y}_{\\text{pair}} + z \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.overset",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ a \\overset{\\text{def}}{=} b + c \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ a \\overset{\\text{def}}{=} b + c \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ a \\overset{\\text{def}}{=} b + c \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.stackrel",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ X_n \\stackrel{d}{\\longrightarrow} X \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ X_n \\stackrel{d}{\\longrightarrow} X \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ X_n \\stackrel{d}{\\longrightarrow} X \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.xrightarrow",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ A \\xrightarrow{f} B \\xrightarrow[\\text{below}]{g} C \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ A \\xrightarrow{f} B \\xrightarrow[\\text{below}]{g} C \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ A \\xrightarrow{f} B \\xrightarrow[\\text{below}]{g} C \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.mathit-font",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\mathit{ab} = a b$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\mathit{ab} = a b$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\mathit{ab} = a b$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.mathsf-font",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\mathsf{Cov}(X, Y)$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\mathsf{Cov}(X, Y)$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\mathsf{Cov}(X, Y)$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.bm-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{bm}\n\\begin{document}\n\nBefore stays.\n\n$\\bm{\\alpha} \\cdot \\bm{x} = \\bm{\\beta}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\bm{\\alpha} \\cdot \\bm{x} = \\bm{\\beta}$",
+    "offset": 73,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\bm{\\alpha} \\cdot \\bm{x} = \\bm{\\beta}$",
+        "at": 73
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.phantom-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$x \\phantom{+ y} = z$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$x \\phantom{+ y} = z$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$x \\phantom{+ y} = z$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.style-switch",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\displaystyle \\sum_{i} a_i \\textstyle \\sum_{j} b_j$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\displaystyle \\sum_{i} a_i \\textstyle \\sum_{j} b_j$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\displaystyle \\sum_{i} a_i \\textstyle \\sum_{j} b_j$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.textcolor",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{xcolor}\n\\begin{document}\n\nBefore stays.\n\n$\\textcolor{red}{x} + \\textcolor{blue}{y} = 0$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\textcolor{red}{x} + \\textcolor{blue}{y} = 0$",
+    "offset": 77,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\textcolor{red}{x} + \\textcolor{blue}{y} = 0$",
+        "at": 77
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.boxed-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\boxed{E = mc^2} \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\boxed{E = mc^2} \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\boxed{E = mc^2} \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.cancel-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{cancel}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\frac{\\cancel{x}\\, y}{\\cancel{x}} = y \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\frac{\\cancel{x}\\, y}{\\cancel{x}} = y \\]",
+    "offset": 77,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\frac{\\cancel{x}\\, y}{\\cancel{x}} = y \\]",
+        "at": 77
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.vdots-ddots",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{pmatrix}\n    a_{11} & \\cdots & a_{1n} \\\\\n    \\vdots & \\ddots & \\vdots \\\\\n    a_{m1} & \\cdots & a_{mn}\n  \\end{pmatrix}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{pmatrix}\n    a_{11} & \\cdots & a_{1n} \\\\\n    \\vdots & \\ddots & \\vdots \\\\\n    a_{m1} & \\cdots & a_{mn}\n  \\end{pmatrix}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{pmatrix}\n    a_{11} & \\cdots & a_{1n} \\\\\n    \\vdots & \\ddots & \\vdots \\\\\n    a_{m1} & \\cdots & a_{mn}\n  \\end{pmatrix}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.arrows-long",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\[ A \\longrightarrow B \\longleftrightarrow C \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ A \\longrightarrow B \\longleftrightarrow C \\]",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ A \\longrightarrow B \\longleftrightarrow C \\]",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.greek-variants",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\varepsilon > 0$, $\\varphi(x)$, $\\vartheta$.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\varepsilon > 0$, $\\varphi(x)$, $\\vartheta$.",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\varepsilon > 0$",
+        "at": 57
+      },
+      {
+        "text": "$\\varphi(x)$",
+        "at": 76
+      },
+      {
+        "text": "$\\vartheta$",
+        "at": 90
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.probability-independence",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$X \\perp Y$ and $X \\not\\perp Y$ mean independent and dependent.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$X \\perp Y$ and $X \\not\\perp Y$ mean independent and dependent.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "mean independent and dependent.",
+        "at": 89
+      }
+    ],
+    "objects": [
+      {
+        "text": "$X \\perp Y$",
+        "at": 57
+      },
+      {
+        "text": "$X \\not\\perp Y$",
+        "at": 73
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.newcommand-with-argument",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\usepackage{amssymb}\n\\newcommand{\\Var}[1]{\\operatorname{Var}\\left( #1 \\right)}\n\\begin{document}\n\nBefore stays.\n\n$\\Var(X) = \\mathbb{E}[X^2] - \\mathbb{E}[X]^2$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\Var(X) = \\mathbb{E}[X^2] - \\mathbb{E}[X]^2$",
+    "offset": 157,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\Var(X) = \\mathbb{E}[X^2] - \\mathbb{E}[X]^2$",
+        "at": 157
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.num-number",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{siunitx}\n\\begin{document}\n\nBefore stays.\n\nThe count is \\num{123456.789} exactly.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The count is \\num{123456.789} exactly.",
+    "offset": 78,
+    "type": [
+      {
+        "text": "The count is",
+        "at": 78
+      },
+      {
+        "text": "exactly.",
+        "at": 108
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\num{123456.789}",
+        "at": 91
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.si-unit-only",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{siunitx}\n\\begin{document}\n\nBefore stays.\n\nThe area is measured in \\si{\\meter\\squared}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The area is measured in \\si{\\meter\\squared}.",
+    "offset": 78,
+    "type": [
+      {
+        "text": "The area is measured in",
+        "at": 78
+      },
+      {
+        "text": ".",
+        "at": 121
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\si{\\meter\\squared}",
+        "at": 102
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.ce-formula",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{mhchem}\n\\begin{document}\n\nBefore stays.\n\nWater is \\ce{H2O} and carbon dioxide is \\ce{CO2}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Water is \\ce{H2O} and carbon dioxide is \\ce{CO2}.",
+    "offset": 77,
+    "type": [
+      {
+        "text": "Water is",
+        "at": 77
+      },
+      {
+        "text": "and carbon dioxide is",
+        "at": 95
+      },
+      {
+        "text": ".",
+        "at": 125
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\ce{H2O}",
+        "at": 86
+      },
+      {
+        "text": "\\ce{CO2}",
+        "at": 117
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.tikzcd-diagram",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{tikz-cd}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{tikzcd}\n    A \\arrow[r, \"f\"] \\arrow[d, \"g\"'] & B \\arrow[d, \"h\"] \\\\\n    C \\arrow[r, \"k\"'] & D\n  \\end{tikzcd}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{tikzcd}\n    A \\arrow[r, \"f\"] \\arrow[d, \"g\"'] & B \\arrow[d, \"h\"] \\\\\n    C \\arrow[r, \"k\"'] & D\n  \\end{tikzcd}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{tikzcd}\n    A \\arrow[r, \"f\"] \\arrow[d, \"g\"'] & B \\arrow[d, \"h\"] \\\\\n    C \\arrow[r, \"k\"'] & D\n  \\end{tikzcd}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [
+      "\\begin{tikzcd}",
+      "\\end{tikzcd}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.ensuremath",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe symbol \\ensuremath{\\alpha} is used in prose.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The symbol \\ensuremath{\\alpha} is used in prose.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The symbol",
+        "at": 57
+      },
+      {
+        "text": "is used in prose.",
+        "at": 88
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\ensuremath{\\alpha}",
+        "at": 68
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.trailing-punctuation-display",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nWe need\n\\[\n  x = 1,\n\\]\nand then\n\\[\n  y = 2.\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "We need\n\\[\n  x = 1,\n\\]\nand then\n\\[\n  y = 2.\n\\]",
+    "offset": 57,
+    "type": [
+      {
+        "text": "We need",
+        "at": 57
+      },
+      {
+        "text": "and then",
+        "at": 80
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\[\n  x = 1,\n\\]",
+        "at": 65
+      },
+      {
+        "text": "\\[\n  y = 2.\n\\]",
+        "at": 89
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.nested-braces-scripts",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n$x_{i_{j}}^{\\frac{a}{b}}$ and $\\sum_{i=1}^{\\substack{n}}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$x_{i_{j}}^{\\frac{a}{b}}$ and $\\sum_{i=1}^{\\substack{n}}$",
+    "offset": 78,
+    "type": [
+      {
+        "text": "and",
+        "at": 104
+      }
+    ],
+    "objects": [
+      {
+        "text": "$x_{i_{j}}^{\\frac{a}{b}}$",
+        "at": 78
+      },
+      {
+        "text": "$\\sum_{i=1}^{\\substack{n}}$",
+        "at": 108
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.big-union-intersection",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amssymb}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\bigcup_{i=1}^{n} A_i \\supseteq \\bigcap_{i=1}^{n} A_i \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\bigcup_{i=1}^{n} A_i \\supseteq \\bigcap_{i=1}^{n} A_i \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\bigcup_{i=1}^{n} A_i \\supseteq \\bigcap_{i=1}^{n} A_i \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.figure.custom-kind",
     "format": "typst",
     "context": "block",
