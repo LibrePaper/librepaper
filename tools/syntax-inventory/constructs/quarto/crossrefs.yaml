@@ -1,0 +1,1061 @@
+- id: quarto.crossref.fig-cell-label
+  concept: cell-label
+  name: Figure label from a code cell
+  syntax: "```{r}\n#| label: fig-x"
+  names: [label, fig-cap]
+  context: cell
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ```{r}
+    #| label: fig-scatter
+    #| fig-cap: "A scatter plot of x versus y."
+
+    plot(x, y)
+    ```
+  variants:
+    - |
+      ```{python}
+      #| label: fig-histogram
+      #| fig-cap: "Distribution of values."
+
+      plt.hist(data)
+      ```
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: The label must start with fig- for the figure to be numbered and referenceable. The cell output is the figure.
+
+- id: quarto.crossref.fig-div
+  concept: figure-label
+  name: Figure in a div with an ID
+  syntax: '::: {#fig-x}'
+  names: [fig-x]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ::: {#fig-plot}
+
+    ![A plot of the data.](plot.png)
+
+    :::
+  variants:
+    - |
+      ::: {#fig-plot-2 fig-align="center"}
+      <div>Raw HTML figure content.</div>
+
+      Caption from the paragraph after the content.
+      :::
+  source: https://quarto.org/docs/authoring/figures.html
+  notes: The caption can be a paragraph inside the div, or the image's own alt text. The div form is needed for raw content that is not an image.
+
+- id: quarto.crossref.fig-markdown-image
+  concept: cross-reference-figure
+  name: Figure from a Markdown image with an ID
+  syntax: '![Caption](path){#fig-x}'
+  names: [fig-x]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    See @fig-plot for the trend.
+
+    ![Trend over time.](plot.png){#fig-plot}
+  variants:
+    - |
+      ![Trend over time.](plot.png){#fig-plot width=60% fig-alt="Line chart rising over time."}
+  source: https://quarto.org/docs/authoring/figures.html
+  notes: The caption is the bracketed text. Pandoc parses it as the image title when a caption is present.
+
+- id: quarto.crossref.fig-subfigures-div
+  concept: subfigure
+  name: Subfigures inside a labeled layout div
+  syntax: '::: {#fig-x layout-ncol=2}'
+  names: [layout-ncol, fig-x]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [subcaptions, caption]
+  example: |
+    ::: {#fig-animals layout-ncol=2}
+
+    ![Cat](cat.png){#fig-cat}
+
+    ![Dog](dog.png){#fig-dog}
+
+    Comparison of animals.
+    :::
+
+    See @fig-animals, specifically @fig-cat.
+  source: https://quarto.org/docs/authoring/subfigures.html
+  notes: Each labeled child becomes a subfigure with its own number. The paragraph after the children is the caption of the group.
+
+- id: quarto.crossref.fig-subfig-cell
+  concept: subfigure
+  name: Subfigures from one cell with layout-ncol
+  syntax: '#| layout-ncol: N  with #| fig-subcap'
+  names: [layout-ncol, fig-subcap, fig-cap]
+  context: cell
+  priority: P1
+  behavior: container
+  editable: [subcaptions, caption]
+  example: |
+    ```{r}
+    #| label: fig-panel
+    #| fig-cap: "Panel of two plots."
+    #| fig-subcap:
+    #|   - "Linear"
+    #|   - "Log scale"
+    #| layout-ncol: 2
+
+    plot(x, y)
+    plot(x, log(y))
+    ```
+  variants:
+    - |
+      ```{python}
+      #| label: fig-grid
+      #| fig-cap: "Grid of plots."
+      #| fig-subcap: true
+      #| layout-ncol: 2
+
+      plt.plot(x)
+      plt.plot(y)
+      ```
+  source: https://quarto.org/docs/authoring/subfigures.html
+  notes: fig-subcap accepts a list of strings, one per plot, or true for automatic letter labels.
+
+- id: quarto.crossref.fig-subcap-true
+  concept: subfigure
+  name: Automatic subfigure letters
+  syntax: '#| fig-subcap: true'
+  names: [fig-subcap]
+  context: cell
+  priority: P2
+  behavior: container
+  editable: []
+  example: |
+    ```{r}
+    #| label: fig-auto
+    #| fig-cap: "Automatic subcaptions."
+    #| fig-subcap: true
+    #| layout-ncol: 2
+
+    plot(x)
+    plot(y)
+    ```
+  source: https://quarto.org/docs/authoring/subfigures.html
+  notes: Subfigures get (a), (b) style letters automatically. The schema allows the value true or a list of strings.
+
+- id: quarto.crossref.tbl-cell-label
+  concept: cell-label
+  name: Table label from a code cell
+  syntax: "```{r}\n#| label: tbl-x\n#| tbl-cap: ..."
+  names: [label, tbl-cap]
+  context: cell
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ```{r}
+    #| label: tbl-summary
+    #| tbl-cap: "Summary statistics."
+
+    knitr::kable(summary_data)
+    ```
+  variants:
+    - |
+      ```{python}
+      #| label: tbl-means
+      #| tbl-cap: "Means by group."
+
+      print(df.groupby("g").mean())
+      ```
+  source: https://quarto.org/docs/authoring/tables.html
+  notes: The label must start with tbl-. A table printed as text from a cell is referenced by its label.
+
+- id: quarto.crossref.tbl-markdown-caption
+  concept: table-caption
+  name: Markdown table caption with an ID
+  syntax: 'Table: Caption {#tbl-x}'
+  names: [tbl-x]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    See @tbl-results for the numbers.
+
+    | Group | Mean |
+    |-------|------|
+    | A     | 1.2  |
+    | B     | 3.4  |
+
+    Table: Results by group. {#tbl-results}
+  variants:
+    - |
+      : Caption above the table {#tbl-above}
+
+      | Group | Count |
+      |-------|-------|
+      | A     | 10    |
+  source: https://quarto.org/docs/authoring/tables.html
+  notes: The caption line can come before or after the table, starting with a colon. The reference is written with the table prefix.
+
+- id: quarto.crossref.tbl-div
+  concept: table-caption
+  name: Table in a div with an ID
+  syntax: '::: {#tbl-x}'
+  names: [tbl-x]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ::: {#tbl-dates}
+
+    | Date | Event |
+    |------|-------|
+    | 2024 | Start |
+
+    Key dates.
+    :::
+  source: https://quarto.org/docs/authoring/tables.html
+
+- id: quarto.crossref.tbl-subtables
+  concept: subtable
+  name: Subtables inside a labeled layout div
+  syntax: '::: {#tbl-panel layout-ncol=2}'
+  names: [layout-ncol, tbl-panel]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [subcaptions, caption]
+  example: |
+    ::: {#tbl-panel layout-ncol=2}
+
+    ::: {#tbl-first}
+
+    | Col A |
+    | ----- |
+    | 1     |
+
+    First table.
+    :::
+
+    ::: {#tbl-second}
+
+    | Col B |
+    | ----- |
+    | 2     |
+
+    Second table.
+    :::
+
+    Combined tables.
+    :::
+
+    See @tbl-panel, including @tbl-first.
+  source: https://quarto.org/docs/authoring/tables.html
+  notes: Child tables are nested divs with their own IDs. The parent div takes its own caption.
+
+- id: quarto.crossref.tbl-subcap-cell
+  concept: subtable
+  name: Subtable captions from one cell
+  syntax: '#| tbl-subcap'
+  names: [tbl-subcap, tbl-cap, layout-ncol]
+  context: cell
+  priority: P3
+  behavior: container
+  editable: [subcaptions, caption]
+  example: |
+    ```{r}
+    #| label: tbl-pair
+    #| tbl-cap: "Two tables."
+    #| tbl-subcap:
+    #|   - "Before"
+    #|   - "After"
+    #| layout-ncol: 2
+
+    knitr::kable(a)
+    knitr::kable(b)
+    ```
+  source: https://quarto.org/docs/authoring/tables.html
+
+- id: quarto.crossref.eq-display
+  concept: cross-reference-equation
+  name: Labeled display equation
+  syntax: '$$ ... $$ {#eq-x}'
+  names: [eq-x]
+  context: math
+  priority: P0
+  behavior: text
+  editable: []
+  example: |
+    The model is given by @eq-model.
+
+    $$
+    y = \beta_0 + \beta_1 x + \varepsilon
+    $$ {#eq-model}
+  variants:
+    - |
+      $$ E = mc^2 $$ {#eq-energy}
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: The label goes after the closing dollar signs on the same line as the closing marker.
+
+- id: quarto.crossref.eq-aligned
+  concept: cross-reference-equation
+  name: Labeled multi-line equation
+  syntax: '$$ \begin{aligned} ... \end{aligned} $$ {#eq-x}'
+  names: [eq-x]
+  context: math
+  priority: P2
+  behavior: text
+  editable: []
+  example: |
+    $$
+    \begin{aligned}
+    a &= b + c \\
+    d &= e
+    \end{aligned}
+    $$ {#eq-system}
+  variants:
+    - |
+      Reference: @eq-system.
+
+      $$
+      \begin{aligned}
+      a &= 1
+      \end{aligned}
+      $$ {#eq-single}
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.sec-heading
+  concept: cross-reference-section
+  name: Section reference from a heading ID
+  syntax: '## Heading {#sec-x}'
+  names: [sec-x]
+  context: block
+  priority: P0
+  behavior: text
+  editable: [title]
+  example: |
+    ## Introduction {#sec-intro}
+
+    As @sec-intro explains, the setup matters.
+  variants:
+    - |
+      ### Nested heading {#sec-nested}
+
+      See [Section @sec-nested].
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: The heading text is the section title. The ID is the reference target.
+
+- id: quarto.crossref.sec-unnumbered
+  concept: cross-reference-section
+  name: Unnumbered referenceable heading
+  syntax: '## Heading {#sec-x .unnumbered}'
+  names: [sec-x, unnumbered]
+  context: block
+  priority: P2
+  behavior: text
+  editable: [title]
+  example: |
+    ## Acknowledgments {#sec-ack .unnumbered}
+
+    Thanks to the reviewers.
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.lst-attribute
+  concept: code-block-caption
+  name: Code listing with caption attribute
+  syntax: '```{#lst-x .python lst-cap="Caption"}'
+  names: [lst-x, lst-cap]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  example: |
+    See @lst-example for the code.
+
+    ```{#lst-example .python lst-cap="Example Python code"}
+    def hello():
+        print("Hello, world!")
+    ```
+  variants:
+    - |
+      ```{#lst-single .r lst-cap='Single quoted caption'}
+      x <- 1
+      ```
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: The label and class are inside the braces. This is a fenced code block, not a cell, so the code is not run.
+
+- id: quarto.crossref.lst-cell
+  concept: code-block-caption
+  name: Listing from a cell with lst-label and lst-cap
+  syntax: '#| label: lst-x  #| lst-cap: ...'
+  names: [label, lst-cap, lst-label]
+  context: cell
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ```{python}
+    #| label: lst-code
+    #| lst-cap: "Code that loads the data."
+    #| echo: true
+    #| output: false
+
+    import pandas as pd
+    ```
+  variants:
+    - |
+      ```{python}
+      #| label: lst-output
+      #| lst-label: lst-output-label
+      #| lst-cap: "Printed output."
+
+      print("hello")
+      ```
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: lst-label is a separate option for the listing label of cell output. The cell label still starts with lst-.
+
+- id: quarto.crossref.thm-div
+  concept: theorem
+  name: Theorem block with an ID
+  syntax: '::: {#thm-x}'
+  names: [thm-x]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#thm-pythagorean}
+
+    ## Pythagorean Theorem
+
+    For a right triangle with legs $a$ and $b$ and hypotenuse $c$:
+    $$a^2 + b^2 = c^2$$
+
+    :::
+
+    By @thm-pythagorean, we know the sides are related.
+  variants:
+    - |
+      ::: {#thm-plain}
+      A theorem without a heading.
+      :::
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: The heading inside the div becomes the theorem title. Without a heading the theorem is numbered only.
+
+- id: quarto.crossref.thm-title-heading
+  concept: theorem-titled
+  name: Theorem title as a heading
+  syntax: '::: {#thm-x}  ## Title'
+  names: [thm-x]
+  context: block
+  priority: P1
+  behavior: text
+  editable: [title]
+  example: |
+    ::: {#thm-bayes}
+
+    ## Bayes' rule
+
+    The posterior is proportional to the likelihood times the prior.
+
+    :::
+  variants:
+    - |
+      ::: {#thm-bayes-2}
+      ### Level three title
+      Body.
+      :::
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.lem
+  concept: lemma
+  name: Lemma reference kind
+  syntax: '::: {#lem-x}'
+  names: [lem-x]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#lem-helper}
+
+    ## Helper result
+
+    Any bounded monotone sequence converges.
+
+    :::
+
+    Using @lem-helper, the limit exists.
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.cor
+  concept: corollary
+  name: Corollary reference kind
+  syntax: '::: {#cor-x}'
+  names: [cor-x]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#cor-result}
+
+    ## Consequence
+
+    The same bound holds for the mean.
+
+    :::
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.prp
+  concept: proposition
+  name: Proposition reference kind
+  syntax: '::: {#prp-x}'
+  names: [prp-x]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#prp-statement}
+
+    ## Statement
+
+    The estimator is unbiased.
+
+    :::
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.cnj
+  concept: conjecture
+  name: Conjecture reference kind
+  syntax: '::: {#cnj-x}'
+  names: [cnj-x]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#cnj-hypothesis}
+
+    ## Hypothesis
+
+    Every even number above two is a sum of two primes.
+
+    :::
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.def
+  concept: definition
+  name: Definition reference kind
+  syntax: '::: {#def-x}'
+  names: [def-x]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#def-term}
+
+    ## Propensity score
+
+    The probability of treatment given covariates.
+
+    :::
+
+    The @def-term is central to matching.
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.exm
+  concept: example-environment
+  name: Example reference kind
+  syntax: '::: {#exm-x}'
+  names: [exm-x]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#exm-case}
+
+    ## Worked case
+
+    Take two groups of ten observations.
+
+    :::
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.exr
+  concept: exercise
+  name: Exercise reference kind
+  syntax: '::: {#exr-x}'
+  names: [exr-x]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#exr-problem}
+
+    ## Compute the mean
+
+    Use the data in @tbl-data.
+
+    :::
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.proof
+  concept: proof
+  name: Unnumbered proof block
+  syntax: '::: {.proof}'
+  names: [proof]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.proof}
+    Immediate from the definition.
+    :::
+  variants:
+    - |
+      ::: {.proof}
+
+      ## Proof of the theorem
+
+      Apply @thm-pythagorean twice.
+
+      :::
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: A proof has no ID and no number, and it ends with a box symbol. The reference points at the theorem, not the proof.
+
+- id: quarto.crossref.callout-note
+  concept: callout-reference
+  name: Note callout with an ID
+  syntax: '::: {#nte-x .callout-note}'
+  names: [callout-note, nte-x]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#nte-important .callout-note}
+
+    ## Important information
+
+    This callout can be referenced.
+
+    :::
+
+    See @nte-important for details.
+  source: https://quarto.org/docs/authoring/callouts.html
+  notes: The nte- prefix is required for note callouts. The ID and the class both go in the same brace group.
+
+- id: quarto.crossref.callout-tip
+  concept: callout-reference
+  name: Tip callout with an ID
+  syntax: '::: {#tip-x .callout-tip}'
+  names: [callout-tip, tip-x]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#tip-hint .callout-tip}
+    A hint you can point to.
+    :::
+
+    Read @tip-hint first.
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.crossref.callout-warning
+  concept: callout-reference
+  name: Warning callout with an ID
+  syntax: '::: {#wrn-x .callout-warning}'
+  names: [callout-warning, wrn-x]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#wrn-alert .callout-warning}
+    A warning you can point to.
+    :::
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.crossref.callout-important
+  concept: callout-reference
+  name: Important callout with an ID
+  syntax: '::: {#imp-x .callout-important}'
+  names: [callout-important, imp-x]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#imp-key .callout-important}
+    Key point.
+    :::
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.crossref.callout-caution
+  concept: callout-reference
+  name: Caution callout with an ID
+  syntax: '::: {#cau-x .callout-caution}'
+  names: [callout-caution, cau-x]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {#cau-danger .callout-caution}
+    Danger point.
+    :::
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.crossref.diagram-mermaid-label
+  concept: diagram-reference
+  name: Mermaid diagram with a figure label
+  syntax: '%%| label: fig-x'
+  names: [label, fig-cap]
+  context: cell
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ```{mermaid}
+    %%| label: fig-flowchart
+    %%| fig-cap: "Process flowchart."
+    flowchart TD
+      A[Start] --> B[End]
+    ```
+
+    The process is shown in @fig-flowchart.
+  source: https://quarto.org/docs/authoring/diagrams.html
+
+- id: quarto.crossref.diagram-dot-label
+  concept: diagram-reference
+  name: Dot diagram with a figure label
+  syntax: '//| label: fig-x'
+  names: [label, fig-cap]
+  context: cell
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ```{dot}
+    //| label: fig-graph
+    //| fig-cap: "Network diagram."
+    digraph G { a -> b }
+    ```
+
+    The network is in @fig-graph.
+  source: https://quarto.org/docs/authoring/diagrams.html
+
+- id: quarto.crossref.ref-at
+  concept: cross-reference
+  name: Plain at-sign reference
+  syntax: '@fig-x'
+  names: [fig-x]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: []
+  example: |
+    See @fig-plot for the visualization.
+  variants:
+    - |
+      The data is shown in @tbl-results and @eq-model.
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: The reference is rendered as the prefix and number. The text after the label is ordinary prose.
+
+- id: quarto.crossref.ref-capitalized
+  concept: cross-reference
+  name: Capitalized reference prefix
+  syntax: '@Fig-x'
+  names: [fig-x]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  example: |
+    @Fig-plot shows the trend.
+  variants:
+    - |
+      @Tbl-results gives the numbers.
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.ref-bracket-prefix
+  concept: cross-reference
+  name: Reference with custom bracket prefix
+  syntax: '[See @fig-x]'
+  names: [fig-x]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [prefix]
+  example: |
+    The trend is clear [see @fig-plot].
+  variants:
+    - |
+      Compare [Figure @fig-plot] with [Table @tbl-results].
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: The text inside the brackets is the prefix the author chooses. Only the @-label is replaced with the number.
+
+- id: quarto.crossref.ref-number-only
+  concept: cross-reference
+  name: Number-only reference
+  syntax: '[-@fig-x]'
+  names: [fig-x]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: []
+  example: |
+    The effect is strongest in [-@fig-plot], as expected.
+  variants:
+    - |
+      Results in Figure [-@fig-plot] and Table [-@tbl-results].
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: The minus sign drops the prefix, so the author writes the word Figure in plain text when wanted.
+
+- id: quarto.crossref.ref-multiple
+  concept: cross-reference
+  name: Several references in one citation group
+  syntax: '[-@tbl-x; -@tbl-y]'
+  names: [tbl-x, tbl-y]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  example: |
+    Tables [-@tbl-one; -@tbl-two] show the same pattern.
+  variants:
+    - |
+      See @fig-plot and @fig-scatter for both views.
+  source: https://quarto.org/docs/authoring/cross-references.html
+  notes: Semicolons separate references inside brackets. Separate references outside brackets use the word and.
+
+- id: quarto.crossref.ref-equation
+  concept: cross-reference-equation
+  name: Equation reference in prose
+  syntax: '@eq-x'
+  names: [eq-x]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: []
+  example: |
+    Substituting @eq-model into the loss gives the result.
+  variants:
+    - |
+      Using [Equation @eq-model], we get the estimate.
+  source: https://quarto.org/docs/authoring/cross-references.html
+
+- id: quarto.crossref.custom-kind-definition
+  concept: crossref-kind
+  name: Custom cross-reference kind in metadata
+  syntax: 'crossref: custom: - kind: float'
+  names: [crossref, custom]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [reference-prefix, caption-prefix]
+  example: |
+    ---
+    crossref:
+      custom:
+        - kind: float
+          key: vid
+          reference-prefix: "Video"
+          caption-prefix: "Video"
+    ---
+  variants:
+    - |
+      ---
+      crossref:
+        custom:
+          - kind: float
+            key: note
+            reference-prefix: "Note"
+      ---
+  source: https://quarto.org/docs/reference/metadata/crossref.html
+  notes: The key is the prefix used in labels. Labels then read like the label option in a cell, or an ID in braces.
+
+- id: quarto.crossref.custom-kind-use
+  concept: crossref-kind
+  name: Element using a custom cross-reference kind
+  syntax: '::: {#vid-x}'
+  names: [vid-x]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ::: {#vid-demo}
+    <video src="demo.mp4"></video>
+
+    Demo video.
+    :::
+
+    See @vid-demo.
+  source: https://quarto.org/docs/reference/metadata/crossref.html
+  notes: The custom key must be declared in crossref custom in the metadata first.
+
+- id: quarto.crossref.option-prefixes
+  concept: crossref-prefix
+  name: Cross-reference prefix options
+  syntax: 'crossref: fig-prefix / tbl-prefix / sec-prefix / eq-prefix'
+  names: [crossref, fig-prefix, tbl-prefix, sec-prefix, eq-prefix]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [prefix-values]
+  example: |
+    ---
+    crossref:
+      fig-prefix: "Figure"
+      tbl-prefix: "Table"
+      eq-prefix: "Equation"
+      sec-prefix: "Section"
+    ---
+  variants:
+    - |
+      ---
+      crossref:
+        fig-title: "Figure"
+        tbl-title: "Table"
+      ---
+  source: https://quarto.org/docs/reference/metadata/crossref.html
+  notes: fig-title and tbl-title set the caption label, the prefix options set the in-text word.
+
+- id: quarto.crossref.option-chapters
+  concept: crossref-chapters
+  name: Numbering cross-references by chapter
+  syntax: 'crossref: chapters: true'
+  names: [crossref, chapters]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    crossref:
+      chapters: true
+    ---
+  source: https://quarto.org/docs/reference/metadata/crossref.html
+  notes: Chapters numbering is used with book projects. Figure numbers then restart in each chapter.
+
+- id: quarto.crossref.fig-cap-location
+  concept: figure-side-caption
+  name: Figure caption location in a cell
+  syntax: '#| fig-cap-location: top | bottom | margin'
+  names: [fig-cap-location]
+  context: cell
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ```{r}
+    #| label: fig-side
+    #| fig-cap: "Caption placed in the margin."
+    #| fig-cap-location: margin
+
+    plot(x, y)
+    ```
+  variants:
+    - |
+      ```{python}
+      #| label: fig-top
+      #| fig-cap: "Caption above."
+      #| fig-cap-location: top
+
+      plt.plot(x)
+      ```
+  source: https://quarto.org/docs/authoring/figures.html
+  notes: Allowed values are top, bottom and margin. The default is bottom.
+
+- id: quarto.crossref.tbl-cap-location
+  concept: table-caption
+  name: Table caption location in a cell
+  syntax: '#| tbl-cap-location: top | bottom | margin'
+  names: [tbl-cap-location, tbl-cap]
+  context: cell
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ```{r}
+    #| label: tbl-margin
+    #| tbl-cap: "Caption in the margin."
+    #| tbl-cap-location: margin
+
+    knitr::kable(df)
+    ```
+  source: https://quarto.org/docs/authoring/tables.html
+
+- id: quarto.crossref.cap-location-document
+  concept: caption-location
+  name: Default caption location for the document
+  syntax: 'cap-location: top | bottom | margin'
+  names: [cap-location]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    cap-location: margin
+    ---
+  variants:
+    - |
+      ---
+      fig-cap-location: top
+      tbl-cap-location: bottom
+      ---
+  source: https://quarto.org/docs/authoring/figures.html
+  notes: The document value is the default. A cell option overrides it for one figure or table.
+
+- id: quarto.crossref.fig-subcap-markdown
+  concept: subfigure
+  name: Subfigure with its own ID in an image div
+  syntax: '![Caption](path){#fig-x}  inside a labeled layout div'
+  names: [layout-ncol, fig-x]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ::: {#fig-grid layout-ncol=2}
+
+    ![First plot](a.png){#fig-a}
+
+    ![Second plot](b.png){#fig-b}
+
+    Grid of plots.
+    :::
+  source: https://quarto.org/docs/authoring/subfigures.html
+  notes: The subfigure labels are referenced inside the parent caption or in prose.
+
+- id: quarto.crossref.ref-section-bracketed
+  concept: cross-reference-section
+  name: Bracketed section reference with prefix
+  syntax: '[Section @sec-x]'
+  names: [sec-x]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [prefix]
+  example: |
+    The method is set out in [Section @sec-methods].
+
+    ## Methods {#sec-methods}
+  source: https://quarto.org/docs/authoring/cross-references.html

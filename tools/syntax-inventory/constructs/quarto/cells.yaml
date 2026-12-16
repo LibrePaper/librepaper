@@ -1,0 +1,1202 @@
+- id: quarto.cell.r
+  concept: executable-cell
+  name: R code cell
+  syntax: '```{r}'
+  names: [r]
+  context: cell
+  priority: P0
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    x <- rnorm(10)
+    mean(x)
+    ```
+  variants:
+    - |
+      ```{r}
+      #| echo: false
+      summary(lm(y ~ x))
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The cell body is code that Quarto runs. Options are read from the hashpipe lines at the top.
+
+- id: quarto.cell.python
+  concept: executable-cell
+  name: Python code cell
+  syntax: '```{python}'
+  names: [python]
+  context: cell
+  priority: P0
+  behavior: protected
+  editable: []
+  example: |
+    ```{python}
+    import pandas as pd
+    df = pd.read_csv("data.csv")
+    df.head()
+    ```
+  variants:
+    - |
+      ```{python}
+      #| echo: false
+      print("hidden code, visible output")
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-jupyter.html
+
+- id: quarto.cell.julia
+  concept: executable-cell
+  name: Julia code cell
+  syntax: '```{julia}'
+  names: [julia]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{julia}
+    using Statistics
+    mean([1, 2, 3])
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-julia.html
+
+- id: quarto.cell.ojs
+  concept: executable-cell
+  name: Observable JavaScript cell
+  syntax: '```{ojs}'
+  names: [ojs]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{ojs}
+    //| echo: false
+    x = 1 + 1
+    ```
+  variants:
+    - |
+      ```{ojs}
+      viewof n = Inputs.range([0, 10], {step: 1, label: "n"})
+      ```
+  source: https://quarto.org/docs/interactive/ojs/
+  notes: The // prefix is documented for OJS cells, and the ojs-engine schema key confirms OJS cells exist. Verify the prefix against the Quarto version in use, since the local references do not show OJS cells.
+
+- id: quarto.cell.hashpipe-prefix
+  concept: cell-option
+  name: Hashpipe option prefix
+  syntax: '#| key: value'
+  names: []
+  context: cell
+  priority: P0
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| echo: false
+    #| fig-cap: "Caption text."
+
+    plot(1:10)
+    ```
+  variants:
+    - |
+      ```{python}
+      #|echo: false
+      #|warning: false
+
+      print(1)
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: Options are YAML lines inside the cell. The prefix can be written with or without a space after the hash sign. Option lines after the first code line are not options.
+
+- id: quarto.cell.slash-prefix
+  concept: cell-option
+  name: Double-slash option prefix for OJS and dot cells
+  syntax: '//| key: value'
+  names: []
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{dot}
+    //| label: fig-graph
+    //| fig-cap: "Network diagram."
+    digraph G { a -> b }
+    ```
+  variants:
+    - |
+      ```{ojs}
+      //| echo: false
+      y = 2
+      ```
+  source: https://quarto.org/docs/authoring/diagrams.html
+
+- id: quarto.cell.percent-prefix
+  concept: cell-option
+  name: Percent option prefix for Mermaid cells
+  syntax: '%%| key: value'
+  names: []
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{mermaid}
+    %%| label: fig-process
+    %%| fig-cap: "The data processing workflow."
+    flowchart LR
+      A --> B
+    ```
+  source: https://quarto.org/docs/authoring/diagrams.html
+
+- id: quarto.cell.knitr-chunk-header
+  concept: cell-option
+  name: knitr-style options in the chunk header
+  syntax: '```{r, key=value}'
+  names: [r]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{r, echo=FALSE, fig.cap="A figure."}
+    plot(1:10)
+    ```
+  variants:
+    - |
+      ```{r, label=fig-plot, fig.width=6}
+      plot(1:10)
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: Dotted knitr names such as fig.cap are the old form. Hashpipe options use dashes. A converter must rewrite them.
+
+- id: quarto.cell.inline-r
+  concept: inline-execution
+  name: Inline R expression
+  syntax: '`r expr`'
+  names: [r]
+  context: cell
+  priority: P1
+  behavior: inline-object
+  editable: []
+  example: |
+    The mean is `r mean(c(1, 2, 3))`.
+  variants:
+    - |
+      Rounded: `r round(pi, 2)`.
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The expression runs and its result is inserted into the sentence. The r keyword is part of the inline form.
+
+- id: quarto.cell.braces-class-block
+  concept: code-block
+  name: Non-executable code block with a language class
+  syntax: '```{.python}'
+  names: [python]
+  context: block
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{.python filename="script.py"}
+    print("shown, not run")
+    ```
+  source: https://quarto.org/docs/output-formats/html-code.html
+  notes: A class without the leading equals sign and without braces around the language is displayed, not run. The braces-plus-dot form is Pandoc's fenced code attribute syntax.
+
+- id: quarto.cell.echo
+  concept: cell-visibility
+  name: Echo option shows or hides source
+  syntax: '#| echo: true | false | fenced'
+  names: [echo]
+  context: cell
+  priority: P0
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| echo: false
+    summary(x)
+    ```
+  variants:
+    - |
+      ```{r}
+      #| echo: fenced
+      summary(x)
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: fenced shows the code as a fenced block in the output, which is useful for a source listing that is not executed.
+
+- id: quarto.cell.eval
+  concept: cell-execution
+  name: Eval option controls execution
+  syntax: '#| eval: true | false'
+  names: [eval]
+  context: cell
+  priority: P0
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| eval: false
+    x <- 1 + 1
+    ```
+  source: https://quarto.org/docs/computations/execution-options.html
+
+- id: quarto.cell.output
+  concept: cell-visibility
+  name: Output option controls results
+  syntax: '#| output: true | false | asis'
+  names: [output]
+  context: cell
+  priority: P0
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| output: false
+    x <- compute()
+    ```
+  variants:
+    - |
+      ```{python}
+      #| output: true
+      print("shown")
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.output-asis
+  concept: cell-execution
+  name: Output as raw markdown
+  syntax: '#| output: asis'
+  names: [output]
+  context: cell
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| output: asis
+    cat("**Bold** text from code.\n")
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The printed text is read as Markdown, not as a code output block. Used for generated tables and prose.
+
+- id: quarto.cell.include
+  concept: cell-visibility
+  name: Include option hides a cell entirely
+  syntax: '#| include: true | false'
+  names: [include]
+  context: cell
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| include: false
+    library(ggplot2)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: With include false, the cell still runs, but neither its code nor its output appears.
+
+- id: quarto.cell.warning
+  concept: cell-visibility
+  name: Warning option suppresses warnings
+  syntax: '#| warning: true | false'
+  names: [warning]
+  context: cell
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| warning: false
+    as.numeric("a")
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.message
+  concept: cell-visibility
+  name: Message option suppresses messages
+  syntax: '#| message: true | false'
+  names: [message]
+  context: cell
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| message: false
+    library(dplyr)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.error
+  concept: cell-execution
+  name: Error option lets a cell fail
+  syntax: '#| error: true | false'
+  names: [error]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| error: true
+    stop("expected failure")
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: With error false, a failing cell stops the render. With error true, the error text is shown and rendering continues.
+
+- id: quarto.cell.label
+  concept: cell-label
+  name: Label option names a cell
+  syntax: '#| label: name'
+  names: [label]
+  context: cell
+  priority: P0
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| label: setup
+    library(stats)
+    ```
+  variants:
+    - |
+      ```{python}
+      #| label: fig-plot
+      plt.plot([1, 2])
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The label is an identifier. A label starting with fig-, tbl-, lst- or eq- makes the output referenceable.
+
+- id: quarto.cell.fig-cap
+  concept: cell-caption
+  name: Figure caption option
+  syntax: '#| fig-cap: "caption"'
+  names: [fig-cap]
+  context: cell
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ```{r}
+    #| label: fig-hist
+    #| fig-cap: "Histogram of the sample."
+    hist(x)
+    ```
+  variants:
+    - |
+      ```{r}
+      #| fig-cap:
+      #|   - "First plot"
+      #|   - "Second plot"
+      plot(x)
+      plot(y)
+      ```
+  source: https://quarto.org/docs/authoring/figures.html
+  notes: The caption can be one string, or a list when the cell produces several figures.
+
+- id: quarto.cell.fig-subcap
+  concept: subfigure
+  name: Subfigure caption option
+  syntax: '#| fig-subcap: ["a", "b"]'
+  names: [fig-subcap, layout-ncol]
+  context: cell
+  priority: P2
+  behavior: container
+  editable: [subcaptions]
+  example: |
+    ```{r}
+    #| label: fig-two
+    #| fig-cap: "Two plots."
+    #| fig-subcap: ["left", "right"]
+    #| layout-ncol: 2
+    plot(x)
+    plot(y)
+    ```
+  source: https://quarto.org/docs/authoring/subfigures.html
+
+- id: quarto.cell.fig-width
+  concept: cell-figure-size
+  name: Figure width option
+  syntax: '#| fig-width: 7'
+  names: [fig-width]
+  context: cell
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| fig-width: 7
+    #| fig-height: 4
+    plot(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The value is in inches.
+
+- id: quarto.cell.fig-height
+  concept: cell-figure-size
+  name: Figure height option
+  syntax: '#| fig-height: 5'
+  names: [fig-height]
+  context: cell
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ```{python}
+    #| fig-height: 5
+    plt.plot([1, 2, 3])
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-jupyter.html
+
+- id: quarto.cell.fig-align
+  concept: cell-figure-size
+  name: Figure alignment option
+  syntax: '#| fig-align: left | center | right | default'
+  names: [fig-align]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| fig-align: center
+    plot(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.fig-alt
+  concept: alt-text
+  name: Figure alt text option
+  syntax: '#| fig-alt: "text"'
+  names: [fig-alt]
+  context: cell
+  priority: P1
+  behavior: protected
+  editable: [alt-text]
+  example: |
+    ```{r}
+    #| label: fig-flow
+    #| fig-cap: "Process."
+    #| fig-alt: "Flowchart with three steps."
+    plot(x)
+    ```
+  variants:
+    - |
+      ```{r}
+      #| fig-alt: |
+      #|   A long description
+      #|   spanning two lines.
+      plot(x)
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: Alt text is read by screen readers. It is editable prose, though the cell option line itself is source.
+
+- id: quarto.cell.fig-asp
+  concept: cell-figure-size
+  name: Figure aspect ratio option
+  syntax: '#| fig-asp: 0.618'
+  names: [fig-asp]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| fig-asp: 0.618
+    plot(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.fig-format
+  concept: cell-figure-size
+  name: Figure output format option
+  syntax: '#| fig-format: png | svg | retina | pdf'
+  names: [fig-format]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| fig-format: svg
+    plot(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.fig-link
+  concept: figure-link
+  name: Figure hyperlink option
+  syntax: '#| fig-link: URL'
+  names: [fig-link]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| fig-link: "https://example.org/data"
+    plot(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.out-width
+  concept: cell-figure-size
+  name: Output width option
+  syntax: '#| out-width: 80%'
+  names: [out-width]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| out-width: "80%"
+    plot(x)
+    ```
+  variants:
+    - |
+      ```{python}
+      #| out-width: 50%
+      plt.plot(x)
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The value is a CSS-like width. Quote percent values to keep YAML from reading them as odd tokens.
+
+- id: quarto.cell.out-height
+  concept: cell-figure-size
+  name: Output height option
+  syntax: '#| out-height: 300px'
+  names: [out-height]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| out-height: 300px
+    plot(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.tbl-cap
+  concept: table-caption
+  name: Table caption option
+  syntax: '#| tbl-cap: "caption"'
+  names: [tbl-cap]
+  context: cell
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ```{r}
+    #| label: tbl-model
+    #| tbl-cap: "Regression coefficients."
+    knitr::kable(coefs)
+    ```
+  source: https://quarto.org/docs/authoring/tables.html
+
+- id: quarto.cell.tbl-colwidths
+  concept: table-column-width
+  name: Table column widths option
+  syntax: '#| tbl-colwidths: [30,70]'
+  names: [tbl-colwidths]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| tbl-colwidths: [30, 70]
+    knitr::kable(df)
+    ```
+  variants:
+    - |
+      ```{r}
+      #| tbl-colwidths: auto
+      knitr::kable(df)
+      ```
+  source: https://quarto.org/docs/authoring/tables.html
+  notes: The list gives percent widths per column. The value auto lets the output decide.
+
+- id: quarto.cell.layout-ncol
+  concept: cell-layout
+  name: Layout columns for cell outputs
+  syntax: '#| layout-ncol: N'
+  names: [layout-ncol]
+  context: cell
+  priority: P1
+  behavior: container
+  editable: [caption]
+  example: |
+    ```{r}
+    #| label: fig-two-plots
+    #| fig-cap: "Two plots side by side."
+    #| layout-ncol: 2
+    plot(x)
+    plot(y)
+    ```
+  variants:
+    - |
+      ```{python}
+      #| layout-nrow: 2
+      plt.plot(x)
+      plt.plot(y)
+      ```
+  source: https://quarto.org/docs/authoring/figures.html
+
+- id: quarto.cell.column
+  concept: cell-layout
+  name: Page column for cell output
+  syntax: '#| column: margin | body | page | screen'
+  names: [column]
+  context: cell
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| column: margin
+    summary(x)
+    ```
+  variants:
+    - |
+      ```{r}
+      #| column: screen-inset
+      plot(x)
+      ```
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.cell.fig-column
+  concept: cell-layout
+  name: Page column for figures only
+  syntax: '#| fig-column: margin | body | page | screen'
+  names: [fig-column]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| label: fig-margin
+    #| fig-cap: "Figure in the margin."
+    #| fig-column: margin
+    plot(x)
+    ```
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.cell.classes
+  concept: cell-option
+  name: Classes applied to a cell
+  syntax: '#| classes: [class-a, class-b]'
+  names: [classes]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{python}
+    #| classes: [highlight-box]
+    print("styled cell")
+    ```
+  variants:
+    - |
+      ```{r}
+      #| classes:
+      #|   - wide-table
+      knitr::kable(df)
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.cache
+  concept: cell-cache
+  name: Cache option stores results
+  syntax: '#| cache: true | false'
+  names: [cache]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| cache: true
+    fit <- slow_model(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.dependson
+  concept: cell-cache
+  name: Dependson option for cache invalidation
+  syntax: '#| dependson: label'
+  names: [dependson]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| label: clean-data
+    #| cache: true
+    #| dependson: "load-data"
+    df <- clean(raw)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.code-fold
+  concept: code-block-folded
+  name: Code fold option collapses source
+  syntax: '#| code-fold: true | false | show'
+  names: [code-fold]
+  context: cell
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| code-fold: true
+    #| code-summary: "Show the setup code"
+    library(stats)
+    ```
+  variants:
+    - |
+      ```{python}
+      #| code-fold: show
+      print("code shown but foldable")
+      ```
+  source: https://quarto.org/docs/output-formats/html-code.html
+  notes: The fold is HTML only. The code-fold document option sets the default for every cell.
+
+- id: quarto.cell.code-summary
+  concept: code-block-folded
+  name: Code summary text for folded code
+  syntax: '#| code-summary: "text"'
+  names: [code-summary, code-fold]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: [summary-text]
+  example: |
+    ```{r}
+    #| code-fold: true
+    #| code-summary: "Data cleaning steps"
+    df <- clean(raw)
+    ```
+  source: https://quarto.org/docs/output-formats/html-code.html
+  notes: The default summary text is Code.
+
+- id: quarto.cell.code-line-numbers
+  concept: code-block-numbered
+  name: Code line numbers option
+  syntax: '#| code-line-numbers: true | false | "lines"'
+  names: [code-line-numbers]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{python}
+    #| code-line-numbers: "1,3-4"
+    import os
+    x = 1
+    y = 2
+    ```
+  variants:
+    - |
+      ```{r}
+      #| code-line-numbers: true
+      x <- 1
+      y <- 2
+      ```
+  source: https://quarto.org/docs/output-formats/html-code.html
+  notes: The schema allows a boolean or a string naming the lines to highlight. The separator and range syntax in the string are not confirmed by the local references, so check the code page before relying on the example's comma form.
+
+- id: quarto.cell.code-overflow
+  concept: code-block-wrap
+  name: Code overflow option
+  syntax: '#| code-overflow: wrap | scroll'
+  names: [code-overflow]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| code-overflow: wrap
+    cat(paste(rep("long", 50), collapse = " "))
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.lst-label
+  concept: code-block-caption
+  name: Listing label option for cell output
+  syntax: '#| lst-label: name'
+  names: [lst-label, lst-cap]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| label: lst-output
+    #| lst-label: lst-printed
+    #| lst-cap: "Printed output."
+    print(head(df))
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.freeze
+  concept: cell-execution
+  name: Freeze option in the document
+  syntax: 'freeze: auto | true | false'
+  names: [freeze]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    execute:
+      freeze: auto
+    ---
+  notes: freeze is a document execution option, not a cell option. The schema places it under execute.
+  source: https://quarto.org/docs/computations/execution-options.html
+
+- id: quarto.cell.results
+  concept: cell-execution
+  name: Results option for knitr output
+  syntax: '#| results: markup | asis | hide | hold'
+  names: [results]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| results: asis
+    cat("Printed as Markdown.")
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.collapse
+  concept: cell-visibility
+  name: Collapse option merges source and output
+  syntax: '#| collapse: true'
+  names: [collapse]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| collapse: true
+    x <- 1
+    print(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.comment
+  concept: cell-visibility
+  name: Comment prefix for printed output
+  syntax: '#| comment: "#>"'
+  names: [comment]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| comment: "#>"
+    1:3
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.panel
+  concept: cell-layout
+  name: Panel option for output placement
+  syntax: '#| panel: tabset | sidebar | input'
+  names: [panel]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| panel: tabset
+    #| label: tabs-output
+    plot(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.output-location
+  concept: cell-layout
+  name: Output location for slides
+  syntax: '#| output-location: column | fragment | slide'
+  names: [output-location]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{python}
+    #| output-location: column
+    print("placed in a column")
+    ```
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+
+- id: quarto.cell.class-output
+  concept: cell-option
+  name: Class for printed output
+  syntax: '#| class-output: name'
+  names: [class-output]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{python}
+    #| class-output: small-output
+    print("small text")
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.tags-parameters
+  concept: parameters-cell
+  name: Parameters cell tag
+  syntax: '#| tags: [parameters]'
+  names: [tags]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: [parameter-values]
+  example: |
+    ```{python}
+    #| tags: [parameters]
+    alpha = 0.05
+    n_samples = 100
+    ```
+  source: https://quarto.org/docs/computations/parameters.html
+  notes: The parameters tag marks a cell whose variables are overridden by the params value in the front matter or at render time.
+
+- id: quarto.cell.params-metadata
+  concept: parameters-cell
+  name: Parameters in YAML front matter
+  syntax: 'params: key: value'
+  names: [params]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [parameter-values]
+  example: |
+    ---
+    title: "Report"
+    params:
+      alpha: 0.05
+      show-advanced: true
+    ---
+  source: https://quarto.org/docs/computations/parameters.html
+
+- id: quarto.cell.multi-line-value
+  concept: cell-option
+  name: Multi-line option value with a block scalar
+  syntax: '#| key: |'
+  names: []
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: [value]
+  example: |
+    ```{r}
+    #| fig-cap: |
+    #|   A caption that runs
+    #|   across two lines.
+    plot(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The option value is YAML. The block scalar keeps line breaks in the caption.
+
+- id: quarto.cell.yaml-list-value
+  concept: cell-option
+  name: List-valued option in hashpipe YAML
+  syntax: '#| key:  - item'
+  names: []
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: [items]
+  example: |
+    ```{python}
+    #| fig-subcap:
+    #|   - "One"
+    #|   - "Two"
+    #| layout-ncol: 2
+    plt.plot(x)
+    plt.plot(y)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+
+- id: quarto.cell.file
+  concept: cell-include
+  name: Cell file option reads source from a file
+  syntax: '#| file: path'
+  names: [file]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| file: analysis.R
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The file path is an option value. The source file is not part of this document, and the cell body is empty.
+
+- id: quarto.cell.child
+  concept: cell-include
+  name: Child option includes a child document
+  syntax: '#| child: path.qmd'
+  names: [child]
+  context: cell
+  priority: P3
+  behavior: block-object
+  editable: []
+  example: |
+    ```{r}
+    #| child: _section.qmd
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The child file is rendered at this point, as with an include shortcode.
+
+- id: quarto.cell.in-list
+  concept: executable-cell
+  name: Executable cell inside a list item
+  syntax: '- item with an indented cell'
+  names: [r]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    1. First step.
+
+       ```{r}
+       #| echo: false
+       1 + 1
+       ```
+
+    2. Second step.
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The cell must be indented to the content column of the list item, or Pandoc reads it as a separate code block.
+
+- id: quarto.cell.in-div
+  concept: executable-cell
+  name: Executable cell inside a div
+  syntax: '::: {.column-margin}  with a cell inside'
+  names: [column-margin, r]
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ::: {.column-margin}
+
+    ```{r}
+    #| label: fig-margin-plot
+    #| fig-cap: "Margin plot."
+    plot(x)
+    ```
+
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.cell.several-figures
+  concept: multi-figure-cell
+  name: Several figures from one cell
+  syntax: '#| fig-cap list with several plot calls'
+  names: [fig-cap, layout-ncol]
+  context: cell
+  priority: P2
+  behavior: container
+  editable: [captions]
+  example: |
+    ```{r}
+    #| label: fig-pair
+    #| fig-cap:
+    #|   - "Scatter"
+    #|   - "Histogram"
+    #| layout-ncol: 2
+    plot(x, y)
+    hist(x)
+    ```
+  source: https://quarto.org/docs/authoring/figures.html
+  notes: Each plot call makes one figure. The captions list must match the number of figures.
+
+- id: quarto.cell.tables-from-cell
+  concept: table-from-data
+  name: Table produced by a code cell
+  syntax: '```{r} with tbl-cap and kable output'
+  names: [tbl-cap, knitr]
+  context: cell
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ```{r}
+    #| label: tbl-stats
+    #| tbl-cap: "Descriptive statistics."
+    knitr::kable(summary_df)
+    ```
+  variants:
+    - |
+      ```{python}
+      #| label: tbl-head
+      #| tbl-cap: "First rows."
+      df.head()
+      ```
+  source: https://quarto.org/docs/authoring/tables.html
+
+- id: quarto.cell.option-after-blank-line
+  concept: cell-option
+  name: Options after a blank line are not options
+  syntax: '#| key: value after a blank line'
+  names: []
+  context: cell
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{r}
+    #| echo: false
+
+    #| warning: false
+    plot(x)
+    ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The second hashpipe line is preceded by a blank line, so it is ordinary code and Quarto does not read it as an option. The example parses as a code block.
+
+- id: quarto.cell.filename
+  concept: code-block-filename
+  name: Filename shown above a code cell
+  syntax: '#| filename: "name.ext"'
+  names: [filename]
+  context: cell
+  priority: P2
+  behavior: protected
+  editable: [filename]
+  example: |
+    ```{python}
+    #| filename: "analysis.py"
+
+    import pandas as pd
+    df = pd.read_csv("data.csv")
+    ```
+  variants:
+    - |
+      ```{r}
+      #| filename: plot.R
+      plot(x)
+      ```
+  source: https://quarto.org/docs/reference/cells/cells-knitr.html
+  notes: The filename is shown as a label above the code. It does not change the file the code is written to.

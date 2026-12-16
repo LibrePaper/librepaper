@@ -1,0 +1,1715 @@
+- id: quarto.callout.note
+  concept: callout
+  name: Note callout
+  syntax: '::: {.callout-note}'
+  names: [callout-note]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.callout-note}
+    Quarto renders this as a note with an icon and a colored header.
+    :::
+  variants:
+    - |
+      :::{.callout-note}
+      No space before the brace also parses.
+      :::
+    - |
+      A paragraph line directly above the fence.
+      ::: {.callout-note}
+      Callout with no blank line before its opening fence.
+      :::
+  source: https://quarto.org/docs/authoring/callouts.html
+  notes: Without a title, the header shows the default title for the type. A div with no blank line before it is a stress case. Pandoc may read the fence as paragraph text, and the rendered result then differs from the intended callout.
+
+- id: quarto.callout.warning
+  concept: callout
+  name: Warning callout
+  syntax: '::: {.callout-warning}'
+  names: [callout-warning]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.callout-warning}
+    Back up the file before running this step.
+    :::
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.callout.important
+  concept: callout
+  name: Important callout
+  syntax: '::: {.callout-important}'
+  names: [callout-important]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.callout-important}
+    Results depend on the seed set in the setup chunk.
+    :::
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.callout.tip
+  concept: callout
+  name: Tip callout
+  syntax: '::: {.callout-tip}'
+  names: [callout-tip]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.callout-tip}
+    Use the keyboard shortcut to save time.
+    :::
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.callout.caution
+  concept: callout
+  name: Caution callout
+  syntax: '::: {.callout-caution}'
+  names: [callout-caution]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.callout-caution}
+    This option deletes the cache directory.
+    :::
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.callout.title-heading
+  concept: callout-title
+  name: Callout title from a heading
+  syntax: "::: {.callout-note}\n## Title\n:::"
+  names: [callout-note]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {.callout-note}
+
+    ## Reproducing the figure
+
+    Run the script from the project root.
+
+    :::
+  variants:
+    - |
+      ::: {.callout-tip}
+      ## Heading with *emphasis* and `code`
+
+      Body text after the heading.
+      :::
+  source: https://quarto.org/docs/authoring/callouts.html
+  notes: The heading becomes the callout header. A blank line must follow the opening fence and the heading.
+
+- id: quarto.callout.title-attribute
+  concept: callout-title
+  name: Callout title from a title attribute
+  syntax: '::: {.callout-note title="Title"}'
+  names: [callout-note, title]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {.callout-note title="Data source"}
+    The table comes from the 2025 survey.
+    :::
+  variants:
+    - |
+      ::: {title='Single quoted title' .callout-warning}
+      Attribute order does not matter.
+      :::
+    - |
+      ::: {.callout-tip title=Unquoted-title}
+      Unquoted attribute values parse as a bare word.
+      :::
+  source: https://quarto.org/docs/authoring/callouts.html
+  notes: When both a heading and a title attribute are present, Quarto uses the heading. Check this in the rendered output before relying on it.
+
+- id: quarto.callout.collapse-true
+  concept: callout-collapse
+  name: Collapsible callout that starts collapsed
+  syntax: '::: {.callout-tip collapse="true"}'
+  names: [callout-tip, collapse]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {.callout-tip collapse="true"}
+
+    ## Expand for details
+
+    Hidden content revealed on click.
+
+    :::
+  source: https://quarto.org/docs/authoring/callouts.html
+  notes: The collapse attribute is only read in HTML output. Other formats show the callout expanded.
+
+- id: quarto.callout.collapse-false
+  concept: callout-collapse
+  name: Collapsible callout that starts expanded
+  syntax: '::: {.callout-note collapse="false"}'
+  names: [callout-note, collapse]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    ::: {.callout-note collapse="false"}
+
+    ## Details
+
+    Visible at first, but the header can collapse it.
+
+    :::
+  variants:
+    - |
+      ::: {.callout-note collapse=false}
+      Unquoted boolean form.
+      :::
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.callout.appearance
+  concept: callout-appearance
+  name: Callout appearance
+  syntax: '::: {.callout-note appearance="simple"}'
+  names: [callout-note, appearance]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.callout-note appearance="simple"}
+    Lighter styling with no colored header.
+    :::
+  variants:
+    - |
+      ::: {.callout-warning appearance="minimal"}
+      Borders only.
+      :::
+    - |
+      ::: {.callout-warning appearance=default}
+      Explicit default appearance.
+      :::
+  source: https://quarto.org/docs/authoring/callouts.html
+  notes: Allowed values are default, simple and minimal.
+
+- id: quarto.callout.icon
+  concept: callout-icon
+  name: Callout icon on or off
+  syntax: '::: {.callout-note icon="false"}'
+  names: [callout-note, icon]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.callout-note icon="false"}
+    This callout has no icon.
+    :::
+  variants:
+    - |
+      ::: {.callout-tip icon=false title="No icon, with title"}
+      Option order is free.
+      :::
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.callout.nested
+  concept: callout
+  name: Nested callouts with extra colons
+  syntax: ':::: {.callout-note}  (outer, four colons)'
+  names: [callout-note, callout-tip]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    :::: {.callout-note}
+
+    ## Outer callout
+
+    ::: {.callout-tip}
+    Inner callout with three colons.
+    :::
+
+    ::::
+  variants:
+    - |
+      ::::: {.callout-warning}
+      :::: {.callout-note}
+      ::: {.callout-tip}
+      Three levels deep.
+      :::
+      ::::
+      :::::
+  source: https://quarto.org/docs/authoring/callouts.html
+  notes: The outer fence must use more colons than any fence nested inside it, or the inner closing fence ends the outer div.
+
+- id: quarto.callout.with-list
+  concept: callout
+  name: Callout containing a list
+  syntax: '::: {.callout-important}  with list items'
+  names: [callout-important]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.callout-important}
+    Before you start:
+
+    - Install the dependencies.
+    - Set the data path.
+    - Run `quarto render`.
+    :::
+  variants:
+    - |
+      ::: {.callout-tip}
+      1. First step
+      2. Second step
+         - nested bullet
+      :::
+  source: https://quarto.org/docs/authoring/callouts.html
+
+- id: quarto.callout.with-code
+  concept: callout
+  name: Callout containing a code block
+  syntax: '::: {.callout-tip}  with fenced code'
+  names: [callout-tip]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.callout-tip}
+    Install with:
+
+    ```bash
+    pip install quarto-cli
+    ```
+    :::
+  variants:
+    - |
+      :::: {.callout-note}
+      ```python
+      print("inside a callout")
+      ```
+      ::::
+  source: https://quarto.org/docs/authoring/callouts.html
+  notes: The code fence inside the callout must close before the callout's closing colons.
+
+- id: quarto.tabset.panel
+  concept: tabset
+  name: Tabset with level-2 headings as tabs
+  syntax: '::: {.panel-tabset}'
+  names: [panel-tabset]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [tab-titles, tab-bodies]
+  example: |
+    ::: {.panel-tabset}
+
+    ## Tab 1
+
+    Content for the first tab.
+
+    ## Tab 2
+
+    Content for the second tab.
+
+    :::
+  variants:
+    - |
+      ::: {.panel-tabset}
+      ## Tab one
+      Text directly after the heading, no blank line.
+      ## Tab two
+      More text.
+      :::
+  source: https://quarto.org/docs/interactive/layout.html
+  notes: Each level-2 heading starts a new tab. The tabs are the headings, so their text is editable prose.
+
+- id: quarto.tabset.group
+  concept: tabset-group
+  name: Tabset synchronized by group
+  syntax: '::: {.panel-tabset group="language"}'
+  names: [panel-tabset, group]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [tab-titles, tab-bodies]
+  example: |
+    ::: {.panel-tabset group="language"}
+
+    ## R
+
+    ```r
+    x <- 1
+    ```
+
+    ## Python
+
+    ```python
+    x = 1
+    ```
+
+    :::
+  variants:
+    - |
+      ::: {group=language .panel-tabset}
+      ## R
+      Text.
+      ## Python
+      Text.
+      :::
+  source: https://quarto.org/docs/interactive/layout.html
+  notes: Tabsets with the same group value switch together. The group attribute can come before or after the class.
+
+- id: quarto.tabset.code-tabs
+  concept: tabset-code
+  name: Tabset holding code blocks per language
+  syntax: '::: {.panel-tabset}  with ## headings over fenced code'
+  names: [panel-tabset]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [tab-titles]
+  example: |
+    ::: {.panel-tabset group="tool"}
+
+    ## Shell
+
+    ```bash
+    quarto render report.qmd
+    ```
+
+    ## Make
+
+    ```make
+    report.html: report.qmd
+        quarto render report.qmd
+    ```
+
+    :::
+  source: https://quarto.org/docs/interactive/layout.html
+  notes: Tab titles are headings. The code blocks are not executed unless they are cells.
+
+- id: quarto.layout.ncol
+  concept: layout-grid
+  name: Columns of content with layout-ncol
+  syntax: '::: {layout-ncol=N}'
+  names: [layout-ncol]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [children]
+  example: |
+    ::: {layout-ncol=2}
+    ![Left image](left.png)
+
+    ![Right image](right.png)
+    :::
+  variants:
+    - |
+      ::: {#fig-pair layout-ncol="2"}
+      ![A](a.png){#fig-a}
+
+      ![B](b.png){#fig-b}
+
+      Caption for the pair.
+      :::
+  source: https://quarto.org/docs/authoring/figures.html
+  notes: Each child is placed in a column. A paragraph after the children becomes the caption of the whole group when the div has an ID.
+
+- id: quarto.layout.nrow
+  concept: layout-grid
+  name: Rows of content with layout-nrow
+  syntax: '::: {layout-nrow=N}'
+  names: [layout-nrow]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [children]
+  example: |
+    ::: {layout-nrow=2}
+    First item.
+
+    Second item.
+    :::
+  variants:
+    - |
+      ::: {layout-nrow="2" layout-ncol="1"}
+      Stacked items.
+
+      Another item.
+      :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+  notes: layout-ncol and layout-nrow together give a grid; check combined use in the rendered output.
+
+- id: quarto.layout.array
+  concept: layout-grid
+  name: Custom layout array
+  syntax: "::: {layout=\"[[1,1], [1]]\"}"
+  names: [layout]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [children]
+  example: |
+    ::: {layout="[[1,1], [1]]"}
+    First row, left.
+
+    First row, right.
+
+    Second row, full width.
+    :::
+  variants:
+    - |
+      ::: {layout='[[70,30], [100]]'}
+      Wide left column, narrow right.
+
+      Narrow right.
+
+      Full width below.
+      :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+  notes: The inner arrays are rows. Each number is a relative width, and each child fills one slot in reading order.
+
+- id: quarto.layout.array-spacing
+  concept: layout-grid
+  name: Layout array with negative spacing values
+  syntax: "::: {layout=\"[[40,-20,40], [100]]\"}"
+  names: [layout]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [children]
+  example: |
+    ::: {layout="[[40,-20,40], [100]]"}
+    Content 1.
+
+    Content 2.
+
+    Full width below.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+  notes: A negative value is a gap, not a column. It is still one slot in the array for the parser.
+
+- id: quarto.layout.valign
+  concept: layout-valign
+  name: Vertical alignment of layout children
+  syntax: '::: {layout-ncol=2 layout-valign="bottom"}'
+  names: [layout-ncol, layout-valign]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [children]
+  example: |
+    ::: {layout-ncol=2 layout-valign="bottom"}
+    Tall content.
+
+    Short content.
+    :::
+  variants:
+    - |
+      ::: {layout-ncol=2 layout-valign=center}
+      Centered vertically.
+
+      Also centered.
+      :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+  notes: Allowed values are default, top, center and bottom. The schema default is top.
+
+- id: quarto.layout.align
+  concept: layout-align
+  name: Horizontal alignment of layout children
+  syntax: '::: {layout-ncol=2 layout-align="left"}'
+  names: [layout-ncol, layout-align]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [children]
+  example: |
+    ::: {layout-ncol=2 layout-align="left"}
+    Left aligned.
+
+    Also left.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+  notes: Allowed values are default, left, center and right.
+
+- id: quarto.column.columns-div
+  concept: layout-columns
+  name: Columns container with column children
+  syntax: '::: {.columns}'
+  names: [columns, column]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [children]
+  example: |
+    ::: {.columns}
+
+    ::: {.column width="50%"}
+    Left column.
+    :::
+
+    ::: {.column width="50%"}
+    Right column.
+    :::
+
+    :::
+  variants:
+    - |
+      :::: {.columns}
+      ::: {.column width=40%}
+      Narrow.
+      :::
+      ::: {.column width='60%'}
+      Wide.
+      :::
+      ::::
+  source: https://quarto.org/docs/authoring/article-layout.html
+  notes: Widths are CSS values. The outer columns div needs its own closing fence.
+
+- id: quarto.column.aside
+  concept: margin-note
+  name: Aside in the margin
+  syntax: '[text]{.aside}'
+  names: [aside]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    Main text continues here.
+    [This note appears in the margin.]{.aside}
+    The main text resumes.
+  variants:
+    - |
+      ::: {.aside}
+      A block-level aside in a div.
+      :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+  notes: As a div, the aside holds several paragraphs. As a span, it holds one run of inline text.
+
+- id: quarto.page.column-margin
+  concept: page-layout-margin
+  name: Content in the margin column
+  syntax: '::: {.column-margin}'
+  names: [column-margin]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-margin}
+    Short note set in the right margin.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+  notes: Figures and tables can be placed in the margin with the column cell option. See the cell records.
+
+- id: quarto.page.column-body
+  concept: page-layout-margin
+  name: Body column (default width)
+  syntax: '::: {.column-body}'
+  names: [column-body]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-body}
+    The default width. Used for explicit reset.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-body-outset
+  concept: page-layout-margin
+  name: Body outset column
+  syntax: '::: {.column-body-outset}'
+  names: [column-body-outset]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-body-outset}
+    Slightly wider than the text column.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-body-outset-left
+  concept: page-layout-margin
+  name: Body outset to the left
+  syntax: '::: {.column-body-outset-left}'
+  names: [column-body-outset-left]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-body-outset-left}
+    Extends to the left only.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-body-outset-right
+  concept: page-layout-margin
+  name: Body outset to the right
+  syntax: '::: {.column-body-outset-right}'
+  names: [column-body-outset-right]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-body-outset-right}
+    Extends to the right only.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-page
+  concept: page-layout-margin
+  name: Page-width column
+  syntax: '::: {.column-page}'
+  names: [column-page]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-page}
+    Spans the page width, including the margin.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-page-left
+  concept: page-layout-margin
+  name: Page-width column extending left
+  syntax: '::: {.column-page-left}'
+  names: [column-page-left]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-page-left}
+    Extends to the left page edge.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-page-right
+  concept: page-layout-margin
+  name: Page-width column extending right
+  syntax: '::: {.column-page-right}'
+  names: [column-page-right]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-page-right}
+    Extends to the right page edge.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-page-inset
+  concept: page-layout-margin
+  name: Page-width inset column
+  syntax: '::: {.column-page-inset}'
+  names: [column-page-inset]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-page-inset}
+    Page width with an inset from the edges.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-page-inset-right
+  concept: page-layout-margin
+  name: Page-width inset column extending right
+  syntax: '::: {.column-page-inset-right}'
+  names: [column-page-inset-right]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-page-inset-right}
+    Inset page width, right side.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-screen
+  concept: page-layout-margin
+  name: Full screen width column
+  syntax: '::: {.column-screen}'
+  names: [column-screen]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-screen}
+    Uses the full browser width.
+    :::
+  variants:
+    - |
+      ::: {.column-screen .bg-light}
+      Full width with an extra class for styling.
+      :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-screen-left
+  concept: page-layout-margin
+  name: Full screen width extending left
+  syntax: '::: {.column-screen-left}'
+  names: [column-screen-left]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-screen-left}
+    Full screen width on the left side.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-screen-right
+  concept: page-layout-margin
+  name: Full screen width extending right
+  syntax: '::: {.column-screen-right}'
+  names: [column-screen-right]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-screen-right}
+    Full screen width on the right side.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-screen-inset
+  concept: page-layout-margin
+  name: Screen-width inset column
+  syntax: '::: {.column-screen-inset}'
+  names: [column-screen-inset]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-screen-inset}
+    Full screen width with inset margins.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-screen-inset-shaded
+  concept: page-layout-margin
+  name: Shaded screen-width inset column
+  syntax: '::: {.column-screen-inset-shaded}'
+  names: [column-screen-inset-shaded]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-screen-inset-shaded}
+    Shaded background, full screen width.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-screen-inset-left
+  concept: page-layout-margin
+  name: Screen-width inset extending left
+  syntax: '::: {.column-screen-inset-left}'
+  names: [column-screen-inset-left]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-screen-inset-left}
+    Inset, extending left.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.page.column-screen-inset-right
+  concept: page-layout-margin
+  name: Screen-width inset extending right
+  syntax: '::: {.column-screen-inset-right}'
+  names: [column-screen-inset-right]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.column-screen-inset-right}
+    Inset, extending right.
+    :::
+  source: https://quarto.org/docs/authoring/article-layout.html
+
+- id: quarto.conditional.content-visible-when-format
+  concept: conditional-content
+  name: Content visible for one format
+  syntax: '::: {.content-visible when-format="html"}'
+  names: [content-visible, when-format]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.content-visible when-format="html"}
+    Shown only in HTML output.
+    :::
+  variants:
+    - |
+      ::: {.content-visible when-format='pdf'}
+      Shown only in PDF output.
+      :::
+    - |
+      ::: {when-format=html .content-visible}
+      Attribute order changed.
+      :::
+  source: https://quarto.org/docs/authoring/conditional.html
+
+- id: quarto.conditional.content-hidden-when-format
+  concept: conditional-content
+  name: Content hidden for one format
+  syntax: '::: {.content-hidden when-format="pdf"}'
+  names: [content-hidden, when-format]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.content-hidden when-format="pdf"}
+    Hidden in PDF output.
+    :::
+  source: https://quarto.org/docs/authoring/conditional.html
+
+- id: quarto.conditional.content-visible-unless-format
+  concept: conditional-content
+  name: Content shown except for one format
+  syntax: '::: {.content-visible unless-format="docx"}'
+  names: [content-visible, unless-format]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.content-visible unless-format="docx"}
+    Everything except Word output.
+    :::
+  variants:
+    - |
+      ::: {.content-hidden unless-format="html"}
+      Hidden everywhere except HTML.
+      :::
+  source: https://quarto.org/docs/authoring/conditional.html
+
+- id: quarto.conditional.when-format-multiple
+  concept: conditional-content
+  name: Content for several formats
+  syntax: '::: {.content-visible when-format="html"} nested inside another when-format div'
+  names: [content-visible, when-format]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.content-visible when-format="html"}
+    ::: {.content-visible when-format="revealjs"}
+    Shown in HTML and in RevealJS slides.
+    :::
+    :::
+  variants:
+    - |
+      ::: {.content-visible when-format="pdf"}
+      Shown in PDF only.
+      :::
+  source: https://quarto.org/docs/authoring/conditional.html
+  notes: Multiple formats are expressed by nesting divs. Each level is checked. The inner div uses the same colon count as the outer here, which is valid only because they are nested with the closing fences in order.
+
+- id: quarto.conditional.format-alias
+  concept: conditional-content
+  name: Format alias in conditional attribute
+  syntax: '::: {.content-visible when-format="revealjs"}'
+  names: [content-visible, when-format]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.content-visible when-format="revealjs"}
+    Visible only in slides.
+    :::
+  source: https://quarto.org/docs/authoring/conditional.html
+
+- id: quarto.conditional.span-visible
+  concept: conditional-content
+  name: Inline content visible for one format
+  syntax: '[text]{.content-visible when-format="html"}'
+  names: [content-visible, when-format]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    Read the [interactive version]{.content-visible when-format="html"} online.
+  variants:
+    - |
+      Ships with [PDF only]{.content-visible when-format="pdf"} text.
+  source: https://quarto.org/docs/authoring/conditional.html
+
+- id: quarto.conditional.when-meta
+  concept: conditional-content
+  name: Content shown when a metadata key is set
+  syntax: '::: {.content-visible when-meta="draft"}'
+  names: [content-visible, when-meta]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ---
+    draft: true
+    ---
+
+    ::: {.content-visible when-meta="draft"}
+    DRAFT. Not for distribution.
+    :::
+  source: https://quarto.org/docs/authoring/conditional.html
+  notes: The first lines are the document YAML front matter, included in the example so the metadata key exists.
+
+- id: quarto.conditional.unless-meta
+  concept: conditional-content
+  name: Content hidden when a metadata key is set
+  syntax: '::: {.content-visible unless-meta="draft"}'
+  names: [content-visible, unless-meta]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.content-visible unless-meta="draft"}
+    Final version only.
+    :::
+  source: https://quarto.org/docs/authoring/conditional.html
+
+- id: quarto.conditional.when-meta-nested
+  concept: conditional-content
+  name: Conditional on a nested metadata key
+  syntax: '::: {.content-visible when-meta="params.show-advanced"}'
+  names: [content-visible, when-meta]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    ---
+    params:
+      show-advanced: true
+    ---
+
+    ::: {.content-visible when-meta="params.show-advanced"}
+    Advanced material.
+    :::
+  source: https://quarto.org/docs/authoring/conditional.html
+  notes: The key is a dotted path. Use the same path form for unless-meta.
+
+- id: quarto.conditional.when-profile
+  concept: conditional-content
+  name: Content for a render profile
+  syntax: '::: {.content-visible when-profile="development"}'
+  names: [content-visible, when-profile]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    ::: {.content-visible when-profile="development"}
+    Debug information.
+    :::
+  variants:
+    - |
+      ::: {.content-hidden when-profile="production"}
+      Not in the production build.
+      :::
+  source: https://quarto.org/docs/projects/profiles.html
+  notes: Profiles are selected with quarto render --profile. The profile names are defined in _quarto.yml.
+
+- id: quarto.conditional.include-by-format
+  concept: conditional-content
+  name: Include a file only for one format
+  syntax: '::: {.content-visible when-format="html"} with an include shortcode'
+  names: [content-visible, when-format]
+  context: block
+  priority: P2
+  behavior: container
+  editable: []
+  example: |
+    ::: {.content-visible when-format="html"}
+
+    {{< include _interactive.qmd >}}
+
+    :::
+
+    ::: {.content-visible when-format="pdf"}
+
+    {{< include _static.qmd >}}
+
+    :::
+  source: https://quarto.org/docs/authoring/conditional.html
+  notes: Blank lines around the include shortcode keep it a paragraph of its own. Each included file is a separate source file, not examined here.
+
+- id: quarto.code.annotation-marker
+  concept: code-block-annotated
+  name: Code annotation marker in a code line
+  syntax: '# <1>'
+  names: []
+  context: block
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```python
+    import pandas as pd  # <1>
+    df = pd.read_csv("data.csv")  # <2>
+    ```
+
+    1. Load the library.
+    2. Read the data file.
+  variants:
+    - |
+      ```r
+      x <- 1  # <1>
+      ```
+
+      1. Assign the value.
+  source: https://quarto.org/docs/output-formats/html-code.html
+  notes: The number in the comment links the line to a numbered list placed after the code block. The list is markdown, not part of the code.
+
+- id: quarto.code.annotation-list
+  concept: code-block-annotated
+  name: Numbered explanation list for code annotations
+  syntax: 'numbered list after an annotated code block'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [explanations]
+  example: |
+    ```{.python code-annotations="hover"}
+    def f(x):  # <1>
+        return x + 1  # <2>
+    ```
+
+    1. Function header.
+    2. Returns the result.
+  source: https://quarto.org/docs/output-formats/html-code.html
+  notes: The code-annotations attribute on the block is a Quarto extension over Pandoc fenced code attributes. Its values are described in the metadata record for code-annotations.
+
+- id: quarto.lightbox.class
+  concept: lightbox
+  name: Image opens in a lightbox
+  syntax: '![Caption](image.png){.lightbox}'
+  names: [lightbox]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ![A sample plot](plot.png){.lightbox}
+  variants:
+    - |
+      ![A sample plot](plot.png){#fig-plot .lightbox width=50%}
+    - |
+      ::: {.lightbox}
+      ![First](a.png)
+
+      ![Second](b.png)
+      :::
+  source: https://quarto.org/docs/output-formats/html-lightbox-figures.html
+  notes: HTML only. The whole document can be enabled with the lightbox option set to true in the metadata.
+
+- id: quarto.lightbox.group
+  concept: lightbox
+  name: Lightbox group
+  syntax: '![Caption](image.png){.lightbox group="name"}'
+  names: [lightbox, group]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [caption]
+  example: |
+    ![First](a.png){.lightbox group="gallery"}
+
+    ![Second](b.png){.lightbox group="gallery"}
+  source: https://quarto.org/docs/output-formats/html-lightbox-figures.html
+  notes: Images in one group step through together in the viewer. The description attribute adds a caption shown in the viewer.
+
+- id: quarto.diagram.mermaid-cell
+  concept: diagram
+  name: Mermaid diagram cell
+  syntax: '```{mermaid}'
+  names: [mermaid]
+  context: cell
+  priority: P1
+  behavior: block-object
+  editable: [diagram-source]
+  example: |
+    ```{mermaid}
+    flowchart LR
+      A[Read] --> B[Clean]
+      B --> C[Model]
+    ```
+  variants:
+    - |
+      ```{mermaid}
+      %%| label: fig-flow
+      %%| fig-cap: "Analysis flow."
+      flowchart LR
+        A --> B
+      ```
+  source: https://quarto.org/docs/authoring/diagrams.html
+  notes: Mermaid cells are diagram source, not executed code. The %%| prefix is the Mermaid cell option prefix.
+
+- id: quarto.diagram.dot-cell
+  concept: diagram
+  name: Graphviz dot diagram cell
+  syntax: '```{dot}'
+  names: [dot]
+  context: cell
+  priority: P2
+  behavior: block-object
+  editable: [diagram-source]
+  example: |
+    ```{dot}
+    digraph G {
+      a -> b
+      b -> c
+    }
+    ```
+  variants:
+    - |
+      ```{dot}
+      //| label: fig-graph
+      //| fig-cap: "Network diagram."
+      digraph G { a -> b }
+      ```
+  source: https://quarto.org/docs/authoring/diagrams.html
+  notes: Dot cells use the // prefix for cell options.
+
+- id: quarto.diagram.mermaid-file
+  concept: diagram
+  name: Mermaid cell reading source from a file
+  syntax: '%%| file: diagram.mmd'
+  names: [file]
+  context: cell
+  priority: P3
+  behavior: block-object
+  editable: []
+  example: |
+    ```{mermaid}
+    %%| file: diagram.mmd
+    %%| fig-cap: "Process diagram loaded from disk."
+    ```
+  source: https://quarto.org/docs/authoring/diagrams.html
+  notes: The file path is an option value, so the cell body is empty. The file itself is not part of this document.
+
+- id: quarto.raw.latex-block
+  concept: raw-latex
+  name: Raw LaTeX block
+  syntax: '```{=latex}'
+  names: [latex]
+  context: block
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ```{=latex}
+    \begin{center}
+    Raw LaTeX content.
+    \end{center}
+    ```
+  variants:
+    - |
+      ```{=latex}
+      \vspace{1em}
+      ```
+  source: https://quarto.org/docs/authoring/markdown-basics.html
+  notes: Raw blocks are written only to the matching format. Pandoc owns the raw attribute; Quarto passes it through.
+
+- id: quarto.raw.typst-block
+  concept: raw-typst
+  name: Raw Typst block
+  syntax: '```{=typst}'
+  names: [typst]
+  context: block
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ```{=typst}
+    #align(center)[
+      Raw Typst content.
+    ]
+    ```
+  variants:
+    - |
+      ```{=typst}
+      #pagebreak()
+      ```
+  source: https://quarto.org/docs/output-formats/typst.html
+  notes: The Typst text is copied verbatim to the Typst output only.
+
+- id: quarto.raw.html-block
+  concept: raw-html
+  name: Raw HTML block
+  syntax: '```{=html}'
+  names: [html]
+  context: block
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{=html}
+    <div class="custom-html">
+      <p>Raw HTML content.</p>
+    </div>
+    ```
+  source: https://quarto.org/docs/authoring/markdown-basics.html
+
+- id: quarto.raw.latex-inline
+  concept: raw-latex
+  name: Inline raw LaTeX
+  syntax: '`text`{=latex}'
+  names: [latex]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: []
+  example: |
+    Line one.`\newline{}`{=latex} Line two.
+  source: https://quarto.org/docs/authoring/markdown-basics.html
+
+- id: quarto.raw.typst-inline
+  concept: raw-typst
+  name: Inline raw Typst
+  syntax: '`text`{=typst}'
+  names: [typst]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: []
+  example: |
+    Set `#h(1em)`{=typst} here.
+  source: https://quarto.org/docs/output-formats/typst.html
+
+- id: quarto.span.kbd
+  concept: keyboard-input
+  name: Keyboard key span
+  syntax: '[key]{.kbd}'
+  names: [kbd]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    Press [Ctrl]{.kbd}+[C]{.kbd} to copy.
+  variants:
+    - |
+      Press [Cmd]{.kbd}+[Shift]{.kbd}+[P]{.kbd} to open the palette.
+  source: https://quarto.org/docs/authoring/markdown-basics.html
+
+- id: quarto.shortcode.include
+  concept: file-include
+  name: Include another file
+  syntax: '{{< include path/to/file.qmd >}}'
+  names: [include]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: []
+  example: |
+    {{< include _content.qmd >}}
+  variants:
+    - |
+      {{< include chapters/intro.qmd >}}
+  source: https://quarto.org/docs/authoring/includes.html
+  notes: The shortcode is replaced by the file contents before rendering. The included file has its own Markdown.
+
+- id: quarto.shortcode.include-section
+  concept: file-include
+  name: Include one section of a file
+  syntax: '{{< include path.qmd#section-id >}}'
+  names: [include]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  example: |
+    {{< include _content.qmd#intro >}}
+  source: https://quarto.org/docs/authoring/includes.html
+  notes: The fragment after the hash must be a heading ID in the included file.
+
+- id: quarto.shortcode.embed-cell
+  concept: file-include
+  name: Embed a cell from a notebook
+  syntax: '{{< embed notebook.ipynb#cell-id >}}'
+  names: [embed]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  example: |
+    {{< embed notebook.ipynb#fig-plot >}}
+  variants:
+    - |
+      {{< embed notebook.ipynb#fig-plot echo=true >}}
+  source: https://quarto.org/docs/authoring/notebook-embed.html
+  notes: The embed shortcode runs the notebook to produce the output. Treat it as executable content.
+
+- id: quarto.shortcode.video-youtube
+  concept: embed-video
+  name: Embed a YouTube video
+  syntax: '{{< video https://youtu.be/ID >}}'
+  names: [video]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  example: |
+    {{< video https://www.youtube.com/embed/VIDEO_ID >}}
+  variants:
+    - |
+      {{< video https://youtu.be/VIDEO_ID >}}
+    - |
+      {{< video https://vimeo.com/VIDEO_ID >}}
+  source: https://quarto.org/docs/authoring/videos.html
+
+- id: quarto.shortcode.video-local
+  concept: embed-video
+  name: Embed a local video file
+  syntax: '{{< video file.mp4 >}}'
+  names: [video]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  example: |
+    {{< video demo.mp4 >}}
+  source: https://quarto.org/docs/authoring/videos.html
+
+- id: quarto.shortcode.video-options
+  concept: embed-video
+  name: Video shortcode with options
+  syntax: '{{< video URL title="..." start="30" aspect-ratio="16x9" >}}'
+  names: [video, title, start, aspect-ratio, width]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [title]
+  example: |
+    {{< video https://youtu.be/VIDEO_ID
+    title="Video title"
+    start="30"
+    aspect-ratio="16x9"
+    width="100%"
+    >}}
+  variants:
+    - |
+      {{< video demo.mp4 title='Single quoted' aspect-ratio=4x3 >}}
+  source: https://quarto.org/docs/authoring/videos.html
+  notes: The shortcode spans several lines. The closing marker can sit on its own line, which is a parser stress case.
+
+- id: quarto.shortcode.meta
+  concept: shortcode
+  name: Show a metadata value
+  syntax: '{{< meta key >}}'
+  names: [meta]
+  context: block
+  priority: P1
+  behavior: inline-object
+  editable: []
+  example: |
+    ---
+    title: "Report"
+    ---
+
+    The title is: {{< meta title >}}
+  source: https://quarto.org/docs/authoring/variables.html
+  notes: Metadata shortcodes read the document YAML. Their values are not editable in place.
+
+- id: quarto.shortcode.meta-nested
+  concept: shortcode
+  name: Show a nested metadata value
+  syntax: '{{< meta format.html.theme >}}'
+  names: [meta]
+  context: block
+  priority: P2
+  behavior: inline-object
+  editable: []
+  example: |
+    ---
+    format:
+      html:
+        theme: cosmo
+    ---
+
+    Theme: {{< meta format.html.theme >}}
+  source: https://quarto.org/docs/authoring/variables.html
+
+- id: quarto.shortcode.var
+  concept: variable
+  name: Show a variable from project metadata
+  syntax: '{{< var name >}}'
+  names: [var]
+  context: block
+  priority: P1
+  behavior: inline-object
+  editable: []
+  example: |
+    Current version: {{< var version >}}.
+  variants:
+    - |
+      Email: {{< var contact.email >}}
+  source: https://quarto.org/docs/authoring/variables.html
+  notes: Variables come from _variables.yml. A dotted name reads a nested key.
+
+- id: quarto.shortcode.env
+  concept: variable
+  name: Show an environment variable
+  syntax: '{{< env NAME >}}'
+  names: [env]
+  context: block
+  priority: P2
+  behavior: inline-object
+  editable: []
+  example: |
+    Home directory: {{< env HOME >}}
+  source: https://quarto.org/docs/authoring/variables.html
+
+- id: quarto.shortcode.env-default
+  concept: variable
+  name: Environment variable with a default
+  syntax: '{{< env NAME default="value" >}}'
+  names: [env, default]
+  context: block
+  priority: P3
+  behavior: inline-object
+  editable: []
+  example: |
+    Mode: {{< env MY_VAR default="not set" >}}
+  variants:
+    - |
+      Mode: {{< env MY_VAR default='not set' >}}
+  source: https://quarto.org/docs/authoring/variables.html
+
+- id: quarto.shortcode.pagebreak
+  concept: page-break
+  name: Page break shortcode
+  syntax: '{{< pagebreak >}}'
+  names: [pagebreak]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: []
+  example: |
+    Content before the break.
+
+    {{< pagebreak >}}
+
+    Content after the break.
+  source: https://quarto.org/docs/authoring/page-breaks.html
+  notes: Works in PDF, Word and print HTML. Other formats ignore it.
+
+- id: quarto.shortcode.kbd
+  concept: keyboard-input
+  name: Keyboard shortcut shortcode
+  syntax: '{{< kbd Ctrl+C >}}'
+  names: [kbd]
+  context: block
+  priority: P2
+  behavior: inline-object
+  editable: [keys]
+  example: |
+    Press {{< kbd Ctrl+C >}} to copy.
+  variants:
+    - |
+      Use {{< kbd Ctrl+Shift+P >}} or {{< kbd Cmd-Option-Esc >}}.
+  source: https://quarto.org/docs/authoring/shortcodes.html
+
+- id: quarto.shortcode.lipsum
+  concept: placeholder-text
+  name: Placeholder paragraphs
+  syntax: '{{< lipsum N >}}'
+  names: [lipsum]
+  context: block
+  priority: P3
+  behavior: generated
+  editable: []
+  example: |
+    {{< lipsum 2 >}}
+  source: https://quarto.org/docs/authoring/shortcodes.html
+  notes: The number is a paragraph count. The output is generated text, so it is not editable.
+
+- id: quarto.shortcode.placeholder
+  concept: placeholder-image
+  name: Placeholder image
+  syntax: '{{< placeholder WIDTH HEIGHT >}}'
+  names: [placeholder]
+  context: block
+  priority: P3
+  behavior: generated
+  editable: []
+  example: |
+    {{< placeholder 400 300 >}}
+  variants:
+    - |
+      {{< placeholder 400 300 format=svg >}}
+  source: https://quarto.org/docs/authoring/shortcodes.html
+
+- id: quarto.shortcode.version
+  concept: variable
+  name: Quarto version shortcode
+  syntax: '{{< version >}}'
+  names: [version]
+  context: block
+  priority: P3
+  behavior: generated
+  editable: []
+  example: |
+    Built with Quarto {{< version >}}.
+  source: https://quarto.org/docs/authoring/shortcodes.html
+
+- id: quarto.shortcode.contents
+  concept: shortcode
+  name: Contents of a heading section
+  syntax: '{{< contents heading >}}'
+  names: [contents]
+  context: block
+  priority: P3
+  behavior: generated
+  editable: []
+  example: |
+    {{< contents intro >}}
+  source: https://quarto.org/docs/authoring/shortcodes.html
+  notes: Only the reference documents this shortcode. Check its exact arguments against the Quarto version in use before relying on it.
+
+- id: quarto.shortcode.escaped
+  concept: escape
+  name: Escaped shortcode shown as text
+  syntax: '{{{< shortcode >}}}'
+  names: []
+  context: block
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    To include a file, write {{{< include file.qmd >}}}.
+  variants:
+    - |
+      {{{< meta title >}}}
+  source: https://quarto.org/docs/authoring/shortcodes.html
+  notes: The extra braces stop Quarto from running the shortcode. The text is printed literally.
+
+- id: quarto.shortcode.escaped-raw-block
+  concept: escape
+  name: Raw block that disables shortcodes
+  syntax: '```{.markdown shortcodes=false}'
+  names: [shortcodes]
+  context: block
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ```{.markdown shortcodes=false}
+    {{< shortcode >}}
+    ```
+  source: https://quarto.org/docs/authoring/shortcodes.html
+  notes: The code block keeps its shortcode text as typed. The attribute is read by Quarto, not Pandoc.
+
+- id: quarto.shortcode.in-link
+  concept: shortcode
+  name: Shortcode inside link text
+  syntax: '[{{< var title >}}](URL)'
+  names: [var]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: []
+  example: |
+    See [{{< var title >}}](https://example.org/{{< var slug >}}).
+  source: https://quarto.org/docs/authoring/shortcodes.html
+  notes: Shortcodes inside a link label and inside its target are both expanded.
+
+- id: quarto.shortcode.in-code
+  concept: shortcode
+  name: Shortcode inside code
+  syntax: '`{{< meta title >}}`'
+  names: [meta]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: []
+  example: |
+    Inline: `{{< meta title >}}` and a block:
+
+    ```yaml
+    version: {{< var version >}}
+    ```
+  source: https://quarto.org/docs/authoring/shortcodes.html
+  notes: Shortcodes in code are expanded like text. Use the escape forms to keep them literal.
+
+- id: quarto.shortcode.custom
+  concept: shortcode
+  name: Custom shortcode from an extension
+  syntax: '{{< shortcode-name "argument" >}}'
+  names: []
+  context: block
+  priority: P3
+  behavior: inline-object
+  editable: [arguments]
+  example: |
+    {{< my-shortcode "Hello" >}}
+  variants:
+    - |
+      {{< my-shortcode name="value" >}}
+  source: https://quarto.org/docs/extensions/shortcodes.html
+  notes: The name is defined by an extension, so its arguments are unknown to the parser. Treat them as opaque.
+
+- id: quarto.shortcode.font-awesome
+  concept: shortcode
+  name: Font Awesome icon shortcode
+  syntax: '{{< fa brands github >}}'
+  names: [fa]
+  context: block
+  priority: P3
+  behavior: inline-object
+  editable: []
+  example: |
+    {{< fa brands github >}} GitHub
+  variants:
+    - |
+      {{< fa solid envelope >}} Email
+  source: https://quarto.org/docs/extensions/fontawesome.html
+  notes: The style and name are positional arguments.

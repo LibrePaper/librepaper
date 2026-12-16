@@ -1,0 +1,808 @@
+- id: quarto.revealjs.slide-level
+  concept: slide
+  name: Slide level for headings
+  syntax: 'slide-level: N'
+  names: [slide-level]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    title: "Talk"
+    format: revealjs
+    slide-level: 2
+    ---
+
+    # Section
+
+    ## First slide
+
+    Body text.
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: Headings at the slide level start new slides. Headings above it start sections. The header levels are read from the body.
+
+- id: quarto.revealjs.horizontal-rule-slide
+  concept: slide
+  name: Horizontal rule starts a new slide
+  syntax: '---'
+  names: []
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: []
+  example: |
+    First slide text.
+
+    ---
+
+    Second slide text.
+  variants:
+    - |
+      First.
+      ***
+      Second, after a horizontal rule of asterisks.
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: A horizontal rule is a slide break, not a visual rule, in revealjs. In Beamer it is not a frame break.
+
+- id: quarto.revealjs.heading-slide
+  concept: slide
+  name: Heading starts a slide with its title
+  syntax: '## Title'
+  names: []
+  context: block
+  priority: P0
+  behavior: text
+  editable: [title]
+  example: |
+    ## Slide title
+
+    - Point one
+    - Point two
+  variants:
+    - |
+      ## Title with attributes {.smaller}
+
+      Body.
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The heading text is the slide title. Attributes such as .smaller and .scrollable apply to that slide.
+
+- id: quarto.revealjs.incremental
+  concept: slide-incremental
+  name: Incremental lists for all slides
+  syntax: 'incremental: true'
+  names: [incremental]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      revealjs:
+        incremental: true
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: Each list item appears on its own click. The option is read by slide-capable formats such as beamer.
+
+- id: quarto.revealjs.pause-markers
+  concept: slide-incremental
+  name: Pause markers between blocks
+  syntax: '. . .'
+  names: []
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: []
+  example: |
+    First part shown.
+
+    . . .
+
+    Second part appears after a click.
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: A line holding three dots separated by spaces is a pause. It is Pandoc Markdown that revealjs honors.
+
+- id: quarto.revealjs.fragment-class
+  concept: slide-fragment
+  name: Fragment class for progressive reveal
+  syntax: '{.fragment}'
+  names: [fragment]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [body]
+  example: |
+    - Shown first
+    - Shown on click {.fragment}
+  variants:
+    - |
+      ::: {.fragment}
+      A fragment block.
+      :::
+    - |
+      Text with a [marked word]{.fragment}.
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The fragment class works on list items, divs and spans. Effect classes are documented on the revealjs page and are not listed here.
+
+- id: quarto.revealjs.fragment-index
+  concept: slide-fragment
+  name: Fragment order with fragment-index
+  syntax: '{.fragment fragment-index=N}'
+  names: [fragment, fragment-index]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [body]
+  example: |
+    ::: {.fragment fragment-index=2}
+    Second in order.
+    :::
+
+    ::: {.fragment fragment-index=1}
+    First in order.
+    :::
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: Fragments with explicit indices show in index order, not document order.
+
+- id: quarto.revealjs.columns
+  concept: slide-columns
+  name: Two columns on a slide
+  syntax: '::: {.columns}'
+  names: [columns, column]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [children]
+  example: |
+    ## Two columns
+
+    ::: {.columns}
+
+    ::: {.column width="50%"}
+    Left side.
+    :::
+
+    ::: {.column width="50%"}
+    Right side.
+    :::
+
+    :::
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The same columns div works in HTML pages. In slides it sets the layout of one slide.
+
+- id: quarto.revealjs.notes
+  concept: slide-notes
+  name: Speaker notes div
+  syntax: '::: {.notes}'
+  names: [notes]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    ## Slide
+
+    Visible text.
+
+    ::: {.notes}
+    Speaker-only note.
+    :::
+  variants:
+    - |
+      :::: {.notes}
+      Nested-looking note with four colons.
+      ::::
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: Notes are hidden on the slide and appear in the speaker view. The show-notes option controls them in some output.
+
+- id: quarto.revealjs.background-image
+  concept: slide-background
+  name: Slide background image attribute
+  syntax: '## Title {background-image="file.jpg"}'
+  names: [background-image]
+  context: block
+  priority: P2
+  behavior: text
+  editable: [title]
+  example: |
+    ## Cover slide {background-image="cover.jpg"}
+
+    Text over a photo.
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The background attributes go on the heading that starts the slide.
+
+- id: quarto.revealjs.background-color
+  concept: slide-background
+  name: Slide background color attribute
+  syntax: '## Title {background-color="#hex"}'
+  names: [background-color]
+  context: block
+  priority: P2
+  behavior: text
+  editable: [title]
+  example: |
+    ## Dark slide {background-color="#222244"}
+
+    Light text on dark.
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+
+- id: quarto.revealjs.auto-animate-heading
+  concept: slide-auto-animate
+  name: Auto-animate between slides with a heading attribute
+  syntax: '## Title {auto-animate=true}'
+  names: [auto-animate]
+  context: block
+  priority: P2
+  behavior: text
+  editable: [title]
+  example: |
+    ## Step one {auto-animate=true}
+
+    Small text.
+
+    ## Step two {auto-animate=true}
+
+    Small text, moved and resized between slides.
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: Consecutive slides with auto-animate animate matching elements. Element matching is set by reveal attributes that the local references do not show.
+
+- id: quarto.revealjs.auto-animate-document
+  concept: slide-auto-animate
+  name: Auto-animate options for the document
+  syntax: 'auto-animate: true | duration | easing'
+  names: [auto-animate, auto-animate-easing, auto-animate-duration, auto-animate-unmatched]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      revealjs:
+        auto-animate: true
+        auto-animate-duration: 0.8
+        auto-animate-easing: ease-in-out
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The duration and easing keys come from the schema. Their value types are numbers and strings.
+
+- id: quarto.revealjs.r-fit-text
+  concept: slide-fit-text
+  name: Fit text to the slide
+  syntax: '{.r-fit-text}'
+  names: [r-fit-text]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [body]
+  example: |
+    ::: {.r-fit-text}
+    Large text that fills the slide.
+    :::
+  variants:
+    - |
+      ## Big heading {.r-fit-text}
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The class is in the local reference for divs and spans. It is documented as a reveal class.
+
+- id: quarto.revealjs.code-line-highlight
+  concept: code-block-highlighted
+  name: Highlight steps in a slide code block
+  syntax: '```{.python code-line-numbers="..."}'
+  names: [code-line-numbers]
+  context: block
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ```{.python code-line-numbers="1|2|3-4"}
+    import pandas as pd
+    df = pd.read_csv("data.csv")
+    df.describe()
+    ```
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The code-line-numbers value is a string in the schema. The step syntax with vertical bars is a revealjs convention that the local schema does not spell out, so verify it.
+
+- id: quarto.revealjs.title-slide-attributes
+  concept: slide-title
+  name: Title slide attributes
+  syntax: 'title-slide-attributes: data-background-image: ...'
+  names: [title-slide-attributes, title-slide-style, center-title-slide]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    title: "Talk"
+    format:
+      revealjs:
+        title-slide-attributes:
+          data-background-image: "cover.jpg"
+          data-background-size: cover
+        center-title-slide: true
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The title slide attributes are reveal data attributes passed to the title section. The schema gives title-slide-style as pandoc or default.
+
+- id: quarto.revealjs.slide-number
+  concept: slide-number
+  name: Slide numbers
+  syntax: 'slide-number: true'
+  names: [slide-number, show-slide-number]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      revealjs:
+        slide-number: true
+        show-slide-number: all
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The show-slide-number value list is on the revealjs page. Its exact values are not in the local schema excerpt.
+
+- id: quarto.revealjs.footer
+  concept: slide-footer
+  name: Footer on every slide
+  syntax: 'footer: text'
+  names: [footer]
+  context: metadata
+  priority: P2
+  behavior: text
+  editable: [footer-text]
+  example: |
+    ---
+    format:
+      revealjs:
+        footer: "Acme Corp. Confidential"
+        logo: logo.png
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+
+- id: quarto.revealjs.logo
+  concept: slide-logo
+  name: Logo on slides
+  syntax: 'logo: file.png'
+  names: [logo]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      revealjs:
+        logo: logo.png
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+
+- id: quarto.revealjs.transition
+  concept: slide-transition
+  name: Slide transition
+  syntax: 'transition: none | fade | slide | convex | concave | zoom'
+  names: [transition, transition-speed, background-transition]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      revealjs:
+        transition: fade
+        transition-speed: fast
+        background-transition: fade
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+
+- id: quarto.revealjs.controls-progress
+  concept: slide-navigation
+  name: Navigation controls and progress bar
+  syntax: 'controls: true | progress: true'
+  names: [controls, progress]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      revealjs:
+        controls: true
+        progress: true
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+
+- id: quarto.revealjs.size
+  concept: slide-size
+  name: Slide dimensions and scaling
+  syntax: 'width: N, height: N, min-scale, max-scale'
+  names: [width, height, min-scale, max-scale, center, auto-stretch]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      revealjs:
+        width: 1050
+        height: 700
+        min-scale: 0.2
+        max-scale: 2.0
+        center: true
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+
+- id: quarto.revealjs.scrollable-smaller
+  concept: slide-overflow
+  name: Scrollable or smaller slide
+  syntax: '{.scrollable} | {.smaller}'
+  names: [scrollable, smaller]
+  context: block
+  priority: P2
+  behavior: text
+  editable: [title]
+  example: |
+    ## Long slide {.scrollable}
+
+    Content that exceeds one screen.
+
+    ## Dense slide {.smaller}
+
+    More text in a smaller font.
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+  notes: The scrollable and smaller classes are set on the slide heading. The document-level forms are reveal options.
+
+- id: quarto.revealjs.chalkboard
+  concept: slide-tools
+  name: Chalkboard tool
+  syntax: 'chalkboard: true'
+  names: [chalkboard]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      revealjs:
+        chalkboard: true
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+
+- id: quarto.revealjs.overview-menu
+  concept: slide-tools
+  name: Overview and menu tools
+  syntax: 'overview: true | menu: true'
+  names: [overview, menu]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      revealjs:
+        overview: true
+        menu: true
+    ---
+  source: https://quarto.org/docs/presentations/revealjs/index.html
+
+- id: quarto.beamer.aspect-ratio
+  concept: slide-size
+  name: Beamer aspect ratio
+  syntax: 'aspectratio: 169 | 43 | ...'
+  names: [aspectratio]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      beamer:
+        aspectratio: 169
+    ---
+  source: https://quarto.org/docs/presentations/beamer.html
+  notes: The schema enum gives 43 and 169 among its values.
+
+- id: quarto.beamer.theme
+  concept: theme
+  name: Beamer theme and color theme
+  syntax: 'theme: name, colortheme: name'
+  names: [theme, colortheme, fonttheme, innertheme, outertheme]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      beamer:
+        theme: metropolis
+        colortheme: seahorse
+        section-titles: true
+    ---
+  source: https://quarto.org/docs/presentations/beamer.html
+  notes: Theme names must be installed in the TeX distribution that renders the slides.
+
+- id: quarto.beamer.navigation
+  concept: slide-navigation
+  name: Beamer navigation symbols
+  syntax: 'navigation: empty | frame | vertical | horizontal'
+  names: [navigation, section-titles]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      beamer:
+        navigation: horizontal
+        section-titles: false
+    ---
+  source: https://quarto.org/docs/presentations/beamer.html
+
+- id: quarto.website.navbar
+  concept: navbar
+  name: Website navigation bar
+  syntax: 'website: navbar: left/right/title'
+  names: [website, navbar, left, right]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: [navbar-titles, navbar-links]
+  example: |
+    website:
+      title: "My Site"
+      navbar:
+        left:
+          - text: "Home"
+            href: index.qmd
+          - about.qmd
+        right:
+          - text: "Source"
+            href: https://github.com/example
+  source: https://quarto.org/docs/websites/website-navigation.html
+  notes: A navbar item is either a bare path string or an object with text and href. The navbar is project config, not front matter.
+
+- id: quarto.website.sidebar
+  concept: navbar
+  name: Website sidebar contents
+  syntax: 'website: sidebar: contents: - section:'
+  names: [website, sidebar, contents, section]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [sidebar-titles]
+  example: |
+    website:
+      sidebar:
+        style: docked
+        contents:
+          - section: "Guide"
+            contents:
+              - intro.qmd
+              - setup.qmd
+  source: https://quarto.org/docs/websites/website-navigation.html
+
+- id: quarto.website.search
+  concept: navbar
+  name: Website search option
+  syntax: 'search: true'
+  names: [search]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    website:
+      search: true
+    ---
+  source: https://quarto.org/docs/websites/website-search.html
+
+- id: quarto.website.listing
+  concept: listing
+  name: Listing of documents in a page
+  syntax: 'listing: contents: folder'
+  names: [listing, type, contents]
+  context: metadata
+  priority: P2
+  behavior: generated
+  editable: [title, description]
+  example: |
+    ---
+    title: "Posts"
+    listing:
+      contents: posts
+      type: default
+    ---
+  source: https://quarto.org/docs/websites/website-listings.html
+  notes: The listing output is generated from the contents folder. Its items are not edited in place.
+
+- id: quarto.book.chapters
+  concept: document-part
+  name: Book chapters list
+  syntax: 'book: chapters: - file.qmd'
+  names: [book, chapters]
+  context: metadata
+  priority: P1
+  behavior: protected
+  editable: [chapter-titles]
+  example: |
+    project:
+      type: book
+
+    book:
+      title: "Field Notes"
+      chapters:
+        - index.qmd
+        - intro.qmd
+        - methods.qmd
+  source: https://quarto.org/docs/books/book-structure.html
+
+- id: quarto.book.part
+  concept: document-part
+  name: Book part grouping chapters
+  syntax: 'chapters: - part: "Title" chapters: [...]'
+  names: [book, chapters, part]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [part-title]
+  example: |
+    book:
+      chapters:
+        - index.qmd
+        - part: "Methods"
+          chapters:
+            - design.qmd
+            - sampling.qmd
+  source: https://quarto.org/docs/books/book-structure.html
+
+- id: quarto.book.appendices
+  concept: appendix
+  name: Book appendices
+  syntax: 'book: appendices: - file.qmd'
+  names: [book, appendices]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: [appendix-titles]
+  example: |
+    book:
+      appendices:
+        - appendix-a.qmd
+        - appendix-b.qmd
+  source: https://quarto.org/docs/books/book-structure.html
+  notes: The appendices key is listed in the local schema under the book definitions. Appendix labeling options are not covered here.
+
+- id: quarto.dashboard.orientation
+  concept: dashboard-layout
+  name: Dashboard default orientation
+  syntax: 'orientation: rows | columns'
+  names: [orientation]
+  context: metadata
+  priority: P2
+  behavior: protected
+  editable: []
+  example: |
+    ---
+    format:
+      dashboard:
+        orientation: columns
+    ---
+  source: https://quarto.org/docs/dashboard/layouts.html
+
+- id: quarto.dashboard.rows
+  concept: dashboard-row
+  name: Dashboard row heading
+  syntax: '## Row {height=N%}'
+  names: [height]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title, children]
+  example: |
+    ## Row {height=60%}
+
+    ```{r}
+    #| title: Trend
+    plot(x)
+    ```
+
+    ## Row
+
+    Text in a second row.
+  source: https://quarto.org/docs/dashboard/layouts.html
+  notes: A level-2 heading starts a row in rows orientation. The height attribute is read from the heading.
+
+- id: quarto.dashboard.columns
+  concept: dashboard-column
+  name: Dashboard column heading
+  syntax: '## Column {width=N%}'
+  names: [width]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title, children]
+  example: |
+    ## Column {width=40%}
+
+    Narrow content.
+
+    ## Column
+
+    Wide content.
+  source: https://quarto.org/docs/dashboard/layouts.html
+
+- id: quarto.dashboard.card
+  concept: dashboard-card
+  name: Dashboard card heading
+  syntax: '### Card title {.card}'
+  names: [card, title]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, children]
+  example: |
+    ### Sales {.card}
+
+    ```{python}
+    #| title: "Totals"
+    print(total)
+    ```
+  source: https://quarto.org/docs/dashboard/components.html
+  notes: The card title and the cell title option are both read. The cell options come from the cell-card schema.
+
+- id: quarto.dashboard.valuebox
+  concept: dashboard-valuebox
+  name: Valuebox cell
+  syntax: "```{r}\n#| context: valuebox"
+  names: [valuebox, context, color, title]
+  context: cell
+  priority: P2
+  behavior: generated
+  editable: [title, value]
+  example: |
+    ```{r}
+    #| title: "Revenue"
+    #| context: valuebox
+    #| color: success
+    paste0("$", format(total, big.mark = ","))
+    ```
+  variants:
+    - |
+      ```{python}
+      #| context: valuebox
+      #| title: "Users"
+      #| color: primary
+      len(users)
+      ```
+  source: https://quarto.org/docs/dashboard/components.html
+  notes: The context option takes valuebox, sidebar, toolbar, card-sidebar or card-toolbar, from the cell-card schema. The color list is primary, secondary, success, info, warning, danger, light and dark.
+
+- id: quarto.manuscript.article
+  concept: manuscript
+  name: Manuscript project main article
+  syntax: 'manuscript: article: index.qmd'
+  names: [manuscript, article]
+  context: metadata
+  priority: P3
+  behavior: protected
+  editable: []
+  example: |
+    project:
+      type: manuscript
+
+    manuscript:
+      article: index.qmd
+  source: https://quarto.org/docs/manuscripts/
+  notes: The manuscript project type renders an article with its code and data. Other manuscript keys are not covered here.
