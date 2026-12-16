@@ -46,10 +46,10 @@ Every fixture also gets these checks without asking for them:
 ## Running
 
 ```sh
-cd tools/pm
-bun run edits                              # rebuild fixtures.json and run every check
-EDITS_REPORT=/tmp/edits.md bun run edits   # also write a summary table
-EDITS_UPDATE=1 bun run edits               # accept today's failures as the known gaps
+bun tools/syntax-inventory/edits/build.mjs             # rebuild fixtures.json after changing a fixture
+node --test tools/pm/edits.test.mjs                    # run every check
+EDITS_REPORT=/tmp/edits.md node --test tools/pm/edits.test.mjs   # also write a summary table
+EDITS_UPDATE=1 node --test tools/pm/edits.test.mjs     # accept today's failures as the known gaps
 ```
 
 `tools/pm/edits-known-gaps.json` lists the checks the editor fails today and why. A check that fails and is not listed breaks the run. So does a listed check that now passes: remove it from the file, or run with `EDITS_UPDATE=1`. Read the diff of that file before committing it, since an update also accepts new failures.

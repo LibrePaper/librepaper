@@ -6,7 +6,7 @@ import { reportMarkdown, runFixtures } from "./edits-lib.mjs";
 const FIXTURES = new URL("../syntax-inventory/edits/fixtures.json", import.meta.url);
 const GAPS = new URL("./edits-known-gaps.json", import.meta.url);
 
-if (!existsSync(FIXTURES)) throw new Error("edits/fixtures.json is missing: run bun ../syntax-inventory/edits/build.mjs");
+if (!existsSync(FIXTURES)) throw new Error("edits/fixtures.json is missing: run bun tools/syntax-inventory/edits/build.mjs");
 const results = runFixtures(JSON.parse(readFileSync(FIXTURES, "utf8")));
 const names = new Set(results.map((r) => r.name));
 
