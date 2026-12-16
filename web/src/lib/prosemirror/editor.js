@@ -169,10 +169,16 @@ function mathNodeView({ node, view, getPos, label, actionLabel = label, display 
 
 function atomNodeView({ node, view, getPos, label, className, open }) {
   const block = node.type.name === "raw_block";
+  const hasCaption = block && node.childCount > 0;
   const dom = document.createElement(block ? "div" : "span");
   const content = block ? document.createElement("div") : dom;
+  const contentDOM = hasCaption ? document.createElement("div") : null;
   dom.className = block ? "pm-raw-frame" : `pm-atom ${className}`;
   if (block) content.className = `pm-atom ${className} pm-raw-block`;
+  if (block) content.contentEditable = "false";
+  if (contentDOM) {
+    contentDOM.className = "pm-raw-caption";
+  }
   const updateLatexPresentation = n => {
     if (!block || n.attrs.format !== "latex") return;
     const maketitle = /^\\maketitle\s*$/.test(String(n.attrs.value ?? "").trim());
@@ -215,21 +221,30 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
     view.focus();
     open(context);
   };
-  if (block) dom.append(createFrameAction(label, select), content);
+  if (block) {
+    const action = createFrameAction(label, select);
+    action.contentEditable = "false";
+    dom.append(action, content, ...(contentDOM ? [contentDOM] : []));
+  }
   content.addEventListener("click", event => { event.preventDefault(); select(); });
   content.addEventListener("keydown", event => {
     if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); select(); }
   });
   return {
     dom,
+    ...(contentDOM ? { contentDOM } : {}),
     update(next) {
-      if (next.type !== node.type) return false;
+      if (next.type !== node.type || Boolean(block && next.childCount) !== hasCaption) return false;
+      node = next;
       updateLatexPresentation(next);
       const value = sourceOf(next);
       if (fallback.textContent !== value) fallback.textContent = value;
       return true;
     },
-    ignoreMutation: () => true,
+    ...(contentDOM ? {
+      stopEvent: event => !contentDOM.contains(event.target),
+      ignoreMutation: mutation => !contentDOM.contains(mutation.target),
+    } : { ignoreMutation: () => true }),
   };
 }
 

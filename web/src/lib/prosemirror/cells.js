@@ -4,6 +4,7 @@ import { EditorView as CMEditorView, keymap, lineNumbers } from "@codemirror/vie
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import DOMPurify from "dompurify";
 import { captureEditorContext, createFrameAction } from "./frame-controls.js";
+import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
 
 const cellName = "quarto_cell";
 const emptyAttrs = {
@@ -28,6 +29,7 @@ const emptyAttrs = {
 /** @type {import("prosemirror-model").NodeSpec} */
 export const quartoCellNodeSpec = {
   group: "block",
+  content: "paragraph?",
   atom: true,
   selectable: true,
   attrs: emptyAttrs,
@@ -85,6 +87,7 @@ export function parseQuartoCell(raw, { cellIndex = 0, startLine = 1 } = {}) {
   const body = raw.slice(bodyFrom, bodyTo);
   const label = /(?:^|[, \t])label\s*=\s*["']?([^,"' \t}]+)/.exec(headerOptions)?.[1] ||
     /^\s*#\|\s*label\s*:\s*["']?([^\r\n"']+)/m.exec(optionSource)?.[1]?.trim() || "";
+  const caption = quartoCaption(raw);
   return {
     type: cellName,
     attrs: {
@@ -105,6 +108,7 @@ export function parseQuartoCell(raw, { cellIndex = 0, startLine = 1 } = {}) {
       startLine,
       label,
     },
+    content: caption ? [{ type: "paragraph", attrs: { raw: caption.value, format: "quarto" }, content: caption.value ? [{ type: "text", text: caption.value }] : [] }] : [],
   };
 }
 
@@ -114,17 +118,26 @@ export function renderQuartoCell(value) {
   const raw = String(attrs.raw ?? "");
   const newline = raw.includes("\r\n") ? "\r\n" : "\n";
   const optionSource = String(attrs.optionSource ?? "");
+  const headerOptions = String(attrs.headerOptions ?? "");
   const body = String(attrs.body ?? "");
+  const caption = quartoCaption(raw);
+  const paragraph = value?.firstChild ?? value?.content?.[0];
+  const captionText = paragraph?.textContent ?? (paragraph?.content ?? []).map(child => child.text || "").join("");
   const separatedOptions = optionSource && !/(?:\r?\n)$/.test(optionSource) ? optionSource + newline : optionSource;
   const separatedBody = body && !/(?:\r?\n)$/.test(body) ? body + newline : body;
   const edits = [
-    [attrs.headerOptionsFrom, attrs.headerOptionsTo, attrs.headerOptions],
+    [attrs.headerOptionsFrom, attrs.headerOptionsTo, headerOptions],
     [attrs.optionsFrom, attrs.optionsTo, separatedOptions],
     [attrs.bodyFrom, attrs.bodyTo, separatedBody],
   ].filter(([from, to, insert]) => Number.isInteger(from) && Number.isInteger(to) && from >= 0 && from <= to && to <= raw.length && typeof insert === "string")
     .sort((a, b) => b[0] - a[0] || b[1] - a[1]);
   let output = raw;
-  for (const [from, to, insert] of edits) output = output.slice(0, from) + insert + output.slice(to);
+  for (const [from, to, insert] of edits) {
+    output = output.slice(0, from) + insert + output.slice(to);
+  }
+  if (caption && paragraph?.attrs?.raw === caption.value && captionText !== caption.value) {
+    output = replaceQuartoCaption(output, captionText) ?? output;
+  }
   return output;
 }
 
@@ -210,11 +223,13 @@ function bodyEditor(parent, node, view, getPos, readonly) {
 
 /** ProseMirror NodeView with an embedded CodeMirror body and separate editable options. @param {any} options */
 export function quartoCellNodeView({ node, view, getPos, labels = {}, results = () => null, source = () => "", path = () => "main.qmd", project = () => null, editable = true, openSource = () => {}, registerRefresh = (_refresh) => () => {} }) {
+  const hasCaption = node.childCount > 0;
   const dom = document.createElement("div");
   dom.className = "pm-quarto-cell-frame";
   dom.setAttribute("data-language", node.attrs.language);
   const frame = document.createElement("section");
   frame.className = "pm-quarto-cell";
+  frame.contentEditable = "false";
   dom.append(frame);
 
   const meta = document.createElement("header");
@@ -240,7 +255,9 @@ export function quartoCellNodeView({ node, view, getPos, labels = {}, results = 
     view.focus();
     openSource(context);
   };
-  dom.prepend(createFrameAction(labels.editSource || "", select));
+  const action = createFrameAction(labels.editSource || "", select);
+  action.contentEditable = "false";
+  dom.prepend(action);
   frame.append(meta);
 
   const optionSource = document.createElement("textarea");
@@ -263,6 +280,12 @@ export function quartoCellNodeView({ node, view, getPos, labels = {}, results = 
   output.hidden = true;
   output.setAttribute("aria-label", labels.cellOutput || "");
   frame.append(output);
+  const contentDOM = hasCaption ? document.createElement("div") : null;
+  if (contentDOM) {
+    contentDOM.className = "pm-quarto-cell-caption";
+    if (!editable) contentDOM.contentEditable = "false";
+    dom.append(contentDOM);
+  }
   let outputGeneration = 0;
   let current = node;
   let lastOutputSource = null, lastOutputResults = null, lastOutputRevision = null;
@@ -311,16 +334,22 @@ export function quartoCellNodeView({ node, view, getPos, labels = {}, results = 
   refreshOutput(node.attrs);
   return {
     dom,
+    ...(contentDOM ? { contentDOM } : {}),
     update(next) {
-      if (next.type.name !== cellName) return false;
+      if (next.type.name !== cellName || Boolean(next.childCount) !== hasCaption) return false;
       current = next;
       if (headerOptions.value !== next.attrs.headerOptions) headerOptions.value = next.attrs.headerOptions;
       if (optionSource.value !== next.attrs.optionSource) optionSource.value = next.attrs.optionSource;
       cm.sync(next.attrs.body);
       return true;
     },
-    stopEvent(event) { return dom.contains(event.target); },
-    ignoreMutation() { return true; },
+    ...(contentDOM ? {
+      stopEvent(event) { return !contentDOM.contains(event.target); },
+      ignoreMutation(mutation) { return !contentDOM.contains(mutation.target); },
+    } : {
+      stopEvent(event) { return dom.contains(event.target); },
+      ignoreMutation() { return true; },
+    }),
     destroy() { outputGeneration++; unregisterRefresh?.(); cm.destroy(); },
   };
 }

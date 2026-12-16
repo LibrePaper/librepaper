@@ -53,7 +53,7 @@ export const nodeSpecs = {
     return ["span", { class: `pm-raw-inline${span?.code ? " pm-inline-code" : ""}` }, span?.visible ?? node.attrs.value];
   } },
   hard_break: { group: "inline", inline: true, atom: true, marks: "_", attrs: { raw: { default: "\\\n" }, format: { default: "typst" } }, toDOM: () => ["br"] },
-  raw_block: { group: "block", atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["pre", { class: "pm-raw-block" }, node.attrs.value] },
+  raw_block: { group: "block", content: "paragraph?", atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["div", { class: "pm-raw-block" }, ["pre", { class: "pm-raw-source" }, node.attrs.value], ["div", { class: "pm-raw-caption" }, 0]] },
   quarto_cell: quartoCellNodeSpec,
   text: { group: "inline" },
 };

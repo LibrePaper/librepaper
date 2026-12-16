@@ -4,6 +4,7 @@ import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./c
 import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { parseQuartoDiv, serializeQuartoDiv, isQuartoDivOpening } from "./quarto-structures.js";
+import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
 import { findMetadataTitle, replaceMetadataTitle } from "./metadata-title.js";
 import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
 import { needsNestedRender, parseNestedList, renderNestedList } from "./markdown-lists.js";
@@ -489,6 +490,11 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     if (isQuartoDivOpening(body.split("\n", 1)[0])) return node("raw_block", { value: raw, format });
   }
   if (/^(?:```|~~~)/.test(body) || /^<!--/.test(body)) {
+    const caption = format === "quarto" ? quartoCaption(raw) : null;
+    if (caption) {
+      const text = caption.value;
+      return node("raw_block", { value: raw, format }, [{ type: "paragraph", attrs: { raw: text, format }, content: text ? [{ type: "text", text }] : [] }]);
+    }
     return node("raw_block", { value: raw, format });
   }
   if (format === "markdown" || format === "quarto") {
@@ -727,7 +733,17 @@ function renderBlock(value, format) {
   }
   const children = value.content || [];
   let rendered;
-  if (value.type === "raw_block") return attrs.value;
+  if (value.type === "raw_block") {
+    const raw = String(attrs.value ?? "");
+    const caption = format === "quarto" ? quartoCaption(raw) : null;
+    const paragraph = value?.firstChild ?? value?.content?.[0];
+    const captionText = paragraph?.textContent ?? (paragraph?.content ?? []).map(child => child.text || "").join("");
+    if (caption && paragraph?.attrs?.raw === caption.value && captionText !== caption.value) {
+      const updated = replaceQuartoCaption(raw, captionText);
+      if (updated != null) return updated;
+    }
+    return raw;
+  }
   if (value.type === "blockquote") return serializeBlockquote(value, children => inlineChildrenOut(children, format));
   if (value.type === "quarto_cell") return renderQuartoCell(value);
   if (value.type === "table") return serializeTable(value, format, { serializeInline: item => inlineOut(item, format) }) ?? attrs.raw ?? "";

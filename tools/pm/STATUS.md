@@ -10,7 +10,7 @@ This is an evidence summary for the implementation checklist and decision gates 
 
 ## Open gates
 
-- The first 419 edit fixtures cover 293 P0 and 126 P1 records. Four direct typing checks remain open for Quarto table and listing captions. [Option and source tests](caption-options.test.mjs) exercise the available editing routes. The strict inventory report flags these two records as broken until their direct typing checks pass.
+- The first 419 edit fixtures cover 293 P0 and 126 P1 records. Direct typing in simple quoted Quarto captions has planner and [browser coverage](cells-browser-cases.mjs). [Option and source tests](caption-options.test.mjs) also exercise the corresponding source controls.
 - The seeded run exercised 10,000 sequences per format on a narrow family of marked paragraphs. Nested structures, invalid input, broader remote interleavings, held-out projects and writing sessions still need coverage.
 - Extended writing sessions, real IMEs, the desktop shell, physical mobile devices, screen readers and varied keyboard layouts remain unverified. Hardware and workload parity with the existing editor also remain to be established.
 - The performance harness measures synchronous `docChanged` dispatch work. Additional main-thread key-event work falls outside that window. The interval from `beforeinput` to the second animation frame approximates paint latency. Display presentation time remains unmeasured. The RAF geometry sample covers the measured scroller and one unaffected paragraph in this Chromium run. `performance.memory` is Chromium-specific when available.

@@ -4,6 +4,7 @@ import { Mapping } from "prosemirror-transform";
 import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } from "./native.js";
 import { encodeMetadataTitle, findMetadataTitle } from "./metadata-title.js";
 import { quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
+import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
 
 const fail = reason => ({ reason });
 const hiddenCommentFailure = span => ({ reason: "transaction-crosses-hidden-comment", from: span.from, to: span.to });
@@ -283,6 +284,13 @@ function styledAtomInsertion({ doc, from, insertedText, insertedMarks, source, f
 }
 
 function sourceChangesForDiff({ before, after, source, format, map, window, transactions }) {
+  if (format === "quarto" && window.oldChanged.length === 1 && window.newChanged.length === 1) {
+    const owner = window.oldChanged[0].node;
+    if (owner.childCount && ["raw_block", "quarto_cell"].includes(owner.type.name) &&
+        owner.sameMarkup(window.newChanged[0].node)) {
+      return quartoCaptionAtomPlan({ ...window, source, map });
+    }
+  }
   const exact = transactionSplices({ before, after, source, format, map, transactions });
   if (exact && !Array.isArray(exact)) return null;
   if (Array.isArray(exact) && exact.length) return exact;
@@ -416,6 +424,30 @@ function serializeOwnedBlocks({ oldChanged, newChanged, source, format, map }) {
     changes.push(change);
   }
   return changes.length ? changes : null;
+}
+
+function flatCaption(node) {
+  if (node?.type?.name !== "paragraph" || node.childCount > 1) return null;
+  if (!node.childCount) return "";
+  const text = node.firstChild;
+  return text.isText && text.marks.length === 0 ? text.text : null;
+}
+
+function quartoCaptionAtomPlan({ oldChanged, newChanged, source, map }) {
+  const oldNode = oldChanged[0].node, newNode = newChanged[0].node;
+  const raw = oldNode.type.name === "quarto_cell" ? serializeOneBlock(oldNode, "quarto") : oldNode.attrs.value;
+  const caption = quartoCaption(raw);
+  const oldText = oldNode.childCount === 1 ? flatCaption(oldNode.firstChild) : null;
+  const newText = newNode.childCount === 1 ? flatCaption(newNode.firstChild) : null;
+  if (!caption || oldText !== caption.value || newText == null || newText === oldText) return null;
+  const entry = mapBlockAt(map, oldChanged[0]);
+  if (!entry || !Number.isInteger(entry.start) || !Number.isInteger(entry.end) || source.slice(entry.start, entry.end) !== raw) return null;
+  const replacement = replaceQuartoCaption(raw, newText);
+  const nextCaption = replacement == null ? null : quartoCaption(replacement);
+  if (!nextCaption || nextCaption.value !== newText ||
+      replacement.slice(0, caption.from) !== raw.slice(0, caption.from) ||
+      replacement.slice(nextCaption.to) !== raw.slice(caption.to)) return null;
+  return [minimalChange(raw, replacement, entry.start)];
 }
 
 function listExitPlan({ oldChanged, newChanged, source, format, map }) {

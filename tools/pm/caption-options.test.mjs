@@ -5,10 +5,39 @@ import { EditorState } from "prosemirror-state";
 import { markSpecs, nodeSpecs } from "../../web/src/lib/prosemirror/core.js";
 import { parseQuartoCell, renderQuartoCell } from "../../web/src/lib/prosemirror/cells.js";
 import { parseMarkdown, serializeMarkdown } from "../../web/src/lib/prosemirror/markdown.js";
+import { quartoCaption, replaceQuartoCaption } from "../../web/src/lib/prosemirror/quarto-caption.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
+
+test("caption scanner only reads a block's opening fence and leading cell options", () => {
+  const nested = "::: note\n```{#lst-nested lst-cap=\"Nested code\"}\ntext\n```\n:::\n";
+  const nestedFence = "```{=html}\n<pre>\n```{#lst-nested lst-cap=\"Nested code\"}\ntext\n```\n</pre>\n```\n";
+  const inlineCode = "An inline ` ```{#lst-inline lst-cap=\"Not a caption\"} ` example.\n";
+  assert.equal(quartoCaption(nested), null);
+  assert.equal(quartoCaption(nestedFence), null);
+  assert.equal(quartoCaption(inlineCode), null);
+  assert.equal(quartoCaption("text before\n```{#lst-nested lst-cap=\"Nested code\"}\n```\n"), null);
+});
+
+test("caption scanner rejects duplicate keys even when one value is unquoted", () => {
+  const headerDuplicate = '```{#lst-a lst-cap="Caption" .python lst-cap=other}\ncode\n```';
+  const optionDuplicate = '```{r}\n#| fig-cap: "Figure title"\n#| tbl-cap: unquoted\ncode\n```';
+  assert.equal(quartoCaption(headerDuplicate), null);
+  assert.equal(quartoCaption(optionDuplicate), null);
+});
+
+test("listing captions stop at their closing quote when other attributes follow", () => {
+  const listing = '```{#lst-a .python lst-cap="Example code" data-kind=source}\nprint(1)\n```';
+  assert.deepEqual(quartoCaption(listing), {
+    from: listing.indexOf("Example code"),
+    to: listing.indexOf("Example code") + "Example code".length,
+    value: "Example code",
+    quote: '"',
+  });
+  assert.equal(replaceQuartoCaption(listing, "Updated code"), listing.replace("Example code", "Updated code"));
+});
 
 test("tbl-cap edits use the executable cell option field and preserve code", () => {
   const source = "```{r}\n#| label: tbl-stats\n#| tbl-cap: \"Descriptive statistics.\"\nknitr::kable(summary_df)\n```";

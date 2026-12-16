@@ -51,4 +51,39 @@ export async function checkQuartoCells(page) {
   await inspector.fill((await inspector.inputValue()).replace("x <- 2", "x <- 33"));
   await inspector.press("Control+Enter");
   assert.equal(await page.evaluate(() => window.currentText()), expected.replace("x <- 2", "x <- 33"));
+
+  const captionSource = `---\ntitle: Caption editing\nformat: html\n---\n\nBefore stays.\n\n\`\`\`{r}\n#| echo: true\n#| fig-cap: "Caption repeated"\ncat("Caption repeated")\n\`\`\`\n\nAfter stays.\n`;
+  await page.evaluate(text => window.mountCustomPaper("quarto", text, "default", { visual: true }), captionSource);
+  const captionCell = page.locator(".pm-quarto-cell-frame");
+  const cellCaption = captionCell.locator(".pm-quarto-cell-caption p");
+  await cellCaption.waitFor();
+  assert.equal(await cellCaption.innerText(), "Caption repeated");
+  await cellCaption.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Space");
+  await page.keyboard.type("edited");
+  let captionExpected = captionSource.replace('fig-cap: "Caption repeated"', 'fig-cap: "Caption repeated edited"');
+  assert.equal(await page.evaluate(() => window.currentText()), captionExpected, "caption edits target the caption value, not its identical body text");
+
+  await captionCell.locator(".pm-quarto-cell-options").fill("#| echo: false\n#| fig-cap: \"Caption repeated edited\"\n");
+  captionExpected = captionExpected.replace("#| echo: true\n", "#| echo: false\n");
+  assert.equal(await page.evaluate(() => window.currentText()), captionExpected, "option edits preserve the refreshed caption child");
+  const captionCode = captionCell.locator(".pm-quarto-cell-code .cm-content");
+  await captionCode.click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type('cat("Caption repeated twice")');
+  captionExpected = captionExpected.replace('cat("Caption repeated")', 'cat("Caption repeated twice")');
+  assert.equal(await page.evaluate(() => window.currentText()), captionExpected, "cell typing after caption editing preserves caption and options");
+
+  const listingSource = 'Before stays.\n\n```{#lst-repeat .python lst-cap="Caption repeated"}\n# Caption repeated\nprint(x)\n```\n\nAfter stays.\n';
+  await page.evaluate(text => window.mountCustomPaper("quarto", text, "default", { visual: true }), listingSource);
+  const listingCaption = page.locator(".pm-raw-caption p");
+  await listingCaption.waitFor();
+  assert.equal(await listingCaption.innerText(), "Caption repeated");
+  await listingCaption.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Space");
+  await page.keyboard.type("edited");
+  const listingExpected = listingSource.replace('lst-cap="Caption repeated"', 'lst-cap="Caption repeated edited"');
+  assert.equal(await page.evaluate(() => window.currentText()), listingExpected, "listing caption edits leave the repeated code text intact");
 }

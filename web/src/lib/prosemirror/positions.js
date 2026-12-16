@@ -11,6 +11,7 @@ import { findLatexMetadataFields } from "./latex-authors.js";
 import { blockquoteSourceLines } from "./blockquote.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
 import { markdownTextSourceOffsets } from "./native.js";
+import { quartoCaption } from "./quarto-caption.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -377,6 +378,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   const mapBlockContent = (block, pmPos, rawStart, raw, start, end) => {
     const type = block.type.name;
     const attrs = block.attrs || {};
+    if (type === "raw_block" && block.childCount) return format === "quarto" && mapQuartoCaptionAtom(block, pmPos, rawStart, raw);
     if (type === "blockquote") return mapBlockquote(block, pmPos, rawStart, raw);
     if (type === "paragraph") {
       const range = inlineRange(block, raw, format);
@@ -680,6 +682,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   };
 
   const mapQuartoCell = (cell, pmPos, rawStart, raw) => {
+    if (cell.childCount) return mapQuartoCaptionAtom(cell, pmPos, rawStart, raw);
     add(pmPos, rawStart, -1);
     add(pmPos + cell.nodeSize, rawStart + raw.length, 1);
     const bodyStart = cell.attrs.bodyFrom, bodyEnd = cell.attrs.bodyTo;
@@ -689,6 +692,22 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       sourceOnlyHidden(pmPos + cell.nodeSize, rawStart + bodyEnd, rawStart + raw.length);
     }
     return true;
+  };
+
+  const mapQuartoCaptionAtom = (block, pmPos, rawStart, raw) => {
+    const caption = quartoCaption(raw);
+    const paragraph = block.childCount === 1 ? block.child(0) : null;
+    if (!caption || paragraph?.type.name !== "paragraph" || paragraph.childCount > 1 ||
+        paragraph.childCount === 1 && (!paragraph.firstChild.isText || paragraph.firstChild.marks.length) ||
+        paragraph.textContent !== caption.value) return false;
+    add(pmPos, rawStart, -1);
+    add(pmPos + block.nodeSize, rawStart + raw.length, 1);
+    const textFrom = rawStart + caption.from;
+    const textTo = rawStart + caption.to;
+    sourceOnlyHidden(pmPos + 2, rawStart, textFrom);
+    const ok = mapInlineChildren(paragraph, pmPos + 1, textFrom, textTo);
+    sourceOnlyHidden(pmPos + block.nodeSize - 1, textTo, rawStart + raw.length);
+    return ok;
   };
 
   let fields;
