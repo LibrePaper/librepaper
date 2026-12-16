@@ -879,6 +879,7 @@
     - |
       Thumbs up :+1: and a smile :smile:.
   source: https://pandoc.org/MANUAL.html#extension-emoji
+  extensions: [emoji]
   notes: Off by default. Enable with markdown+emoji. Shortcodes are replaced with Unicode characters from a fixed list.
 
 - id: markdown.highlight.double-equals
@@ -893,6 +894,7 @@
   example: |
     This ==is highlighted== text.
   source: https://pandoc.org/MANUAL.html#extension-mark
+  extensions: [mark]
   notes: Off by default for pandoc markdown. Enable with markdown+mark. The manual's example uses this form for highlighting.
 
 - id: markdown.wikilink.title-after-pipe
@@ -907,6 +909,7 @@
   example: |
     See [[https://pandoc.org|Pandoc home]] for details.
   source: https://pandoc.org/MANUAL.html#extension-wikilinks_title_after_pipe
+  extensions: [wikilinks_title_after_pipe]
   notes: Off by default. Enable with markdown+wikilinks_title_after_pipe. Without the extension the brackets stay literal. The manual gives the form as [[URL|title]] for this extension.
 
 - id: markdown.wikilink.title-before-pipe
@@ -921,4 +924,5 @@
   example: |
     See [[Pandoc home|https://pandoc.org]] for details.
   source: https://pandoc.org/MANUAL.html#extension-wikilinks_title_before_pipe
+  extensions: [wikilinks_title_before_pipe]
   notes: Off by default. Enable with markdown+wikilinks_title_before_pipe. The manual gives the form as [[title|URL]] for this extension. Use one of the two wikilink extensions, not both.

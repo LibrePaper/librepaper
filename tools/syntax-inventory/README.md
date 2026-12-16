@@ -50,6 +50,7 @@ Each file under `constructs/` is a YAML list. One record looks like this.
 | `engine` | no | `lualatex` or `xelatex` when pdfLaTeX cannot compile it |
 | `setup` | no | Preamble or top-of-file source the example needs |
 | `example` | yes | A fragment that compiles as the document body, or as the preamble when `context` is `preamble` |
+| `extensions` | no | Pandoc extensions, off by default, that the example needs |
 | `body` | no | For a `preamble` example, body text that exercises the definition. It follows the example and every variant |
 | `variants` | no | More fragments with the same setup: options, nesting, unusual but legal spelling |
 | `source` | yes | URL of the official page that documents it |

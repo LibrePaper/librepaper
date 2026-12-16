@@ -602,7 +602,7 @@
       I.  Upper case roman
       II.  Second upper case roman
   source: https://pandoc.org/MANUAL.html#extension-fancy_lists
-  notes: A roman numeral that is also a letter, such as i or v, is read as roman when followed by the delimiter and a space. fancy_lists is on by default. Trap: a single capital letter followed by a period and one space (I. text) is read as a plain paragraph, not a list item, because it looks like an initial. Pandoc wants two spaces after the period for an uppercase letter or roman numeral that is a single capital, as in I.  text. The variant uses two spaces.
+  notes: 'A roman numeral that is also a letter, such as i or v, is read as roman when followed by the delimiter and a space. fancy_lists is on by default. Trap: a single capital letter followed by a period and one space (I. text) is read as a plain paragraph, not a list item, because it looks like an initial. Pandoc wants two spaces after the period for an uppercase letter or roman numeral that is a single capital, as in I.  text. The variant uses two spaces.'
 
 - id: markdown.list.ordered-auto-hash
   concept: numbered-list
@@ -656,7 +656,7 @@
 
     As (@good) illustrates, the examples continue.
   source: https://pandoc.org/MANUAL.html#extension-example_lists
-  notes: Off by default. Enable with markdown+example_lists. Numbering continues across the whole document. (@label) references are written in running text as (@label).
+  notes: On by default in Pandoc Markdown. Numbering continues across the whole document. (@label) references are written in running text as (@label).
 
 - id: markdown.list.task
   concept: task-list
@@ -1051,7 +1051,7 @@
     A bare fence with no attributes.
     :::
   source: https://pandoc.org/MANUAL.html#extension-fenced_divs
-  notes: A div needs attributes, either a bare class word or braces, after the opening colons. A bare ::: line with no attributes is read as paragraph text, so this example comes out as a paragraph, not a div. Add a class such as ::: note or ::: {.note} to make a div.
+  notes: 'A div needs attributes, either a bare class word or braces, after the opening colons. A bare ::: line with no attributes is read as paragraph text, so this example comes out as a paragraph, not a div. Add a class such as ::: note or ::: {.note} to make a div.'
 
 - id: markdown.div.fenced-bare-class
   concept: custom-block
@@ -1380,4 +1380,5 @@
     second line with its own break
     third line
   source: https://pandoc.org/MANUAL.html#extension-hard_line_breaks
+  extensions: [hard_line_breaks]
   notes: Off by default. Enable with markdown+hard_line_breaks, which turns each source newline inside a paragraph into a line break instead of a space. Documents written this way will change output when the extension is on.

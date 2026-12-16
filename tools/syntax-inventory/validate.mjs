@@ -22,7 +22,7 @@ const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
 const BEHAVIORS = ['text', 'container', 'inline-object', 'block-object', 'generated', 'protected'];
 const ENGINES = ['pdflatex', 'lualatex', 'xelatex'];
 const REQUIRED = ['id', 'concept', 'name', 'syntax', 'names', 'context', 'priority', 'behavior', 'example', 'source'];
-const OPTIONAL = ['editable', 'requires', 'class', 'engine', 'setup', 'variants', 'body', 'notes', 'validate'];
+const OPTIONAL = ['editable', 'requires', 'class', 'engine', 'setup', 'variants', 'body', 'extensions', 'notes', 'validate'];
 const ALLOWED = new Set([...REQUIRED, ...OPTIONAL]);
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*){2,}$/;
 const COMPILE_TIMEOUT_MS = 90_000;
@@ -106,7 +106,7 @@ export function validateEntries(entries, conceptList) {
     for (const key of ['id', 'concept', 'name', 'syntax', 'source', 'example', 'class', 'setup', 'body', 'notes']) {
       if (key in rec && typeof rec[key] !== 'string') fail(`${key} must be a string`);
     }
-    for (const key of ['names', 'requires', 'editable', 'variants']) {
+    for (const key of ['names', 'requires', 'editable', 'variants', 'extensions']) {
       if (key in rec && (!Array.isArray(rec[key]) || rec[key].some((x) => typeof x !== 'string'))) {
         fail(`${key} must be a list of strings`);
       }
@@ -130,7 +130,7 @@ export function validateEntries(entries, conceptList) {
     }
 
     if (typeof rec.example === 'string') {
-      const text = rec.example.replace(/\s+/g, ' ').trim();
+      const text = rec.example.trim();
       // The same text can be legal in two languages.
       const norm = text && `${String(rec.id).split('.')[0]}:${text}`;
       if (!norm) fail('example is empty');
@@ -233,10 +233,11 @@ function buildTypst(rec, text) {
 }
 
 function buildMarkup(rec, text) {
+  const format = ['markdown', ...(rec.extensions ?? [])].join('+');
   // Drop blank lines only: leading spaces on the first line can be syntax.
   const trimmed = text.replace(/^(?:[ \t]*\n)+/, '');
   if (rec.context !== 'metadata' || trimmed.startsWith('%')) {
-    return { kind: 'markup', tool: 'quarto', main: 'main.qmd', source: `${trimmed.trimEnd()}\n`, yamlError: null };
+    return { kind: 'markup', tool: 'quarto', main: 'main.qmd', format, source: `${trimmed.trimEnd()}\n`, yamlError: null };
   }
   let source;
   let yamlText;
@@ -258,7 +259,7 @@ function buildMarkup(rec, text) {
       yamlError = `YAML: ${firstLine(err.message)}`;
     }
   }
-  return { kind: 'markup', tool: 'quarto', main: 'main.qmd', source, yamlError };
+  return { kind: 'markup', tool: 'quarto', main: 'main.qmd', format, source, yamlError };
 }
 
 function buildUnit(rec, text) {
@@ -323,7 +324,7 @@ async function runTypst(dir) {
 
 async function runMarkup(dir, built) {
   if (built.yamlError) return built.yamlError;
-  const res = await exec('quarto', ['pandoc', 'main.qmd', '-f', 'markdown', '-t', 'native'], dir);
+  const res = await exec('quarto', ['pandoc', 'main.qmd', '-f', built.format, '-t', 'native'], dir);
   if (res.problem) return res.problem;
   await writeFile(join(dir, 'native.txt'), res.stdout);
   if (res.code !== 0) {
@@ -346,7 +347,7 @@ async function runUnit({ rec, unit, text }, ctx) {
     return { ...base, ok: false, cached: false, problem: 'example is empty' };
   }
   const built = buildUnit(rec, text);
-  const key = sha256(JSON.stringify([built.tool, built.main, built.source, ctx.assetDigest]));
+  const key = sha256(JSON.stringify([built.tool, built.main, built.source, built.format, ctx.assetDigest]));
   if (ctx.skipCached && ctx.cache[key]) {
     return { ...base, ...ctx.cache[key], cached: true };
   }
