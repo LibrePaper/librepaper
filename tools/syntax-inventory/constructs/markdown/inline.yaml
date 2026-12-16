@@ -880,3 +880,45 @@
       Thumbs up :+1: and a smile :smile:.
   source: https://pandoc.org/MANUAL.html#extension-emoji
   notes: Off by default. Enable with markdown+emoji. Shortcodes are replaced with Unicode characters from a fixed list.
+
+- id: markdown.highlight.double-equals
+  concept: highlight
+  name: Highlighted text with double equals
+  syntax: '==text=='
+  names: []
+  context: inline
+  priority: P3
+  behavior: container
+  editable: [content]
+  example: |
+    This ==is highlighted== text.
+  source: https://pandoc.org/MANUAL.html#extension-mark
+  notes: Off by default for pandoc markdown. Enable with markdown+mark. The manual's example uses this form for highlighting.
+
+- id: markdown.wikilink.title-after-pipe
+  concept: wikilink
+  name: Wikilink with title after the pipe
+  syntax: '[[URL|title]]'
+  names: []
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: [title]
+  example: |
+    See [[https://pandoc.org|Pandoc home]] for details.
+  source: https://pandoc.org/MANUAL.html#extension-wikilinks_title_after_pipe
+  notes: Off by default. Enable with markdown+wikilinks_title_after_pipe. Without the extension the brackets stay literal. The manual gives the form as [[URL|title]] for this extension.
+
+- id: markdown.wikilink.title-before-pipe
+  concept: wikilink
+  name: Wikilink with title before the pipe
+  syntax: '[[title|URL]]'
+  names: []
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: [title]
+  example: |
+    See [[Pandoc home|https://pandoc.org]] for details.
+  source: https://pandoc.org/MANUAL.html#extension-wikilinks_title_before_pipe
+  notes: Off by default. Enable with markdown+wikilinks_title_before_pipe. The manual gives the form as [[title|URL]] for this extension. Use one of the two wikilink extensions, not both.
