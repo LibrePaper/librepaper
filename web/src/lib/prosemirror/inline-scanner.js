@@ -194,6 +194,7 @@ export const supportedLatexCommands = new Set([
   "label", "ref", "eqref", "pageref", "autoref", "includegraphics", "caption", "centering", "item",
   "begin", "end", "noindent", "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
   "bf", "it", "em", "bfseries", "itshape", "texttt", "textsc", "textrm", "textsf", "textsuperscript", "textsubscript", "underline", "textcolor", "href", "verbatim",
+  "opening", "closing",
 ]);
 export const supportedTypstCommands = new Set([
   "strong", "emph", "figure", "cite", "ref", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",

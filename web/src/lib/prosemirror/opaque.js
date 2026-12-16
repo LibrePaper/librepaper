@@ -6,7 +6,7 @@ import { latexEnvironment } from "./advanced.js";
 // never mistaken for independent commands.
 const supportedLatexEnvironments = new Set([
   "figure", "equation", "equation*", "align", "align*",
-  "gather", "gather*", "enumerate", "itemize", "abstract", "theorem", "proof", "lemma",
+  "gather", "gather*", "enumerate", "itemize", "abstract", "letter", "theorem", "proof", "lemma",
   "frame",
   "proposition", "corollary", "definition", "example", "assumption", "tabular", "tabular*", "longtable",
 

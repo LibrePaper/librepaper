@@ -137,7 +137,7 @@ function containerRange(block, raw, format) {
     const leading = raw.match(/^\s*/)?.[0].length || 0;
     const range = latexEnvironment(raw, leading);
     if (!range || range.environment !== env || raw.slice(range.end).trim()) return null;
-    if (env === "frame") {
+    if (env === "frame" || env === "letter") {
       const bodyStart = block.attrs.bodyStart, bodyEnd = block.attrs.bodyEnd;
       return Number.isInteger(bodyStart) && Number.isInteger(bodyEnd) && bodyStart >= range.openEnd && bodyEnd === range.closeStart && bodyStart <= bodyEnd
         ? [bodyStart, bodyEnd] : null;
@@ -300,7 +300,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         sourceCursor += child.text.length;
         hidden(visual + child.text.length, sourceCursor, sourceCursor);
       } else if (child.isInline) {
-        if (!transition([], visual)) return false;
+        if (!transition(textWrappers(child), visual)) return false;
         const raw = atomSource(child);
         if (raw == null || !source.startsWith(raw, sourceCursor)) return false;
         add(visual, sourceCursor, -1);
@@ -352,6 +352,22 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "container") {
+      if (format === "latex" && attrs.environment === "letter") {
+        const range = containerRange(block, raw, format);
+        const recipient = block.childCount ? block.child(0) : null;
+        if (!range || !recipient || recipient.type.name !== "paragraph" ||
+            !Number.isInteger(attrs.recipientFrom) || !Number.isInteger(attrs.recipientTo) || attrs.recipientTo < attrs.recipientFrom || attrs.recipientTo > attrs.bodyStart) return false;
+        const recipientPos = pmPos + 1;
+        sourceOnlyHidden(recipientPos + 1, rawStart, rawStart + attrs.recipientFrom);
+        const from = rawStart + attrs.recipientFrom + recipient.attrs.leading.length;
+        const to = rawStart + attrs.recipientTo - recipient.attrs.trailing.length;
+        if (!mapInlineChildren(recipient, recipientPos, from, to)) return false;
+        const bodyPos = pmPos + recipient.nodeSize;
+        sourceOnlyHidden(bodyPos + 1, rawStart + attrs.recipientTo, rawStart + range[0]);
+        const ok = mapBlockChildren(block, bodyPos, rawStart + range[0], rawStart + range[1], 1);
+        sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + range[1], rawStart + raw.length);
+        return ok;
+      }
       if (format === "latex" && attrs.environment === "frame") {
         const range = containerRange(block, raw, format);
         if (!range) return false;

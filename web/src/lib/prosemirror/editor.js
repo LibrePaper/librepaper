@@ -235,7 +235,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   dom.className = "pm-container";
   const title = document.createElement("input");
   title.className = "pm-container-title";
-  const sourceFrameTitle = format === "latex" && node.attrs.environment === "frame";
+  const sourceFrameTitle = format === "latex" && ["frame", "letter"].includes(node.attrs.environment);
   title.type = "text";
   title.value = String(node.attrs.title ?? "");
   let titleBaseRaw = node.attrs.raw;

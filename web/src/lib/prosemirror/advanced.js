@@ -166,18 +166,26 @@ export function latexTheoremDeclarations(source) {
 }
 
 /** Parse a theorem-like LaTeX wrapper once its complete range is known. */
-export function parseLatexContainer(source, declarations, parseBlocks) {
+export function parseLatexContainer(source, declarations, parseBlocks, parseInline = value => [{ type: "text", text: value }]) {
   const leading = source.match(/^\s*/)?.[0].length || 0;
   const opening = /^\\begin\{([^{}]+)\}/.exec(source.slice(leading));
   if (!opening) return null;
   const environment = opening[1];
-  const builtin = new Set(["abstract", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption"]);
+  const builtin = new Set(["abstract", "letter", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption"]);
   if (!builtin.has(environment) && !declarations?.has(environment)) return null;
   const range = latexEnvironment(source, leading);
   if (!range || source.slice(range.end).trim()) return null;
   let at = leading + opening[0].length, title = "";
   while (/[ \t\r\n]/.test(source[at] || "")) at++;
-  if (source[at] === "[") {
+  let recipientFrom = null, recipientTo = null;
+  if (environment === "letter") {
+    if (source[at] !== "{") return null;
+    const addressEnd = balancedGroupEnd(source, at, "{", "}");
+    if (addressEnd == null || addressEnd > range.closeStart) return null;
+    recipientFrom = at + 1;
+    recipientTo = addressEnd - 1;
+    at = addressEnd;
+  } else if (source[at] === "[") {
     const end = optionalLabelEnd(source, at);
     if (end == null) return null;
     title = source.slice(at + 1, end - 1);
@@ -189,11 +197,24 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   const prefixLabel = /\\label\s*\{([^{}]*)\}/.exec(labelPrefix)?.[1] || "";
   const bodySource = source.slice(at, range.closeStart);
   const labelMatch = /\\label\s*\{([^{}]*)\}\s*$/.exec(bodySource);
-  const tail = labelMatch?.[0] || "";
+  const tail = environment === "letter" ? "" : labelMatch?.[0] || "";
   const content = parseBlocks(tail ? bodySource.slice(0, -tail.length) : bodySource);
+  if (environment === "letter") {
+    const recipientRaw = source.slice(recipientFrom, recipientTo);
+    const leadingRecipient = recipientRaw.match(/^\s*/)?.[0] || "";
+    const trailingRecipient = recipientRaw.match(/\s*$/)?.[0] || "";
+    content.unshift({
+      type: "paragraph",
+      attrs: { raw: recipientRaw, format: "latex", leading: leadingRecipient, trailing: trailingRecipient },
+      content: parseInline(recipientRaw.slice(leadingRecipient.length, recipientRaw.length - trailingRecipient.length || recipientRaw.length)),
+    });
+  }
   return {
     type: "container",
-    attrs: { environment, title, label: labelMatch?.[1] || prefixLabel, labelPrefix, tail, raw: source, format: "latex" },
+    attrs: {
+      environment, title, label: labelMatch?.[1] || prefixLabel, labelPrefix, tail, raw: source, format: "latex",
+      ...(environment === "letter" ? { bodyStart: at, bodyEnd: range.closeStart, recipientFrom, recipientTo } : {}),
+    },
     content: content.length ? content : [{ type: "paragraph", content: [] }],
   };
 }

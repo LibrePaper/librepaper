@@ -28,7 +28,7 @@ function inline(source, format, context = {}) {
     : /\$([^$\n]+)\$|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+)\*|_([^_\n]+)_/g;
   const result = [];
   const rawInline = (value) => node("raw_inline", { value, format });
-  const inlineMarkup = (plain) => {
+  const inlineMarkupBasic = (plain) => {
     const items = [];
     let cursor = 0;
     for (const match of plain.matchAll(pattern)) {
@@ -46,6 +46,93 @@ function inline(source, format, context = {}) {
       cursor = start + match[0].length;
     }
     if (cursor < plain.length) items.push(text(plain.slice(cursor)));
+    return items.filter(Boolean);
+  };
+  const emphasisPairs = plain => {
+    const found = [], stack = [];
+    const escapedAt = index => {
+      let count = 0;
+      for (let at = index - 1; at >= 0 && plain[at] === "\\"; at--) count++;
+      return count % 2 === 1;
+    };
+    const word = char => Boolean(char && /[\p{L}\p{N}]/u.test(char));
+    for (let i = 0; i < plain.length;) {
+      if (plain[i] === "`" && !escapedAt(i)) {
+        let end = i + 1;
+        while (plain[end] === "`") end++;
+        const delimiter = plain.slice(i, end);
+        let close = end;
+        while ((close = plain.indexOf(delimiter, close)) >= 0 && escapedAt(close)) close += delimiter.length;
+        i = close < 0 ? end : close + delimiter.length;
+        continue;
+      }
+      if (plain[i] === "$" && !escapedAt(i)) {
+        const delimiter = plain[i + 1] === "$" ? "$$" : "$";
+        let close = i + delimiter.length;
+        while ((close = plain.indexOf(delimiter, close)) >= 0 && escapedAt(close)) close += delimiter.length;
+        i = close < 0 ? i + delimiter.length : close + delimiter.length;
+        continue;
+      }
+      const marker = plain[i];
+      if ((marker !== "*" && marker !== "_") || escapedAt(i)) { i++; continue; }
+      let end = i + 1;
+      while (plain[end] === marker) end++;
+      const length = end - i;
+      if (length > 2) { i = end; continue; }
+      const delimiter = marker.repeat(length);
+      const before = plain[i - 1] || "";
+      const after = plain[end] || "";
+      const canOpen = Boolean(after) && !/\s/.test(after) && !(marker === "_" && word(before));
+      const canClose = Boolean(before) && !/\s/.test(before) && !(marker === "_" && word(after));
+      const top = stack.at(-1);
+      if (canClose && top?.delimiter === delimiter) {
+        stack.pop();
+        found.push({ ...top, closeStart: i, closeEnd: end, to: end });
+      } else if (canOpen) {
+        stack.push({ from: i, openEnd: end, to: null, delimiter, type: length === 2 ? "strong" : "em" });
+      }
+      i = end;
+    }
+    return found.filter(pair => pair.to != null).sort((a, b) => a.from - b.from || b.to - a.to);
+  };
+  const inlineMarkup = plain => {
+    if (format === "org" || !/[*_]/.test(plain)) return inlineMarkupBasic(plain);
+    const pairs = emphasisPairs(plain);
+    let furthest = -1, nested = false;
+    const outer = [];
+    for (const pair of pairs) {
+      if (pair.from < furthest) nested = true;
+      if (pair.from >= furthest) {
+        outer.push(pair);
+        furthest = pair.to;
+      }
+    }
+    if (!nested) return inlineMarkupBasic(plain);
+    const items = [];
+    let cursor = 0;
+    for (const pair of outer) {
+      if (pair.from < cursor) continue;
+      items.push(...inlineMarkupBasic(plain.slice(cursor, pair.from)));
+      const original = plain.slice(pair.from, pair.to);
+      const inner = inlineMarkup(plain.slice(pair.openEnd, pair.closeStart));
+      if (!inner.length || inner.some(item => item.type !== "text" || (item.marks || []).some(mark =>
+        !["strong", "em"].includes(mark.type) || mark.type === pair.type))) {
+        items.push(rawInline(original));
+      } else {
+        const sourceId = `markdown-emphasis-${++spanSequence}`;
+        for (const item of inner) {
+          const marks = (item.marks || []).map((mark, index) => ({
+            ...mark,
+            attrs: { ...mark.attrs, sourceOrder: (mark.attrs?.sourceOrder ?? index) + 1 },
+          }));
+          marks.push({ type: pair.type, attrs: { sourceOpen: pair.delimiter, sourceClose: pair.delimiter, sourceId, sourceOrder: 0 } });
+          marks.sort((a, b) => (a.attrs?.sourceOrder ?? 0) - (b.attrs?.sourceOrder ?? 0));
+          items.push({ ...item, marks });
+        }
+      }
+      cursor = pair.to;
+    }
+    items.push(...inlineMarkupBasic(plain.slice(cursor)));
     return items.filter(Boolean);
   };
   const inlineStyles = (plain) => {
@@ -418,30 +505,61 @@ function applyInlineMark(result, mark, format) {
   if (mark.type === "superscript") return `^${result.replaceAll(" ", "\\ ")}^`;
   if (mark.type === "subscript") return `~${result}~`;
   if (mark.type === "span") return `[${result}]{${mark.attrs?.attributes || ""}}`;
+  if (mark.type === "link") return `[${result}](${mark.attrs?.destination || ""}${mark.attrs?.title ? ` "${mark.attrs.title}"` : ""})`;
   if (format === "org") return `${strong ? "*" : "/"}${result}${strong ? "*" : "/"}`;
   return `${strong ? "**" : "*"}${result}${strong ? "**" : "*"}`;
 }
 
-function sameMark(a, b) { return a.type === b.type && JSON.stringify(a.attrs || {}) === JSON.stringify(b.attrs || {}); }
-
 function inlineChildrenOut(values, format) {
-  let result = "";
+  const orderedMarks = (values || []).some(value => value.type === "text" && (value.marks || []).some(mark =>
+    mark.attrs?.sourceId != null || mark.attrs?.sourceOrder != null));
+  if (!orderedMarks) return (values || []).map(value => {
+    if (value.type !== "text") return inlineOut(value, format);
+    return (value.marks || []).reduce((result, mark) => applyInlineMark(result, mark, format), value.text);
+  }).join("");
+  let result = "", active = [];
+  const closeTo = count => { while (active.length > count) result += active.pop().close; };
+  const wrappers = value => (value.marks || []).map((mark, index) => {
+    const defaultDelimiter = mark.type === "strong" ? (format === "org" ? "*" : "**") : (format === "org" ? "/" : "*");
+    return {
+      type: mark.type,
+      open: mark.attrs?.sourceOpen || defaultDelimiter,
+      close: mark.attrs?.sourceClose || defaultDelimiter,
+      id: mark.attrs?.sourceId ?? null,
+      order: mark.attrs?.sourceOrder ?? index,
+    };
+  }).sort((a, b) => a.order - b.order);
+  const sameWrapper = (left, right) => left.id != null || right.id != null
+    ? left.id != null && left.id === right.id
+    : left.type === right.type && left.open === right.open && left.close === right.close;
   for (let index = 0; index < values.length;) {
     const value = values[index];
-    const outer = value.type === "text" && (value.marks || []).find(mark =>
-      mark.attrs?.sourceOpen === "[" && mark.attrs?.sourceClose?.startsWith("]{") && ["span", "underline", "smallcaps", "strike"].includes(mark.type));
-    if (!outer) { result += inlineOut(value, format); index++; continue; }
-    const group = [];
-    while (index < values.length) {
-      const candidate = values[index];
-      const candidateOuter = candidate.type === "text" && (candidate.marks || []).find(mark =>
-        mark.attrs?.sourceOpen === "[" && mark.attrs?.sourceClose?.startsWith("]{") && ["span", "underline", "smallcaps", "strike"].includes(mark.type));
-      if (!candidateOuter || !sameMark(candidateOuter, outer)) break;
-      group.push(inlineOut({ ...candidate, marks: candidate.marks.filter(mark => !sameMark(mark, outer)) }, format));
+    if (value.type === "text") {
+      if ((value.marks || []).some(mark => !mark.attrs?.sourceOpen && !["strong", "em"].includes(mark.type))) {
+        closeTo(0);
+        let rendered = value.text;
+        for (const mark of value.marks || []) rendered = applyInlineMark(rendered, mark, format);
+        result += rendered;
+        index++;
+        continue;
+      }
+      const desired = wrappers(value);
+      let common = 0;
+      while (common < active.length && common < desired.length && sameWrapper(active[common], desired[common])) common++;
+      closeTo(common);
+      for (let mark = common; mark < desired.length; mark++) {
+        result += desired[mark].open;
+        active.push(desired[mark]);
+      }
+      result += value.text;
+      index++;
+    } else {
+      closeTo(0);
+      result += inlineOut(value, format);
       index++;
     }
-    result += applyInlineMark(group.join(""), outer, format);
   }
+  closeTo(0);
   return result;
 }
 
@@ -449,9 +567,7 @@ function inlineOut(value, format) {
   if (value.type === "raw_inline") return value.attrs.value;
   if (value.type === "literal") return value.attrs.raw || value.attrs.value;
   if (value.type === "text") {
-    let result = value.text;
-    for (const mark of value.marks || []) result = applyInlineMark(result, mark, format);
-    return result;
+    return inlineChildrenOut([value], format);
   }
   if (value.type === "math_inline") return `$${value.attrs.value}$`;
   if (value.type === "math_display") return `$$${value.attrs.value}$$`;

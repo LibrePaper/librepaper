@@ -10,7 +10,7 @@ This is an evidence summary for the implementation checklist and decision gates 
 
 ## Open gates
 
-- [`edits-known-gaps.json`](edits-known-gaps.json) records 141 known edit-inventory failures. Per-format directly editable prose coverage has not been measured against an independent annotation set. The 95% criterion remains open.
+- [`edits-known-gaps.json`](edits-known-gaps.json) records 135 known edit-inventory failures. Per-format directly editable prose coverage has not been measured against an independent annotation set. The 95% criterion remains open.
 - The seeded run exercised 10,000 sequences per format on a narrow family of marked paragraphs. Nested structures, invalid input, broader remote interleavings, held-out projects and writing sessions still need coverage.
 - Browser component checks do not establish behavior on real IMEs, Firefox, WebKit, desktop webviews, mobile devices, screen readers or varied keyboard layouts. Hardware and workload parity with the existing editor also remain to be established.
 - The performance harness measures synchronous `docChanged` dispatch work. Additional main-thread key-event work falls outside that window. The interval from `beforeinput` to the second animation frame approximates paint latency. Display presentation time remains unmeasured. The RAF geometry sample covers the measured scroller and one unaffected paragraph in this Chromium run. `performance.memory` is Chromium-specific when available.
