@@ -1,0 +1,741 @@
+- id: latex.beamer.frame-basic
+  concept: slide
+  name: 'Slide frame with a title argument'
+  syntax: '\begin{frame}{title} ... \end{frame}'
+  names: [frame]
+  class: beamer
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title, body]
+  example: |
+    \begin{frame}{Why sampling matters}
+      \begin{itemize}
+        \item Small samples inflate variance.
+        \item Bias is harder to see.
+      \end{itemize}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The title is the first braced argument. The frame body is the environment content, which is prose and lists.'
+
+- id: latex.beamer.frametitle
+  concept: slide-title
+  name: 'Frame title as a command inside the frame'
+  syntax: '\begin{frame} \frametitle{title} ... \end{frame}'
+  names: [frame, frametitle]
+  class: beamer
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title, body]
+  example: |
+    \begin{frame}
+      \frametitle{Sampling error}
+      The standard error shrinks with the square root of n.
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Equivalent to the brace form. Use it when the title is long or contains a verbatim-like element that must not be read as an argument.'
+
+- id: latex.beamer.framesubtitle
+  concept: slide-title
+  name: 'Frame subtitle'
+  syntax: '\begin{frame}{title} \framesubtitle{subtitle} ... \end{frame}'
+  names: [frame, framesubtitle]
+  class: beamer
+  context: block
+  priority: P1
+  behavior: container
+  editable: [subtitle, body]
+  example: |
+    \begin{frame}{Estimates}
+      \framesubtitle{Pilot data}
+      Two sites were sampled in June.
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The subtitle is shown under the title in the default theme. Some themes place it elsewhere.'
+
+- id: latex.beamer.frame-option-fragile
+  concept: slide-option
+  name: 'Fragile frame for verbatim content'
+  syntax: '\begin{frame}[fragile]{title} ... \end{frame}'
+  names: [frame, fragile]
+  class: beamer
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title]
+  example: |
+    \begin{frame}[fragile]{Code example}
+      \begin{verbatim}
+      mean(x, na.rm = TRUE)
+      \end{verbatim}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Needed when the frame holds verbatim or lstlisting. Without it the verbatim environment fails in the frame.'
+
+- id: latex.beamer.frame-option-plain
+  concept: slide-option
+  name: 'Plain frame without header or footer'
+  syntax: '\begin{frame}[plain] ... \end{frame}'
+  names: [frame, plain]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{frame}[plain]
+      \centering
+      \Huge Thank you
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Drops the theme decorations for this frame only. The frame has no title unless one is typed in the body.'
+
+- id: latex.beamer.frame-option-allowframebreaks
+  concept: slide-overflow
+  name: 'Frame that continues over several slides'
+  syntax: '\begin{frame}[allowframebreaks]{title} ... \end{frame}'
+  names: [frame, allowframebreaks, framebreak]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    \begin{frame}[allowframebreaks]{References}
+      \begin{itemize}
+        \item J. Smith. \emph{Field methods}. 2020.
+        \framebreak
+        \item A. Jones. \emph{Sampling theory}. 2019.
+      \end{itemize}
+  source: https://ctan.org/pkg/beamer
+  notes: 'A framebreak command starts a new slide with the same title, with (cont.) added. Each break is a point where an editor can split the frame.'
+
+- id: latex.beamer.frame-option-position
+  concept: slide-vertical-alignment
+  name: 'Vertical alignment of frame content'
+  syntax: '\begin{frame}[t] | [c] | [b]'
+  names: [frame, t, c, b]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    \begin{frame}[t]{Top aligned}
+      Content starts at the top of the frame.
+    \end{frame}
+  variants:
+    - |
+      \begin{frame}[b]{Bottom aligned}
+        Content sits at the bottom of the frame.
+      \end{frame}
+    - |
+      \begin{frame}[c]{Centred}
+        Content is centred vertically.
+      \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The default is centred. The option letters are t for top, c for centre and b for bottom.'
+
+- id: latex.beamer.frame-overlay-specification
+  concept: slide-incremental
+  name: 'Frame with an overlay specification'
+  syntax: '\begin{frame}<spec>{title} ... \end{frame}'
+  names: [frame]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    \begin{frame}<2->{Revealed step by step}
+      Content appears from the second slide on.
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The specification in angle brackets sets which slides show the frame. It comes after the begin tag and before the title.'
+
+- id: latex.beamer.titlepage
+  concept: slide-title-page
+  name: 'Title page from document metadata'
+  syntax: '\begin{frame} \titlepage \end{frame}'
+  names: [frame, titlepage, title, author, date]
+  class: beamer
+  setup: |
+    \title{Sampling in Practice}
+    \author{Alex Morgan}
+    \date{2026}
+  context: block
+  priority: P0
+  behavior: generated
+  example: |
+    \begin{frame}
+      \titlepage
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The output is generated from title, author and date, which are set before the document begins. The frame has no editable prose of its own.'
+
+- id: latex.beamer.institute
+  concept: document-metadata
+  name: 'Institute for the title page'
+  syntax: '\institute{text}'
+  names: [institute]
+  class: beamer
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \institute{Department of Statistics \\ Example University}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Shows under the author on the title page. A line break inside the argument is a double backslash.'
+
+- id: latex.beamer.usetheme
+  concept: slide-theme
+  name: 'Choose a beamer theme'
+  syntax: '\usetheme{name}'
+  names: [usetheme]
+  class: beamer
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \usetheme{Madrid}
+  variants:
+    - |
+      \usetheme{Berlin}
+    - |
+      \usetheme{Boadilla}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Themes ship with beamer. Some popular themes need a separate package, which the document must load first.'
+
+- id: latex.beamer.usecolortheme
+  concept: slide-color
+  name: 'Choose a beamer colour theme'
+  syntax: '\usecolortheme{name}'
+  names: [usecolortheme]
+  class: beamer
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \usecolortheme{beaver}
+  variants:
+    - |
+      \usecolortheme{seahorse}
+  source: https://ctan.org/pkg/beamer
+  notes: 'A colour theme changes the palette only. It composes with any outer or inner theme.'
+
+- id: latex.beamer.usefonttheme
+  concept: slide-font
+  name: 'Choose a beamer font theme'
+  syntax: '\usefonttheme{name}'
+  names: [usefonttheme]
+  class: beamer
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \usefonttheme{serif}
+  variants:
+    - |
+      \usefonttheme{professionalfonts}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The professionalfonts option keeps the math fonts of the document.'
+
+- id: latex.beamer.useinner-outer-theme
+  concept: slide-theme
+  name: 'Choose inner and outer beamer themes'
+  syntax: '\useinnertheme{name} \useoutertheme{name}'
+  names: [useinnertheme, useoutertheme]
+  class: beamer
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \useinnertheme{rounded}
+    \useoutertheme{infolines}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The inner theme styles blocks and lists. The outer theme styles headers, footers and the navigation.'
+
+- id: latex.beamer.setbeamercolor
+  concept: slide-color
+  name: 'Set a colour for a beamer element'
+  syntax: '\setbeamercolor{element}{bg=colour, fg=colour}'
+  names: [setbeamercolor]
+  class: beamer
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \setbeamercolor{title}{bg=blue!20, fg=black}
+  variants:
+    - |
+      \setbeamercolor{alerted text}{fg=red!70!black}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Keys are bg and fg for the background and foreground. Element names are fixed by the theme.'
+
+- id: latex.beamer.setbeamerfont
+  concept: slide-font
+  name: 'Set a font for a beamer element'
+  syntax: '\setbeamerfont{element}{series=..., size=...}'
+  names: [setbeamerfont]
+  class: beamer
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \setbeamerfont{frametitle}{series=\bfseries, size=\large}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Changes the series, shape or size of one element. The values are font commands.'
+
+- id: latex.beamer.setbeamertemplate-footline
+  concept: slide-footline
+  name: 'Footline and frame number setting'
+  syntax: '\setbeamertemplate{footline}[frame number]'
+  names: [setbeamertemplate]
+  class: beamer
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \setbeamertemplate{footline}[frame number]
+  variants:
+    - |
+      \setbeamertemplate{navigation symbols}{}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The second argument picks one of the templates offered by the theme. An empty braces pair removes an element.'
+
+- id: latex.beamer.columns
+  concept: slide-columns
+  name: 'Side by side columns in a frame'
+  syntax: '\begin{columns}[align] \begin{column}{width} ... \end{column} \end{columns}'
+  names: [columns, column]
+  class: beamer
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{frame}{Two views}
+      \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+          Left column of text.
+        \end{column}
+        \begin{column}{0.48\textwidth}
+          Right column of text.
+        \end{column}
+      \end{columns}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The optional alignment argument T, c or b sets the top of the columns. Widths are given as lengths.'
+
+- id: latex.beamer.block
+  concept: slide-block
+  name: 'Titled block in a frame'
+  syntax: '\begin{block}{title} ... \end{block}'
+  names: [block]
+  class: beamer
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title, body]
+  example: |
+    \begin{frame}{Results}
+      \begin{block}{Key finding}
+        The effect is positive in all three sites.
+      \end{block}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The title is a braced argument. Blocks are the plain highlight form; the alert and example forms change the colour.'
+
+- id: latex.beamer.alertblock
+  concept: slide-block
+  name: 'Alert block in a frame'
+  syntax: '\begin{alertblock}{title} ... \end{alertblock}'
+  names: [alertblock]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    \begin{frame}{Caveats}
+      \begin{alertblock}{Limitation}
+        The sample covers two sites only.
+      \end{alertblock}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Draws attention to a warning. The colour comes from the alerted text element of the theme.'
+
+- id: latex.beamer.exampleblock
+  concept: slide-block
+  name: 'Example block in a frame'
+  syntax: '\begin{exampleblock}{title} ... \end{exampleblock}'
+  names: [exampleblock]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    \begin{frame}{Illustration}
+      \begin{exampleblock}{Worked case}
+        A sample of 40 yields a standard error of 0.1.
+      \end{exampleblock}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Used for examples. Its colour is distinct from block and alertblock.'
+
+- id: latex.beamer.pause
+  concept: slide-incremental
+  name: 'Reveal the rest of a frame on the next slide'
+  syntax: '\pause'
+  names: [pause]
+  class: beamer
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    \begin{frame}{Argument}
+      First claim.\pause
+
+      Second claim, revealed after a click.
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Splits the frame at this point. Content after it is hidden on the earlier slide.'
+
+- id: latex.beamer.only
+  concept: slide-incremental
+  name: 'Show content on given slides only'
+  syntax: '\only<spec>{content}'
+  names: [only]
+  class: beamer
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: [content]
+  example: |
+    This line is shown on slide \only<2>{two}\only<3>{three} only.
+  source: https://ctan.org/pkg/beamer
+  notes: 'Content is removed from the other slides, so the text reflows. Use uncover to keep the space.'
+
+- id: latex.beamer.uncover
+  concept: slide-incremental
+  name: 'Show content on given slides with space kept'
+  syntax: '\uncover<spec>{content}'
+  names: [uncover]
+  class: beamer
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: [content]
+  example: |
+    The first point is always here.
+    \uncover<2->{The second point appears from slide two on.}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The space is kept on the earlier slides, so later lines do not move.'
+
+- id: latex.beamer.onslide
+  concept: slide-incremental
+  name: 'Typeset content on given slides'
+  syntax: '\onslide<spec>{content}'
+  names: [onslide]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content]
+  example: |
+    \onslide<2>{This paragraph is set only on slide two.}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Works on whole paragraphs and environments. Inside it, other overlay commands use the same specification.'
+
+- id: latex.beamer.visible
+  concept: slide-incremental
+  name: 'Show or hide content with space kept'
+  syntax: '\visible<spec>{content} \invisible<spec>{content}'
+  names: [visible, invisible]
+  class: beamer
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [content]
+  example: |
+    \visible<2>{Shown on slide two.} \invisible<3>{Hidden on slide three.}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Visible shows the text where its specification holds and keeps the space otherwise. Invisible is the reverse.'
+
+- id: latex.beamer.alert
+  concept: slide-emphasis
+  name: 'Highlight text on given slides'
+  syntax: '\alert<spec>{text}'
+  names: [alert]
+  class: beamer
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [text]
+  example: |
+    The result is \alert<2>{significant} at the five percent level.
+  source: https://ctan.org/pkg/beamer
+  notes: 'Changes the colour of the text on the slides that match. Without a specification it is always highlighted.'
+
+- id: latex.beamer.item-overlay
+  concept: slide-incremental
+  name: 'List item that appears on a given slide'
+  syntax: '\item<spec> text'
+  names: [item]
+  class: beamer
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{itemize}
+      \item First point.
+      \item<2-> Second point, revealed later.
+    \end{itemize}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The specification sits between the item and the text. It sets when the item is visible.'
+
+- id: latex.beamer.itemize-default-overlay
+  concept: slide-incremental
+  name: 'Itemize with incremental overlay for every item'
+  syntax: '\begin{itemize}[<+->] ... \end{itemize}'
+  names: [itemize]
+  class: beamer
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{itemize}[<+->]
+      \item One claim.
+      \item A second claim.
+      \item A third claim.
+    \end{itemize}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The plus arrow specification makes each item appear on its own slide. It is an overlay default set on the list.'
+
+- id: latex.beamer.figure-in-frame
+  concept: figure
+  name: 'Image in a frame'
+  syntax: '\includegraphics[width=length]{file} in a frame'
+  names: [includegraphics]
+  class: beamer
+  context: block
+  priority: P1
+  behavior: block-object
+  example: |
+    \begin{frame}{Map of the sites}
+      \centering
+      \includegraphics[width=0.6\textwidth]{figure.png}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'A figure environment in a frame is allowed but a caption can push the content off the slide. The bare image is the common form.'
+
+- id: latex.beamer.note
+  concept: slide-notes
+  name: 'Speaker note attached to a frame'
+  syntax: '\note{text}'
+  names: [note]
+  class: beamer
+  context: block
+  priority: P1
+  behavior: container
+  editable: [note]
+  example: |
+    \begin{frame}{Results}
+      Effect is positive.
+      \note{Say that the effect is small but stable.}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Notes are typeset on a separate page or a second screen. They are hidden from the slides unless the output option is set.'
+
+- id: latex.beamer.setbeameroption-notes
+  concept: slide-notes
+  name: 'Show speaker notes on a second screen'
+  syntax: '\setbeameroption{show notes on second screen=right}'
+  names: [setbeameroption]
+  class: beamer
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \setbeameroption{show notes on second screen=right}
+  variants:
+    - |
+      \setbeameroption{hide notes}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Controls how the note environment is output. The option string is a key list.'
+
+- id: latex.beamer.section
+  concept: heading
+  name: 'Section that appears in the outline'
+  syntax: '\section{title}'
+  names: [section]
+  class: beamer
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title]
+  example: |
+    \section{Motivation}
+    \begin{frame}{Why this study}
+      Samples are small.
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Creates a table of contents entry and, in some themes, a section slide. It has no frame of its own.'
+
+- id: latex.beamer.outline
+  concept: slide-outline
+  name: 'Outline slide for the current section'
+  syntax: '\tableofcontents[currentsection]'
+  names: [tableofcontents]
+  class: beamer
+  context: block
+  priority: P1
+  behavior: generated
+  example: |
+    \section{Methods}
+    \begin{frame}{Outline}
+      \tableofcontents[currentsection]
+    \end{frame}
+  variants:
+    - |
+      \begin{frame}{Agenda}
+        \tableofcontents[hideallsubsections]
+      \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The output lists sections and highlights the current one. Options choose which subsections show.'
+
+- id: latex.beamer.appendix
+  concept: appendix
+  name: 'Backup slides after the appendix'
+  syntax: '\appendix \begin{frame}[noframenumbering]{title} ... \end{frame}'
+  names: [appendix, noframenumbering]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title, body]
+  example: |
+    \appendix
+    \begin{frame}[noframenumbering]{Backup: robustness}
+      Results with the alternative estimator.
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The noframenumbering option stops the backup slide from counting in the total. The appendix command switches the outline for the backup part.'
+
+- id: latex.beamer.verbatim-in-fragile-frame
+  concept: verbatim
+  name: 'Verbatim block in a fragile frame'
+  syntax: '\begin{frame}[fragile] \begin{verbatim} ... \end{verbatim} \end{frame}'
+  names: [frame, fragile, verbatim]
+  class: beamer
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \begin{frame}[fragile]{Output}
+      \begin{verbatim}
+      Mean: 4.2
+      SD: 0.7
+      \end{verbatim}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Verbatim text is read as raw characters, so the frame must be fragile. The block is protected source.'
+
+- id: latex.beamer.hyperlink-frame
+  concept: slide-link
+  name: 'Hyperlink to a target inside the slides'
+  syntax: '\hyperlink{target}{text}'
+  names: [hyperlink, hypertarget]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    \begin{frame}{Agenda}
+      \hyperlink{results}{Jump to the results}
+    \end{frame}
+
+    \begin{frame}{Results}
+      \hypertarget{results}{}
+      Effect size is 0.3.
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'The target is an anchor, usually an empty hypertarget on a slide. The link text is prose.'
+
+- id: latex.beamer.beamerbutton
+  concept: slide-button
+  name: 'Button box in a frame'
+  syntax: '\beamerbutton{text}'
+  names: [beamerbutton]
+  class: beamer
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: [text]
+  example: |
+    \beamerbutton{Show details}
+  source: https://ctan.org/pkg/beamer
+  notes: 'A boxed label with the theme colour. It is a visual button and does not link anywhere on its own.'
+
+- id: latex.beamer.standout-frame
+  concept: slide-standout
+  name: 'Standout slide with plain styling'
+  syntax: '\begin{frame}[plain] ... \end{frame}'
+  names: [frame, plain, centering]
+  class: beamer
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{frame}[plain]
+      \centering
+      \Huge Questions?
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Uses only beamer features, with no extra theme package. The large text is plain source in the frame.'
+
+- id: latex.beamer.againframe
+  concept: slide-repeat
+  name: 'Repeat an earlier frame'
+  syntax: '\againframe<spec>{label}'
+  names: [againframe, frame]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: generated
+  example: |
+    \begin{frame}[label=results]{Results}
+      Effect is positive.
+    \end{frame}
+
+    \begin{frame}{Recap}
+      \againframe<2>{results}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Shows the earlier frame again with its content. Its text is not edited here, it is generated from the labelled frame.'
+
+- id: latex.beamer.framebreak
+  concept: slide-overflow
+  name: 'Break a long frame across slides'
+  syntax: '\framebreak'
+  names: [framebreak]
+  class: beamer
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \begin{frame}[allowframebreaks]{Long list}
+      \begin{itemize}
+        \item First item.
+        \framebreak
+        \item Second item after the break.
+      \end{itemize}
+    \end{frame}
+  source: https://ctan.org/pkg/beamer
+  notes: 'Only valid in a frame with allowframebreaks. It is a hard break for the slide content.'

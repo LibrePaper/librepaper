@@ -1,0 +1,1078 @@
+- id: latex.classes.letter-environment
+  concept: letter
+  name: 'Letter environment with recipient address'
+  syntax: '\begin{letter}{recipient} ... \end{letter}'
+  names: [letter]
+  class: letter
+  context: block
+  priority: P1
+  behavior: container
+  editable: [recipient, body]
+  example: |
+    \begin{letter}{Dr.~Ana Ruiz \\ Harbor Lab \\ Lisbon}
+    \opening{Dear Dr.~Ruiz,}
+    I write to recommend Dr.~Lee for the postdoctoral position.
+    \closing{Sincerely,}
+    \end{letter}
+  source: https://ctan.org/pkg/letter
+  notes: 'The recipient address is the argument. The letter class groups its parts inside this environment.'
+
+- id: latex.classes.letter-address
+  concept: letter
+  name: 'Sender address for letters'
+  syntax: '\address{sender address}'
+  names: [address]
+  class: letter
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \address{Harbor Lab \\ 12 Quay Road \\ Lisbon}
+  source: https://ctan.org/pkg/letter
+  notes: 'Sets the return address printed on each letter. It belongs to the preamble.'
+
+- id: latex.classes.letter-opening
+  concept: letter
+  name: 'Salutation of a letter'
+  syntax: '\opening{salutation}'
+  names: [opening]
+  class: letter
+  context: block
+  priority: P0
+  behavior: text
+  editable: [salutation]
+  example: |
+    \begin{letter}{Ms.~Jo Lee \\ Example University}
+    \opening{Dear Ms.~Lee,}
+    Thank you for your reply.
+    \closing{Best regards,}
+    \end{letter}
+  source: https://ctan.org/pkg/letter
+  notes: 'Must come before the first paragraph of the letter. The text is prose.'
+
+- id: latex.classes.letter-closing
+  concept: letter
+  name: 'Closing and signature of a letter'
+  syntax: '\closing{closing}'
+  names: [closing, signature]
+  class: letter
+  context: block
+  priority: P0
+  behavior: text
+  editable: [closing]
+  setup: '\signature{Alex Morgan}'
+  example: |
+    \begin{letter}{Ms.~Jo Lee \\ Example University}
+    \opening{Dear Ms.~Lee,}
+    Thank you for your reply.
+    \closing{Best regards,}
+    \end{letter}
+  source: https://ctan.org/pkg/letter
+  notes: 'The signature comes from the signature command in the preamble. The closing argument is prose.'
+
+- id: latex.classes.letter-cc-encl
+  concept: letter
+  name: 'Copies and enclosures of a letter'
+  syntax: '\cc{recipients} \encl{enclosures}'
+  names: [cc, encl]
+  class: letter
+  context: block
+  priority: P2
+  behavior: text
+  editable: [recipients, enclosures]
+  example: |
+    \begin{letter}{Ms.~Jo Lee \\ Example University}
+    \opening{Dear Ms.~Lee,}
+    Please find my application enclosed.
+    \closing{Best regards,}
+    \encl{CV}
+    \cc{Dean Office}
+    \end{letter}
+  source: https://ctan.org/pkg/letter
+  notes: 'The enclosure and copy lines are printed after the closing. Each takes a short list of names or items.'
+
+- id: latex.classes.moderncv-style-color
+  concept: cv-header
+  name: 'Choose a moderncv style and colour'
+  syntax: '\moderncvstyle{style} \moderncvcolor{colour}'
+  names: [moderncvstyle, moderncvcolor]
+  class: moderncv
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \moderncvstyle{banking}
+    \moderncvcolor{blue}
+  variants:
+    - |
+      \moderncvstyle{classic}
+      \moderncvcolor{green}
+  source: https://ctan.org/pkg/moderncv
+  notes: 'Styles include banking, casual, classic, fancy and oldstyle. Colours are named by the package.'
+
+- id: latex.classes.moderncv-name
+  concept: cv-header
+  name: 'Name on a CV'
+  syntax: '\name{first}{last}'
+  names: [name]
+  class: moderncv
+  context: preamble
+  priority: P0
+  behavior: text
+  editable: [first, last]
+  example: |
+    \name{Alex}{Morgan}
+  source: https://ctan.org/pkg/moderncv
+  notes: 'The two arguments are printed as the header name. The name is prose, not a title.'
+
+- id: latex.classes.moderncv-title-address
+  concept: cv-header
+  name: 'Job title and address on a CV'
+  syntax: '\title{job title} \address{line}{city}{country}'
+  names: [title, address]
+  class: moderncv
+  context: preamble
+  priority: P1
+  behavior: text
+  editable: [job title, address]
+  example: |
+    \title{Research Scientist}
+    \address{12 Harbor Road}{Lisbon}{Portugal}
+  source: https://ctan.org/pkg/moderncv
+  notes: 'The address arguments are assumed to be three lines. Check the package manual if a different layout is needed.'
+
+- id: latex.classes.moderncv-personal-data
+  concept: cv-header
+  name: 'Phone, email and homepage on a CV'
+  syntax: '\phone[kind]{number} \email{address} \homepage{url}'
+  names: [phone, email, homepage]
+  class: moderncv
+  context: preamble
+  priority: P1
+  behavior: text
+  editable: [number, address, url]
+  example: |
+    \phone[mobile]{+351~21~000~0000}
+    \email{alex@example.org}
+    \homepage{example.org}
+  source: https://ctan.org/pkg/moderncv
+  notes: 'The optional kind of phone is a label such as mobile or fixed. The values are printed as typed.'
+
+- id: latex.classes.moderncv-makecvtitle
+  concept: cv-header
+  name: 'Print the CV header block'
+  syntax: '\makecvtitle'
+  names: [makecvtitle]
+  class: moderncv
+  context: block
+  priority: P0
+  behavior: generated
+  setup: |
+    \name{Alex}{Morgan}
+    \title{Research Scientist}
+  example: |
+    \makecvtitle
+  source: https://ctan.org/pkg/moderncv
+  notes: 'Generated from the name and personal data set in the preamble. Call it once at the top of the body.'
+
+- id: latex.classes.moderncv-section
+  concept: cv-section
+  name: 'Section heading in a CV'
+  syntax: '\section{title}'
+  names: [section]
+  class: moderncv
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title]
+  example: |
+    \section{Experience}
+    \cventry{2019--2024}{Postdoctoral fellow}{Harbor Institute}{Lisbon}{}{Modelled coastal erosion.}
+  source: https://ctan.org/pkg/moderncv
+  notes: 'Headings group the entries below them. The title is prose.'
+
+- id: latex.classes.moderncv-cventry
+  concept: cv-entry
+  name: 'Experience or education entry in a CV'
+  syntax: '\cventry{dates}{title}{employer}{location}{grade}{description}'
+  names: [cventry]
+  class: moderncv
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title, employer, description]
+  example: |
+    \section{Experience}
+    \cventry{2019--2024}{Postdoctoral fellow}{Harbor Institute}{Lisbon}{}{Modelled coastal erosion with hierarchical models.}
+  variants:
+    - |
+      \section{Education}
+      \cventry{2014--2019}{PhD in Ecology}{Example University}{Porto}{Grade: distinction}{Thesis on tidal flats.}
+  source: https://ctan.org/pkg/moderncv
+  notes: 'Six arguments in fixed order. An empty grade argument prints nothing. The description may run to several lines.'
+
+- id: latex.classes.moderncv-cvitem
+  concept: cv-entry
+  name: 'Labelled item in a CV'
+  syntax: '\cvitem{label}{content}'
+  names: [cvitem]
+  class: moderncv
+  context: block
+  priority: P1
+  behavior: container
+  editable: [content]
+  example: |
+    \section{Skills}
+    \cvitem{Languages}{English, French, Portuguese}
+  source: https://ctan.org/pkg/moderncv
+  notes: 'A label in the left column and the text on the right. Used for skills, interests and similar lists.'
+
+- id: latex.classes.moderncv-cvitemwithcomment
+  concept: cv-entry
+  name: 'Labelled item with a comment in a CV'
+  syntax: '\cvitemwithcomment{label}{content}{comment}'
+  names: [cvitemwithcomment]
+  class: moderncv
+  context: block
+  priority: P2
+  behavior: container
+  editable: [content, comment]
+  example: |
+    \section{Skills}
+    \cvitemwithcomment{Software}{R, Python}{advanced}
+  source: https://ctan.org/pkg/moderncv
+  notes: 'The comment is set in a smaller, lighter style after the content.'
+
+- id: latex.classes.moderncv-cvlistitem
+  concept: cv-entry
+  name: 'Bulleted list item in a CV'
+  syntax: '\cvlistitem{text}'
+  names: [cvlistitem, cvlistdoubleitem]
+  class: moderncv
+  context: block
+  priority: P2
+  behavior: container
+  editable: [text]
+  example: |
+    \section{Publications}
+    \cvlistitem{Bayesian models for tide gauges}
+    \cvlistitem{Survey weights in field trials}
+  variants:
+    - |
+      \cvlistdoubleitem{Peer reviewed}{Two papers}
+  source: https://ctan.org/pkg/moderncv
+  notes: 'Each call prints one bullet. The double form puts two columns on one line.'
+
+- id: latex.classes.exam-questions
+  concept: exercise
+  name: 'Questions environment in an exam'
+  syntax: '\begin{questions} \question ... \end{questions}'
+  names: [questions, question]
+  class: exam
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{questions}
+    \question Define a p-value in one sentence.
+    \question Explain why a large sample reduces the standard error.
+    \end{questions}
+  variants:
+    - |
+      \begin{questions}
+      \question[3] Compute the mean of the sample below.
+      \end{questions}
+  source: https://ctan.org/pkg/exam
+  notes: 'The optional argument of question gives the points. Question text is prose and may contain math.'
+
+- id: latex.classes.exam-parts
+  concept: exercise
+  name: 'Parts of a question in an exam'
+  syntax: '\begin{parts} \part ... \end{parts}'
+  names: [parts, part]
+  class: exam
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{questions}
+    \question Consider a sample of size $n$.
+    \begin{parts}
+    \part[2] Give the estimator.
+    \part[3] Derive its variance.
+    \end{parts}
+    \end{questions}
+  source: https://ctan.org/pkg/exam
+  notes: 'Parts are labelled a, b and so on. They can take points in the same way as questions.'
+
+- id: latex.classes.exam-choices
+  concept: exercise-choice
+  name: 'Multiple choice options in an exam'
+  syntax: '\begin{choices} \choice ... \CorrectChoice ... \end{choices}'
+  names: [choices, choice, CorrectChoice]
+  class: exam
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{questions}
+    \question Which test fits a count outcome?
+    \begin{choices}
+      \choice t test
+      \CorrectChoice Poisson regression
+      \choice Logistic regression
+    \end{choices}
+    \end{questions}
+  variants:
+    - |
+      \begin{oneparchoices}
+        \choice Linear model
+        \CorrectChoice Mixed model
+      \end{oneparchoices}
+  source: https://ctan.org/pkg/exam
+  notes: 'CorrectChoice marks the right option and prints it only when answers are shown. oneparchoices puts the options in one paragraph.'
+
+- id: latex.classes.exam-solution
+  concept: solution
+  name: 'Solution text shown with the answer key'
+  syntax: '\begin{solution} ... \end{solution}'
+  names: [solution]
+  class: exam
+  setup: '\printanswers'
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{questions}
+    \question Give the sample mean of 2, 4 and 9.
+    \begin{solution}
+    The mean is $(2+4+9)/3 = 5$.
+    \end{solution}
+    \end{questions}
+  source: https://ctan.org/pkg/exam
+  notes: 'The solution is printed only when the answer key is on. Without it the text is removed from the paper.'
+
+- id: latex.classes.exam-printanswers
+  concept: answer-key
+  name: 'Turn the answer key on or off'
+  syntax: '\printanswers \noprintanswers'
+  names: [printanswers, noprintanswers]
+  class: exam
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \printanswers
+  variants:
+    - |
+      \noprintanswers
+  source: https://ctan.org/pkg/exam
+  notes: 'A preamble switch. Generating a student copy and a key from one source uses this switch.'
+
+- id: latex.classes.memoir-chapterstyle
+  concept: heading-format
+  name: 'Choose a memoir chapter style'
+  syntax: '\chapterstyle{style}'
+  names: [chapterstyle]
+  class: memoir
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \chapterstyle{bianchi}
+  variants:
+    - |
+      \chapterstyle{bringhurst}
+  source: https://ctan.org/pkg/memoir
+  notes: 'Chapter heading styles are provided by memoir. The choice changes how chapter titles look throughout.'
+
+- id: latex.classes.memoir-typeblock
+  concept: page-margins
+  name: 'Set the type block size in memoir'
+  syntax: '\settypeblocksize{height}{width}{ratio} \checkandfixthelayout'
+  names: [settypeblocksize, checkandfixthelayout]
+  class: memoir
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \settypeblocksize{634pt}{360pt}{*}
+    \checkandfixthelayout
+  source: https://ctan.org/pkg/memoir
+  notes: 'The check command must follow a manual layout change so memoir recalculates its measures. Preamble only.'
+
+- id: latex.classes.koma-options
+  concept: class-options
+  name: 'Set KOMA-Script options'
+  syntax: '\KOMAoptions{key=value, ...}'
+  names: [KOMAoptions]
+  class: scrartcl
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \KOMAoptions{parskip=half, headings=small}
+  variants:
+    - |
+      \KOMAoptions{twoside=false, DIV=12}
+  source: https://ctan.org/pkg/koma-script
+  notes: 'Changes paragraph spacing, heading sizes and the page layout with one command. Options are a key value list.'
+
+- id: latex.classes.koma-setkomafont
+  concept: heading-format
+  name: 'Set a KOMA-Script element font'
+  syntax: '\setkomafont{element}{font commands}'
+  names: [setkomafont]
+  class: scrartcl
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \setkomafont{section}{\rmfamily\bfseries}
+  variants:
+    - |
+      \setkomafont{disposition}{\sffamily}
+  source: https://ctan.org/pkg/koma-script
+  notes: 'Element names include section, subsection and disposition. The second argument is font declarations.'
+
+- id: latex.classes.koma-subject
+  concept: document-metadata
+  name: 'Subject line for KOMA documents'
+  syntax: '\subject{text}'
+  names: [subject]
+  class: scrartcl
+  context: preamble
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    \subject{Working paper}
+  source: https://ctan.org/pkg/koma-script
+  notes: 'Printed above the title by the KOMA title block. Plain text.'
+
+- id: latex.classes.koma-addsec
+  concept: heading-unnumbered
+  name: 'Unnumbered section heading in KOMA'
+  syntax: '\addsec{title}'
+  names: [addsec]
+  class: scrartcl
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title]
+  example: |
+    \addsec{Methods}
+    The sample was drawn in two waves.
+  source: https://ctan.org/pkg/koma-script
+  notes: 'A section heading that is not numbered and not counted. It also lists in the table of contents.'
+
+- id: latex.classes.koma-addchap
+  concept: heading-unnumbered
+  name: 'Unnumbered chapter heading in KOMA'
+  syntax: '\addchap{title}'
+  names: [addchap]
+  class: scrbook
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title]
+  example: |
+    \addchap{Preface}
+    This book grew out of a course.
+  source: https://ctan.org/pkg/koma-script
+  notes: 'The chapter form of addsec. It is not numbered and appears in the table of contents.'
+
+- id: latex.classes.scrlttr2-setkomavar
+  concept: letter
+  name: 'Set a KOMA letter variable'
+  syntax: '\setkomavar{name}{value}'
+  names: [setkomavar]
+  class: scrlttr2
+  context: preamble
+  priority: P2
+  behavior: text
+  editable: [value]
+  example: |
+    \setkomavar{subject}{Your application}
+  source: https://ctan.org/pkg/koma-script
+  notes: 'Sets fields such as subject, signature and place. The letter class of KOMA reads them when the letter prints.'
+
+- id: latex.classes.report-chapter
+  concept: heading
+  name: 'Chapter in a report'
+  syntax: '\chapter{title}'
+  names: [chapter]
+  class: report
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title, body]
+  example: |
+    \chapter{Background}
+    Sampling designs in field ecology vary widely.
+  source: https://latexref.xyz/_005cchapter.html
+  notes: 'Chapters restart the section numbers. The chapter title is prose and goes to the table of contents.'
+
+- id: latex.classes.report-chapter-unnumbered
+  concept: heading-unnumbered
+  name: 'Unnumbered chapter in a report'
+  syntax: '\chapter*{title}'
+  names: [chapter]
+  class: report
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title]
+  example: |
+    \chapter*{Acknowledgments}
+    We thank the field teams.
+  source: https://latexref.xyz/_005cchapter.html
+  notes: 'The starred form is not numbered and is left out of the table of contents unless added by hand.'
+
+- id: latex.classes.book-frontmatter
+  concept: document-part
+  name: 'Front matter, main matter and back matter in a book'
+  syntax: '\frontmatter \mainmatter \backmatter'
+  names: [frontmatter, mainmatter, backmatter]
+  class: book
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \frontmatter
+    \chapter*{Preface}
+    This book grew out of a course.
+    \mainmatter
+    \chapter{Introduction}
+    Sampling is the start of every study.
+    \backmatter
+    \chapter*{Index of names}
+  source: https://latexref.xyz/_005cfrontmatter.html
+  notes: 'Each switches the page numbering and chapter style. Front matter uses roman numbers and main matter uses arabic.'
+
+- id: latex.classes.book-part
+  concept: document-part
+  name: 'Part division in a book'
+  syntax: '\part{title}'
+  names: [part]
+  class: book
+  context: block
+  priority: P2
+  behavior: container
+  editable: [title]
+  example: |
+    \part{Foundations}
+    \chapter{Models}
+    Models simplify the world.
+  variants:
+    - |
+      \part*{Appendices}
+  source: https://latexref.xyz/_005cpart.html
+  notes: 'A part sits above chapters and has its own page. The starred form is unnumbered.'
+
+- id: latex.classes.book-appendix
+  concept: appendix
+  name: 'Appendix chapters in a book or report'
+  syntax: '\appendix'
+  names: [appendix, chapter]
+  class: book
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \appendix
+    \chapter{Extra data}
+    Tables for the robustness checks.
+  source: https://latexref.xyz/_005cappendix.html
+  notes: 'After this command chapters are lettered. The appendix switch works in report too.'
+
+- id: latex.classes.book-tableofcontents
+  concept: table-of-contents
+  name: 'Table of contents in a book'
+  syntax: '\tableofcontents'
+  names: [tableofcontents]
+  class: book
+  context: block
+  priority: P1
+  behavior: generated
+  example: |
+    \tableofcontents
+    \chapter{Introduction}
+    Text.
+  source: https://latexref.xyz/_005ctableofcontents.html
+  notes: 'Generated from the headings in the previous compile. It needs a second pass to update.'
+
+- id: latex.classes.standalone-config
+  concept: document-class
+  name: 'Standalone document configuration'
+  syntax: '\standaloneconfig{options}'
+  names: [standaloneconfig]
+  class: standalone
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \standaloneconfig{border=5pt}
+  variants:
+    - |
+      \standaloneconfig{crop}
+  source: https://ctan.org/pkg/standalone
+  notes: 'Sets the options of the standalone class from the preamble. The page size follows the content.'
+
+- id: latex.classes.standalone-tikz-figure
+  concept: drawing
+  name: 'TikZ figure in a standalone document'
+  syntax: '\begin{tikzpicture} ... \end{tikzpicture}'
+  names: [tikzpicture, draw]
+  requires: [tikz]
+  class: standalone
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \begin{tikzpicture}
+      \draw (0,0) -- (2,1) -- (1,2) -- cycle;
+    \end{tikzpicture}
+  source: https://ctan.org/pkg/standalone
+  notes: 'The standalone class crops the page to the figure. The drawing source is kept whole.'
+
+- id: latex.classes.tufte-newthought
+  concept: heading-run-in
+  name: 'Run-in lead words in Tufte style'
+  syntax: '\newthought{text}'
+  names: [newthought]
+  class: tufte-handout
+  context: block
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    \newthought{In the spring} the survey began.
+  source: https://ctan.org/pkg/tufte-latex
+  notes: 'Sets its argument in small caps as the start of a section. The words are prose.'
+
+- id: latex.classes.tufte-sidenote
+  concept: margin-note
+  name: 'Sidenote in the margin'
+  syntax: '\sidenote{text}'
+  names: [sidenote]
+  class: tufte-handout
+  context: block
+  priority: P1
+  behavior: container
+  editable: [text]
+  example: |
+    Results were stable across the three sites.\sidenote{Robustness checks are in the appendix.}
+  source: https://ctan.org/pkg/tufte-latex
+  notes: 'A numbered note placed beside the text in the margin. The note text is prose and may hold marks.'
+
+- id: latex.classes.tufte-marginfigure
+  concept: figure-side-caption
+  name: 'Figure in the margin with caption'
+  syntax: '\begin{marginfigure} ... \end{marginfigure}'
+  names: [marginfigure, includegraphics, caption]
+  class: tufte-handout
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  example: |
+    \begin{marginfigure}
+      \includegraphics[width=\linewidth]{figure.png}
+      \caption{Sketch of the sampling frame.}
+    \end{marginfigure}
+  source: https://ctan.org/pkg/tufte-latex
+  notes: 'The figure sits in the margin next to the text where it is called. The caption is prose.'
+
+- id: latex.classes.tufte-fullwidth
+  concept: page-layout-margin
+  name: 'Full width block that spans the margin'
+  syntax: '\begin{fullwidth} ... \end{fullwidth}'
+  names: [fullwidth]
+  class: tufte-handout
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{fullwidth}
+      A wide table or figure can go here.
+    \end{fullwidth}
+  source: https://ctan.org/pkg/tufte-latex
+  notes: 'Extends the content across the margin area. Used for wide tables and images.'
+
+- id: latex.classes.ieeetran-author-block
+  concept: author-affiliation
+  name: 'IEEE author and affiliation block'
+  syntax: '\author{\IEEEauthorblockN{name}\IEEEauthorblockA{affiliation}}'
+  names: [author, IEEEauthorblockN, IEEEauthorblockA]
+  class: IEEEtran
+  context: preamble
+  priority: P0
+  behavior: text
+  editable: [name, affiliation]
+  example: |
+    \author{\IEEEauthorblockN{Alex Morgan}
+    \IEEEauthorblockA{Harbor Lab\\ Lisbon, Portugal}}
+  source: https://ctan.org/pkg/ieeetran
+  notes: 'The author argument holds one block per author. The affiliation uses double backslash for line breaks.'
+
+- id: latex.classes.ieeetran-keywords
+  concept: keywords
+  name: 'IEEE keywords list'
+  syntax: '\begin{IEEEkeywords} ... \end{IEEEkeywords}'
+  names: [IEEEkeywords, abstract]
+  class: IEEEtran
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{abstract}
+    We study the bias of field estimators.
+    \end{abstract}
+    \begin{IEEEkeywords}
+    sampling, bias, estimation
+    \end{IEEEkeywords}
+  source: https://ctan.org/pkg/ieeetran
+  notes: 'Keywords follow the abstract. The list is comma separated prose.'
+
+- id: latex.classes.ieeetran-parstart
+  concept: drop-cap
+  name: 'IEEE drop capital at paragraph start'
+  syntax: '\IEEEPARstart{first letter}{rest of word}'
+  names: [IEEEPARstart]
+  class: IEEEtran
+  context: block
+  priority: P3
+  behavior: text
+  editable: [rest of word]
+  example: |
+    \IEEEPARstart{W}{e} study the bias of field estimators.
+  source: https://ctan.org/pkg/ieeetran
+  notes: 'The first letter is set large and the rest of the word follows it. Used at the start of a paper body.'
+
+- id: latex.classes.acmart-affiliation
+  concept: author-affiliation
+  name: 'ACM author, affiliation and email block'
+  syntax: '\affiliation{\institution{...}\city{...}\country{...}}'
+  names: [author, affiliation, institution, city, country, email]
+  class: acmart
+  setup: |
+    \title{Bias in Sampling}
+  context: preamble
+  priority: P0
+  behavior: text
+  editable: [name, institution, city, country]
+  example: |
+    \author{Alex Morgan}
+    \affiliation{%
+      \institution{Harbor Institute}
+      \city{Lisbon}
+      \country{Portugal}}
+    \email{alex@example.org}
+  source: https://ctan.org/pkg/acmart
+  notes: 'The affiliation has three parts in one argument. The percent sign after the brace keeps a space out of the output.'
+
+- id: latex.classes.acmart-keywords
+  concept: keywords
+  name: 'ACM keywords'
+  syntax: '\keywords{list}'
+  names: [keywords, abstract]
+  class: acmart
+  setup: |
+    \title{Bias in Sampling}
+  context: block
+  priority: P1
+  behavior: text
+  editable: [list]
+  example: |
+    \begin{abstract}
+    We study estimator bias.
+    \end{abstract}
+    \keywords{sampling, bias, estimation}
+    \maketitle
+  source: https://ctan.org/pkg/acmart
+  notes: 'Comes after the abstract and before maketitle. The list is comma separated prose.'
+
+- id: latex.classes.acmart-settopmatter
+  concept: document-metadata
+  name: 'Change the ACM top matter'
+  syntax: '\settopmatter{options}'
+  names: [settopmatter]
+  class: acmart
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \settopmatter{printacmref=false}
+  variants:
+    - |
+      \settopmatter{authorsperrow=2}
+  source: https://ctan.org/pkg/acmart
+  notes: 'Options switch parts of the title page such as the reference line and the number of authors per row.'
+
+- id: latex.classes.elsarticle-frontmatter
+  concept: front-matter-block
+  name: 'Elsarticle front matter block'
+  syntax: '\begin{frontmatter} ... \end{frontmatter}'
+  names: [frontmatter, title, author, abstract, keyword, sep]
+  class: elsarticle
+  context: block
+  priority: P0
+  behavior: container
+  editable: [title, author, abstract, keywords]
+  example: |
+    \begin{frontmatter}
+    \title{Sampling Bias}
+    \author{Alex Morgan}
+    \begin{abstract}
+    We study bias.
+    \end{abstract}
+    \begin{keyword}
+    sampling \sep bias
+    \end{keyword}
+    \end{frontmatter}
+  source: https://ctan.org/pkg/elsarticle
+  notes: 'All the title, author, abstract and keyword parts belong inside this environment. The sep command separates keywords.'
+
+- id: latex.classes.elsarticle-address-label
+  concept: author-affiliation
+  name: 'Elsarticle author with address label'
+  syntax: '\author[label]{name} \address[label]{text}'
+  names: [author, address]
+  class: elsarticle
+  context: block
+  priority: P1
+  behavior: text
+  editable: [name, text]
+  example: |
+    \begin{frontmatter}
+    \author[harbor]{Alex Morgan}
+    \address[harbor]{Harbor Institute, Lisbon, Portugal}
+    \end{frontmatter}
+  source: https://ctan.org/pkg/elsarticle
+  notes: 'The label ties an author to an address. Several authors can share one label.'
+
+- id: latex.classes.elsarticle-cortext
+  concept: author-note
+  name: 'Corresponding author note and email'
+  syntax: '\cortext[label]{text} \ead[label]{address}'
+  names: [cortext, ead]
+  class: elsarticle
+  context: block
+  priority: P2
+  behavior: text
+  editable: [text, address]
+  example: |
+    \begin{frontmatter}
+    \author[harbor]{Alex Morgan}
+    \cortext[cor1]{Corresponding author}
+    \ead[cor1]{alex@example.org}
+    \end{frontmatter}
+  source: https://ctan.org/pkg/elsarticle
+  notes: 'The label must match a cortext label. The ead form gives the email with the note.'
+
+- id: latex.classes.elsarticle-bibliographystyle
+  concept: bibliography-style
+  name: 'Numbered bibliography style for Elsarticle'
+  syntax: '\bibliographystyle{elsarticle-num}'
+  names: [bibliographystyle, bibliography]
+  class: elsarticle
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \bibliographystyle{elsarticle-num}
+    \bibliography{references}
+  source: https://ctan.org/pkg/elsarticle
+  notes: 'elsarticle-num gives numbered references in the journal format. The file name is the bib file without its extension.'
+
+- id: latex.classes.revtex-affiliation
+  concept: author-affiliation
+  name: 'REVTeX author and affiliation'
+  syntax: '\author{name} \affiliation{text}'
+  names: [author, affiliation]
+  class: revtex4-2
+  context: preamble
+  priority: P1
+  behavior: text
+  editable: [name, text]
+  example: |
+    \author{Alex Morgan}
+    \affiliation{Harbor Institute, Lisbon, Portugal}
+  source: https://ctan.org/pkg/revtex4-2
+  notes: 'The affiliation is set below the author name on the title page.'
+
+- id: latex.classes.revtex-preprint
+  concept: document-metadata
+  name: 'REVTeX preprint line'
+  syntax: '\preprint{text}'
+  names: [preprint]
+  class: revtex4-2
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \preprint{Preprint}
+  source: https://ctan.org/pkg/revtex4-2
+  notes: 'Prints a line at the top of the first page. The text is prose.'
+
+- id: latex.classes.revtex-abstract
+  concept: abstract
+  name: 'Abstract in a REVTeX paper'
+  syntax: '\begin{abstract} ... \end{abstract}'
+  names: [abstract, maketitle]
+  class: revtex4-2
+  setup: |
+    \title{Bias in Sampling}
+    \author{Alex Morgan}
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{abstract}
+    We study the bias of field estimators.
+    \end{abstract}
+    \maketitle
+  source: https://ctan.org/pkg/revtex4-2
+  notes: 'The abstract is typeset before the body on the title page. maketitle prints the title block.'
+
+- id: latex.classes.llncs-institute
+  concept: author-affiliation
+  name: 'LNCS authors and institutes joined by and'
+  syntax: '\author{A \and B} \institute{X \and Y}'
+  names: [author, and, institute]
+  class: llncs
+  context: preamble
+  priority: P0
+  behavior: text
+  editable: [authors, institutes]
+  example: |
+    \author{Alex Morgan \and Jo Lee}
+    \institute{Harbor Institute, Lisbon \and Example University, Porto}
+  source: https://ctan.org/pkg/llncs
+  notes: 'The and command splits a list of people or institutes. Each institute is matched to authors by the inst marker.'
+
+- id: latex.classes.llncs-inst
+  concept: author-affiliation
+  name: 'LNCS author marked with institute number'
+  syntax: '\author{name\inst{n}}'
+  names: [author, inst, institute]
+  class: llncs
+  context: preamble
+  priority: P1
+  behavior: text
+  editable: [name]
+  example: |
+    \author{Alex Morgan\inst{1} \and Jo Lee\inst{2}}
+    \institute{Harbor Institute \and Example University}
+  source: https://ctan.org/pkg/llncs
+  notes: 'The inst number matches the order of the institute list. It prints as a superscript after the name.'
+
+- id: latex.classes.llncs-running-heads
+  concept: running-head
+  name: 'LNCS running title and author heads'
+  syntax: '\titlerunning{text} \authorrunning{text}'
+  names: [titlerunning, authorrunning]
+  class: llncs
+  context: preamble
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    \titlerunning{Sampling Bias}
+    \authorrunning{Morgan et al.}
+  source: https://ctan.org/pkg/llncs
+  notes: 'Short forms printed in the page headers. Keep them short, they are shown on every page.'
+
+- id: latex.classes.llncs-keywords
+  concept: keywords
+  name: 'LNCS keywords after the abstract'
+  syntax: '\keywords{list}'
+  names: [keywords, abstract]
+  class: llncs
+  context: block
+  priority: P1
+  behavior: text
+  editable: [list]
+  example: |
+    \begin{abstract}
+    We study estimator bias.
+    \end{abstract}
+    \keywords{sampling, bias}
+  source: https://ctan.org/pkg/llncs
+  notes: 'Keywords come after the abstract. The list is prose; check the llncs manual for the separator it expects.'
+
+- id: latex.classes.amsart-address-email
+  concept: author-affiliation
+  name: 'AMS article address and email'
+  syntax: '\address{text} \email{address}'
+  names: [address, email, curraddr]
+  class: amsart
+  context: preamble
+  priority: P1
+  behavior: text
+  editable: [text, address]
+  example: |
+    \author{Alex Morgan}
+    \address{Harbor Institute \\ Lisbon}
+    \email{alex@example.org}
+  source: https://ctan.org/pkg/amsart
+  notes: 'The current address form is curraddr for a changed address. The amsart class places them under the author name.'
+
+- id: latex.classes.amsart-subjclass
+  concept: document-metadata
+  name: 'AMS subject classification'
+  syntax: '\subjclass[year]{codes}'
+  names: [subjclass]
+  class: amsart
+  context: preamble
+  priority: P2
+  behavior: text
+  editable: [codes]
+  example: |
+    \subjclass[2020]{62D05; 62F12}
+  source: https://ctan.org/pkg/amsart
+  notes: 'Mathematical Subject Classification codes, separated by semicolons. The year is in square brackets.'
+
+- id: latex.classes.amsart-dedicatory
+  concept: document-metadata
+  name: 'Dedication in an AMS article'
+  syntax: '\dedicatory{text}'
+  names: [dedicatory]
+  class: amsart
+  context: preamble
+  priority: P3
+  behavior: text
+  editable: [text]
+  example: |
+    \dedicatory{To my teachers.}
+  source: https://ctan.org/pkg/amsart
+  notes: 'Printed under the title on the first page. The text is prose.'
+
+- id: latex.classes.amsart-keywords
+  concept: keywords
+  name: 'Keywords in an AMS article'
+  syntax: '\keywords{list}'
+  names: [keywords, abstract]
+  class: amsart
+  context: block
+  priority: P2
+  behavior: text
+  editable: [list]
+  example: |
+    \begin{abstract}
+    We study estimator bias.
+    \end{abstract}
+    \keywords{sampling, bias}
+    \maketitle
+  source: https://ctan.org/pkg/amsart
+  notes: 'Keywords come after the abstract. The list is prose.'

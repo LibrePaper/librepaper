@@ -1,0 +1,1016 @@
+- id: latex.layout.geometry-setup
+  concept: page-margins
+  name: 'Set page size and margins with geometry'
+  syntax: '\geometry{options}'
+  names: [geometry]
+  requires: [geometry]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \geometry{a4paper, margin=2.5cm}
+  variants:
+    - |
+      \geometry{letterpaper, left=3cm, right=2cm, top=2.5cm, bottom=2.5cm}
+    - |
+      \geometry{a4paper, landscape}
+  source: https://ctan.org/pkg/geometry
+  notes: 'Key value options set paper size, margins and orientation. Inside the body, use newgeometry for a temporary change.'
+
+- id: latex.layout.geometry-package-options
+  concept: page-size
+  name: 'Set page geometry with package options'
+  syntax: '\usepackage[options]{geometry}'
+  names: [usepackage, geometry]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \usepackage[a4paper,margin=2.5cm]{geometry}
+  variants:
+    - |
+      \usepackage[top=3cm,bottom=3cm,inner=2.5cm,outer=2cm]{geometry}
+  source: https://ctan.org/pkg/geometry
+  notes: 'The same keys as the geometry command, given in the package option list.'
+
+- id: latex.layout.newgeometry
+  concept: page-margins
+  name: 'Temporarily change the page geometry'
+  syntax: '\newgeometry{options} ... \restoregeometry'
+  names: [newgeometry, restoregeometry]
+  requires: [geometry]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    \newgeometry{margin=1in}
+    \section{Wide appendix table}
+    Content with extra room.
+    \restoregeometry
+  source: https://ctan.org/pkg/geometry
+  notes: 'Changes the page layout from the next page and restores it at restoregeometry. Keep both commands in the same file.'
+
+- id: latex.layout.pagestyle
+  concept: page-style
+  name: 'Choose the page style'
+  syntax: '\pagestyle{style}'
+  names: [pagestyle]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \pagestyle{headings}
+    The following pages show running heads.
+  variants:
+    - |
+      \pagestyle{empty}
+      This page carries no page number.
+  source: https://latexref.xyz/_005cpagestyle.html
+  notes: 'Styles are plain, empty and headings in the standard classes. A style can be set in the preamble.'
+
+- id: latex.layout.thispagestyle
+  concept: page-style
+  name: 'Choose the page style for one page'
+  syntax: '\thispagestyle{style}'
+  names: [thispagestyle]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \thispagestyle{empty}
+    Title page content without a page number.
+  source: https://latexref.xyz/_005cthispagestyle.html
+  notes: 'Applies to the page where it appears. It is often used before a title or a chapter opener.'
+
+- id: latex.layout.pagenumbering
+  concept: page-numbering
+  name: 'Change the numbering style of pages'
+  syntax: '\pagenumbering{style}'
+  names: [pagenumbering]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \pagenumbering{roman}
+    Front matter numbered in roman numerals.
+    \pagenumbering{arabic}
+    Main text numbered from one.
+  source: https://latexref.xyz/_005cpagenumbering.html
+  notes: 'Resets the page counter to one. Styles are arabic, roman, Roman, alph and Alph.'
+
+- id: latex.layout.setcounter-page
+  concept: page-numbering
+  name: 'Set the page number'
+  syntax: '\setcounter{page}{number}'
+  names: [setcounter]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \setcounter{page}{5}
+    The next page is numbered five.
+  source: https://latexref.xyz/_005csetcounter.html
+  notes: 'Takes effect at the next page break. Used when a document is split across files.'
+
+- id: latex.layout.fancyhdr-fancyhead
+  concept: page-header
+  name: 'Set header text with fancyhdr'
+  syntax: '\fancyhead[position]{text}'
+  names: [fancyhead, fancyhf, pagestyle]
+  requires: [fancyhdr]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \pagestyle{fancy}
+    \fancyhf{}
+    \fancyhead[L]{Working paper}
+    \fancyhead[R]{\thepage}
+  variants:
+    - |
+      \fancyfoot[C]{\thepage}
+  source: https://ctan.org/pkg/fancyhdr
+  notes: 'Positions are L, C and R for the left, centre and right. E and O select even and odd pages.'
+
+- id: latex.layout.fancyhdr-headrulewidth
+  concept: page-header
+  name: 'Remove the rule under the header'
+  syntax: '\renewcommand{\headrulewidth}{width}'
+  names: [renewcommand, headrulewidth]
+  requires: [fancyhdr]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \renewcommand{\headrulewidth}{0pt}
+  variants:
+    - |
+      \renewcommand{\footrulewidth}{0.4pt}
+  source: https://ctan.org/pkg/fancyhdr
+  notes: 'Zero width removes the rule. The footer rule uses footrulewidth.'
+
+- id: latex.layout.titlesec-titleformat
+  concept: heading-format
+  name: 'Format section headings with titlesec'
+  syntax: '\titleformat{\section}[shape]{format}{label}{sep}{before}'
+  names: [titleformat, section]
+  requires: [titlesec]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \titleformat{\section}{\large\bfseries\scshape}{\thesection}{1em}{}
+  variants:
+    - |
+      \titleformat{\chapter}[display]{\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter}{20pt}{\Huge}
+  source: https://ctan.org/pkg/titlesec
+  notes: 'The first argument is the sectioning command. The format text is font declarations, not prose.'
+
+- id: latex.layout.titlesec-titlespacing
+  concept: heading-spacing
+  name: 'Set spacing around section headings'
+  syntax: '\titlespacing*{\section}{left}{before}{after}'
+  names: [titlespacing, section]
+  requires: [titlesec]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \titlespacing*{\section}{0pt}{3ex}{1ex}
+  source: https://ctan.org/pkg/titlesec
+  notes: 'The star removes the indentation that the sectioning command would otherwise use after a paragraph.'
+
+- id: latex.layout.tocloft-setup
+  concept: toc-format
+  name: 'Format table of contents entries with tocloft'
+  syntax: '\renewcommand{\cftsecfont}{font}'
+  names: [renewcommand, cftsecfont, cftbeforesecskip, setlength]
+  requires: [tocloft]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \renewcommand{\cftsecfont}{\bfseries}
+    \setlength{\cftbeforesecskip}{6pt}
+  source: https://ctan.org/pkg/tocloft
+  notes: 'Tocloft exposes one font and spacing macro per level, such as cftchapfont, cftsecfont and cftsubsecfont.'
+
+- id: latex.layout.onehalfspacing
+  concept: line-spacing
+  name: 'One and a half line spacing for the rest of the document'
+  syntax: '\onehalfspacing'
+  names: [onehalfspacing]
+  requires: [setspace]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \onehalfspacing
+    Lines in the body now have one and a half spacing.
+  variants:
+    - |
+      \doublespacing
+      Double spaced text for a submission draft.
+    - |
+      \singlespacing
+      Single spaced text again.
+  source: https://ctan.org/pkg/setspace
+  notes: 'A declaration. It applies from the current point to the next change of spacing or the end of the group.'
+
+- id: latex.layout.spacing-environment
+  concept: line-spacing
+  name: 'Spacing environment with a chosen factor'
+  syntax: '\begin{spacing}{factor} ... \end{spacing}'
+  names: [spacing]
+  requires: [setspace]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{spacing}{1.5}
+    Quoted passage with one and a half spacing.
+    \end{spacing}
+  source: https://ctan.org/pkg/setspace
+  notes: 'The factor is a number, not a length. The environment keeps the setting only inside it.'
+
+- id: latex.layout.linespread
+  concept: line-spacing
+  name: 'Scale the baseline distance'
+  syntax: '\linespread{factor}'
+  names: [linespread, selectfont]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \linespread{1.3}\selectfont
+    Lines are spaced by a factor of 1.3 from here on.
+  source: https://latexref.xyz/_005clinespread.html
+  notes: 'Takes effect only after selectfont or a font change. It is a fixed factor, unlike setspace.'
+
+- id: latex.layout.parskip
+  concept: paragraph-spacing
+  name: 'Vertical space between paragraphs'
+  syntax: '\setlength{\parskip}{length}'
+  names: [setlength, parskip]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \setlength{\parskip}{0.5ex plus 0.2ex}
+  variants:
+    - |
+      \setlength{\parskip}{\baselineskip}
+      \setlength{\parindent}{0pt}
+  source: https://latexref.xyz/_005cparskip.html
+  notes: 'Combined with zero indentation this gives the block paragraph style often used in reports. The parskip package or the KOMA option does the same job.'
+
+- id: latex.layout.parindent
+  concept: indentation
+  name: 'Indentation of the first line of a paragraph'
+  syntax: '\setlength{\parindent}{length}'
+  names: [setlength, parindent]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \setlength{\parindent}{0pt}
+  variants:
+    - |
+      \setlength{\parindent}{1.5em}
+  source: https://latexref.xyz/_005cparindent.html
+  notes: 'Zero is common for block style. The indent does not apply to the first paragraph after a heading.'
+
+- id: latex.layout.noindent
+  concept: indentation
+  name: 'Suppress the indent of one paragraph'
+  syntax: '\noindent'
+  names: [noindent]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \noindent Lead paragraph without an indent.
+  source: https://latexref.xyz/_005cnoindent.html
+  notes: 'Affects only the paragraph in which it appears. It is often placed after a display or a figure.'
+
+- id: latex.layout.indent
+  concept: indentation
+  name: 'Force an indent for one paragraph'
+  syntax: '\indent'
+  names: [indent]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \indent Indented paragraph after a block.
+  source: https://latexref.xyz/_005cindent.html
+  notes: 'Adds an indent of parindent width. Use it to undo a noindent or a paragraph style with zero indent.'
+
+- id: latex.layout.twocolumn
+  concept: layout-columns
+  name: 'Switch to two columns'
+  syntax: '\twocolumn'
+  names: [twocolumn]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \twocolumn
+    Text in two columns after this command.
+  variants:
+    - |
+      \twocolumn[Full-width abstract]
+      Text in two columns after the full-width block.
+  source: https://latexref.xyz/_005ctwocolumn.html
+  notes: 'Starts a new page. The optional argument is typeset across the full width first. The class option twocolumn is the alternative.'
+
+- id: latex.layout.onecolumn
+  concept: layout-columns
+  name: 'Switch back to one column'
+  syntax: '\onecolumn'
+  names: [onecolumn]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \twocolumn
+    Two column text.
+    \onecolumn
+    Full width text again.
+  source: https://latexref.xyz/_005conecolumn.html
+  notes: 'Starts a new page in the same way as twocolumn.'
+
+- id: latex.layout.multicols
+  concept: multi-column
+  name: 'Columns in the middle of a page'
+  syntax: '\begin{multicols}{n} ... \end{multicols}'
+  names: [multicols]
+  requires: [multicol]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{multicols}{2}
+      Left column text that continues across the break.
+    \end{multicols}
+  variants:
+    - |
+      \begin{multicols}{3}[Keywords]
+      Three column text with a heading above it.
+      \end{multicols}
+  source: https://ctan.org/pkg/multicol
+  notes: 'Columns balance at the end unless a column break is used. The optional argument is a heading above the columns.'
+
+- id: latex.layout.columnbreak
+  concept: column-break
+  name: 'Break to the next column'
+  syntax: '\columnbreak'
+  names: [columnbreak, multicols]
+  requires: [multicol]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \begin{multicols}{2}
+    First column.
+    \columnbreak
+    Second column.
+    \end{multicols}
+  source: https://ctan.org/pkg/multicol
+  notes: 'Only valid inside a multicols environment or a two column layout.'
+
+- id: latex.layout.landscape
+  concept: page-orientation
+  name: 'Landscape pages for a wide table or figure'
+  syntax: '\begin{landscape} ... \end{landscape}'
+  names: [landscape]
+  requires: [pdflscape]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{landscape}
+      \section{Wide results table}
+      Long table content goes here.
+    \end{landscape}
+  source: https://ctan.org/pkg/pdflscape
+  notes: 'Rotates the page, not the content. Output pages are turned in the PDF viewer.'
+
+- id: latex.layout.clearpage
+  concept: page-break
+  name: 'Start a new page and flush floats'
+  syntax: '\clearpage'
+  names: [clearpage]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    Text before the figures.\clearpage
+    Text after the page break.
+  source: https://latexref.xyz/_005cclearpage.html
+  notes: 'Outputs all pending floats before starting a page. Use it where a float must appear before a later section.'
+
+- id: latex.layout.cleardoublepage
+  concept: page-break
+  name: 'Start a new right-hand page'
+  syntax: '\cleardoublepage'
+  names: [cleardoublepage]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    End of the first part.
+    \cleardoublepage
+    Start of the second part on a right-hand page.
+  source: https://latexref.xyz/_005ccleardoublepage.html
+  notes: 'On one-sided documents it acts like clearpage. Under twoside it may add a blank page.'
+
+- id: latex.layout.newpage
+  concept: page-break
+  name: 'Start a new page'
+  syntax: '\newpage'
+  names: [newpage]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    End of the section.
+    \newpage
+    New page begins here.
+  source: https://latexref.xyz/_005cnewpage.html
+  notes: 'Unlike clearpage it does not flush floats to the page.'
+
+- id: latex.layout.pagebreak
+  concept: page-break
+  name: 'Suggest a page break'
+  syntax: '\pagebreak[n]'
+  names: [pagebreak, nopagebreak]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    The paragraph ends here.\pagebreak
+    The next paragraph starts a new page.
+  variants:
+    - |
+      Keep this line with the next.\nopagebreak
+      Second line.
+  source: https://latexref.xyz/_005cpagebreak.html
+  notes: 'The optional number from 0 to 4 sets how strong the request is. Four forces the break.'
+
+- id: latex.layout.enlargethispage
+  concept: page-fit
+  name: 'Enlarge the text area of one page'
+  syntax: '\enlargethispage{length}'
+  names: [enlargethispage]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \enlargethispage{\baselineskip}
+    One more line fits on this page.
+  variants:
+    - |
+      \enlargethispage*{2\baselineskip}
+      Two more lines fit on this page.
+  source: https://latexref.xyz/_005cenlargethispage.html
+  notes: 'Used to avoid a short last line on a page. The star version applies to the top of the page.'
+
+- id: latex.layout.raggedbottom
+  concept: page-bottom-alignment
+  name: 'Allow uneven page bottoms'
+  syntax: '\raggedbottom'
+  names: [raggedbottom, flushbottom]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \raggedbottom
+  variants:
+    - |
+      \flushbottom
+  source: https://latexref.xyz/_005craggedbottom.html
+  notes: 'Pages end at their last line rather than the same height. The flushbottom declaration is the default in the standard classes.'
+
+- id: latex.layout.hyphenation
+  concept: hyphenation
+  name: 'List hyphenation exceptions'
+  syntax: '\hyphenation{word-list}'
+  names: [hyphenation]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \hyphenation{re-search pa-ram-e-ter}
+  variants:
+    - |
+      \hyphenation{bio-di-ver-si-ty}
+  source: https://latexref.xyz/_005chyphenation.html
+  notes: 'Gives the hyphen points of words that TeX gets wrong. Words are separated by spaces.'
+
+- id: latex.layout.discretionary-hyphen
+  concept: hyphenation-point
+  name: 'Mark a hyphenation point inside a word'
+  syntax: 'word\-word'
+  names: ['-']
+  context: block
+  priority: P2
+  behavior: inline-object
+  example: |
+    Hyphen\-ation and mul\-ti\-ple words may break at these points.
+  source: https://latexref.xyz/_005c_002d.html
+  notes: 'The hyphen only appears when a line breaks at that point. Inside a word that the editor shows whole, the control sequence must stay in the source.'
+
+- id: latex.layout.sloppy
+  concept: line-fitting
+  name: 'Allow looser line spacing'
+  syntax: '\sloppy ... \fussy'
+  names: [sloppy, fussy]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \sloppy
+    A long paragraph where the lines may be looser to avoid overfull lines.
+    \fussy
+  source: https://latexref.xyz/_005csloppy.html
+  notes: 'A declaration. It changes the tolerance for the current group, so it is often placed in a group.'
+
+- id: latex.layout.emergencystretch
+  concept: line-fitting
+  name: 'Set emergency stretch for lines'
+  syntax: '\emergencystretch=length'
+  names: [emergencystretch]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \emergencystretch=3em
+  source: https://latexref.xyz/_005cemergencystretch.html
+  notes: 'Extra stretch for lines that cannot be set within the tolerance. It helps long URLs and code words.'
+
+- id: latex.layout.microtype
+  concept: font-microtypography
+  name: 'Configure microtype'
+  syntax: '\microtypesetup{options}'
+  names: [microtypesetup, usepackage]
+  requires: [microtype]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \microtypesetup{protrusion=false}
+  variants:
+    - |
+      \microtypesetup{expansion=false}
+  source: https://ctan.org/pkg/microtype
+  notes: 'Microtype adjusts spacing and protrusion at the character level. Turning features off helps a document that changes its font.'
+
+- id: latex.layout.fontenc
+  concept: font-encoding
+  name: 'Choose the font encoding'
+  syntax: '\usepackage[T1]{fontenc}'
+  names: [usepackage, fontenc]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    \usepackage[T1]{fontenc}
+  variants:
+    - |
+      \usepackage[OT1]{fontenc}
+  source: https://ctan.org/pkg/fontenc
+  notes: 'T1 gives accented characters as single glyphs and is needed for many text symbols.'
+
+- id: latex.layout.inputenc
+  concept: input-encoding
+  name: 'Declare the source file encoding'
+  syntax: '\usepackage[utf8]{inputenc}'
+  names: [usepackage, inputenc]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    \usepackage[utf8]{inputenc}
+  variants:
+    - |
+      \usepackage[latin1]{inputenc}
+  source: https://ctan.org/pkg/inputenc
+  notes: 'Since 2018 UTF-8 is the default in LaTeX, so this line is redundant with a current kernel. The file must match the declared encoding.'
+
+- id: latex.layout.font-package
+  concept: font-family
+  name: 'Load a text font package'
+  syntax: '\usepackage{fontpackage}'
+  names: [usepackage]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \usepackage{mathptmx}
+  variants:
+    - |
+      \usepackage{lmodern}
+    - |
+      \usepackage{mathpazo}
+  source: https://ctan.org/pkg/psnfss
+  notes: 'Font packages change the roman, sans and math families together. Load them after fontenc.'
+
+- id: latex.layout.fontspec-setmainfont
+  concept: font-family
+  name: 'Set the main font with fontspec'
+  syntax: '\setmainfont{Font Name}'
+  names: [setmainfont, fontspec]
+  requires: [fontspec]
+  engine: lualatex
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \setmainfont{Latin Modern Roman}
+  variants:
+    - |
+      \setsansfont{Latin Modern Sans}
+    - |
+      \setmonofont{Latin Modern Mono}
+  source: https://ctan.org/pkg/fontspec
+  notes: 'Needs LuaLaTeX or XeLaTeX. The font name is an installed system font, not a file name.'
+
+- id: latex.layout.fontspec-addfontfeatures
+  concept: font-features
+  name: 'Change font features for part of the text'
+  syntax: '\addfontfeatures{features}'
+  names: [addfontfeatures, fontspec]
+  requires: [fontspec]
+  engine: lualatex
+  context: block
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    This is {\addfontfeatures{Color=0000FF} blue text} in the paragraph.
+  source: https://ctan.org/pkg/fontspec
+  notes: 'Applies to the group that holds it. Features depend on the font, so an unknown feature gives a warning.'
+
+- id: latex.layout.unicode-math-setmathfont
+  concept: math-font
+  name: 'Set the math font with unicode-math'
+  syntax: '\setmathfont{Font Name}'
+  names: [setmathfont, setmainfont]
+  requires: [unicode-math]
+  engine: lualatex
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \setmathfont{Latin Modern Math}
+  source: https://ctan.org/pkg/unicode-math
+  notes: 'Works with LuaLaTeX or XeLaTeX. The font must provide an OpenType math table.'
+
+- id: latex.layout.babel-options
+  concept: language-setting
+  name: 'Load babel with language options'
+  syntax: '\usepackage[lang1,lang2]{babel}'
+  names: [usepackage, babel]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    \usepackage[english,french]{babel}
+  variants:
+    - |
+      \usepackage[ngerman]{babel}
+  source: https://ctan.org/pkg/babel
+  notes: 'The last language in the list is the document language. Babel options must be given before the document begins.'
+
+- id: latex.layout.selectlanguage
+  concept: language-setting
+  name: 'Switch language for a passage'
+  syntax: '\selectlanguage{language}'
+  names: [selectlanguage]
+  setup: '\usepackage[english,french]{babel}'
+  context: block
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    \selectlanguage{french}
+    Les résultats sont présentés ci-dessous.
+    \selectlanguage{english}
+    The results follow.
+  source: https://ctan.org/pkg/babel
+  notes: 'Applies from this point until the next selectlanguage or the end of the group. Hyphenation follows the language.'
+
+- id: latex.layout.foreignlanguage
+  concept: language-setting
+  name: 'Mark one phrase as another language'
+  syntax: '\foreignlanguage{language}{text}'
+  names: [foreignlanguage]
+  setup: '\usepackage[english,french]{babel}'
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [text]
+  example: |
+    The term \foreignlanguage{french}{mouton} means sheep.
+  source: https://ctan.org/pkg/babel
+  notes: 'The text argument is prose in another language. Its quotation marks follow that language.'
+
+- id: latex.layout.polyglossia-setotherlanguage
+  concept: language-setting
+  name: 'Declare another language with polyglossia'
+  syntax: '\setotherlanguage{language}'
+  names: [setotherlanguage, setmainlanguage, textfrench]
+  requires: [polyglossia]
+  engine: xelatex
+  setup: '\setotherlanguage{french}'
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    The phrase \textfrench{Bonjour tout le monde} is in French.
+  source: https://ctan.org/pkg/polyglossia
+  notes: 'Creates a command named after the language. Needs XeLaTeX or LuaLaTeX. The main language is set with setmainlanguage.'
+
+- id: latex.layout.linenumbers
+  concept: line-numbering
+  name: 'Number lines in the margin'
+  syntax: '\linenumbers'
+  names: [linenumbers]
+  requires: [lineno]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \linenumbers
+    Numbered line of text in the margin.
+    \nolinenumbers
+  source: https://ctan.org/pkg/lineno
+  notes: 'Declares line numbering for the following text. Math displays and floats are not numbered.'
+
+- id: latex.layout.nolinenumbers
+  concept: line-numbering
+  name: 'Stop numbering lines'
+  syntax: '\nolinenumbers'
+  names: [nolinenumbers, linenumbers]
+  requires: [lineno]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \linenumbers Numbered text.\nolinenumbers
+    Unnumbered text.
+  source: https://ctan.org/pkg/lineno
+  notes: 'Pair it with linenumbers around a passage that should not be numbered.'
+
+- id: latex.layout.draftwatermark
+  concept: watermark
+  name: 'Add a watermark text to every page'
+  syntax: '\SetWatermarkText{text}'
+  names: [SetWatermarkText, SetWatermarkScale]
+  requires: [draftwatermark]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \SetWatermarkText{DRAFT}
+    \SetWatermarkScale{1}
+  source: https://ctan.org/pkg/draftwatermark
+  notes: 'The watermark is drawn behind the text on every page. The text is set once in the preamble.'
+
+- id: latex.layout.draft-option
+  concept: draft-mode
+  name: 'Draft mode for graphics'
+  syntax: '\usepackage[draft]{graphicx}'
+  names: [usepackage, graphicx]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \usepackage[draft]{graphicx}
+  source: https://ctan.org/pkg/graphicx
+  notes: 'Replaces images with boxes and speeds up compiling. The class draft option is set in the class line, not in the preamble, so it is not a preamble example.'
+
+- id: latex.layout.pagecolor
+  concept: page-background-color
+  name: 'Set the page background colour'
+  syntax: '\pagecolor{colour}'
+  names: [pagecolor, definecolor]
+  requires: [xcolor, pagecolor]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \definecolor{paper}{rgb}{1,0.98,0.92}
+    \pagecolor{paper}
+  source: https://ctan.org/pkg/pagecolor
+  notes: 'Affects the whole page background. The package and its command names are not checked against a current copy here, so verify them before relying on this record.'
+
+- id: latex.layout.widow-club-penalties
+  concept: widow-control
+  name: 'Set widow and club penalties'
+  syntax: '\widowpenalty=number'
+  names: [widowpenalty, clubpenalty, interlinepenalty]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \widowpenalty=10000
+    \clubpenalty=10000
+  source: https://latexref.xyz/_005cwidowpenalty.html
+  notes: 'A high value forbids a single line at the top or bottom of a page. Large values can make the layout harder to fit.'
+
+- id: latex.layout.penalty
+  concept: break-penalty
+  name: 'Insert a break penalty'
+  syntax: '\penalty number'
+  names: [penalty]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    The paragraph continues here.\penalty10000 The next words stay on this line.
+  source: https://latexref.xyz/_005cpenalty.html
+  notes: 'A number of 10000 or more forbids a break and a negative number forces one. It is a low-level TeX primitive.'
+
+- id: latex.layout.raisebox
+  concept: positioned-box
+  name: 'Raise or lower a piece of text'
+  syntax: '\raisebox{raise}[height][depth]{text}'
+  names: [raisebox]
+  requires: [graphicx]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [text]
+  example: |
+    Score \raisebox{0.5ex}{\tiny (adj.)} here.
+  source: https://ctan.org/pkg/graphicx
+  notes: 'The raise length moves the text up when positive. The text does not take up vertical space in the line.'
+
+- id: latex.layout.hfill
+  concept: fill-space
+  name: 'Stretch space to push text apart'
+  syntax: '\hfill'
+  names: [hfill]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    Left label\hfill Right label\par
+  source: https://latexref.xyz/_005chfill.html
+  notes: 'Fills the rest of the line with stretchable space. Used in headers, footers and form lines.'
+
+- id: latex.layout.dotfill
+  concept: fill-space
+  name: 'Fill a line with dots'
+  syntax: '\dotfill'
+  names: [dotfill]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    Total\dotfill 42\par
+  source: https://latexref.xyz/_005cdotfill.html
+  notes: 'Used for leaders in a table of contents style entry or a form.'
+
+- id: latex.layout.hrulefill
+  concept: fill-space
+  name: 'Fill a line with a rule'
+  syntax: '\hrulefill'
+  names: [hrulefill]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    Signature\hrulefill\par
+  source: https://latexref.xyz/_005chrulefill.html
+  notes: 'Draws a horizontal line that stretches to fill the space. It is used for signature lines and blanks.'
+
+- id: latex.layout.strut
+  concept: layout-box
+  name: 'Insert a strut for uniform line height'
+  syntax: '\strut'
+  names: [strut]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \fbox{\strut Note}
+  source: https://latexref.xyz/_005cstrut.html
+  notes: 'A zero width invisible box with the height and depth of a line. It keeps boxes from different lines equal in height.'
+
+- id: latex.layout.smash
+  concept: layout-box
+  name: 'Set a box to zero height'
+  syntax: '\smash{text}'
+  names: [smash]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    Stacked \smash{Lg} text keeps its line.
+  source: https://latexref.xyz/_005csmash.html
+  notes: 'The content prints but takes no vertical space. Used in tables and math to keep line spacing tight.'
+
+- id: latex.layout.phantom
+  concept: invisible-spacing
+  name: 'Reserve space without printing'
+  syntax: '\phantom{text}'
+  names: [phantom]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    Entry \phantom{0}7 in the table.
+  variants:
+    - |
+      Entry \hphantom{0}7 in the table.
+  source: https://latexref.xyz/_005cphantom.html
+  notes: 'The width and height of the text are kept as space. The hphantom form keeps only the width.'
+
+- id: latex.layout.hspace
+  concept: horizontal-space
+  name: 'Insert horizontal space'
+  syntax: '\hspace{length}'
+  names: [hspace]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    Word\hspace{2em}Gap.
+  variants:
+    - |
+      Word\hspace*{2em}Gap at the start of a line.
+  source: https://latexref.xyz/_005chspace.html
+  notes: 'The star keeps the space at a line break. Without it a space at a break is removed.'
+
+- id: latex.layout.vspace
+  concept: vertical-space
+  name: 'Insert vertical space'
+  syntax: '\vspace{length}'
+  names: [vspace]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    Paragraph one.\par\vspace{1ex}
+    Paragraph two.
+  variants:
+    - |
+      Paragraph one.\par\vspace*{2em}
+      Paragraph two after more space.
+  source: https://latexref.xyz/_005cvspace.html
+  notes: 'The star keeps the space at a page break. Negative lengths move text up.'
+
+- id: latex.layout.centering
+  concept: alignment-center
+  name: 'Centre a passage with a declaration'
+  syntax: '{\centering text\par}'
+  names: [centering]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    {\centering Centred line of text.\par}
+  source: https://latexref.xyz/_005ccentering.html
+  notes: 'Scoped to the group. Put the \par before the closing brace so the paragraph is centred.'
+
+- id: latex.layout.raggedright
+  concept: alignment-left
+  name: 'Left align a passage with a declaration'
+  syntax: '{\raggedright text\par}'
+  names: [raggedright, raggedleft]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    {\raggedright Left aligned text that wraps across lines.\par}
+  variants:
+    - |
+      {\raggedleft Right aligned text.\par}
+  source: https://latexref.xyz/_005craggedright.html
+  notes: 'Scoped declarations change the alignment of the paragraphs in the group.'
+
+- id: latex.layout.textwidth
+  concept: page-margins
+  name: 'Set the text block width'
+  syntax: '\setlength{\textwidth}{length}'
+  names: [setlength, textwidth]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \setlength{\textwidth}{6.5in}
+  variants:
+    - |
+      \setlength{\textheight}{9in}
+  source: https://latexref.xyz/_005ctextwidth.html
+  notes: 'Changes the measure of the text. The header and figure widths that depend on linewidth follow.'

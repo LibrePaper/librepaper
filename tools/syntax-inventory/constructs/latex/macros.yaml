@@ -1,0 +1,1357 @@
+- id: latex.macro.newcommand-no-arguments
+  concept: macro-definition
+  name: 'Define a command with no arguments'
+  syntax: '\newcommand{\cmd}{definition}'
+  names: [newcommand]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    \newcommand{\journalname}{Journal of Quantitative Ecology}
+    The results appeared in the \journalname{} last year.
+  variants:
+    - |
+      \newcommand\journalname{Journal of Quantitative Ecology}
+      The results appeared in the \journalname{} last year.
+  source: https://latexref.xyz/_005cnewcommand.html
+  notes: 'The name must be undefined or LaTeX stops with an error. Use renewcommand to replace an existing command.'
+
+- id: latex.macro.newcommand-arguments
+  concept: macro-with-arguments
+  name: 'Define a command with mandatory arguments'
+  syntax: '\newcommand{\cmd}[n]{definition using #1 to #n}'
+  names: [newcommand]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    \newcommand{\pair}[2]{(#1, #2)}
+    The coordinates were \pair{0.31}{0.74} in the first trial.
+  variants:
+    - |
+      \newcommand{\pair}[2]{(#1, #2)}
+      \newcommand{\triple}[3]{\pair{#1}{#2}, #3}
+      Values: \triple{1}{2}{3}.
+  source: https://latexref.xyz/_005cnewcommand.html
+  notes: 'An unbraced argument such as \pair 1 is read as one token. Nested calls of other user commands are allowed.'
+
+- id: latex.macro.newcommand-optional-default
+  concept: macro-optional-argument
+  name: 'Define a command with an optional argument and default'
+  syntax: '\newcommand{\cmd}[n][default]{definition}'
+  names: [newcommand]
+  context: block
+  priority: P0
+  behavior: protected
+  editable: [definition]
+  example: |
+    \newcommand{\sample}[2][n]{\textit{#1} = #2}
+    The group size was \sample{24}, and the total was \sample[N]{312}.
+  variants:
+    - |
+      \newcommand{\dataset}[2][2020]{the survey wave of #1 (#2 respondents)}
+      We used the \dataset{1200} and the \dataset[2021]{980}.
+  source: https://latexref.xyz/_005cnewcommand.html
+  notes: 'The optional argument is the first argument. The default is used when the bracket pair is absent.'
+
+- id: latex.macro.newcommand-starred
+  concept: macro-definition
+  name: 'Define a command that forbids paragraph breaks in its arguments'
+  syntax: '\newcommand*{\cmd}[n]{definition}'
+  names: [newcommand]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \newcommand*{\keyterm}[1]{\textit{#1}}
+    A \keyterm{prior} is updated with each new observation.
+  source: https://latexref.xyz/_005cnewcommand.html
+  notes: 'The starred form rejects a blank line inside an argument. The unstarred form accepts paragraphs in arguments, so the two differ only in that check.'
+
+- id: latex.macro.renewcommand
+  concept: macro-redefinition
+  name: 'Replace an existing command'
+  syntax: '\renewcommand{\cmd}[n]{definition}'
+  names: [renewcommand]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    \renewcommand{\figurename}{Fig.}
+    \begin{figure}[h]
+      \centering
+      \rule{3cm}{1cm}
+      \caption{Sketch of the sampling frame.}
+    \end{figure}
+  variants:
+    - |
+      \renewcommand{\thesection}{\Roman{section}}
+      \section{Introduction}
+      Text of the first section.
+  source: https://latexref.xyz/_005crenewcommand.html
+  notes: 'Fails if the command is not yet defined. Built-in names such as figurename or contentsname are common targets.'
+
+- id: latex.macro.providecommand
+  concept: macro-definition
+  name: 'Define a command only if it does not exist'
+  syntax: '\providecommand{\cmd}[n]{definition}'
+  names: [providecommand]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \providecommand{\email}[1]{\texttt{#1}}
+  variants:
+    - |
+      \providecommand{\orcid}[1]{ORCID: #1}
+  source: https://latexref.xyz/_005cprovidecommand.html
+  notes: 'Does nothing when a package already defined the name. Packages and class files use it for defaults that a document may override.'
+
+- id: latex.macro.declarerobustcommand
+  concept: macro-definition
+  name: 'Define a robust command that survives moving arguments'
+  syntax: '\DeclareRobustCommand{\cmd}[n]{definition}'
+  names: [DeclareRobustCommand]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \DeclareRobustCommand{\tool}{\textsc{Toolkit}}
+    \section{Design of \tool}
+    Every run of \tool{} writes a log file.
+  source: https://latexref.xyz/_005cDeclareRobustCommand.html
+  notes: 'A robust command needs no \protect inside \section, captions or \write. Commands made with newcommand that contain fragile code do.'
+
+- id: latex.macro.def-undelimited
+  concept: macro-definition
+  name: 'Define a plain TeX macro with an undelimited argument'
+  syntax: '\def\cmd#1{definition}'
+  names: [def]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \def\highlight#1{\textbf{#1}}
+    This is \highlight{important} and this is not.
+  variants:
+    - |
+      \def\noargs{no arguments here}
+      The macro \noargs{} takes nothing.
+  source: https://latexref.xyz/_005cdef.html
+  notes: 'Definitions made with def do no argument checking and are fragile. Prefer newcommand in documents.'
+
+- id: latex.macro.def-delimited
+  concept: macro-delimited-argument
+  name: 'Define a macro with a delimited argument'
+  syntax: '\def\cmd#1delimiter#2\end{definition}'
+  names: [def]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \def\splitpair#1|#2\end{Left: #1; right: #2}
+    \splitpair alpha|beta\end
+  variants:
+    - |
+      \def\cite#1.{[#1]}
+      See the appendix\cite{A}. and note 2.
+  source: https://latexref.xyz/_005cdef.html
+  notes: 'The argument stops at the first delimiter token. A delimiter inside braces is not seen, so the parser must track brace depth.'
+
+- id: latex.macro.edef
+  concept: macro-expansion
+  name: 'Define a macro with expanded content'
+  syntax: '\edef\cmd{expanded definition}'
+  names: [edef]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \edef\reportyear{\the\numexpr 2019+1\relax}
+    The report covers data up to \reportyear.
+  source: https://latexref.xyz/_005cedef.html
+  notes: 'Everything in the body expands when the definition is made. Fragile commands in the body need \protect or they break.'
+
+- id: latex.macro.gdef
+  concept: macro-global-definition
+  name: 'Define a macro globally'
+  syntax: '\gdef\cmd{definition}'
+  names: [gdef]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    {\gdef\studytag{Study B}}
+    The \studytag{} data were collected in spring.
+  source: https://latexref.xyz/_005cgdef.html
+  notes: 'A gdef inside a group keeps its definition after the group ends. Use it for values set inside a box or environment.'
+
+- id: latex.macro.xdef
+  concept: macro-expansion
+  name: 'Define a macro globally with expanded content'
+  syntax: '\xdef\cmd{expanded definition}'
+  names: [xdef]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \def\shortlabel{B}
+    \xdef\cohort{Cohort \shortlabel}
+    Participants in \cohort{} were followed up.
+  source: https://latexref.xyz/_005cxdef.html
+  notes: 'Combines the effects of gdef and edef. The expansion happens at definition time.'
+
+- id: latex.macro.let
+  concept: macro-alias
+  name: 'Make a command an alias of another'
+  syntax: '\let\new\existing'
+  names: [let]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \let\mail\texttt
+    Send corrections to \mail{editor@example.org}.
+  variants:
+    - |
+      \let\oldemph\emph
+      \renewcommand{\emph}[1]{\oldemph{#1}}
+      A \emph{key} word.
+  source: https://latexref.xyz/_005clet.html
+  notes: 'The alias copies the meaning at the time of the let. A later redefinition of the original does not change the alias.'
+
+- id: latex.macro.newenvironment
+  concept: environment-definition
+  name: 'Define a custom environment'
+  syntax: '\newenvironment{name}{before}{after}'
+  names: [newenvironment]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    \newenvironment{keyfinding}
+      {\par\medskip\noindent\textbf{Key finding.}\itshape}
+      {\par\medskip}
+
+    \begin{keyfinding}
+    The effect survives all three robustness checks.
+    \end{keyfinding}
+  source: https://latexref.xyz/_005cnewenvironment.html
+  notes: 'The definition is protected source. Each use is a container whose body is prose. The before and after parts must balance their groups.'
+
+- id: latex.macro.newenvironment-optional
+  concept: macro-optional-argument
+  name: 'Define an environment with an optional argument'
+  syntax: '\newenvironment{name}[1][default]{before}{after}'
+  names: [newenvironment]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \newenvironment{caveat}[1][Caveat]
+      {\par\medskip\noindent\textbf{#1.}\quad\itshape}
+      {\par\medskip}
+
+    \begin{caveat}[Small sample]
+    Estimates are unstable below n = 30.
+    \end{caveat}
+  source: https://latexref.xyz/_005cnewenvironment.html
+  notes: 'The optional value is read after the begin tag, not after the name, and is passed to the before code as #1.'
+
+- id: latex.macro.renewenvironment
+  concept: macro-redefinition
+  name: 'Replace an existing environment'
+  syntax: '\renewenvironment{name}{before}{after}'
+  names: [renewenvironment]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    \renewenvironment{abstract}
+      {\section*{Summary}}
+      {\par}
+
+    \begin{abstract}
+    We measure the effect of rainfall on yield.
+    \end{abstract}
+  source: https://latexref.xyz/_005crenewenvironment.html
+  notes: 'Fails if the environment is not defined. The abstract environment exists in article and report.'
+
+- id: latex.macro.newdocumentcommand-mandatory
+  concept: macro-with-arguments
+  name: 'Define a command with xparse mandatory arguments'
+  syntax: '\NewDocumentCommand{\cmd}{m m}{definition}'
+  names: [NewDocumentCommand]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \NewDocumentCommand{\measure}{m m}{#1 (SD~#2)}
+    The mean was \measure{4.2}{0.7}.
+  variants:
+    - |
+      \NewDocumentCommand{\measure}{m m}{#1 (SD~#2)}
+      \measure{\measure{1}{2}}{3}
+  source: https://ctan.org/pkg/xparse
+  notes: 'The argument specification is a string with one letter per argument. m is a braced argument that may contain nested commands.'
+
+- id: latex.macro.newdocumentcommand-optional
+  concept: macro-optional-argument
+  name: 'Define a command with an optional argument with default'
+  syntax: '\NewDocumentCommand{\cmd}{O{default} m}{definition}'
+  names: [NewDocumentCommand]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \NewDocumentCommand{\sample}{O{n} m}{\textit{#1} = #2}
+    The group size was \sample{24}, and the total was \sample[N]{312}.
+  variants:
+    - |
+      \NewDocumentCommand{\figlabel}{o m}{Figure~\IfValueTF{#1}{#1}{#2}}
+      See \figlabel{fig:map} and \figlabel[Map]{fig:map}.
+  source: https://ctan.org/pkg/xparse
+  notes: 'O with a default is always present. o without a default is absent when the brackets are missing, and IfValueTF tests for it.'
+
+- id: latex.macro.newdocumentcommand-star
+  concept: macro-star-variant
+  name: 'Define a command with a starred form'
+  syntax: '\NewDocumentCommand{\cmd}{s m}{definition}'
+  names: [NewDocumentCommand]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \NewDocumentCommand{\emphasis}{s m}{\IfBooleanTF{#1}{\textbf{#2}}{\emph{#2}}}
+    A \emphasis{typical} and a \emphasis*{strong} claim.
+  source: https://ctan.org/pkg/xparse
+  notes: 'The s argument is true when the star follows the command name. IfBooleanTF branches on it.'
+
+- id: latex.macro.newdocumentcommand-delimited-d
+  concept: macro-delimited-argument
+  name: 'Define a command with an optional parenthesised argument'
+  syntax: '\NewDocumentCommand{\cmd}{d() m}{definition}'
+  names: [NewDocumentCommand]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \NewDocumentCommand{\summary}{d() m}{\IfValueTF{#1}{#1: }{}#2}
+    \summary(Table 2){The effect is robust.}
+    \summary{No label is given here.}
+  variants:
+    - |
+      \NewDocumentCommand{\bracketed}{d<> m}{\IfValueTF{#1}{[#1] }{}#2}
+      \bracketed<Note>{Text follows the note.}
+  source: https://ctan.org/pkg/xparse
+  notes: 'The d argument reads a value between a matching pair of delimiters. Its value is absent when the delimiters are missing.'
+
+- id: latex.macro.newdocumentcommand-delimited-r
+  concept: macro-delimited-argument
+  name: 'Define a command with a required delimited argument'
+  syntax: '\NewDocumentCommand{\cmd}{r<> m}{definition}'
+  names: [NewDocumentCommand]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \NewDocumentCommand{\tagged}{r<> m}{\textsf{[#1]} #2}
+    \tagged<draft>{Results pending review.}
+  variants:
+    - |
+      \NewDocumentCommand{\tagged}{r[] m}{\textsf{[#1]} #2}
+      \tagged[draft]{Results pending review.}
+  source: https://ctan.org/pkg/xparse
+  notes: 'The r argument is required and reads up to the closing delimiter. The delimiters are not part of the value.'
+
+- id: latex.macro.newdocumentcommand-token-t
+  concept: macro-star-variant
+  name: 'Define a command with a token flag'
+  syntax: '\NewDocumentCommand{\cmd}{t+ m}{definition}'
+  names: [NewDocumentCommand]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \NewDocumentCommand{\verbose}{t+ m}{\IfBooleanTF{#1}{#2 (verbose)}{#2}}
+    \verbose{Short output}
+    \verbose+{Long output}
+  source: https://ctan.org/pkg/xparse
+  notes: 'The t argument tests for a single token, here plus. It is true when the token follows the name.'
+
+- id: latex.macro.newdocumentcommand-long
+  concept: macro-paragraph-argument
+  name: 'Define a command whose argument may contain paragraphs'
+  syntax: '\NewDocumentCommand{\cmd}{+m}{definition}'
+  names: [NewDocumentCommand]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \NewDocumentCommand{\aside}{+m}{\par\noindent\emph{#1}\par}
+    \aside{The first note spans
+    two lines.
+
+    It continues in a second paragraph.}
+  source: https://ctan.org/pkg/xparse
+  notes: 'The plus sign before the argument type makes the argument long, so a blank line inside it is allowed. Without it a blank line is an error.'
+
+- id: latex.macro.newdocumentcommand-processor
+  concept: macro-with-arguments
+  name: 'Define a command with an argument processor'
+  syntax: '\NewDocumentCommand{\cmd}{>{\TrimSpaces} m}{definition}'
+  names: [NewDocumentCommand]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \NewDocumentCommand{\tagname}{>{\TrimSpaces} m}{\texttt{[#1]}}
+    \tagname{  sample-2019  }
+  source: https://ctan.org/pkg/xparse
+  notes: 'The processor code runs on the argument before the body sees it. The greater-than brace form is an xparse argument processor.'
+
+- id: latex.macro.renewdocumentcommand
+  concept: macro-redefinition
+  name: 'Replace a command defined with xparse'
+  syntax: '\RenewDocumentCommand{\cmd}{argspec}{definition}'
+  names: [RenewDocumentCommand]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \NewDocumentCommand{\unit}{m}{#1~kg}
+    \RenewDocumentCommand{\unit}{m}{#1~g}
+    The sample weighed \unit{3}.
+  source: https://ctan.org/pkg/xparse
+  notes: 'The argument specification must match the one of the original definition or the call sees different arguments.'
+
+- id: latex.macro.newdocumentenvironment
+  concept: environment-definition
+  name: 'Define an environment with xparse arguments'
+  syntax: '\NewDocumentEnvironment{name}{argspec}{before}{after}'
+  names: [NewDocumentEnvironment]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    \NewDocumentEnvironment{warning}{O{Warning}}
+      {\par\medskip\noindent\textbf{#1:}\quad}
+      {\par\medskip}
+
+    \begin{warning}[Check]
+    Sample weights were not normalised.
+    \end{warning}
+  source: https://ctan.org/pkg/xparse
+  notes: 'The argument specification uses the same letters as NewDocumentCommand. The optional argument of the environment is given after the begin tag.'
+
+- id: latex.macro.long-def-paragraph-argument
+  concept: macro-paragraph-argument
+  name: 'Define a plain macro whose argument may contain paragraphs'
+  syntax: '\long\def\cmd#1{definition}'
+  names: [long, def]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \long\def\boxnote#1{\par\fbox{\parbox{0.9\linewidth}{#1}}\par}
+    \boxnote{First paragraph of the note.
+
+    Second paragraph of the note.}
+  source: https://latexref.xyz/_005clong.html
+  notes: 'Without long a blank line in the argument stops the macro with a paragraph-ended error. The prefix is a TeX primitive.'
+
+- id: latex.macro.prose-macro
+  concept: macro-prose
+  name: 'Macro that expands to prose'
+  syntax: '\newcommand{\name}{text}'
+  names: [newcommand]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    \newcommand{\surveyname}{\textsc{Harbor Survey 2021}}
+    The \surveyname{} collected responses from ten partners.
+  variants:
+    - |
+      \newcommand{\partnerlist}{Lisbon, Porto and Faro}
+      Field sites were in \partnerlist{}.
+  source: https://latexref.xyz/_005cnewcommand.html
+  notes: 'The expansion is text that an editor can show as one object. The empty group after the name keeps the following space.'
+
+- id: latex.macro.math-macro
+  concept: math-symbol
+  name: 'Math macro with an argument'
+  syntax: '\newcommand{\norm}[1]{\lVert #1 \rVert}'
+  names: [newcommand]
+  requires: [amsmath]
+  context: math
+  priority: P1
+  behavior: protected
+  example: |
+    \newcommand{\norm}[1]{\lVert #1 \rVert}
+    The fit minimises $\norm{y - X\beta}^2$ over $\beta$.
+  variants:
+    - |
+      \newcommand{\abs}[1]{\left|#1\right|}
+      The step size is $\abs{\delta} < \epsilon$.
+  source: https://latexref.xyz/_005cnewcommand.html
+  notes: 'Math is handed to KaTeX, so this record covers only the definition boundary. The definition itself stays source.'
+
+- id: latex.macro.declaremathoperator
+  concept: math-operator-declaration
+  name: 'Declare an upright math operator'
+  syntax: '\DeclareMathOperator{\op}{text}'
+  names: [DeclareMathOperator]
+  requires: [amsmath]
+  context: math
+  priority: P1
+  behavior: protected
+  example: |
+    \DeclareMathOperator{\Var}{Var}
+    The sampling variance is $\Var(\bar{x}) = \sigma^2/n$.
+  variants:
+    - |
+      \DeclareMathOperator*{\argmax}{arg\,max}
+      The estimate is $\hat\beta = \argmax_{\beta} L(\beta)$.
+  source: https://ctan.org/pkg/amsmath
+  notes: 'The starred form puts limits above and below the operator in display style.'
+
+- id: latex.macro.macro-in-caption
+  concept: macro-in-caption
+  name: 'Custom command used inside a caption'
+  syntax: '\caption{text with \cmd}'
+  names: [caption, newcommand]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [caption]
+  example: |
+    \newcommand{\tool}{\textsc{Scanner}}
+    \begin{figure}[htbp]
+      \centering
+      \rule{0.8\linewidth}{3cm}
+      \caption{Pipeline overview of \tool{} with its three stages.}
+    \end{figure}
+  source: https://latexref.xyz/_005ccaption.html
+  notes: 'Captions go to the list of figures as well, so a fragile command there needs \protect or a robust definition.'
+
+- id: latex.macro.macro-in-heading
+  concept: macro-in-heading
+  name: 'Custom command used inside a section heading'
+  syntax: '\section{text with \cmd}'
+  names: [section, newcommand, texorpdfstring]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title]
+  example: |
+    \newcommand{\tool}{\textsc{Scanner}}
+    \section{Evaluating \tool{} on field data}
+    The heading contains the command.
+  variants:
+    - |
+      \section{Results for \texorpdfstring{$\alpha$}{alpha}}
+      The PDF bookmark uses the plain text form.
+  source: https://latexref.xyz/_005csection.html
+  notes: 'The heading is also written to the table of contents and to the PDF bookmarks. texorpdfstring gives the bookmark a plain form.'
+
+- id: latex.macro.protect
+  concept: macro-protect
+  name: 'Protect a fragile command in a moving argument'
+  syntax: '\protect\cmd'
+  names: [protect]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \newcommand{\dagnote}{\footnote{Preliminary data only.}}
+    \section{Findings\protect\dagnote}
+    The heading carries a note.
+  source: https://latexref.xyz/_005cprotect.html
+  notes: 'A fragile command inside a section, caption or \write must be prefixed. Forgetting it gives an error only at the table of contents or the page header.'
+
+- id: latex.macro.makeatletter
+  concept: macro-internal
+  name: 'Use internal names containing at sign'
+  syntax: '\makeatletter ... \makeatother'
+  names: [makeatletter, makeatother]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \makeatletter
+    \def\@deptname{Department of Ecology}
+    Report from the \@deptname.
+    \makeatother
+  variants:
+    - |
+      \makeatletter
+      \renewcommand\@seccntformat[1]{}
+      \makeatother
+  source: https://latexref.xyz/_005cmakeatletter.html
+  notes: 'Inside the block the at sign is a letter, so names such as \@deptname parse. Outside the block the same text is an error. Do not nest blocks.'
+
+- id: latex.macro.ifthenelse
+  concept: conditional
+  name: 'Test a condition with ifthenelse'
+  syntax: '\ifthenelse{test}{then}{else}'
+  names: [ifthenelse, equal]
+  requires: [ifthen]
+  context: block
+  priority: P1
+  behavior: text
+  editable: [then, else]
+  example: |
+    \newcommand{\draft}{true}
+    \ifthenelse{\equal{\draft}{true}}{Draft copy}{Final copy}
+  variants:
+    - |
+      \newcommand{\nrows}{7}
+      \ifthenelse{\nrows > 5}{Long table}{Short table}
+  source: https://ctan.org/pkg/ifthen
+  notes: 'The test is evaluated at typesetting time. The then and else branches are prose, so an editor can show them.'
+
+- id: latex.macro.etoolbox-bool
+  concept: conditional
+  name: 'Boolean flag with etoolbox'
+  syntax: '\newbool{name} \setbool{name}{value} \ifbool{name}{then}{else}'
+  names: [newbool, setbool, ifbool]
+  requires: [etoolbox]
+  context: block
+  priority: P2
+  behavior: text
+  editable: [then, else]
+  example: |
+    \newbool{showanswers}
+    \setbool{showanswers}{false}
+    \ifbool{showanswers}{Answers are shown.}{Answers are hidden.}
+  source: https://ctan.org/pkg/etoolbox
+  notes: 'Booleans are set and read with names only. The value true or false is given as text.'
+
+- id: latex.macro.etoolbox-toggle
+  concept: conditional
+  name: 'Toggle with etoolbox'
+  syntax: '\newtoggle{name} \toggletrue{name} \iftoggle{name}{then}{else}'
+  names: [newtoggle, toggletrue, iftoggle]
+  requires: [etoolbox]
+  context: block
+  priority: P2
+  behavior: text
+  editable: [then, else]
+  example: |
+    \newtoggle{blinded}
+    \toggletrue{blinded}
+    \iftoggle{blinded}{Author names removed.}{Author names shown.}
+  source: https://ctan.org/pkg/etoolbox
+  notes: 'Toggles are a switch with an on and an off state. Use togglefalse to switch off.'
+
+- id: latex.macro.etoolbox-patch
+  concept: macro-hook
+  name: 'Append code to an existing command with etoolbox'
+  syntax: '\apptocmd{\cmd}{code}{success}{failure}'
+  names: [apptocmd]
+  requires: [etoolbox]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \apptocmd{\maketitle}{\thispagestyle{empty}}{}{}
+  variants:
+    - |
+      \pretocmd{\appendix}{\clearpage}{}{}
+  source: https://ctan.org/pkg/etoolbox
+  notes: 'The success and failure arguments run depending on whether the patch matched. Patching a command the class defines differently may silently fail.'
+
+- id: latex.macro.atbeginenvironment
+  concept: macro-hook
+  name: 'Run code at the start of every environment of one kind'
+  syntax: '\AtBeginEnvironment{env}{code}'
+  names: [AtBeginEnvironment]
+  requires: [etoolbox]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \AtBeginEnvironment{quote}{\small}
+  source: https://ctan.org/pkg/etoolbox
+  notes: 'Acts on every use of the named environment in the rest of the document, including ones made by packages.'
+
+- id: latex.macro.newif
+  concept: conditional
+  name: 'Define a switch with newif'
+  syntax: '\newif\ifname \nametrue \namefalse'
+  names: [newif]
+  context: block
+  priority: P2
+  behavior: text
+  editable: [then, else]
+  example: |
+    \newif\ifdraft
+    \drafttrue
+    \ifdraft Draft: numbers may change. \else Final numbers. \fi
+  variants:
+    - |
+      \newif\ifdraft
+      \draftfalse
+      \ifdraft Draft: numbers may change. \fi
+  source: https://latexref.xyz/_005cnewif.html
+  notes: 'The switch is set with a true or false command. The conditional names start with if and the setters have no if.'
+
+- id: latex.macro.if-else-fi
+  concept: conditional
+  name: 'Plain TeX conditional with else and fi'
+  syntax: '\iftrue then \else else \fi'
+  names: [iftrue, iffalse, else, fi]
+  context: block
+  priority: P2
+  behavior: text
+  editable: [then, else]
+  example: |
+    \iftrue
+    Shown in the printed copy.
+    \else
+    Shown only on the web.
+    \fi
+  source: https://latexref.xyz/_005cfi.html
+  notes: 'The conditional is evaluated during expansion, so a parser sees both branches as source. The branches must be balanced.'
+
+- id: latex.macro.ifnum
+  concept: conditional
+  name: 'Numeric comparison conditional'
+  syntax: '\ifnum number<number then \else else \fi'
+  names: [ifnum, newcount]
+  context: block
+  priority: P3
+  behavior: text
+  editable: [then, else]
+  example: |
+    \newcount\rowcount
+    \rowcount=3
+    \ifnum\rowcount>2 Three or more rows.\else Fewer rows.\fi
+  variants:
+    - |
+      \ifdim\textwidth>5in Wide text block.\else Narrow text block.\fi
+  source: https://latexref.xyz/_005cifnum.html
+  notes: 'A number is read up to the first space. A space after the number is needed before the text.'
+
+- id: latex.macro.iffalse-comment
+  concept: comment
+  name: 'Comment out text with iffalse'
+  syntax: '\iffalse ... \fi'
+  names: [iffalse, fi]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    Visible sentence.
+    \iffalse
+    An earlier draft sentence that is kept for reference.
+    \fi
+    Visible sentence two.
+  source: https://latexref.xyz/_005ciffalse.html
+  notes: 'The skipped text must still tokenize. Unbalanced conditionals or a verbatim block inside it break the file, so the editor should treat the whole block as one source unit.'
+
+- id: latex.macro.csname
+  concept: macro-dynamic-name
+  name: 'Build a command name from text'
+  syntax: '\csname text\endcsname'
+  names: [csname, endcsname, expandafter, def]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \expandafter\def\csname site-name\endcsname{Riverside Field Station}
+    Data come from the \csname site-name\endcsname.
+  source: https://latexref.xyz/_005ccsname.html
+  notes: 'The name is formed by expansion, so an editor cannot know the defined name without running TeX. Show the source as opaque.'
+
+- id: latex.macro.csdef
+  concept: macro-dynamic-name
+  name: 'Define a named macro with etoolbox'
+  syntax: '\csdef{name}{definition}'
+  names: [csdef, csuse]
+  requires: [etoolbox]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \csdef{site-code}{RF-07}
+    The station code is \csuse{site-code}.
+  source: https://ctan.org/pkg/etoolbox
+  notes: 'The name is given as plain text, not a control sequence. csuse reads it back.'
+
+- id: latex.macro.expandafter
+  concept: macro-expansion
+  name: 'Expand a token before a definition'
+  syntax: '\expandafter\def\expandafter\name\expandafter{\value}'
+  names: [expandafter, def]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \def\shortlabel{Study Two}
+    \expandafter\def\expandafter\runhead\expandafter{\shortlabel}
+    Running head: \runhead.
+  source: https://latexref.xyz/_005cexpandafter.html
+  notes: 'Makes the value of the second macro be used, not its name. Opaque for an editor.'
+
+- id: latex.macro.counter-newcounter
+  concept: counter
+  name: 'Create a counter'
+  syntax: '\newcounter{name}'
+  names: [newcounter]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \newcounter{exercise}
+    \stepcounter{exercise}
+    Exercise \theexercise: prove the lemma.
+  source: https://latexref.xyz/_005cnewcounter.html
+  notes: 'Defines a printed form named theexercise, which is arabic by default.'
+
+- id: latex.macro.counter-setcounter
+  concept: counter
+  name: 'Set a counter to a value'
+  syntax: '\setcounter{name}{value}'
+  names: [setcounter]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \newcounter{exercise}
+    \setcounter{exercise}{4}
+    Exercise \theexercise\ follows.
+  variants:
+    - |
+      \setcounter{page}{5}
+      The next page is numbered five.
+  source: https://latexref.xyz/_005csetcounter.html
+  notes: 'Setting a counter does not change the counters inside it, so a sub counter may need resetting.'
+
+- id: latex.macro.counter-addtocounter
+  concept: counter
+  name: 'Add to a counter'
+  syntax: '\addtocounter{name}{value}'
+  names: [addtocounter, setcounter, newcounter]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \newcounter{exercise}
+    \setcounter{exercise}{4}
+    \addtocounter{exercise}{3}
+    Exercise \theexercise\ is the last one.
+  source: https://latexref.xyz/_005caddtocounter.html
+  notes: 'The value may be negative. The change is local to the current group.'
+
+- id: latex.macro.counter-stepcounter
+  concept: counter
+  name: 'Advance a counter by one and reset its subcounters'
+  syntax: '\stepcounter{name}'
+  names: [stepcounter, newcounter]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \newcounter{exercise}
+    \stepcounter{exercise}
+    Exercise \theexercise\ asks for the sign of the slope.
+  source: https://latexref.xyz/_005cstepcounter.html
+  notes: 'Unlike refstepcounter this does not record a cross-reference target.'
+
+- id: latex.macro.counter-refstepcounter
+  concept: counter
+  name: 'Advance a counter for a cross-reference target'
+  syntax: '\refstepcounter{name}\label{key}'
+  names: [refstepcounter, label, ref]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \newcounter{exercise}
+    \refstepcounter{exercise}\label{ex:sign}
+    Exercise \ref{ex:sign} asks for the sign of the slope.
+  source: https://latexref.xyz/_005crefstepcounter.html
+  notes: 'Used by environments that number themselves and need a label. The label takes the current value.'
+
+- id: latex.macro.counter-the-value
+  concept: counter
+  name: 'Printed value of a counter'
+  syntax: '\the<counter>'
+  names: [newcounter]
+  context: block
+  priority: P1
+  behavior: generated
+  example: |
+    \newcounter{item}
+    \setcounter{item}{7}
+    Item \theitem{} is checked.
+  source: https://latexref.xyz/_005cnewcounter.html
+  notes: 'The printed form is a macro named the counter name prefixed by the. It expands through the style macros below.'
+
+- id: latex.macro.counter-style-roman
+  concept: counter
+  name: 'Print a counter in roman numerals'
+  syntax: '\renewcommand{\thecounter}{\Roman{counter}}'
+  names: [renewcommand, Roman, roman]
+  context: block
+  priority: P2
+  behavior: generated
+  example: |
+    \newcounter{part}
+    \renewcommand{\thepart}{\Roman{part}}
+    \setcounter{part}{3}
+    Part \thepart{} begins here.
+  variants:
+    - |
+      \renewcommand{\thepart}{\roman{part}}
+      \setcounter{part}{4}
+      Part \thepart{} is in lower case.
+  source: https://latexref.xyz/_005croman.html
+  notes: 'Roman upper case is Roman and lower case is roman. The style is applied to the printed form, not the counter.'
+
+- id: latex.macro.counter-style-alph
+  concept: list-numbering-style
+  name: 'Print a counter as letters'
+  syntax: '\renewcommand{\labelenumi}{(\alph{enumi})}'
+  names: [renewcommand, alph, Alph]
+  context: block
+  priority: P2
+  behavior: generated
+  example: |
+    \begin{enumerate}
+      \renewcommand{\labelenumi}{(\alph{enumi})}
+      \item First option.
+      \item Second option.
+    \end{enumerate}
+  variants:
+    - |
+      \renewcommand{\thesection}{\Alph{section}}
+      \section{Appendix material}
+  source: https://latexref.xyz/_005calph.html
+  notes: 'Alph is upper case and alph is lower case. The change is local when made inside the list.'
+
+- id: latex.macro.counter-style-fnsymbol
+  concept: counter
+  name: 'Print a counter as footnote symbols'
+  syntax: '\renewcommand{\thefootnote}{\fnsymbol{footnote}}'
+  names: [renewcommand, fnsymbol]
+  context: block
+  priority: P3
+  behavior: generated
+  example: |
+    \renewcommand{\thefootnote}{\fnsymbol{footnote}}
+    Text\footnote{First note.} and more\footnote{Second note.}.
+  source: https://latexref.xyz/_005cfnsymbol.html
+  notes: 'Gives a star, dagger and other symbols in sequence instead of numbers.'
+
+- id: latex.macro.length-newlength
+  concept: length-variable
+  name: 'Create a length variable'
+  syntax: '\newlength{\name}'
+  names: [newlength, setlength, hspace]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    \newlength{\gapsize}
+    \setlength{\gapsize}{1em}
+    Word\hspace{\gapsize}Gap.
+  source: https://latexref.xyz/_005cnewlength.html
+  notes: 'Names of lengths begin with a backslash in the braces. Each name can be set once with newlength.'
+
+- id: latex.macro.length-setlength
+  concept: length-variable
+  name: 'Set a length to a value'
+  syntax: '\setlength{\name}{value}'
+  names: [setlength]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \setlength{\parskip}{0.5ex}
+  variants:
+    - |
+      \setlength{\abovedisplayskip}{6pt}
+  source: https://latexref.xyz/_005csetlength.html
+  notes: 'The value may use other lengths such as 0.6\linewidth. The change is local to the current group.'
+
+- id: latex.macro.length-addtolength
+  concept: length-variable
+  name: 'Add to a length'
+  syntax: '\addtolength{\name}{value}'
+  names: [addtolength]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \addtolength{\parskip}{1pt}
+  variants:
+    - |
+      \addtolength{\textheight}{-1cm}
+  source: https://latexref.xyz/_005caddtolength.html
+  notes: 'A negative value subtracts. Used for small adjustments to a standard length.'
+
+- id: latex.macro.length-settowidth
+  concept: length-variable
+  name: 'Set a length to the width of some text'
+  syntax: '\settowidth{\name}{text}'
+  names: [settowidth, newlength, hspace]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \newlength{\namewidth}
+    \settowidth{\namewidth}{Participant}
+    \hspace*{\namewidth} Ana Ruiz
+  source: https://latexref.xyz/_005csettowidth.html
+  notes: 'The text is typeset once to measure it, so the text should be plain.'
+
+- id: latex.macro.atbegindocument
+  concept: document-hook
+  name: 'Run code at the start of the document'
+  syntax: '\AtBeginDocument{code}'
+  names: [AtBeginDocument]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    \AtBeginDocument{\setlength{\parskip}{0.5ex}}
+  variants:
+    - |
+      \AtBeginDocument{%
+        \renewcommand{\contentsname}{Contents}%
+      }
+  source: https://latexref.xyz/_005cAtBeginDocument.html
+  notes: 'Runs after the preamble and before the first body text. Used by packages to adjust settings that depend on the class.'
+
+- id: latex.macro.atenddocument
+  concept: document-hook
+  name: 'Run code at the end of the document'
+  syntax: '\AtEndDocument{code}'
+  names: [AtEndDocument, typeout]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \AtEndDocument{\typeout{Document complete.}}
+  source: https://latexref.xyz/_005cAtEndDocument.html
+  notes: 'The code is added to the end of the document. Output from typeout goes to the log only.'
+
+- id: latex.macro.usepackage-basic
+  concept: package-import
+  name: 'Load a package'
+  syntax: '\usepackage{package}'
+  names: [usepackage]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    \usepackage{amsmath}
+  variants:
+    - |
+      \usepackage{amssymb}
+  source: https://ctan.org/pkg/amsmath
+  notes: 'Packages must be loaded before the document begins. Loading order can matter, so keep the order the document shows.'
+
+- id: latex.macro.usepackage-options
+  concept: package-options
+  name: 'Load a package with options'
+  syntax: '\usepackage[options]{package}'
+  names: [usepackage]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    \usepackage[colorlinks=true,linkcolor=blue]{hyperref}
+  variants:
+    - |
+      \usepackage[margin=2.5cm]{geometry}
+  source: https://ctan.org/pkg/hyperref
+  notes: 'Options are a key=value list or single words. The bracket content is not a macro argument, so an editor must read it as source.'
+
+- id: latex.macro.usepackage-list
+  concept: package-import
+  name: 'Load several packages in one command'
+  syntax: '\usepackage{package1,package2}'
+  names: [usepackage]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \usepackage{graphicx,booktabs}
+  variants:
+    - |
+      \usepackage[utf8]{inputenc}
+      \usepackage{graphicx,booktabs,amssymb}
+  source: https://latexref.xyz/_005cusepackage.html
+  notes: 'The list is comma separated with no spaces. Options in the bracket apply to all of them.'
+
+- id: latex.macro.requirepackage
+  concept: package-import
+  name: 'Load a package from within a package or class'
+  syntax: '\RequirePackage[options]{package}'
+  names: [RequirePackage]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \RequirePackage{amsmath}
+  notes: 'Mostly used in .sty and .cls files. It also works in a document preamble. It loads quietly and does not clash with an earlier load.'
+  source: https://latexref.xyz/_005cRequirePackage.html
+
+- id: latex.macro.passoptionstopackage
+  concept: package-options
+  name: 'Pass options to a package loaded later'
+  syntax: '\PassOptionsToPackage{options}{package}'
+  names: [PassOptionsToPackage, usepackage]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \PassOptionsToPackage{hyphens}{url}
+    \usepackage{hyperref}
+  source: https://latexref.xyz/_005cPassOptionsToPackage.html
+  notes: 'Options reach the package when it is later loaded, even by another package. Use it before the load that needs them.'
+
+- id: latex.macro.hypersetup
+  concept: link-setup
+  name: 'Configure hyperref links and PDF metadata'
+  syntax: '\hypersetup{key=value, ...}'
+  names: [hypersetup]
+  requires: [hyperref]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    \hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+  variants:
+    - |
+      \hypersetup{pdftitle={Sampling bias in field surveys}, pdfauthor={A. Morgan}}
+  source: https://ctan.org/pkg/hyperref
+  notes: 'Values in the PDF metadata keys often need braces. Accents in the title need texorpdfstring style handling.'
+
+- id: latex.macro.foreach
+  concept: loop
+  name: 'Loop over a list with foreach'
+  syntax: '\foreach \var in {list} {body}'
+  names: [foreach]
+  requires: [pgffor]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    \begin{itemize}
+      \foreach \site in {North, Central, South} {\item Plot \site.}
+    \end{itemize}
+  source: https://ctan.org/pkg/pgf
+  notes: 'The loop variable is a macro. The body is repeated in the source, so it is one unit for the editor. Defined by pgffor, loaded by tikz.'
+
+- id: latex.macro.whiledo
+  concept: loop
+  name: 'Repeat while a condition holds'
+  syntax: '\whiledo{test}{body}'
+  names: [whiledo, value, stepcounter, arabic]
+  requires: [ifthen]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    \newcounter{row}
+    \setcounter{row}{1}
+    \whiledo{\value{row}<4}{Row \arabic{row}. \stepcounter{row}}
+  source: https://ctan.org/pkg/ifthen
+  notes: 'The test is checked before every pass. The body must change the test or the loop never ends.'
+
+- id: latex.macro.multido
+  concept: loop
+  name: 'Repeat a body a fixed number of times with multido'
+  syntax: '\multido{\var=start+step}{count}{body}'
+  names: [multido]
+  requires: [multido]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    \multido{\rowidx=1+1}{3}{Trial \rowidx. }
+  source: https://ctan.org/pkg/multido
+  notes: 'The first brace holds the counter, its start and its step. The count is given in the second brace.'
+
+- id: latex.macro.explsyntax-block
+  concept: expl3-block
+  name: 'Expl3 programming block'
+  syntax: '\ExplSyntaxOn ... \ExplSyntaxOff'
+  names: [ExplSyntaxOn, ExplSyntaxOff, tl_new, tl_set, tl_use]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \ExplSyntaxOn
+    \tl_new:N \labname
+    \tl_set:Nn \labname { Lab~A }
+    \tl_use:N \labname
+    \ExplSyntaxOff
+  source: https://ctan.org/pkg/l3kernel
+  notes: 'Inside the block underscore and colon are letters, spaces are ignored, and tilde is a space. The block must be closed or the rest of the file is read in the wrong mode.'
+
+- id: latex.macro.explsyntax-command-definition
+  concept: expl3-block
+  name: 'Define a command in expl3 syntax'
+  syntax: '\ExplSyntaxOn \cs_new:Npn \name #1 { body } \ExplSyntaxOff'
+  names: [ExplSyntaxOn, ExplSyntaxOff, cs_new]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \ExplSyntaxOn
+    \cs_new:Npn \emphtitle #1 { \textsc{#1} }
+    \ExplSyntaxOff
+    Results for \emphtitle{Lake Erie}.
+  source: https://ctan.org/pkg/l3kernel
+  notes: 'The defined name has no colon, so the body can use it outside expl3 mode. Names with colons cannot be used in normal text.'
+
+- id: latex.macro.catcode-change
+  concept: catcode-change
+  name: 'Change the category of a character inside a group'
+  syntax: '\catcode`\c=n'
+  names: [catcode]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    \begingroup
+    \catcode`\~=12
+    Use the symbol ~ literally here.
+    \endgroup
+  source: https://latexref.xyz/_005ccatcode.html
+  notes: 'Changes how the lexer reads characters, so an editor should keep the block as source. Always restore the change inside the group.'
+
+- id: latex.macro.begingroup-endgroup
+  concept: scope-group
+  name: 'Local scope with begingroup and endgroup'
+  syntax: '\begingroup ... \endgroup'
+  names: [begingroup, endgroup, bfseries, itshape]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    \begingroup\bfseries\itshape Bold and italic inside.\endgroup
+    Back to normal text.
+  source: https://latexref.xyz/_005cbegingroup.html
+  notes: 'Declarations inside the group end at endgroup. Use it with catcode changes and local definitions.'
+
+- id: latex.macro.bare-group
+  concept: scope-group
+  name: 'Local scope with braces'
+  syntax: '{ ... }'
+  names: [bfseries]
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [body]
+  example: |
+    Normal {\bfseries bold within braces} and normal again.
+  variants:
+    - |
+      {\itshape This sentence is in italics.} The next one is not.
+  source: https://latexref.xyz/_005cbegingroup.html
+  notes: 'A group limits the effect of declarations such as bfseries. An editor must keep brace pairs balanced when it edits inside them.'
+
+- id: latex.macro.relax
+  concept: expansion-control
+  name: 'Stop expansion with relax'
+  syntax: '\relax'
+  names: [relax, dimexpr]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    \setlength{\parskip}{\dimexpr 0.5ex+1pt\relax}
+  source: https://latexref.xyz/_005crelax.html
+  notes: 'Ends a number or dimension expression and stops expansion. It is needed after expressions and after some counter values.'
+
+- id: latex.macro.ignorespaces
+  concept: space-control
+  name: 'Ignore spaces after an environment begins'
+  syntax: '\ignorespaces ... \unskip'
+  names: [ignorespaces, unskip]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    \newenvironment{tight}{\ignorespaces}{\unskip}
+    \begin{tight}
+      Keep this line tight.
+    \end{tight}
+  source: https://latexref.xyz/_005cignorespaces.html
+  notes: 'The begin code skips spaces that follow it. The end code removes a space that came before the end tag.'
+
+- id: latex.macro.nested-definition
+  concept: macro-nested
+  name: 'Macro that uses another user macro'
+  syntax: '\newcommand{\outer}{\inner{} text}'
+  names: [newcommand]
+  context: block
+  priority: P1
+  behavior: inline-object
+  example: |
+    \newcommand{\tool}{\textsc{Ensemble}}
+    \newcommand{\toolversion}{\tool{} v2}
+    We used \toolversion{} for all runs.
+  source: https://latexref.xyz/_005cnewcommand.html
+  notes: 'Definitions expand when used, not when defined, so the inner macro can be redefined later and the outer one follows.'
+
+- id: latex.macro.multiline-definition-comments
+  concept: macro-definition
+  name: 'Multi-line definition with comments at line ends'
+  syntax: '\newcommand{\name}{%\n  text%\n}'
+  names: [newcommand]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    \newcommand{\datanote}{%
+      The sample was drawn in 2019 %
+      and cleaned in 2020.%
+    }
+    \datanote
+  source: https://latexref.xyz/_005cnewcommand.html
+  notes: 'A percent sign ends the line and swallows the line break. Keep a space before it when the words must stay apart.'
+
+- id: latex.macro.unbraced-argument
+  concept: macro-argument-unbraced
+  name: 'Single-token argument without braces'
+  syntax: '\cmd x'
+  names: [newcommand]
+  context: block
+  priority: P1
+  behavior: inline-object
+  example: |
+    \newcommand\kw[1]{\emph{#1}}
+    The keywords are \kw n and \kw p.
+  source: https://latexref.xyz/_005cnewcommand.html
+  notes: 'The next token is the argument. A space after the name is skipped, so the argument is the first non-space token.'
+
+- id: latex.macro.braced-argument-with-groups
+  concept: macro-braced-argument
+  name: 'Braced argument containing nested groups'
+  syntax: '\cmd{text {\small group} text}'
+  names: [newcommand]
+  context: block
+  priority: P1
+  behavior: inline-object
+  example: |
+    \newcommand{\sizenote}[1]{\textit{#1}}
+    \sizenote{Sample {\small size} equals 40 units}
+  source: https://latexref.xyz/_005cnewcommand.html
+  notes: 'Braces inside an argument must balance. An editor that splits arguments by the first closing brace will break here.'
