@@ -20,11 +20,18 @@ function scanLatex(source) {
       verbatim = null;
       continue;
     }
-    const env = source.startsWith("\\begin{", i) && /^\\begin\{(verbatim\*?|lstlisting\*?|minted)\}/.exec(source.slice(i));
+    const env = source.startsWith("\\begin{", i) && /^\\begin\{(verbatim\*?|Verbatim\*?|lstlisting\*?|minted|alltt)\}/.exec(source.slice(i));
     if (env) { verbatim = env[1]; i += env[0].length; continue; }
-    const verb = source.startsWith("\\verb", i) && /^\\verb\*?(.)/.exec(source.slice(i));
+    const verb = source.startsWith("\\verb", i) && /^\\verb\*?(.)/.exec(source.slice(i))
+      || source.startsWith("\\lstinline", i) && /^\\lstinline\*?(?:\[[^\]]*\])?(.)/.exec(source.slice(i));
     if (verb) {
       const end = source.indexOf(verb[1], i + verb[0].length);
+      i = end < 0 ? lineEnd(source, i) : end + 1;
+      continue;
+    }
+    const mint = source.startsWith("\\mintinline", i) && /^\\mintinline(?:\[[^\]]*\])?\{[^}]*\}(.)/.exec(source.slice(i));
+    if (mint) {
+      const end = source.indexOf(mint[1] === "{" ? "}" : mint[1], i + mint[0].length);
       i = end < 0 ? lineEnd(source, i) : end + 1;
       continue;
     }
@@ -102,7 +109,10 @@ function scanTypst(source) {
 function scanMarkdown(source) {
   const spans = [], lines = source.match(/[^\n]*\n|[^\n]+$/g) || [];
   let offset = 0, fence = null, ticks = 0;
+  const frontmatter = /^---[ \t]*\r?\n[\s\S]*?^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(source);
+  const protectedUntil = frontmatter?.index === 0 ? frontmatter[0].length : 0;
   for (const line of lines) {
+    if (offset < protectedUntil) { offset += line.length; continue; }
     const marker = new RegExp("^\\s*(" + TICK + "{3,}|~{3,})").exec(line)?.[1];
     if (fence) {
       if (marker?.[0] === fence[0] && marker.length >= fence.length) fence = null;

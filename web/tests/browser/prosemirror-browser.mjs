@@ -36,6 +36,20 @@ Editable LaTeX paragraph with \mystery[short]{opaque argument} intact.
   markdown: { format: "markdown", ext: "md", source: "---\ntitle: Local paper\n---\n\nEditable Markdown paragraph.\n\n```r\n#| echo: false\nx <- 1\n```", phrase: "Editable Markdown paragraph." },
   quarto: { format: "quarto", ext: "qmd", source: "---\ntitle: Quarto paper\nformat: html\n---\n\nEditable Quarto paragraph.\n\n![Caption](chart.svg){width=78%}\n\n```{r}\n#| echo: false\nx <- 1\n```", phrase: "Editable Quarto paragraph." },
 };
+const commentCases = {
+  latex: { format: "latex", ext: "tex", source: String.raw`\documentclass{article}
+\begin{document}
+Alpha % inline note hidden from Visual
+beta.
+
+% standalone note hidden from Visual
+
+Gamma.
+\end{document}` },
+  typst: { format: "typst", ext: "typ", source: `#set text(lang: "en")\n\nAlpha // inline note hidden from Visual\nbeta.\n\n// standalone note hidden from Visual\n\nGamma.` },
+  markdown: { format: "markdown", ext: "md", source: `Alpha <!-- inline note hidden from Visual --> beta.\n\n<!-- standalone note hidden from Visual -->\n\nGamma.` },
+  quarto: { format: "quarto", ext: "qmd", source: `---\ntitle: Comment preservation\nformat: html\n---\n\nAlpha <!-- inline note hidden from Visual --> beta.\n\n<!-- standalone note hidden from Visual -->\n\nGamma.` },
+};
 const pageSource = [
   `import ${JSON.stringify(join(root, "web/src/styles/app.css"))};`,
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
@@ -44,13 +58,25 @@ const pageSource = [
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `const samples = ${JSON.stringify(samples)};`,
+  `const commentCases = ${JSON.stringify(commentCases)};`,
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current;`,
-  `window.mountPaper = async name => { if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); } const spec=samples[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText("paper."+spec.ext,spec.source); const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true}}); await tick(); current={host,session,file,component}; return session.textOf(file).toString(); };`,
+  `window.mountPaper = async (name, withComments=false) => { if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); } const spec=(withComments?commentCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true}}); await tick(); current={host,session,file,component}; return session.textOf(file).toString(); };`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.switchSource = async visual => { current.component.$set({visual}); await tick(); };`,
+  `window.caretAt = (needle, offset=0) => {
+    const pm = document.querySelector(".pm-paper").pmEditor;
+    let target;
+    pm.state.doc.descendants((node, pos) => {
+      if (target == null && node.isText && node.text.includes(needle)) target = pos + node.text.indexOf(needle) + offset;
+    });
+    if (target == null) return false;
+    pm.dispatch(pm.state.tr.setSelection(pm.state.selection.constructor.near(pm.state.doc.resolve(target))));
+    pm.focus();
+    return true;
+  };`,
 ].join("\n");
 writeFileSync(entry, pageSource);
 
@@ -84,6 +110,7 @@ try {
   page.on("pageerror", error => { console.error(error); errors.push(error.message); });
   const address = server.address();
   await page.goto(`http://127.0.0.1:${address.port}/`);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
   for (const [name, spec] of Object.entries(samples)) {
     await page.evaluate(name => window.mountPaper(name), name);
     console.log(name);
@@ -97,13 +124,17 @@ try {
     await page.keyboard.press("End");
     await page.keyboard.type(" Local edit.");
     const edited = spec.source.replace(spec.phrase, spec.phrase + " Local edit.");
+    const caret = () => page.evaluate(() => document.querySelector(".pm-paper").pmEditor.state.selection.head);
+    const beforeSwitch = await caret();
     assert.equal(await page.evaluate(() => window.currentText()), edited);
     await page.evaluate(() => window.switchSource(false));
     await page.locator(".cm-content").waitFor({state:"visible"});
     await page.evaluate(() => window.switchSource(true));
     await paragraph.waitFor();
+    assert.equal(await caret(), beforeSwitch, name + " caret survives switching");
     await page.evaluate(() => window.remoteInsert("Remote ", window.currentText().indexOf("Editable")));
     await page.waitForFunction(() => document.querySelector(".ProseMirror")?.textContent.includes("Remote Editable"));
+    assert.equal(await caret(), beforeSwitch + "Remote ".length, name + " caret follows remote insertion");
     await paragraph.click({position: {x: 4, y: 8}});
     await page.keyboard.press("Control+z");
     assert.equal(await page.evaluate(() => window.currentText()), spec.source.replace("Editable","Remote Editable"));
@@ -130,6 +161,52 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
     assert.equal(await page.evaluate(() => window.currentText()), expected);
     await page.keyboard.press("Control+z");
     assert.equal(await page.evaluate(() => window.currentText()), samples[name].source);
+  }
+  for (const [name, spec] of Object.entries(commentCases)) {
+    await page.evaluate(name => window.mountPaper(name, true), name);
+    const editor = page.locator(".ProseMirror");
+    await editor.waitFor();
+    assert.equal(await page.evaluate(() => window.currentText()), spec.source);
+    const rendered = await editor.innerText();
+    assert.doesNotMatch(rendered, /inline note hidden from Visual|standalone note hidden from Visual/);
+
+    // Mode changes must not project comments into the collaborative source or
+    // discard them while the CodeMirror view is mounted and unmounted.
+    await page.evaluate(() => window.switchSource(false));
+    await page.locator(".cm-content").waitFor({ state: "visible" });
+    assert.equal(await page.evaluate(() => window.currentText()), spec.source);
+    await page.evaluate(() => window.switchSource(true));
+    await editor.waitFor();
+
+    assert.equal(await page.evaluate(() => window.caretAt("Alpha")), true);
+    await page.keyboard.type("Edited ");
+    const afterLeftEdit = spec.source.replace("Alpha", "Edited Alpha");
+    await page.waitForTimeout(1100); // Separate the two undo groups.
+    assert.equal(await page.evaluate(() => window.currentText()), afterLeftEdit, `${name} preserves inline and standalone comments after a left-side edit`);
+
+    assert.equal(await page.evaluate(() => window.caretAt("beta")), true);
+    await page.keyboard.type("New ");
+    const afterAdjacentEdits = afterLeftEdit.replace("beta", "New beta");
+    assert.equal(await page.evaluate(() => window.currentText()), afterAdjacentEdits, `${name} preserves exact native source around both edits`);
+
+    await editor.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Control+c");
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.doesNotMatch(copied, /inline note hidden from Visual|standalone note hidden from Visual|<!--|% inline note|\/\/ inline note/);
+    assert.match(copied, /Edited Alpha/);
+    assert.match(copied, /New beta/);
+
+    await page.evaluate(() => window.switchSource(false));
+    await page.locator(".cm-content").waitFor({ state: "visible" });
+    assert.equal(await page.evaluate(() => window.currentText()), afterAdjacentEdits);
+    await page.evaluate(() => window.switchSource(true));
+    await editor.waitFor();
+    await editor.click();
+    assert.equal(await page.evaluate(() => window.caretAt("New beta", 4)), true);
+    await page.keyboard.press("Control+z");
+    assert.equal(await page.evaluate(() => window.currentText()), afterLeftEdit, `${name} undo reverses only the adjacent text edit`);
+    assert.match(await page.evaluate(() => window.currentText()), /(?:% inline note|\/\/ inline note|<!-- inline note)/);
   }
   assert.deepEqual(errors, []);
 } finally {

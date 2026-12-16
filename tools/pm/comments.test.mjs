@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import test from "node:test";
 import { projectComments, restoreComments } from "../../web/src/lib/prosemirror/comments.js";
 
@@ -41,4 +42,22 @@ test("one edit restores comments on either side and rejects a crossing edit", ()
   assert.equal(restoreComments(projection, projection.text.replace("beta", "gamma")), source.replace("beta", "gamma"));
   assert.equal(restoreComments(projection, "Alha bta."), null);
   assert.equal(restoreComments(projection, projection.text), source);
+});
+
+test("Quarto front matter and executable fence options remain literal", () => {
+  const tick = String.fromCharCode(96);
+  const fence = tick.repeat(3);
+  const source = "---\ntitle: \"<!-- data -->\"\n---\n" + fence + "{r, echo=FALSE, comment=\"<!-- option -->\"}\nx <- 1 # code\n" + fence + "\n<!-- prose comment -->\n";
+  const projection = projectComments(source, "quarto");
+  assert.equal(projection.text, "---\ntitle: \"<!-- data -->\"\n---\n" + fence + "{r, echo=FALSE, comment=\"<!-- option -->\"}\nx <- 1 # code\n" + fence + "\n");
+});
+
+test("core parse and serialization project comments without changing native source", () => {
+  const source = "\\begin{document}\nAlpha % keep this\n beta.\n\\end{document}";
+  const doc = parse(source, "latex");
+  assert.equal(serialize(doc, "latex"), source);
+  const paragraph = doc.content.find(node => node.type === "paragraph");
+  const text = paragraph.content.find(node => node.type === "text");
+  text.text = text.text.replace("Alpha", "Omega");
+  assert.equal(serialize(doc, "latex"), source.replace("Alpha", "Omega"));
 });
