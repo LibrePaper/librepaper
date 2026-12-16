@@ -50,7 +50,7 @@ try {
   await page.navigate(`http://127.0.0.1:${server.address().port}/`);
   await until("agent loaded", () => page.evaluate("window.published.length > 0"), 10000);
 
-  const preview = (html, presentation) => page.evaluate(`postMessage(${JSON.stringify({librepaper:true,type:"preview",html,presentation})},"*")`);
+  const preview = (html, presentation, sources) => page.evaluate(`postMessage(${JSON.stringify({librepaper:true,type:"preview",html,presentation,sources})},"*")`);
   const theme = (mode, paper) => page.evaluate(`postMessage(${JSON.stringify({librepaper:true,type:"theme",mode,paper})},"*")`);
   const highlight = (ranges) => page.evaluate(`postMessage(${JSON.stringify({librepaper:true,type:"highlight",ranges})},"*")`);
 
@@ -140,6 +140,25 @@ try {
   assert.ok(authorFlow.noteLeft >= authorFlow.nameRight - 1 && authorFlow.noteLeft < authorFlow.nameRight + 20 && authorFlow.noteTop < authorFlow.nameTop,
     `the author thanks marker is not inline and superscripted beside the name: ${JSON.stringify(authorFlow)}`);
   console.log("preview-paper-browser: LaTeX author thanks marker stays inline in the shared house style");
+
+  // Only Quarto interprets the width following this standalone image.
+  const imageHtml = '<!doctype html><html><head></head><body><p data-sourcepos="1:1-1:30"><img data-sourcepos="1:1-1:19" alt="alt &lt;&amp;">{width=78%}</p></body></html>';
+  await preview(imageHtml, undefined, ["example.qmd"]);
+  await until("Quarto image becomes figure", () => page.evaluate('document.querySelector("figure img[data-sourcepos]") !== null'), 5000);
+  const quartoFigure = await page.evaluate(`(() => {
+    const figure = document.querySelector("figure");
+    const image = figure?.querySelector("img");
+    const caption = figure?.querySelector("figcaption");
+    return { width: figure?.style.width || image?.style.width || "", alt: image?.getAttribute("alt"), caption: caption?.textContent, sourcepos: [figure?.getAttribute("data-sourcepos"), image?.getAttribute("data-sourcepos"), caption?.getAttribute("data-sourcepos")] };
+  })()`);
+  assert.equal(quartoFigure.width, "78%");
+  assert.equal(quartoFigure.alt, "alt <&");
+  assert.equal(quartoFigure.caption, "alt <&");
+  assert.deepEqual(quartoFigure.sourcepos, ["1:1-1:30", "1:1-1:19", null]);
+
+  await preview(imageHtml, undefined, ["example.md"]);
+  await until("Markdown width literal retained", () => page.evaluate('document.querySelector("p")?.textContent === "{width=78%}"'), 5000);
+  console.log("preview-paper-browser: Quarto image width and caption keep image source positions; Markdown stays literal");
 
   // Always light: the dark class goes, and the flow preview is white again.
   await theme("dark", "light");

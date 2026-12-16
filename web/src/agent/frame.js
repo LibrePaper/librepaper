@@ -839,6 +839,32 @@ import { morphChildren } from "./morph.js";
   // identical attributes and the morph sees no change.
   const FIGURE_SOURCE = /#librepaper-asset=[0-9A-Za-z%]+$/;
   function hintFigures(root) {
+    // The draft renderer leaves the attribute-list width after
+    // a standalone image as literal paragraph text. Adapt only this exact,
+    // source-mapped Quarto shape in the live DOM; source and saved HTML stay
+    // untouched. A .qmd source is the format identifier carried by preview.
+    if (/\.qmd$/i.test(previewSources?.[0] ?? "")) {
+      for (const paragraph of root.querySelectorAll("p[data-sourcepos]:has(> img[data-sourcepos])")) {
+        if (paragraph.children.length !== 1 || paragraph.firstElementChild?.tagName !== "IMG" || paragraph.childNodes.length !== 2) continue;
+        const img = paragraph.firstElementChild;
+        if (paragraph.lastChild?.nodeType !== Node.TEXT_NODE) continue;
+        const width = /^\s*\{width=(\d{1,3})%\}\s*$/.exec(paragraph.lastChild.textContent || "");
+        if (!width || Number(width[1]) < 1 || Number(width[1]) > 100) continue;
+        const figure = root.ownerDocument.createElement("figure");
+        figure.className = "quarto-float quarto-figure quarto-figure-center";
+        figure.setAttribute("data-sourcepos", paragraph.getAttribute("data-sourcepos"));
+        img.style.width = `${Number(width[1])}%`;
+        paragraph.replaceWith(figure);
+        figure.append(img);
+        const alt = img.getAttribute("alt");
+        if (alt) {
+          const caption = root.ownerDocument.createElement("figcaption");
+          caption.className = "quarto-float-caption quarto-float-caption-bottom";
+          caption.textContent = alt;
+          figure.append(caption);
+        }
+      }
+    }
     for (const img of root.querySelectorAll("img")) {
       if (!FIGURE_SOURCE.test(img.getAttribute("src") || "")) continue;
       if (!img.hasAttribute("decoding")) img.setAttribute("decoding", "async");
