@@ -1,6 +1,7 @@
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
 import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browser-cases.mjs";
+import { checkImeComposition } from "../../../tools/pm/ime-browser-cases.mjs";
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
 import { checkPeerReview } from "../../../tools/pm/peers-browser-cases.mjs";
 import { checkPandocStyles } from "../../../tools/pm/pandoc-styles-browser-cases.mjs";
@@ -98,6 +99,7 @@ const pageSource = [
   `window.activePeer = () => current.session.doc.peerIdStr; window.activeFile = () => current.file; window.changes = () => listChanges(current.session.doc); window.decide = (id,yes) => (yes ? accept : reject)(current.session.doc,id);`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
+  `window.remoteDelete = (from, to) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).delete(from,to-from); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.switchSource = async visual => { current.component.$set({visual}); await tick(); };`,
   `window.selectionRange = () => { const selection=document.querySelector(".pm-paper").pmEditor.state.selection; return [selection.from,selection.to]; };`,
   `window.caretAt = (needle, offset=0) => {
@@ -360,6 +362,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkPandocStyles(page);
   await checkFrameControls(page);
   await checkDialogDraftRecovery(page);
+  await checkImeComposition(page);
   await checkPeerReview(page);
   assert.deepEqual(errors, []);
 } finally {

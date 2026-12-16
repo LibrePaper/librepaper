@@ -30,6 +30,7 @@ import { createFrameAction, replaceTypstContainerTitle } from "./frame-controls.
 import { latexHeadingCommandForLevel } from "./headings.js";
 import { createSnapshotCache } from "./snapshot.js";
 import { scanInlineCode } from "./inline-scanner.js";
+import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -529,6 +530,10 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   };
   let committedState;
   let pendingTransactions = [];
+  const composition = createCompositionBuffer();
+  let compositionTransactions = [];
+  let compositionUnsafe = false;
+  let compositionFinishTimer = null;
   let reviewData = { ...(review || {}) };
   const hasReviewMarks = value => Boolean(value?.clean || value?.comments?.length || value?.authors?.spans?.length || value?.gaps?.length || value?.authors?.length || value?.changes?.length || value?.changes?.changes?.length);
   let reviewWasActive = hasReviewMarks(reviewData);
@@ -709,6 +714,95 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     try { onRejectedDraft(recoverableDraft, reason); } catch { /* Keep the draft even if a host callback fails. */ }
   };
 
+  const finishComposition = () => {
+    const session = composition.finish();
+    if (!session || view.isDestroyed) return;
+    const state = view.state;
+    const sourceChanged = session.latestSource !== session.source;
+    const unsafe = compositionUnsafe;
+    compositionUnsafe = false;
+    if (unsafe) {
+      compositionTransactions = [];
+      retainRejectedDraft(state, "composition-conflict");
+      if (sourceChanged) setSource(session.latestSource);
+      return;
+    }
+    if (!compositionTransactions.some(transaction => transaction.docChanged)) {
+      compositionTransactions = [];
+      if (sourceChanged) setSource(session.latestSource);
+      return;
+    }
+    if (!plannerMode) {
+      if (sourceChanged) {
+        retainRejectedDraft(state, "composition-conflict");
+        setSource(session.latestSource);
+        return;
+      }
+      draft = serialize(state.doc.toJSON(), format);
+      committedState = state;
+      onChange(draft);
+      refreshPreviews(draft);
+      cellIntegration?.refresh();
+      refreshReview();
+      return;
+    }
+    let plan;
+    try {
+      plan = planTransaction({
+        before: session.state,
+        after: state,
+        source: session.source,
+        format,
+        map: getSnapshot(session.source).map,
+        transactions: compositionTransactions,
+      });
+    } catch { plan = { reason: "planner-failed" }; }
+    compositionTransactions = [];
+    if (plan.reason) {
+      retainRejectedDraft(state, plan.reason);
+      if (sourceChanged) setSource(session.latestSource);
+      return;
+    }
+    if (!sourceChanged) {
+      let committed = false;
+      try { committed = onChange({ ...plan, baseSource: session.source }) === true; } catch { committed = false; }
+      if (!committed) {
+        retainRejectedDraft(state, "source-changed");
+        return;
+      }
+      snapshots.advancePlainWordEdit({ source: session.source, plan, beforeDoc: session.state.doc, afterDoc: state.doc, format });
+      draft = plan.source;
+      committedState = view.state;
+      pendingTransactions = [];
+      cellIntegration?.refresh();
+      refreshReview();
+      refreshPreviews(draft);
+      return;
+    }
+    const rebased = rebaseCompositionChanges(plan.changes, session.mappings, session.latestSource, session.source);
+    if (!rebased) {
+      retainRejectedDraft(state, "composition-conflict");
+      setSource(session.latestSource);
+      return;
+    }
+    const rebasedPlan = { changes: rebased.changes, source: rebased.source, baseSource: session.latestSource };
+    let committed = false;
+    try { committed = onChange(rebasedPlan) === true; } catch { committed = false; }
+    if (!committed) {
+      retainRejectedDraft(state, "composition-conflict");
+      setSource(session.latestSource);
+      return;
+    }
+    const currentMap = getSnapshot(plan.source).map;
+    const selection = view.state.selection;
+    const assoc = selection.empty ? 1 : selection.head >= selection.anchor ? 1 : -1;
+    const compositionOffset = currentMap.toSource(selection.head, assoc);
+    const rebasedOffset = mapCompositionPosition(compositionOffset, plan.changes, session.mappings, rebased.changes, assoc);
+    draft = rebased.source;
+    setSource(rebased.source, null, Number.isInteger(rebasedOffset) ? { sourceOffset: rebasedOffset } : null);
+    pendingTransactions = [];
+  };
+
   const view = new EditorView(surface, {
     state: initialState.reconfigure({ plugins: plugins() }),
     dispatchTransaction(tr) {
@@ -718,6 +812,11 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       view.updateState(state);
       const changed = applied.transactions.some(transaction => transaction.docChanged);
       if (changed && !updating) {
+        if (composition.active) {
+          compositionTransactions.push(...applied.transactions);
+          if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
+          return;
+        }
         if (!plannerMode) {
           draft = serialize(state.doc.toJSON(), format);
           committedState = state;
@@ -796,6 +895,28 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (event.key === "Enter" && view.state.selection instanceof NodeSelection && ["math_inline", "math_display", "citation", "raw_block", "raw_inline", "quarto_cell"].includes(view.state.selection.node.type.name)) return objectEditor.open();
       return false;
     },
+    handleDOMEvents: {
+      compositionstart() {
+        if (compositionFinishTimer != null) {
+          clearTimeout(compositionFinishTimer);
+          compositionFinishTimer = null;
+          finishComposition();
+        }
+        if (composition.active) finishComposition();
+        compositionUnsafe = pendingTransactions.length > 0;
+        compositionTransactions = [];
+        composition.begin(draft, compositionUnsafe ? view.state : committedState);
+        return false;
+      },
+      compositionend() {
+        if (compositionFinishTimer != null) clearTimeout(compositionFinishTimer);
+        compositionFinishTimer = setTimeout(() => {
+          compositionFinishTimer = null;
+          finishComposition();
+        }, 0);
+        return false;
+      },
+    },
   });
   committedState = view.state;
 
@@ -822,6 +943,52 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   host.pmEditor = view;
   refreshPreviews(draft);
   notifySelection(view.state);
+  const setSource = (next, sourceChanges = null, selectionOverride = null) => {
+    if (composition.deferSource(next, sourceChanges)) return;
+    staleDialogDraftFor(next);
+    objectEditor.close({ stale: next !== draft });
+    frameEditor.close({ stale: next !== draft });
+    const nextSnapshot = getSnapshot(next);
+    const doc = nextSnapshot.doc;
+    const oldDoc = view.state.doc;
+    const selectionState = pendingTransactions.length ? committedState : view.state;
+    const oldSelection = selectionState.selection;
+    const oldMap = getSnapshot(draft).map;
+    const active = selectionState.storedMarks ?? oldSelection.$head.marks();
+    const anchorAssoc = oldSelection.empty ? (active.length ? -1 : 1) : oldSelection.anchor <= oldSelection.head ? -1 : 1;
+    const headAssoc = oldSelection.empty ? anchorAssoc : oldSelection.head >= oldSelection.anchor ? 1 : -1;
+    let sourceAnchor = selectionOverride?.sourceOffset ?? oldMap.toSource(oldSelection.anchor, anchorAssoc);
+    let sourceHead = selectionOverride?.sourceOffset ?? oldMap.toSource(oldSelection.head, headAssoc);
+    if (sourceAnchor != null && sourceHead != null && sourceChanges?.mapPos) {
+      sourceAnchor = sourceChanges.mapPos(sourceAnchor, anchorAssoc);
+      sourceHead = sourceChanges.mapPos(sourceHead, headAssoc);
+    }
+    const nextMap = nextSnapshot.map;
+    const visualAnchor = sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc);
+    const visualHead = sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc);
+    const tr = closeHistory(view.state.tr).replaceWith(0, oldDoc.content.size, doc.content);
+    for (const [key, value] of Object.entries(doc.attrs)) tr.setDocAttribute(key, value);
+    if (plannerMode) tr.setMeta("addToHistory", false);
+    if (visualAnchor != null && visualHead != null) {
+      tr.setSelection(TextSelection.between(tr.doc.resolve(visualAnchor), tr.doc.resolve(visualHead)));
+    } else {
+      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(oldSelection.from, tr.doc.content.size))));
+    }
+    updating = true;
+    try {
+      draft = next;
+      view.dispatch(tr);
+      view.dispatch(closeHistory(view.state.tr));
+      committedState = view.state;
+      pendingTransactions = [];
+      refreshPreviews(draft);
+      cellIntegration?.refresh();
+      refreshReview();
+    } finally {
+      updating = false;
+    }
+    notifySelection(view.state);
+  };
   return {
     view,
     focus: () => view.focus(),
@@ -939,54 +1106,14 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       const head = map.toSource(selection.head, headAssoc);
       return anchor == null || head == null ? null : { anchor, head, anchorAssoc, headAssoc };
     },
-    setSource(next, sourceChanges = null) {
-      staleDialogDraftFor(next);
-      objectEditor.close({ stale: next !== draft });
-      frameEditor.close({ stale: next !== draft });
-      const nextSnapshot = getSnapshot(next);
-      const doc = nextSnapshot.doc;
-      const oldDoc = view.state.doc;
-      const selectionState = pendingTransactions.length ? committedState : view.state;
-      const oldSelection = selectionState.selection;
-      const oldMap = getSnapshot(draft).map;
-      const active = selectionState.storedMarks ?? oldSelection.$head.marks();
-      const anchorAssoc = oldSelection.empty ? (active.length ? -1 : 1) : oldSelection.anchor <= oldSelection.head ? -1 : 1;
-      const headAssoc = oldSelection.empty ? anchorAssoc : oldSelection.head >= oldSelection.anchor ? 1 : -1;
-      let sourceAnchor = oldMap.toSource(oldSelection.anchor, anchorAssoc);
-      let sourceHead = oldMap.toSource(oldSelection.head, headAssoc);
-      if (sourceAnchor != null && sourceHead != null && sourceChanges?.mapPos) {
-        sourceAnchor = sourceChanges.mapPos(sourceAnchor, anchorAssoc);
-        sourceHead = sourceChanges.mapPos(sourceHead, headAssoc);
-      }
-      const nextMap = nextSnapshot.map;
-      const visualAnchor = sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc);
-      const visualHead = sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc);
-      // Keep history plugins and their undo stacks. One native-source apply is
-      // a single undoable document replacement, with a fresh event boundary.
-      const tr = closeHistory(view.state.tr).replaceWith(0, oldDoc.content.size, doc.content);
-      for (const [key, value] of Object.entries(doc.attrs)) tr.setDocAttribute(key, value);
-      if (plannerMode) tr.setMeta("addToHistory", false);
-      if (visualAnchor != null && visualHead != null) {
-        tr.setSelection(TextSelection.between(tr.doc.resolve(visualAnchor), tr.doc.resolve(visualHead)));
-      } else {
-        tr.setSelection(Selection.near(tr.doc.resolve(Math.min(oldSelection.from, tr.doc.content.size))));
-      }
-      updating = true;
-      try {
-        draft = next;
-        view.dispatch(tr);
-        view.dispatch(closeHistory(view.state.tr));
-        committedState = view.state;
-        pendingTransactions = [];
-        refreshPreviews(draft);
-        cellIntegration?.refresh();
-        refreshReview();
-      } finally {
-        updating = false;
-      }
-      notifySelection(view.state);
-    },
+    setSource,
     destroy() {
+      if (compositionFinishTimer != null) clearTimeout(compositionFinishTimer);
+      if (composition.active && compositionTransactions.some(transaction => transaction.docChanged)) {
+        retainRejectedDraft(view.state, "composition-interrupted");
+      }
+      composition.cancel();
+      compositionTransactions = [];
       objectEditor.close();
       frameEditor.close();
       previewGeneration++;
