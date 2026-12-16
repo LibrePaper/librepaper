@@ -1,0 +1,692 @@
+- id: typst.list.markup-bullet
+  concept: bullet-list
+  name: Bulleted list by markup
+  syntax: '- item'
+  names: []
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    - Background of the study
+    - Methods used in the study
+    - Results from the survey
+  source: https://typst.app/docs/reference/model/list/
+  notes: A hyphen followed by a space starts an item. Adjacent items form one list.
+
+- id: typst.list.multiline-item
+  concept: list-item
+  name: Bulleted item over several lines
+  syntax: '- item\n  continued'
+  names: []
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    - This item spans multiple
+      lines because the next line
+      is indented to the item text.
+    - Short item.
+  source: https://typst.app/docs/reference/model/list/
+  notes: Continuation lines must be indented more than the marker. A line at the marker column ends the item.
+
+- id: typst.list.nested
+  concept: nested-list
+  name: Nested bulleted list
+  syntax: '- item\n  - sub item'
+  names: []
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    - Top level
+      - Nested item
+      - Another nested item
+        - Third level
+    - Back at the top
+  source: https://typst.app/docs/reference/model/list/
+  notes: Indentation sets the depth. The marker can change by depth through the marker set rule, covered below.
+
+- id: typst.list.mixed-nesting
+  concept: nested-list
+  name: Bulleted list inside a numbered list
+  syntax: '+ item\n  - sub item'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    + First step
+      - Check the sample
+      - Record the time
+    + Second step
+      + Numbered inside numbered
+  source: https://typst.app/docs/reference/model/enum/
+  notes: Lists of different kinds nest freely. The parser must track the marker kind at each indent level.
+
+- id: typst.list.multi-paragraph-item
+  concept: multi-paragraph-list-item
+  name: Item with several paragraphs
+  syntax: "- first paragraph\n\n  second paragraph"
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    - The first paragraph of the item.
+
+      The second paragraph, indented to the item text.
+    - Next item.
+  source: https://typst.app/docs/reference/model/list/
+  notes: Blocks indented under an item become part of it. A blank line inside an item does not end the list.
+
+- id: typst.list.wide-tight
+  concept: list-continuation
+  name: Tight and wide lists
+  syntax: "- item\n- item\n\n- item"
+  names: [list, tight]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    - Tight items sit close together.
+    - No blank line between them.
+
+    - A blank line before this item makes the list wide.
+  source: https://typst.app/docs/reference/model/list/
+  notes: In markup the tightness comes from blank lines between items. The rule cannot be overridden with a set rule.
+
+- id: typst.list.function
+  concept: bullet-list
+  name: Bulleted list as a function
+  syntax: '#list(item, item)'
+  names: [list]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [children]
+  example: |
+    #list(
+      [Foundations],
+      [Calculate],
+      [Data loading],
+    )
+  source: https://typst.app/docs/reference/model/list/
+  notes: Each argument is one item. Trailing commas are allowed.
+
+- id: typst.list.item-function
+  concept: list-item
+  name: List item as a function
+  syntax: '#list.item[content]'
+  names: [list, item]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    #list(
+      list.item[First item with a body],
+      list.item[Second item],
+    )
+  source: https://typst.app/docs/reference/model/list/
+  notes: The item function is the explicit counterpart of the dash marker.
+
+- id: typst.list.with-code-item
+  concept: list-item
+  name: List item containing a code block
+  syntax: "- text\n  ```lang\n  code\n  ```"
+  names: [raw]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    - Run the script below:
+      ```python
+      print("hello")
+      ```
+    - Then check the output.
+  source: https://typst.app/docs/reference/model/list/
+  notes: The raw block is indented to the item body. Its text is not markup.
+
+- id: typst.list.with-math-item
+  concept: list-item
+  name: List item containing math
+  syntax: '- text $math$ text'
+  names: []
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    - The variance is $sigma^2$ in this model.
+    - The mean is $mu$.
+  source: https://typst.app/docs/reference/model/list/
+  notes: Math content is delegated to the math renderer. The list only needs the dollar boundaries.
+
+- id: typst.list.with-figure-item
+  concept: list-item
+  name: List item containing a figure
+  syntax: "- text\n  #figure(...)"
+  names: [figure]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    - The plot below shows the trend.
+      #figure(
+        image("figure.png", width: 50%),
+        caption: [Trend over time.],
+      )
+    - Next item.
+  source: https://typst.app/docs/reference/model/list/
+  notes: A figure inside an item is still a figure for numbering and outlines.
+
+- id: typst.list.marker-set
+  concept: list-marker
+  name: Change the bullet marker
+  syntax: '#set list(marker: [--])'
+  names: [list, marker]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set list(marker: [--])
+    - A classic list
+    - With en-dashes
+  source: https://typst.app/docs/reference/model/list/
+  notes: The marker can be content, an array of markers by depth, or a function of depth.
+
+- id: typst.list.marker-by-depth
+  concept: list-marker
+  name: Markers that cycle by nesting depth
+  syntax: '#set list(marker: ([•], [--]))'
+  names: [list, marker]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set list(marker: ([•], [--]))
+    - Top-level
+      - Nested
+      - Items
+    - Items
+  source: https://typst.app/docs/reference/model/list/
+  notes: When the depth goes past the array, the markers repeat.
+
+- id: typst.list.tight-option
+  concept: list-continuation
+  name: Tight list option
+  syntax: '#list(tight: bool, ...)'
+  names: [list, tight]
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #list(
+      tight: false,
+      [First item],
+      [Second item],
+    )
+  source: https://typst.app/docs/reference/model/list/
+  notes: tight false spaces items with paragraph spacing. The markup tightness of a dash list is decided by blank lines.
+
+- id: typst.list.spacing-indent-set
+  concept: list-spacing
+  name: List spacing and indent
+  syntax: '#set list(indent: length, body-indent: length, spacing: length)'
+  names: [list, indent, body-indent, spacing]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set list(indent: 1em, body-indent: 0.6em, spacing: 0.8em)
+    - Wider indent
+    - Wider gap
+  source: https://typst.app/docs/reference/model/list/
+  notes: Indent is the offset of each item. Body-indent is the gap between marker and text.
+
+- id: typst.enum.markup-auto
+  concept: numbered-list
+  name: Numbered list by markup
+  syntax: '+ item'
+  names: []
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    + Preparations
+    + Analysis
+    + Conclusions
+  source: https://typst.app/docs/reference/model/enum/
+  notes: A plus sign starts an automatically numbered item. Numbers are assigned by position.
+
+- id: typst.enum.markup-explicit
+  concept: list-numbering-style
+  name: Explicitly numbered item by markup
+  syntax: '2. item'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    2. What is the first step?
+    5. I am confused.
+    + Moving on.
+  source: https://typst.app/docs/reference/model/enum/
+  notes: A number then a dot gives an explicit number for that item. Later plus items continue from it.
+
+- id: typst.enum.function
+  concept: numbered-list
+  name: Numbered list as a function
+  syntax: '#enum[item][item]'
+  names: [enum]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [children]
+  example: |
+    #enum[First][Second][Third]
+  source: https://typst.app/docs/reference/model/enum/
+  notes: Each content argument is one item.
+
+- id: typst.enum.item-number
+  concept: list-start
+  name: Enum item with a chosen number
+  syntax: '#enum.item(n)[content]'
+  names: [enum, item]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #enum(
+      enum.item(1)[First step],
+      enum.item(5)[Fifth step],
+      enum.item(10)[Tenth step],
+    )
+  source: https://typst.app/docs/reference/model/enum/
+  notes: The number argument is the item number. It is the function form of the explicit number.
+
+- id: typst.enum.numbering-set
+  concept: list-numbering-style
+  name: Enum numbering style
+  syntax: '#set enum(numbering: "a)")'
+  names: [enum, numbering]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set enum(numbering: "a)")
+    + Starting off
+    + Don't forget step two
+  source: https://typst.app/docs/reference/model/enum/
+  notes: The numbering accepts the same patterns as the numbering function.
+
+- id: typst.enum.nested-numbering
+  concept: list-numbering-style
+  name: Nested numbering pattern
+  syntax: '#set enum(numbering: "1.a)")'
+  names: [enum, numbering]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set enum(numbering: "1.a)")
+    + Different
+    + Numbering
+      + Nested
+      + Items
+    + Style
+  source: https://typst.app/docs/reference/model/enum/
+  notes: Several counting symbols in one pattern apply to nested enums.
+
+- id: typst.enum.start-option
+  concept: list-start
+  name: Start number
+  syntax: '#enum(start: n, ...)'
+  names: [enum, start]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #enum(
+      start: 3,
+      [Skipping],
+      [Ahead],
+    )
+  source: https://typst.app/docs/reference/model/enum/
+  notes: The default auto starts at one.
+
+- id: typst.enum.full-option
+  concept: list-numbering-style
+  name: Full nested numbering
+  syntax: '#set enum(full: true)'
+  names: [enum, full]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set enum(numbering: "1.a)", full: true)
+    + Cook
+      + Heat water
+      + Add ingredients
+    + Eat
+  source: https://typst.app/docs/reference/model/enum/
+  notes: Full shows the numbers of every parent enum in each nested number.
+
+- id: typst.enum.reversed-option
+  concept: list-numbering-style
+  name: Count down numbering
+  syntax: '#set enum(reversed: true)'
+  names: [enum, reversed]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set enum(reversed: true)
+    + Coffee
+    + Tea
+    + Milk
+  source: https://typst.app/docs/reference/model/enum/
+  notes: The numbers run down from the count of items.
+
+- id: typst.terms.markup
+  concept: description-list
+  name: Term list by markup
+  syntax: '/ Term: description'
+  names: []
+  context: block
+  priority: P1
+  behavior: container
+  editable: [term, description]
+  example: |
+    / Ligature: A merged glyph.
+    / Kerning: A spacing adjustment
+      between two adjacent letters.
+  source: https://typst.app/docs/reference/model/terms/
+  notes: The colon separates term and description. A description can continue on indented lines.
+
+- id: typst.terms.function-loop
+  concept: description-list
+  name: Term list generated in a loop
+  syntax: '#for (k, v) in dict [/ #k: #v]'
+  names: [for, terms]
+  context: block
+  priority: P3
+  behavior: generated
+  example: |
+    #for (year, product) in ("1978": "TeX", "1984": "LaTeX") [
+      / #product: Born in #year.
+    ]
+  source: https://typst.app/docs/reference/model/terms/
+  notes: Adjacent term items from a loop merge into one list.
+
+- id: typst.terms.separator-set
+  concept: description-list
+  name: Term separator
+  syntax: '#set terms(separator: [...])'
+  names: [terms, separator]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set terms(separator: [: ])
+    / Colon: A nice separator symbol.
+  source: https://typst.app/docs/reference/model/terms/
+  notes: The separator is content between term and description. A horizontal space is a valid alternative.
+
+- id: typst.terms.hanging-indent-set
+  concept: indentation
+  name: Hanging indent for term descriptions
+  syntax: '#set terms(hanging-indent: length)'
+  names: [terms, hanging-indent]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set terms(hanging-indent: 0pt)
+    / Term: This term list has no hanging indent and wraps under the term.
+  source: https://typst.app/docs/reference/model/terms/
+  notes: The hanging indent adds to the whole item indent.
+
+- id: typst.terms.spacing-indent-set
+  concept: list-spacing
+  name: Term list spacing and indent
+  syntax: '#set terms(spacing: length, indent: length)'
+  names: [terms, spacing, indent]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set terms(spacing: 1em, indent: 1em)
+    / Fact: Items are spaced and indented.
+    / Tip: A second item.
+  source: https://typst.app/docs/reference/model/terms/
+  notes: The default auto spacing follows the tight or wide state of the list.
+
+- id: typst.quote.inline
+  concept: inline-quote
+  name: Inline quotation
+  syntax: '#quote[content]'
+  names: [quote]
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    Plato wrote that #quote[I know that I know nothing] in the dialogue.
+  source: https://typst.app/docs/reference/model/quote/
+  notes: Inline quotes get double quote marks from the language. The quote marks are generated, not typed.
+
+- id: typst.quote.block
+  concept: block-quote
+  name: Block quotation
+  syntax: '#quote(block: true)[content]'
+  names: [quote, block]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    #quote(block: true)[
+      You cannot pass. The dark fire will not avail you.
+    ]
+  source: https://typst.app/docs/reference/model/quote/
+  notes: Block quotes are indented on both sides and have no quote marks by default.
+
+- id: typst.quote.attribution
+  concept: block-quote
+  name: Quotation with attribution
+  syntax: '#quote(attribution: [name])[content]'
+  names: [quote, attribution]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body, attribution]
+  example: |
+    #quote(
+      block: true,
+      attribution: [René Descartes],
+    )[
+      cogito, ergo sum
+    ]
+  source: https://typst.app/docs/reference/model/quote/
+  notes: Attribution is shown for block quotes by default. An inline quote with attribution needs a show rule to display it.
+
+- id: typst.quote.attribution-label
+  concept: citation
+  name: Quotation attributed to a bibliography entry
+  syntax: '#quote(attribution: <key>)[content]'
+  names: [quote, attribution, bibliography]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #set quote(block: true)
+    #quote(attribution: <smith2020>)[
+      Plain statements of method help readers reproduce results.
+    ]
+
+    #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/quote/
+  notes: The label is the citation key of a bibliography entry, so the attribution is a cross-reference.
+
+- id: typst.quote.quotes-option
+  concept: quotation-marks
+  name: Quote marks option
+  syntax: '#quote(quotes: true)[content]'
+  names: [quote, quotes]
+  context: inline
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #quote(quotes: true, block: true)[Block quote with marks.]
+    #quote(quotes: false)[Inline quote without marks.]
+  source: https://typst.app/docs/reference/model/quote/
+  notes: The default auto adds marks for inline quotes and not for block quotes.
+
+- id: typst.quote.block-set-rule
+  concept: block-quote
+  name: Block quotes by default
+  syntax: '#set quote(block: true)'
+  names: [quote, block]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set quote(block: true)
+    #quote(attribution: [Plato])[
+      Everything that is visible is a shadow of something else.
+    ]
+  source: https://typst.app/docs/reference/model/quote/
+  notes: A set rule makes every later quote a block quote.
+
+- id: typst.raw.block-fence
+  concept: code-block
+  name: Code block with language
+  syntax: '```lang'
+  names: [raw]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    ```python
+    def area(r):
+        return 3.14 * r * r
+    ```
+  variants:
+    - |
+      ````typ
+      ```
+      nested fence with four backticks outside
+      ```
+      ````
+  source: https://typst.app/docs/reference/text/raw/
+  notes: Three or more backticks start a block. Text after the fence up to the first whitespace is the language tag, but in this version only identifier-like text counts as a tag. The content is verbatim.
+
+- id: typst.raw.block-function
+  concept: code-block
+  name: Raw block as a function
+  syntax: '#raw("text", block: true, lang: "lang")'
+  names: [raw, block, lang]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    #raw("x <- 1\nprint(x)", block: true, lang: "r")
+  source: https://typst.app/docs/reference/text/raw/
+  notes: The string argument holds escaped newlines. The language tag can contain characters that a fence cannot.
+
+- id: typst.raw.block-from-file
+  concept: code-from-file
+  name: Code block read from a file
+  syntax: '#raw(read("file"), block: true, lang: "lang")'
+  names: [raw, read, block, lang]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #raw(read("chapter.typ"), block: true, lang: "typ")
+  source: https://typst.app/docs/reference/text/raw/
+  notes: The file contents are read as a string, so the code is not parsed as markup. The file name must exist in the project.
+
+- id: typst.raw.line-show
+  concept: code-block-numbered
+  name: Line numbers for a code block
+  syntax: '#show raw.line: it => ...'
+  names: [show, raw, line, number, body]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #show raw.line: it => {
+      text(fill: gray)[#it.number]
+      h(1em)
+      it.body
+    }
+    ```python
+    a = 1
+    b = 2
+    ```
+  source: https://typst.app/docs/reference/text/raw/
+  notes: Each line of a raw block is a raw line element with number, count and body fields. A show rule can add line numbers or highlight lines.
+
+- id: typst.raw.theme-option
+  concept: code-block-highlighted
+  name: Syntax highlighting theme option
+  syntax: '#set raw(theme: none)'
+  names: [raw, theme]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set raw(theme: none)
+    ```typ
+    #let hi = "plain"
+    ```
+  source: https://typst.app/docs/reference/text/raw/
+  notes: none turns off highlighting, auto uses the default theme, and a path loads a tmTheme file.
+
+- id: typst.raw.set-options
+  concept: code-block
+  name: Code block layout options
+  syntax: '#set raw(tab-size: n, align: alignment)'
+  names: [raw, tab-size, align]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set raw(tab-size: 8, align: center)
+    ```typc
+    let f(x) = x
+    ```
+  source: https://typst.app/docs/reference/text/raw/
+  notes: The tab size is a number of spaces. The align argument aligns lines inside the block.
+
+- id: typst.verse.line-breaks
+  concept: verse
+  name: Verse with line breaks
+  syntax: 'line \ line \ line'
+  names: [block, linebreak]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #align(center)[
+      Shall I compare thee to a summer's day? \
+      Thou art more lovely and more temperate.
+    ]
+  source: https://typst.app/docs/reference/text/linebreak/
+  notes: Typst has no verse element. Use a block or align with hard line breaks. A parser should keep the line breaks on save.
