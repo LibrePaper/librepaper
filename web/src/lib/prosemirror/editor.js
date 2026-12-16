@@ -28,6 +28,7 @@ import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { createQuartoCellIntegration } from "./cell-integration.js";
 import { createFrameAction, replaceTypstContainerTitle } from "./frame-controls.js";
 import { latexHeadingCommandForLevel } from "./headings.js";
+import { nativeCitation } from "./citations.js";
 import { createSnapshotCache } from "./snapshot.js";
 import { visibleClipboardText } from "./clipboard.js";
 import { scanInlineCode } from "./inline-scanner.js";
@@ -35,6 +36,19 @@ import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChang
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
+
+function keepPositionVisible(view, pos, margin = 24) {
+  const scroller = view.dom.closest(".pm-app-scroll");
+  if (!scroller) return;
+  try {
+    const bounds = scroller.getBoundingClientRect();
+    const caret = view.coordsAtPos(pos);
+    const top = bounds.top + margin;
+    const bottom = bounds.bottom - margin;
+    if (caret.top < top) scroller.scrollTop -= top - caret.top;
+    else if (caret.bottom > bottom) scroller.scrollTop += caret.bottom - bottom;
+  } catch { /* The position may be an opaque atom boundary without DOM coordinates. */ }
+}
 
 function labelsFor(labels) {
   return {
@@ -531,6 +545,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   };
   let committedState;
   let pendingTransactions = [];
+  let scrollRestoreFrame = 0;
   const composition = createCompositionBuffer();
   let compositionTransactions = [];
   let compositionUnsafe = false;
@@ -935,6 +950,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
   });
   committedState = view.state;
+  // Visual mode may be opened from a source caret well below the fold. Restore
+  // that native location into view without focusing or changing document text.
+  if (initialSourceSelection) keepPositionVisible(view, view.state.selection.head);
 
   const objectControls = makeObjectEditor(view, text, { getSource: () => draft, onDraft: retainDialogDraft });
   objectEditor.open = objectControls.open;
@@ -970,6 +988,21 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const selectionState = pendingTransactions.length ? committedState : view.state;
     const oldSelection = selectionState.selection;
     const oldMap = getSnapshot(draft).map;
+    // When source changes arrive from collaboration or the source editor,
+    // keep the same native position at the same screen coordinate. A fixed
+    // scrollTop is unstable when edits above the viewport change page height.
+    const scrollPort = view.dom.closest(".pm-app-scroll");
+    let scrollAnchor = null;
+    if (scrollPort) {
+      const bounds = scrollPort.getBoundingClientRect();
+      const page = view.dom.getBoundingClientRect();
+      const y = Math.min(bounds.bottom - 24, bounds.top + Math.max(40, bounds.height * 0.32));
+      const point = view.posAtCoords({ left: Math.min(page.right - 12, page.left + 80), top: y });
+      const offset = point ? oldMap.toSource(point.pos, 1) : null;
+      if (offset != null) {
+        try { scrollAnchor = { offset, y: view.coordsAtPos(point.pos).top }; } catch { /* Ignore a transient non-rendered boundary. */ }
+      }
+    }
     const active = selectionState.storedMarks ?? oldSelection.$head.marks();
     const anchorAssoc = oldSelection.empty ? (active.length ? -1 : 1) : oldSelection.anchor <= oldSelection.head ? -1 : 1;
     const headAssoc = oldSelection.empty ? anchorAssoc : oldSelection.head >= oldSelection.anchor ? 1 : -1;
@@ -980,6 +1013,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       sourceHead = sourceChanges.mapPos(sourceHead, headAssoc);
     }
     const nextMap = nextSnapshot.map;
+    if (scrollAnchor && sourceChanges?.mapPos) scrollAnchor.offset = sourceChanges.mapPos(scrollAnchor.offset, 1);
     const visualAnchor = sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc);
     const visualHead = sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc);
     const tr = closeHistory(view.state.tr).replaceWith(0, oldDoc.content.size, doc.content);
@@ -1003,7 +1037,35 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     } finally {
       updating = false;
     }
+    if (scrollRestoreFrame) cancelAnimationFrame(scrollRestoreFrame);
+    scrollRestoreFrame = scrollAnchor && scrollPort?.isConnected ? requestAnimationFrame(() => {
+      scrollRestoreFrame = 0;
+      if (view.isDestroyed || !scrollPort.isConnected) return;
+      const pos = nextMap.toVisual(scrollAnchor.offset, 1);
+      if (pos == null) return;
+      try { scrollPort.scrollTop += view.coordsAtPos(pos).top - scrollAnchor.y; } catch { /* The position may be a non-rendered opaque boundary. */ }
+    }) : 0;
     notifySelection(view.state);
+  };
+  const insertCitation = key => {
+    const insertion = nativeCitation(format, key);
+    const selection = view.state.selection;
+    const marks = view.state.storedMarks ?? selection.$from.marks();
+    if (!insertion || view.composing || !selection.empty || !selection.$from.parent.inlineContent ||
+        selection.$from.parent.type.name === "metadata_title" || marks.some(mark => mark.type.name === "code") || pendingTransactions.length) return false;
+    const map = getSnapshot(draft).map;
+    const assoc = view.state.storedMarks?.length ? -1 : 1;
+    const from = map.toSource(selection.head, assoc);
+    if (!Number.isInteger(from) || map.toVisual(from, assoc) !== selection.head ||
+        (map.spans || []).some(span => from > span.from && from < span.to)) return false;
+    const change = { from, to: from, expected: "", insert: insertion };
+    const next = draft.slice(0, from) + insertion + draft.slice(from);
+    let committed = false;
+    try { committed = onChange({ changes: [change], source: next, baseSource: draft }) === true; }
+    catch { committed = false; }
+    if (!committed) return false;
+    setSource(next, null, { sourceOffset: from + insertion.length });
+    return true;
   };
   return {
     view,
@@ -1088,6 +1150,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (visualAnchor == null || visualHead == null) return false;
       const tr = view.state.tr.setSelection(TextSelection.between(doc.resolve(visualAnchor), doc.resolve(visualHead)));
       view.dispatch(tr.scrollIntoView());
+      keepPositionVisible(view, visualHead);
       if (focus) view.focus();
       return true;
     },
@@ -1100,6 +1163,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         return done;
       }
     },
+    insertCitation,
     resumeDraft(record) {
       const resumed = record?.kind === "object" ? objectControls.resume(record)
         : record?.kind === "frame" ? frameControls.resume(record) : false;
@@ -1124,6 +1188,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
     setSource,
     destroy() {
+      if (scrollRestoreFrame) cancelAnimationFrame(scrollRestoreFrame);
       if (compositionFinishTimer != null) clearTimeout(compositionFinishTimer);
       if (composition.active && compositionTransactions.some(transaction => transaction.docChanged)) {
         retainRejectedDraft(view.state, "composition-interrupted");

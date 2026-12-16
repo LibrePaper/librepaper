@@ -105,7 +105,7 @@ Beta.
   ];
   for (const [format, source, replacement] of cases) {
     const before = EditorState.create({ schema, doc: docFor(source, format) });
-    const [first, second] = blocks(before.doc);
+    const [first, second] = blocks(before.doc).slice(-2);
     const from = first.from + 1 + 2;
     const to = second.from + 1 + 1;
     // Select the end of the first paragraph and start of the second. The

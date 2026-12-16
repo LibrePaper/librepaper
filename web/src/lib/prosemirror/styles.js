@@ -4,10 +4,9 @@ const safeLength = value => /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px
 const safeColor = value => /^(?:#[\da-f]{3,8}|[a-z]{1,24}|(?:rgb|hsl)a?\([\d.% ,+-]+\))$/i.test(value);
 const safeFont = value => /^[\w -]{1,64}$/.test(value);
 const safeWeight = value => /^(?:normal|bold|light|medium|[1-9]00)$/.test(value);
+const safeLanguage = value => /^(?:[A-Za-z]{2,8})(?:-[A-Za-z0-9]{1,8})*$/.test(value);
 
-export function safeTextStyle(args) {
-  const style = {};
-  if (safeLength(args.trim())) style.fontSize = args.trim();
+function splitArguments(args) {
   const parts = [];
   let start = 0, depth = 0, quote = null, escaped = false;
   for (let i = 0; i < args.length; i++) {
@@ -21,10 +20,34 @@ export function safeTextStyle(args) {
     else if (char === "," && depth === 0) { parts.push(args.slice(start, i)); start = i + 1; }
   }
   parts.push(args.slice(start));
-  for (const part of parts) {
-    const match = /^\s*([\w-]+)\s*:\s*(.*?)\s*$/.exec(part);
-    if (!match) continue;
-    let value = match[2].replace(/^(['"])(.*)\1$/, "$2");
+  return parts;
+}
+
+const namedValue = part => /^\s*([\w-]+)\s*:\s*(.*?)\s*$/.exec(part);
+const unquote = value => value.replace(/^(['"])(.*)\1$/, "$2");
+
+export function safeTextLang(args) {
+  for (const part of splitArguments(String(args || ""))) {
+    const match = namedValue(part);
+    if (match?.[1] !== "lang") continue;
+    const value = unquote(match[2]);
+    return safeLanguage(value) ? value : "";
+  }
+  return "";
+}
+
+export function safeTextStyle(args) {
+  const style = {};
+  if (safeLength(args.trim())) style.fontSize = args.trim();
+  for (const part of splitArguments(String(args || ""))) {
+    const match = namedValue(part);
+    if (!match) {
+      const value = part.trim();
+      if (!style.fontSize && safeLength(value)) style.fontSize = value;
+      else if (!style.color && safeColor(value)) style.color = value;
+      continue;
+    }
+    let value = unquote(match[2]);
     value = /^rgb\(\s*['"](#[\da-f]{3,8})['"]\s*\)$/i.exec(value)?.[1] || value;
     if (match[1] === "size" && safeLength(value)) style.fontSize = value;
     else if (match[1] === "fill" && safeColor(value)) style.color = value;
@@ -40,20 +63,25 @@ export function safeTextStyle(args) {
 /** @type {Record<string, import("prosemirror-model").MarkSpec>} */
 export const styleMarkSpecs = {
   code: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["code", { class: "pm-code" }, 0] },
-  underline: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-underline" }, 0] },
-  strike: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-strike" }, 0] },
-  smallcaps: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-smallcaps" }, 0] },
+  underline: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-underline" }, 0] },
+  strike: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-strike" }, 0] },
+  smallcaps: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-smallcaps" }, 0] },
   highlight: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["mark", { class: "pm-highlight" }, 0] },
   subscript: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["sub", 0] },
   superscript: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["sup", 0] },
-  span: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, attributes: { default: "" } }, toDOM: () => ["span", { class: "pm-span" }, 0] },
+  span: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, attributes: { default: "" } }, toDOM: () => ["span", { class: "pm-span" }, 0] },
   roman: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-roman" }, 0] },
+  normal: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-normal" }, 0] },
   sans: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-sans" }, 0] },
+  slanted: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-slanted" }, 0] },
+  upright: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-upright" }, 0] },
+  medium: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-medium" }, 0] },
+  enquote: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["q", { class: "pm-enquote" }, 0] },
   text_style: {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, args: { default: "" } },
     toDOM(mark) {
       const style = safeTextStyle(mark.attrs.args);
-      return ["span", { class: "pm-text-style", style: Object.entries(style).map(([key, value]) => `${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}:${value}`).join(";") }, 0];
+      return ["span", { class: "pm-text-style", lang: safeTextLang(mark.attrs.args) || undefined, style: Object.entries(style).map(([key, value]) => `${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}:${value}`).join(";") }, 0];
     },
   },
   text_color: {
@@ -63,9 +91,10 @@ export const styleMarkSpecs = {
 };
 
 const latexStyle = new Map([
-  ["texttt", "code"], ["textsc", "smallcaps"], ["textrm", "roman"], ["textsf", "sans"],
+  ["texttt", "code"], ["textsc", "smallcaps"], ["textrm", "roman"], ["textnormal", "normal"], ["textsf", "sans"],
   ["textsuperscript", "superscript"], ["textsubscript", "subscript"], ["underline", "underline"],
   ["sout", "strike"], ["hl", "highlight"],
+  ["textsl", "slanted"], ["textup", "upright"], ["textmd", "medium"],
 ]);
 const typstStyle = new Map([["underline", "underline"], ["strike", "strike"], ["smallcaps", "smallcaps"]]);
 
@@ -73,6 +102,38 @@ const typstStyle = new Map([["underline", "underline"], ["strike", "strike"], ["
 export function scanStyleInline(source, format) {
   const found = [];
   if (format === "latex") {
+    const enquote = /\\enquote\*?\s*\{/g;
+    for (const match of source.matchAll(enquote)) {
+      const openAt = match.index + match[0].lastIndexOf("{");
+      const end = balancedGroupEnd(source, openAt, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      found.push({ from: match.index, to: end, contentFrom: openAt + 1, contentTo: end - 1, type: "enquote", open: source.slice(match.index, openAt + 1), close: "}" });
+    }
+    const declaration = /\{\s*\\(bfseries|itshape|scshape|ttfamily|rmfamily|sffamily|normalfont|em|bf|it|sc|tt|rm|sf)\b\s+/g;
+    const declarationStyle = new Map([
+      ["bfseries", "strong"], ["bf", "strong"], ["itshape", "em"], ["it", "em"], ["em", "em"],
+      ["scshape", "smallcaps"], ["sc", "smallcaps"], ["ttfamily", "code"], ["tt", "code"],
+      ["rmfamily", "roman"], ["rm", "roman"], ["sffamily", "sans"], ["sf", "sans"], ["normalfont", "normal"],
+    ]);
+    for (const match of source.matchAll(declaration)) {
+      const openAt = match.index;
+      const end = balancedGroupEnd(source, openAt, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(openAt, end))) continue;
+      found.push({ from: openAt, to: end, contentFrom: match.index + match[0].length, contentTo: end - 1, type: declarationStyle.get(match[1]), open: source.slice(openAt, match.index + match[0].length), close: "}" });
+    }
+    const scopedColor = /\{\s*\\color\s*\{/g;
+    for (const match of source.matchAll(scopedColor)) {
+      const colorOpen = match.index + match[0].lastIndexOf("{");
+      const colorEnd = balancedGroupEnd(source, colorOpen, "{", "}");
+      if (colorEnd == null) continue;
+      const end = balancedGroupEnd(source, match.index, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      const color = source.slice(colorOpen + 1, colorEnd - 1).trim();
+      if (!safeColor(color)) continue;
+      const contentStart = colorEnd;
+      const whitespace = /^\s*/.exec(source.slice(contentStart, end - 1))?.[0] || "";
+      found.push({ from: match.index, to: end, contentFrom: contentStart + whitespace.length, contentTo: end - 1, type: "text_color", open: source.slice(match.index, contentStart + whitespace.length), close: "}", color });
+    }
     const colored = /\\textcolor\s*\{/g;
     for (const match of source.matchAll(colored)) {
       const colorOpen = match.index + match[0].lastIndexOf("{");
@@ -84,7 +145,7 @@ export function scanStyleInline(source, format) {
       const open = source.slice(match.index, colorEnd + 1);
       found.push({ from: match.index, to: end, contentFrom: colorEnd + 1, contentTo: end - 1, type: "text_color", open, close: "}", color });
     }
-    const re = /\\(texttt|textsc|textrm|textsf|textsuperscript|textsubscript|underline|sout|hl)\s*\{/g;
+    const re = /\\(texttt|textsc|textrm|textnormal|textsf|textsl|textup|textmd|textsuperscript|textsubscript|underline|sout|hl)\s*\{/g;
     for (const match of source.matchAll(re)) {
       const open = match.index + match[0].lastIndexOf("{");
       const end = balancedGroupEnd(source, open, "{", "}");

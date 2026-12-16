@@ -4,6 +4,7 @@ import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./c
 import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { parseQuartoDiv, serializeQuartoDiv, isQuartoDivOpening } from "./quarto-structures.js";
+import { findMetadataTitle, replaceMetadataTitle } from "./metadata-title.js";
 // Lossless Markdown-family projection for the ProseMirror prototype. Anything
 // outside the small supported subset stays as an opaque native source block.
 const node = (type, attrs = {}, content) => ({
@@ -21,6 +22,7 @@ const withSource = (value, raw, format, leading = "", trailing = "") => {
 const text = value => value ? { type: "text", text: value } : null;
 
 function inline(source, format) {
+  let spanSequence = 0;
   const pattern = format === "org"
     ? /\$([^$\n]+)\$|\*\*([^*]+)\*\*|\*([^*\n]+)\*|\/([^/\n]+)\//g
     : /\$([^$\n]+)\$|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+)\*|_([^_\n]+)_/g;
@@ -63,8 +65,12 @@ function inline(source, format) {
         type = classes.includes(".strikeout") ? "strike" : classes.includes(".smallcaps") ? "smallcaps" : classes.includes(".underline") ? "underline" : "span";
       }
       const inner = inlineMarkup(content);
-      if (inner.length !== 1 || inner[0].type !== "text" || "marks" in inner[0]) items.push(rawInline(match[0]));
-      else items.push({ type: "text", text: content, marks: [{ type, attrs: { sourceOpen: open, sourceClose: close } }] });
+      if (inner.some(item => item.type !== "text")) items.push(rawInline(match[0]));
+      else {
+        const outer = { type, attrs: { sourceOpen: open, sourceClose: close, sourceId: `markdown-span-${++spanSequence}`, ...(type === "span" ? { attributes: attributes.slice(1, -1) } : {}) } };
+        items.push(...inner.map(item => ({ ...item, marks: [...("marks" in item && Array.isArray(item.marks) ? item.marks : []).map(mark =>
+          ["strong", "em"].includes(mark.type) ? { ...mark, attrs: { ...mark.attrs, sourceOrder: 2 } } : mark), outer] })));
+      }
       cursor = start + match[0].length;
     }
     if (cursor < plain.length) items.push(...inlineMarkup(plain.slice(cursor)));
@@ -342,31 +348,61 @@ export function parseMarkdown(source, format = "markdown") {
   body = body.slice(leading.length);
   const context = { cellIndex: 0 };
   const blocks = splitBlocks(body, format).map(raw => parseBlock(raw, format, context)).filter(Boolean);
+  const title = findMetadataTitle(source, format);
+  const visibleText = block => (block.content || []).map(item => item.type === "text" ? item.text : item.attrs?.value || "").join("");
+  if (title?.value.trim() && !(blocks[0]?.type === "heading" && blocks[0].attrs.level === 1 && visibleText(blocks[0]).trim() === title.value.trim())) {
+    blocks.unshift(node("metadata_title", { format, originalValue: title.value }, [text(title.value)]));
+  }
   if (!blocks.length) { prefix += body; blocks.push(node("paragraph")); }
   const doc = node("doc", { prefix, suffix: "", source, original: null, format }, blocks);
   doc.attrs.original = fingerprint(doc);
   return doc;
 }
 
+function applyInlineMark(result, mark, format) {
+  const strong = mark.type === "strong";
+  if (mark.attrs?.sourceOpen) return mark.attrs.sourceOpen + result + (mark.attrs.sourceClose ?? mark.attrs.sourceOpen);
+  if (mark.type === "strike") return `~~${result}~~`;
+  if (mark.type === "superscript") return `^${result.replaceAll(" ", "\\ ")}^`;
+  if (mark.type === "subscript") return `~${result}~`;
+  if (mark.type === "span") return `[${result}]{${mark.attrs?.attributes || ""}}`;
+  if (format === "org") return `${strong ? "*" : "/"}${result}${strong ? "*" : "/"}`;
+  return `${strong ? "**" : "*"}${result}${strong ? "**" : "*"}`;
+}
+
+function sameMark(a, b) { return a.type === b.type && JSON.stringify(a.attrs || {}) === JSON.stringify(b.attrs || {}); }
+
+function inlineChildrenOut(values, format) {
+  let result = "";
+  for (let index = 0; index < values.length;) {
+    const value = values[index];
+    const outer = value.type === "text" && (value.marks || []).find(mark =>
+      mark.attrs?.sourceOpen === "[" && mark.attrs?.sourceClose?.startsWith("]{") && ["span", "underline", "smallcaps", "strike"].includes(mark.type));
+    if (!outer) { result += inlineOut(value, format); index++; continue; }
+    const group = [];
+    while (index < values.length) {
+      const candidate = values[index];
+      const candidateOuter = candidate.type === "text" && (candidate.marks || []).find(mark =>
+        mark.attrs?.sourceOpen === "[" && mark.attrs?.sourceClose?.startsWith("]{") && ["span", "underline", "smallcaps", "strike"].includes(mark.type));
+      if (!candidateOuter || !sameMark(candidateOuter, outer)) break;
+      group.push(inlineOut({ ...candidate, marks: candidate.marks.filter(mark => !sameMark(mark, outer)) }, format));
+      index++;
+    }
+    result += applyInlineMark(group.join(""), outer, format);
+  }
+  return result;
+}
+
 function inlineOut(value, format) {
   if (value.type === "raw_inline") return value.attrs.value;
   if (value.type === "text") {
     let result = value.text;
-    for (const mark of value.marks || []) {
-      const strong = mark.type === "strong";
-      if (mark.attrs?.sourceOpen) result = mark.attrs.sourceOpen + result + (mark.attrs.sourceClose ?? mark.attrs.sourceOpen);
-      else if (mark.type === "strike") result = `~~${result}~~`;
-      else if (mark.type === "superscript") result = `^${result.replaceAll(" ", "\\ ")}^`;
-      else if (mark.type === "subscript") result = `~${result.replaceAll(" ", "\\ ")}~`;
-      else if (mark.type === "span") result = `[${result}]{${mark.attrs?.attributes || ""}}`;
-      else if (format === "org") result = `${strong ? "*" : "/"}${result}${strong ? "*" : "/"}`;
-      else result = `${strong ? "**" : "*"}${result}${strong ? "**" : "*"}`;
-    }
+    for (const mark of value.marks || []) result = applyInlineMark(result, mark, format);
     return result;
   }
   if (value.type === "math_inline") return `$${value.attrs.value}$`;
   if (value.type === "math_display") return `$$${value.attrs.value}$$`;
-  return (value.content || []).map(child => inlineOut(child, format)).join("");
+  return inlineChildrenOut(value.content || [], format);
 }
 
 function renderBlock(value, format) {
@@ -404,11 +440,11 @@ function renderBlock(value, format) {
       : /^(#{1,6})([ \t]+)[\s\S]*$/.exec(body);
     const marker = format === "org" ? "*".repeat(attrs.level || 1) : "#".repeat(attrs.level || 1);
     const separator = syntax?.[2] || " ";
-    rendered = `${marker}${separator}${children.map(x => inlineOut(x, format)).join("")}${format === "org" ? "" : (attrs.optional || "")}`;
+    rendered = `${marker}${separator}${inlineChildrenOut(children, format)}${format === "org" ? "" : (attrs.optional || "")}`;
   }
-  else if (value.type === "paragraph") rendered = children.map(x => inlineOut(x, format)).join("");
+  else if (value.type === "paragraph") rendered = inlineChildrenOut(children, format);
   else if (value.type === "figure") {
-    const caption = children[0]?.content?.map(x => inlineOut(x, format)).join("") || "";
+    const caption = inlineChildrenOut(children[0]?.content || [], format);
     rendered = `![${caption}](${attrs.src}${attrs.options || ""})${attrs.graphicsOptions || ""}`;
   } else if (value.type === "math_display") rendered = `$$\n${attrs.value}\n$$`;
   else if (value.type === "ordered_list" || value.type === "bullet_list") {
@@ -431,7 +467,7 @@ function renderBlock(value, format) {
         const number = /^(\d+)[.)]/.exec(marker)?.[1];
         if (number) previousOrdered = Number(number);
       } else previousMarker = marker;
-      return `${marker}${(item.content || []).map(block => (block.content || []).map(x => inlineOut(x, format)).join("")).join("\n")}`;
+      return `${marker}${(item.content || []).map(block => inlineChildrenOut(block.content || [], format)).join("\n")}`;
     }).join(attrs.raw?.includes("\r\n") ? "\r\n" : "\n");
   } else rendered = children.map(child => renderBlock(child, format)).join("\n\n");
   return `${attrs.leading ?? attrs.raw?.match(/^\s*/)?.[0] ?? ""}${rendered}${attrs.trailing ?? attrs.raw?.match(/\s*$/)?.[0] ?? ""}`;
@@ -441,6 +477,14 @@ export function serializeMarkdown(doc, format = doc.attrs?.format || "markdown")
   if (!["markdown", "quarto", "org"].includes(format)) throw new Error(`Unsupported format ${format}`);
   const attrs = doc.attrs || {};
   if (attrs.source != null && attrs.original === fingerprint(doc)) return attrs.source;
-  const body = joinBlocks(renderBlock, doc.content || [], format, attrs.source?.includes("\r\n") ? "\r\n" : "\n");
-  return `${attrs.prefix || ""}${body}${attrs.suffix || ""}`;
+  const metadata = (doc.content || []).find(block => block.type === "metadata_title");
+  let prefix = attrs.prefix || "";
+  if (metadata) {
+    const value = (metadata.content || []).map(item => item.type === "text" ? item.text : "").join("");
+    prefix = replaceMetadataTitle(prefix, format, value, metadata.attrs.originalValue);
+    if (prefix == null) throw new Error("Cannot safely update metadata title");
+  }
+  const blocks = (doc.content || []).filter(block => block.type !== "metadata_title");
+  const body = joinBlocks(renderBlock, blocks, format, attrs.source?.includes("\r\n") ? "\r\n" : "\n");
+  return `${prefix}${body}${attrs.suffix || ""}`;
 }

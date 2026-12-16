@@ -2525,7 +2525,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget.id}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} activeFile={() => pmTarget?.id} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

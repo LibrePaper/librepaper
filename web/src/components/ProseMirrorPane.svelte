@@ -4,8 +4,9 @@
   import { m } from "../lib/paraglide/messages.js";
   import { undo, redo } from "../lib/loro-undo.js";
   import { VERBS } from "../lib/annotating.js";
+  import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, project, fileId, activeFile, keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {} } = $props();
+  let { target, format, project, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {} } = $props();
   let host = $state(null);
   let editor;
   let applying = false;
@@ -18,6 +19,12 @@
   let selectedText = $state(false);
   let canCopyNativeSource = $state(false);
   let nativeCopyFailed = $state(false);
+  let citationDialog;
+  let citationInput = $state(null);
+  let citationOpen = $state(false);
+  let citationQuery = $state("");
+  let citationFailed = $state(false);
+  const citationMatches = $derived(rankEntries(bibliography, citationQuery).slice(0, 100));
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid());
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
@@ -91,6 +98,28 @@
   function updateNativeCopyAvailability() {
     const range = editor?.getSourceSelection();
     canCopyNativeSource = Boolean(range && Number.isInteger(range.anchor) && Number.isInteger(range.head) && range.anchor !== range.head);
+  }
+
+  async function openCitationPicker() {
+    citationQuery = "";
+    citationFailed = false;
+    citationOpen = true;
+    await tick();
+    if (citationDialog && !citationDialog.open) citationDialog.showModal();
+    citationInput?.focus();
+  }
+
+  function closeCitationPicker() {
+    citationOpen = false;
+    if (citationDialog?.open) citationDialog.close();
+    editor?.focus();
+  }
+
+  function chooseCitation(key) {
+    if (editor?.insertCitation(key)) {
+      citationFailed = false;
+      closeCitationPicker();
+    } else citationFailed = true;
   }
 
   function search(direction = 1, restart = false) {
@@ -169,6 +198,7 @@
         onSelect: selection => {
           selectedText = selection.from < selection.to;
           updateNativeCopyAvailability();
+          onCaret();
         },
         onRejectedDraft: (source, reason) => {
           if (source == null && recoveryDraft?.kind) return;
@@ -201,8 +231,30 @@
     <button type="button" data-pm-copy-native-source disabled={!canCopyNativeSource} title={m.pm_copy_native_source()} aria-label={m.pm_copy_native_source()} onclick={copyNativeSource}>
       ⧉
     </button>
+    <button type="button" data-pm-insert-citation title={m.pm_insert_citation()} aria-label={m.pm_insert_citation()} onclick={() => void openCitationPicker()}>
+      @
+    </button>
     {#if nativeCopyFailed}<span role="status">{m.pm_copy_native_failed()}</span>{/if}
   </div>
+  <dialog bind:this={citationDialog} class="pm-citation-picker" aria-label={m.pm_insert_citation()} onclose={() => { citationOpen = false; }} oncancel={event => { event.preventDefault(); closeCitationPicker(); }}>
+    <header>
+      <strong>{m.pm_insert_citation()}</strong>
+      <button type="button" aria-label={m.common_close()} title={m.common_close()} onclick={closeCitationPicker}>×</button>
+    </header>
+    <input bind:this={citationInput} data-pm-citation-search type="search" aria-label={m.pm_search_citations()} placeholder={m.pm_search_citations()} bind:value={citationQuery} />
+    {#if citationFailed}<p role="alert">{m.pm_citation_insert_failed()}</p>{/if}
+    {#if citationMatches.length}
+      <ul>
+        {#each citationMatches as entry (entry.key)}
+          <li><button type="button" data-pm-citation-entry={entry.key} onclick={() => chooseCitation(entry.key)}>
+            <span>{entryLabel(entry)}</span><small>{entryDetail(entry)}</small>
+          </button></li>
+        {/each}
+      </ul>
+    {:else}
+      <p>{m.pm_no_citations()}</p>
+    {/if}
+  </dialog>
   {#if review?.annotating && selectedText && !review.clean}
     <div class="pm-app-annotation-tools" role="toolbar" aria-label={m.pm_annotation_tools()}>
       {#each VERBS as verb}
@@ -260,6 +312,16 @@
   .pm-app-toolbar { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:.2rem; min-height:2.75rem; padding:.35rem .6rem; border-bottom:1px solid var(--color-border); background:var(--color-raised); }
   .pm-app-toolbar button { min-width:2rem; height:2rem; padding:0 .45rem; border:1px solid transparent; border-radius:.35rem; background:transparent; color:inherit; cursor:pointer; }
   .pm-app-toolbar button:hover { border-color:var(--color-border); background:var(--color-row-hover); }
+  .pm-citation-picker { width:min(34rem,calc(100vw - 2rem)); max-height:min(75vh,42rem); padding:0; border:1px solid var(--color-border); border-radius:.65rem; background:var(--color-raised); color:var(--color-text); box-shadow:0 12px 40px color-mix(in srgb,var(--color-text) 20%,transparent); }
+  .pm-citation-picker::backdrop { background:color-mix(in srgb,var(--color-text) 30%,transparent); }
+  .pm-citation-picker header { display:flex; align-items:center; justify-content:space-between; padding:.7rem .9rem; border-bottom:1px solid var(--color-border); }
+  .pm-citation-picker header button { min-width:2rem; min-height:2rem; border:0; border-radius:.3rem; background:transparent; color:inherit; cursor:pointer; }
+  .pm-citation-picker input { box-sizing:border-box; width:calc(100% - 1.2rem); margin:.6rem; padding:.5rem; border:1px solid var(--color-border); border-radius:.35rem; background:var(--color-subtle); color:inherit; }
+  .pm-citation-picker ul { max-height:55vh; margin:0; padding:0 .6rem .6rem; overflow:auto; list-style:none; }
+  .pm-citation-picker li button { display:flex; flex-direction:column; width:100%; padding:.55rem .6rem; border:0; border-radius:.35rem; background:transparent; color:inherit; text-align:left; cursor:pointer; }
+  .pm-citation-picker li button:hover,.pm-citation-picker li button:focus-visible { background:var(--color-row-hover); }
+  .pm-citation-picker small { margin-top:.15rem; color:var(--color-muted); }
+  .pm-citation-picker p { margin:.75rem; color:var(--color-muted); }
   .pm-app-search { position:absolute; z-index:4; top:3.25rem; right:.75rem; display:flex; align-items:center; gap:.35rem; max-width:calc(100% - 1.5rem); padding:.4rem; border:1px solid var(--color-border); border-radius:.5rem; background:var(--color-raised); box-shadow:0 3px 14px color-mix(in srgb,var(--color-text) 15%,transparent); }
   .pm-app-search input { width:min(18rem,40vw); min-width:7rem; padding:.4rem; border:1px solid var(--color-border); border-radius:.3rem; background:var(--color-raised); color:var(--color-text); }
   .pm-app-search span { min-width:4rem; font-size:.8rem; white-space:nowrap; }

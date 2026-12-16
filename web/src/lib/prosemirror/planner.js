@@ -2,6 +2,7 @@ import { structuralChanges } from "./structure.js";
 import { serialize } from "./core.js";
 import { Mapping } from "prosemirror-transform";
 import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } from "./native.js";
+import { encodeMetadataTitle, findMetadataTitle } from "./metadata-title.js";
 
 const fail = reason => ({ reason });
 const asJSON = node => node?.toJSON ? node.toJSON() : node;
@@ -123,7 +124,13 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
     }
     return null;
   }
-  let insert = escapeNativeText(newText, format);
+  const metadataParent = inlineParent(after.doc, from);
+  let insert;
+  if (metadataParent?.type?.name === "metadata_title") {
+    const info = findMetadataTitle(source, format);
+    insert = info ? encodeMetadataTitle(newText, info) : null;
+    if (insert == null) return null;
+  } else insert = escapeNativeText(newText, format);
   const marks = activeMarks(after.doc, from, afterTo);
   const beforeMarks = [...activeMarks(before.doc, from, beforeTo), ...activeMarks(before.doc, Math.max(0, from - 1), from)];
   const afterMarks = activeMarks(before.doc, beforeTo, Math.min(before.doc.content.size, beforeTo + 1));

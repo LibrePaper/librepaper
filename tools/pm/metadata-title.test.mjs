@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Schema } from "prosemirror-model";
+import { EditorState } from "prosemirror-state";
+import { parse, serialize, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
+import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
+import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
+
+const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
+const docFor = (source, format) => schema.nodeFromJSON(parse(source, format));
+
+function titleText(doc) {
+  const node = doc.child(0);
+  assert.equal(node.type.name, "metadata_title");
+  assert.equal(node.childCount, 1);
+  return node.firstChild;
+}
+
+function changeTitle(source, format, replacement) {
+  const doc = docFor(source, format);
+  let found = null;
+  doc.descendants((node, pos, parent) => {
+    if (!found && node.isText && parent.type.name === "metadata_title") found = { from: pos, to: pos + node.nodeSize };
+  });
+  assert.ok(found, "metadata title text is directly editable");
+  const map = createPositionMap(doc, source, format);
+  const state = EditorState.create({ schema, doc });
+  const transaction = state.tr.insertText(replacement, found.from, found.to);
+  const result = planTransaction({ before: state, after: state.apply(transaction), source, format, map, transactions: [transaction] });
+  return result.source;
+}
+
+test("Quarto YAML titles are editable while quotes, comments, and metadata bytes stay intact", () => {
+  const source = '---\ntitle: "Quarterly Report" # keep this note\nauthor: Ada\n---\n\nIntroduction.\n';
+  const doc = docFor(source, "quarto");
+  assert.equal(titleText(doc).text, "Quarterly Report");
+  assert.equal(serialize(doc.toJSON(), "quarto"), source);
+  assert.equal(changeTitle(source, "quarto", "Annual Report"), source.replace("Quarterly Report", "Annual Report"));
+});
+
+test("simple LaTeX and Typst metadata titles appear once and update in their native wrappers", () => {
+  const latex = String.raw`\documentclass{article}
+\title[Short]{A Simple Title}
+\begin{document}
+Body text.
+\end{document}`;
+  const latexDoc = docFor(latex, "latex");
+  assert.equal(titleText(latexDoc).text, "A Simple Title");
+  assert.equal(serialize(latexDoc.toJSON(), "latex"), latex);
+  assert.equal(changeTitle(latex, "latex", "Edited Title"), latex.replace("A Simple Title", "Edited Title"));
+
+  const typst = '#set document(title: "Typst Report", author: "Ada")\n\n= Body heading\n\nBody text.\n';
+  const typstDoc = docFor(typst, "typst");
+  assert.equal(titleText(typstDoc).text, "Typst Report");
+  assert.equal(serialize(typstDoc.toJSON(), "typst"), typst);
+  assert.equal(changeTitle(typst, "typst", "Revised Report"), typst.replace("Typst Report", "Revised Report"));
+});
+
+test("matching body heading prevents a duplicate metadata title header", () => {
+  const source = '---\ntitle: "Same Title"\n---\n\n# Same Title\n\nBody.\n';
+  const doc = docFor(source, "markdown");
+  assert.equal(doc.child(0).type.name, "heading");
+  assert.ok(!doc.content.content.some(block => block.type.name === "metadata_title"));
+  assert.equal(serialize(doc.toJSON(), "markdown"), source);
+});
+
+test("metadata title detection ignores comments and declines unsupported YAML forms", () => {
+  const commentsOnly = '# title: "Not a title"\n\nBody.\n';
+  const commentedLatex = String.raw`\documentclass{article}
+% \title{Not a title}
+\begin{document}
+Body.
+\end{document}`;
+  const csharp = '---\ntitle: C# Project\n---\n\nBody.\n';
+  const complex = '---\ntitle: |\n  Multi-line title\n---\n\nBody.\n';
+  assert.ok(!docFor(commentsOnly, "markdown").content.content.some(block => block.type.name === "metadata_title"));
+  assert.ok(!docFor(commentedLatex, "latex").content.content.some(block => block.type.name === "metadata_title"));
+  assert.equal(titleText(docFor(csharp, "quarto")).text, "C# Project");
+  assert.ok(!docFor(complex, "quarto").content.content.some(block => block.type.name === "metadata_title"));
+});

@@ -91,6 +91,27 @@ test("editing prose preserves YAML, fenced options, and neighboring source", () 
   }
 });
 
+test("Quarto styled spans keep nested emphasis editable and preserve native spelling", () => {
+  for (const [source, needle] of [
+    ["A [**bold**]{.underline} label.", "bold"],
+    ["A [*quiet emphasis* and **bold detail**]{.custom-style} label.", "bold detail"],
+    ["A [**first**]{.underline}[**second**]{.underline} labels.", "second"],
+  ]) {
+    const doc = pmDoc(source, "quarto");
+    let nested = false;
+    doc.descendants(node => {
+      if (!node.isText) return;
+      const marks = node.marks.map(mark => mark.type.name);
+      if (marks.includes("underline") || marks.includes("span")) nested ||= marks.some(name => name === "strong" || name === "em");
+    });
+    assert.equal(nested, true, "the inner emphasis is a regular editable mark inside the styled span");
+    assert.equal(serialize(doc.toJSON(), "quarto"), source);
+    const changed = editText(doc, needle, "clear");
+    assert.equal(serialize(changed.toJSON(), "quarto"), source.replace(needle, "clear"));
+    assert.equal(serialize(schema.nodeFromJSON(parse(serialize(changed.toJSON(), "quarto"), "quarto")).toJSON(), "quarto"), source.replace(needle, "clear"));
+  }
+});
+
 test("inserting a paragraph keeps front matter and fenced code intact", () => {
   for (const [format, source, after, paragraph] of [
     ["markdown", markdown, "This is **important** prose beside an image ![chart](figures/chart.png \"Chart\") and inline math $x + 1$.", "An inserted paragraph."],

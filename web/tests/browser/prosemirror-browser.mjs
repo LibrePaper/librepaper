@@ -1,3 +1,4 @@
+import { checkCitationInsertion } from "../../../tools/pm/citation-browser-cases.mjs";
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
 import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browser-cases.mjs";
@@ -12,6 +13,7 @@ import { checkTables } from "../../../tools/pm/table-browser-cases.mjs";
 import { checkVimObjects } from "../../../tools/pm/vim-browser-cases.mjs";
 import { checkReview } from "../../../tools/pm/review-browser-cases.mjs";
 import { checkParagraphs } from "../../../tools/pm/paragraph-browser-cases.mjs";
+import { checkLinkedNavigation } from "../../../tools/pm/linked-navigation-browser-cases.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -83,6 +85,7 @@ const pageSource = [
   `import { LoroDoc } from "loro-crdt";`,
   `import { listChanges, reject, accept } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
+  `import { createPositionMap } from ${JSON.stringify(join(root, "web/src/lib/prosemirror/positions.js"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `const samples = ${JSON.stringify(samples)};`,
   `const commentCases = ${JSON.stringify(commentCases)};`,
@@ -90,7 +93,8 @@ const pageSource = [
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current; let peerCurrent;`,
-  `window.mountPaper = async (name, withComments=false, keys="default", useVimCase=false, extraProps={}) => { window.disposePeerPapers?.(); if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; } const spec=(withComments?commentCases:useVimCase?vimCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,...extraProps}}); await tick(); current={host,session,file,component}; return session.textOf(file).toString(); };`,
+  `window.fixtureBibliography = request => ({entries:request.texts["refs.bib"]?[{key:"smith2020",type:"article",authors:["Jane Smith"],title:"Relevant study",year:"2020",container:"Journal"}]:[],diagnostics:[]});`,
+  `window.mountPaper = async (name, withComments=false, keys="default", useVimCase=false, extraProps={}) => { window.disposePeerPapers?.(); if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; } const spec=(withComments?commentCases:useVimCase?vimCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const props={...extraProps}; if(props.citationFixture){const bib=props.citationFixture;delete props.citationFixture;session.addText("refs.bib",bib);props.analyze=window.fixtureBibliography;} const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,...props}}); await tick(); current={host,session,file,component,format:spec.format}; return session.textOf(file).toString(); };`,
   `window.mountCustomPaper = async (format,source,keys="default",extraProps={}) => {
     const saved = samples[format];
     samples[format] = { ...saved, source };
@@ -100,6 +104,7 @@ const pageSource = [
   `window.editorComponent = () => current.component;`,
   `window.activePeer = () => current.session.doc.peerIdStr; window.activeFile = () => current.file; window.changes = () => listChanges(current.session.doc); window.decide = (id,yes) => (yes ? accept : reject)(current.session.doc,id);`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
+  `window.nativePositionAt = (x,y) => { const pm=document.querySelector(".pm-paper").pmEditor; const point=pm.posAtCoords({left:x,top:y}); const map=createPositionMap(pm.state.doc,window.currentText(),current.format); return point ? map.toSource(point.pos,1) : null; }; window.coordsAtNative = offset => { const pm=document.querySelector(".pm-paper").pmEditor; const map=createPositionMap(pm.state.doc,window.currentText(),current.format); const pos=map.toVisual(offset,1); return pos == null ? null : pm.coordsAtPos(pos); };`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.remoteDelete = (from, to) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).delete(from,to-from); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.switchSource = async visual => { current.component.$set({visual}); await tick(); };`,
@@ -307,7 +312,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
     await page.keyboard.press("Escape");
     await page.keyboard.press("g");
     await page.keyboard.press("g");
-    assert.equal(await page.evaluate(() => window.wordAtCaret()), "Navigation", `${name} gg reaches the first visible heading`);
+    assert.equal(await page.evaluate(() => window.wordAtCaret()), name === "quarto" ? "Vim" : "Navigation", `${name} gg reaches the first visible title or heading`);
     await page.keyboard.press("Shift+G");
     assert.equal(await page.evaluate(() => window.wordAtCaret()), "endingtoken", `${name} G reaches the final visible text`);
 
@@ -357,6 +362,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
     assert.equal(await page.evaluate(() => window.currentText()), spec.source, `${name} search does not alter source`);
   }
   await checkParagraphs(page);
+  await checkCitationInsertion(page);
   await checkReview(page);
   await checkVimObjects(page);
   await checkTables(page);
@@ -368,6 +374,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkListEnter(page);
   await checkClipboard(page);
   await checkPeerReview(page);
+  await checkLinkedNavigation(page);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

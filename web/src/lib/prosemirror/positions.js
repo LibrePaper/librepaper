@@ -3,6 +3,7 @@ import { projectComments } from "./comments.js";
 import { latexEnvironment, latexListParts } from "./advanced.js";
 import { parseQuartoCallout } from "./callouts.js";
 import { parseLatexHeading, parseTypstHeading } from "./headings.js";
+import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -257,6 +258,14 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       const range = inlineRange(block, raw, format);
       return range && mapInlineChildren(block, pmPos, rawStart + range[0], rawStart + range[1]);
     }
+    if (type === "metadata_title") {
+      const info = findMetadataTitle(metadataPrefix(source, format), format);
+      if (!info || !source.startsWith(attrs.originalValue, info.from) || attrs.originalValue.length !== info.to - info.from) return false;
+      sourceOnlyHidden(pmPos + 1, info.fieldFrom, info.from);
+      const ok = mapInlineChildren(block, pmPos, info.from, info.to);
+      sourceOnlyHidden(pmPos + block.nodeSize - 1, info.to, info.fieldTo);
+      return ok;
+    }
     if (type === "heading") {
       const range = inlineRange(block, raw, format);
       if (!range) return false;
@@ -437,6 +446,19 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   sourceOnlyHidden(0, 0, sourceCursor);
   for (let i = 0; i < doc.childCount; i++) {
     const block = doc.child(i);
+    if (block.type.name === "metadata_title") {
+      const info = findMetadataTitle(metadataPrefix(source, format), format);
+      const end = pmPos + sizeOf(block);
+      if (info) {
+        add(pmPos, info.fieldFrom, -1);
+        add(end, info.fieldTo, 1);
+      }
+      const ok = info && info.value === block.attrs.originalValue && mapBlockContent(block, pmPos, info.from, source.slice(info.from, info.to), info.from, info.to);
+      blocks.push({ from: pmPos, to: end, start: info?.fieldFrom ?? null, end: info?.fieldTo ?? null, node: block });
+      if (!ok) { failedVisualAt ??= pmPos; failedSourceAt ??= info?.from ?? sourceCursor; }
+      pmPos = end;
+      continue;
+    }
     const raw = rawOf(block);
     const at = locateSequential(source, sourceCursor, raw, format);
     if (at == null) {

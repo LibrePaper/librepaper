@@ -10,12 +10,14 @@ import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexC
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
 import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
+import { findMetadataTitle, replaceMetadataTitle } from "./metadata-title.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
 export const nodeSpecs = {
   doc: { content: "block*", attrs: { prefix: { default: "" }, suffix: { default: "" }, source: { default: null }, original: { default: null }, format: { default: "" }, latexBookLike: { default: null } } },
   paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: () => ["p", 0] },
+  metadata_title: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" } }, toDOM: () => ["h1", { class: "pm-document-title" }, 0] },
   heading: { group: "block", content: "inline*", whitespace: "pre", defining: true, attrs: { level: { default: 1 }, command: { default: "" }, optional: { default: "" }, shortTitle: { default: "" }, label: { default: "" }, bookLike: { default: null }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: Array.from({ length: 6 }, (_, i) => ({ tag: `h${i + 1}`, attrs: { level: i + 1 } })), toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
   container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, label: { default: "" }, labelPrefix: { default: "" }, bodyStart: { default: null }, bodyEnd: { default: null }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment], ["div", { class: "pm-container-content" }, 0]] },
   ordered_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null } }, parseDOM: [{ tag: "ol" }], toDOM: () => ["ol", 0] },
@@ -46,6 +48,11 @@ export const markSpecs = {
 
 const textNode = text => text ? ({ type: "text", text }) : null;
 const node = (type, attrs = {}, content) => ({ type, ...(Object.keys(attrs).length ? { attrs } : {}), ...(content ? { content } : {}) });
+function plainInline(content = []) { return content.map(item => item.type === "text" ? item.text : item.attrs?.value || "").join(""); }
+function titleNotDuplicated(blocks, title) {
+  const first = blocks[0];
+  return !(first?.type === "heading" && first.attrs?.level === 1 && plainInline(first.content).trim() === title.trim());
+}
 function withOriginal(n, raw, fmt) {
   n.attrs ||= {};
   n.attrs.raw = raw;
@@ -150,7 +157,8 @@ function parseInline(s, fmt, context = {}, markState = null) {
     }
     const m = candidate.match;
     if (fmt === "latex" && m[4] || fmt === "typst" && m[3] || fmt === "typst" && m[7]) {
-      const value = (fmt === "latex" ? m[5] : m[3] ? m[4] : m[7]).trim();
+      let value = (fmt === "latex" ? m[5] : m[3] ? m[4] : m[7]).trim();
+      if (fmt === "typst" && m[3] === "cite") value = /^<([^<>]+)>/.exec(value)?.[1] || value;
       out.push(node("citation", { value, originalValue: value, raw: m[0], format: fmt }));
     }
     else if (fmt === "latex" && (m[6] || m[7]) || fmt === "typst" && m[8]) {
@@ -468,6 +476,11 @@ export function parse(source, format = "latex") {
   const blocks = protect(body.slice(leading.length), format, { environments: context.theorems, typstContainers: context.typstContainers }).flatMap(({raw, text}) =>
     raw ? [node("raw_block", { value: text, format })] : paragraphs(text, format, context)
   );
+  const metadataEnd = format === "latex" ? start : format === "typst" ? settings : 0;
+  const metadata = metadataEnd > 0 ? findMetadataTitle(source.slice(0, metadataEnd), format) : null;
+  if (metadata?.value.trim() && titleNotDuplicated(blocks, metadata.value)) {
+    blocks.unshift(node("metadata_title", { format, originalValue: metadata.value }, [textNode(metadata.value)]));
+  }
   if (!blocks.length) blocks.push(node("paragraph"));
   const doc = node("doc", { prefix: source.slice(0, bodyStart) + leading, suffix: source.slice(bodyEnd), source: nativeSource, format, ...(context.latexBookLike ? { latexBookLike: true } : {}) }, blocks);
   doc.attrs.original = fingerprint(doc);
@@ -523,7 +536,9 @@ function renderInline(n, fmt) {
     if (n.attrs.raw && n.attrs.value === n.attrs.originalValue) return n.attrs.raw;
     if (n.attrs.raw && fmt === "latex") return n.attrs.raw.replace(/(\{)[^{}]*(\})$/, (_, open, close) => `${open}${n.attrs.value}${close}`);
     if (n.attrs.raw && fmt === "typst") return n.attrs.raw.startsWith("#")
-      ? n.attrs.raw.replace(/(\()[^()]*?(\))$/, (_, open, close) => `${open}${n.attrs.value}${close}`)
+      ? /#cite\(\s*</.test(n.attrs.raw)
+        ? n.attrs.raw.replace(/(<)[^<>]*(>)/, (_, open, close) => `${open}${n.attrs.value}${close}`)
+        : n.attrs.raw.replace(/(\()[^()]*?(\))$/, (_, open, close) => `${open}${n.attrs.value}${close}`)
       : `@${n.attrs.value}`;
     return fmt === "latex" ? `\\cite{${n.attrs.value}}` : `@${n.attrs.value}`;
   }
@@ -532,6 +547,7 @@ function renderInline(n, fmt) {
 function renderBlock(n, fmt) {
   const a = n.attrs || {};
   const children = n.content || [];
+  if (n.type === "metadata_title") return "";
   const text = renderInlineChildren(children, fmt);
   if (a.raw && a.original === fingerprint(n)) return a.raw;
   // Keep the exact native wrapper, including short titles, stars and labels.
@@ -642,9 +658,16 @@ export function serialize(doc, format = "latex") {
   let projected;
   if (["markdown", "quarto", "org"].includes(format)) projected = serializeMarkdown(doc, format);
   else {
-    const nodes = doc.content || [];
+    const metadata = (doc.content || []).find(block => block.type === "metadata_title");
+    let prefix = a.prefix || "";
+    if (metadata) {
+      const value = plainInline(metadata.content || []);
+      prefix = replaceMetadataTitle(prefix, format, value, metadata.attrs.originalValue);
+      if (prefix == null) throw new Error("Cannot safely update metadata title");
+    }
+    const nodes = (doc.content || []).filter(block => block.type !== "metadata_title");
     const body = joinBlocks(renderBlock, nodes, format, a.source?.includes("\r\n") ? "\r\n" : "\n");
-    projected = (a.prefix || "") + body + (a.suffix || "");
+    projected = prefix + body + (a.suffix || "");
   }
   if (a.source == null) return projected;
   const restored = restoreComments(projectComments(a.source, format), projected);
