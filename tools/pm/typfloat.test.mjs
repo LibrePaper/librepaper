@@ -93,9 +93,18 @@ test("Typst image figure is still a figure node", () => {
   assert.equal(serialize(doc.toJSON(), "typst"), source);
 });
 
+test("Typst figure with a top rule keeps the rule and caption on a cell edit", () => {
+  const source = "#figure(\n  table(\n    columns: 2,\n    table.hline(),\n    [a], [b],\n  ),\n  caption: [Cap.],\n)";
+  const doc = docFor(source);
+  const figure = figureOf(doc);
+  assert.deepEqual(childTypes(figure), ["table", "paragraph"]);
+  assert.equal(figure.firstChild.firstChild.attrs.ruleBefore, true);
+  assert.equal(serialize(doc.toJSON(), "typst"), source);
+  assert.equal(planEdits(source, [["b", "Beta"]]).source, source.replace("[b]", "[Beta]"));
+});
+
 test("Typst figure shapes outside the table caption subset stay raw blocks", () => {
   const declined = [
-    "#figure(\n  table(\n    columns: 2,\n    table.hline(),\n    [a], [b],\n  ),\n  caption: [Cap.],\n)",
     "#figure(\n  table(\n    columns: 2,\n    [a], [b],\n  ),\n)",
     "#figure(\n  table(\n    columns: 2,\n    [a], [b],\n  ),\n  [extra],\n  caption: [Cap.],\n)",
   ];

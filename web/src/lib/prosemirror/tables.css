@@ -39,7 +39,15 @@
 .ProseMirror .pm-table-grid td:last-child { padding-right: 0; }
 .ProseMirror .pm-table-grid tr[data-rule-after="true"] > th,
 .ProseMirror .pm-table-grid tr[data-rule-after="true"] > td {
-  border-bottom: 1px solid currentColor;
+  border-bottom: var(--pm-rule-after, 1px) solid currentColor;
+}
+.ProseMirror .pm-table-grid tr[data-rule-before="true"] > th,
+.ProseMirror .pm-table-grid tr[data-rule-before="true"] > td {
+  border-top: var(--pm-rule-before, 1px) solid currentColor;
+}
+.ProseMirror .pm-table-grid tr[data-footer="true"] > th,
+.ProseMirror .pm-table-grid tr[data-footer="true"] > td {
+  font-weight: 600;
 }
 
 .ProseMirror .pm-table-grid [data-align="center"] { text-align: center; }

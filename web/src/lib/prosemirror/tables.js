@@ -46,8 +46,8 @@ function cellNode(raw, sourceFrom, sourceTo, format, parseInline, extra = {}, ma
   return cell;
 }
 
-function rowNode(raw, cells, header = false, ruleAfter = false) {
-  return { type: "table_row", attrs: { raw, header, ...(ruleAfter ? { ruleAfter: true } : {}) }, content: cells };
+function rowNode(raw, cells, header = false, ruleAfter = false, extra = {}) {
+  return { type: "table_row", attrs: { raw, header, ...(ruleAfter ? { ruleAfter: true } : {}), ...extra }, content: cells };
 }
 
 function tableNode(raw, format, rows, attrs = {}) {
@@ -56,6 +56,13 @@ function tableNode(raw, format, rows, attrs = {}) {
     attrs: { raw, format, environment: attrs.environment || "", leading: attrs.leading || "", trailing: attrs.trailing || "", original: "", ...attrs },
     content: rows,
   };
+}
+
+function typstFillCss(fill) {
+  if (typeof fill !== "string") return "";
+  const lighten = /^([A-Za-z][\w-]*)\.lighten\(\s*(\d+(?:\.\d+)?)%\s*\)$/.exec(fill);
+  if (lighten) return `color-mix(in srgb, ${lighten[1]} ${100 - Number(lighten[2])}%, white)`;
+  return /^[A-Za-z][\w-]*$/.test(fill) ? fill : "";
 }
 
 function splitPipeRow(line, base) {
@@ -457,8 +464,8 @@ function parseTypstTable(raw, format, parseInline, base) {
   if (!Number.isInteger(columns) || columns < 1) return null;
   let headerCells = null;
   const cells = [];
-  const ruleBoundaries = new Set();
-  let outerTopRule = false, outerBottomRule = false, strokeNone = false;
+  const ruleBoundaries = new Map();
+  let outerTopRule = "", outerBottomRule = "", footerCells = null;
   let alignment = null;
   const makeBracketCell = (from, to, header = false) => typstBracketCell(raw, from, to, format, parseInline, base, header);
   const makeBodyCell = (from, to) => {
@@ -470,17 +477,22 @@ function parseTypstTable(raw, format, parseInline, base) {
       alignment: "", header: false,
       ...(span.colspan != null ? { colspan: span.colspan } : {}),
       ...(span.rowspan != null ? { rowspan: span.rowspan } : {}),
+      ...(span.fill ? { fill: span.fill } : {}),
+      ...(span.inset ? { inset: span.inset } : {}),
+      ...(span.alignment ? { alignment: span.alignment } : {}),
     });
   };
   for (const arg of args.slice(1)) {
     const trimmed = trimRange(raw, arg.from, arg.to);
     const value = raw.slice(trimmed.start, trimmed.end);
-    if (/^table\.hline\(\s*\)$/.test(value)) {
-      if (!outerTopRule && !headerCells && !cells.length) { outerTopRule = true; continue; }
-      if (arg === args.at(-1) && (headerCells || cells.length)) { outerBottomRule = true; continue; }
+    const hline = /^table\.hline\(\s*(?:stroke\s*:\s*((?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|mm|cm|in|em)))?\s*\)$/.exec(value);
+    if (hline) {
+      const width = hline[1] || "1pt";
+      if (!outerTopRule && !headerCells && !cells.length) { outerTopRule = width; continue; }
+      if (arg === args.at(-1) && (headerCells || cells.length || footerCells)) { outerBottomRule = width; continue; }
       const rowIndex = (headerCells ? 1 : 0) + cells.length / columns - 1;
       if (rowIndex < 0 || !Number.isInteger(rowIndex) || ruleBoundaries.has(rowIndex)) return null;
-      ruleBoundaries.add(rowIndex);
+      ruleBoundaries.set(rowIndex, width);
       continue;
     }
     if (/^align\s*:/.test(value)) {
@@ -492,7 +504,7 @@ function parseTypstTable(raw, format, parseInline, base) {
     }
     // Preserve ordinary table styling options such as `stroke: none` around
     // directly editable cells. Their values remain part of the raw table.
-    if (/^stroke\s*:\s*none$/.test(value)) { strokeNone = true; continue; }
+    if (/^stroke\s*:\s*none$/.test(value)) continue;
 
     if (value.startsWith("table.header")) {
       if (headerCells) return null;
@@ -503,32 +515,64 @@ function parseTypstTable(raw, format, parseInline, base) {
       // authored source; retain support for the adjacent-call form too.
       if (raw[at] === "(") {
         const callEnd = balancedEnd(raw, at, "(", ")");
-        if (callEnd !== trimmed.end) return null;
+        if (callEnd == null || callEnd > trimmed.end) return null;
         const headerArgs = splitTypstArgs(raw, at + 1, callEnd - 1);
         if (!headerArgs?.length) return null;
-        for (const argument of headerArgs) {
-          const cellRange = trimRange(raw, argument.from, argument.to);
-          const cell = makeBracketCell(cellRange.start, cellRange.end, true);
-          if (!cell) return null;
-          found.push(cell);
+        const optionOnly = headerArgs.every(argument => /^(?:repeat\s*:\s*true|level\s*:\s*[1-9]\d*)$/.test(raw.slice(argument.from, argument.to).trim()));
+        if (optionOnly) {
+          at = callEnd;
+        } else {
+          if (callEnd !== trimmed.end) return null;
+          for (const argument of headerArgs) {
+            const cellRange = trimRange(raw, argument.from, argument.to);
+            const cell = makeBracketCell(cellRange.start, cellRange.end, true);
+            if (!cell) return null;
+            found.push(cell);
+          }
+          at = callEnd;
         }
-      } else {
-        while (at < trimmed.end) {
-          while (/[ \t\r\n]/.test(raw[at] || "")) at++;
-          if (at >= trimmed.end) break;
-          if (raw[at] !== "[") return null;
-          const bracketEnd = balancedEnd(raw, at, "[", "]");
-          if (bracketEnd == null || bracketEnd > trimmed.end) return null;
-          const cell = makeBracketCell(at, bracketEnd, true);
-          if (!cell) return null;
-          found.push(cell);
-          at = bracketEnd;
-        }
+      }
+      while (at < trimmed.end) {
+        while (/[ \t\r\n]/.test(raw[at] || "")) at++;
+        if (at >= trimmed.end) break;
+        if (raw[at] !== "[") return null;
+        const bracketEnd = balancedEnd(raw, at, "[", "]");
+        if (bracketEnd == null || bracketEnd > trimmed.end) return null;
+        const cell = makeBracketCell(at, bracketEnd, true);
+        if (!cell) return null;
+        found.push(cell);
+        at = bracketEnd;
       }
       if (found.length !== columns) return null;
       headerCells = found;
       continue;
     }
+    if (value.startsWith("table.footer")) {
+      if (footerCells) return null;
+      let at = trimmed.start + "table.footer".length;
+      while (/[ \t\r\n]/.test(raw[at] || "")) at++;
+      if (raw[at] === "(") {
+        const callEnd = balancedEnd(raw, at, "(", ")");
+        if (callEnd == null || !/^\s*repeat\s*:\s*true\s*$/.test(raw.slice(at + 1, callEnd - 1))) return null;
+        at = callEnd;
+      }
+      const found = [];
+      while (at < trimmed.end) {
+        while (/[ \t\r\n]/.test(raw[at] || "")) at++;
+        if (at >= trimmed.end) break;
+        if (raw[at] !== "[") return null;
+        const bracketEnd = balancedEnd(raw, at, "[", "]");
+        if (bracketEnd == null || bracketEnd > trimmed.end) return null;
+        const cell = makeBracketCell(at, bracketEnd);
+        if (!cell) return null;
+        found.push(cell);
+        at = bracketEnd;
+      }
+      if (found.length !== columns) return null;
+      footerCells = found;
+      continue;
+    }
+    if (footerCells) return null;
     const cell = makeBodyCell(trimmed.start, trimmed.end);
     if (!cell) return null;
     cells.push(cell);
@@ -548,7 +592,6 @@ function parseTypstTable(raw, format, parseInline, base) {
     suffixAt = bracketEnd;
   }
   cells.push(...suffixCells);
-  if (outerTopRule !== outerBottomRule || outerTopRule && !strokeNone) return null;
   if (cells.length === 0) return null;
   if (headerCells && headerCells.length !== columns) return null;
   if (alignment && headerCells) {
@@ -564,10 +607,23 @@ function parseTypstTable(raw, format, parseInline, base) {
     for (const cell of [...(headerCells || []), ...bodyRows.flat()]) cell.attrs.original = fingerprint(cell);
   }
   const rows = [];
-  if (headerCells) rows.push(rowNode("", headerCells, true, ruleBoundaries.has(0)));
+  if (headerCells) rows.push(rowNode("", headerCells, true, ruleBoundaries.has(0), {
+    ...(outerTopRule ? { ruleBefore: true, ruleBeforeWidth: outerTopRule } : {}),
+    ...(ruleBoundaries.has(0) ? { ruleAfterWidth: ruleBoundaries.get(0) } : {}),
+  }));
   for (let i = 0; i < bodyRows.length; i++) {
     const rowIndex = i + (headerCells ? 1 : 0);
-    rows.push(rowNode("", bodyRows[i], false, ruleBoundaries.has(rowIndex)));
+    rows.push(rowNode("", bodyRows[i], false, ruleBoundaries.has(rowIndex), {
+      ...(!headerCells && i === 0 && outerTopRule ? { ruleBefore: true, ruleBeforeWidth: outerTopRule } : {}),
+      ...(ruleBoundaries.has(rowIndex) ? { ruleAfterWidth: ruleBoundaries.get(rowIndex) } : {}),
+    }));
+  }
+  if (footerCells) rows.push(rowNode("", footerCells, false, false, { footer: true }));
+  if (outerBottomRule && rows.length) {
+    const last = rows.length - 1;
+    rows[last] = rowNode(rows[last].attrs.raw, rows[last].content, rows[last].attrs.header, true, {
+      ...rows[last].attrs, ruleAfter: true, ruleAfterWidth: outerBottomRule,
+    });
   }
   return tableNode(raw, format, rows, { environment: "typst-table", columns, align: alignment || [], callOpen: open, callClose: end });
 }
@@ -791,10 +847,16 @@ export const tableNodeSpecs = {
       : ["table", { class: "pm-table-grid" }, ["tbody", 0]],
   },
   table_row: {
-    content: "table_cell+", attrs: { raw: { default: "" }, header: { default: false }, ruleAfter: { default: null } },
+    content: "table_cell+", attrs: { raw: { default: "" }, header: { default: false }, ruleAfter: { default: null }, ruleBefore: { default: null }, ruleAfterWidth: { default: null }, ruleBeforeWidth: { default: null }, footer: { default: null } },
     toDOM: node => ["tr", {
       ...(node.attrs.header ? { class: "pm-table-header-row" } : {}),
       ...(node.attrs.ruleAfter ? { "data-rule-after": "true" } : {}),
+      ...(node.attrs.ruleBefore ? { "data-rule-before": "true" } : {}),
+      ...(node.attrs.footer ? { "data-footer": "true" } : {}),
+      ...((node.attrs.ruleAfterWidth || node.attrs.ruleBeforeWidth) ? { style: [
+        ...(node.attrs.ruleAfterWidth ? [`--pm-rule-after: ${node.attrs.ruleAfterWidth}`] : []),
+        ...(node.attrs.ruleBeforeWidth ? [`--pm-rule-before: ${node.attrs.ruleBeforeWidth}`] : []),
+      ].join("; ") } : {}),
     }, 0],
   },
   table_cell: {
@@ -804,12 +866,17 @@ export const tableNodeSpecs = {
       alignment: { default: "" }, leading: { default: "" }, trailing: { default: "" }, header: { default: false }, original: { default: null },
       visibleText: { default: "" },
       colspan: { default: null }, rowspan: { default: null }, coveredByRowspan: { default: null },
+      fill: { default: null }, inset: { default: null },
     },
     toDOM: node => [node.attrs.header ? "th" : "td", {
       ...(node.attrs.coveredByRowspan ? { hidden: "hidden" } : {}),
       ...(node.attrs.alignment ? { "data-align": node.attrs.alignment } : {}),
       ...(node.attrs.colspan ? { colspan: node.attrs.colspan } : {}),
       ...(node.attrs.rowspan ? { rowspan: node.attrs.rowspan } : {}),
+      ...((typstFillCss(node.attrs.fill) || /^\d+(?:\.\d+)?(?:pt|pc|in|cm|mm|em|rem|px)$/.test(node.attrs.inset || "")) ? { style: [
+        ...(typstFillCss(node.attrs.fill) ? [`background-color: ${typstFillCss(node.attrs.fill)}`] : []),
+        ...(node.attrs.inset ? [`padding: ${node.attrs.inset}`] : []),
+      ].join("; ") } : {}),
     }, 0],
   },
 };

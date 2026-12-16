@@ -53,19 +53,28 @@ export function scanTypstTableSpanCell(source, from, to) {
   if (argsEnd == null) return null;
   const values = splitArgs(raw.slice(at + 1, argsEnd - 1));
   if (!values?.length) return null;
-  let colspan = null, rowspan = null;
+  let colspan = null, rowspan = null, fill = "", inset = "", alignment = "";
   for (const arg of values) {
     const match = /^(colspan|rowspan)\s*:\s*([1-9]\d*)$/.exec(arg);
-    if (!match) return null;
-    const value = Number(match[2]);
-    if (!Number.isSafeInteger(value)) return null;
-    if (match[1] === "colspan") {
-      if (colspan != null) return null;
-      colspan = value;
-    } else {
-      if (rowspan != null) return null;
-      rowspan = value;
+    if (match) {
+      const value = Number(match[2]);
+      if (!Number.isSafeInteger(value)) return null;
+      if (match[1] === "colspan") {
+        if (colspan != null) return null;
+        colspan = value;
+      } else {
+        if (rowspan != null) return null;
+        rowspan = value;
+      }
+      continue;
     }
+    const fillArg = /^fill\s*:\s*((?:[A-Za-z_][\w-]*)(?:\.[A-Za-z_][\w-]*(?:\(\s*\d+(?:\.\d+)?%?\s*\))?)*)$/.exec(arg);
+    if (fillArg && !fill) { fill = fillArg[1]; continue; }
+    const insetArg = /^inset\s*:\s*((?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px))$/.exec(arg);
+    if (insetArg && !inset) { inset = insetArg[1]; continue; }
+    const alignArg = /^align\s*:\s*(left|center|right)$/.exec(arg);
+    if (alignArg && !alignment) { alignment = alignArg[1]; continue; }
+    return null;
   }
   at = argsEnd;
   while (/[ \t\r\n]/.test(raw[at] || "")) at++;
@@ -77,6 +86,9 @@ export function scanTypstTableSpanCell(source, from, to) {
     contentTo: from + bodyEnd - 1,
     colspan,
     rowspan,
+    fill,
+    inset,
+    alignment,
   };
 }
 
@@ -110,7 +122,7 @@ export function layoutTypstSpanCells(cells, columns, alignment = null) {
         occupied[r] ||= Array(columns).fill(false);
         for (let c = cursor; c < cursor + colspan; c++) occupied[r][c] = true;
       }
-      if (alignment) cell.attrs.alignment = alignment[cursor] || "";
+      if (alignment && !cell.attrs.alignment) cell.attrs.alignment = alignment[cursor] || "";
       row.push(cell);
       cursor += colspan;
       placed = true;

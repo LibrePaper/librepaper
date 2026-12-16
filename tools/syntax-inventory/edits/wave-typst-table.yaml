@@ -25,7 +25,8 @@
   objects: ['$whole']
 
 - id: typst.table.align-cell
-  objects: ['$whole']
+  type: ["Name", "Right aligned"]
+  hidden: ["#table(", "columns: 2", "table.cell(align: right)", "[", "]"]
 
 - id: typst.table.stroke-none
   type: [Key, Value, {text: a, nth: 3}, '1']

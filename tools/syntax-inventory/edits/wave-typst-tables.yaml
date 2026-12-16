@@ -1,0 +1,26 @@
+- id: typst.table.footer
+  type: [Apples, '3', Pears, '5', Total, '8']
+  hidden: ['#table(', 'columns: 2,', 'table.footer', '[', ']']
+
+- id: typst.table.cell-fill
+  type: [Status, Passed]
+  hidden: ['#table(', 'columns: 2,', 'table.cell(fill: green.lighten(70%))', '[', ']']
+
+- id: typst.table.booktabs
+  type: [Model, Mean, SD, A, '1.20', '0.30', B, '1.45', '0.28']
+  hidden: ['#set table(stroke: none, align: (left, right, right))', '#table(', 'columns: 3,', 'table.hline(stroke: 1.2pt)', 'table.header', 'table.hline(stroke: 0.6pt)', '[', ']', ')']
+
+- id: typst.table.regression-standard-errors
+  type: ['(1)', '(2)', '(3)', Income, '0.52', '0.48', '0.41', '(0.09)', '(0.11)', '(0.13)', Age, {text: '0.02', nth: 1}, '0.03', {text: '0.01', nth: 1}, {text: '(0.01)', nth: 1}, {text: '(0.01)', nth: 2}, '(0.02)', Observations, {text: '1200', nth: 1}, {text: '1200', nth: 2}, {text: '1200', nth: 3}]
+  hidden: ['#table(', 'columns: 4,', 'align: (left, center, center, center)', 'stroke: none', 'table.hline', 'table.header', '[]', '[', ']']
+
+# The generated body is edited via the whole native table's source dialog.
+- id: typst.table.header-repeat
+  objects:
+    - |-
+      #table(
+        columns: 2,
+        table.header(repeat: true)[Item][Price],
+        ..range(12).map(i => ([Item #i], [#(i * 3)])).flatten(),
+      )
+  hidden: ['#set page(height: 8em)', '#table(', 'columns: 2,', 'table.header(repeat: true)', '..', 'map', 'flatten', ')']

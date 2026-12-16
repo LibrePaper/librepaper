@@ -23268,14 +23268,24 @@
     "source": "Before stays.\n\n#table(\n  columns: 2,\n  [Name], table.cell(align: right)[Right aligned],\n)\n\nAfter stays.\n",
     "example": "#table(\n  columns: 2,\n  [Name], table.cell(align: right)[Right aligned],\n)",
     "offset": 15,
-    "type": [],
-    "objects": [
+    "type": [
       {
-        "text": "#table(\n  columns: 2,\n  [Name], table.cell(align: right)[Right aligned],\n)",
-        "at": 15
+        "text": "Name",
+        "at": 40
+      },
+      {
+        "text": "Right aligned",
+        "at": 72
       }
     ],
-    "hidden": [],
+    "objects": [],
+    "hidden": [
+      "#table(",
+      "columns: 2",
+      "table.cell(align: right)",
+      "[",
+      "]"
+    ],
     "note": null,
     "beside": true
   },
@@ -23417,6 +23427,273 @@
       }
     ],
     "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.footer",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 2,\n  [Apples], [3],\n  [Pears], [5],\n  table.footer[_Total_][_8_],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 2,\n  [Apples], [3],\n  [Pears], [5],\n  table.footer[_Total_][_8_],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Apples",
+        "at": 40
+      },
+      {
+        "text": "3",
+        "at": 50
+      },
+      {
+        "text": "Pears",
+        "at": 57
+      },
+      {
+        "text": "5",
+        "at": 66
+      },
+      {
+        "text": "Total",
+        "at": 86
+      },
+      {
+        "text": "8",
+        "at": 95
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#table(",
+      "columns: 2,",
+      "table.footer",
+      "[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.cell-fill",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 2,\n  [Status], table.cell(fill: green.lighten(70%))[Passed],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 2,\n  [Status], table.cell(fill: green.lighten(70%))[Passed],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Status",
+        "at": 40
+      },
+      {
+        "text": "Passed",
+        "at": 86
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#table(",
+      "columns: 2,",
+      "table.cell(fill: green.lighten(70%))",
+      "[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.booktabs",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#set table(stroke: none, align: (left, right, right))\n#table(\n  columns: 3,\n  table.hline(stroke: 1.2pt),\n  table.header[Model][Mean][SD],\n  table.hline(stroke: 0.6pt),\n  [A], [1.20], [0.30],\n  [B], [1.45], [0.28],\n  table.hline(stroke: 1.2pt),\n)\n\nAfter stays.\n",
+    "example": "#set table(stroke: none, align: (left, right, right))\n#table(\n  columns: 3,\n  table.hline(stroke: 1.2pt),\n  table.header[Model][Mean][SD],\n  table.hline(stroke: 0.6pt),\n  [A], [1.20], [0.30],\n  [B], [1.45], [0.28],\n  table.hline(stroke: 1.2pt),\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Model",
+        "at": 136
+      },
+      {
+        "text": "Mean",
+        "at": 143
+      },
+      {
+        "text": "SD",
+        "at": 149
+      },
+      {
+        "text": "A",
+        "at": 187
+      },
+      {
+        "text": "1.20",
+        "at": 192
+      },
+      {
+        "text": "0.30",
+        "at": 200
+      },
+      {
+        "text": "B",
+        "at": 210
+      },
+      {
+        "text": "1.45",
+        "at": 215
+      },
+      {
+        "text": "0.28",
+        "at": 223
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set table(stroke: none, align: (left, right, right))",
+      "#table(",
+      "columns: 3,",
+      "table.hline(stroke: 1.2pt)",
+      "table.header",
+      "table.hline(stroke: 0.6pt)",
+      "[",
+      "]",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.regression-standard-errors",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 4,\n  align: (left, center, center, center),\n  stroke: none,\n  table.hline(stroke: 1pt),\n  table.header([], [(1)], [(2)], [(3)]),\n  table.hline(stroke: 0.5pt),\n  [Income], [0.52], [0.48], [0.41],\n  [], [(0.09)], [(0.11)], [(0.13)],\n  [Age], [0.02], [0.03], [0.01],\n  [], [(0.01)], [(0.01)], [(0.02)],\n  table.hline(stroke: 1pt),\n  [Observations], [1200], [1200], [1200],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 4,\n  align: (left, center, center, center),\n  stroke: none,\n  table.hline(stroke: 1pt),\n  table.header([], [(1)], [(2)], [(3)]),\n  table.hline(stroke: 0.5pt),\n  [Income], [0.52], [0.48], [0.41],\n  [], [(0.09)], [(0.11)], [(0.13)],\n  [Age], [0.02], [0.03], [0.01],\n  [], [(0.01)], [(0.01)], [(0.02)],\n  table.hline(stroke: 1pt),\n  [Observations], [1200], [1200], [1200],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "(1)",
+        "at": 142
+      },
+      {
+        "text": "(2)",
+        "at": 149
+      },
+      {
+        "text": "(3)",
+        "at": 156
+      },
+      {
+        "text": "Income",
+        "at": 196
+      },
+      {
+        "text": "0.52",
+        "at": 206
+      },
+      {
+        "text": "0.48",
+        "at": 214
+      },
+      {
+        "text": "0.41",
+        "at": 222
+      },
+      {
+        "text": "(0.09)",
+        "at": 236
+      },
+      {
+        "text": "(0.11)",
+        "at": 246
+      },
+      {
+        "text": "(0.13)",
+        "at": 256
+      },
+      {
+        "text": "Age",
+        "at": 268
+      },
+      {
+        "text": "0.02",
+        "at": 275
+      },
+      {
+        "text": "0.03",
+        "at": 283
+      },
+      {
+        "text": "0.01",
+        "at": 291
+      },
+      {
+        "text": "(0.01)",
+        "at": 305
+      },
+      {
+        "text": "(0.01)",
+        "at": 315
+      },
+      {
+        "text": "(0.02)",
+        "at": 325
+      },
+      {
+        "text": "Observations",
+        "at": 365
+      },
+      {
+        "text": "1200",
+        "at": 381
+      },
+      {
+        "text": "1200",
+        "at": 389
+      },
+      {
+        "text": "1200",
+        "at": 397
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#table(",
+      "columns: 4,",
+      "align: (left, center, center, center)",
+      "stroke: none",
+      "table.hline",
+      "table.header",
+      "[]",
+      "[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.header-repeat",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#set page(height: 8em)\n#table(\n  columns: 2,\n  table.header(repeat: true)[Item][Price],\n  ..range(12).map(i => ([Item #i], [#(i * 3)])).flatten(),\n)\n\nAfter stays.\n",
+    "example": "#set page(height: 8em)\n#table(\n  columns: 2,\n  table.header(repeat: true)[Item][Price],\n  ..range(12).map(i => ([Item #i], [#(i * 3)])).flatten(),\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#table(\n  columns: 2,\n  table.header(repeat: true)[Item][Price],\n  ..range(12).map(i => ([Item #i], [#(i * 3)])).flatten(),\n)",
+        "at": 38
+      }
+    ],
+    "hidden": [
+      "#set page(height: 8em)",
+      "#table(",
+      "columns: 2,",
+      "table.header(repeat: true)",
+      "..",
+      "map",
+      "flatten",
+      ")"
+    ],
     "note": null,
     "beside": true
   }
