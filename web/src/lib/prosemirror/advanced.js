@@ -1,5 +1,6 @@
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { balancedGroupEnd } from "./inline-scanner.js";
+import { fingerprint } from "./native.js";
 
 const listEnv = new Set(["itemize", "enumerate"]);
 
@@ -70,7 +71,15 @@ export function latexListParts(source) {
   const env = latexEnvironment(source, leading);
   if (!env || !listEnv.has(env.environment) || source.slice(env.end).trim()) return null;
   const items = [];
-  let at = env.openEnd;
+  let at = env.openEnd, options = "";
+  while (/[ \t\r\n]/.test(source[at] || "")) at++;
+  if (source[at] === "[") {
+    const optionsEnd = optionalLabelEnd(source, at);
+    if (optionsEnd == null) return null;
+    options = source.slice(at + 1, optionsEnd - 1);
+    if (options && !(env.environment === "enumerate" && /^\s*label\s*=\s*\(\\alph\*\)\s*$/.test(options))) return null;
+    at = optionsEnd;
+  }
   while (at < env.closeStart) {
     if (source[at] === "%" && !escaped(source, at)) {
       const end = source.indexOf("\n", at);
@@ -88,11 +97,17 @@ export function latexListParts(source) {
       const item = /^\\item\b/.exec(source.slice(at));
       if (item) {
         let markerEnd = at + item[0].length;
-        const labelEnd = optionalLabelEnd(source, markerEnd);
-        if (labelEnd == null) return null;
-        markerEnd = labelEnd;
+        let label = null, labelFrom = null, labelTo = null;
+        if (source[markerEnd] === "[") {
+          const labelEnd = optionalLabelEnd(source, markerEnd);
+          if (labelEnd == null) return null;
+          label = source.slice(markerEnd + 1, labelEnd - 1);
+          labelFrom = markerEnd + 1;
+          labelTo = labelEnd - 1;
+          markerEnd = labelEnd;
+        }
         while (/[\t \r\n]/.test(source[markerEnd] || "")) markerEnd++;
-        items.push({ start: at, markerEnd, contentStart: markerEnd, end: null });
+        items.push({ start: at, markerEnd, contentStart: markerEnd, label, labelFrom, labelTo, end: null, trailing: "" });
         at = markerEnd;
         continue;
       }
@@ -102,10 +117,15 @@ export function latexListParts(source) {
     at++;
   }
   if (!items.length) return null;
-  for (let index = 0; index < items.length; index++) items[index].end = items[index + 1]?.start ?? env.closeStart;
+  for (let index = 0; index < items.length; index++) {
+    items[index].end = items[index + 1]?.start ?? env.closeStart;
+    const body = source.slice(items[index].contentStart, items[index].end);
+    items[index].trailing = body.match(/\s*$/)?.[0] || "";
+  }
   const prefix = source.slice(env.openEnd, items[0].start);
-  if (prefix.trim()) return null;
-  return { ...env, items, prefixStart: env.openEnd, prefixEnd: items[0].start };
+  const normalizedPrefix = options ? prefix.replace(/\[[^\]]*\]/, "").trim() : prefix.trim();
+  if (normalizedPrefix) return null;
+  return { ...env, items, options, prefixStart: env.openEnd, prefixEnd: items[0].start };
 }
 
 function itemBlocks(source, parseInline, parseBlocks, parseList) {
@@ -141,16 +161,22 @@ export function parseLatexList(source, { parseInline, parseBlocks, parseList }) 
   if (!parts) return null;
   const items = [];
   for (const range of parts.items) {
-    const body = source.slice(range.contentStart, range.end);
+    const body = source.slice(range.contentStart, range.end - range.trailing.length);
     const content = itemBlocks(body, parseInline, parseBlocks, parseList);
     if (!content) return null;
     if (content[0]?.type !== "paragraph") content.unshift({ type: "paragraph", content: [] });
-    const marker = source.slice(range.start, range.contentStart);
-    items.push({ type: "list_item", attrs: { raw: source.slice(range.start, range.end), marker, format: "latex" }, content });
+    if (range.label != null) {
+      const labelContent = parseInline(range.label) || [];
+      const labelNode = { type: "paragraph", attrs: { raw: range.label, format: "latex", leading: "", trailing: "", original: "" }, content: labelContent };
+      labelNode.attrs.original = fingerprint(labelNode);
+      content.unshift(labelNode);
+    }
+    const marker = range.label == null ? source.slice(range.start, range.contentStart) : source.slice(range.start, range.labelFrom) + source.slice(range.labelTo, range.contentStart);
+    items.push({ type: "list_item", attrs: { raw: source.slice(range.start, range.end), marker, hasLabel: range.label != null, trailing: range.trailing, format: "latex" }, content });
   }
   return {
     type: parts.environment === "enumerate" ? "ordered_list" : "bullet_list",
-    attrs: { raw: source, format: "latex" }, content: items,
+    attrs: { raw: source, format: "latex", listOptions: parts.options }, content: items,
   };
 }
 
@@ -171,7 +197,7 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   const opening = /^\\begin\{([^{}]+)\}/.exec(source.slice(leading));
   if (!opening) return null;
   const environment = opening[1];
-  const builtin = new Set(["abstract", "questions", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption"]);
+  const builtin = new Set(["abstract", "IEEEkeywords", "questions", "parts", "choices", "oneparchoices", "solution", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption"]);
   const tutorialExample = environment === "ltgexample" || environment === "LTXexample";
   if (!builtin.has(environment) && !declarations?.has(environment)) return null;
   // A declared environment without a title argument takes no [..] after \begin.

@@ -1,0 +1,209 @@
+import { latexEnvironment } from "./advanced.js";
+import { balancedGroupEnd } from "./inline-scanner.js";
+
+function group(source, at) {
+  while (/[ \t\r\n]/.test(source[at] || "")) at++;
+  if (source[at] !== "{") return null;
+  const end = balancedGroupEnd(source, at, "{", "}");
+  return end == null ? null : { from: at, to: end, value: source.slice(at + 1, end - 1) };
+}
+
+function optional(source, at) {
+  while (/[ \t]/.test(source[at] || "")) at++;
+  if (source[at] !== "[") return { to: at };
+  let depth = 0, escaped = false;
+  for (let index = at; index < source.length; index++) {
+    const char = source[index];
+    if (escaped) { escaped = false; continue; }
+    if (char === "\\") { escaped = true; continue; }
+    if (char === "[") depth++;
+    else if (char === "]" && --depth === 0) return { from: at, to: index + 1 };
+  }
+  return null;
+}
+
+function caption(source, command, from = 0, to = source.length) {
+  const match = new RegExp(`\\\\${command}(?![A-Za-z@])`, "g");
+  match.lastIndex = from;
+  const found = match.exec(source);
+  if (!found || found.index >= to) return null;
+  let at = found.index + found[0].length;
+  if (command === "caption") {
+    const short = optional(source, at);
+    if (!short) return null;
+    at = short.to;
+  }
+  if (command === "captionof") {
+    const type = group(source, at);
+    if (!type || type.value.trim() !== "figure") return null;
+    at = type.to;
+  }
+  const content = group(source, at);
+  if (!content) return null;
+  let contentTo = content.to - 1;
+  const label = /\\label\s*\{[^{}]*\}\s*$/.exec(source.slice(content.from + 1, contentTo));
+  if (label) contentTo -= label[0].length;
+  return { from: content.from + 1, to: contentTo, commandFrom: found.index, commandTo: content.to };
+}
+
+function graphicSpan(source, from, to) {
+  const match = /\\includegraphics(?![A-Za-z@])/.exec(source.slice(from, to));
+  if (!match) return null;
+  const commandFrom = from + match.index;
+  let at = commandFrom + match[0].length;
+  const options = optional(source, at);
+  if (!options) return null;
+  at = options.to;
+  const file = group(source, at);
+  if (!file || !file.value.trim()) return null;
+  return { from: commandFrom, to: file.to, src: file.value.trim() };
+}
+
+function paragraph(source, range, parseInline) {
+  const text = source.slice(range.from, range.to);
+  return {
+    type: "paragraph",
+    attrs: { raw: text, format: "latex", leading: "", trailing: "" },
+    content: text ? parseInline(text) : [],
+  };
+}
+
+function makeFigure(source, layout, ranges, images, parseInline, environment) {
+  const ordered = ranges.slice().sort((a, b) => a.from - b.from);
+  return {
+    type: "figure",
+    attrs: {
+      src: images[0] || "",
+      images,
+      raw: source,
+      format: "latex",
+      environment,
+      figureLayout: layout,
+      captionRanges: ordered.map(({ from, to }) => [from, to]),
+    },
+    content: ordered.map(range => paragraph(source, range, parseInline)),
+  };
+}
+
+function parseCaptionOfCenter(source, parseInline) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const range = latexEnvironment(source, leading);
+  if (!range || range.environment !== "center" || source.slice(range.end).trim()) return null;
+  const graphic = graphicSpan(source, range.openEnd, range.closeStart);
+  const captionRange = caption(source, "captionof", range.openEnd, range.closeStart);
+  if (!graphic || !captionRange) return null;
+  let body = source.slice(range.openEnd, range.closeStart);
+  const residual = body
+    .replace(source.slice(graphic.from, graphic.to), "")
+    .replace(source.slice(captionRange.commandFrom, captionRange.commandTo), "")
+    .replace(/\\label\s*\{[^{}]*\}/g, "")
+    .replace(/\\\\/g, "")
+    .replace(/\\centering\b/g, "");
+  if (residual.trim()) return null;
+  return makeFigure(source, "captionof-center", [captionRange], [graphic.src], parseInline, "center");
+}
+
+function parseMinipages(source, range) {
+  const result = [];
+  const placement = optional(source, range.openEnd);
+  let at = placement?.to ?? range.openEnd;
+  while (at < range.closeStart) {
+    const found = /\\begin\{minipage\}/g;
+    found.lastIndex = at;
+    const match = found.exec(source);
+    if (!match || match.index >= range.closeStart) break;
+    const minipage = latexEnvironment(source, match.index);
+    if (!minipage || minipage.environment !== "minipage" || minipage.end > range.closeStart) return null;
+    const image = graphicSpan(source, minipage.openEnd, minipage.closeStart);
+    if (!image) return null;
+    let prefixAt = optional(source, minipage.openEnd)?.to ?? minipage.openEnd;
+    const width = group(source, prefixAt);
+    if (!width || !/^(?:\d+(?:\.\d+)?|\.\d+)(?:\\(?:linewidth|textwidth|columnwidth)|(?:pt|mm|cm|in|em|ex))$/.test(width.value.trim())) return null;
+    const prefix = source.slice(width.to, image.from).replace(/\\centering\b/g, "");
+    if (prefix.trim()) return null;
+    result.push({ image: image.src, from: minipage.start, to: minipage.end, bodyFrom: minipage.openEnd, bodyTo: minipage.closeStart });
+    at = minipage.end;
+  }
+  return result.filter(item => item.image);
+}
+
+function parseMinipageFigure(source, parseInline) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const range = latexEnvironment(source, leading);
+  if (!range || !/^figure\*?$/.test(range.environment) || source.slice(range.end).trim()) return null;
+  const bodyStart = optional(source, range.openEnd)?.to ?? range.openEnd;
+  const minipages = parseMinipages(source, range);
+  const main = caption(source, "caption", bodyStart, range.closeStart);
+  if (!minipages || minipages.length < 2 || !main) return null;
+  let residual = source.slice(bodyStart, range.closeStart);
+  for (const item of minipages) residual = residual.replace(source.slice(item.from, item.to), "");
+  residual = residual.replace(source.slice(main.commandFrom, main.commandTo), "")
+    .replace(/\\label\s*\{[^{}]*\}/g, "")
+    .replace(/\\centering\b|\\hfill\b/g, "")
+    .replace(/\\vspace\s*\{[^{}]*\}/g, "");
+  if (residual.trim()) return null;
+  const captions = [];
+  for (const item of minipages) {
+    const body = source.slice(item.bodyFrom, item.bodyTo);
+    const graphic = graphicSpan(body, 0, body.length);
+    const after = body.slice(graphic?.to || 0);
+    if (!graphic || /\\/.test(after)) return null;
+    const leading = /^\s*/.exec(after)[0];
+    const trailing = /\s*$/.exec(after.slice(leading.length))[0];
+    const visible = after.slice(leading.length, after.length - trailing.length);
+    if (!visible) continue;
+    const from = item.bodyFrom + graphic.to + leading.length;
+    const to = from + visible.length;
+    if (source.slice(from, to) !== visible) return null;
+    captions.push({ from, to });
+  }
+  captions.push(main);
+  return makeFigure(source, "multiple-minipage", captions, minipages.map(item => item.image), parseInline, range.environment);
+}
+
+function parseSubcaptionBoxes(source, range) {
+  const boxes = [];
+  const matcher = /\\subcaptionbox(?![A-Za-z@])/g;
+  matcher.lastIndex = optional(source, range.openEnd)?.to ?? range.openEnd;
+  while (true) {
+    const match = matcher.exec(source);
+    if (!match || match.index >= range.closeStart) break;
+    const labelFrom = match.index;
+    let at = match.index + match[0].length;
+    const title = group(source, at);
+    if (!title) return null;
+    const label = /\\label\s*\{[^{}]*\}\s*$/.exec(title.value);
+    const titleTo = title.to - 1 - (label?.[0].length || 0);
+    at = title.to;
+    const width = optional(source, at);
+    if (!width) return null;
+    at = width.to;
+    const body = group(source, at);
+    if (!body || body.to > range.closeStart || !graphicSpan(source, body.from + 1, body.to - 1)) return null;
+    boxes.push({ from: title.from + 1, to: titleTo, commandFrom: labelFrom, commandTo: body.to, src: graphicSpan(source, body.from + 1, body.to - 1).src });
+    matcher.lastIndex = body.to;
+  }
+  return boxes.length >= 2 ? boxes : null;
+}
+
+function parseSubcaptionboxFigure(source, parseInline) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const range = latexEnvironment(source, leading);
+  if (!range || !/^figure\*?$/.test(range.environment) || source.slice(range.end).trim()) return null;
+  const bodyStart = optional(source, range.openEnd)?.to ?? range.openEnd;
+  const boxes = parseSubcaptionBoxes(source, range);
+  const main = caption(source, "caption", bodyStart, range.closeStart);
+  if (!boxes || !main) return null;
+  let residual = source.slice(bodyStart, range.closeStart);
+  for (const box of boxes) residual = residual.replace(source.slice(box.commandFrom, box.commandTo), "");
+  residual = residual.replace(source.slice(main.commandFrom, main.commandTo), "")
+    .replace(/\\label\s*\{[^{}]*\}/g, "")
+    .replace(/\\centering\b|\\hfill\b/g, "");
+  if (residual.trim()) return null;
+  return makeFigure(source, "subcaptionbox", [...boxes, main], boxes.map(box => box.src), parseInline, range.environment);
+}
+
+export function parseLatexFigureLayout(source, parseInline) {
+  if (typeof source !== "string") return null;
+  return parseCaptionOfCenter(source, parseInline) || parseMinipageFigure(source, parseInline) || parseSubcaptionboxFigure(source, parseInline);
+}

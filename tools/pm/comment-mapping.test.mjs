@@ -107,3 +107,40 @@ test("replacement spanning an inline hidden comment reports its full native rang
   const start = source.indexOf("<!-- secret -->");
   assert.deepEqual([result.from, result.to], [start, start + "<!-- secret -->".length]);
 });
+
+const subcaptionFigure = String.raw`\begin{figure}[htbp]
+  \centering
+  \subcaptionbox{Low income\label{fig:low}}[0.45\linewidth]{%
+    \includegraphics[width=\linewidth]{low.png}}
+  \hfill
+  \subcaptionbox{High income\label{fig:high}}[0.45\linewidth]{%
+    \includegraphics[width=\linewidth]{high.png}}
+  \caption{Savings rates by income group.}
+\end{figure}`;
+
+test("subcaptionbox caption edits preserve bare percent line joins", () => {
+  const { doc, map } = setup(subcaptionFigure, "latex");
+  assert.equal(doc.childCount, 1);
+  assert.equal(doc.firstChild.attrs.figureLayout, "subcaptionbox");
+  const before = EditorState.create({ schema, doc });
+  const target = locateText(doc, "Low income");
+  const tr = before.tr.insertText("Lower income", target.from, target.to);
+  const result = planTransaction({ before, after: before.apply(tr), source: subcaptionFigure, format: "latex", map, transactions: [tr] });
+  assert.equal(result.source, subcaptionFigure.replace("Low income", "Lower income"));
+  assert.equal((result.source.match(/\{%\n/g) || []).length, 2);
+});
+
+test("whole subcaptionbox figure deletion owns only bare percent line joins", () => {
+  const { doc, map } = setup(subcaptionFigure, "latex");
+  const before = EditorState.create({ schema, doc });
+  const tr = before.tr.delete(0, doc.firstChild.nodeSize);
+  const result = planTransaction({ before, after: before.apply(tr), source: subcaptionFigure, format: "latex", map, transactions: [tr] });
+  assert.equal(result.source, "");
+
+  const withComment = subcaptionFigure.replace("{%\n", "% keep this note\n{%\n");
+  const commented = setup(withComment, "latex");
+  const state = EditorState.create({ schema, doc: commented.doc });
+  const deletion = state.tr.delete(0, commented.doc.firstChild.nodeSize);
+  const declined = planTransaction({ before: state, after: state.apply(deletion), source: withComment, format: "latex", map: commented.map, transactions: [deletion] });
+  assert.equal(declined.reason, "transaction-crosses-hidden-comment");
+});

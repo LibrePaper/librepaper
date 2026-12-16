@@ -150,7 +150,8 @@ function normalize(json) {
   for (const [key, value] of Object.entries(json)) {
     out[key] = key === "attrs" ? Object.fromEntries(Object.entries(value).filter(([name, attr]) => {
       if (BOOKKEEPING.has(name)) return false;
-      if (json.type === "container" && name === "figureRanges") return false;
+      if (json.type === "container" && (name === "figureRanges" || name === "sourceRanges")) return false;
+      if (json.type === "figure" && name === "captionRanges") return false;
       // The original cell text and offsets are cached for splicing. Compare
       // the actual text, marks and alignment in the parsed children.
       if (json.type === "table_cell" && name === "visibleText") return false;

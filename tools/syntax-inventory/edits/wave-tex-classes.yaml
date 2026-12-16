@@ -1,0 +1,41 @@
+- id: latex.classes.moderncv-cvitem
+  type: [Skills, Languages, English, French, Portuguese]
+  hidden: ['\section{', '\cvitem{', '}{', '}']
+
+- id: latex.classes.exam-parts
+  type: ['Consider a sample of size', 'Give the estimator.', 'Derive its variance.']
+  objects: ['$n$']
+  hidden: ['\begin{questions}', '\question', '\begin{parts}', '\part[2]', '\part[3]', '\end{parts}', '\end{questions}']
+
+- id: latex.classes.exam-choices
+  type: ['Which test fits a count outcome?', 't test', 'Poisson regression', 'Logistic regression']
+  hidden: ['\begin{questions}', '\question', '\begin{choices}', '\choice', '\CorrectChoice', '\end{choices}', '\end{questions}']
+
+- id: latex.classes.exam-solution
+  type: ['Give the sample mean of 2, 4 and 9.', 'The mean is']
+  objects: ['$(2+4+9)/3 = 5$']
+  hidden: ['\begin{questions}', '\question', '\begin{solution}', '\end{solution}', '\end{questions}']
+
+- id: latex.classes.koma-addsec
+  type: [Methods, 'The sample was drawn in two waves.']
+  hidden: ['\addsec{', '}']
+
+- id: latex.classes.koma-addchap
+  type: [Preface, 'This book grew out of a course.']
+  hidden: ['\addchap{', '}']
+
+- id: latex.classes.tufte-sidenote
+  type: ['Results were stable across the three sites.', 'Robustness checks are in the appendix.']
+  hidden: ['\sidenote{', '}']
+
+- id: latex.classes.ieeetran-keywords
+  type: ['We study the bias of field estimators.', 'sampling, bias, estimation']
+  hidden: ['\begin{abstract}', '\end{abstract}', '\begin{IEEEkeywords}', '\end{IEEEkeywords}']
+
+- id: latex.structure.part
+  type: [Theory, Model, 'Text of the model section.']
+  hidden: ['\part{', '\section{', '}']
+
+- id: latex.structure.paragraph-run-in
+  type: ['Data.', 'We use monthly rainfall from station records.', 'Model.', 'Yields are regressed on rainfall.']
+  hidden: ['\paragraph{', '}']

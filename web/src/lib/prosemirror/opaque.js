@@ -1,9 +1,9 @@
 import { typstLiteralRect } from "./typst-rect.js";
 import { parseLatexTableFloat } from "./texfloat.js";
-import { parseTypstHeadingCall } from "./headings.js";
+import { parseLatexHeading, parseTypstHeadingCall } from "./headings.js";
 import { balancedGroupEnd, scanInlineCode, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { latexEnvironment, typstBlockQuoteArgs } from "./advanced.js";
-import { cvEntryRange, parseLatexBodyClassField } from "./latex-classes.js";
+import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvItem, scanLatexRuninHeading, scanLatexSidenotes } from "./latex-classes.js";
 import { latexEnvironmentDefinitionEnd } from "./latex-macros.js";
 import { scanSymbols } from "./symbols.js";
 import { scanTypstScripts } from "./typst-script.js";
@@ -17,13 +17,15 @@ const supportedLatexEnvironments = new Set([
   "figure", "figure*", "equation", "equation*", "align", "align*",
   "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
   "frame",
-  "proposition", "corollary", "definition", "example", "assumption", "tabular", "tabular*", "tabularx", "longtable",
+  "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "center", "minipage", "flushleft", "quote", "multicols", "description",
 
 ]);
 const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "par", "list", "enum", "stack", "table"]);
 function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   // These bounded class fields are projected as literal body paragraphs.
   if (parseLatexBodyClassField(line, () => [])) return false;
+  if (parseLatexCvItem(line) || parseLatexClassParagraph(line, () => []) || parseLatexHeading(line) || scanLatexRuninHeading(line)) return false;
+  for (const span of scanLatexSidenotes(line).reverse()) line = line.slice(0, span.from) + line.slice(span.contentFrom, span.contentTo) + line.slice(span.to);
   if (/^\s*\\(?:footnotetext|marginpar|alert)\b/.test(line) && scanStyleInline(line.trim(), "latex").some(span => span.from === 0 && span.to === line.trim().length)) return false;
   // A moderncv entry is safe when its editable description is; the fields are shown as structure.
   const entry = cvEntryRange(line);
@@ -35,6 +37,8 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   // ambiguous and therefore stay in a source block.
   // Commands inside math are package syntax, not prose macros. Keep inline
   // formulae editable even when they contain commands outside our text parser.
+  line = line.replace(/\\(?:begin|end)\{(?:questions|parts|choices|oneparchoices|solution|IEEEkeywords)\}/g, " ")
+    .replace(/\\(?:question|part|choice|CorrectChoice)(?:\[[^\]\r\n]*\])?/g, " ");
   const outsideMath = line
     .replace(/\$\$?[\s\S]*?\$\$?/g, " ")
     .replace(/\\\([\s\S]*?\\\)/g, " ")

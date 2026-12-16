@@ -6,6 +6,7 @@ import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } fr
 import { encodeMetadataTitle, findMetadataTitle } from "./metadata-title.js";
 import { quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
+import { projectComments } from "./comments.js";
 
 const fail = reason => ({ reason });
 const hiddenCommentFailure = span => ({ reason: "transaction-crosses-hidden-comment", from: span.from, to: span.to });
@@ -385,11 +386,58 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   if (joined) return joined;
   const structural = structuralChanges({ before, after, source, format, map, transactions });
   if (structural) return structural;
+  const figureChange = latexFigureLayoutPlan({ source, format, map, window });
+  if (figureChange) return figureChange;
   const listExit = listExitPlan({ ...window, source, format, map });
   if (listExit) return listExit;
   const bounded = serializeOwnedBlocks({ ...window, source, format, map });
   if (bounded?.length) return bounded;
   return null;
+}
+
+function latexFigureLayoutPlan({ source, format, map, window }) {
+  if (format !== "latex" || window.oldChanged.length !== 1) return null;
+  const oldBlock = window.oldChanged[0], oldNode = oldBlock.node;
+  if (oldNode.type?.name !== "figure" || !oldNode.attrs?.figureLayout || typeof oldNode.attrs.raw !== "string") return null;
+  const entry = mapBlockAt(map, oldBlock);
+  const projection = projectComments(source, "latex");
+  const projectedStart = entry && projection.toProjected(entry.start);
+  const projectedEnd = entry && projection.toProjected(entry.end);
+  if (!entry || projectedStart == null || projectedEnd == null ||
+      projection.text.slice(projectedStart, projectedEnd) !== oldNode.attrs.raw) return null;
+  // A figure can be removed only as one complete, source-owned block.
+  if (window.newChanged.length === 0) {
+    const to = entry.end + (source.slice(entry.end).match(/^[ \t]*\r?\n/)?.[0].length || 0);
+    return [{ from: entry.start, to, expected: source.slice(entry.start, to), insert: "" }];
+  }
+  if (window.newChanged.length !== 1 || window.newChanged[0].node.type?.name !== "figure") return null;
+  const next = window.newChanged[0].node;
+  if (next.attrs.raw !== oldNode.attrs.raw && typeof next.attrs.raw === "string") {
+    const change = minimalChange(oldNode.attrs.raw, serializeOneBlock(next, "latex"), projectedStart);
+    if (!change) return null;
+    const from = projection.toNative(change.from, 1), to = projection.toNative(change.to, -1);
+    if (from == null || to == null || from > to || source.slice(from, to) !== change.expected) return null;
+    return [{ ...change, from, to }];
+  }
+  if (next.attrs.figureLayout !== oldNode.attrs.figureLayout || next.childCount !== oldNode.childCount ||
+      !Array.isArray(oldNode.attrs.captionRanges) || oldNode.attrs.captionRanges.length !== oldNode.childCount) return null;
+  if (JSON.stringify({ ...oldNode.attrs, raw: null, original: null }) !==
+      JSON.stringify({ ...next.attrs, raw: null, original: null })) return null;
+  const changes = [];
+  for (let index = 0; index < oldNode.childCount; index++) {
+    const [from, to] = oldNode.attrs.captionRanges[index] || [];
+    if (!Number.isInteger(from) || !Number.isInteger(to) || to < from || to > oldNode.attrs.raw.length) return null;
+    const oldCaption = serializeOneBlock(oldNode.child(index), "latex");
+    const nextCaption = serializeOneBlock(next.child(index), "latex");
+    if (oldNode.attrs.raw.slice(from, to) !== oldCaption) return null;
+    if (oldCaption !== nextCaption) {
+      const nativeFrom = projection.toNative(projectedStart + from, 1);
+      const nativeTo = projection.toNative(projectedStart + to, -1);
+      if (nativeFrom == null || nativeTo == null || source.slice(nativeFrom, nativeTo) !== oldCaption) return null;
+      changes.push({ from: nativeFrom, to: nativeTo, expected: oldCaption, insert: nextCaption });
+    }
+  }
+  return changes.length ? changes : null;
 }
 
 function sourceRangeFor(map, from, to, assoc = null) {
@@ -423,6 +471,33 @@ function transactionSplices({ before, after, source, format, map, transactions }
       : null;
     if (boundary?.reason) return boundary;
     if (boundary) changes.push(...boundary.changes);
+    else if (format === "latex" && stepName === "replace" && step.slice?.openStart === 0 && step.slice.openEnd === 0 && step.from < step.to && (() => {
+      const oldNode = currentDoc.nodeAt(step.from);
+      const replacement = step.slice.content.childCount === 1 ? step.slice.content.firstChild : null;
+      return oldNode?.type.name === "math_inline" && step.to === step.from + oldNode.nodeSize && replacement?.type.name === "math_inline";
+    })()) {
+      const oldNode = currentDoc.nodeAt(step.from), newNode = step.slice.content.firstChild;
+      const basePos = inverse.mapResult(step.from, -1);
+      if (basePos.deleted || oldNode.marks.length !== newNode.marks.length || oldNode.marks.some((mark, i) => !mark.eq(newNode.marks[i]))) return null;
+      const attrs = oldNode.attrs || {}, next = newNode.attrs || {};
+      const sameExceptValue = Object.keys(attrs).every(key => key === "value" || attrs[key] === next[key]) &&
+        Object.keys(next).every(key => key === "value" || attrs[key] === next[key]);
+      const raw = attrs.raw;
+      if (!sameExceptValue || typeof raw !== "string" || attrs.value !== attrs.originalValue ||
+          typeof next.value !== "string" || next.value === attrs.value || /[\r\n]/.test(next.value)) return null;
+      const range = sourceRangeFor(map, basePos.pos, basePos.pos + oldNode.nodeSize);
+      if (!range || source.slice(range.from, range.to) !== raw) return null;
+      let insert;
+      if (raw.startsWith("\\(") && raw.endsWith("\\)")) {
+        if (next.value.includes("\\)")) return null;
+        insert = `\\(${next.value}\\)`;
+      } else {
+        const delimiter = raw.startsWith("$$") && raw.endsWith("$$") ? "$$" : raw.startsWith("$") && raw.endsWith("$") ? "$" : null;
+        if (!delimiter || next.value.includes(delimiter)) return null;
+        insert = `${delimiter}${next.value}${delimiter}`;
+      }
+      changes.push({ from: range.from, to: range.to, expected: raw, insert });
+    }
     else if (stepName === "replace" && step.slice && step.slice.openStart === 0 && step.slice.openEnd === 0) {
       const oldParent = inlineParent(currentDoc, step.from);
       // Metadata uses the literal encoder in inlineTextPlan, including escaped quotes.
@@ -570,6 +645,17 @@ function crossedHiddenComment(change, spans) {
     return change.from < span.to && change.to > span.from;
   });
 }
+function figureDeleteOwnsBareLineJoins(change, window, source, spans) {
+  const owner = window.oldChanged.length === 1 ? window.oldChanged[0].node : null;
+  if (change.insert !== "" || owner?.type?.name !== "figure" || !owner.attrs?.figureLayout ||
+      source.slice(change.from, change.to) !== change.expected) return false;
+  const projection = projectComments(source, "latex");
+  const from = projection.toProjected(change.from), to = projection.toProjected(change.to);
+  if (from == null || to == null || projection.text.slice(from, to).trimEnd() !== owner.attrs.raw.trimEnd()) return false;
+  const crossed = spans.filter(span => change.from < span.to && change.to > span.from);
+  return crossed.length > 0 && crossed.every(span => span.from >= change.from && span.to <= change.to &&
+    /^[ \t]*%[ \t]*(?:\r?\n)$/.test(source.slice(span.from, span.to)));
+}
 
 /**
  * Plan one ProseMirror transaction batch as native source splices. `map` is
@@ -603,7 +689,7 @@ export function planTransaction({ before, after, source, format, map, transactio
   }
   for (const change of changes) {
     const crossed = crossedHiddenComment(change, map.spans || []);
-    if (crossed) return hiddenCommentFailure(crossed);
+    if (crossed && !figureDeleteOwnsBareLineJoins(change, window, source, map.spans || [])) return hiddenCommentFailure(crossed);
   }
   const result = applySourceChanges(source, changes);
   if (result == null) return fail("source-guard-mismatch");

@@ -1,7 +1,7 @@
 import { balancedGroupEnd } from "./inline-scanner.js";
 
-const latexCommands = ["chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"];
-const latexHeadingPattern = /^([ \t\r\n]*)\\(chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*)?(?=[ \t\r\n\[{])/;
+const latexCommands = ["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph", "addchap", "addsec"];
+const latexHeadingPattern = /^([ \t\r\n]*)\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph|addchap|addsec)(\*)?(?=[ \t\r\n\[{])/;
 
 export function latexBookLike(source) {
   const declaredClass = /\\documentclass(?:\[[^\]]*\])?\s*\{([^}]+)\}/.exec(source)?.[1]?.trim().toLowerCase();
@@ -12,8 +12,8 @@ export function latexBookLike(source) {
 export function latexHeadingLevel(command, bookLike = false) {
   const name = String(command || "").replace(/\*$/, "");
   const levels = bookLike
-    ? { chapter: 1, section: 2, subsection: 3, subsubsection: 4, paragraph: 5, subparagraph: 6 }
-    : { section: 1, subsection: 2, subsubsection: 3, paragraph: 4, subparagraph: 5 };
+    ? { part: 1, chapter: 1, addchap: 1, section: 2, addsec: 2, subsection: 3, subsubsection: 4, paragraph: 5, subparagraph: 6 }
+    : { part: 1, addchap: 1, section: 1, addsec: 1, subsection: 2, subsubsection: 3, paragraph: 4, subparagraph: 5 };
   return levels[name] ?? 1;
 }
 

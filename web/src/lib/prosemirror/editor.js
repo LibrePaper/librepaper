@@ -272,32 +272,37 @@ function footnoteDefinitionNodeView({ node, view, getPos, label, open }) {
 
 function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, openFrame }) {
   const dom = document.createElement("figure");
-  dom.className = "pm-figure";
+  dom.className = `pm-figure${node.attrs.figureLayout ? ` pm-figure-${node.attrs.figureLayout}` : ""}`;
   const imageSource = String(node.attrs.src ?? "");
-  let image = null;
-  const resolvedUrl = imageSource ? (imageUrl ? imageUrl(imageSource) : (["effects.svg", "./effects.svg"].includes(imageSource) ? effectsImage : null)) : null;
-  if (resolvedUrl) {
-    image = document.createElement("img");
-    const img = image;
-    Promise.resolve(resolvedUrl).then(url => {
-      if (url) img.src = url;
-      else img.alt = imageSource;
-    }).catch(() => { img.alt = imageSource; });
-    image.alt = "";
-    image.draggable = false;
-    image.style.width = figureWidth(node.attrs);
-    dom.append(image);
-    image.addEventListener("click", event => {
-      event.preventDefault();
-      const pos = getPos();
-      if (typeof pos === "number") view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
-    });
-  } else if (imageSource) {
-    const placeholder = document.createElement("span");
-    placeholder.className = "pm-figure-placeholder";
-    placeholder.textContent = imageSource;
-    dom.append(placeholder);
-  } else if (node.attrs.format === "typst") {
+  const imageSources = Array.isArray(node.attrs.images) && node.attrs.images.length ? node.attrs.images.map(String) : imageSource ? [imageSource] : [];
+  const images = [];
+  for (const source of imageSources) {
+    const resolvedUrl = imageUrl ? imageUrl(source) : (["effects.svg", "./effects.svg"].includes(source) ? effectsImage : null);
+    if (resolvedUrl) {
+      const image = document.createElement("img");
+      Promise.resolve(resolvedUrl).then(url => {
+        if (url) image.src = url;
+        else image.alt = source;
+      }).catch(() => { image.alt = source; });
+      image.alt = "";
+      image.draggable = false;
+      image.style.width = node.attrs.figureLayout ? "" : figureWidth(node.attrs);
+      image.addEventListener("click", event => {
+        event.preventDefault();
+        const pos = getPos();
+        if (typeof pos === "number") view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+      });
+      images.push(image);
+      dom.append(image);
+    } else {
+      const placeholder = document.createElement("span");
+      placeholder.className = "pm-figure-placeholder";
+      placeholder.textContent = source;
+      images.push(placeholder);
+      dom.append(placeholder);
+    }
+  }
+  if (!imageSources.length && node.attrs.format === "typst") {
     // Render only the known literal rect form. Other Typst figure bodies remain
     // source objects, since evaluating arbitrary Typst here would be unsafe.
     const rect = typstRectFigure.exec(String(node.attrs.raw ?? ""));
@@ -315,11 +320,12 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
   return {
     dom,
     contentDOM,
-    ignoreMutation: mutation => mutation.type === "attributes" && mutation.target === image,
+    ignoreMutation: mutation => mutation.type === "attributes" && images.includes(mutation.target),
     update(next) {
-      if (next.type !== node.type || String(next.attrs.src ?? "") !== imageSource) return false;
+      const nextImages = Array.isArray(next.attrs.images) && next.attrs.images.length ? next.attrs.images.map(String) : next.attrs.src ? [String(next.attrs.src)] : [];
+      if (next.type !== node.type || String(next.attrs.src ?? "") !== imageSource || next.attrs.figureLayout !== node.attrs.figureLayout || nextImages.join("\0") !== imageSources.join("\0")) return false;
       if (!imageSource && next.attrs.raw !== node.attrs.raw) return false;
-      if (image) image.style.width = figureWidth(next.attrs);
+      for (const image of images) if (image instanceof HTMLImageElement && !next.attrs.figureLayout) image.style.width = figureWidth(next.attrs);
       return true;
     },
   };
@@ -349,7 +355,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   dom.className = "pm-container";
   const title = document.createElement("input");
   title.className = "pm-container-title";
-  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "cventry", "table", "table*"].includes(node.attrs.environment);
+  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "cventry", "table", "table*"].includes(node.attrs.environment);
   title.type = "text";
   title.value = String(node.attrs.title ?? "");
   let titleBaseRaw = node.attrs.raw;
@@ -389,16 +395,17 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   }
   const updateLayout = current => {
     const environment = String(current.attrs.environment || "");
+    const latexLayout = format === "latex" && environment.startsWith("latex-layout-");
     const latexAbstract = format === "latex" && environment === "abstract";
     const layout = format === "typst" && (["align", "block", "columns", "par", "quote", "figure", "scope", "rect", "typst-subfigures-grid"].includes(environment) || environment.startsWith("typst-list-"));
     const quoteAttribution = format === "typst" && environment === "quote" && current.attrs.titleMode === "typst-quote-attribution";
-    dom.className = `pm-container${latexAbstract ? " pm-latex-abstract" : ""}${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
+    dom.className = `pm-container${latexLayout ? ` pm-latex-layout pm-${environment}` : ""}${latexAbstract ? " pm-latex-abstract" : ""}${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
     dom.dataset.env = environment;
     if (format === "latex" && environment === "cventry") kind.textContent = String(current.attrs.title || environment);
-    heading.hidden = layout;
-    if (layout && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
-    else if (!layout && frameAction.parentNode === dom) heading.insertBefore(frameAction, kind);
-    title.hidden = sourceFrameTitle || ["none", "content-call"].includes(current.attrs.titleMode) || layout && !quoteAttribution || latexAbstract || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
+    heading.hidden = layout || latexLayout;
+    if ((layout || latexLayout) && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
+    else if (!layout && !latexLayout && frameAction.parentNode === dom) heading.insertBefore(frameAction, kind);
+    title.hidden = sourceFrameTitle || ["none", "content-call"].includes(current.attrs.titleMode) || latexLayout || layout && !quoteAttribution || latexAbstract || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
     dom.style.textAlign = "";
     dom.style.width = "";
     dom.style.padding = "";

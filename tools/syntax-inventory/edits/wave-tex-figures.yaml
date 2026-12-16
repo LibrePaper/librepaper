@@ -1,0 +1,19 @@
+- id: latex.figure.center-environment
+  type: ['Image inside a center environment.']
+  objects: ['$whole']
+  hidden: ['\begin{center}', '\includegraphics[width=0.5\linewidth]{figure.png}', '\\', '\captionof{figure}{', '\end{center}']
+
+- id: latex.figure.captionof
+  type: ['A figure that is not a float.']
+  objects: ['$whole']
+  hidden: ['\begin{center}', '\includegraphics[width=0.4\linewidth]{figure.png}', '\captionof{figure}{', '\label{fig:nonfloat}', '\end{center}']
+
+- id: latex.figure.multiple-minipage
+  type: ['(a) Men', '(b) Women', 'Turnout by sex, 2020.']
+  objects: ['$whole']
+  hidden: ['\begin{figure}[htbp]', '\begin{minipage}[b]{0.48\linewidth}', '\includegraphics[width=\linewidth]{figure.png}', '\end{minipage}', '\hfill', '\caption{', '\label{fig:sex}', '\end{figure}']
+
+- id: latex.figure.subcaptionbox
+  type: ['Low income', 'High income', 'Savings rates by income group.']
+  objects: ['$whole']
+  hidden: ['\begin{figure}[htbp]', '\subcaptionbox{', '\label{fig:low}', '\label{fig:high}', '\includegraphics[width=\linewidth]{figure.png}', '\hfill', '\caption{', '\end{figure}']

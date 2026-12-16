@@ -407,6 +407,20 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "figure") {
+      if (format === "latex" && attrs.figureLayout && Array.isArray(attrs.captionRanges)) {
+        if (attrs.captionRanges.length !== block.childCount) return false;
+        let childPos = pmPos + 1, cursor = 0;
+        for (let index = 0; index < attrs.captionRanges.length; index++) {
+          const range = attrs.captionRanges[index], child = block.child(index);
+          if (!Array.isArray(range) || !Number.isInteger(range[0]) || !Number.isInteger(range[1]) || range[0] < cursor || range[1] < range[0] || range[1] > raw.length || child.type.name !== "paragraph") return false;
+          sourceOnlyHidden(childPos + 1, rawStart + cursor, rawStart + range[0]);
+          if (!mapInlineChildren(child, childPos, rawStart + range[0], rawStart + range[1])) return false;
+          cursor = range[1];
+          childPos += child.nodeSize;
+        }
+        sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + cursor, rawStart + raw.length);
+        return true;
+      }
       const captions = format === "latex" && parseLatexSubfigureCaptions(raw);
       if (captions) {
         if (captions.length !== block.childCount) return false;
@@ -441,6 +455,24 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "container") {
+      if (format === "latex" && attrs.environment?.startsWith("latex-layout-") && Array.isArray(attrs.sourceRanges)) {
+        if (attrs.sourceRanges.length !== block.childCount) return false;
+        let visual = pmPos + 1, sourceCursor = 0;
+        for (let index = 0; index < attrs.sourceRanges.length; index++) {
+          const range = attrs.sourceRanges[index], child = block.child(index);
+          if (child.type.name !== "paragraph" || !Array.isArray(range) || range.length !== 2 ||
+              !Number.isInteger(range[0]) || !Number.isInteger(range[1]) || range[0] < sourceCursor ||
+              range[1] < range[0] || range[1] > raw.length || raw.slice(range[0], range[1]) !== rawOf(child)) return false;
+          if (range[0] > sourceCursor) sourceOnlyHidden(visual, rawStart + sourceCursor, rawStart + range[0]);
+          add(visual, rawStart + range[0], -1);
+          add(visual + child.nodeSize, rawStart + range[1], 1);
+          if (!mapBlockContent(child, visual, rawStart + range[0], rawOf(child), rawStart + range[0], rawStart + range[1])) return false;
+          sourceCursor = range[1];
+          visual += child.nodeSize;
+        }
+        if (sourceCursor < raw.length) sourceOnlyHidden(visual, rawStart + sourceCursor, rawStart + raw.length);
+        return true;
+      }
       if (format === "typst" && attrs.environment?.startsWith("typst-list-") && Array.isArray(attrs.listRanges)) {
         if (attrs.listRanges.length !== block.childCount) return false;
         let visual = pmPos + 1, cursor = 0;
@@ -645,9 +677,19 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       for (let i = 0; i < parts.items.length; i++) {
         const item = parts.items[i];
         const itemNode = list.child(i);
-        const itemTextStart = itemPos + 2;
-        hidden(itemTextStart, rawStart + sourceCursor, rawStart + item.contentStart);
-        if (!mapBlockChildren(itemNode, itemPos, rawStart + item.contentStart, rawStart + item.end)) return false;
+        if (item.label != null) {
+          const label = itemNode.firstChild;
+          if (!label || label.type.name !== "paragraph" || label.attrs.raw !== item.label) return false;
+          const labelPos = itemPos + 1;
+          hidden(labelPos + 1, rawStart + sourceCursor, rawStart + item.labelFrom);
+          if (!mapInlineChildren(label, labelPos, rawStart + item.labelFrom, rawStart + item.labelTo)) return false;
+          const bodyVisual = labelPos + label.nodeSize;
+          hidden(bodyVisual, rawStart + item.labelTo, rawStart + item.contentStart);
+          if (!mapBlockChildren(itemNode, bodyVisual - 1, rawStart + item.contentStart, rawStart + item.end, 1)) return false;
+        } else {
+          hidden(itemPos + 2, rawStart + sourceCursor, rawStart + item.contentStart);
+          if (!mapBlockChildren(itemNode, itemPos, rawStart + item.contentStart, rawStart + item.end)) return false;
+        }
         sourceCursor = item.end;
         itemPos += itemNode.nodeSize;
       }

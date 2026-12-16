@@ -29,6 +29,8 @@
 }
 
 .pm-paper .pm-content strong { font-weight: var(--lp-heading-weight); }
+.pm-paper .pm-content .pm-latex-sidenote { color: var(--color-text-secondary); font-size: .9em; }
+.pm-paper .pm-content .pm-latex-runin-heading { margin-inline-end: .2em; }
 .pm-paper .pm-content :is(h1,h2,h3,h4,h5,h6) { text-wrap: balance; }
 .pm-paper .pm-content p { margin: 0 0 1em; }
 .pm-paper .pm-content h1 { font-size: var(--lp-h1-size); margin: var(--lp-h1-before) 0 var(--lp-h1-after); }
@@ -69,6 +71,32 @@
   margin: 1.25rem 0 0;
   font-size: 1.0625rem;
   padding: 0;
+}
+.pm-paper .pm-content li.pm-latex-item-label > p:first-child { font-weight: 600; }
+.pm-paper .pm-content ol.pm-latex-enum-alpha { list-style: none; counter-reset: pm-latex-enum; }
+.pm-paper .pm-content ol.pm-latex-enum-alpha > li { counter-increment: pm-latex-enum; }
+.pm-paper .pm-content ol.pm-latex-enum-alpha > li::marker { content: "(" counter(pm-latex-enum, lower-alpha) ") "; }
+.pm-paper .pm-content .pm-container.pm-latex-layout {
+  border: 0;
+  margin: 1rem 0;
+  padding: 0;
+}
+.pm-paper .pm-content .pm-latex-layout-center,
+.pm-paper .pm-content .pm-latex-layout-centering { text-align: center; }
+.pm-paper .pm-content .pm-latex-layout-flushleft { text-align: left; }
+.pm-paper .pm-content .pm-latex-layout-quote {
+  border-inline-start: .2rem solid var(--color-border);
+  color: var(--color-text-secondary);
+  padding-inline-start: 1rem;
+}
+.pm-paper .pm-content .pm-latex-layout-multicols > .pm-container-body { column-count: 2; column-gap: 2rem; }
+.pm-paper .pm-content .pm-latex-layout-minipage-pair > .pm-container-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+}
+.pm-paper .pm-content .pm-latex-layout-description > .pm-container-body > p:nth-child(even) {
+  margin-inline-start: 1.25rem;
 }
 .pm-paper .pm-content .pm-document-title:not(:empty) ~ .pm-raw-frame.pm-latex-maketitle { display: none; }
 .pm-paper .pm-content .pm-container.pm-typst-layout > .pm-container-body { min-width: 0; }
@@ -291,3 +319,4 @@
 .pm-paper .pm-content ul { list-style: disc; }
 .pm-paper .pm-content ol { list-style: decimal; }
 :is(.pm-frame-source-editor, .pm-object-editor) [data-pm-delete-block] svg { width: 1.125rem; height: 1.125rem; vertical-align: middle; }
+.pm-paper .pm-content .pm-latex-layout-description > .pm-container-body > p:nth-child(odd) { font-weight: 600; }

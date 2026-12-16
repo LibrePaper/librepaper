@@ -1,0 +1,40 @@
+- id: latex.layout.multicols
+  type: ["Left column text that continues across the break."]
+  hidden: ['\begin{multicols}{2}', '\end{multicols}']
+
+- id: latex.layout.centering
+  type: ["Centred line of text."]
+  hidden: ['{\centering', '\par}']
+
+- id: latex.paragraphs-lists.center-environment
+  type: ["Table of results", "Rainfall and yield, 2019"]
+  hidden: ['\begin{center}', '\textbf{', '}\\', '\end{center}']
+
+- id: latex.paragraphs-lists.flushleft-environment
+  type: ["Rainfall and yield, 2019", "Source: station records"]
+  hidden: ['\begin{flushleft}', '\\', '\end{flushleft}']
+
+- id: latex.paragraphs-lists.quote-environment
+  type: ["Smith writes:", "Rainfall is the main driver of yield in this region."]
+  hidden: ['\begin{quote}', '\end{quote}']
+
+- id: latex.paragraphs-lists.minipage
+  type: ["Left column text.", "Right column text."]
+  hidden: ['\begin{minipage}[t]{0.45\textwidth}', '\end{minipage}', '\hfill']
+
+- id: latex.paragraphs-lists.description
+  type: ["Rainfall", "Monthly totals from stations.", "Yield", "Tons per hectare."]
+  hidden: ['\begin{description}', '\item[', '] ', '\end{description}']
+
+- id: latex.paragraphs-lists.item-optional-label
+  type: ["Note:", "The sample excludes two counties.", "A paragraph with no label."]
+  hidden: ['\begin{itemize}', '\item[', '\item[]', '\end{itemize}']
+
+- id: latex.paragraphs-lists.enumitem-label
+  type: ["First option.", "Second option."]
+  hidden: ['\begin{enumerate}[label=(\alph*)]', '\item', '\end{enumerate}']
+
+- id: latex.paragraphs-lists.list-with-math-and-code
+  type: ["The estimator is", "Run", "to reproduce it."]
+  hidden: ['\begin{itemize}', '\item', '\texttt{', '}', '\begin{verbatim}', '\end{verbatim}', '\end{itemize}']
+  objects: ['$\hat\beta = \mathrm{cov}(x,y)/\mathrm{var}(x)$', "\\begin{verbatim}\nbeta = 0.4\n\\end{verbatim}"]

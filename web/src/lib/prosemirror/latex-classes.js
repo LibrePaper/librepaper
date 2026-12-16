@@ -156,11 +156,18 @@ export function parseLatexCvEntry(source, parseInline) {
 /** Parse only bounded one-argument letter commands into editable paragraph content. */
 export function parseLatexClassParagraph(source, parseInline) {
   const leading = source.match(/^\s*/)?.[0].length || 0;
-  const command = /^\\(opening|closing|question)\b/.exec(source.slice(leading));
+  const command = /^\\(opening|closing|question|part|choice|CorrectChoice)\b/.exec(source.slice(leading));
   if (!command) return null;
   let open = leading + command[0].length;
   while (/[ \t]/.test(source[open] || "")) open++;
-  if (command[1] === "question") {
+  if (command[1] === "part" && source[open] === "{") return null;
+  if (["question", "part"].includes(command[1]) && source[open] === "[") {
+    const end = balancedGroupEnd(source, open, "[", "]");
+    if (end == null) return null;
+    open = end;
+    while (/[ \t]/.test(source[open] || "")) open++;
+  }
+  if (["question", "part", "choice", "CorrectChoice"].includes(command[1])) {
     const trailing = source.match(/\s*$/)?.[0] || "";
     const end = source.length - trailing.length;
     if (end <= open) return null;
@@ -178,6 +185,65 @@ export function parseLatexClassParagraph(source, parseInline) {
     attrs: { raw: source, format: "latex", leading: source.slice(0, open + 1), trailing: source.slice(end - 1) },
     content: parseInline(source.slice(open + 1, end - 1)),
   };
+}
+
+/** Parse the bounded moderncv two-field item with both fields directly editable. */
+export function parseLatexCvItem(source) {
+  const leading = source.match(/^\s*/)?.[0] || "";
+  const head = /^\\cvitem(?![A-Za-z@])[ \t]*/.exec(source.slice(leading.length));
+  if (!head) return null;
+  let at = leading.length + head[0].length;
+  const firstOpen = at;
+  if (source[at] !== "{") return null;
+  const firstEnd = balancedGroupEnd(source, at, "{", "}");
+  if (firstEnd == null) return null;
+  const secondOpen = firstEnd;
+  if (source[secondOpen] !== "{") return null;
+  const secondEnd = balancedGroupEnd(source, secondOpen, "{", "}");
+  if (secondEnd == null || source.slice(secondEnd).trim() || /[\\{}%$]/.test(source.slice(firstOpen + 1, firstEnd - 1) + source.slice(secondOpen + 1, secondEnd - 1))) return null;
+  const trailing = source.slice(secondEnd);
+  const label = source.slice(firstOpen + 1, firstEnd - 1);
+  const content = source.slice(secondOpen + 1, secondEnd - 1);
+  if (!label.trim() || !content.trim()) return null;
+  return {
+    type: "paragraph",
+    attrs: { raw: source, format: "latex", leading, trailing },
+    content: [
+      { type: "text", text: label, marks: [{ type: "latex_cv_label", attrs: { sourceOpen: source.slice(leading.length, firstOpen + 1), sourceClose: "}" } }] },
+      { type: "text", text: content, marks: [{ type: "latex_cv_body", attrs: { sourceOpen: "{", sourceClose: "}" } }] },
+    ],
+  };
+}
+
+/** Find a simple run-in paragraph heading and its source wrapper. */
+export function scanLatexRuninHeading(source) {
+  const leading = /^\s*/.exec(source)?.[0].length || 0;
+  const head = /^\\paragraph\*?[ \t]*/.exec(source.slice(leading));
+  if (!head) return null;
+  const open = leading + head[0].length;
+  if (source[open] !== "{") return null;
+  const end = balancedGroupEnd(source, open, "{", "}");
+  if (end == null || !source.slice(open + 1, end - 1).trim()) return null;
+  let body = end;
+  while (/[ \t]/.test(source[body] || "")) body++;
+  if (body === end || !source.slice(body).trim() || /[\r\n]/.test(source.slice(leading, body))) return null;
+  return {
+    from: leading, to: body, contentFrom: open + 1, contentTo: end - 1,
+    markType: "latex_runin_heading", open: source.slice(leading, open + 1), close: source.slice(end - 1, body),
+  };
+}
+
+/** Bounded inline sidenote spans; complex arguments remain protected. */
+export function scanLatexSidenotes(source) {
+  const spans = [];
+  for (const match of source.matchAll(/\\sidenote\b[ \t]*/g)) {
+    const open = match.index + match[0].length;
+    if (source[open] !== "{") continue;
+    const end = balancedGroupEnd(source, open, "{", "}");
+    if (end == null || /[\\{}%$]/.test(source.slice(open + 1, end - 1))) continue;
+    spans.push({ from: match.index, to: end, contentFrom: open + 1, contentTo: end - 1, markType: "latex_sidenote", open: source.slice(match.index, open + 1), close: "}" });
+  }
+  return spans;
 }
 
 /** Literal class metadata commands commonly placed in the document body. */
