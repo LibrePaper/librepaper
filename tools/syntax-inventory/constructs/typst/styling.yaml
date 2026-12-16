@@ -1,0 +1,745 @@
+- id: typst.styling.set-text
+  concept: set-rule
+  name: Set rule for text font and size
+  syntax: '#set text(font: name, size: length)'
+  names: [set, text]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set text(font: "New Computer Modern", size: 11pt)
+
+    Body text in the chosen font.
+  source: https://typst.app/docs/reference/styling/
+  notes: A set rule without a block holds until the end of the file. Inside a block it holds until that block ends.
+
+- id: typst.styling.set-text-colour
+  concept: set-rule
+  name: Set rule for text colour
+  syntax: '#set text(fill: paint)'
+  names: [set, text]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set text(fill: rgb("#1f2a44"))
+
+    Dark blue body text.
+  source: https://typst.app/docs/reference/styling/
+  notes: fill is the colour of the glyphs.
+
+- id: typst.styling.set-text-lang
+  concept: language-setting
+  name: Set rule for document language
+  syntax: '#set text(lang: "code")'
+  names: [set, text]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set text(lang: "fr")
+
+    Ce texte est en français.
+  source: https://typst.app/docs/reference/styling/
+  notes: The language affects hyphenation, smart quotes and localized text such as supplement names.
+
+- id: typst.styling.set-heading-numbering
+  concept: heading
+  name: Numbering for headings
+  syntax: '#set heading(numbering: pattern)'
+  names: [set, heading]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set heading(numbering: "1.")
+
+    = Introduction
+
+    == Scope
+  source: https://typst.app/docs/reference/model/heading/
+  notes: The numbering is a pattern string or a function. Headings numbered with none are not counted.
+
+- id: typst.styling.set-heading-outlined
+  concept: heading
+  name: Heading kept out of the table of contents
+  syntax: '#heading(outlined: false)[title]'
+  names: [heading]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #heading(outlined: false)[Preface without a number]
+  source: https://typst.app/docs/reference/model/heading/
+  notes: A heading with outlined false is not listed in an outline, and bookmarked controls the PDF bookmark separately.
+
+- id: typst.styling.set-list-marker
+  concept: list-numbering-style
+  name: Bullet marker for bulleted lists
+  syntax: '#set list(marker: content)'
+  names: [set, list]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set list(marker: [--])
+
+    - Dash
+    - Another dash
+  source: https://typst.app/docs/reference/model/list/
+  notes: The marker is content. Lists in nested blocks get their own marker from the same rule.
+
+- id: typst.styling.set-enum-numbering
+  concept: list-numbering-style
+  name: Numbering style for numbered lists
+  syntax: '#set enum(numbering: pattern)'
+  names: [set, enum]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set enum(numbering: "a)")
+
+    + First
+    + Second
+  source: https://typst.app/docs/reference/model/enum/
+  notes: The numbering pattern works the same way as the page numbering pattern.
+
+- id: typst.styling.set-table-defaults
+  concept: table-cell-style
+  name: Default styling for all tables
+  syntax: '#set table(stroke: stroke, inset: length, fill: paint)'
+  names: [set, table]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set table(stroke: none, inset: 6pt, fill: (_, y) => if y == 0 { luma(230) })
+
+    #table(
+      columns: 2,
+      [Head], [Head],
+      [a], [b],
+    )
+  source: https://typst.app/docs/reference/model/table/
+  notes: Table and grid have separate defaults. A set rule on one does not change the other.
+
+- id: typst.styling.set-figure-supplement
+  concept: figure-caption
+  name: Supplement word for figures
+  syntax: '#set figure(supplement: content)'
+  names: [set, figure]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set figure(supplement: [Exhibit])
+
+    #figure(
+      rect(width: 3cm, height: 2cm),
+      caption: [A box.],
+    ) <box>
+
+    See @box.
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The supplement is used in cross-references, so the label reads as Exhibit 1.
+
+- id: typst.styling.set-raw-tab-size
+  concept: code-block
+  name: Tab width for raw and code blocks
+  syntax: '#set raw(tab-size: number)'
+  names: [set, raw]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set raw(tab-size: 2)
+
+    ```
+    if x:
+    	return 1
+    ```
+  source: https://typst.app/docs/reference/text/raw/
+  notes: Tabs in the raw text are expanded to this number of spaces.
+
+- id: typst.styling.set-rect-stroke
+  concept: set-rule
+  name: Default stroke for all rectangles
+  syntax: '#set rect(stroke: stroke, fill: paint)'
+  names: [set, rect]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set rect(stroke: 1pt + gray, radius: 2pt)
+
+    #rect(width: 3cm, height: 1cm)[Boxed]
+  source: https://typst.app/docs/reference/visualize/rect/
+  notes: The same pattern works for square, circle, ellipse, line and polygon.
+
+- id: typst.styling.set-scoped-block
+  concept: set-rule
+  name: Scoped set rule inside a content block
+  syntax: '#[ #set element(...) content ]'
+  names: [set, list]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    This list is affected: #[
+      #set list(marker: [--])
+      - Dash
+    ]
+
+    This one is not:
+    - Bullet
+  source: https://typst.app/docs/reference/styling/
+  notes: The rule ends at the closing bracket of the content block. Use it to change one part of a document.
+
+- id: typst.styling.set-if-conditional
+  concept: conditional-set-rule
+  name: Conditional set rule
+  syntax: '#set element(...) if condition'
+  names: [set, text]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #let task(body, critical: false) = {
+      set text(red) if critical
+      [- #body]
+    }
+
+    #task(critical: true)[Food today?]
+    #task(critical: false)[Work deadline]
+  source: https://typst.app/docs/reference/styling/
+  notes: The rule applies only when the condition is true, so the same function can style itself by argument.
+
+- id: typst.styling.show-set-element
+  concept: show-rule
+  name: Show-set rule on an element
+  syntax: '#show element: set element(...)'
+  names: [show, set, heading]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #show heading: set text(navy)
+
+    = This is navy-blue
+    But this stays black.
+  source: https://typst.app/docs/reference/styling/
+  notes: A show-set rule is a set rule that applies only to the matching element.
+
+- id: typst.styling.show-set-align
+  concept: show-rule
+  name: Show-set rule for alignment and font
+  syntax: '#show element: set align(alignment)'
+  names: [show, set, heading, align]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #show heading: set align(center)
+    #show heading: set text(font: "New Computer Modern")
+
+    = Centred heading
+  source: https://typst.app/docs/reference/styling/
+  notes: Several show-set rules on one element can be stacked, and later rules can still override them.
+
+- id: typst.styling.show-function-element
+  concept: show-rule
+  name: Transformational show rule with a function
+  syntax: '#show element: it => content'
+  names: [show, heading, block, counter]
+  context: preamble
+  priority: P0
+  behavior: protected
+  editable: [heading body]
+  example: |
+    #set heading(numbering: "(I)")
+    #show heading: it => block[
+      \~
+      #emph(it.body)
+      #counter(heading).display()
+      \~
+    ]
+
+    = Dragon
+    With a base health of 15.
+  source: https://typst.app/docs/reference/styling/
+  notes: The function receives the element and can use its fields such as body and level. Tildes are escaped because a bare tilde is a non-breaking space.
+
+- id: typst.styling.show-regenerate-heading
+  concept: heading
+  name: Heading regenerated with its own numbering and label
+  syntax: '#show heading: it => { numbering-and-body }'
+  names: [show, heading, counter, block, strong]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: [heading body]
+  example: |
+    #set heading(numbering: "1.1")
+    #show heading.where(level: 1): it => {
+      v(1em)
+      block(strong(counter(heading).display() + [ ] + it.body))
+      v(0.3em)
+    }
+
+    = Methods
+    Some text.
+  source: https://typst.app/docs/reference/model/heading/
+  notes: The rule restyles every level-one heading and reads its numbering and body from the element. Check the output in an outline after changing it.
+
+- id: typst.styling.show-string-replacement
+  concept: show-rule
+  name: Show rule replacing a literal string
+  syntax: '#show "text": replacement'
+  names: [show]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: [replacement]
+  example: |
+    #show "Project": smallcaps
+    #show "badly": "great"
+
+    Project is progressing badly.
+  source: https://typst.app/docs/reference/styling/
+  notes: A string selector matches the text, and the right-hand side can be a string, content or function.
+
+- id: typst.styling.show-content-replacement
+  concept: show-rule
+  name: Show rule replacing text with content
+  syntax: '#show "text": [content]'
+  names: [show, text]
+  context: preamble
+  priority: P2
+  behavior: protected
+  editable: [replacement]
+  example: |
+    #show "TODO": [#text(fill: red, weight: "bold")[TODO]]
+
+    A TODO note in the text.
+  source: https://typst.app/docs/reference/styling/
+  notes: Content replacements keep their own styling and are not rescanned by the rule.
+
+- id: typst.styling.show-regex
+  concept: show-rule
+  name: Show rule with a regular expression
+  syntax: '#show regex(pattern): set text(...)'
+  names: [show, regex, text]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #show regex("\\d+"): set text(red)
+
+    The numbers 1 to 10 are red.
+  source: https://typst.app/docs/reference/styling/
+  notes: The pattern is a string with doubled backslashes. Matches are text, so the rule applies to each match.
+
+- id: typst.styling.show-everything
+  concept: show-template
+  name: Show rule that wraps the rest of the document
+  syntax: '#show: rest => content'
+  names: [show, block]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: [rest]
+  example: |
+    #show: rest => block(inset: 6pt, stroke: 0.5pt, rest)
+
+    Everything after this line is inside the box.
+  source: https://typst.app/docs/reference/styling/
+  notes: The right-hand side receives everything after the rule. It is useful for whole-document layout without a giant call.
+
+- id: typst.styling.show-template-with
+  concept: show-template
+  name: Apply a template function with named arguments
+  syntax: '#show: template.with(named: value)'
+  names: [show, with]
+  context: preamble
+  priority: P0
+  behavior: protected
+  editable: [title, author, body]
+  example: |
+    #let memo(title: none, author: none, body) = {
+      set par(justify: true)
+      align(center)[#text(size: 16pt)[#title] \ #author]
+      body
+    }
+
+    #show: memo.with(title: "Field notes", author: "Ada")
+
+    Body text of the memo.
+  source: https://typst.app/docs/reference/styling/
+  notes: The named arguments are fixed, and the body arrives as the last positional argument.
+
+- id: typst.styling.show-label
+  concept: show-rule
+  name: Show rule selecting by label
+  syntax: '#show <label>: rule'
+  names: [show, heading, text]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: [replacement]
+  example: |
+    #show <intro>: set text(blue)
+
+    = Introduction <intro>
+    Body text stays black.
+  source: https://typst.app/docs/reference/styling/
+  notes: The label must be attached to an element. Only the labelled element is selected.
+
+- id: typst.styling.show-where-level
+  concept: show-rule
+  name: Show rule filtered by a field
+  syntax: '#show element.where(field: value): rule'
+  names: [show, heading, where]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #show heading.where(level: 1): set text(size: 18pt)
+    #show heading.where(level: 2): set text(size: 14pt)
+
+    = Top level
+    == Second level
+  source: https://typst.app/docs/reference/styling/
+  notes: The where method takes the fields of the element, such as level for headings.
+
+- id: typst.styling.show-figure-caption
+  concept: caption
+  name: Show rule on a figure caption
+  syntax: '#show figure.caption: rule'
+  names: [show, figure, emph]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #show figure.caption: emph
+
+    #figure(
+      rect[Hello],
+      caption: [I am emphasized!],
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: Selects the caption element of any figure.
+
+- id: typst.styling.show-table-cell-where
+  concept: table-cell-style
+  name: Show rule styling header cells of a table
+  syntax: '#show table.cell.where(y: 0): strong'
+  names: [show, 'table.cell', strong]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #show table.cell.where(y: 0): strong
+
+    #table(
+      columns: 2,
+      [Name], [Score],
+      [Ada], [9],
+    )
+  variants:
+    - |
+      #show table.cell.where(x: 0): set text(style: "italic")
+      #table(columns: 2, [a], [b])
+  source: https://typst.app/docs/reference/model/table/
+  notes: Cell position fields are x and y, zero-based. The rule styles every matching cell.
+
+- id: typst.styling.show-link
+  concept: url
+  name: Show rule styling links
+  syntax: '#show link: set text(fill: color)'
+  names: [show, link, underline]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #show link: underline
+
+    #link("https://example.com")[See example.com]
+  source: https://typst.app/docs/reference/model/link/
+  notes: A link is an element, so the show rule applies to every link in the document.
+
+- id: typst.styling.show-raw-set
+  concept: verbatim
+  name: Show rule styling raw text
+  syntax: '#show raw: set text(...)'
+  names: [show, raw, text]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #show raw: set text(size: 9pt)
+
+    Inline `code` and a block:
+
+    ```
+    print(1)
+    ```
+  source: https://typst.app/docs/reference/text/raw/
+  notes: 'Raw covers both inline and block code, and where(block: true) narrows it to blocks.'
+
+- id: typst.styling.show-raw-block-box
+  concept: code-block
+  name: Code block with background and padding
+  syntax: '#show raw.where(block: true): it => block(...)'
+  names: [show, raw, block]
+  context: preamble
+  priority: P2
+  behavior: protected
+  editable: [code]
+  example: |
+    #show raw.where(block: true): it => block(
+      fill: luma(240),
+      inset: 8pt,
+      radius: 3pt,
+      width: 100%,
+      it,
+    )
+
+    ```typ
+    #let x = 1
+    ```
+  source: https://typst.app/docs/reference/text/raw/
+  notes: Using block(..., it) keeps the highlighted code inside the new frame.
+
+- id: typst.styling.show-heading-page-break
+  concept: heading
+  name: Page break before level-one headings
+  syntax: '#show heading.where(level: 1): it => { pagebreak(weak: true); it }'
+  names: [show, heading, pagebreak]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #show heading.where(level: 1): it => {
+      pagebreak(weak: true)
+      it
+    }
+
+    = Chapter one
+    Text.
+
+    = Chapter two
+    Text.
+  source: https://typst.app/docs/reference/model/heading/
+  notes: A weak break avoids a blank page when a heading already starts a new one.
+
+- id: typst.styling.custom-function-named
+  concept: template-function
+  name: Custom function with named parameters
+  syntax: '#let name(body, key: default) = { ... }'
+  names: [let]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    #let callout(title: "Note", body) = block(
+      fill: luma(240),
+      inset: 8pt,
+      radius: 4pt,
+      width: 100%,
+    )[*#title* #body]
+
+    #callout[Remember to save.]
+    #callout(title: "Warning")[Data is not backed up.]
+  source: https://typst.app/docs/reference/foundations/func/
+  notes: Named parameters with defaults can come before the body. The body is the last positional argument.
+
+- id: typst.styling.with-function
+  concept: template-function
+  name: Pre-applied function with with
+  syntax: 'func.with(args)'
+  names: [with, text]
+  context: block
+  priority: P1
+  behavior: protected
+  example: |
+    #let red-text = text.with(fill: red)
+    #red-text[This is red.] and #red-text(weight: "bold")[bold red.]
+  source: https://typst.app/docs/reference/foundations/func/
+  notes: with returns a new function with the arguments fixed. Later arguments are added after the stored ones.
+
+- id: typst.styling.theorem-box
+  concept: theorem
+  name: Theorem box with a title and body
+  syntax: '#let theorem(title, body) = block(...)'
+  names: [let, block, strong]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [title, body]
+  example: |
+    #let theorem(title, body) = block(
+      width: 100%,
+      inset: 10pt,
+      stroke: (left: 2pt + navy),
+      fill: navy.lighten(94%),
+    )[
+      #strong[Theorem (#title).] #body
+    ]
+
+    #theorem("Pythagoras")[
+      In a right triangle, $a^2 + b^2 = c^2$.
+    ]
+  source: https://typst.app/docs/reference/layout/block/
+  notes: This record has no numbering. Counting theorems needs a counter, which is a separate construct.
+
+- id: typst.styling.callout-box
+  concept: callout
+  name: Callout box with left border
+  syntax: '#let callout(body) = block(...)[body]'
+  names: [let, block]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    #let callout(body) = block(
+      fill: luma(245),
+      inset: 10pt,
+      radius: 3pt,
+      stroke: (left: 3pt + blue),
+      width: 100%,
+    )[#body]
+
+    #callout[Check the units before you publish.]
+  source: https://typst.app/docs/reference/layout/block/
+  notes: The stroke dictionary draws only the left side. Keys are the sides listed on the block page.
+
+- id: typst.styling.abstract-block
+  concept: abstract
+  name: Abstract styled as a centred block
+  syntax: '#let abstract(body) = block(...)[body]'
+  names: [let, block, align, par]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #let abstract(body) = block(width: 90%)[
+      #set par(justify: true)
+      #align(center)[*Abstract*]
+      #body
+    ]
+
+    #abstract[
+      We describe a small parser test corpus for Typst.
+    ]
+  source: https://typst.app/docs/reference/layout/block/
+  notes: Keeps the abstract at a fixed measure and centres its heading.
+
+- id: typst.styling.numbering-pattern
+  concept: numbering-pattern
+  name: Numbering pattern string
+  syntax: '#numbering("1.a.i", n, m)'
+  names: [numbering]
+  context: inline
+  priority: P1
+  behavior: generated
+  example: |
+    #numbering("1.a.i", 1, 2) \
+    #numbering("I – 1", 12, 2) \
+    #numbering("(1)", 4)
+  source: https://typst.app/docs/reference/model/numbering/
+  notes: Each number in the pattern is a counter level. The pattern decides the style of each level.
+
+- id: typst.styling.numbering-function
+  concept: numbering-function
+  name: Heading numbering from a function
+  syntax: '#set heading(numbering: (..nums) => ...)'
+  names: [set, heading, numbering]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #let unary(.., last) = "|" * last
+    #set heading(numbering: unary)
+
+    = First
+    == Second
+  source: https://typst.app/docs/reference/model/numbering/
+  notes: The function receives one argument per counter level. An argument sink with the last argument named picks the final number.
+
+- id: typst.styling.numbering-custom-list
+  concept: numbering-function
+  name: Numbering function that joins all levels
+  syntax: '#numbering((..nums) => ..., n, m)'
+  names: [numbering]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #numbering(
+      (..nums) => nums.pos().map(str).join(".") + ")",
+      1, 2, 3,
+    )
+  source: https://typst.app/docs/reference/model/numbering/
+  notes: The function form is needed when a pattern string cannot express the layout.
+
+- id: typst.styling.codly-code
+  concept: code-block
+  name: Numbered code blocks with the codly package
+  syntax: '#import "@preview/codly:1.3.0": codly, codly-init'
+  names: [codly-init, codly]
+  context: preamble
+  priority: P3
+  behavior: protected
+  requires: ['@preview/codly:1.3.0']
+  example: |
+    #import "@preview/codly:1.3.0": codly-init, codly
+    #show: codly-init.with()
+
+    ```typ
+    #let x = 1
+    ```
+  validate: false
+  notes: Package version 1.3.0 is not checked against Typst Universe, and the codly-init call needs a check. The source page is the Typst raw reference that codly styles.
+  source: https://typst.app/docs/reference/text/raw/
+
+- id: typst.styling.theorion-theorem
+  concept: theorem-declaration
+  name: Theorem environment with the theorion package
+  syntax: '#import "@preview/theorion:0.4.0": *'
+  names: [theorem]
+  context: preamble
+  priority: P3
+  behavior: protected
+  requires: ['@preview/theorion:0.4.0']
+  example: |
+    #import "@preview/theorion:0.4.0": *
+    #show: show-theorem-rules
+
+    #theorem[Every bounded monotone sequence converges.]
+  validate: false
+  notes: Package version 0.4.0 is not checked against Typst Universe. The show-theorem-rules name and the theorem call are unverified. Check the package manual before using them.
+  source: https://typst.app/docs/reference/layout/block/
+
+- id: typst.styling.touying-slides
+  concept: slide
+  name: Slide deck with the touying package
+  syntax: '#import "@preview/touying:0.6.1": *'
+  names: [slides]
+  context: preamble
+  priority: P3
+  behavior: protected
+  requires: ['@preview/touying:0.6.1']
+  example: |
+    #import "@preview/touying:0.6.1": *
+    #show: simple-theme.with(aspect-ratio: "16-9")
+
+    = First slide
+
+    Content of the first slide.
+  validate: false
+  notes: Package version 0.6.1 is not checked against Typst Universe. The simple-theme name and its arguments are unverified. Check the package manual before using them.
+  source: https://typst.app/docs/reference/layout/page/

@@ -1,0 +1,1189 @@
+- id: typst.layout.page-paper
+  concept: page-size
+  name: Standard paper size for the document
+  syntax: '#set page(paper)'
+  names: [page]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set page("a5")
+
+    A five-by-eight page of text.
+  variants:
+    - |
+      #set page("us-letter")
+
+      US letter paper.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: paper is shorthand for width and height. It cannot be read back in a context expression.
+
+- id: typst.layout.page-width-height
+  concept: page-size
+  name: Page width and height
+  syntax: '#set page(width: length, height: length)'
+  names: [page]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set page(width: 210mm, height: 297mm)
+
+    Text on an explicitly sized page.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: auto for width or height grows the page to fit its content on that axis.
+
+- id: typst.layout.page-height-auto
+  concept: page-size
+  name: Page that grows with its content
+  syntax: '#set page(height: auto)'
+  names: [page]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set page(height: auto)
+
+    Content that keeps going until a page break is inserted.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: With a fixed height, the page breaks automatically. With auto height, only manual breaks create new pages.
+
+- id: typst.layout.page-margin-length
+  concept: page-margins
+  name: Equal margins on all sides
+  syntax: '#set page(margin: length)'
+  names: [page]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set page(margin: 2cm)
+
+    Two centimetres of margin on every side.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: auto sets margins to 2.5/21 of the smaller page side, which gives 2.5 cm on A4.
+
+- id: typst.layout.page-margin-sides
+  concept: page-margins
+  name: Margins set per side
+  syntax: '#set page(margin: (top: length, bottom: length, x: length))'
+  names: [page]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set page(margin: (top: 3cm, bottom: 2cm, x: 2.5cm))
+
+    Different top and bottom margins.
+  variants:
+    - |
+      #set page(margin: (rest: 1.5cm, top: 3cm))
+
+      Top margin set, others from rest.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: Keys are checked in order of precedence, so top beats rest. Omitted keys keep their previous value.
+
+- id: typst.layout.page-margin-inside-outside
+  concept: page-margins
+  name: Inside and outside margins for a bound book
+  syntax: '#set page(binding: side, margin: (inside: length, outside: length))'
+  names: [page]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set page(
+      binding: left,
+      margin: (inside: 3cm, outside: 2cm),
+    )
+
+    Text in a two-sided layout.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: inside and outside are mutually exclusive with left and right in the same margin dictionary.
+
+- id: typst.layout.page-columns
+  concept: multi-column
+  name: Page with several text columns
+  syntax: '#set page(columns: n)'
+  names: [page]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set page(columns: 2, height: 6cm)
+
+    #lorem(40)
+  source: https://typst.app/docs/reference/layout/page/
+  notes: Use the columns function for a column block inside a page rather than a whole page.
+
+- id: typst.layout.page-numbering
+  concept: page-numbering
+  name: Page numbers in the footer
+  syntax: '#set page(numbering: pattern)'
+  names: [page, numbering]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set page(
+      height: 100pt,
+      margin: (top: 16pt, bottom: 24pt),
+      numbering: "1",
+    )
+
+    #lorem(48)
+  variants:
+    - |
+      #set page(height: 100pt, numbering: "1 / 1")
+
+      #lorem(30)
+  source: https://typst.app/docs/reference/layout/page/
+  notes: An explicit footer, or a header when number-align is top, replaces the numbering. The numbering is a pattern or a function.
+
+- id: typst.layout.page-number-align
+  concept: page-numbering
+  name: Alignment of page numbers
+  syntax: '#set page(number-align: alignment)'
+  names: [page]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set page(
+      margin: (top: 16pt, bottom: 24pt),
+      numbering: "1",
+      number-align: right,
+    )
+
+    #lorem(30)
+  source: https://typst.app/docs/reference/layout/page/
+  notes: A top vertical component moves the numbering into the header. Horizon is not allowed.
+
+- id: typst.layout.page-header
+  concept: page-header
+  name: Running header on every page
+  syntax: '#set page(header: content)'
+  names: [page]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: [header text]
+  example: |
+    #set page(
+      margin: (top: 32pt, bottom: 20pt),
+      header: [
+        #set text(8pt)
+        #smallcaps[Field Notes]
+        #h(1fr) _Draft_
+      ],
+    )
+
+    #lorem(19)
+  source: https://typst.app/docs/reference/layout/page/
+  notes: Header and footer content is invisible to assistive technology. Do not put information there that appears nowhere else.
+
+- id: typst.layout.page-footer-counter
+  concept: page-footer
+  name: Footer with the current page counter
+  syntax: '#set page(footer: context counter(page).display(pattern))'
+  names: [page, counter]
+  context: preamble
+  priority: P1
+  behavior: protected
+  editable: [footer text]
+  example: |
+    #set page(
+      margin: (bottom: 30pt),
+      footer: context align(center)[
+        Page #counter(page).display("1 / 1", both: true)
+      ],
+    )
+
+    #lorem(20)
+  source: https://typst.app/docs/reference/layout/page/
+  notes: 'counter(page) needs context. Using both: true reads the total page count as well.'
+
+- id: typst.layout.page-flipped
+  concept: page-orientation
+  name: Landscape pages for the whole document
+  syntax: '#set page(flipped: bool)'
+  names: [page]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set page("a5", flipped: true)
+
+    Every page is in landscape.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: flipped swaps width and height and keeps the paper name.
+
+- id: typst.layout.page-one-landscape
+  concept: page-orientation
+  name: One landscape page inside a portrait document
+  syntax: '#page(flipped: true)[content]'
+  names: [page]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    Portrait text before the table.
+
+    #page(flipped: true)[
+      #table(
+        columns: 3,
+        [A], [B], [C],
+        [1], [2], [3],
+      )
+    ]
+
+    Portrait text after the table.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: The explicit page call puts its body on its own pages with its own margins. It must not be nested inside another container.
+
+- id: typst.layout.page-background-watermark
+  concept: background-color
+  name: Watermark behind every page
+  syntax: '#set page(background: content)'
+  names: [page, rotate]
+  context: preamble
+  priority: P2
+  behavior: protected
+  editable: [watermark text]
+  example: |
+    #set page(background: rotate(24deg,
+      text(18pt, fill: rgb("FFCBC4"))[
+        *DRAFT*
+      ]
+    ))
+
+    Body text sits on top of the watermark.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: Relative lengths in background content resolve against the full page size including bleed.
+
+- id: typst.layout.page-foreground
+  concept: page-foreground
+  name: Overlay drawn above every page
+  syntax: '#set page(foreground: content)'
+  names: [page, place]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set page(foreground: place(top + right, dx: -1cm, dy: 1cm)[
+      #circle(radius: 4pt, fill: red)
+    ])
+
+    Text with a red dot at the top right.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: Foreground content is drawn over the body, so it can cover text. Keep it out of the reading path.
+
+- id: typst.layout.page-fill
+  concept: background-color
+  name: Page background color
+  syntax: '#set page(fill: paint)'
+  names: [page]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set page(fill: rgb("#f7f3ea"))
+
+    Text on a cream page.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: Use none to remove a fill that an earlier set rule applied.
+
+- id: typst.layout.page-explicit-body
+  concept: page-break
+  name: Page with its own settings around a body
+  syntax: '#page(margin: length)[content]'
+  names: [page]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #page(margin: 3cm)[
+      A page with wider margins than the rest of the document.
+    ]
+  source: https://typst.app/docs/reference/layout/page/
+  notes: Use set page for document-wide settings. The explicit form is for one page-sized block.
+
+- id: typst.layout.counter-page-display
+  concept: counter
+  name: Current page number in running text
+  syntax: '#context counter(page).display()'
+  names: [context, counter]
+  context: inline
+  priority: P1
+  behavior: generated
+  example: |
+    This is page #context counter(page).display().
+  source: https://typst.app/docs/reference/introspection/counter/
+  notes: Page numbers are logical numbers from the page counter, which may differ from the physical number after a reset.
+
+- id: typst.layout.counter-page-update
+  concept: counter
+  name: Reset the page counter
+  syntax: '#counter(page).update(n)'
+  names: [counter, page]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #set page(height: 120pt, numbering: "(i)")
+    Preface text.
+
+    #pagebreak()
+    #counter(page).update(1)
+    #set page(numbering: "1")
+    Main text starts at page one.
+  source: https://typst.app/docs/reference/introspection/counter/
+  notes: The update applies from the position where it is placed.
+
+- id: typst.layout.pagebreak
+  concept: page-break
+  name: Page break
+  syntax: '#pagebreak()'
+  names: [pagebreak]
+  context: block
+  priority: P0
+  behavior: text
+  example: |
+    First page text.
+
+    #pagebreak()
+
+    Second page text.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: Must not be placed inside a container such as a block or a box.
+
+- id: typst.layout.pagebreak-weak
+  concept: page-break
+  name: Page break that is skipped on an empty page
+  syntax: '#pagebreak(weak: true)'
+  names: [pagebreak]
+  context: block
+  priority: P2
+  behavior: text
+  example: |
+    #pagebreak(weak: true)
+    Starts a page unless the page is empty.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: Weak breaks avoid blank pages when two breaks land together.
+
+- id: typst.layout.pagebreak-to-odd
+  concept: page-break
+  name: Break to the next odd or even page
+  syntax: '#pagebreak(to: "odd")'
+  names: [pagebreak]
+  context: block
+  priority: P2
+  behavior: text
+  variants:
+    - |
+      #pagebreak(to: "even")
+  example: |
+    #set page(height: 30pt)
+
+    First.
+    #pagebreak(to: "odd")
+    Third.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: An empty page is inserted in between when needed.
+
+- id: typst.layout.colbreak
+  concept: column-break
+  name: Column break
+  syntax: '#colbreak()'
+  names: [colbreak]
+  context: block
+  priority: P2
+  behavior: text
+  example: |
+    #set page(columns: 2, height: 5cm)
+    First column text.
+    #colbreak()
+    Second column text.
+  source: https://typst.app/docs/reference/layout/columns/
+  notes: A weak colbreak is skipped when the column is already empty.
+
+- id: typst.layout.columns
+  concept: multi-column
+  name: Columns inside a block of content
+  syntax: '#columns(count)[content]'
+  names: [columns]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    #columns(2)[
+      #lorem(20)
+    ]
+
+    Back to one column.
+  source: https://typst.app/docs/reference/layout/columns/
+  notes: 'Use it for a section of a page. Page-level columns use set page(columns: n).'
+
+- id: typst.layout.columns-gutter
+  concept: multi-column
+  name: Columns with a gutter
+  syntax: '#columns(count, gutter: length)[content]'
+  names: [columns]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #columns(3, gutter: 12pt)[
+      #lorem(30)
+    ]
+  source: https://typst.app/docs/reference/layout/columns/
+  notes: The gutter is the space between columns.
+
+- id: typst.layout.align-block
+  concept: alignment-center
+  name: Align content within the page or container
+  syntax: '#align(alignment)[content]'
+  names: [align]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    #align(center)[
+      Centered heading text
+    ]
+  variants:
+    - |
+      #align(right + bottom)[Bottom right corner]
+  source: https://typst.app/docs/reference/layout/align/
+  notes: The alignment is a value such as center, right, horizon, or a combination of two.
+
+- id: typst.layout.align-set
+  concept: alignment-center
+  name: Set alignment for the rest of a block
+  syntax: '#set align(alignment)'
+  names: [align]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set align(center)
+
+    Every following paragraph is centred.
+  source: https://typst.app/docs/reference/layout/align/
+  notes: A set rule inside a content block applies only until that block ends.
+
+- id: typst.layout.h-space
+  concept: horizontal-space
+  name: Horizontal space
+  syntax: '#h(length)'
+  names: [h]
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    Left #h(2em) right.
+  source: https://typst.app/docs/reference/layout/h/
+  notes: Lengths may be absolute or in em.
+
+- id: typst.layout.h-weak
+  concept: horizontal-space
+  name: Weak horizontal space
+  syntax: '#h(length, weak: true)'
+  names: [h]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Word#h(1em, weak: true) after a line break.
+  source: https://typst.app/docs/reference/layout/h/
+  notes: Weak spacing disappears at the start or end of a line.
+
+- id: typst.layout.v-space
+  concept: vertical-space
+  name: Vertical space between blocks
+  syntax: '#v(length)'
+  names: [v]
+  context: block
+  priority: P0
+  behavior: text
+  example: |
+    First paragraph.
+
+    #v(1em)
+
+    Second paragraph after extra space.
+  source: https://typst.app/docs/reference/layout/v/
+  notes: Vertical space is inserted as block content, so it sits between paragraphs.
+
+- id: typst.layout.v-weak
+  concept: vertical-space
+  name: Weak vertical space
+  syntax: '#v(length, weak: true)'
+  names: [v]
+  context: block
+  priority: P2
+  behavior: text
+  example: |
+    #v(8pt, weak: true)
+    Text after weak space.
+  source: https://typst.app/docs/reference/layout/v/
+  notes: Weak space is dropped at the top of a page or after another space.
+
+- id: typst.layout.fr-justify
+  concept: fill-space
+  name: Push content to opposite ends with fraction space
+  syntax: 'left #h(1fr) right'
+  names: [h]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Left side #h(1fr) Right side
+  source: https://typst.app/docs/reference/layout/fr/
+  notes: A fraction takes the space that is left after fixed spacing is placed on the line.
+
+- id: typst.layout.fr-dot-leader
+  concept: fill-space
+  name: Dot leader filling a line
+  syntax: '#box(width: 1fr, repeat[.])'
+  names: [box, repeat]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Sign on the dotted line:
+    #box(width: 1fr, repeat[.])
+  source: https://typst.app/docs/reference/layout/repeat/
+  notes: The repeat function fills its box with copies of its body.
+
+- id: typst.layout.repeat-gap
+  concept: fill-space
+  name: Repeated content with a gap
+  syntax: '#repeat(gap: length)[content]'
+  names: [repeat, box]
+  context: inline
+  priority: P3
+  behavior: text
+  example: |
+    #box(width: 6cm, repeat(gap: 2pt)[-])
+  source: https://typst.app/docs/reference/layout/repeat/
+  notes: gap sets the space between copies. The same function also takes a justify key, which the page documents.
+
+- id: typst.layout.block
+  concept: block-box
+  name: Block container with size, fill and inset
+  syntax: '#block(width: length, fill: paint, inset: length)[content]'
+  names: [block]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [body]
+  example: |
+    #block(
+      width: 80%,
+      fill: luma(240),
+      inset: 8pt,
+      radius: 4pt,
+    )[
+      A grey box around a paragraph.
+    ]
+  source: https://typst.app/docs/reference/layout/block/
+  notes: A block is always on its own line. Content inside is laid out as block content.
+
+- id: typst.layout.block-spacing
+  concept: paragraph-spacing
+  name: Spacing above and below a block
+  syntax: '#block(above: length, below: length)[content]'
+  names: [block]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [body]
+  example: |
+    #block(above: 2em, below: 0.5em)[
+      Spaced away from its neighbours.
+    ]
+  source: https://typst.app/docs/reference/layout/block/
+  notes: Set rules on block spacing change the default for every following block.
+
+- id: typst.layout.block-breakable
+  concept: block-box
+  name: Block that may or may not break across pages
+  syntax: '#block(breakable: bool)[content]'
+  names: [block]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [body]
+  example: |
+    #block(breakable: false)[
+      A short unbroken paragraph.
+    ]
+  source: https://typst.app/docs/reference/layout/block/
+  notes: Figures are unbreakable by default. Long tables inside them need a show rule on the block.
+
+- id: typst.layout.box
+  concept: box
+  name: Inline container
+  syntax: '#box(width: length, fill: paint, inset: length)[content]'
+  names: [box]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: [body]
+  example: |
+    Inline #box(fill: yellow, inset: 2pt)[highlighted] words.
+  source: https://typst.app/docs/reference/layout/box/
+  notes: A box sits in the line and does not start a new paragraph.
+
+- id: typst.layout.box-baseline
+  concept: box
+  name: Box aligned to the text baseline
+  syntax: '#box(baseline: length, content)'
+  names: [box]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    Small #box(baseline: 40%, square(size: 1em)) square.
+  source: https://typst.app/docs/reference/layout/box/
+  notes: baseline moves the bottom of the box relative to the text baseline.
+
+- id: typst.layout.box-clip
+  concept: box
+  name: Box that clips its overflow
+  syntax: '#box(width: length, height: length, clip: bool)[content]'
+  names: [box]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  example: |
+    #box(width: 3em, height: 1em, clip: true)[Clipped text that is too long]
+  source: https://typst.app/docs/reference/layout/box/
+  notes: Without clip, overflow is drawn outside the box.
+
+- id: typst.layout.stack-vertical
+  concept: stack
+  name: Vertical stack of children with spacing
+  syntax: '#stack(dir: ttb, spacing: length, children...)'
+  names: [stack, rect]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [children]
+  example: |
+    #stack(
+      dir: ttb,
+      spacing: 1em,
+      rect(width: 40pt),
+      rect(width: 120pt),
+      rect(width: 90pt),
+    )
+  source: https://typst.app/docs/reference/layout/stack/
+  notes: ttb is top to bottom. The default direction is also top to bottom.
+
+- id: typst.layout.stack-horizontal
+  concept: stack
+  name: Horizontal stack of children
+  syntax: '#stack(dir: ltr, children...)'
+  names: [stack]
+  context: inline
+  priority: P1
+  behavior: container
+  editable: [children]
+  example: |
+    #stack(
+      dir: ltr,
+      spacing: 4pt,
+      [Alpha], [Beta], [Gamma],
+    )
+  source: https://typst.app/docs/reference/layout/stack/
+  notes: ltr is left to right. rtl and btt are the other directions.
+
+- id: typst.layout.stack-fr-spacing
+  concept: stack
+  name: Stack with fraction spacing
+  syntax: '#stack(dir: ltr, spacing: 1fr, children...)'
+  names: [stack]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [children]
+  example: |
+    #stack(
+      dir: ltr,
+      spacing: 1fr,
+      [Start], [Middle], [End],
+    )
+  source: https://typst.app/docs/reference/layout/stack/
+  notes: Fraction spacing spreads the children across the full width.
+
+- id: typst.layout.grid
+  concept: grid-layout
+  name: Grid layout of cells
+  syntax: '#grid(columns: sizes, cells...)'
+  names: [grid]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [cells]
+  example: |
+    #grid(
+      columns: (1fr, 2fr),
+      gutter: 6pt,
+      [Figure], [Caption text goes here],
+      [Table], [Another caption],
+    )
+  source: https://typst.app/docs/reference/layout/grid/
+  notes: A grid has no strokes and no inset by default. Use table for data where the structure carries meaning.
+
+- id: typst.layout.grid-cell
+  concept: grid-layout
+  name: Grid cell with span and alignment
+  syntax: '#grid.cell(colspan: n, rowspan: n, align: alignment, fill: paint)[content]'
+  names: ['grid.cell']
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    #grid(
+      columns: 2,
+      grid.cell(colspan: 2, fill: luma(230))[Full width banner],
+      [Left], grid.cell(align: right)[Right],
+    )
+  source: https://typst.app/docs/reference/layout/grid/
+  notes: Grid cells take the same span and override arguments as table cells.
+
+- id: typst.layout.grid-rule
+  concept: grid-layout
+  name: Horizontal rule inside a grid
+  syntax: '#grid.hline(y: row, stroke: stroke)'
+  names: ['grid.hline']
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    #grid(
+      columns: 2,
+      stroke: none,
+      [A], [B],
+      grid.hline(),
+      [C], [D],
+    )
+  source: https://typst.app/docs/reference/layout/grid/
+  notes: 'The grid draws no strokes by default, so the stroke: none here is only for clarity.'
+
+- id: typst.layout.place-float
+  concept: figure-placement
+  name: Floating placement at the top or bottom of a page
+  syntax: '#place(alignment, float: true)[content]'
+  names: [place]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [body]
+  example: |
+    #set page(height: 150pt)
+    #lorem(10)
+
+    #place(bottom, float: true)[
+      #rect(width: 100%)[Bottom note]
+    ]
+
+    #lorem(20)
+  source: https://typst.app/docs/reference/layout/place/
+  notes: A float is moved to the next page when there is no room. Without float the content stays in place.
+
+- id: typst.layout.place-scope-parent
+  concept: figure-wide
+  name: Placement spanning all columns
+  syntax: '#place(alignment, scope: "parent", float: true)[content]'
+  names: [place]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [body]
+  example: |
+    #set page(height: 150pt, columns: 2)
+    #place(
+      top + center,
+      scope: "parent",
+      float: true,
+      rect(width: 80%, fill: aqua),
+    )
+
+    #lorem(25)
+  source: https://typst.app/docs/reference/layout/place/
+  notes: Parent-scoped placement works only when float is true. The default scope is column.
+
+- id: typst.layout.place-clearance
+  concept: figure-placement
+  name: Clearance around a floating element
+  syntax: '#place(alignment, float: true, clearance: length)[content]'
+  names: [place]
+  context: block
+  priority: P3
+  behavior: block-object
+  editable: [body]
+  example: |
+    #set page(height: 150pt)
+    #let note(where, body) = place(
+      center + where,
+      float: true,
+      clearance: 6pt,
+      rect(body),
+    )
+
+    #lorem(10)
+    #note(bottom)[Bottom note]
+    #lorem(40)
+  source: https://typst.app/docs/reference/layout/place/
+  notes: Clearance is the space between the float and the text around it.
+
+- id: typst.layout.place-offset
+  concept: drawing
+  name: Offset a placed element
+  syntax: '#place(alignment, dx: length, dy: length)[content]'
+  names: [place]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [body]
+  example: |
+    #set page(height: 120pt)
+    Hello, world!
+
+    #place(top + left, dx: -5pt)[#square(size: 5pt, fill: red)]
+  source: https://typst.app/docs/reference/layout/place/
+  notes: Placement is relative to the current container. Placed content does not take up space in the flow.
+
+- id: typst.layout.place-flush
+  concept: figure-placement
+  name: Flush pending floats
+  syntax: '#place.flush()'
+  names: ['place.flush']
+  context: block
+  priority: P3
+  behavior: text
+  example: |
+    #set page(height: 160pt, width: 150pt)
+    #lorem(15)
+
+    #figure(
+      rect(width: 100%, height: 50pt),
+      placement: auto,
+      caption: [A rectangle],
+    )
+
+    #place.flush()
+
+    This text appears after the figure.
+  source: https://typst.app/docs/reference/layout/place/
+  notes: flush places all pending floats before the following content.
+
+- id: typst.layout.pad
+  concept: indentation
+  name: Padding around content
+  syntax: '#pad(x: length, y: length)[content]'
+  names: [pad]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  example: |
+    #pad(x: 1em, y: 0.5em)[
+      Padded on both sides.
+    ]
+  variants:
+    - |
+      #pad(top: 1em)[Only the top side.]
+  source: https://typst.app/docs/reference/layout/pad/
+  notes: Pad accepts top, right, bottom, x, y and rest, as documented on the pad page. Check the page for any other keys before using them.
+
+- id: typst.layout.move
+  concept: drawing
+  name: Move content without changing layout
+  syntax: '#move(dx: length, dy: length)[content]'
+  names: [move]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [body]
+  example: |
+    #rect(inset: 0pt, fill: gray, move(
+      dx: 4pt, dy: 6pt,
+      rect(inset: 8pt, fill: white)[Shifted],
+    ))
+  source: https://typst.app/docs/reference/layout/move/
+  notes: The layout is as if the content were not moved. Content may overlap its neighbours.
+
+- id: typst.layout.rotate
+  concept: rotation
+  name: Rotate content
+  syntax: '#rotate(angle)[content]'
+  names: [rotate]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [body]
+  example: |
+    #rotate(30deg)[Tilted text]
+  variants:
+    - |
+      #rotate(-1.571rad)[Space!]
+  source: https://typst.app/docs/reference/layout/rotate/
+  notes: Without reflow, the layout ignores the rotation.
+
+- id: typst.layout.rotate-reflow
+  concept: rotation
+  name: Rotate content and reflow the layout
+  syntax: '#rotate(angle, reflow: true)[content]'
+  names: [rotate]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [body]
+  example: |
+    Hello #rotate(90deg, reflow: true)[World]!
+  source: https://typst.app/docs/reference/layout/rotate/
+  notes: 'reflow: true lets the rotated size change the surrounding layout. Needed for rotated table headers.'
+
+- id: typst.layout.rotate-origin
+  concept: rotation
+  name: Rotation around a chosen origin
+  syntax: '#rotate(angle, origin: alignment)[content]'
+  names: [rotate, box]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: [body]
+  example: |
+    #box(rotate(30deg, origin: top + left, square(size: 8pt)))
+  source: https://typst.app/docs/reference/layout/rotate/
+  notes: origin is an alignment within the body. The default is the centre.
+
+- id: typst.layout.scale-factor
+  concept: scaling
+  name: Scale content uniformly
+  syntax: '#scale(factor)[content]'
+  names: [scale]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [body]
+  example: |
+    A#box(scale(75%)[A])A
+  source: https://typst.app/docs/reference/layout/scale/
+  notes: The factor may be a ratio or a number, and it is positional.
+
+- id: typst.layout.scale-mirror
+  concept: scaling
+  name: Mirror content with a negative scale
+  syntax: '#scale(x: -100%)[content]'
+  names: [scale]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: [body]
+  example: |
+    #set align(center)
+    #scale(x: -100%, reflow: true)[This is mirrored.]
+  source: https://typst.app/docs/reference/layout/scale/
+  notes: A negative x mirrors horizontally and a negative y mirrors vertically.
+
+- id: typst.layout.skew
+  concept: rotation
+  name: Skew content to make slanted text
+  syntax: '#skew(ax: angle)[content]'
+  names: [skew]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  editable: [body]
+  example: |
+    #skew(ax: -12deg)[
+      This is some fake italic text.
+    ]
+  source: https://typst.app/docs/reference/layout/skew/
+  notes: ay skews vertically. The layout ignores the skew unless reflow is true.
+
+- id: typst.layout.hide
+  concept: hidden-content
+  name: Hidden content that keeps its space
+  syntax: '#hide[content]'
+  names: [hide]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [body]
+  example: |
+    Hello Jane \
+    #hide[Hello] Joe
+  source: https://typst.app/docs/reference/layout/hide/
+  notes: Hidden content still takes its layout space and stays in the document's text for search.
+
+- id: typst.layout.layout-size
+  concept: layout-dependent
+  name: Content that reads the available size
+  syntax: '#layout(size => content)'
+  names: [layout]
+  context: block
+  priority: P2
+  behavior: generated
+  editable: [body]
+  example: |
+    #layout(size => [
+      Available width: #size.width
+    ])
+  source: https://typst.app/docs/reference/layout/layout/
+  notes: The function receives a dictionary with width and height. The body is forced into block level.
+
+- id: typst.layout.measure-size
+  concept: layout-dependent
+  name: Measure content size
+  syntax: '#context measure(content).width'
+  names: [measure, context]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #let label = [Hey]
+    Width of "#label" is #context measure(label).width.
+  source: https://typst.app/docs/reference/layout/measure/
+  notes: measure needs context. It returns a dictionary with width and height.
+
+- id: typst.layout.par-justify
+  concept: justification
+  name: Justified paragraphs
+  syntax: '#set par(justify: bool)'
+  names: [par]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set par(justify: true)
+
+    Justified text spreads the words of each line to fill the measure.
+  source: https://typst.app/docs/reference/model/par/
+  notes: Hyphenation is enabled for justified paragraphs when the text hyphenate setting is auto and the language is known.
+
+- id: typst.layout.par-leading
+  concept: line-spacing
+  name: Space between lines
+  syntax: '#set par(leading: length)'
+  names: [par]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set par(leading: 0.8em)
+
+    Lines are set close together in this paragraph.
+  source: https://typst.app/docs/reference/model/par/
+  notes: Leading is measured from the bottom edge of one line to the top edge of the next.
+
+- id: typst.layout.par-spacing
+  concept: paragraph-spacing
+  name: Space between paragraphs
+  syntax: '#set par(spacing: length)'
+  names: [par]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set par(spacing: 0.65em)
+
+    First paragraph.
+
+    Second paragraph, closer to the first.
+  source: https://typst.app/docs/reference/model/par/
+  notes: Adjacent blocks use their own above and below spacing, which takes precedence.
+
+- id: typst.layout.par-first-line-indent
+  concept: indentation
+  name: Indent the first line of each paragraph
+  syntax: '#set par(first-line-indent: length)'
+  names: [par]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set par(first-line-indent: 1.5em)
+
+    The first paragraph is not indented.
+
+    The second paragraph is.
+  variants:
+    - |
+      #set par(first-line-indent: (amount: 1.5em, all: true))
+
+      Every paragraph is indented.
+  source: https://typst.app/docs/reference/model/par/
+  notes: By default only paragraphs that follow another paragraph are indented.
+
+- id: typst.layout.par-hanging-indent
+  concept: indentation
+  name: Hanging indent for all but the first line
+  syntax: '#set par(hanging-indent: length)'
+  names: [par]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set par(hanging-indent: 1em)
+
+    #lorem(15)
+  source: https://typst.app/docs/reference/model/par/
+  notes: Good for reference lists where the first line sits left of the rest.
+
+- id: typst.layout.par-linebreaks
+  concept: line-breaking
+  name: Simple or optimized line breaking
+  syntax: '#set par(linebreaks: "simple" | "optimized")'
+  names: [par]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set par(linebreaks: "simple")
+
+    Some texts feature many longer words that break awkwardly.
+  source: https://typst.app/docs/reference/model/par/
+  notes: auto is the default. It uses optimized breaks for justified paragraphs.
+
+- id: typst.layout.parbreak
+  concept: paragraph-break
+  name: Explicit paragraph break
+  syntax: '#parbreak()'
+  names: [parbreak]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    A line.#parbreak()Another paragraph starts here.
+  source: https://typst.app/docs/reference/model/par/
+  notes: A blank line in the source is the usual way to make a paragraph break.
+
+- id: typst.layout.block-spacing-set
+  concept: paragraph-spacing
+  name: Block spacing set for the document
+  syntax: '#set block(spacing: length)'
+  names: [block]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set block(spacing: 1.2em)
+    #set par(first-line-indent: 1.5em, spacing: 0.65em)
+
+    The first paragraph is not affected.
+
+    The second one is indented.
+  source: https://typst.app/docs/reference/layout/block/
+  notes: The block spacing is the gap above and below blocks, and it also applies to paragraphs next to blocks.
