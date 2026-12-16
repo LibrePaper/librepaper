@@ -17428,6 +17428,2834 @@
     "beside": true
   },
   {
+    "id": "markdown.heading.closing-hashes",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n## Methods ##\n\n### Results ###\n\nAfter stays.\n",
+    "example": "## Methods ##\n\n### Results ###",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Methods",
+        "at": 18
+      },
+      {
+        "text": "Results",
+        "at": 34
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "##",
+      "###"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.paragraph.interrupted-by-heading",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nParagraph text that ends here.\n# This line is not a heading\n\nAfter stays.\n",
+    "example": "Paragraph text that ends here.\n# This line is not a heading",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Paragraph text that ends here.",
+        "at": 15
+      },
+      {
+        "text": "This line is not a heading",
+        "at": 48
+      }
+    ],
+    "objects": [],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.paragraph.interrupted-by-block-quote",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nParagraph text before the quote.\n> This line is not a block quote.\n\nAfter stays.\n",
+    "example": "Paragraph text before the quote.\n> This line is not a block quote.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Paragraph text before the quote.",
+        "at": 15
+      },
+      {
+        "text": "This line is not a block quote.",
+        "at": 50
+      }
+    ],
+    "objects": [],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.code-block.line-numbers",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n```{.python .numberLines}\na = 1\nb = 2\n```\n\nAfter stays.\n",
+    "example": "```{.python .numberLines}\na = 1\nb = 2\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{.python .numberLines}\na = 1\nb = 2\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      ".numberLines"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.code-block.indented-tab",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nParagraph before.\n\n\tcode indented with one tab\n\tsecond line\n\nAfter stays.\n",
+    "example": "Paragraph before.\n\n\tcode indented with one tab\n\tsecond line",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Paragraph before.",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "\tcode indented with one tab\n\tsecond line",
+        "at": 34
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.ordered-parenthesis",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n1) First step\n2) Second step\n\nAfter stays.\n",
+    "example": "1) First step\n2) Second step",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First step",
+        "at": 18
+      },
+      {
+        "text": "Second step",
+        "at": 32
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "1) ",
+      "2) "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.task",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n- [ ] Write the draft\n- [x] Collect the data\n- [ ] Submit the paper\n\nAfter stays.\n",
+    "example": "- [ ] Write the draft\n- [x] Collect the data\n- [ ] Submit the paper",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Write the draft",
+        "at": 21
+      },
+      {
+        "text": "Collect the data",
+        "at": 43
+      },
+      {
+        "text": "Submit the paper",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "- [ ]",
+      "- [x]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.separated-by-comment",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n- one\n- two\n\n<!-- -->\n\n- three\n- four\n\nAfter stays.\n",
+    "example": "- one\n- two\n\n<!-- -->\n\n- three\n- four",
+    "offset": 15,
+    "type": [
+      {
+        "text": "one",
+        "at": 17
+      },
+      {
+        "text": "two",
+        "at": 23
+      },
+      {
+        "text": "three",
+        "at": 40
+      },
+      {
+        "text": "four",
+        "at": 48
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "- ",
+      "<!-- -->"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.list.lazy-continuation",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n- A long item whose text\nwraps onto a line with no indent.\n- Next item.\n\nAfter stays.\n",
+    "example": "- A long item whose text\nwraps onto a line with no indent.\n- Next item.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A long item whose text",
+        "at": 17
+      },
+      {
+        "text": "wraps onto a line with no indent.",
+        "at": 40
+      },
+      {
+        "text": "Next item.",
+        "at": 76
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "- "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.div.bare-colons",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n:::\nA bare fence with no attributes.\n:::\n\nAfter stays.\n",
+    "example": ":::\nA bare fence with no attributes.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A bare fence with no attributes.",
+        "at": 19
+      }
+    ],
+    "objects": [],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.div.fenced-attributes",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#summary .box width=\"50%\"}\nSummary text with an identifier and a width.\n:::\n\nAfter stays.\n",
+    "example": "::: {#summary .box width=\"50%\"}\nSummary text with an identifier and a width.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Summary text with an identifier and a width.",
+        "at": 47
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {#summary .box width=\"50%\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-attribute.html",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n```{=html}\n<div class=\"raw-block\">Raw HTML only.</div>\n```\n\nAfter stays.\n",
+    "example": "```{=html}\n<div class=\"raw-block\">Raw HTML only.</div>\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{=html}\n<div class=\"raw-block\">Raw HTML only.</div>\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "{=html}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-attribute.typst",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n```{=typst}\n#pagebreak()\n```\n\nAfter stays.\n",
+    "example": "```{=typst}\n#pagebreak()\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{=typst}\n#pagebreak()\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "{=typst}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.math.display-multiline",
+    "format": "markdown",
+    "context": "math",
+    "source": "Before stays.\n\n$$\n\\begin{aligned}\na &= b + c \\\\\n  &= d\n\\end{aligned}\n$$\n\nAfter stays.\n",
+    "example": "$$\n\\begin{aligned}\na &= b + c \\\\\n  &= d\n\\end{aligned}\n$$",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$$\n\\begin{aligned}\na &= b + c \\\\\n  &= d\n\\end{aligned}\n$$",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "$$"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.emphasis.intraword-star",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThis is un*frigging*believable, said the critic.\n\nAfter stays.\n",
+    "example": "This is un*frigging*believable, said the critic.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "un",
+        "at": 23
+      },
+      {
+        "text": "frigging",
+        "at": 26
+      },
+      {
+        "text": "believable",
+        "at": 35
+      },
+      {
+        "text": "said the critic",
+        "at": 47
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "*"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.smallcaps.span",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe [National Science Foundation]{.smallcaps} funded the work.\n\nAfter stays.\n",
+    "example": "The [National Science Foundation]{.smallcaps} funded the work.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "National Science Foundation",
+        "at": 20
+      },
+      {
+        "text": "funded the work.",
+        "at": 61
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[",
+      "]{.smallcaps}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.underline.span",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThis phrase is [underlined]{.underline} in the output.\n\nAfter stays.\n",
+    "example": "This phrase is [underlined]{.underline} in the output.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "underlined",
+        "at": 31
+      },
+      {
+        "text": "in the output.",
+        "at": 55
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[",
+      "]{.underline}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.link.bare-url",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nVisit https://pandoc.org for documentation.\n\nAfter stays.\n",
+    "example": "Visit https://pandoc.org for documentation.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Visit",
+        "at": 15
+      },
+      {
+        "text": "https://pandoc.org",
+        "at": 21
+      },
+      {
+        "text": "for documentation.",
+        "at": 40
+      }
+    ],
+    "objects": [],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.link.email",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nContact <alice@example.org> with questions.\n\nAfter stays.\n",
+    "example": "Contact <alice@example.org> with questions.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Contact",
+        "at": 15
+      },
+      {
+        "text": "with questions.",
+        "at": 43
+      }
+    ],
+    "objects": [
+      {
+        "text": "<alice@example.org>",
+        "at": 23
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.link.attributes",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nSee [the site](https://pandoc.org){.external target=\"_blank\"}.\n\nAfter stays.\n",
+    "example": "See [the site](https://pandoc.org){.external target=\"_blank\"}.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "the site",
+        "at": 20
+      },
+      {
+        "text": "See",
+        "at": 15
+      },
+      {
+        "text": ".",
+        "at": 76
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "(https://pandoc.org)",
+      "{.external target=\"_blank\"}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.footnote.multi-paragraph",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nA claim with a long note.[^long]\n\n[^long]: The first paragraph of the note.\n\n    A second paragraph, indented four spaces.\n\nAfter stays.\n",
+    "example": "A claim with a long note.[^long]\n\n[^long]: The first paragraph of the note.\n\n    A second paragraph, indented four spaces.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A claim with a long note.",
+        "at": 15
+      },
+      {
+        "text": "The first paragraph of the note.",
+        "at": 58
+      },
+      {
+        "text": "A second paragraph, indented four spaces.",
+        "at": 96
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[^long]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.smart.ellipsis",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nWait for it... and then the result appears.\n\nAfter stays.\n",
+    "example": "Wait for it... and then the result appears.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Wait for it...",
+        "at": 15
+      },
+      {
+        "text": "and then the result appears.",
+        "at": 30
+      }
+    ],
+    "objects": [],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.citation.in-footnote",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe argument rests on a survey.[^1]\n\n[^1]: See [@lee2021, p. 5] for the full data.\n\nAfter stays.\n",
+    "example": "The argument rests on a survey.[^1]\n\n[^1]: See [@lee2021, p. 5] for the full data.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The argument rests on a survey.",
+        "at": 15
+      },
+      {
+        "text": "See",
+        "at": 58
+      },
+      {
+        "text": "for the full data.",
+        "at": 79
+      }
+    ],
+    "objects": [
+      {
+        "text": "[@lee2021, p. 5]",
+        "at": 62
+      }
+    ],
+    "hidden": [
+      "[^1]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-nocite",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\nnocite: '@smith2020, @lee2021'\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nnocite: '@smith2020, @lee2021'\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---\nnocite: '@smith2020, @lee2021'\n---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-keywords",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\nkeywords:\n  - bibliometrics\n  - citation networks\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nkeywords:\n  - bibliometrics\n  - citation networks\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---\nkeywords:\n  - bibliometrics\n  - citation networks\n---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-number-sections",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\nnumber-sections: true\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nnumber-sections: true\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---\nnumber-sections: true\n---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-geometry",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\ngeometry: margin=1in\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ngeometry: margin=1in\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---\ngeometry: margin=1in\n---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-documentclass",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\ndocumentclass: scrartcl\nclassoption:\n  - a4paper\n  - twocolumn\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ndocumentclass: scrartcl\nclassoption:\n  - a4paper\n  - twocolumn\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---\ndocumentclass: scrartcl\nclassoption:\n  - a4paper\n  - twocolumn\n---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.pipe-relative-widths",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n| A long description of the item that makes this header line run well past the usual seventy-two column limit | Note |\n|----------------------------------------|----|\n| A body cell with enough text to make the source line long as well, so that the widths apply | 1 |\n\nAfter stays.\n",
+    "example": "| A long description of the item that makes this header line run well past the usual seventy-two column limit | Note |\n|----------------------------------------|----|\n| A body cell with enough text to make the source line long as well, so that the widths apply | 1 |",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A long description of the item",
+        "at": 17
+      },
+      {
+        "text": "Note",
+        "at": 127
+      },
+      {
+        "text": "A body cell with enough text",
+        "at": 184
+      },
+      {
+        "text": "1",
+        "at": 278
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "|",
+      "---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.citation-cells",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n| Study        | Finding          |\n|--------------|------------------|\n| [@smith2020] | Positive effect  |\n| @jones2019   | Null effect      |\n\nAfter stays.\n",
+    "example": "| Study        | Finding          |\n|--------------|------------------|\n| [@smith2020] | Positive effect  |\n| @jones2019   | Null effect      |",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Study",
+        "at": 17
+      },
+      {
+        "text": "Finding",
+        "at": 32
+      },
+      {
+        "text": "Positive effect",
+        "at": 104
+      },
+      {
+        "text": "Null effect",
+        "at": 140
+      }
+    ],
+    "objects": [
+      {
+        "text": "[@smith2020]",
+        "at": 89
+      },
+      {
+        "text": "@jones2019",
+        "at": 125
+      }
+    ],
+    "hidden": [
+      "|",
+      "---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.math-cells",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n| Quantity | Formula     |\n|----------|-------------|\n| Area     | $\\pi r^2$   |\n| Volume   | $\\frac{4}{3}\\pi r^3$ |\n\nAfter stays.\n",
+    "example": "| Quantity | Formula     |\n|----------|-------------|\n| Area     | $\\pi r^2$   |\n| Volume   | $\\frac{4}{3}\\pi r^3$ |",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Quantity",
+        "at": 17
+      },
+      {
+        "text": "Formula",
+        "at": 28
+      },
+      {
+        "text": "Area",
+        "at": 71
+      },
+      {
+        "text": "Volume",
+        "at": 98
+      }
+    ],
+    "objects": [
+      {
+        "text": "$\\pi r^2$",
+        "at": 82
+      },
+      {
+        "text": "$\\frac{4}{3}\\pi r^3$",
+        "at": 109
+      }
+    ],
+    "hidden": [
+      "|",
+      "---"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.expr-option",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| fig-cap: !expr paste(\"Estimates for\", nrow(df), \"units\")\nplot(df)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| fig-cap: !expr paste(\"Estimates for\", nrow(df), \"units\")\nplot(df)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| fig-cap: !expr paste(\"Estimates for\", nrow(df), \"units\")\nplot(df)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| fig-cap:",
+      "!expr",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.unexecuted-double-brace",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n```{{r}}\n#| echo: false\nsummary(x)\n```\n\nAfter stays.\n",
+    "example": "```{{r}}\n#| echo: false\nsummary(x)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{{r}}\n#| echo: false\nsummary(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{{r}}",
+      "#| echo: false",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.julia",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{julia}\nusing Statistics\nmean([1, 2, 3])\n```\n\nAfter stays.\n",
+    "example": "```{julia}\nusing Statistics\nmean([1, 2, 3])\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{julia}\nusing Statistics\nmean([1, 2, 3])\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{julia}",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.ojs",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{ojs}\n//| echo: false\nx = 1 + 1\n```\n\nAfter stays.\n",
+    "example": "```{ojs}\n//| echo: false\nx = 1 + 1\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{ojs}\n//| echo: false\nx = 1 + 1\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{ojs}",
+      "//| echo: false",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.braces-class-block",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n```{.python filename=\"script.py\"}\nprint(\"shown, not run\")\n```\n\nAfter stays.\n",
+    "example": "```{.python filename=\"script.py\"}\nprint(\"shown, not run\")\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{.python filename=\"script.py\"}\nprint(\"shown, not run\")\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{.python filename=\"script.py\"}",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.error",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| error: true\nstop(\"expected failure\")\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| error: true\nstop(\"expected failure\")\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| error: true\nstop(\"expected failure\")\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| error: true",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.fig-align",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| fig-align: center\nplot(x)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| fig-align: center\nplot(x)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| fig-align: center\nplot(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| fig-align: center",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.out-width",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| out-width: \"80%\"\nplot(x)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| out-width: \"80%\"\nplot(x)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| out-width: \"80%\"\nplot(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| out-width:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.tbl-colwidths",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| tbl-colwidths: [30, 70]\nknitr::kable(df)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| tbl-colwidths: [30, 70]\nknitr::kable(df)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| tbl-colwidths: [30, 70]\nknitr::kable(df)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| tbl-colwidths:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.fig-column",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| label: fig-margin\n#| fig-cap: \"Figure in the margin.\"\n#| fig-column: margin\nplot(x)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| label: fig-margin\n#| fig-cap: \"Figure in the margin.\"\n#| fig-column: margin\nplot(x)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Figure in the margin.",
+        "at": 56
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| label: fig-margin\n#| fig-cap: \"Figure in the margin.\"\n#| fig-column: margin\nplot(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| label: fig-margin",
+      "#| fig-cap:",
+      "#| fig-column:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.classes",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{python}\n#| classes: [highlight-box]\nprint(\"styled cell\")\n```\n\nAfter stays.\n",
+    "example": "```{python}\n#| classes: [highlight-box]\nprint(\"styled cell\")\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{python}\n#| classes: [highlight-box]\nprint(\"styled cell\")\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{python}",
+      "#| classes:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.cache",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| cache: true\nfit <- slow_model(x)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| cache: true\nfit <- slow_model(x)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| cache: true\nfit <- slow_model(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| cache: true",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.code-line-numbers",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{python}\n#| code-line-numbers: \"6-8\"\nimport numpy as np\nimport matplotlib.pyplot as plt\nr = np.arange(0, 2, 0.01)\ntheta = 2 * np.pi * r\nfig, ax = plt.subplots()\n```\n\nAfter stays.\n",
+    "example": "```{python}\n#| code-line-numbers: \"6-8\"\nimport numpy as np\nimport matplotlib.pyplot as plt\nr = np.arange(0, 2, 0.01)\ntheta = 2 * np.pi * r\nfig, ax = plt.subplots()\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{python}\n#| code-line-numbers: \"6-8\"\nimport numpy as np\nimport matplotlib.pyplot as plt\nr = np.arange(0, 2, 0.01)\ntheta = 2 * np.pi * r\nfig, ax = plt.subplots()\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{python}",
+      "#| code-line-numbers:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.freeze",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nexecute:\n  freeze: auto\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nexecute:\n  freeze: auto\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "execute:",
+      "freeze: auto"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.results",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| results: asis\ncat(\"Printed as Markdown.\")\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| results: asis\ncat(\"Printed as Markdown.\")\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| results: asis\ncat(\"Printed as Markdown.\")\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| results: asis",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.panel",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| panel: tabset\n#| label: tabs-output\nplot(x)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| panel: tabset\n#| label: tabs-output\nplot(x)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| panel: tabset\n#| label: tabs-output\nplot(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| panel: tabset",
+      "#| label: tabs-output",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.tags-parameters",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{python}\n#| tags: [parameters]\nalpha = 0.05\nn_samples = 100\n```\n\nAfter stays.\n",
+    "example": "```{python}\n#| tags: [parameters]\nalpha = 0.05\nn_samples = 100\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{python}\n#| tags: [parameters]\nalpha = 0.05\nn_samples = 100\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{python}",
+      "#| tags: [parameters]",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.params-metadata",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ntitle: \"Report\"\nparams:\n  alpha: 0.05\n  show-advanced: true\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ntitle: \"Report\"\nparams:\n  alpha: 0.05\n  show-advanced: true\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Report",
+        "at": 12
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "title:",
+      "params:",
+      "alpha:",
+      "show-advanced:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.file",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| file: analysis.R\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| file: analysis.R\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| file: analysis.R\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| file:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.inline-escape-double-brace",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\nWrite `{{python}} x` to show an inline expression without running it.\n\nAfter stays.\n",
+    "example": "Write `{{python}} x` to show an inline expression without running it.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Write",
+        "at": 15
+      },
+      {
+        "text": "to show an inline expression without running it.",
+        "at": 36
+      }
+    ],
+    "objects": [
+      {
+        "text": "`{{python}} x`",
+        "at": 21
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.fig-subcap-true",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| label: fig-auto\n#| fig-cap: \"Automatic subcaptions.\"\n#| fig-subcap: true\n#| layout-ncol: 2\n\nplot(x)\nplot(y)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| label: fig-auto\n#| fig-cap: \"Automatic subcaptions.\"\n#| fig-subcap: true\n#| layout-ncol: 2\n\nplot(x)\nplot(y)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Automatic subcaptions.",
+        "at": 54
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| label: fig-auto\n#| fig-cap: \"Automatic subcaptions.\"\n#| fig-subcap: true\n#| layout-ncol: 2\n\nplot(x)\nplot(y)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| label: fig-auto",
+      "#| fig-cap:",
+      "#| fig-subcap: true",
+      "#| layout-ncol:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.eq-aligned",
+    "format": "quarto",
+    "context": "math",
+    "source": "Before stays.\n\n$$\n\\begin{aligned}\na &= b + c \\\\\nd &= e\n\\end{aligned}\n$$ {#eq-system}\n\nAfter stays.\n",
+    "example": "$$\n\\begin{aligned}\na &= b + c \\\\\nd &= e\n\\end{aligned}\n$$ {#eq-system}",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$$\n\\begin{aligned}\na &= b + c \\\\\nd &= e\n\\end{aligned}\n$$ {#eq-system}",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "$$",
+      "\\begin{aligned}",
+      "\\end{aligned}",
+      "{#eq-system}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.sec-unnumbered",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n## Acknowledgments {#sec-ack .unnumbered}\n\nThanks to the reviewers.\n\nAfter stays.\n",
+    "example": "## Acknowledgments {#sec-ack .unnumbered}\n\nThanks to the reviewers.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Acknowledgments",
+        "at": 18
+      },
+      {
+        "text": "Thanks to the reviewers.",
+        "at": 58
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "## ",
+      "{#sec-ack .unnumbered}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.lst-cell",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{python}\n#| label: lst-code\n#| lst-cap: \"Code that loads the data.\"\n#| echo: true\n#| output: false\n\nimport pandas as pd\n```\n\nAfter stays.\n",
+    "example": "```{python}\n#| label: lst-code\n#| lst-cap: \"Code that loads the data.\"\n#| echo: true\n#| output: false\n\nimport pandas as pd\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Code that loads the data.",
+        "at": 59
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{python}\n#| label: lst-code\n#| lst-cap: \"Code that loads the data.\"\n#| echo: true\n#| output: false\n\nimport pandas as pd\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{python}",
+      "#| label: lst-code",
+      "#| lst-cap:",
+      "#| echo:",
+      "#| output:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.lem",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#lem-helper}\n\n## Helper result\n\nAny bounded monotone sequence converges.\n\n:::\n\nUsing @lem-helper, the limit exists.\n\nAfter stays.\n",
+    "example": "::: {#lem-helper}\n\n## Helper result\n\nAny bounded monotone sequence converges.\n\n:::\n\nUsing @lem-helper, the limit exists.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Helper result",
+        "at": 37
+      },
+      {
+        "text": "Any bounded monotone sequence converges.",
+        "at": 52
+      },
+      {
+        "text": "Using",
+        "at": 99
+      },
+      {
+        "text": "the limit exists.",
+        "at": 118
+      }
+    ],
+    "objects": [
+      {
+        "text": "@lem-helper",
+        "at": 105
+      }
+    ],
+    "hidden": [
+      "::: {#lem-helper}",
+      "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.cor",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#cor-result}\n\n## Consequence\n\nThe same bound holds for the mean.\n\n:::\n\nAfter stays.\n",
+    "example": "::: {#cor-result}\n\n## Consequence\n\nThe same bound holds for the mean.\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Consequence",
+        "at": 37
+      },
+      {
+        "text": "The same bound holds for the mean.",
+        "at": 50
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {#cor-result}",
+      "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.prp",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#prp-statement}\n\n## Statement\n\nThe estimator is unbiased.\n\n:::\n\nAfter stays.\n",
+    "example": "::: {#prp-statement}\n\n## Statement\n\nThe estimator is unbiased.\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Statement",
+        "at": 40
+      },
+      {
+        "text": "The estimator is unbiased.",
+        "at": 51
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {#prp-statement}",
+      "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.exm",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#exm-case}\n\n## Worked case\n\nTake two groups of ten observations.\n\n:::\n\nAfter stays.\n",
+    "example": "::: {#exm-case}\n\n## Worked case\n\nTake two groups of ten observations.\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Worked case",
+        "at": 35
+      },
+      {
+        "text": "Take two groups of ten observations.",
+        "at": 48
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {#exm-case}",
+      "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.callout-note",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {#nte-important .callout-note}\n\n## Important information\n\nThis callout can be referenced.\n\n:::\n\nSee @nte-important for details.\n\nAfter stays.\n",
+    "example": "::: {#nte-important .callout-note}\n\n## Important information\n\nThis callout can be referenced.\n\n:::\n\nSee @nte-important for details.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Important information",
+        "at": 54
+      },
+      {
+        "text": "This callout can be referenced.",
+        "at": 77
+      },
+      {
+        "text": "See",
+        "at": 115
+      },
+      {
+        "text": "for details.",
+        "at": 134
+      }
+    ],
+    "objects": [
+      {
+        "text": "@nte-important",
+        "at": 119
+      }
+    ],
+    "hidden": [
+      "::: {#nte-important .callout-note}",
+      "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.ref-capitalized",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\n@Fig-plot shows the trend.\n\nAfter stays.\n",
+    "example": "@Fig-plot shows the trend.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "shows the trend.",
+        "at": 25
+      }
+    ],
+    "objects": [
+      {
+        "text": "@Fig-plot",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.ref-multiple",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\nTables [-@tbl-one; -@tbl-two] show the same pattern.\n\nAfter stays.\n",
+    "example": "Tables [-@tbl-one; -@tbl-two] show the same pattern.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Tables",
+        "at": 15
+      },
+      {
+        "text": "show the same pattern.",
+        "at": 45
+      }
+    ],
+    "objects": [
+      {
+        "text": "[-@tbl-one; -@tbl-two]",
+        "at": 22
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.custom-kind-definition",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ncrossref:\n  custom:\n    - kind: float\n      key: vid\n      reference-prefix: \"Video\"\n      caption-prefix: \"Video\"\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ncrossref:\n  custom:\n    - kind: float\n      key: vid\n      reference-prefix: \"Video\"\n      caption-prefix: \"Video\"\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "crossref:",
+      "custom:",
+      "- kind: float",
+      "key: vid",
+      "reference-prefix:",
+      "caption-prefix:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.option-prefixes",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ncrossref:\n  fig-prefix: \"Figure\"\n  tbl-prefix: \"Table\"\n  eq-prefix: \"Equation\"\n  sec-prefix: \"Section\"\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ncrossref:\n  fig-prefix: \"Figure\"\n  tbl-prefix: \"Table\"\n  eq-prefix: \"Equation\"\n  sec-prefix: \"Section\"\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "crossref:",
+      "fig-prefix:",
+      "tbl-prefix:",
+      "eq-prefix:",
+      "sec-prefix:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.fig-cap-location",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| label: fig-side\n#| fig-cap: \"Caption placed in the margin.\"\n#| fig-cap-location: margin\n\nplot(x, y)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| label: fig-side\n#| fig-cap: \"Caption placed in the margin.\"\n#| fig-cap-location: margin\n\nplot(x, y)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Caption placed in the margin.",
+        "at": 54
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| label: fig-side\n#| fig-cap: \"Caption placed in the margin.\"\n#| fig-cap-location: margin\n\nplot(x, y)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| label: fig-side",
+      "#| fig-cap:",
+      "#| fig-cap-location:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.tbl-cap-location",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| label: tbl-margin\n#| tbl-cap: \"Caption in the margin.\"\n#| tbl-cap-location: margin\n\nknitr::kable(df)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| label: tbl-margin\n#| tbl-cap: \"Caption in the margin.\"\n#| tbl-cap-location: margin\n\nknitr::kable(df)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Caption in the margin.",
+        "at": 56
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| label: tbl-margin\n#| tbl-cap: \"Caption in the margin.\"\n#| tbl-cap-location: margin\n\nknitr::kable(df)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| label: tbl-margin",
+      "#| tbl-cap:",
+      "#| tbl-cap-location:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.ref-section-bracketed",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\nThe method is set out in [Section @sec-methods].\n\n## Methods {#sec-methods}\n\nAfter stays.\n",
+    "example": "The method is set out in [Section @sec-methods].\n\n## Methods {#sec-methods}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The method is set out in",
+        "at": 15
+      },
+      {
+        "text": "Methods",
+        "at": 68
+      }
+    ],
+    "objects": [
+      {
+        "text": "[Section @sec-methods]",
+        "at": 40
+      }
+    ],
+    "hidden": [
+      "## ",
+      "{#sec-methods}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.caption-show-rule",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show figure.caption: emph\n#figure(\n  rect(width: 3cm),\n  caption: [I am emphasized!],\n)\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show figure.caption: emph\n#figure(\n  rect(width: 3cm),\n  caption: [I am emphasized!],\n)",
+    "offset": 0,
+    "type": [
+      {
+        "text": "I am emphasized!",
+        "at": 68
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  rect(width: 3cm),\n  caption: [I am emphasized!],\n)",
+        "at": 27
+      }
+    ],
+    "hidden": [
+      "#show figure.caption: emph",
+      "caption: ["
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.unnumbered",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [Unnumbered logo.],\n  numbering: none,\n)\n\nAfter stays.\n",
+    "example": "#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [Unnumbered logo.],\n  numbering: none,\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Unnumbered logo.",
+        "at": 71
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [Unnumbered logo.],\n  numbering: none,\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "caption: [",
+      "numbering: none"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.outlined-false",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#outline(title: [List of Figures], target: figure.where(kind: image))\n#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [Shown in the list.],\n)\n#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [Hidden from the list.],\n  outlined: false,\n)\n\nAfter stays.\n",
+    "example": "#outline(title: [List of Figures], target: figure.where(kind: image))\n#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [Shown in the list.],\n)\n#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [Hidden from the list.],\n  outlined: false,\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Shown in the list.",
+        "at": 141
+      },
+      {
+        "text": "Hidden from the list.",
+        "at": 220
+      }
+    ],
+    "objects": [
+      {
+        "text": "#outline(title: [List of Figures], target: figure.where(kind: image))",
+        "at": 15
+      },
+      {
+        "text": "#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [Shown in the list.],\n)",
+        "at": 85
+      },
+      {
+        "text": "#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [Hidden from the list.],\n  outlined: false,\n)",
+        "at": 164
+      }
+    ],
+    "hidden": [
+      "caption: [",
+      "outlined: false"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.block-explicit",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#math.equation(block: true, $ x^2 + y^2 = r^2 $)\n\nAfter stays.\n",
+    "example": "#math.equation(block: true, $ x^2 + y^2 = r^2 $)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#math.equation(block: true, $ x^2 + y^2 = r^2 $)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.unnumbered-block",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set math.equation(numbering: \"(1)\")\n#math.equation(block: true, numbering: none, $ x = 1 $)\n\nAfter stays.\n",
+    "example": "#set math.equation(numbering: \"(1)\")\n#math.equation(block: true, numbering: none, $ x = 1 $)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#math.equation(block: true, numbering: none, $ x = 1 $)",
+        "at": 52
+      }
+    ],
+    "hidden": [
+      "#set math.equation(numbering: \"(1)\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.supplement",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set math.equation(numbering: \"(1)\", supplement: [Eq.])\n\n$ phi.alt := (1 + sqrt(5)) / 2 $ <ratio>\n\nWith @ratio, we get the value.\n\nAfter stays.\n",
+    "example": "#set math.equation(numbering: \"(1)\", supplement: [Eq.])\n\n$ phi.alt := (1 + sqrt(5)) / 2 $ <ratio>\n\nWith @ratio, we get the value.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "With",
+        "at": 114
+      },
+      {
+        "text": "we get the value.",
+        "at": 127
+      }
+    ],
+    "objects": [
+      {
+        "text": "$ phi.alt := (1 + sqrt(5)) / 2 $ <ratio>",
+        "at": 72
+      },
+      {
+        "text": "@ratio",
+        "at": 119
+      }
+    ],
+    "hidden": [
+      "#set math.equation(numbering: \"(1)\", supplement: [Eq.])",
+      "<ratio>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.mat-delim",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ mat(delim: \"[\", 1, 0; 0, 1) $\n\nAfter stays.\n",
+    "example": "$ mat(delim: \"[\", 1, 0; 0, 1) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ mat(delim: \"[\", 1, 0; 0, 1) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.mat-augment",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ mat(1, 2, 3; 4, 5, 6; augment: #2) $\n\nAfter stays.\n",
+    "example": "$ mat(1, 2, 3; 4, 5, 6; augment: #2) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ mat(1, 2, 3; 4, 5, 6; augment: #2) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.scripts",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ scripts(sum)_1^2 != sum_1^2 $\n\nAfter stays.\n",
+    "example": "$ scripts(sum)_1^2 != sum_1^2 $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ scripts(sum)_1^2 != sum_1^2 $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.limits",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ limits(A)_1^2 != A_1^2 $\n\nAfter stays.\n",
+    "example": "$ limits(A)_1^2 != A_1^2 $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ limits(A)_1^2 != A_1^2 $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.norm",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ norm(v)^2 = v dot v $\n\nAfter stays.\n",
+    "example": "$ norm(v)^2 = v dot v $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ norm(v)^2 = v dot v $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.floor-ceil",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ floor(x / 2) + ceil(y / 2) $\n\nAfter stays.\n",
+    "example": "$ floor(x / 2) + ceil(y / 2) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ floor(x / 2) + ceil(y / 2) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.accent-function",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ accent(a, arrow) = accent(b, tilde) $\n\nAfter stays.\n",
+    "example": "$ accent(a, arrow) = accent(b, tilde) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ accent(a, arrow) = accent(b, tilde) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.tilde-accent",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ tilde(x) = x - overline(x) $\n\nAfter stays.\n",
+    "example": "$ tilde(x) = x - overline(x) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ tilde(x) = x - overline(x) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.cancel",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ (a dot b dot cancel(x)) / cancel(x) $\n\nAfter stays.\n",
+    "example": "$ (a dot b dot cancel(x)) / cancel(x) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ (a dot b dot cancel(x)) / cancel(x) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.overbrace",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ overbrace(a + b + c, \"sum\") = d $\n\nAfter stays.\n",
+    "example": "$ overbrace(a + b + c, \"sum\") = d $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ overbrace(a + b + c, \"sum\") = d $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.underbrace",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ underbrace(x + y, \"pair\") + z $\n\nAfter stays.\n",
+    "example": "$ underbrace(x + y, \"pair\") + z $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ underbrace(x + y, \"pair\") + z $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.overline",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ overline(a + b) = overline(a) + overline(b) $\n\nAfter stays.\n",
+    "example": "$ overline(a + b) = overline(a) + overline(b) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ overline(a + b) = overline(a) + overline(b) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.stretch",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ f : X stretch(->>, size: #150%)_\"surjective\" Y $\n\nAfter stays.\n",
+    "example": "$ f : X stretch(->>, size: #150%)_\"surjective\" Y $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ f : X stretch(->>, size: #150%)_\"surjective\" Y $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.greek-variants",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ epsilon.alt > 0 quad phi.alt(x) quad theta.alt $\n\nAfter stays.\n",
+    "example": "$ epsilon.alt > 0 quad phi.alt(x) quad theta.alt $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ epsilon.alt > 0 quad phi.alt(x) quad theta.alt $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.italic-upright",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ upright(d) x + italic(sin) y $\n\nAfter stays.\n",
+    "example": "$ upright(d) x + italic(sin) y $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ upright(d) x + italic(sin) y $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.sans-mono-serif",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ sans(\"Cov\")(X, Y) quad mono(\"code\") quad serif(x) $\n\nAfter stays.\n",
+    "example": "$ sans(\"Cov\")(X, Y) quad mono(\"code\") quad serif(x) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ sans(\"Cov\")(X, Y) quad mono(\"code\") quad serif(x) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.display-inline-styles",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ display(sum_(i=1)^n i) quad sum_(i=1)^n i $\n\nAfter stays.\n",
+    "example": "$ display(sum_(i=1)^n i) quad sum_(i=1)^n i $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ display(sum_(i=1)^n i) quad sum_(i=1)^n i $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.let-macro",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#let ev(x) = $bb(E)[#x]$\n\n$ #ev(\"X\") = mu $\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#let ev(x) = $bb(E)[#x]$\n\n$ #ev(\"X\") = mu $",
+    "offset": 0,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ #ev(\"X\") = mu $",
+        "at": 26
+      }
+    ],
+    "hidden": [
+      "#let ev(x) = $bb(E)[#x]$",
+      "#ev(\"X\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.set-rule-mat",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set math.mat(delim: \"[\", gap: 1em)\n$ mat(1, 2; 3, 4) $\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set math.mat(delim: \"[\", gap: 1em)\n$ mat(1, 2; 3, 4) $",
+    "offset": 0,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ mat(1, 2; 3, 4) $",
+        "at": 36
+      }
+    ],
+    "hidden": [
+      "#set math.mat(delim: \"[\", gap: 1em)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.spacing-thin",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ a thin b med c thick d $\n\nAfter stays.\n",
+    "example": "$ a thin b med c thick d $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ a thin b med c thick d $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.spacing-explicit",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ a #h(1em) b $\n\nAfter stays.\n",
+    "example": "$ a #h(1em) b $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ a #h(1em) b $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.probability-independence",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ X perp Y quad not (X perp Y) $\n\nAfter stays.\n",
+    "example": "$ X perp Y quad not (X perp Y) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ X perp Y quad not (X perp Y) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.theorem-titled",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#figure(\n  kind: \"theorem\",\n  supplement: [Theorem],\n  numbering: \"1\",\n  [*Pythagoras.* For a right triangle, $a^2 + b^2 = c^2$.],\n) <thm-pyth>\n\nSee @thm-pyth.\n\nAfter stays.\n",
+    "example": "#figure(\n  kind: \"theorem\",\n  supplement: [Theorem],\n  numbering: \"1\",\n  [*Pythagoras.* For a right triangle, $a^2 + b^2 = c^2$.],\n) <thm-pyth>\n\nSee @thm-pyth.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Pythagoras.",
+        "at": 90
+      },
+      {
+        "text": "For a right triangle,",
+        "at": 103
+      }
+    ],
+    "objects": [
+      {
+        "text": "$a^2 + b^2 = c^2$",
+        "at": 125
+      },
+      {
+        "text": "@thm-pyth",
+        "at": 164
+      }
+    ],
+    "hidden": [
+      "#figure(",
+      "kind: \"theorem\"",
+      "supplement: [Theorem]",
+      "numbering: \"1\"",
+      "<thm-pyth>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.nested-braces-parens",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ x_(i_(j))^(frac(a, b)) + sum_(k=0)^(n (n + 1)) k $\n\nAfter stays.\n",
+    "example": "$ x_(i_(j))^(frac(a, b)) + sum_(k=0)^(n (n + 1)) k $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ x_(i_(j))^(frac(a, b)) + sum_(k=0)^(n (n + 1)) k $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.vec-mat-nested",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ mat(vec(1, 2), vec(3, 4); 5, 6) $\n\nAfter stays.\n",
+    "example": "$ mat(vec(1, 2), vec(3, 4); 5, 6) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ mat(vec(1, 2), vec(3, 4); 5, 6) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.ellipsis-sequence",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ a_1, ..., a_n $ and $ 1, 2, ..., 10 $.\n\nAfter stays.\n",
+    "example": "$ a_1, ..., a_n $ and $ 1, 2, ..., 10 $.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "and",
+        "at": 33
+      }
+    ],
+    "objects": [
+      {
+        "text": "$ a_1, ..., a_n $",
+        "at": 15
+      },
+      {
+        "text": "$ 1, 2, ..., 10 $",
+        "at": 37
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.set-heading-outlined",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#heading(outlined: false)[Preface without a number]\n\nAfter stays.\n",
+    "example": "#heading(outlined: false)[Preface without a number]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Preface without a number",
+        "at": 41
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#heading(outlined: false)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.set-list-marker",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set list(marker: [--])\n\n- Dash\n- Another dash\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set list(marker: [--])\n\n- Dash\n- Another dash",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Dash",
+        "at": 27
+      },
+      {
+        "text": "Another dash",
+        "at": 34
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set list(marker: [--])"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.set-enum-numbering",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set enum(numbering: \"a)\")\n\n+ First\n+ Second\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set enum(numbering: \"a)\")\n\n+ First\n+ Second",
+    "offset": 0,
+    "type": [
+      {
+        "text": "First",
+        "at": 30
+      },
+      {
+        "text": "Second",
+        "at": 38
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set enum(numbering: \"a)\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.set-rect-stroke",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set rect(stroke: 1pt + gray, radius: 2pt)\n\n#rect(width: 3cm, height: 1cm)[Boxed]\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set rect(stroke: 1pt + gray, radius: 2pt)\n\n#rect(width: 3cm, height: 1cm)[Boxed]",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Boxed",
+        "at": 75
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set rect(stroke: 1pt + gray, radius: 2pt)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.set-if-conditional",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let task(body, critical: false) = {\n  set text(red) if critical\n  [- #body]\n}\n\n#task(critical: true)[Food today?]\n#task(critical: false)[Work deadline]\n\nAfter stays.\n",
+    "example": "#let task(body, critical: false) = {\n  set text(red) if critical\n  [- #body]\n}\n\n#task(critical: true)[Food today?]\n#task(critical: false)[Work deadline]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Food today?",
+        "at": 117
+      },
+      {
+        "text": "Work deadline",
+        "at": 153
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#let task(body, critical: false) = {",
+      "set text(red) if critical",
+      "[- #body]",
+      "}",
+      "#task(critical: true)[",
+      "#task(critical: false)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.show-content-replacement",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show \"TODO\": [#text(fill: red, weight: \"bold\")[TODO]]\n\nA TODO note in the text.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show \"TODO\": [#text(fill: red, weight: \"bold\")[TODO]]\n\nA TODO note in the text.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "A TODO note in the text.",
+        "at": 56
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#show \"TODO\": [#text(fill: red, weight: \"bold\")[TODO]]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.show-regex",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show regex(\"\\\\d+\"): set text(red)\n\nThe numbers 1 to 10 are red.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show regex(\"\\\\d+\"): set text(red)\n\nThe numbers 1 to 10 are red.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "The numbers 1 to 10 are red.",
+        "at": 36
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#show regex(\"\\\\d+\"): set text(red)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.show-raw-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show raw: set text(size: 9pt)\n\nInline `code` and a block:\n\n```\nprint(1)\n```\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show raw: set text(size: 9pt)\n\nInline `code` and a block:\n\n```\nprint(1)\n```",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Inline",
+        "at": 32
+      },
+      {
+        "text": "and a block:",
+        "at": 46
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#show raw: set text(size: 9pt)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.show-raw-block-box",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show raw.where(block: true): it => block(\n  fill: luma(240),\n  inset: 8pt,\n  radius: 3pt,\n  width: 100%,\n  it,\n)\n\n```typ\n#let x = 1\n```\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show raw.where(block: true): it => block(\n  fill: luma(240),\n  inset: 8pt,\n  radius: 3pt,\n  width: 100%,\n  it,\n)\n\n```typ\n#let x = 1\n```",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#show raw.where(block: true): it => block(",
+      "fill: luma(240)",
+      "inset: 8pt",
+      "radius: 3pt",
+      "width: 100%",
+      "it,",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.show-heading-page-break",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show heading.where(level: 1): it => {\n  pagebreak(weak: true)\n  it\n}\n\n= Chapter one\nText.\n\n= Chapter two\nText.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show heading.where(level: 1): it => {\n  pagebreak(weak: true)\n  it\n}\n\n= Chapter one\nText.\n\n= Chapter two\nText.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Chapter one",
+        "at": 73
+      },
+      {
+        "text": "Chapter two",
+        "at": 94
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#show heading.where(level: 1): it => {",
+      "pagebreak(weak: true)",
+      "it",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.abstract-block",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let abstract(body) = block(width: 90%)[\n  #set par(justify: true)\n  #align(center)[*Abstract*]\n  #body\n]\n\n#abstract[\n  We describe a small parser test corpus for Typst.\n]\n\nAfter stays.\n",
+    "example": "#let abstract(body) = block(width: 90%)[\n  #set par(justify: true)\n  #align(center)[*Abstract*]\n  #body\n]\n\n#abstract[\n  We describe a small parser test corpus for Typst.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "We describe a small parser test corpus for Typst.",
+        "at": 135
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#let abstract(body) = block(width: 90%)[",
+      "#set par(justify: true)",
+      "#align(center)[*Abstract*]",
+      "#body",
+      "#abstract["
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.numbering-function",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#let unary(.., last) = \"|\" * last\n#set heading(numbering: unary)\n\n= First\n== Second\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#let unary(.., last) = \"|\" * last\n#set heading(numbering: unary)\n\n= First\n== Second",
+    "offset": 0,
+    "type": [
+      {
+        "text": "First",
+        "at": 68
+      },
+      {
+        "text": "Second",
+        "at": 77
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#let unary(.., last) = \"|\" * last",
+      "#set heading(numbering: unary)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.kerning-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(kerning: false)[AV To] and #text(kerning: true)[AV To].\n\nAfter stays.\n",
+    "example": "#text(kerning: false)[AV To] and #text(kerning: true)[AV To].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "AV To",
+        "at": 37
+      },
+      {
+        "text": "AV To",
+        "at": 69
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(kerning: false)[",
+      "#text(kerning: true)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.ligatures-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(ligatures: false)[fi fl ffi] and normal #text(ligatures: true)[fi fl].\n\nAfter stays.\n",
+    "example": "#text(ligatures: false)[fi fl ffi] and normal #text(ligatures: true)[fi fl].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "ffi",
+        "at": 45
+      },
+      {
+        "text": "fi fl",
+        "at": 84
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(ligatures: false)[",
+      "#text(ligatures: true)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.number-type-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nYear #text(number-type: \"old-style\")[2026] and #text(number-type: \"lining\")[2026].\n\nAfter stays.\n",
+    "example": "Year #text(number-type: \"old-style\")[2026] and #text(number-type: \"lining\")[2026].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "2026",
+        "at": 52
+      },
+      {
+        "text": "2026",
+        "at": 91
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(number-type: \"old-style\")[",
+      "#text(number-type: \"lining\")[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.number-width-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(number-width: \"tabular\")[111] and #text(number-width: \"proportional\")[111].\n\nAfter stays.\n",
+    "example": "#text(number-width: \"tabular\")[111] and #text(number-width: \"proportional\")[111].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "111",
+        "at": 46
+      },
+      {
+        "text": "111",
+        "at": 91
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(number-width: \"tabular\")[",
+      "#text(number-width: \"proportional\")[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.variations-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(font: \"Libertinus Serif\", variations: (wght: 600))[Heavier variable text].\n\nAfter stays.\n",
+    "example": "#text(font: \"Libertinus Serif\", variations: (wght: 600))[Heavier variable text].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Heavier variable text",
+        "at": 72
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(font: \"Libertinus Serif\", variations: (wght: 600))[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.region-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(lang: \"en\", region: \"US\")[color] and #text(lang: \"en\", region: \"GB\")[colour].\n\nAfter stays.\n",
+    "example": "#text(lang: \"en\", region: \"US\")[color] and #text(lang: \"en\", region: \"GB\")[colour].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "color",
+        "at": 47
+      },
+      {
+        "text": "colour",
+        "at": 90
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(lang: \"en\", region: \"US\")[",
+      "#text(lang: \"en\", region: \"GB\")[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.baseline-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nRaised by #text(baseline: 3pt)[three points] and lowered by #text(baseline: -2pt)[two points].\n\nAfter stays.\n",
+    "example": "Raised by #text(baseline: 3pt)[three points] and lowered by #text(baseline: -2pt)[two points].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "three points",
+        "at": 46
+      },
+      {
+        "text": "two points",
+        "at": 97
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(baseline: 3pt)[",
+      "#text(baseline: -2pt)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.tracking-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(tracking: 1.5pt)[Distant letters] and normal text.\n\nAfter stays.\n",
+    "example": "#text(tracking: 1.5pt)[Distant letters] and normal text.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Distant letters",
+        "at": 38
+      },
+      {
+        "text": "normal text",
+        "at": 59
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(tracking: 1.5pt)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.text.features-argument",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(features: (\"frac\",))[1/2] and #text(features: (calt: 0))[text].\n\nAfter stays.\n",
+    "example": "#text(features: (\"frac\",))[1/2] and #text(features: (calt: 0))[text].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "1/2",
+        "at": 42
+      },
+      {
+        "text": "text",
+        "at": 78
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(features: (\"frac\",))[",
+      "#text(features: (calt: 0))[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.callout.collapse-true",
     "format": "quarto",
     "context": "block",

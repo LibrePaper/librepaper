@@ -1,0 +1,29 @@
+- id: markdown.emphasis.intraword-star
+  type: ["un", "frigging", "believable", "said the critic"]
+  hidden: ["*"]
+
+- id: markdown.smallcaps.span
+  type: ["National Science Foundation", "funded the work."]
+  hidden: ["[", "]{.smallcaps}"]
+
+- id: markdown.underline.span
+  type: ["underlined", "in the output."]
+  hidden: ["[", "]{.underline}"]
+
+- id: markdown.link.bare-url
+  type: ["Visit", "https://pandoc.org", "for documentation."]
+
+- id: markdown.link.email
+  type: ["Contact", "with questions."]
+  objects: ["<alice@example.org>"]
+
+- id: markdown.link.attributes
+  type: ["the site", "See", {text: ".", nth: 3}]
+  hidden: ["(https://pandoc.org)", '{.external target="_blank"}']
+
+- id: markdown.footnote.multi-paragraph
+  type: ["A claim with a long note.", "The first paragraph of the note.", "A second paragraph, indented four spaces."]
+  hidden: ["[^long]"]
+
+- id: markdown.smart.ellipsis
+  type: ["Wait for it...", "and then the result appears."]

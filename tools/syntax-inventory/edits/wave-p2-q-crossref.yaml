@@ -1,0 +1,68 @@
+- id: quarto.crossref.fig-subcap-true
+  type: ['Automatic subcaptions.']
+  objects: ['$whole']
+  hidden: ['```{r}', '#| label: fig-auto', '#| fig-cap:', '#| fig-subcap: true', '#| layout-ncol:', '```']
+
+- id: quarto.crossref.eq-aligned
+  objects: ['$whole']
+  hidden: ['$$', '\begin{aligned}', '\end{aligned}', '{#eq-system}']
+
+- id: quarto.crossref.sec-unnumbered
+  type: [Acknowledgments, Thanks to the reviewers.]
+  hidden: ['## ', '{#sec-ack .unnumbered}']
+
+- id: quarto.crossref.lst-cell
+  type: ['Code that loads the data.']
+  objects: ['$whole']
+  hidden: ['```{python}', '#| label: lst-code', '#| lst-cap:', '#| echo:', '#| output:', '```']
+
+- id: quarto.crossref.lem
+  type: [Helper result, Any bounded monotone sequence converges., Using, the limit exists.]
+  objects: ['@lem-helper']
+  hidden: ['::: {#lem-helper}', '## ', ':::']
+
+- id: quarto.crossref.cor
+  type: [Consequence, The same bound holds for the mean.]
+  hidden: ['::: {#cor-result}', '## ', ':::']
+
+- id: quarto.crossref.prp
+  type: [Statement, The estimator is unbiased.]
+  hidden: ['::: {#prp-statement}', '## ', ':::']
+
+- id: quarto.crossref.exm
+  type: [Worked case, Take two groups of ten observations.]
+  hidden: ['::: {#exm-case}', '## ', ':::']
+
+- id: quarto.crossref.callout-note
+  type: [Important information, This callout can be referenced., See, for details.]
+  objects: ['@nte-important']
+  hidden: ['::: {#nte-important .callout-note}', '## ', ':::']
+
+- id: quarto.crossref.ref-capitalized
+  type: [shows the trend.]
+  objects: ['@Fig-plot']
+
+- id: quarto.crossref.ref-multiple
+  type: [Tables, show the same pattern.]
+  objects: ['[-@tbl-one; -@tbl-two]']
+
+- id: quarto.crossref.custom-kind-definition
+  hidden: ['---', 'crossref:', 'custom:', '- kind: float', 'key: vid', 'reference-prefix:', 'caption-prefix:']
+
+- id: quarto.crossref.option-prefixes
+  hidden: ['---', 'crossref:', 'fig-prefix:', 'tbl-prefix:', 'eq-prefix:', 'sec-prefix:']
+
+- id: quarto.crossref.fig-cap-location
+  type: ['Caption placed in the margin.']
+  objects: ['$whole']
+  hidden: ['```{r}', '#| label: fig-side', '#| fig-cap:', '#| fig-cap-location:', '```']
+
+- id: quarto.crossref.tbl-cap-location
+  type: ['Caption in the margin.']
+  objects: ['$whole']
+  hidden: ['```{r}', '#| label: tbl-margin', '#| tbl-cap:', '#| tbl-cap-location:', '```']
+
+- id: quarto.crossref.ref-section-bracketed
+  type: [The method is set out in, Methods]
+  objects: ['[Section @sec-methods]']
+  hidden: ['## ', '{#sec-methods}']

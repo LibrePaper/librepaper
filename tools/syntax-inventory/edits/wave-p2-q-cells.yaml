@@ -1,0 +1,79 @@
+- id: quarto.cell.expr-option
+  objects: ['$whole']
+  hidden: ['```{r}', '#| fig-cap:', '!expr', '```']
+
+- id: quarto.cell.unexecuted-double-brace
+  objects: ['$whole']
+  hidden: ['```{{r}}', '#| echo: false', '```']
+
+- id: quarto.cell.julia
+  objects: ['$whole']
+  hidden: ['```{julia}', '```']
+
+- id: quarto.cell.ojs
+  objects: ['$whole']
+  hidden: ['```{ojs}', '//| echo: false', '```']
+
+- id: quarto.cell.braces-class-block
+  objects: ['$whole']
+  hidden: ['```{.python filename="script.py"}', '```']
+
+- id: quarto.cell.error
+  objects: ['$whole']
+  hidden: ['```{r}', '#| error: true', '```']
+
+- id: quarto.cell.fig-align
+  objects: ['$whole']
+  hidden: ['```{r}', '#| fig-align: center', '```']
+
+- id: quarto.cell.out-width
+  objects: ['$whole']
+  hidden: ['```{r}', '#| out-width:', '```']
+
+- id: quarto.cell.tbl-colwidths
+  objects: ['$whole']
+  hidden: ['```{r}', '#| tbl-colwidths:', '```']
+
+- id: quarto.cell.fig-column
+  type: ['Figure in the margin.']
+  objects: ['$whole']
+  hidden: ['```{r}', '#| label: fig-margin', '#| fig-cap:', '#| fig-column:', '```']
+
+- id: quarto.cell.classes
+  objects: ['$whole']
+  hidden: ['```{python}', '#| classes:', '```']
+
+- id: quarto.cell.cache
+  objects: ['$whole']
+  hidden: ['```{r}', '#| cache: true', '```']
+
+- id: quarto.cell.code-line-numbers
+  objects: ['$whole']
+  hidden: ['```{python}', '#| code-line-numbers:', '```']
+
+- id: quarto.cell.freeze
+  hidden: ['---', 'execute:', 'freeze: auto']
+
+- id: quarto.cell.results
+  objects: ['$whole']
+  hidden: ['```{r}', '#| results: asis', '```']
+
+- id: quarto.cell.panel
+  objects: ['$whole']
+  hidden: ['```{r}', '#| panel: tabset', '#| label: tabs-output', '```']
+
+- id: quarto.cell.tags-parameters
+  objects: ['$whole']
+  hidden: ['```{python}', '#| tags: [parameters]', '```']
+
+- id: quarto.cell.params-metadata
+  type: ['Report']
+  hidden: ['---', 'title:', 'params:', 'alpha:', 'show-advanced:']
+
+- id: quarto.cell.file
+  objects: ['$whole']
+  hidden: ['```{r}', '#| file:', '```']
+
+- id: quarto.cell.inline-escape-double-brace
+  type: [Write, to show an inline expression without running it.]
+  objects: ['`{{python}} x`']

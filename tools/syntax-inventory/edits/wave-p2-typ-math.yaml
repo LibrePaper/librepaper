@@ -1,0 +1,96 @@
+- id: typst.math.block-explicit
+  objects:
+    - '#math.equation(block: true, $ x^2 + y^2 = r^2 $)'
+
+- id: typst.math.unnumbered-block
+  objects:
+    - '#math.equation(block: true, numbering: none, $ x = 1 $)'
+  hidden: ['#set math.equation(numbering: "(1)")']
+
+- id: typst.math.supplement
+  type: ['With', 'we get the value.']
+  objects: ['$ phi.alt := (1 + sqrt(5)) / 2 $ <ratio>', '@ratio']
+  hidden: ['#set math.equation(numbering: "(1)", supplement: [Eq.])', '<ratio>']
+
+- id: typst.math.mat-delim
+  objects: ['$whole']
+
+- id: typst.math.mat-augment
+  objects: ['$whole']
+
+- id: typst.math.scripts
+  objects: ['$whole']
+
+- id: typst.math.limits
+  objects: ['$whole']
+
+- id: typst.math.norm
+  objects: ['$whole']
+
+- id: typst.math.floor-ceil
+  objects: ['$whole']
+
+- id: typst.math.accent-function
+  objects: ['$whole']
+
+- id: typst.math.tilde-accent
+  objects: ['$whole']
+
+- id: typst.math.cancel
+  objects: ['$whole']
+
+- id: typst.math.overbrace
+  objects: ['$whole']
+
+- id: typst.math.underbrace
+  objects: ['$whole']
+
+- id: typst.math.overline
+  objects: ['$whole']
+
+- id: typst.math.stretch
+  objects: ['$whole']
+
+- id: typst.math.greek-variants
+  objects: ['$whole']
+
+- id: typst.math.italic-upright
+  objects: ['$whole']
+
+- id: typst.math.sans-mono-serif
+  objects: ['$whole']
+
+- id: typst.math.display-inline-styles
+  objects: ['$whole']
+
+- id: typst.math.let-macro
+  objects: ['$ #ev("X") = mu $']
+  hidden: ['#let ev(x) = $bb(E)[#x]$', '#ev("X")']
+
+- id: typst.math.set-rule-mat
+  objects: ['$ mat(1, 2; 3, 4) $']
+  hidden: ['#set math.mat(delim: "[", gap: 1em)']
+
+- id: typst.math.spacing-thin
+  objects: ['$whole']
+
+- id: typst.math.spacing-explicit
+  objects: ['$whole']
+
+- id: typst.math.probability-independence
+  objects: ['$whole']
+
+- id: typst.math.theorem-titled
+  type: ['Pythagoras.', 'For a right triangle,']
+  objects: ['$a^2 + b^2 = c^2$', '@thm-pyth']
+  hidden: ['#figure(', 'kind: "theorem"', 'supplement: [Theorem]', 'numbering: "1"', '<thm-pyth>']
+
+- id: typst.math.nested-braces-parens
+  objects: ['$whole']
+
+- id: typst.math.vec-mat-nested
+  objects: ['$whole']
+
+- id: typst.math.ellipsis-sequence
+  objects: ['$ a_1, ..., a_n $', '$ 1, 2, ..., 10 $']
+  type: ['and']

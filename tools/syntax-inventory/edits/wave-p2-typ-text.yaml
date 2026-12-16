@@ -1,0 +1,35 @@
+- id: typst.text.kerning-argument
+  type: [{text: 'AV To', nth: 1}, {text: 'AV To', nth: 2}]
+  hidden: ['#text(kerning: false)[', '#text(kerning: true)[', ']']
+
+- id: typst.text.ligatures-argument
+  type: ['ffi', {text: 'fi fl', nth: 2}]
+  hidden: ['#text(ligatures: false)[', '#text(ligatures: true)[', ']']
+
+- id: typst.text.number-type-argument
+  type: [{text: '2026', nth: 1}, {text: '2026', nth: 2}]
+  hidden: ['#text(number-type: "old-style")[', '#text(number-type: "lining")[', ']']
+
+- id: typst.text.number-width-argument
+  type: [{text: '111', nth: 1}, {text: '111', nth: 2}]
+  hidden: ['#text(number-width: "tabular")[', '#text(number-width: "proportional")[', ']']
+
+- id: typst.text.variations-argument
+  type: ['Heavier variable text']
+  hidden: ['#text(font: "Libertinus Serif", variations: (wght: 600))[', ']']
+
+- id: typst.text.region-argument
+  type: ['color', 'colour']
+  hidden: ['#text(lang: "en", region: "US")[', '#text(lang: "en", region: "GB")[', ']']
+
+- id: typst.text.baseline-argument
+  type: ['three points', 'two points']
+  hidden: ['#text(baseline: 3pt)[', '#text(baseline: -2pt)[', ']']
+
+- id: typst.text.tracking-argument
+  type: ['Distant letters', 'normal text']
+  hidden: ['#text(tracking: 1.5pt)[', ']']
+
+- id: typst.text.features-argument
+  type: ['1/2', {text: 'text', nth: 3}]
+  hidden: ['#text(features: ("frac",))[', '#text(features: (calt: 0))[', ']']

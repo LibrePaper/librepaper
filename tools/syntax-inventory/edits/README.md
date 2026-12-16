@@ -1,6 +1,6 @@
 # Edit fixtures
 
-One fixture per covered construct. The baseline is every P0 construct. P1 records are being added in focused extensions. A fixture says what a person can change in Visual mode and exactly what the source must look like afterwards. The expected results come from `SPEC-visual-editor.md`, sections 2 and 5, never from what the code does today.
+One fixture per covered construct. The baseline covers every P0 and P1 construct. P2 records are being added by format and syntax family. A fixture says what a person can change in Visual mode and exactly what the source must look like afterwards. The expected results come from `SPEC-visual-editor.md`, sections 2 and 5, never from what the code does today.
 
 Files: `edits/latex.yaml`, `edits/typst.yaml`, `edits/markdown.yaml`, `edits/quarto.yaml`, plus focused extensions such as `edits/wave-markup-objects.yaml`. Each is a YAML list. The build script loads every `.yaml` file in this directory and resolves each ID against `constructs/`.
 
@@ -33,14 +33,14 @@ Every fixture also gets these checks without asking for them:
 
 - Prose a reader sees as text is `type`: paragraphs, headings, list items, captions, theorem titles and bodies, abstracts, callout titles and bodies, simple table cells, footnote text only if the construct shows it in place.
 - A figure is one object. Its caption is `type` even though it lies inside that object.
-- Link text is `type`, the address is `hidden`. A bare URL is an object.
+- Link text is `type`, the address is `hidden`. Angle-bracket autolinks are objects. Bare URLs stay plain text in default Pandoc Markdown.
 - Inline math, citations, references, footnotes, images, display math, code blocks, executable cells, raw drawings (TikZ), generated content (`\maketitle`, table of contents, bibliographies) and unknown commands are `objects`.
 - Bold, italic, monospace and other marks: the text inside is `type`, the delimiters are `hidden`.
 - A container's delimiters (`\begin{theorem}`, `:::`, `#align(center)[`) are `hidden`. Its body is `type`.
 - The spec leaves these open, and the fixtures settle them: a footnote is one object, a Beamer overlay (`\only`, `\uncover`) is one object, and literal content passed to a custom Typst function is `type`.
 - Source comments are invisible: put the comment text in `hidden`, never in `type` or `objects`.
 - Definitions and settings (`\newcommand`, `#let`, `#set`, `\usepackage`) are not manuscript text. Put their markup in `hidden`. When they stand in the body as a block of their own, list them under `objects`.
-- Records with context `preamble` or `metadata` sit above the manuscript. Put their markup in `hidden` and leave out `type` and `objects`. A literal title (`\title{...}`, `title:`) is `type`. Author blocks are often structured, so they stay in source.
+- Records with context `preamble` or `metadata` sit above the manuscript. Put their markup in `hidden` and leave out `type` and `objects`. A literal title (`\title{...}`, `title:`) is `type`. Target literal author and affiliation values when directly editable. Preserve the surrounding field syntax.
 - Records with context `math` are wrapped in a display equation by the runner when they have no math delimiters of their own. Use `objects: ['$whole']`. If the example also holds prose, list its targets as usual.
 
 ## Running

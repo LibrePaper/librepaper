@@ -1,0 +1,72 @@
+- id: markdown.heading.closing-hashes
+  type: ["Methods", "Results"]
+  hidden: ["##", "###"]
+
+- id: markdown.paragraph.interrupted-by-heading
+  type: ["Paragraph text that ends here.", "This line is not a heading"]
+
+- id: markdown.paragraph.interrupted-by-block-quote
+  type: ["Paragraph text before the quote.", "This line is not a block quote."]
+
+- id: markdown.code-block.line-numbers
+  objects:
+    - |-
+      ```{.python .numberLines}
+      a = 1
+      b = 2
+      ```
+  hidden: [".numberLines"]
+
+- id: markdown.code-block.indented-tab
+  type: ["Paragraph before."]
+  objects: ["\tcode indented with one tab\n\tsecond line"]
+
+- id: markdown.list.ordered-parenthesis
+  type: ["First step", "Second step"]
+  hidden: ["1) ", "2) "]
+
+- id: markdown.list.task
+  type: ["Write the draft", "Collect the data", "Submit the paper"]
+  hidden: ["- [ ]", "- [x]"]
+
+- id: markdown.list.separated-by-comment
+  type: ["one", "two", "three", "four"]
+  hidden: ["- ", "<!-- -->"]
+
+- id: markdown.list.lazy-continuation
+  type: ["A long item whose text", "wraps onto a line with no indent.", "Next item."]
+  hidden: ["- "]
+
+- id: markdown.div.bare-colons
+  type: ["A bare fence with no attributes."]
+
+- id: markdown.div.fenced-attributes
+  type: ["Summary text with an identifier and a width."]
+  hidden: ["::: {#summary .box width=\"50%\"}", ":::"]
+
+- id: markdown.raw-attribute.html
+  objects:
+    - |-
+      ```{=html}
+      <div class="raw-block">Raw HTML only.</div>
+      ```
+  hidden: ["{=html}"]
+
+- id: markdown.raw-attribute.typst
+  objects:
+    - |-
+      ```{=typst}
+      #pagebreak()
+      ```
+  hidden: ["{=typst}"]
+
+- id: markdown.math.display-multiline
+  objects:
+    - |-
+      $$
+      \begin{aligned}
+      a &= b + c \\
+        &= d
+      \end{aligned}
+      $$
+  hidden: ["$$"]

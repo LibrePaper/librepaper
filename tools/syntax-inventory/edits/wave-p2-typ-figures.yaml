@@ -1,0 +1,38 @@
+- id: typst.figure.caption-show-rule
+  type: ['I am emphasized!']
+  objects:
+    - |-
+      #figure(
+        rect(width: 3cm),
+        caption: [I am emphasized!],
+      )
+  hidden: ['#show figure.caption: emph', 'caption: [']
+
+- id: typst.figure.unnumbered
+  type: ['Unnumbered logo.']
+  objects:
+    - |-
+      #figure(
+        image("figure.png", width: 40%),
+        caption: [Unnumbered logo.],
+        numbering: none,
+      )
+  hidden: ['caption: [', 'numbering: none']
+
+- id: typst.figure.outlined-false
+  type: ['Shown in the list.', 'Hidden from the list.']
+  objects:
+    - |-
+      #outline(title: [List of Figures], target: figure.where(kind: image))
+    - |-
+      #figure(
+        image("figure.png", width: 40%),
+        caption: [Shown in the list.],
+      )
+    - |-
+      #figure(
+        image("figure.png", width: 40%),
+        caption: [Hidden from the list.],
+        outlined: false,
+      )
+  hidden: ['caption: [', 'outlined: false']

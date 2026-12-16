@@ -1,0 +1,13 @@
+- id: markdown.table.pipe-relative-widths
+  type: ["A long description of the item", "Note", "A body cell with enough text", "1"]
+  hidden: ["|", "---"]
+
+- id: markdown.table.citation-cells
+  type: ["Study", "Finding", "Positive effect", "Null effect"]
+  objects: ["[@smith2020]", "@jones2019"]
+  hidden: ["|", "---"]
+
+- id: markdown.table.math-cells
+  type: ["Quantity", "Formula", "Area", "Volume"]
+  objects: ["$\\pi r^2$", "$\\frac{4}{3}\\pi r^3$"]
+  hidden: ["|", "---"]

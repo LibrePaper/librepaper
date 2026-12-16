@@ -1,0 +1,44 @@
+- id: markdown.citation.in-footnote
+  type: ["The argument rests on a survey.", "See", "for the full data."]
+  objects: ["[@lee2021, p. 5]"]
+  hidden: ["[^1]"]
+
+- id: markdown.metadata.yaml-nocite
+  hidden:
+    - |-
+      ---
+      nocite: '@smith2020, @lee2021'
+      ---
+
+- id: markdown.metadata.yaml-keywords
+  hidden:
+    - |-
+      ---
+      keywords:
+        - bibliometrics
+        - citation networks
+      ---
+
+- id: markdown.metadata.yaml-number-sections
+  hidden:
+    - |-
+      ---
+      number-sections: true
+      ---
+
+- id: markdown.metadata.yaml-geometry
+  hidden:
+    - |-
+      ---
+      geometry: margin=1in
+      ---
+
+- id: markdown.metadata.yaml-documentclass
+  hidden:
+    - |-
+      ---
+      documentclass: scrartcl
+      classoption:
+        - a4paper
+        - twocolumn
+      ---

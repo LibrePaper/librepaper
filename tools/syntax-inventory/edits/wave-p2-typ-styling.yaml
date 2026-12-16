@@ -1,0 +1,46 @@
+- id: typst.styling.set-heading-outlined
+  type: ['Preface without a number']
+  hidden: ['#heading(outlined: false)[', ']']
+
+- id: typst.styling.set-list-marker
+  type: ['Dash', 'Another dash']
+  hidden: ['#set list(marker: [--])']
+
+- id: typst.styling.set-enum-numbering
+  type: ['First', 'Second']
+  hidden: ['#set enum(numbering: "a)")']
+
+- id: typst.styling.set-rect-stroke
+  type: ['Boxed']
+  hidden: ['#set rect(stroke: 1pt + gray, radius: 2pt)']
+
+- id: typst.styling.set-if-conditional
+  type: ['Food today?', 'Work deadline']
+  hidden: ['#let task(body, critical: false) = {', 'set text(red) if critical', '[- #body]', '}', '#task(critical: true)[', '#task(critical: false)[', ']']
+
+- id: typst.styling.show-content-replacement
+  type: ['A TODO note in the text.']
+  hidden: ['#show "TODO": [#text(fill: red, weight: "bold")[TODO]]']
+
+- id: typst.styling.show-regex
+  type: ['The numbers 1 to 10 are red.']
+  hidden: ['#show regex("\\d+"): set text(red)']
+
+- id: typst.styling.show-raw-set
+  type: ['Inline', 'and a block:']
+  hidden: ['#show raw: set text(size: 9pt)']
+
+- id: typst.styling.show-raw-block-box
+  hidden: ['#show raw.where(block: true): it => block(', 'fill: luma(240)', 'inset: 8pt', 'radius: 3pt', 'width: 100%', 'it,', ')']
+
+- id: typst.styling.show-heading-page-break
+  type: ['Chapter one', 'Chapter two']
+  hidden: ['#show heading.where(level: 1): it => {', 'pagebreak(weak: true)', 'it', '}']
+
+- id: typst.styling.abstract-block
+  type: ['We describe a small parser test corpus for Typst.']
+  hidden: ['#let abstract(body) = block(width: 90%)[', '#set par(justify: true)', '#align(center)[*Abstract*]', '#body', '#abstract[']
+
+- id: typst.styling.numbering-function
+  type: ['First', 'Second']
+  hidden: ['#let unary(.., last) = "|" * last', '#set heading(numbering: unary)']
