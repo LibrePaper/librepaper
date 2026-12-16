@@ -1,0 +1,1041 @@
+- id: typst.heading.markup
+  concept: heading
+  name: Section heading by markup
+  syntax: '= Heading'
+  names: []
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    = Introduction
+    Recent work has looked at this.
+
+    == Background
+    Earlier studies differ.
+
+    === Data
+    We used a survey.
+  variants:
+    - |
+      #set heading(numbering: "1.")
+      = Top level
+      == Second level
+      === Third level
+  source: https://typst.app/docs/reference/model/heading/
+  notes: The number of equals signs gives the relative depth. A space must follow the signs. A line starting with equals signs and no space is text.
+
+- id: typst.heading.level-argument
+  concept: heading
+  name: Heading with explicit level
+  syntax: '#heading(level: n)[Heading]'
+  names: [heading]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #heading(level: 1)[Chapter opener]
+    #heading(level: 2)[Section inside it]
+  source: https://typst.app/docs/reference/model/heading/
+  notes: level is the absolute nesting depth. It is computed from offset plus depth when left as auto.
+
+- id: typst.heading.depth-argument
+  concept: heading
+  name: Heading with relative depth
+  syntax: '#heading(depth: n)[Heading]'
+  names: [heading]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [body]
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #heading(depth: 1)[Section]
+    #heading(depth: 2)[Subsection]
+  source: https://typst.app/docs/reference/model/heading/
+  notes: The markup equals signs set depth. The depth argument is the same value as a constructed heading.
+
+- id: typst.heading.offset-setting
+  concept: heading
+  name: Shift heading levels with offset
+  syntax: '#set heading(offset: n)'
+  names: [heading]
+  context: block
+  priority: P2
+  behavior: protected
+  setup: |
+    #set heading(numbering: "1.1")
+  example: |
+    = Part one
+    #set heading(offset: 1)
+    == Shifted heading
+    === Also shifted
+  source: https://typst.app/docs/reference/model/heading/
+  notes: The offset is added to each heading depth. A set rule changes headings after it, so the level of a heading depends on the rule above it.
+
+- id: typst.heading.numbering-set
+  concept: heading-numbering
+  name: Number headings with a set rule
+  syntax: '#set heading(numbering: "1.1")'
+  names: [heading, numbering]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set heading(numbering: "1.1")
+    = Introduction
+    == Scope
+  variants:
+    - |
+      #set heading(numbering: "I.a)")
+      = Introduction
+      == Scope
+    - |
+      #set heading(numbering: (..nums) => nums.pos().map(str).join("-"))
+      = Introduction
+      == Scope
+  source: https://typst.app/docs/reference/model/heading/
+  notes: The pattern follows the numbering syntax. A function receives one number per level.
+
+- id: typst.heading.unnumbered
+  concept: heading-unnumbered
+  name: Heading without a number
+  syntax: '#heading(numbering: none)[Title]'
+  names: [heading, numbering]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    = Numbered section
+    #heading(numbering: none)[Acknowledgments]
+    = Another numbered section
+  source: https://typst.app/docs/reference/model/heading/
+  notes: The heading still counts as a heading for the outline. Numbering none keeps the counter unchanged for the next heading.
+
+- id: typst.heading.outlined-false
+  concept: heading-unnumbered
+  name: Heading hidden from the outline
+  syntax: '#heading(outlined: false)[Title]'
+  names: [heading, outlined]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #outline()
+    = Visible section
+    #heading(outlined: false)[Hidden from the contents]
+  source: https://typst.app/docs/reference/model/heading/
+  notes: Setting outlined to false also removes the PDF bookmark unless bookmarked is set.
+
+- id: typst.heading.bookmarked-option
+  concept: heading
+  name: PDF bookmark for a heading
+  syntax: '#heading(bookmarked: true)[Title]'
+  names: [heading, bookmarked]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    #heading(bookmarked: false)[Not in the PDF bookmarks]
+    Text after it.
+    #heading(bookmarked: true, outlined: false)[Bookmarked only]
+  source: https://typst.app/docs/reference/model/heading/
+  notes: The default auto follows outlined. Only PDF export uses the bookmark setting.
+
+- id: typst.heading.supplement-set
+  concept: heading-cross-reference
+  name: Supplement word for heading references
+  syntax: '#set heading(supplement: [Word])'
+  names: [heading, supplement]
+  context: preamble
+  priority: P2
+  behavior: protected
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #set heading(supplement: [Chapter])
+    = Introduction <intro>
+    See @intro for the start.
+  source: https://typst.app/docs/reference/model/heading/
+  notes: The supplement appears before the number in a reference.
+
+- id: typst.heading.hanging-indent
+  concept: heading-hanging-indent
+  name: Hanging indent for long numbered headings
+  syntax: '#set heading(hanging-indent: length)'
+  names: [heading, hanging-indent]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set heading(numbering: "1.")
+    ### A very, very, very, very, very, very long heading that wraps onto a second line
+  source: https://typst.app/docs/reference/model/heading/
+  notes: The default auto uses the width of the number as the indent for start-aligned headings.
+
+- id: typst.heading.label
+  concept: heading-label
+  name: Label on a heading
+  syntax: '= Heading <label>'
+  names: [heading, label]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    = Introduction <intro>
+    The paper begins here.
+
+    = Methods <methods>
+    We surveyed users.
+    See @methods and @intro.
+  source: https://typst.app/docs/reference/foundations/label/
+  notes: A label ends the heading when placed after the text. A label inside the text attaches to the text instead, as the label reference says.
+
+- id: typst.heading.label-inside-text
+  concept: heading-label
+  name: Label inside heading text
+  syntax: '= Heading #label("name")'
+  names: [heading, label]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    = Conclusion #label("end")
+    The last section.
+  source: https://typst.app/docs/reference/foundations/label/
+  notes: The label call is part of the heading text, so it attaches to the text inside the heading. A label after a closing bracket attaches to the whole heading.
+
+- id: typst.heading.label-on-next-line
+  concept: heading-label
+  name: Label on the line after a heading
+  syntax: "= Heading\n<label>"
+  names: [heading, label]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    = Scope
+    <scope>
+    The scope is narrow.
+    See @scope.
+  source: https://typst.app/docs/reference/foundations/label/
+  notes: 'Uncertain: the label rule attaches a label to the closest preceding non-space element, which should be the heading. Check the rendered reference before relying on it.'
+
+- id: typst.heading.show-rule-style
+  concept: heading-style
+  name: Style headings with a show rule
+  syntax: '#show heading.where(level: n): set text(...)'
+  names: [show, heading, where, text]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #show heading.where(level: 1): set text(blue)
+    #show heading: set align(center)
+    = Centered blue title
+    == Left-aligned subsection
+  source: https://typst.app/docs/reference/styling/
+  notes: The selector filters by level. A show rule without a selector applies to every heading.
+
+- id: typst.document.set-metadata
+  concept: document-metadata
+  name: Document metadata set rule
+  syntax: '#set document(title: [...], author: ..., keywords: ...)'
+  names: [document, title, author, keywords, description, date]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set document(
+      title: [Interstellar Mail Delivery],
+      author: "Ada Example",
+      description: [A short abstract],
+      keywords: ("mail", "space"),
+    )
+    #title()
+    Body text.
+  source: https://typst.app/docs/reference/model/document/
+  notes: Metadata is embedded in the output but not shown, except through title. Set rules must sit at the top level.
+
+- id: typst.document.title-only
+  concept: document-title
+  name: Document title in set rule
+  syntax: '#set document(title: [Title])'
+  names: [document, title]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set document(title: [Field Notes on Moss])
+    Moss grows on the north side.
+  source: https://typst.app/docs/reference/model/document/
+  notes: The title is not printed by itself. Use the title element to display it.
+
+- id: typst.document.date-option
+  concept: document-date
+  name: Fixed document date
+  syntax: '#set document(date: datetime(year: y, month: m, day: d))'
+  names: [document, date, datetime]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set document(date: datetime(year: 2026, month: 1, day: 15))
+    Reproducible output with a fixed date.
+  source: https://typst.app/docs/reference/model/document/
+  notes: The default auto uses the current time. Set none to embed no date. A fixed date keeps builds reproducible.
+
+- id: typst.title.element
+  concept: document-title
+  name: Title element
+  syntax: '#title()'
+  names: [title]
+  context: block
+  priority: P0
+  behavior: container
+  setup: |
+    #set document(title: [Interstellar Mail Delivery])
+  example: |
+    #title()
+
+    Body of the paper.
+  variants:
+    - |
+      #title[A custom title]
+      Body of the paper.
+  source: https://typst.app/docs/reference/model/title/
+  notes: With no body, the title shows the document title set in set document. Its body is the only editable part.
+
+- id: typst.title.block-align
+  concept: title-block
+  name: Title block with centred lines
+  syntax: '#align(center)[...]'
+  names: [align, title, text]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  setup: |
+    #set document(title: [Field Notes])
+  example: |
+    #align(center)[
+      #text(size: 18pt, weight: "bold")[#title()] \
+      Ada Example \
+      Department of Biology \
+      #datetime.today().display("[year]")
+    ]
+  source: https://typst.app/docs/reference/layout/align/
+  notes: The hard line break inside the block separates the lines. The title element is used instead of a second copy of the text.
+
+- id: typst.title.block-grid
+  concept: title-block
+  name: Title block with author columns
+  syntax: '#grid(columns: (1fr, 1fr), ...)'
+  names: [grid, align, text]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    #align(center)[#text(size: 16pt)[Joint Study on Lakes]]
+    #v(1em)
+    #grid(
+      columns: (1fr, 1fr),
+      align: center,
+      [Ada Example \ University A],
+      [Ben Sample \ University B],
+    )
+  source: https://typst.app/docs/reference/layout/grid/
+  notes: Each cell is a content block. The authors are arguments, so each one is editable prose.
+
+- id: typst.abstract.block
+  concept: abstract
+  name: Abstract in a block
+  syntax: '#block(width: 85%, inset: 1em)[...]'
+  names: [block, align, text, strong]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [body]
+  example: |
+    #align(center)[
+      #block(width: 85%)[
+        #align(center)[*Abstract*]
+        We measure the effect of salt on lake clarity over ten years.
+      ]
+    ]
+  variants:
+    - |
+      #block(fill: luma(240), inset: 1em, radius: 4pt, width: 100%)[
+        *Abstract.* We measure the effect of salt on lake clarity.
+      ]
+  source: https://typst.app/docs/reference/layout/block/
+  notes: Typst has no built-in abstract element. The abstract is ordinary content in a block. The variant uses luma from the color functions.
+
+- id: typst.outline.default
+  concept: table-of-contents
+  name: Table of contents
+  syntax: '#outline()'
+  names: [outline]
+  context: block
+  priority: P0
+  behavior: generated
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #outline()
+
+    = Introduction
+    Text.
+
+    == Scope
+    More text.
+  source: https://typst.app/docs/reference/model/outline/
+  notes: The outline is generated from headings. It has no editable text of its own.
+
+- id: typst.outline.depth
+  concept: table-of-contents
+  name: Table of contents with depth limit
+  syntax: '#outline(depth: n)'
+  names: [outline, depth]
+  context: block
+  priority: P1
+  behavior: generated
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #outline(depth: 2)
+
+    = Introduction
+    == Scope
+    === Detail left out
+  source: https://typst.app/docs/reference/model/outline/
+  notes: depth none includes every level. The depth counts heading levels, not the nesting of the markup.
+
+- id: typst.outline.title
+  concept: table-of-contents
+  name: Contents title option
+  syntax: '#outline(title: [...])'
+  names: [outline, title]
+  context: block
+  priority: P1
+  behavior: generated
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #outline(title: [Contents])
+
+    = Introduction
+  variants:
+    - |
+      #outline(title: none)
+
+      = Introduction
+    - |
+      #outline(title: auto)
+
+      = Introduction
+  source: https://typst.app/docs/reference/model/outline/
+  notes: The auto value picks a title for the text language. none hides the title.
+
+- id: typst.outline.indent
+  concept: table-of-contents
+  name: Indent of contents entries
+  syntax: '#outline(indent: length)'
+  names: [outline, indent]
+  context: block
+  priority: P2
+  behavior: generated
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #outline(indent: 1.5em)
+
+    = Introduction
+    == Scope
+  source: https://typst.app/docs/reference/model/outline/
+  notes: The auto value indents a nested entry by the width of its parent number. A length gives a fixed indent per level.
+
+- id: typst.outline.figures-list
+  concept: list-of-figures
+  name: List of figures
+  syntax: '#outline(target: figure.where(kind: image))'
+  names: [outline, target, figure, where, kind, image]
+  context: block
+  priority: P1
+  behavior: generated
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #outline(
+      title: [List of Figures],
+      target: figure.where(kind: image),
+    )
+
+    #figure(
+      image("figure.png", width: 40%),
+      caption: [A sample plot.],
+    )
+  source: https://typst.app/docs/reference/model/outline/
+  notes: Figures with image bodies have the image kind by default. A custom kind can be named with where.
+
+- id: typst.outline.tables-list
+  concept: list-of-tables
+  name: List of tables
+  syntax: '#outline(target: figure.where(kind: table))'
+  names: [outline, target, figure, where, kind, table]
+  context: block
+  priority: P1
+  behavior: generated
+  example: |
+    #outline(
+      title: [List of Tables],
+      target: figure.where(kind: table),
+    )
+
+    #figure(
+      table(
+        columns: 2,
+        [Dose], [Response],
+        [10], [0.3],
+      ),
+      caption: [Dose response.],
+    )
+  source: https://typst.app/docs/reference/model/outline/
+  notes: Tables are detected automatically as the table kind. The outline is generated, so only the caption is prose.
+
+- id: typst.appendix.numbering
+  concept: appendix
+  name: Appendix with letter numbering
+  syntax: '#counter(heading).update(0) then #set heading(numbering: "A.1")'
+  names: [counter, heading, update, set, numbering]
+  context: block
+  priority: P1
+  behavior: protected
+  setup: |
+    #set heading(numbering: "1.1")
+  example: |
+    = Main results
+    == Summary
+
+    #counter(heading).update(0)
+    #set heading(numbering: "A.1")
+    = Additional data
+    == Survey form
+  source: https://typst.app/docs/reference/introspection/counter/
+  notes: Typst has no appendix command. The counter is reset and the pattern changed. The counter reset is a plain update call. Check the rendered letters.
+
+- id: typst.include.chapter
+  concept: file-include
+  name: Include another file as content
+  syntax: '#include "chapter.typ"'
+  names: [include]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    = Main text
+
+    #include "chapter.typ"
+
+    More text after the chapter.
+  source: https://typst.app/docs/reference/scripting/
+  notes: The included file is evaluated and its content is placed here. It is typically a chapter file. Its text is not in this file, so an editor must open it separately.
+
+- id: typst.import.items
+  concept: file-import
+  name: Import definitions from another file
+  syntax: '#import "chapter.typ": name'
+  names: [import]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #import "chapter.typ": greeting
+    #greeting
+  source: https://typst.app/docs/reference/scripting/
+  notes: The file must define the names, for instance with let. Several names are comma separated. The wildcard star imports every definition.
+
+- id: typst.import.module-rename
+  concept: file-import
+  name: Import a module under a name
+  syntax: '#import "chapter.typ" as ch'
+  names: [import, as]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #import "chapter.typ" as ch
+    #ch.greeting
+  source: https://typst.app/docs/reference/scripting/
+  notes: Without as, the module takes the file name without extension. The dot notation reaches into the module.
+
+- id: typst.import.item-rename
+  concept: file-import
+  name: Import a definition under another name
+  syntax: '#import "chapter.typ": greeting as hello'
+  names: [import, as]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #import "chapter.typ": greeting as hello
+    #hello
+  source: https://typst.app/docs/reference/scripting/
+  notes: Only the item is renamed in this file.
+
+- id: typst.comment.line
+  concept: comment
+  name: Line comment
+  syntax: '// comment'
+  names: []
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    // A note for the author only.
+    The visible text starts here.
+  variants:
+    - |
+      Visible text. // trailing note
+  source: https://typst.app/docs/reference/syntax/
+  notes: Everything from the double slash to the end of the line is ignored. A comment may follow text on the same line.
+
+- id: typst.comment.block
+  concept: comment
+  name: Block comment
+  syntax: '/* comment */'
+  names: []
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    Our design is as follows:
+    /* Draft note:
+       - 1000 participants.
+       - 2x2 design. */
+    The study ran for a year.
+  source: https://typst.app/docs/reference/syntax/
+  notes: The comment may span several lines. Typst's syntax page does not describe nesting, so do not rely on nested block comments without checking.
+
+- id: typst.comment.nested-block
+  concept: comment
+  name: Nested block comment
+  syntax: '/* outer /* inner */ still outer */'
+  names: []
+  context: block
+  priority: P3
+  behavior: protected
+  example: |
+    Visible text.
+    /* outer note /* inner note */ still commented out */
+    More visible text.
+  source: https://typst.app/docs/reference/syntax/
+  notes: 'Uncertain: nesting is not stated on the syntax page of the reference. A parser should handle both a nested and a non-nested case.'
+
+- id: typst.comment.inside-call
+  concept: comment
+  name: Comment inside a function call
+  syntax: '#f(arg, // note)'
+  names: [text]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #text(
+      size: 10pt, // small caption text
+      fill: gray, /* grey for captions */
+    )[Caption text.]
+  source: https://typst.app/docs/reference/syntax/
+  notes: Comments are allowed between arguments. A parser must not read the comment text as an argument.
+
+- id: typst.call.multiline-arguments
+  concept: function-call
+  name: Function call over several lines
+  syntax: "#f(\n  arg,\n  name: value,\n)"
+  names: [text]
+  context: block
+  priority: P0
+  behavior: protected
+  example: |
+    #block(
+      width: 80%,
+      inset: (x: 1em, y: 0.5em),
+      fill: luma(240),
+    )[
+      A block whose arguments span several lines,
+      with a trailing comma.
+    ]
+  source: https://typst.app/docs/reference/foundations/function/
+  notes: The trailing comma is allowed. The content body after the closing parenthesis is a trailing content argument.
+
+- id: typst.call.nested-brackets
+  concept: function-call
+  name: Nested content blocks in arguments
+  syntax: '#f(arg)[outer [inner] text]'
+  names: [block]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    #block(inset: 4pt)[
+      Outer text with [inner brackets] and a
+      #box(stroke: 0.5pt)[boxed [nested] part].
+    ]
+  source: https://typst.app/docs/reference/layout/block/
+  notes: Square brackets balance inside content blocks. A string argument may hold brackets without closing the block.
+
+- id: typst.call.string-with-brackets
+  concept: function-call
+  name: String argument containing brackets
+  syntax: '#f("text with [ brackets ]")'
+  names: [text]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    #text(fill: red)[#"see [note]" is quoted text]
+    #raw("array[0] and ] bracket")
+  source: https://typst.app/docs/reference/foundations/str/
+  notes: Brackets inside a string do not close a content block. A parser must track string state before bracket depth.
+
+- id: typst.paragraph.parbreak-markup
+  concept: paragraph
+  name: Paragraph break by blank line
+  syntax: 'blank line'
+  names: []
+  context: block
+  priority: P0
+  behavior: text
+  example: |
+    First paragraph of the section.
+
+    Second paragraph after a blank line.
+
+    Third paragraph.
+  source: https://typst.app/docs/reference/model/parbreak/
+  notes: More than one blank line gives the same break. A line with only spaces counts as blank.
+
+- id: typst.paragraph.parbreak-function
+  concept: paragraph-break
+  name: Paragraph break as a function
+  syntax: '#parbreak()'
+  names: [parbreak]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #for i in range(2) [
+      Block number #i.
+      #parbreak()
+    ]
+  source: https://typst.app/docs/reference/model/parbreak/
+  notes: Useful inside loops where a blank line cannot be written.
+
+- id: typst.paragraph.par-function
+  concept: paragraph
+  name: Paragraph as a function
+  syntax: '#par[...]'
+  names: [par]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    #par[
+      A paragraph with its own settings.
+    ]
+  variants:
+    - |
+      #par(first-line-indent: 1.5em)[
+        A paragraph whose first line is indented.
+      ]
+  source: https://typst.app/docs/reference/model/par/
+  notes: The par function is mostly used in set rules. Passing arguments to it applies to that one paragraph.
+
+- id: typst.paragraph.justify-set
+  concept: justification
+  name: Justified paragraphs
+  syntax: '#set par(justify: true)'
+  names: [par, justify]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set par(justify: true)
+    Justified text spreads words to the full line width, which is what
+    many journals ask for.
+  source: https://typst.app/docs/reference/model/par/
+  notes: Justification is set on the paragraph. Hyphenation with auto depends on justification.
+
+- id: typst.paragraph.leading-spacing
+  concept: line-spacing
+  name: Line spacing and paragraph spacing
+  syntax: '#set par(leading: length, spacing: length)'
+  names: [par, leading, spacing]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set par(leading: 0.8em, spacing: 1.4em)
+    The space between lines is tighter than the space between paragraphs.
+
+    The next paragraph starts after a larger gap.
+  source: https://typst.app/docs/reference/model/par/
+  notes: Leading is between lines inside a paragraph. Spacing is between paragraphs.
+
+- id: typst.paragraph.first-line-indent-set
+  concept: indentation
+  name: First-line indent
+  syntax: '#set par(first-line-indent: length)'
+  names: [par, first-line-indent]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set par(first-line-indent: 1.5em)
+    The first paragraph is indented.
+
+    The second paragraph is indented as well.
+  source: https://typst.app/docs/reference/model/par/
+  notes: The indent is applied to the first line of each paragraph. Use a zero length to remove it.
+
+- id: typst.paragraph.hard-line-break
+  concept: line-break
+  name: Hard line break
+  syntax: 'backslash at line end'
+  names: []
+  context: block
+  priority: P0
+  behavior: text
+  example: |
+    *Date:* 26.12.2022 \
+    *Topic:* Infrastructure test \
+    *Severity:* High
+  source: https://typst.app/docs/reference/text/linebreak/
+  notes: A backslash followed by a line end makes an unjustified break within the paragraph. Put it at the end of the line.
+
+- id: typst.paragraph.linebreak-function
+  concept: line-break
+  name: Line break function
+  syntax: '#linebreak()'
+  names: [linebreak]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    First line#linebreak()Second line.
+  source: https://typst.app/docs/reference/text/linebreak/
+  notes: The function form has the same effect as the backslash. The justify argument allows a justified break.
+
+- id: typst.break.pagebreak-markup
+  concept: page-break
+  name: Page break
+  syntax: '#pagebreak()'
+  names: [pagebreak]
+  context: block
+  priority: P0
+  behavior: block-object
+  example: |
+    Last text on page one.
+    #pagebreak()
+    First text on page two.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: No markup shorthand exists for the page break. The function is the only form.
+
+- id: typst.break.pagebreak-weak
+  concept: page-break
+  name: Weak page break
+  syntax: '#pagebreak(weak: true)'
+  names: [pagebreak, weak]
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    Text on the page.
+    #pagebreak(weak: true)
+    Starts a new page only if the page is not already empty.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: A weak break is ignored at the top of a page.
+
+- id: typst.break.pagebreak-parity
+  concept: page-break
+  name: Page break to an odd or even page
+  syntax: '#pagebreak(to: "odd")'
+  names: [pagebreak, to]
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    Chapter one ends here.
+    #pagebreak(to: "odd")
+    Chapter two starts on an odd page.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: The to argument takes the strings odd or even.
+
+- id: typst.break.colbreak
+  concept: column-break
+  name: Column break
+  syntax: '#colbreak()'
+  names: [colbreak]
+  context: block
+  priority: P1
+  behavior: block-object
+  setup: |
+    #set page(columns: 2)
+  example: |
+    Text in the first column.
+    #colbreak()
+    Text in the second column.
+  source: https://typst.app/docs/reference/layout/columns/
+  notes: Only effective inside a multi-column region.
+
+- id: typst.columns.function
+  concept: multi-column
+  name: Multi-column region
+  syntax: '#columns(n)[...]'
+  names: [columns]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [body]
+  example: |
+    #columns(2)[
+      Column one text that flows down before the next column starts.
+      #colbreak()
+      Column two text.
+    ]
+  source: https://typst.app/docs/reference/layout/columns/
+  notes: Columns do not balance heights. The gutter argument sets the space between columns.
+
+- id: typst.columns.page-set
+  concept: multi-column
+  name: Two-column page
+  syntax: '#set page(columns: n)'
+  names: [page, columns]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set page(columns: 2)
+    Body text of a two-column paper flows from the first column into the second.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: This is the usual way to set a two-column article layout.
+
+- id: typst.divider.default
+  concept: horizontal-rule
+  name: Thematic break
+  syntax: '#divider()'
+  names: [divider]
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    She left without a word.
+    #divider()
+    Three days later, she returned.
+  source: https://typst.app/docs/reference/model/divider/
+  notes: Renders as a horizontal line by default. The markup has no shorthand.
+
+- id: typst.divider.show-rule
+  concept: horizontal-rule
+  name: Styled thematic break
+  syntax: '#show divider: set block(spacing: n)'
+  names: [show, divider, block, spacing]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #show divider: set block(spacing: 2em)
+    Section one ends.
+    #divider()
+    Section two starts.
+  source: https://typst.app/docs/reference/model/divider/
+  notes: The docs say the divider can be customized with show rules.
+
+- id: typst.page.margin-set
+  concept: page-margins
+  name: Page margins
+  syntax: '#set page(margin: ...)'
+  names: [page, margin]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set page(margin: (x: 2.5cm, y: 3cm))
+    Text inside the margins.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: Margins can be one length, a dictionary with sides, or x and y keys.
+
+- id: typst.page.size-set
+  concept: page-size
+  name: Page size
+  syntax: '#set page(paper: "a4")'
+  names: [page, paper, width, height]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set page(paper: "a4", flipped: true)
+    A landscape A4 page.
+  variants:
+    - |
+      #set page(width: 14cm, height: auto)
+      A page with a custom width and automatic height.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: flipped swaps the width and height of the paper.
+
+- id: typst.page.numbering-set
+  concept: page-numbering
+  name: Page numbers
+  syntax: '#set page(numbering: "1")'
+  names: [page, numbering]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set page(numbering: "1")
+    First page.
+    #pagebreak()
+    Second page.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: The pattern uses the numbering syntax. The page number is shown in the footer by default when numbering is set.
+
+- id: typst.structure.heading-set-numbering-depth
+  concept: heading-numbering
+  name: Heading numbering with a nested pattern
+  syntax: '#set heading(numbering: "1.1.1")'
+  names: [heading, numbering]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set heading(numbering: "1.1.1")
+    = Chapter
+    == Section
+    === Subsection
+  source: https://typst.app/docs/reference/model/heading/
+  notes: Each counting symbol gives one level of numbers.

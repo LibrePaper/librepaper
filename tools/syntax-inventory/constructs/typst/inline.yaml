@@ -1,0 +1,913 @@
+- id: typst.strong.markup
+  concept: bold
+  name: Strong emphasis by markup
+  syntax: '*strong*'
+  names: []
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    This word is *strong* in the sentence.
+  variants:
+    - |
+      A *multi word strong span* works too.
+  source: https://typst.app/docs/reference/model/strong/
+  notes: The asterisks must sit next to the text they mark. A space after the opening asterisk makes it plain text.
+
+- id: typst.strong.function
+  concept: bold
+  name: Strong emphasis as a function
+  syntax: '#strong[content]'
+  names: [strong]
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [body]
+  example: |
+    This is #strong[strong text] written with a function.
+  source: https://typst.app/docs/reference/model/strong/
+  notes: The function form is what a set or show rule targets. It also takes a delta argument that changes the weight.
+
+- id: typst.strong.delta
+  concept: bold
+  name: Strong emphasis with weight change
+  syntax: '#strong(delta: n)[content]'
+  names: [strong, delta]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    #strong(delta: 300)[Heavier than usual] and #strong(delta: -100)[lighter]
+  source: https://typst.app/docs/reference/model/strong/
+  notes: Delta is added to the current font weight. Keep the value in the parser for round trips.
+
+- id: typst.emph.markup
+  concept: italic
+  name: Emphasis by markup
+  syntax: '_emphasis_'
+  names: []
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    The term _emphasis_ appears in this line.
+  variants:
+    - |
+      A _longer emphasised phrase_ is marked the same way.
+  source: https://typst.app/docs/reference/model/emph/
+  notes: The reference does not say whether an underscore inside a word such as snake_case starts emphasis. Check the parser on that case.
+
+- id: typst.emph.function
+  concept: italic
+  name: Emphasis as a function
+  syntax: '#emph[content]'
+  names: [emph]
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [body]
+  example: |
+    This is #emph[emphasised] with a function.
+  source: https://typst.app/docs/reference/model/emph/
+  notes: Emphasis is usually italic. The function is preferred over direct italic text when a rule should change the style later.
+
+- id: typst.marks.nested-strong-emph
+  concept: nested-marks
+  name: Emphasis inside strong text
+  syntax: '*_nested_*'
+  names: []
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    A *strong _and emphasised_ span* in a line.
+  source: https://typst.app/docs/reference/model/strong/
+  notes: Marks nest in either order. Closing marks must match the opening ones in reverse order.
+
+- id: typst.marks.emph-inside-strong-function
+  concept: nested-marks
+  name: Mixed function and markup marks
+  syntax: '#strong[*...*]'
+  names: [strong, emph]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    #strong[Bold with _markup emphasis_ inside] and #emph[italic with *bold* inside].
+  source: https://typst.app/docs/reference/model/emph/
+  notes: The markup nested inside a function body parses as markup, so a parser has to enter markup mode inside the content block.
+
+- id: typst.marks.inside-word
+  concept: bold
+  name: Mark a part of a word with a function
+  syntax: 'pre#strong[mid]post'
+  names: [strong, emph]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Un#strong[believ]able and re#emph[mark]able.
+  source: https://typst.app/docs/reference/model/strong/
+  notes: Markup marks cannot start inside a word, so the function form is the way to mark part of one.
+
+- id: typst.text.size-argument
+  concept: font-size
+  name: Font size for a span
+  syntax: '#text(size: length)[content]'
+  names: [text, size]
+  context: inline
+  priority: P0
+  behavior: text
+  editable: [body]
+  example: |
+    Normal size and #text(size: 14pt)[larger text] here.
+  variants:
+    - |
+      Relative size: very #text(1.5em)[big] text.
+  source: https://typst.app/docs/reference/text/text/
+  notes: em values are relative to the previous size. The docs example also shows the set rule form.
+
+- id: typst.text.fill-argument
+  concept: text-color
+  name: Text colour
+  syntax: '#text(fill: color)[content]'
+  names: [text, fill, rgb]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    This is #text(fill: red)[red text] and
+    #text(fill: rgb("#1f4e79"))[dark blue text].
+  source: https://typst.app/docs/reference/text/text/
+  notes: The colour can be a named colour, rgb, luma or a gradient.
+
+- id: typst.text.weight-argument
+  concept: font-weight
+  name: Font weight for a span
+  syntax: '#text(weight: name-or-number)[content]'
+  names: [text, weight]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    #text(weight: "light")[Light] and #text(weight: 500)[medium] and
+    #text(weight: "bold")[bold].
+  source: https://typst.app/docs/reference/text/text/
+  notes: Weight accepts an integer from 100 to 900 or a name. Use strong for emphasis that a rule may change later.
+
+- id: typst.text.style-argument
+  concept: italic
+  name: Italic or oblique style for a span
+  syntax: '#text(style: "italic")[content]'
+  names: [text, style]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    #text(style: "italic")[Italic text] and #text(style: "oblique")[oblique text].
+  source: https://typst.app/docs/reference/text/text/
+  notes: Use emph for emphasis. This argument selects the font style itself.
+
+- id: typst.text.font-argument
+  concept: font-family
+  name: Font family for a span
+  syntax: '#text(font: "name")[content]'
+  names: [text, font]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    #text(font: "Libertinus Serif")[Serif text] and
+    #text(font: ("DejaVu Sans Mono", "New Computer Modern"))[monospace with fallback].
+  source: https://typst.app/docs/reference/text/text/
+  notes: A list gives fallbacks in order. Fonts that are not on the system fall back. The embedded fonts are listed in the reference.
+
+- id: typst.text.lang-argument
+  concept: language-setting
+  name: Language for a span
+  syntax: '#text(lang: "code")[content]'
+  names: [text, lang]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    #text(lang: "de")["Anführungszeichen" in German] and
+    #text(lang: "fr")["guillemets" in French].
+  source: https://typst.app/docs/reference/text/text/
+  notes: The language affects smart quotes, hyphenation and other language-aware parts.
+
+- id: typst.text.tracking-argument
+  concept: letter-spacing
+  name: Letter spacing for a span
+  syntax: '#text(tracking: length)[content]'
+  names: [text, tracking]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    #text(tracking: 1.5pt)[Distant letters] and normal text.
+  source: https://typst.app/docs/reference/text/text/
+  notes: Tracking adds space between characters. Stretch changes glyph width instead.
+
+- id: typst.text.features-argument
+  concept: opentype-features
+  name: OpenType features for a span
+  syntax: '#text(features: (name,))[content]'
+  names: [text, features]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    #text(features: ("frac",))[1/2] and #text(features: (calt: 0))[text].
+  source: https://typst.app/docs/reference/text/text/
+  notes: A list turns features on. A dictionary sets numeric values, for example for stylistic sets.
+
+- id: typst.text.combined-arguments
+  concept: font-size
+  name: Several text arguments together
+  syntax: '#text(size: n, fill: c, weight: w, font: f)[content]'
+  names: [text, size, fill, weight, font]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    #text(size: 11pt, fill: gray, weight: "medium", font: "Libertinus Serif")[Figure source: survey data.]
+  source: https://typst.app/docs/reference/text/text/
+  notes: All arguments are named, so a parser can read each value without order.
+
+- id: typst.text.set-rule
+  concept: font-size
+  name: Default text set rule
+  syntax: '#set text(size: n, font: f)'
+  names: [text, size, font]
+  context: preamble
+  priority: P0
+  behavior: protected
+  example: |
+    #set text(font: "Libertinus Serif", size: 11pt)
+    The default text of the whole document uses this font and size.
+  source: https://typst.app/docs/reference/text/text/
+  notes: A set rule applies to the rest of the enclosing scope. The example is a document default.
+
+- id: typst.underline.function
+  concept: underline
+  name: Underline
+  syntax: '#underline[content]'
+  names: [underline]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    An #underline[underlined phrase] in a sentence.
+  source: https://typst.app/docs/reference/text/underline/
+  notes: Typst has no markup for underline. The underline is a function.
+
+- id: typst.underline.stroke-offset
+  concept: underline
+  name: Underline with stroke and offset
+  syntax: '#underline(stroke: s, offset: length)[content]'
+  names: [underline, stroke, offset]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #underline(stroke: 1pt + red, offset: 3pt)[Red line below the text].
+  source: https://typst.app/docs/reference/text/underline/
+  notes: The stroke and offset arguments exist as documented on the underline page.
+
+- id: typst.strike.function
+  concept: strikethrough
+  name: Strikethrough
+  syntax: '#strike[content]'
+  names: [strike]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    The draft said #strike[seven] and now says eight.
+  variants:
+    - |
+      #strike(stroke: 0.8pt + red)[Crossed out in red].
+  source: https://typst.app/docs/reference/text/strike/
+  notes: No markup shorthand exists. The stroke argument sets the line style.
+
+- id: typst.overline.function
+  concept: overline
+  name: Overline
+  syntax: '#overline[content]'
+  names: [overline]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    #overline[Overlined words] in a line.
+  source: https://typst.app/docs/reference/text/overline/
+  notes: Overline is drawn above the text. It has the same argument set as underline.
+
+- id: typst.highlight.function
+  concept: highlight
+  name: Highlighted text
+  syntax: '#highlight(fill: color)[content]'
+  names: [highlight, fill]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    This is #highlight[important] and #highlight(fill: aqua)[marked in aqua].
+  source: https://typst.app/docs/reference/text/highlight/
+  notes: The default fill is a yellow tint. Setting the fill argument changes it.
+
+- id: typst.highlight.set-rule
+  concept: highlight
+  name: Highlight colour set rule
+  syntax: '#set highlight(fill: color)'
+  names: [highlight, fill]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set highlight(fill: luma(220))
+    A #highlight[grey marked phrase].
+  source: https://typst.app/docs/reference/text/highlight/
+  notes: The set rule changes every later highlight in the same scope.
+
+- id: typst.sub.function
+  concept: subscript
+  name: Subscript in text
+  syntax: '#sub[content]'
+  names: [sub]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    Water is H#sub[2]O in simple form.
+  source: https://typst.app/docs/reference/text/sub/
+  notes: The text is smaller and lowered. Subscript glyphs come from the font when they exist. This is text, not math.
+
+- id: typst.super.function
+  concept: superscript
+  name: Superscript in text
+  syntax: '#super[content]'
+  names: [super]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    The result is 10#super[3] in text.
+  source: https://typst.app/docs/reference/text/super/
+  notes: Text superscript is different from math superscript. Math is delegated separately.
+
+- id: typst.sub-super.typographic
+  concept: subscript
+  name: Subscript with synthesized glyphs
+  syntax: '#sub(typographic: false)[content]'
+  names: [sub, typographic]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #sub(typographic: false)[synth] and #super(typographic: true)[font].
+  source: https://typst.app/docs/reference/text/sub/
+  notes: typographic true uses subscript glyphs from the font when available. The other value forces synthesized glyphs.
+
+- id: typst.smallcaps.function
+  concept: small-caps
+  name: Small capitals
+  syntax: '#smallcaps[content]'
+  names: [smallcaps]
+  context: inline
+  priority: P1
+  behavior: text
+  editable: [body]
+  example: |
+    #smallcaps[Typography] and #smallcaps[NASA] in a line.
+  source: https://typst.app/docs/reference/text/smallcaps/
+  notes: Uppercase letters are unchanged. The all argument also converts capitals.
+
+- id: typst.smallcaps.all
+  concept: small-caps
+  name: Small capitals for all letters
+  syntax: '#smallcaps(all: true)[content]'
+  names: [smallcaps, all]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #smallcaps(all: true)[Mixed Case Words] here.
+  source: https://typst.app/docs/reference/text/smallcaps/
+  notes: The all argument turns capitals into small capitals as well.
+
+- id: typst.case.upper
+  concept: text-case
+  name: Uppercase transformation
+  syntax: '#upper[content]'
+  names: [upper]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    #upper[shouting text] in a line.
+  source: https://typst.app/docs/reference/text/case/
+  notes: The text is converted when rendered. The source keeps the original letters.
+
+- id: typst.case.lower
+  concept: text-case
+  name: Lowercase transformation
+  syntax: '#lower[content]'
+  names: [lower]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [text]
+  example: |
+    #lower[QUIET TEXT] in a line.
+  source: https://typst.app/docs/reference/text/case/
+  notes: Works on the same kind of text as upper.
+
+- id: typst.raw.inline-backticks
+  concept: inline-code
+  name: Inline monospace code
+  syntax: '`code`'
+  names: []
+  context: inline
+  priority: P0
+  behavior: protected
+  example: |
+    Call `print(1)` to see the value.
+  variants:
+    - |
+      Use ``a ` backtick`` with a double fence.
+  source: https://typst.app/docs/reference/text/raw/
+  notes: Markup inside backticks is not parsed. Use double backticks when the text itself contains a backtick.
+
+- id: typst.raw.inline-language
+  concept: inline-code
+  name: Inline code with language tag
+  syntax: '```lang code```'
+  names: [raw]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    This is ```typ *Typst*``` highlighted inline.
+  source: https://typst.app/docs/reference/text/raw/
+  notes: Triple backticks with a tag after the opening fence mark the language. A tag must be a valid identifier in the current version.
+
+- id: typst.raw.function-inline
+  concept: inline-code
+  name: Inline code as a function
+  syntax: '#raw("code", lang: "lang")'
+  names: [raw, lang]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    Run #raw("ls -la", lang: "sh") in the shell.
+  source: https://typst.app/docs/reference/text/raw/
+  notes: The function form lets the language contain characters that a tag cannot.
+
+- id: typst.quotes.smart-markup
+  concept: quotation-marks
+  name: Smart quotation marks
+  syntax: '"double" and ''single'''
+  names: []
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    She said "hello" and then 'goodbye' to everyone.
+  source: https://typst.app/docs/reference/text/smartquote/
+  notes: Quotes become opening or closing forms by context. A language setting picks the glyph pair. In the single quote example the syntax uses doubled quotes for YAML.
+
+- id: typst.smartquote.function
+  concept: quotation-marks
+  name: Smart quote as a function
+  syntax: '#smartquote(double: bool)'
+  names: [smartquote, double]
+  context: inline
+  priority: P1
+  behavior: protected
+  example: |
+    #set text(lang: "en")
+    He said #smartquote(double: true) and then #smartquote(double: false).
+  source: https://typst.app/docs/reference/text/smartquote/
+  notes: The smart quote function takes no body. It is a marker that resolves to an opening or closing quote for the language, so it does not wrap text.
+
+- id: typst.smartquote.disabled
+  concept: quotation-marks
+  name: Straight quotes with smart quotes off
+  syntax: '#set smartquote(enabled: false)'
+  names: [smartquote, enabled]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set smartquote(enabled: false)
+    These are "dumb" quotes.
+  source: https://typst.app/docs/reference/text/smartquote/
+  notes: A backslash before a quote mark also turns off smartness for that one character.
+
+- id: typst.dash.en-em
+  concept: dash
+  name: En dash and em dash
+  syntax: '-- and ---'
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Pages 10--20 cover the topic---briefly.
+  source: https://typst.app/docs/reference/symbols/shorthands/
+  notes: Two hyphens give an en dash and three give an em dash. The symbols page is the reference for these shorthands.
+
+- id: typst.dash.sym-function
+  concept: dash
+  name: Dash symbols by name
+  syntax: '#sym.dash.en'
+  names: [sym]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Ranges use #sym.dash.en and breaks use #sym.dash.em.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: 'Uncertain: the symbol names are from the symbol family in the fixture. Check the symbol reference before relying on them.'
+
+- id: typst.ellipsis.shorthand
+  concept: ellipsis
+  name: Ellipsis
+  syntax: '...'
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Wait for it... and then continue.
+  source: https://typst.app/docs/reference/symbols/shorthands/
+  notes: 'Uncertain: the three dots shorthand is listed in the fixture. The local reference does not show the shorthand table, so check it.'
+
+- id: typst.nbsp.tilde
+  concept: nonbreaking-space
+  name: Nonbreaking space
+  syntax: '~'
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    See Figure~1 and Section~2 without a line break between them.
+  source: https://typst.app/docs/reference/symbols/shorthands/
+  notes: The tilde is a shorthand that prevents a break at that point. It is a character in the text.
+
+- id: typst.soft-hyphen.shorthand
+  concept: soft-hyphen
+  name: Soft hyphen
+  syntax: '-?'
+  names: []
+  context: inline
+  priority: P3
+  behavior: text
+  example: |
+    Inter-?national words break at the soft hyphen.
+  source: https://typst.app/docs/reference/symbols/shorthands/
+  notes: 'Uncertain: the soft hyphen shorthand is not shown in the local reference. Treat it as a single character for now and check the symbols page.'
+
+- id: typst.escape.markup-characters
+  concept: escape
+  name: Escaped markup characters
+  syntax: '\#  \*  \_  \$  \['
+  names: []
+  context: inline
+  priority: P0
+  behavior: text
+  example: |
+    Price is \$1.50 and tag \#ad with a \*star\*.
+  variants:
+    - |
+      Brackets \[like this\] and a slash \\ and a back-tick \`.
+  source: https://typst.app/docs/reference/syntax/
+  notes: A backslash before a markup character makes it literal. The escape must be preserved on save.
+
+- id: typst.escape.unicode
+  concept: special-character
+  name: Unicode escape sequence
+  syntax: '\u{hex}'
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    A smiling face \u{1f600} and a dash \u{2014}.
+  source: https://typst.app/docs/reference/syntax/
+  notes: The hexadecimal code point goes inside the braces. Strings accept the same escape.
+
+- id: typst.sym.function
+  concept: special-character
+  name: Named symbol
+  syntax: '#sym.name'
+  names: [sym]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Copyright #sym.copyright 2026 and a bullet #sym.bullet item.
+  variants:
+    - |
+      Arrow #sym.arrow.r and 20#sym.degree C.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: Names are dotted paths into the symbol namespace. The reference lists the values. Keep the name unchanged on save.
+
+- id: typst.emoji.function
+  concept: emoji
+  name: Emoji by name
+  syntax: '#emoji.name'
+  names: [emoji]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    A happy face #emoji.face and a halo #emoji.face.halo here.
+  source: https://typst.app/docs/reference/symbols/emoji/
+  notes: The emoji namespace has nested names like face.halo.
+
+- id: typst.link.url-function
+  concept: link
+  name: Link to a URL with text
+  syntax: '#link("https://example.com")[text]'
+  names: [link]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: [body]
+  example: |
+    Read the #link("https://typst.app/docs")[Typst documentation] online.
+  source: https://typst.app/docs/reference/model/link/
+  notes: The body is the visible text. Without a body the URL is shown.
+
+- id: typst.link.bare-url
+  concept: url
+  name: Bare URL
+  syntax: 'https://example.com'
+  names: [link]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  example: |
+    See https://typst.app/docs for more.
+  source: https://typst.app/docs/reference/model/link/
+  notes: Text that starts with http:// or https:// becomes a link. Punctuation after the URL is not always part of it, so check the trailing character rule in the parser.
+
+- id: typst.link.email
+  concept: email-link
+  name: Email link
+  syntax: '#link("mailto:address")[text]'
+  names: [link]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [body]
+  example: |
+    Write to #link("mailto:ada@example.com")[Ada] for details.
+  source: https://typst.app/docs/reference/model/link/
+  notes: The mailto scheme goes in the destination string. A bare email address is not turned into a link.
+
+- id: typst.link.label-target
+  concept: link
+  name: Link to a label in the document
+  syntax: '#link(<label>)[text]'
+  names: [link]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [body]
+  example: |
+    Jump to the #link(<intro>)[introduction] section.
+
+    = Introduction <intro>
+    Text.
+  source: https://typst.app/docs/reference/model/link/
+  notes: The label must exist in the document or the link fails. The label form and the label call form both work as targets.
+
+- id: typst.link.content-block
+  concept: link
+  name: Link with trailing content block
+  syntax: '#link(url)[content]'
+  names: [link]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [body]
+  example: |
+    #link("https://typst.app/home")[
+      Compose papers faster,
+      *with bold text* inside the link.
+    ]
+  source: https://typst.app/docs/reference/model/link/
+  notes: The body is a content block, so it can span lines and hold markup. Show rules can style the link with show link.
+
+- id: typst.link.show-rule
+  concept: link
+  name: Style all links with a show rule
+  syntax: '#show link: underline'
+  names: [show, link, underline]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #show link: underline
+    https://example.com is now underlined.
+  source: https://typst.app/docs/reference/model/link/
+  notes: Links look like normal text until a show rule changes them.
+
+- id: typst.footnote.function
+  concept: footnote
+  name: Footnote
+  syntax: '#footnote[content]'
+  names: [footnote]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  editable: [body]
+  example: |
+    The survey ran in March.#footnote[The response rate was 42 percent.]
+  source: https://typst.app/docs/reference/model/footnote/
+  notes: The footnote attaches to the preceding word. The body is content and can hold markup.
+
+- id: typst.footnote.label-reuse
+  concept: footnote
+  name: Footnote reused by label
+  syntax: '#footnote[content] <label>'
+  names: [footnote, label]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  editable: [body]
+  example: |
+    You can edit documents online.#footnote[https://typst.app/app] <fn>
+    Check the website. @fn
+    And the app. #footnote(<fn>)
+  source: https://typst.app/docs/reference/model/footnote/
+  notes: A second footnote with the label or a reference @fn repeats the same mark, not a new note. The function call form also takes the label.
+
+- id: typst.footnote.numbering-set
+  concept: footnote
+  name: Footnote numbering style
+  syntax: '#set footnote(numbering: "*")'
+  names: [footnote, numbering]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #set footnote(numbering: "*")
+    Footnotes:#footnote[Star] #footnote[Dagger]
+  source: https://typst.app/docs/reference/model/footnote/
+  notes: The asterisk pattern gives symbol marks. Footnote numbering continues through the document unless reset.
+
+- id: typst.margin-note.place
+  concept: margin-note
+  name: Margin note placed beside the text
+  syntax: '#place(right, dx: length)[note]'
+  names: [place, text]
+  context: inline
+  priority: P2
+  behavior: block-object
+  editable: [body]
+  setup: |
+    #set page(margin: (right: 5cm))
+  example: |
+    A claim that needs a side note.#place(
+      right,
+      dx: 4.2cm,
+      text(size: 8pt)[Source: survey, 2025.],
+    )
+    Text continues on the same page.
+  source: https://typst.app/docs/reference/layout/place/
+  notes: Typst has no margin note element. A placed block at the right edge simulates one. The placed element leaves the text flow.
+
+- id: typst.lorem.function
+  concept: placeholder-text
+  name: Placeholder lorem text
+  syntax: '#lorem(words)'
+  names: [lorem]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #lorem(20)
+  source: https://typst.app/docs/reference/text/lorem/
+  notes: The text is generated from a fixed sequence of words. Its content is not prose the author wrote.
+
+- id: typst.hyphenation.language-set
+  concept: hyphenation
+  name: Hyphenation settings
+  syntax: '#set text(lang: "code", hyphenate: bool)'
+  names: [text, lang, hyphenate]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #set page(width: 200pt)
+    #set par(justify: true)
+    #set text(lang: "en", hyphenate: true)
+    This text is justified and hyphenated, so the spacing between words stays even.
+  source: https://typst.app/docs/reference/text/text/
+  notes: The auto value hyphenates only when justification is on. The language picks the hyphenation patterns.
+
+- id: typst.box.inline
+  concept: box
+  name: Inline box
+  syntax: '#box[content]'
+  names: [box]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  editable: [body]
+  example: |
+    A small #box(width: 2em, height: 1em, stroke: 0.5pt)[] square sits in the line.
+  source: https://typst.app/docs/reference/layout/box/
+  notes: Boxes keep their content together as one inline object. Boxes are the way to put a block-level element into a paragraph.
+
+- id: typst.image.inline
+  concept: inline-image
+  name: Inline image
+  syntax: '#box(image("figure.png", height: 1em))'
+  names: [box, image, height]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    A small icon #box(image("figure.png", height: 1em)) inside the text.
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: Images are blocks by default. Wrapping in a box makes the image inline, and the height controls how tall it sits.
+
+- id: typst.code.expression-inline
+  concept: code-expression
+  name: Code expression in text
+  syntax: '#(expression)'
+  names: []
+  context: inline
+  priority: P0
+  behavior: generated
+  example: |
+    Two plus three is #(2 + 3), and the square of four is #(4 * 4).
+  source: https://typst.app/docs/reference/scripting/
+  notes: The hash starts an expression and normal markup parsing resumes after it. Parentheses or a bare identifier both work.
+
+- id: typst.code.semicolon-end
+  concept: code-expression
+  name: Semicolon ends an embedded expression
+  syntax: '#expr;'
+  names: []
+  context: inline
+  priority: P1
+  behavior: generated
+  example: |
+    #let word = "cat"
+    The plural is #word;s here.
+  source: https://typst.app/docs/reference/scripting/
+  notes: Without the semicolon the s would continue the expression as a field. The semicolon is consumed and does not print.
+
+- id: typst.content-block.punctuation
+  concept: content-block
+  name: Content block next to punctuation
+  syntax: 'text#[content].'
+  names: []
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Hello#[, world].
+  source: https://typst.app/docs/reference/syntax/
+  notes: An empty or inline content block can split a word from the punctuation after it without inserting a space.
+
+- id: typst.horizontal-space.function
+  concept: horizontal-space
+  name: Horizontal space
+  syntax: '#h(length)'
+  names: [h]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    Left#h(2em)Right and a weak space #h(1em, weak: true) here.
+  source: https://typst.app/docs/reference/layout/h/
+  notes: A weak space is removed at the start or end of a line.

@@ -1,0 +1,944 @@
+- id: typst.label.figure
+  concept: figure-label
+  name: Label on a figure
+  syntax: '#figure(...) <label>'
+  names: [figure, label]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [caption]
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #figure(
+      image("figure.png", width: 60%),
+      caption: [A sample plot.],
+    ) <fig-plot>
+
+    As @fig-plot shows, the trend is clear.
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The label goes after the closing parenthesis of the figure call. It attaches to the figure element, so a reference gives Figure 1.
+
+- id: typst.label.table
+  concept: table-label
+  name: Label on a table figure
+  syntax: '#figure(table(...), caption: [...]) <label>'
+  names: [figure, table, label]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [caption]
+  example: |
+    #figure(
+      table(
+        columns: 2,
+        [Dose], [Response],
+        [10], [0.3],
+        [20], [0.7],
+      ),
+      caption: [Dose response.],
+    ) <tab-dose>
+
+    Table @tab-dose lists the values.
+  source: https://typst.app/docs/reference/model/table/
+  notes: The table is detected as a table figure, which has its own counter.
+
+- id: typst.label.equation
+  concept: equation-label
+  name: Label on a numbered equation
+  syntax: '$ math $ <label>'
+  names: [math, equation, label]
+  context: math
+  priority: P0
+  behavior: protected
+  setup: |
+    #set math.equation(numbering: "(1)")
+  example: |
+    The energy is given by
+
+    $ E = m c^2 $ <eq-energy>
+
+    as in @eq-energy.
+  source: https://typst.app/docs/reference/math/equation/
+  notes: A display equation with a label is referenceable only when numbering is set. The math body is delegated to the math renderer.
+
+- id: typst.label.code-figure
+  concept: figure-label
+  name: Label on a code figure
+  syntax: '#figure(raw(...), caption: [...]) <label>'
+  names: [figure, raw, label]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [caption]
+  example: |
+    #figure(
+      raw("print(1 + 1)", lang: "python", block: true),
+      caption: [A short listing.],
+    ) <code-sum>
+
+    Listing @code-sum prints two.
+  source: https://typst.app/docs/reference/model/figure/
+  notes: Raw content is detected as the code kind automatically, with its own counter.
+
+- id: typst.label.footnote
+  concept: footnote
+  name: Label on a footnote
+  syntax: '#footnote[...] <label>'
+  names: [footnote, label]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    The estimate is uncertain.#footnote[Sample size was small.] <fn-sample>
+    See the note at @fn-sample.
+  source: https://typst.app/docs/reference/model/footnote/
+  notes: A footnote is referenceable, and a reference renders its number.
+
+- id: typst.label.generic-element
+  concept: label
+  name: Label on a paragraph or text
+  syntax: 'text <label>'
+  names: [label]
+  context: block
+  priority: P2
+  behavior: text
+  example: |
+    *Key result:* the effect is large. <result>
+  source: https://typst.app/docs/reference/foundations/label/
+  notes: Labels attach to any element in markup. Only headings, figures, equations and footnotes can be referenced with @, so plain text labels are for queries.
+
+- id: typst.label.function
+  concept: label
+  name: Label created by function
+  syntax: '#label("name")'
+  names: [label]
+  context: inline
+  priority: P2
+  behavior: protected
+  example: |
+    *Strong result* #label("strong-result") and a reference by label.
+    #context query(label("strong-result")).len()
+  source: https://typst.app/docs/reference/foundations/label/
+  notes: Needed for names that the angle bracket syntax does not allow, such as ones with slashes. The query call uses context.
+
+- id: typst.label.list-item
+  concept: label
+  name: Label on a list item
+  syntax: '- item <label>'
+  names: [label]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    - First point <point-one>
+    - Second point
+  source: https://typst.app/docs/reference/foundations/label/
+  notes: List items are not referenceable. A label on an item is for queries and show rules only.
+
+- id: typst.ref.normal
+  concept: cross-reference
+  name: Reference to a labelled element
+  syntax: '@label'
+  names: [ref]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    = Introduction <intro>
+    The paper starts in @intro.
+
+    = Results <results>
+    See @results for numbers.
+  source: https://typst.app/docs/reference/model/reference/
+  notes: The default form is a normal reference. Headings give Section and the number. The target must exist or the document fails.
+
+- id: typst.ref.supplement-bracket
+  concept: cross-reference
+  name: Reference with a custom supplement
+  syntax: '@label[Chapter]'
+  names: [ref, supplement]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    = Introduction <intro>
+    In @intro[Part], it is done manually.
+  source: https://typst.app/docs/reference/model/reference/
+  notes: Content in square brackets after the reference replaces the default supplement word.
+
+- id: typst.ref.function
+  concept: cross-reference
+  name: Reference as a function
+  syntax: '#ref(<label>)'
+  names: [ref]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    #figure(
+      rect(width: 3cm),
+      caption: [A rectangle.],
+    ) <rect-fig>
+    See #ref(<rect-fig>).
+  source: https://typst.app/docs/reference/model/reference/
+  notes: The function form takes the label as an argument. Dedicated syntax and the function give the same element.
+
+- id: typst.ref.supplement-option
+  concept: cross-reference
+  name: Reference supplement option
+  syntax: '#ref(<label>, supplement: [text])'
+  names: [ref, supplement]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    = Introduction <intro>
+    See #ref(<intro>, supplement: [Chapter]) for the start.
+  source: https://typst.app/docs/reference/model/reference/
+  notes: The supplement argument sets the word before the number for this one reference.
+
+- id: typst.ref.page-form
+  concept: page-reference
+  name: Page reference
+  syntax: '#ref(<label>, form: "page")'
+  names: [ref, form, page]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  setup: |
+    #set page(numbering: "1")
+    #set heading(numbering: "1.")
+  example: |
+    = Results <results>
+    Text on the first page.
+    #pagebreak()
+    The numbers are on page #ref(<results>, form: "page").
+  source: https://typst.app/docs/reference/model/reference/
+  notes: A page reference displays the page number where the label sits. It needs a page numbering to show a number.
+
+- id: typst.ref.page-set-default
+  concept: page-reference
+  name: Page references by default
+  syntax: '#set ref(form: "page")'
+  names: [ref, form, page]
+  context: preamble
+  priority: P3
+  behavior: protected
+  setup: |
+    #set page(numbering: "1", supplement: "p.")
+  example: |
+    #set ref(form: "page")
+    #figure(
+      rect(width: 3cm),
+      caption: [A rectangle.],
+    ) <rect-fig>
+    #pagebreak()
+    See @rect-fig for the rectangle.
+  source: https://typst.app/docs/reference/model/reference/
+  notes: The set rule makes every later normal reference a page reference. Use it for a document that refers to pages.
+
+- id: typst.ref.equation
+  concept: cross-reference-equation
+  name: Reference to an equation
+  syntax: '@eq-label'
+  names: [ref, math]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  setup: |
+    #set math.equation(numbering: "(1)")
+  example: |
+    The energy follows from @eq-energy.
+
+    $ E = m c^2 $ <eq-energy>
+  source: https://typst.app/docs/reference/model/reference/
+  notes: The reference shows the equation number in parentheses. The equation must be labelled and numbered.
+
+- id: typst.cite.key-markup
+  concept: citation
+  name: Citation by key
+  syntax: '@key'
+  names: [cite, bibliography]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  example: |
+    This was already noted before. @smith2020
+    #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/cite/
+  notes: A reference whose label is a bibliography key is a citation. The key must exist in the bibliography file.
+
+- id: typst.cite.locator-bracket
+  concept: citation-locator
+  name: Citation with page locator
+  syntax: '@key[p. 7]'
+  names: [cite, supplement]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  example: |
+    This has been proven. @smith2020[p. 7]
+    #bibliography("references.bib")
+  variants:
+    - |
+      Several chapters follow. @jones2019[ch. 2, pp. 10--12]
+      #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/cite/
+  notes: The bracket content is the supplement. Use a tilde between p. and the number to avoid a break.
+
+- id: typst.cite.function
+  concept: citation
+  name: Citation as a function
+  syntax: '#cite(<key>)'
+  names: [cite]
+  context: inline
+  priority: P0
+  behavior: inline-object
+  example: |
+    The effect was reported earlier. #cite(<smith2020>)
+    #bibliography("references.bib")
+  variants:
+    - |
+      The same citation by key. #cite(label("smith2020"))
+      #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/cite/
+  notes: The label call form is needed when a key has characters the angle bracket syntax does not accept.
+
+- id: typst.cite.form-prose
+  concept: citation-narrative
+  name: Narrative citation in a sentence
+  syntax: "#cite(<key>, form: 'prose')"
+  names: [cite, form]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    #cite(<smith2020>, form: "prose") show the effect of rain on lakes.
+    #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/cite/
+  notes: The prose form is a sentence subject, so it reads as part of the sentence.
+
+- id: typst.cite.form-full
+  concept: citation
+  name: Full citation form
+  syntax: '#cite(<key>, form: "full")'
+  names: [cite, form]
+  context: block
+  priority: P3
+  behavior: inline-object
+  example: |
+    #cite(<smith2020>, form: "full")
+    #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/cite/
+  notes: The full form repeats the bibliography information in the text.
+
+- id: typst.cite.form-author
+  concept: citation-author-only
+  name: Author-only citation
+  syntax: '#cite(<key>, form: "author")'
+  names: [cite, form]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    Smith #cite(<smith2020>, form: "author") wrote about lakes.
+    #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/cite/
+  notes: Shows only the author names. Pair it with a year form for the rest.
+
+- id: typst.cite.form-year
+  concept: citation-year-only
+  name: Year-only citation
+  syntax: '#cite(<key>, form: "year")'
+  names: [cite, form]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    In #cite(<smith2020>, form: "year") the survey was run.
+    #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/cite/
+  notes: Shows only the year of the work.
+
+- id: typst.cite.form-hidden
+  concept: citation
+  name: Bibliography entry without visible citation
+  syntax: '#cite(<key>, form: none)'
+  names: [cite, form]
+  context: inline
+  priority: P3
+  behavior: inline-object
+  example: |
+    #cite(<jones2019>, form: none) adds an entry without a mark.
+    #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/cite/
+  notes: The work goes into the bibliography, but nothing is shown in the text.
+
+- id: typst.cite.style-option
+  concept: bibliography-style
+  name: Citation style override
+  syntax: "#cite(<key>, style: 'name')"
+  names: [cite, style]
+  context: inline
+  priority: P2
+  behavior: inline-object
+  example: |
+    #cite(<smith2020>, style: "ieee") in IEEE style.
+    #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/cite/
+  notes: The style argument overrides the bibliography style for this citation only.
+
+- id: typst.cite.multiple
+  concept: citation-multiple
+  name: Several citations together
+  syntax: '@key1 @key2'
+  names: [cite]
+  context: inline
+  priority: P1
+  behavior: inline-object
+  example: |
+    Several sources agree. @smith2020 @jones2019
+    #cite(<lee2021>) also agrees.
+    #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/cite/
+  notes: Consecutive citations form one group and the style merges their marks.
+
+- id: typst.bibliography.default
+  concept: bibliography
+  name: Bibliography from a BibTeX file
+  syntax: '#bibliography("references.bib")'
+  names: [bibliography]
+  context: block
+  priority: P0
+  behavior: generated
+  example: |
+    A claim with a source. @smith2020
+
+    #bibliography("references.bib")
+  source: https://typst.app/docs/reference/model/bibliography/
+  notes: The bibliography lists only works that are cited unless full is set. The file name is an argument, so keep the path.
+
+- id: typst.bibliography.style-option
+  concept: bibliography-style
+  name: Bibliography with a citation style
+  syntax: '#bibliography("references.bib", style: "name")'
+  names: [bibliography, style]
+  context: block
+  priority: P1
+  behavior: generated
+  example: |
+    A claim with a source. @smith2020
+
+    #bibliography("references.bib", style: "apa")
+  source: https://typst.app/docs/reference/model/bibliography/
+  notes: The style takes built-in names such as apa, ieee, mla or chicago-author-date, or a CSL file path.
+
+- id: typst.bibliography.title-option
+  concept: bibliography
+  name: Bibliography title
+  syntax: '#bibliography("references.bib", title: [...])'
+  names: [bibliography, title]
+  context: block
+  priority: P1
+  behavior: generated
+  example: |
+    A claim with a source. @smith2020
+
+    #bibliography("references.bib", title: [Works Cited])
+  variants:
+    - |
+      A claim with a source. @smith2020
+
+      #bibliography("references.bib", title: none)
+  source: https://typst.app/docs/reference/model/bibliography/
+  notes: The default auto title follows the text language. none hides the title. The title is not numbered unless a show rule numbers it.
+
+- id: typst.bibliography.full-option
+  concept: bibliography
+  name: Bibliography with uncited works
+  syntax: '#bibliography("references.bib", full: true)'
+  names: [bibliography, full]
+  context: block
+  priority: P2
+  behavior: generated
+  example: |
+    A claim with a source. @smith2020
+
+    #bibliography("references.bib", full: true)
+  source: https://typst.app/docs/reference/model/bibliography/
+  notes: full adds every entry in the file. To add one hidden entry, use cite with form none instead.
+
+- id: typst.bibliography.hayagriva-file
+  concept: bibliography
+  name: Bibliography from a Hayagriva YAML file
+  syntax: '#bibliography("refs.yml")'
+  names: [bibliography]
+  context: block
+  priority: P2
+  behavior: generated
+  validate: false
+  example: |
+    A claim with a source. @smith2020
+
+    #bibliography("refs.yml")
+  source: https://typst.app/docs/reference/model/bibliography/
+  notes: Needs a refs.yml file, which is not in the shared example names. The reference lists Hayagriva as the second format.
+
+- id: typst.figure.image
+  concept: figure
+  name: Figure with an image
+  syntax: '#figure(image(...), caption: [...])'
+  names: [figure, image, caption]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    #figure(
+      image("figure.png", width: 80%),
+      caption: [A curious figure.],
+    ) <fig-curious>
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The image is the body. The caption is content. The figure gets an automatic number.
+
+- id: typst.figure.table
+  concept: table
+  name: Figure with a table
+  syntax: '#figure(table(...), caption: [...])'
+  names: [figure, table, caption]
+  context: block
+  priority: P0
+  behavior: block-object
+  editable: [caption]
+  example: |
+    #figure(
+      table(
+        columns: 3,
+        [t], [1], [2],
+        [y], [0.3], [0.7],
+      ),
+      caption: [Experiment results.],
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: Tables inside figures use the table counter automatically.
+
+- id: typst.figure.code-kind
+  concept: code-block-caption
+  name: Figure with a code block
+  syntax: '#figure(raw(...), caption: [...])'
+  names: [figure, raw, caption]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [caption]
+  example: |
+    #figure(
+      raw("x = 1\ny = 2", lang: "python", block: true),
+      caption: [Two assignments.],
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: Raw bodies are numbered with the code kind. The escaped newline in the string is part of the code.
+
+- id: typst.figure.custom-kind
+  concept: custom-block
+  name: Figure with a custom kind
+  syntax: '#figure(body, kind: "name", supplement: [...], caption: [...])'
+  names: [figure, kind, supplement, caption]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption, supplement]
+  example: |
+    #figure(
+      circle(radius: 10pt),
+      caption: [A curious atom.],
+      kind: "atom",
+      supplement: [Atom],
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: A custom kind needs a supplement. Every figure of the same kind shares one counter.
+
+- id: typst.figure.caption-plain
+  concept: caption
+  name: Plain caption content
+  syntax: '#figure(..., caption: [text])'
+  names: [figure, caption]
+  context: block
+  priority: P0
+  behavior: container
+  editable: [caption]
+  example: |
+    #figure(
+      rect(width: 3cm),
+      caption: [A rectangle with a caption.],
+    )
+  variants:
+    - |
+      #figure(
+        rect(width: 3cm),
+        caption: [Caption with _emphasis_ and *strong* text.],
+      )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The caption is content, so markup inside it is parsed.
+
+- id: typst.figure.caption-position
+  concept: caption-position
+  name: Caption above tables
+  syntax: '#show figure.where(kind: table): set figure.caption(position: top)'
+  names: [show, figure, where, kind, caption, position]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #show figure.where(kind: table): set figure.caption(position: top)
+    #figure(
+      table(columns: 2)[A][B][C][D],
+      caption: [I'm up here.],
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The default position is bottom. A where selector limits the change to one kind.
+
+- id: typst.figure.caption-show-rule
+  concept: caption
+  name: Style every caption with a show rule
+  syntax: '#show figure.caption: emph'
+  names: [show, figure, caption, emph]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #show figure.caption: emph
+    #figure(
+      rect(width: 3cm),
+      caption: [I am emphasized!],
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The caption element has position, body, kind, supplement, counter and numbering fields for custom rules.
+
+- id: typst.figure.numbering-set
+  concept: figure-numbering
+  name: Figure numbering pattern
+  syntax: '#set figure(numbering: "1")'
+  names: [figure, numbering]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set figure(numbering: "1")
+    #figure(
+      rect(width: 3cm),
+      caption: [Numbered as one.],
+    )
+  variants:
+    - |
+      #set figure(numbering: "A")
+      #figure(
+        rect(width: 3cm),
+        caption: [Numbered with a letter.],
+      )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The pattern takes a single number, like the numbering function.
+
+- id: typst.figure.counter-update
+  concept: counter
+  name: Reset or skip a figure number
+  syntax: '#counter(figure.where(kind: table)).update(n)'
+  names: [counter, figure, where, kind, update]
+  context: block
+  priority: P2
+  behavior: protected
+  example: |
+    #figure(
+      table(columns: 2)[n][1],
+      caption: [The first table.],
+    )
+    #counter(figure.where(kind: table)).update(41)
+    #figure(
+      table(columns: 2)[n][42],
+      caption: [The 42nd table.],
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: Each kind has its own counter. Images use the selector figure.where with kind set to image. The update call changes only that kind.
+
+- id: typst.figure.supplement-option
+  concept: figure-supplement
+  name: Figure supplement word
+  syntax: '#figure(..., supplement: [Word])'
+  names: [figure, supplement]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [supplement, caption]
+  example: |
+    #figure(
+      rect(width: 3cm),
+      caption: [A rectangle.],
+      supplement: [Fig.],
+    ) <fig-rect>
+    See @fig-rect.
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The supplement is the word before the number in a reference. The default depends on the text language.
+
+- id: typst.figure.gap-option
+  concept: figure-gap
+  name: Gap between figure body and caption
+  syntax: '#figure(..., gap: length)'
+  names: [figure, gap]
+  context: block
+  priority: P3
+  behavior: block-object
+  example: |
+    #figure(
+      rect(width: 3cm),
+      caption: [Tight caption.],
+      gap: 0.3em,
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: Gap is the vertical distance between the body and the caption.
+
+- id: typst.figure.placement-option
+  concept: figure-placement
+  name: Float a figure to the bottom
+  syntax: '#figure(..., placement: bottom)'
+  names: [figure, placement]
+  context: block
+  priority: P1
+  behavior: block-object
+  setup: |
+    #set page(height: 200pt)
+  example: |
+    #figure(
+      placement: bottom,
+      caption: [A floating figure.],
+      rect(width: 3cm),
+    )
+    Text that comes before the float. #lorem(40)
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The placement values are none, auto, top and bottom. The clearance is set on the place element.
+
+- id: typst.figure.scope-parent
+  concept: figure-wide
+  name: Full-width figure in a two-column page
+  syntax: '#figure(..., scope: "parent")'
+  names: [figure, scope, placement]
+  context: block
+  priority: P2
+  behavior: block-object
+  setup: |
+    #set page(height: 250pt, columns: 2)
+  example: |
+    #figure(
+      placement: bottom,
+      scope: "parent",
+      caption: [A figure across both columns.],
+      rect(width: 60%),
+    )
+    #lorem(60)
+  source: https://typst.app/docs/reference/model/figure/
+  notes: Scope has no effect unless placement is set. The parent value spans the whole page width.
+
+- id: typst.figure.subfigures-grid
+  concept: subfigure
+  name: Side-by-side figures with a grid
+  syntax: '#grid(columns: n, figure(...), figure(...))'
+  names: [grid, figure, image, caption]
+  context: block
+  priority: P1
+  behavior: container
+  editable: [caption]
+  example: |
+    #grid(
+      columns: 2,
+      gutter: 1em,
+      [#figure(image("figure.png", width: 100%), caption: [Left panel.]) <fig-left>],
+      [#figure(image("figure.png", width: 100%), caption: [Right panel.]) <fig-right>],
+    )
+    Panels @fig-left and @fig-right differ.
+  source: https://typst.app/docs/reference/layout/grid/
+  notes: Typst has no subfigure element. A grid of figures gives the same layout, and each panel keeps its own number and label.
+
+- id: typst.figure.unnumbered
+  concept: unnumbered-figure
+  name: Figure without a number
+  syntax: '#figure(..., numbering: none)'
+  names: [figure, numbering]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  example: |
+    #figure(
+      image("figure.png", width: 40%),
+      caption: [Unnumbered logo.],
+      numbering: none,
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The figure keeps its caption but takes no number.
+
+- id: typst.figure.outlined-false
+  concept: list-of-figures
+  name: Figure left out of the list of figures
+  syntax: '#figure(..., outlined: false)'
+  names: [figure, outlined]
+  context: block
+  priority: P2
+  behavior: block-object
+  editable: [caption]
+  example: |
+    #outline(title: [List of Figures], target: figure.where(kind: image))
+    #figure(
+      image("figure.png", width: 40%),
+      caption: [Shown in the list.],
+    )
+    #figure(
+      image("figure.png", width: 40%),
+      caption: [Hidden from the list.],
+      outlined: false,
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: The figure still gets a number. Only its entry in the outline is removed.
+
+- id: typst.figure.alt-text
+  concept: alt-text
+  name: Alternative text for a figure
+  syntax: '#figure(..., alt: "description")'
+  names: [figure, alt]
+  context: block
+  priority: P1
+  behavior: block-object
+  editable: [alt]
+  example: |
+    #figure(
+      rect(width: 3cm),
+      caption: [A square with a label.],
+      alt: "A plain grey rectangle standing for the sample site.",
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: Use the figure alt when the figure body has no alt text of its own. For an image body, put alt on the image.
+
+- id: typst.figure.breakable-show
+  concept: figure
+  name: Breakable figure across pages
+  syntax: '#show figure: set block(breakable: true)'
+  names: [show, figure, block, breakable]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #show figure: set block(breakable: true)
+    #figure(
+      stack(rect(height: 6cm), rect(height: 6cm)),
+      caption: [A tall figure that may break.],
+    )
+  source: https://typst.app/docs/reference/model/figure/
+  notes: Only needed for large figures that contain breakable content such as tables.
+
+- id: typst.image.function
+  concept: image
+  name: Image from a file
+  syntax: '#image("file.png")'
+  names: [image]
+  context: block
+  priority: P0
+  behavior: block-object
+  example: |
+    #image("figure.png")
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: Images are block-level by default. The path is a string argument and can be a project path.
+
+- id: typst.image.width-height
+  concept: image-size
+  name: Image size
+  syntax: '#image("file", width: w, height: h)'
+  names: [image, width, height]
+  context: block
+  priority: P0
+  behavior: block-object
+  example: |
+    #image("figure.png", width: 60%)
+    #image("figure.png", height: 3cm)
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: Width and height accept lengths or percentages. The other side is set from the aspect ratio when left out.
+
+- id: typst.image.fit
+  concept: image-crop
+  name: Image fit inside a box
+  syntax: '#image("file", width: w, height: h, fit: "cover")'
+  names: [image, fit, width, height]
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    #box(width: 4cm, height: 2cm, clip: true)[
+      #image("figure.png", width: 100%, height: 100%, fit: "cover")
+    ]
+  variants:
+    - |
+      #image("figure.png", width: 4cm, height: 2cm, fit: "contain")
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: Cover fills the area and may crop. Contain keeps the whole image. Stretch distorts it to fit.
+
+- id: typst.image.alt
+  concept: alt-text
+  name: Alternative text for an image
+  syntax: '#image("file", alt: "text")'
+  names: [image, alt]
+  context: block
+  priority: P0
+  behavior: block-object
+  example: |
+    #image("figure.png", width: 50%, alt: "A line chart of rising sea levels.")
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: Screen readers read this text. Describe the content of the image, not its file name.
+
+- id: typst.image.page-pdf
+  concept: image
+  name: Page of a PDF image
+  syntax: '#image("file.pdf", page: n)'
+  names: [image, page]
+  context: block
+  priority: P2
+  behavior: block-object
+  validate: false
+  example: |
+    #image("figure.pdf", page: 2, width: 60%)
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: Needs a PDF file, which is not in the shared example names. The page argument only has an effect for PDF files.
+
+- id: typst.image.svg-bytes
+  concept: image
+  name: SVG image from bytes
+  syntax: '#image(bytes("<svg>...</svg>"), format: "svg")'
+  names: [image, bytes, format]
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    #image(
+      bytes("<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><circle cx='10' cy='10' r='8' fill='blue'/></svg>"),
+      format: "svg",
+      width: 3cm,
+    )
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: Raw bytes need a format when Typst cannot detect it. The svg text is data inside a string, so quotes inside it must be single quotes or escaped.
+
+- id: typst.image.scaling
+  concept: image-scaling
+  name: Pixelated image scaling
+  syntax: '#image("file.png", scaling: "pixelated")'
+  names: [image, scaling]
+  context: block
+  priority: P3
+  behavior: block-object
+  example: |
+    #image("figure.png", width: 3cm, scaling: "pixelated")
+  source: https://typst.app/docs/reference/visualize/image/
+  notes: The default is smooth. Pixelated keeps hard edges when an image is enlarged.
