@@ -319,7 +319,7 @@
   variants:
     - |
       \begin{tabular}{*{2}{c|}c}
-      Two & centers & and & one \\
+      Two & centers & and \\
       \end{tabular}
   source: https://latexref.xyz/tabular.html
   notes: The first argument is the repeat count and the second is the spec repeated. It is part of the base LaTeX tabular syntax.
@@ -336,17 +336,17 @@
   setup: |
     \newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
   example: |
-    \begin{tabular}{l R{3cm} R{2cm}}
+    \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+  body: |
+    \begin{tabular}{l R{3cm} C{2cm}}
     Item & Description & Count \\
     Pen & A blue ink pen with a long text description & 4 \\
     \end{tabular}
   variants:
     - |
-      \begin{tabular}{l R{2cm}}
-      Short & 1 \\
-      \end{tabular}
+      \newcolumntype{C}[1]{>{\raggedleft\arraybackslash}p{#1}}
   source: https://ctan.org/pkg/array
-  notes: The definition is a preamble command, so the editor should keep it as protected source. The argument count in brackets sets how many arguments the new column type takes.
+  notes: The definition is a preamble command, so the editor should keep it as protected source. The setup defines R for the body, and each example or variant defines C. The argument count in brackets sets how many arguments the new column type takes.
 
 - id: latex.table.tabularx-x-column
   concept: table-column-width
@@ -400,7 +400,7 @@
   source: https://ctan.org/pkg/tabulary
   notes: tabulary spreads its columns to fill the width. L, C and R are its stretchy column types. Its behaviour differs from tabularx and both should not be used for the same table.
 
-- id: latex.table.siunitx-S-column
+- id: latex.table.siunitx-s-column
   concept: table-decimal-alignment
   name: Decimal-aligned S column with siunitx
   syntax: '\begin{tabular}{S[table-format=n.m]} ... \end{tabular}'
@@ -428,7 +428,7 @@
   source: https://ctan.org/pkg/siunitx
   notes: Cells in an S column are numbers that align on the decimal mark. The header cells need braces so that they are not parsed as numbers. The table-format key takes a pattern such as n.m.
 
-- id: latex.table.dcolumn-D-column
+- id: latex.table.dcolumn-d-column
   concept: table-decimal-alignment
   name: Decimal-aligned D column with dcolumn
   syntax: '\begin{tabular}{D{sep}{sep}{format}} ... \end{tabular}'
@@ -466,6 +466,7 @@
   requires: [siunitx]
   example: |
     \sisetup{table-format=2.3}
+  body: |
     \begin{tabular}{lS S}
     \hline
     Variable & {Coef} & {SE} \\
@@ -475,12 +476,9 @@
     \end{tabular}
   variants:
     - |
-      \sisetup{table-format=1.2, input-symbols={()}}
-      \begin{tabular}{S}
-      (0.05) \\
-      \end{tabular}
+      \sisetup{table-format=1.3, table-number-alignment=center}
   source: https://ctan.org/pkg/siunitx
-  notes: Sets the default format for every S column that follows. The pattern uses n for digits before the point and m for digits after. Treat it as preamble-level source.
+  notes: Sets the default format for every S column that follows. The pattern uses n for digits before the point and m for digits after. The definition is preamble-level source and the table is the body.
 
 - id: latex.table.hline
   concept: table-rule
@@ -1081,7 +1079,6 @@
         \end{tablenotes}
       \end{threeparttable}
     \end{table}
-  variants:
   source: https://ctan.org/pkg/threeparttable
   notes: The marker can be placed in the caption or in a cell. The matching item uses the same label in square brackets. Labels such as asterisks are plain text.
 
@@ -1128,7 +1125,7 @@
   priority: P2
   behavior: container
   editable: [cells]
-  requires: [colortbl]
+  requires: ['[table]xcolor', colortbl]
   example: |
     \begin{tabular}{lr}
     \rowcolor{gray!15}
@@ -1152,7 +1149,7 @@
   priority: P2
   behavior: container
   editable: [content]
-  requires: [colortbl]
+  requires: ['[table]xcolor', colortbl]
   example: |
     \begin{tabular}{lc}
     Variable & Significant \\
@@ -1176,7 +1173,7 @@
   priority: P3
   behavior: container
   editable: [cells]
-  requires: [colortbl]
+  requires: ['[table]xcolor', colortbl]
   example: |
     \begin{tabular}{>{\columncolor{gray!10}}l c}
     Variable & Coef. \\
@@ -1199,7 +1196,7 @@
   priority: P3
   behavior: container
   editable: [cells]
-  requires: [colortbl]
+  requires: ['[table]xcolor', colortbl]
   example: |
     \rowcolors{2}{gray!15}{white}
     \begin{tabular}{lr}
@@ -1235,7 +1232,7 @@
       \centering
       \caption{Wide table scaled to the text width.}
       \resizebox{\linewidth}{!}{%
-        \begin{tabular}{lrrrrr}
+        \begin{tabular}{lrrrrrr}
           \toprule
           Model & (1) & (2) & (3) & (4) & (5) & (6) \\
           \midrule
@@ -1275,7 +1272,7 @@
       \begin{tabular}{lc}
       Font & applied \\
       \end{tabular}}
-  source: https://latexref.xyz/_005cfootnotesize.html
+  source: https://latexref.xyz/Font-sizes.html
   notes: Wrap a cell in braces to keep the size change local. A size command before the whole tabular also works.
 
 - id: latex.table.arraystretch
@@ -1654,7 +1651,7 @@
       \begin{tabular}{l}
       R\&D \\
       \end{tabular}
-  source: https://latexref.xyz/_005c_0026.html
+  source: https://latexref.xyz/Special-characters.html
   notes: An unescaped ampersand is a cell separator, so this is a parser hazard. The escaped form is literal text inside the cell.
 
 - id: latex.table.empty-cells
@@ -1793,7 +1790,7 @@
   priority: P3
   behavior: container
   editable: [cells]
-  requires: [tabularray]
+  requires: ['[table]xcolor', tabularray]
   example: |
     \begin{talltblr}[caption={Styled table}, label={tab:styled}]{
       colspec = {X[l] X[r]},

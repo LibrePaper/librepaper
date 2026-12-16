@@ -55,7 +55,7 @@
   source: https://latexref.xyz/_005cverb.html
   notes: The first character after the command is the delimiter, and the text runs to the next delimiter. Any punctuation works, and the content cannot contain the delimiter. Inside another command's argument it breaks, so it must be used in plain text.
 
-- id: latex.code.fancyvrb-Verbatim
+- id: latex.code.fancyvrb-verbatim
   concept: verbatim
   name: Verbatim environment with options from fancyvrb
   syntax: '\begin{Verbatim}[options] ... \end{Verbatim}'
@@ -77,7 +77,7 @@
   source: https://ctan.org/pkg/fancyvrb
   notes: The optional argument takes key-value options. With commandchars set, backslashes and braces become active again, so the content is no longer literal.
 
-- id: latex.code.fancyvrb-Verb
+- id: latex.code.fancyvrb-verb
   concept: inline-code
   name: Inline verbatim with Verb from fancyvrb
   syntax: '\Verb|text|'
@@ -103,21 +103,18 @@
   priority: P2
   behavior: protected
   requires: [fancyvrb]
-  setup: |
-    \DefineVerbatimEnvironment{CodeBox}{Verbatim}{frame=single, fontsize=\small, numbers=left}
   example: |
+    \DefineVerbatimEnvironment{CodeBox}{Verbatim}{frame=single, fontsize=\small, numbers=left}
+  body: |
     \begin{CodeBox}
     model <- glm(y ~ x, family = binomial)
     coef(model)
     \end{CodeBox}
   variants:
     - |
-      \DefineVerbatimEnvironment{Snippet}{Verbatim}{frame=lines}
-      \begin{Snippet}
-      x <- 1:10
-      \end{Snippet}
+      \DefineVerbatimEnvironment{CodeBox}{Verbatim}{frame=lines}
   source: https://ctan.org/pkg/fancyvrb
-  notes: The definition is preamble-level source. Environments defined this way are protected in the editor, and the content is still literal.
+  notes: The definition is preamble-level source, and the body uses the environment it defines. Environments defined this way are protected in the editor, and the content is still literal.
 
 - id: latex.code.lstlisting-basic
   concept: code-block-caption
@@ -244,17 +241,15 @@
   requires: [listings]
   example: |
     \lstset{language=R, basicstyle=\ttfamily\small, breaklines=true, frame=single}
+  body: |
     \begin{lstlisting}
     summary(lm(y ~ x))
     \end{lstlisting}
   variants:
     - |
       \lstset{numbers=left, numberstyle=\tiny}
-      \begin{lstlisting}
-      x <- 1
-      \end{lstlisting}
   source: https://ctan.org/pkg/listings
-  notes: The settings apply to every later listing in the group. Treat the command as document-wide source that the editor keeps unchanged.
+  notes: The settings apply to every later listing in the group. Treat the command as document-wide source that the editor keeps unchanged. The body shows the effect on a listing.
 
 - id: latex.code.lstdefinestyle
   concept: code-style
@@ -265,19 +260,17 @@
   priority: P2
   behavior: protected
   requires: [listings]
-  setup: |
-    \lstdefinestyle{rstyle}{language=R, basicstyle=\ttfamily\small, frame=single, keywordstyle=\bfseries}
   example: |
+    \lstdefinestyle{rstyle}{language=R, basicstyle=\ttfamily\small, frame=single, keywordstyle=\bfseries}
+  body: |
     \begin{lstlisting}[style=rstyle, caption={Regression in R}]
     fit <- lm(mpg ~ wt, data = mtcars)
     \end{lstlisting}
   variants:
     - |
-      \begin{lstlisting}[style=rstyle]
-      plot(fit)
-      \end{lstlisting}
+      \lstdefinestyle{rstyle}{language=R, basicstyle=\ttfamily, frame=lines}
   source: https://ctan.org/pkg/listings
-  notes: The style name is used by the style key of a listing. Defining styles in setup keeps the example self-contained.
+  notes: The style name is used by the style key of a listing. The definition is the example and the listing that uses it is the body, so the definition is preamble source.
 
 - id: latex.code.lstinputlisting
   concept: code-from-file
@@ -369,17 +362,15 @@
   validate: false
   example: |
     \setminted{fontsize=\small, breaklines=true}
+  body: |
     \begin{minted}{python}
     print("hello")
     \end{minted}
   variants:
     - |
       \newminted{python}{linenos}
-      \begin{pythoncode}
-      x = 1
-      \end{pythoncode}
   source: https://ctan.org/pkg/minted
-  notes: validate is false because minted needs shell escape. newminted creates a new environment named after the language plus code, so the parser must learn the new name from the definition.
+  notes: validate is false because minted needs shell escape. The definition is preamble source and the minted block is the body. newminted creates a new environment named after the language plus code, so the parser must learn the new name from the definition.
 
 - id: latex.algorithm.algpseudocode
   concept: algorithm
@@ -657,7 +648,7 @@
       \For{$i \leftarrow 2$ \KwTo $n$}{
         $key \leftarrow A[i]$\;
         $j \leftarrow i - 1$\;
-        \While{$j > 0$ \And $A[j] > key$}{
+        \While{$j > 0 \land A[j] > key$}{
           $A[j+1] \leftarrow A[j]$\;
           $j \leftarrow j - 1$\;
         }
