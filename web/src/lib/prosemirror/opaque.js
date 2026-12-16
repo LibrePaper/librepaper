@@ -16,7 +16,7 @@ import { scanContentCall, scanTypstInlineObjects, typstContentCall, typstScope }
 const supportedLatexEnvironments = new Set([
   "figure", "figure*", "equation", "equation*", "align", "align*",
   "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
-  "frame",
+  "frame", "algorithm",
   "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "center", "minipage", "flushleft", "quote", "multicols", "description",
 
 ]);

@@ -120,7 +120,9 @@ export function latexListParts(source) {
   for (let index = 0; index < items.length; index++) {
     items[index].end = items[index + 1]?.start ?? env.closeStart;
     const body = source.slice(items[index].contentStart, items[index].end);
-    items[index].trailing = body.match(/\s*$/)?.[0] || "";
+    // Keep horizontal whitespace with the editable paragraph. Only layout
+    // newlines and following indentation belong to the item wrapper.
+    items[index].trailing = /(?:\r?\n[ \t]*)+$/.exec(body)?.[0] || "";
   }
   const prefix = source.slice(env.openEnd, items[0].start);
   const normalizedPrefix = options ? prefix.replace(/\[[^\]]*\]/, "").trim() : prefix.trim();

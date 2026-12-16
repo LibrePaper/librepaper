@@ -1,0 +1,24 @@
+- id: latex.beamer.framesubtitle
+  type: [Pilot data, Two sites were sampled in June.]
+  hidden: ['\begin{frame}{', '\framesubtitle{', '\end{frame}']
+
+- id: latex.beamer.columns
+  type: [Left column of text., Right column of text.]
+  hidden: ['\begin{frame}{', '\begin{columns}[T]', '\begin{column}{0.48\textwidth}', '\end{column}', '\end{columns}', '\end{frame}']
+
+- id: latex.beamer.block
+  type: [Results, Key finding, The effect is positive in all three sites.]
+  hidden: ['\begin{frame}{', '\begin{block}{', '\end{block}', '\end{frame}']
+
+- id: latex.beamer.itemize-default-overlay
+  type: [Claims, One claim., A second claim., A third claim.]
+  hidden: ['\begin{frame}{', '\begin{itemize}[<+->]', '\item', '\end{itemize}', '\end{frame}']
+
+- id: latex.beamer.note
+  type: [Results, Effect is positive., Say that the effect is small but stable.]
+  hidden: ['\begin{frame}{', '\note{', '\end{frame}']
+
+- id: latex.algorithm.algpseudocode
+  type: [Bootstrap standard error, sample, replicates, {text: standard error, nth: 2}, draw, with replacement from]
+  hidden: ['\begin{algorithm}', '\caption{', '\label{alg:boot}', '\begin{algorithmic}[1]', '\Require', '\Ensure', '\State', '\For{', '\EndFor', '\Return', '\end{algorithmic}', '\end{algorithm}']
+  objects: [{text: '$x$', nth: 1}, {text: '$x$', nth: 2}, '$n$', {text: '$B$', nth: 1}, {text: '$B$', nth: 2}, {text: '$\hat{s}$', nth: 1}, {text: '$\hat{s}$', nth: 2}, '$s \leftarrow 0$', '$b = 1$', '$x^{*}$', '$s \leftarrow s + \mathrm{mean}(x^{*})$']

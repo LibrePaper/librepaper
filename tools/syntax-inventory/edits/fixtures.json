@@ -18233,6 +18233,254 @@
     "beside": true
   },
   {
+    "id": "latex.beamer.framesubtitle",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}{Estimates}\n  \\framesubtitle{Pilot data}\n  Two sites were sampled in June.\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}{Estimates}\n  \\framesubtitle{Pilot data}\n  Two sites were sampled in June.\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Pilot data",
+        "at": 98
+      },
+      {
+        "text": "Two sites were sampled in June.",
+        "at": 112
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}{",
+      "\\framesubtitle{",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.columns",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}{Two views}\n  \\begin{columns}[T]\n    \\begin{column}{0.48\\textwidth}\n      Left column of text.\n    \\end{column}\n    \\begin{column}{0.48\\textwidth}\n      Right column of text.\n    \\end{column}\n  \\end{columns}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}{Two views}\n  \\begin{columns}[T]\n    \\begin{column}{0.48\\textwidth}\n      Left column of text.\n    \\end{column}\n    \\begin{column}{0.48\\textwidth}\n      Right column of text.\n    \\end{column}\n  \\end{columns}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Left column of text.",
+        "at": 143
+      },
+      {
+        "text": "Right column of text.",
+        "at": 222
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}{",
+      "\\begin{columns}[T]",
+      "\\begin{column}{0.48\\textwidth}",
+      "\\end{column}",
+      "\\end{columns}",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.block",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}{Results}\n  \\begin{block}{Key finding}\n    The effect is positive in all three sites.\n  \\end{block}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}{Results}\n  \\begin{block}{Key finding}\n    The effect is positive in all three sites.\n  \\end{block}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Results",
+        "at": 70
+      },
+      {
+        "text": "Key finding",
+        "at": 95
+      },
+      {
+        "text": "The effect is positive in all three sites.",
+        "at": 112
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}{",
+      "\\begin{block}{",
+      "\\end{block}",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.itemize-default-overlay",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}{Claims}\n  \\begin{itemize}[<+->]\n    \\item One claim.\n    \\item A second claim.\n    \\item A third claim.\n  \\end{itemize}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}{Claims}\n  \\begin{itemize}[<+->]\n    \\item One claim.\n    \\item A second claim.\n    \\item A third claim.\n  \\end{itemize}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Claims",
+        "at": 70
+      },
+      {
+        "text": "One claim.",
+        "at": 112
+      },
+      {
+        "text": "A second claim.",
+        "at": 133
+      },
+      {
+        "text": "A third claim.",
+        "at": 159
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}{",
+      "\\begin{itemize}[<+->]",
+      "\\item",
+      "\\end{itemize}",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.note",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frame}{Results}\n  Effect is positive.\n  \\note{Say that the effect is small but stable.}\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frame}{Results}\n  Effect is positive.\n  \\note{Say that the effect is small but stable.}\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Results",
+        "at": 70
+      },
+      {
+        "text": "Effect is positive.",
+        "at": 81
+      },
+      {
+        "text": "Say that the effect is small but stable.",
+        "at": 109
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frame}{",
+      "\\note{",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.algorithm.algpseudocode",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{algorithm}\n\\usepackage{algpseudocode}\n\\begin{document}\n\nBefore stays.\n\n\\begin{algorithm}\n  \\caption{Bootstrap standard error}\n  \\label{alg:boot}\n  \\begin{algorithmic}[1]\n    \\Require sample $x$ of size $n$, replicates $B$\n    \\Ensure standard error $\\hat{s}$\n    \\State $s \\leftarrow 0$\n    \\For{$b = 1$ to $B$}\n      \\State draw $x^{*}$ with replacement from $x$\n      \\State $s \\leftarrow s + \\mathrm{mean}(x^{*})$\n    \\EndFor\n    \\State \\Return $\\hat{s}$\n  \\end{algorithmic}\n\\end{algorithm}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{algorithm}\n  \\caption{Bootstrap standard error}\n  \\label{alg:boot}\n  \\begin{algorithmic}[1]\n    \\Require sample $x$ of size $n$, replicates $B$\n    \\Ensure standard error $\\hat{s}$\n    \\State $s \\leftarrow 0$\n    \\For{$b = 1$ to $B$}\n      \\State draw $x^{*}$ with replacement from $x$\n      \\State $s \\leftarrow s + \\mathrm{mean}(x^{*})$\n    \\EndFor\n    \\State \\Return $\\hat{s}$\n  \\end{algorithmic}\n\\end{algorithm}",
+    "offset": 107,
+    "type": [
+      {
+        "text": "Bootstrap standard error",
+        "at": 136
+      },
+      {
+        "text": "sample",
+        "at": 219
+      },
+      {
+        "text": "replicates",
+        "at": 243
+      },
+      {
+        "text": "standard error",
+        "at": 270
+      },
+      {
+        "text": "draw",
+        "at": 361
+      },
+      {
+        "text": "with replacement from",
+        "at": 374
+      }
+    ],
+    "objects": [
+      {
+        "text": "$x$",
+        "at": 226
+      },
+      {
+        "text": "$x$",
+        "at": 396
+      },
+      {
+        "text": "$n$",
+        "at": 238
+      },
+      {
+        "text": "$B$",
+        "at": 254
+      },
+      {
+        "text": "$B$",
+        "at": 343
+      },
+      {
+        "text": "$\\hat{s}$",
+        "at": 285
+      },
+      {
+        "text": "$\\hat{s}$",
+        "at": 484
+      },
+      {
+        "text": "$s \\leftarrow 0$",
+        "at": 306
+      },
+      {
+        "text": "$b = 1$",
+        "at": 332
+      },
+      {
+        "text": "$x^{*}$",
+        "at": 366
+      },
+      {
+        "text": "$s \\leftarrow s + \\mathrm{mean}(x^{*})$",
+        "at": 413
+      }
+    ],
+    "hidden": [
+      "\\begin{algorithm}",
+      "\\caption{",
+      "\\label{alg:boot}",
+      "\\begin{algorithmic}[1]",
+      "\\Require",
+      "\\Ensure",
+      "\\State",
+      "\\For{",
+      "\\EndFor",
+      "\\Return",
+      "\\end{algorithmic}",
+      "\\end{algorithm}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.frame-option-fragile",
     "format": "latex",
     "context": "block",

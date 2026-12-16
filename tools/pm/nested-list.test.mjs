@@ -86,6 +86,33 @@ test("editing a nested list literal plans an exact guarded source change", () =>
   for (const change of plan.changes) assert.equal(nestedSource.slice(change.from, change.to), change.expected);
 });
 
+test("a terminal space in a LaTeX item stays mapped for the next typed character", () => {
+  const source = String.raw`\documentclass{article}
+\begin{document}
+\begin{itemize}
+\item Units${" "}
+\end{itemize}
+\end{document}`;
+  const parsed = parse(source, "latex");
+  // Planner mode exposes the horizontal part of paragraph trailing whitespace.
+  const paragraph = parsed.content[0].content[0].content[0];
+  assert.equal(paragraph.attrs.trailing, " ");
+  paragraph.content[0].text += paragraph.attrs.trailing;
+  paragraph.attrs.trailing = "";
+  const doc = schema.nodeFromJSON(parsed);
+  const before = EditorState.create({schema, doc});
+  const found = findText(before.doc, "Units ");
+  const spacePos = found.pos + "Units".length;
+  const map = createPositionMap(doc, source, "latex");
+  const sourceSpace = source.indexOf("Units ") + "Units".length;
+  assert.equal(map.toSource(spacePos), sourceSpace);
+  assert.equal(map.toVisual(sourceSpace), spacePos);
+  const tr = before.tr.insertText("h", spacePos + 1);
+  const after = before.apply(tr);
+  const plan = planTransaction({before, after, source, format: "latex", map, transactions: [tr]});
+  assert.equal(plan.source, source.replace("Units ", "Units h"));
+});
+
 test("captured Google Docs LaTeX lists retain exact round trips and source ownership", () => {
   const source = readFileSync(new URL("../../web/tests/fixtures/paste/captured/google-docs-chrome.expected.tex", import.meta.url), "utf8");
   verifyListMapping(source);

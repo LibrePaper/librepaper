@@ -29,13 +29,14 @@ import { scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords, scanTyp
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexCvItem, parseLatexFrontmatter, parseLatexLetter, scanLatexRuninHeading, scanLatexSidenotes } from "./latex-classes.js";
 import { parseTypstContentCall, parseTypstScope, scanContentCall, scanTypstInlineObjects, typstFunctionDeclarations } from "./typst-content-calls.js";
 import { looksLikeTypstList, parseTypstList, serializeTypstList } from "./typst-lists.js";
+import { parseLatexBeamerOrAlgorithm } from "./latex-beamer.js";
 import { parseLatexLayout } from "./latex-layout.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
 export const nodeSpecs = {
   doc: { content: "block*", attrs: { prefix: { default: "" }, suffix: { default: "" }, source: { default: null }, original: { default: null }, format: { default: "" }, latexBookLike: { default: null } } },
-  paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, listMarker: { default: "" }, listLevel: { default: null }, listKind: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: node => node.attrs.listKind ? ["p", { class: `pm-typst-list-item pm-typst-${node.attrs.listKind}`, "data-list-marker": node.attrs.listMarker, style: node.attrs.listLevel ? `margin-inline-start:${node.attrs.listLevel}em` : "" }, 0] : ["p", 0] },
+  paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, listMarker: { default: "" }, listLevel: { default: null }, listKind: { default: "" }, layoutLabel: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: node => node.attrs.listKind ? ["p", { class: `pm-typst-list-item pm-typst-${node.attrs.listKind}`, "data-list-marker": node.attrs.listMarker, style: node.attrs.listLevel ? `margin-inline-start:${node.attrs.listLevel}em` : "" }, 0] : node.attrs.layoutLabel ? ["p", { "data-layout-label": node.attrs.layoutLabel }, 0] : ["p", 0] },
   metadata_title: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" } }, toDOM: () => ["h1", { class: "pm-document-title" }, 0] },
   metadata_field: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" }, fieldIndex: { default: 0 }, kind: { default: "author" } }, toDOM: node => ["p", { class: "pm-document-" + node.attrs.kind }, 0] },
   heading: { group: "block", content: "inline*", whitespace: "pre", defining: true, attrs: { level: { default: 1 }, command: { default: "" }, optional: { default: "" }, shortTitle: { default: "" }, label: { default: "" }, bookLike: { default: null }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: Array.from({ length: 6 }, (_, i) => ({ tag: `h${i + 1}`, attrs: { level: i + 1 } })), toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
@@ -318,6 +319,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     const parseList = value => parseLatexList(value, { parseInline: inline => parseInline(inline, fmt, context), parseBlocks, parseList });
     const list = parseList(s);
     if (list) return withOriginal(list, s, fmt);
+    const specialized = parseLatexBeamerOrAlgorithm(s, inline => parseInline(inline, fmt, context));
+    if (specialized) return withOriginal(specialized, s, fmt);
     const frame = parseLatexFrame(s, parseBlocks, inline => parseInline(inline, fmt, context));
     if (frame) return withOriginal(frame, s, fmt);
     const letter = parseLatexLetter(s, parseBlocks, inline => parseInline(inline, fmt, context));
@@ -606,7 +609,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       if (heading && !heading.label) { chunks[chunks.length - 1] += line; continue; }
     }
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question|part|choice|CorrectChoice)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question|part|choice|CorrectChoice)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
@@ -621,7 +624,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     if (fmt === "latex") {
       if (!env) {
         const m = /^\\begin\{([^}]+)\}/.exec(t);
-        if (m && (/^(?:frame|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
+        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
       }
       if (env) {
         depth += line.split(`\\begin{${env}}`).length - 1;

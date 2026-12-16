@@ -320,3 +320,48 @@
 .pm-paper .pm-content ol { list-style: decimal; }
 :is(.pm-frame-source-editor, .pm-object-editor) [data-pm-delete-block] svg { width: 1.125rem; height: 1.125rem; vertical-align: middle; }
 .pm-paper .pm-content .pm-latex-layout-description > .pm-container-body > p:nth-child(odd) { font-weight: 600; }
+.pm-paper .pm-content .pm-container[data-env^="latex-layout-beamer-"] {
+  border: 0;
+  margin: 1.25rem 0;
+  padding: 0;
+}
+.pm-paper .pm-content .pm-container[data-env^="latex-layout-beamer-"] > .pm-container-body > p:first-child {
+  font-size: 1.2em;
+  font-weight: 650;
+}
+.pm-paper .pm-content .pm-container[data-env="latex-layout-beamer-columns"] > .pm-container-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+.pm-paper .pm-content .pm-container[data-env="latex-layout-beamer-columns"] > .pm-container-body > p:first-child {
+  grid-column: 1 / -1;
+}
+.pm-paper .pm-content .pm-container[data-env="latex-layout-beamer-block"] > .pm-container-body > p:nth-child(2) {
+  font-weight: 650;
+}
+.pm-paper .pm-content .pm-container[data-env="latex-layout-beamer-note"] > .pm-container-body > p:last-child {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+.pm-paper .pm-content .pm-container[data-env="latex-layout-beamer-itemize"] > .pm-container-body > p:not(:first-child) {
+  padding-inline-start: 1.3em;
+  position: relative;
+}
+.pm-paper .pm-content .pm-container[data-env="latex-layout-beamer-itemize"] > .pm-container-body > p:not(:first-child)::before {
+  content: "•";
+  inset-inline-start: .35em;
+  position: absolute;
+}
+.pm-paper .pm-content .pm-container[data-env="latex-layout-algorithm-algpseudocode"] > .pm-container-body > p {
+  margin: .2rem 0;
+  padding-inline-start: 6.5em;
+  position: relative;
+}
+.pm-paper .pm-content .pm-container[data-env="latex-layout-algorithm-algpseudocode"] > .pm-container-body > p::before {
+  content: attr(data-layout-label);
+  inset-inline-start: 0;
+  position: absolute;
+  font-variant: small-caps;
+  color: var(--color-text-secondary);
+}
