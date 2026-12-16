@@ -10,7 +10,7 @@ This is an evidence summary for the implementation checklist and decision gates 
 
 ## Open gates
 
-- [`edits-known-gaps.json`](edits-known-gaps.json) records 57 known edit-inventory failures. Per-format directly editable prose coverage has not been measured against an independent annotation set. The 95% criterion remains open.
+- [`edits-known-gaps.json`](edits-known-gaps.json) records 37 known edit-inventory failures. Per-format directly editable prose coverage has not been measured against an independent annotation set. The 95% criterion remains open.
 - The seeded run exercised 10,000 sequences per format on a narrow family of marked paragraphs. Nested structures, invalid input, broader remote interleavings, held-out projects and writing sessions still need coverage.
 - Browser component checks do not establish behavior on real IMEs, Firefox, WebKit, desktop webviews, mobile devices, screen readers or varied keyboard layouts. Hardware and workload parity with the existing editor also remain to be established.
 - The performance harness measures synchronous `docChanged` dispatch work. Additional main-thread key-event work falls outside that window. The interval from `beforeinput` to the second animation frame approximates paint latency. Display presentation time remains unmeasured. The RAF geometry sample covers the measured scroller and one unaffected paragraph in this Chromium run. `performance.memory` is Chromium-specific when available.
@@ -36,6 +36,8 @@ This is an evidence summary for the implementation checklist and decision gates 
 | long-chapter-1531 | quarto | 31.7 | 1.1 | 1.7 |
 
 The baseline used the editor measured by `7a6cd3210`. Revision `b6206857d` advanced the native map after eligible word edits. Revision `9a0a840e0` also suspended hidden Markdown and Quarto parsing. All latest median dispatch times fell below 8 ms. The Typst book p95 was 16.5 ms, above the 16 ms target. The editor still shifts later map entries and falls back to full mapping for projected comments. The fixed typing fixture does not measure entering spaces or markup.
+
+A separate Typst book run at `05a93d8f1` measured 100 edits in five warm trials in Chromium. Synchronous dispatch took 6.0 ms at the median and 14.6 ms at p95. Two individual trials exceeded 16 ms at p95. The estimated input-to-paint p95 was 42.9 ms. The first trial showed zero change in scroll position and target geometry across 48 sampled frames. This single workload leaves the broader latency gate open.
 
 Cold mount ends when the ProseMirror view becomes available. Each large paste inserts 16,000 characters. Remote burst time includes creating and importing 20 peer snapshots, so it also measures test setup. Heap values are sampled during each workload and include memory left in the browser from earlier workloads. The geometry probe covers the first warm trial only. Separate late-font, image and compiler traces remain open.
 

@@ -248,7 +248,7 @@ function balancedEnd(source, start, open, close) {
   return null;
 }
 
-function splitTypstArgs(source, from, to) {
+export function splitTypstArgs(source, from, to) {
   const result = [];
   let start = from, square = 0, paren = 0, brace = 0, quote = false, escaped = false;
   for (let i = from; i < to; i++) {
@@ -359,7 +359,7 @@ function parseTypstGrid(raw, format, parseInline, base, callIndex) {
 }
 
 function parseTypstTable(raw, format, parseInline, base) {
-  const call = /#(table|grid)\s*\(/.exec(raw);
+  const call = /#?(table|grid)\s*\(/.exec(raw);
   if (!call || raw.slice(0, call.index).trim()) return null;
   if (call[1] === "grid") return parseTypstGrid(raw, format, parseInline, base, call.index);
   const open = raw.indexOf("(", call.index);
@@ -471,7 +471,11 @@ export function serializeCell(cell, format, { serializeInline = null } = {}) {
   const paragraph = nodeChildren(cell)[0];
   if (!paragraph || typeName(paragraph) !== "paragraph") return null;
   const children = nodeChildren(paragraph);
-  const hasComplexInline = children.some(child => typeName(child) !== "text" || child.marks?.length);
+  // A formerly present atom can be deleted, leaving only plain text children.
+  // The visibleText placeholder still proves this cell needs bounded inline
+  // serialization rather than the plain-text diff path.
+  const hasComplexInline = children.some(child => typeName(child) !== "text" || child.marks?.length) ||
+    cell.attrs?.visibleText?.includes("\ufffc");
   if (hasComplexInline) {
     if (typeof serializeInline !== "function") return null;
     const raw = cell.attrs?.raw;

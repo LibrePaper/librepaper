@@ -223,6 +223,10 @@
 .pm-paper .pm-content > h1:first-child { font-size: clamp(1.85rem, 3vw, 2.3rem); line-height: 1.13; }
 .pm-paper .pm-content .pm-display-math { overflow-x: auto; }
 .pm-paper .pm-content .pm-citation { color: var(--color-brand); font-size: .9em; background: var(--color-subtle); padding-inline: .25em; }
+.pm-paper .pm-content .pm-footnote-reference { font-size: .72em; vertical-align: super; line-height: 0; }
+.pm-paper .pm-content .pm-footnote-definition { position: relative; padding-inline-start: 1.8rem; }
+.pm-paper .pm-content .pm-footnote-definition > sup { float: inline-start; margin-inline-end: .45em; }
+.pm-paper .pm-content .pm-footnote-definition-content { margin: 0; }
 .pm-object-editor button:first-of-type { background: var(--color-brand); color: white; }
 .pm-object-editor { padding: 1.4rem; }
 .pm-object-editor textarea { min-height: 7rem; }

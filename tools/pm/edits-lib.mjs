@@ -11,11 +11,13 @@ import { parseQuartoCell } from "../../web/src/lib/prosemirror/cells.js";
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 const KINDS = ["unchanged", "beside", "type", "typing", "hidden", "object-delete", "object-source"];
 const FORMATS = ["latex", "typst", "markdown", "quarto"];
-const OBJECT_TYPES = new Set(["math_inline", "math_display", "citation", "raw_inline", "raw_block", "figure", "quarto_cell"]);
+const OBJECT_TYPES = new Set(["math_inline", "math_display", "citation", "literal", "raw_inline", "raw_block", "figure", "quarto_cell", "paragraph"]);
 // Types the object dialog edits, through the first of EXPRESSION_ATTRS they carry (editor.js).
-const DIALOG_TYPES = new Set(["math_inline", "math_display", "citation", "raw_inline", "raw_block", "quarto_cell"]);
+const DIALOG_TYPES = new Set(["math_inline", "math_display", "citation", "literal", "raw_inline", "raw_block", "quarto_cell", "paragraph"]);
 const EXPRESSION_ATTRS = ["expression", "value", "tex", "source"];
 const BOOKKEEPING = new Set(["raw", "original", "originalValue", "bodyOriginal", "leading", "trailing", "source", "prefix", "suffix", "tail"]);
+const footnoteDefinition = node => node?.type?.name === "paragraph" && /^\[\^[^\]\r\n]+\]:/.test(node.attrs?.leading || "");
+const objectNode = node => (node.type.name !== "literal" || /^\[\^[^\]\r\n]+\]$/.test(node.attrs.raw)) && OBJECT_TYPES.has(node.type.name) && (node.type.name !== "paragraph" || footnoteDefinition(node));
 
 class Failure extends Error {
   constructor(reason, message) {
@@ -68,7 +70,7 @@ function sourceRange(ctx, pos, node) {
 function findObject(ctx, text, start) {
   let found = null;
   ctx.doc.descendants((node, pos) => {
-    if (found || !OBJECT_TYPES.has(node.type.name)) return;
+    if (found || !objectNode(node)) return;
     const range = sourceRange(ctx, pos, node);
     if (!range) return;
     const actual = ctx.source.slice(range.from, range.to);
@@ -257,19 +259,28 @@ function checksFor(f) {
         edit(ctx, (tr) => tr.replaceWith(found.pos, found.pos + found.node.nodeSize, updatedNode), expected);
         return;
       }
-      const attr = found.node.type.name === "quarto_cell" ? "raw" : EXPRESSION_ATTRS.find((key) => key in found.node.attrs);
-      if (!DIALOG_TYPES.has(found.node.type.name) || !attr) fail("not-editable", `${found.node.type.name} has no source the object dialog edits`);
+      if (!DIALOG_TYPES.has(found.node.type.name) || found.node.type.name === "paragraph" && !footnoteDefinition(found.node)) fail("not-editable", `${found.node.type.name} has no source the object dialog edits`);
+      const attr = ["quarto_cell", "literal"].includes(found.node.type.name) || footnoteDefinition(found.node) ? "raw" : EXPRESSION_ATTRS.find((key) => key in found.node.attrs);
+      if (!attr) fail("not-editable", `${found.node.type.name} has no source the object dialog edits`);
       const value = String(found.node.attrs[attr]);
-      const core = value.trim();
+      const definition = footnoteDefinition(found.node);
+      const core = definition ? text : value.trim();
       const index = text.indexOf(core);
       if (!core || index < 0) fail("wrong-source", `the ${attr} attribute is not in the object's source`);
       const offset = markerOffset(core);
       const at = start + index + offset;
       const updated = value.replace(core, () => splice(core, offset, offset, "Zq"));
+      if (definition) {
+        const updatedDoc = docFor(updated, f.format);
+        if (updatedDoc.childCount !== 1 || !footnoteDefinition(updatedDoc.firstChild) || serialize(updatedDoc.toJSON(), f.format) !== updated) fail("wrong-source", "the edited footnote definition is not a complete source definition");
+        return edit(ctx, (tr) => tr.replaceWith(found.pos, found.pos + found.node.nodeSize, updatedDoc.firstChild), splice(f.source, at, at, "Zq"));
+      }
       const updatedAttrs = found.node.type.name === "quarto_cell"
         ? parseQuartoCell(updated, { cellIndex: found.node.attrs.cellIndex, startLine: found.node.attrs.startLine })?.attrs
+        : found.node.type.name === "literal"
+          ? { ...found.node.attrs, raw: updated, value: /^\[\^([^\]\r\n]+)\]$/.exec(updated)?.[1] }
         : { ...found.node.attrs, [attr]: updated };
-      if (!updatedAttrs) fail("wrong-source", "the edited cell source is not a complete Quarto fence");
+      if (!updatedAttrs || found.node.type.name === "literal" && !updatedAttrs.value) fail("wrong-source", "the edited object source is not complete");
       edit(ctx, (tr) => tr.setNodeMarkup(found.pos, undefined, updatedAttrs), splice(f.source, at, at, "Zq"));
     });
   }

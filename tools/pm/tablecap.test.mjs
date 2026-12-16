@@ -97,6 +97,6 @@ After stays.
     if (node.attrs.raw?.trim() === float || node.attrs.value?.trim() === float) preservedOwner = true;
     if (node.type.name === "table") nestedTable = true;
   });
-  assert.equal(nestedTable, false, "the captioned float is not misrepresented as a bare tabular grid");
+  assert.equal(nestedTable, true, "the captioned float contains a structured grid");
   assert(preservedOwner, "the full caption, label, rules, and tabular source stay under one exact block owner");
 });

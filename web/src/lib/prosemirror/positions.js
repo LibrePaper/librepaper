@@ -381,6 +381,9 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "container") {
+      if (format === "latex" && /^table\*?$/.test(attrs.environment || "")) {
+        return mapLatexTableFloat(block, pmPos, rawStart, raw);
+      }
       if (format === "latex" && attrs.environment === "letter") {
         const range = containerRange(block, raw, format);
         const recipient = block.childCount ? block.child(0) : null;
@@ -581,17 +584,54 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         if (paragraph.type.name !== "paragraph") return false;
         const paragraphPos = cellPos + 1;
         if (from < sourceCursor) return false;
-        hidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + from);
-        hidden(paragraphPos + 1, rawStart + from, rawStart + from + (paragraph.attrs.leading || "").length);
+        // Cell delimiters map inward without extending an inline atom’s native range.
+        sourceOnlyHidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + from + (paragraph.attrs.leading || "").length);
         if (!mapInlineChildren(paragraph, paragraphPos, rawStart + from + (paragraph.attrs.leading || "").length,
           rawStart + to - (paragraph.attrs.trailing || "").length)) return false;
-        hidden(paragraphPos + paragraph.nodeSize - 1, rawStart + to - (paragraph.attrs.trailing || "").length, rawStart + to);
+        sourceOnlyHidden(paragraphPos + paragraph.nodeSize - 1, rawStart + to - (paragraph.attrs.trailing || "").length, rawStart + to);
         sourceCursor = to;
         cellPos += cell.nodeSize;
       }
       rowPos += row.nodeSize;
     }
     hidden(pmPos + table.nodeSize - 1, rawStart + sourceCursor, rawStart + raw.length);
+    return true;
+  };
+
+  const mapLatexTableFloat = (container, pmPos, rawStart, raw) => {
+    const range = containerRange(container, raw, "latex");
+    if (!range) return false;
+    let sourceCursor = rawStart + range[0];
+    const sourceEnd = rawStart + range[1];
+    let visual = pmPos + 1;
+    sourceOnlyHidden(visual, rawStart, sourceCursor);
+    const skipLayout = at => {
+      while (at < sourceEnd) {
+        const whitespace = /^[\t \r\n]*/.exec(source.slice(at, sourceEnd))[0].length;
+        at += whitespace;
+        const syntax = /^\\(?:label\s*\{[^{}]*\}|centering\b|small\b|footnotesize\b|scriptsize\b)/.exec(source.slice(at, sourceEnd));
+        if (!syntax) break;
+        at += syntax[0].length;
+      }
+      return at;
+    };
+    for (let index = 0; index < container.childCount; index++) {
+      const child = container.child(index);
+      const childRaw = rawOf(child);
+      if (typeof childRaw !== "string" || !childRaw) return false;
+      const at = skipLayout(sourceCursor);
+      if (at + childRaw.length > sourceEnd || !source.startsWith(childRaw, at)) return false;
+      hidden(visual, sourceCursor, at);
+      add(visual, at, -1);
+      const ok = mapBlockContent(child, visual, at, childRaw, at, at + childRaw.length);
+      if (!ok && child.type.name !== "raw_block" && child.type.name !== "math_display") return false;
+      sourceCursor = at + childRaw.length;
+      visual += child.nodeSize;
+    }
+    const trailing = skipLayout(sourceCursor);
+    if (source.slice(trailing, sourceEnd).trim()) return false;
+    hidden(visual, sourceCursor, sourceEnd);
+    sourceOnlyHidden(pmPos + container.nodeSize - 1, sourceEnd, rawStart + raw.length);
     return true;
   };
 

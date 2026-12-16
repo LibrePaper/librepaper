@@ -1,3 +1,4 @@
+import { parseTypstTableFigure } from "./typst-table-figure.js";
 import { findLinkCandidates } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
@@ -10,6 +11,7 @@ import { blockquoteNodeSpec } from "./blockquote.js";
 import { scanSymbols } from "./symbols.js";
 import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexFrame, parseLatexList, parseTypstContainer, typstBlockQuoteArgs, typstContainerDeclarations } from "./advanced.js";
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
+import { parseLatexTableFloat } from "./texfloat.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
 import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, parseTypstHeadingCall, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
 import { findMetadataTitle, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
@@ -261,6 +263,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (letter) return withOriginal(letter, s, fmt);
     const frontmatter = parseLatexFrontmatter(s, parseBlocks, inline => parseInline(inline, fmt, context));
     if (frontmatter) return frontmatter.type === "raw_block" ? frontmatter : withOriginal(frontmatter, s, fmt);
+    const tableFloat = parseLatexTableFloat(s, value => parseInline(value, fmt, context));
+    if (tableFloat) return withOriginal(tableFloat, s, fmt);
     const container = parseLatexContainer(s, context.theorems, parseBlocks);
     if (container) return withOriginal(container, s, fmt);
     const classParagraph = parseLatexClassParagraph(s, inline => parseInline(inline, fmt, context));
@@ -274,6 +278,12 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
       return node("raw_block", { value: s, format: fmt });
     }
     const container = parseTypstContainer(s, value => paragraphs(value, fmt, context), context.typstContainers);
+    // Before the #figure branch below, which would read a table cell like [$x$] as display math.
+    const figure = parseTypstTableFigure(s, { parseTable, parseInline: value => parseInline(value, fmt, context) });
+    if (figure) {
+      figure.content[1] = withOriginal(figure.content[1], figure.content[1].attrs.raw, fmt);
+      return withOriginal(figure, s, fmt);
+    }
     if (container) return withOriginal(container, s, fmt);
   }
   if (/^\s*\\begin\{(?:tabular|tabular\*|longtable)\}/.test(s) || fmt === "typst" && /^\s*#(?:table|grid)\s*\(/.test(s)) {
@@ -703,11 +713,38 @@ function renderBlock(n, fmt) {
   if (n.type === "heading") return `${a.leading || ""}${fmt === "latex" ? `\\${a.command || latexHeadingCommandForLevel(a.level, Boolean(a.bookLike))}${a.optional ? `[${a.optional}]` : ""}{${text}}` : `${"=".repeat(a.level)} ${text}`}${a.trailing || ""}`;
   if (n.type === "paragraph") return `${a.leading || ""}${renderInlineChildren(children, fmt)}${a.trailing || ""}`;
   if (n.type === "container") {
+    // Splice the table and caption into the native wrapper; joinBlocks would add a newline between them.
+    if (fmt === "typst" && a.environment === "figure" && typeof a.raw === "string" &&
+        Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
+      const [table, caption] = children;
+      const tableText = children.length === 2 && table?.type === "table" && caption?.type === "paragraph" ? renderBlock(table, fmt) : null;
+      if (tableText == null) return a.raw;
+      return a.raw.slice(0, a.bodyStart) + tableText + renderBlock(caption, fmt) + a.raw.slice(a.bodyEnd);
+    }
     // A split or emptied description would add blank lines inside one LaTeX argument, so keep the source.
     if (fmt === "latex" && a.environment === "cventry" && typeof a.raw === "string" &&
         Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
       if (children.length !== 1 || children[0].type !== "paragraph") return a.raw;
       return a.raw.slice(0, a.bodyStart) + renderBlock(children[0], fmt) + a.raw.slice(a.bodyEnd);
+    }
+    if (fmt === "latex" && /^table\*?$/.test(a.environment || "") && typeof a.raw === "string") {
+      const range = latexEnvironment(a.raw, a.raw.match(/^\s*/)?.[0].length || 0);
+      if (!range) return a.raw;
+      const edits = [];
+      let cursor = range.openEnd;
+      for (const child of children) {
+        const original = child.attrs?.raw ?? (child.type === "raw_block" ? child.attrs?.value : null);
+        if (typeof original !== "string" || !original) return a.raw;
+        const from = a.raw.indexOf(original, cursor);
+        if (from < 0 || from + original.length > range.closeStart) return a.raw;
+        const insert = renderBlock(child, fmt);
+        if (typeof insert !== "string") return a.raw;
+        if (insert !== original) edits.push({ from, to: from + original.length, insert });
+        cursor = from + original.length;
+      }
+      let result = a.raw;
+      for (const edit of edits.reverse()) result = result.slice(0, edit.from) + edit.insert + result.slice(edit.to);
+      return result;
     }
     if (fmt === "latex" && a.environment === "frontmatter" && typeof a.raw === "string" &&
         Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
@@ -797,7 +834,7 @@ function renderBlock(n, fmt) {
     return fmt === "latex" ? `\\begin{${a.environment || "figure"}}${a.options || ""}\n${a.leading || ""}\\includegraphics${a.graphicsOptions || ""}{${a.src}}\n\\caption{${caption}}${a.trailing || ""}${a.label ? `\n\\label{${a.label}}` : ""}\n\\end{${a.environment || "figure"}}` : `#figure(image("${a.src}"), caption: [${caption}])${a.label ? ` <${a.label}>` : ""}`;
   }
   if (n.type === "raw_block") return a.value;
-  if (n.type === "table") return serializeTable(n, fmt, { serializeInline: child => renderInline(child, fmt) });
+  if (n.type === "table") return serializeTable(n, fmt, { serializeInline: child => renderInline(child, fmt) }) ?? a.raw ?? "";
   if (n.type === "quarto_cell") return renderQuartoCell(n);
   // Reuse the item delimiters and indentation when editing existing list text.
   if ((n.type === "ordered_list" || n.type === "bullet_list") && a.raw) {

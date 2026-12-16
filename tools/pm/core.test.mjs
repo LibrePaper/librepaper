@@ -94,7 +94,12 @@ test("Typst sample round trips and recognizes nested structures", () => {
   assert.equal(assumption.attrs.title, "Independence");
   assert.equal(assumption.content.find(n => n.type === "ordered_list")?.content.length, 2);
   assert.ok(doc.content.some(n => n.type === "figure" && n.attrs.src === "effects.svg"));
-  assert.ok(doc.content.some(n => n.type === "math_display"));
+  const displayed = doc.content.find(n => n.type === "container" && n.attrs.environment === "figure");
+  assert.equal(displayed.attrs.label, "eq-ate");
+  const table = displayed.content[0];
+  assert.equal(table.type, "table");
+  assert.equal(table.content[0].content[0].content[0].content[0].type, "math_inline");
+  assert.equal(displayed.content[1].content[0].text, "The estimand used in the analysis.");
 });
 
 test("editing one heading keeps untouched source blocks verbatim", () => {

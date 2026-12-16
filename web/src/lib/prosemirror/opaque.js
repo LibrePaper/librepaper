@@ -1,3 +1,4 @@
+import { parseLatexTableFloat } from "./texfloat.js";
 import { parseTypstHeadingCall } from "./headings.js";
 import { balancedGroupEnd, scanInlineCode, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { latexEnvironment, typstBlockQuoteArgs } from "./advanced.js";
@@ -173,6 +174,10 @@ export function protect(source, format, { environments = new Map(), typstContain
         while (i + 1 < lines.length) text += lines[++i];
       }
       const math = /^(equation|align|gather)\*?$/.test(env);
+      if (range && /^table\*?$/.test(env)) {
+        append(!parseLatexTableFloat(text, () => []), text);
+        continue;
+      }
       append(!range || !latexEnvironments.has(env) || (!math && env !== "frontmatter" && isLatexUnsafe(text, latexEnvironments)), text);
       continue;
     }

@@ -37,6 +37,8 @@ import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChang
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
+const footnoteReference = node => node?.type?.name === "literal" && ["markdown", "quarto"].includes(node.attrs.format) && /^\[\^[^\]\r\n]+\]$/.test(node.attrs.raw || "");
+const footnoteDefinition = node => node?.type?.name === "paragraph" && /^\[\^[^\]\r\n]+\]:/.test(node.attrs?.leading || "");
 
 function keepPositionVisible(view, pos, margin = 24) {
   const scroller = view.dom.closest(".pm-app-scroll");
@@ -147,6 +149,11 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
   content.setAttribute("aria-label", label);
   const sourceOf = n => {
     const raw = String(n.attrs.key ?? n.attrs.label ?? n.attrs.value ?? n.attrs.source ?? "");
+    if (n.type.name === "literal") {
+      const footnote = /^\[\^([^\]\r\n]+)\]$/.exec(String(n.attrs.raw ?? raw));
+      content.classList.toggle("pm-footnote-reference", Boolean(footnote));
+      return footnote ? footnote[1] : raw;
+    }
     if (n.type.name === "citation" && n.attrs.format === "typst") return `@${n.attrs.value}${n.attrs.locator ? `[${n.attrs.locator}]` : ""}`;
     if (n.type.name === "raw_inline" && ["latex", "typst"].includes(n.attrs.format)) {
       const span = scanInlineCode(raw, n.attrs.format).find(item => item.from === 0 && item.to === raw.length);
@@ -188,6 +195,28 @@ function atomNodeView({ node, view, getPos, label, className, open }) {
     },
     ignoreMutation: () => true,
   };
+}
+
+/** @returns {import("prosemirror-view").NodeView | null} */
+function footnoteDefinitionNodeView({ node, view, getPos, label, open }) {
+  if (!footnoteDefinition(node)) return null;
+  const dom = document.createElement("div");
+  dom.className = "pm-footnote-definition";
+  const contentDOM = document.createElement("p");
+  contentDOM.className = "pm-footnote-definition-content";
+  const action = createFrameAction(label, () => {
+    const pos = getPos();
+    if (typeof pos !== "number") return;
+    const context = captureEditorContext(view);
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    view.focus();
+    open(context);
+  });
+  const marker = document.createElement("sup");
+  marker.contentEditable = "false";
+  marker.textContent = node.attrs.leading.trim().slice(2, -2);
+  dom.append(action, marker, contentDOM);
+  return { dom, contentDOM, update: next => footnoteDefinition(next) && next.attrs.leading === node.attrs.leading };
 }
 
 function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, openFrame }) {
@@ -250,7 +279,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   dom.className = "pm-container";
   const title = document.createElement("input");
   title.className = "pm-container-title";
-  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "cventry"].includes(node.attrs.environment);
+  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "cventry", "table", "table*"].includes(node.attrs.environment);
   title.type = "text";
   title.value = String(node.attrs.title ?? "");
   let titleBaseRaw = node.attrs.raw;
@@ -284,7 +313,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   dom.append(heading, contentDOM);
   const updateLayout = current => {
     const environment = String(current.attrs.environment || "");
-    const layout = format === "typst" && ["align", "block", "columns", "quote"].includes(environment);
+    const layout = format === "typst" && ["align", "block", "columns", "quote", "figure"].includes(environment);
     dom.className = `pm-container${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
     dom.dataset.env = environment;
     if (format === "latex" && environment === "cventry") kind.textContent = String(current.attrs.title || environment);
@@ -354,19 +383,22 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
     return true;
   };
   const openNode = (pos, node, recovered = null, restoreContext = null) => {
-    const attr = node.type.name === "quarto_cell" ? "raw" : expressionAttr(node.attrs) ?? ("key" in node.attrs ? "key" : null);
+    const attr = node.type.name === "quarto_cell" || node.type.name === "literal" || footnoteDefinition(node) ? "raw" : expressionAttr(node.attrs) ?? ("key" in node.attrs ? "key" : null);
     if (!attr) return false;
     const dialog = document.createElement("dialog");
     dialog.className = "pm-object-editor";
-    dialog.setAttribute("aria-label", node.type.name === "citation" ? labels.editCitation : ["raw_block", "raw_inline", "quarto_cell"].includes(node.type.name) ? labels.editSource : labels.editMath);
+    dialog.setAttribute("aria-label", node.type.name === "citation" ? labels.editCitation : ["raw_block", "raw_inline", "literal", "quarto_cell"].includes(node.type.name) || footnoteDefinition(node) ? labels.editSource : labels.editMath);
     const input = document.createElement("textarea");
-    const initialValue = String(node.type.name === "quarto_cell" ? renderQuartoCell(node) : node.attrs[attr] ?? "").replace(/\r\n?/g, "\n");
+    const nativeValue = footnoteDefinition(node)
+      ? serialize({ type: "doc", content: [node.toJSON()] }, node.attrs.format)
+      : node.type.name === "quarto_cell" ? renderQuartoCell(node) : node.attrs[attr] ?? "";
+    const initialValue = String(nativeValue).replace(/\r\n?/g, "\n");
     const owner = recovered?.owner || { pos, type: node.type.name, attr, value: node.attrs[attr], raw: node.attrs.raw ?? null };
     const baseSource = recovered?.baseSource ?? getSource();
     const stale = Boolean(recovered?.stale || getSource() !== baseSource);
     input.value = recovered?.draft ?? initialValue;
     input.setAttribute("aria-label", dialog.getAttribute("aria-label"));
-    input.rows = ["raw_block", "math_display", "quarto_cell"].includes(node.type.name) ? 8 : node.type.name === "raw_inline" ? 5 : 2;
+    input.rows = ["raw_block", "math_display", "quarto_cell"].includes(node.type.name) || footnoteDefinition(node) ? 8 : node.type.name === "raw_inline" ? 5 : 2;
     const apply = document.createElement("button");
     apply.type = "button";
     apply.textContent = labels.apply;
@@ -388,10 +420,34 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
         if (!parsed) { input.setAttribute("aria-invalid", "true"); return; }
         updated = parsed.attrs;
       }
-      const tr = view.state.tr.setNodeMarkup(pos, undefined, updated);
-      tr.setSelection(NodeSelection.create(tr.doc, pos));
+      if (currentNode.type.name === "literal") {
+        const footnote = /^\[\^([^\]\r\n]+)\]$/.exec(value);
+        if (!footnote) { input.setAttribute("aria-invalid", "true"); return; }
+        updated = { ...updated, raw: value, value: footnote[1] };
+      }
+      const tr = view.state.tr;
+      if (footnoteDefinition(currentNode) && !value.trim()) {
+        tr.delete(pos, pos + currentNode.nodeSize);
+        tr.setSelection(Selection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size))));
+      } else {
+        if (footnoteDefinition(currentNode)) {
+          const format = currentNode.attrs.format;
+          let parsedDoc;
+          try { parsedDoc = view.state.schema.nodeFromJSON(parse(value, format)); }
+          catch { input.setAttribute("aria-invalid", "true"); return; }
+          const parsed = parsedDoc.childCount === 1 ? parsedDoc.firstChild : null;
+          if (!footnoteDefinition(parsed) || serialize(parsedDoc.toJSON(), format) !== value) { input.setAttribute("aria-invalid", "true"); return; }
+          tr.replaceWith(pos, pos + currentNode.nodeSize, parsed);
+        } else tr.setNodeMarkup(pos, undefined, updated);
+        tr.setSelection(NodeSelection.create(tr.doc, pos));
+      }
       if (active) active.committed = true;
       view.dispatch(tr);
+      if (active && getSource() === baseSource && input.value !== initialValue) {
+        active.committed = false;
+        input.setAttribute("aria-invalid", "true");
+        return;
+      }
       close({ discard: true, restore: false });
       view.focus();
     };
@@ -420,7 +476,7 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
   };
   const open = restoreContext => {
     const selection = view.state.selection;
-    if (!(selection instanceof NodeSelection) || !["math_inline", "math_display", "citation", "raw_block", "raw_inline", "quarto_cell"].includes(selection.node.type.name)) return false;
+    if (!(selection instanceof NodeSelection) || !(footnoteDefinition(selection.node) || footnoteReference(selection.node) || ["math_inline", "math_display", "citation", "raw_block", "raw_inline", "quarto_cell"].includes(selection.node.type.name))) return false;
     close();
     return openNode(selection.from, selection.node, null, restoreContext);
   };
@@ -969,9 +1025,13 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     clipboardTextSerializer: slice => visibleClipboardText(slice, format),
     nodeViews: {
       ...(cellIntegration?.nodeViews || {}),
+      paragraph: (node, view, getPos) => footnoteDefinitionNodeView({ node, view, getPos, label: text.editSource, open: context => objectEditor.open(context) }),
       math_inline: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, open: context => objectEditor.open(context) }),
       math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, actionLabel: text.editSource, display: true, open: context => objectEditor.open(context) }),
       citation: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editCitation, className: "pm-citation", open: context => objectEditor.open(context) }),
+      literal: (node, view, getPos) => ["markdown", "quarto"].includes(node.attrs.format) && /^\[\^[^\]\r\n]+\]$/.test(node.attrs.raw || "")
+        ? atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw-inline", open: context => objectEditor.open(context) })
+        : null,
       raw_inline: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw-inline", open: context => objectEditor.open(context) }),
       raw_block: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw", open: context => objectEditor.open(context) }),
       figure: (node, view, getPos) => figureNodeView({
@@ -986,7 +1046,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
     handleKeyDown(_view, event) {
       if (event.key === "Escape" && objectEditor.close()) return true;
-      if (event.key === "Enter" && view.state.selection instanceof NodeSelection && ["math_inline", "math_display", "citation", "raw_block", "raw_inline", "quarto_cell"].includes(view.state.selection.node.type.name)) return objectEditor.open();
+      if (event.key === "Enter" && view.state.selection instanceof NodeSelection) return objectEditor.open();
       return false;
     },
     handleDOMEvents: {

@@ -80,8 +80,9 @@ function objectDelete({ before, after, source, map, transactions }) {
 
   const node = before.doc.nodeAt(step.from);
   const type = nodeType(node);
-  const object = node?.isAtom || node?.type?.spec?.atom || node?.isLeaf || type === "figure" || type === "raw_block" || type === "math_display";
-  if (!node || step.from + node.nodeSize !== step.to || !object || type === "text" || type === "paragraph" || type === "heading") return fail();
+  const footnoteDefinition = type === "paragraph" && ["markdown", "quarto"].includes(node?.attrs?.format) && /^\[\^[^\]\r\n]+\]:/.test(node?.attrs?.leading || "");
+  const object = node?.isAtom || node?.type?.spec?.atom || node?.isLeaf || type === "figure" || type === "raw_block" || type === "math_display" || footnoteDefinition;
+  if (!node || step.from + node.nodeSize !== step.to || !object || type === "text" || type === "paragraph" && !footnoteDefinition || type === "heading") return fail();
   const found = { node, pos: step.from };
 
   // Confirm the transaction removed only that node and left the rest intact.
@@ -92,8 +93,10 @@ function objectDelete({ before, after, source, map, transactions }) {
     const block = { from: found.pos, to: found.pos + node.nodeSize };
     const owner = entryAt(map, block);
     if (!owner || nodeType(owner.node) !== type || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return fail();
-    const raw = (owner.node.attrs?.raw ?? owner.node.attrs?.value)?.trim();
-    const nodeRaw = (node.attrs?.raw ?? node.attrs?.value)?.trim();
+    const rawValue = owner.node.attrs?.raw ?? owner.node.attrs?.value;
+    const nodeValue = node.attrs?.raw ?? node.attrs?.value;
+    const raw = footnoteDefinition ? rawValue : rawValue?.trim();
+    const nodeRaw = footnoteDefinition ? nodeValue : nodeValue?.trim();
     if (typeof raw !== "string" || !raw || raw !== nodeRaw) return fail();
     const from = source.indexOf(raw, owner.start);
     const to = from < 0 ? null : from + raw.length;
