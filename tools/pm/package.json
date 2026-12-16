@@ -1,0 +1,26 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "vite preview --host 127.0.0.1 --port 4179",
+    "test": "node --test core.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/source-serif-4": "^5.3.2",
+    "katex": "^0.19.1",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.13.0",
+    "prosemirror-view": "^1.44.4"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

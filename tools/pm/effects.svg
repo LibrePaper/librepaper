@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 380" role="img" aria-labelledby="title desc">
+  <title id="title">Average treatment effect estimates by model</title>
+  <desc id="desc">Three positive estimates with confidence intervals, centered on a horizontal zero line.</desc>
+  <rect width="800" height="380" fill="#fff"/>
+  <g font-family="Arial, sans-serif" fill="#4a5665">
+    <text x="54" y="34" font-size="17" font-weight="700" fill="#17253a">Estimated average treatment effect</text>
+    <text x="54" y="57" font-size="12" fill="#7d8793">Point estimates and 95% confidence intervals</text>
+    <text x="54" y="110" font-size="13">Primary model</text>
+    <text x="54" y="185" font-size="13">Adjusted covariates</text>
+    <text x="54" y="260" font-size="13">Narrow bandwidth</text>
+    <text x="54" y="334" font-size="11" fill="#7d8793">Effect on outcome (standard deviations)</text>
+  </g>
+  <g stroke="#e8ebef" stroke-width="1">
+    <path d="M250 82v216M350 82v216M450 82v216M550 82v216M650 82v216"/>
+    <path d="M250 122h400M250 197h400M250 272h400"/>
+  </g>
+  <path d="M350 75v226" stroke="#8993a0" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <g stroke="#287e71" stroke-width="4" stroke-linecap="round">
+    <path d="M400 122h145M400 114v16M545 114v16"/>
+    <path d="M380 197h155M380 189v16M535 189v16"/>
+    <path d="M370 272h140M370 264v16M510 264v16"/>
+  </g>
+  <g fill="#287e71" stroke="#fff" stroke-width="2">
+    <circle cx="470" cy="122" r="7"/><circle cx="455" cy="197" r="7"/><circle cx="440" cy="272" r="7"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="12" fill="#455261">
+    <text x="665" y="126">0.24</text><text x="665" y="201">0.21</text><text x="665" y="276">0.18</text>
+    <text x="246" y="317">−0.2</text><text x="347" y="317">0</text><text x="447" y="317">0.2</text><text x="547" y="317">0.4</text><text x="647" y="317">0.6</text>
+  </g>
+</svg>

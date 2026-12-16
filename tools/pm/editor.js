@@ -1,0 +1,402 @@
+import katex from "katex";
+import "katex/dist/katex.min.css";
+import "./editor.css";
+import { Schema } from "prosemirror-model";
+import { EditorState, NodeSelection } from "prosemirror-state";
+import { EditorView } from "prosemirror-view";
+import { undo, redo, history } from "prosemirror-history";
+import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
+import { keymap } from "prosemirror-keymap";
+import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
+import { parse, serialize, nodeSpecs, markSpecs } from "./core.js";
+
+const effectsImage = new URL("./effects.svg", import.meta.url).href;
+const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
+
+function labelsFor(labels) {
+  return {
+    document: labels.document ?? "",
+    editMath: labels.editMath ?? "",
+    apply: labels.apply ?? "",
+    cancel: labels.cancel ?? "",
+    editCitation: labels.editCitation ?? "",
+    editSource: labels.editSource ?? "",
+    figure: labels.figure ?? "",
+    containerTitle: labels.containerTitle ?? "",
+  };
+}
+
+function mathNodeView({ node, view, getPos, label, display = false, open }) {
+  const dom = document.createElement(display ? "div" : "span");
+  dom.className = display ? "pm-atom pm-display-math" : "pm-atom pm-math";
+  dom.setAttribute("role", "button");
+  dom.setAttribute("tabindex", "0");
+  dom.setAttribute("aria-label", label);
+  dom.title = label;
+  let current = node;
+
+  const render = () => {
+    const attr = expressionAttr(current.attrs);
+    let source = attr ? String(current.attrs[attr] ?? "") : "";
+    if (display && current.attrs.format === "latex") source = source.replace(/\\label\s*\{[^{}]*\}/g, "");
+    if (current.attrs.format === "typst") {
+      source = source.replace(/\btau\b/g, "\\tau");
+      if (/&=/.test(source) && !/\\begin\s*\{aligned\}/.test(source)) {
+        source = `\\begin{aligned}\n${source.split(/\s*\\?\r?\n/).join(" \\\\\n")}\n\\end{aligned}`;
+      }
+    }
+    dom.replaceChildren();
+    try {
+      const rendered = katex.renderToString(String(source ?? ""), {
+        displayMode: display,
+        throwOnError: false,
+        strict: "ignore",
+        trust: false,
+        output: "html",
+      });
+      const template = document.createElement("template");
+      template.innerHTML = rendered;
+      dom.append(template.content);
+    } catch {
+      dom.textContent = String(source ?? "");
+    }
+  };
+  render();
+  const select = () => {
+    const pos = getPos();
+    if (typeof pos !== "number") return;
+    const tr = view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos));
+    view.dispatch(tr);
+    view.focus();
+    open?.();
+  };
+  dom.addEventListener("click", event => { event.preventDefault(); select(); });
+  dom.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(); }
+  });
+  return {
+    dom,
+    update(next) {
+      if (next.type !== current.type) return false;
+      current = next;
+      render();
+      return true;
+    },
+    selectNode() { dom.classList.add("ProseMirror-selectednode"); },
+    deselectNode() { dom.classList.remove("ProseMirror-selectednode"); },
+    ignoreMutation: () => true,
+  };
+}
+
+function atomNodeView({ node, view, getPos, label, className, open }) {
+  const dom = document.createElement(node.isBlock ? "div" : "span");
+  dom.className = `pm-atom ${className}`;
+  dom.setAttribute("role", "button");
+  dom.setAttribute("tabindex", "0");
+  dom.setAttribute("aria-label", label);
+  const text = node.attrs.key ?? node.attrs.label ?? node.attrs.value ?? node.attrs.source ?? "";
+  dom.textContent = String(text);
+  dom.title = label;
+  const select = () => {
+    const pos = getPos();
+    if (typeof pos !== "number") return;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    view.focus();
+    open();
+  };
+  dom.addEventListener("click", event => { event.preventDefault(); select(); });
+  dom.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(); }
+  });
+  return {
+    dom,
+    update(next) {
+      if (next.type !== node.type) return false;
+      dom.textContent = String(next.attrs.key ?? next.attrs.label ?? next.attrs.value ?? next.attrs.source ?? "");
+      return true;
+    },
+    ignoreMutation: () => true,
+  };
+}
+
+function figureNodeView({ node, view, getPos, label }) {
+  const dom = document.createElement("figure");
+  dom.className = "pm-figure";
+  const imageSource = String(node.attrs.src ?? "");
+  if (["effects.svg", "./effects.svg"].includes(imageSource)) {
+    const image = document.createElement("img");
+    image.src = effectsImage;
+    image.alt = "";
+    image.draggable = false;
+    dom.append(image);
+    image.addEventListener("click", event => {
+      event.preventDefault();
+      const pos = getPos();
+      if (typeof pos === "number") view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    });
+  } else if (imageSource) {
+    const placeholder = document.createElement("span");
+    placeholder.className = "pm-figure-placeholder";
+    placeholder.textContent = imageSource;
+    dom.append(placeholder);
+  }
+  const contentDOM = document.createElement("figcaption");
+  contentDOM.className = "pm-caption";
+  dom.setAttribute("aria-label", label);
+  dom.append(contentDOM);
+  return {
+    dom,
+    contentDOM,
+    update(next) { return next.type === node.type && String(next.attrs.src ?? "") === imageSource; },
+  };
+}
+
+function containerNodeView({ node, view, getPos, label }) {
+  const dom = document.createElement("section");
+  dom.className = "pm-container";
+  const title = document.createElement("input");
+  title.className = "pm-container-title";
+  title.type = "text";
+  title.value = String(node.attrs.title ?? "");
+  title.setAttribute("aria-label", node.attrs.environment);
+  title.placeholder = node.attrs.environment;
+  title.addEventListener("input", () => {
+    const pos = getPos();
+    if (typeof pos !== "number") return;
+    const current = view.state.doc.nodeAt(pos);
+    if (!current || current.type !== node.type) return;
+    view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, title: title.value }));
+  });
+  const contentDOM = document.createElement("div");
+  contentDOM.className = "pm-container-body";
+  const heading = document.createElement("div");
+  heading.className = "pm-env-heading";
+  heading.contentEditable = "false";
+  const kind = document.createElement("span");
+  kind.textContent = node.attrs.environment;
+  heading.append(kind, title);
+  dom.append(heading, contentDOM);
+  const stopEvent = event => event.target === title;
+  return {
+    dom,
+    contentDOM, stopEvent,
+    update(next) {
+      if (next.type !== node.type) return false;
+      if (document.activeElement !== title && title.value !== String(next.attrs.title ?? "")) title.value = String(next.attrs.title ?? "");
+      return true;
+    },
+  };
+}
+
+function makeObjectEditor(view, labels) {
+  let active = null;
+  const close = () => {
+    if (active?.dialog.open) active.dialog.close();
+    active?.dialog.remove();
+    active = null;
+  };
+  const open = () => {
+    const selection = view.state.selection;
+    if (!(selection instanceof NodeSelection) || !["math_inline", "math_display", "citation", "raw_block"].includes(selection.node.type.name)) return false;
+    close();
+    const node = selection.node;
+    const attr = expressionAttr(node.attrs) ?? ("key" in node.attrs ? "key" : null);
+    if (!attr) return false;
+    const dialog = document.createElement("dialog");
+    dialog.className = "pm-object-editor";
+    dialog.setAttribute("aria-label", node.type.name === "citation" ? labels.editCitation : node.type.name === "raw_block" ? labels.editSource : labels.editMath);
+    const input = document.createElement("textarea");
+    input.value = String(node.attrs[attr] ?? "");
+    input.setAttribute("aria-label", dialog.getAttribute("aria-label"));
+    input.rows = node.type.name === "raw_block" || node.type.name === "math_display" ? 8 : 2;
+    const apply = document.createElement("button");
+    apply.type = "button";
+    apply.textContent = labels.apply;
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = labels.cancel;
+    const pos = selection.from;
+    const originalNode = node;
+    const commit = () => {
+      const currentNode = view.state.doc.nodeAt(pos);
+      if (!currentNode || currentNode.type !== originalNode.type || !expressionAttr(currentNode.attrs)) return close();
+      const updated = { ...currentNode.attrs, [attr]: input.value };
+      const tr = view.state.tr.setNodeMarkup(pos, undefined, updated);
+      tr.setSelection(NodeSelection.create(tr.doc, pos));
+      view.dispatch(tr);
+      close();
+      view.focus();
+    };
+    apply.addEventListener("click", commit);
+    cancel.addEventListener("click", () => { close(); view.focus(); });
+    dialog.addEventListener("cancel", event => { event.preventDefault(); close(); view.focus(); });
+    input.addEventListener("keydown", event => {
+      if (event.key === "Escape") { event.preventDefault(); close(); view.focus(); }
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); commit(); }
+    });
+    const heading = document.createElement("strong");
+    heading.textContent = dialog.getAttribute("aria-label");
+    dialog.append(heading, input, apply, cancel);
+    document.body.append(dialog);
+    dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
+    dialog.addEventListener("click", event => { if (event.target === dialog) { close(); view.focus(); } });
+    active = { dialog };
+    dialog.showModal();
+    input.focus();
+    input.select();
+    return true;
+  };
+  return { open, close };
+}
+
+export function createEditor(host, { source, format, onChange = () => {}, onSelect = () => {}, labels = {} }) {
+  const text = labelsFor(labels);
+  const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
+  const surface = document.createElement("div");
+  surface.className = "pm-surface";
+  host.replaceChildren(surface);
+  let updating = false;
+  let draft = source;
+  const toDoc = value => {
+    const json = parse(value, format);
+    if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
+    return schema.nodeFromJSON(json);
+  };
+  const initialDoc = toDoc(source);
+  const objectEditor = { open: () => false, close: () => {} };
+
+  const heading = level => (state, dispatch, view) => {
+    const block = state.selection.$from.parent;
+    const attrs = { level };
+    if (block.type === schema.nodes.heading && state.selection.$from.sameParent(state.selection.$to)) {
+      if (block.attrs.level === level) return true;
+      const command = ["", "section", "subsection", "subsubsection"][level];
+      Object.assign(attrs, block.attrs, { level, command: format === "latex" ? command + (block.attrs.command.endsWith("*") ? "*" : "") : "" });
+    }
+    return setBlockType(schema.nodes.heading, attrs)(state, dispatch, view);
+  };
+  const commands = {
+    bold: toggleMark(schema.marks.strong),
+    italic: toggleMark(schema.marks.em),
+    paragraph: setBlockType(schema.nodes.paragraph),
+    h1: heading(1),
+    h2: heading(2),
+    h3: heading(3),
+    bullet: wrapInList(schema.nodes.bullet_list),
+    ordered: wrapInList(schema.nodes.ordered_list),
+    undo,
+    redo,
+    math: insertAtom("math_inline", "x"),
+    displayMath: insertAtom("math_display", "x"),
+    editMath: () => objectEditor.open(),
+  };
+
+  function insertAtom(name, value) {
+    const type = schema.nodes[name];
+    if (!type) return () => false;
+    return (state, dispatch) => {
+      const attrs = type.defaultAttrs ?? {};
+      const attr = expressionAttr(attrs) ?? expressionAttr(Object.fromEntries(Object.keys(type.spec.attrs ?? {}).map(key => [key, null])));
+      const nodeAttrs = { ...attrs, ...(attr ? { [attr]: value } : {}) };
+      if ("format" in nodeAttrs) nodeAttrs.format = format;
+      const node = type.create(nodeAttrs);
+      if (!dispatch) return true;
+      dispatch(state.tr.replaceSelectionWith(node).scrollIntoView());
+      return true;
+    };
+  }
+
+  const plugins = [history(), keymap({
+    "Mod-z": undo,
+    "Mod-y": redo,
+    "Mod-Shift-z": redo,
+    "Mod-b": commands.bold,
+    "Mod-i": commands.italic,
+    ...baseKeymap,
+    Enter: (state, dispatch, view) => {
+      const item = schema.nodes.list_item;
+      if (item && splitListItem(item)(state, dispatch, view)) return true;
+      return baseKeymap.Enter(state, dispatch, view);
+    },
+    Backspace: baseKeymap.Backspace,
+    Tab: schema.nodes.list_item ? sinkListItem(schema.nodes.list_item) : () => false,
+    "Shift-Tab": schema.nodes.list_item ? liftListItem(schema.nodes.list_item) : () => false,
+  })];
+
+  const view = new EditorView(surface, {
+    state: EditorState.create({ schema, doc: initialDoc, plugins }),
+    dispatchTransaction(tr) {
+      const state = view.state.apply(tr);
+      view.updateState(state);
+      if (tr.docChanged && !updating) {
+        draft = serialize(state.doc.toJSON(), format);
+        onChange(draft);
+      }
+      if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
+    },
+    attributes: { class: "pm-content", role: "textbox", "aria-multiline": "true", "aria-label": text.document },
+    nodeViews: {
+      math_inline: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, open: () => objectEditor.open() }),
+      math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, display: true, open: () => objectEditor.open() }),
+      citation: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editCitation, className: "pm-citation", open: () => objectEditor.open() }),
+      raw_block: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw", open: () => objectEditor.open() }),
+      figure: (node, view, getPos) => figureNodeView({ node, view, getPos, label: text.figure }),
+      container: (node, view, getPos) => containerNodeView({ node, view, getPos, label: text.containerTitle }),
+    },
+    handleKeyDown(_view, event) {
+      if (event.key === "Escape" && objectEditor.close()) return true;
+      if (event.key === "Enter" && view.state.selection instanceof NodeSelection && ["math_inline", "math_display", "citation", "raw_block"].includes(view.state.selection.node.type.name)) return objectEditor.open();
+      return false;
+    },
+  });
+
+  const objectControls = makeObjectEditor(view, text);
+  objectEditor.open = objectControls.open;
+  objectEditor.close = objectControls.close;
+  function notifySelection(state) {
+    const sel = state.selection;
+    const $from = sel.$from;
+    const block = $from.parent;
+    const marks = state.storedMarks ?? $from.marks();
+    onSelect({
+      level: block.type.name === "heading" ? block.attrs.level : 0,
+      strong: marks.some(mark => mark.type.name === "strong"),
+      em: marks.some(mark => mark.type.name === "em"),
+      from: null,
+      to: null,
+    });
+  }
+
+  host.pmEditor = view;
+  notifySelection(view.state);
+  return {
+    view,
+    focus: () => view.focus(),
+    command(name) {
+      const cmd = commands[name];
+      if (typeof cmd === "function") {
+        view.focus();
+        cmd(view.state, view.dispatch, view);
+        view.focus();
+      }
+    },
+    getSource: () => draft,
+    setSource(next) {
+      const doc = toDoc(next);
+      updating = true;
+      try {
+        draft = next;
+        view.updateState(EditorState.create({ schema, doc, plugins: view.state.plugins }));
+      } finally {
+        updating = false;
+      }
+      notifySelection(view.state);
+    },
+    destroy() {
+      objectEditor.close();
+      view.destroy();
+      host.replaceChildren();
+      delete host.pmEditor;
+    },
+  };
+}
