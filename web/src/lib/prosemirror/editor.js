@@ -43,7 +43,7 @@ const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(ke
 const footnoteReference = node => node?.type?.name === "literal" && ["markdown", "quarto"].includes(node.attrs.format) && /^\[\^[^\]\r\n]+\]$/.test(node.attrs.raw || "");
 const footnoteDefinition = node => node?.type?.name === "paragraph" && /^\[\^[^\]\r\n]+\]:/.test(node.attrs?.leading || "");
 
-function keepPositionVisible(view, pos, margin = 24) {
+function keepPositionVisible(view, pos, margin = 24, centerIfClipped = false) {
   const scroller = view.dom.closest(".pm-app-scroll");
   if (!scroller) return;
   try {
@@ -51,7 +51,15 @@ function keepPositionVisible(view, pos, margin = 24) {
     const caret = view.coordsAtPos(pos);
     const top = bounds.top + margin;
     const bottom = bounds.bottom - margin;
-    if (caret.top < top) scroller.scrollTop -= top - caret.top;
+    if (centerIfClipped) {
+      const place = view.state.doc.resolve(pos);
+      const block = place.depth ? view.nodeDOM(place.before()) : null;
+      const box = block instanceof HTMLElement ? block.getBoundingClientRect() : null;
+      const target = box && box.height <= bottom - top ? box : caret;
+      if (target.top < top || target.bottom > bottom) {
+        scroller.scrollTop += (target.top + target.bottom - top - bottom) / 2;
+      }
+    } else if (caret.top < top) scroller.scrollTop -= top - caret.top;
     else if (caret.bottom > bottom) scroller.scrollTop += caret.bottom - bottom;
   } catch { /* The position may be an opaque atom boundary without DOM coordinates. */ }
 }
@@ -1563,7 +1571,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         }, flashMs);
       }
       view.dispatch(tr.scrollIntoView());
-      keepPositionVisible(view, visualHead);
+      keepPositionVisible(view, visualHead, 24, true);
       if (focus) view.focus();
       return true;
     },

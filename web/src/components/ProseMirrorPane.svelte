@@ -1,5 +1,5 @@
 <script>
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
@@ -11,6 +11,7 @@
   let { target, format, project, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {} } = $props();
   let host = $state(null);
   let editor;
+  let pendingSourceSelection = null;
   let applying = false;
   let searchOpen = $state(false);
   let searchQuery = $state("");
@@ -53,8 +54,13 @@
     return { file: fileId, from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head), ...range };
   }
 
+  // The keyed pane can still be bound while its reactive props point at the next file.
+  const mountedId = untrack(() => fileId);
+  export function mountedFile() { return mountedId; }
+
   export function selectSource(anchor, head = anchor, focus = true, flash = false) {
-    return editor?.selectSource(anchor, head, focus, flash ? LANDING_FLASH_MS : 0) ?? false;
+    if (!editor) { pendingSourceSelection = { anchor, head, focus, flash }; return true; }
+    return editor.selectSource(anchor, head, focus, flash ? LANDING_FLASH_MS : 0);
   }
 
   export async function openSearch() {
@@ -214,6 +220,11 @@
         },
         onUndo: () => undo(target), onRedo: () => redo(target),
       });
+      if (pendingSourceSelection) {
+        const pending = pendingSourceSelection;
+        pendingSourceSelection = null;
+        selectSource(pending.anchor, pending.head, pending.focus, pending.flash);
+      }
       updateNativeCopyAvailability();
     }
     void start();

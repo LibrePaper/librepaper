@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { ephemeralMirror } from "../helpers/ephemeral-mirror.mjs";
 import { deploymentBinary, sessionCookie, startDeployment, until } from "../helpers/deployment.mjs";
+import { checkMobile } from "../../../tools/pm/reader-mobile.mjs";
+import { checkIncluded } from "../../../tools/pm/reader-include.mjs";
 import { checkReaderSync } from "../../../tools/pm/reader-sync.mjs";
 import { checkLinked, linkedSource } from "../../../tools/pm/reader-linked.mjs";
 import { checkReaderReview } from "../../../tools/pm/reader-review.mjs";
@@ -114,9 +116,14 @@ try {
   }
 
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    if (format === "latex" || format === "typst") {
+      await checkIncluded(page, deployment, format);
+      console.log(format, "included file passed");
+    }
     const navigation = await deployment.publish({title: `Navigation ${format}`, source_format: format, source: linkedSource(format)});
     await page.goto(new URL(`/docs/${navigation.slug}`, deployment.browserBase).href);
     await checkLinked(page, format);
+    await checkMobile(page, format);
     console.log(format, "linked navigation passed");
     const document = await deployment.publish({ title: `Visual review ${format}`, source_format: format, source: sourceFor(format) });
     const editorUrl = await share(document.slug, "editor");

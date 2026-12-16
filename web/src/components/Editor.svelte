@@ -1260,6 +1260,15 @@
     goTo(Math.min(at.from + Math.max(column - 1, 0), at.to), options);
   }
 
+  // show() swaps the host document before Svelte mounts its keyed pane.
+  function selectVisualSource(id, from, to, focus, flash) {
+    const move = () => {
+      if (showing === id && pmPane?.mountedFile() === id) pmPane.selectSource(from, to, focus, flash);
+    };
+    if (pmPane?.mountedFile() === id) move();
+    else void tick().then(move);
+  }
+
   /// Opens a file and selects a range in it, scrolled to the middle of the
   /// view. What choosing a result in the Search panel does. The editor takes
   /// focus unless `focus` is false, so Enter in the search box can keep stepping.
@@ -1267,11 +1276,7 @@
     if (!view || !id) return;
     show(id);
     if (useProseMirror) {
-      const select = () => {
-        if (pmTarget?.id === id) pmPane?.selectSource(from, to, focus);
-      };
-      if (pmTarget?.id === id && pmPane) select();
-      else void tick().then(select);
+      selectVisualSource(id, from, to, focus, false);
       return;
     }
     const length = view.state.doc.length;
@@ -1377,12 +1382,7 @@
   /// see where a jump went.
   export function goTo(at, { focus = true, flash = false } = {}) {
     if (useProseMirror) {
-      const move = () => {
-        if (pmTarget?.id !== showing) return;
-        pmPane?.selectSource(at, at, focus, flash);
-      };
-      if (pmPane) move();
-      else void tick().then(move);
+      selectVisualSource(showing, at, at, focus, flash);
       return;
     }
     if (!view) return;

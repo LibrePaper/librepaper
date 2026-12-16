@@ -20,6 +20,9 @@ const STEP = 3;
 // document anyone writes; a document where one position in fifty finds nothing
 // is still a lock that works.
 const ALLOWED = 0.02;
+// Set LIBREPAPER_SYNC_DIAGNOSTICS=1 to print individual inverse-map samples
+// for locating tutorial-specific mismatches. This does not affect scoring.
+const DIAGNOSTICS = process.env.LIBREPAPER_SYNC_DIAGNOSTICS === "1";
 
 const EXAMPLES = [
   // The markdown tutorial cites a bibliography, so the deployment renders it
@@ -150,7 +153,14 @@ for (const [file, render, format] of EXAMPLES) {
     const REACH = 600;
     const landed = word(source, place);
     const near = rendered.slice(Math.max(0, at - REACH), at + REACH).toLowerCase();
-    if (landed && !near.includes(landed)) misplaced++;
+    if (landed && !near.includes(landed)) {
+      misplaced++;
+      if (DIAGNOSTICS && misplaced <= 40) {
+        const expected = rendered.slice(Math.max(0, at - 90), Math.min(rendered.length, at + 90)).replace(/\s+/g, " ").trim();
+        const sourceLine = source.slice(source.lastIndexOf("\n", Math.max(0, place - 1)) + 1).split("\n")[0];
+        console.error(`  map sample ${format} at rendered ${at} -> source ${place}: landed=${JSON.stringify(landed)} source=${JSON.stringify(sourceLine)} expected passage=${JSON.stringify(expected)}`);
+      }
+    }
   }
 
   const rate = missed / tried;
