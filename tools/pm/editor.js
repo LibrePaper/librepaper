@@ -9,6 +9,7 @@ import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { parse, serialize, nodeSpecs, markSpecs } from "./core.js";
+import { figureWidth } from "./figure-width.js";
 import DOMPurify from "dompurify";
 import { createPreviews } from "./previews.js";
 
@@ -130,11 +131,13 @@ function figureNodeView({ node, view, getPos, label }) {
   const dom = document.createElement("figure");
   dom.className = "pm-figure";
   const imageSource = String(node.attrs.src ?? "");
+  let image = null;
   if (["effects.svg", "./effects.svg"].includes(imageSource)) {
-    const image = document.createElement("img");
+    image = document.createElement("img");
     image.src = effectsImage;
     image.alt = "";
     image.draggable = false;
+    image.style.width = figureWidth(node.attrs);
     dom.append(image);
     image.addEventListener("click", event => {
       event.preventDefault();
@@ -154,7 +157,11 @@ function figureNodeView({ node, view, getPos, label }) {
   return {
     dom,
     contentDOM,
-    update(next) { return next.type === node.type && String(next.attrs.src ?? "") === imageSource; },
+    update(next) {
+      if (next.type !== node.type || String(next.attrs.src ?? "") !== imageSource) return false;
+      if (image) image.style.width = figureWidth(next.attrs);
+      return true;
+    },
   };
 }
 

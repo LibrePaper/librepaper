@@ -11,7 +11,7 @@ const supportedLatexCommands = new Set([
   "section", "subsection", "subsubsection", "chapter", "textbf", "emph", "textit",
   "cite", "label", "ref", "eqref", "includegraphics", "caption", "centering", "item",
   "begin", "end",
-  "linewidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
+  "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
 
 ]);
 const supportedTypstCommands = new Set([

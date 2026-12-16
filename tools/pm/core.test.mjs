@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nodeSpecs, markSpecs, parse, serialize } from "./core.js";
+import { figureWidth } from "./figure-width.js";
+
+test("figure width reads only simple supported source dimensions", () => {
+  assert.equal(figureWidth({ format: "latex", graphicsOptions: "width=.78\\linewidth" }), "78%");
+  assert.equal(figureWidth({ format: "latex", graphicsOptions: "height=3cm, width = 0.5 \\textwidth" }), "50%");
+  assert.equal(figureWidth({ format: "latex", raw: String.raw`\\includegraphics[width=12cm]{x.png}` }), "12cm");
+  assert.equal(figureWidth({ format: "latex", graphicsOptions: "width=1.2\\columnwidth" }), "");
+  assert.equal(figureWidth({ format: "latex", graphicsOptions: "width=\\dimexpr\\textwidth-2cm" }), "");
+  assert.equal(figureWidth({ format: "typst", raw: '#figure(image("x.png", width: 78%), caption: [x])' }), "78%");
+  assert.equal(figureWidth({ format: "typst", raw: '#figure(image("x.png", width: 12 cm), caption: [x])' }), "12cm");
+  assert.equal(figureWidth({ format: "typst", raw: '#figure(image("x.png", width: 120%), caption: [x])' }), "");
+  assert.equal(figureWidth({ format: "typst", raw: '#figure(image("x.png", width: calc(100%)), caption: [x])' }), "");
+});
 
 const latex = String.raw`\documentclass{article}
 \usepackage{amsmath,amsthm,graphicx}

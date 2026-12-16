@@ -66,3 +66,35 @@ test("rendered source blocks keep exact edits, history, and a source fallback", 
     await browser.close();
   }
 });
+
+
+test("source-applied figure widths update and undo in both formats", async () => {
+  const browser = await chromium.launch({ executablePath: executable, headless: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(40000);
+  const $ = selector => page.locator(selector).first();
+  const source = () => $("#source-editor").inputValue();
+  const widthRatio = () => page.locator(".pm-figure img").evaluate(img => img.getBoundingClientRect().width / img.parentElement.getBoundingClientRect().width);
+  try {
+    await page.goto(origin);
+    await $("#source-toggle").click();
+    for (const format of ["latex", "typst"]) {
+      await $("#format-select").selectOption(format);
+      const original = await source();
+      const replacement = format === "latex"
+        ? original.replace("width=.78\\linewidth", "width=.40\\linewidth")
+        : original.replace("width: 78%", "width: 40%");
+      assert.notEqual(replacement, original);
+      await $("#source-editor").fill(replacement);
+      await $("#apply-source").click();
+      await page.waitForFunction(() => { const img=document.querySelector(".pm-figure img"); return img?.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width > 0; });
+      assert(Math.abs(await widthRatio() - 0.4) < 0.03);
+      await $("[data-command=undo]").click();
+      assert.equal(await source(), original);
+      assert(Math.abs(await widthRatio() - 0.78) < 0.03);
+      await $("[data-command=redo]").click();
+      assert.equal(await source(), replacement);
+      assert(Math.abs(await widthRatio() - 0.4) < 0.03);
+    }
+  } finally { await browser.close(); }
+});
