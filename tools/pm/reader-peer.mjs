@@ -14,6 +14,25 @@ export async function checkReaderPeer(page, peer, format) {
   await paragraph(page).waitFor({ state: "visible" });
   await paragraph(peer).waitFor({ state: "visible" });
 
+  const assertAnchors = async (client, phase) => {
+    const comment = client.locator('.ProseMirror [data-review-comment]:not(.pm-review-highlight)').filter({ hasText: "The first paragraph." }).first();
+    const highlight = client.locator('.ProseMirror [data-review-comment].pm-review-highlight').filter({ hasText: "A second paragraph." }).first();
+    await comment.waitFor({ state: "visible" });
+    await highlight.waitFor({ state: "visible" });
+    assert.match(await comment.textContent(), /The first paragraph\./, `${format}: ${phase} comment passage`);
+    assert.match(await highlight.textContent(), /A second paragraph\./, `${format}: ${phase} highlight passage`);
+  };
+  await assertAnchors(page, "initial");
+  await assertAnchors(peer, "initial");
+  const peerVisual = peer.getByRole("switch", { name: "Visual mode" });
+  if (await peerVisual.getAttribute("aria-checked") === "true") {
+    await peerVisual.click();
+    await peer.locator(".cm-content").waitFor({ state: "visible" });
+    await peerVisual.click();
+    await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });
+  }
+  await assertAnchors(peer, "after mode switch");
+
   // Create a pending edit after checkReaderTracking has resolved its changes.
   const beforeText = await paragraph(page).textContent();
   assert.equal(await paragraph(peer).textContent(), beforeText, `${format}: clients did not start from the same text`);
@@ -23,6 +42,12 @@ export async function checkReaderPeer(page, peer, format) {
   const ownerInsertion = page.locator(".change-row .insertion").filter({ hasText: "Owner" }).first();
   await ownerInsertion.waitFor({ state: "visible" });
   await peer.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror p")?.textContent?.includes(" Owner"));
+  await assertAnchors(page, "after owner edit");
+  await assertAnchors(peer, "after remote owner edit");
+  await peer.locator(".ProseMirror [data-review-comment]").filter({ hasText: "The first paragraph." }).first().click();
+  const comment = peer.locator(".comments-panel article.comment-card").filter({ hasText: `Visual review thread: ${format}` }).first();
+  await comment.getByRole("button", { name: "Show in document" }).click();
+  await peer.locator('.ProseMirror [data-review-comment].pm-review-selected').filter({ hasText: "The first paragraph." }).waitFor({ state: "visible" });
   const peerChanges = peer.locator("button[aria-label='Changes'],button[data-tip='Changes']").first();
   if (await peerChanges.getAttribute("aria-expanded") !== "true") await peerChanges.click();
   await peer.locator(".change-row .insertion").filter({ hasText: "Owner" }).first().waitFor({ state: "visible" });
@@ -30,6 +55,8 @@ export async function checkReaderPeer(page, peer, format) {
   const tracking = peer.locator(".tracking-toggle").first();
   if (await tracking.getAttribute("aria-checked") !== "true") await tracking.click();
   const clean = page.locator("[data-pm-clean-view]");
+  await assertAnchors(page, "after peer tracking switch");
+  await assertAnchors(peer, "after peer tracking switch");
   await clean.click();
   await page.waitForFunction(() => {
     const rows = [...document.querySelectorAll(".change-row")];
@@ -55,6 +82,7 @@ export async function checkReaderPeer(page, peer, format) {
   await hiddenPeerChange.waitFor({state:"attached"});
   assert.equal(await hiddenPeerChange.isVisible(), false, `${format}: clean view exposed a remote review mark`);
   await peer.locator(".change-row .insertion").filter({ hasText: "Remote" }).first().waitFor({ state: "visible" });
+  await assertAnchors(peer, "after local remote edit");
   const after = await paper.boundingBox();
   assert.ok(after);
   assert.ok(Math.abs(after.x - bounds.x) < 1 && Math.abs(after.width - bounds.width) < 1, `${format}: clean view changed paper geometry`);
@@ -66,4 +94,6 @@ export async function checkReaderPeer(page, peer, format) {
   await page.locator(".change-row .insertion").filter({ hasText: "Peer" }).first().waitFor({ state: "visible" });
   assert.ok(await paragraph(page).textContent().then(text => text.includes(" Peer")));
   assert.ok(await paragraph(peer).textContent().then(text => text.includes(" Peer")));
+  await assertAnchors(page, "after clean-view restore");
+  await assertAnchors(peer, "after clean-view restore");
 }

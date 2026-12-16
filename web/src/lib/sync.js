@@ -157,6 +157,22 @@ function phrase(text, at, withinLine, format) {
   let taken = flatten(text.slice(start, end), format, true).trim();
   if (taken.length >= ENOUGH) return taken;
 
+  // At a short sentence's last word, skipping the word under the caret can
+  // leave only a few characters. Keep that whole word with the remaining
+  // sentence before widening backwards: rendered paragraphs may be joined
+  // without a separator, so a backward window can begin with an unmatchable
+  // `HeadingThe` token and hide the useful words at the caret.
+  if (!withinLine && end === text.length) {
+    let wordStart = at;
+    const limit = Math.max(0, at - width);
+    while (wordStart > limit) {
+      while (wordStart > limit && /\s/.test(text[wordStart - 1])) wordStart--;
+      while (wordStart > limit && !/\s/.test(text[wordStart - 1])) wordStart--;
+      taken = flatten(text.slice(wordStart, end), format, true).trim();
+      if (taken.length >= ENOUGH && taken.includes(" ")) return taken;
+    }
+  }
+
   // Not enough ahead, so look behind: the end of a paragraph is still a place.
   let back = Math.max(0, at - width);
   if (withinLine && !html) {
@@ -284,7 +300,7 @@ export function sourcePlaceFor(rendered, at, source, format, { exact = false } =
   const reach = exact ? 0 : NEARBY_LINES;
   for (let step = 0; step <= reach; step++) {
     for (const start of step === 0 ? [at] : [at - step * WINDOW, at + step * WINDOW]) {
-      if (start < 0 || start >= rendered.length) continue;
+      if (start < 0 || start > rendered.length) continue;
       const wanted = phrase(rendered, start, false);
       if (!wanted) continue;
       const found = findOnce(haystack, wanted);

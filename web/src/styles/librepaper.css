@@ -1045,11 +1045,11 @@ main.reader.source-right .grip-pill-slot {
 /* The flash over the line a jump landed on (lib/landing-flash.js): a warm
  * tint from the theme's warning token that fades out. With reduced motion
  * there is no fade; the editor removes the tint after the same second. */
-.cm-line.cm-landing-flash {
+.cm-line.cm-landing-flash, .ProseMirror .pm-landing-flash {
   background-color: color-mix(in srgb, var(--color-warning-solid) 35%, transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cm-line.cm-landing-flash {
+  .cm-line.cm-landing-flash, .ProseMirror .pm-landing-flash {
     animation: landing-fade 0.9s ease-out forwards;
   }
 }

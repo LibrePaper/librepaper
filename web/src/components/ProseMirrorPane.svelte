@@ -1,5 +1,6 @@
 <script>
   import { onMount, tick } from "svelte";
+  import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
   import Icon from "./Icon.svelte";
@@ -52,8 +53,8 @@
     return { file: fileId, from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head), ...range };
   }
 
-  export function selectSource(anchor, head = anchor, focus = true) {
-    return editor?.selectSource(anchor, head, focus) ?? false;
+  export function selectSource(anchor, head = anchor, focus = true, flash = false) {
+    return editor?.selectSource(anchor, head, focus, flash ? LANDING_FLASH_MS : 0) ?? false;
   }
 
   export async function openSearch() {

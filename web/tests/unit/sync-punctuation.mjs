@@ -1,6 +1,23 @@
 import assert from "node:assert/strict";
 import { documentPlaceFor, documentRangeFor, sourcePlaceFor } from "../../src/lib/sync.js";
 
+// A click on the final short sentence's last words must not widen into a
+// rendered heading glued to the preceding paragraph.
+{
+  const rendered = "ReviewThe first paragraph.A second paragraph.";
+  const sources = [
+    ["markdown", "# Review\n\nThe first paragraph.\n\nA second paragraph.\n"],
+    ["latex", "\\section{Review}\n\nThe first paragraph.\n\nA second paragraph.\n"],
+    ["typst", "= Review\n\nThe first paragraph.\n\nA second paragraph.\n"],
+  ];
+  for (const [format, source] of sources) {
+    for (let click = rendered.indexOf("second"); click <= rendered.length; click++) {
+      const at = sourcePlaceFor(rendered, click, source, format, {exact: true});
+      assert.equal(at, source.indexOf("second"), `${format} click ${click} maps to second paragraph`);
+    }
+  }
+}
+
 // The renderers set quotes, dashes and ellipses as typography, so the source
 // and the document spell the same words differently. Both sides blank them, so
 // every caret in the sentence still finds its place.

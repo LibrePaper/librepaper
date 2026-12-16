@@ -1377,7 +1377,10 @@
   /// see where a jump went.
   export function goTo(at, { focus = true, flash = false } = {}) {
     if (useProseMirror) {
-      const move = () => { if (pmTarget?.id === showing) pmPane?.selectSource(at, at, focus); };
+      const move = () => {
+        if (pmTarget?.id !== showing) return;
+        pmPane?.selectSource(at, at, focus, flash);
+      };
       if (pmPane) move();
       else void tick().then(move);
       return;

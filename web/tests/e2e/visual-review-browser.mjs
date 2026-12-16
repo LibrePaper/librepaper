@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { ephemeralMirror } from "../helpers/ephemeral-mirror.mjs";
 import { deploymentBinary, sessionCookie, startDeployment, until } from "../helpers/deployment.mjs";
+import { checkReaderSync } from "../../../tools/pm/reader-sync.mjs";
+import { checkLinked, linkedSource } from "../../../tools/pm/reader-linked.mjs";
 import { checkReaderReview } from "../../../tools/pm/reader-review.mjs";
 import { checkReaderTracking } from "../../../tools/pm/reader-tracking.mjs";
 import { checkReaderPeer } from "../../../tools/pm/reader-peer.mjs";
@@ -112,10 +114,15 @@ try {
   }
 
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    const navigation = await deployment.publish({title: `Navigation ${format}`, source_format: format, source: linkedSource(format)});
+    await page.goto(new URL(`/docs/${navigation.slug}`, deployment.browserBase).href);
+    await checkLinked(page, format);
+    console.log(format, "linked navigation passed");
     const document = await deployment.publish({ title: `Visual review ${format}`, source_format: format, source: sourceFor(format) });
     const editorUrl = await share(document.slug, "editor");
     await page.goto(new URL(`/docs/${document.slug}`, deployment.browserBase).href);
     await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
+    await checkReaderSync(page, format);
     const edited = await checkReaderReview(page, format);
     await until(`${format} edit persisted`, async () =>
       Object.values(await snapshot(document.slug)).some(text => text.includes(edited)), 60000);

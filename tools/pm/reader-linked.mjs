@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+
+const labels = Array.from({ length: 30 }, (_, i) => `Linked passage ${i + 1} contains a distinctive sentence for navigation.`);
+
+export function linkedSource(format) {
+  const body = labels.map(text => `\n\n${text}`).join("");
+  if (format === "markdown" || format === "quarto") return `# Linked navigation${body}\n`;
+  if (format === "typst") return `= Linked navigation${body}\n`;
+  if (format === "latex") return `\\documentclass{article}\n\\begin{document}\n\\section{Linked navigation}${body}\n\\end{document}\n`;
+  throw new Error(`Unsupported linked navigation format: ${format}`);
+}
+
+/** Run real Reader navigation checks on a signed-in document with linkedSource(format). */
+export async function checkLinked(page, format) {
+  const visual = page.getByRole("switch", { name: "Visual mode" });
+  const preview = page.frameLocator('iframe[title="Document"]');
+  const toggle = page.getByRole("button", { name: "Keep in step" });
+  const showSource = page.getByRole("button", { name: "Show in source" });
+  const frameScroll = () => preview.locator("body").evaluate(body => body.ownerDocument.defaultView.scrollY);
+  const paragraph = (n) => labels[n - 1];
+
+  await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });
+  assert.equal(await visual.getAttribute("aria-checked"), "true", `${format}: starts in Visual mode`);
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+
+  const passage = n => preview.getByText(paragraph(n), { exact: true });
+  await passage(24).waitFor({ timeout: 60000 });
+  const position = n => passage(n).evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 65));
+  for (const [mode, selector, landing] of [
+    ["visual", ".pm-paper .ProseMirror p", ".pm-landing-flash"],
+    ["source", ".cm-line", ".cm-landing-flash"],
+  ]) {
+    const line = n => page.locator(selector).filter({hasText: paragraph(n)}).first();
+    await position(2);
+    await page.locator(selector).first().click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("ArrowLeft");
+    await passage(30).evaluate(async el => {
+      const start = performance.now();
+      while (el.getBoundingClientRect().top >= innerHeight) {
+        if (performance.now() - start > 4000) throw new Error("Linked preview did not follow the caret");
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+    });
+    await position(6);
+    await passage(6).click();
+    await line(6).waitFor({timeout: 4000});
+    const settled = await frameScroll();
+    await page.waitForTimeout(350);
+    assert.equal(await page.evaluate(() => document.activeElement?.tagName), "IFRAME");
+    assert.ok(Math.abs(await frameScroll() - settled) < 2, `${format} ${mode}: scroll echo`);
+    assert.ok(await line(6).evaluate(el => el.getBoundingClientRect().bottom > 0 && el.getBoundingClientRect().top < innerHeight));
+    await toggle.focus();
+    await toggle.press("Space");
+    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+    await position(12);
+    await line(6).click();
+    await page.keyboard.press("Control+Home");
+    await page.waitForTimeout(300);
+    assert.ok(Math.abs(await passage(12).evaluate(el => el.getBoundingClientRect().top) - 65) < 3);
+    await showSource.click();
+    await page.locator(landing).waitFor({timeout: 4000});
+    assert.equal(await page.locator(landing).textContent(), paragraph(12));
+    await visual.click();
+    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+    await toggle.click();
+  }
+}

@@ -10,8 +10,8 @@ import "./styles.css";
 import "./callouts.css";
 import { Schema } from "prosemirror-model";
 import { Mapping } from "prosemirror-transform";
-import { EditorState, NodeSelection, Selection, TextSelection } from "prosemirror-state";
-import { EditorView } from "prosemirror-view";
+import { EditorState, NodeSelection, Selection, TextSelection, Plugin, PluginKey } from "prosemirror-state";
+import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { undo, redo, history, closeHistory } from "prosemirror-history";
 import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
@@ -970,7 +970,17 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     onComment: id => reviewData.onComment?.(id),
     onChangeSelect: id => reviewData.onChangeSelect?.(id),
   });
-  const basePlugins = [reviewPlugin, tableNavigationPlugin(), ...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
+  const landingKey = new PluginKey("pm-landing-flash");
+  let landingTimer = 0;
+  const landingPlugin = new Plugin({
+    key: landingKey,
+    state: {
+      init: () => DecorationSet.empty,
+      apply: (tr, decorations) => tr.getMeta(landingKey) ?? decorations.map(tr.mapping, tr.doc),
+    },
+    props: { decorations: state => landingKey.getState(state) },
+  });
+  const basePlugins = [landingPlugin, reviewPlugin, tableNavigationPlugin(), ...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
     "Mod-z": undoCommand,
     "Mod-y": redoCommand,
     "Mod-Shift-z": redoCommand,
@@ -1529,7 +1539,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     setQuartoResults(next, revision = "") {
       cellIntegration?.setResults(next, revision);
     },
-    selectSource(anchor, head = anchor, focus = true) {
+    selectSource(anchor, head = anchor, focus = true, flashMs = 0) {
       const doc = view.state.doc;
       const map = getSnapshot(draft).map;
       const anchorAssoc = anchor <= head ? -1 : 1;
@@ -1538,6 +1548,20 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       const visualHead = map.toVisual(head, headAssoc);
       if (visualAnchor == null || visualHead == null) return false;
       const tr = view.state.tr.setSelection(TextSelection.between(doc.resolve(visualAnchor), doc.resolve(visualHead)));
+      const { $head } = tr.selection;
+      if (landingTimer) {
+        clearTimeout(landingTimer);
+        landingTimer = 0;
+        tr.setMeta(landingKey, DecorationSet.empty);
+      }
+      if (flashMs > 0 && $head.depth) {
+        const mark = Decoration.node($head.before(), $head.after(), { class: "pm-landing-flash" });
+        tr.setMeta(landingKey, DecorationSet.create(doc, [mark]));
+        landingTimer = setTimeout(() => {
+          landingTimer = 0;
+          if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(landingKey, DecorationSet.empty));
+        }, flashMs);
+      }
       view.dispatch(tr.scrollIntoView());
       keepPositionVisible(view, visualHead);
       if (focus) view.focus();
@@ -1577,6 +1601,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
     setSource,
     destroy() {
+      if (landingTimer) clearTimeout(landingTimer);
       if (scrollRestoreFrame) cancelAnimationFrame(scrollRestoreFrame);
       if (compositionFinishTimer != null) clearTimeout(compositionFinishTimer);
       if (composition.active && compositionTransactions.some(transaction => transaction.docChanged)) {
