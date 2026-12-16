@@ -271,9 +271,97 @@ function splitTypstArgs(source, from, to) {
   return result;
 }
 
+/** One-line `[...]` cell between trimmed bounds, or null. */
+function typstBracketCell(raw, from, to, format, parseInline, base, header = false) {
+  const trimmed = trimRange(raw, from, to);
+  if (raw[trimmed.start] !== "[" || balancedEnd(raw, trimmed.start, "[", "]") !== trimmed.end) return null;
+  const innerFrom = trimmed.start + 1, innerTo = trimmed.end - 1;
+  if (raw.slice(innerFrom, innerTo).includes("\n")) return null;
+  return cellNode(raw.slice(innerFrom, innerTo), innerFrom - base, innerTo - base, format, parseInline, { alignment: "", header });
+}
+
+const typstTrackSize = /^(?:auto|\d+(?:\.\d+)?(?:fr|pt|em|cm|mm|in|%))$/;
+const typstLength = /^\d+(?:\.\d+)?(?:pt|em|cm|mm|in|%)$/;
+const typstGridOptions = new Set(["columns", "gutter", "column-gutter", "row-gutter", "align"]);
+
+/** Trimmed item texts of a parenthesized tuple between bounds, or null. Empty items are declined. */
+function typstTupleItems(raw, from, to) {
+  if (raw[from] !== "(" || balancedEnd(raw, from, "(", ")") !== to) return null;
+  const inner = raw.slice(from + 1, to - 1).trim().replace(/,$/, "");
+  if (!inner || /(^|,)\s*(?=,|$)/.test(inner)) return null;
+  const args = splitTypstArgs(raw, from + 1, to - 1);
+  if (!args?.length) return null;
+  return args.map(arg => {
+    const item = trimRange(raw, arg.from, arg.to);
+    return raw.slice(item.start, item.end);
+  });
+}
+
+/** A plain length or a parenthesized tuple of lengths. */
+function typstLengthValue(raw, from, to) {
+  if (typstLength.test(raw.slice(from, to))) return true;
+  const items = typstTupleItems(raw, from, to);
+  return Boolean(items?.length && items.every(item => typstLength.test(item)));
+}
+
+/** `#grid(columns: ..., [cell], ...)` with only one-line bracket cells; unknown forms return null. */
+function parseTypstGrid(raw, format, parseInline, base, callIndex) {
+  const open = raw.indexOf("(", callIndex);
+  const end = balancedEnd(raw, open, "(", ")");
+  if (end == null || raw.slice(end).trim()) return null;
+  const args = splitTypstArgs(raw, open + 1, end - 1);
+  if (!args?.length) return null;
+  const options = new Map();
+  const cells = [];
+  for (const arg of args) {
+    const trimmed = trimRange(raw, arg.from, arg.to);
+    if (raw[trimmed.start] === "[") {
+      const cell = typstBracketCell(raw, trimmed.start, trimmed.end, format, parseInline, base);
+      if (!cell) return null;
+      cells.push(cell);
+      continue;
+    }
+    const match = /^([A-Za-z][\w-]*)\s*:/.exec(raw.slice(trimmed.start, trimmed.end));
+    if (!match || !typstGridOptions.has(match[1]) || options.has(match[1])) return null;
+    options.set(match[1], trimRange(raw, trimmed.start + match[0].length, trimmed.end));
+  }
+  const columnsValue = options.get("columns");
+  if (!columnsValue) return null;
+  let columns;
+  if (/^\d+$/.test(raw.slice(columnsValue.start, columnsValue.end))) columns = Number(raw.slice(columnsValue.start, columnsValue.end));
+  else {
+    const tracks = typstTupleItems(raw, columnsValue.start, columnsValue.end);
+    if (!tracks?.length || !tracks.every(track => typstTrackSize.test(track))) return null;
+    columns = tracks.length;
+  }
+  if (!Number.isInteger(columns) || columns < 1 || !cells.length || cells.length % columns !== 0) return null;
+  for (const name of ["gutter", "column-gutter", "row-gutter"]) {
+    const value = options.get(name);
+    if (value && !typstLengthValue(raw, value.start, value.end)) return null;
+  }
+  let alignment = [];
+  const alignValue = options.get("align");
+  if (alignValue) {
+    const match = /^\(([^()]*)\)$/.exec(raw.slice(alignValue.start, alignValue.end));
+    if (!match) return null;
+    alignment = match[1].split(",").map(item => item.trim());
+    if (alignment.length !== columns || alignment.some(item => !["left", "center", "right", "auto"].includes(item))) return null;
+  }
+  if (alignment.length) {
+    cells.forEach((cell, index) => {
+      cell.attrs.alignment = alignment[index % columns];
+      cell.attrs.original = fingerprint(cell);
+    });
+  }
+  const rows = [];
+  for (let i = 0; i < cells.length; i += columns) rows.push(rowNode("", cells.slice(i, i + columns)));
+  return tableNode(raw, format, rows, { environment: "typst-grid", columns, align: alignment, callOpen: open, callClose: end });
+}
+
 function parseTypstTable(raw, format, parseInline, base) {
-  const call = /#table\s*\(/.exec(raw);
+  const call = /#(table|grid)\s*\(/.exec(raw);
   if (!call || raw.slice(0, call.index).trim()) return null;
+  if (call[1] === "grid") return parseTypstGrid(raw, format, parseInline, base, call.index);
   const open = raw.indexOf("(", call.index);
   const end = balancedEnd(raw, open, "(", ")");
   if (end == null || raw.slice(end).trim()) return null;
@@ -286,13 +374,7 @@ function parseTypstTable(raw, format, parseInline, base) {
   let headerCells = null;
   const cells = [];
   let alignment = null;
-  const makeBracketCell = (from, to, header = false) => {
-    const trimmed = trimRange(raw, from, to);
-    if (raw[trimmed.start] !== "[" || balancedEnd(raw, trimmed.start, "[", "]") !== trimmed.end) return null;
-    const innerFrom = trimmed.start + 1, innerTo = trimmed.end - 1;
-    if (raw.slice(innerFrom, innerTo).includes("\n")) return null;
-    return cellNode(raw.slice(innerFrom, innerTo), innerFrom - base, innerTo - base, format, parseInline, { alignment: "", header });
-  };
+  const makeBracketCell = (from, to, header = false) => typstBracketCell(raw, from, to, format, parseInline, base, header);
   const makeBodyCell = (from, to) => {
     const trimmed = trimRange(raw, from, to);
     const span = scanTypstTableSpanCell(raw, trimmed.start, trimmed.end);
@@ -528,7 +610,9 @@ export const tableNodeSpecs = {
       openEnd: { default: null }, closeStart: { default: null }, columns: { default: null },
       align: { default: [] }, callOpen: { default: null }, callClose: { default: null },
     },
-    toDOM: () => ["table", { class: "pm-table-grid" }, ["tbody", 0]],
+    toDOM: node => node.attrs.environment === "typst-grid"
+      ? ["table", { class: "pm-table-grid pm-layout-grid", role: "presentation" }, ["tbody", 0]]
+      : ["table", { class: "pm-table-grid" }, ["tbody", 0]],
   },
   table_row: {
     content: "table_cell+", attrs: { raw: { default: "" }, header: { default: false } },

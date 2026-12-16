@@ -103,7 +103,11 @@ function objectDelete({ before, after, source, map, transactions }) {
     const left = beforeText.trimEnd(), right = afterText.trimStart();
     const leftGap = beforeText.slice(left.length);
     const rightGap = afterText.slice(0, afterText.length - right.length);
-    const blank = [leftGap, rightGap].some(gap => /\n[ \t]*\r?\n/.test(gap));
+    const parent = before.doc.resolve(step.from);
+    const index = parent.index();
+    const keepsParagraphs = index > 0 && index + 1 < parent.parent.childCount &&
+      parent.parent.child(index - 1).type.name === "paragraph" && parent.parent.child(index + 1).type.name === "paragraph";
+    const blank = keepsParagraphs || [leftGap, rightGap].some(gap => /\n[ \t]*\r?\n/.test(gap));
     const spliceFrom = left.length;
     const spliceTo = source.length - right.length;
     const insert = !left ? "" : nativeNewline(source).repeat(right && blank ? 2 : 1);

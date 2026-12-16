@@ -14,7 +14,7 @@ import { undo, redo, history, closeHistory } from "prosemirror-history";
 import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
-import { parse, serialize, nodeSpecs, markSpecs } from "./core.js";
+import { typstRectFigure, parse, serialize, nodeSpecs, markSpecs } from "./core.js";
 import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
 import { paragraphKeys } from "./paragraphs.js";
@@ -195,7 +195,7 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
   dom.className = "pm-figure";
   const imageSource = String(node.attrs.src ?? "");
   let image = null;
-  const resolvedUrl = imageUrl ? imageUrl(imageSource) : (["effects.svg", "./effects.svg"].includes(imageSource) ? effectsImage : null);
+  const resolvedUrl = imageSource ? (imageUrl ? imageUrl(imageSource) : (["effects.svg", "./effects.svg"].includes(imageSource) ? effectsImage : null)) : null;
   if (resolvedUrl) {
     image = document.createElement("img");
     const img = image;
@@ -217,6 +217,16 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
     placeholder.className = "pm-figure-placeholder";
     placeholder.textContent = imageSource;
     dom.append(placeholder);
+  } else if (node.attrs.format === "typst") {
+    // Render only the known literal rect form. Other Typst figure bodies remain
+    // source objects, since evaluating arbitrary Typst here would be unsafe.
+    const rect = typstRectFigure.exec(String(node.attrs.raw ?? ""));
+    if (rect) {
+      const placeholder = document.createElement("span");
+      placeholder.className = "pm-figure-placeholder";
+      placeholder.textContent = rect[1];
+      dom.append(placeholder);
+    }
   }
   const contentDOM = document.createElement("figcaption");
   contentDOM.className = "pm-caption";
@@ -228,6 +238,7 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
     ignoreMutation: mutation => mutation.type === "attributes" && mutation.target === image,
     update(next) {
       if (next.type !== node.type || String(next.attrs.src ?? "") !== imageSource) return false;
+      if (!imageSource && next.attrs.raw !== node.attrs.raw) return false;
       if (image) image.style.width = figureWidth(next.attrs);
       return true;
     },
@@ -239,7 +250,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   dom.className = "pm-container";
   const title = document.createElement("input");
   title.className = "pm-container-title";
-  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions"].includes(node.attrs.environment);
+  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "cventry"].includes(node.attrs.environment);
   title.type = "text";
   title.value = String(node.attrs.title ?? "");
   let titleBaseRaw = node.attrs.raw;
@@ -276,6 +287,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
     const layout = format === "typst" && ["align", "block", "columns", "quote"].includes(environment);
     dom.className = `pm-container${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
     dom.dataset.env = environment;
+    if (format === "latex" && environment === "cventry") kind.textContent = String(current.attrs.title || environment);
     heading.hidden = layout;
     if (layout && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
     else if (!layout && frameAction.parentNode === dom) heading.insertBefore(frameAction, kind);

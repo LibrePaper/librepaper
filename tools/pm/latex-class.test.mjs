@@ -78,11 +78,13 @@ test("moderncv section headings are editable while cventry fields stay protected
   let experienceHeading = null, cventry = null;
   doc.descendants(node => {
     if (node.type.name === "heading" && node.attrs.command === "section") experienceHeading = node;
-    if (node.type.name === "raw_block" && node.attrs.value.includes("\\cventry{")) cventry = node;
+    if (node.type.name === "container" && node.attrs.environment === "cventry") cventry = node;
   });
   assert.ok(experienceHeading);
   assert.equal(experienceHeading.textContent, "Experience");
-  assert.ok(cventry, "structured cventry arguments remain opaque source");
+  assert.equal(cventry.textContent, "Modelled coastal erosion.");
+  assert.equal(cventry.attrs.title, "2019–2024 · Postdoctoral fellow · Harbor Institute · Lisbon");
+  assert.equal(editText(moderncv, "erosion", "mapping"), moderncv.replace("erosion", "mapping"));
   assert.equal(serialize(doc.toJSON(), "latex"), moderncv);
   assert.equal(editText(moderncv, "Experience", "Selected work"), moderncv.replace("Experience", "Selected work"));
 });

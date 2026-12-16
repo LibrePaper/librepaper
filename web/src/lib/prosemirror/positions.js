@@ -136,6 +136,11 @@ function containerRange(block, raw, format) {
   }
   if (format === "latex") {
     const env = block.attrs.environment;
+    if (env === "cventry") {
+      const bodyStart = block.attrs.bodyStart, bodyEnd = block.attrs.bodyEnd;
+      return Number.isInteger(bodyStart) && Number.isInteger(bodyEnd) && bodyStart >= 0 && bodyEnd >= bodyStart && bodyEnd <= raw.length
+        ? [bodyStart, bodyEnd] : null;
+    }
     const leading = raw.match(/^\s*/)?.[0].length || 0;
     const range = latexEnvironment(raw, leading);
     if (!range || range.environment !== env || raw.slice(range.end).trim()) return null;

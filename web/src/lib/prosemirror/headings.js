@@ -77,7 +77,76 @@ function typstLabelMatch(body) {
   return backslashes % 2 ? null : match;
 }
 
+const typstHeadingCallArgs = new Set(["numbering", "level", "outlined", "bookmarked"]);
+
+// Top-level comma-separated segments between the parentheses at `open` and `close`.
+function splitTypstArgs(raw, open, close) {
+  const segments = [];
+  let depth = 0, quote = false, start = open + 1;
+  for (let i = open + 1; i < close; i++) {
+    const char = raw[i];
+    if (char === "\\") { i++; continue; }
+    if (quote) { if (char === '"') quote = false; continue; }
+    if (char === '"') quote = true;
+    else if ("([{".includes(char)) depth++;
+    else if (")]}".includes(char)) depth--;
+    else if (char === "," && depth === 0) { segments.push({ start, end: i }); start = i + 1; }
+  }
+  segments.push({ start, end: close });
+  return segments;
+}
+
+// `#heading(numbering: none)[Title] <label>` on one line. Only the named
+// arguments in typstHeadingCallArgs are accepted, each at most once.
+export function parseTypstHeadingCall(raw) {
+  const lead = /^(?:[ \t]*\r?\n)*[ \t]*/.exec(raw)[0];
+  if (!raw.startsWith("#heading", lead.length)) return null;
+  const nameEnd = lead.length + "#heading".length;
+  let cursor = nameEnd, open = null;
+  if (raw[cursor] === "(") {
+    const end = balancedGroupEnd(raw, cursor, "(", ")");
+    if (end == null) return null;
+    open = cursor;
+    cursor = end;
+  }
+  if (raw[cursor] !== "[") return null;
+  const bracketEnd = balancedGroupEnd(raw, cursor, "[", "]");
+  if (bracketEnd == null) return null;
+  const titleStart = cursor + 1, titleEnd = bracketEnd - 1;
+  if (!raw.slice(titleStart, titleEnd).trim()) return null;
+  if (/[\r\n]/.test(raw.slice(lead.length, bracketEnd))) return null;
+  const labelMatch = /^[ \t]*(<[^<>\s]+>)?[ \t\r\n]*$/.exec(raw.slice(bracketEnd));
+  if (!labelMatch) return null;
+  let level = 1, levelRange = null, levelInsert = { at: nameEnd, mode: "paren" };
+  if (open != null) {
+    const segments = splitTypstArgs(raw, open, cursor - 1).filter(segment => raw.slice(segment.start, segment.end).trim());
+    levelInsert = { at: open + 1, mode: "arg" };
+    if (segments.length) {
+      const leading = raw.slice(segments[0].start, segments[0].end).match(/^[ \t\r\n]*/)[0].length;
+      levelInsert = { at: segments[0].start + leading, mode: "first" };
+    }
+    const seen = new Set();
+    for (const segment of segments) {
+      const text = raw.slice(segment.start, segment.end);
+      const arg = /^([ \t\r\n]*)([A-Za-z_][\w-]*)([ \t\r\n]*):([ \t\r\n]*)([\s\S]*?)[ \t\r\n]*$/.exec(text);
+      if (!arg || !arg[5] || !typstHeadingCallArgs.has(arg[2]) || seen.has(arg[2])) return null;
+      seen.add(arg[2]);
+      if (arg[2] !== "level") continue;
+      if (!/^[1-6]$/.test(arg[5])) return null;
+      level = Number(arg[5]);
+      const valueStart = segment.start + arg[1].length + arg[2].length + arg[3].length + 1 + arg[4].length;
+      levelRange = [valueStart, valueStart + arg[5].length];
+      levelInsert = null;
+    }
+  }
+  return {
+    level, titleStart, titleEnd, label: labelMatch[1] || "", suffix: raw.slice(titleEnd), call: true, levelRange, levelInsert,
+  };
+}
+
 export function parseTypstHeading(raw) {
+  const call = parseTypstHeadingCall(raw);
+  if (call) return call;
   const leading = /^(?:[ \t]*\r?\n)*[ \t]*/.exec(raw)?.[0] || "";
   const lineEndInRemainder = raw.slice(leading.length).search(/[\r\n]/);
   const lineEnd = lineEndInRemainder < 0 ? raw.length : leading.length + lineEndInRemainder;
@@ -103,7 +172,25 @@ export function parseTypstHeading(raw) {
 export function serializeTypstHeading(raw, title, level = null) {
   const parsed = parseTypstHeading(raw);
   if (!parsed) return null;
+  if (parsed.call) return serializeTypstHeadingCall(raw, parsed, title, level);
   const marker = "=".repeat(level == null ? parsed.level : Math.max(1, Number(level)));
   return raw.slice(0, parsed.titleStart - parsed.marker.length - parsed.separator.length) +
     marker + parsed.separator + title + parsed.suffix;
+}
+
+// Keeps every byte of the call except the title (and the level argument when it changed).
+function serializeTypstHeadingCall(raw, parsed, title, level) {
+  const next = level == null ? parsed.level : Math.max(1, Math.min(6, Number(level)));
+  const bracketTitle = String(title);
+  if (balancedGroupEnd(`[${bracketTitle}]`, 0, "[", "]") !== bracketTitle.length + 2) return null;
+  let head = raw.slice(0, parsed.titleStart);
+  if (next !== parsed.level && parsed.levelRange) {
+    const [start, end] = parsed.levelRange;
+    head = raw.slice(0, start) + next + raw.slice(end, parsed.titleStart);
+  } else if (next !== parsed.level) {
+    const { at, mode } = parsed.levelInsert;
+    const inserted = mode === "paren" ? `(level: ${next})` : mode === "arg" ? `level: ${next}` : `level: ${next}, `;
+    head = raw.slice(0, at) + inserted + raw.slice(at, parsed.titleStart);
+  }
+  return head + bracketTitle + raw.slice(parsed.titleEnd);
 }

@@ -31,3 +31,6 @@
 }
 
 .ProseMirror .pm-table-grid p { margin: 0; }
+
+.ProseMirror .pm-layout-grid th,
+.ProseMirror .pm-layout-grid td { border: none; }

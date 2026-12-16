@@ -86,6 +86,68 @@ export function parseLatexFrontmatter(source, parseBlocks, parseInline) {
   };
 }
 
+/**
+ * Recognise one moderncv entry on a single line: `\cventry[opt]{f1}...{f5}{body}`.
+ * The first five fields are structure shown read-only; only the sixth is prose.
+ */
+export function cvEntryRange(source) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const head = /^\\cventry(?![A-Za-z@])/.exec(source.slice(leading));
+  if (!head) return null;
+  let at = leading + head[0].length;
+  const skipSpaces = () => { while (source[at] === " " || source[at] === "\t") at++; };
+  skipSpaces();
+  if (source[at] === "[") {
+    const end = balancedGroupEnd(source, at, "[", "]");
+    if (end == null) return null;
+    at = end;
+    skipSpaces();
+  }
+  const groups = [];
+  for (let n = 0; n < 6; n++) {
+    if (source[at] !== "{") return null;
+    const end = balancedGroupEnd(source, at, "{", "}");
+    if (end == null) return null;
+    groups.push({ from: at + 1, to: end - 1 });
+    at = end;
+    if (n < 5) skipSpaces();
+  }
+  if (/[\r\n]/.test(source.slice(leading, at))) return null;
+  if (source.slice(at).trim()) return null;
+  const body = groups[5];
+  if (!source.slice(body.from, body.to).trim()) return null;
+  return {
+    fields: groups.slice(0, 5).map(group => source.slice(group.from, group.to)),
+    bodyStart: body.from,
+    bodyEnd: body.to,
+  };
+}
+
+/** Show the entry fields as a readable heading: `--` is an en dash, `~` a space, `\&` an ampersand. */
+const cvFieldText = value => value.replace(/\\&/g, "&").replace(/--/g, "–").replace(/~/g, " ").trim();
+
+/** Parse a moderncv entry into a container whose only editable child is the description. */
+export function parseLatexCvEntry(source, parseInline) {
+  const range = cvEntryRange(source);
+  if (!range) return null;
+  const title = range.fields.map(cvFieldText).filter(Boolean).join(" · ");
+  const raw = source.slice(range.bodyStart, range.bodyEnd);
+  const bodyLeading = raw.match(/^\s*/)?.[0] || "";
+  const bodyTrailing = raw.match(/\s*$/)?.[0] || "";
+  return {
+    type: "container",
+    attrs: {
+      environment: "cventry", title, raw: source, format: "latex",
+      bodyStart: range.bodyStart, bodyEnd: range.bodyEnd,
+    },
+    content: [{
+      type: "paragraph",
+      attrs: { raw, format: "latex", leading: bodyLeading, trailing: bodyTrailing },
+      content: parseInline(raw.slice(bodyLeading.length, raw.length - bodyTrailing.length)),
+    }],
+  };
+}
+
 /** Parse only bounded one-argument letter commands into editable paragraph content. */
 export function parseLatexClassParagraph(source, parseInline) {
   const leading = source.match(/^\s*/)?.[0].length || 0;

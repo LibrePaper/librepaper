@@ -11,10 +11,10 @@ import { scanSymbols } from "./symbols.js";
 import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexFrame, parseLatexList, parseTypstContainer, typstBlockQuoteArgs, typstContainerDeclarations } from "./advanced.js";
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
-import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
+import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, parseTypstHeadingCall, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
 import { findMetadataTitle, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
-import { parseLatexClassParagraph, parseLatexFrontmatter, parseLatexLetter } from "./latex-classes.js";
 import { scanTypstBareUrls, scanTypstCitations } from "./typst-inline-objects.js";
+import { cvEntryRange, parseLatexClassParagraph, parseLatexCvEntry, parseLatexFrontmatter, parseLatexLetter } from "./latex-classes.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
@@ -243,6 +243,8 @@ function replaceBracedCaption(source, pattern, opener, value) {
   return source.slice(0, match.open + 1) + value + source.slice(match.end - 1);
 }
 
+export const typstRectFigure = /^\s*#figure\(\s*(rect\(\s*width:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em)\s*\))\s*,\s*caption:\s*\[/;
+
 function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map() }) {
   const trim = s.trim();
   if (!trim) return null;
@@ -263,6 +265,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (container) return withOriginal(container, s, fmt);
     const classParagraph = parseLatexClassParagraph(s, inline => parseInline(inline, fmt, context));
     if (classParagraph) return withOriginal(classParagraph, s, fmt);
+    const cvEntry = parseLatexCvEntry(s, inline => parseInline(inline, fmt, context));
+    if (cvEntry) return withOriginal(cvEntry, s, fmt);
     if (/^\s*\\(?:opening|closing|question)\b/.test(s)) return node("raw_block", { value: s, format: fmt });
   }
   if (fmt === "typst") {
@@ -272,7 +276,7 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     const container = parseTypstContainer(s, value => paragraphs(value, fmt, context), context.typstContainers);
     if (container) return withOriginal(container, s, fmt);
   }
-  if (/^\s*\\begin\{(?:tabular|tabular\*|longtable)\}/.test(s) || fmt === "typst" && /^\s*#table\s*\(/.test(s)) {
+  if (/^\s*\\begin\{(?:tabular|tabular\*|longtable)\}/.test(s) || fmt === "typst" && /^\s*#(?:table|grid)\s*\(/.test(s)) {
     const table = parseTable(s, fmt, { parseInline: value => parseInline(value, fmt, context) });
     if (table) return table;
     return node("raw_block", { value: s, format: fmt });
@@ -319,10 +323,14 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
       const src = /image\("([^"\n]+)"/.exec(m[1])?.[1] || "";
       const captionBlock = bracedCaption(m[1], /caption:\s*\[/, "[");
       const caption = captionBlock?.value || "";
-      if (src) return withOriginal(node("figure", { ...rawAttrs, src, label: m[2] || "" }, [node("paragraph", {}, parseInline(caption, fmt, context))]), s, fmt);
+      // A Typst figure can wrap any renderable block, not just image(...). Keep
+      // ordinary figures such as rect(...) as a figure node when their caption
+      // is safely delimited, so the caption remains editable while the body
+      // stays byte-for-byte in the original source.
+      if (src || captionBlock && typstRectFigure.test(trim)) return withOriginal(node("figure", { ...rawAttrs, src, label: m[2] || "" }, [node("paragraph", {}, parseInline(caption, fmt, context))]), s, fmt);
       const math = /\[\s*\$([\s\S]*?)\$\s*\]/.exec(m[1])?.[1];
       if (math) return node("math_display", { value: math.trim(), originalValue: math.trim(), raw: s, format: fmt });
-      if (/\btable\s*\(/.test(m[1])) return node("raw_block", { value: s, format: fmt });
+      return node("raw_block", { value: s, format: fmt });
     }
   }
   if (fmt === "latex" && /^\\(?:begin\{(?:verbatim|lstlisting|minted)\}|input\{|include\{)/.test(trim) || fmt === "typst" && /^#(?:set|show|let|for|import|include)\b/.test(trim)) return node("raw_block", { value: s, format: fmt });
@@ -366,6 +374,13 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
   for (const line of lines) {
     const t = line.trim();
     if (!t) { pending += line; if (!env && !typst && !typstCallDepth && pending.trim()) push(); continue; }
+    // A label line right after a heading (blank lines allowed) belongs to that heading.
+    if (fmt === "latex" && !env && !pending.trim() && chunks.length && /^(?:\\label\s*\{[^{}]*\}\s*)+$/.test(t) &&
+        parseLatexHeading(chunks[chunks.length - 1].trim(), context.latexBookLike)) {
+      chunks[chunks.length - 1] += pending + line;
+      pending = "";
+      continue;
+    }
     // A Typst heading is pushed as soon as its line is read, so a label on the very next line joins it.
     if (fmt === "typst" && pending === "" && /^<[^<>\s]+>$/.test(t) && chunks.length) {
       const last = chunks.at(-1);
@@ -373,8 +388,8 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       if (heading && !heading.label) { chunks[chunks.length - 1] += line; continue; }
     }
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || /^\\(?:opening|closing|question)\b/.test(t) || /^\\begin\{(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
-      : /^(?:=+\s|#(?:set|show|let|import|include|for|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table)\b)/.test(t) || typstBlockQuoteArgs(t) != null;
+      ? latexHeadingBoundary(t) || cvEntryRange(line) || /^\\(?:opening|closing|question)\b/.test(t) || /^\\begin\{(?:frame|letter|frontmatter|questions|abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      : /^(?:=+\s|#(?:set|show|let|import|include|for|align|block|columns|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t));
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-])\s/.exec(str.trimStart())?.[1];
       if (boundary || (fmt === "typst" && marker(pending) !== marker(line))) push();
@@ -391,7 +406,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
         if (depth <= 0 && line.includes(`\\end{${env}}`)) { push(); env = null; }
       } else if (boundary) push();
     } else {
-      if (typstCallDepth || /^#(?:figure|table)\s*\(/.test(t)) {
+      if (typstCallDepth || /^#(?:figure|table|grid)\s*\(/.test(t)) {
         let quote = false, escaped = false;
         for (const char of line) {
           if (escaped) { escaped = false; continue; }
@@ -688,6 +703,12 @@ function renderBlock(n, fmt) {
   if (n.type === "heading") return `${a.leading || ""}${fmt === "latex" ? `\\${a.command || latexHeadingCommandForLevel(a.level, Boolean(a.bookLike))}${a.optional ? `[${a.optional}]` : ""}{${text}}` : `${"=".repeat(a.level)} ${text}`}${a.trailing || ""}`;
   if (n.type === "paragraph") return `${a.leading || ""}${renderInlineChildren(children, fmt)}${a.trailing || ""}`;
   if (n.type === "container") {
+    // A split or emptied description would add blank lines inside one LaTeX argument, so keep the source.
+    if (fmt === "latex" && a.environment === "cventry" && typeof a.raw === "string" &&
+        Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
+      if (children.length !== 1 || children[0].type !== "paragraph") return a.raw;
+      return a.raw.slice(0, a.bodyStart) + renderBlock(children[0], fmt) + a.raw.slice(a.bodyEnd);
+    }
     if (fmt === "latex" && a.environment === "frontmatter" && typeof a.raw === "string" &&
         Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
       return a.raw.slice(0, a.bodyStart) + children.map(child => renderBlock(child, fmt)).join("") + a.raw.slice(a.bodyEnd);

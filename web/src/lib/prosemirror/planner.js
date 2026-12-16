@@ -393,6 +393,9 @@ export function planTransaction({ before, after, source, format, map, transactio
   if (before.doc.eq(after.doc)) return { changes: [], source };
   if (transactions.some(tr => !tr || typeof tr.docChanged !== "boolean")) return fail("invalid-transaction-batch");
   const window = commonWindow(before, after);
+  // A moderncv description occupies a single braced argument.
+  if (format === "latex" && window.newChanged.some(({ node }) => node.attrs?.environment === "cventry" &&
+      (node.childCount !== 1 || node.firstChild.type.name !== "paragraph"))) return fail("cventry-description-structure-change");
   if (!window.oldChanged.length && !window.newChanged.length) return fail("unresolved-document-change");
   if (!window.oldChanged.every(block => mapBlockAt(map, block))) return fail("source-owner-not-in-snapshot");
   const changes = sourceChangesForDiff({ before, after, source, format, map, window, transactions });

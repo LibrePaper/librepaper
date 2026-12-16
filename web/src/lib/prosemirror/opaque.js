@@ -1,5 +1,7 @@
+import { parseTypstHeadingCall } from "./headings.js";
 import { balancedGroupEnd, scanInlineCode, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { latexEnvironment, typstBlockQuoteArgs } from "./advanced.js";
+import { cvEntryRange } from "./latex-classes.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { typstLiteralBoxSpans } from "./styles.js";
 
@@ -15,6 +17,9 @@ const supportedLatexEnvironments = new Set([
 ]);
 const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "table"]);
 function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
+  // A moderncv entry is safe when its editable description is; the fields are shown as structure.
+  const entry = cvEntryRange(line);
+  if (entry) return isLatexUnsafe(line.slice(entry.bodyStart, entry.bodyEnd), environments);
   line = line.replace(/(?<!\\)%[^\n]*$/, "");
   const env = /\\begin\s*\{([^}]+)\}/.exec(line);
   if (env && !environments.has(env[1])) return true;
@@ -57,6 +62,8 @@ function isTypstUnsafe(line, containers = new Map()) {
   // Literal box prose is editable inline, so it must not make the whole line unknown.
   for (const box of typstLiteralBoxSpans(line).reverse()) line = line.slice(0, box.from) + line.slice(box.to);
   const known = new Set([...supportedTypstBlockCommands, ...(containers instanceof Map ? containers.keys() : containers)]);
+  if (/^\s*#grid\s*\(/.test(line)) known.add("grid");
+  if (parseTypstHeadingCall(line)) known.add("heading");
   if (blockQuote) known.add("quote");
   const unknown = [...line.matchAll(/(?<!\\)#([A-Za-z_][\w-]*)\b/g)].some(m => !known.has(m[1]));
   if (!unknown) return false;
@@ -94,6 +101,25 @@ function latexBracketDelimiters(line) {
   return delimiters;
 }
 
+// Typst raw block fence starting at `from` (an unindented line). It closes at
+// the next run of at least as many backticks, which must sit on a later line
+// followed only by spaces, tabs or a <label>. Returns the offset after that
+// line, or null when the fence is unclosed or the first close is inline.
+function typstFenceEnd(source, from) {
+  const opener = /^`{3,}/.exec(source.slice(from))?.[0];
+  if (!opener) return null;
+  const openLineEnd = source.indexOf("\n", from);
+  const close = new RegExp(`\`{${opener.length},}`, "g");
+  close.lastIndex = from + opener.length;
+  const match = close.exec(source);
+  if (!match || (openLineEnd >= 0 && match.index < openLineEnd)) return null;
+  const closeEnd = match.index + match[0].length;
+  const lineEnd = source.indexOf("\n", closeEnd);
+  const rest = source.slice(closeEnd, lineEnd < 0 ? source.length : lineEnd);
+  if (!/^[ \t]*(?:<[^<>\s]+>)?[ \t]*\r?$/.test(rest)) return null;
+  return lineEnd < 0 ? source.length : lineEnd + 1;
+}
+
 export function protect(source, format, { environments = new Map(), typstContainers = new Map() } = {}) {
   if (format !== "latex" && format !== "typst") throw new Error(`Unsupported format ${format}`);
   const lines = splitLines(source);
@@ -121,6 +147,13 @@ export function protect(source, format, { environments = new Map(), typstContain
       continue;
     }
     if (!latex) {
+      const fenceEnd = /^`{3,}/.test(text) ? typstFenceEnd(source, offsets[i]) : null;
+      if (fenceEnd != null) {
+        const fenceStart = offsets[i];
+        while (i + 1 < lines.length && offsets[i + 1] < fenceEnd) i++;
+        append(true, source.slice(fenceStart, fenceEnd));
+        continue;
+      }
       const lineStart = offsets[i], lineEnd = lineStart + text.length;
       while (typstScriptCursor < typstScripts.length && typstScripts[typstScriptCursor].from < lineStart) typstScriptCursor++;
       const range = typstScripts[typstScriptCursor];

@@ -88,13 +88,13 @@ function requireObject(ctx, text, start) {
 }
 
 // A block removed: its neighbours stay separated the way they were, by a blank line if either side had one.
-function removedBlock(source, from, to) {
+function removedBlock(source, from, to, preserveParagraphs = false) {
   const before = source.slice(0, from), after = source.slice(to);
   const left = before.trimEnd(), right = after.trimStart();
   const gaps = [before.slice(left.length), after.slice(0, after.length - right.length)];
   if (!left) return right;
   if (!right) return `${left}\n`;
-  return left + (gaps.some((gap) => /\n[ \t]*\n/.test(gap)) ? "\n\n" : "\n") + right;
+  return left + (preserveParagraphs || gaps.some((gap) => /\n[ \t]*\n/.test(gap)) ? "\n\n" : "\n") + right;
 }
 
 // Where a marker can be typed in an object's source and leave it well formed:
@@ -230,7 +230,14 @@ function checksFor(f) {
     const name = show(text);
     add(`${f.id} object:${name} delete`, "object-delete", (ctx) => {
       const found = requireObject(ctx, text, start);
-      const expected = found.node.isBlock ? removedBlock(f.source, start, end) : splice(f.source, start, end, "");
+      let preserveParagraphs = false;
+      if (found.node.isBlock) {
+        const resolved = ctx.doc.resolve(found.pos);
+        const index = resolved.index();
+        preserveParagraphs = index > 0 && index + 1 < resolved.parent.childCount &&
+          resolved.parent.child(index - 1).type.name === "paragraph" && resolved.parent.child(index + 1).type.name === "paragraph";
+      }
+      const expected = found.node.isBlock ? removedBlock(f.source, start, end, preserveParagraphs) : splice(f.source, start, end, "");
       edit(ctx, (tr) => tr.delete(found.pos, found.pos + found.node.nodeSize), expected);
     });
     add(`${f.id} object:${name} source`, "object-source", (ctx) => {
