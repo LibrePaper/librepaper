@@ -1042,6 +1042,14 @@
   /** @type {any} */
   let pmTarget = $state.raw(null);
   let pmPane = $state.raw(null);
+  let pmRecoveryByFile = $state({});
+  function updatePMRecovery(id, recovery) {
+    if (!id) return;
+    const next = { ...pmRecoveryByFile };
+    if (recovery) next[id] = recovery;
+    else delete next[id];
+    pmRecoveryByFile = next;
+  }
   const useProseMirror = $derived(visual && editable && !tracked && !suggestOnly && pmTarget && ["latex", "typst", "markdown", "quarto", "org"].includes(documentFormat(pmTarget.path)));
   let view = null;
   // One editor state per file, made the first time that file is opened and
@@ -1831,7 +1839,7 @@
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           indexDirty = true;
-          pmPane?.sync(update.state.doc.toString());
+          pmPane?.sync(update.state.doc.toString(), update.changes);
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
@@ -2472,10 +2480,16 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget.id}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} change={textChange} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} activeFile={() => pmTarget?.id} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>
+{#if !useProseMirror && pmTarget && pmRecoveryByFile[pmTarget.id]}
+  <details open role="alert" style="position:fixed;right:1rem;bottom:1rem;z-index:30;width:min(32rem,calc(100vw - 2rem));padding:.6rem .8rem;border:1px solid var(--color-border);border-radius:.5rem;background:var(--color-raised);color:var(--color-text);box-shadow:0 8px 24px color-mix(in srgb,var(--color-text) 16%,transparent)">
+    <summary>{pmRecoveryByFile[pmTarget.id].reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid()}</summary>
+    <textarea readonly aria-label={m.pm_source()} value={pmRecoveryByFile[pmTarget.id].source} style="display:block;width:100%;max-height:10rem;margin-top:.45rem;padding:.4rem;resize:vertical;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:.8rem/1.4 ui-monospace,monospace"></textarea>
+  </details>
+{/if}
 
 <!-- A pending change is painted by `.change-added`, `.change-removed` and
      `.change-selected` in `styles/librepaper.css`, beside the rest of the

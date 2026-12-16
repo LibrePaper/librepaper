@@ -1,0 +1,336 @@
+import { serialize } from "./core.js";
+import { Mapping } from "prosemirror-transform";
+import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } from "./native.js";
+
+const fail = reason => ({ reason });
+const asJSON = node => node?.toJSON ? node.toJSON() : node;
+const sameNode = (a, b) => a?.eq ? a.eq(b) : JSON.stringify(asJSON(a)) === JSON.stringify(asJSON(b));
+const textOf = node => {
+  if (!node) return null;
+  if (node.type?.name === "text" || node.type === "text") return node.text || "";
+  if (node.isAtom || node.type?.spec?.atom || node.type === "math_inline" || node.type === "citation" || node.type === "raw_inline") return null;
+  const children = [];
+  const content = node.content;
+  if (content?.forEach) content.forEach(child => children.push(textOf(child)));
+  else for (const child of content || []) children.push(textOf(child));
+  return children.some(child => child == null) ? null : children.join("");
+};
+const childrenOf = doc => {
+  const out = [];
+  doc.forEach((node, offset) => out.push({ node, from: offset, to: offset + node.nodeSize }));
+  return out;
+};
+const commonWindow = (before, after) => {
+  const oldBlocks = childrenOf(before.doc);
+  const newBlocks = childrenOf(after.doc);
+  let prefix = 0;
+  while (prefix < oldBlocks.length && prefix < newBlocks.length && sameNode(oldBlocks[prefix].node, newBlocks[prefix].node)) prefix++;
+  let suffix = 0;
+  while (suffix < oldBlocks.length - prefix && suffix < newBlocks.length - prefix &&
+         sameNode(oldBlocks[oldBlocks.length - 1 - suffix].node, newBlocks[newBlocks.length - 1 - suffix].node)) suffix++;
+  return {
+    oldBlocks, newBlocks, prefix, suffix,
+    oldChanged: oldBlocks.slice(prefix, oldBlocks.length - suffix),
+    newChanged: newBlocks.slice(prefix, newBlocks.length - suffix),
+  };
+};
+const mapSource = (map, pos, assoc) => {
+  const value = map?.toSource?.(pos, assoc);
+  return Number.isInteger(value) ? value : null;
+};
+const mapVisual = (map, offset, assoc) => {
+  const value = map?.toVisual?.(offset, assoc);
+  return Number.isInteger(value) ? value : null;
+};
+const inlineParent = (doc, pos) => {
+  try {
+    const resolved = doc.resolve(pos);
+    return resolved.parent.inlineContent ? resolved.parent : null;
+  } catch { return null; }
+};
+const hasOnlyWhitespace = value => /^\s*$/.test(value);
+const noAtoms = (doc, from, to) => {
+  let safe = true;
+  doc.nodesBetween(from, to, node => {
+    if (node.isAtom && !node.isText) safe = false;
+  });
+  return safe;
+};
+const activeMarks = (doc, from, to) => {
+  let marks = null;
+  doc.nodesBetween(from, to, node => {
+    if (!node.isText) return;
+    if (marks == null) marks = node.marks;
+    else if (marks.some(mark => !node.marks.some(other => mark.type === other.type && JSON.stringify(mark.attrs) === JSON.stringify(other.attrs))) ||
+             node.marks.some(mark => !marks.some(other => mark.type === other.type && JSON.stringify(mark.attrs) === JSON.stringify(other.attrs)))) marks = [];
+  });
+  return marks || [];
+};
+const markOpen = (mark, format) => mark.attrs?.sourceOpen || (format === "latex"
+  ? mark.type.name === "strong" ? "\\textbf{" : "\\emph{"
+  : format === "typst" ? mark.type.name === "strong" ? "*" : "_"
+    : mark.type.name === "strong" ? "**" : "*");
+const markClose = (mark, format) => mark.attrs?.sourceClose || (format === "latex"
+  ? "}"
+  : format === "typst" ? mark.type.name === "strong" ? "*" : "_"
+    : mark.type.name === "strong" ? "**" : "*");
+const markKey = mark => `${mark.type.name}:${JSON.stringify(mark.attrs || {})}`;
+function wrapperChange({ source, from, to, oldMarks, newMarks, text, format }) {
+  const oldByType = new Map(oldMarks.map(mark => [mark.type.name, mark]));
+  const newByType = new Map(newMarks.map(mark => [mark.type.name, mark]));
+  if (oldMarks.some(mark => newByType.has(mark.type.name) && markKey(mark) !== markKey(newByType.get(mark.type.name)))) return null;
+  const removed = oldMarks.filter(mark => !newByType.has(mark.type.name));
+  const added = newMarks.filter(mark => !oldByType.has(mark.type.name));
+  if (!removed.length && !added.length) return null;
+  let start = from, end = to;
+  for (const mark of removed) {
+    const open = markOpen(mark, format), close = markClose(mark, format);
+    if (source.slice(start - open.length, start) !== open || source.slice(end, end + close.length) !== close) return null;
+    start -= open.length;
+    end += close.length;
+  }
+  const inside = source.slice(from, to);
+  if (inside !== text) return null;
+  const open = added.map(mark => markOpen(mark, format)).join("");
+  const close = [...added].reverse().map(mark => markClose(mark, format)).join("");
+  return { from: start, to: end, expected: source.slice(start, end), insert: `${open}${inside}${close}` };
+}
+function inlineTextPlan({ before, after, source, format, map, diff }) {
+  const { from, beforeTo, afterTo } = diff;
+  if (inlineParent(before.doc, from) !== inlineParent(before.doc, beforeTo) ||
+      !inlineParent(after.doc, from) || !inlineParent(after.doc, afterTo) ||
+      !noAtoms(before.doc, from, beforeTo) || !noAtoms(after.doc, from, afterTo)) return null;
+  const oldText = before.doc.textBetween(from, beforeTo, "\n", "\ufffc");
+  const newText = after.doc.textBetween(from, afterTo, "\n", "\ufffc");
+  if (oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
+  const range = sourceRangeFor(map, from, beforeTo);
+  if (!range) return null;
+  const { from: sourceFrom, to: sourceTo } = range;
+  const expected = source.slice(sourceFrom, sourceTo);
+  if (oldText === newText) {
+    const replacement = wrapperChange({ source, from: sourceFrom, to: sourceTo,
+      oldMarks: activeMarks(before.doc, from, beforeTo), newMarks: activeMarks(after.doc, from, afterTo),
+      text: oldText, format });
+    return replacement ? [replacement] : null;
+  }
+  if (expected !== oldText) {
+    // Mapping a soft wrap or hidden syntax to a visually equivalent range is
+    // not sufficient authority for replacing its native source.
+    if (oldText === newText) {
+      const replacement = wrapperChange({ source, from: sourceFrom, to: sourceTo, oldMarks: activeMarks(before.doc, from, beforeTo), newMarks: activeMarks(after.doc, from, afterTo), text: oldText, format });
+      return replacement ? [replacement] : null;
+    }
+    return null;
+  }
+  let insert = escapeNativeText(newText, format);
+  const marks = activeMarks(after.doc, from, afterTo);
+  const beforeMarks = [...activeMarks(before.doc, from, beforeTo), ...activeMarks(before.doc, Math.max(0, from - 1), from)];
+  const afterMarks = activeMarks(before.doc, beforeTo, Math.min(before.doc.content.size, beforeTo + 1));
+  const uncovered = marks.filter(mark => ![...beforeMarks, ...afterMarks].some(existing => existing.type.name === mark.type.name));
+  if (uncovered.length) {
+    insert = uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("");
+  }
+  return [{ from: sourceFrom, to: sourceTo, expected, insert }];
+}
+const blockType = block => block?.node?.type?.name || block?.node?.type;
+function mapBlockAt(map, block) {
+  if (!map?.blocks) return null;
+  return map.blocks.find(entry => entry.from === block.from && entry.to === block.to) || null;
+}
+function splitParagraphPlan({ oldChanged, newChanged, source, format, map }) {
+  if (oldChanged.length !== 1 || newChanged.length !== 2 ||
+      blockType(oldChanged[0]) !== "paragraph" || newChanged.some(block => blockType(block) !== "paragraph")) return null;
+  const oldText = textOf(oldChanged[0].node);
+  const left = textOf(newChanged[0].node), right = textOf(newChanged[1].node);
+  if (oldText == null || left == null || right == null || oldText !== left + right) return null;
+  const entry = mapBlockAt(map, oldChanged[0]);
+  if (!entry) return null;
+  const boundary = mapSource(map, oldChanged[0].from + 1 + left.length, 1);
+  if (boundary == null || mapVisual(map, boundary, 1) !== oldChanged[0].from + 1 + left.length) return null;
+  if (source[boundary - 1] === "\n" || source[boundary] === "\n" || source[boundary - 1] === "\\" || source[boundary] === "\\") return null;
+  if (format === "latex" && braceDepth(source.slice(entry.start, boundary)) !== 0) return null;
+  const newline = nativeNewline(source);
+  return [{ from: boundary, to: boundary, expected: "", insert: newline + newline }];
+}
+function braceDepth(source) {
+  let depth = 0, slash = false, comment = false;
+  for (const char of source) {
+    if (comment) { if (char === "\n") comment = false; continue; }
+    if (slash) { slash = false; continue; }
+    if (char === "\\") { slash = true; continue; }
+    if (char === "%") { comment = true; continue; }
+    if (char === "{") depth++;
+    else if (char === "}") depth--;
+  }
+  return depth;
+}
+function joinParagraphPlan({ oldChanged, newChanged, source, format, map }) {
+  if (oldChanged.length !== 2 || newChanged.length !== 1 || newChanged[0].node.type.name !== "paragraph" ||
+      oldChanged.some(block => block.node.type.name !== "paragraph")) return null;
+  const left = textOf(oldChanged[0].node), right = textOf(oldChanged[1].node), joined = textOf(newChanged[0].node);
+  if (left == null || right == null || joined == null || (!joined.startsWith(left) || !joined.endsWith(right))) return null;
+  const leftEntry = mapBlockAt(map, oldChanged[0]), rightEntry = mapBlockAt(map, oldChanged[1]);
+  if (!leftEntry || !rightEntry) return null;
+  const leftEnd = mapSource(map, oldChanged[0].to - 1, -1);
+  const rightStart = mapSource(map, oldChanged[1].from + 1, 1);
+  if (leftEnd == null || rightStart == null || rightStart < leftEnd) return null;
+  const expected = source.slice(leftEnd, rightStart);
+  if (!hasOnlyWhitespace(expected)) return null;
+  const explicitSeam = joined.slice(left.length, joined.length - right.length);
+  let seam = explicitSeam;
+  if (!seam) {
+    const a = [...left].at(-1) || "", b = [...right][0] || "";
+    if (/[\p{L}\p{N}]$/u.test(a) && /^[\p{L}\p{N}]/u.test(b)) seam = " ";
+  }
+  return [{ from: leftEnd, to: rightStart, expected, insert: escapeNativeText(seam, format) }];
+}
+function sourceChangesForDiff({ before, after, source, format, map, window, transactions }) {
+  const exact = transactionSplices({ before, after, source, format, map, transactions });
+  if (exact?.length) return exact;
+  const diffStart = before.doc.content.findDiffStart(after.doc.content);
+  if (diffStart == null) return [];
+  const ends = before.doc.content.findDiffEnd(after.doc.content);
+  if (!ends) return null;
+  const diff = { from: diffStart, beforeTo: ends.a, afterTo: ends.b };
+  const inline = inlineTextPlan({ before, after, source, format, map, diff });
+  if (inline) return inline;
+  const split = splitParagraphPlan({ ...window, source, format, map });
+  if (split) return split;
+  const joined = joinParagraphPlan({ ...window, source, format, map });
+  if (joined) return joined;
+  const bounded = serializeOwnedBlocks({ ...window, source, format, map });
+  if (bounded?.length) return bounded;
+  return null;
+}
+
+function sourceRangeFor(map, from, to, assoc = null) {
+  const insertionAssoc = from === to && map.spans?.some(span => span.to === mapSource(map, from, 1)) ? assoc ?? 1 : null;
+  const sourceFrom = mapSource(map, from, insertionAssoc ?? 1);
+  const sourceTo = mapSource(map, to, insertionAssoc ?? -1);
+  if (sourceFrom == null || sourceTo == null || sourceTo < sourceFrom ||
+      mapVisual(map, sourceFrom, insertionAssoc ?? 1) !== from || mapVisual(map, sourceTo, insertionAssoc ?? -1) !== to) return null;
+  return { from: sourceFrom, to: sourceTo };
+}
+function markedTextPlan({ source, format, map, from, to, oldMarks, newMarks, oldText }) {
+  const range = sourceRangeFor(map, from, to);
+  if (!range) return null;
+  const replacement = wrapperChange({ source, from: range.from, to: range.to, oldMarks, newMarks, text: oldText, format });
+  return replacement ? [replacement] : null;
+}
+function transactionSplices({ before, after, source, format, map, transactions }) {
+  if (!transactions?.length) return null;
+  let currentDoc = before.doc;
+  const baseToCurrent = new Mapping();
+  const changes = [];
+  for (const tr of transactions) {
+    if (!tr?.doc || !tr.mapping || !tr.before?.eq?.(currentDoc) || tr.steps?.length !== 1) return null;
+    const step = tr.steps[0];
+    const stepName = step.jsonID || "";
+    const inverse = baseToCurrent.invert();
+    if (stepName === "replace" && step.slice && step.slice.openStart === 0 && step.slice.openEnd === 0) {
+      const oldParent = inlineParent(currentDoc, step.from);
+      const oldEndParent = inlineParent(currentDoc, step.to);
+      const insertedSize = step.slice.size;
+      const newParent = inlineParent(tr.doc, step.from);
+      const newEndParent = inlineParent(tr.doc, step.from + insertedSize);
+      if (!oldParent || oldParent !== oldEndParent || !newParent || newParent !== newEndParent ||
+          !noAtoms(currentDoc, step.from, step.to) || !noAtoms(tr.doc, step.from, step.from + insertedSize)) return null;
+      const assoc = step.from === step.to ? (tr.getMeta?.("sourceAssoc") ?? tr.getMeta?.("nativeAssoc") ?? 1) : null;
+      const baseFromResult = inverse.mapResult(step.from, assoc ?? 1);
+      const baseToResult = inverse.mapResult(step.to, assoc ?? -1);
+      if (baseFromResult.deleted || baseToResult.deleted) return null;
+      const baseFrom = baseFromResult.pos, baseTo = baseToResult.pos;
+      const range = sourceRangeFor(map, baseFrom, baseTo, assoc);
+      if (!range) return null;
+      const oldText = currentDoc.textBetween(step.from, step.to, "\n", "\ufffc");
+      const newText = step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc");
+      const expected = source.slice(range.from, range.to);
+      if (expected !== oldText || oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
+      const oldMarks = activeMarks(currentDoc, step.from, step.to);
+      const newMarks = activeMarks(tr.doc, step.from, step.from + insertedSize);
+      let insert;
+      if (oldText === newText) {
+        const change = markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText });
+        if (change) changes.push(...change);
+      } else {
+        insert = escapeNativeText(newText, format);
+        const beforeMarks = activeMarks(currentDoc, Math.max(0, step.from - 1), step.from);
+        const afterMarks = activeMarks(currentDoc, step.to, Math.min(currentDoc.content.size, step.to + 1));
+        const uncovered = newMarks.filter(mark => ![...oldMarks, ...beforeMarks, ...afterMarks].some(existing => existing.type.name === mark.type.name));
+        if (uncovered.length) insert = uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("");
+        changes.push({ from: range.from, to: range.to, expected, insert });
+      }
+    } else if ((stepName === "addMark" || stepName === "removeMark") && step.mark) {
+      const baseFrom = inverse.map(step.from, 1), baseTo = inverse.map(step.to, -1);
+      const oldMarks = activeMarks(currentDoc, step.from, step.to);
+      const newMarks = activeMarks(tr.doc, step.from, step.to);
+      const oldText = currentDoc.textBetween(step.from, step.to, "\n", "\ufffc");
+      const change = markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText });
+      if (!change) return null;
+      changes.push(...change);
+    } else {
+      return null;
+    }
+    baseToCurrent.appendMapping(tr.mapping);
+    currentDoc = tr.doc;
+  }
+  if (!currentDoc.eq(after.doc)) return null;
+  if (!changes.length) return null;
+  return changes;
+}
+
+function serializeOneBlock(node, format) {
+  return serialize({ type: "doc", attrs: { prefix: "", suffix: "", source: null, original: null, format }, content: [asJSON(node)] }, format);
+}
+function serializeOwnedBlocks({ oldChanged, newChanged, source, format, map }) {
+  if (!oldChanged.length || oldChanged.length !== newChanged.length) return null;
+  const changes = [];
+  for (let i = 0; i < oldChanged.length; i++) {
+    const oldBlock = oldChanged[i], newBlock = newChanged[i];
+    if (!sameNodeType(oldBlock.node, newBlock.node)) return null;
+    const entry = mapBlockAt(map, oldBlock);
+    if (!entry || !Number.isInteger(entry.start) || !Number.isInteger(entry.end) || entry.start < 0 || entry.end < entry.start || entry.end > source.length) return null;
+    const oldSource = source.slice(entry.start, entry.end);
+    const beforeNative = serializeOneBlock(oldBlock.node, format);
+    if (beforeNative !== oldSource) return null;
+    const afterNative = serializeOneBlock(newBlock.node, format);
+    if (afterNative === oldSource) continue;
+    const change = minimalChange(oldSource, afterNative, entry.start);
+    if (!change.expected && !change.insert) continue;
+    changes.push(change);
+  }
+  return changes.length ? changes : null;
+}
+function sameNodeType(a, b) {
+  const type = node => node?.type?.name || node?.type;
+  return type(a) === type(b);
+}
+function crossesHiddenComment(change, spans) {
+  return spans.some(span => {
+    if (!Number.isInteger(span.from) || !Number.isInteger(span.to) || span.to < span.from) return true;
+    if (change.from === change.to) return change.from > span.from && change.from < span.to;
+    return change.from < span.to && change.to > span.from;
+  });
+}
+
+/**
+ * Plan one ProseMirror transaction batch as native source splices. `map` is
+ * built from `before` and supplies source boundaries for its visible positions.
+ * This first planner deliberately accepts only reversible text, mark, split,
+ * and join operations with exact ownership; every other transaction declines.
+ */
+export function planTransaction({ before, after, source, format, map, transactions = [] }) {
+  if (!before?.doc || !after?.doc || typeof source !== "string" || !map?.toSource || !map?.toVisual || !Array.isArray(map.blocks)) return fail("missing-snapshot-or-source-map");
+  if (!new Set(["latex", "typst", "markdown", "quarto", "org"]).has(format)) return fail("unsupported-format");
+  if (before.doc.eq(after.doc)) return { changes: [], source };
+  if (transactions.some(tr => !tr || typeof tr.docChanged !== "boolean")) return fail("invalid-transaction-batch");
+  const window = commonWindow(before, after);
+  if (!window.oldChanged.length && !window.newChanged.length) return fail("unresolved-document-change");
+  if (!window.oldChanged.every(block => mapBlockAt(map, block))) return fail("source-owner-not-in-snapshot");
+  const changes = sourceChangesForDiff({ before, after, source, format, map, window, transactions });
+  if (!changes?.length) return fail("transaction-has-no-safe-native-mapping");
+  if (changes.some(change => crossesHiddenComment(change, map.spans || []))) return fail("transaction-crosses-hidden-comment");
+  const result = applySourceChanges(source, changes);
+  if (result == null) return fail("source-guard-mismatch");
+  return { changes, source: result };
+}

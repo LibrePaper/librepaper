@@ -2,13 +2,15 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import "./editor.css";
 import { Schema } from "prosemirror-model";
-import { EditorState, NodeSelection, Selection } from "prosemirror-state";
+import { EditorState, NodeSelection, Selection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { undo, redo, history, closeHistory } from "prosemirror-history";
 import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { parse, serialize, nodeSpecs, markSpecs } from "./core.js";
+import { createPositionMap } from "./positions.js";
+import { planTransaction } from "./planner.js";
 import { figureWidth } from "./figure-width.js";
 import { resolvePath } from "../completion/paths.js";
 import DOMPurify from "dompurify";
@@ -274,14 +276,18 @@ function makeObjectEditor(view, labels) {
   return { open, close };
 }
 
-export function createEditor(host, { source, format, onChange = (_source) => {}, onSelect = (_selection) => {}, labels = {}, project = null, onUndo = null, onRedo = null }) {
+export function createEditor(host, { source, format, initialSourceSelection = null, onChange = (_plan) => false, onRejectedDraft = (_draft, _reason) => {}, onSelect = (_selection) => {}, labels = {}, project = null, onUndo = null, onRedo = null }) {
   const text = labelsFor(labels);
   const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
   const surface = document.createElement("div");
   surface.className = "pm-surface";
   host.replaceChildren(surface);
   let updating = false;
-  let draft = source;
+  let draft = source; // authoritative native source last confirmed by the mounted source view
+  let recoverableDraft = null;
+  let committedState;
+  let pendingTransactions = [];
+  const plannerMode = typeof onUndo === "function";
   const previews = createPreviews(format, { project });
   let previewGeneration = 0;
   const displayed = new WeakMap();
@@ -321,12 +327,36 @@ export function createEditor(host, { source, format, onChange = (_source) => {},
       }
     });
   };
+  const exposeTrailingWhitespace = node => {
+    if (plannerMode) {
+      if (node.type === "paragraph" || (node.type === "heading" && format !== "latex")) {
+        const trailing = String(node.attrs?.trailing ?? "");
+        const visible = /^[ \t]+/.exec(trailing)?.[0] || "";
+        if (visible) {
+          node.attrs.trailing = trailing.slice(visible.length);
+          node.content ||= [];
+          node.content.push({ type: "text", text: visible });
+        }
+      }
+    }
+    for (const child of node.content || []) exposeTrailingWhitespace(child);
+    return node;
+  };
   const toDoc = value => {
     const json = parse(value, format);
     if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
-    return schema.nodeFromJSON(json);
+    return schema.nodeFromJSON(exposeTrailingWhitespace(json));
   };
   const initialDoc = toDoc(source);
+  const initialMap = createPositionMap(initialDoc, source, format);
+  let initialState = EditorState.create({ schema, doc: initialDoc, plugins: [] });
+  if (initialSourceSelection) {
+    const anchor = initialMap.toVisual(initialSourceSelection.anchor, initialSourceSelection.anchorAssoc ?? 1);
+    const head = initialMap.toVisual(initialSourceSelection.head, initialSourceSelection.headAssoc ?? 1);
+    if (anchor != null && head != null) {
+      initialState = initialState.apply(initialState.tr.setSelection(TextSelection.between(initialDoc.resolve(anchor), initialDoc.resolve(head))));
+    }
+  }
   const objectEditor = { open: () => false, close: () => false };
 
   const heading = level => (state, dispatch, view) => {
@@ -389,15 +419,59 @@ export function createEditor(host, { source, format, onChange = (_source) => {},
     "Shift-Tab": schema.nodes.list_item ? liftListItem(schema.nodes.list_item) : () => false,
   })];
 
+  const retainRejectedDraft = (state, reason) => {
+    try { recoverableDraft = serialize(state.doc.toJSON(), format); }
+    catch {
+      try { recoverableDraft = JSON.stringify(state.doc.toJSON()); }
+      catch { recoverableDraft = String(state.doc.textBetween(0, state.doc.content.size, "\n", "\ufffc")); }
+    }
+    try { onRejectedDraft(recoverableDraft, reason); } catch { /* Keep the draft even if a host callback fails. */ }
+  };
+
   const view = new EditorView(surface, {
-    state: EditorState.create({ schema, doc: initialDoc, plugins }),
+    state: initialState.reconfigure({ plugins }),
     dispatchTransaction(tr) {
-      const state = view.state.apply(tr);
+      const before = view.state;
+      const applied = before.applyTransaction(tr);
+      const state = applied.state;
       view.updateState(state);
-      if (tr.docChanged && !updating) {
-        draft = serialize(state.doc.toJSON(), format);
-        onChange(draft);
-        refreshPreviews(draft);
+      const changed = applied.transactions.some(transaction => transaction.docChanged);
+      if (changed && !updating) {
+        if (!plannerMode) {
+          draft = serialize(state.doc.toJSON(), format);
+          committedState = state;
+          onChange(draft);
+          refreshPreviews(draft);
+          if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
+          return;
+        }
+        pendingTransactions.push(...applied.transactions);
+        let plan;
+        try {
+          const sourceDoc = toDoc(draft);
+          const map = createPositionMap(sourceDoc, draft, format);
+          plan = planTransaction({ before: committedState, after: state, source: draft, format, map, transactions: pendingTransactions });
+        } catch {
+          plan = { reason: "planner-failed" };
+        }
+        if (plan.reason) {
+          retainRejectedDraft(state, plan.reason);
+        } else {
+          let committed = false;
+          try { committed = onChange({ ...plan, baseSource: draft }) === true; } catch { committed = false; }
+          if (committed !== true) {
+            retainRejectedDraft(state, "source-changed");
+          } else {
+            draft = plan.source;
+            recoverableDraft = null;
+            committedState = state;
+            pendingTransactions = [];
+            try { onRejectedDraft(null, null); } catch { /* Commit already succeeded. */ }
+            refreshPreviews(draft);
+          }
+        }
+      } else if (!changed && !pendingTransactions.length && !updating) {
+        committedState = state;
       }
       if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
     },
@@ -424,6 +498,7 @@ export function createEditor(host, { source, format, onChange = (_source) => {},
       return false;
     },
   });
+  committedState = view.state;
 
   const objectControls = makeObjectEditor(view, text);
   objectEditor.open = objectControls.open;
@@ -458,22 +533,54 @@ export function createEditor(host, { source, format, onChange = (_source) => {},
       }
     },
     getSource: () => draft,
-    setSource(next) {
+    getRecoverableDraft: () => recoverableDraft,
+    getSourceSelection() {
+      const state = pendingTransactions.length ? committedState : view.state;
+      const selection = state.selection;
+      const map = createPositionMap(toDoc(draft), draft, format);
+      const active = state.storedMarks ?? selection.$head.marks();
+      const anchorAssoc = selection.empty ? (active.length ? -1 : 1) : selection.anchor <= selection.head ? -1 : 1;
+      const headAssoc = selection.empty ? anchorAssoc : selection.head >= selection.anchor ? 1 : -1;
+      const anchor = map.toSource(selection.anchor, anchorAssoc);
+      const head = map.toSource(selection.head, headAssoc);
+      return anchor == null || head == null ? null : { anchor, head, anchorAssoc, headAssoc };
+    },
+    setSource(next, sourceChanges = null) {
       objectEditor.close();
       const doc = toDoc(next);
       const oldDoc = view.state.doc;
-      const oldSelection = view.state.selection;
+      const selectionState = pendingTransactions.length ? committedState : view.state;
+      const oldSelection = selectionState.selection;
+      const oldMap = createPositionMap(toDoc(draft), draft, format);
+      const active = selectionState.storedMarks ?? oldSelection.$head.marks();
+      const anchorAssoc = oldSelection.empty ? (active.length ? -1 : 1) : oldSelection.anchor <= oldSelection.head ? -1 : 1;
+      const headAssoc = oldSelection.empty ? anchorAssoc : oldSelection.head >= oldSelection.anchor ? 1 : -1;
+      let sourceAnchor = oldMap.toSource(oldSelection.anchor, anchorAssoc);
+      let sourceHead = oldMap.toSource(oldSelection.head, headAssoc);
+      if (sourceAnchor != null && sourceHead != null && sourceChanges?.mapPos) {
+        sourceAnchor = sourceChanges.mapPos(sourceAnchor, anchorAssoc);
+        sourceHead = sourceChanges.mapPos(sourceHead, headAssoc);
+      }
+      const nextMap = createPositionMap(doc, next, format);
+      const visualAnchor = sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc);
+      const visualHead = sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc);
       // Keep history plugins and their undo stacks. One native-source apply is
       // a single undoable document replacement, with a fresh event boundary.
       const tr = closeHistory(view.state.tr).replaceWith(0, oldDoc.content.size, doc.content);
       for (const [key, value] of Object.entries(doc.attrs)) tr.setDocAttribute(key, value);
-      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(oldSelection.from, tr.doc.content.size))));
+      if (plannerMode) tr.setMeta("addToHistory", false);
+      if (visualAnchor != null && visualHead != null) {
+        tr.setSelection(TextSelection.between(tr.doc.resolve(visualAnchor), tr.doc.resolve(visualHead)));
+      } else {
+        tr.setSelection(Selection.near(tr.doc.resolve(Math.min(oldSelection.from, tr.doc.content.size))));
+      }
       updating = true;
       try {
         draft = next;
         view.dispatch(tr);
         view.dispatch(closeHistory(view.state.tr));
-        draft = serialize(view.state.doc.toJSON(), format);
+        committedState = view.state;
+        pendingTransactions = [];
         refreshPreviews(draft);
       } finally {
         updating = false;

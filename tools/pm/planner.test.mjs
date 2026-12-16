@@ -1,0 +1,333 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Schema } from "prosemirror-model";
+import { EditorState } from "prosemirror-state";
+import { history, undo, redo } from "prosemirror-history";
+import { parse, serialize, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
+import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
+import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
+
+const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
+const cases = [
+  ["latex", String.raw`\documentclass{article}
+\begin{document}
+Alpha beta.
+\end{document}`],
+  ["typst", "#set text(lang: \"en\")\n\n= Title\n\nAlpha beta."],
+  ["markdown", "---\ntitle: A paper\n---\n\n# Title\n\nAlpha beta."],
+  ["quarto", "---\ntitle: A paper\nformat: html\n---\n\n# Title\n\nAlpha beta."],
+];
+
+function docFor(source, format) { return schema.nodeFromJSON(parse(source, format)); }
+
+function textAt(doc, needle, occurrence = 0) {
+  let found = null, seen = 0;
+  doc.descendants((node, pos) => {
+    if (found || !node.isText) return;
+    let offset = -1, from = 0;
+    while ((offset = node.text.indexOf(needle, from)) >= 0) {
+      if (seen++ === occurrence) { found = { from: pos + offset, to: pos + offset + needle.length, node, offset }; return; }
+      from = offset + Math.max(needle.length, 1);
+    }
+  });
+  assert.ok(found, `missing visual text ${JSON.stringify(needle)} occurrence ${occurrence}`);
+  return found;
+}
+
+function runPlan(source, format, buildTransaction, before = null) {
+  const initial = before || EditorState.create({ schema, doc: docFor(source, format) });
+  const tr = buildTransaction(initial);
+  const after = initial.apply(tr);
+  const map = createPositionMap(docFor(source, format), source, format);
+  const result = planTransaction({ before: initial, after, source, format, map, transactions: [tr] });
+  return { result, before: initial, after, tr, map };
+}
+
+function expectPlan(source, format, buildTransaction, expected) {
+  const { result } = runPlan(source, format, buildTransaction);
+  assert.equal(result.source, expected);
+  assert.ok(Array.isArray(result.changes));
+  const rebuilt = [...result.changes].sort((a, b) => b.from - a.from).reduce((value, change) => {
+    assert.equal(value.slice(change.from, change.to), change.expected, `${format} source guard [${change.from}, ${change.to})`);
+    return value.slice(0, change.from) + change.insert + value.slice(change.to);
+  }, source);
+  assert.equal(rebuilt, expected, `${format} source splices reproduce planner output`);
+  return result;
+}
+
+test("position maps resolve ordinary prose in all four native formats", () => {
+  for (const [format, source] of cases) {
+    const doc = docFor(source, format);
+    const target = textAt(doc, "Alpha beta.");
+    const sourceAt = source.indexOf("Alpha beta.");
+    const map = createPositionMap(doc, source, format);
+    assert.ok(Array.isArray(map.blocks), `${format} exposes block ownership`);
+    for (let offset = 0; offset <= "Alpha beta.".length; offset++) {
+      assert.equal(map.toSource(target.from + offset), sourceAt + offset, `${format} visual offset ${offset}`);
+      assert.equal(map.toVisual(sourceAt + offset), target.from + offset, `${format} source offset ${offset}`);
+    }
+  }
+});
+
+test("position maps distinguish repeated words and retain exact inline atom ownership", () => {
+  const source = String.raw`\begin{document}
+Same \textbf{same}, then \unknown[wide]{nested {argument}} same.
+\end{document}`;
+  const doc = docFor(source, "latex");
+  const map = createPositionMap(doc, source, "latex");
+  const first = textAt(doc, "Same");
+  const marked = textAt(doc, "same", 0);
+  const last = textAt(doc, "same", 1);
+  assert.equal(map.toSource(first.from), source.indexOf("Same"));
+  assert.equal(map.toSource(marked.from), source.indexOf("same", source.indexOf("\\textbf")));
+  assert.equal(map.toSource(last.from), source.lastIndexOf("same"));
+  let opaque = null;
+  doc.descendants((node, pos) => { if (node.type.name === "raw_inline") opaque = {node, pos}; });
+  assert.ok(opaque, "unknown macro is one source-owned inline atom");
+  const rawAt = source.indexOf(opaque.node.attrs.value);
+  assert.equal(map.toSource(opaque.pos, -1), rawAt);
+  assert.equal(map.toSource(opaque.pos + opaque.node.nodeSize, 1), rawAt + opaque.node.attrs.value.length);
+  assert.equal(map.toVisual(rawAt), opaque.pos);
+  assert.equal(map.toVisual(rawAt + opaque.node.attrs.value.length), opaque.pos + opaque.node.nodeSize);
+});
+
+test("position mapping refuses positions inside grapheme clusters", () => {
+  const source = "Cafe\u0301 😀 family 👩‍👩‍👧‍👦 end";
+  const doc = docFor(source, "markdown");
+  const map = createPositionMap(doc, source, "markdown");
+  const text = textAt(doc, "Cafe\u0301 😀 family 👩‍👩‍👧‍👦 end");
+  const combiningBoundary = source.indexOf("e\u0301") + 1;
+  const surrogateBoundary = source.indexOf("😀") + 1;
+  const joinerBoundary = source.indexOf("👩‍👩") + 2;
+  assert.equal(map.toVisual(combiningBoundary), null);
+  assert.equal(map.toVisual(surrogateBoundary), null);
+  assert.equal(map.toVisual(joinerBoundary), null);
+  assert.equal(map.toSource(text.from + combiningBoundary), null);
+  assert.equal(map.toSource(text.from + surrogateBoundary), null);
+  assert.equal(map.toSource(text.from + joinerBoundary), null);
+  assert.equal(map.toVisual(source.indexOf("family")), text.from + source.indexOf("family"));
+});
+
+test("direct prose edits are minimal and preserve front matter and syntax in four formats", () => {
+  for (const [format, source] of cases) {
+    const target = textAt(docFor(source, format), "Alpha");
+    const expected = source.replace("Alpha", "Omega");
+    expectPlan(source, format, state => state.tr.insertText("Omega", target.from, target.to), expected);
+  }
+});
+
+test("intermediate transactions map disjoint edits back to one source snapshot", () => {
+  const source = String.raw`\begin{document}
+Alpha and beta.
+\end{document}`;
+  const before = EditorState.create({schema, doc: docFor(source, "latex")});
+  const alpha = textAt(before.doc, "Alpha");
+  const first = before.tr.insertText("!", alpha.to);
+  const middle = before.apply(first);
+  const beta = textAt(middle.doc, "beta");
+  const second = middle.tr.insertText("?", beta.to);
+  const after = middle.apply(second);
+  const result = planTransaction({
+    before, after, source, format: "latex",
+    map: createPositionMap(docFor(source, "latex"), source, "latex"),
+    transactions: [first, second],
+  });
+  assert.equal(result.source, source.replace("Alpha and beta.", "Alpha! and beta?."));
+  assert.equal(result.changes.length, 2);
+});
+
+test("LaTeX punctuation is escaped or the planner declines before committing", () => {
+  const source = String.raw`\begin{document}
+Percent here.
+\end{document}`;
+  const target = textAt(docFor(source, "latex"), "here");
+  const {result} = runPlan(source, "latex", state => state.tr.insertText("%", target.from));
+  if (typeof result.reason === "string") {
+    assert.equal(result.source, undefined);
+  } else {
+    assert.equal(result.source, source.replace("here", String.raw`\%here`));
+  }
+});
+
+test("section 5 active marks, mark boundaries, and spanning deletion keep delimiters", () => {
+  const source = String.raw`\begin{document}
+The \textbf{estimate} matters.
+The \textbf{estimated effect} is significant.
+\end{document}`;
+  const doc = docFor(source, "latex");
+  const estimate = textAt(doc, "estimate");
+  expectPlan(source, "latex", state => state.tr.insertText("s", estimate.to), source.replace("estimate}", "estimates}"));
+
+  const outside = textAt(doc, " matters.");
+  expectPlan(source, "latex", state => state.tr.insert(outside.from, schema.text("s")), source.replace("estimate} matters", "estimate}s matters"));
+
+  const deletionSource = String.raw`\begin{document}
+The \textbf{estimated effect} is significant.
+\end{document}`;
+  const deletionDoc = docFor(deletionSource, "latex");
+  const from = textAt(deletionDoc, "effect").from;
+  const to = textAt(deletionDoc, "significant").to;
+  expectPlan(deletionSource, "latex", state => state.tr.delete(from, to), String.raw`\begin{document}
+The \textbf{estimated }.
+\end{document}`);
+});
+
+test("hard-wrapped LaTeX editing retains semantic source whitespace", () => {
+  const source = String.raw`\begin{document}
+one
+  two
+\end{document}`;
+  const target = textAt(docFor(source, "latex"), "two");
+  expectPlan(source, "latex", state => state.tr.insertText("three", target.from, target.to), source.replace("two", "three"));
+});
+
+test("heading demotion changes only its native command and retains optional title and label", () => {
+  const source = String.raw`\begin{document}
+\section[Short]{Long}\label{sec:x}
+\end{document}`;
+  const doc = docFor(source, "latex");
+  const headingPos = 0;
+  const heading = doc.nodeAt(headingPos);
+  assert.equal(heading.type.name, "heading");
+  expectPlan(source, "latex", state => state.tr.setNodeMarkup(headingPos, undefined, { ...heading.attrs, level: 2, command: "subsection" }), source.replace("\\section", "\\subsection"));
+});
+
+test("editing a Typst display expression retains its label and adjacent prose", () => {
+  const source = "Before.\n\n$\n  x &= y \\\n    &= w\n$ <eq-a>\n\nAfter.";
+  const doc = docFor(source, "typst");
+  let entry;
+  doc.forEach((node, offset) => { if (node.type.name === "math_display") entry = {node, offset}; });
+  assert.ok(entry);
+  expectPlan(source, "typst", state => state.tr.setNodeMarkup(entry.offset, undefined, { ...entry.node.attrs, value: "x &= z \\\n    &= w" }), source.replace("x &= y", "x &= z"));
+});
+
+test("repeated macro output and literal formatted text keep distinct source owners", () => {
+  const source = String.raw`\newcommand{\foo}{\textbf{same}}
+\begin{document}
+\foo{} and \textbf{same}.
+\end{document}`;
+  const doc = docFor(source, "latex");
+  const literal = textAt(doc, "same");
+  const macroStart = source.indexOf("\\foo{}");
+  const literalStart = source.lastIndexOf("\\textbf{same}");
+  const expected = source.slice(0, literalStart) + "\\textbf{other}" + source.slice(literalStart + "\\textbf{same}".length);
+  expectPlan(source, "latex", state => state.tr.insertText("other", literal.from, literal.to), expected);
+  assert.equal(source.slice(macroStart, macroStart + "\\foo{}".length), "\\foo{}");
+});
+
+test("joining a paragraph seam creates one word space and preserves the full undo source", () => {
+  const source = "A\n\n\n\nB";
+  const doc = docFor(source, "markdown");
+  assert.equal(doc.childCount, 2);
+  const boundary = doc.child(0).nodeSize;
+  const result = runPlan(source, "markdown", state => state.tr.join(boundary)).result;
+  assert.equal(result.source, "A B");
+  let shift = 0;
+  const inverses = [...result.changes].sort((a, b) => a.from - b.from).map(change => {
+    const inverse = {from: change.from + shift, to: change.from + shift + change.insert.length, insert: change.expected, expected: change.insert};
+    shift += change.insert.length - (change.to - change.from);
+    return inverse;
+  });
+  const undoSource = inverses.sort((a, b) => b.from - a.from).reduce((value, change) => {
+    assert.equal(value.slice(change.from, change.to), change.expected);
+    return value.slice(0, change.from) + change.insert + value.slice(change.to);
+  }, result.source);
+  assert.equal(undoSource, source);
+});
+
+test("planner declines joins across source comments without changing their bytes", () => {
+  const source = "A\n\n% keep this comment\n\nB";
+  const doc = docFor(source, "latex");
+  const after = schema.nodes.doc.create(doc.attrs, schema.nodes.paragraph.create(null, schema.text("A B")));
+  const before = EditorState.create({schema, doc});
+  const afterState = EditorState.create({schema, doc: after});
+  const map = createPositionMap(doc, source, "latex");
+  const result = planTransaction({before, after: afterState, source, format: "latex", map, transactions: [before.tr.replaceWith(0, doc.content.size, after.content)]});
+  assert.equal(typeof result.reason, "string");
+  assert.equal(result.source, undefined);
+  assert.match(source, /% keep this comment/);
+});
+
+const sequenceCount = Number(process.env.PM_SEQUENCE_COUNT || 0);
+test("seeded edit sequences plan, reparse, undo and redo around syntax and interleavings", {skip: !sequenceCount}, async t => {
+  let sequences = 0;
+  for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    let seed = 0x5eed + format.length * 977;
+    const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed; };
+    for (let index = 0; index < sequenceCount; index++) {
+      const suffix = (random() >>> 0).toString(36).slice(0, 5);
+      const marked = `beta-${suffix}`;
+      const initialSource = format === "latex"
+        ? String.raw`\begin{document}
+Alpha \textbf{${marked}} gamma.
+\end{document}`
+        : format === "typst"
+          ? `Alpha *${marked}* gamma.`
+          : format === "quarto"
+            ? `---\ntitle: Fuzz ${suffix}\n---\n\nAlpha **${marked}** gamma.`
+            : `Alpha **${marked}** gamma.`;
+      let source = initialSource;
+      let state = EditorState.create({schema, doc: docFor(source, format), plugins: [history()]});
+      const targetWord = ["Alpha", marked, "gamma"][random() % 3];
+      const target = textAt(state.doc, targetWord);
+      const at = Math.min(targetWord.length - 1, random() % targetWord.length);
+      const originalChar = targetWord[at];
+      let replacement = String.fromCharCode(97 + random() % 26);
+      if (replacement === originalChar) replacement = replacement === "z" ? "y" : String.fromCharCode(replacement.charCodeAt(0) + 1);
+      const localSourceAt = initialSource.indexOf(targetWord) + at;
+      const expectedLocal = initialSource.slice(0, localSourceAt) + replacement + initialSource.slice(localSourceAt + 1);
+      const firstResult = runPlan(source, format, current => current.tr.insertText(replacement, target.from + at, target.from + at + 1), state);
+      assert.equal(typeof firstResult.result.reason, "undefined", `${format} sequence ${index} local edit rejected`);
+      source = firstResult.result.source;
+      assert.equal(source, expectedLocal, `${format} sequence ${index} local source`);
+      state = firstResult.after;
+
+      const fresh = docFor(source, format);
+      fresh.check();
+      assert.equal(serialize(fresh.toJSON(), format), source, `${format} sequence ${index} fresh parse`);
+
+      const punctuation = textAt(state.doc, ".");
+      const remoteAt = expectedLocal.lastIndexOf(".") + 1;
+      const expectedRemote = source.slice(0, remoteAt) + "!" + source.slice(remoteAt);
+      const remoteTr = state.tr.insertText("!", punctuation.to).setMeta("addToHistory", false);
+      const remoteAfter = state.apply(remoteTr);
+      const remoteMap = createPositionMap(docFor(source, format), source, format);
+      const remotePlan = planTransaction({before: state, after: remoteAfter, source, format, map: remoteMap, transactions: [remoteTr]});
+      assert.equal(typeof remotePlan.reason, "undefined", `${format} sequence ${index} interleaved edit rejected`);
+      source = remotePlan.source;
+      assert.equal(source, expectedRemote, `${format} sequence ${index} remote source`);
+      state = remoteAfter;
+      assert.equal(serialize(docFor(source, format).toJSON(), format), source, `${format} sequence ${index} interleaving reparse`);
+
+      let undone;
+      assert(undo(state, transaction => { undone = transaction; }), `${format} sequence ${index} undo available`);
+      const undoAfter = state.apply(undone);
+      const undoMap = createPositionMap(docFor(source, format), source, format);
+      const undoPlan = planTransaction({before: state, after: undoAfter, source, format, map: undoMap, transactions: [undone]});
+      assert.equal(typeof undoPlan.reason, "undefined", `${format} sequence ${index} undo rejected`);
+      source = undoPlan.source;
+      const expectedUndoAt = initialSource.indexOf("gamma.") + "gamma.".length;
+      const expectedUndo = initialSource.slice(0, expectedUndoAt) + "!" + initialSource.slice(expectedUndoAt);
+      assert.equal(source, expectedUndo, `${format} sequence ${index} independent undo result`);
+      state = undoAfter;
+      assert(source.includes("gamma.!"), `${format} sequence ${index} undo preserves interleaving`);
+      assert.equal(serialize(docFor(source, format).toJSON(), format), source, `${format} sequence ${index} undo fresh parse`);
+
+      let redone;
+      assert(redo(state, transaction => { redone = transaction; }), `${format} sequence ${index} redo available`);
+      const redoAfter = state.apply(redone);
+      const redoMap = createPositionMap(docFor(source, format), source, format);
+      const redoPlan = planTransaction({before: state, after: redoAfter, source, format, map: redoMap, transactions: [redone]});
+      assert.equal(typeof redoPlan.reason, "undefined", `${format} sequence ${index} redo rejected`);
+      source = redoPlan.source;
+      const expectedRedoAt = expectedLocal.lastIndexOf(".") + 1;
+      const expectedRedo = expectedLocal.slice(0, expectedRedoAt) + "!" + expectedLocal.slice(expectedRedoAt);
+      assert.equal(source, expectedRedo, `${format} sequence ${index} independent redo result`);
+      state = redoAfter;
+      assert.equal(serialize(docFor(source, format).toJSON(), format), source, `${format} sequence ${index} redo fresh parse`);
+      sequences++;
+    }
+    assert.equal(sequences % sequenceCount, 0);
+  }
+  t.diagnostic(`${sequences} deterministic multi-step sequences across 4 formats`);
+});

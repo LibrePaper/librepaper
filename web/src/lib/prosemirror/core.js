@@ -2,13 +2,14 @@ import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
 import { balancedGroupEnd, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { projectComments, restoreComments } from "./comments.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
 export const nodeSpecs = {
   doc: { content: "block*", attrs: { prefix: { default: "" }, suffix: { default: "" }, source: { default: null }, original: { default: null }, format: { default: "" } } },
-  paragraph: { group: "block", content: "inline*", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: () => ["p", 0] },
-  heading: { group: "block", content: "inline*", defining: true, attrs: { level: { default: 1 }, command: { default: "" }, optional: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: Array.from({ length: 6 }, (_, i) => ({ tag: `h${i + 1}`, attrs: { level: i + 1 } })), toDOM: node => [`h${node.attrs.level}`, 0] },
+  paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: () => ["p", 0] },
+  heading: { group: "block", content: "inline*", whitespace: "pre", defining: true, attrs: { level: { default: 1 }, command: { default: "" }, optional: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: Array.from({ length: 6 }, (_, i) => ({ tag: `h${i + 1}`, attrs: { level: i + 1 } })), toDOM: node => [`h${node.attrs.level}`, 0] },
   container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, label: { default: "" }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment], ["div", { class: "pm-container-content" }, 0]] },
   ordered_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null } }, parseDOM: [{ tag: "ol" }], toDOM: () => ["ol", 0] },
   bullet_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null } }, parseDOM: [{ tag: "ul" }], toDOM: () => ["ul", 0] },
@@ -228,7 +229,14 @@ function paragraphs(s, fmt) {
 }
 
 export function parse(source, format = "latex") {
-  if (["markdown", "quarto", "org"].includes(format)) return parseMarkdown(source, format);
+  const nativeSource = source;
+  source = projectComments(source, format).text;
+  if (["markdown", "quarto", "org"].includes(format)) {
+    const doc = parseMarkdown(source, format);
+    doc.attrs.source = nativeSource;
+    doc.attrs.original = fingerprint(doc);
+    return doc;
+  }
   if (format !== "latex" && format !== "typst") throw new Error(`Unsupported prototype format: ${format}`);
   const start = format === "latex" ? source.search(/\\begin\{document\}/) : -1;
   const settings = format === "typst" && /^#(?:set|let|import)\b/.test(source)
@@ -242,7 +250,7 @@ export function parse(source, format = "latex") {
     raw ? [node("raw_block", { value: text, format })] : paragraphs(text, format)
   );
   if (!blocks.length) blocks.push(node("paragraph"));
-  const doc = node("doc", { prefix: source.slice(0, bodyStart) + leading, suffix: source.slice(bodyEnd), source, format }, blocks);
+  const doc = node("doc", { prefix: source.slice(0, bodyStart) + leading, suffix: source.slice(bodyEnd), source: nativeSource, format }, blocks);
   doc.attrs.original = fingerprint(doc);
   return doc;
 }
@@ -322,10 +330,17 @@ function renderBlock(n, fmt) {
   return children.map(x => renderBlock(x, fmt)).join("\n\n");
 }
 export function serialize(doc, format = "latex") {
-  if (["markdown", "quarto", "org"].includes(format)) return serializeMarkdown(doc, format);
-  const nodes = doc.content || [];
   const a = doc.attrs || {};
-  if (a.source && a.original && a.original === fingerprint(doc)) return a.source;
-  const body = joinBlocks(renderBlock, nodes, format, a.source?.includes("\r\n") ? "\r\n" : "\n");
-  return (a.prefix || "") + body + (a.suffix || "");
+  if (a.source != null && a.original && a.original === fingerprint(doc)) return a.source;
+  let projected;
+  if (["markdown", "quarto", "org"].includes(format)) projected = serializeMarkdown(doc, format);
+  else {
+    const nodes = doc.content || [];
+    const body = joinBlocks(renderBlock, nodes, format, a.source?.includes("\r\n") ? "\r\n" : "\n");
+    projected = (a.prefix || "") + body + (a.suffix || "");
+  }
+  if (a.source == null) return projected;
+  const restored = restoreComments(projectComments(a.source, format), projected);
+  if (restored == null) throw new Error("Visual edit crosses protected source comments");
+  return restored;
 }
