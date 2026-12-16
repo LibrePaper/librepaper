@@ -1,4 +1,5 @@
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
+import { projectComments } from "./comments.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -136,7 +137,7 @@ function locateSequential(source, cursor, raw, format) {
   return source.startsWith(raw, at) ? at : null;
 }
 
-export function createPositionMap(doc, source, format = doc.attrs?.format || "latex") {
+function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "latex") {
   const visualPoints = [];
   const sourcePoints = [];
   const blocks = [];
@@ -407,5 +408,47 @@ export function createPositionMap(doc, source, format = doc.attrs?.format || "la
       return choose(sourcePoints, "source", offset, assoc)?.visual ?? null;
     },
     blocks,
+  };
+}
+
+export function createPositionMap(doc, source, format = doc.attrs?.format || "latex") {
+  const nativeSource = source;
+  const projection = projectComments(nativeSource, format);
+  if (!projection || typeof projection.text !== "string" ||
+      typeof projection.toNative !== "function" || typeof projection.toProjected !== "function") {
+    return createLiteralPositionMap(doc, nativeSource, format);
+  }
+  const spans = Array.isArray(projection.spans) ? projection.spans : [];
+  if (!spans.length) return createLiteralPositionMap(doc, nativeSource, format);
+  const projectedMap = createLiteralPositionMap(doc, projection.text, format);
+  const blocks = projectedMap.blocks.map(block => {
+    const projectedStart = block.start;
+    const projectedEnd = block.end;
+    const start = Number.isInteger(projectedStart) ? projection.toNative(projectedStart, 1) : null;
+    const end = Number.isInteger(projectedEnd) ? projection.toNative(projectedEnd, -1) : null;
+    const safeRange = Number.isInteger(start) && Number.isInteger(end) && start <= end;
+    return {
+      ...block,
+      projectedStart,
+      projectedEnd,
+      start: safeRange ? start : null,
+      end: safeRange ? end : null,
+    };
+  });
+  return {
+    blocks,
+    spans,
+    toSource(pos, assoc = 1) {
+      const projectedOffset = projectedMap.toSource(pos, assoc);
+      if (!Number.isInteger(projectedOffset)) return null;
+      const nativeOffset = projection.toNative(projectedOffset, assoc);
+      return Number.isInteger(nativeOffset) ? nativeOffset : null;
+    },
+    toVisual(nativeOffset, assoc = 1) {
+      if (!Number.isInteger(nativeOffset)) return null;
+      const projectedOffset = projection.toProjected(nativeOffset);
+      if (!Number.isInteger(projectedOffset)) return null;
+      return projectedMap.toVisual(projectedOffset, assoc);
+    },
   };
 }

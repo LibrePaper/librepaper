@@ -2,6 +2,7 @@ import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
 import { balancedGroupEnd, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { projectComments, restoreComments } from "./comments.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
@@ -228,7 +229,14 @@ function paragraphs(s, fmt) {
 }
 
 export function parse(source, format = "latex") {
-  if (["markdown", "quarto", "org"].includes(format)) return parseMarkdown(source, format);
+  const nativeSource = source;
+  source = projectComments(source, format).text;
+  if (["markdown", "quarto", "org"].includes(format)) {
+    const doc = parseMarkdown(source, format);
+    doc.attrs.source = nativeSource;
+    doc.attrs.original = fingerprint(doc);
+    return doc;
+  }
   if (format !== "latex" && format !== "typst") throw new Error(`Unsupported prototype format: ${format}`);
   const start = format === "latex" ? source.search(/\\begin\{document\}/) : -1;
   const settings = format === "typst" && /^#(?:set|let|import)\b/.test(source)
@@ -242,7 +250,7 @@ export function parse(source, format = "latex") {
     raw ? [node("raw_block", { value: text, format })] : paragraphs(text, format)
   );
   if (!blocks.length) blocks.push(node("paragraph"));
-  const doc = node("doc", { prefix: source.slice(0, bodyStart) + leading, suffix: source.slice(bodyEnd), source, format }, blocks);
+  const doc = node("doc", { prefix: source.slice(0, bodyStart) + leading, suffix: source.slice(bodyEnd), source: nativeSource, format }, blocks);
   doc.attrs.original = fingerprint(doc);
   return doc;
 }
@@ -322,10 +330,17 @@ function renderBlock(n, fmt) {
   return children.map(x => renderBlock(x, fmt)).join("\n\n");
 }
 export function serialize(doc, format = "latex") {
-  if (["markdown", "quarto", "org"].includes(format)) return serializeMarkdown(doc, format);
-  const nodes = doc.content || [];
   const a = doc.attrs || {};
-  if (a.source && a.original && a.original === fingerprint(doc)) return a.source;
-  const body = joinBlocks(renderBlock, nodes, format, a.source?.includes("\r\n") ? "\r\n" : "\n");
-  return (a.prefix || "") + body + (a.suffix || "");
+  if (a.source != null && a.original && a.original === fingerprint(doc)) return a.source;
+  let projected;
+  if (["markdown", "quarto", "org"].includes(format)) projected = serializeMarkdown(doc, format);
+  else {
+    const nodes = doc.content || [];
+    const body = joinBlocks(renderBlock, nodes, format, a.source?.includes("\r\n") ? "\r\n" : "\n");
+    projected = (a.prefix || "") + body + (a.suffix || "");
+  }
+  if (a.source == null) return projected;
+  const restored = restoreComments(projectComments(a.source, format), projected);
+  if (restored == null) throw new Error("Visual edit crosses protected source comments");
+  return restored;
 }

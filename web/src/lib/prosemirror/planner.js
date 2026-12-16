@@ -103,10 +103,9 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
   const oldText = before.doc.textBetween(from, beforeTo, "\n", "\ufffc");
   const newText = after.doc.textBetween(from, afterTo, "\n", "\ufffc");
   if (oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
-  const sourceFrom = mapSource(map, from, 1);
-  const sourceTo = mapSource(map, beforeTo, -1);
-  if (sourceFrom == null || sourceTo == null || sourceTo < sourceFrom) return null;
-  if (mapVisual(map, sourceFrom, 1) !== from || mapVisual(map, sourceTo, -1) !== beforeTo) return null;
+  const range = sourceRangeFor(map, from, beforeTo);
+  if (!range) return null;
+  const { from: sourceFrom, to: sourceTo } = range;
   const expected = source.slice(sourceFrom, sourceTo);
   if (oldText === newText) {
     const replacement = wrapperChange({ source, from: sourceFrom, to: sourceTo,
@@ -204,10 +203,12 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   return null;
 }
 
-function sourceRangeFor(map, from, to) {
-  const sourceFrom = mapSource(map, from, 1), sourceTo = mapSource(map, to, -1);
+function sourceRangeFor(map, from, to, assoc = null) {
+  const insertionAssoc = from === to && map.spans?.some(span => span.to === mapSource(map, from, 1)) ? assoc ?? 1 : null;
+  const sourceFrom = mapSource(map, from, insertionAssoc ?? 1);
+  const sourceTo = mapSource(map, to, insertionAssoc ?? -1);
   if (sourceFrom == null || sourceTo == null || sourceTo < sourceFrom ||
-      mapVisual(map, sourceFrom, 1) !== from || mapVisual(map, sourceTo, -1) !== to) return null;
+      mapVisual(map, sourceFrom, insertionAssoc ?? 1) !== from || mapVisual(map, sourceTo, insertionAssoc ?? -1) !== to) return null;
   return { from: sourceFrom, to: sourceTo };
 }
 function markedTextPlan({ source, format, map, from, to, oldMarks, newMarks, oldText }) {
@@ -234,11 +235,12 @@ function transactionSplices({ before, after, source, format, map, transactions }
       const newEndParent = inlineParent(tr.doc, step.from + insertedSize);
       if (!oldParent || oldParent !== oldEndParent || !newParent || newParent !== newEndParent ||
           !noAtoms(currentDoc, step.from, step.to) || !noAtoms(tr.doc, step.from, step.from + insertedSize)) return null;
-      const baseFromResult = inverse.mapResult(step.from, 1);
-      const baseToResult = inverse.mapResult(step.to, -1);
+      const assoc = step.from === step.to ? (tr.getMeta?.("sourceAssoc") ?? tr.getMeta?.("nativeAssoc") ?? 1) : null;
+      const baseFromResult = inverse.mapResult(step.from, assoc ?? 1);
+      const baseToResult = inverse.mapResult(step.to, assoc ?? -1);
       if (baseFromResult.deleted || baseToResult.deleted) return null;
       const baseFrom = baseFromResult.pos, baseTo = baseToResult.pos;
-      const range = sourceRangeFor(map, baseFrom, baseTo);
+      const range = sourceRangeFor(map, baseFrom, baseTo, assoc);
       if (!range) return null;
       const oldText = currentDoc.textBetween(step.from, step.to, "\n", "\ufffc");
       const newText = step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc");
@@ -303,6 +305,13 @@ function sameNodeType(a, b) {
   const type = node => node?.type?.name || node?.type;
   return type(a) === type(b);
 }
+function crossesHiddenComment(change, spans) {
+  return spans.some(span => {
+    if (!Number.isInteger(span.from) || !Number.isInteger(span.to) || span.to < span.from) return true;
+    if (change.from === change.to) return change.from > span.from && change.from < span.to;
+    return change.from < span.to && change.to > span.from;
+  });
+}
 
 /**
  * Plan one ProseMirror transaction batch as native source splices. `map` is
@@ -320,6 +329,7 @@ export function planTransaction({ before, after, source, format, map, transactio
   if (!window.oldChanged.every(block => mapBlockAt(map, block))) return fail("source-owner-not-in-snapshot");
   const changes = sourceChangesForDiff({ before, after, source, format, map, window, transactions });
   if (!changes?.length) return fail("transaction-has-no-safe-native-mapping");
+  if (changes.some(change => crossesHiddenComment(change, map.spans || []))) return fail("transaction-crosses-hidden-comment");
   const result = applySourceChanges(source, changes);
   if (result == null) return fail("source-guard-mismatch");
   return { changes, source: result };
