@@ -344,6 +344,7 @@
 - id: latex.classes.elsarticle-frontmatter
   type:
     - "study"
+    - "Sampling"
   hidden:
     - "\\begin{frontmatter}"
     - "\\title{"
@@ -426,6 +427,9 @@
 - id: latex.structure.usepackage
   hidden: ['\usepackage{', 'booktabs']
 - id: latex.structure.title-simple
+  type:
+    - "Rainfall"
+    - "Yield"
   hidden:
     - "\\title{"
 - id: latex.structure.author-simple

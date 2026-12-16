@@ -219,6 +219,9 @@
   hidden: ['@']
 
 - id: quarto.metadata.title
+  type:
+    - "Quarterly"
+    - "Report"
   hidden:
     - "---"
     - "title:"

@@ -140,9 +140,12 @@
   hidden: ['; @']
 
 - id: markdown.metadata.yaml-front-matter
-  type: []
-  objects: []
-  hidden: ['---', 'title:', 'author:']
+  type:
+    - "Study"
+  hidden:
+    - "---"
+    - "title:"
+    - "author:"
 
 - id: markdown.metadata.yaml-bibliography
   type: []

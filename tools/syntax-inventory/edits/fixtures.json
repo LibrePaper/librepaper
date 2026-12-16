@@ -1934,6 +1934,10 @@
       {
         "text": "study",
         "at": 143
+      },
+      {
+        "text": "Sampling",
+        "at": 87
       }
     ],
     "objects": [],
@@ -2460,7 +2464,16 @@
     "source": "\\documentclass{article}\n\\title{Rainfall and Crop Yield}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
     "example": "\\title{Rainfall and Crop Yield}",
     "offset": 24,
-    "type": [],
+    "type": [
+      {
+        "text": "Rainfall",
+        "at": 31
+      },
+      {
+        "text": "Yield",
+        "at": 49
+      }
+    ],
     "objects": [],
     "hidden": [
       "\\title{"
@@ -3656,7 +3669,12 @@
     "source": "---\ntitle: \"A Study of Things\"\nauthor: Jane Doe\n---\n\nBefore stays.\n\nAfter stays.\n",
     "example": "---\ntitle: \"A Study of Things\"\nauthor: Jane Doe\n---",
     "offset": 0,
-    "type": [],
+    "type": [
+      {
+        "text": "Study",
+        "at": 14
+      }
+    ],
     "objects": [],
     "hidden": [
       "---",
@@ -4399,7 +4417,16 @@
     "source": "---\ntitle: \"Quarterly Report\"\n---\n\nBefore stays.\n\nAfter stays.\n",
     "example": "---\ntitle: \"Quarterly Report\"\n---",
     "offset": 0,
-    "type": [],
+    "type": [
+      {
+        "text": "Quarterly",
+        "at": 12
+      },
+      {
+        "text": "Report",
+        "at": 22
+      }
+    ],
     "objects": [],
     "hidden": [
       "---",
