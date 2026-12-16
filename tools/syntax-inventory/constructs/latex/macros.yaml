@@ -910,6 +910,7 @@
     Phase \thephase{} begins here.
   variants:
     - |
+      \newcounter{phase}
       \renewcommand{\thephase}{\roman{phase}}
       \setcounter{phase}{4}
       Phase \thephase{} is in lower case.

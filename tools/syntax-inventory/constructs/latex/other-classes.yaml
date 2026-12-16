@@ -100,17 +100,15 @@
   context: preamble
   priority: P1
   behavior: protected
-  setup: |
-    \moderncvstyle{classic}
-    \moderncvcolor{blue}
-    \name{Alex}{Morgan}
   example: |
     \moderncvstyle{banking}
     \moderncvcolor{blue}
+    \name{Alex}{Morgan}
   variants:
     - |
       \moderncvstyle{classic}
       \moderncvcolor{green}
+      \name{Alex}{Morgan}
   source: https://ctan.org/pkg/moderncv
   notes: 'Styles include banking, casual, classic, fancy and oldstyle. Colours are named by the package.'
 
@@ -938,14 +936,20 @@
   syntax: '\affiliation{text}'
   names: [affiliation]
   class: revtex4-2
-  context: preamble
+  context: block
   priority: P1
   behavior: text
   editable: [text]
   example: |
+    \title{Bias in Sampling}
+    \author{Alex Morgan}
+    \email{alex@example.org}
     \affiliation{Harbor Institute, Lisbon, Portugal}
+    \author{Sam Rivera}
+    \affiliation{Coastal University, Porto, Portugal}
+    \maketitle
   source: https://ctan.org/pkg/revtex
-  notes: 'Used after the author in a real document. The example uses the affiliation command alone because an author line fails to compile in the build environment.'
+  notes: 'Each affiliation applies to the authors before it. REVTeX front matter goes after \begin{document}: in the preamble these commands fail.'
 
 - id: latex.classes.revtex-preprint
   concept: document-metadata
