@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "Esta edición cruza un comentario oculto. El código fuente no ha cambiado. Abra el modo Fuente para editar alrededor del comentario.",
   "pm_edit_in_source": "Editar en modo Fuente",
+  "pm_composition_conflict": "Este pasaje cambió mientras escribías. Tu texto se ha copiado abajo y no se ha insertado.",
   "accessibilitysetting_section": "Accesibilidad",
   "accessibilitysetting_title": "Comprobar la accesibilidad del PDF",
   "accessibilitysetting_description": "Comprobar cada vista previa en PDF según PDF/UA-1, el estándar de accesibilidad, y listar lo que falla junto con los demás problemas. Se aplica a LaTeX y Typst cuando se previsualizan como PDF.",

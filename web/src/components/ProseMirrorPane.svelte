@@ -31,6 +31,7 @@
   let citationFailed = $state(false);
   const citationMatches = $derived(rankEntries(bibliography, citationQuery).slice(0, 100));
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : recoveryDraft?.reason === "transaction-crosses-hidden-comment" && canEditInSource ? m.pm_hidden_comment_conflict() : m.pm_source_invalid());
+  const compositionCanOpenSource = $derived(recoveryDraft?.kind === "composition" && !recoveryDraft.stale && canEditInSource && Number.isInteger(recoveryDraft.from) && target?.state.doc.toString() === recoveryDraft.baseSource);
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
     apply: m.pm_apply(), cancel: m.pm_cancel(), discard: m.pm_discard(), delete: m.common_delete(), editCitation: m.pm_edit_citation(),
@@ -332,10 +333,10 @@
     </details>
   {:else if recoveryDraft?.source != null}
     <details class="pm-app-recovery" open>
-      <summary>{recoveryMessage}</summary>
+      <summary>{recoveryDraft.kind === "composition" ? m.pm_composition_conflict() : recoveryMessage}</summary>
       <textarea readonly aria-label={m.pm_source()} value={recoveryDraft.source}></textarea>
       <div class="pm-app-recovery-actions">
-        {#if recoveryDraft.reason === "transaction-crosses-hidden-comment" && canEditInSource}<button type="button" onclick={() => onEditInSource(recoveryDraft)}>{m.pm_edit_in_source()}</button>{/if}
+        {#if compositionCanOpenSource || (recoveryDraft.reason === "transaction-crosses-hidden-comment" && canEditInSource)}<button type="button" onclick={() => onEditInSource(recoveryDraft)}>{m.pm_edit_in_source()}</button>{/if}
         <button type="button" onclick={discardRecovery}>{m.pm_discard()}</button>
       </div>
     </details>

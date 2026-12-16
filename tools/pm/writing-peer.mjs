@@ -1,4 +1,5 @@
 import { until } from "../../web/tests/helpers/deployment.mjs";
+import { checkWritingIme } from "./writing-ime.mjs";
 import assert from "node:assert/strict";
 
 async function sourceText(page) {
@@ -8,7 +9,7 @@ async function sourceText(page) {
 
 /** Exercise separate visual/source authors, with each author undoing their own change. */
 export async function checkWritingPeer(page, peer, source, format, savedSource) {
-  assert.ok(format === "latex" || format === "typst", `Unsupported writing format: ${format}`);
+  assert.ok(["latex", "typst", "markdown", "quarto"].includes(format), `Unsupported writing format: ${format}`);
   const ownerMode = page.getByRole("switch", { name: "Visual mode" });
   const peerMode = peer.getByRole("switch", { name: "Visual mode" });
   assert.equal(await ownerMode.getAttribute("aria-checked"), "true", `${format}: owner starts Visual`);
@@ -62,4 +63,5 @@ export async function checkWritingPeer(page, peer, source, format, savedSource) 
   await ownerEditor.waitFor({ state: "visible" });
   await until("original source persisted", async () => await savedSource() === source, 15000);
   assert.equal(await savedSource(), source, `${format}: both peers return to exact original source`);
+  await checkWritingIme(page, peer, source, format, savedSource);
 }

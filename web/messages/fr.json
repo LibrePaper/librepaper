@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "Cette modification traverse un commentaire masqué. Votre source reste inchangée. Ouvrez le mode Source pour modifier autour du commentaire.",
   "pm_edit_in_source": "Modifier en mode Source",
+  "pm_composition_conflict": "Ce passage a changé pendant votre saisie. Votre texte est copié ci-dessous et n’a pas été inséré.",
   "accessibilitysetting_section": "Accessibilité",
   "accessibilitysetting_title": "Vérifier l’accessibilité du PDF",
   "accessibilitysetting_description": "Vérifier chaque aperçu PDF selon PDF/UA-1, la norme d’accessibilité, et lister ce qui échoue avec les autres problèmes. S’applique à LaTeX et Typst lorsqu’ils s’affichent en PDF.",

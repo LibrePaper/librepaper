@@ -1070,6 +1070,22 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }
     try { onRejectedDraft(recoverableDraft, reason); } catch { /* Keep the draft even if a host callback fails. */ }
   };
+  const retainCompositionProposal = (state, plan, session) => {
+    const change = plan?.changes?.length === 1 ? plan.changes[0] : null;
+    if (!change || typeof change.insert !== "string" || !change.insert) {
+      retainRejectedDraft(state, "composition-conflict");
+      return;
+    }
+    // A deleted anchor can still identify a nearby caret, never a replacement range.
+    let from = session.mappings.length ? change.from : null;
+    for (const mapping of session.mappings) {
+      from = mapping.mapPos(from, -1);
+      if (!Number.isInteger(from)) break;
+    }
+    const record = { kind: "composition", source: change.insert, reason: "composition-conflict", from, to: from, baseSource: session.latestSource };
+    recoverableDraft = record;
+    try { onRejectedDraft(record, record.reason); } catch { /* Preserve the proposal locally. */ }
+  };
 
   function reconcileAfterCommit({ sourceForMap, nextSource, changes = [], transactions = [] }) {
     if (composition.active || view.isDestroyed) return;
@@ -1226,7 +1242,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }
     const rebased = rebaseCompositionChanges(plan.changes, session.mappings, session.latestSource, session.source);
     if (!rebased) {
-      retainRejectedDraft(state, "composition-conflict");
+      retainCompositionProposal(state, plan, session);
       setSource(session.latestSource);
       return;
     }
@@ -1234,7 +1250,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     let committed = false;
     try { committed = onChange(rebasedPlan) === true; } catch { committed = false; }
     if (!committed) {
-      retainRejectedDraft(state, "composition-conflict");
+      retainCompositionProposal(state, plan, session);
       setSource(session.latestSource);
       return;
     }

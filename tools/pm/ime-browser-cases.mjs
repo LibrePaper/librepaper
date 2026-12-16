@@ -37,7 +37,7 @@ export async function checkImeComposition(page) {
     await page.waitForFunction(() => window.currentText() === "Earlier prose.\n\n");
     assert.equal(await page.evaluate(() => window.currentText()), "Earlier prose.\n\n", "a remote deletion wins when it removes the composition anchor");
     await page.locator(".pm-app-recovery textarea").waitFor();
-    assert.match(await page.locator(".pm-app-recovery textarea").inputValue(), /仮名/, "the conflicting composition remains available in recovery");
+    assert.equal(await page.locator(".pm-app-recovery textarea").inputValue(), "仮名", "the conflicting composition remains available in recovery");
   } finally {
     await cdp.detach();
   }

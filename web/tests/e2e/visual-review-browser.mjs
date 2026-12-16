@@ -127,6 +127,14 @@ try {
       await checkWritingPeer(page, peer, project.source, format, async () => (await snapshot(project.slug))[format === "latex" ? "main.tex" : "main.typ"]);
       console.log(format, "peer writing passed");
       await checkWriting(page, deployment, format, snapshot);
+    } else {
+      const source = "# Background\n\nThis section provides context for the study.\n\n# Identification\n\nSuppose that $X$ is observed.\n";
+      const project = await deployment.publish({ title: "Collaborative writing", source_format: format, source });
+      await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
+      await peer.goto(await share(project.slug, "editor"));
+      await checkWritingPeer(page, peer, source, format, async () =>
+        Object.values(await snapshot(project.slug)).find(text => text.includes("This section provides context")));
+      console.log(format, "peer writing passed");
     }
     await checkReaderComments(page, deployment, format);
     console.log(format, "hidden comments passed");

@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "この編集は非表示のコメントをまたいでいます。ソースは変更されていません。コメントを避けて編集するには、ソースモードを開いてください。",
   "pm_edit_in_source": "ソースモードで編集",
+  "pm_composition_conflict": "入力中にこの箇所が変更されました。入力内容を下に表示しましたが、挿入されていません。",
   "accessibilitysetting_section": "アクセシビリティ",
   "accessibilitysetting_title": "PDFのアクセシビリティをチェック",
   "accessibilitysetting_description": "各PDFプレビューを、アクセシビリティの標準であるPDF/UA-1に照らしてチェックし、他の問題とあわせて不合格の項目を一覧表示します。LaTeXとTypstがPDFとしてプレビューする場合に適用されます。",

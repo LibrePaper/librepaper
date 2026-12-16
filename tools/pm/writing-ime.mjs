@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { until } from "../../web/tests/helpers/deployment.mjs";
+
+async function sourceText(page) {
+  return (await page.locator(".cm-content .cm-line").allTextContents()).join("\n");
+}
+
+/** Delete the composition anchor remotely while Chromium is composing in Visual mode. */
+export async function checkWritingIme(page, peer, source, format, savedSource) {
+  const ownerEditor = page.locator(".pm-paper .ProseMirror");
+  const ownerMode = page.getByRole("switch", { name: "Visual mode" });
+  const peerMode = peer.getByRole("switch", { name: "Visual mode" });
+  if (await ownerMode.getAttribute("aria-checked") !== "true") await ownerMode.click();
+  if (await peerMode.getAttribute("aria-checked") !== "false") await peerMode.click();
+  const peerSource = peer.locator(".cm-content");
+  await peerSource.waitFor({ state: "visible" });
+  const line = peer.locator(".cm-line").filter({ hasText: "observed" }).first();
+  await line.waitFor({ state: "visible" });
+  await line.click();
+  await peer.keyboard.press("End");
+  await peer.keyboard.press("ArrowLeft");
+  for (let i = 0; i < "observed".length; i++) await peer.keyboard.press("Shift+ArrowLeft");
+  const deleted = source.replace("observed", "");
+
+  const paragraph = ownerEditor.locator("p").filter({ hasText: "Suppose that" }).first();
+  await paragraph.waitFor({ state: "visible" });
+  await paragraph.click();
+  await page.keyboard.press("End");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send("Input.imeSetComposition", { text: "かな", selectionStart: 2, selectionEnd: 2 });
+    await page.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror")?.textContent?.includes("obseかなrved"));
+    await peer.keyboard.press("Backspace");
+    await page.waitForFunction(() => document.querySelector(".cm-content")?.textContent.includes("is ."));
+    await until("peer deletion delivered while composing", async () => (await sourceText(peer)).includes("is ."));
+    await until("persisted peer deletion", async () => await savedSource() === deleted, 15000);
+    await cdp.send("Input.insertText", { text: "仮名" });
+    const recovery = page.locator(".pm-app-recovery textarea");
+    await recovery.waitFor({ state: "visible" });
+    assert.equal(await recovery.inputValue(), "仮名", `${format}: recovery contains only committed Japanese text`);
+    await page.locator(".pm-app-recovery").getByRole("button", { name: "Edit in Source" }).click();
+    const sourceRecovery = page.locator(".cm-content");
+    await sourceRecovery.waitFor({ state: "visible" });
+    assert.equal(await page.locator("details[role=alert] textarea").inputValue(), "仮名", `${format}: recovered composition remains accessible in Source mode`);
+    if (await ownerMode.getAttribute("aria-checked") !== "true") await ownerMode.click();
+    await ownerEditor.waitFor({ state: "visible" });
+    assert.equal(await savedSource(), deleted, `${format}: remote deletion remains persisted`);
+  } finally {
+    await cdp.detach();
+  }
+
+  await peer.keyboard.press("Control+z");
+  await until("peer undo restores original source", async () => await savedSource() === source, 15000);
+  assert.equal(await savedSource(), source, `${format}: remote undo restores exact original source`);
+  assert.ok(await ownerEditor.isVisible());
+  await page.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror")?.textContent.includes("is observed."));
+  assert.equal(await page.locator(".pm-app-recovery textarea").inputValue(), "仮名");
+  await peerMode.click();
+  await peer.locator(".pm-paper .ProseMirror").waitFor();
+}

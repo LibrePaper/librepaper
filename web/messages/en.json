@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "This edit crosses a hidden comment. Your source is unchanged. Open Source mode to edit around the comment.",
   "pm_edit_in_source": "Edit in Source mode",
+  "pm_composition_conflict": "This passage changed while you were typing. Your text is copied below and has not been inserted.",
   "accessibilitysetting_section": "Accessibility",
   "accessibilitysetting_title": "Check PDF accessibility",
   "accessibilitysetting_description": "Check each PDF preview against PDF/UA-1, the accessibility standard, and list what fails with the other problems. Applies to LaTeX and Typst when they preview as PDF.",

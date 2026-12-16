@@ -2569,6 +2569,7 @@
   <details open role="alert" style="position:fixed;right:1rem;bottom:1rem;z-index:30;width:min(32rem,calc(100vw - 2rem));padding:.6rem .8rem;border:1px solid var(--color-border);border-radius:.5rem;background:var(--color-raised);color:var(--color-text);box-shadow:0 8px 24px color-mix(in srgb,var(--color-text) 16%,transparent)">
     <summary>{pmRecoveryByFile[pmTarget.id].draft != null
       ? pmRecoveryByFile[pmTarget.id].stale ? m.pm_dialog_draft_stale() : m.pm_dialog_draft_recovered()
+      : pmRecoveryByFile[pmTarget.id].kind === "composition" ? m.pm_composition_conflict()
       : pmRecoveryByFile[pmTarget.id].reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid()}</summary>
     <textarea readonly aria-label={m.pm_source()} value={pmRecoveryByFile[pmTarget.id].draft ?? pmRecoveryByFile[pmTarget.id].source} style="display:block;width:100%;max-height:10rem;margin-top:.45rem;padding:.4rem;resize:vertical;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:.8rem/1.4 ui-monospace,monospace"></textarea>
     <button type="button" onclick={() => updatePMRecovery(pmTarget.id, null)}>{m.pm_discard()}</button>

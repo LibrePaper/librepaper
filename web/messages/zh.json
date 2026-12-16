@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "此编辑跨越了隐藏的评论。源代码未更改。请打开源代码模式，在评论周围进行编辑。",
   "pm_edit_in_source": "在源代码模式下编辑",
+  "pm_composition_conflict": "输入时此段内容已更改。你的文字已复制到下方，尚未插入。",
   "accessibilitysetting_section": "无障碍",
   "accessibilitysetting_title": "检查 PDF 无障碍性",
   "accessibilitysetting_description": "依据无障碍标准 PDF/UA-1 检查每个 PDF 预览，并与其他问题一起列出未通过的项目。适用于 LaTeX 和 Typst 以 PDF 形式预览时。",

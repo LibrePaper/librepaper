@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "Diese Bearbeitung überschneidet einen ausgeblendeten Kommentar. Der Quelltext bleibt unverändert. Öffnen Sie den Quellmodus, um den Kommentar herum zu bearbeiten.",
   "pm_edit_in_source": "Im Quellmodus bearbeiten",
+  "pm_composition_conflict": "Diese Stelle wurde während der Eingabe geändert. Dein Text steht unten und wurde nicht eingefügt.",
   "accessibilitysetting_section": "Barrierefreiheit",
   "accessibilitysetting_title": "PDF-Barrierefreiheit prüfen",
   "accessibilitysetting_description": "Jede PDF-Vorschau anhand von PDF/UA-1, dem Standard für Barrierefreiheit, prüfen und auflisten, was fehlschlägt, zusammen mit den übrigen Problemen. Gilt für LaTeX und Typst, wenn sie als PDF angezeigt werden.",
