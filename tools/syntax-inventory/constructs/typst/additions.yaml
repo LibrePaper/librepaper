@@ -1,0 +1,998 @@
+- id: typst.text.kerning-argument
+  concept: kerning
+  name: Kerning on or off for a span
+  syntax: '#text(kerning: bool)[content]'
+  names: [text, kerning]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    #text(kerning: false)[AV To] and #text(kerning: true)[AV To].
+  source: https://typst.app/docs/reference/text/text/
+  notes: Kerning adjusts the space between specific letter pairs. The argument is a boolean.
+
+- id: typst.text.ligatures-argument
+  concept: ligatures
+  name: Standard ligatures on or off
+  syntax: '#text(ligatures: bool)[content]'
+  names: [text, ligatures]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    #text(ligatures: false)[fi fl ffi] and normal #text(ligatures: true)[fi fl].
+  variants:
+    - |
+      #text(discretionary-ligatures: true)[ct st]
+    - |
+      #text(historical-ligatures: true)[ct st]
+  source: https://typst.app/docs/reference/text/text/
+  notes: Ligatures are the joined glyph forms. The discretionary and historical forms are separate arguments with the same shape. Whether a glyph joins depends on the font.
+
+- id: typst.text.number-type-argument
+  concept: number-format
+  name: Lining or old-style numerals
+  syntax: '#text(number-type: "lining" | "old-style")[content]'
+  names: [text, number-type]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    Year #text(number-type: "old-style")[2026] and #text(number-type: "lining")[2026].
+  source: https://typst.app/docs/reference/text/text/
+  notes: The default auto leaves the choice to the font. Old-style figures need a font that supports them.
+
+- id: typst.text.number-width-argument
+  concept: number-format
+  name: Proportional or tabular numerals
+  syntax: '#text(number-width: "proportional" | "tabular")[content]'
+  names: [text, number-width]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    #text(number-width: "tabular")[111] and #text(number-width: "proportional")[111].
+  source: https://typst.app/docs/reference/text/text/
+  notes: Tabular digits share one width, which lines up columns of numbers. Proportional digits use their own widths.
+
+- id: typst.text.fractions-argument
+  concept: number-format
+  name: Fraction glyphs for slashed numbers
+  syntax: '#text(fractions: bool)[content]'
+  names: [text, fractions]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #text(fractions: true)[1/2 and 3/4] and plain 1/2.
+  source: https://typst.app/docs/reference/text/text/
+  notes: Turns a slash between digits into a fraction glyph when the font has one.
+
+- id: typst.text.slashed-zero-argument
+  concept: number-format
+  name: Slashed zero
+  syntax: '#text(slashed-zero: bool)[content]'
+  names: [text, slashed-zero]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #text(slashed-zero: true)[Code 0O0] and a plain #text(slashed-zero: false)[0O0].
+  source: https://typst.app/docs/reference/text/text/
+  notes: Marks the zero with a slash in fonts that support it, so it is not confused with a letter O.
+
+- id: typst.text.alternates-argument
+  concept: font-features
+  name: Alternate glyphs
+  syntax: '#text(alternates: bool | int)[content]'
+  names: [text, alternates]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #text(alternates: true)[Ag Rr Qq] and normal text.
+  source: https://typst.app/docs/reference/text/text/
+  notes: Turns on the alternate glyph forms the font provides. The integer form selects one of them.
+
+- id: typst.text.stylistic-set-argument
+  concept: font-features
+  name: Stylistic sets
+  syntax: '#text(stylistic-set: none | int | array)[content]'
+  names: [text, stylistic-set]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #text(stylistic-set: 1)[Stylistic set one] and #text(stylistic-set: (1, 3))[two sets].
+  source: https://typst.app/docs/reference/text/text/
+  notes: Each number selects a set defined by the font. The available sets depend on the font.
+
+- id: typst.text.top-edge-argument
+  concept: font-metrics
+  name: Top edge of the text box
+  syntax: '#text(top-edge: "ascender" | "cap-height" | "x-height" | length)[content]'
+  names: [text, top-edge]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #text(top-edge: "cap-height")[Capitals] and #text(top-edge: "x-height")[lower].
+  source: https://typst.app/docs/reference/text/text/
+  notes: Sets which metric defines the top of the line box. It affects spacing in boxes and backgrounds, not glyph shapes.
+
+- id: typst.text.bottom-edge-argument
+  concept: font-metrics
+  name: Bottom edge of the text box
+  syntax: '#text(bottom-edge: "baseline" | "descender" | length)[content]'
+  names: [text, bottom-edge]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #box(fill: aqua.lighten(60%), text(bottom-edge: "descender")[gjpqy]) and #box(fill: aqua.lighten(60%), text(bottom-edge: "baseline")[gjpqy]).
+  source: https://typst.app/docs/reference/text/text/
+  notes: Sets the metric at the bottom of the line box. The accepted values come from the text function's bottom-edge parameter.
+
+- id: typst.text.overhang-argument
+  concept: font-metrics
+  name: Hanging punctuation overhang
+  syntax: '#text(overhang: bool)[content]'
+  names: [text, overhang]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #set par(justify: true)
+    #text(overhang: false)["Quoted text" starts the line here and runs on to the right edge of the column."]
+  source: https://typst.app/docs/reference/text/text/
+  notes: Lets punctuation at the line edge hang outside the margin when justified. The argument is a boolean.
+
+- id: typst.text.cjk-latin-spacing-argument
+  concept: language-setting
+  name: Spacing between CJK and Latin text
+  syntax: '#text(cjk-latin-spacing: none | auto)[content]'
+  names: [text, cjk-latin-spacing]
+  context: inline
+  priority: P3
+  behavior: text
+  editable: [body]
+  example: |
+    #text(cjk-latin-spacing: auto)[中文 English 混合].
+  source: https://typst.app/docs/reference/text/text/
+  notes: The auto value adds space between CJK and Latin characters. none keeps them joined.
+
+- id: typst.text.variations-argument
+  concept: font-variation
+  name: Variable font axis values
+  syntax: '#text(variations: (axis: value))[content]'
+  names: [text, variations]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    #text(font: "Libertinus Serif", variations: (wght: 600))[Heavier variable text].
+  source: https://typst.app/docs/reference/text/text/
+  notes: The dictionary maps four-letter axis tags to values. The font must be a variable font for this to have an effect.
+
+- id: typst.text.region-argument
+  concept: language-setting
+  name: Region for a span
+  syntax: '#text(region: "code")[content]'
+  names: [text, region]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    #text(lang: "en", region: "US")[color] and #text(lang: "en", region: "GB")[colour].
+  source: https://typst.app/docs/reference/text/text/
+  notes: The region refines the language, for example British or American spelling conventions in the font selection.
+
+- id: typst.text.baseline-argument
+  concept: baseline-shift
+  name: Shift text off the baseline
+  syntax: '#text(baseline: length)[content]'
+  names: [text, baseline]
+  context: inline
+  priority: P2
+  behavior: text
+  editable: [body]
+  example: |
+    Raised by #text(baseline: 3pt)[three points] and lowered by #text(baseline: -2pt)[two points].
+  source: https://typst.app/docs/reference/text/text/
+  notes: A positive length raises the text. Unlike sub and super, the size does not change.
+
+- id: typst.page.header-ascent-option
+  concept: page-header
+  name: Distance from page top to header
+  syntax: '#set page(header-ascent: relative)'
+  names: [page, header, header-ascent]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set page(header: [Running head], header-ascent: 40%)
+  body: |
+    Body text under the running head.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: The value is a relative length measured from the top edge. The header is drawn in the margin.
+
+- id: typst.page.footer-descent-option
+  concept: page-footer
+  name: Distance from page bottom to footer
+  syntax: '#set page(footer-descent: relative)'
+  names: [page, footer, footer-descent]
+  context: preamble
+  priority: P1
+  behavior: protected
+  example: |
+    #set page(footer: [Footer line], footer-descent: 40%)
+  body: |
+    Body text above the footer line.
+  source: https://typst.app/docs/reference/layout/page/
+  notes: The value is a relative length measured from the bottom edge. It is the footer counterpart of header-ascent.
+
+- id: typst.array.map-method
+  concept: function-call
+  name: Map a function over an array
+  syntax: '(items).map(function)'
+  names: [array, map]
+  context: inline
+  priority: P1
+  behavior: generated
+  example: |
+    #(1, 2, 3).map(x => x * 2).map(str).join(", ")
+  source: https://typst.app/docs/reference/foundations/array/
+  notes: The method returns a new array. The mapper is a function value, often a lambda.
+
+- id: typst.array.at-method
+  concept: function-call
+  name: Index an array with a default
+  syntax: '(items).at(index, default: value)'
+  names: [array, at]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #(10, 20).at(1) and #(10, 20).at(5, default: 0).
+  source: https://typst.app/docs/reference/foundations/array/
+  notes: Without a default, an index out of range is an error. The default is returned instead when the index is missing.
+
+- id: typst.str.split-method
+  concept: function-call
+  name: Split a string
+  syntax: '"text".split(pattern)'
+  names: [str, split]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #"a,b,c".split(",").join(" | ")
+  source: https://typst.app/docs/reference/foundations/str/
+  notes: The pattern may be a string, a regex or none. None splits at whitespace.
+
+- id: typst.str.trim-method
+  concept: function-call
+  name: Trim a string
+  syntax: '"text".trim()'
+  names: [str, trim]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #"  padded text  ".trim() and #"--x--".trim("-").
+  source: https://typst.app/docs/reference/foundations/str/
+  notes: The optional alignment argument trims one side only. The repeat argument trims more than one match.
+
+- id: typst.dictionary.keys-method
+  concept: function-call
+  name: Keys of a dictionary
+  syntax: '(key: value).keys()'
+  names: [dictionary, keys]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #(alpha: 1, beta: 2).keys().join(", ")
+  source: https://typst.app/docs/reference/foundations/dictionary/
+  notes: The keys come back as an array of strings in insertion order.
+
+- id: typst.dictionary.at-method
+  concept: function-call
+  name: Look up a dictionary key with a default
+  syntax: '(key: value).at("key", default: value)'
+  names: [dictionary, at]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #(alpha: 1).at("alpha") and #(alpha: 1).at("gamma", default: 0).
+  source: https://typst.app/docs/reference/foundations/dictionary/
+  notes: A missing key is an error unless a default is given.
+
+- id: typst.datetime.display-method
+  concept: date-format
+  name: Format a date or time
+  syntax: 'datetime.display("[year]-[month]-[day]")'
+  names: [datetime, display]
+  context: inline
+  priority: P1
+  behavior: generated
+  example: |
+    #datetime(year: 2026, month: 3, day: 9).display("[year]-[month]-[day]")
+  variants:
+    - |
+      #datetime(year: 2026, month: 3, day: 9).display()
+  source: https://typst.app/docs/reference/foundations/datetime/
+  notes: The pattern uses bracketed components. The default with no pattern gives a standard format.
+
+- id: typst.datetime.today-function
+  concept: date-format
+  name: Current date
+  syntax: 'datetime.today()'
+  names: [datetime, today]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    Printed on #datetime.today().display("[day] [month repr:long] [year]").
+  source: https://typst.app/docs/reference/foundations/datetime/
+  notes: The value depends on the build date, so the output changes between compiles. Fix the date with a set document date for reproducible output.
+
+- id: typst.duration.hours-method
+  concept: duration
+  name: Duration in hours
+  syntax: '(duration).hours()'
+  names: [duration, hours, datetime]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #(datetime(year: 2026, month: 3, day: 9) - datetime(year: 2026, month: 3, day: 8)).hours()
+  variants:
+    - |
+      #(datetime(year: 2026, month: 3, day: 9) - datetime(year: 2026, month: 3, day: 1)).days()
+  source: https://typst.app/docs/reference/foundations/duration/
+  notes: Subtracting two dates gives a duration. The method names are days, hours, minutes, seconds and weeks.
+
+- id: typst.function.with-method
+  concept: function-call
+  name: Partial application with with
+  syntax: 'f.with(arguments)'
+  names: [with]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #let red-text = text.with(fill: red)
+  body: |
+    #red-text[Partly applied call.]
+  source: https://typst.app/docs/reference/foundations/function/
+  notes: The result is a function with the given arguments already fixed. Calls pass the remaining arguments.
+
+- id: typst.arguments.pos-method
+  concept: function-call
+  name: Positional arguments of a sink
+  syntax: '(..args) => args.pos()'
+  names: [arguments, pos]
+  context: preamble
+  priority: P2
+  behavior: protected
+  example: |
+    #let show-all(..args) = args.pos().join(" / ")
+  body: |
+    #show-all[one][two][three]
+  source: https://typst.app/docs/reference/foundations/arguments/
+  notes: The sink collects every argument. The pos method returns the positional ones as an array.
+
+- id: typst.sys.inputs-dictionary
+  concept: compile-input
+  name: Command-line inputs
+  syntax: 'sys.inputs'
+  names: [sys, inputs, at]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    Title: #sys.inputs.at("title", default: "untitled").
+  source: https://typst.app/docs/reference/foundations/sys/
+  notes: The dictionary holds values passed on the command line. The default keeps the build working when the input is absent.
+
+- id: typst.sys.version-constant
+  concept: compile-input
+  name: Typst version
+  syntax: 'sys.version'
+  names: [sys, version]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    Built with Typst #repr(sys.version).
+  source: https://typst.app/docs/reference/foundations/sys/
+  notes: The value is a version value. repr shows it as text, so the output depends on the compiler version.
+
+- id: typst.repr.function
+  concept: function-call
+  name: Debug text of a value
+  syntax: '#repr(value)'
+  names: [repr]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #repr((a: 1, b: "two")) and #repr(1.5em).
+  source: https://typst.app/docs/reference/foundations/repr/
+  notes: Returns a string that shows the value as Typst code. Useful for checking what a function returns.
+
+- id: typst.xml.function
+  concept: data-loading
+  name: Parse XML from bytes
+  syntax: '#xml(bytes("xml text"))'
+  names: [xml, bytes]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #repr(xml(bytes("<greeting>Hello</greeting>")))
+  source: https://typst.app/docs/reference/data-loading/xml/
+  notes: Accepts a path, a string or bytes. The result is a structured value, shown here with repr.
+
+- id: typst.cbor.function
+  concept: data-loading
+  name: Decode CBOR from bytes
+  syntax: '#cbor(bytes)'
+  names: [cbor, bytes]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #repr(cbor(cbor.encode("hi")))
+  variants:
+    - |
+      #repr(cbor.encode((a: 1)))
+  source: https://typst.app/docs/reference/data-loading/cbor/
+  notes: The bytes come from a file or from cbor.encode. cbor.encode returns bytes for a value.
+
+- id: typst.color.hsv-method
+  concept: text-color
+  name: Colour from hue, saturation and value
+  syntax: 'color.hsv(hue, saturation, value)'
+  names: [color, hsv]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #text(fill: color.hsv(hue: 30deg, saturation: 50%, value: 100%))[Orange-ish text].
+  variants:
+    - |
+      #rect(fill: color.hsv(hue: 210deg, saturation: 60%, value: 80%, alpha: 90%), width: 2cm)
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: The parameters are hue as an angle, saturation and value as ratios, and an optional alpha.
+
+- id: typst.color.oklab-function
+  concept: text-color
+  name: Colour from OKLab coordinates
+  syntax: 'color.oklab(lightness, a, b)'
+  names: [color, oklab]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #text(fill: color.oklab(60%, 0.1, 0.05))[Perceptual colour].
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Lightness is a ratio. The a and b axes are numbers. The parameter names are lightness, a, b and alpha.
+
+- id: typst.sym.dash-family
+  concept: dash
+  name: Dash symbols
+  syntax: '#sym.dash.name'
+  names: [sym, dash]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Ranges #sym.dash.en and breaks #sym.dash.em and figure #sym.dash.fig here.
+  variants:
+    - |
+      Wave #sym.dash.wave and colon #sym.dash.colon here.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: The family has en, em, figure, wave and other forms. The dash shorthands in markup are separate from these names.
+
+- id: typst.sym.quote-family
+  concept: quotation-marks
+  name: Quotation mark symbols
+  syntax: '#sym.quote.name'
+  names: [sym, quote]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Plain #sym.quote.l.double quoted #sym.quote.r.double and #sym.quote.l.single single#sym.quote.r.single here.
+  variants:
+    - |
+      Guillemets #sym.quote.chevron.l.double text #sym.quote.chevron.r.double here.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: The names split by side and style. Use them when a quote mark must be typed as a symbol rather than by the smart quote rule.
+
+- id: typst.sym.arrow-family
+  concept: arrow
+  name: Arrow symbols outside math
+  syntax: '#sym.arrow.direction'
+  names: [sym, arrow]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Go #sym.arrow.r or #sym.arrow.l or up #sym.arrow.t here.
+  variants:
+    - |
+      Loop #sym.arrow.ccw and clockwise #sym.arrow.cw here.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: Direction names are t, b, l, r, tl, tr, bl, br and more. Each has variants such as double or dashed forms.
+
+- id: typst.sym.ballot-family
+  concept: checkmark
+  name: Ballot box symbols
+  syntax: '#sym.ballot.name'
+  names: [sym, ballot]
+  context: inline
+  priority: P3
+  behavior: text
+  example: |
+    Option #sym.ballot.check chosen, option #sym.ballot.cross rejected, and #sym.ballot open.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: The family covers empty, checked and crossed boxes.
+
+- id: typst.sym.checkmark-family
+  concept: checkmark
+  name: Check mark symbols
+  syntax: '#sym.checkmark'
+  names: [sym, checkmark]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Done #sym.checkmark and heavy #sym.checkmark.heavy and light #sym.checkmark.light here.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: The base name is a check mark, and heavy and light are variants.
+
+- id: typst.sym.star-family
+  concept: star
+  name: Star symbols
+  syntax: '#sym.star.name'
+  names: [sym, star]
+  context: inline
+  priority: P3
+  behavior: text
+  example: |
+    Rated #sym.star.filled #sym.star.filled #sym.star.stroked here.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: Filled and stroked forms exist. The operator star is a different symbol.
+
+- id: typst.sym.currency-symbols
+  concept: currency
+  name: Currency symbols
+  syntax: '#sym.dollar'
+  names: [sym, dollar, euro, currency]
+  context: inline
+  priority: P3
+  behavior: text
+  example: |
+    Prices in #sym.dollar, #sym.euro, or the generic #sym.currency here.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: The symbol table has no currency namespace in the names extract. The currency signs are top-level names.
+
+- id: typst.sym.note-symbols
+  concept: music
+  name: Music notation symbols
+  syntax: '#sym.note.name'
+  names: [sym, note, flat, natural]
+  context: inline
+  priority: P3
+  behavior: text
+  example: |
+    An eighth note #sym.note.eighth, a flat #sym.flat, and a natural #sym.natural here.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: The music signs are top-level or under note in the names extract. There is no music namespace.
+
+- id: typst.sym.trademark-family
+  concept: special-character
+  name: Trademark and service mark symbols
+  syntax: '#sym.trademark'
+  names: [sym, trademark, registered]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    Typst#sym.trademark.registered and Service#sym.trademark.service here.
+  variants:
+    - |
+      Brand#sym.trademark here.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: The registered sign is trademark.registered. A bare trademark is the plain mark. No top-level registered name exists in the names extract.
+
+- id: typst.sym.section-symbol
+  concept: special-character
+  name: Section sign
+  syntax: '#sym.section'
+  names: [sym, section]
+  context: inline
+  priority: P1
+  behavior: text
+  example: |
+    See #sym.section 3.2 of the report.
+  source: https://typst.app/docs/reference/symbols/sym/
+  notes: The section sign is a single symbol. Use it in text where a manual numbered section mark is needed.
+
+- id: typst.emoji.face-family
+  concept: emoji
+  name: Emoji faces
+  syntax: '#emoji.face.name'
+  names: [emoji, face]
+  context: inline
+  priority: P2
+  behavior: text
+  example: |
+    Smiling #emoji.face.halo and cool #emoji.face.cool here.
+  source: https://typst.app/docs/reference/symbols/emoji/
+  notes: The face family covers many expressions. Each name is an emoji character.
+
+- id: typst.grid.vline-element
+  concept: table-column-rule
+  name: Vertical grid line
+  syntax: '#grid.vline(x: int, start: int, end: int)'
+  names: [grid, vline]
+  context: block
+  priority: P2
+  behavior: block-object
+  example: |
+    #grid(
+      columns: 3,
+      [a], [b], [c],
+      [d], [e], [f],
+      grid.vline(x: 1),
+    )
+  source: https://typst.app/docs/reference/layout/grid/
+  notes: The line is placed at the column index given by x. The start and end arguments limit it to a range of rows.
+
+- id: typst.terms.item-element
+  concept: description-list
+  name: Term list item as a function
+  syntax: '#terms.item[term][description]'
+  names: [terms, item]
+  context: block
+  priority: P2
+  behavior: container
+  editable: [term, description]
+  example: |
+    #terms(
+      terms.item[Ligature][A merged glyph.],
+      terms.item[Kerning][A spacing adjustment.],
+    )
+  source: https://typst.app/docs/reference/model/terms/
+  notes: The term and description are both content arguments. The markup colon form builds the same element.
+
+- id: typst.footnote-entry.show-rule
+  concept: footnote
+  name: Style the footnote entries
+  syntax: '#show footnote.entry: set text(...)'
+  names: [show, footnote, entry, text]
+  context: preamble
+  priority: P3
+  behavior: protected
+  example: |
+    #show footnote.entry: set text(size: 8pt)
+  body: |
+    A claim.#footnote[The entry at the foot of the page is smaller.]
+  source: https://typst.app/docs/reference/model/footnote/
+  notes: The entry is the note text at the bottom of the page. Its separator, indent and gap arguments are set through the same element.
+
+- id: typst.outline-entry.show-rule
+  concept: table-of-contents
+  name: Style contents entries by level
+  syntax: '#show outline.entry.where(level: n): set block(...)'
+  names: [show, outline, entry, where, level, block]
+  context: preamble
+  priority: P2
+  behavior: protected
+  setup: |
+    #set heading(numbering: "1.")
+  example: |
+    #show outline.entry.where(level: 1): set block(above: 1.2em)
+    #outline()
+  body: |
+    = Introduction
+    Text.
+  source: https://typst.app/docs/reference/model/outline/
+  notes: Each contents entry is a block, so block spacing rules apply. The level field selects one heading level.
+
+- id: typst.pdf.attach-element
+  concept: file-attachment
+  name: Attach a file to the PDF
+  syntax: '#pdf.attach(path, data: bytes, mime-type: "type")'
+  names: [pdf, attach, bytes]
+  context: block
+  priority: P3
+  behavior: inline-object
+  example: |
+    #pdf.attach("notes.txt", data: bytes("Source notes."), mime-type: "text/plain")
+  source: https://typst.app/docs/reference/pdf/attach/
+  notes: The attachment is embedded in the PDF only. The text itself does not appear on the page.
+
+- id: typst.pdf.artifact-element
+  concept: accessibility-artifact
+  name: Mark decorative content as an artifact
+  syntax: '#pdf.artifact(kind: "layout")[content]'
+  names: [pdf, artifact]
+  context: block
+  priority: P3
+  behavior: container
+  editable: [body]
+  example: |
+    #pdf.artifact(kind: "layout")[#line(length: 100%)]
+  source: https://typst.app/docs/reference/pdf/artifact/
+  notes: Artifacts are hidden from assistive technology in PDF export. The kind names what the content is for.
+
+- id: typst.calc.round-function
+  concept: number-format
+  name: Round a number
+  syntax: '#calc.round(value, digits: n)'
+  names: [calc, round]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #calc.round(3.14159, digits: 2) and #calc.round(2.5).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Without digits the value rounds to an integer.
+
+- id: typst.calc.floor-ceil
+  concept: number-format
+  name: Round down and round up
+  syntax: '#calc.floor(value) and #calc.ceil(value)'
+  names: [calc, floor, ceil]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.floor(2.7) and #calc.ceil(2.1).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Floor moves toward negative infinity and ceil toward positive infinity.
+
+- id: typst.calc.trunc-function
+  concept: number-format
+  name: Truncate toward zero
+  syntax: '#calc.trunc(value)'
+  names: [calc, trunc]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.trunc(-2.7) and #calc.trunc(2.7).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Drops the fractional part, so negative numbers move up toward zero.
+
+- id: typst.calc.abs-function
+  concept: number-format
+  name: Absolute value
+  syntax: '#calc.abs(value)'
+  names: [calc, abs]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #calc.abs(-4) and #calc.abs(-2.5pt).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Accepts numbers and lengths. The sign is removed.
+
+- id: typst.calc.max-function
+  concept: number-format
+  name: Largest of several values
+  syntax: '#calc.max(values...)'
+  names: [calc, max]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #calc.max(3, 9, 4)
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: The minimum function has the same shape. Arguments can be given as several values.
+
+- id: typst.calc.clamp-function
+  concept: number-format
+  name: Limit a value to a range
+  syntax: '#calc.clamp(value, min, max)'
+  names: [calc, clamp]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.clamp(15, 0, 10) and #calc.clamp(-3, 0, 10).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Returns the value unchanged when it is in range, otherwise the nearest bound.
+
+- id: typst.calc.rem-function
+  concept: number-format
+  name: Remainder of division
+  syntax: '#calc.rem(dividend, divisor)'
+  names: [calc, rem]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.rem(7, 3) and #calc.rem(-7, 3).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: The sign follows the dividend. The euclidean forms are separate functions.
+
+- id: typst.calc.euclid-division
+  concept: number-format
+  name: Euclidean division and remainder
+  syntax: '#calc.div-euclid(dividend, divisor)'
+  names: [calc, div-euclid, rem-euclid, quo]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.div-euclid(-7, 3) and #calc.rem-euclid(-7, 3) and #calc.quo(7, 2).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: The remainder is never negative in the euclidean form. The quo function is the integer quotient.
+
+- id: typst.calc.sqrt-function
+  concept: number-format
+  name: Square root
+  syntax: '#calc.sqrt(value)'
+  names: [calc, sqrt]
+  context: inline
+  priority: P2
+  behavior: generated
+  example: |
+    #calc.sqrt(16) and #calc.sqrt(2.0).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: A negative input is an error. Use the root function for other degrees.
+
+- id: typst.calc.root-function
+  concept: number-format
+  name: Root of a given degree
+  syntax: '#calc.root(radicand, index)'
+  names: [calc, root]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.root(27.0, 3).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: 'Uncertain: the parameter list in the names extract is alphabetical, so the positional order of radicand and index is not confirmed. Check the calc reference before relying on the order.'
+
+- id: typst.calc.log-function
+  concept: number-format
+  name: Logarithm with a base
+  syntax: '#calc.log(value, base: n)'
+  names: [calc, log, base]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.log(100, base: 10.0) and #calc.ln(calc.exp(1.0)).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: The base is optional and the natural logarithm is the ln function.
+
+- id: typst.calc.exp-function
+  concept: number-format
+  name: Exponential function
+  syntax: '#calc.exp(exponent)'
+  names: [calc, exp]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.exp(0.0) and #calc.exp(1.0).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Returns e raised to the exponent.
+
+- id: typst.calc.trig-functions
+  concept: number-format
+  name: Trigonometric functions
+  syntax: '#calc.sin(angle)'
+  names: [calc, sin, cos, tan, asin, acos, atan, atan2]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.sin(30deg) and #calc.cos(60deg).
+  variants:
+    - |
+      #calc.atan2(1.0, 1.0)
+    - |
+      #calc.tan(45deg) and #calc.asin(0.5)
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: The forward functions take an angle. The inverse functions return a number. Hyperbolic forms have their own names.
+
+- id: typst.calc.gcd-lcm
+  concept: number-format
+  name: Greatest common divisor and least common multiple
+  syntax: '#calc.gcd(a, b)'
+  names: [calc, gcd, lcm]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.gcd(12, 18) and #calc.lcm(4, 6).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Both arguments must be integers.
+
+- id: typst.calc.binom-fact-perm
+  concept: number-format
+  name: Binomial, factorial and permutation counts
+  syntax: '#calc.binom(n, k)'
+  names: [calc, binom, fact, perm]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.binom(5, 2), #calc.fact(4), and #calc.perm(5, 2).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Combinatorial counts for integer arguments. The permutation takes a base and a count.
+
+- id: typst.calc.even-function
+  concept: number-format
+  name: Test for an even integer
+  syntax: '#calc.even(value)'
+  names: [calc, even]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.even(4) and #calc.even(5).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: Returns a boolean. The odd test is the matching function.
+
+- id: typst.calc.norm-function
+  concept: number-format
+  name: Norm of a list of values
+  syntax: '#calc.norm(values)'
+  names: [calc, norm]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.norm(3.0, 4.0)
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: The default exponent gives the Euclidean norm. The optional p argument selects another norm.
+
+- id: typst.calc.erf-fract-functions
+  concept: number-format
+  name: Error function and fractional part
+  syntax: '#calc.erf(value) and #calc.fract(value)'
+  names: [calc, erf, fract]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #calc.erf(0.0) and #calc.fract(3.25).
+  source: https://typst.app/docs/reference/foundations/calc/
+  notes: The fractional part keeps the sign of the input in this form.
+
+- id: typst.color.hsl-function
+  concept: text-color
+  name: Colour from hue, saturation and lightness
+  syntax: 'color.hsl(hue, saturation, lightness)'
+  names: [color, hsl]
+  context: inline
+  priority: P3
+  behavior: generated
+  example: |
+    #text(fill: color.hsl(hue: 120deg, saturation: 50%, lightness: 40%))[Green text].
+  source: https://typst.app/docs/reference/visualize/color/
+  notes: Sibling of color.hsv, using lightness instead of value.

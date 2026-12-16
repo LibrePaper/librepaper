@@ -986,7 +986,7 @@
   concept: math-symbol
   name: Calculus and analysis symbols
   syntax: 'oo partial nabla'
-  names: [oo, partial, nabla, hbar, ell, aleph]
+  names: [oo, partial, nabla, ell, aleph]
   context: math
   priority: P1
   behavior: inline-object
