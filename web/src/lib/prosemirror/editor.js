@@ -229,7 +229,9 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   heading.className = "pm-env-heading";
   heading.contentEditable = "false";
   const kind = document.createElement("span");
-  kind.textContent = node.attrs.environment;
+  const callout = format === "quarto" && node.attrs.environment.startsWith("callout-");
+  dom.classList.toggle("pm-callout", callout);
+  kind.textContent = callout ? node.attrs.environment.slice("callout-".length) : node.attrs.environment;
   heading.append(createFrameAction(actionLabel, () => openFrame?.(getPos())), kind, title);
   dom.append(heading, contentDOM);
   const stopEvent = event => event.target === title;
@@ -237,7 +239,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
     dom,
     contentDOM, stopEvent,
     update(next) {
-      if (next.type !== node.type) return false;
+      if (next.type !== node.type || next.attrs.environment !== node.attrs.environment) return false;
       node = next;
       if (document.activeElement !== title || next.attrs.title === title.value) titleBaseRaw = next.attrs.raw;
       if (document.activeElement !== title && title.value !== String(next.attrs.title ?? "")) title.value = String(next.attrs.title ?? "");

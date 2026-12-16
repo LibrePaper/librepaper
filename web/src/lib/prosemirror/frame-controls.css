@@ -20,8 +20,8 @@
   outline-offset: 1px;
 }
 .pm-paper .pm-frame-action-icon { display:block; font: 1.05rem/1 system-ui,sans-serif; }
-.pm-paper .pm-figure { position: relative; margin-inline-start: 2.6rem; }
-.pm-paper .pm-container { position: relative; margin-inline-start: 2.6rem; }
+.pm-paper .pm-figure { position: relative; }
+.pm-paper .pm-container { position: relative; }
 .pm-frame-source-editor {
   position: fixed;
   inset: 50% auto auto 50%;
@@ -52,3 +52,8 @@
 .pm-frame-source-editor footer { display:flex; justify-content:flex-end; gap:.5rem; }
 .pm-frame-source-editor button { min-height:2rem; padding:.35rem .8rem; border:1px solid var(--color-border); border-radius:.35rem; background:var(--color-raised); color:var(--color-text); cursor:pointer; }
 .pm-frame-source-editor button:focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
+
+@media (max-width: 800px) {
+  .pm-paper .pm-content .pm-figure,
+  .pm-paper .pm-content .pm-container { margin-inline-start: 1.55rem; }
+}

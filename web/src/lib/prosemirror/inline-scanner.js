@@ -21,6 +21,63 @@ export function balancedGroupEnd(source, start, open, close) {
   return null;
 }
 
+function quotedEnd(source, start) {
+  if (source[start] !== '"') return null;
+  for (let i = start + 1; i < source.length; i++) {
+    if (source[i] === "\\") { i++; continue; }
+    if (source[i] === '"') return i + 1;
+  }
+  return null;
+}
+
+function typstExpressionEnd(source, start, name) {
+  let at = start + 1;
+  if (source[at] === "(") {
+    at = balancedGroupEnd(source, at, "(", ")");
+    if (at == null) return null;
+  } else if (source[at] === '"') {
+    at = quotedEnd(source, at);
+    if (at == null) return null;
+  } else {
+    const identifier = /^[A-Za-z_][\w-]*/.exec(source.slice(at));
+    if (!identifier) return null;
+    at += identifier[0].length;
+  }
+
+  while (at < source.length) {
+    const beforeSpace = at;
+    while (/[ \t]/.test(source[at] || "\0")) at++;
+    if (source[at] === ".") {
+      const member = /^\.[A-Za-z_][\w-]*/.exec(source.slice(at));
+      if (!member) { at = beforeSpace; break; }
+      at += member[0].length;
+      continue;
+    }
+    const opener = source[at];
+    const closer = opener === "(" ? ")" : opener === "[" ? "]" : opener === "{" ? "}" : null;
+    if (closer) {
+      const end = balancedGroupEnd(source, at, opener, closer);
+      if (end == null) return null;
+      at = end;
+      continue;
+    }
+    if (name === "context" && at > beforeSpace) {
+      const expression = /^[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*/.exec(source.slice(at));
+      if (expression) { at += expression[0].length; name = ""; continue; }
+    }
+    at = beforeSpace;
+    break;
+  }
+
+  // Typst permits a label immediately after a block expression. It belongs
+  // to that native object, rather than to the following prose.
+  let labelStart = at;
+  while (/[ \t]/.test(source[labelStart] || "\0")) labelStart++;
+  const label = /^<[A-Za-z_][\w:.-]*>/.exec(source.slice(labelStart));
+  if (label) at = labelStart + label[0].length;
+  return at;
+}
+
 /**
  * Find unsupported, self-contained inline constructs. An unbalanced or
  * multiline construct is deliberately left to the block level protector.
@@ -64,23 +121,13 @@ export function scanUnknownInline(source, format, known) {
   const math = latexMathRanges(source);
   const comments = [];
   for (const match of source.matchAll(/(^|[^\\])\/\/[^\n]*/g)) comments.push([match.index + match[1].length, match.index + match[0].length]);
-  const functionPattern = /(?<!\\)#([A-Za-z_][\w-]*)\b/g;
+  const functionPattern = /(?<!\\)#([A-Za-z_][\w-]*)\b|(?<!\\)#(?=[("'])/g;
   let coveredEnd = -1;
   for (const found of source.matchAll(functionPattern)) {
     const start = found.index;
-    if (start < coveredEnd || insideRanges(start, math) || insideRanges(start, comments) || known.has(found[1])) continue;
-    let end = start + found[0].length;
-
-    while (true) {
-      let groupStart = end;
-      while (/[ \t]/.test(source[groupStart] || "\0")) groupStart++;
-      const open = source[groupStart];
-      const close = open === "(" ? ")" : open === "[" ? "]" : open === "{" ? "}" : null;
-      if (!close) break;
-      const groupEnd = balancedGroupEnd(source, groupStart, open, close);
-      if (groupEnd == null) { end = null; break; }
-      end = groupEnd;
-    }
+    const name = found[1] || "";
+    if (start < coveredEnd || insideRanges(start, math) || insideRanges(start, comments) || name && known.has(name)) continue;
+    const end = typstExpressionEnd(source, start, name);
     if (end == null || /[\r\n]/.test(source.slice(start, end))) return [];
     matches.push({ from: start, to: end, value: source.slice(start, end) });
     coveredEnd = end;
@@ -96,6 +143,6 @@ export const supportedLatexCommands = new Set([
   "bf", "it", "em", "bfseries", "itshape", "texttt", "textsc", "textrm", "textsf", "textsuperscript", "textsubscript", "underline", "textcolor", "href",
 ]);
 export const supportedTypstCommands = new Set([
-  "strong", "emph", "figure", "cite", "ref", "h", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",
+  "strong", "emph", "figure", "cite", "ref", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",
   "lemma", "proposition", "corollary", "definition", "example", "remark", "underline", "strike", "smallcaps", "text", "highlight", "super", "sub",
 ]);
