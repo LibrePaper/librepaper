@@ -155,3 +155,30 @@ test("single text insertions in tracked papers change only the intended span", a
   assert(editedFiles > 0);
   t.diagnostic(`${edits} independent insertions across ${editedFiles} of ${names.length} files`);
 });
+
+test("article template edits in Introduction and Related work preserve all other source bytes", async t => {
+  for (const [format, path, edits, preserved] of [
+    ["latex", "web/src/templates/article/latex/main.tex", [
+      ["Information theory", "Information science"],
+      ["Early treatments of experimental design", "Foundational treatments of experimental design"],
+    ], ["\\label{sec:introduction}", "\\label{sec:related}", "\\citep{shannon1948}", "\\citep{rubin1974}", "\\citep{efron1979}", "\\citep{breiman2001}"]],
+    ["typst", "web/src/templates/article/typst/main.typ", [
+      ["Information theory", "Information science"],
+      ["Early treatments of experimental design", "Foundational treatments of experimental design"],
+    ], ["<sec-introduction>", "<sec-related>", "@shannon1948", "@rubin1974", "@efron1979", "@breiman2001"]],
+  ]) {
+    await t.test(format, async () => {
+      const source = await readFile(new URL(path, root), "utf8");
+      for (const [needle, replacement] of edits) {
+        assert(source.includes(needle), `${path}: missing edit target ${needle}`);
+        const expected = source.replace(needle, replacement);
+        const doc = schema.nodeFromJSON(parse(source, format));
+        const after = edit(doc, needle, replacement);
+        assert.equal(serialize(after.doc.toJSON(), format), expected, `${path}: editing ${needle} changed other source bytes`);
+        for (const syntax of preserved) {
+          assert(expected.includes(syntax), `${path}: expected native syntax ${syntax} to survive`);
+        }
+      }
+    });
+  }
+});

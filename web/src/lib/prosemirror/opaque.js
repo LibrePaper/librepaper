@@ -3,19 +3,21 @@
 // never mistaken for independent commands.
 const supportedLatexEnvironments = new Set([
   "figure", "equation", "equation*", "align", "align*",
-  "gather", "gather*", "enumerate", "itemize", "theorem", "proof", "lemma",
+  "gather", "gather*", "enumerate", "itemize", "abstract", "theorem", "proof", "lemma",
   "proposition", "corollary", "definition", "example", "assumption",
 
 ]);
 const supportedLatexCommands = new Set([
   "section", "subsection", "subsubsection", "chapter", "textbf", "emph", "textit",
-  "cite", "label", "ref", "eqref", "includegraphics", "caption", "centering", "item",
-  "begin", "end",
+  "cite", "citep", "citet", "citeauthor", "citeyear", "citealt", "citealp",
+  "parencite", "textcite", "autocite", "smartcite", "cref", "Cref", "vref", "Vref",
+  "label", "ref", "eqref", "pageref", "autoref", "includegraphics", "caption", "centering", "item",
+  "begin", "end", "noindent",
   "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
 
 ]);
 const supportedTypstCommands = new Set([
-  "strong", "emph", "figure",
+  "strong", "emph", "figure", "cite", "ref", "h",
   "assumption", "theorem", "proof", "lemma", "proposition", "corollary",
   "definition", "example", "remark",
 ]);
@@ -25,8 +27,14 @@ function isLatexUnsafe(line) {
   if (env && !supportedLatexEnvironments.has(env[1])) return true;
   // Protect only the five simple legacy font groups. Nested braces remain
   // ambiguous and therefore stay in a source block.
-  const withoutLegacy = line.replace(/\{\\(?:bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g, " ");
-  if (withoutLegacy !== line && /\{\\(?:bf|it|em|bfseries|itshape)\s+[^{}]*\{/.test(line)) return true;
+  // Commands inside math are package syntax, not prose macros. Keep inline
+  // formulae editable even when they contain commands outside our text parser.
+  const outsideMath = line
+    .replace(/\$\$?[\s\S]*?\$\$?/g, " ")
+    .replace(/\\\([\s\S]*?\\\)/g, " ")
+    .replace(/\\\[[\s\S]*?\\\]/g, " ");
+  const withoutLegacy = outsideMath.replace(/\{\\(?:bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g, " ");
+  if (withoutLegacy !== outsideMath && /\{\\(?:bf|it|em|bfseries|itshape)\s+[^{}]*\{/.test(outsideMath)) return true;
   for (const m of withoutLegacy.matchAll(/\\([A-Za-z@]+)/g)) {
     if (m[1] === "begin" || m[1] === "end") continue;
     if (!supportedLatexCommands.has(m[1])) return true;

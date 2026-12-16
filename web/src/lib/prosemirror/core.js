@@ -40,17 +40,25 @@ function withOriginal(n, raw, fmt) {
 }
 function parseInline(s, fmt) {
   const out = [];
-  const re = fmt === "latex" ? /\\textbf\{([^{}]*)\}|\\emph\{([^{}]*)\}|\\textit\{([^{}]*)\}|\\cite\{([^{}]*)\}|\$([^$\n]+)\$|\{\\(bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|\*([^*\n]+)\*|_([^_\n]+)_|@([\w:.-]+)|\$([^$\n]+)\$/g;
+  const re = fmt === "latex"
+    ? /\\textbf\{([^{}]*)\}|\\emph\{([^{}]*)\}|\\textit\{([^{}]*)\}|\\(citep|citet|citeauthor|citeyear|citealt|citealp|parencite|textcite|autocite|smartcite|cite|cref|Cref|vref|Vref|eqref|ref|pageref|autoref)\*?(?:\[[^\]]*\]){0,2}\s*\{([^{}]*)\}|\$([^$\n]+)\$|\\\(([^\n]*?)\\\)|\{\\(bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g
+    : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|#(cite|ref)\(([^()]*)\)|\*([^*\n]+)\*|_([^_\n]+)_|@([\w:.-]+)|\$([^$\n]+)\$/g;
   let at = 0, m;
   while ((m = re.exec(s))) {
     if (m.index > at) out.push(textNode(s.slice(at, m.index)));
-    if (fmt === "latex" && m[4] || fmt === "typst" && m[5]) { const value = (fmt === "latex" ? m[4] : m[5]).trim(); out.push(node("citation", { value, originalValue: value, raw: m[0], format: fmt })); }
-    else if (fmt === "latex" && m[5] || fmt === "typst" && m[6]) { const value = fmt === "latex" ? m[5] : m[6]; out.push(node("math_inline", { value, originalValue: value, raw: m[0], format: fmt })); }
+    if (fmt === "latex" && m[4] || fmt === "typst" && m[3] || fmt === "typst" && m[7]) {
+      const value = (fmt === "latex" ? m[5] : m[3] ? m[4] : m[7]).trim();
+      out.push(node("citation", { value, originalValue: value, raw: m[0], format: fmt }));
+    }
+    else if (fmt === "latex" && (m[6] || m[7]) || fmt === "typst" && m[8]) {
+      const value = fmt === "latex" ? m[6] || m[7] : m[8];
+      out.push(node("math_inline", { value, originalValue: value, raw: m[0], format: fmt }));
+    }
     else {
-      const value = (fmt === "latex" ? [m[1], m[2], m[3], m[7]] : [m[1], m[2], m[3], m[4]]).find(x => x !== undefined) ?? "";
-      const legacy = fmt === "latex" ? m[6] : undefined;
-      const strong = fmt === "latex" ? Boolean(m[1] || legacy === "bf" || legacy === "bfseries") : Boolean(m[1] || m[3]);
-      const open = fmt === "latex" ? (legacy ? m[0].slice(0, -value.length - 1) : m[1] !== undefined ? "\\textbf{" : m[2] !== undefined ? "\\emph{" : "\\textit{") : (m[1] !== undefined ? "#strong[" : m[2] !== undefined ? "#emph[" : m[3] !== undefined ? "*" : "_");
+      const value = (fmt === "latex" ? [m[1], m[2], m[3], m[9]] : [m[1], m[2], m[5], m[6]]).find(x => x !== undefined) ?? "";
+      const legacy = fmt === "latex" ? m[8] : undefined;
+      const strong = fmt === "latex" ? Boolean(m[1] || legacy === "bf" || legacy === "bfseries") : Boolean(m[1] || m[5]);
+      const open = fmt === "latex" ? (legacy ? m[0].slice(0, -value.length - 1) : m[1] !== undefined ? "\\textbf{" : m[2] !== undefined ? "\\emph{" : "\\textit{") : (m[1] !== undefined ? "#strong[" : m[2] !== undefined ? "#emph[" : m[5] !== undefined ? "*" : "_");
       const close = legacy ? "}" : open.endsWith("{") ? "}" : open === "*" || open === "_" ? open : "]";
       if (value) out.push({ type: "text", text: value, marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: close } }] });
     }
@@ -74,6 +82,8 @@ function block(s, fmt) {
     }
   }
   if (fmt === "latex") {
+    const display = /^\\\[([\s\S]*?)\\\]$/.exec(trim);
+    if (display) return node("math_display", { value: display[1].trim(), originalValue: display[1].trim(), raw: s, format: fmt });
     let lm = /^\\begin\{(enumerate|itemize)\}([\s\S]*?)\\end\{\1\}$/.exec(trim);
     if (lm) {
       const items = [...lm[2].matchAll(/\\item(?:\[[^\]]*\])?\s*([\s\S]*?)(?=\\item(?:\[[^\]]*\])?|$)/g)].map(x => node("list_item", {}, [node("paragraph", {}, parseInline(x[1].trim(), fmt))]));
@@ -81,7 +91,7 @@ function block(s, fmt) {
     }
     let m = /^\\(section|subsection|subsubsection|chapter|section\*|subsection\*|subsubsection\*)\s*(?:\[[^\]]*\])?\s*\{([\s\S]*?)\}(?:\s*\\label\{[^{}]+\})?$/.exec(trim);
     if (m) return withOriginal(node("heading", { ...rawAttrs, level: ({ chapter: 1, section: 1, "section*": 1, subsection: 2, "subsection*": 2, subsubsection: 3, "subsubsection*": 3 })[m[1]], command: m[1], optional: trim.match(/^\\[^[]+\[([^\]]*)\]/)?.[1] || "" }, parseInline(m[2], fmt)), s, fmt);
-    m = /^\\begin\{(theorem|proof|lemma|proposition|corollary|definition|example|assumption)\}(?:\[([^\]]*)\])?([\s\S]*?)\\end\{\1\}$/.exec(trim);
+    m = /^\\begin\{(abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption)\}(?:\[([^\]]*)\])?([\s\S]*?)\\end\{\1\}$/.exec(trim);
     if (m) return withOriginal(node("container", { ...rawAttrs, environment: m[1], title: m[2] || "", label: /\\label\{([^}]+)\}/.exec(m[3])?.[1] || "", tail: (m[3].match(/(?:\n\s*)?\\label\{[^}]+\}\s*$/) || [""])[0] }, paragraphs(m[3].replace(/(?:\n\s*)?\\label\{[^}]+\}\s*$/, ""), fmt)), s, fmt);
     m = /^\\begin\{(equation\*?|align\*?|gather\*?)\}([\s\S]*?)\\end\{\1\}$/.exec(trim);
     if (m) { const value = m[2].replace(/\\label\{[^}]+\}/g, "").trim(); return node("math_display", { value, originalValue: value, label: /\\label\{([^}]+)\}/.exec(m[2])?.[1] || "", environment: /^\\begin\{([^}]+)\}/.exec(trim)?.[1] || "equation", raw: s, format: fmt }); }
@@ -139,7 +149,7 @@ function splitBlocks(source, fmt) {
     const t = line.trim();
     if (!t) { pending += line; if (!env && !typst && pending.trim()) push(); continue; }
     const boundary = fmt === "latex"
-      ? /^\\(?:section|subsection|subsubsection|chapter)\*?(?:\s|\{|\[)|^\\begin\{(?:theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize)\}/.test(t)
+      ? /^\\(?:section|subsection|subsubsection|chapter)\*?(?:\s|\{|\[)|^\\begin\{(?:abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize)\}/.test(t)
       : /^(?:={1,6}\s|#(?:set|let|import|include|for|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b)/.test(t);
     if (!env && !typst && pending.trim()) {
       const marker = str => /^([+-])\s/.exec(str.trim())?.[1];
@@ -149,7 +159,7 @@ function splitBlocks(source, fmt) {
     if (fmt === "latex") {
       if (!env) {
         const m = /^\\begin\{([^}]+)\}/.exec(t);
-        if (m && /^(?:theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize)$/.test(m[1])) { env = m[1]; depth = 0; }
+        if (m && /^(?:abstract|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure|table|enumerate|itemize)$/.test(m[1])) { env = m[1]; depth = 0; }
       }
       if (env) {
         depth += [...line.matchAll(new RegExp(`\\\\begin\\\\{${env.replaceAll("*", "\\*")}\\\\}`, "g"))].length;
@@ -199,8 +209,20 @@ function renderInline(n, fmt) {
     for (const mark of n.marks || []) s = `${mark.attrs?.sourceOpen || (fmt === "latex" ? mark.type === "strong" ? "\\textbf{" : "\\emph{" : mark.type === "strong" ? "*" : "_")}${s}${mark.attrs?.sourceClose || (fmt === "latex" ? "}" : mark.type === "strong" ? "*" : "_")}`;
     return s;
   }
-  if (n.type === "math_inline") return n.attrs.raw && n.attrs.value === n.attrs.originalValue ? n.attrs.raw : `$${n.attrs.value}$`;
-  if (n.type === "citation") return n.attrs.raw && n.attrs.value === n.attrs.originalValue ? n.attrs.raw : fmt === "latex" ? `\\cite{${n.attrs.value}}` : `@${n.attrs.value}`;
+  if (n.type === "math_inline") {
+    if (n.attrs.raw && n.attrs.value === n.attrs.originalValue) return n.attrs.raw;
+    if (n.attrs.raw?.startsWith("\\(")) return `\\(${n.attrs.value}\\)`;
+    if (n.attrs.raw?.startsWith("$")) return `${n.attrs.raw.startsWith("$$") ? "$$" : "$"}${n.attrs.value}${n.attrs.raw.endsWith("$$") ? "$$" : "$"}`;
+    return `$${n.attrs.value}$`;
+  }
+  if (n.type === "citation") {
+    if (n.attrs.raw && n.attrs.value === n.attrs.originalValue) return n.attrs.raw;
+    if (n.attrs.raw && fmt === "latex") return n.attrs.raw.replace(/(\{)[^{}]*(\})$/, (_, open, close) => `${open}${n.attrs.value}${close}`);
+    if (n.attrs.raw && fmt === "typst") return n.attrs.raw.startsWith("#")
+      ? n.attrs.raw.replace(/(\()[^()]*?(\))$/, (_, open, close) => `${open}${n.attrs.value}${close}`)
+      : `@${n.attrs.value}`;
+    return fmt === "latex" ? `\\cite{${n.attrs.value}}` : `@${n.attrs.value}`;
+  }
   return (n.content || []).map(x => renderInline(x, fmt)).join("");
 }
 function renderBlock(n, fmt) {
