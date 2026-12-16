@@ -2,6 +2,7 @@ import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
 import { projectComments } from "./comments.js";
 import { latexEnvironment, latexListParts } from "./advanced.js";
 import { parseQuartoCallout } from "./callouts.js";
+import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -37,15 +38,12 @@ function inlineRange(block, raw, format) {
   }
   if (type === "heading") {
     if (format === "latex") {
-      const command = /^\s*\\(?:chapter|section|subsection|subsubsection)\*?/.exec(raw);
-      if (!command) return null;
-      let i = command[0].length;
-      while (/[ \t\r\n]/.test(raw[i] || "")) i++;
-      if (raw[i] === "[") { const end = findBalanced(raw, i, "[", "]"); if (end == null) return null; i = end; }
-      while (/[ \t\r\n]/.test(raw[i] || "")) i++;
-      if (raw[i] !== "{") return null;
-      const end = findBalanced(raw, i, "{", "}");
-      return end == null ? null : [i + 1, end - 1];
+      const parsed = parseLatexHeading(raw, Boolean(attrs.bookLike));
+      return parsed ? [parsed.titleStart, parsed.titleEnd] : null;
+    }
+    if (format === "typst") {
+      const parsed = parseTypstHeading(raw);
+      return parsed ? [parsed.titleStart, parsed.titleEnd] : null;
     }
     const prefix = format === "org" ? /^\s*\*+[ \t]+/ : format === "typst" ? /^\s*=+[ \t]+/ : /^\s*#{1,6}[ \t]+/;
     const match = prefix.exec(raw);

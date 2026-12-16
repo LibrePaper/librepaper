@@ -27,6 +27,7 @@ import { createReviewPlugin, updateReview } from "./review.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { createQuartoCellIntegration } from "./cell-integration.js";
 import { createFrameAction, replaceTypstContainerTitle } from "./frame-controls.js";
+import { latexHeadingCommandForLevel } from "./headings.js";
 import { createSnapshotCache } from "./snapshot.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
@@ -620,11 +621,13 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
 
   const heading = level => (state, dispatch, view) => {
     const block = state.selection.$from.parent;
-    const attrs = { level };
+    const bookLike = Boolean(state.doc.attrs.latexBookLike || block.attrs.bookLike);
+    const star = format === "latex" && block.type === schema.nodes.heading && String(block.attrs.command || "").endsWith("*") ? "*" : "";
+    const command = format === "latex" ? `${latexHeadingCommandForLevel(level, bookLike)}${star}` : "";
+    const attrs = { level, ...(format === "latex" ? { command, bookLike: bookLike || null } : {}) };
     if (block.type === schema.nodes.heading && state.selection.$from.sameParent(state.selection.$to)) {
-      if (block.attrs.level === level) return true;
-      const command = ["", "section", "subsection", "subsubsection"][level];
-      Object.assign(attrs, block.attrs, { level, command: format === "latex" ? command + (block.attrs.command.endsWith("*") ? "*" : "") : "" });
+      if (block.attrs.level === level && (format !== "latex" || block.attrs.command === command)) return true;
+      Object.assign(attrs, block.attrs, { level, ...(format === "latex" ? { command, bookLike: bookLike || null } : {}) });
     }
     return setBlockType(schema.nodes.heading, attrs)(state, dispatch, view);
   };
