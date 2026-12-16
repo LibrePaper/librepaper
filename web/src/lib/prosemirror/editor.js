@@ -17,6 +17,7 @@ import { figureWidth } from "./figure-width.js";
 import { resolvePath } from "../completion/paths.js";
 import DOMPurify from "dompurify";
 import { createPreviews } from "./previews.js";
+import { createReviewPlugin, updateReview } from "./review.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -278,7 +279,7 @@ function makeObjectEditor(view, labels) {
   return { open, close };
 }
 
-export function createEditor(host, { source, format, initialSourceSelection = null, onChange = (_plan) => false, onRejectedDraft = (_draft, _reason) => {}, onSelect = (_selection) => {}, onSearch = () => {}, onMode = (_mode) => {}, onUnsupported = (_keys) => {}, vim = false, labels = {}, project = null, onUndo = null, onRedo = null }) {
+export function createEditor(host, { source, format, initialSourceSelection = null, onChange = (_plan) => false, onRejectedDraft = (_draft, _reason) => {}, onSelect = (_selection) => {}, onSearch = () => {}, onMode = (_mode) => {}, onUnsupported = (_keys) => {}, vim = false, labels = {}, project = null, onUndo = null, onRedo = null, review = null }) {
   const text = labelsFor(labels);
   const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
   const surface = document.createElement("div");
@@ -289,6 +290,22 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   let recoverableDraft = null;
   let committedState;
   let pendingTransactions = [];
+  let reviewData = { ...(review || {}) };
+  const hasReviewMarks = value => Boolean(value?.clean || value?.comments?.length || value?.authors?.spans?.length || value?.gaps?.length || value?.authors?.length || value?.changes?.length || value?.changes?.changes?.length);
+  let reviewWasActive = hasReviewMarks(reviewData);
+  const reviewSnapshot = () => {
+    let { changes = [], gaps = [], ...rest } = reviewData;
+    if (!Array.isArray(changes)) {
+      gaps = changes?.gaps || gaps;
+      changes = changes?.changes || [];
+    }
+    return { ...rest, changes, gaps, source: draft, format };
+  };
+  const refreshReview = () => {
+    if (!reviewWasActive && !hasReviewMarks(reviewData)) return;
+    reviewWasActive = hasReviewMarks(reviewData);
+    queueMicrotask(() => { if (!view.isDestroyed) updateReview(view, reviewSnapshot()); });
+  };
   const plannerMode = typeof onUndo === "function";
   const previews = createPreviews(format, { project });
   let previewGeneration = 0;
@@ -404,7 +421,12 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     };
   }
 
-  const basePlugins = [...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
+  const reviewPlugin = createReviewPlugin({
+    ...reviewSnapshot(),
+    onComment: id => reviewData.onComment?.(id),
+    onChangeSelect: id => reviewData.onChangeSelect?.(id),
+  });
+  const basePlugins = [reviewPlugin, ...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
     "Mod-z": undoCommand,
     "Mod-y": redoCommand,
     "Mod-Shift-z": redoCommand,
@@ -452,6 +474,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           committedState = state;
           onChange(draft);
           refreshPreviews(draft);
+          refreshReview();
           if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
           return;
         }
@@ -480,6 +503,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
             recoverableDraft = null;
             committedState = state;
             pendingTransactions = [];
+            refreshReview();
             try { onRejectedDraft(null, null); } catch { /* Commit already succeeded. */ }
             refreshPreviews(draft);
           }
@@ -526,8 +550,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       level: block.type.name === "heading" ? block.attrs.level : 0,
       strong: marks.some(mark => mark.type.name === "strong"),
       em: marks.some(mark => mark.type.name === "em"),
-      from: null,
-      to: null,
+      from: sel.from,
+      to: sel.to,
     });
   }
 
@@ -600,6 +624,23 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       view.updateState(view.state.reconfigure({ plugins: plugins() }));
       if (!next) onMode("insert");
     },
+    setReview(next = {}) {
+      reviewData = { ...reviewData, ...next };
+      refreshReview();
+    },
+    selectSource(anchor, head = anchor, focus = true) {
+      const doc = view.state.doc;
+      const map = createPositionMap(toDoc(draft), draft, format);
+      const anchorAssoc = anchor <= head ? -1 : 1;
+      const headAssoc = head >= anchor ? 1 : -1;
+      const visualAnchor = map.toVisual(anchor, anchorAssoc);
+      const visualHead = map.toVisual(head, headAssoc);
+      if (visualAnchor == null || visualHead == null) return false;
+      const tr = view.state.tr.setSelection(TextSelection.between(doc.resolve(visualAnchor), doc.resolve(visualHead)));
+      view.dispatch(tr.scrollIntoView());
+      if (focus) view.focus();
+      return true;
+    },
     command(name) {
       const cmd = commands[name];
       if (typeof cmd === "function") {
@@ -616,8 +657,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       const selection = state.selection;
       const map = createPositionMap(toDoc(draft), draft, format);
       const active = state.storedMarks ?? selection.$head.marks();
-      const anchorAssoc = selection.empty ? (active.length ? -1 : 1) : selection.anchor <= selection.head ? -1 : 1;
-      const headAssoc = selection.empty ? anchorAssoc : selection.head >= selection.anchor ? 1 : -1;
+      const anchorAssoc = selection.empty ? (active.length ? -1 : 1) : selection.anchor <= selection.head ? 1 : -1;
+      const headAssoc = selection.empty ? anchorAssoc : selection.head >= selection.anchor ? -1 : 1;
       const anchor = map.toSource(selection.anchor, anchorAssoc);
       const head = map.toSource(selection.head, headAssoc);
       return anchor == null || head == null ? null : { anchor, head, anchorAssoc, headAssoc };
@@ -659,6 +700,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         committedState = view.state;
         pendingTransactions = [];
         refreshPreviews(draft);
+        refreshReview();
       } finally {
         updating = false;
       }

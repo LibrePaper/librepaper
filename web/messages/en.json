@@ -3799,5 +3799,8 @@
   "pm_vim_mode": "Vim: {mode}",
   "pm_vim_normal": "NORMAL",
   "pm_vim_insert": "INSERT",
-  "pm_vim_unsupported": "Unsupported Vim command: {keys}"
+  "pm_vim_unsupported": "Unsupported Vim command: {keys}",
+  "pm_clean_view": "Clean view",
+  "pm_show_review": "Show review",
+  "pm_annotation_tools": "Comment and highlight"
 }

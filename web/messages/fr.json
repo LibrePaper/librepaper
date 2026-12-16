@@ -3799,5 +3799,8 @@
   "pm_vim_mode": "Mode Vim : {mode}",
   "pm_vim_normal": "NORMAL",
   "pm_vim_insert": "INSERTION",
-  "pm_vim_unsupported": "Commande Vim non prise en charge : {keys}"
+  "pm_vim_unsupported": "Commande Vim non prise en charge : {keys}",
+  "pm_clean_view": "Vue épurée",
+  "pm_show_review": "Afficher les annotations",
+  "pm_annotation_tools": "Commenter et surligner"
 }

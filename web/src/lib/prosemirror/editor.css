@@ -123,6 +123,39 @@
 }
 .pm-paper .pm-content .ProseMirror-selectednode { outline: 2px solid var(--pm-accent); outline-offset: 3px; }
 
+.pm-paper .pm-content .pm-review-comment {
+  text-decoration: underline;
+  text-decoration-color: var(--color-brand);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.pm-paper .pm-content .pm-review-highlight {
+  background: color-mix(in srgb, var(--pm-review-color, var(--color-brand)) 22%, transparent);
+  border-radius: var(--radius-base);
+  text-decoration: none;
+}
+.pm-paper .pm-content .pm-review-selected {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.pm-paper .pm-content .pm-review-author {
+  background: color-mix(in srgb, var(--pm-review-author, var(--color-brand)) 10%, transparent);
+}
+.pm-paper .pm-content .pm-review-added {
+  background: color-mix(in srgb, var(--color-success, #238636) 13%, transparent);
+  text-decoration: underline;
+  text-decoration-color: var(--color-success, #238636);
+  text-decoration-thickness: 1px;
+}
+.pm-paper .pm-content .pm-review-removed {
+  background: color-mix(in srgb, var(--color-danger, #d1242f) 10%, transparent);
+  color: var(--color-danger, #d1242f);
+  cursor: pointer;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.pm-paper .pm-content .pm-review-change-selected { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
 .pm-object-editor {
   background: var(--color-raised);
   margin: auto;

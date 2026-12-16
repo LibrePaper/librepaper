@@ -1,6 +1,7 @@
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
 import { checkVimObjects } from "../../../tools/pm/vim-browser-cases.mjs";
+import { checkReview } from "../../../tools/pm/review-browser-cases.mjs";
 import { checkParagraphs } from "../../../tools/pm/paragraph-browser-cases.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
@@ -71,6 +72,7 @@ const pageSource = [
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
   `import { LoroDoc } from "loro-crdt";`,
+  `import { listChanges, reject, accept } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `const samples = ${JSON.stringify(samples)};`,
@@ -79,13 +81,15 @@ const pageSource = [
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current;`,
-  `window.mountPaper = async (name, withComments=false, keys="default", useVimCase=false) => { if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); } const spec=(withComments?commentCases:useVimCase?vimCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true}}); await tick(); current={host,session,file,component}; return session.textOf(file).toString(); };`,
-  `window.mountCustomPaper = async (format,source,keys="default") => {
+  `window.mountPaper = async (name, withComments=false, keys="default", useVimCase=false, extraProps={}) => { if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); } const spec=(withComments?commentCases:useVimCase?vimCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,...extraProps}}); await tick(); current={host,session,file,component}; return session.textOf(file).toString(); };`,
+  `window.mountCustomPaper = async (format,source,keys="default",extraProps={}) => {
     const saved = samples[format];
     samples[format] = { ...saved, source };
-    try { return await window.mountPaper(format,false,keys); }
+    try { return await window.mountPaper(format,false,keys,false,extraProps); }
     finally { samples[format] = saved; }
   };`,
+  `window.editorComponent = () => current.component;`,
+  `window.activePeer = () => current.session.doc.peerIdStr; window.activeFile = () => current.file; window.changes = () => listChanges(current.session.doc); window.decide = (id,yes) => (yes ? accept : reject)(current.session.doc,id);`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.switchSource = async visual => { current.component.$set({visual}); await tick(); };`,
@@ -312,6 +316,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
     assert.equal(await page.evaluate(() => window.currentText()), spec.source, `${name} search does not alter source`);
   }
   await checkParagraphs(page);
+  await checkReview(page);
   await checkVimObjects(page);
   assert.deepEqual(errors, []);
 } finally {

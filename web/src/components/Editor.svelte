@@ -312,7 +312,7 @@
   import { harperExtension } from "../lib/harper/extension.js";
   import { harperAvailable } from "../lib/harper/client.js";
   import { isEnglishDocument } from "../lib/harper/language.js";
-  import { untrack } from "svelte";
+  import { untrack, tick } from "svelte";
   import { hasFoldLayer, toggleAllFolds } from "../lib/visual/folds.js";
   import "../lib/visual-markup/markup.css";
   import { applyFormat, formatState } from "../lib/visual-markup/formatting.js";
@@ -379,12 +379,13 @@
   // screen is drawn; `show` draws it again when the file changes.
   /** @type {Array<import("../lib/source-comment-marks.js").CommentMark & { file: string }>} */
   let commentList = [];
+  let pmReviewComments = $state.raw([]);
   function drawCommentMarks() {
     if (!view || !showing) return;
+    const marks = commentList.filter((entry) => entry.file === showing).map(({ file, ...mark }) => mark);
+    pmReviewComments = marks;
     view.dispatch({
-      effects: setCommentMarksEffect.of(
-        commentList.filter((entry) => entry.file === showing).map(({ file, ...mark }) => mark),
-      ),
+      effects: setCommentMarksEffect.of(marks),
     });
   }
 
@@ -405,6 +406,9 @@
   // The same reasoning as `pendingChanges`: one field per editor, shared by
   // every file's state.
   const authorMarks = authorshipMarks();
+  let pmReviewAuthors = $state.raw(null);
+  let pmReviewChanges = $state.raw({ changes: [], gaps: [], orphans: [] });
+  let pmClean = $state(false);
 
   /// Redraw the pending changes over whichever file is on screen.
   ///
@@ -414,6 +418,10 @@
   let drawnEmpty = null; // [view, file] of the last draw that held no changes
   function drawChanges() {
     if (!view || !showing || !session) return;
+    const resolved = session.doc.getMap(CHANGES).size
+      ? resolveFileCached(session.doc, showing)
+      : { changes: [], gaps: [], orphans: [] };
+    pmReviewChanges = resolved;
     // No changes now and none drawn last time: the marks are already empty.
     if (!session.doc.getMap(CHANGES).size) {
       if (drawnEmpty && drawnEmpty[0] === view && drawnEmpty[1] === showing) return;
@@ -421,7 +429,7 @@
     } else drawnEmpty = null;
     view.dispatch({
       effects: setChangeMarks.of({
-        ...resolveFileCached(session.doc, showing),
+        ...resolved,
         me,
         selected: selectedChange,
       }),
@@ -447,6 +455,7 @@
   function drawAuthorship() {
     if (!view || !showing || !session) return;
     if (!authorship) {
+      pmReviewAuthors = null;
       view.dispatch({ effects: setAuthorshipMarks.of(null) });
       untrack(() => onauthorship?.(null));
       return;
@@ -458,8 +467,9 @@
     }
     const runs = authorshipRuns(session.doc, text);
     const { rows, since, missing } = summarize(runs, authorship.authors);
+    pmReviewAuthors = { spans: markSpans(runs, authorship.authors, rows), only: authorship.only };
     view.dispatch({
-      effects: setAuthorshipMarks.of({ spans: markSpans(runs, authorship.authors, rows), only: authorship.only }),
+      effects: setAuthorshipMarks.of(pmReviewAuthors),
     });
     untrack(() => onauthorship?.({ rows, since, missing }));
   }
@@ -1043,6 +1053,19 @@
   let pmTarget = $state.raw(null);
   let pmPane = $state.raw(null);
   let pmRecoveryByFile = $state({});
+  const pmReview = $derived({
+    comments: pmReviewComments,
+    authors: pmReviewAuthors,
+    changes: { ...pmReviewChanges, me, selected: selectedChange },
+    clean: pmClean,
+    tracked: tracked || suggestOnly,
+    selectedChange,
+    annotating,
+    onComment: (id) => oncomment?.(id),
+    onChangeSelect: (id) => onchangeselect?.(id),
+    onAnnotate: (which) => onannotate?.(which, selection()),
+    onToggleClean: () => { pmClean = !pmClean; },
+  });
   function updatePMRecovery(id, recovery) {
     if (!id) return;
     const next = { ...pmRecoveryByFile };
@@ -1050,7 +1073,7 @@
     else delete next[id];
     pmRecoveryByFile = next;
   }
-  const useProseMirror = $derived(visual && editable && !tracked && !suggestOnly && pmTarget && ["latex", "typst", "markdown", "quarto", "org"].includes(documentFormat(pmTarget.path)));
+  const useProseMirror = $derived(visual && editable && pmTarget && ["latex", "typst", "markdown", "quarto", "org"].includes(documentFormat(pmTarget.path)));
   let view = null;
   // One editor state per file, made the first time that file is opened and
   // kept afterwards. Switching files swaps the state rather than rebuilding
@@ -1237,6 +1260,14 @@
   export function selectIn(id, from, to, { focus = true } = {}) {
     if (!view || !id) return;
     show(id);
+    if (useProseMirror) {
+      const select = () => {
+        if (pmTarget?.id === id) pmPane?.selectSource(from, to, focus);
+      };
+      if (pmTarget?.id === id && pmPane) select();
+      else void tick().then(select);
+      return;
+    }
     const length = view.state.doc.length;
     const clamp = (at) => Math.min(Math.max(Number(at) || 0, 0), length);
     const anchor = clamp(from);
@@ -1284,12 +1315,18 @@
 
   /// Where the caret is, as an offset into that text.
   export function caret() {
+    if (useProseMirror) return pmPane?.getSourceSelection()?.head ?? 0;
     return view ? view.state.selection.main.head : 0;
   }
 
   /// The source selection, when it is not a caret: the file it is in and its
   /// UTF-16 range there. Null otherwise.
   export function selection() {
+    if (useProseMirror) {
+      const place = pmPane?.getSourceSelection();
+      if (!place || place.from >= place.to) return null;
+      return { file: place.file || showing, from: place.from, to: place.to };
+    }
     if (!view || !showing) return null;
     const { from, to } = view.state.selection.main;
     return from < to ? { file: showing, from, to } : null;
@@ -1333,6 +1370,12 @@
   /// line the caret lands on is tinted for about a second, so the person can
   /// see where a jump went.
   export function goTo(at, { focus = true, flash = false } = {}) {
+    if (useProseMirror) {
+      const move = () => { if (pmTarget?.id === showing) pmPane?.selectSource(at, at, focus); };
+      if (pmPane) move();
+      else void tick().then(move);
+      return;
+    }
     if (!view) return;
     // A place remembered earlier may lie past the end of a file that has
     // shrunk since, and CodeMirror throws on a selection outside the text.
@@ -2482,7 +2525,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget.id}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} keys={keys} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} activeFile={() => pmTarget?.id} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} keys={keys} review={pmReview} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} activeFile={() => pmTarget?.id} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

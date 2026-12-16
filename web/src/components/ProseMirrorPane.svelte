@@ -3,8 +3,9 @@
   import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
   import { undo, redo } from "../lib/loro-undo.js";
+  import { VERBS } from "../lib/annotating.js";
 
-  let { target, format, project, fileId, activeFile, keys = "default", recoveryDraft = null, onRecovery = () => {} } = $props();
+  let { target, format, project, fileId, activeFile, keys = "default", review = null, recoveryDraft = null, onRecovery = () => {} } = $props();
   let host = $state(null);
   let editor;
   let applying = false;
@@ -14,6 +15,7 @@
   let vimMode = $state("insert");
   let unsupportedKeys = $state("");
   let searchInput = $state(null);
+  let selectedText = $state(false);
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid());
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
@@ -29,6 +31,16 @@
   ];
 
   export function focus() { editor?.focus(); }
+
+  export function getSourceSelection() {
+    const range = editor?.getSourceSelection();
+    if (!range) return null;
+    return { file: fileId, from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head), ...range };
+  }
+
+  export function selectSource(anchor, head = anchor, focus = true) {
+    return editor?.selectSource(anchor, head, focus) ?? false;
+  }
 
   export async function openSearch() {
     searchOpen = true;
@@ -48,6 +60,10 @@
   }
 
   $effect(() => { editor?.setVim(keys === "vim"); });
+  $effect(() => {
+    const data = review ? { ...review, comments: review.comments, authors: review.authors, changes: review.changes, gaps: review.gaps } : {};
+    editor?.setReview(data);
+  });
 
   export function formatSelection(id) {
     const command = ({ bullets: "bullet", numbers: "ordered", inlineMath: "math" })[id] ?? id;
@@ -92,11 +108,13 @@
       const selection = target.state.selection.main;
       editor = createEditor(host, {
         source: target.state.doc.toString(), format, project, vim: keys === "vim",
+        review,
         initialSourceSelection: { anchor: selection.anchor, head: selection.head, anchorAssoc: selection.assoc ?? 1, headAssoc: selection.assoc ?? 1 },
         labels, onChange: fromVisual,
         onSearch: () => { void openSearch(); },
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
+        onSelect: selection => { selectedText = selection.from < selection.to; },
         onRejectedDraft: (source, reason) => onRecovery(fileId, source == null ? null : {source, reason}),
         onUndo: () => undo(target), onRedo: () => redo(target),
       });
@@ -122,6 +140,21 @@
       </button>
     {/each}
   </div>
+  {#if review?.annotating && selectedText && !review.clean}
+    <div class="pm-app-annotation-tools" role="toolbar" aria-label={m.pm_annotation_tools()}>
+      {#each VERBS as verb}
+        <button type="button" title={verb.title} aria-label={verb.label} onclick={() => review.onAnnotate?.(verb.id, getSourceSelection())}>{verb.label}</button>
+      {/each}
+    </div>
+  {/if}
+  {#if review?.tracked || review?.onToggleClean}
+    <div class="pm-app-review-tools">
+      {#if review?.tracked}<span data-pm-tracking-status>{m.reader_tracking_on()}</span>{/if}
+      {#if review?.onToggleClean}
+        <button type="button" data-pm-clean-view aria-pressed={Boolean(review.clean)} onclick={() => review.onToggleClean?.(!review.clean)}>{review.clean ? m.pm_show_review() : m.pm_clean_view()}</button>
+      {/if}
+    </div>
+  {/if}
   {#if searchOpen}
     <div class="pm-app-search" role="search">
       <input bind:this={searchInput} data-pm-search type="search" value={searchQuery} aria-label={m.pm_search()} placeholder={m.pm_search_placeholder()}
@@ -157,7 +190,12 @@
   .pm-app-search span { min-width:4rem; font-size:.8rem; white-space:nowrap; }
   .pm-app-search button { min-width:1.8rem; height:1.8rem; border:0; border-radius:.3rem; background:transparent; color:inherit; cursor:pointer; }
   .pm-app-search button:hover { background:var(--color-row-hover); }
-  .pm-app-vim-status { position:absolute; right:.8rem; bottom:.5rem; z-index:2; padding:.25rem .45rem; border-radius:.3rem; background:var(--color-raised); color:var(--color-muted); font-size:.75rem; }
+  .pm-app-annotation-tools { position:absolute; z-index:3; top:3.25rem; left:50%; display:flex; gap:.25rem; transform:translateX(-50%); padding:.25rem; border:1px solid var(--color-border); border-radius:.45rem; background:var(--color-raised); box-shadow:0 2px 10px color-mix(in srgb,var(--color-text) 14%,transparent); }
+  .pm-app-annotation-tools button,.pm-app-review-tools button { min-height:1.8rem; padding:.25rem .55rem; border:1px solid transparent; border-radius:.3rem; background:transparent; color:inherit; cursor:pointer; }
+  .pm-app-annotation-tools button:hover,.pm-app-review-tools button:hover { border-color:var(--color-border); background:var(--color-row-hover); }
+  .pm-app-review-tools { position:absolute; right:.75rem; bottom:.5rem; z-index:2; display:flex; align-items:center; gap:.5rem; padding:.2rem .4rem; border-radius:.35rem; background:var(--color-raised); color:var(--color-muted); font-size:.75rem; }
+  .pm-app-review-tools button { min-height:1.5rem; font-size:.75rem; }
+  .pm-app-vim-status { position:absolute; left:.8rem; bottom:.5rem; z-index:2; padding:.25rem .45rem; border-radius:.3rem; background:var(--color-raised); color:var(--color-muted); font-size:.75rem; }
   .pm-app-recovery { padding:.35rem .8rem; border-bottom:1px solid var(--color-border); background:var(--color-raised); color:var(--color-text); }
   .pm-app-recovery summary { cursor:pointer; font-size:.9rem; }
   .pm-app-recovery textarea { display:block; width:100%; max-height:9rem; margin-top:.4rem; padding:.4rem; resize:vertical; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:.8rem/1.4 ui-monospace,monospace; }

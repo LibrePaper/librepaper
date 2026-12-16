@@ -3799,5 +3799,8 @@
   "pm_vim_mode": "Modo Vim: {mode}",
   "pm_vim_normal": "NORMAL",
   "pm_vim_insert": "INSERTAR",
-  "pm_vim_unsupported": "Comando de Vim no compatible: {keys}"
+  "pm_vim_unsupported": "Comando de Vim no compatible: {keys}",
+  "pm_clean_view": "Vista limpia",
+  "pm_show_review": "Mostrar revisión",
+  "pm_annotation_tools": "Comentar y resaltar"
 }

@@ -3784,5 +3784,8 @@
   "pm_vim_mode": "Vim 模式：{mode}",
   "pm_vim_normal": "普通",
   "pm_vim_insert": "插入",
-  "pm_vim_unsupported": "不支持的 Vim 命令：{keys}"
+  "pm_vim_unsupported": "不支持的 Vim 命令：{keys}",
+  "pm_clean_view": "清洁视图",
+  "pm_show_review": "显示审阅标记",
+  "pm_annotation_tools": "批注和高亮"
 }
