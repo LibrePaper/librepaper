@@ -31,3 +31,51 @@ export function joinBlocks(renderBlock, nodes, fmt, newline = "\n") {
   }
   return result;
 }
+
+// Apply only validated, base-coordinate splices. The expected slices are
+// checked before any write so a stale plan cannot partially update source.
+export function applySourceChanges(source, changes) {
+  const ordered = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
+  let previousEnd = 0;
+  for (const change of ordered) {
+    if (!Number.isInteger(change.from) || !Number.isInteger(change.to) ||
+        change.from < previousEnd || change.to < change.from || change.to > source.length ||
+        typeof change.insert !== "string" || typeof change.expected !== "string" ||
+        source.slice(change.from, change.to) !== change.expected) return null;
+    previousEnd = change.to;
+  }
+  let result = source;
+  for (let i = ordered.length - 1; i >= 0; i--) {
+    const { from, to, insert } = ordered[i];
+    result = result.slice(0, from) + insert + result.slice(to);
+  }
+  return result;
+}
+
+export function escapeNativeText(value, format) {
+  const escapes = format === "latex"
+    ? { "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", "%": "\\%", "#": "\\#", "&": "\\&", "_": "\\_", "$": "\\$", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" }
+    : format === "typst"
+      ? { "\\": "\\\\", "{": "\\{", "}": "\\}", "#": "\\#", "*": "\\*", "_": "\\_", "$": "\\$", "[": "\\[", "]": "\\]", "@": "\\@" }
+      : { "\\": "\\\\", "`": "\\`", "*": "\\*", "_": "\\_", "{": "\\{", "}": "\\}", "[": "\\[", "]": "\\]", "<": "\\<", ">": "\\>", "#": "\\#", "|": "\\|" };
+  return [...value].map(char => escapes[char] ?? char).join("");
+}
+
+export function nativeNewline(source) {
+  return source.includes("\r\n") ? "\r\n" : "\n";
+}
+
+export function minimalChange(before, after, offset = 0) {
+  let prefix = 0;
+  const limit = Math.min(before.length, after.length);
+  while (prefix < limit && before.charCodeAt(prefix) === after.charCodeAt(prefix)) prefix++;
+  // Do not create a source splice inside a surrogate pair.
+  if (prefix > 0 && prefix < before.length && /[\uDC00-\uDFFF]/.test(before[prefix])) prefix--;
+  let suffix = 0;
+  while (suffix < before.length - prefix && suffix < after.length - prefix &&
+         before.charCodeAt(before.length - 1 - suffix) === after.charCodeAt(after.length - 1 - suffix)) suffix++;
+  if (suffix > 0 && suffix < before.length && /[\uDC00-\uDFFF]/.test(before[before.length - suffix])) suffix--;
+  const from = offset + prefix;
+  const to = offset + before.length - suffix;
+  return { from, to, expected: before.slice(prefix, before.length - suffix), insert: after.slice(prefix, after.length - suffix) };
+}

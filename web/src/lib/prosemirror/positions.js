@@ -1,0 +1,411 @@
+import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
+// Position translation between the ProseMirror document and its original
+// native source. The parser-owned raw slices are consumed in order; text is
+// never located by searching for a matching word.
+
+const rawOf = node => node.attrs?.raw ?? (node.type?.name === "raw_block" ? node.attrs?.value : null);
+const sizeOf = node => node.nodeSize;
+const isText = node => node.isText || node.type?.name === "text";
+const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+
+function graphemeBoundaries(value) {
+  if (segmenter) {
+    const result = [0];
+    for (const part of segmenter.segment(value)) {
+      const end = part.index + part.segment.length;
+      if (end !== result[result.length - 1]) result.push(end);
+    }
+    if (result[result.length - 1] !== value.length) result.push(value.length);
+    return result;
+  }
+  const result = [0];
+  let offset = 0;
+  for (const point of value) { offset += point.length; result.push(offset); }
+  return result;
+}
+
+function inlineRange(block, raw, format) {
+  const type = block.type.name;
+  const attrs = block.attrs;
+  if (type === "paragraph") {
+    const lead = attrs.leading ?? raw.match(/^\s*/)?.[0] ?? "";
+    const trail = attrs.trailing ?? raw.match(/\s*$/)?.[0] ?? "";
+    return [lead.length, Math.max(lead.length, raw.length - trail.length)];
+  }
+  if (type === "heading") {
+    if (format === "latex") {
+      const command = /^\s*\\(?:chapter|section|subsection|subsubsection)\*?/.exec(raw);
+      if (!command) return null;
+      let i = command[0].length;
+      while (/[ \t\r\n]/.test(raw[i] || "")) i++;
+      if (raw[i] === "[") { const end = findBalanced(raw, i, "[", "]"); if (end == null) return null; i = end; }
+      while (/[ \t\r\n]/.test(raw[i] || "")) i++;
+      if (raw[i] !== "{") return null;
+      const end = findBalanced(raw, i, "{", "}");
+      return end == null ? null : [i + 1, end - 1];
+    }
+    const prefix = format === "org" ? /^\s*\*+[ \t]+/ : format === "typst" ? /^\s*=+[ \t]+/ : /^\s*#{1,6}[ \t]+/;
+    const match = prefix.exec(raw);
+    if (!match) return null;
+    let end = raw.length;
+    if (format === "markdown" || format === "quarto") end = raw.replace(/[ \t\r\n]+$/, "").length;
+    if (format === "typst") end = raw.replace(/[ \t\r\n]+$/, "").length;
+    if (format === "markdown" || format === "quarto") {
+      const suffix = /[ \t]+#+[ \t]*$/.exec(raw.slice(match[0].length, end));
+      if (suffix) end = match[0].length + suffix.index;
+    }
+    return [match[0].length, end];
+  }
+  return null;
+}
+
+function containerRange(block, raw, format) {
+  if (format === "latex") {
+    const env = block.attrs.environment;
+    const open = /^\s*\\begin\{([^{}]+)\}(?:\[[^\]]*\])?/.exec(raw);
+    if (!open || open[1] !== env) return null;
+    const closeAt = raw.lastIndexOf(`\\end{${env}}`);
+    return closeAt < open[0].length ? null : [open[0].length, closeAt];
+  }
+  if (format === "typst") {
+    const start = raw.indexOf("[");
+    if (start < 0) return null;
+    const titleEnd = findBalanced(raw, start, "[", "]");
+    if (titleEnd == null) return null;
+    let bodyStart = titleEnd;
+    while (/[ \t\r\n]/.test(raw[bodyStart] || "")) bodyStart++;
+    if (raw[bodyStart] !== "[") return null;
+    const bodyEnd = findBalanced(raw, bodyStart, "[", "]");
+    return bodyEnd == null ? null : [bodyStart + 1, bodyEnd - 1];
+  }
+  return null;
+}
+
+function figureCaptionRange(raw, format) {
+  if (format === "latex") {
+    const match = /\\caption(?:\[[^\]]*\])?\s*\{/.exec(raw);
+    if (!match) return null;
+    const start = match.index + match[0].lastIndexOf("{");
+    const end = findBalanced(raw, start, "{", "}");
+    return end == null ? null : [start + 1, end - 1];
+  }
+  if (format === "typst") {
+    const match = /caption:\s*\[/.exec(raw);
+    if (!match) return null;
+    const start = match.index + match[0].length - 1;
+    const end = findBalanced(raw, start, "[", "]");
+    return end == null ? null : [start + 1, end - 1];
+  }
+  if (format === "markdown" || format === "quarto") {
+    const start = raw.indexOf("![");
+    if (start !== 0) return null;
+    const end = raw.indexOf("](", 2);
+    return end < 0 ? null : [2, end];
+  }
+  return null;
+}
+
+function skipTrivia(source, cursor, format) {
+  let at = cursor;
+  while (at < source.length) {
+    const whitespace = /^[\s]+/.exec(source.slice(at));
+    if (whitespace) { at += whitespace[0].length; continue; }
+    if (format === "latex" && source[at] === "%" && (at === 0 || source[at - 1] !== "\\")) {
+      const end = source.indexOf("\n", at);
+      at = end < 0 ? source.length : end + 1;
+      continue;
+    }
+    if (format === "typst" && source.startsWith("//", at) && (at === 0 || source[at - 1] !== "\\")) {
+      const end = source.indexOf("\n", at);
+      at = end < 0 ? source.length : end + 1;
+      continue;
+    }
+    if (format !== "latex" && source.startsWith("<!--", at)) {
+      const end = source.indexOf("-->", at + 4);
+      if (end >= 0) { at = end + 3; continue; }
+    }
+    break;
+  }
+  return at;
+}
+
+function locateSequential(source, cursor, raw, format) {
+  if (typeof raw !== "string") return null;
+  if (source.startsWith(raw, cursor)) return cursor;
+  const at = skipTrivia(source, cursor, format);
+  return source.startsWith(raw, at) ? at : null;
+}
+
+export function createPositionMap(doc, source, format = doc.attrs?.format || "latex") {
+  const visualPoints = [];
+  const sourcePoints = [];
+  const blocks = [];
+  const textIntervals = [];
+  let failedVisualAt = null;
+  let failedSourceAt = null;
+  const add = (visual, sourceOffset, association = 0) => {
+    visualPoints.push({ visual, source: sourceOffset, association });
+    sourcePoints.push({ source: sourceOffset, visual, association });
+  };
+  const hidden = (visual, start, end) => {
+    if (end < start) return;
+    add(visual, start, -1);
+    if (end !== start) add(visual, end, 1);
+  };
+  const sourceOnlyHidden = (visual, start, end) => {
+    if (end < start) return;
+    sourcePoints.push({ source: start, visual, association: -1 });
+    if (end !== start) sourcePoints.push({ source: end, visual, association: 1 });
+  };
+  const textMap = (textNode, visualStart, sourceStart) => {
+    const value = textNode.text;
+    const marks = textNode.marks || [];
+    const wrappers = marks.map(mark => ({
+      open: mark.attrs?.sourceOpen || (format === "latex" ? mark.type.name === "strong" ? "\\textbf{" : "\\emph{" : mark.type.name === "strong" ? "*" : "_"),
+      close: mark.attrs?.sourceClose || (format !== "latex" && mark.attrs?.sourceOpen) || (format === "latex" ? "}" : mark.type.name === "strong" ? "*" : "_"),
+    }));
+    let open = "", close = "";
+    for (const wrapper of wrappers) { open = wrapper.open + open; close += wrapper.close; }
+    const start = sourceStart + open.length;
+    if (!source.startsWith(open + value + close, sourceStart)) return null;
+    const boundaries = /[^\x20-\x7e]/.test(value) ? new Set(graphemeBoundaries(value)) : null;
+    textIntervals.push({ visualStart, visualEnd: visualStart + value.length, sourceStart: start, sourceEnd: start + value.length, boundaries });
+    hidden(visualStart, sourceStart, start);
+    hidden(visualStart + value.length, start + value.length, start + value.length + close.length);
+    return start + value.length + close.length;
+  };
+  const atomSource = item => {
+    const attrs = item.attrs;
+    if (attrs.raw != null) return attrs.raw;
+    if (item.type.name === "raw_inline") return attrs.value;
+    if (item.type.name === "math_inline") return `$${attrs.value}$`;
+    if (item.type.name === "citation") return format === "latex" ? `\\cite{${attrs.value}}` : `@${attrs.value}`;
+    return null;
+  };
+  const mapInlineChildren = (parent, parentPos, start, end) => {
+    let visual = parentPos + 1;
+    let sourceCursor = start;
+    for (let index = 0; index < parent.childCount; index++) {
+      const child = parent.child(index);
+      if (isText(child)) {
+        const next = textMap(child, visual, sourceCursor);
+        if (next == null) return false;
+        sourceCursor = next;
+      } else if (child.isInline) {
+        const raw = atomSource(child);
+        if (raw == null || !source.startsWith(raw, sourceCursor)) return false;
+        add(visual, sourceCursor, -1);
+        sourceOnlyHidden(visual, sourceCursor, sourceCursor + raw.length);
+        add(visual + child.nodeSize, sourceCursor + raw.length, 1);
+        sourceCursor += raw.length;
+      } else return false;
+      visual += child.nodeSize;
+    }
+    if (sourceCursor !== end) return false;
+    if (!parent.childCount) add(visual, sourceCursor);
+    return true;
+  };
+
+  const mapBlockContent = (block, pmPos, rawStart, raw, start, end) => {
+    const type = block.type.name;
+    if (type === "paragraph") {
+      const range = inlineRange(block, raw, format);
+      return range && mapInlineChildren(block, pmPos, rawStart + range[0], rawStart + range[1]);
+    }
+    if (type === "heading") {
+      const range = inlineRange(block, raw, format);
+      if (!range) return false;
+      const textVisualStart = pmPos + 1;
+      sourceOnlyHidden(textVisualStart, rawStart, rawStart + range[0]);
+      const ok = mapInlineChildren(block, pmPos, rawStart + range[0], rawStart + range[1]);
+      const visibleEnd = pmPos + block.nodeSize - 1;
+      sourceOnlyHidden(visibleEnd, rawStart + range[1], rawStart + raw.length);
+      return ok;
+    }
+    if (type === "figure") {
+      const range = figureCaptionRange(raw, format);
+      if (!range || block.childCount === 0) return false;
+      const caption = block.child(0);
+      const captionPos = pmPos + 1;
+      sourceOnlyHidden(captionPos + 1, rawStart, rawStart + range[0]);
+      const ok = mapInlineChildren(caption, captionPos, rawStart + range[0], rawStart + range[1]);
+      sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + range[1], rawStart + raw.length);
+      return ok;
+    }
+    if (type === "container") {
+      const range = containerRange(block, raw, format);
+      if (!range) return false;
+      const contentPos = pmPos + 1;
+      sourceOnlyHidden(contentPos, rawStart, rawStart + range[0]);
+      const ok = mapBlockChildren(block, pmPos, rawStart + range[0], rawStart + range[1]);
+      sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + range[1], rawStart + raw.length);
+      return ok;
+    }
+    if (type === "ordered_list" || type === "bullet_list") return mapList(block, pmPos, rawStart, raw);
+    return false;
+  };
+
+  const mapBlockChildren = (parent, parentPos, start, end) => {
+    let visual = parentPos + 1;
+    let sourceCursor = start;
+    for (let i = 0; i < parent.childCount; i++) {
+      const child = parent.child(i);
+      const raw = rawOf(child);
+      const at = locateSequential(source, sourceCursor, raw, format);
+      if (at == null || at + raw.length > end) return false;
+      if (at > sourceCursor) hidden(visual, sourceCursor, at);
+      add(visual, at, -1);
+      add(visual + child.nodeSize, at + raw.length, 1);
+      const ok = mapBlockContent(child, visual, at, raw, at, at + raw.length);
+      if (!ok && child.type.name !== "raw_block" && child.type.name !== "math_display") return false;
+      sourceCursor = at + raw.length;
+      visual += child.nodeSize;
+    }
+    if (sourceCursor <= end) hidden(visual, sourceCursor, end);
+    return true;
+  };
+
+  const mapList = (list, pmPos, rawStart, raw) => {
+    const latex = format === "latex";
+    let sourceCursor = 0;
+    let itemPos = pmPos + 1;
+    if (latex) {
+      const begin = /^\s*\\begin\{(?:enumerate|itemize)\}/.exec(raw);
+      if (!begin) return false;
+      sourceCursor = begin[0].length;
+      hidden(itemPos + 1, rawStart, rawStart + sourceCursor);
+      for (let i = 0; i < list.childCount; i++) {
+        const marker = /\\item(?:\[[^\]]*\])?\s*/g;
+        marker.lastIndex = sourceCursor;
+        const match = marker.exec(raw);
+        if (!match) return false;
+        const next = /\\item(?:\[[^\]]*\])?|\\end\{(?:enumerate|itemize)\}/g;
+        next.lastIndex = marker.lastIndex;
+        const stop = next.exec(raw)?.index ?? raw.length;
+        const content = raw.slice(marker.lastIndex, stop);
+        const leading = content.match(/^\s*/)?.[0].length || 0;
+        const trailing = content.match(/\s*$/)?.[0].length || 0;
+        const paragraph = list.child(i).firstChild;
+        const paragraphPos = itemPos + 1;
+        hidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + marker.lastIndex + leading);
+        if (!mapInlineChildren(paragraph, paragraphPos, rawStart + marker.lastIndex + leading, rawStart + stop - trailing)) return false;
+        sourceCursor = stop;
+        itemPos += list.child(i).nodeSize;
+      }
+      hidden(pmPos + list.nodeSize - 1, rawStart + sourceCursor, rawStart + raw.length);
+      return true;
+    }
+    const rows = raw.split(/(?<=\n)/);
+    const contentRows = rows.filter(row => row.trim());
+    if (contentRows.length !== list.childCount) return false;
+    for (let i = 0; i < contentRows.length; i++) {
+      const row = contentRows[i];
+      const marker = list.child(i).attrs.raw || /^\s*(?:[-+*]|\d+[.)])[ \t]+/.exec(row)?.[0];
+      if (!marker || !raw.startsWith(marker, sourceCursor)) return false;
+      const paragraph = list.child(i).firstChild;
+      const paragraphPos = itemPos + 1;
+      hidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + sourceCursor + marker.length);
+      const lineEnd = sourceCursor + row.replace(/[\r\n]+$/, "").length;
+      if (!mapInlineChildren(paragraph, paragraphPos, rawStart + sourceCursor + marker.length, rawStart + lineEnd)) return false;
+      sourceCursor += row.length;
+      itemPos += list.child(i).nodeSize;
+    }
+    hidden(pmPos + list.nodeSize - 1, rawStart + sourceCursor, rawStart + raw.length);
+    return true;
+  };
+
+  const docPrefix = doc.attrs?.prefix || "";
+  let sourceCursor = Math.min(docPrefix.length, source.length);
+  let pmPos = 0;
+  sourceOnlyHidden(0, 0, sourceCursor);
+  for (let i = 0; i < doc.childCount; i++) {
+    const block = doc.child(i);
+    const raw = rawOf(block);
+    const at = locateSequential(source, sourceCursor, raw, format);
+    if (at == null) {
+      blocks.push({ from: pmPos, to: pmPos + sizeOf(block), start: null, end: null, node: block });
+      failedVisualAt ??= pmPos;
+      failedSourceAt ??= sourceCursor;
+      pmPos += sizeOf(block);
+      sourceCursor = source.length;
+      continue;
+    }
+    const start = sourceCursor;
+    const end = at + raw.length;
+    if (at > sourceCursor) sourceOnlyHidden(pmPos, sourceCursor, at);
+    const visualLengthBefore = visualPoints.length;
+    const sourceLengthBefore = sourcePoints.length;
+    const intervalLengthBefore = textIntervals.length;
+    add(pmPos, at, -1);
+    add(pmPos + block.nodeSize, end, 1);
+    const ok = mapBlockContent(block, pmPos, at, raw, at, end);
+    if (!ok && block.type.name !== "raw_block" && block.type.name !== "math_display") {
+      visualPoints.length = visualLengthBefore;
+      sourcePoints.length = sourceLengthBefore;
+      textIntervals.length = intervalLengthBefore;
+      blocks.push({ from: pmPos, to: pmPos + sizeOf(block), start: null, end: null, node: block });
+      // The exact outer slice still locates the next sibling.
+      sourceCursor = end;
+    } else blocks.push({ from: pmPos, to: pmPos + sizeOf(block), start, end, node: block });
+    if (failedVisualAt == null) sourceCursor = end;
+    pmPos += sizeOf(block);
+  }
+  const suffixLength = doc.attrs?.suffix?.length || 0;
+  const bodyEnd = Math.max(sourceCursor, source.length - suffixLength);
+  if (bodyEnd > sourceCursor) sourceOnlyHidden(pmPos, sourceCursor, bodyEnd);
+  sourceOnlyHidden(pmPos, bodyEnd, source.length);
+  if (blocks.length && blocks[blocks.length - 1].end != null && bodyEnd > blocks[blocks.length - 1].end) blocks[blocks.length - 1].end = bodyEnd;
+
+  const lowerBound = (items, key, value) => {
+    let low = 0, high = items.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (items[middle][key] < value) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  // Literal runs are affine. Store only the endpoints and look up the
+  // containing run without allocating one record per character.
+  const literal = (key, value) => {
+    const index = lowerBound(textIntervals, key, value);
+    const run = textIntervals[index]?.[key] === value ? textIntervals[index] : textIntervals[index - 1];
+    return run;
+  };
+  const choose = (items, key, value, association) => {
+    const index = lowerBound(items, key, value);
+    const exact = [];
+    for (let i = index; i < items.length && items[i][key] === value; i++) exact.push(items[i]);
+    if (exact.length) {
+      exact.sort((a, b) => a.association - b.association);
+      return association < 0 ? exact[0] : exact[exact.length - 1];
+    }
+    if (key === "visual") return null;
+    return association < 0 ? items[index - 1] ?? null : items[index] ?? null;
+  };
+  visualPoints.sort((a, b) => a.visual - b.visual || a.association - b.association);
+  sourcePoints.sort((a, b) => a.source - b.source || a.association - b.association);
+  return {
+    toSource(pos, assoc = 1) {
+      if (!Number.isFinite(pos)) return null;
+      if (failedVisualAt != null && pos >= failedVisualAt) return null;
+      const run = literal("visualStart", pos);
+      if (run && pos > run.visualStart && pos < run.visualEnd) {
+        const offset = pos - run.visualStart;
+        return !run.boundaries || run.boundaries.has(offset) ? run.sourceStart + offset : null;
+      }
+      return choose(visualPoints, "visual", pos, assoc)?.source ?? null;
+    },
+    toVisual(offset, assoc = 1) {
+      if (!Number.isFinite(offset)) return null;
+      if (failedSourceAt != null && offset >= failedSourceAt) return null;
+      const run = literal("sourceStart", offset);
+      if (run && offset >= run.sourceStart && offset <= run.sourceEnd) {
+        const delta = offset - run.sourceStart;
+        return !run.boundaries || run.boundaries.has(delta) ? run.visualStart + delta : null;
+      }
+      return choose(sourcePoints, "source", offset, assoc)?.visual ?? null;
+    },
+    blocks,
+  };
+}
