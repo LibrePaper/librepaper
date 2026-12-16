@@ -25,7 +25,7 @@ export async function checkLinked(page, format) {
 
   const passage = n => preview.getByText(paragraph(n), { exact: true });
   await passage(24).waitFor({ timeout: 60000 });
-  const position = n => passage(n).evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 65));
+  const position = n => passage(n).evaluate(el => window.scrollBy({top: el.getBoundingClientRect().top - 65, behavior: "instant"}));
   for (const [mode, selector, landing] of [
     ["visual", ".pm-paper .ProseMirror p", ".pm-landing-flash"],
     ["source", ".cm-line", ".cm-landing-flash"],
@@ -42,13 +42,28 @@ export async function checkLinked(page, format) {
         await new Promise(resolve => requestAnimationFrame(resolve));
       }
     });
+    // Finish the preceding scroll before simulating a new preview position.
+    await passage(30).evaluate(async () => {
+      let previous = scrollY, stable = 0;
+      for (let frame = 0; frame < 90 && stable < 3; frame++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        stable = scrollY === previous ? stable + 1 : 0;
+        previous = scrollY;
+      }
+    });
+    await passage(6).scrollIntoViewIfNeeded();
     await position(6);
+    await passage(6).evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const beforeCaretClick = await frameScroll();
+    // The caret still belongs to the last paragraph. Move it and immediately
+    // click the preview before the debounced follow can scroll back to the end.
+    await page.keyboard.press("ArrowLeft");
     await passage(6).click();
     await line(6).waitFor({timeout: 4000});
-    const settled = await frameScroll();
+
     await page.waitForTimeout(350);
     assert.equal(await page.evaluate(() => document.activeElement?.tagName), "IFRAME");
-    assert.ok(Math.abs(await frameScroll() - settled) < 2, `${format} ${mode}: scroll echo`);
+    assert.ok(Math.abs(await frameScroll() - beforeCaretClick) < 2, `${format} ${mode}: scroll echo`);
     assert.ok(await line(6).evaluate(el => el.getBoundingClientRect().bottom > 0 && el.getBoundingClientRect().top < innerHeight));
     await toggle.focus();
     await toggle.press("Space");

@@ -1194,6 +1194,8 @@ import { morphChildren } from "./morph.js";
   const DRAG_TOLERANCE = 4;
   let pressedAt = null;
   document.addEventListener("pointerdown", (event) => {
+    cancelAnimationFrame(locateSettle);
+    locateSettle = 0;
     pressedAt = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
   }, { capture: true });
   document.addEventListener("click", (event) => {
@@ -1386,6 +1388,8 @@ import { morphChildren } from "./morph.js";
   // scrolling anything (a wheel at the bottom of the page still counts).
   for (const type of ["wheel", "touchmove"]) {
     document.addEventListener(type, () => {
+      cancelAnimationFrame(locateSettle);
+      locateSettle = 0;
       readerScrolledAt = performance.now();
     }, { passive: true });
   }
@@ -1399,7 +1403,11 @@ import { morphChildren } from "./morph.js";
     const target = event.target instanceof Element ? event.target : null;
     const editable = target && ((target instanceof HTMLElement && target.isContentEditable) || target.closest("input,textarea,select,[contenteditable]"));
     if (editable) return;
-    if (SCROLL_KEYS.has(event.key) || event.key === " ") readerScrolledAt = performance.now();
+    if (SCROLL_KEYS.has(event.key) || event.key === " ") {
+      cancelAnimationFrame(locateSettle);
+      locateSettle = 0;
+      readerScrolledAt = performance.now();
+    }
   });
 
   // The agent is injected before </body>, so the markup has parsed by the time

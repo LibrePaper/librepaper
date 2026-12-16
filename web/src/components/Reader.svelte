@@ -3805,6 +3805,7 @@
     // every single click, now and then land somewhere nearby instead.
     const at = sourceOffsetForPreview(offset, pdfPoint, { exact: true });
     if (at === null || at === undefined) return;
+    clearTimeout(stepTimer);
     previewPlacing = true;
     try {
       editor.goTo(at, { focus: false });
@@ -3838,6 +3839,7 @@
     if (activeMobileView !== "source") return;
     const at = sourceOffsetForPreview(start, pdfPoint, { exact: false });
     if (at === null || at === undefined) return;
+    clearTimeout(stepTimer);
     // The source pane has only just been shown, so it is laid out next frame.
     requestAnimationFrame(() => {
       previewPlacing = true;

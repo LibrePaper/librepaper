@@ -24,20 +24,20 @@ function harness({ selectedId = "", nodes = [], index = new Map(), starts = [], 
   // Every listener for a type, in order: the frame installs two for "click".
   const all = new Map();
   const listeners = { has: (type) => all.has(type), get: (type) => (event) => (all.get(type) || []).forEach((listener) => listener(event)) };
-  const posts = [];
+  const posts = [], cancelled = [];
   const document = {
     addEventListener(type, listener) { all.set(type, [...(all.get(type) || []), listener]); },
     caretPositionFromPoint: () => caret,
   };
   const table = { nodes, index, starts };
   const install = new Function(
-    "document", "Element", "Node", "table", "post",
-    `let selectedId = ${JSON.stringify(selectedId)};\nconst select = (id) => { selectedId = id; };\n${caretHandling}\nreturn true;`,
+    "document", "Element", "Node", "table", "post", "cancelAnimationFrame",
+    `let locateSettle = 42; let selectedId = ${JSON.stringify(selectedId)};\nconst select = (id) => { selectedId = id; };\n${caretHandling}\nreturn true;`,
   );
   // The listener reads the viewer when the event arrives, so it stays set until the next harness.
   globalThis.librepaperViewer = pdf ? { pointFromClient: () => pdf } : undefined;
-  install(document, Element, Node, table, (message) => posts.push(message));
-  return { listeners, posts };
+  install(document, Element, Node, table, (message) => posts.push(message), id => cancelled.push(id));
+  return { listeners, posts, cancelled };
 }
 
 const event = { target: new Element(), clientX: 1, clientY: 2, button: 0, detail: 1 };
@@ -46,10 +46,11 @@ const click = (listeners, at = event) => { listeners.get("pointerdown")(at); lis
 
 // A single click on an unmarked place posts nothing at all.
 {
-  const { listeners, posts } = harness({});
+  const { listeners, posts, cancelled } = harness({});
   assert.equal(listeners.has("dblclick"), true, "a double-click listener is installed");
   click(listeners);
   assert.deepEqual(posts, [], "a click on nothing textual posts nothing");
+  assert.deepEqual(cancelled, [42], "pointerdown cancels an earlier preview correction");
 }
 
 // A plain click on text reports its offset into the published text.
