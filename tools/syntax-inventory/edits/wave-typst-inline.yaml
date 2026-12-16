@@ -1,0 +1,74 @@
+- id: typst.link.email
+  type: [Ada]
+  hidden: ['mailto:ada@example.com', '#link("mailto:ada@example.com")[', ']']
+- id: typst.link.label-target
+  type: ['Jump to the', introduction, 'section.', Introduction, 'Text.']
+  hidden: ['<intro>']
+- id: typst.link.content-block
+  type: ['Compose papers faster,', 'with bold text', 'inside the link.']
+  hidden: ['https://typst.app/home', '#link("https://typst.app/home")[', ']', '*']
+- id: typst.box.inline
+  type: ['A small', 'square sits in the line.']
+  objects: ['#box(width: 2em, height: 1em, stroke: 0.5pt)[]']
+  hidden: ['#box(width: 2em, height: 1em, stroke: 0.5pt)[]']
+- id: typst.layout.rotate
+  type: ['Tilted text']
+  hidden: ['#rotate(30deg)[', ']']
+- id: typst.math.text-with-math-inside
+  type: ['For all', 'the value', 'is real.']
+  objects: ['$x > 0$', '$f(x) = ln x$']
+- id: typst.math.primes
+  objects: ['$whole']
+- id: typst.math.arrow-symbols
+  objects: ['$whole']
+- id: typst.math.relation-symbols
+  objects: ['$whole']
+- id: typst.math.symbols-modifiers
+  objects: ['$whole']
+- id: typst.math.symbols-calculus
+  objects: ['$whole']
+- id: typst.math.greek-upper
+  objects: ['$whole']
+- id: typst.math.dots
+  objects: ['$whole']
+- id: typst.math.logic
+  objects: ['$whole']
+- id: typst.math.sets
+  objects: ['$whole']
+- id: typst.math.probability-expectation
+  objects: ['$whole']
+- id: typst.math.probability-convergence
+  objects: ['$whole']
+- id: typst.math.trailing-punctuation
+  type: ['The variable is', 'and the constant is', 'Both']
+  objects:
+    - {text: '$x$', nth: 1}
+    - '$c$'
+    - {text: '$x$', nth: 2}
+    - '$y$'
+- id: typst.ref.supplement-bracket
+  type: ['Introduction', 'it is done manually.']
+  objects: ['@intro[Part]']
+  hidden: ['<intro>']
+- id: typst.ref.function
+  type: ['A rectangle.']
+  objects: ['#ref(<rect-fig>)']
+  hidden: ['<rect-fig>']
+- id: typst.ref.page-form
+  type: ['Results', 'Text on the first page.', 'The numbers are on page']
+  objects: ['#pagebreak()', '#ref(<results>, form: "page")']
+  hidden: ['<results>', 'form: "page"']
+- id: typst.ref.equation
+  type: ['The energy follows from']
+  objects:
+    - '@eq-energy'
+    - '$ E = m c^2 $ <eq-energy>'
+  hidden: ['<eq-energy>']
+- id: typst.cite.form-prose
+  type: ['show the effect of rain on lakes.']
+  objects: ['#cite(<smith2020>, form: "prose")', '#bibliography("references.bib")']
+  hidden: ['form: "prose"', 'references.bib']
+- id: typst.cite.multiple
+  type: ['Several sources agree.', 'also agrees.']
+  objects: ['@smith2020', '@jones2019', '#cite(<lee2021>)', '#bibliography("references.bib")']
+  hidden: ['references.bib']

@@ -1,4 +1,4 @@
-import { figureNoteRange } from "./latex-figure.js";
+import { figureNoteRange, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { quartoMetadata } from "./quarto-metadata.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
@@ -395,6 +395,21 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "figure") {
+      const captions = format === "latex" && parseLatexSubfigureCaptions(raw);
+      if (captions) {
+        if (captions.length !== block.childCount) return false;
+        let childPos = pmPos + 1, cursor = rawStart;
+        for (let i = 0; i < captions.length; i++) {
+          const { from, to } = captions[i];
+          const paragraph = block.child(i);
+          sourceOnlyHidden(childPos + 1, cursor, rawStart + from);
+          if (!mapInlineChildren(paragraph, childPos, rawStart + from, rawStart + to)) return false;
+          cursor = rawStart + to;
+          childPos += paragraph.nodeSize;
+        }
+        sourceOnlyHidden(childPos - 1, cursor, rawStart + raw.length);
+        return true;
+      }
       const range = figureCaptionRange(raw, format);
       if (!range || block.childCount === 0) return false;
       const caption = block.child(0);

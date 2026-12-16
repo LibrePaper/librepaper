@@ -1,0 +1,137 @@
+- id: latex.math.primes
+  objects: ["$f'(x) + f''(x) = f^{\\prime\\prime\\prime}(x)$"]
+  hidden: []
+
+- id: latex.math.relation-equivalence
+  objects: ['$x \approx 1$', '$X \sim N(0,1)$', '$a \equiv b$', '$y \propto x$']
+  hidden: []
+
+- id: latex.math.relation-negated
+  objects: ['$a \neq b$', '$x \not\in A$', '$y \nless z$']
+  hidden: []
+
+- id: latex.math.arrows-double
+  objects: ['$p \Rightarrow q$', '$p \Leftrightarrow q$']
+  hidden: []
+
+- id: latex.math.greek-upper
+  objects: ['$\Gamma \Delta \Theta \Lambda \Xi \Pi \Sigma \Phi \Psi \Omega$']
+  hidden: []
+
+- id: latex.math.logic-quantifiers
+  objects: ['$\forall x \in \mathbb{R}\ \exists y : x < y$']
+  hidden: []
+
+- id: latex.math.logic-connectives
+  objects: ['$\neg p \land q \lor r \implies s \iff t$']
+  hidden: []
+
+- id: latex.math.set-membership
+  objects: ['$x \in A$', '$x \notin B$', '$A \subseteq C$', '$C \supset D$']
+  hidden: []
+
+- id: latex.math.set-operations
+  objects: ['$A \cup B$', '$A \cap B$', '$A \setminus B$', '$\emptyset$']
+  hidden: []
+
+- id: latex.math.probability-expectation
+  objects: ['$\mathbb{E}[X \mid Y] = \int x\, f(x \mid Y)\, dx$']
+  hidden: []
+
+- id: latex.math.probability-convergence
+  objects: ['\[ X_n \xrightarrow{d} X \quad \text{and} \quad Y_n \xrightarrow{p} c \]']
+  hidden: []
+
+- id: latex.math.si-quantity
+  type: [The, speed, is, in, vacuum.]
+  objects: ['\SI{3e8}{\meter\per\second}']
+  hidden: []
+
+- id: latex.math.trailing-punctuation-inline
+  type: [variable, constant, Both]
+  objects: [{text: '$x$', nth: 1}, '$c$', {text: '$x$', nth: 2}, '$y$']
+  hidden: []
+
+- id: latex.math.symbols-calculus
+  objects: ['$\partial f = \nabla f$', '$x \to \infty$', '$\hbar\omega$']
+  hidden: []
+
+- id: latex.references.pageref
+  type: [The, data, are, summarised, on]
+  objects: ['\pageref{tab:stats}']
+  hidden: ['tab:stats']
+
+- id: latex.references.eqref
+  type: [The, given]
+  objects: ['\eqref{eq:loss}']
+  hidden: ['eq:loss', '\begin{equation}', '\label{eq:loss}', '\end{equation}']
+
+- id: latex.references.autoref
+  type: [The, details, are, in]
+  objects: ['\autoref{sec:methods}']
+  hidden: ['sec:methods']
+
+- id: latex.references.nameref
+  type: [The, section, describes, the, data.]
+  objects: ['\nameref{sec:methods}']
+  hidden: ['sec:methods']
+
+- id: latex.references.hyperref-label-link
+  type: [The, details, are, in, 'the methods section']
+  note: The link text is editable and its target is hidden.
+  hidden: ['sec:methods', '\hyperref[', ']{', '}']
+
+- id: latex.references.cleveref-cref
+  type: [See, for, the, map.]
+  objects: ['\cref{fig:map}']
+  hidden: ['fig:map']
+
+- id: latex.references.natbib-citealt
+  type: [Rainfall, matters, show.]
+  objects: ['\citealt{smith2020}']
+  hidden: ['smith2020']
+
+- id: latex.references.natbib-citeauthor
+  type: [study, the, rainfall, effect.]
+  objects: ['\citeauthor{smith2020}']
+  hidden: ['smith2020']
+
+- id: latex.references.natbib-citeyear
+  type: ["Smith's", work, dates, from]
+  objects: ['\citeyear{smith2020}']
+  hidden: ['smith2020']
+
+- id: latex.references.natbib-notes
+  type: [Rainfall, matters]
+  objects: ['\citep[see][p.~3]{smith2020}']
+  hidden: ['see', 'p.~3', 'smith2020']
+
+- id: latex.references.biblatex-smartcite
+  type: [Rainfall, matters, for, yields]
+  objects: ['\smartcite{smith2020}']
+  hidden: ['smith2020']
+
+- id: latex.references.biblatex-cite
+  type: [Rainfall, matters]
+  objects: ['\cite{smith2020}']
+  hidden: ['smith2020']
+
+- id: latex.references.biblatex-citeauthor
+  type: [report, same, effect, in, another, region.]
+  objects: ['\citeauthor{jones2019}']
+  hidden: ['jones2019']
+
+- id: latex.references.biblatex-citeyear
+  type: [The, data, were, collected, in]
+  objects: ['\citeyear{lee2021}']
+  hidden: ['lee2021']
+
+- id: latex.references.biblatex-multicite
+  type: [Several, studies, agree]
+  objects: ['\parencites{smith2020}{jones2019}']
+  hidden: ['smith2020', 'jones2019']
+
+- id: latex.references.biblatex-citation-locator
+  type: [Rainfall, matters]
+  objects: ['\parencite[see][p.~3]{smith2020}']
+  hidden: ['see', 'p.~3', 'smith2020']

@@ -31,9 +31,23 @@ function editEvidence(id) {
   const kinds = new Set(outcomes.map(outcome => outcome.kind));
   const classification = [];
   if (kinds.has("type") && kinds.has("typing")) classification.push("direct-typing-tested");
-  if (kinds.has("hidden") || kinds.has("object-delete")) classification.push("structure");
-  if (kinds.has("object-source")) classification.push("source-fallback");
+  if (kinds.has("hidden") || kinds.has("object-delete")) classification.push("structure-edit-tested");
+  if (kinds.has("object-source")) classification.push("source-dialog-tested");
   return { classification: classification.length ? classification : ["unknown"], checks: outcomes.length };
+}
+const rawProjectionTypes = new Set(["raw_block", "raw_inline", "literal"]);
+const structuredProjectionTypes = new Set([
+  "blockquote", "bullet_list", "container", "citation", "figure", "heading", "list_item", "math_display",
+  "math_inline", "metadata_field", "metadata_title", "ordered_list", "quarto_cell", "table",
+]);
+function variantClassification({ status, roundtrip, projection, adjacent, evidence }) {
+  if (status !== "parsed" || !roundtrip || Object.values(adjacent).some(value => value !== "exact" && value !== "unavailable") ||
+      evidence.classification.includes("broken")) return ["broken"];
+  const classification = [];
+  if (projection.some(type => rawProjectionTypes.has(type))) classification.push("projected-native-source/raw");
+  if (projection.some(type => structuredProjectionTypes.has(type))) classification.push("structured-rendered-candidate");
+  classification.push(...evidence.classification.filter(value => value !== "unknown"));
+  return classification.length ? [...new Set(classification)] : ["unknown"];
 }
 const fixtureIds = new Set(fixtureRows.map(f => f.id));
 const rows = [];
@@ -71,9 +85,11 @@ for (const { rec, file } of entries) {
       }
       status = "parsed";
     } catch (e) { error = String(e.message).split("\n")[0]; status = "error"; }
+    const uniqueProjection = [...new Set(projection)];
+    const evidence = variant === 0 ? editEvidence(rec.id) : { classification: ["unknown"], checks: 0 };
     rows.push({ id: rec.id, format, variant, priority: rec.priority, context: rec.context, behavior: rec.behavior,
-      status, roundtrip, projection: [...new Set(projection)], adjacent,
-      dedicatedEditFixture: variant === 0 && fixtureIds.has(rec.id), editEvidence: variant === 0 ? editEvidence(rec.id) : undefined,
+      status, roundtrip, projection: uniqueProjection, classification: variantClassification({ status, roundtrip, projection: uniqueProjection, adjacent, evidence }), adjacent,
+      dedicatedEditFixture: variant === 0 && fixtureIds.has(rec.id), editEvidence: evidence,
       proposedBehavior: rec.editable || [], error, file });
   }
 }
@@ -87,17 +103,19 @@ for (const row of rows) {
   if (row.dedicatedEditFixture) s.dedicatedFixtures++;
   if (!row.variant) {
     const priority = prioritySummary[row.priority] ||= { constructs: 0, classifications: {
-      "direct-typing-tested": 0, structure: 0, "source-fallback": 0, unknown: 0, broken: 0,
+      "projected-native-source/raw": 0, "structured-rendered-candidate": 0,
+      "direct-typing-tested": 0, "structure-edit-tested": 0, "source-dialog-tested": 0, unknown: 0, broken: 0,
     } };
     priority.constructs++;
-    for (const classification of row.editEvidence.classification) priority.classifications[classification]++;
+    for (const classification of row.classification) priority.classifications[classification]++;
   }
 }
 console.log(JSON.stringify({ summary, prioritySummary, names: extractedNames(entries.map(({ rec }) => rec), { details: process.argv.includes("--names") }), inventoryProblems: problems.length, limits: [
   "Adjacent edits exercise only generated Before/After sentinels and are not human-authored construct edits.",
-  "Projection types describe parser output; they do not prove visual rendering or direct editability.",
-  "Edit classifications summarize passing planner fixtures: direct typing requires replacement and insertion; structure covers hidden-source and object deletion checks; source fallback covers object-source edits.",
-  "Dedicated fixture counts and edit evidence cover only the base record variant; proposed editable fields remain separate.",
+  "Projection types describe parser output. Structured rendered candidates are node-shape classifications only and do not prove visual rendering or editability.",
+  "Projected native source/raw identifies raw_block, raw_inline, and literal node projection; it does not prove a source fallback UI.",
+  "Edit evidence summarizes passing planner fixtures: direct typing requires replacement and insertion; source-dialog-tested means only that the object-source planner fixture passed.",
+  "Every example and variant has its own parse, roundtrip, adjacent-edit, projection, and classification result. Dedicated edit fixtures cover base record variants only; proposed editable fields remain separate.",
 ], rows: process.argv.includes("--json") ? rows : undefined }, null, 2));
 if (problems.length || [...editOutcomes.values()].flat().some(outcome => !outcome.ok) || rows.some(row => !row.roundtrip || row.status !== "parsed" ||
     Object.values(row.adjacent).some(value => value !== "exact" && value !== "unavailable"))) process.exitCode = 1;

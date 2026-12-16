@@ -99,3 +99,34 @@ export function latexEnvironmentDeclarations(source) {
   }
   return declarations;
 }
+
+/** Recognize one-token font aliases without evaluating their replacement text. */
+export function latexCommandDeclarations(source) {
+  const names = new Set();
+  const declaration = /^[ \t]*\\newcommand\*?[ \t]*(?:\{\\([A-Za-z@]+)\}|\\([A-Za-z@]+))[ \t]*\[1\][ \t]*\{\\(?:emph|textit|textbf|texttt)[ \t]*\{#1\}\}[ \t]*\r?$/gm;
+  for (const match of source.matchAll(declaration)) names.add(match[1] || match[2]);
+  return names;
+}
+
+/** Source spans for one-token, unbraced uses of only the supported declarations. */
+export function latexCommandArgumentAtoms(source, declarations) {
+  if (!declarations?.size) return [];
+  const atoms = [];
+  const escaped = at => {
+    let slashes = 0;
+    for (let index = at - 1; index >= 0 && source[index] === "\\"; index--) slashes++;
+    return slashes % 2 === 1;
+  };
+  const comments = [...source.matchAll(/(^|[^\\])(?:\\\\)*%[^\n]*/g)].map(match => [match.index + match[0].indexOf("%"), match.index + match[0].length]);
+  for (const match of source.matchAll(/\\([A-Za-z@]+)/g)) {
+    const name = match[1], from = match.index;
+    if (!declarations.has(name) || escaped(from) || comments.some(([start, end]) => start <= from && from < end)) continue;
+    let at = from + match[0].length;
+    if (source[at] === "*") continue;
+    const gap = /^[ \t]*/.exec(source.slice(at))[0];
+    at += gap.length;
+    if (!/[A-Za-z0-9]/.test(source[at] || "")) continue;
+    atoms.push({ from, to: at + 1, value: source.slice(from, at + 1) });
+  }
+  return atoms;
+}

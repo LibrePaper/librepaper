@@ -28,6 +28,59 @@ function escapedAt(source, at) {
   return slashes % 2 === 1;
 }
 
+function safeInlineArgs(name, args) {
+  if (name === "rotate") return /^\s*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:deg|rad|turn)\s*$/.test(args);
+  if (name === "link") return /^\s*(?:"(?:[^"\\]|\\.)*"|<[A-Za-z_][\w:.-]*>)\s*$/.test(args);
+  if (name === "box") {
+    const parts = args.split(",").map(part => /^\s*(width|height|stroke)\s*:\s*((?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%))\s*$/.exec(part));
+    return parts.length > 0 && parts.every(Boolean) && new Set(parts.map(part => part[1])).size === parts.length;
+  }
+  return false;
+}
+
+/** Bounded inline literal wrappers; box atoms are exposed only while empty. */
+export function scanTypstInlineObjects(source) {
+  const found = [];
+  const pattern = /#(box|rotate|link)\b/g;
+  for (const match of source.matchAll(pattern)) {
+    const from = match.index;
+    if (escapedAt(source, from)) continue;
+    let cursor = from + match[0].length;
+    if (source[cursor] !== "(") continue;
+    const argsEnd = balancedGroupEnd(source, cursor, "(", ")");
+    if (argsEnd == null) continue;
+    const args = source.slice(cursor + 1, argsEnd - 1);
+    if (!safeInlineArgs(match[1], args)) continue;
+    cursor = argsEnd;
+    while (/[ \t]/.test(source[cursor] || "")) cursor++;
+    if (source[cursor] !== "[") continue;
+    const end = markupGroupEnd(source, cursor);
+    if (end == null) continue;
+    const body = source.slice(cursor + 1, end - 1);
+    if (/[#@$`]|\/\/|\/\*/.test(body)) continue;
+    if (match[1] === "box") {
+      if (body.trim()) continue;
+      found.push({ from, to: end, inlineObjectAtom: true, value: source.slice(from, end) });
+      continue;
+    }
+    if (!/[\p{L}\p{N}]/u.test(body)) continue;
+    // Plain links already have a dedicated source-preserving parser.
+    if (match[1] === "link" && !/[\r\n*_]/.test(body)) continue;
+    found.push({
+      from, to: end, inlineObjectWrapper: true, name: match[1], args,
+      bodyFrom: cursor + 1, bodyTo: end - 1,
+      sourceOpen: source.slice(from, cursor + 1), sourceClose: "]",
+      destination: match[1] === "link" ? /^\s*"((?:[^"\\]|\\.)*)"\s*$/.exec(args)?.[1] || "" : "",
+    });
+  }
+  return found;
+}
+
+export function isTypstEmptyBoxAtom(source) {
+  const [item] = scanTypstInlineObjects(source);
+  return item?.inlineObjectAtom && item.from === 0 && item.to === source.length;
+}
+
 // Content brackets are markup, so quotes are text here and do not hide a bracket.
 function markupGroupEnd(source, start) {
   let depth = 0;

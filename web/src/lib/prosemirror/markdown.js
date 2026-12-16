@@ -229,6 +229,16 @@ function inline(source, format, context = {}) {
     }
     return -1;
   };
+  const inlineFootnoteEnd = (value, start) => {
+    if (!value.startsWith("^[", start)) return -1;
+    let depth = 1;
+    for (let i = start + 2; i < value.length; i++) {
+      if (escaped(value, i)) continue;
+      if (value[i] === "[") depth++;
+      else if (value[i] === "]" && --depth === 0) return i + 1;
+    }
+    return -1;
+  };
   const protectedAt = (value, start) => {
     // Markdown math owns its contents: backticks and @ signs there are not
     // code spans or citations. Leave it in the plain chunk for math parsing.
@@ -286,6 +296,25 @@ function inline(source, format, context = {}) {
 
   let plainStart = 0;
   for (let i = 0; i < source.length;) {
+    const autolink = source[i] === "<" && !escaped(source, i) && (format === "markdown" || format === "quarto")
+      ? /^<(?:https?:\/\/[^<>\s]+|mailto:[^<>\s]+|[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)>/.exec(source.slice(i))?.[0]
+      : null;
+    if (autolink) {
+      result.push(...inlineStyles(source.slice(plainStart, i)));
+      result.push(rawInline(autolink));
+      i += autolink.length;
+      plainStart = i;
+      continue;
+    }
+    const inlineFootnoteEndAt = source.startsWith("^[", i) && !escaped(source, i) && (format === "markdown" || format === "quarto")
+      ? inlineFootnoteEnd(source, i) : -1;
+    if (inlineFootnoteEndAt > 0) {
+      result.push(...inlineStyles(source.slice(plainStart, i)));
+      result.push(rawInline(source.slice(i, inlineFootnoteEndAt)));
+      i = inlineFootnoteEndAt;
+      plainStart = i;
+      continue;
+    }
     const footnote = source[i] === "[" && source[i - 1] !== "!" && (format === "markdown" || format === "quarto") && !escaped(source, i)
       ? /^\[\^([^\]\r\n]+)\]/.exec(source.slice(i)) : null;
     if (footnote && source[i + footnote[0].length] !== "(") {

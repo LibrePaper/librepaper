@@ -1,0 +1,64 @@
+- id: markdown.link.autolink
+  type: [Visit, 'for documentation']
+  objects: ['<https://pandoc.org>']
+  hidden: ['<', '>']
+
+- id: markdown.image.size
+  type: ['An inline', 'sits in the line']
+  objects: ['![Logo](logo.png){width=2cm}']
+  hidden: ['![', '](logo.png)', '{width=2cm}']
+
+- id: markdown.footnote.inline
+  type: ['The result is robust.']
+  objects: ['^[The check used three independent samples.]']
+  hidden: ['^[', ']']
+
+- id: markdown.citation.prefix
+  type: ['The effect is large']
+  objects: ['[see @smith2020]']
+  hidden: ['[', '@', 'see', ']']
+
+- id: markdown.citation.locator
+  type: ['The result appears in the appendix']
+  objects: ['[@smith2020, pp. 33-35]']
+  hidden: ['[', '@', 'pp. 33-35', ']']
+
+- id: markdown.citation.suppress-author
+  type: ['Smith has shown this before']
+  objects: ['[-@smith2020]']
+  hidden: ['[-@', ']']
+
+- id: quarto.shortcode.meta
+  type: ['The title is']
+  objects: ['{{< meta title >}}']
+  hidden: ['title: "Report"', '{{<', '>}}']
+
+- id: quarto.shortcode.var
+  type: ['Current version']
+  objects: ['{{< var version >}}']
+  hidden: ['{{<', '>}}']
+
+- id: quarto.cell.inline-r
+  type: ['The mean is']
+  objects: ['`r mean(c(1, 2, 3))`']
+  hidden: ['`r', '`']
+
+- id: quarto.cell.inline-python
+  type: ['The radius is', 'units']
+  objects: ['`{python} radius`']
+  hidden: ['`{python}', '`']
+
+- id: quarto.crossref.ref-bracket-prefix
+  type: ['The trend is clear']
+  objects: ['[see @fig-plot]']
+  hidden: ['[', '@', 'see', ']']
+
+- id: quarto.crossref.ref-number-only
+  type: ['The effect is strongest in', 'as expected']
+  objects: ['[-@fig-plot]']
+  hidden: ['[-@', ']']
+
+- id: quarto.crossref.ref-equation
+  type: ['Substituting', 'into the loss gives the result']
+  objects: ['@eq-model']
+  hidden: ['@']

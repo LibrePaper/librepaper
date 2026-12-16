@@ -9716,6 +9716,942 @@
     "beside": true
   },
   {
+    "id": "latex.math.primes",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$f'(x) + f''(x) = f^{\\prime\\prime\\prime}(x)$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$f'(x) + f''(x) = f^{\\prime\\prime\\prime}(x)$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$f'(x) + f''(x) = f^{\\prime\\prime\\prime}(x)$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.relation-equivalence",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$x \\approx 1$, $X \\sim N(0,1)$, $a \\equiv b$, $y \\propto x$.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$x \\approx 1$, $X \\sim N(0,1)$, $a \\equiv b$, $y \\propto x$.",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$x \\approx 1$",
+        "at": 57
+      },
+      {
+        "text": "$X \\sim N(0,1)$",
+        "at": 72
+      },
+      {
+        "text": "$a \\equiv b$",
+        "at": 89
+      },
+      {
+        "text": "$y \\propto x$",
+        "at": 103
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.relation-negated",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amssymb}\n\\begin{document}\n\nBefore stays.\n\n$a \\neq b$, $x \\not\\in A$, and $y \\nless z$.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$a \\neq b$, $x \\not\\in A$, and $y \\nless z$.",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$a \\neq b$",
+        "at": 78
+      },
+      {
+        "text": "$x \\not\\in A$",
+        "at": 90
+      },
+      {
+        "text": "$y \\nless z$",
+        "at": 109
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.arrows-double",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$p \\Rightarrow q$ and $p \\Leftrightarrow q$.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$p \\Rightarrow q$ and $p \\Leftrightarrow q$.",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$p \\Rightarrow q$",
+        "at": 57
+      },
+      {
+        "text": "$p \\Leftrightarrow q$",
+        "at": 79
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.greek-upper",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\Gamma \\Delta \\Theta \\Lambda \\Xi \\Pi \\Sigma \\Phi \\Psi \\Omega$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\Gamma \\Delta \\Theta \\Lambda \\Xi \\Pi \\Sigma \\Phi \\Psi \\Omega$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\Gamma \\Delta \\Theta \\Lambda \\Xi \\Pi \\Sigma \\Phi \\Psi \\Omega$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.logic-quantifiers",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amssymb}\n\\begin{document}\n\nBefore stays.\n\n$\\forall x \\in \\mathbb{R}\\ \\exists y : x < y$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\forall x \\in \\mathbb{R}\\ \\exists y : x < y$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\forall x \\in \\mathbb{R}\\ \\exists y : x < y$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.logic-connectives",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n$\\neg p \\land q \\lor r \\implies s \\iff t$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\neg p \\land q \\lor r \\implies s \\iff t$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\neg p \\land q \\lor r \\implies s \\iff t$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.set-membership",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$x \\in A$, $x \\notin B$, $A \\subseteq C$, $C \\supset D$.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$x \\in A$, $x \\notin B$, $A \\subseteq C$, $C \\supset D$.",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$x \\in A$",
+        "at": 57
+      },
+      {
+        "text": "$x \\notin B$",
+        "at": 68
+      },
+      {
+        "text": "$A \\subseteq C$",
+        "at": 82
+      },
+      {
+        "text": "$C \\supset D$",
+        "at": 99
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.set-operations",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amssymb}\n\\begin{document}\n\nBefore stays.\n\n$A \\cup B$, $A \\cap B$, $A \\setminus B$, and $\\emptyset$.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$A \\cup B$, $A \\cap B$, $A \\setminus B$, and $\\emptyset$.",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$A \\cup B$",
+        "at": 78
+      },
+      {
+        "text": "$A \\cap B$",
+        "at": 90
+      },
+      {
+        "text": "$A \\setminus B$",
+        "at": 102
+      },
+      {
+        "text": "$\\emptyset$",
+        "at": 123
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.probability-expectation",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amssymb}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n$\\mathbb{E}[X \\mid Y] = \\int x\\, f(x \\mid Y)\\, dx$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\mathbb{E}[X \\mid Y] = \\int x\\, f(x \\mid Y)\\, dx$",
+    "offset": 99,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\mathbb{E}[X \\mid Y] = \\int x\\, f(x \\mid Y)\\, dx$",
+        "at": 99
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.probability-convergence",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ X_n \\xrightarrow{d} X \\quad \\text{and} \\quad Y_n \\xrightarrow{p} c \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ X_n \\xrightarrow{d} X \\quad \\text{and} \\quad Y_n \\xrightarrow{p} c \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ X_n \\xrightarrow{d} X \\quad \\text{and} \\quad Y_n \\xrightarrow{p} c \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.si-quantity",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{siunitx}\n\\begin{document}\n\nBefore stays.\n\nThe speed is \\SI{3e8}{\\meter\\per\\second} in vacuum.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The speed is \\SI{3e8}{\\meter\\per\\second} in vacuum.",
+    "offset": 78,
+    "type": [
+      {
+        "text": "The",
+        "at": 78
+      },
+      {
+        "text": "speed",
+        "at": 82
+      },
+      {
+        "text": "is",
+        "at": 88
+      },
+      {
+        "text": "in",
+        "at": 119
+      },
+      {
+        "text": "vacuum.",
+        "at": 122
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\SI{3e8}{\\meter\\per\\second}",
+        "at": 91
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.trailing-punctuation-inline",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe variable is $x$, and the constant is $c$.\nBoth $x$ and $y$.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The variable is $x$, and the constant is $c$.\nBoth $x$ and $y$.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "variable",
+        "at": 61
+      },
+      {
+        "text": "constant",
+        "at": 86
+      },
+      {
+        "text": "Both",
+        "at": 103
+      }
+    ],
+    "objects": [
+      {
+        "text": "$x$",
+        "at": 73
+      },
+      {
+        "text": "$c$",
+        "at": 98
+      },
+      {
+        "text": "$x$",
+        "at": 108
+      },
+      {
+        "text": "$y$",
+        "at": 116
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.symbols-calculus",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\partial f = \\nabla f$ and $x \\to \\infty$, $\\hbar\\omega$.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\partial f = \\nabla f$ and $x \\to \\infty$, $\\hbar\\omega$.",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\partial f = \\nabla f$",
+        "at": 57
+      },
+      {
+        "text": "$x \\to \\infty$",
+        "at": 85
+      },
+      {
+        "text": "$\\hbar\\omega$",
+        "at": 101
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.pageref",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe data are summarised on page~\\pageref{tab:stats}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The data are summarised on page~\\pageref{tab:stats}.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The",
+        "at": 57
+      },
+      {
+        "text": "data",
+        "at": 61
+      },
+      {
+        "text": "are",
+        "at": 66
+      },
+      {
+        "text": "summarised",
+        "at": 70
+      },
+      {
+        "text": "on",
+        "at": 81
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\pageref{tab:stats}",
+        "at": 89
+      }
+    ],
+    "hidden": [
+      "tab:stats"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.eqref",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\nThe loss is given in \\eqref{eq:loss}.\n\\begin{equation}\\label{eq:loss}\nx = 1\n\\end{equation}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The loss is given in \\eqref{eq:loss}.\n\\begin{equation}\\label{eq:loss}\nx = 1\n\\end{equation}",
+    "offset": 78,
+    "type": [
+      {
+        "text": "The",
+        "at": 78
+      },
+      {
+        "text": "given",
+        "at": 90
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\eqref{eq:loss}",
+        "at": 99
+      }
+    ],
+    "hidden": [
+      "eq:loss",
+      "\\begin{equation}",
+      "\\label{eq:loss}",
+      "\\end{equation}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.autoref",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n\nBefore stays.\n\nThe details are in \\autoref{sec:methods}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The details are in \\autoref{sec:methods}.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "The",
+        "at": 79
+      },
+      {
+        "text": "details",
+        "at": 83
+      },
+      {
+        "text": "are",
+        "at": 91
+      },
+      {
+        "text": "in",
+        "at": 95
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\autoref{sec:methods}",
+        "at": 98
+      }
+    ],
+    "hidden": [
+      "sec:methods"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.nameref",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n\nBefore stays.\n\nThe section \\nameref{sec:methods} describes the data.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The section \\nameref{sec:methods} describes the data.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "The",
+        "at": 79
+      },
+      {
+        "text": "section",
+        "at": 83
+      },
+      {
+        "text": "describes",
+        "at": 113
+      },
+      {
+        "text": "the",
+        "at": 123
+      },
+      {
+        "text": "data.",
+        "at": 127
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\nameref{sec:methods}",
+        "at": 91
+      }
+    ],
+    "hidden": [
+      "sec:methods"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.hyperref-label-link",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n\nBefore stays.\n\nThe details are in \\hyperref[sec:methods]{the methods section}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The details are in \\hyperref[sec:methods]{the methods section}.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "The",
+        "at": 79
+      },
+      {
+        "text": "details",
+        "at": 83
+      },
+      {
+        "text": "are",
+        "at": 91
+      },
+      {
+        "text": "in",
+        "at": 95
+      },
+      {
+        "text": "the methods section",
+        "at": 121
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "sec:methods",
+      "\\hyperref[",
+      "]{",
+      "}"
+    ],
+    "note": "The link text is editable and its target is hidden.",
+    "beside": true
+  },
+  {
+    "id": "latex.references.cleveref-cref",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\usepackage{cleveref}\n\\begin{document}\n\nBefore stays.\n\nSee \\cref{fig:map} for the map.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "See \\cref{fig:map} for the map.",
+    "offset": 101,
+    "type": [
+      {
+        "text": "See",
+        "at": 101
+      },
+      {
+        "text": "for",
+        "at": 120
+      },
+      {
+        "text": "the",
+        "at": 124
+      },
+      {
+        "text": "map.",
+        "at": 128
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\cref{fig:map}",
+        "at": 105
+      }
+    ],
+    "hidden": [
+      "fig:map"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.natbib-citealt",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{natbib}\n\\begin{document}\n\nBefore stays.\n\nRainfall matters \\citealt{smith2020} show.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall matters \\citealt{smith2020} show.",
+    "offset": 77,
+    "type": [
+      {
+        "text": "Rainfall",
+        "at": 77
+      },
+      {
+        "text": "matters",
+        "at": 86
+      },
+      {
+        "text": "show.",
+        "at": 114
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\citealt{smith2020}",
+        "at": 94
+      }
+    ],
+    "hidden": [
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.natbib-citeauthor",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{natbib}\n\\begin{document}\n\nBefore stays.\n\n\\citeauthor{smith2020} study the rainfall effect.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\citeauthor{smith2020} study the rainfall effect.",
+    "offset": 77,
+    "type": [
+      {
+        "text": "study",
+        "at": 100
+      },
+      {
+        "text": "the",
+        "at": 106
+      },
+      {
+        "text": "rainfall",
+        "at": 110
+      },
+      {
+        "text": "effect.",
+        "at": 119
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\citeauthor{smith2020}",
+        "at": 77
+      }
+    ],
+    "hidden": [
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.natbib-citeyear",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{natbib}\n\\begin{document}\n\nBefore stays.\n\nSmith's work dates from \\citeyear{smith2020}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Smith's work dates from \\citeyear{smith2020}.",
+    "offset": 77,
+    "type": [
+      {
+        "text": "Smith's",
+        "at": 77
+      },
+      {
+        "text": "work",
+        "at": 85
+      },
+      {
+        "text": "dates",
+        "at": 90
+      },
+      {
+        "text": "from",
+        "at": 96
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\citeyear{smith2020}",
+        "at": 101
+      }
+    ],
+    "hidden": [
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.natbib-notes",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{natbib}\n\\begin{document}\n\nBefore stays.\n\nRainfall matters \\citep[see][p.~3]{smith2020}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall matters \\citep[see][p.~3]{smith2020}.",
+    "offset": 77,
+    "type": [
+      {
+        "text": "Rainfall",
+        "at": 77
+      },
+      {
+        "text": "matters",
+        "at": 86
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\citep[see][p.~3]{smith2020}",
+        "at": 94
+      }
+    ],
+    "hidden": [
+      "see",
+      "p.~3",
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-smartcite",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\nRainfall matters for yields \\smartcite{smith2020}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall matters for yields \\smartcite{smith2020}.",
+    "offset": 143,
+    "type": [
+      {
+        "text": "Rainfall",
+        "at": 143
+      },
+      {
+        "text": "matters",
+        "at": 152
+      },
+      {
+        "text": "for",
+        "at": 160
+      },
+      {
+        "text": "yields",
+        "at": 164
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\smartcite{smith2020}",
+        "at": 171
+      }
+    ],
+    "hidden": [
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-cite",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\nRainfall matters \\cite{smith2020}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall matters \\cite{smith2020}.",
+    "offset": 143,
+    "type": [
+      {
+        "text": "Rainfall",
+        "at": 143
+      },
+      {
+        "text": "matters",
+        "at": 152
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\cite{smith2020}",
+        "at": 160
+      }
+    ],
+    "hidden": [
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-citeauthor",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\n\\citeauthor{jones2019} report the same effect in another region.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\citeauthor{jones2019} report the same effect in another region.",
+    "offset": 143,
+    "type": [
+      {
+        "text": "report",
+        "at": 166
+      },
+      {
+        "text": "same",
+        "at": 177
+      },
+      {
+        "text": "effect",
+        "at": 182
+      },
+      {
+        "text": "in",
+        "at": 189
+      },
+      {
+        "text": "another",
+        "at": 192
+      },
+      {
+        "text": "region.",
+        "at": 200
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\citeauthor{jones2019}",
+        "at": 143
+      }
+    ],
+    "hidden": [
+      "jones2019"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-citeyear",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\nThe data were collected in \\citeyear{lee2021}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The data were collected in \\citeyear{lee2021}.",
+    "offset": 143,
+    "type": [
+      {
+        "text": "The",
+        "at": 143
+      },
+      {
+        "text": "data",
+        "at": 147
+      },
+      {
+        "text": "were",
+        "at": 152
+      },
+      {
+        "text": "collected",
+        "at": 157
+      },
+      {
+        "text": "in",
+        "at": 167
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\citeyear{lee2021}",
+        "at": 170
+      }
+    ],
+    "hidden": [
+      "lee2021"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-multicite",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\nSeveral studies agree \\parencites{smith2020}{jones2019}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Several studies agree \\parencites{smith2020}{jones2019}.",
+    "offset": 143,
+    "type": [
+      {
+        "text": "Several",
+        "at": 143
+      },
+      {
+        "text": "studies",
+        "at": 151
+      },
+      {
+        "text": "agree",
+        "at": 159
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\parencites{smith2020}{jones2019}",
+        "at": 165
+      }
+    ],
+    "hidden": [
+      "smith2020",
+      "jones2019"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-citation-locator",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\nRainfall matters \\parencite[see][p.~3]{smith2020}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall matters \\parencite[see][p.~3]{smith2020}.",
+    "offset": 143,
+    "type": [
+      {
+        "text": "Rainfall",
+        "at": 143
+      },
+      {
+        "text": "matters",
+        "at": 152
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\parencite[see][p.~3]{smith2020}",
+        "at": 160
+      }
+    ],
+    "hidden": [
+      "see",
+      "p.~3",
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.math.equation-star",
     "format": "latex",
     "context": "block",
@@ -10266,6 +11202,371 @@
     "beside": true
   },
   {
+    "id": "markdown.link.autolink",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nVisit <https://pandoc.org> for documentation.\n\nAfter stays.\n",
+    "example": "Visit <https://pandoc.org> for documentation.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Visit",
+        "at": 15
+      },
+      {
+        "text": "for documentation",
+        "at": 42
+      }
+    ],
+    "objects": [
+      {
+        "text": "<https://pandoc.org>",
+        "at": 21
+      }
+    ],
+    "hidden": [
+      "<",
+      ">"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.image.size",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nAn inline logo ![Logo](logo.png){width=2cm} sits in the line.\n\nAfter stays.\n",
+    "example": "An inline logo ![Logo](logo.png){width=2cm} sits in the line.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "An inline",
+        "at": 15
+      },
+      {
+        "text": "sits in the line",
+        "at": 59
+      }
+    ],
+    "objects": [
+      {
+        "text": "![Logo](logo.png){width=2cm}",
+        "at": 30
+      }
+    ],
+    "hidden": [
+      "![",
+      "](logo.png)",
+      "{width=2cm}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.footnote.inline",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe result is robust.^[The check used three independent samples.]\n\nAfter stays.\n",
+    "example": "The result is robust.^[The check used three independent samples.]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The result is robust.",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "^[The check used three independent samples.]",
+        "at": 36
+      }
+    ],
+    "hidden": [
+      "^[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.citation.prefix",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe effect is large [see @smith2020].\n\nAfter stays.\n",
+    "example": "The effect is large [see @smith2020].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The effect is large",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "[see @smith2020]",
+        "at": 35
+      }
+    ],
+    "hidden": [
+      "[",
+      "@",
+      "see",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.citation.locator",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe result appears in the appendix [@smith2020, pp. 33-35].\n\nAfter stays.\n",
+    "example": "The result appears in the appendix [@smith2020, pp. 33-35].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The result appears in the appendix",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "[@smith2020, pp. 33-35]",
+        "at": 50
+      }
+    ],
+    "hidden": [
+      "[",
+      "@",
+      "pp. 33-35",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.citation.suppress-author",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nSmith has shown this before [-@smith2020].\n\nAfter stays.\n",
+    "example": "Smith has shown this before [-@smith2020].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Smith has shown this before",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "[-@smith2020]",
+        "at": 43
+      }
+    ],
+    "hidden": [
+      "[-@",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.meta",
+    "format": "quarto",
+    "context": "block",
+    "source": "---\ntitle: \"Report\"\n---\n\nBefore stays.\n\n\nThe title is: {{< meta title >}}\n\nAfter stays.\n",
+    "example": "---\ntitle: \"Report\"\n---\n\nThe title is: {{< meta title >}}",
+    "offset": 0,
+    "type": [
+      {
+        "text": "The title is",
+        "at": 41
+      }
+    ],
+    "objects": [
+      {
+        "text": "{{< meta title >}}",
+        "at": 55
+      }
+    ],
+    "hidden": [
+      "title: \"Report\"",
+      "{{<",
+      ">}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.var",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\nCurrent version: {{< var version >}}.\n\nAfter stays.\n",
+    "example": "Current version: {{< var version >}}.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Current version",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "{{< var version >}}",
+        "at": 32
+      }
+    ],
+    "hidden": [
+      "{{<",
+      ">}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.inline-r",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\nThe mean is `r mean(c(1, 2, 3))`.\n\nAfter stays.\n",
+    "example": "The mean is `r mean(c(1, 2, 3))`.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The mean is",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "`r mean(c(1, 2, 3))`",
+        "at": 27
+      }
+    ],
+    "hidden": [
+      "`r",
+      "`"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.inline-python",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\nThe radius is `{python} radius` units.\n\nAfter stays.\n",
+    "example": "The radius is `{python} radius` units.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The radius is",
+        "at": 15
+      },
+      {
+        "text": "units",
+        "at": 47
+      }
+    ],
+    "objects": [
+      {
+        "text": "`{python} radius`",
+        "at": 29
+      }
+    ],
+    "hidden": [
+      "`{python}",
+      "`"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.ref-bracket-prefix",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\nThe trend is clear [see @fig-plot].\n\nAfter stays.\n",
+    "example": "The trend is clear [see @fig-plot].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The trend is clear",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "[see @fig-plot]",
+        "at": 34
+      }
+    ],
+    "hidden": [
+      "[",
+      "@",
+      "see",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.ref-number-only",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\nThe effect is strongest in [-@fig-plot], as expected.\n\nAfter stays.\n",
+    "example": "The effect is strongest in [-@fig-plot], as expected.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The effect is strongest in",
+        "at": 15
+      },
+      {
+        "text": "as expected",
+        "at": 56
+      }
+    ],
+    "objects": [
+      {
+        "text": "[-@fig-plot]",
+        "at": 42
+      }
+    ],
+    "hidden": [
+      "[-@",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.crossref.ref-equation",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\nSubstituting @eq-model into the loss gives the result.\n\nAfter stays.\n",
+    "example": "Substituting @eq-model into the loss gives the result.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Substituting",
+        "at": 15
+      },
+      {
+        "text": "into the loss gives the result",
+        "at": 38
+      }
+    ],
+    "objects": [
+      {
+        "text": "@eq-model",
+        "at": 28
+      }
+    ],
+    "hidden": [
+      "@"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.horizontal-rule.dashes",
     "format": "markdown",
     "context": "block",
@@ -10564,6 +11865,1104 @@
     "hidden": [
       "- ",
       "{.fragment}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.corref",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{elsarticle}\n\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe\\corref{cor1}}\n\\cortext[cor1]{Corresponding author}\n\\ead{jane@example.org}\n\\end{frontmatter}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe\\corref{cor1}}\n\\cortext[cor1]{Corresponding author}\n\\ead{jane@example.org}\n\\end{frontmatter}",
+    "offset": 27,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\begin{frontmatter}",
+      "\\title{Rainfall and Crop Yield}",
+      "\\author{Jane Doe\\corref{cor1}}",
+      "\\cortext[cor1]{Corresponding author}",
+      "\\ead{jane@example.org}",
+      "\\end{frontmatter}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.alert",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\nThe result is \\alert<2>{significant} at the five percent level.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The result is \\alert<2>{significant} at the five percent level.",
+    "offset": 56,
+    "type": [
+      {
+        "text": "The result is",
+        "at": 56
+      },
+      {
+        "text": "significant",
+        "at": 80
+      },
+      {
+        "text": "at the five percent level",
+        "at": 93
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\alert<2>{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.subref",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\usepackage{subcaption}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Model A}\n    \\label{fig:modela}\n  \\end{subfigure}\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Model B}\n    \\label{fig:modelb}\n  \\end{subfigure}\n  \\caption{Fitted curves for two models.}\n  \\label{fig:fits}\n\\end{figure}\n\nPanel~\\subref{fig:modela} shows the fit for Model A, and Figure~\\ref{fig:fits} gives both.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Model A}\n    \\label{fig:modela}\n  \\end{subfigure}\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Model B}\n    \\label{fig:modelb}\n  \\end{subfigure}\n  \\caption{Fitted curves for two models.}\n  \\label{fig:fits}\n\\end{figure}\n\nPanel~\\subref{fig:modela} shows the fit for Model A, and Figure~\\ref{fig:fits} gives both.",
+    "offset": 103,
+    "type": [
+      {
+        "text": "Model A",
+        "at": 243
+      },
+      {
+        "text": "Model B",
+        "at": 399
+      },
+      {
+        "text": "Fitted curves for two models.",
+        "at": 460
+      },
+      {
+        "text": "Panel",
+        "at": 524
+      },
+      {
+        "text": "shows the fit for Model A",
+        "at": 550
+      },
+      {
+        "text": "and Figure",
+        "at": 577
+      },
+      {
+        "text": "gives both",
+        "at": 603
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Model A}\n    \\label{fig:modela}\n  \\end{subfigure}\n  \\begin{subfigure}[b]{0.45\\linewidth}\n    \\includegraphics[width=\\linewidth]{figure.png}\n    \\subcaption{Model B}\n    \\label{fig:modelb}\n  \\end{subfigure}\n  \\caption{Fitted curves for two models.}\n  \\label{fig:fits}\n\\end{figure}",
+        "at": 103
+      },
+      {
+        "text": "\\subref{fig:modela}",
+        "at": 530
+      },
+      {
+        "text": "\\ref{fig:fits}",
+        "at": 588
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}",
+      "\\begin{subfigure}",
+      "\\includegraphics",
+      "\\subcaption{",
+      "\\label{",
+      "\\end{subfigure}",
+      "\\caption{",
+      "\\end{figure}",
+      "\\subref{fig:modela}",
+      "\\ref{fig:fits}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.includegraphics-height",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[height=4cm]{figure.png}\n  \\caption{Image fixed at four centimetres tall.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[height=4cm]{figure.png}\n  \\caption{Image fixed at four centimetres tall.}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Image fixed at four centimetres tall.",
+        "at": 167
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[height=4cm]{figure.png}\n  \\caption{Image fixed at four centimetres tall.}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}",
+      "\\includegraphics",
+      "\\caption{",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.includegraphics-scale",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[scale=0.5]{figure.png}\n  \\caption{Image at half of its natural size.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[scale=0.5]{figure.png}\n  \\caption{Image at half of its natural size.}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Image at half of its natural size.",
+        "at": 166
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[scale=0.5]{figure.png}\n  \\caption{Image at half of its natural size.}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}",
+      "\\includegraphics",
+      "\\caption{",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.includegraphics-trim-clip",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[trim={1cm 2cm 1cm 1.5cm}, clip, width=0.7\\linewidth]{figure.png}\n  \\caption{Image cropped to remove the margins.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[trim={1cm 2cm 1cm 1.5cm}, clip, width=0.7\\linewidth]{figure.png}\n  \\caption{Image cropped to remove the margins.}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Image cropped to remove the margins.",
+        "at": 208
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[trim={1cm 2cm 1cm 1.5cm}, clip, width=0.7\\linewidth]{figure.png}\n  \\caption{Image cropped to remove the margins.}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}",
+      "\\includegraphics",
+      "\\caption{",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.footnotemark-footnotetext",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nA mark in running text\\footnotemark[1] and the note elsewhere.\n\\footnotetext[1]{Set in the footnote area.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "A mark in running text\\footnotemark[1] and the note elsewhere.\n\\footnotetext[1]{Set in the footnote area.}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "A mark in running text",
+        "at": 57
+      },
+      {
+        "text": "and the note elsewhere",
+        "at": 96
+      },
+      {
+        "text": "Set in the footnote area.",
+        "at": 137
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\footnotemark[1]",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\footnotemark",
+      "\\footnotetext[1]{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.marginpar",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe data are from 2019.\\marginpar{Check the source.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The data are from 2019.\\marginpar{Check the source.}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The data are from 2019.",
+        "at": 57
+      },
+      {
+        "text": "Check the source.",
+        "at": 91
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\marginpar{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.email-link",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n\nBefore stays.\n\nWrite to \\href{mailto:jane@example.org}{jane@example.org} with questions.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Write to \\href{mailto:jane@example.org}{jane@example.org} with questions.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Write to",
+        "at": 79
+      },
+      {
+        "text": "jane@example.org",
+        "at": 119
+      },
+      {
+        "text": "with questions",
+        "at": 137
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\href{mailto:jane@example.org}{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.foreignlanguage",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[english,french]{babel}\n\\begin{document}\n\nBefore stays.\n\nThe term \\foreignlanguage{french}{mouton} means sheep.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The term \\foreignlanguage{french}{mouton} means sheep.",
+    "offset": 92,
+    "type": [
+      {
+        "text": "The term",
+        "at": 92
+      },
+      {
+        "text": "mouton",
+        "at": 126
+      },
+      {
+        "text": "means sheep",
+        "at": 134
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\foreignlanguage{french}{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.prose-macro",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcommand{\\surveyname}{\\textsc{Harbor Survey 2021}}\nThe \\surveyname{} collected responses from ten partners.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcommand{\\surveyname}{\\textsc{Harbor Survey 2021}}\nThe \\surveyname{} collected responses from ten partners.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The",
+        "at": 111
+      },
+      {
+        "text": "collected responses from ten partners",
+        "at": 129
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newcommand{\\surveyname}{\\textsc{Harbor Survey 2021}}",
+        "at": 57
+      },
+      {
+        "text": "\\surveyname{}",
+        "at": 115
+      }
+    ],
+    "hidden": [
+      "\\newcommand",
+      "\\textsc{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.nested-definition",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcommand{\\tool}{\\textsc{Ensemble}}\n\\newcommand{\\toolversion}{\\tool{} v2}\nWe used \\toolversion{} for all runs.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcommand{\\tool}{\\textsc{Ensemble}}\n\\newcommand{\\toolversion}{\\tool{} v2}\nWe used \\toolversion{} for all runs.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "We used",
+        "at": 133
+      },
+      {
+        "text": "for all runs",
+        "at": 156
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newcommand{\\tool}{\\textsc{Ensemble}}",
+        "at": 57
+      },
+      {
+        "text": "\\newcommand{\\toolversion}{\\tool{} v2}",
+        "at": 95
+      },
+      {
+        "text": "\\toolversion{}",
+        "at": 141
+      }
+    ],
+    "hidden": [
+      "\\newcommand",
+      "\\textsc{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.unbraced-argument",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcommand\\kw[1]{\\emph{#1}}\nThe keywords are \\kw n and \\kw p.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcommand\\kw[1]{\\emph{#1}}\nThe keywords are \\kw n and \\kw p.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The keywords are",
+        "at": 86
+      },
+      {
+        "text": "and",
+        "at": 109
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newcommand\\kw[1]{\\emph{#1}}",
+        "at": 57
+      },
+      {
+        "text": "\\kw n",
+        "at": 103
+      },
+      {
+        "text": "\\kw p",
+        "at": 113
+      }
+    ],
+    "hidden": [
+      "\\newcommand",
+      "\\emph{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.braced-argument-with-groups",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcommand{\\sizenote}[1]{\\textit{#1}}\n\\sizenote{Sample {\\small size} equals 40 units}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcommand{\\sizenote}[1]{\\textit{#1}}\n\\sizenote{Sample {\\small size} equals 40 units}",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\newcommand{\\sizenote}[1]{\\textit{#1}}",
+        "at": 57
+      },
+      {
+        "text": "\\sizenote{Sample {\\small size} equals 40 units}",
+        "at": 96
+      }
+    ],
+    "hidden": [
+      "\\newcommand",
+      "\\textit{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.newline-command",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nRainfall\\newline\nand yield are measured by county.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall\\newline\nand yield are measured by county.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Rainfall",
+        "at": 57
+      },
+      {
+        "text": "and yield are measured by county",
+        "at": 74
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\newline"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.thanks",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{article}\n\\author{Jane Doe\\thanks{Corresponding author: jane@example.org.}}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\author{Jane Doe\\thanks{Corresponding author: jane@example.org.}}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\author{Jane Doe\\thanks{Corresponding author: jane@example.org.}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.link.email",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nWrite to #link(\"mailto:ada@example.com\")[Ada] for details.\n\nAfter stays.\n",
+    "example": "Write to #link(\"mailto:ada@example.com\")[Ada] for details.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Ada",
+        "at": 56
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "mailto:ada@example.com",
+      "#link(\"mailto:ada@example.com\")[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.link.label-target",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nJump to the #link(<intro>)[introduction] section.\n\n= Introduction <intro>\nText.\n\nAfter stays.\n",
+    "example": "Jump to the #link(<intro>)[introduction] section.\n\n= Introduction <intro>\nText.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Jump to the",
+        "at": 15
+      },
+      {
+        "text": "introduction",
+        "at": 42
+      },
+      {
+        "text": "section.",
+        "at": 56
+      },
+      {
+        "text": "Introduction",
+        "at": 68
+      },
+      {
+        "text": "Text.",
+        "at": 89
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "<intro>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.link.content-block",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#link(\"https://typst.app/home\")[\n  Compose papers faster,\n  *with bold text* inside the link.\n]\n\nAfter stays.\n",
+    "example": "#link(\"https://typst.app/home\")[\n  Compose papers faster,\n  *with bold text* inside the link.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Compose papers faster,",
+        "at": 50
+      },
+      {
+        "text": "with bold text",
+        "at": 76
+      },
+      {
+        "text": "inside the link.",
+        "at": 92
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "https://typst.app/home",
+      "#link(\"https://typst.app/home\")[",
+      "]",
+      "*"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.box.inline",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nA small #box(width: 2em, height: 1em, stroke: 0.5pt)[] square sits in the line.\n\nAfter stays.\n",
+    "example": "A small #box(width: 2em, height: 1em, stroke: 0.5pt)[] square sits in the line.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A small",
+        "at": 15
+      },
+      {
+        "text": "square sits in the line.",
+        "at": 70
+      }
+    ],
+    "objects": [
+      {
+        "text": "#box(width: 2em, height: 1em, stroke: 0.5pt)[]",
+        "at": 23
+      }
+    ],
+    "hidden": [
+      "#box(width: 2em, height: 1em, stroke: 0.5pt)[]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.rotate",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#rotate(30deg)[Tilted text]\n\nAfter stays.\n",
+    "example": "#rotate(30deg)[Tilted text]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Tilted text",
+        "at": 30
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#rotate(30deg)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.text-with-math-inside",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nFor all $x > 0$ the value $f(x) = ln x$ is real.\n\nAfter stays.\n",
+    "example": "For all $x > 0$ the value $f(x) = ln x$ is real.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "For all",
+        "at": 15
+      },
+      {
+        "text": "the value",
+        "at": 31
+      },
+      {
+        "text": "is real.",
+        "at": 55
+      }
+    ],
+    "objects": [
+      {
+        "text": "$x > 0$",
+        "at": 23
+      },
+      {
+        "text": "$f(x) = ln x$",
+        "at": 41
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.primes",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ f'(x) + f''(x) = g' $\n\nAfter stays.\n",
+    "example": "$ f'(x) + f''(x) = g' $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ f'(x) + f''(x) = g' $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.arrow-symbols",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ arrow.r.double quad arrow.l.r quad arrow.t $\n\nAfter stays.\n",
+    "example": "$ arrow.r.double quad arrow.l.r quad arrow.t $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ arrow.r.double quad arrow.l.r quad arrow.t $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.relation-symbols",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ x approx y quad a equiv b quad c prop d $\n\nAfter stays.\n",
+    "example": "$ x approx y quad a equiv b quad c prop d $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ x approx y quad a equiv b quad c prop d $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.symbols-modifiers",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ a plus.o b quad a dot.op b quad a times.o b $\n\nAfter stays.\n",
+    "example": "$ a plus.o b quad a dot.op b quad a times.o b $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ a plus.o b quad a dot.op b quad a times.o b $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.symbols-calculus",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ x -> oo quad partial f = nabla f $\n\nAfter stays.\n",
+    "example": "$ x -> oo quad partial f = nabla f $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ x -> oo quad partial f = nabla f $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.greek-upper",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega $\n\nAfter stays.\n",
+    "example": "$ Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.dots",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ x_1, dots.h, x_n quad sum_(i=1)^n a_i $\n\nAfter stays.\n",
+    "example": "$ x_1, dots.h, x_n quad sum_(i=1)^n a_i $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ x_1, dots.h, x_n quad sum_(i=1)^n a_i $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.logic",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ forall x in bb(R) quad exists y: x < y $\n\nAfter stays.\n",
+    "example": "$ forall x in bb(R) quad exists y: x < y $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ forall x in bb(R) quad exists y: x < y $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.sets",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ { x in bb(R) : x > 0 } union emptyset $\n\nAfter stays.\n",
+    "example": "$ { x in bb(R) : x > 0 } union emptyset $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ { x in bb(R) : x > 0 } union emptyset $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.probability-expectation",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ bb(E)[X mid(|) Y] = integral x f(x mid(|) Y) dif x $\n\nAfter stays.\n",
+    "example": "$ bb(E)[X mid(|) Y] = integral x f(x mid(|) Y) dif x $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ bb(E)[X mid(|) Y] = integral x f(x mid(|) Y) dif x $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.probability-convergence",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ X_n arrow.r^(d) X quad Y_n arrow.r^(p) c $\n\nAfter stays.\n",
+    "example": "$ X_n arrow.r^(d) X quad Y_n arrow.r^(p) c $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ X_n arrow.r^(d) X quad Y_n arrow.r^(p) c $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.trailing-punctuation",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nThe variable is $x$, and the constant is $c$.\nBoth $x$ and $y$.\n\nAfter stays.\n",
+    "example": "The variable is $x$, and the constant is $c$.\nBoth $x$ and $y$.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The variable is",
+        "at": 15
+      },
+      {
+        "text": "and the constant is",
+        "at": 36
+      },
+      {
+        "text": "Both",
+        "at": 61
+      }
+    ],
+    "objects": [
+      {
+        "text": "$x$",
+        "at": 31
+      },
+      {
+        "text": "$c$",
+        "at": 56
+      },
+      {
+        "text": "$x$",
+        "at": 66
+      },
+      {
+        "text": "$y$",
+        "at": 74
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.ref.supplement-bracket",
+    "format": "typst",
+    "context": "inline",
+    "source": "#set heading(numbering: \"1.\")\n\nBefore stays.\n\n= Introduction <intro>\nIn @intro[Part], it is done manually.\n\nAfter stays.\n",
+    "example": "= Introduction <intro>\nIn @intro[Part], it is done manually.",
+    "offset": 46,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 48
+      },
+      {
+        "text": "it is done manually.",
+        "at": 86
+      }
+    ],
+    "objects": [
+      {
+        "text": "@intro[Part]",
+        "at": 72
+      }
+    ],
+    "hidden": [
+      "<intro>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.ref.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#figure(\n  rect(width: 3cm),\n  caption: [A rectangle.],\n) <rect-fig>\nSee #ref(<rect-fig>).\n\nAfter stays.\n",
+    "example": "#figure(\n  rect(width: 3cm),\n  caption: [A rectangle.],\n) <rect-fig>\nSee #ref(<rect-fig>).",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A rectangle.",
+        "at": 56
+      }
+    ],
+    "objects": [
+      {
+        "text": "#ref(<rect-fig>)",
+        "at": 88
+      }
+    ],
+    "hidden": [
+      "<rect-fig>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.ref.page-form",
+    "format": "typst",
+    "context": "inline",
+    "source": "#set page(numbering: \"1\")\n#set heading(numbering: \"1.\")\n\nBefore stays.\n\n= Results <results>\nText on the first page.\n#pagebreak()\nThe numbers are on page #ref(<results>, form: \"page\").\n\nAfter stays.\n",
+    "example": "= Results <results>\nText on the first page.\n#pagebreak()\nThe numbers are on page #ref(<results>, form: \"page\").",
+    "offset": 72,
+    "type": [
+      {
+        "text": "Results",
+        "at": 74
+      },
+      {
+        "text": "Text on the first page.",
+        "at": 92
+      },
+      {
+        "text": "The numbers are on page",
+        "at": 129
+      }
+    ],
+    "objects": [
+      {
+        "text": "#pagebreak()",
+        "at": 116
+      },
+      {
+        "text": "#ref(<results>, form: \"page\")",
+        "at": 153
+      }
+    ],
+    "hidden": [
+      "<results>",
+      "form: \"page\""
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.ref.equation",
+    "format": "typst",
+    "context": "inline",
+    "source": "#set math.equation(numbering: \"(1)\")\n\nBefore stays.\n\nThe energy follows from @eq-energy.\n\n$ E = m c^2 $ <eq-energy>\n\nAfter stays.\n",
+    "example": "The energy follows from @eq-energy.\n\n$ E = m c^2 $ <eq-energy>",
+    "offset": 53,
+    "type": [
+      {
+        "text": "The energy follows from",
+        "at": 53
+      }
+    ],
+    "objects": [
+      {
+        "text": "@eq-energy",
+        "at": 77
+      },
+      {
+        "text": "$ E = m c^2 $ <eq-energy>",
+        "at": 90
+      }
+    ],
+    "hidden": [
+      "<eq-energy>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.cite.form-prose",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#cite(<smith2020>, form: \"prose\") show the effect of rain on lakes.\n#bibliography(\"references.bib\")\n\nAfter stays.\n",
+    "example": "#cite(<smith2020>, form: \"prose\") show the effect of rain on lakes.\n#bibliography(\"references.bib\")",
+    "offset": 15,
+    "type": [
+      {
+        "text": "show the effect of rain on lakes.",
+        "at": 49
+      }
+    ],
+    "objects": [
+      {
+        "text": "#cite(<smith2020>, form: \"prose\")",
+        "at": 15
+      },
+      {
+        "text": "#bibliography(\"references.bib\")",
+        "at": 83
+      }
+    ],
+    "hidden": [
+      "form: \"prose\"",
+      "references.bib"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.cite.multiple",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nSeveral sources agree. @smith2020 @jones2019\n#cite(<lee2021>) also agrees.\n#bibliography(\"references.bib\")\n\nAfter stays.\n",
+    "example": "Several sources agree. @smith2020 @jones2019\n#cite(<lee2021>) also agrees.\n#bibliography(\"references.bib\")",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Several sources agree.",
+        "at": 15
+      },
+      {
+        "text": "also agrees.",
+        "at": 77
+      }
+    ],
+    "objects": [
+      {
+        "text": "@smith2020",
+        "at": 38
+      },
+      {
+        "text": "@jones2019",
+        "at": 49
+      },
+      {
+        "text": "#cite(<lee2021>)",
+        "at": 60
+      },
+      {
+        "text": "#bibliography(\"references.bib\")",
+        "at": 90
+      }
+    ],
+    "hidden": [
+      "references.bib"
     ],
     "note": null,
     "beside": true

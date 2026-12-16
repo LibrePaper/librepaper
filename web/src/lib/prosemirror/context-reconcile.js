@@ -1,3 +1,4 @@
+import { isTypstEmptyBoxAtom } from "./typst-content-calls.js";
 const children = doc => {
   const out = [];
   doc?.forEach?.(node => out.push(node));
@@ -9,7 +10,7 @@ const declaration = (node, format) => {
   if (node?.type?.name !== "raw_block") return false;
   const raw = String(node.attrs?.value || "");
   if (format === "typst") return /^\s*#let\b/.test(raw);
-  if (format === "latex") return /^\s*\\(?:newenvironment|renewenvironment|provideenvironment|NewDocumentEnvironment|newtheorem)\b/.test(raw);
+  if (format === "latex") return /^\s*\\(?:newcommand|newenvironment|renewenvironment|provideenvironment|NewDocumentEnvironment|newtheorem)\b/.test(raw);
   if (format === "markdown" || format === "quarto") return /^ {0,3}\[[^\]\r\n]+\]:[ \t]*\S/.test(raw);
   return false;
 };
@@ -23,6 +24,8 @@ export function transactionChangesContextDefinition(transactions, format) {
       const doc = transaction.docs[index];
       const old = doc.nodeAt(pos);
       if (declaration(old, format)) return true;
+      if (format === "latex" && old?.type.name === "raw_inline" && /^\\[A-Za-z@]+[ \t]+[A-Za-z0-9]$/.test(old.attrs.value)) return true;
+      if (format === "typst" && old?.type.name === "raw_inline" && isTypstEmptyBoxAtom(old.attrs.value)) return true;
       // Caption edits change the native option text and all subsequent cell offsets.
       if (format === "quarto") {
         if (old?.type.name === "quarto_cell" && transaction.getMeta?.("quartoCellEdit")?.field !== "body") return true;

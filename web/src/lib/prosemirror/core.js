@@ -20,11 +20,11 @@ import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
 import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, parseTypstHeadingCall, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
 import { findMetadataTitle, replaceTypstField, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
 import { findLatexMetadataFields, replaceLatexMetadataField } from "./latex-authors.js";
-import { latexEnvironmentDeclarations } from "./latex-macros.js";
-import { parseLatexDrawnFigure } from "./latex-figure.js";
+import { latexCommandArgumentAtoms, latexCommandDeclarations, latexEnvironmentDeclarations } from "./latex-macros.js";
+import { parseLatexDrawnFigure, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { scanTypstBareUrls, scanTypstCitations } from "./typst-inline-objects.js";
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexFrontmatter, parseLatexLetter } from "./latex-classes.js";
-import { parseTypstContentCall, parseTypstScope, scanContentCall, typstFunctionDeclarations } from "./typst-content-calls.js";
+import { parseTypstContentCall, parseTypstScope, scanContentCall, scanTypstInlineObjects, typstFunctionDeclarations } from "./typst-content-calls.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
@@ -40,7 +40,7 @@ export const nodeSpecs = {
   list_item: { content: "paragraph block*", defining: true, attrs: { raw: { default: null }, marker: { default: "" }, trailing: { default: "" }, format: { default: null } }, parseDOM: [{ tag: "li" }], toDOM: () => ["li", 0] },
   ...tableNodeSpecs,
   blockquote: blockquoteNodeSpec,
-  figure: { group: "block", content: "paragraph paragraph?", atom: false, isolating: true, attrs: { src: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, labelInsideCaption: { default: false }, labelSource: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
+  figure: { group: "block", content: "paragraph+", atom: false, isolating: true, attrs: { src: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, labelInsideCaption: { default: false }, labelSource: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
   math_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-math-inline", "data-math": node.attrs.value }, node.attrs.value] },
   math_display: { group: "block", atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, environment: { default: "" }, label: { default: "" }, raw: { default: null }, format: { default: null }, inlineJoinBefore: { default: null }, inlineJoinAfter: { default: null } }, toDOM: node => ["div", { class: "pm-math-display", "data-math": node.attrs.value }, node.attrs.value] },
   literal: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, raw: { default: "" }, format: { default: null } }, toDOM: node =>
@@ -63,7 +63,7 @@ export const markSpecs = {
   strong: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, parseDOM: [{ tag: "strong" }, { tag: "b" }, { tag: "span.pm-strong" }], toDOM: () => ["strong", 0] },
   em: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, parseDOM: [{ tag: "em" }, { tag: "i" }, { tag: "span.pm-em" }], toDOM: () => ["em", 0] },
   em_nested: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["em", 0] },
-  link: { attrs: { destination: { default: "" }, title: { default: "" }, sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: mark => ["span", { class: "pm-link", "data-destination": mark.attrs.destination, title: mark.attrs.title || undefined }, 0] },
+  link: { attrs: { destination: { default: "" }, title: { default: "" }, sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: mark => ["span", { class: "pm-link", "data-destination": mark.attrs.destination, title: mark.attrs.title || undefined }, 0] },
   ...styleMarkSpecs,
 };
 
@@ -104,10 +104,12 @@ function parseInline(s, fmt, context = {}, markState = null) {
   const candidates = [
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
     ...(fmt === "latex" ? scanLatexLineBreaks(s) : []),
+    ...(fmt === "latex" ? latexCommandArgumentAtoms(s, context.latexMacros).map(atom => ({ ...atom, raw: true })) : []),
     ...scanInlineCode(s, fmt).map(span => ({ ...span, rawInline: true })),
     ...(fmt === "typst" ? scanTypstScripts(s).map(script => ({ ...script, script: true })) : []),
     ...(fmt === "typst" ? scanTypstBareUrls(s).map(url => ({ ...url, typstBareUrl: true })) : []),
     ...(fmt === "typst" ? scanTypstCitations(s).map(citation => ({ ...citation, typstCitation: true })) : []),
+    ...(fmt === "typst" ? scanTypstInlineObjects(s) : []),
     ...(fmt === "typst" ? Array.from(s.matchAll(/(?<!\\)\\[ \t]*(?:\r?\n|$)/g), match => ({ from: match.index, to: match.index + match[0].length, hardBreak: true, value: match[0] })) : []),
     ...scanNestedMarkWrappers(s, fmt),
     ...scanSymbols(s, fmt).map(symbol => symbol.value == null
@@ -137,6 +139,36 @@ function parseInline(s, fmt, context = {}, markState = null) {
         value: candidate.key, originalValue: candidate.key,
         locator: candidate.locator, raw: candidate.value, format: fmt,
       }));
+      at = candidate.to;
+      continue;
+    }
+    if ("inlineObjectAtom" in candidate) {
+      out.push(node("raw_inline", { value: candidate.value, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
+    if ("inlineObjectWrapper" in candidate) {
+      const inner = parseInline(s.slice(candidate.bodyFrom, candidate.bodyTo), fmt, context, markState);
+      const safeInner = inner.length > 0 && inner.every(item => item.type === "text" &&
+        (item.marks || []).every(mark => ["strong", "em"].includes(mark.type)));
+      if (!safeInner) out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
+      else {
+        const markType = candidate.name === "link" ? "link" : "typst_rotate";
+        const outer = { type: markType, attrs: {
+          sourceOpen: candidate.sourceOpen, sourceClose: candidate.sourceClose,
+          sourceId: `pm-native-${++markState.sequence}`, sourceOrder: 0,
+          ...(candidate.name === "link" ? { destination: candidate.destination } : { args: candidate.args }),
+        } };
+        for (const item of inner) {
+          const marks = (item.marks || []).map(mark => ({
+            ...mark,
+            attrs: { ...mark.attrs, sourceOrder: (mark.attrs?.sourceOrder ?? 0) + 1 },
+          }));
+          marks.push(outer);
+          marks.sort((a, b) => (a.attrs?.sourceOrder ?? 0) - (b.attrs?.sourceOrder ?? 0));
+          out.push({ ...item, marks });
+        }
+      }
       at = candidate.to;
       continue;
     }
@@ -357,6 +389,17 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
       const caption = captionBlock?.value || "";
       if (/\\caption\b/.test(trim) && !captionBlock) return node("raw_block", { value: s, format: fmt });
       if (src) {
+        const subfigureCaptions = parseLatexSubfigureCaptions(trim);
+        if (subfigureCaptions) {
+          const children = subfigureCaptions.map(range => node("paragraph", {}, parseInline(range.value, fmt, context)));
+          return withOriginal(node("figure", {
+            ...rawAttrs, src,
+            label: /\\label\{([^}]+)\}/.exec(trim)?.[1] || "",
+            options: /\\begin\{(?:figure\*?|table\*?)\}(\[[^\]]*\])?/.exec(trim)?.[1] || "",
+            graphicsOptions: /\\includegraphics(\[[^\]]*\])?/.exec(trim)?.[1] || "",
+            environment: /^\\begin\{(figure\*?|table\*?)\}/.exec(trim)?.[1] || "figure",
+          }, children), s, fmt);
+        }
         const labelInCaption = /\\label\s*\{([^}]+)\}$/.exec(caption);
         const visibleCaption = labelInCaption ? caption.replace(labelInCaption[0], "") : caption;
         const children = [node("paragraph", {}, parseInline(visibleCaption, fmt, context))];
@@ -711,6 +754,7 @@ export function parse(source, format = "latex") {
     theorems: format === "latex" ? new Map([["ltgexample", null], ["LTXexample", null], ...latexEnvironmentDeclarations(source), ...latexTheoremDeclarations(source)]) : new Map(),
     typstContainers: format === "typst" ? typstContainerDeclarations(source) : new Map(),
     typstFunctions: format === "typst" ? typstFunctionDeclarations(source) : new Set(),
+    latexMacros: format === "latex" ? latexCommandDeclarations(source) : undefined,
     latexBookLike: format === "latex" ? latexBookLike(source) : false,
   };
   const start = format === "latex" ? source.search(/\\begin\{document\}/) : -1;
@@ -946,6 +990,16 @@ function renderBlock(n, fmt) {
   if (n.type === "figure") {
     const caption = renderInlineChildren(children[0]?.content || [], fmt);
     if (a.raw && fmt === "latex") {
+      const captions = parseLatexSubfigureCaptions(a.raw);
+      if (captions) {
+        if (children.length !== captions.length) throw new Error("Cannot change the number of subcaptions");
+        let raw = a.raw;
+        for (let i = captions.length - 1; i >= 0; i--) {
+          const { from, to } = captions[i];
+          raw = raw.slice(0, from) + renderInlineChildren(children[i].content || [], fmt) + raw.slice(to);
+        }
+        return raw;
+      }
       let raw = replaceBracedCaption(a.raw, /\\caption(?:\[[^\]]*\])?\s*\{/, "{", caption + (a.labelInsideCaption ? a.labelSource || `\\label{${a.label}}` : ""));
       const range = figureNoteRange(raw);
       if (children.length > 1 && range) {

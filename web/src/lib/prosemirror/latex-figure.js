@@ -65,6 +65,35 @@ export function parseLatexDrawnFigure(source, parseInline) {
   };
 }
 
+/** Parse a simple figure's main and subfigure captions as ordered source spans. */
+export function parseLatexSubfigureCaptions(source) {
+  if (typeof source !== "string" || !/\\begin\{subfigure\}/.test(source) ||
+      /(?:^|[^\\])(?:\\\\)*%/.test(source)) return null;
+  const mainMatches = [...source.matchAll(/\\caption(?![A-Za-z@])/g)];
+  const subfigureRanges = [...source.matchAll(/\\begin\{subfigure\}(?:\[[^\]]*\])?(?:\{[^{}]*\})?([\s\S]*?)\\end\{subfigure\}/g)]
+    .map(match => ({ from: match.index, to: match.index + match[0].length }));
+  const subMatches = [...source.matchAll(/\\subcaption(?![A-Za-z@])/g)];
+  if (mainMatches.length !== 1 || !subfigureRanges.length || !subMatches.length ||
+      subMatches.some(match => !subfigureRanges.some(range => match.index >= range.from && match.index < range.to))) return null;
+
+  const parseCaption = (match, command) => {
+    let at = match.index + command.length;
+    if (source[at] === "[") {
+      at = balancedGroupEnd(source, at, "[", "]");
+      if (at == null) return null;
+    }
+    while (/\s/.test(source[at] || "")) at++;
+    if (source[at] !== "{") return null;
+    const end = balancedGroupEnd(source, at, "{", "}");
+    if (end == null) return null;
+    return { from: at + 1, to: end - 1, value: source.slice(at + 1, end - 1) };
+  };
+  const main = parseCaption(mainMatches[0], "\\caption");
+  const subcaptions = subMatches.map(match => parseCaption(match, "\\subcaption"));
+  if (!main || subcaptions.some(caption => !caption || /\\label\s*\{/.test(caption.value)) || /\\label\s*\{/.test(main.value)) return null;
+  return [main, ...subcaptions].sort((a, b) => a.from - b.from);
+}
+
 export function figureNoteRange(source) {
   const head = /\\par\s*\\smallskip\s*(\{\\footnotesize\s+)/.exec(source);
   if (!head) return null;

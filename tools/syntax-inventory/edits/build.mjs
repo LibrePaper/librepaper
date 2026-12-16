@@ -72,6 +72,21 @@ function typstDocument(rec, example) {
 }
 
 function markupDocument(rec, example) {
+  const frontmatter = /^---[ \t]*\r?\n[\s\S]*?^---[ \t]*(?:\r?\n|$)/m.exec(example);
+  if (frontmatter?.index === 0 && example.slice(frontmatter[0].length).trim()) {
+    const header = frontmatter[0].replace(/\r?\n$/, "");
+    const body = example.slice(frontmatter[0].length);
+    const prefix = `${header}\n\n${BEFORE}\n\n`;
+    const source = `${prefix}${body}\n\n${AFTER}\n`;
+    const bodyStart = prefix.length;
+    const splitAt = frontmatter[0].length;
+    return {
+      source,
+      offset: 0,
+      mapOffset: (index) => index < splitAt ? index : bodyStart + index - splitAt,
+      beside: true,
+    };
+  }
   if (PREAMBLE.has(rec.context)) {
     const wrapped = example.split('\n')[0].trim() !== '---';
     const front = wrapped ? `---\n${example}\n---` : example;
@@ -141,7 +156,8 @@ function joinFixture(item, where, records, errors) {
     const n = count(example, text);
     if (nth === undefined && n !== 1) problem(`${key} ${JSON.stringify(text)} occurs ${n} times in the example: give nth`);
     if (nth > n) problem(`${key} ${JSON.stringify(text)} has no occurrence ${nth}`);
-    return { text, at: doc.offset + nthIndex(example, text, nth) };
+    const index = nthIndex(example, text, nth);
+    return { text, at: doc.mapOffset ? doc.mapOffset(index) : doc.offset + index };
   });
   const type = locate('type');
   const objects = locate('objects');

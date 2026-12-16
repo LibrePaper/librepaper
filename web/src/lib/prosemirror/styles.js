@@ -88,6 +88,13 @@ export const styleMarkSpecs = {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, args: { default: "" } },
     toDOM: () => ["span", { class: "pm-typst-box" }, 0],
   },
+  typst_rotate: {
+    attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null }, args: { default: "" } },
+    toDOM(mark) {
+      const angle = /^\s*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:deg|rad|turn)\s*$/.test(mark.attrs.args) ? mark.attrs.args.trim() : "";
+      return ["span", { class: "pm-typst-rotate", style: angle ? `display:inline-block;transform:rotate(${angle})` : "" }, 0];
+    },
+  },
   typst_scope: { attrs: { sourceOpen: { default: "#[" }, sourceClose: { default: "]" } }, toDOM: () => ["span", { class: "pm-typst-scope" }, 0] },
   text_color: {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, color: { default: "" } },
@@ -114,6 +121,28 @@ const escapedAt = (source, index) => {
 export function scanStyleInline(source, format) {
   const found = [];
   if (format === "latex") {
+    for (const match of source.matchAll(/\\(alert|marginpar|footnotetext)(?![A-Za-z@])[ \t]*/g)) {
+      if (escapedAt(source, match.index)) continue;
+      const name = match[1];
+      let cursor = match.index + match[0].length;
+      if (name === "alert" && source[cursor] === "<") {
+        const close = source.indexOf(">", cursor + 1);
+        if (close < 0) continue;
+        cursor = close + 1;
+      } else if (name !== "alert" && source[cursor] === "[") {
+        const close = balancedGroupEnd(source, cursor, "[", "]");
+        if (close == null || name === "footnotetext" && !/^\d+$/.test(source.slice(cursor + 1, close - 1).trim())) continue;
+        cursor = close;
+      }
+      while (/[ \t]/.test(source[cursor] || "")) cursor++;
+      if (source[cursor] !== "{") continue;
+      const end = balancedGroupEnd(source, cursor, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end)) || !source.slice(cursor + 1, end - 1).trim()) continue;
+      found.push({ from: match.index, to: end, contentFrom: cursor + 1, contentTo: end - 1,
+        open: source.slice(match.index, cursor + 1), close: "}",
+        ...(name === "alert" ? { type: "text_color", color: "red" }
+          : { type: "text_style", args: name === "marginpar" ? "style:italic" : "size:0.8em" }) });
+    }
     const enquote = /\\enquote\*?\s*\{/g;
     for (const match of source.matchAll(enquote)) {
       const openAt = match.index + match[0].lastIndexOf("{");

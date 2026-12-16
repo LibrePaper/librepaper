@@ -7,8 +7,8 @@ import { cvEntryRange, parseLatexBodyClassField } from "./latex-classes.js";
 import { latexEnvironmentDefinitionEnd } from "./latex-macros.js";
 import { scanSymbols } from "./symbols.js";
 import { scanTypstScripts } from "./typst-script.js";
-import { typstLiteralBoxSpans } from "./styles.js";
-import { typstContentCall, typstScope } from "./typst-content-calls.js";
+import { scanStyleInline, typstLiteralBoxSpans } from "./styles.js";
+import { scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
 // blocks. Classification happens on complete lines so command arguments are
@@ -24,6 +24,7 @@ const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align",
 function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   // These bounded class fields are projected as literal body paragraphs.
   if (parseLatexBodyClassField(line, () => [])) return false;
+  if (/^\s*\\(?:footnotetext|marginpar|alert)\b/.test(line) && scanStyleInline(line.trim(), "latex").some(span => span.from === 0 && span.to === line.trim().length)) return false;
   // A moderncv entry is safe when its editable description is; the fields are shown as structure.
   const entry = cvEntryRange(line);
   if (entry) return isLatexUnsafe(line.slice(entry.bodyStart, entry.bodyEnd), environments);
@@ -66,6 +67,10 @@ function isTypstUnsafe(line, containers = new Map()) {
     if (remainder.trim() === "") return false;
   }
   if (typstLiteralRect(line)) return false;
+  // Classify surrounding prose independently of supported calls and their URL arguments.
+  for (const wrapper of scanTypstInlineObjects(line).reverse()) {
+    line = line.slice(0, wrapper.from) + " " + line.slice(wrapper.to);
+  }
   if (/^\s*#(?:set|show|let|for|import|include)\b/.test(line)) return true;
   const blockQuote = typstBlockQuoteArgs(line, { closed: true }) != null;
   const customNames = new Set(["theorem", "assumption", "proof", "lemma", "proposition", "corollary", "definition", "example", "remark"]);

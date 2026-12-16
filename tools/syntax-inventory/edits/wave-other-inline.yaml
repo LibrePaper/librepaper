@@ -1,0 +1,111 @@
+- id: latex.text.corref
+  hidden:
+    - '\begin{frontmatter}'
+    - '\title{Rainfall and Crop Yield}'
+    - '\author{Jane Doe\corref{cor1}}'
+    - '\cortext[cor1]{Corresponding author}'
+    - '\ead{jane@example.org}'
+    - '\end{frontmatter}'
+
+- id: latex.beamer.alert
+  type: ['The result is', significant, 'at the five percent level']
+  hidden: ['\alert<2>{', '}']
+
+- id: latex.figure.subref
+  type: [{text: Model A, nth: 1}, Model B, 'Fitted curves for two models.', Panel, 'shows the fit for Model A', 'and Figure', 'gives both']
+  objects:
+    - |-
+      \begin{figure}[htbp]
+        \centering
+        \begin{subfigure}[b]{0.45\linewidth}
+          \includegraphics[width=\linewidth]{figure.png}
+          \subcaption{Model A}
+          \label{fig:modela}
+        \end{subfigure}
+        \begin{subfigure}[b]{0.45\linewidth}
+          \includegraphics[width=\linewidth]{figure.png}
+          \subcaption{Model B}
+          \label{fig:modelb}
+        \end{subfigure}
+        \caption{Fitted curves for two models.}
+        \label{fig:fits}
+      \end{figure}
+    - '\subref{fig:modela}'
+    - '\ref{fig:fits}'
+  hidden: ['\begin{figure}', '\begin{subfigure}', '\includegraphics', '\subcaption{', '\label{', '\end{subfigure}', '\caption{', '\end{figure}', '\subref{fig:modela}', '\ref{fig:fits}']
+
+- id: latex.figure.includegraphics-height
+  type: ['Image fixed at four centimetres tall.']
+  objects:
+    - |-
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[height=4cm]{figure.png}
+        \caption{Image fixed at four centimetres tall.}
+      \end{figure}
+  hidden: ['\begin{figure}', '\includegraphics', '\caption{', '\end{figure}']
+
+- id: latex.figure.includegraphics-scale
+  type: ['Image at half of its natural size.']
+  objects:
+    - |-
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[scale=0.5]{figure.png}
+        \caption{Image at half of its natural size.}
+      \end{figure}
+  hidden: ['\begin{figure}', '\includegraphics', '\caption{', '\end{figure}']
+
+- id: latex.figure.includegraphics-trim-clip
+  type: ['Image cropped to remove the margins.']
+  objects:
+    - |-
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[trim={1cm 2cm 1cm 1.5cm}, clip, width=0.7\linewidth]{figure.png}
+        \caption{Image cropped to remove the margins.}
+      \end{figure}
+  hidden: ['\begin{figure}', '\includegraphics', '\caption{', '\end{figure}']
+
+- id: latex.inline.footnotemark-footnotetext
+  type: ['A mark in running text', 'and the note elsewhere', 'Set in the footnote area.']
+  objects: ['\footnotemark[1]']
+  hidden: ['\footnotemark', '\footnotetext[1]{', '}']
+
+- id: latex.inline.marginpar
+  type: ['The data are from 2019.', 'Check the source.']
+  hidden: ['\marginpar{', '}']
+
+- id: latex.inline.email-link
+  type: [Write to, {text: jane@example.org, nth: 2}, with questions]
+  hidden: ['\href{mailto:jane@example.org}{', '}']
+
+- id: latex.layout.foreignlanguage
+  type: ['The term', mouton, means sheep]
+  hidden: ['\foreignlanguage{french}{', '}']
+
+- id: latex.macro.prose-macro
+  type: [The, 'collected responses from ten partners']
+  objects: ['\newcommand{\surveyname}{\textsc{Harbor Survey 2021}}', '\surveyname{}']
+  hidden: ['\newcommand', '\textsc{']
+
+- id: latex.macro.nested-definition
+  type: ['We used', 'for all runs']
+  objects: ['\newcommand{\tool}{\textsc{Ensemble}}', '\newcommand{\toolversion}{\tool{} v2}', '\toolversion{}']
+  hidden: ['\newcommand', '\textsc{']
+
+- id: latex.macro.unbraced-argument
+  type: ['The keywords are', {text: and, nth: 2}]
+  objects: ['\newcommand\kw[1]{\emph{#1}}', '\kw n', '\kw p']
+  hidden: ['\newcommand', '\emph{']
+
+- id: latex.macro.braced-argument-with-groups
+  objects: ['\newcommand{\sizenote}[1]{\textit{#1}}', '\sizenote{Sample {\small size} equals 40 units}']
+  hidden: ['\newcommand', '\textit{']
+
+- id: latex.paragraphs-lists.newline-command
+  type: [Rainfall, 'and yield are measured by county']
+  hidden: ['\newline']
+
+- id: latex.structure.thanks
+  hidden: ['\author{Jane Doe\thanks{Corresponding author: jane@example.org.}}']
