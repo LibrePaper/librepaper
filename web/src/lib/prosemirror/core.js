@@ -5,6 +5,7 @@ import { protect } from "./opaque.js";
 import { balancedGroupEnd, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { projectComments, restoreComments } from "./comments.js";
 import { styleMarkSpecs, scanStyleInline } from "./styles.js";
+import { scanSymbols } from "./symbols.js";
 import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexList, parseTypstContainer, typstContainerDeclarations } from "./advanced.js";
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
@@ -60,6 +61,9 @@ function parseInline(s, fmt, context = {}) {
   const known = fmt === "latex" ? supportedLatexCommands : new Set([...supportedTypstCommands].filter(name => !typstCustomContainers.has(name) || context.typstContainers?.has(name)));
   const candidates = [
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
+    ...scanSymbols(s, fmt).map(symbol => symbol.value == null
+      ? ({ from: symbol.from, to: symbol.to, raw: true, value: symbol.raw })
+      : ({ from: symbol.from, to: symbol.to, symbol: true, rawSymbol: symbol.raw, value: symbol.value })),
     ...Array.from(s.matchAll(re), match => ({ from: match.index, to: match.index + match[0].length, match })),
     ...findLinkCandidates(s, fmt),
     ...scanStyleInline(s, fmt),
@@ -71,6 +75,11 @@ function parseInline(s, fmt, context = {}) {
     if (candidate.from > at) out.push(textNode(s.slice(at, candidate.from)));
     if ("literal" in candidate) {
       out.push(node("literal", { value: candidate.value, raw: candidate.literal, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
+    if ("symbol" in candidate) {
+      out.push(node("literal", { value: candidate.value, raw: candidate.rawSymbol, format: fmt }));
       at = candidate.to;
       continue;
     }
