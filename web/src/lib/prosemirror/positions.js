@@ -183,23 +183,16 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     sourcePoints.push({ source: start, visual, association: -1 });
     if (end !== start) sourcePoints.push({ source: end, visual, association: 1 });
   };
-  const textMap = (textNode, visualStart, sourceStart) => {
-    const value = textNode.text;
-    const marks = textNode.marks || [];
-    const wrappers = marks.map(mark => ({
-      open: mark.attrs?.sourceOpen || (format === "latex" ? mark.type.name === "strong" ? "\\textbf{" : "\\emph{" : mark.type.name === "strong" ? "*" : "_"),
-      close: mark.attrs?.sourceClose || (format !== "latex" && mark.attrs?.sourceOpen) || (format === "latex" ? "}" : mark.type.name === "strong" ? "*" : "_"),
-    }));
-    let open = "", close = "";
-    for (const wrapper of wrappers) { open = wrapper.open + open; close += wrapper.close; }
-    const start = sourceStart + open.length;
-    if (!source.startsWith(open + value + close, sourceStart)) return null;
-    const boundaries = /[^\x20-\x7e]/.test(value) ? new Set(graphemeBoundaries(value)) : null;
-    textIntervals.push({ visualStart, visualEnd: visualStart + value.length, sourceStart: start, sourceEnd: start + value.length, boundaries });
-    hidden(visualStart, sourceStart, start);
-    hidden(visualStart + value.length, start + value.length, start + value.length + close.length);
-    return start + value.length + close.length;
-  };
+  const textWrappers = textNode => (textNode.marks || []).map((mark, index) => ({
+    type: mark.type.name,
+    open: mark.attrs?.sourceOpen || (format === "latex" ? mark.type.name === "strong" ? "\\textbf{" : "\\emph{" : mark.type.name === "strong" ? "*" : "_"),
+    close: mark.attrs?.sourceClose || (format === "latex" ? "}" : mark.type.name === "strong" ? "*" : "_"),
+    id: mark.attrs?.sourceId ?? null,
+    order: mark.attrs?.sourceOrder ?? index,
+  })).sort((a, b) => a.order - b.order);
+  const sameWrapper = (a, b) => a.id != null || b.id != null
+    ? a.id != null && a.id === b.id
+    : a.type === b.type && a.open === b.open && a.close === b.close;
   const atomSource = item => {
     const attrs = item.attrs;
     if (attrs.raw != null) return attrs.raw;
@@ -211,13 +204,37 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   const mapInlineChildren = (parent, parentPos, start, end) => {
     let visual = parentPos + 1;
     let sourceCursor = start;
+    let active = [];
+    const hiddenToken = (atVisual, token) => {
+      if (!token || !source.startsWith(token, sourceCursor)) return false;
+      hidden(atVisual, sourceCursor, sourceCursor + token.length);
+      sourceCursor += token.length;
+      return true;
+    };
+    const transition = (desired, atVisual) => {
+      let common = 0;
+      while (common < active.length && common < desired.length && sameWrapper(active[common], desired[common])) common++;
+      for (let i = active.length - 1; i >= common; i--) if (!hiddenToken(atVisual, active[i].close)) return false;
+      active = active.slice(0, common);
+      for (let i = common; i < desired.length; i++) {
+        if (!hiddenToken(atVisual, desired[i].open)) return false;
+        active.push(desired[i]);
+      }
+      return true;
+    };
     for (let index = 0; index < parent.childCount; index++) {
       const child = parent.child(index);
       if (isText(child)) {
-        const next = textMap(child, visual, sourceCursor);
-        if (next == null) return false;
-        sourceCursor = next;
+        const beforeWrappers = sourceCursor;
+        if (!transition(textWrappers(child), visual) || !source.startsWith(child.text, sourceCursor)) return false;
+        const textStart = sourceCursor;
+        hidden(visual, beforeWrappers, textStart);
+        const boundaries = /[^\x20-\x7e]/.test(child.text) ? new Set(graphemeBoundaries(child.text)) : null;
+        textIntervals.push({ visualStart: visual, visualEnd: visual + child.text.length, sourceStart: textStart, sourceEnd: textStart + child.text.length, boundaries });
+        sourceCursor += child.text.length;
+        hidden(visual + child.text.length, sourceCursor, sourceCursor);
       } else if (child.isInline) {
+        if (!transition([], visual)) return false;
         const raw = atomSource(child);
         if (raw == null || !source.startsWith(raw, sourceCursor)) return false;
         add(visual, sourceCursor, -1);
@@ -227,6 +244,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       } else return false;
       visual += child.nodeSize;
     }
+    if (!transition([], visual)) return false;
     if (sourceCursor !== end) return false;
     if (!parent.childCount) add(visual, sourceCursor);
     return true;

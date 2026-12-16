@@ -180,3 +180,59 @@ export const supportedTypstCommands = new Set([
   "strong", "emph", "figure", "cite", "ref", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",
   "lemma", "proposition", "corollary", "definition", "example", "remark", "underline", "strike", "smallcaps", "text", "highlight", "super", "sub",
 ]);
+/** Find bounded strong/emphasis wrappers and keep their native nesting order. */
+export function scanNestedMarkWrappers(source, format) {
+  const candidates = [];
+  if (format === "latex") {
+    for (const match of source.matchAll(/\\(textbf|emph|textit)\b/g)) {
+      let open = match.index + match[0].length;
+      while (/[ \t]/.test(source[open] || "\0")) open++;
+      if (source[open] !== "{") continue;
+      const end = balancedGroupEnd(source, open, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      candidates.push({
+        from: match.index, to: end, contentFrom: open + 1, contentTo: end - 1,
+        markType: match[1] === "textbf" ? "strong" : "em",
+        open: source.slice(match.index, open + 1), close: "}",
+      });
+    }
+    return candidates;
+  }
+  for (const match of source.matchAll(/#(strong|emph)\b/g)) {
+    let open = match.index + match[0].length;
+    while (/[ \t]/.test(source[open] || "\0")) open++;
+    if (source[open] !== "[") continue;
+    const end = balancedGroupEnd(source, open, "[", "]");
+    if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+    candidates.push({
+      from: match.index, to: end, contentFrom: open + 1, contentTo: end - 1,
+      markType: match[1] === "strong" ? "strong" : "em", open: source.slice(match.index, open + 1), close: "]",
+    });
+  }
+  const escaped = index => {
+    let slashes = 0;
+    for (let at = index - 1; at >= 0 && source[at] === "\\"; at--) slashes++;
+    return slashes % 2 === 1;
+  };
+  const word = char => Boolean(char && /[\p{L}\p{N}]/u.test(char));
+  for (let at = 0; at < source.length; at++) {
+    const marker = source[at];
+    if ((marker !== "*" && marker !== "_") || escaped(at) || source[at - 1] === marker || source[at + 1] === marker) continue;
+    if (marker === "_" && word(source[at - 1])) continue;
+    if (/\s/.test(source[at + 1] || "\0")) continue;
+    let close = at + 1;
+    for (; close < source.length; close++) {
+      if (source[close] !== marker || escaped(close) || source[close - 1] === marker || source[close + 1] === marker) continue;
+      if (marker === "_" && word(source[close + 1])) continue;
+      if (/\s/.test(source[close - 1] || "\0")) continue;
+      break;
+    }
+    if (close >= source.length || close === at + 1) continue;
+    candidates.push({
+      from: at, to: close + 1, contentFrom: at + 1, contentTo: close,
+      markType: marker === "*" ? "strong" : "em", open: marker, close: marker,
+    });
+    at = close;
+  }
+  return candidates;
+}

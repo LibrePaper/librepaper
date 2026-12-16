@@ -2,7 +2,7 @@ import { findLinkCandidates } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
-import { balancedGroupEnd, scanInlineCode, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { balancedGroupEnd, scanInlineCode, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { projectComments, restoreComments } from "./comments.js";
 import { styleMarkSpecs, scanStyleInline } from "./styles.js";
 import { scanSymbols } from "./symbols.js";
@@ -38,8 +38,8 @@ export const nodeSpecs = {
 
 /** @type {Record<string, import("prosemirror-model").MarkSpec>} */
 export const markSpecs = {
-  strong: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, parseDOM: [{ tag: "strong" }, { tag: "b" }, { tag: "span.pm-strong" }], toDOM: () => ["strong", 0] },
-  em: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, parseDOM: [{ tag: "em" }, { tag: "i" }, { tag: "span.pm-em" }], toDOM: () => ["em", 0] },
+  strong: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, parseDOM: [{ tag: "strong" }, { tag: "b" }, { tag: "span.pm-strong" }], toDOM: () => ["strong", 0] },
+  em: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, parseDOM: [{ tag: "em" }, { tag: "i" }, { tag: "span.pm-em" }], toDOM: () => ["em", 0] },
   link: { attrs: { destination: { default: "" }, title: { default: "" }, sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: mark => ["span", { class: "pm-link", "data-destination": mark.attrs.destination, title: mark.attrs.title || undefined }, 0] },
   ...styleMarkSpecs,
 };
@@ -56,7 +56,8 @@ function withOriginal(n, raw, fmt) {
   n.attrs.original = fingerprint(n);
   return n;
 }
-function parseInline(s, fmt, context = {}) {
+function parseInline(s, fmt, context = {}, markState = null) {
+  markState ||= { sequence: 0 };
   const out = [];
   const re = fmt === "latex"
     ? /\\textbf\{([^{}]*)\}|\\emph\{([^{}]*)\}|\\textit\{([^{}]*)\}|\\(citep|citet|citeauthor|citeyear|citealt|citealp|parencite|textcite|autocite|smartcite|cite|cref|Cref|vref|Vref|eqref|ref|pageref|autoref)\*?(?:\[[^\]]*\]){0,2}\s*\{([^{}]*)\}|\$([^$\n]+)\$|\\\(([^\n]*?)\\\)|\{\\(bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g
@@ -66,6 +67,7 @@ function parseInline(s, fmt, context = {}) {
   const candidates = [
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
     ...scanInlineCode(s, fmt).map(span => ({ ...span, rawInline: true })),
+    ...scanNestedMarkWrappers(s, fmt),
     ...scanSymbols(s, fmt).map(symbol => symbol.value == null
       ? ({ from: symbol.from, to: symbol.to, raw: true, value: symbol.raw })
       : ({ from: symbol.from, to: symbol.to, symbol: true, rawSymbol: symbol.raw, value: symbol.value })),
@@ -102,6 +104,30 @@ function parseInline(s, fmt, context = {}) {
       const { destination, title, sourceOpen, sourceClose } = candidate;
       if (candidate.editable) out.push({ type: "text", text: candidate.text, marks: [{ type: "link", attrs: { destination, title, sourceOpen, sourceClose } }] });
       else out.push(node("raw_inline", { value: candidate.value, format: fmt }));
+      at = candidate.to;
+      continue;
+    }
+    if ("markType" in candidate) {
+      const inner = parseInline(s.slice(candidate.contentFrom, candidate.contentTo), fmt, context, markState);
+      if (!inner.length || inner.some(item => item.type !== "text" || (item.marks || []).some(mark =>
+        mark.type === candidate.markType || !["strong", "em"].includes(mark.type)))) {
+        out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
+      } else {
+        const sourceId = `pm-native-${++markState.sequence}`;
+        const outer = { type: candidate.markType, attrs: {
+          sourceOpen: candidate.open, sourceClose: candidate.close,
+          sourceId, sourceOrder: 0,
+        } };
+        for (const item of inner) {
+          const marks = (item.marks || []).map(mark => ({
+            ...mark,
+            attrs: { ...mark.attrs, sourceOrder: (mark.attrs?.sourceOrder ?? 0) + 1 },
+          }));
+          marks.push(outer);
+          marks.sort((a, b) => (a.attrs?.sourceOrder ?? 0) - (b.attrs?.sourceOrder ?? 0));
+          out.push({ type: "text", text: item.text, marks });
+        }
+      }
       at = candidate.to;
       continue;
     }
@@ -443,14 +469,44 @@ export function parse(source, format = "latex") {
 }
 
 function plain(n) { return n.type === "text" ? n.text : n.type === "literal" ? n.attrs.value : (n.content || []).map(plain).join(""); }
+function textWrappers(n, fmt) {
+  return (n.marks || []).map((mark, index) => ({
+    type: mark.type,
+    open: mark.attrs?.sourceOpen || (fmt === "latex" ? mark.type === "strong" ? "\\textbf{" : "\\emph{" : mark.type === "strong" ? "*" : "_"),
+    close: mark.attrs?.sourceClose || (fmt === "latex" ? "}" : mark.type === "strong" ? "*" : "_"),
+    id: mark.attrs?.sourceId ?? null,
+    order: mark.attrs?.sourceOrder ?? index,
+  })).sort((a, b) => a.order - b.order);
+}
+function sameTextWrapper(a, b) {
+  return a.id != null || b.id != null ? a.id != null && a.id === b.id
+    : a.type === b.type && a.open === b.open && a.close === b.close;
+}
+function renderInlineChildren(children, fmt) {
+  let result = "", active = [];
+  const closeTo = count => { while (active.length > count) result += active.pop().close; };
+  for (const child of children || []) {
+    if (child.type === "text") {
+      const desired = textWrappers(child, fmt);
+      let common = 0;
+      while (common < active.length && common < desired.length && sameTextWrapper(active[common], desired[common])) common++;
+      closeTo(common);
+      for (let i = common; i < desired.length; i++) { result += desired[i].open; active.push(desired[i]); }
+      result += child.text;
+    } else {
+      closeTo(0);
+      result += ["literal", "math_inline", "citation", "raw_inline"].includes(child.type)
+        ? renderInline(child, fmt)
+        : plain(child);
+    }
+  }
+  closeTo(0);
+  return result;
+}
 function renderInline(n, fmt) {
   if (n.type === "literal") return n.attrs.raw;
   if (n.type === "raw_inline") return n.attrs.value;
-  if (n.type === "text") {
-    let s = n.text;
-    for (const mark of n.marks || []) s = `${mark.attrs?.sourceOpen || (fmt === "latex" ? mark.type === "strong" ? "\\textbf{" : "\\emph{" : mark.type === "strong" ? "*" : "_")}${s}${mark.attrs?.sourceClose || (fmt === "latex" ? "}" : mark.type === "strong" ? "*" : "_")}`;
-    return s;
-  }
+  if (n.type === "text") return renderInlineChildren([n], fmt);
   if (n.type === "math_inline") {
     if (n.attrs.raw && n.attrs.value === n.attrs.originalValue) return n.attrs.raw;
     if (n.attrs.raw?.startsWith("\\(")) return `\\(${n.attrs.value}\\)`;
@@ -465,12 +521,12 @@ function renderInline(n, fmt) {
       : `@${n.attrs.value}`;
     return fmt === "latex" ? `\\cite{${n.attrs.value}}` : `@${n.attrs.value}`;
   }
-  return (n.content || []).map(x => renderInline(x, fmt)).join("");
+  return renderInlineChildren(n.content || [], fmt);
 }
 function renderBlock(n, fmt) {
   const a = n.attrs || {};
   const children = n.content || [];
-  const text = children.map(x => ["text", "literal", "math_inline", "citation", "raw_inline"].includes(x.type) ? renderInline(x, fmt) : plain(x)).join("");
+  const text = renderInlineChildren(children, fmt);
   if (a.raw && a.original === fingerprint(n)) return a.raw;
   // Keep the exact native wrapper, including short titles, stars and labels.
   if (n.type === "heading" && a.raw) {
@@ -478,7 +534,7 @@ function renderBlock(n, fmt) {
     if (fmt === "typst") return serializeTypstHeading(a.raw, text, a.level) ?? a.raw;
   }
   if (n.type === "heading") return `${a.leading || ""}${fmt === "latex" ? `\\${a.command || latexHeadingCommandForLevel(a.level, Boolean(a.bookLike))}${a.optional ? `[${a.optional}]` : ""}{${text}}` : `${"=".repeat(a.level)} ${text}`}${a.trailing || ""}`;
-  if (n.type === "paragraph") return `${a.leading || ""}${children.map(x => renderInline(x, fmt)).join("")}${a.trailing || ""}`;
+  if (n.type === "paragraph") return `${a.leading || ""}${renderInlineChildren(children, fmt)}${a.trailing || ""}`;
   if (n.type === "container") {
     const body = fmt === "typst"
       ? children.map(x => renderBlock(x, fmt).trim()).join("\n")
@@ -505,7 +561,7 @@ function renderBlock(n, fmt) {
   }
   if (n.type === "math_display") return a.raw && a.value === a.originalValue ? a.raw : (fmt === "latex" ? `\\begin{${a.environment || "equation"}}\n${a.value}${a.label ? `\n\\label{${a.label}}` : ""}\n\\end{${a.environment || "equation"}}` : `$\n${a.value}\n$`);
   if (n.type === "figure") {
-    const caption = children[0]?.content?.map(x => renderInline(x, fmt)).join("") || "";
+    const caption = renderInlineChildren(children[0]?.content || [], fmt);
     if (a.raw && fmt === "latex") return replaceBracedCaption(a.raw, /\\caption(?:\[[^\]]*\])?\s*\{/, "{", caption);
     if (a.raw && fmt === "typst") return replaceBracedCaption(a.raw, /caption:\s*\[/, "[", caption);
     return fmt === "latex" ? `\\begin{${a.environment || "figure"}}${a.options || ""}\n${a.leading || ""}\\includegraphics${a.graphicsOptions || ""}{${a.src}}\n\\caption{${caption}}${a.trailing || ""}${a.label ? `\n\\label{${a.label}}` : ""}\n\\end{${a.environment || "figure"}}` : `#figure(image("${a.src}"), caption: [${caption}])${a.label ? ` <${a.label}>` : ""}`;
