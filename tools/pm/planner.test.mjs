@@ -34,6 +34,40 @@ function textAt(doc, needle, occurrence = 0) {
   return found;
 }
 
+const sourceOnlyAttrs = new Set([
+  "raw", "original", "originalValue", "source", "sourceRanges", "sourceRange",
+  "sourceOpen", "sourceClose", "sourceId", "sourceOrder", "format",
+  "prefix", "suffix", "leading", "trailing", "offsets", "bodyStart", "bodyEnd",
+]);
+function semanticTree(node) {
+  const attrs = Object.fromEntries(Object.entries(node.attrs || {})
+    .filter(([key]) => !sourceOnlyAttrs.has(key))
+    .sort(([a], [b]) => a.localeCompare(b)));
+  if (attrs.listRanges) attrs.listRanges = attrs.listRanges.map(({ kind }) => kind);
+  const marks = (node.marks || []).map(mark => ({
+    type: mark.type.name,
+    attrs: Object.fromEntries(Object.entries(mark.attrs || {})
+      .filter(([key]) => !sourceOnlyAttrs.has(key))
+      .sort(([a], [b]) => a.localeCompare(b))),
+  })).sort((a, b) => a.type.localeCompare(b.type));
+  return {
+    type: node.type.name,
+    ...(node.isText ? { text: node.text } : {}),
+    ...(Object.keys(attrs).length ? { attrs } : {}),
+    ...(marks.length ? { marks } : {}),
+    ...(node.childCount ? { content: Array.from({ length: node.childCount }, (_, index) => semanticTree(node.child(index))) } : {}),
+  };
+}
+
+function nthIndex(source, needle, occurrence) {
+  let at = -1;
+  for (let index = 0; index <= occurrence; index++) {
+    at = source.indexOf(needle, at + 1);
+    assert.notEqual(at, -1, `missing native text ${JSON.stringify(needle)} occurrence ${occurrence}`);
+  }
+  return at;
+}
+
 function runPlan(source, format, buildTransaction, before = null) {
   const initial = before || EditorState.create({ schema, doc: docFor(source, format) });
   const tr = buildTransaction(initial);
@@ -279,27 +313,54 @@ test("seeded edit sequences plan, reparse, undo and redo around syntax and inter
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
     let seed = 0x5eed + format.length * 977;
     const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed; };
+    const choose = () => random() >>> 16;
     for (let index = 0; index < sequenceCount; index++) {
       const suffix = (random() >>> 0).toString(36).slice(0, 5);
-      const marked = `beta-${suffix}`;
-      const initialSource = format === "latex"
-        ? String.raw`\begin{document}
-Alpha \textbf{${marked}} gamma.
-\end{document}`
-        : format === "typst"
-          ? `Alpha *${marked}* gamma.`
-          : format === "quarto"
-            ? `---\ntitle: Fuzz ${suffix}\n---\n\nAlpha **${marked}** gamma.`
-            : `Alpha **${marked}** gamma.`;
+      const targetWord = `Echo-${suffix}`;
+      const variant = choose() % 4;
+      const prefix = format === "latex" ? String.raw`\begin{document}`
+        : format === "quarto" ? `---\ntitle: Fuzz ${suffix}\n---`
+          : "";
+      const wrapLatex = body => `${prefix}\n${body}\n\\end{document}`;
+      const wrapBody = body => format === "latex" ? wrapLatex(body)
+        : format === "quarto" ? `${prefix}\n\n${body}` : body;
+      const paragraph = format === "latex"
+        ? `Alpha \\textbf{${targetWord}} ${targetWord} gamma.`
+        : format === "typst" ? `Alpha *${targetWord}* ${targetWord} gamma.`
+          : `Alpha **${targetWord}** ${targetWord} gamma.`;
+      let body;
+      if (variant === 0) {
+        // Keep the original short marked-text family in the rotation.
+        body = `Lead. ${paragraph}\nNested ${targetWord}. Tail.`;
+      } else if (variant === 1) {
+        // Repeated identical targets in nested structures exercise nth ownership.
+        body = format === "latex"
+          ? `\\begin{quote}\nLead. \\textbf{${targetWord}} ${targetWord} gamma.\nNested \\emph{${targetWord}} ${targetWord}. Tail.\n\\end{quote}`
+          : format === "typst"
+            ? `+ Lead. *${targetWord}* ${targetWord} gamma.\n  + Nested _${targetWord}_ ${targetWord}. Tail.`
+            : `- Lead. **${targetWord}** ${targetWord} gamma.\n  - Nested *${targetWord}* ${targetWord}. Tail.`;
+      } else if (variant === 2) {
+        // Retain a hidden comment adjacent to, but outside, the edit target.
+        const comment = format === "latex" ? "% keep this comment"
+          : format === "typst" ? "// keep this comment" : "<!-- keep this comment -->";
+        body = `${comment}\n\nLead. ${paragraph}\nNested ${targetWord}. Tail.`;
+      } else {
+        // A malformed sibling stays opaque while the neighboring prose remains editable.
+        const malformed = format === "latex" ? String.raw`\unknown{unfinished`
+          : format === "typst" ? "#unknown(unfinished"
+            : "[unfinished link";
+        body = `Lead. ${paragraph}\nNested ${targetWord}. Tail.\n\n${malformed}`;
+      }
+      const initialSource = wrapBody(body);
       let source = initialSource;
       let state = EditorState.create({schema, doc: docFor(source, format), plugins: [history()]});
-      const targetWord = ["Alpha", marked, "gamma"][random() % 3];
-      const target = textAt(state.doc, targetWord);
-      const at = Math.min(targetWord.length - 1, random() % targetWord.length);
+      const occurrence = choose() % (variant === 1 ? 4 : 3);
+      const target = textAt(state.doc, targetWord, occurrence);
+      const at = choose() % targetWord.length;
       const originalChar = targetWord[at];
-      let replacement = String.fromCharCode(97 + random() % 26);
+      let replacement = String.fromCharCode(97 + choose() % 26);
       if (replacement === originalChar) replacement = replacement === "z" ? "y" : String.fromCharCode(replacement.charCodeAt(0) + 1);
-      const localSourceAt = initialSource.indexOf(targetWord) + at;
+      const localSourceAt = nthIndex(initialSource, targetWord, occurrence) + at;
       const expectedLocal = initialSource.slice(0, localSourceAt) + replacement + initialSource.slice(localSourceAt + 1);
       const firstResult = runPlan(source, format, current => current.tr.insertText(replacement, target.from + at, target.from + at + 1), state);
       assert.equal(typeof firstResult.result.reason, "undefined", `${format} sequence ${index} local edit rejected`);
@@ -310,11 +371,13 @@ Alpha \textbf{${marked}} gamma.
       const fresh = docFor(source, format);
       fresh.check();
       assert.equal(serialize(fresh.toJSON(), format), source, `${format} sequence ${index} fresh parse`);
+      assert.deepEqual(semanticTree(state.doc), semanticTree(fresh), `${format} sequence ${index} live/fresh semantic tree after local edit`);
 
-      const punctuation = textAt(state.doc, ".");
-      const remoteAt = expectedLocal.lastIndexOf(".") + 1;
+      const remoteBefore = Boolean(choose() & 1);
+      const anchor = textAt(state.doc, remoteBefore ? "Lead." : "Tail.");
+      const remoteAt = (remoteBefore ? initialSource.indexOf("Lead.") : initialSource.lastIndexOf("Tail.")) + (remoteBefore ? "Lead." : "Tail.").length;
       const expectedRemote = source.slice(0, remoteAt) + "!" + source.slice(remoteAt);
-      const remoteTr = state.tr.insertText("!", punctuation.to).setMeta("addToHistory", false);
+      const remoteTr = state.tr.insertText("!", anchor.to).setMeta("addToHistory", false);
       const remoteAfter = state.apply(remoteTr);
       const remoteMap = createPositionMap(docFor(source, format), source, format);
       const remotePlan = planTransaction({before: state, after: remoteAfter, source, format, map: remoteMap, transactions: [remoteTr]});
@@ -322,7 +385,9 @@ Alpha \textbf{${marked}} gamma.
       source = remotePlan.source;
       assert.equal(source, expectedRemote, `${format} sequence ${index} remote source`);
       state = remoteAfter;
-      assert.equal(serialize(docFor(source, format).toJSON(), format), source, `${format} sequence ${index} interleaving reparse`);
+      const remoteFresh = docFor(source, format);
+      assert.equal(serialize(remoteFresh.toJSON(), format), source, `${format} sequence ${index} interleaving reparse`);
+      assert.deepEqual(semanticTree(state.doc), semanticTree(remoteFresh), `${format} sequence ${index} live/fresh semantic tree after remote edit`);
 
       let undone;
       assert(undo(state, transaction => { undone = transaction; }), `${format} sequence ${index} undo available`);
@@ -331,12 +396,13 @@ Alpha \textbf{${marked}} gamma.
       const undoPlan = planTransaction({before: state, after: undoAfter, source, format, map: undoMap, transactions: [undone]});
       assert.equal(typeof undoPlan.reason, "undefined", `${format} sequence ${index} undo rejected`);
       source = undoPlan.source;
-      const expectedUndoAt = initialSource.indexOf("gamma.") + "gamma.".length;
-      const expectedUndo = initialSource.slice(0, expectedUndoAt) + "!" + initialSource.slice(expectedUndoAt);
+      const expectedUndo = initialSource.slice(0, remoteAt) + "!" + initialSource.slice(remoteAt);
       assert.equal(source, expectedUndo, `${format} sequence ${index} independent undo result`);
       state = undoAfter;
-      assert(source.includes("gamma.!"), `${format} sequence ${index} undo preserves interleaving`);
-      assert.equal(serialize(docFor(source, format).toJSON(), format), source, `${format} sequence ${index} undo fresh parse`);
+      assert(source.includes(remoteBefore ? "Lead.!" : "Tail.!"), `${format} sequence ${index} undo preserves interleaving`);
+      const undoFresh = docFor(source, format);
+      assert.equal(serialize(undoFresh.toJSON(), format), source, `${format} sequence ${index} undo fresh parse`);
+      assert.deepEqual(semanticTree(state.doc), semanticTree(undoFresh), `${format} sequence ${index} live/fresh semantic tree after undo`);
 
       let redone;
       assert(redo(state, transaction => { redone = transaction; }), `${format} sequence ${index} redo available`);
@@ -345,11 +411,12 @@ Alpha \textbf{${marked}} gamma.
       const redoPlan = planTransaction({before: state, after: redoAfter, source, format, map: redoMap, transactions: [redone]});
       assert.equal(typeof redoPlan.reason, "undefined", `${format} sequence ${index} redo rejected`);
       source = redoPlan.source;
-      const expectedRedoAt = expectedLocal.lastIndexOf(".") + 1;
-      const expectedRedo = expectedLocal.slice(0, expectedRedoAt) + "!" + expectedLocal.slice(expectedRedoAt);
+      const expectedRedo = expectedLocal.slice(0, remoteAt) + "!" + expectedLocal.slice(remoteAt);
       assert.equal(source, expectedRedo, `${format} sequence ${index} independent redo result`);
       state = redoAfter;
-      assert.equal(serialize(docFor(source, format).toJSON(), format), source, `${format} sequence ${index} redo fresh parse`);
+      const redoFresh = docFor(source, format);
+      assert.equal(serialize(redoFresh.toJSON(), format), source, `${format} sequence ${index} redo fresh parse`);
+      assert.deepEqual(semanticTree(state.doc), semanticTree(redoFresh), `${format} sequence ${index} live/fresh semantic tree after redo`);
       sequences++;
     }
     assert.equal(sequences % sequenceCount, 0);
