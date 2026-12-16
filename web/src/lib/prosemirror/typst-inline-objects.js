@@ -19,6 +19,22 @@ function isIgnored(index, ranges) {
   return ranges.some(range => range.from <= index && index < range.to);
 }
 
+/** Keep Typst's semicolon terminator with a bare embedded identifier atom. */
+export function scanTypstSemicolonWords(source) {
+  if (!source.includes(";")) return [];
+  const ignored = [
+    ...ignoredRanges(source),
+    ...Array.from(source.matchAll(/\$[^$\n]+\$/g), match => ({ from: match.index, to: match.index + match[0].length })),
+  ];
+  const found = [];
+  for (const match of source.matchAll(/#([A-Za-z_][\w-]*);/g)) {
+    const from = match.index;
+    if (escaped(source, from) || isIgnored(from, ignored)) continue;
+    found.push({ from, to: from + match[0].length, raw: true, value: match[0] });
+  }
+  return found;
+}
+
 /** Find plain URLs outside Typst strings, comments, code, and script expressions. */
 export function scanTypstBareUrls(source) {
   if (!/https?:\/\//i.test(source)) return [];

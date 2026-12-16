@@ -1,0 +1,93 @@
+- id: typst.outline.depth
+  type: [Introduction, Scope, Detail left out]
+  objects: ['#outline(depth: 2)']
+  hidden: ['#outline(', ')', '= ', '== ', '=== ']
+
+- id: typst.outline.title
+  type: [Introduction]
+  objects: ['#outline(title: [Contents])']
+  hidden: ['#outline(', 'title: [', '])', '= ']
+
+- id: typst.outline.figures-list
+  type: ['A sample plot.']
+  objects:
+    - |-
+      #outline(
+        title: [List of Figures],
+        target: figure.where(kind: image),
+      )
+    - |-
+      #figure(
+        image("figure.png", width: 40%),
+        caption: [A sample plot.],
+      )
+  hidden: ['#outline(', 'title: [', 'target:', '#figure(', 'image(', 'caption: [']
+
+- id: typst.outline.tables-list
+  type: [{text: Dose, nth: 1}, Response, '10', '0.3', {text: Dose, nth: 2}, response.]
+  objects:
+    - |-
+      #outline(
+        title: [List of Tables],
+        target: figure.where(kind: table),
+      )
+  hidden: ['#outline(', 'title: [', 'target:', '#figure(', 'table(', 'columns: 2', 'caption: [']
+  note: The outline is a generated object; the table cells and caption remain structured editable content.
+
+- id: typst.layout.counter-page-display
+  type: [This is page]
+  objects: ['#context counter(page).display()']
+  hidden: ['#context']
+
+- id: typst.array.map-method
+  type: []
+  objects: ['#(1, 2, 3).map(x => x * 2).map(str).join(", ")']
+  hidden: []
+
+- id: typst.datetime.display-method
+  type: []
+  objects: ['#datetime(year: 2026, month: 3, day: 9).display("[year]-[month]-[day]")']
+  hidden: []
+
+- id: typst.code.semicolon-end
+  type: [The, plural, is, here.]
+  objects: ['#let word = "cat"', '#word;']
+  hidden: ['#let ', '#word', ';']
+
+- id: typst.scripting.expression-parenthesised
+  type: ['Number:', and, '[', ']']
+  objects: ['#(1 + 2)', '#(3 * 4)']
+  hidden: ['#(']
+  note: Typst prints the brackets around the second expression as literal punctuation.
+
+- id: typst.scripting.context-block-nested
+  type: [Introduction]
+  objects:
+    - |-
+      #context [
+        Heading number: #counter(heading).get().first()
+      ]
+  hidden: ['#set heading(', '= ']
+
+- id: typst.scripting.query-selector
+  type: [One, Two]
+  objects: ['#context query(heading.where(level: 1)).len()']
+  hidden: ['#set heading(', '= ']
+
+- id: typst.styling.numbering-pattern
+  type: []
+  objects:
+    - '#numbering("1.a.i", 1, 2)'
+    - '#numbering("I – 1", 12, 2)'
+    - '#numbering("(1)", 4)'
+  hidden: ['\']
+
+- id: typst.bibliography.style-option
+  type: [A claim with a source.]
+  objects: ['@smith2020', '#bibliography("references.bib", style: "apa")']
+  hidden: ['#bibliography(', 'style:']
+
+- id: typst.bibliography.title-option
+  type: [A claim with a source.]
+  objects: ['@smith2020', '#bibliography("references.bib", title: [Works Cited])']
+  hidden: ['#bibliography(', 'title: [']

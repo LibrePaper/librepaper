@@ -1,0 +1,34 @@
+- id: latex.beamer.outline
+  type: [Methods, Outline]
+  objects: ['\tableofcontents[currentsection]']
+  hidden: ['\section{', '\begin{frame}', '\tableofcontents', '\end{frame}']
+
+- id: latex.macro.counter-the-value
+  type: [Item, 'is checked']
+  objects: ['\newcounter{item}', '\setcounter{item}{7}', '\theitem{}']
+  hidden: ['\newcounter', '\setcounter', '\theitem']
+
+- id: latex.classes.book-tableofcontents
+  type: [Introduction, Text]
+  objects: ['\tableofcontents']
+  hidden: ['\tableofcontents', '\chapter{', '}']
+
+- id: latex.structure.tableofcontents
+  type: [Introduction, 'Rainfall shapes harvests']
+  objects: ['\tableofcontents']
+  hidden: ['\tableofcontents', '\section{', '}']
+
+- id: markdown.bibliography.refs-div
+  type: ['Some text with a citation']
+  objects:
+    - '[@smith2020]'
+    - |-
+      ::: {#refs}
+      :::
+  hidden: ['::: {#refs}', ':::']
+
+- id: quarto.metadata.date-today
+  hidden: ['---', 'date: today']
+
+- id: quarto.metadata.toc
+  hidden: ['---', 'toc: true', 'toc-depth: 3', 'toc-title: "Contents"', 'toc-location: left']

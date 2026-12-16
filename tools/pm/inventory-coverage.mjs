@@ -110,12 +110,13 @@ for (const row of rows) {
     for (const classification of row.classification) priority.classifications[classification]++;
   }
 }
-console.log(JSON.stringify({ summary, prioritySummary, names: extractedNames(entries.map(({ rec }) => rec), { details: process.argv.includes("--names") }), inventoryProblems: problems.length, limits: [
+const names = extractedNames(entries.map(({ rec }) => rec), { details: process.argv.includes("--names") });
+console.log(JSON.stringify({ summary, prioritySummary, names, inventoryProblems: problems.length, limits: [
   "Adjacent edits exercise only generated Before/After sentinels and are not human-authored construct edits.",
   "Projection types describe parser output. Structured rendered candidates are node-shape classifications only and do not prove visual rendering or editability.",
   "Projected native source/raw identifies raw_block, raw_inline, and literal node projection; it does not prove a source fallback UI.",
   "Edit evidence summarizes passing planner fixtures: direct typing requires replacement and insertion; source-dialog-tested means only that the object-source planner fixture passed.",
   "Every example and variant has its own parse, roundtrip, adjacent-edit, projection, and classification result. Dedicated edit fixtures cover base record variants only; proposed editable fields remain separate.",
 ], rows: process.argv.includes("--json") ? rows : undefined }, null, 2));
-if (problems.length || [...editOutcomes.values()].flat().some(outcome => !outcome.ok) || rows.some(row => !row.roundtrip || row.status !== "parsed" ||
+if (names.typstGlyphs.missingCount || names.typstGlyphs.wrongCount || problems.length || [...editOutcomes.values()].flat().some(outcome => !outcome.ok) || rows.some(row => !row.roundtrip || row.status !== "parsed" ||
     Object.values(row.adjacent).some(value => value !== "exact" && value !== "unavailable"))) process.exitCode = 1;

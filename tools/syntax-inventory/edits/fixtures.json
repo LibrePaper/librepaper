@@ -11870,6 +11870,204 @@
     "beside": true
   },
   {
+    "id": "latex.beamer.outline",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{beamer}\n\\begin{document}\n\nBefore stays.\n\n\\section{Methods}\n\\begin{frame}{Outline}\n  \\tableofcontents[currentsection]\n\\end{frame}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\section{Methods}\n\\begin{frame}{Outline}\n  \\tableofcontents[currentsection]\n\\end{frame}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Methods",
+        "at": 65
+      },
+      {
+        "text": "Outline",
+        "at": 88
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\tableofcontents[currentsection]",
+        "at": 99
+      }
+    ],
+    "hidden": [
+      "\\section{",
+      "\\begin{frame}",
+      "\\tableofcontents",
+      "\\end{frame}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.counter-the-value",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcounter{item}\n\\setcounter{item}{7}\nItem \\theitem{} is checked.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcounter{item}\n\\setcounter{item}{7}\nItem \\theitem{} is checked.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Item",
+        "at": 96
+      },
+      {
+        "text": "is checked",
+        "at": 112
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newcounter{item}",
+        "at": 57
+      },
+      {
+        "text": "\\setcounter{item}{7}",
+        "at": 75
+      },
+      {
+        "text": "\\theitem{}",
+        "at": 101
+      }
+    ],
+    "hidden": [
+      "\\newcounter",
+      "\\setcounter",
+      "\\theitem"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.book-tableofcontents",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{book}\n\\begin{document}\n\nBefore stays.\n\n\\tableofcontents\n\\chapter{Introduction}\nText.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\tableofcontents\n\\chapter{Introduction}\nText.",
+    "offset": 54,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 80
+      },
+      {
+        "text": "Text",
+        "at": 94
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\tableofcontents",
+        "at": 54
+      }
+    ],
+    "hidden": [
+      "\\tableofcontents",
+      "\\chapter{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.tableofcontents",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\tableofcontents\n\\section{Introduction}\nRainfall shapes harvests.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\tableofcontents\n\\section{Introduction}\nRainfall shapes harvests.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 83
+      },
+      {
+        "text": "Rainfall shapes harvests",
+        "at": 97
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\tableofcontents",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "\\tableofcontents",
+      "\\section{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.bibliography.refs-div",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nSome text with a citation [@smith2020].\n\n::: {#refs}\n:::\n\nAfter stays.\n",
+    "example": "Some text with a citation [@smith2020].\n\n::: {#refs}\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Some text with a citation",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "[@smith2020]",
+        "at": 41
+      },
+      {
+        "text": "::: {#refs}\n:::",
+        "at": 56
+      }
+    ],
+    "hidden": [
+      "::: {#refs}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.date-today",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ndate: today\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ndate: today\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "date: today"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.toc",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ntoc: true\ntoc-depth: 3\ntoc-title: \"Contents\"\ntoc-location: left\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ntoc: true\ntoc-depth: 3\ntoc-title: \"Contents\"\ntoc-location: left\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "toc: true",
+      "toc-depth: 3",
+      "toc-title: \"Contents\"",
+      "toc-location: left"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.text.corref",
     "format": "latex",
     "context": "metadata",
@@ -12356,6 +12554,445 @@
     "objects": [],
     "hidden": [
       "\\author{Jane Doe\\thanks{Corresponding author: jane@example.org.}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.outline.depth",
+    "format": "typst",
+    "context": "block",
+    "source": "#set heading(numbering: \"1.\")\n\nBefore stays.\n\n#outline(depth: 2)\n\n= Introduction\n== Scope\n=== Detail left out\n\nAfter stays.\n",
+    "example": "#outline(depth: 2)\n\n= Introduction\n== Scope\n=== Detail left out",
+    "offset": 46,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 68
+      },
+      {
+        "text": "Scope",
+        "at": 84
+      },
+      {
+        "text": "Detail left out",
+        "at": 94
+      }
+    ],
+    "objects": [
+      {
+        "text": "#outline(depth: 2)",
+        "at": 46
+      }
+    ],
+    "hidden": [
+      "#outline(",
+      ")",
+      "= ",
+      "== ",
+      "=== "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.outline.title",
+    "format": "typst",
+    "context": "block",
+    "source": "#set heading(numbering: \"1.\")\n\nBefore stays.\n\n#outline(title: [Contents])\n\n= Introduction\n\nAfter stays.\n",
+    "example": "#outline(title: [Contents])\n\n= Introduction",
+    "offset": 46,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 77
+      }
+    ],
+    "objects": [
+      {
+        "text": "#outline(title: [Contents])",
+        "at": 46
+      }
+    ],
+    "hidden": [
+      "#outline(",
+      "title: [",
+      "])",
+      "= "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.outline.figures-list",
+    "format": "typst",
+    "context": "block",
+    "source": "#set heading(numbering: \"1.\")\n\nBefore stays.\n\n#outline(\n  title: [List of Figures],\n  target: figure.where(kind: image),\n)\n\n#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [A sample plot.],\n)\n\nAfter stays.\n",
+    "example": "#outline(\n  title: [List of Figures],\n  target: figure.where(kind: image),\n)\n\n#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [A sample plot.],\n)",
+    "offset": 46,
+    "type": [
+      {
+        "text": "A sample plot.",
+        "at": 180
+      }
+    ],
+    "objects": [
+      {
+        "text": "#outline(\n  title: [List of Figures],\n  target: figure.where(kind: image),\n)",
+        "at": 46
+      },
+      {
+        "text": "#figure(\n  image(\"figure.png\", width: 40%),\n  caption: [A sample plot.],\n)",
+        "at": 124
+      }
+    ],
+    "hidden": [
+      "#outline(",
+      "title: [",
+      "target:",
+      "#figure(",
+      "image(",
+      "caption: ["
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.outline.tables-list",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#outline(\n  title: [List of Tables],\n  target: figure.where(kind: table),\n)\n\n#figure(\n  table(\n    columns: 2,\n    [Dose], [Response],\n    [10], [0.3],\n  ),\n  caption: [Dose response.],\n)\n\nAfter stays.\n",
+    "example": "#outline(\n  title: [List of Tables],\n  target: figure.where(kind: table),\n)\n\n#figure(\n  table(\n    columns: 2,\n    [Dose], [Response],\n    [10], [0.3],\n  ),\n  caption: [Dose response.],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Dose",
+        "at": 131
+      },
+      {
+        "text": "Response",
+        "at": 139
+      },
+      {
+        "text": "10",
+        "at": 155
+      },
+      {
+        "text": "0.3",
+        "at": 161
+      },
+      {
+        "text": "Dose",
+        "at": 184
+      },
+      {
+        "text": "response.",
+        "at": 189
+      }
+    ],
+    "objects": [
+      {
+        "text": "#outline(\n  title: [List of Tables],\n  target: figure.where(kind: table),\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#outline(",
+      "title: [",
+      "target:",
+      "#figure(",
+      "table(",
+      "columns: 2",
+      "caption: ["
+    ],
+    "note": "The outline is a generated object; the table cells and caption remain structured editable content.",
+    "beside": true
+  },
+  {
+    "id": "typst.layout.counter-page-display",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nThis is page #context counter(page).display().\n\nAfter stays.\n",
+    "example": "This is page #context counter(page).display().",
+    "offset": 15,
+    "type": [
+      {
+        "text": "This is page",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "#context counter(page).display()",
+        "at": 28
+      }
+    ],
+    "hidden": [
+      "#context"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.array.map-method",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#(1, 2, 3).map(x => x * 2).map(str).join(\", \")\n\nAfter stays.\n",
+    "example": "#(1, 2, 3).map(x => x * 2).map(str).join(\", \")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#(1, 2, 3).map(x => x * 2).map(str).join(\", \")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.datetime.display-method",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#datetime(year: 2026, month: 3, day: 9).display(\"[year]-[month]-[day]\")\n\nAfter stays.\n",
+    "example": "#datetime(year: 2026, month: 3, day: 9).display(\"[year]-[month]-[day]\")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#datetime(year: 2026, month: 3, day: 9).display(\"[year]-[month]-[day]\")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.code.semicolon-end",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#let word = \"cat\"\nThe plural is #word;s here.\n\nAfter stays.\n",
+    "example": "#let word = \"cat\"\nThe plural is #word;s here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The",
+        "at": 33
+      },
+      {
+        "text": "plural",
+        "at": 37
+      },
+      {
+        "text": "is",
+        "at": 44
+      },
+      {
+        "text": "here.",
+        "at": 55
+      }
+    ],
+    "objects": [
+      {
+        "text": "#let word = \"cat\"",
+        "at": 15
+      },
+      {
+        "text": "#word;",
+        "at": 47
+      }
+    ],
+    "hidden": [
+      "#let ",
+      "#word",
+      ";"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.expression-parenthesised",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nNumber: #(1 + 2) and [#(3 * 4)].\n\nAfter stays.\n",
+    "example": "Number: #(1 + 2) and [#(3 * 4)].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Number:",
+        "at": 15
+      },
+      {
+        "text": "and",
+        "at": 32
+      },
+      {
+        "text": "[",
+        "at": 36
+      },
+      {
+        "text": "]",
+        "at": 45
+      }
+    ],
+    "objects": [
+      {
+        "text": "#(1 + 2)",
+        "at": 23
+      },
+      {
+        "text": "#(3 * 4)",
+        "at": 37
+      }
+    ],
+    "hidden": [
+      "#("
+    ],
+    "note": "Typst prints the brackets around the second expression as literal punctuation.",
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.context-block-nested",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set heading(numbering: \"1.\")\n= Introduction\n#context [\n  Heading number: #counter(heading).get().first()\n]\n\nAfter stays.\n",
+    "example": "#set heading(numbering: \"1.\")\n= Introduction\n#context [\n  Heading number: #counter(heading).get().first()\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 47
+      }
+    ],
+    "objects": [
+      {
+        "text": "#context [\n  Heading number: #counter(heading).get().first()\n]",
+        "at": 60
+      }
+    ],
+    "hidden": [
+      "#set heading(",
+      "= "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.query-selector",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#set heading(numbering: \"1.\")\n= One\n= Two\n#context query(heading.where(level: 1)).len()\n\nAfter stays.\n",
+    "example": "#set heading(numbering: \"1.\")\n= One\n= Two\n#context query(heading.where(level: 1)).len()",
+    "offset": 15,
+    "type": [
+      {
+        "text": "One",
+        "at": 47
+      },
+      {
+        "text": "Two",
+        "at": 53
+      }
+    ],
+    "objects": [
+      {
+        "text": "#context query(heading.where(level: 1)).len()",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "#set heading(",
+      "= "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.numbering-pattern",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#numbering(\"1.a.i\", 1, 2) \\\n#numbering(\"I – 1\", 12, 2) \\\n#numbering(\"(1)\", 4)\n\nAfter stays.\n",
+    "example": "#numbering(\"1.a.i\", 1, 2) \\\n#numbering(\"I – 1\", 12, 2) \\\n#numbering(\"(1)\", 4)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#numbering(\"1.a.i\", 1, 2)",
+        "at": 15
+      },
+      {
+        "text": "#numbering(\"I – 1\", 12, 2)",
+        "at": 43
+      },
+      {
+        "text": "#numbering(\"(1)\", 4)",
+        "at": 72
+      }
+    ],
+    "hidden": [
+      "\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.bibliography.style-option",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\nA claim with a source. @smith2020\n\n#bibliography(\"references.bib\", style: \"apa\")\n\nAfter stays.\n",
+    "example": "A claim with a source. @smith2020\n\n#bibliography(\"references.bib\", style: \"apa\")",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A claim with a source.",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "@smith2020",
+        "at": 38
+      },
+      {
+        "text": "#bibliography(\"references.bib\", style: \"apa\")",
+        "at": 50
+      }
+    ],
+    "hidden": [
+      "#bibliography(",
+      "style:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.bibliography.title-option",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\nA claim with a source. @smith2020\n\n#bibliography(\"references.bib\", title: [Works Cited])\n\nAfter stays.\n",
+    "example": "A claim with a source. @smith2020\n\n#bibliography(\"references.bib\", title: [Works Cited])",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A claim with a source.",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "@smith2020",
+        "at": 38
+      },
+      {
+        "text": "#bibliography(\"references.bib\", title: [Works Cited])",
+        "at": 50
+      }
+    ],
+    "hidden": [
+      "#bibliography(",
+      "title: ["
     ],
     "note": null,
     "beside": true

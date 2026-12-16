@@ -22,7 +22,7 @@ import { findMetadataTitle, replaceTypstField, replaceMetadataTitle, typstSetupE
 import { findLatexMetadataFields, replaceLatexMetadataField } from "./latex-authors.js";
 import { latexCommandArgumentAtoms, latexCommandDeclarations, latexEnvironmentDeclarations } from "./latex-macros.js";
 import { parseLatexDrawnFigure, parseLatexSubfigureCaptions } from "./latex-figure.js";
-import { scanTypstBareUrls, scanTypstCitations } from "./typst-inline-objects.js";
+import { scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords } from "./typst-inline-objects.js";
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexFrontmatter, parseLatexLetter } from "./latex-classes.js";
 import { parseTypstContentCall, parseTypstScope, scanContentCall, scanTypstInlineObjects, typstFunctionDeclarations } from "./typst-content-calls.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
@@ -109,6 +109,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
     ...(fmt === "typst" ? scanTypstScripts(s).map(script => ({ ...script, script: true })) : []),
     ...(fmt === "typst" ? scanTypstBareUrls(s).map(url => ({ ...url, typstBareUrl: true })) : []),
     ...(fmt === "typst" ? scanTypstCitations(s).map(citation => ({ ...citation, typstCitation: true })) : []),
+    ...(fmt === "typst" ? scanTypstSemicolonWords(s) : []),
     ...(fmt === "typst" ? scanTypstInlineObjects(s) : []),
     ...(fmt === "typst" ? Array.from(s.matchAll(/(?<!\\)\\[ \t]*(?:\r?\n|$)/g), match => ({ from: match.index, to: match.index + match[0].length, hardBreak: true, value: match[0] })) : []),
     ...scanNestedMarkWrappers(s, fmt),

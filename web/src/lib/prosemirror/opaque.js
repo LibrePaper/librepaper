@@ -67,6 +67,10 @@ function isTypstUnsafe(line, containers = new Map()) {
     if (remainder.trim() === "") return false;
   }
   if (typstLiteralRect(line)) return false;
+  if (/^\s*#numbering\(/.test(line) && /\\\s*$/.test(line)) {
+    const tokens = scanUnknownInline(line, "typst", supportedTypstBlockCommands);
+    if (tokens.length === 1 && line.slice(tokens[0].to).trim() === "\\") return false;
+  }
   // Classify surrounding prose independently of supported calls and their URL arguments.
   for (const wrapper of scanTypstInlineObjects(line).reverse()) {
     line = line.slice(0, wrapper.from) + " " + line.slice(wrapper.to);

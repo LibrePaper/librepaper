@@ -377,6 +377,10 @@ function linesWithOffsets(source) {
   return lines;
 }
 
+function refsDivOpening(line) {
+  return /^ {0,3}(:{3,})[ \t]+\{#refs\}[ \t]*$/.exec(line);
+}
+
 function splitBlocks(source, format, blockKinds = null) {
   const lines = linesWithOffsets(source);
   const result = [];
@@ -419,12 +423,19 @@ function splitBlocks(source, format, blockKinds = null) {
       continue;
     }
     if (math) continue;
-    if (format === "quarto" && divFences.length) {
+    if (divFences.length && (format === "quarto" || format === "markdown")) {
       const nested = /^[ \t]*(:{3,})[ \t]+\{/.exec(value);
       const close = /^(:{3,})[ \t]*$/.exec(trimmed);
       if (nested) divFences.push(nested[1].length);
       else if (close && close[1].length >= divFences.at(-1)) divFences.pop();
       if (!divFences.length) push(end);
+      continue;
+    }
+    const refs = format !== "org" && refsDivOpening(value.replace(/\r?\n$/, ""));
+    if (refs) {
+      if (source.slice(start, lineStart).trim()) push(lineStart);
+      divFences = [refs[1].length];
+      inList = false;
       continue;
     }
     if (format === "quarto" && (isQuartoCalloutOpening(value.replace(/\r?\n$/, "")) || isQuartoDivOpening(value.replace(/\r?\n$/, "")))) {
@@ -490,6 +501,7 @@ function parseBlock(raw, format, context, blockKind = "normal") {
   const body = raw.slice(lead.length, raw.length - trail.length || raw.length);
   if (!body) return null;
   if (format === "markdown" || format === "quarto") {
+    if (refsDivOpening(body.split(/\r?\n/, 1)[0])) return node("raw_block", { value: raw, format });
     const footnote = /^\[\^([^\]\r\n]+)\]:([ \t]*)([\s\S]*)$/.exec(body);
     if (footnote) {
       const prefix = `${lead}[^${footnote[1]}]:${footnote[2]}`;
