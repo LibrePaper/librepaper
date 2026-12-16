@@ -1,0 +1,84 @@
+# ProseMirror visual editor evidence and open gates
+
+This is an evidence summary for the implementation checklist and decision gates in [§8 and §9 of the visual editor spec](../../SPEC-visual-editor.md). Passing a focused test demonstrates that behavior in its fixture. Each rollout gate needs separate evidence per format.
+
+## Evidence so far
+
+- The standalone ProseMirror test suite covers parsing, native source round trips, mapping and transaction planning, comments, structures, lists, tables, styles, Typst equations and snapshots. The suite is listed in [`tools/pm/package.json`](package.json), with focused cases such as [`planner.test.mjs`](planner.test.mjs), [`fidelity.test.mjs`](fidelity.test.mjs), and [`snapshot.test.mjs`](snapshot.test.mjs). The planner file contains an optional seeded sequence test. The default suite skips it.
+- The integrated [ProseMirror browser test](../../web/tests/browser/prosemirror-browser.mjs) exercises the four primary formats, including Visual and Source switching, edits, undo, comments, review, navigation, tables, cells and two-client behavior through its imported browser cases.
+- At commit `981450e4e`, the real-server, signed-in Reader test passed for LaTeX, Typst, Markdown and Quarto with a local pinned compiler mirror and disposable PostgreSQL. It covers comments and replies, highlights, tracked edits, clean view, preview updates and persisted snapshots. See [`visual-review-browser.mjs`](../../web/tests/e2e/visual-review-browser.mjs), [`reader-review.mjs`](reader-review.mjs), and [`reader-tracking.mjs`](reader-tracking.mjs).
+
+## Open gates
+
+- [`edits-known-gaps.json`](edits-known-gaps.json) records 198 known edit-inventory failures. Per-format directly editable prose coverage has not been measured against an independent annotation set. The 95% criterion remains open.
+- The seeded run exercised 10,000 sequences per format on a narrow family of marked paragraphs. Nested structures, invalid input, broader remote interleavings, held-out projects and writing sessions still need coverage.
+- Browser component checks do not establish behavior on real IMEs, Firefox, WebKit, desktop webviews, mobile devices, screen readers or varied keyboard layouts. Hardware and workload parity with the existing editor also remain to be established.
+- The performance harness measures synchronous `docChanged` dispatch work. Additional main-thread key-event work falls outside that window. The interval from `beforeinput` to the second animation frame approximates paint latency. Display presentation time remains unmeasured. The RAF geometry sample covers the measured scroller and one unaffected paragraph in this Chromium run. `performance.memory` is Chromium-specific when available.
+- Per-format opt-in, rollback and default-selection decisions remain open until every hard gate in [§8](../../SPEC-visual-editor.md) has evidence.
+
+## Local Chromium measurements
+
+[Dispatch results](dispatch-results.csv) include all 24 format and workload pairs per revision, recorded on an AMD Ryzen AI 7 PRO 450 with headless Chromium 157.0.8103.78. Each pair received five trials of 20 identical letter insertions at a fixed word boundary. This intentionally exercises repeated characters. The synthetic 1,531-line fixture differs from the historical manuscript that timed out. These local runs leave the reference-machine comparison open.
+
+| Workload | Format | Baseline median (ms) | Latest median (ms) | Latest p95 (ms) |
+| --- | --- | ---: | ---: | ---: |
+| book-sized | latex | 39.5 | 4.2 | 14.9 |
+| book-sized | typst | 37.5 | 6 | 16.5 |
+| book-sized | markdown | 35.7 | 2.9 | 13.4 |
+| book-sized | quarto | 39.9 | 3.2 | 15.3 |
+| large-paper-100k | latex | 4.8 | 1.9 | 2.9 |
+| large-paper-100k | typst | 3.7 | 1.5 | 1.9 |
+| large-paper-100k | markdown | 15.6 | 0.8 | 1.8 |
+| large-paper-100k | quarto | 16.9 | 0.7 | 1.3 |
+| long-chapter-1531 | latex | 30.9 | 2.8 | 4.5 |
+| long-chapter-1531 | typst | 30.6 | 2.6 | 4 |
+| long-chapter-1531 | markdown | 30.2 | 1.1 | 1.9 |
+| long-chapter-1531 | quarto | 31.7 | 1.1 | 1.7 |
+
+The baseline used the editor measured by `7a6cd3210`. Revision `b6206857d` advanced the native map after eligible word edits. Revision `9a0a840e0` also suspended hidden Markdown and Quarto parsing. All latest median dispatch times fell below 8 ms. The Typst book p95 was 16.5 ms, above the 16 ms target. The editor still shifts later map entries and falls back to full mapping for projected comments. The fixed typing fixture does not measure entering spaces or markup.
+
+Cold mount ends when the ProseMirror view becomes available. Each large paste inserts 16,000 characters. Remote burst time includes creating and importing 20 peer snapshots, so it also measures test setup. Heap values are sampled during each workload and include memory left in the browser from earlier workloads. The geometry probe covers the first warm trial only. Separate late-font, image and compiler traces remain open.
+
+## Reproducing evidence
+
+Run the standalone parser/planner suite from the repository root.
+
+```sh
+cd tools/pm
+bun run test
+```
+
+Run the planner's seeded sequence test for 10,000 sequences in each of the four formats.
+
+```sh
+cd tools/pm
+bun run test:planner:sequences
+```
+
+Run the integrated ProseMirror browser suite from the repository root (requires the web dependencies and Chromium).
+
+```sh
+node web/tests/browser/prosemirror-browser.mjs
+```
+
+Run the opt-in performance corpus through that same browser entry. The default is all four formats and six workloads. Filters accept comma-separated names. Each selected case records cold mount, five warm typing trials, a large paste, remote insert bursts, heap samples and RAF layout geometry. A timeout is reported as a failed measurement.
+
+```sh
+LIBREPAPER_PM_PERF=1 \
+LIBREPAPER_PM_PERF_FORMATS=latex,typst \
+LIBREPAPER_PM_PERF_WORKLOADS=short-article,large-paper-100k \
+node web/tests/browser/prosemirror-browser.mjs
+```
+
+Other workload names are `long-chapter-1531`, `book-sized`, `citation-heavy`, and `hundreds-equations`. `LIBREPAPER_PM_PERF_TIMEOUT_MS` sets the per-phase timeout. `LIBREPAPER_PM_PERF_WARM_TRIALS` overrides the default five trials.
+
+The real-server Reader test needs a built server, Chromium, a disposable PostgreSQL database configured through `LIBREPAPER_TEST_POSTGRES_URL`, and a local pinned LaTeX mirror (or `MIRROR`).
+
+```sh
+LIBREPAPER_TEST_POSTGRES_URL=postgresql://postgres:password@127.0.0.1:5432/librepaper_test \
+node web/tests/e2e/visual-review-browser.mjs /path/to/librepaper /path/to/wasm-latex-mirror
+```
+
+Replace the example URL and paths with a disposable database, built server binary and local mirror.
+
+See [§9 of the spec](../../SPEC-visual-editor.md) for the staged delivery and rollback criteria. Update this status with recorded timings and per-format gate results as evidence becomes available.
