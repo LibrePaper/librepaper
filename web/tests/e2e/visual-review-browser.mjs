@@ -8,9 +8,11 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { ephemeralMirror } from "../helpers/ephemeral-mirror.mjs";
-import { deploymentBinary, startDeployment, until } from "../helpers/deployment.mjs";
+import { deploymentBinary, sessionCookie, startDeployment, until } from "../helpers/deployment.mjs";
 import { checkReaderReview } from "../../../tools/pm/reader-review.mjs";
 import { checkReaderTracking } from "../../../tools/pm/reader-tracking.mjs";
+import { checkReaderPeer } from "../../../tools/pm/reader-peer.mjs";
+import { checkReaderSuggest } from "../../../tools/pm/reader-suggest.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const binary = process.argv[2] || deploymentBinary();
@@ -58,11 +60,23 @@ try {
     url: deployment.browserBase,
   }]);
   const page = await context.newPage();
+  const peerId = deployment.postgres.seedRegisteredAccount({
+    provider: "github", subject: "github:visual-review-peer", handle: "visual-review-peer", displayName: "Visual Review Peer",
+  });
+  const peerCookie = sessionCookie({
+    dataDirectory: deployment.data, accountId: peerId, handle: "visual-review-peer", name: "Visual Review Peer",
+  });
+  const peerContext = await browser.newContext({ viewport: { width: 1500, height: 1000 }, ignoreHTTPSErrors: true });
+  await peerContext.addInitScript(() => localStorage.setItem("librepaper-editor-visual", "true"));
+  await peerContext.addCookies([{ name: "librepaper_session", value: peerCookie.slice(peerCookie.indexOf("=") + 1), url: deployment.browserBase }]);
+  const peer = await peerContext.newPage();
+  const peerErrors = [];
+  peer.on("pageerror", error => peerErrors.push(error.message));
   page.setDefaultTimeout(20000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const wasmDirectory = join(root, "web/wasm");
-  await page.route("**/*.wasm", async route => {
+  const serveWasm = async route => {
     const name = basename(new URL(route.request().url()).pathname);
     const file = join(wasmDirectory, name);
     if (!existsSync(file)) return route.continue();
@@ -72,7 +86,21 @@ try {
       headers: { "access-control-allow-origin": "*" },
       body: readFileSync(file),
     });
-  });
+  };
+  await page.route("**/*.wasm", serveWasm);
+  await peer.route("**/*.wasm", serveWasm);
+
+  async function share(slug, role) {
+    const response = await fetch(new URL(`/api/documents/${slug}/share`, deployment.base), {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: deployment.cookie, "x-librepaper-client": "1" },
+      body: JSON.stringify({ create: { kind: "link", role, name: "Review peer", until: "1d" } }),
+    });
+    const body = await response.json();
+    assert.ok(response.ok, `share ${role}: ${response.status} ${JSON.stringify(body)}`);
+    const url = new URL(body.created.url, deployment.browserBase);
+    return new URL(url.pathname + url.search + url.hash, deployment.browserBase).href;
+  }
 
   async function snapshot(slug) {
     const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, deployment.base), {
@@ -85,6 +113,7 @@ try {
 
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
     const document = await deployment.publish({ title: `Visual review ${format}`, source_format: format, source: sourceFor(format) });
+    const editorUrl = await share(document.slug, "editor");
     await page.goto(new URL(`/docs/${document.slug}`, deployment.browserBase).href);
     await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
     const edited = await checkReaderReview(page, format);
@@ -94,11 +123,23 @@ try {
     assert.ok(Object.values(texts).some(text => text.includes("The first paragraph.")));
     assert.ok(Object.values(texts).some(text => text.includes(edited)));
     await checkReaderTracking(page, format);
+    await peer.goto(editorUrl);
+    await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
+    await checkReaderPeer(page, peer, format);
+    const suggestion = await deployment.publish({ title: `Visual suggestion ${format}`, source_format: format, source: sourceFor(format) });
+    const suggestUrl = await share(suggestion.slug, "suggest");
+    await page.goto(new URL(`/docs/${suggestion.slug}`, deployment.browserBase).href);
+    await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
+    await peer.goto(suggestUrl);
+    await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
+    await checkReaderSuggest(page, peer, format);
     console.log(format, "review, tracking and preview passed");
   }
 
   assert.deepEqual(errors, [], "Reader reports no uncaught page errors");
+  assert.deepEqual(peerErrors, [], "Peer Reader reports no uncaught page errors");
   await context.close();
+  await peerContext.close();
 } finally {
   await browser?.close();
   await deployment?.stop();
