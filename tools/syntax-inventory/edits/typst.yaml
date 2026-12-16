@@ -1,0 +1,686 @@
+- id: typst.graphics.rect-size
+  type: []
+  objects:
+    - '#rect(width: 35%, height: 30pt, fill: luma(230))'
+  hidden: ['#rect(']
+
+- id: typst.graphics.circle-radius
+  type: []
+  objects:
+    - '#circle(radius: 25pt, fill: orange)'
+  hidden: ['#circle(']
+
+- id: typst.graphics.line-length
+  type: []
+  objects:
+    - '#line(length: 100%)'
+    - '#line(length: 4cm, stroke: 2pt + maroon)'
+  hidden: ['#line(']
+
+- id: typst.graphics.stroke-color-sum
+  type: []
+  objects:
+    - '#rect(width: 3cm, height: 1cm, stroke: 2pt + red)'
+  hidden: ['#rect(']
+
+- id: typst.graphics.color-rgb-hex
+  type: ['Blue']
+  objects: []
+  hidden: ['#text(fill: rgb("#1f6feb"))[', ']']
+  note: 'Record is protected, but the content argument is literal prose, so it is typed and the call is hidden.'
+
+- id: typst.graphics.color-named
+  type: ['box']
+  objects: []
+  hidden: ['#rect(fill: navy, stroke: 1pt + black)[', '#text(fill: white)[', ']]']
+  note: 'Record is protected, but the box body is literal content and is typed. The colour arguments are hidden.'
+
+- id: typst.graphics.image-file
+  type: []
+  objects:
+    - '#image("figure.png", width: 80%)'
+  hidden: ['#image(']
+
+- id: typst.graphics.image-figure
+  type: ['molecular', 'See']
+  objects:
+    - 'image("figure.png", width: 80%)'
+    - '@fig-pipeline'
+  hidden: ['#figure(', 'caption: [', '<fig-pipeline>']
+  note: 'Record says block-object. Edited as the image object plus a typed caption inside the figure, with the figure call hidden.'
+
+- id: typst.strong.markup
+  type: ['strong', 'sentence']
+  objects: []
+  hidden: ['*']
+
+- id: typst.strong.function
+  type: ['text', 'function']
+  objects: []
+  hidden: ['#strong[', ']']
+
+- id: typst.emph.markup
+  type: ['emphasis', 'appears']
+  objects: []
+  hidden: ['_']
+
+- id: typst.emph.function
+  type: ['emphasised', 'function']
+  objects: []
+  hidden: ['#emph[', ']']
+
+- id: typst.marks.nested-strong-emph
+  type: ['strong', 'emphasised', 'line']
+  objects: []
+  hidden: ['*', '_']
+
+- id: typst.text.size-argument
+  type: ['Normal', 'larger', 'here']
+  objects: []
+  hidden: ['#text(size: 14pt)[', ']']
+
+- id: typst.text.set-rule
+  hidden: ['#set text(', 'font: "Libertinus Serif", size: 11pt)']
+
+- id: typst.raw.inline-backticks
+  type: ['Call', 'value']
+  objects:
+    - '`print(1)`'
+  hidden: ['`']
+
+- id: typst.quotes.smart-markup
+  type: ['hello', 'everyone']
+  objects: []
+  hidden: []
+
+- id: typst.escape.markup-characters
+  type: ['Price', 'star']
+  objects: []
+  hidden: ['\$', '\#', '\*']
+
+- id: typst.link.url-function
+  type: ['Read', 'online']
+  objects:
+    - '#link("https://typst.app/docs")[Typst documentation]'
+  hidden: ['#link(']
+  note: 'Record says inline-object, so the link is one object. The visible label is prose and could be typed instead.'
+
+- id: typst.link.bare-url
+  type: ['See', 'more']
+  objects:
+    - 'https://typst.app/docs'
+  hidden: []
+
+- id: typst.footnote.function
+  type: ['survey', 'March']
+  objects:
+    - '#footnote[The response rate was 42 percent.]'
+  hidden: ['#footnote[']
+  note: 'The footnote body is an object and is not typed in place.'
+
+- id: typst.code.expression-inline
+  type: ['Two', 'square']
+  objects:
+    - '#(2 + 3)'
+    - '#(4 * 4)'
+  hidden: ['#(']
+
+- id: typst.layout.page-paper
+  hidden: ['#set page("a5")']
+
+- id: typst.layout.page-margin-length
+  hidden: ['#set page(margin: 2cm)']
+
+- id: typst.layout.page-numbering
+  hidden: ['#set page(', 'numbering: "1",', '#lorem(48)']
+
+- id: typst.layout.pagebreak
+  type: ['First', 'Second']
+  objects:
+    - '#pagebreak()'
+  hidden: ['#pagebreak(']
+
+- id: typst.layout.align-block
+  type: ['Centered', 'heading']
+  objects: []
+  hidden: ['#align(center)[', ']']
+
+- id: typst.layout.h-space
+  type: ['Left', 'right']
+  objects:
+    - '#h(2em)'
+  hidden: ['#h(']
+  note: 'Spacing command kept as one object so it is selected, not typed.'
+
+- id: typst.layout.v-space
+  type: ['First', 'Second']
+  objects:
+    - '#v(1em)'
+  hidden: ['#v(']
+
+- id: typst.layout.block
+  type: ['grey', 'paragraph']
+  objects: []
+  hidden: ['#block(', 'fill: luma(240),', ')[']
+  note: 'Record says block-object. The content argument is literal prose, so it is typed and the block call is hidden.'
+
+- id: typst.layout.box
+  type: ['Inline', 'highlighted', 'words']
+  objects: []
+  hidden: ['#box(fill: yellow, inset: 2pt)[', ']']
+  note: 'Record says inline-object. The content argument is literal prose, so it is typed and the box call is hidden.'
+
+- id: typst.layout.grid
+  type: ['Figure', 'Another', 'goes']
+  objects: []
+  hidden: ['#grid(', 'columns: (1fr, 2fr),', 'gutter: 6pt,']
+
+- id: typst.layout.par-justify
+  hidden: ['#set par(justify: true)']
+
+- id: typst.list.markup-bullet
+  type: ['Background', 'Methods', 'survey']
+  objects: []
+  hidden: ['- ']
+
+- id: typst.list.multiline-item
+  type: ['spans', 'indented', 'Short']
+  objects: []
+  hidden: ['- ']
+  note: 'The line break and indentation of the continuation line are one logical space, so no hidden whitespace is listed.'
+
+- id: typst.list.nested
+  type: ['Third', 'Back', 'Another']
+  objects: []
+  hidden: ['- ']
+
+- id: typst.enum.markup-auto
+  type: ['Preparations', 'Conclusions']
+  objects: []
+  hidden: ['+ ']
+
+- id: typst.quote.block
+  type: ['cannot', 'dark']
+  objects: []
+  hidden: ['#quote(block: true)[', ']']
+
+- id: typst.raw.block-fence
+  type: []
+  objects:
+    - |-
+      ```python
+      def area(r):
+          return 3.14 * r * r
+      ```
+  hidden: ['```python', '```']
+
+- id: typst.math.inline-dollar
+  type: ['ratio', 'positive', 'share']
+  objects:
+    - '$a/b$'
+    - '$a$'
+    - '$b$'
+  hidden: ['$']
+
+- id: typst.math.block-dollar
+  type: ['The', 'shown']
+  objects:
+    - '$ integral_0^1 x^2 dif x = 1 / 3 $'
+  hidden: ['$']
+
+- id: typst.math.numbering
+  type: []
+  objects:
+    - '#set math.equation(numbering: "(1)")'
+    - '$ F_n = floor(1 / sqrt(5) phi.alt^n) $'
+  hidden: ['#set math.equation(', 'numbering: "(1)"']
+
+- id: typst.math.label
+  type: []
+  objects:
+    - '#set math.equation(numbering: "(1)")'
+    - '$ E = m c^2 $ <eq-energy>'
+  hidden: ['#set math.equation(', '<eq-energy>']
+
+- id: typst.math.reference
+  type: ['By', 'finite']
+  objects:
+    - '#set math.equation(numbering: "(1)")'
+    - '$ E = m c^2 $ <eq-energy>'
+    - '@eq-energy'
+  hidden: ['#set math.equation(', '<eq-energy>']
+
+- id: typst.math.align-points
+  type: []
+  objects:
+    - |-
+      $ a + b &= c \
+              &= d + e $
+  hidden: ['$', '&=']
+
+- id: typst.math.text-in-quotes
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.frac-slash
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.frac-call
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.sqrt
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.mat
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.script-shorthand
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.predefined-operators
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.arrows-shorthand
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.relations-shorthand
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.greek-lower
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.sum
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.math.integral
+  objects: ['$whole']
+  hidden: ['$']
+
+- id: typst.label.figure
+  type: ['sample', 'trend']
+  objects:
+    - 'image("figure.png", width: 60%)'
+    - '@fig-plot'
+  hidden: ['#figure(', 'caption: [', '<fig-plot>']
+
+- id: typst.label.table
+  type: ['lists', '0.7']
+  objects:
+    - '@tab-dose'
+  hidden: ['#figure(', 'columns: 2,', 'caption: [', '<tab-dose>']
+
+- id: typst.label.equation
+  objects: ['$whole']
+  hidden: ['$']
+  note: 'Math context, so the README wraps the whole record as display math and its prose is not typed. Debatable, since the example mixes prose and math.'
+
+- id: typst.ref.normal
+  type: ['Introduction', 'paper', 'numbers']
+  objects:
+    - '@intro'
+    - '@results'
+  hidden: ['= ', '<intro>', '<results>']
+
+- id: typst.cite.key-markup
+  type: ['noted', 'before']
+  objects:
+    - '@smith2020'
+    - '#bibliography("references.bib")'
+  hidden: ['#bibliography(']
+
+- id: typst.cite.locator-bracket
+  type: ['proven', 'been']
+  objects:
+    - '@smith2020[p. 7]'
+    - '#bibliography("references.bib")'
+  hidden: ['#bibliography(']
+
+- id: typst.cite.function
+  type: ['effect', 'earlier']
+  objects:
+    - '#cite(<smith2020>)'
+    - '#bibliography("references.bib")'
+  hidden: ['#cite(', '#bibliography(']
+
+- id: typst.bibliography.default
+  type: ['claim', 'source']
+  objects:
+    - '@smith2020'
+    - '#bibliography("references.bib")'
+  hidden: ['#bibliography(']
+
+- id: typst.figure.image
+  type: ['curious']
+  objects:
+    - 'image("figure.png", width: 80%)'
+  hidden: ['#figure(', 'caption: [', '<fig-curious>']
+
+- id: typst.figure.table
+  type: ['Experiment', 'results']
+  objects: []
+  hidden: ['#figure(', 'table(', 'caption: [']
+  note: 'Record says block-object. Treated as a simple table in a figure, so its cells are typable and not objects.'
+
+- id: typst.figure.caption-plain
+  type: ['rectangle', 'with']
+  objects:
+    - 'rect(width: 3cm)'
+  hidden: ['#figure(', 'caption: [', ']']
+
+- id: typst.image.function
+  type: []
+  objects:
+    - '#image("figure.png")'
+  hidden: ['#image(']
+
+- id: typst.image.width-height
+  type: []
+  objects:
+    - '#image("figure.png", width: 60%)'
+    - '#image("figure.png", height: 3cm)'
+  hidden: ['#image(']
+
+- id: typst.image.alt
+  type: []
+  objects:
+    - '#image("figure.png", width: 50%, alt: "A line chart of rising sea levels.")'
+  hidden: ['#image(', 'alt: "A line chart of rising sea levels."']
+
+- id: typst.scripting.let-binding
+  type: ['This', 'documentation']
+  objects:
+    - '#let name = "Typst"'
+    - '#name'
+  hidden: ['#let ']
+
+- id: typst.scripting.function-positional
+  type: ['Sum']
+  objects:
+    - '#let my-add(x, y) = x + y'
+    - '#my-add(2, 3)'
+  hidden: ['#let ', '#my-add(']
+
+- id: typst.scripting.function-named-default
+  type: ['imminent', 'tracks']
+  objects:
+    - |-
+      #let alert(body, fill: red) = {
+        rect(fill: fill, inset: 8pt, radius: 4pt, [*Warning:* #body])
+      }
+  hidden: ['#alert[', '#alert(fill: blue)[']
+  note: 'The alert calls pass literal prose as content arguments, so that prose is typed. The declaration is one object.'
+
+- id: typst.scripting.function-content-argument
+  type: ['This', 'markup']
+  objects:
+    - '#let note(body) = block(fill: luma(235), inset: 6pt)[#body]'
+  hidden: ['#note[', '*']
+
+- id: typst.scripting.call-trailing-content
+  type: ['First', 'Second']
+  objects: []
+  hidden: ['#enum(start: 2)[', '][']
+
+- id: typst.scripting.if-else
+  type: []
+  objects:
+    - '#let n = 3'
+    - |-
+      #if n > 2 [
+        Many.
+      ] else [
+        Few.
+      ]
+  hidden: ['#if n > 2 [', '] else [']
+
+- id: typst.scripting.for-array
+  type: []
+  objects:
+    - |-
+      #for c in ("A", "B", "C") [
+        #c is a letter.
+      ]
+  hidden: ['#for c in ("A", "B", "C") [']
+
+- id: typst.scripting.code-block
+  type: []
+  objects:
+    - |-
+      #{
+        let a = [from]
+        let b = [*world*]
+        [hello ]
+        a + [ the ] + b
+      }
+  hidden: ['#{', 'let b = [*world*]']
+
+- id: typst.scripting.content-block
+  type: []
+  objects:
+    - '#let greeting = [*Hey* there!]'
+    - '#greeting and #greeting'
+  hidden: ['#let greeting = [', '*Hey*']
+
+- id: typst.scripting.expression-embed
+  type: ['Hello']
+  objects:
+    - '#"hello".len()'
+  hidden: ['#emph[', ']', '\']
+
+- id: typst.scripting.array-methods
+  type: []
+  objects:
+    - '#let values = (1, 7, 4, -3, 2)'
+    - '#values.map(calc.abs)'
+    - '#values.filter(calc.odd)'
+    - '#values.rev()'
+    - '#values.sorted()'
+    - '#values.slice(1, 3)'
+    - '#values.at(0)'
+    - '#values.first() and #values.last()'
+  hidden: ['#let values', '\']
+
+- id: typst.scripting.context-expression
+  type: []
+  objects:
+    - '#set text(lang: "de")'
+    - '#context text.lang'
+  hidden: ['#set text(', '#context']
+
+- id: typst.scripting.counter-heading
+  type: ['Introduction', 'Background', 'Text']
+  objects:
+    - '#set heading(numbering: "1.")'
+    - |-
+      #context [
+        Now: #counter(heading).get() \
+        Intro: #counter(heading).at(<intro>)
+      ]
+  hidden: ['= ', '<intro>']
+
+- id: typst.heading.markup
+  type: ['Introduction', 'Background', 'survey']
+  objects: []
+  hidden: ['= ', '== ', '=== ']
+
+- id: typst.heading.numbering-set
+  hidden: ['#set heading(numbering: "1.1")', '== ']
+
+- id: typst.heading.unnumbered
+  type: ['Acknowledgments', 'Another']
+  objects: []
+  hidden: ['= ', '#heading(numbering: none)[', ']']
+
+- id: typst.heading.label
+  type: ['Introduction', 'begins', 'surveyed']
+  objects:
+    - '@methods'
+    - '@intro'
+  hidden: ['= ', '<intro>', '<methods>']
+
+- id: typst.document.title-only
+  hidden: ['#set document(title: [Field Notes on Moss])']
+  note: 'Document title is metadata and is not typed in place.'
+
+- id: typst.title.element
+  type: ['Body', 'paper']
+  objects:
+    - '#title()'
+  hidden: ['#title(']
+
+- id: typst.title.block-align
+  type: ['Ada', 'Biology']
+  objects:
+    - '#title()'
+    - '#datetime.today().display("[year]")'
+  hidden: ['#align(center)[', '#text(size: 18pt, weight: "bold")[']
+
+- id: typst.abstract.block
+  type: ['Abstract', 'clarity', 'years']
+  objects: []
+  hidden: ['#align(center)[', '#block(width: 85%)[', '*']
+
+- id: typst.outline.default
+  type: ['Introduction', 'Scope', 'More']
+  objects:
+    - '#outline()'
+  hidden: ['= ', '== ']
+
+- id: typst.include.chapter
+  type: ['Main', 'More']
+  objects:
+    - '#include "chapter.typ"'
+  hidden: ['= ', '#include']
+
+- id: typst.comment.line
+  type: ['visible', 'starts']
+  objects: []
+  hidden: ['// A note for the author only.']
+
+- id: typst.comment.block
+  type: ['Our', 'study', 'year']
+  objects: []
+  hidden: ['/* Draft note:', '- 1000 participants.', '*/']
+
+- id: typst.call.multiline-arguments
+  type: ['several', 'trailing']
+  objects: []
+  hidden: ['#block(', 'fill: luma(240),', ')[']
+
+- id: typst.paragraph.parbreak-markup
+  type: ['First', 'Second', 'Third']
+  objects: []
+  hidden: []
+
+- id: typst.paragraph.hard-line-break
+  type: ['Infrastructure', 'High', 'Date']
+  objects: []
+  hidden: ['*', '\']
+
+- id: typst.break.pagebreak-markup
+  type: ['Last', 'First']
+  objects:
+    - '#pagebreak()'
+  hidden: ['#pagebreak(']
+
+- id: typst.page.margin-set
+  hidden: ['#set page(margin: (x: 2.5cm, y: 3cm))']
+
+- id: typst.page.size-set
+  hidden: ['#set page(paper: "a4", flipped: true)']
+
+- id: typst.styling.set-text
+  hidden: ['#set text(font: "New Computer Modern", size: 11pt)']
+
+- id: typst.styling.set-heading-numbering
+  hidden: ['#set heading(numbering: "1.")', '== ']
+
+- id: typst.styling.set-scoped-block
+  type: ['affected', 'Dash', 'Bullet']
+  objects:
+    - '#set list(marker: [--])'
+  hidden: ['#[', ']', '- ']
+
+- id: typst.styling.show-set-element
+  hidden: ['#show heading: set text(navy)']
+
+- id: typst.styling.show-function-element
+  hidden: ['#set heading(numbering: "(I)")', '#show heading: it => block[', '#emph(it.body)']
+
+- id: typst.styling.show-template-with
+  hidden: ['#let memo(title: none, author: none, body) = {', '#show: memo.with(title: "Field notes", author: "Ada")']
+
+- id: typst.styling.custom-function-named
+  type: ['Remember', 'Data', 'backed']
+  objects:
+    - |-
+      #let callout(title: "Note", body) = block(
+        fill: luma(240),
+        inset: 8pt,
+        radius: 4pt,
+        width: 100%,
+      )[*#title* #body]
+  hidden: ['#callout[', '#callout(title: "Warning")[', ']']
+  note: 'The callout calls pass literal prose as content arguments, so that prose is typed. The declaration is one object.'
+
+- id: typst.table.columns-count
+  type: ['Name', 'Alan', 'London']
+  objects: []
+  hidden: ['#table(', 'columns: 3,']
+
+- id: typst.table.align-per-column
+  type: ['Center']
+  objects: []
+  hidden: ['#table(', 'columns: 3,', 'align: (left, center, right),']
+  note: 'Record is protected, but cell text is literal content and is typable. The alignment argument is hidden.'
+
+- id: typst.table.header
+  type: ['Item', 'Coffee']
+  objects: []
+  hidden: ['#table(', 'table.header[', '][']
+
+- id: typst.table.hline
+  type: ['Score', 'Alan']
+  objects:
+    - 'table.hline()'
+  hidden: ['#table(', 'columns: 2,']
+
+- id: typst.table.cell-colspan
+  type: ['Water', '647']
+  objects: []
+  hidden: ['#table(', 'table.cell(colspan: 2)[']
+  note: 'Merged cell text is treated as typable because it is plain literal content. Debatable for a container record.'
+
+- id: typst.table.cell-rowspan
+  type: ['Group', 'Ada']
+  objects: []
+  hidden: ['#table(', 'table.cell(rowspan: 2)[']
+  note: 'Merged cell text is treated as typable, as for the colspan record. Debatable for a container record.'
+
+- id: typst.table.figure-caption-label
+  type: ['Sample', 'Control', 'balanced']
+  objects:
+    - '@tab-sample'
+  hidden: ['#figure(', 'columns: 2,', 'caption: [', '<tab-sample>']
+
+- id: typst.table.csv-rows
+  type: []
+  objects:
+    - '#let rows = csv("data.csv")'
+    - |-
+      #table(
+        columns: rows.first().len(),
+        table.header(..rows.first().map(h => strong(h))),
+        ..rows.slice(1).flatten(),
+      )
+  hidden: ['#table(', 'csv("data.csv")']
