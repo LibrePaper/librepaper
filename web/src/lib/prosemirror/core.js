@@ -64,6 +64,7 @@ export const markSpecs = {
   em: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, parseDOM: [{ tag: "em" }, { tag: "i" }, { tag: "span.pm-em" }], toDOM: () => ["em", 0] },
   em_nested: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["em", 0] },
   link: { attrs: { destination: { default: "" }, title: { default: "" }, sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: mark => ["span", { class: "pm-link", "data-destination": mark.attrs.destination, title: mark.attrs.title || undefined }, 0] },
+  kbd: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["kbd", 0] },
   ...styleMarkSpecs,
 };
 

@@ -43,8 +43,29 @@ export function scanInlineCode(source, format) {
     return slashes % 2 === 1;
   };
   if (format === "latex") {
+    for (const match of source.matchAll(/\\lstinline(?![A-Za-z@])(\*)?/g)) {
+      if (escaped(match.index)) continue;
+      let at = match.index + match[0].length;
+      while (/[ \t]/.test(source[at] || "")) at++;
+      if (source[at] === "[") {
+        const optionsEnd = balancedGroupEnd(source, at, "[", "]");
+        if (optionsEnd == null || /[\r\n]/.test(source.slice(at, optionsEnd))) continue;
+        at = optionsEnd;
+        while (/[ \t]/.test(source[at] || "")) at++;
+      }
+      const delimiter = source[at];
+      if (!delimiter || /[\s\r\n]/.test(delimiter)) continue;
+      const close = source.indexOf(delimiter, at + 1);
+      if (close < 0 || /[\r\n]/.test(source.slice(at, close + 1))) continue;
+      spans.push({
+        from: match.index, to: close + 1,
+        value: source.slice(match.index, close + 1),
+        visible: source.slice(at + 1, close), code: true,
+      });
+    }
     for (const match of source.matchAll(/\\verb(?![A-Za-z@])(\*)?([^\s])([^\r\n]*?)\2/g)) {
       if (escaped(match.index)) continue;
+      if (spans.some(span => span.from <= match.index && match.index < span.to)) continue;
       spans.push({ from: match.index, to: match.index + match[0].length, value: match[0], visible: match[3], code: true });
     }
   } else if (format === "typst") {
@@ -195,6 +216,7 @@ export const supportedLatexCommands = new Set([
   "begin", "end", "noindent", "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
   "bf", "it", "em", "bfseries", "itshape", "texttt", "textsc", "textrm", "textsf", "textsuperscript", "textsubscript", "underline", "textcolor", "href", "verbatim",
   "opening", "closing", "question",
+  "lstinline",
 ]);
 export const supportedTypstCommands = new Set([
   "strong", "emph", "figure", "cite", "ref", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",

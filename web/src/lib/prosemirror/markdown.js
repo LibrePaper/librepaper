@@ -5,7 +5,7 @@ import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { parseQuartoDiv, serializeQuartoDiv, isQuartoDivOpening } from "./quarto-structures.js";
 import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
-import { findMetadataTitle, replaceMetadataTitle } from "./metadata-title.js";
+import { findMetadataTitle, pandocPercentTitleBlock, replaceMetadataTitle } from "./metadata-title.js";
 import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
 import { needsNestedRender, parseNestedList, renderNestedList } from "./markdown-lists.js";
 import { quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
@@ -240,6 +240,18 @@ function inline(source, format, context = {}) {
     return -1;
   };
   const protectedAt = (value, start) => {
+    if (value[start] === "\\" && !escaped(value, start)) {
+      const command = /^\\textbf(?![A-Za-z@])[ \t]*\{/.exec(value.slice(start));
+      if (command) {
+        const open = start + command[0].length - 1;
+        let depth = 0;
+        for (let at = open; at < value.length; at++) {
+          if (escaped(value, at)) continue;
+          if (value[at] === "{") depth++;
+          else if (value[at] === "}" && --depth === 0) return value.slice(start, at + 1);
+        }
+      }
+    }
     // Markdown math owns its contents: backticks and @ signs there are not
     // code spans or citations. Leave it in the plain chunk for math parsing.
     if (value[start] === "$" && value[start + 1] !== "$") {
@@ -296,6 +308,19 @@ function inline(source, format, context = {}) {
 
   let plainStart = 0;
   for (let i = 0; i < source.length;) {
+    const kbd = (format === "markdown" || format === "quarto") && source[i] === "<" && !escaped(source, i)
+      ? /^(<kbd>)([^<>\r\n]+)(<\/kbd>)/i.exec(source.slice(i)) : null;
+    if (kbd) {
+      result.push(...inlineStyles(source.slice(plainStart, i)));
+      const item = text(kbd[2], format);
+      if (item) result.push({ ...item, marks: [{ type: "kbd", attrs: {
+        sourceOpen: kbd[1], sourceClose: kbd[3],
+        sourceId: `markdown-kbd-${++spanSequence}`, sourceOrder: 0,
+      } }] });
+      i += kbd[0].length;
+      plainStart = i;
+      continue;
+    }
     const autolink = source[i] === "<" && !escaped(source, i) && (format === "markdown" || format === "quarto")
       ? /^<(?:https?:\/\/[^<>\s]+|mailto:[^<>\s]+|[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)>/.exec(source.slice(i))?.[0]
       : null;
@@ -530,6 +555,15 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     if (isQuartoCalloutOpening(body.split("\n", 1)[0])) return node("raw_block", { value: raw, format });
     if (isQuartoDivOpening(body.split("\n", 1)[0])) return node("raw_block", { value: raw, format });
   }
+  if ((format === "markdown" || format === "quarto") && /^<section\b[\s\S]*<\/section\s*>$/i.test(body)) {
+    return node("raw_block", { value: raw, format });
+  }
+  if ((format === "markdown" || format === "quarto") && /^\\begin\{center\}[\s\S]*?\\end\{center\}$/.test(body)) {
+    return node("raw_block", { value: raw, format });
+  }
+  if ((format === "markdown" || format === "quarto") && /^\\newpage$/.test(body)) {
+    return node("raw_block", { value: raw, format });
+  }
   if (/^(?:```|~~~)/.test(body) || /^<!--/.test(body)) {
     const caption = format === "quarto" ? quartoCaption(raw) : null;
     if (caption) {
@@ -610,6 +644,9 @@ export function parseMarkdown(source, format = "markdown") {
     const frontmatter = /^---[ \t]*\r?\n[\s\S]*?^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(source);
     if (frontmatter && frontmatter.index === 0) {
       prefix = frontmatter[0];
+      body = source.slice(prefix.length);
+    } else if (format === "markdown" || format === "quarto") {
+      prefix = pandocPercentTitleBlock(source);
       body = source.slice(prefix.length);
     }
   }

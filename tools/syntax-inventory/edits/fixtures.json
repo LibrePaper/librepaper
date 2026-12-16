@@ -10652,6 +10652,467 @@
     "beside": true
   },
   {
+    "id": "latex.layout.geometry-setup",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{geometry}\n\\geometry{a4paper, margin=2.5cm}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\geometry{a4paper, margin=2.5cm}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\geometry{a4paper, margin=2.5cm}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.geometry-package-options",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage[a4paper,margin=2.5cm]{geometry}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\usepackage[a4paper,margin=2.5cm]{geometry}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\usepackage[a4paper,margin=2.5cm]{geometry}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.pagestyle",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\pagestyle{headings}\nThe following pages show running heads.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\pagestyle{headings}\nThe following pages show running heads.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "following pages show running heads.",
+        "at": 82
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\pagestyle{headings}",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "\\pagestyle{headings}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.pagenumbering",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\pagenumbering{roman}\nFront matter numbered in roman numerals.\n\\pagenumbering{arabic}\nMain text numbered from one.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\pagenumbering{roman}\nFront matter numbered in roman numerals.\n\\pagenumbering{arabic}\nMain text numbered from one.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Front matter numbered in roman numerals.",
+        "at": 79
+      },
+      {
+        "text": "Main text numbered from one.",
+        "at": 143
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\pagenumbering{roman}",
+        "at": 57
+      },
+      {
+        "text": "\\pagenumbering{arabic}",
+        "at": 120
+      }
+    ],
+    "hidden": [
+      "\\pagenumbering{roman}",
+      "\\pagenumbering{arabic}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.fancyhdr-fancyhead",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{fancyhdr}\n\\pagestyle{fancy}\n\\fancyhf{}\n\\fancyhead[L]{Working paper}\n\\fancyhead[R]{\\thepage}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\pagestyle{fancy}\n\\fancyhf{}\n\\fancyhead[L]{Working paper}\n\\fancyhead[R]{\\thepage}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\pagestyle{fancy}",
+      "\\fancyhf{}",
+      "\\fancyhead[L]{Working paper}",
+      "\\fancyhead[R]{\\thepage}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.onehalfspacing",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{setspace}\n\\begin{document}\n\nBefore stays.\n\n\\onehalfspacing\nLines in the body now have one and a half spacing.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\onehalfspacing\nLines in the body now have one and a half spacing.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Lines in the body now have one and a half spacing.",
+        "at": 95
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\onehalfspacing",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\onehalfspacing"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.parskip",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\setlength{\\parskip}{0.5ex plus 0.2ex}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setlength{\\parskip}{0.5ex plus 0.2ex}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setlength{\\parskip}{0.5ex plus 0.2ex}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.parindent",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\setlength{\\parindent}{0pt}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setlength{\\parindent}{0pt}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setlength{\\parindent}{0pt}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.noindent",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\noindent Lead paragraph without an indent.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\noindent Lead paragraph without an indent.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Lead paragraph without an indent.",
+        "at": 67
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\noindent"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.clearpage",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nText before the figures.\\clearpage\nText after the page break.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Text before the figures.\\clearpage\nText after the page break.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Text before the figures.",
+        "at": 57
+      },
+      {
+        "text": "Text after the page break.",
+        "at": 92
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\clearpage",
+        "at": 81
+      }
+    ],
+    "hidden": [
+      "\\clearpage"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.newpage",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nEnd of the section.\n\\newpage\nNew page begins here.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "End of the section.\n\\newpage\nNew page begins here.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "End of the section.",
+        "at": 57
+      },
+      {
+        "text": "New page begins here.",
+        "at": 86
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newpage",
+        "at": 77
+      }
+    ],
+    "hidden": [
+      "\\newpage"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.font-package",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{mathptmx}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\usepackage{mathptmx}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\usepackage{mathptmx}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.fontspec-setmainfont",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{fontspec}\n\\setmainfont{Latin Modern Roman}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setmainfont{Latin Modern Roman}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setmainfont{Latin Modern Roman}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.hfill",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nLeft label\\hfill Right label\\par\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Left label\\hfill Right label\\par",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Left label",
+        "at": 57
+      },
+      {
+        "text": "Right label",
+        "at": 74
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\hfill",
+        "at": 67
+      }
+    ],
+    "hidden": [
+      "\\hfill",
+      "\\par"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.hspace",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nWord\\hspace{2em}Gap.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Word\\hspace{2em}Gap.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Word",
+        "at": 57
+      },
+      {
+        "text": "Gap",
+        "at": 73
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\hspace{2em}",
+        "at": 61
+      }
+    ],
+    "hidden": [
+      "\\hspace{2em}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.vspace",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nParagraph one.\\par\\vspace{1ex}\nParagraph two.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Paragraph one.\\par\\vspace{1ex}\nParagraph two.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Paragraph one.",
+        "at": 57
+      },
+      {
+        "text": "Paragraph two.",
+        "at": 88
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\vspace{1ex}",
+        "at": 75
+      }
+    ],
+    "hidden": [
+      "\\par",
+      "\\vspace{1ex}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.documentclass-options",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass[draft,11pt]{article}\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\documentclass[draft,11pt]{article}",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\documentclass[draft,11pt]{article}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.documentclass-report",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass[11pt]{report}\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\documentclass[11pt]{report}",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\documentclass[11pt]{report}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.documentclass-book",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass[11pt,twoside,openright]{book}\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\documentclass[11pt,twoside,openright]{book}",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\documentclass[11pt,twoside,openright]{book}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.appendix",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\section{Main result}\nRainfall raises yields.\n\\appendix\n\\section{Proof of the lemma}\nThe proof follows from monotonicity.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\section{Main result}\nRainfall raises yields.\n\\appendix\n\\section{Proof of the lemma}\nThe proof follows from monotonicity.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Main result",
+        "at": 66
+      },
+      {
+        "text": "Rainfall raises yields.",
+        "at": 79
+      },
+      {
+        "text": "Proof of the lemma",
+        "at": 122
+      },
+      {
+        "text": "The proof follows from monotonicity.",
+        "at": 142
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\appendix",
+        "at": 103
+      }
+    ],
+    "hidden": [
+      "\\appendix"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.include",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\include{chapter}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\include{chapter}",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\include{chapter}",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "\\include{chapter}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.math.equation-star",
     "format": "latex",
     "context": "block",
@@ -11199,6 +11660,384 @@
       "\\medskip"
     ],
     "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.fancyvrb-verbatim",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{fancyvrb}\n\\begin{document}\n\nBefore stays.\n\n\\begin{Verbatim}[frame=single, numbers=left, label=R]\ndf <- read.csv(\"data.csv\")\nhead(df)\n\\end{Verbatim}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{Verbatim}[frame=single, numbers=left, label=R]\ndf <- read.csv(\"data.csv\")\nhead(df)\n\\end{Verbatim}",
+    "offset": 79,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{Verbatim}[frame=single, numbers=left, label=R]\ndf <- read.csv(\"data.csv\")\nhead(df)\n\\end{Verbatim}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{Verbatim}",
+      "\\end{Verbatim}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.lstinline",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{listings}\n\\begin{document}\n\nBefore stays.\n\nCall \\lstinline[language=R]|mean(x)| to get the average.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Call \\lstinline[language=R]|mean(x)| to get the average.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Call",
+        "at": 79
+      },
+      {
+        "text": "average",
+        "at": 127
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\lstinline[language=R]|mean(x)|",
+        "at": 84
+      }
+    ],
+    "hidden": [
+      "\\lstinline"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.lstset",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{listings}\n\\lstset{language=R, basicstyle=\\ttfamily\\small, breaklines=true, frame=single}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{lstlisting}\nsummary(lm(y ~ x))\n\\end{lstlisting}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\lstset{language=R, basicstyle=\\ttfamily\\small, breaklines=true, frame=single}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\lstset{language=R, basicstyle=\\ttfamily\\small, breaklines=true, frame=single}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.lstinputlisting",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{listings}\n\\begin{document}\n\nBefore stays.\n\n\\lstinputlisting[caption={First rows of the data}, firstline=1, lastline=4]{data.csv}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\lstinputlisting[caption={First rows of the data}, firstline=1, lastline=4]{data.csv}",
+    "offset": 79,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\lstinputlisting[caption={First rows of the data}, firstline=1, lastline=4]{data.csv}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\lstinputlisting"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.minted",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{minted}\n\\begin{document}\n\nBefore stays.\n\n\\begin{minted}[linenos, frame=lines]{python}\nimport numpy as np\nx = np.linspace(0, 1, 5)\n\\end{minted}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{minted}[linenos, frame=lines]{python}\nimport numpy as np\nx = np.linspace(0, 1, 5)\n\\end{minted}",
+    "offset": 77,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{minted}[linenos, frame=lines]{python}\nimport numpy as np\nx = np.linspace(0, 1, 5)\n\\end{minted}",
+        "at": 77
+      }
+    ],
+    "hidden": [
+      "\\begin{minted}",
+      "\\end{minted}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.graphicspath",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\graphicspath{{images/}{./}}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.5\\linewidth]{figure}\n  \\caption{Extension and folder found through graphicspath.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\graphicspath{{images/}{./}}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\graphicspath{{images/}{./}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.captionsetup",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\usepackage{caption}\n\\captionsetup{font=small, labelfont=bf, justification=centering}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.5\\linewidth]{figure.png}\n  \\caption{Small, bold label and centered caption.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\captionsetup{font=small, labelfont=bf, justification=centering}",
+    "offset": 67,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\captionsetup{font=small, labelfont=bf, justification=centering}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.tikz-path-options",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{tikz}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}\n  \\draw[thick, color=gray] (0,0) -- (3,0);\n  \\draw[->, dashed] (0,1) -- (3,1);\n  \\fill[yellow!40] (0,2) rectangle (1,3);\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tikzpicture}\n  \\draw[thick, color=gray] (0,0) -- (3,0);\n  \\draw[->, dashed] (0,1) -- (3,1);\n  \\fill[yellow!40] (0,2) rectangle (1,3);\n\\end{tikzpicture}",
+    "offset": 75,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{tikzpicture}\n  \\draw[thick, color=gray] (0,0) -- (3,0);\n  \\draw[->, dashed] (0,1) -- (3,1);\n  \\fill[yellow!40] (0,2) rectangle (1,3);\n\\end{tikzpicture}",
+        "at": 75
+      }
+    ],
+    "hidden": [
+      "\\begin{tikzpicture}",
+      "\\end{tikzpicture}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.tikz-styles",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{tikz}\n\\usetikzlibrary{positioning}\n\\tikzset{box/.style={draw, rounded corners, minimum width=2.5cm, align=center}}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}\n  \\node[box] (raw) {Raw data};\n  \\node[box, below=of raw] (clean) {Cleaned data};\n  \\draw[->] (raw) -- (clean);\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\tikzset{box/.style={draw, rounded corners, minimum width=2.5cm, align=center}}",
+    "offset": 71,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\tikzset{box/.style={draw, rounded corners, minimum width=2.5cm, align=center}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.tikz-usetikzlibrary",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{tikz}\n\\usetikzlibrary{arrows.meta, shapes.geometric}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}\n  \\node[draw, diamond] (d) at (0,0) {Decision};\n  \\draw[-{Stealth[length=3mm]}] (d) -- (2,0);\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\usetikzlibrary{arrows.meta, shapes.geometric}",
+    "offset": 42,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\usetikzlibrary{arrows.meta, shapes.geometric}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.tikz-positioning",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{tikz}\n\\usetikzlibrary{positioning}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}[node distance=2cm]\n  \\node[draw] (a) {Raw data};\n  \\node[draw, right=of a] (b) {Cleaned};\n  \\node[draw, below=of b] (c) {Model};\n  \\draw[->] (a) -- (b);\n  \\draw[->] (b) -- (c);\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tikzpicture}[node distance=2cm]\n  \\node[draw] (a) {Raw data};\n  \\node[draw, right=of a] (b) {Cleaned};\n  \\node[draw, below=of b] (c) {Model};\n  \\draw[->] (a) -- (b);\n  \\draw[->] (b) -- (c);\n\\end{tikzpicture}",
+    "offset": 104,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{tikzpicture}[node distance=2cm]\n  \\node[draw] (a) {Raw data};\n  \\node[draw, right=of a] (b) {Cleaned};\n  \\node[draw, below=of b] (c) {Model};\n  \\draw[->] (a) -- (b);\n  \\draw[->] (b) -- (c);\n\\end{tikzpicture}",
+        "at": 104
+      }
+    ],
+    "hidden": [
+      "\\begin{tikzpicture}",
+      "\\end{tikzpicture}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.pgfplots-axis-line",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{pgfplots}\n\\pgfplotsset{compat=1.18}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}\n  \\begin{axis}[xlabel={Year}, ylabel={Turnout (\\%)}, legend pos=north west]\n    \\addplot coordinates {(2010,61.2) (2014,58.9) (2018,62.4) (2022,64.0)};\n    \\addlegendentry{Overall}\n  \\end{axis}\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tikzpicture}\n  \\begin{axis}[xlabel={Year}, ylabel={Turnout (\\%)}, legend pos=north west]\n    \\addplot coordinates {(2010,61.2) (2014,58.9) (2018,62.4) (2022,64.0)};\n    \\addlegendentry{Overall}\n  \\end{axis}\n\\end{tikzpicture}",
+    "offset": 105,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{tikzpicture}\n  \\begin{axis}[xlabel={Year}, ylabel={Turnout (\\%)}, legend pos=north west]\n    \\addplot coordinates {(2010,61.2) (2014,58.9) (2018,62.4) (2022,64.0)};\n    \\addlegendentry{Overall}\n  \\end{axis}\n\\end{tikzpicture}",
+        "at": 105
+      }
+    ],
+    "hidden": [
+      "\\begin{tikzpicture}",
+      "\\begin{axis}",
+      "\\end{axis}",
+      "\\end{tikzpicture}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.pgfplots-table-csv",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{pgfplots}\n\\pgfplotsset{compat=1.18}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}\n  \\begin{axis}[xlabel={Row index}, ylabel={Value}]\n    \\addplot table[x expr=\\coordindex, y=value, col sep=comma] {data.csv};\n  \\end{axis}\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tikzpicture}\n  \\begin{axis}[xlabel={Row index}, ylabel={Value}]\n    \\addplot table[x expr=\\coordindex, y=value, col sep=comma] {data.csv};\n  \\end{axis}\n\\end{tikzpicture}",
+    "offset": 105,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{tikzpicture}\n  \\begin{axis}[xlabel={Row index}, ylabel={Value}]\n    \\addplot table[x expr=\\coordindex, y=value, col sep=comma] {data.csv};\n  \\end{axis}\n\\end{tikzpicture}",
+        "at": 105
+      }
+    ],
+    "hidden": [
+      "\\begin{tikzpicture}",
+      "\\begin{axis}",
+      "\\end{axis}",
+      "\\end{tikzpicture}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.declare-math-operator",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\DeclareMathOperator{\\Tr}{Tr}\n\\DeclareMathOperator{\\rank}{rank}\n\n\\begin{document}\n\nBefore stays.\n\n\\[ \\Tr(A) = \\sum_{i} A_{ii} \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\DeclareMathOperator{\\Tr}{Tr}\n\\DeclareMathOperator{\\rank}{rank}",
+    "offset": 45,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\DeclareMathOperator{\\Tr}{Tr}",
+      "\\DeclareMathOperator{\\rank}{rank}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.space-thin-medium",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$a\\,b\\:c\\;d$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$a\\,b\\:c\\;d$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$a\\,b\\:c\\;d$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.space-quad",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\[ a \\quad b \\qquad c \\hspace{1em} d \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ a \\quad b \\qquad c \\hspace{1em} d \\]",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ a \\quad b \\qquad c \\hspace{1em} d \\]",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.cdots-dots",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\[ x_1 + x_2 + \\cdots + x_n \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ x_1 + x_2 + \\cdots + x_n \\]",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ x_1 + x_2 + \\cdots + x_n \\]",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.newcommand-zero-arg",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amssymb}\n\\newcommand{\\E}{\\mathbb{E}}\n\\begin{document}\n\nBefore stays.\n\n$\\E[X] = \\mu$ and $\\E\\left[ X^2 \\right]$.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\E[X] = \\mu$ and $\\E\\left[ X^2 \\right]$.",
+    "offset": 106,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\E[X] = \\mu$",
+        "at": 106
+      },
+      {
+        "text": "$\\E\\left[ X^2 \\right]$",
+        "at": 124
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.dollar-in-text",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe lunch cost \\$12 and the tip was \\$3.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The lunch cost \\$12 and the tip was \\$3.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "lunch",
+        "at": 61
+      },
+      {
+        "text": "12",
+        "at": 74
+      },
+      {
+        "text": "tip",
+        "at": 85
+      },
+      {
+        "text": "3",
+        "at": 95
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\$"
+    ],
+    "note": "Each escaped dollar sign is a literal glyph. The adjacent amounts are editable text.",
     "beside": true
   },
   {
@@ -11865,6 +12704,878 @@
     "hidden": [
       "- ",
       "{.fragment}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.title-block-percent",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "% A Study of Things\n% Jane Doe; John Roe\n% 15 January 2026\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "% A Study of Things\n% Jane Doe; John Roe\n% 15 January 2026",
+    "offset": 0,
+    "type": [
+      {
+        "text": "A Study of Things",
+        "at": 2
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "%"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-author-list",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\nauthor:\n  - Jane Doe\n  - John Roe\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nauthor:\n  - Jane Doe\n  - John Roe\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "author:",
+      "  - Jane Doe",
+      "  - John Roe"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-date",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\ndate: 2026-01-15\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ndate: 2026-01-15\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "date: 2026-01-15"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-abstract",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\nabstract: |\n  This paper studies the effect of things\n  on the things that matter.\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nabstract: |\n  This paper studies the effect of things\n  on the things that matter.\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "abstract: |",
+      "  This paper studies the effect of things",
+      "  on the things that matter."
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-csl",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\ncsl: chicago-author-date.csl\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ncsl: chicago-author-date.csl\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "csl: chicago-author-date.csl"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-lang",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\nlang: en-GB\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nlang: en-GB\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "lang: en-GB"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-header-includes",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\nheader-includes: |\n  \\usepackage{booktabs}\n  \\usepackage{siunitx}\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nheader-includes: |\n  \\usepackage{booktabs}\n  \\usepackage{siunitx}\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "header-includes: |",
+      "  \\usepackage{booktabs}",
+      "  \\usepackage{siunitx}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.metadata.yaml-toc",
+    "format": "markdown",
+    "context": "metadata",
+    "source": "---\ntoc: true\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ntoc: true\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "toc: true"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.format-pdf",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  pdf:\n    documentclass: article\n    papersize: letter\n    keep-tex: true\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  pdf:\n    documentclass: article\n    papersize: letter\n    keep-tex: true\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "  pdf:",
+      "    documentclass: article",
+      "    papersize: letter",
+      "    keep-tex: true"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.format-typst",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  typst:\n    margin:\n      x: 2.5cm\n      y: 2cm\n    theorem-appearance: plain\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  typst:\n    margin:\n      x: 2.5cm\n      y: 2cm\n    theorem-appearance: plain\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "  typst:",
+      "    margin:",
+      "      x: 2.5cm",
+      "      y: 2cm",
+      "    theorem-appearance: plain"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.format-multiple",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  html: default\n  pdf: default\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  html: default\n  pdf: default\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "  html: default",
+      "  pdf: default"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.format-options-per-format",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  html:\n    toc: true\n    number-sections: true\n  pdf:\n    toc: false\n    number-sections: true\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  html:\n    toc: true\n    number-sections: true\n  pdf:\n    toc: false\n    number-sections: true\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "  html:",
+      "    toc: true",
+      "    number-sections: true",
+      "  pdf:",
+      "    toc: false"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.execute",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nexecute:\n  echo: false\n  warning: false\n  message: false\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nexecute:\n  echo: false\n  warning: false\n  message: false\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "execute:",
+      "  echo: false",
+      "  warning: false",
+      "  message: false"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.csl",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ncsl: apa.csl\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ncsl: apa.csl\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "csl: apa.csl"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.theme",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  html:\n    theme: cosmo\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  html:\n    theme: cosmo\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "  html:",
+      "    theme: cosmo"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.code-options",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  html:\n    code-fold: true\n    code-tools: true\n    code-copy: hover\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  html:\n    code-fold: true\n    code-tools: true\n    code-copy: hover\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "  html:",
+      "    code-fold: true",
+      "    code-tools: true",
+      "    code-copy: hover"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.project-type-website",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nproject:\n  type: website\n  output-dir: _site\n\nwebsite:\n  title: \"My Site\"\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "project:\n  type: website\n  output-dir: _site\n\nwebsite:\n  title: \"My Site\"",
+    "offset": 4,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "project:",
+      "  type: website",
+      "  output-dir: _site",
+      "website:",
+      "title: \"My Site\""
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.code-block.tilde-fence",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n~~~\na tilde-fenced block\n~~~\n\nAfter stays.\n",
+    "example": "~~~\na tilde-fenced block\n~~~",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "~~~\na tilde-fenced block\n~~~",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "~~~"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.code-block.attributes",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n```{.python #listing-1 caption=\"Setup\"}\nimport os\n```\n\nAfter stays.\n",
+    "example": "```{.python #listing-1 caption=\"Setup\"}\nimport os\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{.python #listing-1 caption=\"Setup\"}\nimport os\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{.python #listing-1 caption=\"Setup\"}",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.code-block.longer-fence",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n````markdown\n```python\nprint(\"the inner fence is three backticks\")\n```\n````\n\nAfter stays.\n",
+    "example": "````markdown\n```python\nprint(\"the inner fence is three backticks\")\n```\n````",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "````markdown\n```python\nprint(\"the inner fence is three backticks\")\n```\n````",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "````markdown",
+      "```python",
+      "```",
+      "````"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-html.block",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n<section class=\"note\">\nRaw HTML content passes through unchanged.\n</section>\n\nAfter stays.\n",
+    "example": "<section class=\"note\">\nRaw HTML content passes through unchanged.\n</section>",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "<section class=\"note\">\nRaw HTML content passes through unchanged.\n</section>",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.comment.html",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nVisible paragraph.\n\n<!-- A comment that the reader does not see. -->\n\nAnother visible paragraph.\n\nAfter stays.\n",
+    "example": "Visible paragraph.\n\n<!-- A comment that the reader does not see. -->\n\nAnother visible paragraph.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Visible paragraph.",
+        "at": 15
+      },
+      {
+        "text": "Another visible paragraph.",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "<!-- A comment that the reader does not see. -->"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-latex.environment",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n\\begin{center}\nCentered text passed to LaTeX output.\n\\end{center}\n\nAfter stays.\n",
+    "example": "\\begin{center}\nCentered text passed to LaTeX output.\n\\end{center}",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{center}\nCentered text passed to LaTeX output.\n\\end{center}",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-latex.command",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nText before the break.\n\n\\newpage\n\nText after the break.\n\nAfter stays.\n",
+    "example": "Text before the break.\n\n\\newpage\n\nText after the break.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Text before the break.",
+        "at": 15
+      },
+      {
+        "text": "Text after the break.",
+        "at": 49
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newpage",
+        "at": 39
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-attribute.latex",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n```{=latex}\n\\begin{center}\nOnly in LaTeX output.\n\\end{center}\n```\n\nAfter stays.\n",
+    "example": "```{=latex}\n\\begin{center}\nOnly in LaTeX output.\n\\end{center}\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{=latex}\n\\begin{center}\nOnly in LaTeX output.\n\\end{center}\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{=latex}",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.math.display",
+    "format": "markdown",
+    "context": "math",
+    "source": "Before stays.\n\n$$\ne^{i\\pi} + 1 = 0\n$$\n\nAfter stays.\n",
+    "example": "$$\ne^{i\\pi} + 1 = 0\n$$",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$$\ne^{i\\pi} + 1 = 0\n$$",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "$$"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.code.inline-extra-backticks",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nUse `` `backticks` `` to show a backtick in code.\n\nAfter stays.\n",
+    "example": "Use `` `backticks` `` to show a backtick in code.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Use",
+        "at": 15
+      },
+      {
+        "text": "to show a backtick in code.",
+        "at": 37
+      }
+    ],
+    "objects": [
+      {
+        "text": "`` `backticks` ``",
+        "at": 19
+      }
+    ],
+    "hidden": [
+      "``"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-html.inline",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nPress <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy.\n\nAfter stays.\n",
+    "example": "Press <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Press",
+        "at": 15
+      },
+      {
+        "text": "Ctrl",
+        "at": 26
+      },
+      {
+        "text": "C",
+        "at": 42
+      },
+      {
+        "text": "to copy.",
+        "at": 50
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "<kbd>",
+      "</kbd>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-latex.inline-command",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThis is \\textbf{raw bold} inside a sentence.\n\nAfter stays.\n",
+    "example": "This is \\textbf{raw bold} inside a sentence.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "This is",
+        "at": 15
+      },
+      {
+        "text": "inside a sentence.",
+        "at": 41
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\textbf{raw bold}",
+        "at": 23
+      }
+    ],
+    "hidden": [
+      "\\textbf{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.reference-link-definition.basic",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nSee the [manual][pandoc-manual].\n\n[pandoc-manual]: https://pandoc.org/MANUAL.html \"Pandoc manual\"\n\nAfter stays.\n",
+    "example": "See the [manual][pandoc-manual].\n\n[pandoc-manual]: https://pandoc.org/MANUAL.html \"Pandoc manual\"",
+    "offset": 15,
+    "type": [
+      {
+        "text": "manual",
+        "at": 24
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[pandoc-manual]: https://pandoc.org/MANUAL.html \"Pandoc manual\""
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.raw.latex-block",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n```{=latex}\n\\begin{center}\nRaw LaTeX content.\n\\end{center}\n```\n\nAfter stays.\n",
+    "example": "```{=latex}\n\\begin{center}\nRaw LaTeX content.\n\\end{center}\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{=latex}\n\\begin{center}\nRaw LaTeX content.\n\\end{center}\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{=latex}",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.raw.typst-block",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n```{=typst}\n#align(center)[\n  Raw Typst content.\n]\n```\n\nAfter stays.\n",
+    "example": "```{=typst}\n#align(center)[\n  Raw Typst content.\n]\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{=typst}\n#align(center)[\n  Raw Typst content.\n]\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{=typst}",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.output-asis",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| output: asis\ncat(\"**Bold** text from code.\\n\")\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| output: asis\ncat(\"**Bold** text from code.\\n\")\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| output: asis\ncat(\"**Bold** text from code.\\n\")\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| output: asis",
+      "cat(\"**Bold** text from code.\\n\")",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.include",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| include: false\nlibrary(ggplot2)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| include: false\nlibrary(ggplot2)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| include: false\nlibrary(ggplot2)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| include: false",
+      "library(ggplot2)",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.warning",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| warning: false\nas.numeric(\"a\")\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| warning: false\nas.numeric(\"a\")\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| warning: false\nas.numeric(\"a\")\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| warning: false",
+      "as.numeric(\"a\")",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.message",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| message: false\nlibrary(dplyr)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| message: false\nlibrary(dplyr)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| message: false\nlibrary(dplyr)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| message: false",
+      "library(dplyr)",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.fig-width",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| fig-width: 7\n#| fig-height: 4\nplot(x)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| fig-width: 7\n#| fig-height: 4\nplot(x)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| fig-width: 7\n#| fig-height: 4\nplot(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| fig-width: 7",
+      "#| fig-height: 4",
+      "plot(x)",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.fig-height",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{python}\n#| fig-height: 5\nplt.plot([1, 2, 3])\n```\n\nAfter stays.\n",
+    "example": "```{python}\n#| fig-height: 5\nplt.plot([1, 2, 3])\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{python}\n#| fig-height: 5\nplt.plot([1, 2, 3])\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{python}",
+      "#| fig-height: 5",
+      "plt.plot([1, 2, 3])",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.fig-alt",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| label: fig-flow\n#| fig-cap: \"Process.\"\n#| fig-alt: \"Flowchart with three steps.\"\nplot(x)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| label: fig-flow\n#| fig-cap: \"Process.\"\n#| fig-alt: \"Flowchart with three steps.\"\nplot(x)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Process.",
+        "at": 54
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| label: fig-flow\n#| fig-cap: \"Process.\"\n#| fig-alt: \"Flowchart with three steps.\"\nplot(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| label: fig-flow",
+      "#| fig-cap: \"Process.\"",
+      "#| fig-alt: \"Flowchart with three steps.\"",
+      "plot(x)",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.column",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| column: margin\nsummary(x)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| column: margin\nsummary(x)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| column: margin\nsummary(x)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| column: margin",
+      "summary(x)",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.cell.code-fold",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| code-fold: true\n#| code-summary: \"Show the setup code\"\nlibrary(stats)\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| code-fold: true\n#| code-summary: \"Show the setup code\"\nlibrary(stats)\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{r}\n#| code-fold: true\n#| code-summary: \"Show the setup code\"\nlibrary(stats)\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| code-fold: true",
+      "#| code-summary: \"Show the setup code\"",
+      "library(stats)",
+      "```"
     ],
     "note": null,
     "beside": true
@@ -13912,6 +15623,448 @@
     "hidden": [
       "#colbreak()"
     ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.stroke-length",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#rect(width: 3cm, height: 1cm, stroke: 2pt)\n\nAfter stays.\n",
+    "example": "#rect(width: 3cm, height: 1cm, stroke: 2pt)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#rect(width: 3cm, height: 1cm, stroke: 2pt)",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#rect("
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.color-rgb-components",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#square(size: 1cm, fill: rgb(10, 120, 200))\n\nAfter stays.\n",
+    "example": "#square(size: 1cm, fill: rgb(10, 120, 200))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#square(size: 1cm, fill: rgb(10, 120, 200))",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#square(",
+      "rgb("
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.color-luma",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#square(size: 1cm, fill: luma(200))\n#square(size: 1cm, fill: luma(50%))\n\nAfter stays.\n",
+    "example": "#square(size: 1cm, fill: luma(200))\n#square(size: 1cm, fill: luma(50%))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#square(size: 1cm, fill: luma(200))",
+        "at": 15
+      },
+      {
+        "text": "#square(size: 1cm, fill: luma(50%))",
+        "at": 51
+      }
+    ],
+    "hidden": [
+      "#square(",
+      "luma("
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.color-lighten",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#block(fill: red.lighten(60%), inset: 4pt)[Lighter red]\n\nAfter stays.\n",
+    "example": "#block(fill: red.lighten(60%), inset: 4pt)[Lighter red]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Lighter red",
+        "at": 58
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#block(",
+      "fill:",
+      "red.lighten(60%)",
+      "inset: 4pt)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.color-darken",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#block(fill: blue.darken(20%), inset: 4pt, text(fill: white)[Darker blue])\n\nAfter stays.\n",
+    "example": "#block(fill: blue.darken(20%), inset: 4pt, text(fill: white)[Darker blue])",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#block(fill: blue.darken(20%), inset: 4pt, text(fill: white)[Darker blue])",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#block(",
+      "blue.darken(20%)",
+      "text(fill: white)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.gradient-linear",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#rect(\n  width: 100%,\n  height: 20pt,\n  fill: gradient.linear(red, blue, angle: 45deg),\n)\n\nAfter stays.\n",
+    "example": "#rect(\n  width: 100%,\n  height: 20pt,\n  fill: gradient.linear(red, blue, angle: 45deg),\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#rect(\n  width: 100%,\n  height: 20pt,\n  fill: gradient.linear(red, blue, angle: 45deg),\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#rect(",
+      "gradient.linear("
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.image-alt",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#image(\"figure.png\", width: 50%, alt: \"Bar chart of monthly sales\")\n\nAfter stays.\n",
+    "example": "#image(\"figure.png\", width: 50%, alt: \"Bar chart of monthly sales\")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#image(\"figure.png\", width: 50%, alt: \"Bar chart of monthly sales\")",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "#image(",
+      "figure.png",
+      "alt: \"Bar chart of monthly sales\""
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.raw.function-inline",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nRun #raw(\"ls -la\", lang: \"sh\") in the shell.\n\nAfter stays.\n",
+    "example": "Run #raw(\"ls -la\", lang: \"sh\") in the shell.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Run",
+        "at": 15
+      },
+      {
+        "text": "in",
+        "at": 46
+      },
+      {
+        "text": "the",
+        "at": 49
+      },
+      {
+        "text": "shell.",
+        "at": 53
+      }
+    ],
+    "objects": [
+      {
+        "text": "#raw(\"ls -la\", lang: \"sh\")",
+        "at": 19
+      }
+    ],
+    "hidden": [
+      "#raw(",
+      "\"ls -la\"",
+      "lang: \"sh\""
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.smartquote.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#set text(lang: \"en\")\nHe said #smartquote(double: true) and then #smartquote(double: false).\n\nAfter stays.\n",
+    "example": "#set text(lang: \"en\")\nHe said #smartquote(double: true) and then #smartquote(double: false).",
+    "offset": 15,
+    "type": [
+      {
+        "text": "He said",
+        "at": 37
+      },
+      {
+        "text": "and then",
+        "at": 71
+      }
+    ],
+    "objects": [
+      {
+        "text": "#smartquote(double: true)",
+        "at": 45
+      },
+      {
+        "text": "#smartquote(double: false)",
+        "at": 80
+      }
+    ],
+    "hidden": [
+      "#set text(",
+      "#smartquote("
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.code-in-math",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n#let a = 2\n$ #a x + #(a + 1) y = 0 $\n\nAfter stays.\n",
+    "example": "#let a = 2\n$ #a x + #(a + 1) y = 0 $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#let a = 2",
+        "at": 15
+      },
+      {
+        "text": "$ #a x + #(a + 1) y = 0 $",
+        "at": 26
+      }
+    ],
+    "hidden": [
+      "#let ",
+      "$",
+      "#",
+      "#("
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.custom-operator-let",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#let argmax = math.op(\"arg max\", limits: true)\n\n$ argmax_(x in X) f(x) $\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#let argmax = math.op(\"arg max\", limits: true)\n\n$ argmax_(x in X) f(x) $",
+    "offset": 0,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ argmax_(x in X) f(x) $",
+        "at": 48
+      }
+    ],
+    "hidden": [
+      "#let argmax = math.op(\"arg max\", limits: true)",
+      "$",
+      "argmax"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.set-rule",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set math.equation(numbering: \"(1)\", number-align: bottom)\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set math.equation(numbering: \"(1)\", number-align: bottom)",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#set math.equation(numbering: \"(1)\", number-align: bottom)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.escape-dollar",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ x = 5 \\$ \\# y $\n\nAfter stays.\n",
+    "example": "$ x = 5 \\$ \\# y $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ x = 5 \\$ \\# y $",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "\\$",
+      "\\#"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.dollar-in-text",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nThe lunch cost \\$12 and the tip was \\$3.\n\nAfter stays.\n",
+    "example": "The lunch cost \\$12 and the tip was \\$3.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The",
+        "at": 15
+      },
+      {
+        "text": "lunch",
+        "at": 19
+      },
+      {
+        "text": "cost",
+        "at": 25
+      },
+      {
+        "text": "12 and the tip was",
+        "at": 32
+      },
+      {
+        "text": "3.",
+        "at": 53
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\$",
+        "at": 30
+      },
+      {
+        "text": "\\$",
+        "at": 51
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.caption-position",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show figure.where(kind: table): set figure.caption(position: top)\n#figure(\n  table(columns: 2)[A][B][C][D],\n  caption: [I'm up here.],\n)\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show figure.where(kind: table): set figure.caption(position: top)\n#figure(\n  table(columns: 2)[A][B][C][D],\n  caption: [I'm up here.],\n)",
+    "offset": 0,
+    "type": [
+      {
+        "text": "A",
+        "at": 96
+      },
+      {
+        "text": "B",
+        "at": 99
+      },
+      {
+        "text": "C",
+        "at": 102
+      },
+      {
+        "text": "D",
+        "at": 105
+      },
+      {
+        "text": "I'm up here.",
+        "at": 121
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#show figure.where(kind: table):",
+      "#figure(",
+      "table(",
+      "caption: ["
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.numbering-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set figure(numbering: \"1\")\n#figure(\n  rect(width: 3cm),\n  caption: [Numbered as one.],\n)\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set figure(numbering: \"1\")\n#figure(\n  rect(width: 3cm),\n  caption: [Numbered as one.],\n)",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Numbered as one.",
+        "at": 69
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  rect(width: 3cm),\n  caption: [Numbered as one.],\n)",
+        "at": 28
+      }
+    ],
+    "hidden": [
+      "#set figure(numbering: \"1\")",
+      "#figure(",
+      "rect(",
+      "caption: ["
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.raw.block-function",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#raw(\"x <- 1\\nprint(x)\", block: true, lang: \"r\")\n\nAfter stays.\n",
+    "example": "#raw(\"x <- 1\\nprint(x)\", block: true, lang: \"r\")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#raw(\"x <- 1\\nprint(x)\", block: true, lang: \"r\")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
     "note": null,
     "beside": true
   }

@@ -1,0 +1,51 @@
+- id: markdown.metadata.title-block-percent
+  type: ['A Study of Things']
+  hidden: ['%']
+
+- id: markdown.metadata.yaml-author-list
+  hidden: ['---', 'author:', '  - Jane Doe', '  - John Roe']
+
+- id: markdown.metadata.yaml-date
+  hidden: ['---', 'date: 2026-01-15']
+
+- id: markdown.metadata.yaml-abstract
+  hidden: ['---', 'abstract: |', '  This paper studies the effect of things', '  on the things that matter.']
+
+- id: markdown.metadata.yaml-csl
+  hidden: ['---', 'csl: chicago-author-date.csl']
+
+- id: markdown.metadata.yaml-lang
+  hidden: ['---', 'lang: en-GB']
+
+- id: markdown.metadata.yaml-header-includes
+  hidden: ['---', 'header-includes: |', '  \usepackage{booktabs}', '  \usepackage{siunitx}']
+
+- id: markdown.metadata.yaml-toc
+  hidden: ['---', 'toc: true']
+
+- id: quarto.metadata.format-pdf
+  hidden: ['---', 'format:', '  pdf:', '    documentclass: article', '    papersize: letter', '    keep-tex: true']
+
+- id: quarto.metadata.format-typst
+  hidden: ['---', 'format:', '  typst:', '    margin:', '      x: 2.5cm', '      y: 2cm', '    theorem-appearance: plain']
+
+- id: quarto.metadata.format-multiple
+  hidden: ['---', 'format:', '  html: default', '  pdf: default']
+
+- id: quarto.metadata.format-options-per-format
+  hidden: ['---', 'format:', '  html:', '    toc: true', '    number-sections: true', '  pdf:', '    toc: false']
+
+- id: quarto.metadata.execute
+  hidden: ['---', 'execute:', '  echo: false', '  warning: false', '  message: false']
+
+- id: quarto.metadata.csl
+  hidden: ['---', 'csl: apa.csl']
+
+- id: quarto.metadata.theme
+  hidden: ['---', 'format:', '  html:', '    theme: cosmo']
+
+- id: quarto.metadata.code-options
+  hidden: ['---', 'format:', '  html:', '    code-fold: true', '    code-tools: true', '    code-copy: hover']
+
+- id: quarto.metadata.project-type-website
+  hidden: ['project:', '  type: website', '  output-dir: _site', 'website:', 'title: "My Site"']

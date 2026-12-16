@@ -88,7 +88,7 @@ function markupDocument(rec, example) {
     };
   }
   if (PREAMBLE.has(rec.context)) {
-    const wrapped = example.split('\n')[0].trim() !== '---';
+    const wrapped = !example.startsWith('%') && example.split('\n')[0].trim() !== '---';
     const front = wrapped ? `---\n${example}\n---` : example;
     return { source: `${front}\n\n${BEFORE}\n\n${bodyText(rec)}${AFTER}\n`, offset: wrapped ? 4 : 0, beside: true };
   }

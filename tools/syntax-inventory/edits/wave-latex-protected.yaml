@@ -1,0 +1,67 @@
+- id: latex.code.fancyvrb-verbatim
+  objects: ['$whole']
+  hidden: ['\begin{Verbatim}', '\end{Verbatim}']
+
+- id: latex.code.lstinline
+  type: [Call, average]
+  objects: ['\lstinline[language=R]|mean(x)|']
+  hidden: ['\lstinline']
+
+- id: latex.code.lstset
+  hidden: ['\lstset{language=R, basicstyle=\ttfamily\small, breaklines=true, frame=single}']
+
+- id: latex.code.lstinputlisting
+  objects: ['$whole']
+  hidden: ['\lstinputlisting']
+
+- id: latex.code.minted
+  objects: ['$whole']
+  hidden: ['\begin{minted}', '\end{minted}']
+
+- id: latex.figure.graphicspath
+  hidden: ['\graphicspath{{images/}{./}}']
+
+- id: latex.figure.captionsetup
+  hidden: ['\captionsetup{font=small, labelfont=bf, justification=centering}']
+
+- id: latex.graphics.tikz-path-options
+  objects: ['$whole']
+  hidden: ['\begin{tikzpicture}', '\end{tikzpicture}']
+
+- id: latex.graphics.tikz-styles
+  hidden: ['\tikzset{box/.style={draw, rounded corners, minimum width=2.5cm, align=center}}']
+
+- id: latex.graphics.tikz-usetikzlibrary
+  hidden: ['\usetikzlibrary{arrows.meta, shapes.geometric}']
+
+- id: latex.graphics.tikz-positioning
+  objects: ['$whole']
+  hidden: ['\begin{tikzpicture}', '\end{tikzpicture}']
+
+- id: latex.graphics.pgfplots-axis-line
+  objects: ['$whole']
+  hidden: ['\begin{tikzpicture}', '\begin{axis}', '\end{axis}', '\end{tikzpicture}']
+
+- id: latex.graphics.pgfplots-table-csv
+  objects: ['$whole']
+  hidden: ['\begin{tikzpicture}', '\begin{axis}', '\end{axis}', '\end{tikzpicture}']
+
+- id: latex.math.declare-math-operator
+  hidden: ['\DeclareMathOperator{\Tr}{Tr}', '\DeclareMathOperator{\rank}{rank}']
+
+- id: latex.math.space-thin-medium
+  objects: ['$whole']
+
+- id: latex.math.space-quad
+  objects: ['$whole']
+
+- id: latex.math.cdots-dots
+  objects: ['$whole']
+
+- id: latex.math.newcommand-zero-arg
+  objects: ['$\E[X] = \mu$', '$\E\left[ X^2 \right]$']
+
+- id: latex.math.dollar-in-text
+  type: [lunch, '12', tip, '3']
+  hidden: ['\$']
+  note: Each escaped dollar sign is a literal glyph. The adjacent amounts are editable text.

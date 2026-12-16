@@ -1,0 +1,96 @@
+- id: markdown.code-block.tilde-fence
+  objects: ['$whole']
+  hidden: ['~~~']
+
+- id: markdown.code-block.attributes
+  objects: ['$whole']
+  hidden: ['```{.python #listing-1 caption="Setup"}', '```']
+
+- id: markdown.code-block.longer-fence
+  objects: ['$whole']
+  hidden: ['````markdown', '```python', '```', '````']
+
+- id: markdown.raw-html.block
+  objects: ['$whole']
+
+- id: markdown.comment.html
+  type: ['Visible paragraph.', 'Another visible paragraph.']
+  hidden: ['<!-- A comment that the reader does not see. -->']
+
+- id: markdown.raw-latex.environment
+  objects: ['$whole']
+
+- id: markdown.raw-latex.command
+  type: ['Text before the break.', 'Text after the break.']
+  objects: ['\newpage']
+
+- id: markdown.raw-attribute.latex
+  objects: ['$whole']
+  hidden: ['```{=latex}', '```']
+
+- id: markdown.math.display
+  objects: ['$whole']
+  hidden: ['$$']
+
+- id: markdown.code.inline-extra-backticks
+  type: ['Use', 'to show a backtick in code.']
+  objects: ['`` `backticks` ``']
+  hidden: ['``']
+
+- id: markdown.raw-html.inline
+  type: ['Press', 'Ctrl', {text: C, nth: 2}, 'to copy.']
+  hidden: ['<kbd>', '</kbd>']
+
+- id: markdown.raw-latex.inline-command
+  type: ['This is', 'inside a sentence.']
+  objects: ['\textbf{raw bold}']
+  hidden: ['\textbf{', '}']
+
+- id: markdown.reference-link-definition.basic
+  type: [{text: manual, nth: 1}]
+  hidden: ['[pandoc-manual]: https://pandoc.org/MANUAL.html "Pandoc manual"']
+
+- id: quarto.raw.latex-block
+  objects: ['$whole']
+  hidden: ['```{=latex}', '```']
+
+- id: quarto.raw.typst-block
+  objects: ['$whole']
+  hidden: ['```{=typst}', '```']
+
+- id: quarto.cell.output-asis
+  objects: ['$whole']
+  hidden: ['```{r}', '#| output: asis', 'cat("**Bold** text from code.\n")', '```']
+
+- id: quarto.cell.include
+  objects: ['$whole']
+  hidden: ['```{r}', '#| include: false', 'library(ggplot2)', '```']
+
+- id: quarto.cell.warning
+  objects: ['$whole']
+  hidden: ['```{r}', '#| warning: false', 'as.numeric("a")', '```']
+
+- id: quarto.cell.message
+  objects: ['$whole']
+  hidden: ['```{r}', '#| message: false', 'library(dplyr)', '```']
+
+- id: quarto.cell.fig-width
+  objects: ['$whole']
+  hidden: ['```{r}', '#| fig-width: 7', '#| fig-height: 4', 'plot(x)', '```']
+
+- id: quarto.cell.fig-height
+  objects: ['$whole']
+  hidden: ['```{python}', '#| fig-height: 5', 'plt.plot([1, 2, 3])', '```']
+
+- id: quarto.cell.fig-alt
+  type: [Process.]
+  objects: ['$whole']
+  hidden: ['```{r}', '#| label: fig-flow', '#| fig-cap: "Process."', '#| fig-alt: "Flowchart with three steps."', 'plot(x)', '```']
+
+- id: quarto.cell.column
+  objects: ['$whole']
+  hidden: ['```{r}', '#| column: margin', 'summary(x)', '```']
+
+- id: quarto.cell.code-fold
+  objects: ['$whole']
+  hidden: ['```{r}', '#| code-fold: true', '#| code-summary: "Show the setup code"', 'library(stats)', '```']

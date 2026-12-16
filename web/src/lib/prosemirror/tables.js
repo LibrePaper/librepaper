@@ -381,7 +381,7 @@ function parseTypstTable(raw, format, parseInline, base) {
   if (call[1] === "grid") return parseTypstGrid(raw, format, parseInline, base, call.index);
   const open = raw.indexOf("(", call.index);
   const end = balancedEnd(raw, open, "(", ")");
-  if (end == null || raw.slice(end).trim()) return null;
+  if (end == null) return null;
   const args = splitTypstArgs(raw, open + 1, end - 1);
   if (!args?.length) return null;
   const columnsValue = /^\s*columns\s*:\s*/.exec(raw.slice(args[0].from, args[0].to));
@@ -394,7 +394,7 @@ function parseTypstTable(raw, format, parseInline, base) {
     if (!tracks?.length || !tracks.every(track => typstTrackSize.test(track))) return null;
     columns = tracks.length;
   }
-  if (!Number.isInteger(columns) || columns < 1 || args.length < columns + 1) return null;
+  if (!Number.isInteger(columns) || columns < 1) return null;
   let headerCells = null;
   const cells = [];
   const ruleBoundaries = new Set();
@@ -473,6 +473,21 @@ function parseTypstTable(raw, format, parseInline, base) {
     if (!cell) return null;
     cells.push(cell);
   }
+  // Typst also permits cells as trailing content after the function call:
+  // `table(columns: 2)[A][B][C][D]`. Keep each bracket group as its own cell.
+  let suffixAt = end;
+  const suffixCells = [];
+  while (suffixAt < raw.length) {
+    if (!raw.slice(suffixAt).trim()) break;
+    if (raw[suffixAt] !== "[") return null;
+    const bracketEnd = balancedEnd(raw, suffixAt, "[", "]");
+    if (bracketEnd == null) return null;
+    const cell = makeBracketCell(suffixAt, bracketEnd);
+    if (!cell) return null;
+    suffixCells.push(cell);
+    suffixAt = bracketEnd;
+  }
+  cells.push(...suffixCells);
   if (outerTopRule !== outerBottomRule || outerTopRule && !strokeNone) return null;
   if (cells.length === 0) return null;
   if (headerCells && headerCells.length !== columns) return null;

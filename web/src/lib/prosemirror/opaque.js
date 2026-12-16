@@ -60,6 +60,7 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
 }
 
 function isTypstUnsafe(line, containers = new Map()) {
+  if (/^\s*\$\s(?:\\.|[^$])*?\s\$(?:\s*<[^<>]+>)?\s*$/.test(line)) return false;
   const symbols = /^\s*#(?:sym|emoji)\./.test(line) ? scanSymbols(line, "typst") : [];
   if (symbols.length) {
     let remainder = line;

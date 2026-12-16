@@ -35,8 +35,11 @@ export function parseTypstTableFigure(source, { parseTable, parseInline }) {
   const tableStart = parts[0].from;
   const call = /^table\s*\(/.exec(source.slice(tableStart, parts[0].to));
   if (!call) return null;
-  const tableEnd = balancedGroupEnd(source, tableStart + call[0].length - 1, "(", ")");
-  if (tableEnd !== parts[0].to) return null;
+  const callEnd = balancedGroupEnd(source, tableStart + call[0].length - 1, "(", ")");
+  if (callEnd == null || callEnd > parts[0].to) return null;
+  // The positional table argument can continue with bracket cells after `table(...)`.
+  // Let the table parser validate that suffix and partition it from the caption.
+  const tableEnd = parts[0].to;
   const table = parseTable(source.slice(tableStart, tableEnd), "typst", { parseInline });
   if (!table) return null;
 

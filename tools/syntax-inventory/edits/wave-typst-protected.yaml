@@ -1,0 +1,83 @@
+- id: typst.graphics.stroke-length
+  objects: ['#rect(width: 3cm, height: 1cm, stroke: 2pt)']
+  hidden: ['#rect(']
+
+- id: typst.graphics.color-rgb-components
+  objects: ['#square(size: 1cm, fill: rgb(10, 120, 200))']
+  hidden: ['#square(', 'rgb(']
+
+- id: typst.graphics.color-luma
+  objects:
+    - '#square(size: 1cm, fill: luma(200))'
+    - '#square(size: 1cm, fill: luma(50%))'
+  hidden: ['#square(', 'luma(']
+
+- id: typst.graphics.color-lighten
+  type: [Lighter red]
+  objects: []
+  hidden: ['#block(', 'fill:', 'red.lighten(60%)', 'inset: 4pt)[', ']']
+
+- id: typst.graphics.color-darken
+  objects: ['#block(fill: blue.darken(20%), inset: 4pt, text(fill: white)[Darker blue])']
+  hidden: ['#block(', 'blue.darken(20%)', 'text(fill: white)[', ']']
+
+- id: typst.graphics.gradient-linear
+  objects:
+    - |-
+      #rect(
+        width: 100%,
+        height: 20pt,
+        fill: gradient.linear(red, blue, angle: 45deg),
+      )
+  hidden: ['#rect(', 'gradient.linear(']
+
+- id: typst.graphics.image-alt
+  objects: ['#image("figure.png", width: 50%, alt: "Bar chart of monthly sales")']
+  hidden: ['#image(', 'figure.png', 'alt: "Bar chart of monthly sales"']
+
+- id: typst.raw.function-inline
+  type: [Run, in, the, shell.]
+  objects: ['#raw("ls -la", lang: "sh")']
+  hidden: ['#raw(', '"ls -la"', 'lang: "sh"']
+
+- id: typst.smartquote.function
+  type: [He said, and then]
+  objects: ['#smartquote(double: true)', '#smartquote(double: false)']
+  hidden: ['#set text(', '#smartquote(']
+
+- id: typst.math.code-in-math
+  objects: ['#let a = 2', '$ #a x + #(a + 1) y = 0 $']
+  hidden: ['#let ', '$', '#', '#(']
+
+- id: typst.math.custom-operator-let
+  objects: ['$ argmax_(x in X) f(x) $']
+  hidden: ['#let argmax = math.op("arg max", limits: true)', '$', 'argmax']
+
+- id: typst.math.set-rule
+  hidden: ['#set math.equation(numbering: "(1)", number-align: bottom)']
+
+- id: typst.math.escape-dollar
+  objects: ['$ x = 5 \$ \# y $']
+  hidden: ['\$', '\#']
+
+- id: typst.math.dollar-in-text
+  type: [The, lunch, cost, '12 and the tip was', '3.']
+  objects: [{text: '\$', nth: 1}, {text: '\$', nth: 2}]
+  hidden: []
+
+- id: typst.figure.caption-position
+  type: [A, B, C, D, "I'm up here."]
+  hidden: ['#show figure.where(kind: table):', '#figure(', 'table(', 'caption: [']
+
+- id: typst.figure.numbering-set
+  type: ['Numbered as one.']
+  objects:
+    - |-
+      #figure(
+        rect(width: 3cm),
+        caption: [Numbered as one.],
+      )
+  hidden: ['#set figure(numbering: "1")', '#figure(', 'rect(', 'caption: [']
+
+- id: typst.raw.block-function
+  objects: ["$whole"]

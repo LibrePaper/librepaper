@@ -280,6 +280,11 @@ function checksFor(f) {
       const core = definition ? text : value.trim();
       const index = text.indexOf(core);
       if (!core || index < 0) fail("wrong-source", `the ${attr} attribute is not in the object's source`);
+      // An escape has no editable payload. Replace the glyph with another valid escape.
+      if (f.format === "typst" && core === "\\$") {
+        const at = start + index + 1;
+        return edit(ctx, tr => tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, [attr]: value.replace(core, "\\#") }), splice(f.source, at, at + 1, "#"));
+      }
       const offset = markerOffset(core);
       const at = start + index + offset;
       const updated = value.replace(core, () => splice(core, offset, offset, "Zq"));

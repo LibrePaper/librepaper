@@ -51,6 +51,24 @@ test("LaTeX verbatim spans display literal payload and avoid longer command name
   assert.equal(serialize(doc, "latex"), source);
 });
 
+test("LaTeX lstinline options and delimiters form one visible code atom", () => {
+  const source = String.raw`Call \lstinline[language=R]|mean(x)| to get the average.`;
+  const doc = parse(source, "latex");
+  const atoms = inline(doc).filter(node => node.type === "raw_inline" && presentation(node.attrs.value, "latex")[1]);
+  assert.deepEqual(atoms.map(node => [node.attrs.value, ...presentation(node.attrs.value, "latex")]), [
+    [String.raw`\lstinline[language=R]|mean(x)|`, "mean(x)", true],
+  ]);
+  assert.equal(serialize(doc, "latex"), source);
+});
+
+test("malformed lstinline without a closing delimiter stays ordinary source", () => {
+  const source = String.raw`Call \lstinline[language=R]|mean(x) to get the average.`;
+  assert.deepEqual(scanInlineCode(source, "latex").filter(span => span.value.includes(String.raw`\lstinline`)), []);
+  const doc = parse(source, "latex");
+  assert.equal(serialize(doc, "latex"), source);
+  assert.ok(!inline(doc).some(node => node.type === "raw_inline" && node.attrs.value.includes(String.raw`\lstinline`)));
+});
+
 test("LaTeX strike and highlight wrappers render as editable native marks", () => {
   const source = String.raw`A \sout{removed} and \hl{marked}.`;
   const doc = parse(source, "latex");

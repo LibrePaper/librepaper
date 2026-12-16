@@ -34,8 +34,9 @@ export function transactionChangesContextDefinition(transactions, format) {
           if (["quarto_cell", "raw_block"].includes(resolved.node(depth).type.name)) return true;
         }
       }
-      // Removing a nested display can join paragraphs or empty a fenced div.
-      if (old?.isBlock && step.to === pos + old.nodeSize && !step.slice?.content?.size && doc.resolve(pos).depth > 0) return true;
+      // Removing a block may also transfer its separator to a preceding raw block.
+      if (old?.isBlock && step.to === pos + old.nodeSize && !step.slice?.content?.size &&
+          (doc.resolve(pos).depth > 0 || doc.resolve(pos).nodeBefore?.type.name === "raw_block")) return true;
       // Deleting a raw block changes who owns its surrounding whitespace.
       // Removing a styled atom can also leave an empty native wrapper.
       if (step.to > pos && (old?.type.name === "raw_block" ||

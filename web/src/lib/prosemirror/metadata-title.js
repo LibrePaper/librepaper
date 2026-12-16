@@ -37,6 +37,22 @@ function yamlTitle(source) {
   return count === 1 ? found : null;
 }
 
+export function pandocPercentTitleBlock(source) {
+  if (typeof source !== "string") return "";
+  return /^(?:%[^\r\n]*(?:\r\n|\n|$)){1,3}/.exec(source)?.[0] || "";
+}
+
+function percentTitle(source) {
+  const block = pandocPercentTitleBlock(source);
+  if (!block) return null;
+  const lineEnd = block.search(/\r?\n/);
+  const end = lineEnd < 0 ? block.length : lineEnd;
+  const line = block.slice(0, end);
+  const marker = /^%[ \t]*/.exec(line)?.[0];
+  if (!marker || !line.slice(marker.length).trim()) return null;
+  return { kind: "percent", value: line.slice(marker.length), from: marker.length, to: line.length, fieldFrom: 0, fieldTo: line.length };
+}
+
 export function latexMetadataCommands(source, name) {
   const matches = [];
   let depth = 0, scanAt = 0;
@@ -209,7 +225,7 @@ export function typstSetupEnd(source) {
 }
 
 export function findMetadataTitle(source, format) {
-  if (format === "markdown" || format === "quarto") return yamlTitle(source);
+  if (format === "markdown" || format === "quarto") return yamlTitle(source) || percentTitle(source);
   if (format === "latex") return latexTitle(source);
   if (format === "typst") return typstTitle(source);
   return null;
@@ -218,7 +234,7 @@ export function findMetadataTitle(source, format) {
 export function metadataPrefix(source, format) {
   if (format === "markdown" || format === "quarto") {
     const match = /^---[ \t]*\r?\n[\s\S]*?^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(source);
-    return match?.index === 0 ? match[0] : "";
+    return match?.index === 0 ? match[0] : pandocPercentTitleBlock(source);
   }
   if (format === "latex") {
     const at = source.search(/\\begin\{document\}/);
@@ -232,6 +248,7 @@ export function metadataPrefix(source, format) {
 
 export function encodeMetadataTitle(value, info) {
   if (/[\r\n]/.test(value)) return null;
+  if (info.kind === "percent") return value.trim() ? value : null;
   if (info.kind === "yaml" && info.quote === '"') return /[\\"]/.test(value) ? null : value;
   if (info.kind === "yaml" && info.quote === "'") return value.includes("'") ? null : value;
   if (info.kind === "yaml") return !value.trim() || /^[!&*|>{}\[\],?]/.test(value) || /:(?:[ \t]|$)/.test(value) || /(^|[ \t])#/.test(value) ? null : value;

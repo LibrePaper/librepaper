@@ -44,6 +44,10 @@ export function parseTypstCaptionFigure(source, parseInline) {
       continue;
     }
     if (/^placement\s*:\s*(?:none|auto|top|bottom)$/.test(text)) continue;
+    if (!body && /^rect\[[^\[\]\r\n]+\]$/.test(text)) {
+      body = text;
+      continue;
+    }
     if (body || !/^(?:raw|rect)\s*\(/.test(text)) return null;
     const bodyOpen = part.from + text.indexOf("(");
     const bodyEnd = balancedGroupEnd(source, bodyOpen, "(", ")");

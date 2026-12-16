@@ -1,0 +1,82 @@
+- id: latex.layout.geometry-setup
+  hidden: ['\geometry{a4paper, margin=2.5cm}']
+
+- id: latex.layout.geometry-package-options
+  hidden: ['\usepackage[a4paper,margin=2.5cm]{geometry}']
+
+- id: latex.layout.pagestyle
+  type: ['following pages show running heads.']
+  objects: ['\pagestyle{headings}']
+  hidden: ['\pagestyle{headings}']
+
+- id: latex.layout.pagenumbering
+  type: ['Front matter numbered in roman numerals.', 'Main text numbered from one.']
+  objects: ['\pagenumbering{roman}', '\pagenumbering{arabic}']
+  hidden: ['\pagenumbering{roman}', '\pagenumbering{arabic}']
+
+- id: latex.layout.fancyhdr-fancyhead
+  hidden: ['\pagestyle{fancy}', '\fancyhf{}', '\fancyhead[L]{Working paper}', '\fancyhead[R]{\thepage}']
+
+- id: latex.layout.onehalfspacing
+  type: ['Lines in the body now have one and a half spacing.']
+  objects: ['\onehalfspacing']
+  hidden: ['\onehalfspacing']
+
+- id: latex.layout.parskip
+  hidden: ['\setlength{\parskip}{0.5ex plus 0.2ex}']
+
+- id: latex.layout.parindent
+  hidden: ['\setlength{\parindent}{0pt}']
+
+- id: latex.layout.noindent
+  type: ['Lead paragraph without an indent.']
+  hidden: ['\noindent']
+
+- id: latex.layout.clearpage
+  type: ['Text before the figures.', 'Text after the page break.']
+  objects: ['\clearpage']
+  hidden: ['\clearpage']
+
+- id: latex.layout.newpage
+  type: ['End of the section.', 'New page begins here.']
+  objects: ['\newpage']
+  hidden: ['\newpage']
+
+- id: latex.layout.font-package
+  hidden: ['\usepackage{mathptmx}']
+
+- id: latex.layout.fontspec-setmainfont
+  hidden: ['\setmainfont{Latin Modern Roman}']
+
+- id: latex.layout.hfill
+  type: ['Left label', 'Right label']
+  objects: ['\hfill']
+  hidden: ['\hfill', '\par']
+
+- id: latex.layout.hspace
+  type: [Word, Gap]
+  objects: ['\hspace{2em}']
+  hidden: ['\hspace{2em}']
+
+- id: latex.layout.vspace
+  type: ['Paragraph one.', 'Paragraph two.']
+  objects: ['\vspace{1ex}']
+  hidden: ['\par', '\vspace{1ex}']
+
+- id: latex.structure.documentclass-options
+  hidden: ['\documentclass[draft,11pt]{article}']
+
+- id: latex.structure.documentclass-report
+  hidden: ['\documentclass[11pt]{report}']
+
+- id: latex.structure.documentclass-book
+  hidden: ['\documentclass[11pt,twoside,openright]{book}']
+
+- id: latex.structure.appendix
+  type: ['Main result', 'Rainfall raises yields.', 'Proof of the lemma', 'The proof follows from monotonicity.']
+  objects: ['\appendix']
+  hidden: ['\appendix']
+
+- id: latex.structure.include
+  objects: ['$whole']
+  hidden: ['\include{chapter}']
