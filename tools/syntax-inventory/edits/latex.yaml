@@ -1,0 +1,462 @@
+- id: latex.text.textellipsis
+  type: [series, stops]
+  hidden: ['\textellipsis{}']
+  note: "The ellipsis is a text symbol, so its command is hidden and the glyph stays in the prose."
+- id: latex.beamer.frame-basic
+  type: [sampling, variance, harder]
+  hidden: ['\begin{frame}', '\begin{itemize}', '\item']
+- id: latex.beamer.frametitle
+  type: [Sampling, shrinks]
+  hidden: ['\begin{frame}', '\frametitle{']
+- id: latex.beamer.titlepage
+  objects: ['\titlepage']
+  hidden: ['\begin{frame}', '\end{frame}']
+- id: latex.beamer.pause
+  type: [Argument, revealed]
+  objects: ['\pause']
+  hidden: ['\begin{frame}', '\end{frame}']
+  note: "The pause marker is an opaque overlay command, so it is one object and not text."
+- id: latex.beamer.only
+  type: [line, slide]
+  objects:
+    - '\only<2>{two}'
+    - '\only<3>{three}'
+  hidden: ['\only<2>', '\only<3>']
+  note: "Overlay content is shown only on some slides, so each \\only is one inline object and its text is not typeable."
+- id: latex.beamer.uncover
+  type: [first, always]
+  objects: ['\uncover<2->{The second point appears from slide two on.}']
+  hidden: ['\uncover<2->']
+  note: "Overlay content is shown only on some slides, so the whole \\uncover is one inline object and its text is not typeable."
+- id: latex.beamer.section
+  type: [Motivation, Samples, study]
+  hidden: ['\section{', '\begin{frame}', '\end{frame}']
+- id: latex.code.verbatim
+  objects:
+    - |-
+      \begin{verbatim}
+      fit <- lm(y ~ x, data = df)
+      summary(fit)
+      \end{verbatim}
+  hidden: ['\begin{verbatim}', '\end{verbatim}']
+- id: latex.code.verb-inline
+  type: [estimator, computed]
+  objects: ['\verb|lm()|']
+  hidden: ['\verb|']
+- id: latex.code.lstlisting-basic
+  objects:
+    - |-
+      \begin{lstlisting}[language=Python, caption={Fit a linear model}, label={lst:fit}]
+      import statsmodels.formula.api as smf
+      model = smf.ols("y ~ x", data=df).fit()
+      \end{lstlisting}
+  hidden: ['\begin{lstlisting}', 'language=Python', '\end{lstlisting}']
+- id: latex.figure.float-basic
+  type: [Predicted, district]
+  objects: ['\includegraphics[width=0.8\linewidth]{figure.png}']
+  hidden: ['\begin{figure}', '\centering', '\caption{', '\label{fig:turnout}']
+- id: latex.figure.caption-after-image
+  type: [Scree, components]
+  objects: ['\includegraphics[width=0.5\linewidth]{figure.png}']
+  hidden: ['\begin{figure}', '\caption{']
+- id: latex.figure.label-after-caption
+  type: [Distribution, household]
+  objects: ['\includegraphics[width=0.6\linewidth]{figure.png}']
+  hidden: ['\centering', '\caption{', '\label{fig:income}']
+- id: latex.figure.centering
+  type: [Centered, float]
+  objects: ['\includegraphics[width=0.5\linewidth]{figure.png}']
+  hidden: ['\begin{figure}', '\centering', '\caption{']
+- id: latex.figure.includegraphics-width
+  type: [scaled, percent]
+  objects: ['\includegraphics[width=0.8\linewidth]{figure.png}']
+  hidden: ['\begin{figure}', '\centering', '\caption{']
+- id: latex.graphics.tikzpicture-basic
+  objects:
+    - |-
+      \begin{tikzpicture}
+        \draw (0,0) -- (2,1) -- (3,0) -- cycle;
+        \draw[dashed] (1,0.5) circle (0.5);
+      \end{tikzpicture}
+  hidden: ['\begin{tikzpicture}', '\draw[dashed]', '\end{tikzpicture}']
+- id: latex.graphics.tikz-node
+  objects:
+    - |-
+      \begin{tikzpicture}
+        \node[draw, circle, minimum size=8mm] (a) at (0,0) {$x$};
+        \node[draw, rectangle] (b) at (2,0) {Outcome};
+        \draw[->] (a) -- (b);
+      \end{tikzpicture}
+  hidden: ['\begin{tikzpicture}', '\node[draw', '\end{tikzpicture}']
+- id: latex.inline.textbf
+  type: [main, holds]
+  hidden: ['\textbf{', '}']
+- id: latex.inline.textit
+  type: [elasticity, loosely]
+  hidden: ['\textit{', '}']
+- id: latex.inline.emph
+  type: [fall, drought]
+  hidden: ['\emph{', '}']
+- id: latex.inline.texttt
+  type: [make, submitting]
+  hidden: ['\texttt{', '}']
+- id: latex.inline.nested-marks
+  type: [very, important, claim]
+  hidden: ['\textbf{', '\emph{', '\textit{']
+- id: latex.inline.verb
+  type: [option, preamble]
+  objects: ['\verb|--draft|']
+  hidden: ['\verb|']
+- id: latex.inline.escaped-specials
+  type: [price, rate, more]
+  hidden: ['\$', '\%', '\&', '\#']
+- id: latex.inline.dash-en
+  type: [pages, table]
+  hidden: ['--']
+  note: "The double hyphen is source markup for an en dash that the reader sees as a dash, so it is hidden."
+- id: latex.inline.dash-em
+  type: [Yields, rainfall]
+  hidden: ['---']
+  note: "The triple hyphen is source markup for an em dash that the reader sees as a dash, so it is hidden."
+- id: latex.inline.quotation-marks-ligature
+  type: [Rainfall, variable, outcome]
+  hidden: ["``", "''"]
+- id: latex.inline.ellipsis
+  type: [listed, order]
+  hidden: ['\ldots']
+- id: latex.inline.nonbreaking-space
+  type: [See, details]
+  objects:
+    - '\ref{fig:map}'
+    - '\ref{tab:stats}'
+  hidden: ['~']
+- id: latex.inline.footnote
+  type: [Yields, rose]
+  objects: ['\footnote{Station data end in 2019.}']
+  hidden: ['\footnote']
+- id: latex.inline.url
+  type: [The, are]
+  objects: ['\url{https://example.org/data}']
+  hidden: ['\url{']
+- id: latex.inline.href
+  type: [results, described]
+  objects: ['\href{https://example.org}{the project page}']
+  hidden: ['\href{']
+  note: "The link text is visible in place, but the link is kept as one inline object."
+- id: latex.layout.fontenc
+  hidden: ['\usepackage', 'fontenc']
+- id: latex.layout.inputenc
+  hidden: ['\usepackage', 'inputenc']
+- id: latex.layout.babel-options
+  hidden: ['\usepackage', '[english,french]']
+- id: latex.macro.newcommand-no-arguments
+  type: [results, year]
+  objects:
+    - '\newcommand{\journalname}{Journal of Quantitative Ecology}'
+    - '\journalname{}'
+  hidden: ['\newcommand', '{\journalname}']
+  note: "The definition stands in the body as its own block, and the invocation is an object that shows the expansion."
+- id: latex.macro.newcommand-arguments
+  type: [coordinates, trial]
+  objects:
+    - '\newcommand{\pair}[2]{(#1, #2)}'
+    - '\pair{0.31}{0.74}'
+  hidden: ['\newcommand', '[2]']
+- id: latex.macro.newcommand-optional-default
+  type: [group, total]
+  objects:
+    - '\newcommand{\sample}[2][n]{\textit{#1} = #2}'
+    - '\sample{24}'
+    - '\sample[N]{312}'
+  hidden: ['\newcommand', '[2][n]']
+- id: latex.macro.renewcommand
+  type: [Sketch, frame]
+  objects:
+    - '\renewcommand{\figurename}{Fig.}'
+    - '\rule{3cm}{1cm}'
+  hidden: ['\renewcommand', '\begin{figure}', '\centering', '\caption{']
+- id: latex.macro.newenvironment
+  type: [effect, robustness]
+  objects:
+    - |-
+      \newenvironment{keyfinding}
+        {\par\medskip\noindent\textbf{Key finding.}\itshape}
+        {\par\medskip}
+  hidden: ['\begin{keyfinding}', '\end{keyfinding}', '\newenvironment']
+  note: "The generated Key finding label comes from the definition and is not typed prose."
+- id: latex.macro.usepackage-basic
+  hidden: ['\usepackage{', 'amsmath']
+- id: latex.macro.usepackage-options
+  hidden: ['\usepackage', 'colorlinks=true']
+- id: latex.macro.bare-group
+  type: [bold, within, again]
+  hidden: ['{\bfseries', '}']
+- id: latex.math.dollar-inline
+  type: [ratio, positive, share]
+  objects: ['$a/b$', '$a$', '$b$']
+  hidden: ['$']
+- id: latex.math.paren-inline
+  type: [set, open]
+  objects: ['\(\{x \in \mathbb{R} : x > 0\}\)']
+  hidden: ['\(', '\)']
+- id: latex.math.bracket-display
+  type: [integral, shown]
+  objects:
+    - |-
+      \[
+        \int_0^1 x^2 \, dx = \frac{1}{3}.
+      \]
+  hidden: ['\[', '\]']
+- id: latex.math.equation-env
+  objects:
+    - |-
+      \begin{equation}
+        E = mc^2
+      \end{equation}
+  hidden: ['\begin{equation}', '\end{equation}']
+- id: latex.math.align-env
+  objects:
+    - |-
+      \begin{align}
+        a &= b + c \\
+        d &= e - f
+      \end{align}
+  hidden: ['\begin{align}', '\end{align}']
+- id: latex.math.pmatrix-env
+  objects: ['$whole']
+  hidden: ['\begin{pmatrix}', '\end{pmatrix}']
+- id: latex.math.label-eqref
+  objects: ['$whole']
+  hidden: ['\label{eq:energy}', '\begin{equation}']
+  note: "The math rule wraps the whole example, although it also holds a prose sentence with a reference, so the sentence stays inside the object."
+- id: latex.math.frac-command
+  objects: ['$whole']
+  hidden: ['\frac{']
+- id: latex.math.sqrt-command
+  objects: ['$whole']
+  hidden: ['\sqrt{']
+- id: latex.math.superscript
+  objects: ['$whole']
+  hidden: ['^{']
+- id: latex.math.subscript
+  objects: ['$whole']
+  hidden: ['_{']
+- id: latex.math.sum-operator
+  objects: ['$whole']
+  hidden: ['\sum', '\frac{']
+- id: latex.math.int-operator
+  objects: ['$whole']
+  hidden: ['\int', '\frac{']
+- id: latex.math.left-right
+  objects: ['$whole']
+  hidden: ['\left(', '\right)']
+- id: latex.math.text-command
+  objects: ['$whole']
+  hidden: ['\begin{cases}', '\text{']
+- id: latex.math.ldots-dots
+  objects: ['$whole']
+  hidden: ['\ldots']
+- id: latex.math.relation-order
+  type: [and]
+  objects: ['$x \leq y$', '$y \geq z$', '$a \ll b$']
+  hidden: ['\leq', '\geq']
+- id: latex.math.arrows-simple
+  type: [and]
+  objects: ['$f: A \to B$', '$x \mapsto x^2$']
+  hidden: ['\to', '\mapsto']
+- id: latex.math.greek-lower
+  type: [and]
+  objects: ['$\alpha + \beta = \gamma$', '$\lambda \mu \pi \sigma \omega$']
+  hidden: ['\alpha', '\lambda']
+- id: latex.math.named-operators
+  type: [and]
+  objects: ['$\sin x + \cos x = \log y$', '$\lim_{x \to 0} \frac{\sin x}{x} = 1$']
+  hidden: ['\sin', '\lim']
+- id: latex.math.binary-operators
+  type: [and]
+  objects: ['$a \pm b$', '$a \times b$', '$a \cdot b$', '$a \div b$', '$f \circ g$']
+  hidden: ['\pm', '\times']
+- id: latex.classes.letter-opening
+  type: [Dear, reply]
+  hidden: ['\begin{letter}', '\opening{', '\closing{', '\end{letter}']
+  note: "The address argument is visible in the letter but is neither typed nor hidden here."
+- id: latex.classes.letter-closing
+  type: [confirm, delivery]
+  hidden: ['\begin{letter}', '\opening{', '\closing{', '\end{letter}']
+  note: "The address argument is visible in the letter but is neither typed nor hidden here."
+- id: latex.classes.moderncv-name
+  hidden: ['\name{', '}{']
+- id: latex.classes.moderncv-makecvtitle
+  objects: ['\makecvtitle']
+  hidden: ['\makecvtitle']
+- id: latex.classes.moderncv-section
+  type: [Experience, erosion]
+  hidden: ['\section{', '\cventry{']
+  note: "Only the entry description is typed. The other cventry fields are structure, so they are neither typed nor hidden."
+- id: latex.classes.moderncv-cventry
+  type: [Experience, hierarchical]
+  hidden: ['\section{', '\cventry{']
+  note: "Only the entry description is typed. The other cventry fields are structure, so they are neither typed nor hidden."
+- id: latex.classes.exam-questions
+  type: [Define, standard]
+  hidden: ['\begin{questions}', '\question', '\end{questions}']
+- id: latex.classes.ieeetran-author-block
+  hidden: ['\author{', '\IEEEauthorblockN{', '\IEEEauthorblockA{']
+- id: latex.classes.acmart-affiliation
+  hidden: ['\affiliation{%', '\institution{', '\email{']
+- id: latex.classes.elsarticle-frontmatter
+  type: [study]
+  hidden: ['\begin{frontmatter}', '\title{', '\sep', '\begin{keyword}']
+  note: "Only the abstract sentence is typed here. The title and author are metadata and are not typed."
+- id: latex.classes.revtex-abstract
+  type: [study, estimators]
+  objects: ['\maketitle']
+  hidden: ['\begin{abstract}', '\end{abstract}']
+- id: latex.classes.llncs-institute
+  hidden: ['\author{', '\institute{', '\and']
+- id: latex.paragraphs-lists.paragraph-break
+  type: [Rainfall, drought]
+  hidden: ["\n\n"]
+  note: "There is no markup here, so the hidden entry is the blank line that separates the two paragraphs."
+- id: latex.paragraphs-lists.line-break
+  type: [Rainfall, measured]
+  objects: ['\\']
+  hidden: ['\\']
+  note: "The explicit line break is kept as an inline object and is not treated as a space."
+- id: latex.paragraphs-lists.itemize
+  type: [Main, Heat, lowers]
+  hidden: ['\begin{itemize}', '\item', '\end{itemize}']
+- id: latex.paragraphs-lists.enumerate
+  type: [procedure, Collect, model]
+  hidden: ['\begin{enumerate}', '\item', '\end{enumerate}']
+- id: latex.paragraphs-lists.verbatim
+  objects:
+    - |-
+      \begin{verbatim}
+      x <- read.csv("rain.csv")
+      \textbf{not bold}
+      \end{verbatim}
+  hidden: ['\begin{verbatim}', '\end{verbatim}']
+- id: latex.references.label
+  type: [Summary, Mean]
+  hidden: ['\label{tab:stats}', '\begin{tabular}{lr}', '\caption{', '\begin{table}']
+  note: "The record calls the label an inline object, but a label is invisible to the reader, so it is hidden."
+- id: latex.references.ref
+  type: [See, Figure]
+  objects: ['\ref{fig:map}']
+  hidden: ['~']
+- id: latex.references.natbib-citep
+  type: [Rainfall, yields]
+  objects: ['\citep{smith2020}']
+  hidden: ['\citep{', '}']
+- id: latex.references.natbib-citet
+  type: [find, matters]
+  objects: ['\citet{jones2019}']
+  hidden: ['\citet{', '}']
+- id: latex.references.biblatex-parencite
+  type: [Rainfall, yields]
+  objects: ['\parencite{smith2020}']
+  hidden: ['\parencite{', '}']
+- id: latex.references.biblatex-textcite
+  type: [find, matters]
+  objects: ['\textcite{jones2019}']
+  hidden: ['\textcite{', '}']
+- id: latex.references.biblatex-autocite
+  type: [Rainfall, yields]
+  objects: ['\autocite{smith2020}']
+  hidden: ['\autocite{', '}']
+- id: latex.references.bibliography
+  type: [Rainfall, matters]
+  objects:
+    - '\cite{smith2020}'
+    - '\bibliography{references}'
+  hidden: ['\cite{', '\bibliography{']
+- id: latex.references.addbibresource
+  hidden: ['\addbibresource{', 'references.bib']
+- id: latex.references.printbibliography
+  objects: ['\printbibliography']
+  hidden: ['\printbibliography']
+- id: latex.structure.documentclass-article
+  hidden: ['\documentclass{', 'article']
+- id: latex.structure.begin-document
+  type: [Body, paper]
+  hidden: ['\begin{document}', '\end{document}']
+- id: latex.structure.usepackage
+  hidden: ['\usepackage{', 'booktabs']
+- id: latex.structure.title-simple
+  type: [Rainfall, Yield]
+  hidden: ['\title{', '}']
+  note: "The title is typed as a document title, although the spec does not name metadata fields explicitly."
+- id: latex.structure.author-simple
+  hidden: ['\author{', '}']
+  note: "The author is metadata that the spec does not name as typeable, so it is neither typed nor hidden."
+- id: latex.structure.author-and
+  hidden: ['\author{', '\and']
+  note: "The author is metadata that the spec does not name as typeable, so it is neither typed nor hidden."
+- id: latex.structure.maketitle
+  type: [Rainfall, regions]
+  objects: ['\maketitle']
+  hidden: ['\maketitle']
+- id: latex.structure.abstract
+  type: [estimate, panels]
+  hidden: ['\begin{abstract}', '\end{abstract}']
+- id: latex.structure.section
+  type: [Introduction, harvests]
+  hidden: ['\section{']
+- id: latex.structure.subsection
+  type: [strategy, exploit]
+  hidden: ['\subsection{']
+- id: latex.structure.heading-label
+  type: [linear, rainfall]
+  hidden: ['\section{', '\label{sec:model}']
+- id: latex.structure.input
+  objects: ['\input{chapter}']
+  hidden: ['\input{']
+- id: latex.structure.comment-percent
+  type: [stations, sentence]
+  hidden: ['% TODO: add the 2019 series']
+- id: latex.table.tabular-basic
+  type: [Model, Estimate, Logit]
+  objects: ['$N$']
+  hidden: ['\begin{tabular}{lcr}', '\hline', '\\']
+- id: latex.table.column-left
+  type: [Country, Canada, Currency]
+  hidden: ['\begin{tabular}{lll}', '\end{tabular}', '\\']
+- id: latex.table.column-center
+  type: [Year, Turnout, Registered]
+  hidden: ['\begin{tabular}{ccc}', '\end{tabular}', '\\']
+- id: latex.table.column-right
+  type: [Sample, Observations, Women]
+  hidden: ['\begin{tabular}{lr}', '\end{tabular}', '\\']
+- id: latex.table.hline
+  type: [Model, Null, Full]
+  hidden: ['\hline', '\begin{tabular}{lr}', '\end{tabular}']
+  note: "The record is protected, but its cells are plain text, so they are typed and only the rules are hidden."
+- id: latex.table.booktabs-rules
+  type: [Model, Age, Income]
+  hidden: ['\begin{tabular}{lcc}', '\toprule', '\midrule', '\bottomrule']
+- id: latex.table.multicolumn
+  type: [Model]
+  objects: ['\multicolumn{2}{c}{Results}']
+  hidden: ['\begin{tabular}{lcc}', '\hline', '\end{tabular}']
+  note: "The merged span is preserved as an object, so its text is not typed."
+- id: latex.table.table-caption-above
+  type: [Regression, Variable, Income]
+  hidden: ['\begin{table}', '\caption{', '\label{tab:turnout}', '\toprule']
+  note: "The record says block-object, but the plain cells are typed as a simple table and only the rules and float markup are hidden."
+- id: latex.table.escaped-ampersand
+  type: [Research, Marketing]
+  hidden: ['\&', '\begin{tabular}{lr}', '\hline']
+- id: latex.theorem.newtheorem-basic
+  hidden: ['\newtheorem', '{Theorem}']
+- id: latex.theorem.theorem-env
+  type: [bounded, converges]
+  hidden: ['\begin{theorem}', '\end{theorem}']
+- id: latex.theorem.proof-env
+  type: [Let, assumption]
+  objects: ['$x \in A$', '$x \in B$']
+  hidden: ['\begin{proof}', '\end{proof}']
+- id: latex.theorem.label-and-reference
+  type: [sequence, limit]
+  objects: ['\ref{thm:main}']
+  hidden: ['\begin{theorem}', '\label{thm:main}', '\end{theorem}', '~']
