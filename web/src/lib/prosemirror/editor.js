@@ -1,6 +1,8 @@
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import "./editor.css";
+import "./tables.css";
+import "./cells.css";
 import { Schema } from "prosemirror-model";
 import { EditorState, NodeSelection, Selection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
@@ -12,12 +14,15 @@ import { parse, serialize, nodeSpecs, markSpecs } from "./core.js";
 import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
 import { paragraphKeys } from "./paragraphs.js";
+import { tableNavigationPlugin } from "./tables.js";
 import { visualVim } from "./vim.js";
 import { figureWidth } from "./figure-width.js";
 import { resolvePath } from "../completion/paths.js";
 import DOMPurify from "dompurify";
 import { createPreviews } from "./previews.js";
 import { createReviewPlugin, updateReview } from "./review.js";
+import { parseQuartoCell, renderQuartoCell } from "./cells.js";
+import { createQuartoCellIntegration } from "./cell-integration.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -32,6 +37,11 @@ function labelsFor(labels) {
     editSource: labels.editSource ?? "",
     figure: labels.figure ?? "",
     containerTitle: labels.containerTitle ?? "",
+    cellFenceOptions: labels.cellFenceOptions ?? "",
+    cellOptions: labels.cellOptions ?? "",
+    cellSource: labels.cellSource ?? "",
+    cellOutput: labels.cellOutput ?? "",
+    staleOutput: labels.staleOutput ?? "",
   };
 }
 
@@ -225,18 +235,18 @@ function makeObjectEditor(view, labels) {
   };
   const open = () => {
     const selection = view.state.selection;
-    if (!(selection instanceof NodeSelection) || !["math_inline", "math_display", "citation", "raw_block", "raw_inline"].includes(selection.node.type.name)) return false;
+    if (!(selection instanceof NodeSelection) || !["math_inline", "math_display", "citation", "raw_block", "raw_inline", "quarto_cell"].includes(selection.node.type.name)) return false;
     close();
     const node = selection.node;
-    const attr = expressionAttr(node.attrs) ?? ("key" in node.attrs ? "key" : null);
+    const attr = node.type.name === "quarto_cell" ? "raw" : expressionAttr(node.attrs) ?? ("key" in node.attrs ? "key" : null);
     if (!attr) return false;
     const dialog = document.createElement("dialog");
     dialog.className = "pm-object-editor";
-    dialog.setAttribute("aria-label", node.type.name === "citation" ? labels.editCitation : ["raw_block", "raw_inline"].includes(node.type.name) ? labels.editSource : labels.editMath);
+    dialog.setAttribute("aria-label", node.type.name === "citation" ? labels.editCitation : ["raw_block", "raw_inline", "quarto_cell"].includes(node.type.name) ? labels.editSource : labels.editMath);
     const input = document.createElement("textarea");
-    input.value = String(node.attrs[attr] ?? "").replace(/\r\n?/g, "\n");
+    input.value = String(node.type.name === "quarto_cell" ? renderQuartoCell(node) : node.attrs[attr] ?? "").replace(/\r\n?/g, "\n");
     input.setAttribute("aria-label", dialog.getAttribute("aria-label"));
-    input.rows = ["raw_block", "math_display"].includes(node.type.name) ? 8 : node.type.name === "raw_inline" ? 5 : 2;
+    input.rows = ["raw_block", "math_display", "quarto_cell"].includes(node.type.name) ? 8 : node.type.name === "raw_inline" ? 5 : 2;
     const apply = document.createElement("button");
     apply.type = "button";
     apply.textContent = labels.apply;
@@ -247,10 +257,15 @@ function makeObjectEditor(view, labels) {
     const originalNode = node;
     const commit = () => {
       const currentNode = view.state.doc.nodeAt(pos);
-      if (!currentNode || currentNode.type !== originalNode.type || !expressionAttr(currentNode.attrs)) return close();
+      if (!currentNode || currentNode.type !== originalNode.type || !(attr in currentNode.attrs)) return close();
       const original = String(currentNode.attrs[attr] ?? "");
       const value = original.includes("\r\n") ? input.value.replace(/\r?\n/g, "\r\n") : input.value;
-      const updated = { ...currentNode.attrs, [attr]: value };
+      let updated = { ...currentNode.attrs, [attr]: value };
+      if (currentNode.type.name === "quarto_cell") {
+        const parsed = parseQuartoCell(value, { cellIndex: currentNode.attrs.cellIndex, startLine: currentNode.attrs.startLine });
+        if (!parsed) { input.setAttribute("aria-invalid", "true"); return; }
+        updated = parsed.attrs;
+      }
       const tr = view.state.tr.setNodeMarkup(pos, undefined, updated);
       tr.setSelection(NodeSelection.create(tr.doc, pos));
       view.dispatch(tr);
@@ -279,7 +294,7 @@ function makeObjectEditor(view, labels) {
   return { open, close };
 }
 
-export function createEditor(host, { source, format, initialSourceSelection = null, onChange = (_plan) => false, onRejectedDraft = (_draft, _reason) => {}, onSelect = (_selection) => {}, onSearch = () => {}, onMode = (_mode) => {}, onUnsupported = (_keys) => {}, vim = false, labels = {}, project = null, onUndo = null, onRedo = null, review = null }) {
+export function createEditor(host, { source, format, initialSourceSelection = null, onChange = (_plan) => false, onRejectedDraft = (_draft, _reason) => {}, onSelect = (_selection) => {}, onSearch = () => {}, onMode = (_mode) => {}, onUnsupported = (_keys) => {}, vim = false, labels = {}, project = null, onUndo = null, onRedo = null, review = null, quartoResults = null, resultsRevision = "" }) {
   const text = labelsFor(labels);
   const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
   const surface = document.createElement("div");
@@ -287,6 +302,15 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   host.replaceChildren(surface);
   let updating = false;
   let draft = source; // authoritative native source last confirmed by the mounted source view
+  const cellIntegration = format === "quarto" ? createQuartoCellIntegration({
+    labels: text,
+    project,
+    quartoResults,
+    resultsRevision,
+    source: () => draft,
+    path: () => project?.()?.main || "main.qmd",
+    openSource: () => objectEditor.open(),
+  }) : null;
   let recoverableDraft = null;
   let committedState;
   let pendingTransactions = [];
@@ -346,8 +370,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       }
     });
   };
-  const exposeTrailingWhitespace = node => {
-    if (plannerMode) {
+  const exposeTrailingWhitespace = (node, inTable = false) => {
+    const insideTable = inTable || ["table", "table_row", "table_cell"].includes(node.type);
+    if (plannerMode && !insideTable) {
       if (node.type === "paragraph" || (node.type === "heading" && format !== "latex")) {
         const trailing = String(node.attrs?.trailing ?? "");
         const visible = /^[ \t]+/.exec(trailing)?.[0] || "";
@@ -358,7 +383,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         }
       }
     }
-    for (const child of node.content || []) exposeTrailingWhitespace(child);
+    for (const child of node.content || []) exposeTrailingWhitespace(child, insideTable);
     return node;
   };
   const toDoc = value => {
@@ -426,7 +451,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     onComment: id => reviewData.onComment?.(id),
     onChangeSelect: id => reviewData.onChangeSelect?.(id),
   });
-  const basePlugins = [reviewPlugin, ...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
+  const basePlugins = [reviewPlugin, tableNavigationPlugin(), ...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
     "Mod-z": undoCommand,
     "Mod-y": redoCommand,
     "Mod-Shift-z": redoCommand,
@@ -474,6 +499,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           committedState = state;
           onChange(draft);
           refreshPreviews(draft);
+          cellIntegration?.refresh();
           refreshReview();
           if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(state);
           return;
@@ -503,6 +529,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
             recoverableDraft = null;
             committedState = state;
             pendingTransactions = [];
+            cellIntegration?.refresh();
             refreshReview();
             try { onRejectedDraft(null, null); } catch { /* Commit already succeeded. */ }
             refreshPreviews(draft);
@@ -515,6 +542,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
     attributes: { class: "pm-content", role: "textbox", "aria-multiline": "true", "aria-label": text.document },
     nodeViews: {
+      ...(cellIntegration?.nodeViews || {}),
       math_inline: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, open: () => objectEditor.open() }),
       math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, display: true, open: () => objectEditor.open() }),
       citation: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editCitation, className: "pm-citation", open: () => objectEditor.open() }),
@@ -532,7 +560,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
     handleKeyDown(_view, event) {
       if (event.key === "Escape" && objectEditor.close()) return true;
-      if (event.key === "Enter" && view.state.selection instanceof NodeSelection && ["math_inline", "math_display", "citation", "raw_block", "raw_inline"].includes(view.state.selection.node.type.name)) return objectEditor.open();
+      if (event.key === "Enter" && view.state.selection instanceof NodeSelection && ["math_inline", "math_display", "citation", "raw_block", "raw_inline", "quarto_cell"].includes(view.state.selection.node.type.name)) return objectEditor.open();
       return false;
     },
   });
@@ -628,6 +656,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       reviewData = { ...reviewData, ...next };
       refreshReview();
     },
+    setQuartoResults(next, revision = "") {
+      cellIntegration?.setResults(next, revision);
+    },
     selectSource(anchor, head = anchor, focus = true) {
       const doc = view.state.doc;
       const map = createPositionMap(toDoc(draft), draft, format);
@@ -700,6 +731,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         committedState = view.state;
         pendingTransactions = [];
         refreshPreviews(draft);
+        cellIntegration?.refresh();
         refreshReview();
       } finally {
         updating = false;
@@ -710,6 +742,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       objectEditor.close();
       previewGeneration++;
       previews.destroy();
+      cellIntegration?.destroy();
       view.destroy();
       host.replaceChildren();
       delete host.pmEditor;

@@ -1,4 +1,6 @@
 import { fingerprint, joinBlocks } from "./native.js";
+import { parseTable, serializeTable } from "./tables.js";
+import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 // Lossless Markdown-family projection for the ProseMirror prototype. Anything
 // outside the small supported subset stays as an opaque native source block.
 const node = (type, attrs = {}, content) => ({
@@ -199,8 +201,16 @@ function parseBlock(raw, format) {
   const trail = raw.match(/\s*$/)?.[0] || "";
   const body = raw.slice(lead.length, raw.length - trail.length || raw.length);
   if (!body) return null;
+  if (format === "quarto") {
+    const cell = parseQuartoCell(raw);
+    if (cell) return cell;
+  }
   if (/^(?:```|~~~)/.test(body) || /^<!--/.test(body)) {
     return node("raw_block", { value: raw, format });
+  }
+  if (format === "markdown" || format === "quarto") {
+    const table = parseTable(raw, format, { parseInline: inline });
+    if (table) return table;
   }
   if (format !== "org") {
     const image = markdownImage.exec(body);
@@ -247,7 +257,14 @@ export function parseMarkdown(source, format = "markdown") {
   const leading = body.match(/^(?:[ \t]*\r?\n)+/)?.[0] || "";
   prefix += leading;
   body = body.slice(leading.length);
-  const blocks = splitBlocks(body, format).map(raw => parseBlock(raw, format)).filter(Boolean);
+  let cellIndex = 0;
+  const blocks = splitBlocks(body, format).map(raw => {
+    if (format === "quarto") {
+      const cell = parseQuartoCell(raw, { cellIndex });
+      if (cell) { cellIndex++; return cell; }
+    }
+    return parseBlock(raw, format);
+  }).filter(Boolean);
   if (!blocks.length) { prefix += body; blocks.push(node("paragraph")); }
   const doc = node("doc", { prefix, suffix: "", source, original: null, format }, blocks);
   doc.attrs.original = fingerprint(doc);
@@ -280,6 +297,8 @@ function renderBlock(value, format) {
   const children = value.content || [];
   let rendered;
   if (value.type === "raw_block") return attrs.value;
+  if (value.type === "quarto_cell") return renderQuartoCell(value);
+  if (value.type === "table") return serializeTable(value, format, { serializeInline: item => inlineOut(item, format) });
   if (value.type === "heading") {
     const body = (attrs.raw || "").trim();
     const syntax = format === "org"

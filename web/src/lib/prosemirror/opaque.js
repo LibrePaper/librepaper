@@ -1,4 +1,5 @@
 import { scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { latexEnvironment } from "./advanced.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
 // blocks. Classification happens on complete lines so command arguments are
@@ -6,13 +7,14 @@ import { scanUnknownInline, supportedLatexCommands, supportedTypstCommands } fro
 const supportedLatexEnvironments = new Set([
   "figure", "equation", "equation*", "align", "align*",
   "gather", "gather*", "enumerate", "itemize", "abstract", "theorem", "proof", "lemma",
-  "proposition", "corollary", "definition", "example", "assumption",
+  "proposition", "corollary", "definition", "example", "assumption", "tabular", "tabular*", "longtable",
 
 ]);
-function isLatexUnsafe(line) {
+const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "block", "table"]);
+function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   line = line.replace(/(?<!\\)%[^\n]*$/, "");
   const env = /\\begin\s*\{([^}]+)\}/.exec(line);
-  if (env && !supportedLatexEnvironments.has(env[1])) return true;
+  if (env && !environments.has(env[1])) return true;
   // Protect only the five simple legacy font groups. Nested braces remain
   // ambiguous and therefore stay in a source block.
   // Commands inside math are package syntax, not prose macros. Keep inline
@@ -36,12 +38,16 @@ function isLatexUnsafe(line) {
   return !/[\p{L}\p{N}]/u.test(remainder);
 }
 
-function isTypstUnsafe(line) {
+function isTypstUnsafe(line, containers = new Map()) {
   if (/^\s*#(?:set|show|let|for|import|include)\b/.test(line)) return true;
+  const customNames = new Set(["theorem", "assumption", "proof", "lemma", "proposition", "corollary", "definition", "example", "remark"]);
+  const custom = /^\s*#([A-Za-z_][\w-]*)\b/.exec(line)?.[1];
+  if (custom && customNames.has(custom) && !containers.has(custom)) return true;
   line = line.replace(/(?<!\\)\/\/[^\n]*$/, "");
-  const unknown = [...line.matchAll(/(?<!\\)#([A-Za-z_][\w-]*)\b/g)].some(m => !supportedTypstCommands.has(m[1]));
+  const known = new Set([...supportedTypstBlockCommands, ...(containers instanceof Map ? containers.keys() : containers)]);
+  const unknown = [...line.matchAll(/(?<!\\)#([A-Za-z_][\w-]*)\b/g)].some(m => !known.has(m[1]));
   if (!unknown) return false;
-  const tokens = scanUnknownInline(line, "typst", supportedTypstCommands);
+  const tokens = scanUnknownInline(line, "typst", known);
   if (!tokens.length) return true;
   let remainder = line;
   for (const token of [...tokens].reverse()) remainder = remainder.slice(0, token.from) + remainder.slice(token.to);
@@ -52,9 +58,14 @@ function splitLines(source) {
   return source.match(/[^\n]*\n|[^\n]+$/g) || [];
 }
 
-export function protect(source, format) {
+export function protect(source, format, { environments = new Map(), typstContainers = new Map() } = {}) {
   if (format !== "latex" && format !== "typst") throw new Error(`Unsupported format ${format}`);
   const lines = splitLines(source);
+  const offsets = [];
+  let sourceOffset = 0;
+  for (const line of lines) { offsets.push(sourceOffset); sourceOffset += line.length; }
+  const extraEnvironments = environments instanceof Map ? environments.keys() : environments;
+  const latexEnvironments = new Set([...supportedLatexEnvironments, ...extraEnvironments]);
   const chunks = [];
   const append = (raw, text) => {
     const last = chunks.at(-1);
@@ -66,11 +77,14 @@ export function protect(source, format) {
     const latex = format === "latex";
     const env = latex && /^\s*\\begin\{([^}]+)\}/.exec(text)?.[1];
     if (env) {
-      const end = "\\end{" + env + "}";
-      while (!text.includes(end) && i + 1 < lines.length) text += lines[++i];
+      const range = latexEnvironment(source, offsets[i] + (text.match(/^\s*/)?.[0].length || 0));
+      if (range) {
+        while (i + 1 < lines.length && offsets[i + 1] < range.end) text += lines[++i];
+      } else {
+        while (i + 1 < lines.length) text += lines[++i];
+      }
       const math = /^(equation|align|gather)\*?$/.test(env);
-      append(!text.includes(end) || !supportedLatexEnvironments.has(env) ||
-        (!math && isLatexUnsafe(text)), text);
+      append(!range || !latexEnvironments.has(env) || (!math && isLatexUnsafe(text, latexEnvironments)), text);
       continue;
     }
     // Consume multiline arguments as one unit. Never interpret their body as
@@ -87,7 +101,7 @@ export function protect(source, format) {
         text += more;
         depth += balance(more);
       }
-      append(depth !== 0 || (latex ? isLatexUnsafe(text) : isTypstUnsafe(text)), text);
+      append(depth !== 0 || (latex ? isLatexUnsafe(text) : isTypstUnsafe(text, typstContainers)), text);
     } else append(false, text);
   }
   return chunks;

@@ -2196,7 +2196,7 @@
     const tree = session.doc ? treeForDoc(session.doc) : { texts: {}, digests: {} };
     const texts = {};
     for (const [file, text] of Object.entries(tree.texts)) texts[file] = String(text ?? "");
-    return { main: path, texts, assets: { ...tree.digests }, assetUrl: (file) => untrack(() => imageUrl)?.(file) ?? null, figureBytes: (digests) => untrack(() => figureBytes)?.(digests) ?? Promise.resolve({}), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null };
+    return { main: path, texts, assets: { ...tree.digests }, assetUrl: (file) => untrack(() => imageUrl)?.(file) ?? null, figureBytes: (digests) => untrack(() => figureBytes)?.(digests) ?? Promise.resolve({}), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, quartoResults: () => untrack(() => quartoResults)?.(path) ?? null, resultsRevision: untrack(() => resultsRevision) ?? "" };
   }
   function addTextToDoc(doc, path, body = "") {
     const files = doc.getMap("files"), paths = doc.getMap("paths");
@@ -2525,7 +2525,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget.id}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} keys={keys} review={pmReview} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} activeFile={() => pmTarget?.id} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} activeFile={() => pmTarget?.id} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

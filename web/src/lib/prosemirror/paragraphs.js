@@ -4,9 +4,15 @@ const pendingKey = new PluginKey("librepaper-pending-paragraph");
 const META = "pendingParagraph";
 const isComposing = (view, event) => Boolean(event.isComposing || event.keyCode === 229 || view.composing);
 const isWordChar = value => /[\p{L}\p{N}]/u.test(value || "");
+const insideTable = $position => {
+  for (let depth = $position.depth; depth > 0; depth--) {
+    if (["table", "table_cell", "table_row"].includes($position.node(depth).type.name)) return true;
+  }
+  return false;
+};
 
 function paragraphAt(selection) {
-  if (!selection.empty || selection.$from.parent.type.name !== "paragraph") return null;
+  if (!selection.empty || selection.$from.parent.type.name !== "paragraph" || insideTable(selection.$from)) return null;
   const $from = selection.$from;
   for (let depth = $from.depth; depth > 0; depth--) {
     if ($from.node(depth).type.name === "list_item") return null;
@@ -80,7 +86,7 @@ function splitParagraph(view, block) {
 function parentSiblings(doc, selection) {
   if (!selection.empty) return null;
   const $pos = selection.$from;
-  if ($pos.parent.type.name !== "paragraph") return null;
+  if ($pos.parent.type.name !== "paragraph" || insideTable($pos)) return null;
   for (let depth = $pos.depth; depth > 0; depth--) {
     if ($pos.node(depth).type.name === "list_item") return null;
   }

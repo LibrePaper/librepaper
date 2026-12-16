@@ -1,5 +1,6 @@
 import { serialize } from "./core.js";
 import { escapeNativeText, nativeNewline } from "./native.js";
+import { Slice } from "prosemirror-model";
 
 const nodeType = node => node?.type?.name || node?.type;
 const fail = () => null;
@@ -66,6 +67,55 @@ const oneSplice = (from, to, expected, insert, spans) => {
   if (crossesComment(from, to, spans)) return null;
   return [{ from, to, expected, insert }];
 };
+
+// Remove one selected object while keeping the surrounding native separators.
+// This mirrors tools/pm/edits-lib.mjs's removedBlock behavior and only accepts
+// an exact node selection so a broader range cannot erase unowned source.
+function objectDelete({ before, after, source, map, transactions }) {
+  if (transactions.length !== 1) return fail();
+  const tr = transactions[0];
+  const step = tr.steps?.length === 1 ? tr.steps[0] : null;
+  if (!step || step.from == null || step.to <= step.from || step.slice?.content?.size || tr.docChanged !== true) return fail();
+
+  const node = before.doc.nodeAt(step.from);
+  const type = nodeType(node);
+  const object = node?.isAtom || node?.type?.spec?.atom || node?.isLeaf || type === "figure" || type === "raw_block" || type === "math_display";
+  if (!node || step.from + node.nodeSize !== step.to || !object || type === "text" || type === "paragraph" || type === "heading") return fail();
+  const found = { node, pos: step.from };
+
+  // Confirm the transaction removed only that node and left the rest intact.
+  const expectedAfter = before.doc.replace(step.from, step.to, Slice.empty);
+  if (!expectedAfter.eq(after.doc)) return fail();
+
+  if (node.isBlock) {
+    const block = { from: found.pos, to: found.pos + node.nodeSize };
+    const owner = entryAt(map, block);
+    if (!owner || nodeType(owner.node) !== type || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return fail();
+    const raw = (owner.node.attrs?.raw ?? owner.node.attrs?.value)?.trim();
+    const nodeRaw = (node.attrs?.raw ?? node.attrs?.value)?.trim();
+    if (typeof raw !== "string" || !raw || raw !== nodeRaw) return fail();
+    const from = source.indexOf(raw, owner.start);
+    const to = from < 0 ? null : from + raw.length;
+    if (to == null || from < owner.start || to > owner.end || source.slice(from, to) !== raw) return fail();
+
+    const beforeText = source.slice(0, from), afterText = source.slice(to);
+    const left = beforeText.trimEnd(), right = afterText.trimStart();
+    const leftGap = beforeText.slice(left.length);
+    const rightGap = afterText.slice(0, afterText.length - right.length);
+    const blank = [leftGap, rightGap].some(gap => /\n[ \t]*\r?\n/.test(gap));
+    const spliceFrom = left.length;
+    const spliceTo = source.length - right.length;
+    const insert = !left ? "" : nativeNewline(source).repeat(right && blank ? 2 : 1);
+    return oneSplice(spliceFrom, spliceTo, source.slice(spliceFrom, spliceTo), insert, map.spans || []);
+  }
+
+  const from = sourceAt(map, found.pos, -1);
+  const to = sourceAt(map, found.pos + node.nodeSize, 1);
+  if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) return fail();
+  const raw = node.attrs?.raw ?? (type === "raw_inline" ? node.attrs.value : type === "math_inline" ? `$${node.attrs.value}$` : null);
+  if (typeof raw !== "string" || source.slice(from, to) !== raw) return fail();
+  return oneSplice(from, to, raw, "", map.spans || []);
+}
 
 function vimDelete({ before, after, source, map, transactions }) {
   if (transactions.length !== 1 || transactions[0].getMeta?.("visualVim") !== "dd") return fail();
@@ -218,6 +268,8 @@ export function structuralChanges({ before, after, source, format, map, transact
     const vim = transactions[0].getMeta?.("visualVim");
     if (vim === "dd") return vimDelete({ before, after, source, map, transactions });
     if (vim === "p") return vimPaste({ before, after, source, map, transactions });
+    const deletion = objectDelete({ before, after, source, map, transactions });
+    if (deletion) return deletion;
   }
   const oldBlocks = ownChildren(before.doc), newBlocks = ownChildren(after.doc);
   let prefix = 0;

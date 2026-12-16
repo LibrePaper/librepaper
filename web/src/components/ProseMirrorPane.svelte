@@ -5,7 +5,7 @@
   import { undo, redo } from "../lib/loro-undo.js";
   import { VERBS } from "../lib/annotating.js";
 
-  let { target, format, project, fileId, activeFile, keys = "default", review = null, recoveryDraft = null, onRecovery = () => {} } = $props();
+  let { target, format, project, fileId, activeFile, keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {} } = $props();
   let host = $state(null);
   let editor;
   let applying = false;
@@ -21,6 +21,8 @@
     document: m.pm_document(), editMath: m.pm_edit_math(),
     apply: m.pm_apply(), cancel: m.pm_cancel(), editCitation: m.pm_edit_citation(),
     editSource: m.pm_edit_source(), figure: m.pm_figure(),
+    cellFenceOptions: m.pm_cell_fence_options(), cellOptions: m.pm_cell_options(),
+    cellSource: m.pm_cell_source(), cellOutput: m.pm_cell_output(), staleOutput: m.quarto_output_stale(),
   };
   const toolbar = [
     ["undo", m.pm_undo(), "↶"], ["redo", m.pm_redo(), "↷"],
@@ -63,6 +65,15 @@
   $effect(() => {
     const data = review ? { ...review, comments: review.comments, authors: review.authors, changes: review.changes, gaps: review.gaps } : {};
     editor?.setReview(data);
+  });
+  function currentQuartoResults() {
+    const main = project?.()?.main || "main.qmd";
+    return typeof quartoResults === "function" ? quartoResults(main) : quartoResults;
+  }
+  $effect(() => {
+    void quartoResults;
+    void resultsRevision;
+    editor?.setQuartoResults(currentQuartoResults(), resultsRevision);
   });
 
   export function formatSelection(id) {
@@ -108,6 +119,7 @@
       const selection = target.state.selection.main;
       editor = createEditor(host, {
         source: target.state.doc.toString(), format, project, vim: keys === "vim",
+        quartoResults: currentQuartoResults(), resultsRevision,
         review,
         initialSourceSelection: { anchor: selection.anchor, head: selection.head, anchorAssoc: selection.assoc ?? 1, headAssoc: selection.assoc ?? 1 },
         labels, onChange: fromVisual,

@@ -1,0 +1,33 @@
+.ProseMirror .pm-table-grid {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: inherit;
+}
+
+.ProseMirror .pm-table-grid th,
+.ProseMirror .pm-table-grid td {
+  min-width: 3.5rem;
+  padding: .4rem .55rem;
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.ProseMirror .pm-table-grid th {
+  background: var(--color-subtle);
+  font-weight: 600;
+}
+
+.ProseMirror .pm-table-grid [data-align="center"] { text-align: center; }
+.ProseMirror .pm-table-grid [data-align="right"] { text-align: right; }
+
+.ProseMirror .pm-table-grid td:focus-within,
+.ProseMirror .pm-table-grid th:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.ProseMirror .pm-table-grid p { margin: 0; }

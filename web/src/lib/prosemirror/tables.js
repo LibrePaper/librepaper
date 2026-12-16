@@ -1,0 +1,473 @@
+import { Plugin } from "prosemirror-state";
+import { TextSelection } from "prosemirror-state";
+import { escapeNativeText, fingerprint } from "./native.js";
+
+const textNode = text => text ? { type: "text", text } : null;
+const cellBreak = (source, at) => {
+  const lineEnd = source.indexOf("\n", at);
+  return lineEnd < 0 ? source.length : lineEnd;
+};
+const trimRange = (source, from, to) => {
+  let start = from, end = to;
+  while (start < end && /[ \t\r\n]/.test(source[start])) start++;
+  while (end > start && /[ \t\r\n]/.test(source[end - 1])) end--;
+  return { start, end, leading: source.slice(from, start), trailing: source.slice(end, to) };
+};
+const emptyInline = source => source ? [textNode(source)] : [];
+function cellNode(raw, sourceFrom, sourceTo, format, parseInline, extra = {}) {
+  const trimmed = trimRange(raw, 0, raw.length);
+  const content = parseInline(raw.slice(trimmed.start, trimmed.end), format);
+  const paragraph = {
+    type: "paragraph",
+    attrs: { raw, format, leading: trimmed.leading, trailing: trimmed.trailing },
+    content: (content?.length ? content : emptyInline(raw.slice(trimmed.start, trimmed.end))).filter(Boolean),
+  };
+  const visibleText = paragraph.content.map(child => child.type === "text" ? child.text : "\ufffc").join("");
+  const cell = {
+    type: "table_cell",
+    attrs: {
+      raw, format, sourceFrom, sourceTo,
+      visibleText, alignment: "", header: false,
+      original: fingerprint({ type: "table_cell", attrs: { ...extra }, content: [paragraph] }),
+      ...extra,
+    },
+    content: [paragraph],
+  };
+  // The fingerprint is computed from the final schema attributes at runtime.
+  cell.attrs.original = fingerprint(cell);
+  return cell;
+}
+
+function rowNode(raw, cells, header = false) {
+  return { type: "table_row", attrs: { raw, header }, content: cells };
+}
+
+function tableNode(raw, format, rows, attrs = {}) {
+  return {
+    type: "table",
+    attrs: { raw, format, environment: attrs.environment || "", leading: attrs.leading || "", trailing: attrs.trailing || "", original: "", ...attrs },
+    content: rows,
+  };
+}
+
+function splitPipeRow(line, base) {
+  const end = line.endsWith("\r") ? line.length - 1 : line.length;
+  let start = 0;
+  if (line[0] === "|") start = 1;
+  const cells = [];
+  let cellStart = start, escaped = false;
+  for (let i = start; i < end; i++) {
+    const char = line[i];
+    if (escaped) { escaped = false; continue; }
+    if (char === "\\") { escaped = true; continue; }
+    if (char !== "|") continue;
+    cells.push({ from: base + cellStart, to: base + i, raw: line.slice(cellStart, i) });
+    cellStart = i + 1;
+  }
+  if (cellStart < end || line[end - 1] !== "|") cells.push({ from: base + cellStart, to: base + end, raw: line.slice(cellStart, end) });
+  return cells.length >= 2 ? cells : null;
+}
+
+function parsePipeTable(raw, format, parseInline, base) {
+  const trailing = raw.match(/\s*$/)?.[0] || "";
+  const bodyEnd = raw.length - trailing.length;
+  const lines = [];
+  let offset = base;
+  while (offset < bodyEnd) {
+    const end = cellBreak(raw, offset);
+    const line = raw.slice(offset, end);
+    if (line.trim()) lines.push({ line, from: offset });
+    offset = end < bodyEnd ? end + 1 : bodyEnd;
+  }
+  if (lines.length < 2) return null;
+  const headers = splitPipeRow(lines[0].line, lines[0].from);
+  const divider = splitPipeRow(lines[1].line, lines[1].from);
+  if (!headers || !divider || headers.length < 2 || divider.length !== headers.length) return null;
+  const alignments = divider.map(cell => {
+    const value = cell.raw.trim();
+    if (!/^:?-{3,}:?$/.test(value)) return null;
+    return value.startsWith(":") && value.endsWith(":") ? "center" : value.endsWith(":") ? "right" : value.startsWith(":") ? "left" : "";
+  });
+  if (alignments.some(value => value == null)) return null;
+  const rows = [];
+  const buildRow = (line, row, header = false) => {
+    if (!row || row.length !== headers.length) return null;
+    const cells = row.map((range, index) => {
+      const rawCell = range.raw;
+      const clean = trimRange(rawCell, 0, rawCell.length);
+      return cellNode(rawCell, range.from, range.to, format, parseInline, {
+        alignment: alignments[index], leading: clean.leading, trailing: clean.trailing, header,
+      });
+    });
+    return rowNode(line, cells, header);
+  };
+  const header = buildRow(lines[0].line, headers, true);
+  if (!header) return null;
+  rows.push(header);
+  for (let i = 2; i < lines.length; i++) {
+    const parsed = splitPipeRow(lines[i].line, lines[i].from);
+    const row = buildRow(lines[i].line, parsed, false);
+    if (!row) return null;
+    rows.push(row);
+  }
+  const sepFrom = lines[1].from, sepTo = sepFrom + lines[1].line.length;
+  return tableNode(raw, format, rows, {
+    separator: raw.slice(sepFrom, sepTo), separatorFrom: sepFrom, separatorTo: sepTo,
+    rowEnding: raw.includes("\r\n") ? "\r\n" : "\n", outerPipes: lines[0].line.startsWith("|") && lines[0].line.trimEnd().endsWith("|"),
+  });
+}
+
+function splitTexCells(source, start, end) {
+  const rows = [];
+  let rowStart = start, cellStart = start, depth = 0, escaped = false;
+  let cells = [];
+  const skipRules = from => {
+    let at = from;
+    while (at < end) {
+      const whitespace = /^[ \t\r\n]*/.exec(source.slice(at))[0].length;
+      const afterSpace = at + whitespace;
+      const rule = /^\\(?:hline|toprule|midrule|bottomrule)\b/.exec(source.slice(afterSpace));
+      if (!rule) return afterSpace;
+      at = afterSpace + rule[0].length;
+    }
+    return at;
+  };
+  rowStart = cellStart = skipRules(start);
+  const finishCell = at => { cells.push({ from: cellStart, to: at, raw: source.slice(cellStart, at) }); cellStart = at + 1; };
+  const finishRow = at => {
+    if (cellStart <= at || cells.length) cells.push({ from: cellStart, to: at, raw: source.slice(cellStart, at) });
+    if (cells.some(cell => cell.raw.trim())) rows.push({ from: rowStart, to: at, raw: source.slice(rowStart, at), cells });
+    cells = []; rowStart = at; cellStart = at;
+  };
+  for (let i = start; i < end; i++) {
+    const char = source[i];
+    if (escaped) { escaped = false; continue; }
+    if (char === "\\") {
+      if (source[i + 1] === "\\" && depth === 0) {
+        finishRow(i);
+        i++;
+        rowStart = cellStart = skipRules(i + 1);
+        i = rowStart - 1;
+      } else escaped = true;
+      continue;
+    }
+    if (char === "{") depth++;
+    else if (char === "}") { if (--depth < 0) return null; }
+    else if (char === "&" && depth === 0) finishCell(i);
+  }
+  if (depth !== 0) return null;
+  finishRow(end);
+  return rows;
+}
+
+function parseLatexTable(raw, format, parseInline, base) {
+  if (/%|\\(?:cline|multicolumn|multirow|cmidrule|tabularnewline)\b/.test(raw) || /\\(?:begin|end)\{(?!tabular\})/.test(raw)) return null;
+  const open = /^\s*\\begin\{tabular\}\s*\{([^{}]+)\}/.exec(raw);
+  if (!open || !/^[|lcr]+$/.test(open[1])) return null;
+  const closeText = "\\end{tabular}";
+  const close = raw.lastIndexOf(closeText);
+  if (close < open[0].length) return null;
+  const columnAlignments = [...open[1]].filter(char => /[lcr]/.test(char)).map(char => ({ l: "left", c: "center", r: "right" })[char]);
+  const rows = splitTexCells(raw, open[0].length, close);
+  if (!rows?.length || rows.some(row => row.cells.length !== columnAlignments.length)) return null;
+  return tableNode(raw, format, rows.map(row => rowNode(row.raw, row.cells.map((range, index) =>
+    cellNode(range.raw, range.from - base, range.to - base, format, parseInline, { alignment: columnAlignments[index], header: false })))), {
+    environment: "tabular", columnSpec: open[1], openEnd: open[0].length, closeStart: close,
+  });
+}
+
+function balancedEnd(source, start, open, close) {
+  let depth = 0, escaped = false;
+  for (let i = start; i < source.length; i++) {
+    const char = source[i];
+    if (escaped) { escaped = false; continue; }
+    if (char === "\\") { escaped = true; continue; }
+    if (char === open) depth++;
+    else if (char === close && --depth === 0) return i + 1;
+  }
+  return null;
+}
+
+function splitTypstArgs(source, from, to) {
+  const result = [];
+  let start = from, square = 0, paren = 0, brace = 0, quote = false, escaped = false;
+  for (let i = from; i < to; i++) {
+    const char = source[i];
+    if (escaped) { escaped = false; continue; }
+    if (char === "\\") { escaped = true; continue; }
+    if (char === '"') { quote = !quote; continue; }
+    if (quote) continue;
+    if (char === "[") square++;
+    else if (char === "]") square--;
+    else if (char === "(") paren++;
+    else if (char === ")") paren--;
+    else if (char === "{") brace++;
+    else if (char === "}") brace--;
+    else if (char === "," && !square && !paren && !brace) { result.push({ from: start, to: i }); start = i + 1; }
+    if (square < 0 || paren < 0 || brace < 0) return null;
+  }
+  if (quote || square || paren || brace) return null;
+  if (source.slice(start, to).trim()) result.push({ from: start, to });
+  return result;
+}
+
+function parseTypstTable(raw, format, parseInline, base) {
+  const call = /#table\s*\(/.exec(raw);
+  if (!call || raw.slice(0, call.index).trim()) return null;
+  const open = raw.indexOf("(", call.index);
+  const end = balancedEnd(raw, open, "(", ")");
+  if (end == null || raw.slice(end).trim()) return null;
+  const args = splitTypstArgs(raw, open + 1, end - 1);
+  if (!args?.length) return null;
+  const columnsMatch = /^\s*columns\s*:\s*(\d+)\s*$/.exec(raw.slice(args[0].from, args[0].to));
+  if (!columnsMatch) return null;
+  const columns = Number(columnsMatch[1]);
+  if (!Number.isInteger(columns) || columns < 1 || args.length < columns + 1) return null;
+  let headerCells = null;
+  const cells = [];
+  let alignment = null;
+  const makeBracketCell = (from, to, header = false) => {
+    const trimmed = trimRange(raw, from, to);
+    if (raw[trimmed.start] !== "[" || balancedEnd(raw, trimmed.start, "[", "]") !== trimmed.end) return null;
+    const innerFrom = trimmed.start + 1, innerTo = trimmed.end - 1;
+    if (raw.slice(innerFrom, innerTo).includes("\n")) return null;
+    return cellNode(raw.slice(innerFrom, innerTo), innerFrom - base, innerTo - base, format, parseInline, { alignment: "", header });
+  };
+  for (const arg of args.slice(1)) {
+    const trimmed = trimRange(raw, arg.from, arg.to);
+    const value = raw.slice(trimmed.start, trimmed.end);
+    if (/^align\s*:/.test(value)) {
+      const match = /^align\s*:\s*\(([^()]*)\)$/.exec(value);
+      if (!match) return null;
+      alignment = match[1].split(",").map(item => item.trim());
+      if (alignment.length !== columns || alignment.some(item => !["left", "center", "right", "auto"].includes(item))) return null;
+      continue;
+    }
+    if (value.startsWith("table.header")) {
+      if (headerCells) return null;
+      const found = [];
+      let at = trimmed.start + "table.header".length;
+      while (at < trimmed.end) {
+        while (/[ \t\r\n]/.test(raw[at] || "")) at++;
+        if (at >= trimmed.end) break;
+        if (raw[at] !== "[") return null;
+        const bracketEnd = balancedEnd(raw, at, "[", "]");
+        if (bracketEnd == null || bracketEnd > trimmed.end) return null;
+        const cell = makeBracketCell(at, bracketEnd, true);
+        if (!cell) return null;
+        found.push(cell);
+        at = bracketEnd;
+      }
+      if (found.length !== columns) return null;
+      headerCells = found;
+      continue;
+    }
+    const cell = makeBracketCell(trimmed.start, trimmed.end);
+    if (!cell) return null;
+    cells.push(cell);
+  }
+  if (cells.length === 0 || cells.length % columns !== 0) return null;
+  if (headerCells && headerCells.length !== columns) return null;
+  if (alignment) {
+    for (const [index, cell] of [...(headerCells || []), ...cells].entries()) {
+      cell.attrs.alignment = alignment[index % columns];
+      cell.attrs.original = fingerprint(cell);
+    }
+  }
+  const rows = [];
+  if (headerCells) rows.push(rowNode("", headerCells, true));
+  for (let i = 0; i < cells.length; i += columns) rows.push(rowNode("", cells.slice(i, i + columns)));
+  return tableNode(raw, format, rows, { environment: "typst-table", columns, align: alignment || [], callOpen: open, callClose: end });
+}
+
+/**
+ * Parse a deliberately small, lossless table subset; unknown grids return null.
+ *
+ * @param {string} raw Native table source, including its boundary whitespace.
+ * @param {string} format Source format.
+ * @param {{parseInline?: (source: string, format: string) => any[], serializeInline?: (node: any, format: string) => string}} [options]
+ *   Inline parser used for editable cell content. `serializeInline` is accepted
+ *   by the matching serializer and is documented here to keep the shared table
+ *   options contract consistent for core.js and markdown.js.
+ */
+export function parseTable(raw, format, { parseInline = (text) => emptyInline(text) } = {}) {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const leading = raw.match(/^\s*/)?.[0] || "";
+  const trailing = raw.match(/\s*$/)?.[0] || "";
+  const base = leading.length;
+  let result = null;
+  if (format === "markdown" || format === "quarto") result = parsePipeTable(raw, format, parseInline, base);
+  else if (format === "latex") result = parseLatexTable(raw, format, parseInline, 0);
+  else if (format === "typst") result = parseTypstTable(raw, format, parseInline, 0);
+  if (!result) return null;
+  result.attrs.leading = leading;
+  result.attrs.trailing = trailing;
+  result.attrs.original = fingerprint(result);
+  return result;
+}
+
+const typeName = node => node.type?.name || node.type;
+const nodeChildren = node => typeof node.childCount === "number" && typeof node.child === "function"
+  ? Array.from({ length: node.childCount }, (_, i) => node.child(i))
+  : node.content || [];
+/** Native source for one cell, preserving its spelling until it is edited. */
+export function serializeCell(cell, format, { serializeInline = null } = {}) {
+  if (cell.attrs?.original && fingerprint(cell.toJSON ? cell.toJSON() : cell) === cell.attrs.original) return cell.attrs.raw;
+  const paragraph = nodeChildren(cell)[0];
+  if (!paragraph || typeName(paragraph) !== "paragraph") return null;
+  const children = nodeChildren(paragraph);
+  const hasComplexInline = children.some(child => typeName(child) !== "text" || child.marks?.length);
+  if (hasComplexInline) {
+    if (typeof serializeInline !== "function") return null;
+    const raw = cell.attrs?.raw;
+    if (typeof raw !== "string") return null;
+    const leading = paragraph.attrs?.leading || "";
+    const trailing = paragraph.attrs?.trailing || "";
+    const contentEnd = raw.length - trailing.length;
+    let rendered;
+    try {
+      rendered = children.map(child => serializeInline(child, format)).join("");
+    } catch {
+      return null;
+    }
+    if (typeof rendered !== "string") return null;
+    return raw.slice(0, leading.length) + rendered + raw.slice(contentEnd);
+  }
+  const visible = children.map(child => child.text || "").join("");
+  const original = cell.attrs?.visibleText;
+  const raw = cell.attrs?.raw;
+  if (typeof original !== "string" || typeof raw !== "string" || original.includes("\ufffc")) return null;
+  const leading = paragraph.attrs?.leading || "";
+  const trailing = paragraph.attrs?.trailing || "";
+  const contentEnd = raw.length - trailing.length;
+  if (raw.slice(leading.length, contentEnd) !== original) return null;
+  let prefix = 0;
+  while (prefix < original.length && prefix < visible.length && original[prefix] === visible[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < original.length - prefix && suffix < visible.length - prefix && original[original.length - 1 - suffix] === visible[visible.length - 1 - suffix]) suffix++;
+  const from = leading.length + prefix;
+  const to = raw.length - trailing.length - suffix;
+  const insert = escapeNativeText(visible.slice(prefix, visible.length - suffix), format);
+  return raw.slice(0, from) + insert + raw.slice(to);
+}
+
+/** Cell ownership ranges relative to table.attrs.raw, including cell nodes in row-major order. */
+export function tableCellRanges(table) {
+  const result = [];
+  const rows = nodeChildren(table);
+  for (let r = 0; r < rows.length; r++) {
+    const cells = nodeChildren(rows[r]);
+    for (let c = 0; c < cells.length; c++) {
+      const cell = cells[c];
+      result.push({ row: r, column: c, from: cell.attrs.sourceFrom, to: cell.attrs.sourceTo, raw: cell.attrs.raw, node: cell });
+    }
+  }
+  return result;
+}
+
+/** Replace changed cell interiors while retaining every original delimiter and option. */
+export function serializeTable(table, format = table.attrs?.format, options = {}) {
+  const source = table.attrs?.raw;
+  if (typeof source !== "string" || !["latex", "typst", "markdown", "quarto"].includes(format)) return null;
+  if (table.attrs?.original && fingerprint(table.toJSON ? table.toJSON() : table) === table.attrs.original) return source;
+  const edits = [];
+  for (const range of tableCellRanges(table)) {
+    if (!Number.isInteger(range.from) || !Number.isInteger(range.to) || range.from < 0 || range.to < range.from || range.to > source.length) return null;
+    const cell = range.node;
+    const replacement = serializeCell(cell, format, options);
+    if (replacement == null) return null;
+    const expected = source.slice(range.from, range.to);
+    if (expected !== replacement) edits.push({ from: range.from, to: range.to, expected, insert: replacement });
+  }
+  for (let i = 1; i < edits.length; i++) if (edits[i - 1].to > edits[i].from) return null;
+  let result = source;
+  for (const edit of [...edits].reverse()) {
+    if (result.slice(edit.from, edit.to) !== edit.expected) return null;
+    result = result.slice(0, edit.from) + edit.insert + result.slice(edit.to);
+  }
+  return result;
+}
+
+function findCell($position) {
+  for (let depth = $position.depth; depth > 0; depth--) {
+    const node = $position.node(depth);
+    if (node.type.name === "table_cell") return { node, pos: $position.before(depth), depth };
+  }
+  return null;
+}
+
+function tableCells(doc, tablePos, table) {
+  const cells = [];
+  let rowOffset = 0;
+  for (let r = 0; r < table.childCount; r++) {
+    const row = table.child(r);
+    let cellOffset = 0;
+    for (let c = 0; c < row.childCount; c++) {
+      const cell = row.child(c);
+      const pos = tablePos + 1 + rowOffset + 1 + cellOffset;
+      cells.push({ node: cell, pos });
+      cellOffset += cell.nodeSize;
+    }
+    rowOffset += row.nodeSize;
+  }
+  return cells;
+}
+
+/** Navigate cells with Tab and Shift-Tab without inserting literal tab characters. */
+export function tableNavigationPlugin() {
+  return new Plugin({ props: { handleKeyDown(view, event) {
+    if (event.isComposing || event.keyCode === 229 || view.composing) return false;
+    const current = findCell(view.state.selection.$head);
+    if (!current) return false;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      return true;
+    }
+    if (event.key !== "Tab") return false;
+    let tableDepth = current.depth - 1;
+    while (tableDepth > 0 && view.state.selection.$head.node(tableDepth).type.name !== "table") tableDepth--;
+    if (!tableDepth) return false;
+    const tablePos = view.state.selection.$head.before(tableDepth);
+    const table = view.state.selection.$head.node(tableDepth);
+    const cells = tableCells(view.state.doc, tablePos, table);
+    const index = cells.findIndex(cell => cell.pos === current.pos);
+    const nextIndex = index + (event.shiftKey ? -1 : 1);
+    if (nextIndex < 0 || nextIndex >= cells.length) return false;
+    const target = cells[nextIndex];
+    const start = target.pos + 2;
+    const end = target.pos + target.node.nodeSize - 1;
+    const selection = TextSelection.near(view.state.doc.resolve(Math.min(start, end)), event.shiftKey ? -1 : 1);
+    view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
+    event.preventDefault();
+    return true;
+  } } });
+}
+
+/** @type {Record<string, import("prosemirror-model").NodeSpec>} */
+export const tableNodeSpecs = {
+  table: {
+    group: "block", content: "table_row+", isolating: true,
+    attrs: {
+      raw: { default: null }, format: { default: null }, environment: { default: "" },
+      leading: { default: "" }, trailing: { default: "" }, original: { default: null },
+      separator: { default: "" }, separatorFrom: { default: null }, separatorTo: { default: null },
+      rowEnding: { default: "\n" }, outerPipes: { default: false }, columnSpec: { default: "" },
+      openEnd: { default: null }, closeStart: { default: null }, columns: { default: null },
+      align: { default: [] }, callOpen: { default: null }, callClose: { default: null },
+    },
+    toDOM: () => ["table", { class: "pm-table-grid" }, ["tbody", 0]],
+  },
+  table_row: {
+    content: "table_cell+", attrs: { raw: { default: "" }, header: { default: false } },
+    toDOM: node => ["tr", node.attrs.header ? { class: "pm-table-header-row" } : {}, 0],
+  },
+  table_cell: {
+    content: "paragraph",
+    attrs: {
+      raw: { default: "" }, format: { default: null }, sourceFrom: { default: null }, sourceTo: { default: null },
+      alignment: { default: "" }, leading: { default: "" }, trailing: { default: "" }, header: { default: false }, original: { default: null },
+      visibleText: { default: "" },
+    },
+    toDOM: node => [node.attrs.header ? "th" : "td", node.attrs.alignment ? { "data-align": node.attrs.alignment } : {}, 0],
+  },
+};

@@ -1,0 +1,267 @@
+import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
+import { balancedGroupEnd } from "./inline-scanner.js";
+
+const listEnv = new Set(["itemize", "enumerate"]);
+
+function escaped(source, at) {
+  let count = 0;
+  for (let i = at - 1; i >= 0 && source[i] === "\\"; i--) count++;
+  return count % 2 === 1;
+}
+
+/** Find a balanced LaTeX environment, including nested environments and comments. */
+export function latexEnvironment(source, start = 0) {
+  const open = /^\\begin\{([^{}]+)\}/.exec(source.slice(start));
+  if (!open) return null;
+  const stack = [open[1]];
+  const openEnd = start + open[0].length;
+  let at = openEnd;
+  while (at < source.length) {
+    if (source[at] === "%" && !escaped(source, at)) {
+      const end = source.indexOf("\n", at);
+      at = end < 0 ? source.length : end + 1;
+      continue;
+    }
+    if (source[at] !== "\\") { at++; continue; }
+    const token = /^\\(begin|end)\{([^{}]+)\}/.exec(source.slice(at));
+    if (!token) { at += 2; continue; }
+    const [, direction, environment] = token;
+    if (direction === "begin") stack.push(environment);
+    else {
+      if (stack.at(-1) !== environment) return null;
+      stack.pop();
+      if (!stack.length) return { environment: open[1], start, openEnd, closeStart: at, end: at + token[0].length };
+    }
+    at += token[0].length;
+  }
+  return null;
+}
+
+function optionalLabelEnd(source, start) {
+  if (source[start] !== "[") return start;
+  let depth = 0, escapedChar = false;
+  for (let i = start; i < source.length; i++) {
+    const char = source[i];
+    if (escapedChar) { escapedChar = false; continue; }
+    if (char === "\\") { escapedChar = true; continue; }
+    if (char === "[") depth++;
+    else if (char === "]" && --depth === 0) return i + 1;
+  }
+  return null;
+}
+
+function nextEnvironmentStart(source, from) {
+  for (let at = from; at < source.length; at++) {
+    if (source[at] === "%" && !escaped(source, at)) {
+      const end = source.indexOf("\n", at);
+      at = end < 0 ? source.length : end;
+      continue;
+    }
+    if (source[at] !== "\\") continue;
+    if (/^\\begin\{[^{}]+\}/.test(source.slice(at))) return at;
+    at++;
+  }
+  return -1;
+}
+
+/** Return top-level list item ranges; nested lists belong to their parent item. */
+export function latexListParts(source) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const env = latexEnvironment(source, leading);
+  if (!env || !listEnv.has(env.environment) || source.slice(env.end).trim()) return null;
+  const items = [];
+  let at = env.openEnd;
+  while (at < env.closeStart) {
+    if (source[at] === "%" && !escaped(source, at)) {
+      const end = source.indexOf("\n", at);
+      at = end < 0 ? env.closeStart : end + 1;
+      continue;
+    }
+    if (source[at] === "\\") {
+      const nested = /^\\begin\{[^{}]+\}/.exec(source.slice(at));
+      if (nested) {
+        const range = latexEnvironment(source, at);
+        if (!range || range.end > env.closeStart) return null;
+        at = range.end;
+        continue;
+      }
+      const item = /^\\item\b/.exec(source.slice(at));
+      if (item) {
+        let markerEnd = at + item[0].length;
+        const labelEnd = optionalLabelEnd(source, markerEnd);
+        if (labelEnd == null) return null;
+        markerEnd = labelEnd;
+        while (/[\t \r\n]/.test(source[markerEnd] || "")) markerEnd++;
+        items.push({ start: at, markerEnd, contentStart: markerEnd, end: null });
+        at = markerEnd;
+        continue;
+      }
+      at += 2;
+      continue;
+    }
+    at++;
+  }
+  if (!items.length) return null;
+  for (let index = 0; index < items.length; index++) items[index].end = items[index + 1]?.start ?? env.closeStart;
+  const prefix = source.slice(env.openEnd, items[0].start);
+  if (prefix.trim()) return null;
+  return { ...env, items, prefixStart: env.openEnd, prefixEnd: items[0].start };
+}
+
+function itemBlocks(source, parseInline, parseBlocks, parseList) {
+  const blocks = [];
+  let cursor = 0;
+  while (cursor < source.length) {
+    const begin = nextEnvironmentStart(source, cursor);
+    if (begin < 0) {
+      const rest = source.slice(cursor);
+      const restBlocks = parseBlocks(rest);
+      if (!rest.trim() && blocks.at(-1) && ["ordered_list", "bullet_list"].includes(blocks.at(-1).type)) {
+        blocks.at(-1).attrs ||= {};
+        blocks.at(-1).attrs.raw = String(blocks.at(-1).attrs.raw || "") + rest;
+      } else blocks.push(...restBlocks);
+      break;
+    }
+    if (begin > cursor) blocks.push(...parseBlocks(source.slice(cursor, begin)));
+    const range = latexEnvironment(source, begin);
+    if (!range) return null;
+    const nestedRaw = source.slice(begin, range.end);
+    const nested = listEnv.has(range.environment) ? parseList(nestedRaw) : parseBlocks(nestedRaw);
+    if (!nested) return null;
+    blocks.push(...(Array.isArray(nested) ? nested : [nested]));
+    cursor = range.end;
+  }
+  if (!blocks.length) blocks.push({ type: "paragraph", content: [] });
+  return blocks;
+}
+
+/** Parse nested enumerate/itemize nodes with exact source ownership. */
+export function parseLatexList(source, { parseInline, parseBlocks, parseList }) {
+  const parts = latexListParts(source);
+  if (!parts) return null;
+  const items = [];
+  for (const range of parts.items) {
+    const body = source.slice(range.contentStart, range.end);
+    const content = itemBlocks(body, parseInline, parseBlocks, parseList);
+    if (!content) return null;
+    if (content[0]?.type !== "paragraph") content.unshift({ type: "paragraph", content: [] });
+    const marker = source.slice(range.start, range.contentStart);
+    items.push({ type: "list_item", attrs: { raw: source.slice(range.start, range.end), marker, format: "latex" }, content });
+  }
+  return {
+    type: parts.environment === "enumerate" ? "ordered_list" : "bullet_list",
+    attrs: { raw: source, format: "latex" }, content: items,
+  };
+}
+
+/** Collect declared theorem environment names and their printed headings. */
+export function latexTheoremDeclarations(source) {
+  const declarations = new Map();
+  const pattern = /\\newtheorem\*?\s*\{([^{}]+)\}(?:\s*\[[^\]]*\])?\s*\{([^{}]+)\}/g;
+  for (const match of source.matchAll(pattern)) {
+    if (source[match.index] === "%" && !escaped(source, match.index)) continue;
+    declarations.set(match[1], match[2]);
+  }
+  return declarations;
+}
+
+/** Parse a theorem-like LaTeX wrapper once its complete range is known. */
+export function parseLatexContainer(source, declarations, parseBlocks) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const opening = /^\\begin\{([^{}]+)\}/.exec(source.slice(leading));
+  if (!opening) return null;
+  const environment = opening[1];
+  const builtin = new Set(["abstract", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption"]);
+  if (!builtin.has(environment) && !declarations?.has(environment)) return null;
+  const range = latexEnvironment(source, leading);
+  if (!range || source.slice(range.end).trim()) return null;
+  let at = leading + opening[0].length, title = "";
+  while (/[ \t\r\n]/.test(source[at] || "")) at++;
+  if (source[at] === "[") {
+    const end = optionalLabelEnd(source, at);
+    if (end == null) return null;
+    title = source.slice(at + 1, end - 1);
+    at = end;
+  }
+  let labelPrefix = "";
+  const labelPrefixMatch = /^(?:\s*\\label\s*\{[^{}]*\})+/.exec(source.slice(at, range.closeStart));
+  if (labelPrefixMatch) { labelPrefix = labelPrefixMatch[0]; at += labelPrefix.length; }
+  const prefixLabel = /\\label\s*\{([^{}]*)\}/.exec(labelPrefix)?.[1] || "";
+  const bodySource = source.slice(at, range.closeStart);
+  const labelMatch = /\\label\s*\{([^{}]*)\}\s*$/.exec(bodySource);
+  const tail = labelMatch?.[0] || "";
+  const content = parseBlocks(tail ? bodySource.slice(0, -tail.length) : bodySource);
+  return {
+    type: "container",
+    attrs: { environment, title, label: labelMatch?.[1] || prefixLabel, labelPrefix, tail, raw: source, format: "latex" },
+    content: content.length ? content : [{ type: "paragraph", content: [] }],
+  };
+}
+
+/** Only infer a custom block when its local #let directly forwards title/body into block. */
+export function typstContainerDeclarations(source) {
+  const declarations = new Map();
+  const clean = source.replace(/\/\/[^\n]*/g, "");
+  const pattern = /#let\s+([A-Za-z_][\w-]*)\s*\(\s*([A-Za-z_][\w-]*)\s*,\s*([A-Za-z_][\w-]*)\s*\)\s*=\s*block\s*\[/g;
+  for (const match of clean.matchAll(pattern)) {
+    const open = match.index + match[0].lastIndexOf("[");
+    const end = balancedGroupEnd(clean, open, "[", "]");
+    if (end == null) continue;
+    const title = match[2], body = match[3];
+    const template = clean.slice(open + 1, end - 1).replace(/\s+/g, " ").trim();
+    const literalStyled = template.replace(/#set\s+text\(\s*weight:\s*"(?:bold|regular)"\s*\)/g, "");
+    const titleToken = `#${title}`, bodyToken = `#${body}`;
+    const titleAt = literalStyled.indexOf(titleToken);
+    const bodyAt = literalStyled.indexOf(bodyToken);
+    const direct = titleAt >= 0 && literalStyled.indexOf(titleToken, titleAt + titleToken.length) < 0 &&
+      bodyAt > titleAt && literalStyled.indexOf(bodyToken, bodyAt + bodyToken.length) < 0 &&
+      bodyAt + bodyToken.length === literalStyled.length;
+    if (direct) declarations.set(match[1], { title, body });
+  }
+  return declarations;
+}
+
+/** Parse built-in block[...] and locally proven title/body wrappers only. */
+export function parseTypstContainer(source, parseBlocks, declarations = new Map()) {
+  const match = /^\s*#([A-Za-z_][\w-]*)\b/.exec(source);
+  if (!match) return null;
+  const environment = match[1];
+  const builtin = environment === "block";
+  const declaration = declarations.get(environment);
+  if (!builtin && !declaration) return null;
+  let at = match[0].length;
+  while (/[ \t\r\n]/.test(source[at] || "")) at++;
+  if (builtin && source[at] === "(") {
+    const end = balancedGroupEnd(source, at, "(", ")");
+    if (end == null) return null;
+    at = end;
+    while (/[ \t\r\n]/.test(source[at] || "")) at++;
+  }
+  if (source[at] !== "[") return null;
+  const firstEnd = balancedGroupEnd(source, at, "[", "]");
+  if (firstEnd == null) return null;
+  let title = "", body = source.slice(at + 1, firstEnd - 1);
+  let bodyStart = at + 1, bodyEnd = firstEnd - 1;
+  if (!builtin) {
+    title = body;
+    let second = firstEnd;
+    while (/[ \t\r\n]/.test(source[second] || "")) second++;
+    if (source[second] !== "[") return null;
+    bodyEnd = balancedGroupEnd(source, second, "[", "]");
+    if (bodyEnd == null || source.slice(bodyEnd).trim()) return null;
+    bodyStart = second + 1;
+    bodyEnd -= 1;
+    body = source.slice(bodyStart, bodyEnd);
+  } else if (source.slice(firstEnd).trim()) return null;
+  const content = parseBlocks(body);
+  return { type: "container", attrs: { environment, title, raw: source, format: "typst", bodyStart, bodyEnd }, content: content.length ? content : [{ type: "paragraph", content: [] }] };
+}
+
+/** Commands shared by list menus and keyboard handling. */
+export function listStructureCommands(schema) {
+  const item = schema.nodes.list_item;
+  if (!item) return {};
+  const split = splitListItem(item);
+  const lift = liftListItem(item);
+  return { enter: split, exit: lift, lift, sink: sinkListItem(item) };
+}

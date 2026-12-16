@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+
+/** Browser regressions for Quarto cell editing, option fidelity and saved output. */
+export async function checkQuartoCells(page) {
+  const source = `---\ntitle: Cell editing\nformat: html\n---\n\nBefore stays.\n\n\`\`\`{r, label=demo}\n#| echo: false\nx <- 1\n\`\`\`\n\n\`\`\`{python}\nprint("second cell")\n\`\`\`\n\nAfter stays.\n`;
+  const savedResults = {
+    version: 1,
+    path: "main.qmd",
+    cells: [{ fingerprint: "older-code", label: "demo", html: "<p>Previously generated output</p>" }],
+  };
+  await page.evaluate(({ text, results }) => {
+    return window.mountCustomPaper("quarto", text, "default", {
+      visual: true,
+      quartoResults: () => results,
+      resultsRevision: "old-run",
+    });
+  }, { text: source, results: savedResults });
+
+  const cells = page.locator(".pm-quarto-cell");
+  await cells.nth(0).waitFor();
+  assert.equal(await cells.count(), 2, "both executable fences are editable cells");
+  const output = cells.nth(0).locator(".pm-quarto-cell-rendered");
+  await output.waitFor();
+  assert.match(await output.innerText(), /Previously generated output/);
+  assert.equal(await cells.nth(0).locator(".pm-quarto-cell-rendered").evaluate(el => el.classList.contains("pm-quarto-cell-stale")), true);
+
+  const headerOptions = cells.nth(0).locator(".pm-quarto-cell-header-options");
+  await headerOptions.fill(", label=demo, echo=TRUE");
+  let expected = source.replace("{r, label=demo}", "{r, label=demo, echo=TRUE}");
+  assert.equal(await page.evaluate(() => window.currentText()), expected, "fence options edit only the option bytes");
+
+  const cellOptions = cells.nth(0).locator(".pm-quarto-cell-options");
+  await cellOptions.fill("#| echo: true\n");
+  expected = expected.replace("#| echo: false\n", "#| echo: true\n");
+  assert.equal(await page.evaluate(() => window.currentText()), expected, "#| options remain separate from editable code");
+
+  const code = cells.nth(0).locator(".pm-quarto-cell-code .cm-content");
+  await code.click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("x <- 2");
+  expected = expected.replace("x <- 1\n", "x <- 2\n");
+  assert.equal(await page.evaluate(() => window.currentText()), expected, "body edits preserve both fence and option source");
+  await output.waitFor();
+  assert.equal(await page.evaluate(() => window.currentText()), expected, "editing a cell never executes it or changes unrelated prose");
+
+  await cells.nth(0).locator(".pm-quarto-cell-source").click();
+  const inspector = page.locator(".pm-object-editor textarea");
+  await inspector.waitFor();
+  assert.match(await inspector.inputValue(), /```\{r, label=demo, echo=TRUE\}/);
+  assert.match(await inspector.inputValue(), /x <- 2/);
+  await inspector.fill((await inspector.inputValue()).replace("x <- 2", "x <- 33"));
+  await inspector.press("Control+Enter");
+  assert.equal(await page.evaluate(() => window.currentText()), expected.replace("x <- 2", "x <- 33"));
+}

@@ -70,7 +70,7 @@ test("Markdown and Quarto round trip YAML, blocks, images, and math", () => {
     doc.check();
     assert.equal(serialize(doc.toJSON(), format), source);
     let heading = false, raw = false;
-    doc.descendants(node => { heading ||= node.type.name === "heading"; raw ||= node.type.name === "raw_block"; });
+    doc.descendants(node => { heading ||= node.type.name === "heading"; raw ||= node.type.name === (format === "quarto" ? "quarto_cell" : "raw_block"); });
     assert(heading);
     assert(raw);
   }

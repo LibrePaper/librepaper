@@ -6,13 +6,14 @@ import { EditorState } from "prosemirror-state";
 import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
+import { parseQuartoCell } from "../../web/src/lib/prosemirror/cells.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 const KINDS = ["unchanged", "beside", "type", "typing", "hidden", "object-delete", "object-source"];
 const FORMATS = ["latex", "typst", "markdown", "quarto"];
-const OBJECT_TYPES = new Set(["math_inline", "math_display", "citation", "raw_inline", "raw_block", "figure"]);
+const OBJECT_TYPES = new Set(["math_inline", "math_display", "citation", "raw_inline", "raw_block", "figure", "quarto_cell"]);
 // Types the object dialog edits, through the first of EXPRESSION_ATTRS they carry (editor.js).
-const DIALOG_TYPES = new Set(["math_inline", "math_display", "citation", "raw_inline", "raw_block"]);
+const DIALOG_TYPES = new Set(["math_inline", "math_display", "citation", "raw_inline", "raw_block", "quarto_cell"]);
 const EXPRESSION_ATTRS = ["expression", "value", "tex", "source"];
 const BOOKKEEPING = new Set(["raw", "original", "originalValue", "leading", "trailing", "source", "prefix", "suffix", "tail"]);
 
@@ -133,12 +134,20 @@ function visible(content) {
 }
 
 // Bookkeeping attrs are dropped; the rest of the JSON must match a fresh parse exactly.
+const tableOffsets = new Set(["sourceFrom", "sourceTo", "separatorFrom", "separatorTo", "openEnd", "closeStart", "callOpen", "callClose"]);
 function normalize(json) {
   if (Array.isArray(json)) return json.map(normalize);
   if (!json || typeof json !== "object") return json;
   const out = {};
   for (const [key, value] of Object.entries(json)) {
-    out[key] = key === "attrs" ? Object.fromEntries(Object.entries(value).filter(([name]) => !BOOKKEEPING.has(name))) : normalize(value);
+    out[key] = key === "attrs" ? Object.fromEntries(Object.entries(value).filter(([name, attr]) => {
+      if (BOOKKEEPING.has(name)) return false;
+      // The original cell text and offsets are cached for splicing. Compare
+      // the actual text, marks and alignment in the parsed children.
+      if (json.type === "table_cell" && name === "visibleText") return false;
+      if (json.type === "container" && (name === "bodyStart" || name === "bodyEnd") && typeof attr === "number") return false;
+      return !((json.type === "table" || json.type === "table_cell") && tableOffsets.has(name) && typeof attr === "number");
+    })) : normalize(value);
   }
   if (out.content) out.content = visible(out.content);
   return out;
@@ -226,7 +235,7 @@ function checksFor(f) {
     });
     add(`${f.id} object:${name} source`, "object-source", (ctx) => {
       const found = requireObject(ctx, text, start);
-      const attr = EXPRESSION_ATTRS.find((key) => key in found.node.attrs);
+      const attr = found.node.type.name === "quarto_cell" ? "raw" : EXPRESSION_ATTRS.find((key) => key in found.node.attrs);
       if (!DIALOG_TYPES.has(found.node.type.name) || !attr) fail("not-editable", `${found.node.type.name} has no source the object dialog edits`);
       const value = String(found.node.attrs[attr]);
       const core = value.trim();
@@ -235,7 +244,11 @@ function checksFor(f) {
       const offset = markerOffset(core);
       const at = start + index + offset;
       const updated = value.replace(core, () => splice(core, offset, offset, "Zq"));
-      edit(ctx, (tr) => tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, [attr]: updated }), splice(f.source, at, at, "Zq"));
+      const updatedAttrs = found.node.type.name === "quarto_cell"
+        ? parseQuartoCell(updated, { cellIndex: found.node.attrs.cellIndex, startLine: found.node.attrs.startLine })?.attrs
+        : { ...found.node.attrs, [attr]: updated };
+      if (!updatedAttrs) fail("wrong-source", "the edited cell source is not a complete Quarto fence");
+      edit(ctx, (tr) => tr.setNodeMarkup(found.pos, undefined, updatedAttrs), splice(f.source, at, at, "Zq"));
     });
   }
   return checks;

@@ -1,5 +1,6 @@
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
 import { projectComments } from "./comments.js";
+import { latexEnvironment, latexListParts } from "./advanced.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -63,21 +64,32 @@ function inlineRange(block, raw, format) {
 function containerRange(block, raw, format) {
   if (format === "latex") {
     const env = block.attrs.environment;
-    const open = /^\s*\\begin\{([^{}]+)\}(?:\[[^\]]*\])?/.exec(raw);
-    if (!open || open[1] !== env) return null;
-    const closeAt = raw.lastIndexOf(`\\end{${env}}`);
-    return closeAt < open[0].length ? null : [open[0].length, closeAt];
+    const leading = raw.match(/^\s*/)?.[0].length || 0;
+    const range = latexEnvironment(raw, leading);
+    if (!range || range.environment !== env || raw.slice(range.end).trim()) return null;
+    let at = range.openEnd;
+    if (raw[at] === "[") { const end = findBalanced(raw, at, "[", "]"); if (end == null) return null; at = end; }
+    const labelPrefix = /^(?:\s*\\label\s*\{[^{}]*\})+/.exec(raw.slice(at, range.closeStart));
+    if (labelPrefix) at += labelPrefix[0].length;
+    return [at, range.closeStart];
   }
   if (format === "typst") {
-    const start = raw.indexOf("[");
+    const openCall = /^\s*#([A-Za-z_][\w-]*)\b/.exec(raw);
+    if (!openCall) return null;
+    let start = openCall[0].length;
+    while (/[ \t\r\n]/.test(raw[start] || "")) start++;
+    if (raw[start] === "(") { const end = findBalanced(raw, start, "(", ")"); if (end == null) return null; start = end; }
+    while (/[ \t\r\n]/.test(raw[start] || "")) start++;
     if (start < 0) return null;
-    const titleEnd = findBalanced(raw, start, "[", "]");
-    if (titleEnd == null) return null;
-    let bodyStart = titleEnd;
-    while (/[ \t\r\n]/.test(raw[bodyStart] || "")) bodyStart++;
-    if (raw[bodyStart] !== "[") return null;
-    const bodyEnd = findBalanced(raw, bodyStart, "[", "]");
-    return bodyEnd == null ? null : [bodyStart + 1, bodyEnd - 1];
+    if (raw[start] !== "[") return null;
+    const firstEnd = findBalanced(raw, start, "[", "]");
+    if (firstEnd == null) return null;
+    if (openCall[1] === "block") return [start + 1, firstEnd - 1];
+    start = firstEnd;
+    while (/[ \t\r\n]/.test(raw[start] || "")) start++;
+    if (raw[start] !== "[") return null;
+    const bodyEnd = findBalanced(raw, start, "[", "]");
+    return bodyEnd == null ? null : [start + 1, bodyEnd - 1];
   }
   return null;
 }
@@ -243,6 +255,8 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "ordered_list" || type === "bullet_list") return mapList(block, pmPos, rawStart, raw);
+    if (type === "table") return mapTable(block, pmPos, rawStart, raw);
+    if (type === "quarto_cell") return mapQuartoCell(block, pmPos, rawStart, raw);
     return false;
   };
 
@@ -252,6 +266,11 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     for (let i = 0; i < parent.childCount; i++) {
       const child = parent.child(i);
       const raw = rawOf(child);
+      if (child.type.name === "paragraph" && child.childCount === 0 && raw == null) {
+        add(visual + 1, sourceCursor, 0);
+        visual += child.nodeSize;
+        continue;
+      }
       const at = locateSequential(source, sourceCursor, raw, format);
       if (at == null || at + raw.length > end) return false;
       if (at > sourceCursor) hidden(visual, sourceCursor, at);
@@ -271,29 +290,18 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     let sourceCursor = 0;
     let itemPos = pmPos + 1;
     if (latex) {
-      const begin = /^\s*\\begin\{(?:enumerate|itemize)\}/.exec(raw);
-      if (!begin) return false;
-      sourceCursor = begin[0].length;
-      hidden(itemPos + 1, rawStart, rawStart + sourceCursor);
-      for (let i = 0; i < list.childCount; i++) {
-        const marker = /\\item(?:\[[^\]]*\])?\s*/g;
-        marker.lastIndex = sourceCursor;
-        const match = marker.exec(raw);
-        if (!match) return false;
-        const next = /\\item(?:\[[^\]]*\])?|\\end\{(?:enumerate|itemize)\}/g;
-        next.lastIndex = marker.lastIndex;
-        const stop = next.exec(raw)?.index ?? raw.length;
-        const content = raw.slice(marker.lastIndex, stop);
-        const leading = content.match(/^\s*/)?.[0].length || 0;
-        const trailing = content.match(/\s*$/)?.[0].length || 0;
-        const paragraph = list.child(i).firstChild;
-        const paragraphPos = itemPos + 1;
-        hidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + marker.lastIndex + leading);
-        if (!mapInlineChildren(paragraph, paragraphPos, rawStart + marker.lastIndex + leading, rawStart + stop - trailing)) return false;
-        sourceCursor = stop;
-        itemPos += list.child(i).nodeSize;
+      const parts = latexListParts(raw);
+      if (!parts || parts.items.length !== list.childCount) return false;
+      for (let i = 0; i < parts.items.length; i++) {
+        const item = parts.items[i];
+        const itemNode = list.child(i);
+        const itemTextStart = itemPos + 2;
+        hidden(itemTextStart, rawStart + sourceCursor, rawStart + item.contentStart);
+        if (!mapBlockChildren(itemNode, itemPos, rawStart + item.contentStart, rawStart + item.end)) return false;
+        sourceCursor = item.end;
+        itemPos += itemNode.nodeSize;
       }
-      hidden(pmPos + list.nodeSize - 1, rawStart + sourceCursor, rawStart + raw.length);
+      hidden(itemPos, rawStart + sourceCursor, rawStart + raw.length);
       return true;
     }
     const rows = raw.split(/(?<=\n)/);
@@ -319,6 +327,46 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     }
     if (i !== list.childCount) return false;
     hidden(pmPos + list.nodeSize - 1, rawStart + sourceCursor, rawStart + raw.length);
+    return true;
+  };
+
+  const mapTable = (table, pmPos, rawStart, raw) => {
+    let rowPos = pmPos + 1;
+    let sourceCursor = 0;
+    for (let rowIndex = 0; rowIndex < table.childCount; rowIndex++) {
+      const row = table.child(rowIndex);
+      let cellPos = rowPos + 1;
+      for (let cellIndex = 0; cellIndex < row.childCount; cellIndex++) {
+        const cell = row.child(cellIndex);
+        const from = cell.attrs.sourceFrom, to = cell.attrs.sourceTo;
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > raw.length || cell.childCount !== 1) return false;
+        const paragraph = cell.child(0);
+        if (paragraph.type.name !== "paragraph") return false;
+        const paragraphPos = cellPos + 1;
+        if (from < sourceCursor) return false;
+        hidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + from);
+        hidden(paragraphPos + 1, rawStart + from, rawStart + from + (paragraph.attrs.leading || "").length);
+        if (!mapInlineChildren(paragraph, paragraphPos, rawStart + from + (paragraph.attrs.leading || "").length,
+          rawStart + to - (paragraph.attrs.trailing || "").length)) return false;
+        hidden(paragraphPos + paragraph.nodeSize - 1, rawStart + to - (paragraph.attrs.trailing || "").length, rawStart + to);
+        sourceCursor = to;
+        cellPos += cell.nodeSize;
+      }
+      rowPos += row.nodeSize;
+    }
+    hidden(pmPos + table.nodeSize - 1, rawStart + sourceCursor, rawStart + raw.length);
+    return true;
+  };
+
+  const mapQuartoCell = (cell, pmPos, rawStart, raw) => {
+    add(pmPos, rawStart, -1);
+    add(pmPos + cell.nodeSize, rawStart + raw.length, 1);
+    const bodyStart = cell.attrs.bodyFrom, bodyEnd = cell.attrs.bodyTo;
+    if (Number.isInteger(bodyStart) && Number.isInteger(bodyEnd)) {
+      sourceOnlyHidden(pmPos, rawStart + bodyStart, rawStart + bodyEnd);
+      sourceOnlyHidden(pmPos, rawStart, rawStart + bodyStart);
+      sourceOnlyHidden(pmPos + cell.nodeSize, rawStart + bodyEnd, rawStart + raw.length);
+    }
     return true;
   };
 
