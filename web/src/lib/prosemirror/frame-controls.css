@@ -23,10 +23,13 @@
 .pm-paper .pm-figure { position: relative; }
 .pm-paper .pm-container { position: relative; }
 .pm-frame-source-editor {
+  box-sizing: border-box;
   position: fixed;
   inset: 50% auto auto 50%;
   width: min(46rem, calc(100vw - 2rem));
   max-height: min(90vh, 52rem);
+  max-height: min(90dvh, 52rem);
+  overflow: auto;
   transform: translate(-50%, -50%);
   border: 1px solid var(--color-border);
   border-radius: .6rem;
@@ -37,10 +40,12 @@
 }
 .pm-frame-source-editor::backdrop { background: color-mix(in srgb, var(--color-text) 28%, transparent); }
 .pm-frame-source-editor textarea {
+  box-sizing: border-box;
   display: block;
   width: 100%;
   min-height: 15rem;
   max-height: 65vh;
+  max-height: 65dvh;
   margin: .75rem 0;
   padding: .8rem;
   resize: vertical;
@@ -49,9 +54,10 @@
   overflow-wrap: anywhere;
   font: .86rem/1.5 ui-monospace, monospace;
 }
-.pm-frame-source-editor footer { display:flex; justify-content:flex-end; gap:.5rem; }
+.pm-frame-source-editor footer { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.5rem; }
 .pm-frame-source-editor button { min-height:2rem; padding:.35rem .8rem; border:1px solid var(--color-border); border-radius:.35rem; background:var(--color-raised); color:var(--color-text); cursor:pointer; }
-.pm-frame-source-editor button:focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
+.pm-frame-source-editor :is(button, textarea):focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
+
 
 @media (max-width: 800px) {
   .pm-paper .pm-frame-action {

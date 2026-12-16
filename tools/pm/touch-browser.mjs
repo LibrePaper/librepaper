@@ -16,6 +16,30 @@ Closing prose.
 };
 
 export async function runCases(page) {
+  const originalViewport = page.viewportSize();
+  if (!originalViewport) throw new Error("Dialog fit case needs a fixed page viewport");
+  for (const format of Object.keys(samples)) {
+    await page.setViewportSize({ width: 320, height: 400 });
+    await page.evaluate(([f, source]) => window.mountCustomPaper(f, source), [format, samples[format].source]);
+    const action = page.locator(".pm-frame-action").first();
+    await action.waitFor();
+    await action.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.locator(".pm-frame-source-editor[open], .pm-object-editor[open]");
+    await dialog.waitFor();
+    const fit = await dialog.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+        scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
+    });
+    assert(fit.left >= 0 && fit.right <= 320 && fit.top >= 0 && fit.bottom <= 400, `${format}: dialog fits 320x400 viewport: ${JSON.stringify(fit)}`);
+    assert(fit.scrollWidth <= fit.clientWidth, `${format}: dialog has no horizontal overflow`);
+    const textarea = dialog.locator("textarea");
+    assert(await textarea.evaluate(el => el === document.activeElement && el.matches(":focus-visible") && parseFloat(getComputedStyle(el).outlineWidth) > 0), `${format}: keyboard-focused textarea has visible focus indicator`);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await page.setViewportSize(originalViewport);
+  }
   const browser = page.context().browser();
   assert(browser, "Touch cases need a browser-backed Playwright page");
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
