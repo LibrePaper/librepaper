@@ -54,8 +54,12 @@ function inlineRange(block, raw, format) {
     if (format === "markdown" || format === "quarto") end = raw.replace(/[ \t\r\n]+$/, "").length;
     if (format === "typst") end = raw.replace(/[ \t\r\n]+$/, "").length;
     if (format === "markdown" || format === "quarto") {
-      const suffix = /[ \t]+#+[ \t]*$/.exec(raw.slice(match[0].length, end));
-      if (suffix) end = match[0].length + suffix.index;
+      const suffix = attrs.optional;
+      if (suffix && raw.slice(0, end).endsWith(suffix)) end -= suffix.length;
+      else {
+        const closing = /[ \t]+#+[ \t]*$/.exec(raw.slice(match[0].length, end));
+        if (closing) end = match[0].length + closing.index;
+      }
     }
     return [match[0].length, end];
   }
@@ -63,6 +67,16 @@ function inlineRange(block, raw, format) {
 }
 
 function containerRange(block, raw, format) {
+  if (format === "quarto" && block.attrs.environment?.startsWith("quarto-")) {
+    const bodyStart = block.attrs.bodyStart;
+    const bodyEnd = block.attrs.bodyEnd;
+    if (!Number.isInteger(bodyStart) || !Number.isInteger(bodyEnd) || bodyStart < 0 || bodyEnd < bodyStart || bodyEnd > raw.length) return null;
+    const body = raw.slice(bodyStart, bodyEnd);
+    const leading = body.match(/^\s*/)?.[0].length || 0;
+    const trailing = body.match(/\s*$/)?.[0].length || 0;
+    if (leading + trailing >= body.length) return null;
+    return [bodyStart + leading, bodyEnd - trailing];
+  }
   if (format === "latex") {
     const env = block.attrs.environment;
     const leading = raw.match(/^\s*/)?.[0].length || 0;
