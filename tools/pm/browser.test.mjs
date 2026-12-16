@@ -23,7 +23,7 @@ test("rendered source blocks keep exact edits, history, and a source fallback", 
       await $("#format-select").selectOption(format);
       const original = await source();
       if (format === "latex") {
-        await $(".ProseMirror strong").click();
+        await $(".ProseMirror > p strong").click();
         await page.keyboard.type("x");
         assert((await source()).includes("{\\bf "));
         await $("[data-command=undo]").click();

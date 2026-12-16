@@ -27,7 +27,7 @@ Browser storage is specific to the origin. Download any work you want to keep be
 2. Replace a few words inside the bold span. Enter a third numbered item in the assumption. Check where the caret lands.
 3. Click the equation. Cancel, then change it. Edit the caption below the chart directly. Undo the caption and check the equation.
 4. Change the heading in the source pane and apply. Switch formats and repeat. Reload to check both local drafts.
-5. Click **Main finding** below the figure. Edit the custom command or function and apply it. Change the definition in the source pane to update the rendering. Try removing the definition to see the source fallback.
+5. Click **Main finding** below the authors. Edit the custom command or function and apply it. Change the definition in the source pane to update the rendering. Try removing the definition to see the source fallback.
 
 ## Scope
 
