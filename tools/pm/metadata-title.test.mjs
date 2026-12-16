@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Schema } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { parse, serialize, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
+import { typstFrontmatter } from "../../web/src/lib/prosemirror/typst-frontmatter.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 const docFor = (source, format) => schema.nodeFromJSON(parse(source, format));
@@ -87,6 +89,19 @@ test("Typst title mapping rejects nested, commented, quoted, duplicate, and comp
     '#set document(title: make-title())\n',
   ];
   for (const source of cases) assert.ok(!docFor(`${source}\nBody.\n`, "typst").content.content.some(block => block.type.name === "metadata_title"), source);
+});
+
+test("the article arkheion show wrapper exposes and edits its literal title", () => {
+  const source = readFileSync(new URL("../../web/src/templates/article/typst/main.typ", import.meta.url), "utf8");
+  const doc = docFor(source, "typst");
+  assert.equal(titleText(doc).text, "{{title}}");
+  assert.equal(serialize(doc.toJSON(), "typst"), source);
+  const changed = changeTitle(source, "typst", "A revised study title");
+  assert.equal(changed, source.replace('title: "{{title}}"', 'title: "A revised study title"'));
+  const authors = typstFrontmatter(source).filter(field => field.kind === "author");
+  assert.equal(authors.length, 1);
+  assert.equal(authors[0].value, "{{author}}");
+  assert.equal(source.slice(authors[0].from, authors[0].to), "{{author}}");
 });
 
 test("Typst title edits leave nested arguments and quoted strings intact", () => {

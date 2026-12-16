@@ -1,3 +1,4 @@
+import { Transform } from "prosemirror-transform";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "prosemirror-model";
@@ -97,3 +98,37 @@ test("malformed emphasis stays literal beside valid emphasis and inline math", (
     assert.equal(serialize(doc.toJSON(), format), document);
   }
 });
+const caption = "*Mean treatment effects across 500 simulations. *Whiskers* show one standard error. The dashed line marks the true effect.*";
+function editWord(source, format, from, to) {
+  const doc = schema.nodeFromJSON(parse(source, format));
+  let range;
+  doc.descendants((node, pos) => {
+    if (range || !node.isText) return;
+    const offset = node.text.indexOf(from);
+    if (offset >= 0) range = { from: pos + offset, to: pos + offset + from.length, marks: node.marks };
+  });
+  assert.ok(range, `found editable text ${from}`);
+  const changed = new Transform(doc).replaceWith(range.from, range.to, schema.text(to, range.marks));
+  return { doc: changed.doc, output: serialize(changed.doc.toJSON(), format) };
+}
+
+for (const format of ["markdown", "quarto"]) {
+  test(`${format} nested emphasis round-trips and keeps both levels while editing`, () => {
+    const source = `Before ${caption} after.`;
+    const doc = schema.nodeFromJSON(parse(source, format));
+    assert.equal(serialize(doc.toJSON(), format), source);
+    const found = [];
+    doc.descendants(node => { if (node.isText && node.text === "Whiskers") found.push(node); });
+    assert.equal(found.length, 1);
+    assert.deepEqual(found[0].marks.map(mark => mark.type.name).sort(), ["em", "em_nested"].sort());
+    assert.equal(editWord(source, format, "Whiskers", "Spikes").output, source.replace("Whiskers", "Spikes"));
+  });
+
+  test(`${format} nested emphasis stays editable in a figure caption`, () => {
+    const source = `![${caption}](simulation.png)\n`;
+    const doc = schema.nodeFromJSON(parse(source, format));
+    assert.equal(serialize(doc.toJSON(), format), source);
+    const changed = editWord(source, format, "Whiskers", "Spikes").output;
+    assert.equal(changed, source.replace("Whiskers", "Spikes"));
+  });
+}

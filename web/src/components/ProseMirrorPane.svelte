@@ -17,7 +17,6 @@
   let vimMode = $state("insert");
   let unsupportedKeys = $state("");
   let searchInput = $state(null);
-  let canDeleteBlock = $state(false);
   let maxHeading = $state(6);
   let blockStyle = $state("paragraph");
   let selectedText = $state(false);
@@ -32,7 +31,7 @@
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid());
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
-    apply: m.pm_apply(), cancel: m.pm_cancel(), discard: m.pm_discard(), editCitation: m.pm_edit_citation(),
+    apply: m.pm_apply(), cancel: m.pm_cancel(), discard: m.pm_discard(), delete: m.common_delete(), editCitation: m.pm_edit_citation(),
     editSource: m.pm_edit_source(), figure: m.pm_figure(),
     cellFenceOptions: m.pm_cell_fence_options(), cellOptions: m.pm_cell_options(),
     cellSource: m.pm_cell_source(), cellOutput: m.pm_cell_output(), staleOutput: m.quarto_output_stale(),
@@ -202,7 +201,6 @@
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
         onSelect: selection => {
-          canDeleteBlock = Boolean(selection.canDeleteBlock);
           maxHeading = selection.maxHeading;
           blockStyle = selection.level ? "h" + selection.level : "paragraph";
           selectedText = selection.from < selection.to;
@@ -251,7 +249,6 @@
     <button type="button" data-pm-insert-citation title={m.pm_insert_citation()} aria-label={m.pm_insert_citation()} onclick={() => void openCitationPicker()}>
       <Icon name="quote" size="18" />
     </button>
-    <button type="button" data-pm-delete-block disabled={!canDeleteBlock} title={m.common_delete()} aria-label={m.common_delete()} onclick={() => editor?.command("deleteBlock")}><Icon name="trash" size="18" /></button>
     {#if nativeCopyFailed}<span role="status">{m.pm_copy_native_failed()}</span>{/if}
   </div>
   <dialog bind:this={citationDialog} class="pm-citation-picker" aria-label={m.pm_insert_citation()} onclose={() => { citationOpen = false; }} oncancel={event => { event.preventDefault(); closeCitationPicker(); }}>

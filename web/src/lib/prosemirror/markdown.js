@@ -137,13 +137,15 @@ function inline(source, format, context = {}) {
       const original = plain.slice(pair.from, pair.to);
       const inner = inlineMarkup(plain.slice(pair.openEnd, pair.closeStart));
       if (!inner.length || inner.some(item => item.type !== "text" || (item.marks || []).some(mark =>
-        !["strong", "em"].includes(mark.type) || mark.type === pair.type))) {
+        !["strong", "em", "em_nested"].includes(mark.type) ||
+        mark.type === pair.type && pair.type !== "em" || mark.type === "em_nested" && pair.type === "em"))) {
         items.push(rawInline(original));
       } else {
         const sourceId = `markdown-emphasis-${++spanSequence}`;
         for (const item of inner) {
           const marks = (item.marks || []).map((mark, index) => ({
             ...mark,
+            ...(pair.type === "em" && mark.type === "em" ? { type: "em_nested" } : {}),
             attrs: { ...mark.attrs, sourceOrder: (mark.attrs?.sourceOrder ?? index) + 1 },
           }));
           marks.push({ type: pair.type, attrs: { sourceOpen: pair.delimiter, sourceClose: pair.delimiter, sourceId, sourceOrder: 0 } });
@@ -177,7 +179,7 @@ function inline(source, format, context = {}) {
       else {
         const outer = { type, attrs: { sourceOpen: open, sourceClose: close, sourceId: `markdown-span-${++spanSequence}`, ...(type === "span" ? { attributes: attributes.slice(1, -1) } : {}) } };
         items.push(...inner.map(item => ({ ...item, marks: [...("marks" in item && Array.isArray(item.marks) ? item.marks : []).map(mark =>
-          ["strong", "em"].includes(mark.type) ? { ...mark, attrs: { ...mark.attrs, sourceOrder: 2 } } : mark), outer] })));
+          ["strong", "em", "em_nested"].includes(mark.type) ? { ...mark, attrs: { ...mark.attrs, sourceOrder: 2 } } : mark), outer] })));
       }
       cursor = start + match[0].length;
     }
@@ -612,7 +614,7 @@ function inlineChildrenOut(values, format) {
   for (let index = 0; index < values.length;) {
     const value = values[index];
     if (value.type === "text") {
-      if ((value.marks || []).some(mark => !mark.attrs?.sourceOpen && !["strong", "em"].includes(mark.type))) {
+      if ((value.marks || []).some(mark => !mark.attrs?.sourceOpen && !["strong", "em", "em_nested"].includes(mark.type))) {
         closeTo(0);
         let rendered = value.text;
         for (const mark of value.marks || []) rendered = applyInlineMark(rendered, mark, format);

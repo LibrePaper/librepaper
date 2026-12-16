@@ -1,3 +1,4 @@
+import { typstFrontmatter } from "./typst-frontmatter.js";
 import { splitTypstArgs } from "./tables.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
 
@@ -36,7 +37,7 @@ function yamlTitle(source) {
   return count === 1 ? found : null;
 }
 
-function latexTitle(source) {
+export function latexMetadataCommands(source, name) {
   const matches = [];
   let depth = 0, scanAt = 0;
   while (scanAt < source.length) {
@@ -63,7 +64,7 @@ function latexTitle(source) {
       }
       const command = /^\\([A-Za-z@]+)/.exec(source.slice(scanAt));
       if (command) {
-        if (command[1] === "title" && depth === 0 && !/[A-Za-z@]/.test(source[scanAt + command[0].length] || "")) matches.push({ index: scanAt, 0: command[0] + (source.slice(scanAt + command[0].length).match(/^\s*/)?.[0] || "") });
+        if (command[1] === name && depth === 0 && !/[A-Za-z@]/.test(source[scanAt + command[0].length] || "")) matches.push({ index: scanAt, 0: command[0] + (source.slice(scanAt + command[0].length).match(/^\s*/)?.[0] || "") });
         scanAt += command[0].length;
         continue;
       }
@@ -74,6 +75,11 @@ function latexTitle(source) {
     else if (source[scanAt] === "}") depth = Math.max(0, depth - 1);
     scanAt++;
   }
+  return matches;
+}
+
+function latexTitle(source) {
+  const matches = latexMetadataCommands(source, "title");
   if (matches.length !== 1) return null;
   let at = matches[0].index + matches[0][0].length;
   if (source[at] === "[") {
@@ -123,7 +129,7 @@ function typstTitle(source) {
       at = close < 0 ? source.length : close + run;
       continue;
     }
-    const match = /^#set\s+document\s*\(/.exec(source.slice(at));
+    const match = /^(?:#set\s+document|#show\s*:\s*[A-Za-z_][\w.-]*\.with)\s*\(/.exec(source.slice(at));
     if (match && depth === 0) matches.push({ index: at, 0: match[0] });
     if (source[at] === "(" || source[at] === "[" || source[at] === "{") depth++;
     else if (source[at] === ")" || source[at] === "]" || source[at] === "}") depth = Math.max(0, depth - 1);
@@ -146,13 +152,20 @@ function typstTitle(source) {
   return { kind: "typst", value: literal[1], from: startAt, to: startAt + literal[1].length, fieldFrom: match.index, fieldTo: end };
 }
 
+export function replaceTypstField(prefix, index, value) {
+  const field = typstFrontmatter(prefix)[index];
+  if (!field || /[\r\n]/.test(value)) return null;
+  if (field.kind === "abstract" ? /[\[\]#]/.test(value) : /[\\"]/.test(value)) return null;
+  return prefix.slice(0, field.from) + value + prefix.slice(field.to);
+}
+
 /** End the leading run of complete Typst setup declarations, if any. */
 export function typstSetupEnd(source) {
   let cursor = 0, end = 0;
   while (cursor < source.length) {
     let start = cursor;
     while (/[ \t\r\n]/.test(source[start] || "")) start++;
-    const declaration = /^#(?:set|let|import)\b/.exec(source.slice(start));
+    const declaration = /^#(?:set|let|import|show(?=\s*:\s*[A-Za-z_][\w.-]*\.with\s*\())\b/.exec(source.slice(start));
     if (!declaration) break;
     let at = start + declaration[0].length, depth = 0, quote = null, escaped = false, sawContent = false;
     for (; at < source.length; at++) {

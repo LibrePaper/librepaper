@@ -1,3 +1,4 @@
+import { iconElement } from "../icons.js";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import "./editor.css";
@@ -60,6 +61,7 @@ function labelsFor(labels) {
     document: labels.document ?? "",
     editMath: labels.editMath ?? "",
     apply: labels.apply ?? "",
+    delete: labels.delete ?? "",
     cancel: labels.cancel ?? "",
     discard: labels.discard ?? "",
     editCitation: labels.editCitation ?? "",
@@ -74,7 +76,7 @@ function labelsFor(labels) {
   };
 }
 
-function mathNodeView({ node, view, getPos, label, actionLabel = label, display = false, open }) {
+function mathNodeView({ node, view, getPos, label, actionLabel = label, display = false, open, typstRenderer }) {
   const dom = document.createElement(display ? "div" : "span");
   const content = display ? document.createElement("div") : dom;
   dom.className = display ? "pm-display-math-frame" : "pm-atom pm-math";
@@ -84,16 +86,30 @@ function mathNodeView({ node, view, getPos, label, actionLabel = label, display 
   content.setAttribute("aria-label", label);
   content.title = label;
   let current = node;
+  let renderRevision = 0;
 
   const render = () => {
     const attr = expressionAttr(current.attrs);
     let source = attr ? String(current.attrs[attr] ?? "") : "";
     if (display && current.attrs.format === "latex") source = source.replace(/\\label\s*\{[^{}]*\}/g, "");
     if (current.attrs.format === "typst") {
-      source = source.replace(/\btau\b/g, "\\tau");
-      if (/&=/.test(source) && !/\\begin\s*\{aligned\}/.test(source)) {
-        source = `\\begin{aligned}\n${source.split(/\s*\\?\r?\n/).join(" \\\\\n")}\n\\end{aligned}`;
-      }
+      const revision = ++renderRevision;
+      if (!content.querySelector("math")) content.textContent = source;
+      typstRenderer?.().then(renderer => {
+        if (revision !== renderRevision || current.attrs.format !== "typst" || view.isDestroyed) return;
+        if (!renderer) { content.textContent = source; return; }
+        try {
+          const formula = display ? `$\n${source}\n$` : `$${source}$`;
+          const html = renderer.render(formula);
+          if (!html) { content.textContent = source; return; }
+          const clean = DOMPurify.sanitize(html, { USE_PROFILES: { mathMl: true } });
+          const template = document.createElement("template");
+          template.innerHTML = clean;
+          const math = template.content.querySelector("math");
+          content.replaceChildren(math || source);
+        } catch { content.textContent = source; }
+      });
+      return;
     }
     content.replaceChildren();
     try {
@@ -121,8 +137,8 @@ function mathNodeView({ node, view, getPos, label, actionLabel = label, display 
     view.focus();
     if (edit) open?.(context);
   };
-  if (display) dom.append(createFrameAction(actionLabel, select), content);
-  content.addEventListener("click", event => { event.preventDefault(); select(!display); });
+  if (display) dom.append(createFrameAction(actionLabel, () => select()), content);
+  content.addEventListener("click", event => { event.preventDefault(); select(); });
   content.addEventListener("keydown", event => {
     if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); select(); }
   });
@@ -130,8 +146,11 @@ function mathNodeView({ node, view, getPos, label, actionLabel = label, display 
     dom,
     update(next) {
       if (next.type !== current.type) return false;
+      const previousSource = String(current.attrs[expressionAttr(current.attrs)] ?? "");
+      const previousFormat = current.attrs.format;
+      const nextSource = String(next.attrs[expressionAttr(next.attrs)] ?? "");
       current = next;
-      render();
+      if (previousSource !== nextSource || next.attrs.format !== previousFormat) render();
       return true;
     },
     selectNode() { dom.classList.add("ProseMirror-selectednode"); },
@@ -283,6 +302,25 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
   };
 }
 
+function tableNodeView({ node, view, getPos, actionLabel, openFrame }) {
+  const pos = getPos();
+  if (typeof pos !== "number") return null;
+  const $pos = view.state.doc.resolve(pos);
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    const parent = $pos.node(depth);
+    if (parent.type.name === "container" && ["figure", "table", "table*"].includes(parent.attrs.environment)) return null;
+  }
+  const dom = document.createElement("div");
+  dom.className = "pm-table-frame";
+  const table = document.createElement("table");
+  table.className = node.attrs.environment === "typst-grid" ? "pm-table-grid pm-layout-grid" : "pm-table-grid";
+  if (node.attrs.environment === "typst-grid") table.setAttribute("role", "presentation");
+  const body = document.createElement("tbody");
+  table.append(body);
+  dom.append(createFrameAction(actionLabel, () => openFrame?.(getPos())), table);
+  return { dom, contentDOM: body, update: next => next.type === node.type && next.attrs.raw === node.attrs.raw };
+}
+
 function containerNodeView({ node, view, getPos, label, actionLabel, format, openFrame }) {
   const dom = document.createElement("section");
   dom.className = "pm-container";
@@ -379,6 +417,16 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   };
 }
 
+function deleteButton(label) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.pmDeleteBlock = "";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.append(iconElement("trash"));
+  return button;
+}
+
 function makeObjectEditor(view, labels, { getSource, onDraft }) {
   let active = null;
   const matchesOwner = (node, owner) => node?.type?.name === owner.type && (node.attrs[owner.attr] ?? null) === (owner.value ?? null) && (node.attrs.raw ?? null) === (owner.raw ?? null);
@@ -421,6 +469,16 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.textContent = labels.cancel;
+    const remove = ["math_inline", "math_display", "quarto_cell", "raw_block", "raw_inline", "literal", "citation"].includes(node.type.name) ? deleteButton(labels.delete) : null;
+    if (remove) {
+      remove.addEventListener("click", () => {
+        const current = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
+        if (stale || getSource() !== baseSource || !matchesOwner(current, owner) || current.type !== originalNode.type) { close({ stale: true }); return; }
+        view.dispatch(view.state.tr.delete(pos, pos + current.nodeSize).setMeta("isolateUndo", true));
+        if (active) active.committed = true;
+        close({ discard: true, restore: false });
+      });
+    }
     const originalNode = node;
     const commit = () => {
       const currentNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
@@ -481,7 +539,9 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
     });
     const heading = document.createElement("strong");
     heading.textContent = dialog.getAttribute("aria-label");
-    dialog.append(heading, input, apply, cancel);
+    const footer = document.createElement("footer");
+    footer.append(apply, ...(remove ? [remove] : []), cancel);
+    dialog.append(heading, input, footer);
     document.body.append(dialog);
     dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
     dialog.addEventListener("click", event => { if (event.target === dialog) dismissDialog(); });
@@ -545,7 +605,7 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
     const restoreContext = captureEditorContext(view);
     const source = getSource();
     const originalNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
-    if (!originalNode || !["figure", "container"].includes(originalNode.type.name)) return false;
+    if (!originalNode || !["figure", "container", "table"].includes(originalNode.type.name)) return false;
     const map = getSnapshot(source).map;
     const owner = map.blocks.find(block => block.from === pos && block.node.type === originalNode.type && block.node.nodeSize === originalNode.nodeSize);
     if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end) || owner.start > owner.end) return false;
@@ -571,7 +631,19 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
     cancel.type = "button";
     cancel.textContent = labels.cancel;
     const footer = document.createElement("footer");
-    footer.append(apply, cancel);
+    const deletable = ["figure", "table"].includes(originalNode.type.name) ||
+      originalNode.type.name === "container" && ["table", "table*", "figure"].includes(originalNode.attrs.environment) && originalNode.content.content.some(child => child.type.name === "table");
+    if (deletable) {
+      const remove = deleteButton(labels.delete);
+      remove.addEventListener("click", () => {
+        const current = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
+        if (stale || getSource() !== baseSource || !current || current.type !== originalNode.type || (current.attrs.raw ?? null) !== (originalNode.attrs.raw ?? null)) { close({ stale: true }); return; }
+        view.dispatch(view.state.tr.delete(pos, pos + current.nodeSize).setMeta("isolateUndo", true));
+        if (active) active.committed = true;
+        close({ discard: true, restore: false });
+      });
+      footer.append(apply, remove, cancel);
+    } else footer.append(apply, cancel);
     dialog.append(heading, input, footer);
     document.body.append(dialog);
     const commit = () => {
@@ -731,15 +803,18 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           continue;
         }
         const clean = DOMPurify.sanitize(html, {
-          ALLOWED_TAGS: ["span", "div", "p", "em", "strong", "b", "i", "sub", "sup", "code", "pre", "math", "mi", "mn", "mo", "mrow", "msup", "msub", "mfrac", "mtext", "annotation"],
-          ALLOWED_ATTR: ["class", "aria-hidden", "display", "xmlns", "mathvariant"],
+          ALLOWED_TAGS: ["span", "div", "section", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "li", "p", "em", "strong", "b", "i", "sub", "sup", "code", "pre", "math", "mi", "mn", "mo", "mrow", "msup", "msub", "mfrac", "mtext", "annotation"],
+          ALLOWED_ATTR: ["class", "role", "aria-hidden", "display", "xmlns", "mathvariant"],
           FORBID_TAGS: ["a", "img", "iframe", "script", "style", "link", "svg", "audio", "video"],
           FORBID_ATTR: ["href", "src", "style", "id"],
         });
         const template = document.createElement("template");
         template.innerHTML = clean;
+        for (const element of template.content.querySelectorAll("[role]")) {
+          if (!element.matches('section[role="doc-bibliography"]')) element.removeAttribute("role");
+        }
         for (const element of template.content.querySelectorAll("[class]")) {
-          for (const name of [...element.classList]) if (!name.startsWith("ltx_")) element.classList.remove(name);
+          for (const name of [...element.classList]) if (!name.startsWith("ltx_") && name !== "hanging-indent") element.classList.remove(name);
         }
         let rendered = dom.querySelector(".pm-raw-rendered");
         if (!rendered) { rendered = document.createElement("div"); rendered.className = "pm-raw-rendered"; dom.prepend(rendered); }
@@ -1215,8 +1290,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     nodeViews: {
       ...(cellIntegration?.nodeViews || {}),
       paragraph: (node, view, getPos) => footnoteDefinitionNodeView({ node, view, getPos, label: text.editSource, open: context => objectEditor.open(context) }),
-      math_inline: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, open: context => objectEditor.open(context) }),
-      math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, actionLabel: text.editSource, display: true, open: context => objectEditor.open(context) }),
+      math_inline: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, open: context => objectEditor.open(context), typstRenderer: previews.typstRenderer }),
+      math_display: (node, view, getPos) => mathNodeView({ node, view, getPos, label: text.editMath, actionLabel: text.editSource, display: true, open: context => objectEditor.open(context), typstRenderer: previews.typstRenderer }),
       citation: (node, view, getPos) => atomNodeView({ node, view, getPos, label: text.editCitation, className: "pm-citation", open: context => objectEditor.open(context) }),
       literal: (node, view, getPos) => ["markdown", "quarto"].includes(node.attrs.format) && /^\[\^[^\]\r\n]+\]$/.test(node.attrs.raw || "")
         ? atomNodeView({ node, view, getPos, label: text.editSource, className: "pm-raw-inline", open: context => objectEditor.open(context) })
@@ -1231,6 +1306,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           return current?.assetUrl?.(path) ?? null;
         } : null,
       }),
+      table: (node, view, getPos) => tableNodeView({ node, view, getPos, actionLabel: text.editSource, openFrame: pos => frameEditor.open(pos) }),
       container: (node, view, getPos) => containerNodeView({ node, view, getPos, label: text.containerTitle, actionLabel: text.editSource, format, openFrame: pos => frameEditor.open(pos) }),
     },
     handleKeyDown(_view, event) {
@@ -1284,7 +1360,6 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       em: marks.some(mark => mark.type.name === "em"),
       from: sel.from,
       to: sel.to,
-      canDeleteBlock: Boolean(blockTarget(sel)),
     });
   }
 
@@ -1366,7 +1441,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const selection = view.state.selection;
     const marks = view.state.storedMarks ?? selection.$from.marks();
     if (!insertion || view.composing || !selection.empty || !selection.$from.parent.inlineContent ||
-        selection.$from.parent.type.name === "metadata_title" || marks.some(mark => mark.type.name === "code") || pendingTransactions.length) return false;
+        ["metadata_title", "metadata_field"].includes(selection.$from.parent.type.name) || marks.some(mark => mark.type.name === "code") || pendingTransactions.length) return false;
     const map = getSnapshot(draft).map;
     const assoc = view.state.storedMarks?.length ? -1 : 1;
     const from = map.toSource(selection.head, assoc);

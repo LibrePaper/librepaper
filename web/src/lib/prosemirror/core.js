@@ -1,3 +1,4 @@
+import { typstFrontmatter } from "./typst-frontmatter.js";
 import { parseTypstTableFigure } from "./typst-table-figure.js";
 import { findLinkCandidates } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
@@ -15,7 +16,8 @@ import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
 import { parseLatexTableFloat } from "./texfloat.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
 import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, parseTypstHeadingCall, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
-import { findMetadataTitle, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
+import { findMetadataTitle, replaceTypstField, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
+import { findLatexMetadataAuthors, replaceMetadataAuthor } from "./latex-authors.js";
 import { latexEnvironmentDeclarations } from "./latex-macros.js";
 import { parseLatexDrawnFigure } from "./latex-figure.js";
 import { scanTypstBareUrls, scanTypstCitations } from "./typst-inline-objects.js";
@@ -28,6 +30,7 @@ export const nodeSpecs = {
   doc: { content: "block*", attrs: { prefix: { default: "" }, suffix: { default: "" }, source: { default: null }, original: { default: null }, format: { default: "" }, latexBookLike: { default: null } } },
   paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: () => ["p", 0] },
   metadata_title: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" } }, toDOM: () => ["h1", { class: "pm-document-title" }, 0] },
+  metadata_field: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" }, fieldIndex: { default: 0 }, kind: { default: "author" } }, toDOM: node => ["p", { class: "pm-document-" + node.attrs.kind }, 0] },
   heading: { group: "block", content: "inline*", whitespace: "pre", defining: true, attrs: { level: { default: 1 }, command: { default: "" }, optional: { default: "" }, shortTitle: { default: "" }, label: { default: "" }, bookLike: { default: null }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: Array.from({ length: 6 }, (_, i) => ({ tag: `h${i + 1}`, attrs: { level: i + 1 } })), toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
   container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, args: { default: "" }, label: { default: "" }, labelPrefix: { default: "" }, bodyStart: { default: null }, bodyEnd: { default: null }, recipientFrom: { default: null }, recipientTo: { default: null }, bodyOriginal: { default: "" }, frameTitle: { default: false }, titleFrom: { default: null }, titleTo: { default: null }, titleMode: { default: "" }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment], ["div", { class: "pm-container-content" }, 0]] },
   ordered_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null } }, parseDOM: [{ tag: "ol" }], toDOM: () => ["ol", 0] },
@@ -57,6 +60,7 @@ export const nodeSpecs = {
 export const markSpecs = {
   strong: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, parseDOM: [{ tag: "strong" }, { tag: "b" }, { tag: "span.pm-strong" }], toDOM: () => ["strong", 0] },
   em: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, parseDOM: [{ tag: "em" }, { tag: "i" }, { tag: "span.pm-em" }], toDOM: () => ["em", 0] },
+  em_nested: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["em", 0] },
   link: { attrs: { destination: { default: "" }, title: { default: "" }, sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: mark => ["span", { class: "pm-link", "data-destination": mark.attrs.destination, title: mark.attrs.title || undefined }, 0] },
   ...styleMarkSpecs,
 };
@@ -660,8 +664,12 @@ export function parse(source, format = "latex") {
   );
   const metadataEnd = format === "latex" ? start : format === "typst" ? settings : 0;
   const metadata = metadataEnd > 0 ? findMetadataTitle(source.slice(0, metadataEnd), format) : null;
-  if (metadata?.value.trim() && titleNotDuplicated(blocks, metadata.value)) {
-    blocks.unshift(node("metadata_title", { format, originalValue: metadata.value }, [textNode(metadata.value)]));
+  const hasTitle = metadata?.value.trim() && titleNotDuplicated(blocks, metadata.value);
+  if (hasTitle) blocks.unshift(node("metadata_title", { format, originalValue: metadata.value }, [textNode(metadata.value)]));
+  const fields = metadataEnd <= 0 ? [] : format === "latex" ? findLatexMetadataAuthors(source.slice(0, metadataEnd)) : format === "typst" ? typstFrontmatter(source.slice(0, metadataEnd)) : [];
+  for (let index = fields.length - 1; index >= 0; index--) {
+    const field = fields[index];
+    blocks.splice(hasTitle ? 1 : 0, 0, node("metadata_field", { format, originalValue: field.value, fieldIndex: index, kind: field.kind }, [textNode(field.value)]));
   }
   if (!blocks.length) blocks.push(node("paragraph"));
   const doc = node("doc", { prefix: source.slice(0, bodyStart) + leading, suffix: source.slice(bodyEnd), source: nativeSource, format, ...(context.latexBookLike ? { latexBookLike: true } : {}) }, blocks);
@@ -729,7 +737,7 @@ function renderInline(n, fmt) {
 function renderBlock(n, fmt) {
   const a = n.attrs || {};
   const children = n.content || [];
-  if (n.type === "metadata_title") return "";
+  if (n.type === "metadata_title" || n.type === "metadata_field") return "";
   const text = renderInlineChildren(children, fmt);
   if (a.raw && a.original === fingerprint(n)) return a.raw;
   // Keep the exact native wrapper, including short titles, stars and labels.
@@ -938,13 +946,23 @@ export function serialize(doc, format = "latex") {
   if (["markdown", "quarto", "org"].includes(format)) projected = serializeMarkdown(doc, format);
   else {
     const metadata = (doc.content || []).find(block => block.type === "metadata_title");
+    const fields = (doc.content || []).filter(block => block.type === "metadata_field");
     let prefix = a.prefix || "";
     if (metadata) {
       const value = plainInline(metadata.content || []);
       prefix = replaceMetadataTitle(prefix, format, value, metadata.attrs.originalValue);
       if (prefix == null) throw new Error("Cannot safely update metadata title");
     }
-    const nodes = (doc.content || []).filter(block => block.type !== "metadata_title");
+    for (const field of fields) {
+      const value = plainInline(field.content || []);
+      if (value !== field.attrs.originalValue) {
+        prefix = format === "latex"
+          ? replaceMetadataAuthor(prefix, field.attrs.fieldIndex, value)
+          : replaceTypstField(prefix, field.attrs.fieldIndex, value);
+        if (prefix == null) throw new Error("Cannot safely update metadata field");
+      }
+    }
+    const nodes = (doc.content || []).filter(block => !["metadata_title", "metadata_field"].includes(block.type));
     const body = joinBlocks(renderBlock, nodes, format, a.source?.includes("\r\n") ? "\r\n" : "\n");
     projected = prefix + body + (a.suffix || "");
   }

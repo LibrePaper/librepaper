@@ -160,6 +160,11 @@ export function createPreviews(format, {project = null} = {}) {
   }
 
   return {
+    typstRenderer() {
+      if (format !== "typst") return Promise.resolve(null);
+      typstPromise ||= loadTypst(project).catch(() => null);
+      return typstPromise;
+    },
     prepare(source, expected, onUpdate) {
       if (format !== "latex" && format !== "typst") return;
       clearTimeout(timer);

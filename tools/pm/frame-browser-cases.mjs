@@ -75,7 +75,7 @@ Original theorem text.
   const cellDialog = page.locator(".pm-object-editor[open]");
   await cellDialog.waitFor();
   assert((await cellDialog.locator("textarea").inputValue()).includes("x <- 1"));
-  await cellDialog.locator("button").nth(1).click();
+  await cellDialog.getByRole("button", { name: "Cancel", exact: true }).click();
 
   const rawAndMath = "Before objects.\n\n$$\nx + y = z\n$$\n\n```{=html}\n<strong>opaque source</strong>\n```\n\nAfter objects.\n";
   await page.evaluate(source => window.mountCustomPaper("markdown", source), rawAndMath);
@@ -92,10 +92,10 @@ Original theorem text.
   const rawDialog = page.locator(".pm-object-editor[open]");
   await rawDialog.waitFor();
   assert((await rawDialog.locator("textarea").inputValue()).includes("opaque source"));
-  await rawDialog.locator("button").nth(1).click();
+  await rawDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await mathAction.click();
   const mathDialog = page.locator(".pm-object-editor[open]");
   await mathDialog.waitFor();
   assert((await mathDialog.locator("textarea").inputValue()).includes("x + y = z"));
-  await mathDialog.locator("button").nth(1).click();
+  await mathDialog.getByRole("button", { name: "Cancel", exact: true }).click();
 }

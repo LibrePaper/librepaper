@@ -69,7 +69,7 @@ export async function runCases(page) {
     await runStep("c escape cancel", async () => { await page.keyboard.press("Escape"); await closed(); });
     await runStep("d click discard", async () => {
       await action.click(); const input = dialog.locator("textarea"); await input.fill((await input.inputValue()).replace("Second caption.", "Discarded caption."));
-      await dialog.locator("footer button").nth(1).click(); await closed();
+      await dialog.getByRole("button", { name: "Discard draft" }).click(); await closed();
     });
     if ((await page.evaluate(() => window.currentText())) !== source || (await page.locator(".pm-app-recovery").count()) !== 0) failures.push(`${format} after c and d: source changed or recovery draft kept`);
     const widthsEnd = await widths();

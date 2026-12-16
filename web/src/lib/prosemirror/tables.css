@@ -10,6 +10,7 @@
   border-top: 1px solid color-mix(in srgb, currentColor 70%, transparent);
   border-bottom: 1px solid color-mix(in srgb, currentColor 70%, transparent);
 }
+.pm-paper .pm-content .pm-table-frame { position: relative; max-width: 100%; margin: 1.4rem 0; }
 
 .ProseMirror .pm-table-grid th,
 .ProseMirror .pm-table-grid td {

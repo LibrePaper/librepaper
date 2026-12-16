@@ -130,6 +130,14 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
     const info = findMetadataTitle(source, format);
     insert = info ? encodeMetadataTitle(newText, info) : null;
     if (insert == null) return null;
+  } else if (metadataParent?.type?.name === "metadata_field") {
+    if (metadataParent.attrs.kind === "abstract") {
+      if (/[\[\]#\r\n]/.test(newText)) return null;
+      insert = newText;
+    } else {
+      insert = encodeMetadataTitle(newText, { kind: format });
+      if (insert == null) return null;
+    }
   } else insert = escapeNativeText(newText, format);
   const marks = activeMarks(after.doc, from, afterTo);
   const beforeMarks = [...activeMarks(before.doc, from, beforeTo), ...activeMarks(before.doc, Math.max(0, from - 1), from)];

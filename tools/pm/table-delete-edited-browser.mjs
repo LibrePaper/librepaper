@@ -23,6 +23,8 @@ export async function runCases(page) {
     assert.notEqual(edited, source, `${spec.format}: typing changes table source`);
     assert.match(edited, /real test/, `${spec.format}: edit appears in native source`);
 
+    await table.locator("xpath=ancestor::*[contains(@class, 'pm-table-frame') or contains(@class, 'pm-container') and @data-env][1]").locator(".pm-frame-action").first().click();
+    await page.locator("dialog.pm-frame-source-editor").waitFor();
     await page.locator("[data-pm-delete-block]").click();
     await page.waitForFunction(() => !document.querySelector(".ProseMirror table"));
     assert.equal(await page.locator(".pm-app-recovery").count(), 0, `${spec.format}: deleting edited table does not enter recovery`);
