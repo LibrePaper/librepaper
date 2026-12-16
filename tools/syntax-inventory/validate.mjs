@@ -131,8 +131,8 @@ export function validateEntries(entries, conceptList) {
 
     if (typeof rec.example === 'string') {
       const text = rec.example.trim();
-      // The same text can be legal in two languages.
-      const norm = text && `${String(rec.id).split('.')[0]}:${text}`;
+      // The same text can be legal in two languages or with two packages.
+      const norm = text && JSON.stringify([String(rec.id).split('.')[0], rec.requires, rec.class, rec.setup, text]);
       if (!norm) fail('example is empty');
       else if (examples.has(norm)) fail(`duplicate example (same as ${examples.get(norm)})`);
       else examples.set(norm, label());
