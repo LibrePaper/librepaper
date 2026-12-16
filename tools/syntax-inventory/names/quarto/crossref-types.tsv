@@ -1,0 +1,25 @@
+prefix	kind	default_label	language_key	source
+alg	theorem	Algorithm		filters/crossref/crossref.lua theorem_types
+apx	anchor	Appendix	crossref-apx-prefix	curated (filters/crossref/crossref.lua comments)
+cau	block	Caution	callout-caution-title	filters/crossref/crossref.lua categories
+ch	anchor	Chapter	crossref-ch-prefix	curated (filters/crossref/crossref.lua comments)
+cnj	theorem	Conjecture	crossref-cnj-title	filters/crossref/crossref.lua theorem_types
+cor	theorem	Corollary	crossref-cor-title	filters/crossref/crossref.lua theorem_types
+def	theorem	Definition	crossref-def-title	filters/crossref/crossref.lua theorem_types
+eq	inline	Equation	crossref-eq-prefix	curated (filters/crossref/crossref.lua comments)
+exm	theorem	Example	crossref-exm-title	filters/crossref/crossref.lua theorem_types
+exr	theorem	Exercise	crossref-exr-title	filters/crossref/crossref.lua theorem_types
+fig	float	Figure	crossref-fig-title	filters/crossref/crossref.lua categories
+imp	block	Important	callout-important-title	filters/crossref/crossref.lua categories
+lem	theorem	Lemma	crossref-lem-title	filters/crossref/crossref.lua theorem_types
+lst	float	Listing	crossref-lst-title	filters/crossref/crossref.lua categories
+nte	block	Note	callout-note-title	filters/crossref/crossref.lua categories
+prf	block	Proof	environment-proof-title	filters/crossref/crossref.lua categories
+prp	theorem	Proposition	crossref-prp-title	filters/crossref/crossref.lua theorem_types
+rem	block	Remark	environment-remark-title	filters/crossref/crossref.lua categories
+sec	anchor	Section	crossref-sec-prefix	curated (filters/crossref/crossref.lua comments)
+sol	block	Solution	environment-solution-title	filters/crossref/crossref.lua categories
+tbl	float	Table	crossref-tbl-title	filters/crossref/crossref.lua categories
+thm	theorem	Theorem	crossref-thm-title	filters/crossref/crossref.lua theorem_types
+tip	block	Tip	callout-tip-title	filters/crossref/crossref.lua categories
+wrn	block	Warning	callout-warning-title	filters/crossref/crossref.lua categories

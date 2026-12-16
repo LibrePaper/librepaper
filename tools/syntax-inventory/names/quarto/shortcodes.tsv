@@ -1,0 +1,12 @@
+name	kind	arguments	source
+brand	builtin	command	filters/main.lua handlers; arguments curated
+contents	builtin		filters/main.lua handlers; arguments curated
+env	builtin	name	filters/main.lua handlers; arguments curated
+kbd	extension kbd	arg1,mode	extensions/quarto/kbd/kbd.lua; arguments inferred from source
+lipsum	extension lipsum	arg1,random	extensions/quarto/lipsum/lipsum.lua; arguments inferred from source
+meta	builtin	key	filters/main.lua handlers; arguments curated
+pagebreak	builtin		filters/main.lua handlers; arguments curated
+placeholder	extension placeholder	arg1,arg2,format	extensions/quarto/placeholder/placeholder.lua; arguments inferred from source
+var	builtin	name	filters/main.lua handlers; arguments curated
+version	extension version		extensions/quarto/version/version.lua; arguments inferred from source
+video	extension video	arg1	extensions/quarto/video/video.lua; arguments inferred from source

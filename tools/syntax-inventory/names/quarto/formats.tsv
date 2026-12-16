@@ -1,0 +1,106 @@
+name	kind	expands_to	source
+!$docbook-all	schema-tag		schema/document-text.yml
+!$html-all	schema-tag		schema/document-text.yml
+!$jats-all	schema-tag		schema/document-toc.yml
+!$odt-all	schema-tag		schema/document-text.yml
+!$office-all	schema-tag		schema/document-text.yml
+!$pdf-all	schema-tag		schema/document-text.yml
+!beamer	schema-tag		schema/document-toc.yml
+!man	schema-tag		schema/document-toc.yml
+asciidoc	pandoc		schema/format-aliases.yml pandoc-all
+asciidoc	quarto-resources		formats/
+asciidoc-all	alias	asciidoc,asciidoctor	schema/format-aliases.yml
+asciidoctor	pandoc		schema/format-aliases.yml pandoc-all
+beamer	pandoc		schema/format-aliases.yml pandoc-all
+beamer	quarto-resources		formats/
+biblatex	pandoc		schema/format-aliases.yml pandoc-all
+bibtex	pandoc		schema/format-aliases.yml pandoc-all
+chunkedhtml	pandoc		schema/format-aliases.yml pandoc-all
+commonmark	pandoc		schema/format-aliases.yml pandoc-all
+commonmark_x	pandoc		schema/format-aliases.yml pandoc-all
+context	pandoc		schema/format-aliases.yml pandoc-all
+csljson	pandoc		schema/format-aliases.yml pandoc-all
+dashboard	quarto		schema/format-aliases.yml pandoc-all
+dashboard	quarto-resources		formats/
+docbook	pandoc		schema/format-aliases.yml pandoc-all
+docbook-all	alias	docbook,docbook4,docbook5	schema/format-aliases.yml
+docbook4	pandoc		schema/format-aliases.yml pandoc-all
+docbook5	pandoc		schema/format-aliases.yml pandoc-all
+docx	pandoc		schema/format-aliases.yml pandoc-all
+docx	quarto-resources		formats/
+dokuwiki	pandoc		schema/format-aliases.yml pandoc-all
+dzslides	pandoc		schema/format-aliases.yml pandoc-all
+email	schema-tag		schema/document-email.yml
+epub	pandoc		schema/format-aliases.yml pandoc-all
+epub	quarto-resources		formats/
+epub-all	alias	epub,epub2,epub3	schema/format-aliases.yml
+epub2	pandoc		schema/format-aliases.yml pandoc-all
+epub3	pandoc		schema/format-aliases.yml pandoc-all
+fb2	pandoc		schema/format-aliases.yml pandoc-all
+gfm	pandoc		schema/format-aliases.yml pandoc-all
+gfm	quarto-resources		formats/
+haddock	pandoc		schema/format-aliases.yml pandoc-all
+html	extension		extensions/quarto/confluence/_extension.yml
+html	pandoc		schema/format-aliases.yml pandoc-all
+html	quarto-resources		formats/
+html-all	alias	$html-files,$epub-all	schema/format-aliases.yml
+html-doc	alias	html,html4,html5	schema/format-aliases.yml
+html-files	alias	$html-doc,$html-pres,dashboard	schema/format-aliases.yml
+html-pres	alias	slidy,slideous,s5,revealjs,dzslides	schema/format-aliases.yml
+html4	pandoc		schema/format-aliases.yml pandoc-all
+html5	pandoc		schema/format-aliases.yml pandoc-all
+icml	pandoc		schema/format-aliases.yml pandoc-all
+ipynb	pandoc		schema/format-aliases.yml pandoc-all
+ipynb	quarto-resources		formats/
+jats	pandoc		schema/format-aliases.yml pandoc-all
+jats	quarto-resources		formats/
+jats-all	alias	jats,jats_archiving,jats_articleauthoring,jats_publishing	schema/format-aliases.yml
+jats_archiving	pandoc		schema/format-aliases.yml pandoc-all
+jats_articleauthoring	pandoc		schema/format-aliases.yml pandoc-all
+jats_publishing	pandoc		schema/format-aliases.yml pandoc-all
+jira	pandoc		schema/format-aliases.yml pandoc-all
+json	pandoc		schema/format-aliases.yml pandoc-all
+latex	pandoc		schema/format-aliases.yml pandoc-all
+man	pandoc		schema/format-aliases.yml pandoc-all
+markdown	pandoc		schema/format-aliases.yml pandoc-all
+markdown-all	alias	markdown,gfm,commonmark,commonmark_x,markua,md	schema/format-aliases.yml
+markdown_github	pandoc		schema/format-aliases.yml pandoc-all
+markdown_mmd	pandoc		schema/format-aliases.yml pandoc-all
+markdown_phpextra	pandoc		schema/format-aliases.yml pandoc-all
+markdown_strict	pandoc		schema/format-aliases.yml pandoc-all
+markua	pandoc		schema/format-aliases.yml pandoc-all
+md	extension		extensions/quarto/docusaurus/_extension.yml
+md	extension		extensions/quarto/hugo/_extension.yml
+md	pandoc		schema/format-aliases.yml pandoc-all
+mediawiki	pandoc		schema/format-aliases.yml pandoc-all
+ms	pandoc		schema/format-aliases.yml pandoc-all
+muse	pandoc		schema/format-aliases.yml pandoc-all
+native	pandoc		schema/format-aliases.yml pandoc-all
+odt	pandoc		schema/format-aliases.yml pandoc-all
+odt-all	alias	odt,opendocument	schema/format-aliases.yml
+office-all	alias	docx,pptx	schema/format-aliases.yml
+opendocument	pandoc		schema/format-aliases.yml pandoc-all
+opml	pandoc		schema/format-aliases.yml pandoc-all
+org	pandoc		schema/format-aliases.yml pandoc-all
+pandoc-all	alias	asciidoc,asciidoctor,beamer,biblatex,bibtex,chunkedhtml,commonmark,commonmark_x,context,csljson,docbook,docbook4,docbook5,docx,dokuwiki,dzslides,epub,epub2,epub3,fb2,gfm,haddock,html,html4,html5,icml,ipynb,jats,jats_archiving,jats_articleauthoring,jats_publishing,jira,json,latex,man,markdown,markdown_github,markdown_mmd,markdown_phpextra,markdown_strict,markua,mediawiki,ms,muse,native,odt,opendocument,opml,org,pdf,plain,pptx,revealjs,rst,rtf,s5,slideous,slidy,tei,texinfo,textile,typst,xwiki,zimwiki,md,dashboard	schema/format-aliases.yml
+pdf	pandoc		schema/format-aliases.yml pandoc-all
+pdf	quarto-resources		formats/
+pdf-all	alias	latex,pdf,beamer	schema/format-aliases.yml
+plain	pandoc		schema/format-aliases.yml pandoc-all
+pptx	pandoc		schema/format-aliases.yml pandoc-all
+pres-all	alias	pptx,beamer,$html-pres	schema/format-aliases.yml
+publish	extension		extensions/quarto/confluence/_extension.yml
+revealjs	pandoc		schema/format-aliases.yml pandoc-all
+revealjs	quarto-resources		formats/
+rst	pandoc		schema/format-aliases.yml pandoc-all
+rtf	pandoc		schema/format-aliases.yml pandoc-all
+s5	pandoc		schema/format-aliases.yml pandoc-all
+slideous	pandoc		schema/format-aliases.yml pandoc-all
+slidy	pandoc		schema/format-aliases.yml pandoc-all
+tei	pandoc		schema/format-aliases.yml pandoc-all
+texinfo	pandoc		schema/format-aliases.yml pandoc-all
+textile	pandoc		schema/format-aliases.yml pandoc-all
+typst	pandoc		schema/format-aliases.yml pandoc-all
+typst	quarto-resources		formats/
+xwiki	pandoc		schema/format-aliases.yml pandoc-all
+zimwiki	pandoc		schema/format-aliases.yml pandoc-all

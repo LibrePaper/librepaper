@@ -1,0 +1,1332 @@
+name	group	type	engines	formats	default	hidden
+book	project	object				false
+book.DOI	project	string				true
+book.ISBN	project	string				true
+book.ISSN	project	string				true
+book.PMCID	project	string				true
+book.PMID	project	string				true
+book.URL	project	string				true
+book.abstract	project	string				false
+book.abstract-url	project	string				false
+book.accessed	project	string | number | number[] | object				false
+book.accessed.day	project	number				false
+book.accessed.month	project	number				false
+book.accessed.year	project	number				false
+book.annote	project	string				false
+book.announcement	project	string | object				false
+book.announcement.content	project	string				false
+book.announcement.dismissable	project	boolean				false
+book.announcement.icon	project	string				false
+book.announcement.position	project	enum(above-navbar,below-navbar)				false
+book.announcement.type	project	enum(primary,secondary,success,danger,warning,info,light,dark)				false
+book.appendices	project	(path | object | object)[]				true
+book.appendices.aria-label	project	string				true
+book.appendices.chapters	project	(path | object)[]				true
+book.appendices.chapters.aria-label	project	string				true
+book.appendices.chapters.file	project	string				true
+book.appendices.chapters.href	project	string				true
+book.appendices.chapters.icon	project	string				true
+book.appendices.chapters.id	project	string				true
+book.appendices.chapters.menu	project	(path | object)[]				true
+book.appendices.chapters.menu.aria-label	project	string				true
+book.appendices.chapters.menu.file	project	string				true
+book.appendices.chapters.menu.href	project	string				true
+book.appendices.chapters.menu.icon	project	string				true
+book.appendices.chapters.menu.id	project	string				true
+book.appendices.chapters.menu.menu	project	(path | object)[]				true
+book.appendices.chapters.menu.menu.aria-label	project	string				true
+book.appendices.chapters.menu.menu.file	project	string				true
+book.appendices.chapters.menu.menu.href	project	string				true
+book.appendices.chapters.menu.menu.icon	project	string				true
+book.appendices.chapters.menu.menu.id	project	string				true
+book.appendices.chapters.menu.menu.menu	project	(path | object)[]				true
+book.appendices.chapters.menu.menu.rel	project	string				true
+book.appendices.chapters.menu.menu.target	project	string				true
+book.appendices.chapters.menu.menu.text	project	string				true
+book.appendices.chapters.menu.menu.url	project	string				true
+book.appendices.chapters.menu.rel	project	string				true
+book.appendices.chapters.menu.target	project	string				true
+book.appendices.chapters.menu.text	project	string				true
+book.appendices.chapters.menu.url	project	string				true
+book.appendices.chapters.rel	project	string				true
+book.appendices.chapters.target	project	string				true
+book.appendices.chapters.text	project	string				true
+book.appendices.chapters.url	project	string				true
+book.appendices.file	project	string				true
+book.appendices.href	project	string				true
+book.appendices.icon	project	string				true
+book.appendices.id	project	string				true
+book.appendices.menu	project	(path | object)[]				true
+book.appendices.menu.aria-label	project	string				true
+book.appendices.menu.file	project	string				true
+book.appendices.menu.href	project	string				true
+book.appendices.menu.icon	project	string				true
+book.appendices.menu.id	project	string				true
+book.appendices.menu.menu	project	(path | object)[]				true
+book.appendices.menu.menu.aria-label	project	string				true
+book.appendices.menu.menu.file	project	string				true
+book.appendices.menu.menu.href	project	string				true
+book.appendices.menu.menu.icon	project	string				true
+book.appendices.menu.menu.id	project	string				true
+book.appendices.menu.menu.menu	project	(path | object)[]				true
+book.appendices.menu.menu.menu.aria-label	project	string				true
+book.appendices.menu.menu.menu.file	project	string				true
+book.appendices.menu.menu.menu.href	project	string				true
+book.appendices.menu.menu.menu.icon	project	string				true
+book.appendices.menu.menu.menu.id	project	string				true
+book.appendices.menu.menu.menu.menu	project	(path | object)[]				true
+book.appendices.menu.menu.menu.rel	project	string				true
+book.appendices.menu.menu.menu.target	project	string				true
+book.appendices.menu.menu.menu.text	project	string				true
+book.appendices.menu.menu.menu.url	project	string				true
+book.appendices.menu.menu.rel	project	string				true
+book.appendices.menu.menu.target	project	string				true
+book.appendices.menu.menu.text	project	string				true
+book.appendices.menu.menu.url	project	string				true
+book.appendices.menu.rel	project	string				true
+book.appendices.menu.target	project	string				true
+book.appendices.menu.text	project	string				true
+book.appendices.menu.url	project	string				true
+book.appendices.part	project	string				true
+book.appendices.rel	project	string				true
+book.appendices.target	project	string				true
+book.appendices.text	project	string				true
+book.appendices.url	project	string				true
+book.archive	project	string				false
+book.archive-collection	project	string				false
+book.archive-location	project	string				false
+book.archive-place	project	string				false
+book.archive_collection	project	string				true
+book.archive_location	project	string				true
+book.author	project	string | object | (string | object)[]				false
+book.authority	project	string				false
+book.available-date	project	string | number | number[] | object				false
+book.available-date.day	project	number				false
+book.available-date.month	project	number				false
+book.available-date.year	project	number				false
+book.back-to-top-navigation	project	boolean				false
+book.body-footer	project	string				false
+book.body-header	project	string				false
+book.bread-crumbs	project	boolean				false
+book.call-number	project	string				false
+book.chair	project	string | string[] | object | object[]				false
+book.chair.family-name	project	string				false
+book.chair.given-name	project	string				false
+book.chapter-number	project	number | string				false
+book.chapters	project	(path | object | object)[]				true
+book.chapters.aria-label	project	string				true
+book.chapters.chapters	project	(path | object)[]				true
+book.chapters.chapters.aria-label	project	string				true
+book.chapters.chapters.file	project	string				true
+book.chapters.chapters.href	project	string				true
+book.chapters.chapters.icon	project	string				true
+book.chapters.chapters.id	project	string				true
+book.chapters.chapters.menu	project	(path | object)[]				true
+book.chapters.chapters.menu.aria-label	project	string				true
+book.chapters.chapters.menu.file	project	string				true
+book.chapters.chapters.menu.href	project	string				true
+book.chapters.chapters.menu.icon	project	string				true
+book.chapters.chapters.menu.id	project	string				true
+book.chapters.chapters.menu.menu	project	(path | object)[]				true
+book.chapters.chapters.menu.menu.aria-label	project	string				true
+book.chapters.chapters.menu.menu.file	project	string				true
+book.chapters.chapters.menu.menu.href	project	string				true
+book.chapters.chapters.menu.menu.icon	project	string				true
+book.chapters.chapters.menu.menu.id	project	string				true
+book.chapters.chapters.menu.menu.menu	project	(path | object)[]				true
+book.chapters.chapters.menu.menu.rel	project	string				true
+book.chapters.chapters.menu.menu.target	project	string				true
+book.chapters.chapters.menu.menu.text	project	string				true
+book.chapters.chapters.menu.menu.url	project	string				true
+book.chapters.chapters.menu.rel	project	string				true
+book.chapters.chapters.menu.target	project	string				true
+book.chapters.chapters.menu.text	project	string				true
+book.chapters.chapters.menu.url	project	string				true
+book.chapters.chapters.rel	project	string				true
+book.chapters.chapters.target	project	string				true
+book.chapters.chapters.text	project	string				true
+book.chapters.chapters.url	project	string				true
+book.chapters.file	project	string				true
+book.chapters.href	project	string				true
+book.chapters.icon	project	string				true
+book.chapters.id	project	string				true
+book.chapters.menu	project	(path | object)[]				true
+book.chapters.menu.aria-label	project	string				true
+book.chapters.menu.file	project	string				true
+book.chapters.menu.href	project	string				true
+book.chapters.menu.icon	project	string				true
+book.chapters.menu.id	project	string				true
+book.chapters.menu.menu	project	(path | object)[]				true
+book.chapters.menu.menu.aria-label	project	string				true
+book.chapters.menu.menu.file	project	string				true
+book.chapters.menu.menu.href	project	string				true
+book.chapters.menu.menu.icon	project	string				true
+book.chapters.menu.menu.id	project	string				true
+book.chapters.menu.menu.menu	project	(path | object)[]				true
+book.chapters.menu.menu.menu.aria-label	project	string				true
+book.chapters.menu.menu.menu.file	project	string				true
+book.chapters.menu.menu.menu.href	project	string				true
+book.chapters.menu.menu.menu.icon	project	string				true
+book.chapters.menu.menu.menu.id	project	string				true
+book.chapters.menu.menu.menu.menu	project	(path | object)[]				true
+book.chapters.menu.menu.menu.rel	project	string				true
+book.chapters.menu.menu.menu.target	project	string				true
+book.chapters.menu.menu.menu.text	project	string				true
+book.chapters.menu.menu.menu.url	project	string				true
+book.chapters.menu.menu.rel	project	string				true
+book.chapters.menu.menu.target	project	string				true
+book.chapters.menu.menu.text	project	string				true
+book.chapters.menu.menu.url	project	string				true
+book.chapters.menu.rel	project	string				true
+book.chapters.menu.target	project	string				true
+book.chapters.menu.text	project	string				true
+book.chapters.menu.url	project	string				true
+book.chapters.part	project	string				true
+book.chapters.rel	project	string				true
+book.chapters.target	project	string				true
+book.chapters.text	project	string				true
+book.chapters.url	project	string				true
+book.citation-key	project	string				false
+book.citation-label	project	string				false
+book.citation-number	project	number | string				true
+book.code-links	project	boolean | boolean | object | enum(repo,binder,devcontainer) | (object | enum(repo,binder,devcontainer))[]		$html-doc		false
+book.code-links.href	project	string		$html-doc		false
+book.code-links.icon	project	string		$html-doc		false
+book.code-links.rel	project	string		$html-doc		false
+book.code-links.target	project	string		$html-doc		false
+book.code-links.text	project	string		$html-doc		false
+book.collection-editor	project	string | string[] | object | object[]				false
+book.collection-editor.family-name	project	string				false
+book.collection-editor.given-name	project	string				false
+book.collection-number	project	number | string				false
+book.collection-title	project	string				false
+book.comments	project	enum(false) | object				false
+book.comments.giscus	project	object				false
+book.comments.giscus.category	project	string				false
+book.comments.giscus.category-id	project	string				false
+book.comments.giscus.input-position	project	enum(top,bottom)				false
+book.comments.giscus.language	project	string				false
+book.comments.giscus.loading	project	enum(lazy)				false
+book.comments.giscus.mapping	project	string | number				false
+book.comments.giscus.reactions-enabled	project	boolean				false
+book.comments.giscus.repo	project	string				false
+book.comments.giscus.repo-id	project	string				false
+book.comments.giscus.theme	project	string | enum(light,light_high_contrast,light_protanopia,light_tritanopia,dark,dark_high_contrast,dark_protanopia,dark_tritanopia,dark_dimmed,transparent_dark,cobalt,purple_dark,noborder_light,noborder_dark,noborder_gray,preferred_color_scheme) | object				false
+book.comments.giscus.theme.dark	project	string | enum(light,light_high_contrast,light_protanopia,light_tritanopia,dark,dark_high_contrast,dark_protanopia,dark_tritanopia,dark_dimmed,transparent_dark,cobalt,purple_dark,noborder_light,noborder_dark,noborder_gray,preferred_color_scheme)				false
+book.comments.giscus.theme.light	project	string | enum(light,light_high_contrast,light_protanopia,light_tritanopia,dark,dark_high_contrast,dark_protanopia,dark_tritanopia,dark_dimmed,transparent_dark,cobalt,purple_dark,noborder_light,noborder_dark,noborder_gray,preferred_color_scheme)				false
+book.comments.hypothesis	project	boolean | object				false
+book.comments.hypothesis.assetRoot	project	string				false
+book.comments.hypothesis.branding	project	object				false
+book.comments.hypothesis.branding.accentColor	project	string				false
+book.comments.hypothesis.branding.annotationFontFamily	project	string				false
+book.comments.hypothesis.branding.appBackgroundColor	project	string				false
+book.comments.hypothesis.branding.ctaBackgroundColor	project	string				false
+book.comments.hypothesis.branding.selectionFontFamily	project	string				false
+book.comments.hypothesis.client-url	project	string				false
+book.comments.hypothesis.enableExperimentalNewNoteButton	project	boolean				false
+book.comments.hypothesis.externalContainerSelector	project	string				false
+book.comments.hypothesis.focus	project	object				false
+book.comments.hypothesis.focus.user	project	object				false
+book.comments.hypothesis.focus.user.displayName	project	string				false
+book.comments.hypothesis.focus.user.userid	project	string				false
+book.comments.hypothesis.focus.user.username	project	string				false
+book.comments.hypothesis.openSidebar	project	boolean				false
+book.comments.hypothesis.requestConfigFromFrame	project	object				false
+book.comments.hypothesis.requestConfigFromFrame.ancestorLevel	project	number				false
+book.comments.hypothesis.requestConfigFromFrame.origin	project	string				false
+book.comments.hypothesis.services	project	object[]				false
+book.comments.hypothesis.services.allowLeavingGroups	project	boolean				false
+book.comments.hypothesis.services.apiUrl	project	string				false
+book.comments.hypothesis.services.authority	project	string				false
+book.comments.hypothesis.services.enableShareLinks	project	boolean				false
+book.comments.hypothesis.services.grantToken	project	string				false
+book.comments.hypothesis.services.groups	project	enum($rpc:requestGroups) | string[]				false
+book.comments.hypothesis.services.icon	project	string				false
+book.comments.hypothesis.showHighlights	project	boolean | enum(always,whenSidebarOpen,never)			always	false
+book.comments.hypothesis.sidebarAppUrl	project	string				false
+book.comments.hypothesis.theme	project	enum(classic,clean)			classic	false
+book.comments.hypothesis.usernameUrl	project	string				false
+book.comments.utterances	project	object				false
+book.comments.utterances.issue-term	project	string				false
+book.comments.utterances.label	project	string				false
+book.comments.utterances.repo	project	string				false
+book.comments.utterances.theme	project	string				false
+book.compiler	project	string | string[] | object | object[]				false
+book.compiler.family-name	project	string				false
+book.compiler.given-name	project	string				false
+book.composer	project	string | string[] | object | object[]				false
+book.composer.family-name	project	string				false
+book.composer.given-name	project	string				false
+book.container-author	project	string | string[] | object | object[]				false
+book.container-author.family-name	project	string				false
+book.container-author.given-name	project	string				false
+book.container-title	project	string				false
+book.container-title-short	project	string				true
+book.contributor	project	string | string[] | object | object[]				false
+book.contributor.family-name	project	string				false
+book.contributor.given-name	project	string				false
+book.cookie-consent	project	enum(express,implied) | boolean | object				false
+book.cookie-consent.language	project	string				false
+book.cookie-consent.palette	project	enum(light,dark)				false
+book.cookie-consent.policy-url	project	string				false
+book.cookie-consent.prefs-text	project	string				false
+book.cookie-consent.style	project	enum(simple,headline,interstitial,standalone)				false
+book.cookie-consent.type	project	enum(express,implied)				false
+book.cover-image	project	path				false
+book.cover-image-alt	project	string				false
+book.curator	project	string | string[] | object | object[]				false
+book.curator.family-name	project	string				false
+book.curator.given-name	project	string				false
+book.date	project	string				false
+book.date-format	project	string				false
+book.description	project	string				false
+book.dimensions	project	string				false
+book.director	project	string | string[] | object | object[]				false
+book.director.family-name	project	string				false
+book.director.given-name	project	string				false
+book.division	project	string				false
+book.doi	project	string				false
+book.downloads	project	enum(pdf,epub,docx) | enum(pdf,epub,docx)[]				false
+book.draft-mode	project	enum(visible,unlinked,gone)				false
+book.drafts	project	path | path[]				false
+book.edition	project	number | string				false
+book.editor	project	string | string[] | object | object[]				false
+book.editor-translator	project	string | string[] | object | object[]				false
+book.editor-translator.family-name	project	string				false
+book.editor-translator.given-name	project	string				false
+book.editor.family-name	project	string				false
+book.editor.given-name	project	string				false
+book.editorial-director	project	string | string[] | object | object[]				false
+book.editorial-director.family-name	project	string				false
+book.editorial-director.given-name	project	string				false
+book.event	project	string				true
+book.event-date	project	string | number | number[] | object				false
+book.event-date.day	project	number				false
+book.event-date.month	project	number				false
+book.event-date.year	project	number				false
+book.event-place	project	string				false
+book.event-title	project	string				false
+book.executive-producer	project	string | string[] | object | object[]				false
+book.executive-producer.family-name	project	string				false
+book.executive-producer.given-name	project	string				false
+book.favicon	project	string				false
+book.first-reference-note-number	project	number | string				true
+book.fulltext-url	project	string				false
+book.genre	project	string				false
+book.google-analytics	project	string | object				false
+book.google-analytics.anonymize-ip	project	boolean				false
+book.google-analytics.storage	project	enum(cookies,none)				false
+book.google-analytics.tracking-id	project	string				false
+book.google-analytics.version	project	enum(3,4)				false
+book.guest	project	string | string[] | object | object[]				false
+book.guest.family-name	project	string				false
+book.guest.given-name	project	string				false
+book.host	project	string | string[] | object | object[]				false
+book.host.family-name	project	string				false
+book.host.given-name	project	string				false
+book.id	project	string | number				false
+book.illustrator	project	string | string[] | object | object[]				false
+book.illustrator.family-name	project	string				false
+book.illustrator.given-name	project	string				false
+book.image	project	path				false
+book.image-alt	project	path				false
+book.interviewer	project	string | string[] | object | object[]				false
+book.interviewer.family-name	project	string				false
+book.interviewer.given-name	project	string				false
+book.isbn	project	string				false
+book.issn	project	string				false
+book.issue	project	number | string				false
+book.issue-url	project	string				false
+book.issued	project	string | number | number[] | object				false
+book.issued.day	project	number				false
+book.issued.month	project	number				false
+book.issued.year	project	number				false
+book.jurisdiction	project	string				false
+book.keyword	project	string				false
+book.language	project	string				false
+book.license	project	string				false
+book.llms-txt	project	boolean				false
+book.locator	project	number | string				false
+book.margin-footer	project	string | string[]				false
+book.margin-header	project	string | string[]				false
+book.medium	project	string				false
+book.narrator	project	string | string[] | object | object[]				false
+book.narrator.family-name	project	string				false
+book.narrator.given-name	project	string				false
+book.navbar	project	boolean | object				false
+book.navbar.background	project	string				false
+book.navbar.collapse	project	boolean				false
+book.navbar.collapse-below	project	enum(sm,md,lg,xl,xxl)			lg	false
+book.navbar.foreground	project	string				false
+book.navbar.left	project	(path | object)[]				false
+book.navbar.left.aria-label	project	string				false
+book.navbar.left.file	project	string				true
+book.navbar.left.href	project	string				false
+book.navbar.left.icon	project	string				false
+book.navbar.left.id	project	string				true
+book.navbar.left.menu	project	(path | object)[]				false
+book.navbar.left.menu.aria-label	project	string				false
+book.navbar.left.menu.file	project	string				true
+book.navbar.left.menu.href	project	string				false
+book.navbar.left.menu.icon	project	string				false
+book.navbar.left.menu.id	project	string				true
+book.navbar.left.menu.menu	project	(path | object)[]				false
+book.navbar.left.menu.menu.aria-label	project	string				false
+book.navbar.left.menu.menu.file	project	string				true
+book.navbar.left.menu.menu.href	project	string				false
+book.navbar.left.menu.menu.icon	project	string				false
+book.navbar.left.menu.menu.id	project	string				true
+book.navbar.left.menu.menu.menu	project	(path | object)[]				false
+book.navbar.left.menu.menu.rel	project	string				false
+book.navbar.left.menu.menu.target	project	string				false
+book.navbar.left.menu.menu.text	project	string				false
+book.navbar.left.menu.menu.url	project	string				true
+book.navbar.left.menu.rel	project	string				false
+book.navbar.left.menu.target	project	string				false
+book.navbar.left.menu.text	project	string				false
+book.navbar.left.menu.url	project	string				true
+book.navbar.left.rel	project	string				false
+book.navbar.left.target	project	string				false
+book.navbar.left.text	project	string				false
+book.navbar.left.url	project	string				true
+book.navbar.logo	project	enum(false) | string | object | object				false
+book.navbar.logo-alt	project	string				false
+book.navbar.logo-href	project	string				false
+book.navbar.logo.alt	project	string				false
+book.navbar.logo.dark	project	string | object				false
+book.navbar.logo.dark.alt	project	string				false
+book.navbar.logo.dark.path	project	path				false
+book.navbar.logo.light	project	string | object				false
+book.navbar.logo.light.alt	project	string				false
+book.navbar.logo.light.path	project	path				false
+book.navbar.logo.path	project	path				false
+book.navbar.pinned	project	boolean				false
+book.navbar.right	project	(path | object)[]				false
+book.navbar.right.aria-label	project	string				false
+book.navbar.right.file	project	string				true
+book.navbar.right.href	project	string				false
+book.navbar.right.icon	project	string				false
+book.navbar.right.id	project	string				true
+book.navbar.right.menu	project	(path | object)[]				false
+book.navbar.right.menu.aria-label	project	string				false
+book.navbar.right.menu.file	project	string				true
+book.navbar.right.menu.href	project	string				false
+book.navbar.right.menu.icon	project	string				false
+book.navbar.right.menu.id	project	string				true
+book.navbar.right.menu.menu	project	(path | object)[]				false
+book.navbar.right.menu.menu.aria-label	project	string				false
+book.navbar.right.menu.menu.file	project	string				true
+book.navbar.right.menu.menu.href	project	string				false
+book.navbar.right.menu.menu.icon	project	string				false
+book.navbar.right.menu.menu.id	project	string				true
+book.navbar.right.menu.menu.menu	project	(path | object)[]				false
+book.navbar.right.menu.menu.rel	project	string				false
+book.navbar.right.menu.menu.target	project	string				false
+book.navbar.right.menu.menu.text	project	string				false
+book.navbar.right.menu.menu.url	project	string				true
+book.navbar.right.menu.rel	project	string				false
+book.navbar.right.menu.target	project	string				false
+book.navbar.right.menu.text	project	string				false
+book.navbar.right.menu.url	project	string				true
+book.navbar.right.rel	project	string				false
+book.navbar.right.target	project	string				false
+book.navbar.right.text	project	string				false
+book.navbar.right.url	project	string				true
+book.navbar.search	project	boolean				false
+book.navbar.title	project	string | boolean				false
+book.navbar.toggle-position	project	enum(left,right)			left	false
+book.navbar.tools-collapse	project	boolean				false
+book.note	project	string				false
+book.number	project	number | string				false
+book.number-of-pages	project	number | string				false
+book.number-of-volumes	project	number | string				false
+book.open-graph	project	boolean | object				false
+book.open-graph.description	project	string				false
+book.open-graph.image	project	path				false
+book.open-graph.image-alt	project	path				false
+book.open-graph.image-height	project	number				false
+book.open-graph.image-width	project	number				false
+book.open-graph.locale	project	string				false
+book.open-graph.site-name	project	string				false
+book.open-graph.title	project	string				false
+book.organizer	project	string | string[] | object | object[]				false
+book.organizer.family-name	project	string				false
+book.organizer.given-name	project	string				false
+book.original-author	project	string | string[] | object | object[]				false
+book.original-author.family-name	project	string				false
+book.original-author.given-name	project	string				false
+book.original-date	project	string | number | number[] | object				false
+book.original-date.day	project	number				false
+book.original-date.month	project	number				false
+book.original-date.year	project	number				false
+book.original-publisher	project	string				false
+book.original-publisher-place	project	string				false
+book.original-title	project	string				false
+book.other-links	project	object[]		$html-doc		false
+book.other-links.href	project	string		$html-doc		false
+book.other-links.icon	project	string		$html-doc		false
+book.other-links.rel	project	string		$html-doc		false
+book.other-links.target	project	string		$html-doc		false
+book.other-links.text	project	string		$html-doc		false
+book.output-file	project	path				false
+book.page	project	number | string				false
+book.page-first	project	number | string				false
+book.page-footer	project	string | object				false
+book.page-footer.background	project	string				false
+book.page-footer.border	project	boolean | string				false
+book.page-footer.center	project	string | (path | object)[]				false
+book.page-footer.center.aria-label	project	string				false
+book.page-footer.center.file	project	string				true
+book.page-footer.center.href	project	string				false
+book.page-footer.center.icon	project	string				false
+book.page-footer.center.id	project	string				true
+book.page-footer.center.menu	project	(path | object)[]				false
+book.page-footer.center.menu.aria-label	project	string				false
+book.page-footer.center.menu.file	project	string				true
+book.page-footer.center.menu.href	project	string				false
+book.page-footer.center.menu.icon	project	string				false
+book.page-footer.center.menu.id	project	string				true
+book.page-footer.center.menu.menu	project	(path | object)[]				false
+book.page-footer.center.menu.menu.aria-label	project	string				false
+book.page-footer.center.menu.menu.file	project	string				true
+book.page-footer.center.menu.menu.href	project	string				false
+book.page-footer.center.menu.menu.icon	project	string				false
+book.page-footer.center.menu.menu.id	project	string				true
+book.page-footer.center.menu.menu.menu	project	(path | object)[]				false
+book.page-footer.center.menu.menu.rel	project	string				false
+book.page-footer.center.menu.menu.target	project	string				false
+book.page-footer.center.menu.menu.text	project	string				false
+book.page-footer.center.menu.menu.url	project	string				true
+book.page-footer.center.menu.rel	project	string				false
+book.page-footer.center.menu.target	project	string				false
+book.page-footer.center.menu.text	project	string				false
+book.page-footer.center.menu.url	project	string				true
+book.page-footer.center.rel	project	string				false
+book.page-footer.center.target	project	string				false
+book.page-footer.center.text	project	string				false
+book.page-footer.center.url	project	string				true
+book.page-footer.foreground	project	string				false
+book.page-footer.left	project	string | (path | object)[]				false
+book.page-footer.left.aria-label	project	string				false
+book.page-footer.left.file	project	string				true
+book.page-footer.left.href	project	string				false
+book.page-footer.left.icon	project	string				false
+book.page-footer.left.id	project	string				true
+book.page-footer.left.menu	project	(path | object)[]				false
+book.page-footer.left.menu.aria-label	project	string				false
+book.page-footer.left.menu.file	project	string				true
+book.page-footer.left.menu.href	project	string				false
+book.page-footer.left.menu.icon	project	string				false
+book.page-footer.left.menu.id	project	string				true
+book.page-footer.left.menu.menu	project	(path | object)[]				false
+book.page-footer.left.menu.menu.aria-label	project	string				false
+book.page-footer.left.menu.menu.file	project	string				true
+book.page-footer.left.menu.menu.href	project	string				false
+book.page-footer.left.menu.menu.icon	project	string				false
+book.page-footer.left.menu.menu.id	project	string				true
+book.page-footer.left.menu.menu.menu	project	(path | object)[]				false
+book.page-footer.left.menu.menu.rel	project	string				false
+book.page-footer.left.menu.menu.target	project	string				false
+book.page-footer.left.menu.menu.text	project	string				false
+book.page-footer.left.menu.menu.url	project	string				true
+book.page-footer.left.menu.rel	project	string				false
+book.page-footer.left.menu.target	project	string				false
+book.page-footer.left.menu.text	project	string				false
+book.page-footer.left.menu.url	project	string				true
+book.page-footer.left.rel	project	string				false
+book.page-footer.left.target	project	string				false
+book.page-footer.left.text	project	string				false
+book.page-footer.left.url	project	string				true
+book.page-footer.right	project	string | (path | object)[]				false
+book.page-footer.right.aria-label	project	string				false
+book.page-footer.right.file	project	string				true
+book.page-footer.right.href	project	string				false
+book.page-footer.right.icon	project	string				false
+book.page-footer.right.id	project	string				true
+book.page-footer.right.menu	project	(path | object)[]				false
+book.page-footer.right.menu.aria-label	project	string				false
+book.page-footer.right.menu.file	project	string				true
+book.page-footer.right.menu.href	project	string				false
+book.page-footer.right.menu.icon	project	string				false
+book.page-footer.right.menu.id	project	string				true
+book.page-footer.right.menu.menu	project	(path | object)[]				false
+book.page-footer.right.menu.menu.aria-label	project	string				false
+book.page-footer.right.menu.menu.file	project	string				true
+book.page-footer.right.menu.menu.href	project	string				false
+book.page-footer.right.menu.menu.icon	project	string				false
+book.page-footer.right.menu.menu.id	project	string				true
+book.page-footer.right.menu.menu.menu	project	(path | object)[]				false
+book.page-footer.right.menu.menu.rel	project	string				false
+book.page-footer.right.menu.menu.target	project	string				false
+book.page-footer.right.menu.menu.text	project	string				false
+book.page-footer.right.menu.menu.url	project	string				true
+book.page-footer.right.menu.rel	project	string				false
+book.page-footer.right.menu.target	project	string				false
+book.page-footer.right.menu.text	project	string				false
+book.page-footer.right.menu.url	project	string				true
+book.page-footer.right.rel	project	string				false
+book.page-footer.right.target	project	string				false
+book.page-footer.right.text	project	string				false
+book.page-footer.right.url	project	string				true
+book.page-last	project	number | string				false
+book.page-navigation	project	boolean				false
+book.part-number	project	number | string				false
+book.part-title	project	string				false
+book.pdf-url	project	string				false
+book.performer	project	string | string[] | object | object[]				false
+book.performer.family-name	project	string				false
+book.performer.given-name	project	string				false
+book.plausible-analytics	project	string | object				false
+book.plausible-analytics.path	project	path				false
+book.pmcid	project	string				false
+book.pmid	project	string				false
+book.printing-number	project	number | string				false
+book.producer	project	string | string[] | object | object[]				false
+book.producer.family-name	project	string				false
+book.producer.given-name	project	string				false
+book.public-url	project	string				false
+book.publisher	project	string				false
+book.publisher-place	project	string				false
+book.reader-mode	project	boolean				false
+book.recipient	project	string | string[] | object | object[]				false
+book.recipient.family-name	project	string				false
+book.recipient.given-name	project	string				false
+book.references	project	path				false
+book.repo-actions	project	enum(none,edit,source,issue) | enum(none,edit,source,issue)[]				false
+book.repo-branch	project	string				false
+book.repo-link-rel	project	string				false
+book.repo-link-target	project	string				false
+book.repo-subdir	project	string				false
+book.repo-url	project	string				false
+book.reviewed-author	project	string | string[] | object | object[]				false
+book.reviewed-author.family-name	project	string				false
+book.reviewed-author.given-name	project	string				false
+book.reviewed-genre	project	string				false
+book.reviewed-title	project	string				false
+book.scale	project	string				false
+book.script-writer	project	string | string[] | object | object[]				false
+book.script-writer.family-name	project	string				false
+book.script-writer.given-name	project	string				false
+book.search	project	boolean | object				false
+book.search.algolia	project	object				false
+book.search.algolia.analytics-events	project	boolean				false
+book.search.algolia.application-id	project	string				false
+book.search.algolia.index-fields	project	object				false
+book.search.algolia.index-fields.href	project	string				false
+book.search.algolia.index-fields.section	project	string				false
+book.search.algolia.index-fields.text	project	string				false
+book.search.algolia.index-fields.title	project	string				false
+book.search.algolia.index-name	project	string				false
+book.search.algolia.params	project	object				false
+book.search.algolia.search-only-api-key	project	string				false
+book.search.algolia.show-logo	project	boolean				false
+book.search.collapse-after	project	number				false
+book.search.copy-button	project	boolean				false
+book.search.keyboard-shortcut	project	string | string[]				false
+book.search.limit	project	number				false
+book.search.location	project	enum(navbar,sidebar)				false
+book.search.merge-navbar-crumbs	project	boolean			true	false
+book.search.show-item-context	project	enum(tree,parent,root) | boolean				false
+book.search.type	project	enum(overlay,textbox)				false
+book.section	project	number | string				false
+book.series-creator	project	string | string[] | object | object[]				false
+book.series-creator.family-name	project	string				false
+book.series-creator.given-name	project	string				false
+book.sharing	project	enum(twitter,facebook,linkedin) | enum(twitter,facebook,linkedin)[]				false
+book.sidebar	project	boolean | object | object[]				false
+book.sidebar.alignment	project	enum(left,right,center)				false
+book.sidebar.background	project	string				false
+book.sidebar.border	project	boolean				false
+book.sidebar.collapse-level	project	number				false
+book.sidebar.contents	project	string | object | (path | object | path | object)[]				false
+book.sidebar.contents.aria-label	project	string				false
+book.sidebar.contents.auto	project	boolean | string | string[]				false
+book.sidebar.contents.contents	project	string | object | (path | object | path | object)[]				false
+book.sidebar.contents.contents.aria-label	project	string				false
+book.sidebar.contents.contents.auto	project	boolean | string | string[]				false
+book.sidebar.contents.contents.contents	project	string | object | (path | object | path | object)[]				false
+book.sidebar.contents.contents.contents.aria-label	project	string				false
+book.sidebar.contents.contents.contents.auto	project	boolean | string | string[]				false
+book.sidebar.contents.contents.contents.contents	project	string | object | (path | object | path | object)[]				false
+book.sidebar.contents.contents.contents.file	project	string				true
+book.sidebar.contents.contents.contents.href	project	string				false
+book.sidebar.contents.contents.contents.icon	project	string				false
+book.sidebar.contents.contents.contents.id	project	string				true
+book.sidebar.contents.contents.contents.menu	project	(path | object)[]				false
+book.sidebar.contents.contents.contents.rel	project	string				false
+book.sidebar.contents.contents.contents.section	project	string | any				false
+book.sidebar.contents.contents.contents.target	project	string				false
+book.sidebar.contents.contents.contents.text	project	string				false
+book.sidebar.contents.contents.contents.url	project	string				true
+book.sidebar.contents.contents.file	project	string				true
+book.sidebar.contents.contents.href	project	string				false
+book.sidebar.contents.contents.icon	project	string				false
+book.sidebar.contents.contents.id	project	string				true
+book.sidebar.contents.contents.menu	project	(path | object)[]				false
+book.sidebar.contents.contents.menu.aria-label	project	string				false
+book.sidebar.contents.contents.menu.file	project	string				true
+book.sidebar.contents.contents.menu.href	project	string				false
+book.sidebar.contents.contents.menu.icon	project	string				false
+book.sidebar.contents.contents.menu.id	project	string				true
+book.sidebar.contents.contents.menu.menu	project	(path | object)[]				false
+book.sidebar.contents.contents.menu.rel	project	string				false
+book.sidebar.contents.contents.menu.target	project	string				false
+book.sidebar.contents.contents.menu.text	project	string				false
+book.sidebar.contents.contents.menu.url	project	string				true
+book.sidebar.contents.contents.rel	project	string				false
+book.sidebar.contents.contents.section	project	string | any				false
+book.sidebar.contents.contents.target	project	string				false
+book.sidebar.contents.contents.text	project	string				false
+book.sidebar.contents.contents.url	project	string				true
+book.sidebar.contents.file	project	string				true
+book.sidebar.contents.href	project	string				false
+book.sidebar.contents.icon	project	string				false
+book.sidebar.contents.id	project	string				true
+book.sidebar.contents.menu	project	(path | object)[]				false
+book.sidebar.contents.menu.aria-label	project	string				false
+book.sidebar.contents.menu.file	project	string				true
+book.sidebar.contents.menu.href	project	string				false
+book.sidebar.contents.menu.icon	project	string				false
+book.sidebar.contents.menu.id	project	string				true
+book.sidebar.contents.menu.menu	project	(path | object)[]				false
+book.sidebar.contents.menu.menu.aria-label	project	string				false
+book.sidebar.contents.menu.menu.file	project	string				true
+book.sidebar.contents.menu.menu.href	project	string				false
+book.sidebar.contents.menu.menu.icon	project	string				false
+book.sidebar.contents.menu.menu.id	project	string				true
+book.sidebar.contents.menu.menu.menu	project	(path | object)[]				false
+book.sidebar.contents.menu.menu.rel	project	string				false
+book.sidebar.contents.menu.menu.target	project	string				false
+book.sidebar.contents.menu.menu.text	project	string				false
+book.sidebar.contents.menu.menu.url	project	string				true
+book.sidebar.contents.menu.rel	project	string				false
+book.sidebar.contents.menu.target	project	string				false
+book.sidebar.contents.menu.text	project	string				false
+book.sidebar.contents.menu.url	project	string				true
+book.sidebar.contents.rel	project	string				false
+book.sidebar.contents.section	project	string | any				false
+book.sidebar.contents.target	project	string				false
+book.sidebar.contents.text	project	string				false
+book.sidebar.contents.url	project	string				true
+book.sidebar.footer	project	string | string[]				false
+book.sidebar.foreground	project	string				false
+book.sidebar.header	project	string | string[]				false
+book.sidebar.id	project	string				false
+book.sidebar.logo	project	enum(false) | string | object | object				false
+book.sidebar.logo-alt	project	string				false
+book.sidebar.logo-href	project	string				false
+book.sidebar.logo.alt	project	string				false
+book.sidebar.logo.dark	project	string | object				false
+book.sidebar.logo.dark.alt	project	string				false
+book.sidebar.logo.dark.path	project	path				false
+book.sidebar.logo.light	project	string | object				false
+book.sidebar.logo.light.alt	project	string				false
+book.sidebar.logo.light.path	project	path				false
+book.sidebar.logo.path	project	path				false
+book.sidebar.pinned	project	boolean				false
+book.sidebar.search	project	boolean				false
+book.sidebar.style	project	enum(docked,floating)			floating	false
+book.sidebar.title	project	string | boolean				false
+book.sidebar.tools	project	object[]				false
+book.sidebar.tools.aria-label	project	string				false
+book.sidebar.tools.file	project	string				true
+book.sidebar.tools.href	project	string				false
+book.sidebar.tools.icon	project	string				false
+book.sidebar.tools.id	project	string				true
+book.sidebar.tools.menu	project	(path | object)[]				false
+book.sidebar.tools.menu.aria-label	project	string				false
+book.sidebar.tools.menu.file	project	string				true
+book.sidebar.tools.menu.href	project	string				false
+book.sidebar.tools.menu.icon	project	string				false
+book.sidebar.tools.menu.id	project	string				true
+book.sidebar.tools.menu.menu	project	(path | object)[]				false
+book.sidebar.tools.menu.menu.aria-label	project	string				false
+book.sidebar.tools.menu.menu.file	project	string				true
+book.sidebar.tools.menu.menu.href	project	string				false
+book.sidebar.tools.menu.menu.icon	project	string				false
+book.sidebar.tools.menu.menu.id	project	string				true
+book.sidebar.tools.menu.menu.menu	project	(path | object)[]				false
+book.sidebar.tools.menu.menu.rel	project	string				false
+book.sidebar.tools.menu.menu.target	project	string				false
+book.sidebar.tools.menu.menu.text	project	string				false
+book.sidebar.tools.menu.menu.url	project	string				true
+book.sidebar.tools.menu.rel	project	string				false
+book.sidebar.tools.menu.target	project	string				false
+book.sidebar.tools.menu.text	project	string				false
+book.sidebar.tools.menu.url	project	string				true
+book.sidebar.tools.rel	project	string				false
+book.sidebar.tools.target	project	string				false
+book.sidebar.tools.text	project	string				false
+book.sidebar.tools.url	project	string				true
+book.site-path	project	string				false
+book.site-url	project	string				false
+book.source	project	string				false
+book.status	project	string				false
+book.submitted	project	string | number | number[] | object				false
+book.submitted.day	project	number				false
+book.submitted.month	project	number				false
+book.submitted.year	project	number				false
+book.subtitle	project	string				false
+book.supplement-number	project	number | string				false
+book.title	project	string				false
+book.title-short	project	string				true
+book.tools	project	(path | object)[]				false
+book.tools.aria-label	project	string				false
+book.tools.file	project	string				true
+book.tools.href	project	string				false
+book.tools.icon	project	string				false
+book.tools.id	project	string				true
+book.tools.menu	project	(path | object)[]				false
+book.tools.menu.aria-label	project	string				false
+book.tools.menu.file	project	string				true
+book.tools.menu.href	project	string				false
+book.tools.menu.icon	project	string				false
+book.tools.menu.id	project	string				true
+book.tools.menu.menu	project	(path | object)[]				false
+book.tools.menu.menu.aria-label	project	string				false
+book.tools.menu.menu.file	project	string				true
+book.tools.menu.menu.href	project	string				false
+book.tools.menu.menu.icon	project	string				false
+book.tools.menu.menu.id	project	string				true
+book.tools.menu.menu.menu	project	(path | object)[]				false
+book.tools.menu.menu.menu.aria-label	project	string				false
+book.tools.menu.menu.menu.file	project	string				true
+book.tools.menu.menu.menu.href	project	string				false
+book.tools.menu.menu.menu.icon	project	string				false
+book.tools.menu.menu.menu.id	project	string				true
+book.tools.menu.menu.menu.menu	project	(path | object)[]				false
+book.tools.menu.menu.menu.rel	project	string				false
+book.tools.menu.menu.menu.target	project	string				false
+book.tools.menu.menu.menu.text	project	string				false
+book.tools.menu.menu.menu.url	project	string				true
+book.tools.menu.menu.rel	project	string				false
+book.tools.menu.menu.target	project	string				false
+book.tools.menu.menu.text	project	string				false
+book.tools.menu.menu.url	project	string				true
+book.tools.menu.rel	project	string				false
+book.tools.menu.target	project	string				false
+book.tools.menu.text	project	string				false
+book.tools.menu.url	project	string				true
+book.tools.rel	project	string				false
+book.tools.target	project	string				false
+book.tools.text	project	string				false
+book.tools.url	project	string				true
+book.translator	project	string | string[] | object | object[]				false
+book.translator.family-name	project	string				false
+book.translator.given-name	project	string				false
+book.twitter-card	project	boolean | object				false
+book.twitter-card.card-style	project	enum(summary,summary_large_image)				false
+book.twitter-card.creator	project	string				false
+book.twitter-card.description	project	string				false
+book.twitter-card.image	project	path				false
+book.twitter-card.image-alt	project	path				false
+book.twitter-card.image-height	project	number				false
+book.twitter-card.image-width	project	number				false
+book.twitter-card.site	project	string				false
+book.twitter-card.title	project	string				false
+book.type	project	enum(article,article-journal,article-magazine,article-newspaper,bill,book,broadcast,chapter,classic,collection,dataset,document,entry,entry-dictionary,entry-encyclopedia,event,figure,graphic,hearing,interview,legal_case,legislation,manuscript,map,motion_picture,musical_score,pamphlet,paper-conference,patent,performance,periodical,personal_communication,post,post-weblog,regulation,report,review,review-book,software,song,speech,standard,thesis,treaty,webpage)				false
+book.url	project	string				false
+book.version	project	number | string				false
+book.volume	project	number | string				false
+book.volume-title	project	string				false
+book.year-suffix	project	string				false
+engines	project	(string | object)[]				false
+engines.path	project	path				false
+manuscript	project	object				false
+manuscript.article	project	path				false
+manuscript.code-links	project	boolean | object | enum(repo,binder,devcontainer) | (object | enum(repo,binder,devcontainer))[]				false
+manuscript.code-links.href	project	string				false
+manuscript.code-links.icon	project	string				false
+manuscript.code-links.rel	project	string				false
+manuscript.code-links.target	project	string				false
+manuscript.code-links.text	project	string				false
+manuscript.environment	project	path | path[]				false
+manuscript.manuscript-url	project	string				false
+manuscript.meca-bundle	project	boolean | string				false
+manuscript.notebooks	project	(string | object)[]				false
+manuscript.notebooks.download-url	project	string				false
+manuscript.notebooks.notebook	project	string				false
+manuscript.notebooks.title	project	string | boolean				false
+manuscript.notebooks.url	project	string				false
+manuscript.resources	project	path | path[]				false
+project	project	object				false
+project.brand	project	string | object				false
+project.brand.dark	project	string				false
+project.brand.light	project	string				false
+project.detect	project	string[][]				true
+project.execute-dir	project	enum(file,project)				false
+project.lib-dir	project	path				false
+project.output-dir	project	path				false
+project.post-render	project	string | string[]				false
+project.pre-render	project	string | string[]				false
+project.preview	project	object				false
+project.preview.browser	project	boolean				false
+project.preview.host	project	string				false
+project.preview.navigate	project	boolean				false
+project.preview.port	project	number				false
+project.preview.serve	project	object				false
+project.preview.serve.args	project	string				false
+project.preview.serve.cmd	project	string				false
+project.preview.serve.env	project	object				false
+project.preview.serve.ready	project	string				false
+project.preview.timeout	project	number				false
+project.preview.watch-inputs	project	boolean				false
+project.render	project	path[]				false
+project.resources	project	path | path[]				false
+project.title	project	string				false
+project.type	project	string				false
+type	project	enum(cd93424f-d5ba-4e95-91c6-1890eab59fc7)				true
+website	project	object				false
+website.announcement	project	string | object				false
+website.announcement.content	project	string				false
+website.announcement.dismissable	project	boolean				false
+website.announcement.icon	project	string				false
+website.announcement.position	project	enum(above-navbar,below-navbar)				false
+website.announcement.type	project	enum(primary,secondary,success,danger,warning,info,light,dark)				false
+website.back-to-top-navigation	project	boolean				false
+website.body-footer	project	string				false
+website.body-header	project	string				false
+website.bread-crumbs	project	boolean				false
+website.code-links	project	boolean | boolean | object | enum(repo,binder,devcontainer) | (object | enum(repo,binder,devcontainer))[]		$html-doc		false
+website.code-links.href	project	string		$html-doc		false
+website.code-links.icon	project	string		$html-doc		false
+website.code-links.rel	project	string		$html-doc		false
+website.code-links.target	project	string		$html-doc		false
+website.code-links.text	project	string		$html-doc		false
+website.comments	project	enum(false) | object				false
+website.comments.giscus	project	object				false
+website.comments.giscus.category	project	string				false
+website.comments.giscus.category-id	project	string				false
+website.comments.giscus.input-position	project	enum(top,bottom)				false
+website.comments.giscus.language	project	string				false
+website.comments.giscus.loading	project	enum(lazy)				false
+website.comments.giscus.mapping	project	string | number				false
+website.comments.giscus.reactions-enabled	project	boolean				false
+website.comments.giscus.repo	project	string				false
+website.comments.giscus.repo-id	project	string				false
+website.comments.giscus.theme	project	string | enum(light,light_high_contrast,light_protanopia,light_tritanopia,dark,dark_high_contrast,dark_protanopia,dark_tritanopia,dark_dimmed,transparent_dark,cobalt,purple_dark,noborder_light,noborder_dark,noborder_gray,preferred_color_scheme) | object				false
+website.comments.giscus.theme.dark	project	string | enum(light,light_high_contrast,light_protanopia,light_tritanopia,dark,dark_high_contrast,dark_protanopia,dark_tritanopia,dark_dimmed,transparent_dark,cobalt,purple_dark,noborder_light,noborder_dark,noborder_gray,preferred_color_scheme)				false
+website.comments.giscus.theme.light	project	string | enum(light,light_high_contrast,light_protanopia,light_tritanopia,dark,dark_high_contrast,dark_protanopia,dark_tritanopia,dark_dimmed,transparent_dark,cobalt,purple_dark,noborder_light,noborder_dark,noborder_gray,preferred_color_scheme)				false
+website.comments.hypothesis	project	boolean | object				false
+website.comments.hypothesis.assetRoot	project	string				false
+website.comments.hypothesis.branding	project	object				false
+website.comments.hypothesis.branding.accentColor	project	string				false
+website.comments.hypothesis.branding.annotationFontFamily	project	string				false
+website.comments.hypothesis.branding.appBackgroundColor	project	string				false
+website.comments.hypothesis.branding.ctaBackgroundColor	project	string				false
+website.comments.hypothesis.branding.selectionFontFamily	project	string				false
+website.comments.hypothesis.client-url	project	string				false
+website.comments.hypothesis.enableExperimentalNewNoteButton	project	boolean				false
+website.comments.hypothesis.externalContainerSelector	project	string				false
+website.comments.hypothesis.focus	project	object				false
+website.comments.hypothesis.focus.user	project	object				false
+website.comments.hypothesis.focus.user.displayName	project	string				false
+website.comments.hypothesis.focus.user.userid	project	string				false
+website.comments.hypothesis.focus.user.username	project	string				false
+website.comments.hypothesis.openSidebar	project	boolean				false
+website.comments.hypothesis.requestConfigFromFrame	project	object				false
+website.comments.hypothesis.requestConfigFromFrame.ancestorLevel	project	number				false
+website.comments.hypothesis.requestConfigFromFrame.origin	project	string				false
+website.comments.hypothesis.services	project	object[]				false
+website.comments.hypothesis.services.allowLeavingGroups	project	boolean				false
+website.comments.hypothesis.services.apiUrl	project	string				false
+website.comments.hypothesis.services.authority	project	string				false
+website.comments.hypothesis.services.enableShareLinks	project	boolean				false
+website.comments.hypothesis.services.grantToken	project	string				false
+website.comments.hypothesis.services.groups	project	enum($rpc:requestGroups) | string[]				false
+website.comments.hypothesis.services.icon	project	string				false
+website.comments.hypothesis.showHighlights	project	boolean | enum(always,whenSidebarOpen,never)			always	false
+website.comments.hypothesis.sidebarAppUrl	project	string				false
+website.comments.hypothesis.theme	project	enum(classic,clean)			classic	false
+website.comments.hypothesis.usernameUrl	project	string				false
+website.comments.utterances	project	object				false
+website.comments.utterances.issue-term	project	string				false
+website.comments.utterances.label	project	string				false
+website.comments.utterances.repo	project	string				false
+website.comments.utterances.theme	project	string				false
+website.cookie-consent	project	enum(express,implied) | boolean | object				false
+website.cookie-consent.language	project	string				false
+website.cookie-consent.palette	project	enum(light,dark)				false
+website.cookie-consent.policy-url	project	string				false
+website.cookie-consent.prefs-text	project	string				false
+website.cookie-consent.style	project	enum(simple,headline,interstitial,standalone)				false
+website.cookie-consent.type	project	enum(express,implied)				false
+website.description	project	string				false
+website.draft-mode	project	enum(visible,unlinked,gone)				false
+website.drafts	project	path | path[]				false
+website.favicon	project	string				false
+website.google-analytics	project	string | object				false
+website.google-analytics.anonymize-ip	project	boolean				false
+website.google-analytics.storage	project	enum(cookies,none)				false
+website.google-analytics.tracking-id	project	string				false
+website.google-analytics.version	project	enum(3,4)				false
+website.image	project	path				false
+website.image-alt	project	path				false
+website.issue-url	project	string				false
+website.llms-txt	project	boolean				false
+website.margin-footer	project	string | string[]				false
+website.margin-header	project	string | string[]				false
+website.navbar	project	boolean | object				false
+website.navbar.background	project	string				false
+website.navbar.collapse	project	boolean				false
+website.navbar.collapse-below	project	enum(sm,md,lg,xl,xxl)			lg	false
+website.navbar.foreground	project	string				false
+website.navbar.left	project	(path | object)[]				false
+website.navbar.left.aria-label	project	string				false
+website.navbar.left.file	project	string				true
+website.navbar.left.href	project	string				false
+website.navbar.left.icon	project	string				false
+website.navbar.left.id	project	string				true
+website.navbar.left.menu	project	(path | object)[]				false
+website.navbar.left.menu.aria-label	project	string				false
+website.navbar.left.menu.file	project	string				true
+website.navbar.left.menu.href	project	string				false
+website.navbar.left.menu.icon	project	string				false
+website.navbar.left.menu.id	project	string				true
+website.navbar.left.menu.menu	project	(path | object)[]				false
+website.navbar.left.menu.menu.aria-label	project	string				false
+website.navbar.left.menu.menu.file	project	string				true
+website.navbar.left.menu.menu.href	project	string				false
+website.navbar.left.menu.menu.icon	project	string				false
+website.navbar.left.menu.menu.id	project	string				true
+website.navbar.left.menu.menu.menu	project	(path | object)[]				false
+website.navbar.left.menu.menu.rel	project	string				false
+website.navbar.left.menu.menu.target	project	string				false
+website.navbar.left.menu.menu.text	project	string				false
+website.navbar.left.menu.menu.url	project	string				true
+website.navbar.left.menu.rel	project	string				false
+website.navbar.left.menu.target	project	string				false
+website.navbar.left.menu.text	project	string				false
+website.navbar.left.menu.url	project	string				true
+website.navbar.left.rel	project	string				false
+website.navbar.left.target	project	string				false
+website.navbar.left.text	project	string				false
+website.navbar.left.url	project	string				true
+website.navbar.logo	project	enum(false) | string | object | object				false
+website.navbar.logo-alt	project	string				false
+website.navbar.logo-href	project	string				false
+website.navbar.logo.alt	project	string				false
+website.navbar.logo.dark	project	string | object				false
+website.navbar.logo.dark.alt	project	string				false
+website.navbar.logo.dark.path	project	path				false
+website.navbar.logo.light	project	string | object				false
+website.navbar.logo.light.alt	project	string				false
+website.navbar.logo.light.path	project	path				false
+website.navbar.logo.path	project	path				false
+website.navbar.pinned	project	boolean				false
+website.navbar.right	project	(path | object)[]				false
+website.navbar.right.aria-label	project	string				false
+website.navbar.right.file	project	string				true
+website.navbar.right.href	project	string				false
+website.navbar.right.icon	project	string				false
+website.navbar.right.id	project	string				true
+website.navbar.right.menu	project	(path | object)[]				false
+website.navbar.right.menu.aria-label	project	string				false
+website.navbar.right.menu.file	project	string				true
+website.navbar.right.menu.href	project	string				false
+website.navbar.right.menu.icon	project	string				false
+website.navbar.right.menu.id	project	string				true
+website.navbar.right.menu.menu	project	(path | object)[]				false
+website.navbar.right.menu.menu.aria-label	project	string				false
+website.navbar.right.menu.menu.file	project	string				true
+website.navbar.right.menu.menu.href	project	string				false
+website.navbar.right.menu.menu.icon	project	string				false
+website.navbar.right.menu.menu.id	project	string				true
+website.navbar.right.menu.menu.menu	project	(path | object)[]				false
+website.navbar.right.menu.menu.rel	project	string				false
+website.navbar.right.menu.menu.target	project	string				false
+website.navbar.right.menu.menu.text	project	string				false
+website.navbar.right.menu.menu.url	project	string				true
+website.navbar.right.menu.rel	project	string				false
+website.navbar.right.menu.target	project	string				false
+website.navbar.right.menu.text	project	string				false
+website.navbar.right.menu.url	project	string				true
+website.navbar.right.rel	project	string				false
+website.navbar.right.target	project	string				false
+website.navbar.right.text	project	string				false
+website.navbar.right.url	project	string				true
+website.navbar.search	project	boolean				false
+website.navbar.title	project	string | boolean				false
+website.navbar.toggle-position	project	enum(left,right)			left	false
+website.navbar.tools-collapse	project	boolean				false
+website.open-graph	project	boolean | object				false
+website.open-graph.description	project	string				false
+website.open-graph.image	project	path				false
+website.open-graph.image-alt	project	path				false
+website.open-graph.image-height	project	number				false
+website.open-graph.image-width	project	number				false
+website.open-graph.locale	project	string				false
+website.open-graph.site-name	project	string				false
+website.open-graph.title	project	string				false
+website.other-links	project	object[]		$html-doc		false
+website.other-links.href	project	string		$html-doc		false
+website.other-links.icon	project	string		$html-doc		false
+website.other-links.rel	project	string		$html-doc		false
+website.other-links.target	project	string		$html-doc		false
+website.other-links.text	project	string		$html-doc		false
+website.page-footer	project	string | object				false
+website.page-footer.background	project	string				false
+website.page-footer.border	project	boolean | string				false
+website.page-footer.center	project	string | (path | object)[]				false
+website.page-footer.center.aria-label	project	string				false
+website.page-footer.center.file	project	string				true
+website.page-footer.center.href	project	string				false
+website.page-footer.center.icon	project	string				false
+website.page-footer.center.id	project	string				true
+website.page-footer.center.menu	project	(path | object)[]				false
+website.page-footer.center.menu.aria-label	project	string				false
+website.page-footer.center.menu.file	project	string				true
+website.page-footer.center.menu.href	project	string				false
+website.page-footer.center.menu.icon	project	string				false
+website.page-footer.center.menu.id	project	string				true
+website.page-footer.center.menu.menu	project	(path | object)[]				false
+website.page-footer.center.menu.menu.aria-label	project	string				false
+website.page-footer.center.menu.menu.file	project	string				true
+website.page-footer.center.menu.menu.href	project	string				false
+website.page-footer.center.menu.menu.icon	project	string				false
+website.page-footer.center.menu.menu.id	project	string				true
+website.page-footer.center.menu.menu.menu	project	(path | object)[]				false
+website.page-footer.center.menu.menu.rel	project	string				false
+website.page-footer.center.menu.menu.target	project	string				false
+website.page-footer.center.menu.menu.text	project	string				false
+website.page-footer.center.menu.menu.url	project	string				true
+website.page-footer.center.menu.rel	project	string				false
+website.page-footer.center.menu.target	project	string				false
+website.page-footer.center.menu.text	project	string				false
+website.page-footer.center.menu.url	project	string				true
+website.page-footer.center.rel	project	string				false
+website.page-footer.center.target	project	string				false
+website.page-footer.center.text	project	string				false
+website.page-footer.center.url	project	string				true
+website.page-footer.foreground	project	string				false
+website.page-footer.left	project	string | (path | object)[]				false
+website.page-footer.left.aria-label	project	string				false
+website.page-footer.left.file	project	string				true
+website.page-footer.left.href	project	string				false
+website.page-footer.left.icon	project	string				false
+website.page-footer.left.id	project	string				true
+website.page-footer.left.menu	project	(path | object)[]				false
+website.page-footer.left.menu.aria-label	project	string				false
+website.page-footer.left.menu.file	project	string				true
+website.page-footer.left.menu.href	project	string				false
+website.page-footer.left.menu.icon	project	string				false
+website.page-footer.left.menu.id	project	string				true
+website.page-footer.left.menu.menu	project	(path | object)[]				false
+website.page-footer.left.menu.menu.aria-label	project	string				false
+website.page-footer.left.menu.menu.file	project	string				true
+website.page-footer.left.menu.menu.href	project	string				false
+website.page-footer.left.menu.menu.icon	project	string				false
+website.page-footer.left.menu.menu.id	project	string				true
+website.page-footer.left.menu.menu.menu	project	(path | object)[]				false
+website.page-footer.left.menu.menu.rel	project	string				false
+website.page-footer.left.menu.menu.target	project	string				false
+website.page-footer.left.menu.menu.text	project	string				false
+website.page-footer.left.menu.menu.url	project	string				true
+website.page-footer.left.menu.rel	project	string				false
+website.page-footer.left.menu.target	project	string				false
+website.page-footer.left.menu.text	project	string				false
+website.page-footer.left.menu.url	project	string				true
+website.page-footer.left.rel	project	string				false
+website.page-footer.left.target	project	string				false
+website.page-footer.left.text	project	string				false
+website.page-footer.left.url	project	string				true
+website.page-footer.right	project	string | (path | object)[]				false
+website.page-footer.right.aria-label	project	string				false
+website.page-footer.right.file	project	string				true
+website.page-footer.right.href	project	string				false
+website.page-footer.right.icon	project	string				false
+website.page-footer.right.id	project	string				true
+website.page-footer.right.menu	project	(path | object)[]				false
+website.page-footer.right.menu.aria-label	project	string				false
+website.page-footer.right.menu.file	project	string				true
+website.page-footer.right.menu.href	project	string				false
+website.page-footer.right.menu.icon	project	string				false
+website.page-footer.right.menu.id	project	string				true
+website.page-footer.right.menu.menu	project	(path | object)[]				false
+website.page-footer.right.menu.menu.aria-label	project	string				false
+website.page-footer.right.menu.menu.file	project	string				true
+website.page-footer.right.menu.menu.href	project	string				false
+website.page-footer.right.menu.menu.icon	project	string				false
+website.page-footer.right.menu.menu.id	project	string				true
+website.page-footer.right.menu.menu.menu	project	(path | object)[]				false
+website.page-footer.right.menu.menu.rel	project	string				false
+website.page-footer.right.menu.menu.target	project	string				false
+website.page-footer.right.menu.menu.text	project	string				false
+website.page-footer.right.menu.menu.url	project	string				true
+website.page-footer.right.menu.rel	project	string				false
+website.page-footer.right.menu.target	project	string				false
+website.page-footer.right.menu.text	project	string				false
+website.page-footer.right.menu.url	project	string				true
+website.page-footer.right.rel	project	string				false
+website.page-footer.right.target	project	string				false
+website.page-footer.right.text	project	string				false
+website.page-footer.right.url	project	string				true
+website.page-navigation	project	boolean				false
+website.plausible-analytics	project	string | object				false
+website.plausible-analytics.path	project	path				false
+website.reader-mode	project	boolean				false
+website.repo-actions	project	enum(none,edit,source,issue) | enum(none,edit,source,issue)[]				false
+website.repo-branch	project	string				false
+website.repo-link-rel	project	string				false
+website.repo-link-target	project	string				false
+website.repo-subdir	project	string				false
+website.repo-url	project	string				false
+website.search	project	boolean | object				false
+website.search.algolia	project	object				false
+website.search.algolia.analytics-events	project	boolean				false
+website.search.algolia.application-id	project	string				false
+website.search.algolia.index-fields	project	object				false
+website.search.algolia.index-fields.href	project	string				false
+website.search.algolia.index-fields.section	project	string				false
+website.search.algolia.index-fields.text	project	string				false
+website.search.algolia.index-fields.title	project	string				false
+website.search.algolia.index-name	project	string				false
+website.search.algolia.params	project	object				false
+website.search.algolia.search-only-api-key	project	string				false
+website.search.algolia.show-logo	project	boolean				false
+website.search.collapse-after	project	number				false
+website.search.copy-button	project	boolean				false
+website.search.keyboard-shortcut	project	string | string[]				false
+website.search.limit	project	number				false
+website.search.location	project	enum(navbar,sidebar)				false
+website.search.merge-navbar-crumbs	project	boolean			true	false
+website.search.show-item-context	project	enum(tree,parent,root) | boolean				false
+website.search.type	project	enum(overlay,textbox)				false
+website.sidebar	project	boolean | object | object[]				false
+website.sidebar.alignment	project	enum(left,right,center)				false
+website.sidebar.background	project	string				false
+website.sidebar.border	project	boolean				false
+website.sidebar.collapse-level	project	number				false
+website.sidebar.contents	project	string | object | (path | object | path | object)[]				false
+website.sidebar.contents.aria-label	project	string				false
+website.sidebar.contents.auto	project	boolean | string | string[]				false
+website.sidebar.contents.contents	project	string | object | (path | object | path | object)[]				false
+website.sidebar.contents.contents.aria-label	project	string				false
+website.sidebar.contents.contents.auto	project	boolean | string | string[]				false
+website.sidebar.contents.contents.contents	project	string | object | (path | object | path | object)[]				false
+website.sidebar.contents.contents.contents.aria-label	project	string				false
+website.sidebar.contents.contents.contents.auto	project	boolean | string | string[]				false
+website.sidebar.contents.contents.contents.contents	project	string | object | (path | object | path | object)[]				false
+website.sidebar.contents.contents.contents.file	project	string				true
+website.sidebar.contents.contents.contents.href	project	string				false
+website.sidebar.contents.contents.contents.icon	project	string				false
+website.sidebar.contents.contents.contents.id	project	string				true
+website.sidebar.contents.contents.contents.menu	project	(path | object)[]				false
+website.sidebar.contents.contents.contents.rel	project	string				false
+website.sidebar.contents.contents.contents.section	project	string | any				false
+website.sidebar.contents.contents.contents.target	project	string				false
+website.sidebar.contents.contents.contents.text	project	string				false
+website.sidebar.contents.contents.contents.url	project	string				true
+website.sidebar.contents.contents.file	project	string				true
+website.sidebar.contents.contents.href	project	string				false
+website.sidebar.contents.contents.icon	project	string				false
+website.sidebar.contents.contents.id	project	string				true
+website.sidebar.contents.contents.menu	project	(path | object)[]				false
+website.sidebar.contents.contents.menu.aria-label	project	string				false
+website.sidebar.contents.contents.menu.file	project	string				true
+website.sidebar.contents.contents.menu.href	project	string				false
+website.sidebar.contents.contents.menu.icon	project	string				false
+website.sidebar.contents.contents.menu.id	project	string				true
+website.sidebar.contents.contents.menu.menu	project	(path | object)[]				false
+website.sidebar.contents.contents.menu.rel	project	string				false
+website.sidebar.contents.contents.menu.target	project	string				false
+website.sidebar.contents.contents.menu.text	project	string				false
+website.sidebar.contents.contents.menu.url	project	string				true
+website.sidebar.contents.contents.rel	project	string				false
+website.sidebar.contents.contents.section	project	string | any				false
+website.sidebar.contents.contents.target	project	string				false
+website.sidebar.contents.contents.text	project	string				false
+website.sidebar.contents.contents.url	project	string				true
+website.sidebar.contents.file	project	string				true
+website.sidebar.contents.href	project	string				false
+website.sidebar.contents.icon	project	string				false
+website.sidebar.contents.id	project	string				true
+website.sidebar.contents.menu	project	(path | object)[]				false
+website.sidebar.contents.menu.aria-label	project	string				false
+website.sidebar.contents.menu.file	project	string				true
+website.sidebar.contents.menu.href	project	string				false
+website.sidebar.contents.menu.icon	project	string				false
+website.sidebar.contents.menu.id	project	string				true
+website.sidebar.contents.menu.menu	project	(path | object)[]				false
+website.sidebar.contents.menu.menu.aria-label	project	string				false
+website.sidebar.contents.menu.menu.file	project	string				true
+website.sidebar.contents.menu.menu.href	project	string				false
+website.sidebar.contents.menu.menu.icon	project	string				false
+website.sidebar.contents.menu.menu.id	project	string				true
+website.sidebar.contents.menu.menu.menu	project	(path | object)[]				false
+website.sidebar.contents.menu.menu.rel	project	string				false
+website.sidebar.contents.menu.menu.target	project	string				false
+website.sidebar.contents.menu.menu.text	project	string				false
+website.sidebar.contents.menu.menu.url	project	string				true
+website.sidebar.contents.menu.rel	project	string				false
+website.sidebar.contents.menu.target	project	string				false
+website.sidebar.contents.menu.text	project	string				false
+website.sidebar.contents.menu.url	project	string				true
+website.sidebar.contents.rel	project	string				false
+website.sidebar.contents.section	project	string | any				false
+website.sidebar.contents.target	project	string				false
+website.sidebar.contents.text	project	string				false
+website.sidebar.contents.url	project	string				true
+website.sidebar.footer	project	string | string[]				false
+website.sidebar.foreground	project	string				false
+website.sidebar.header	project	string | string[]				false
+website.sidebar.id	project	string				false
+website.sidebar.logo	project	enum(false) | string | object | object				false
+website.sidebar.logo-alt	project	string				false
+website.sidebar.logo-href	project	string				false
+website.sidebar.logo.alt	project	string				false
+website.sidebar.logo.dark	project	string | object				false
+website.sidebar.logo.dark.alt	project	string				false
+website.sidebar.logo.dark.path	project	path				false
+website.sidebar.logo.light	project	string | object				false
+website.sidebar.logo.light.alt	project	string				false
+website.sidebar.logo.light.path	project	path				false
+website.sidebar.logo.path	project	path				false
+website.sidebar.pinned	project	boolean				false
+website.sidebar.search	project	boolean				false
+website.sidebar.style	project	enum(docked,floating)			floating	false
+website.sidebar.title	project	string | boolean				false
+website.sidebar.tools	project	object[]				false
+website.sidebar.tools.aria-label	project	string				false
+website.sidebar.tools.file	project	string				true
+website.sidebar.tools.href	project	string				false
+website.sidebar.tools.icon	project	string				false
+website.sidebar.tools.id	project	string				true
+website.sidebar.tools.menu	project	(path | object)[]				false
+website.sidebar.tools.menu.aria-label	project	string				false
+website.sidebar.tools.menu.file	project	string				true
+website.sidebar.tools.menu.href	project	string				false
+website.sidebar.tools.menu.icon	project	string				false
+website.sidebar.tools.menu.id	project	string				true
+website.sidebar.tools.menu.menu	project	(path | object)[]				false
+website.sidebar.tools.menu.menu.aria-label	project	string				false
+website.sidebar.tools.menu.menu.file	project	string				true
+website.sidebar.tools.menu.menu.href	project	string				false
+website.sidebar.tools.menu.menu.icon	project	string				false
+website.sidebar.tools.menu.menu.id	project	string				true
+website.sidebar.tools.menu.menu.menu	project	(path | object)[]				false
+website.sidebar.tools.menu.menu.rel	project	string				false
+website.sidebar.tools.menu.menu.target	project	string				false
+website.sidebar.tools.menu.menu.text	project	string				false
+website.sidebar.tools.menu.menu.url	project	string				true
+website.sidebar.tools.menu.rel	project	string				false
+website.sidebar.tools.menu.target	project	string				false
+website.sidebar.tools.menu.text	project	string				false
+website.sidebar.tools.menu.url	project	string				true
+website.sidebar.tools.rel	project	string				false
+website.sidebar.tools.target	project	string				false
+website.sidebar.tools.text	project	string				false
+website.sidebar.tools.url	project	string				true
+website.site-path	project	string				false
+website.site-url	project	string				false
+website.title	project	string				false
+website.twitter-card	project	boolean | object				false
+website.twitter-card.card-style	project	enum(summary,summary_large_image)				false
+website.twitter-card.creator	project	string				false
+website.twitter-card.description	project	string				false
+website.twitter-card.image	project	path				false
+website.twitter-card.image-alt	project	path				false
+website.twitter-card.image-height	project	number				false
+website.twitter-card.image-width	project	number				false
+website.twitter-card.site	project	string				false
+website.twitter-card.title	project	string				false

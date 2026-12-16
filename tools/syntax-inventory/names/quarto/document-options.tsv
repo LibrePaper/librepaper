@@ -1,0 +1,1310 @@
+name	group	type	engines	formats	default	hidden
+CJKmainfont	fonts	string		$pdf-all		false
+CJKoptions	fonts	string | string[]		$pdf-all		false
+abbreviations	render	string				false
+about	about	enum(jolla,trestles,solana,marquee,broadside) | object		$html-doc		false
+about.id	about	string		$html-doc		false
+about.image	about	path		$html-doc		false
+about.image-alt	about	path		$html-doc		false
+about.image-shape	about	enum(rectangle,round,rounded)		$html-doc		false
+about.image-title	about	path		$html-doc		false
+about.image-width	about	string		$html-doc		false
+about.links	about	(path | object)[]		$html-doc		false
+about.links.aria-label	about	string		$html-doc		false
+about.links.file	about	string		$html-doc		true
+about.links.href	about	string		$html-doc		false
+about.links.icon	about	string		$html-doc		false
+about.links.id	about	string		$html-doc		true
+about.links.menu	about	(path | object)[]		$html-doc		false
+about.links.menu.aria-label	about	string		$html-doc		false
+about.links.menu.file	about	string		$html-doc		true
+about.links.menu.href	about	string		$html-doc		false
+about.links.menu.icon	about	string		$html-doc		false
+about.links.menu.id	about	string		$html-doc		true
+about.links.menu.menu	about	(path | object)[]		$html-doc		false
+about.links.menu.menu.aria-label	about	string		$html-doc		false
+about.links.menu.menu.file	about	string		$html-doc		true
+about.links.menu.menu.href	about	string		$html-doc		false
+about.links.menu.menu.icon	about	string		$html-doc		false
+about.links.menu.menu.id	about	string		$html-doc		true
+about.links.menu.menu.menu	about	(path | object)[]		$html-doc		false
+about.links.menu.menu.menu.aria-label	about	string		$html-doc		false
+about.links.menu.menu.menu.file	about	string		$html-doc		true
+about.links.menu.menu.menu.href	about	string		$html-doc		false
+about.links.menu.menu.menu.icon	about	string		$html-doc		false
+about.links.menu.menu.menu.id	about	string		$html-doc		true
+about.links.menu.menu.menu.menu	about	(path | object)[]		$html-doc		false
+about.links.menu.menu.menu.rel	about	string		$html-doc		false
+about.links.menu.menu.menu.target	about	string		$html-doc		false
+about.links.menu.menu.menu.text	about	string		$html-doc		false
+about.links.menu.menu.menu.url	about	string		$html-doc		true
+about.links.menu.menu.rel	about	string		$html-doc		false
+about.links.menu.menu.target	about	string		$html-doc		false
+about.links.menu.menu.text	about	string		$html-doc		false
+about.links.menu.menu.url	about	string		$html-doc		true
+about.links.menu.rel	about	string		$html-doc		false
+about.links.menu.target	about	string		$html-doc		false
+about.links.menu.text	about	string		$html-doc		false
+about.links.menu.url	about	string		$html-doc		true
+about.links.rel	about	string		$html-doc		false
+about.links.target	about	string		$html-doc		false
+about.links.text	about	string		$html-doc		false
+about.links.url	about	string		$html-doc		true
+about.template	about	enum(jolla,trestles,solana,marquee,broadside) | path		$html-doc		false
+abstract	attributes	string		$pdf-all,$html-doc,$epub-all,$asciidoc-all,$jats-all,context,ms,odt,docx		false
+abstract-title	attributes	string		$html-doc,$epub-all,docx,typst		false
+adjusting	formatting	enum(l,r,c,b)		man		false
+affiliation	attributes	object | string | (object | string)[]		$jats-all		false
+aliases	website	string[]		$html-doc		false
+anchor-sections	options	boolean		$html-doc	true	false
+appendix-cite-as	layout	boolean | enum(display,bibtex) | enum(display,bibtex)[]		$html-doc		false
+appendix-style	layout	enum(default,plain,none)		$html-doc	default	false
+article	attributes	object		$jats-all		false
+ascii	text	boolean		$html-all,$pdf-all,$markdown-all,ms		false
+aspectratio	options	enum(43,169,1610,149,141,54,32)		beamer		false
+author	attributes	object | string | (object | string)[]				false
+author-meta	metadata	string		$pdf-all,$html-files		false
+auto-animate	reveal-transitions	boolean		revealjs	true	false
+auto-animate-duration	reveal-transitions	number		revealjs	1	false
+auto-animate-easing	reveal-transitions	string		revealjs	ease	false
+auto-animate-styles	reveal-transitions	enum(opacity,color,background-color,padding,font-size,line-height,letter-spacing,border-width,border-color,border-radius,outline,outline-offset)[]		revealjs		false
+auto-animate-unmatched	reveal-transitions	boolean		revealjs	true	false
+auto-play-media	reveal-media	enum(null,true,false)		revealjs	null	false
+auto-slide	reveal-navigation	number | enum(false)		revealjs	0	false
+auto-slide-method	reveal-navigation	string		revealjs	navigateNext	false
+auto-slide-stoppable	reveal-navigation	boolean		revealjs	true	false
+auto-stretch	reveal-layout	boolean		revealjs	true	false
+axe	a11y	boolean | object		$html-files		false
+axe.best-practice	a11y	boolean		$html-files		false
+axe.output	a11y	enum(json,console,document)		$html-files		false
+axe.standard	a11y	enum(wcag2a,wcag2aa,wcag2aaa,wcag21a,wcag21aa,wcag21aaa,wcag22a,wcag22aa,wcag22aaa)		$html-files		false
+background-transition	reveal-transitions	enum(none,fade,slide,convex,concave,zoom)		revealjs	none	false
+backgroundcolor	colors	string		$html-doc		false
+beamerarticle	options	boolean		pdf		false
+beameroption	options	string | string[]		beamer		false
+belongs-to-collection	epub	string		$epub-all		false
+biblatexoptions	references	string | string[]		$pdf-all		false
+biblio-config	references	boolean		$pdf-all		false
+biblio-style	references	string		$pdf-all		false
+biblio-title	references	string		$pdf-all		false
+bibliography	references	path | path[]				false
+bibliographystyle	references	string		typst		false
+block-headings	layout	boolean		$pdf-all		false
+body-classes	options	string		$html-doc		false
+brand	options	string | boolean | object				false
+brand-mode	layout	enum(light,dark)		typst,revealjs	light	false
+brand.color	options	object				false
+brand.color.background	options	string | object			white	false
+brand.color.background.dark	options	string				false
+brand.color.background.light	options	string				false
+brand.color.danger	options	string | object				false
+brand.color.danger.dark	options	string				false
+brand.color.danger.light	options	string				false
+brand.color.dark	options	string | object				false
+brand.color.dark.dark	options	string				false
+brand.color.dark.light	options	string				false
+brand.color.foreground	options	string | object			black	false
+brand.color.foreground.dark	options	string				false
+brand.color.foreground.light	options	string				false
+brand.color.info	options	string | object				false
+brand.color.info.dark	options	string				false
+brand.color.info.light	options	string				false
+brand.color.light	options	string | object				false
+brand.color.light.dark	options	string				false
+brand.color.light.light	options	string				false
+brand.color.link	options	string | object				false
+brand.color.link.dark	options	string				false
+brand.color.link.light	options	string				false
+brand.color.palette	options	map(string)				false
+brand.color.primary	options	string | object				false
+brand.color.primary.dark	options	string				false
+brand.color.primary.light	options	string				false
+brand.color.secondary	options	string | object				false
+brand.color.secondary.dark	options	string				false
+brand.color.secondary.light	options	string				false
+brand.color.success	options	string | object				false
+brand.color.success.dark	options	string				false
+brand.color.success.light	options	string				false
+brand.color.tertiary	options	string | object				false
+brand.color.tertiary.dark	options	string				false
+brand.color.tertiary.light	options	string				false
+brand.color.warning	options	string | object				false
+brand.color.warning.dark	options	string				false
+brand.color.warning.light	options	string				false
+brand.dark	options	string | object				false
+brand.dark.color	options	object				false
+brand.dark.color.background	options	string			white	false
+brand.dark.color.danger	options	string				false
+brand.dark.color.dark	options	string				false
+brand.dark.color.foreground	options	string			black	false
+brand.dark.color.info	options	string				false
+brand.dark.color.light	options	string				false
+brand.dark.color.link	options	string				false
+brand.dark.color.palette	options	map(string)				false
+brand.dark.color.primary	options	string				false
+brand.dark.color.secondary	options	string				false
+brand.dark.color.success	options	string				false
+brand.dark.color.tertiary	options	string				false
+brand.dark.color.warning	options	string				false
+brand.dark.defaults	options	object				false
+brand.dark.defaults.bootstrap	options	object				false
+brand.dark.defaults.bootstrap.defaults	options	map(string | boolean | number)				false
+brand.dark.defaults.quarto	options	object				false
+brand.dark.logo	options	object				false
+brand.dark.logo.images	options	map(string | object)				false
+brand.dark.logo.large	options	string				false
+brand.dark.logo.medium	options	string				false
+brand.dark.logo.small	options	string				false
+brand.dark.meta	options	object				false
+brand.dark.meta.link	options	string | object				false
+brand.dark.meta.link.bluesky	options	string				false
+brand.dark.meta.link.facebook	options	string				false
+brand.dark.meta.link.github	options	string				false
+brand.dark.meta.link.home	options	string				false
+brand.dark.meta.link.linkedin	options	string				false
+brand.dark.meta.link.mastodon	options	string				false
+brand.dark.meta.link.twitter	options	string				false
+brand.dark.meta.name	options	string | object				false
+brand.dark.meta.name.full	options	string				false
+brand.dark.meta.name.short	options	string				false
+brand.dark.typography	options	object				false
+brand.dark.typography.base	options	string | object				false
+brand.dark.typography.base.family	options	string				false
+brand.dark.typography.base.line-height	options	number | string				false
+brand.dark.typography.base.size	options	string				false
+brand.dark.typography.base.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.dark.typography.fonts	options	object[]				false
+brand.dark.typography.fonts.display	options	enum(auto,block,swap,fallback,optional)			swap	false
+brand.dark.typography.fonts.family	options	string				false
+brand.dark.typography.fonts.files	options	(path | object)[]				false
+brand.dark.typography.fonts.files.path	options	path				false
+brand.dark.typography.fonts.files.style	options	enum(normal,italic,oblique)				false
+brand.dark.typography.fonts.files.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.dark.typography.fonts.source	options	enum(google)				false
+brand.dark.typography.fonts.style	options	enum(normal,italic,oblique) | enum(normal,italic,oblique)[]			["normal","italic"]	false
+brand.dark.typography.fonts.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black) | enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)[]			[400,700]	false
+brand.dark.typography.headings	options	string | object				false
+brand.dark.typography.headings.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.dark.typography.headings.family	options	string				false
+brand.dark.typography.headings.line-height	options	number | string				false
+brand.dark.typography.headings.style	options	enum(normal,italic,oblique)				false
+brand.dark.typography.headings.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.dark.typography.link	options	string | object				false
+brand.dark.typography.link.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.dark.typography.link.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.dark.typography.link.decoration	options	string				false
+brand.dark.typography.link.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.dark.typography.monospace	options	string | object				false
+brand.dark.typography.monospace-block	options	string | object				false
+brand.dark.typography.monospace-block.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.dark.typography.monospace-block.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.dark.typography.monospace-block.family	options	string				false
+brand.dark.typography.monospace-block.line-height	options	number | string				false
+brand.dark.typography.monospace-block.size	options	string				false
+brand.dark.typography.monospace-block.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.dark.typography.monospace-inline	options	string | object				false
+brand.dark.typography.monospace-inline.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.dark.typography.monospace-inline.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.dark.typography.monospace-inline.family	options	string				false
+brand.dark.typography.monospace-inline.size	options	string				false
+brand.dark.typography.monospace-inline.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.dark.typography.monospace.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.dark.typography.monospace.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.dark.typography.monospace.family	options	string				false
+brand.dark.typography.monospace.size	options	string				false
+brand.dark.typography.monospace.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.defaults	options	object				false
+brand.defaults.bootstrap	options	object				false
+brand.defaults.bootstrap.defaults	options	map(string | boolean | number)				false
+brand.defaults.quarto	options	object				false
+brand.light	options	string | object				false
+brand.light.color	options	object				false
+brand.light.color.background	options	string			white	false
+brand.light.color.danger	options	string				false
+brand.light.color.dark	options	string				false
+brand.light.color.foreground	options	string			black	false
+brand.light.color.info	options	string				false
+brand.light.color.light	options	string				false
+brand.light.color.link	options	string				false
+brand.light.color.palette	options	map(string)				false
+brand.light.color.primary	options	string				false
+brand.light.color.secondary	options	string				false
+brand.light.color.success	options	string				false
+brand.light.color.tertiary	options	string				false
+brand.light.color.warning	options	string				false
+brand.light.defaults	options	object				false
+brand.light.defaults.bootstrap	options	object				false
+brand.light.defaults.bootstrap.defaults	options	map(string | boolean | number)				false
+brand.light.defaults.quarto	options	object				false
+brand.light.logo	options	object				false
+brand.light.logo.images	options	map(string | object)				false
+brand.light.logo.large	options	string				false
+brand.light.logo.medium	options	string				false
+brand.light.logo.small	options	string				false
+brand.light.meta	options	object				false
+brand.light.meta.link	options	string | object				false
+brand.light.meta.link.bluesky	options	string				false
+brand.light.meta.link.facebook	options	string				false
+brand.light.meta.link.github	options	string				false
+brand.light.meta.link.home	options	string				false
+brand.light.meta.link.linkedin	options	string				false
+brand.light.meta.link.mastodon	options	string				false
+brand.light.meta.link.twitter	options	string				false
+brand.light.meta.name	options	string | object				false
+brand.light.meta.name.full	options	string				false
+brand.light.meta.name.short	options	string				false
+brand.light.typography	options	object				false
+brand.light.typography.base	options	string | object				false
+brand.light.typography.base.family	options	string				false
+brand.light.typography.base.line-height	options	number | string				false
+brand.light.typography.base.size	options	string				false
+brand.light.typography.base.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.light.typography.fonts	options	object[]				false
+brand.light.typography.fonts.display	options	enum(auto,block,swap,fallback,optional)			swap	false
+brand.light.typography.fonts.family	options	string				false
+brand.light.typography.fonts.files	options	(path | object)[]				false
+brand.light.typography.fonts.files.path	options	path				false
+brand.light.typography.fonts.files.style	options	enum(normal,italic,oblique)				false
+brand.light.typography.fonts.files.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.light.typography.fonts.source	options	enum(google)				false
+brand.light.typography.fonts.style	options	enum(normal,italic,oblique) | enum(normal,italic,oblique)[]			["normal","italic"]	false
+brand.light.typography.fonts.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black) | enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)[]			[400,700]	false
+brand.light.typography.headings	options	string | object				false
+brand.light.typography.headings.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.light.typography.headings.family	options	string				false
+brand.light.typography.headings.line-height	options	number | string				false
+brand.light.typography.headings.style	options	enum(normal,italic,oblique)				false
+brand.light.typography.headings.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.light.typography.link	options	string | object				false
+brand.light.typography.link.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.light.typography.link.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.light.typography.link.decoration	options	string				false
+brand.light.typography.link.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.light.typography.monospace	options	string | object				false
+brand.light.typography.monospace-block	options	string | object				false
+brand.light.typography.monospace-block.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.light.typography.monospace-block.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.light.typography.monospace-block.family	options	string				false
+brand.light.typography.monospace-block.line-height	options	number | string				false
+brand.light.typography.monospace-block.size	options	string				false
+brand.light.typography.monospace-block.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.light.typography.monospace-inline	options	string | object				false
+brand.light.typography.monospace-inline.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.light.typography.monospace-inline.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.light.typography.monospace-inline.family	options	string				false
+brand.light.typography.monospace-inline.size	options	string				false
+brand.light.typography.monospace-inline.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.light.typography.monospace.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.light.typography.monospace.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.light.typography.monospace.family	options	string				false
+brand.light.typography.monospace.size	options	string				false
+brand.light.typography.monospace.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.logo	options	object				false
+brand.logo.images	options	map(string | object)				false
+brand.logo.large	options	string | object				false
+brand.logo.large.dark	options	string				false
+brand.logo.large.light	options	string				false
+brand.logo.medium	options	string | object				false
+brand.logo.medium.dark	options	string				false
+brand.logo.medium.light	options	string				false
+brand.logo.small	options	string | object				false
+brand.logo.small.dark	options	string				false
+brand.logo.small.light	options	string				false
+brand.meta	options	object				false
+brand.meta.link	options	string | object				false
+brand.meta.link.bluesky	options	string				false
+brand.meta.link.facebook	options	string				false
+brand.meta.link.github	options	string				false
+brand.meta.link.home	options	string				false
+brand.meta.link.linkedin	options	string				false
+brand.meta.link.mastodon	options	string				false
+brand.meta.link.twitter	options	string				false
+brand.meta.name	options	string | object				false
+brand.meta.name.full	options	string				false
+brand.meta.name.short	options	string				false
+brand.typography	options	object				false
+brand.typography.base	options	string | object				false
+brand.typography.base.family	options	string				false
+brand.typography.base.line-height	options	number | string				false
+brand.typography.base.size	options	string				false
+brand.typography.base.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.typography.fonts	options	object[]				false
+brand.typography.fonts.display	options	enum(auto,block,swap,fallback,optional)			swap	false
+brand.typography.fonts.family	options	string				false
+brand.typography.fonts.files	options	(path | object)[]				false
+brand.typography.fonts.files.path	options	path				false
+brand.typography.fonts.files.style	options	enum(normal,italic,oblique)				false
+brand.typography.fonts.files.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.typography.fonts.source	options	enum(google)				false
+brand.typography.fonts.style	options	enum(normal,italic,oblique) | enum(normal,italic,oblique)[]			["normal","italic"]	false
+brand.typography.fonts.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black) | enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)[]			[400,700]	false
+brand.typography.headings	options	string | object				false
+brand.typography.headings.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string | object				false
+brand.typography.headings.color.dark	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.headings.color.light	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.headings.family	options	string				false
+brand.typography.headings.line-height	options	number | string				false
+brand.typography.headings.style	options	enum(normal,italic,oblique)				false
+brand.typography.headings.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.typography.link	options	string | object				false
+brand.typography.link.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string | object				false
+brand.typography.link.background-color.dark	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.link.background-color.light	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.link.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string | object				false
+brand.typography.link.color.dark	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.link.color.light	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.link.decoration	options	string				false
+brand.typography.link.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.typography.monospace	options	string | object				false
+brand.typography.monospace-block	options	string | object				false
+brand.typography.monospace-block.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string | object				false
+brand.typography.monospace-block.background-color.dark	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace-block.background-color.light	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace-block.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string | object				false
+brand.typography.monospace-block.color.dark	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace-block.color.light	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace-block.family	options	string				false
+brand.typography.monospace-block.line-height	options	number | string				false
+brand.typography.monospace-block.size	options	string				false
+brand.typography.monospace-block.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.typography.monospace-inline	options	string | object				false
+brand.typography.monospace-inline.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string | object				false
+brand.typography.monospace-inline.background-color.dark	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace-inline.background-color.light	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace-inline.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string | object				false
+brand.typography.monospace-inline.color.dark	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace-inline.color.light	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace-inline.family	options	string				false
+brand.typography.monospace-inline.size	options	string				false
+brand.typography.monospace-inline.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+brand.typography.monospace.background-color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string | object				false
+brand.typography.monospace.background-color.dark	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace.background-color.light	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace.color	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string | object				false
+brand.typography.monospace.color.dark	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace.color.light	options	enum(foreground,background,primary,secondary,tertiary,success,info,warning,danger,light,dark,link) | string				false
+brand.typography.monospace.family	options	string				false
+brand.typography.monospace.size	options	string				false
+brand.typography.monospace.weight	options	enum(100,200,300,400,500,600,700,800,900,thin,extra-light,ultra-light,light,normal,regular,medium,semi-bold,demi-bold,bold,extra-bold,ultra-bold,black)				false
+canonical-url	links	boolean | string		$html-doc		false
+category	metadata	string		$office-all		false
+center	reveal-layout	boolean		revealjs	false	false
+center-title-slide	slides	boolean		revealjs	true	false
+chalkboard	reveal-tools	boolean | object		revealjs		false
+chalkboard.boardmarker-width	reveal-tools	number		revealjs		false
+chalkboard.buttons	reveal-tools	boolean		revealjs		false
+chalkboard.chalk-width	reveal-tools	number		revealjs		false
+chalkboard.read-only	reveal-tools	boolean		revealjs		false
+chalkboard.src	reveal-tools	path		revealjs		false
+chalkboard.theme	reveal-tools	enum(chalkboard,whiteboard)		revealjs	chalkboard	false
+chalkboard.transition	reveal-tools	number		revealjs		false
+citation	citation	object | boolean				false
+citation-abbreviations	references	path				false
+citation-location	references	enum(document,margin)		$html-doc,typst	document	false
+citation.DOI	citation	string				true
+citation.ISBN	citation	string				true
+citation.ISSN	citation	string				true
+citation.PMCID	citation	string				true
+citation.PMID	citation	string				true
+citation.URL	citation	string				true
+citation.abstract	citation	string				false
+citation.abstract-url	citation	string				false
+citation.accessed	citation	string | number | number[] | object				false
+citation.accessed.day	citation	number				false
+citation.accessed.month	citation	number				false
+citation.accessed.year	citation	number				false
+citation.annote	citation	string				false
+citation.archive	citation	string				false
+citation.archive-collection	citation	string				false
+citation.archive-location	citation	string				false
+citation.archive-place	citation	string				false
+citation.archive_collection	citation	string				true
+citation.archive_location	citation	string				true
+citation.art-access-id	citation	string				false
+citation.article-id	citation	string | object | (string | object)[]				false
+citation.article-id.type	citation	string				false
+citation.article-id.value	citation	string				false
+citation.author	citation	string | string[] | object | object[]				false
+citation.author.family-name	citation	string				false
+citation.author.given-name	citation	string				false
+citation.authority	citation	string				false
+citation.available-date	citation	string | number | number[] | object				false
+citation.available-date.day	citation	number				false
+citation.available-date.month	citation	number				false
+citation.available-date.year	citation	number				false
+citation.call-number	citation	string				false
+citation.categories	citation	string | string[]				false
+citation.chair	citation	string | string[] | object | object[]				false
+citation.chair.family-name	citation	string				false
+citation.chair.given-name	citation	string				false
+citation.chapter-number	citation	number | string				false
+citation.citation-key	citation	string				false
+citation.citation-label	citation	string				false
+citation.citation-number	citation	number | string				true
+citation.collection-editor	citation	string | string[] | object | object[]				false
+citation.collection-editor.family-name	citation	string				false
+citation.collection-editor.given-name	citation	string				false
+citation.collection-number	citation	number | string				false
+citation.collection-title	citation	string				false
+citation.compiler	citation	string | string[] | object | object[]				false
+citation.compiler.family-name	citation	string				false
+citation.compiler.given-name	citation	string				false
+citation.composer	citation	string | string[] | object | object[]				false
+citation.composer.family-name	citation	string				false
+citation.composer.given-name	citation	string				false
+citation.container-author	citation	string | string[] | object | object[]				false
+citation.container-author.family-name	citation	string				false
+citation.container-author.given-name	citation	string				false
+citation.container-id	citation	string | object | (string | object)[]				false
+citation.container-id.type	citation	string				false
+citation.container-id.value	citation	string				false
+citation.container-title	citation	string				false
+citation.container-title-short	citation	string				true
+citation.contributor	citation	string | string[] | object | object[]				false
+citation.contributor.family-name	citation	string				false
+citation.contributor.given-name	citation	string				false
+citation.curator	citation	string | string[] | object | object[]				false
+citation.curator.family-name	citation	string				false
+citation.curator.given-name	citation	string				false
+citation.dimensions	citation	string				false
+citation.director	citation	string | string[] | object | object[]				false
+citation.director.family-name	citation	string				false
+citation.director.given-name	citation	string				false
+citation.division	citation	string				false
+citation.doi	citation	string				false
+citation.edition	citation	number | string				false
+citation.editor	citation	string | string[] | object | object[]				false
+citation.editor-translator	citation	string | string[] | object | object[]				false
+citation.editor-translator.family-name	citation	string				false
+citation.editor-translator.given-name	citation	string				false
+citation.editor.family-name	citation	string				false
+citation.editor.given-name	citation	string				false
+citation.editorial-director	citation	string | string[] | object | object[]				false
+citation.editorial-director.family-name	citation	string				false
+citation.editorial-director.given-name	citation	string				false
+citation.eissn	citation	string				false
+citation.elocation-id	citation	string				false
+citation.event	citation	string				true
+citation.event-date	citation	string | number | number[] | object				false
+citation.event-date.day	citation	number				false
+citation.event-date.month	citation	number				false
+citation.event-date.year	citation	number				false
+citation.event-place	citation	string				false
+citation.event-title	citation	string				false
+citation.executive-producer	citation	string | string[] | object | object[]				false
+citation.executive-producer.family-name	citation	string				false
+citation.executive-producer.given-name	citation	string				false
+citation.first-reference-note-number	citation	number | string				true
+citation.fulltext-url	citation	string				false
+citation.genre	citation	string				false
+citation.guest	citation	string | string[] | object | object[]				false
+citation.guest.family-name	citation	string				false
+citation.guest.given-name	citation	string				false
+citation.host	citation	string | string[] | object | object[]				false
+citation.host.family-name	citation	string				false
+citation.host.given-name	citation	string				false
+citation.id	citation	string | number				false
+citation.illustrator	citation	string | string[] | object | object[]				false
+citation.illustrator.family-name	citation	string				false
+citation.illustrator.given-name	citation	string				false
+citation.interviewer	citation	string | string[] | object | object[]				false
+citation.interviewer.family-name	citation	string				false
+citation.interviewer.given-name	citation	string				false
+citation.isbn	citation	string				false
+citation.issn	citation	string				false
+citation.issue	citation	number | string				false
+citation.issued	citation	string | number | number[] | object				false
+citation.issued.day	citation	number				false
+citation.issued.month	citation	number				false
+citation.issued.year	citation	number				false
+citation.jats-type	citation	string				false
+citation.jurisdiction	citation	string				false
+citation.keyword	citation	string				false
+citation.language	citation	string				false
+citation.license	citation	string				false
+citation.locator	citation	number | string				false
+citation.medium	citation	string				false
+citation.narrator	citation	string | string[] | object | object[]				false
+citation.narrator.family-name	citation	string				false
+citation.narrator.given-name	citation	string				false
+citation.note	citation	string				false
+citation.number	citation	number | string				false
+citation.number-of-pages	citation	number | string				false
+citation.number-of-volumes	citation	number | string				false
+citation.organizer	citation	string | string[] | object | object[]				false
+citation.organizer.family-name	citation	string				false
+citation.organizer.given-name	citation	string				false
+citation.original-author	citation	string | string[] | object | object[]				false
+citation.original-author.family-name	citation	string				false
+citation.original-author.given-name	citation	string				false
+citation.original-date	citation	string | number | number[] | object				false
+citation.original-date.day	citation	number				false
+citation.original-date.month	citation	number				false
+citation.original-date.year	citation	number				false
+citation.original-publisher	citation	string				false
+citation.original-publisher-place	citation	string				false
+citation.original-title	citation	string				false
+citation.page	citation	number | string				false
+citation.page-first	citation	number | string				false
+citation.page-last	citation	number | string				false
+citation.part-number	citation	number | string				false
+citation.part-title	citation	string				false
+citation.pdf-url	citation	string				false
+citation.performer	citation	string | string[] | object | object[]				false
+citation.performer.family-name	citation	string				false
+citation.performer.given-name	citation	string				false
+citation.pissn	citation	string				false
+citation.pmcid	citation	string				false
+citation.pmid	citation	string				false
+citation.printing-number	citation	number | string				false
+citation.producer	citation	string | string[] | object | object[]				false
+citation.producer.family-name	citation	string				false
+citation.producer.given-name	citation	string				false
+citation.public-url	citation	string				false
+citation.publisher	citation	string				false
+citation.publisher-location	citation	string				false
+citation.publisher-place	citation	string				false
+citation.recipient	citation	string | string[] | object | object[]				false
+citation.recipient.family-name	citation	string				false
+citation.recipient.given-name	citation	string				false
+citation.references	citation	string				false
+citation.reviewed-author	citation	string | string[] | object | object[]				false
+citation.reviewed-author.family-name	citation	string				false
+citation.reviewed-author.given-name	citation	string				false
+citation.reviewed-genre	citation	string				false
+citation.reviewed-title	citation	string				false
+citation.scale	citation	string				false
+citation.script-writer	citation	string | string[] | object | object[]				false
+citation.script-writer.family-name	citation	string				false
+citation.script-writer.given-name	citation	string				false
+citation.section	citation	number | string				false
+citation.series-creator	citation	string | string[] | object | object[]				false
+citation.series-creator.family-name	citation	string				false
+citation.series-creator.given-name	citation	string				false
+citation.source	citation	string				false
+citation.status	citation	string				false
+citation.subject	citation	string				false
+citation.submitted	citation	string | number | number[] | object				false
+citation.submitted.day	citation	number				false
+citation.submitted.month	citation	number				false
+citation.submitted.year	citation	number				false
+citation.supplement-number	citation	number | string				false
+citation.title	citation	string				false
+citation.title-short	citation	string				true
+citation.translator	citation	string | string[] | object | object[]				false
+citation.translator.family-name	citation	string				false
+citation.translator.given-name	citation	string				false
+citation.type	citation	enum(article,article-journal,article-magazine,article-newspaper,bill,book,broadcast,chapter,classic,collection,dataset,document,entry,entry-dictionary,entry-encyclopedia,event,figure,graphic,hearing,interview,legal_case,legislation,manuscript,map,motion_picture,musical_score,pamphlet,paper-conference,patent,performance,periodical,personal_communication,post,post-weblog,regulation,report,review,review-book,software,song,speech,standard,thesis,treaty,webpage)				false
+citation.url	citation	string				false
+citation.version	citation	number | string				false
+citation.volume	citation	number | string				false
+citation.volume-title	citation	string				false
+citation.year-suffix	citation	string				false
+citations-hover	references	boolean		$html-files	true	false
+cite-method	references	enum(citeproc,natbib,biblatex)		$pdf-all	citeproc	false
+citecolor	colors	string		$pdf-all,typst		false
+citeproc	references	boolean			true	false
+classoption	layout	string | string[]		$html-files,$pdf-all		false
+code-annotations	code	boolean | enum(hover,select,below,none)			below	false
+code-block-bg	code	string | boolean		$html-doc,$pdf-all		false
+code-block-border-left	code	string | boolean		$html-doc,$pdf-all		false
+code-block-height	reveal-layout	string		revealjs	500px	false
+code-copy	code	enum(hover) | boolean		$html-all	hover	false
+code-link	code	boolean	knitr	$html-files	false	false
+code-links	links	enum(false) | boolean | object | enum(repo,binder,devcontainer) | (object | enum(repo,binder,devcontainer))[]		$html-doc		false
+code-links.href	links	string		$html-doc		false
+code-links.icon	links	string		$html-doc		false
+code-links.rel	links	string		$html-doc		false
+code-links.target	links	string		$html-doc		false
+code-links.text	links	string		$html-doc		false
+code-tools	code	boolean | object		$html-doc	false	false
+code-tools.caption	code	string		$html-doc		false
+code-tools.source	code	boolean | string		$html-doc		false
+code-tools.toggle	code	boolean		$html-doc		false
+codefont	fonts	string		typst		false
+colorlinks	colors	boolean		$pdf-all	true	false
+colortheme	options	string		beamer		false
+colorthemeoptions	options	string | string[]		beamer		false
+columns	text	number		!$pdf-all,!$office-all,!$odt-all,!$html-all,!$docbook-all,typst		false
+comments	comments	enum(false) | object		$html-files		false
+comments.giscus	comments	object		$html-files		false
+comments.giscus.category	comments	string		$html-files		false
+comments.giscus.category-id	comments	string		$html-files		false
+comments.giscus.input-position	comments	enum(top,bottom)		$html-files		false
+comments.giscus.language	comments	string		$html-files		false
+comments.giscus.loading	comments	enum(lazy)		$html-files		false
+comments.giscus.mapping	comments	string | number		$html-files		false
+comments.giscus.reactions-enabled	comments	boolean		$html-files		false
+comments.giscus.repo	comments	string		$html-files		false
+comments.giscus.repo-id	comments	string		$html-files		false
+comments.giscus.theme	comments	string | enum(light,light_high_contrast,light_protanopia,light_tritanopia,dark,dark_high_contrast,dark_protanopia,dark_tritanopia,dark_dimmed,transparent_dark,cobalt,purple_dark,noborder_light,noborder_dark,noborder_gray,preferred_color_scheme) | object		$html-files		false
+comments.giscus.theme.dark	comments	string | enum(light,light_high_contrast,light_protanopia,light_tritanopia,dark,dark_high_contrast,dark_protanopia,dark_tritanopia,dark_dimmed,transparent_dark,cobalt,purple_dark,noborder_light,noborder_dark,noborder_gray,preferred_color_scheme)		$html-files		false
+comments.giscus.theme.light	comments	string | enum(light,light_high_contrast,light_protanopia,light_tritanopia,dark,dark_high_contrast,dark_protanopia,dark_tritanopia,dark_dimmed,transparent_dark,cobalt,purple_dark,noborder_light,noborder_dark,noborder_gray,preferred_color_scheme)		$html-files		false
+comments.hypothesis	comments	boolean | object		$html-files		false
+comments.hypothesis.assetRoot	comments	string		$html-files		false
+comments.hypothesis.branding	comments	object		$html-files		false
+comments.hypothesis.branding.accentColor	comments	string		$html-files		false
+comments.hypothesis.branding.annotationFontFamily	comments	string		$html-files		false
+comments.hypothesis.branding.appBackgroundColor	comments	string		$html-files		false
+comments.hypothesis.branding.ctaBackgroundColor	comments	string		$html-files		false
+comments.hypothesis.branding.selectionFontFamily	comments	string		$html-files		false
+comments.hypothesis.client-url	comments	string		$html-files		false
+comments.hypothesis.enableExperimentalNewNoteButton	comments	boolean		$html-files		false
+comments.hypothesis.externalContainerSelector	comments	string		$html-files		false
+comments.hypothesis.focus	comments	object		$html-files		false
+comments.hypothesis.focus.user	comments	object		$html-files		false
+comments.hypothesis.focus.user.displayName	comments	string		$html-files		false
+comments.hypothesis.focus.user.userid	comments	string		$html-files		false
+comments.hypothesis.focus.user.username	comments	string		$html-files		false
+comments.hypothesis.openSidebar	comments	boolean		$html-files		false
+comments.hypothesis.requestConfigFromFrame	comments	object		$html-files		false
+comments.hypothesis.requestConfigFromFrame.ancestorLevel	comments	number		$html-files		false
+comments.hypothesis.requestConfigFromFrame.origin	comments	string		$html-files		false
+comments.hypothesis.services	comments	object[]		$html-files		false
+comments.hypothesis.services.allowLeavingGroups	comments	boolean		$html-files		false
+comments.hypothesis.services.apiUrl	comments	string		$html-files		false
+comments.hypothesis.services.authority	comments	string		$html-files		false
+comments.hypothesis.services.enableShareLinks	comments	boolean		$html-files		false
+comments.hypothesis.services.grantToken	comments	string		$html-files		false
+comments.hypothesis.services.groups	comments	enum($rpc:requestGroups) | string[]		$html-files		false
+comments.hypothesis.services.icon	comments	string		$html-files		false
+comments.hypothesis.showHighlights	comments	boolean | enum(always,whenSidebarOpen,never)		$html-files	always	false
+comments.hypothesis.sidebarAppUrl	comments	string		$html-files		false
+comments.hypothesis.theme	comments	enum(classic,clean)		$html-files	classic	false
+comments.hypothesis.usernameUrl	comments	string		$html-files		false
+comments.utterances	comments	object		$html-files		false
+comments.utterances.issue-term	comments	string		$html-files		false
+comments.utterances.label	comments	string		$html-files		false
+comments.utterances.repo	comments	string		$html-files		false
+comments.utterances.theme	comments	string		$html-files		false
+contrastcolor	colors	string		context		false
+contributor	epub	string | object | object[]		$epub-all		false
+contributor.file-as	epub	string		$epub-all		false
+contributor.role	epub	string		$epub-all		false
+contributor.text	epub	string		$epub-all		false
+controls	reveal-navigation	boolean | enum(auto)		revealjs	auto	false
+controls-back-arrows	reveal-navigation	enum(faded,hidden,visible)		revealjs	faded	false
+controls-layout	reveal-navigation	enum(edges,bottom-right)		revealjs	edges	false
+controls-tutorial	reveal-navigation	boolean		revealjs	false	false
+copyright	attributes	object		$jats-all		false
+copyright	metadata	object | string		$html-doc,$jats-all		false
+copyright.holder	metadata	string | string[]		$html-doc,$jats-all		false
+copyright.statement	metadata	string | string[]		$html-doc,$jats-all		false
+copyright.year	metadata	string | number | (string | number)[]		$html-doc,$jats-all		false
+coverage	epub	string		$epub-all		false
+creator	epub	string | object | object[]		$epub-all		false
+creator.file-as	epub	string		$epub-all		false
+creator.role	epub	string		$epub-all		false
+creator.text	epub	string		$epub-all		false
+crossref	crossref	enum(false) | object				false
+crossref.appendix-delim	crossref	string				false
+crossref.appendix-title	crossref	string				false
+crossref.chapters	crossref	boolean				false
+crossref.cnj-labels	crossref	string				false
+crossref.cnj-prefix	crossref	string				false
+crossref.cnj-title	crossref	string				false
+crossref.cor-labels	crossref	string				false
+crossref.cor-prefix	crossref	string				false
+crossref.cor-title	crossref	string				false
+crossref.custom	crossref	object[]				false
+crossref.custom.caption-location	crossref	enum(top,bottom,margin)			bottom	false
+crossref.custom.caption-prefix	crossref	string				false
+crossref.custom.key	crossref	string				false
+crossref.custom.kind	crossref	enum(float)				false
+crossref.custom.latex-env	crossref	string				false
+crossref.custom.latex-list-of-description	crossref	string				false
+crossref.custom.latex-list-of-file-extension	crossref	string				false
+crossref.custom.reference-prefix	crossref	string				false
+crossref.custom.space-before-numbering	crossref	boolean			true	false
+crossref.def-labels	crossref	string				false
+crossref.def-prefix	crossref	string				false
+crossref.def-title	crossref	string				false
+crossref.eq-labels	crossref	string				false
+crossref.eq-prefix	crossref	string				false
+crossref.eq-title	crossref	string				false
+crossref.exm-labels	crossref	string				false
+crossref.exm-prefix	crossref	string				false
+crossref.exm-title	crossref	string				false
+crossref.exr-labels	crossref	string				false
+crossref.exr-prefix	crossref	string				false
+crossref.exr-title	crossref	string				false
+crossref.fig-labels	crossref	string				false
+crossref.fig-prefix	crossref	string				false
+crossref.fig-title	crossref	string				false
+crossref.labels	crossref	string				false
+crossref.lem-labels	crossref	string				false
+crossref.lem-prefix	crossref	string				false
+crossref.lem-title	crossref	string				false
+crossref.lof-title	crossref	string				false
+crossref.lol-title	crossref	string				false
+crossref.lot-title	crossref	string				false
+crossref.lst-labels	crossref	string				false
+crossref.lst-prefix	crossref	string				false
+crossref.lst-title	crossref	string				false
+crossref.prp-labels	crossref	string				false
+crossref.prp-prefix	crossref	string				false
+crossref.prp-title	crossref	string				false
+crossref.ref-hyperlink	crossref	boolean				false
+crossref.sec-labels	crossref	string				false
+crossref.sec-prefix	crossref	string				false
+crossref.subref-labels	crossref	string				false
+crossref.tbl-labels	crossref	string				false
+crossref.tbl-prefix	crossref	string				false
+crossref.tbl-title	crossref	string				false
+crossref.thm-labels	crossref	string				false
+crossref.thm-prefix	crossref	string				false
+crossref.thm-title	crossref	string				false
+crossref.title-delim	crossref	string				false
+crossrefs-hover	crossref	boolean		$html-files	true	false
+csl	references	path				false
+css	options	path | path[]		$html-all		false
+css-property-processing	render	enum(none,translate)		typst	translate	false
+data-dir	hidden	path				true
+date	attributes	string | object				false
+date-format	attributes	string				false
+date-meta	metadata	string		$html-all,$pdf-all		false
+date-modified	attributes	string | object		$html-doc		false
+date-modified.format	attributes	string		$html-doc		false
+date-modified.value	attributes	string		$html-doc		false
+date.format	attributes	string				false
+date.value	attributes	string				false
+default-image-extension	render	string				false
+default-timing	reveal-navigation	number		revealjs		false
+defaults	hidden	path[]				true
+description	metadata	string		odt,$office-all		false
+description-meta	metadata	string		$html-files		false
+df-print	tables	enum(default,kable,tibble,paged)	knitr		kable	false
+dir	language	enum(rtl,ltr)				false
+disable-layout	reveal-layout	boolean		revealjs	false	false
+display	reveal-hidden	string		revealjs	block	true
+document-css	options	boolean		$html-files	true	true
+documentclass	layout	string		$pdf-all	scrartcl	false
+doi	attributes	string		$html-doc		false
+dpi	render	number			96	false
+dump-args	hidden	boolean			false	true
+editor	editor	enum(source,visual) | object				false
+editor.markdown	editor	object				false
+editor.markdown.canonical	editor	boolean				false
+editor.markdown.references	editor	object				false
+editor.markdown.references.links	editor	boolean				false
+editor.markdown.references.location	editor	enum(block,section,document)				false
+editor.markdown.references.prefix	editor	string				false
+editor.markdown.wrap	editor	enum(sentence,none) | number				false
+editor.mode	editor	enum(source,visual)				false
+editor.render-on-save	editor	boolean	jupyter			false
+editor_options	editor	object				false
+editor_options.chunk_output_type	editor	enum(inline,console)				false
+email-obfuscation	options	enum(none,references,javascript)		$html-files	none	false
+email-version	email	enum(1,2)		email		false
+embed-resources	render	boolean		$html-files	false	false
+embedded	reveal-hidden	boolean		revealjs	false	true
+eol	text	enum(lf,crlf,native)		!$pdf-all,!$office-all,!$odt-all,!$html-all,!$docbook-all		false
+epub-chapter-level	epub	number		$epub-all	1	false
+epub-cover-image	epub	path		$epub-all		false
+epub-fonts	epub	path[]		$epub-all		false
+epub-metadata	epub	path		$epub-all		false
+epub-subdirectory	epub	path | any		$epub-all	EPUB	false
+epub-title-page	epub	boolean		$epub-all	true	false
+execute.cache	execute	boolean | enum(refresh)			false	false
+execute.daemon	execute	number | boolean			300	true
+execute.daemon-restart	execute	boolean			false	true
+execute.debug	execute	boolean			false	true
+execute.enabled	execute	boolean			true	true
+execute.engine	execute	string				false
+execute.freeze	execute	boolean | enum(auto)			false	false
+execute.ipynb	execute	boolean			false	true
+execute.julia	execute	object				false
+execute.julia.env	execute	string[]				false
+execute.julia.exeflags	execute	string[]				false
+execute.jupyter	execute	boolean | string | object				false
+execute.jupyter.kernelspec	execute	object				false
+execute.jupyter.kernelspec.display_name	execute	string				false
+execute.jupyter.kernelspec.language	execute	string				false
+execute.jupyter.kernelspec.name	execute	string				false
+execute.knitr	execute	boolean | object				false
+execute.knitr.opts_chunk	execute	object				false
+execute.knitr.opts_knit	execute	object				false
+execute.server	execute	enum(shiny) | object				true
+execute.server.ojs-export	execute	string | string[]				true
+execute.server.ojs-import	execute	string | string[]				true
+execute.server.type	execute	enum(shiny)				true
+expandable	dashboard	boolean		dashboard	true	false
+extract-media	render	path				false
+fail-if-warnings	hidden	boolean			false	false
+fig-asp	figures	number	knitr			false
+fig-dpi	figures	number				false
+fig-format	figures	enum(retina,png,jpeg,svg,pdf)				false
+fig-height	figures	number				false
+fig-responsive	figures	boolean		$html-all	true	false
+fig-width	figures	number				false
+file-scope	hidden	boolean			false	true
+filecolor	colors	string		$pdf-all,typst		false
+filters	render	(path | object)[]				false
+filters.at	render	enum(pre-ast,post-ast,pre-quarto,post-quarto,pre-render,post-render,pre-finalize,post-finalize)				false
+filters.path	render	path				false
+filters.type	render	string				false
+font-paths	fonts	string | string[]		typst		false
+fontcolor	colors	string		$html-doc		false
+fontenc	fonts	string		$pdf-all	T1	false
+fontfamily	fonts	string		$pdf-all,ms	Latin Modern	false
+fontfamilyoptions	fonts	string | string[]		$pdf-all		false
+fontsize	fonts	string		$html-doc,context,$pdf-all,typst		false
+fonttheme	options	string		beamer		false
+fontthemeoptions	options	string | string[]		beamer		false
+footer	includes	string		man		false
+footer	reveal-content	string		revealjs		false
+footertext	includes	string | string[]		context		false
+footnotes-hover	footnotes	boolean		$html-files	true	false
+format	epub	string		$epub-all		false
+format-links	links	boolean | string | object | (string | object)[]		$html-doc		false
+format-links.format	links	string		$html-doc		false
+format-links.href	links	string		$html-doc		false
+format-links.icon	links	string		$html-doc		false
+format-links.text	links	string		$html-doc		false
+fragment-in-url	reveal-navigation	boolean		revealjs	false	false
+fragments	reveal-transitions	boolean		revealjs	true	false
+from	render	string			markdown	false
+funding	funding	string | object | (string | object)[]				false
+funding.awards	funding	object | object[]				false
+funding.awards.description	funding	string				false
+funding.awards.id	funding	string				false
+funding.awards.investigator	funding	string | object | (string | object)[]				false
+funding.awards.investigator.institution	funding	string | object				false
+funding.awards.investigator.name	funding	string				false
+funding.awards.investigator.ref	funding	string				false
+funding.awards.name	funding	string				false
+funding.awards.recipient	funding	string | object | (string | object)[]				false
+funding.awards.recipient.institution	funding	string | object				false
+funding.awards.recipient.name	funding	string				false
+funding.awards.recipient.ref	funding	string				false
+funding.awards.source	funding	string | object | (string | object)[]				false
+funding.awards.source.country	funding	string				false
+funding.awards.source.text	funding	string				false
+funding.open-access	funding	string				false
+funding.statement	funding	string				false
+geometry	layout	string | string[]		$pdf-all		false
+grid	layout	object		$html-doc,typst		false
+grid.body-width	layout	string		$html-doc,typst		false
+grid.content-mode	layout	enum(auto,standard,full,slim)		$html-doc,typst		false
+grid.gutter-width	layout	string		$html-doc,typst		false
+grid.margin-width	layout	string		$html-doc,typst		false
+grid.sidebar-width	layout	string		$html-doc,typst		false
+group-position	epub	number		$epub-all		false
+hash	reveal-navigation	boolean		revealjs	true	false
+hash-one-based-index	reveal-navigation	boolean		revealjs	false	false
+hash-type	reveal-navigation	enum(number,title)		revealjs	title	false
+header	includes	string		man		false
+header-includes	includes	string | string[]				true
+headertext	includes	string | string[]		context		false
+height	reveal-layout	number | string		revealjs	700	false
+help	reveal-navigation	boolean		revealjs	true	false
+hide-cursor-time	reveal-navigation	number		revealjs	5000	false
+hide-inactive-cursor	reveal-navigation	boolean		revealjs	true	false
+highlight-style	code	object | string		$html-all,docx,ms,$pdf-all,typst		true
+highlight-style.dark	code	path		$html-all,docx,ms,$pdf-all,typst		true
+highlight-style.light	code	path		$html-all,docx,ms,$pdf-all,typst		true
+history	reveal-navigation	boolean		revealjs	true	false
+html-math-method	options	enum(plain,webtex,gladtex,mathml,mathjax,katex) | object		$html-doc,$epub-all,gfm		false
+html-math-method.method	options	enum(plain,webtex,gladtex,mathml,mathjax,katex)		$html-doc,$epub-all,gfm		false
+html-math-method.url	options	string		$html-doc,$epub-all,gfm		false
+html-pre-tag-processing	render	enum(none,parse)		typst		false
+html-q-tags	options	boolean		$html-all	false	false
+html-table-processing	render	enum(none)				false
+hyperrefoptions	layout	string | string[]		$pdf-all		false
+hyphenate	formatting	boolean		man	true	false
+ibooks	epub	object		$epub-all		false
+ibooks.scroll-axis	epub	enum(vertical,horizontal,default)		$epub-all		false
+ibooks.specified-fonts	epub	boolean		$epub-all		false
+ibooks.version	epub	string		$epub-all		false
+identifier	epub	string | object		$epub-all		false
+identifier-prefix	options	string		$html-files,$docbook-all,$markdown-all,haddock		false
+identifier.schema	epub	enum(ISBN-10,GTIN-13,UPC,ISMN-10,DOI,LCCN,GTIN-14,ISBN-13,Legal deposit number,URN,OCLC,ISMN-13,ISBN-A,JP,OLCC)		$epub-all		false
+identifier.text	epub	string		$epub-all		false
+ignore-args	hidden	boolean			false	true
+image	website	path | boolean		$html-doc		false
+image-alt	website	string		$html-doc		false
+image-height	website	string		$html-doc		false
+image-lazy-loading	website	boolean		$html-doc	true	false
+image-width	website	string		$html-doc		false
+include-after	includes	string | string[]				true
+include-after-body	includes	path | object | (path | object)[]				false
+include-after-body.file	includes	string				false
+include-after-body.text	includes	string				false
+include-before	includes	string | string[]				true
+include-before-body	includes	path | object | (path | object)[]				false
+include-before-body.file	includes	string				false
+include-before-body.text	includes	string				false
+include-in-header	includes	path | object | (path | object)[]				false
+include-in-header.file	includes	string				false
+include-in-header.text	includes	string				false
+includesource	includes	boolean		context	false	false
+incremental	slides	boolean		pptx,beamer,$html-pres	false	false
+indent	layout	boolean | string		$pdf-all,ms	false	false
+indented-code-classes	code	string[]		$html-all,docx,ms,$pdf-all		false
+indenting	formatting	string | string[]		context		false
+innertheme	options	string		beamer		false
+innerthemeoptions	options	string | string[]		beamer		false
+input-file	hidden	path				true
+input-files	hidden	path[]				true
+institute	attributes	object | string | (object | string)[]		$html-pres,beamer		false
+interlinespace	fonts	string | string[]		context		false
+ipynb-filters	render	string[]				false
+ipynb-output	options	enum(none,all,best)		ipynb	best	false
+ipynb-shell-interactivity	render	enum(null,all,last,last_expr,none,last_expr_or_assign)	jupyter			false
+journal	attributes	object		$jats-all		false
+jump-to-slide	reveal-navigation	boolean		revealjs	true	false
+keep-hidden	hidden	boolean		$html-doc	false	true
+keep-ipynb	render	boolean			false	false
+keep-md	render	boolean			false	false
+keep-source	hidden	boolean		$html-doc	false	true
+keep-tex	render	boolean		pdf,beamer	false	false
+keep-typ	render	boolean		typst	false	false
+keyboard	reveal-navigation	boolean		revealjs	true	false
+keywords	metadata	string | string[]		$asciidoc-all,$html-files,$pdf-all,context,odt,$office-all		false
+lang	language	string				false
+language	language	path | object				false
+latex-auto-install	latexmk	boolean		pdf,beamer	true	false
+latex-auto-mk	latexmk	boolean		pdf,beamer	true	false
+latex-clean	latexmk	boolean		pdf,beamer	true	false
+latex-input-paths	latexmk	string[]		pdf,beamer		false
+latex-makeindex	latexmk	string		pdf,beamer	makeindex	false
+latex-makeindex-opts	latexmk	string[]		pdf,beamer		false
+latex-max-runs	latexmk	number		pdf,beamer	10	false
+latex-min-runs	latexmk	number		pdf,beamer	1	false
+latex-output-dir	latexmk	string		pdf,beamer		false
+latex-tinytex	latexmk	boolean		pdf,beamer		false
+latex-tlmgr-opts	latexmk	string[]		pdf,beamer		false
+layout	layout	string | string[]		context		false
+license	metadata	object | string | (object | string)[]		$html-doc,$jats-all		false
+license.link	metadata	string		$html-doc,$jats-all		false
+license.text	metadata	string		$html-doc,$jats-all		false
+license.type	metadata	string		$html-doc,$jats-all		false
+lightbox	lightbox	boolean | enum(auto) | object		$html-doc		false
+lightbox.css-class	lightbox	string		$html-doc		false
+lightbox.desc-position	lightbox	enum(top,bottom,left,right)		$html-doc		false
+lightbox.effect	lightbox	enum(fade,zoom,none)		$html-doc		false
+lightbox.loop	lightbox	boolean		$html-doc		false
+lightbox.match	lightbox	enum(auto)		$html-doc		false
+lineheight	fonts	string		ms		false
+linestretch	fonts	string | number		$html-doc,context,$pdf-all,typst		false
+link-bibliography	references	boolean		$pdf-all,docx		false
+link-citations	references	boolean		$pdf-all,docx		false
+link-external-filter	links	string		$html-doc,revealjs		false
+link-external-icon	links	boolean		$html-doc,revealjs		false
+link-external-newwindow	links	boolean		$html-doc,revealjs		false
+linkcolor	colors	string		$html-doc,context,$pdf-all,typst		false
+links-as-notes	footnotes	boolean		$pdf-all	false	false
+linkstyle	fonts	string		context		false
+list-tables	formatting	boolean		rst	false	false
+listing	listing	boolean | string | object | (string | object)[]		$html-doc		false
+listing.categories	listing	boolean | enum(numbered,unnumbered,cloud)		$html-doc		false
+listing.contents	listing	string | object | (string | object)[]		$html-doc		false
+listing.contents.author	listing	string | string[]		$html-doc		false
+listing.contents.date	listing	string		$html-doc		false
+listing.contents.subtitle	listing	string		$html-doc		false
+listing.contents.title	listing	string		$html-doc		false
+listing.date-format	listing	string		$html-doc		false
+listing.exclude	listing	object | object[]		$html-doc		false
+listing.feed	listing	boolean | object		$html-doc		false
+listing.feed.categories	listing	string | string[]		$html-doc		false
+listing.feed.description	listing	string		$html-doc		false
+listing.feed.image	listing	path		$html-doc		false
+listing.feed.items	listing	number		$html-doc		false
+listing.feed.language	listing	string		$html-doc		false
+listing.feed.title	listing	string		$html-doc		false
+listing.feed.type	listing	enum(full,partial,metadata)		$html-doc		false
+listing.feed.xml-stylesheet	listing	path		$html-doc		false
+listing.field-display-names	listing	object		$html-doc		false
+listing.field-links	listing	string[]		$html-doc		false
+listing.field-required	listing	string[]		$html-doc		false
+listing.field-types	listing	object		$html-doc		false
+listing.fields	listing	string[]		$html-doc		false
+listing.filter-ui	listing	boolean | string[]		$html-doc		false
+listing.grid-columns	listing	number		$html-doc		false
+listing.grid-item-align	listing	enum(left,right,center)		$html-doc		false
+listing.grid-item-border	listing	boolean		$html-doc		false
+listing.id	listing	string		$html-doc		false
+listing.image-align	listing	enum(left,right)		$html-doc		false
+listing.image-height	listing	string		$html-doc		false
+listing.image-lazy-loading	listing	boolean		$html-doc		false
+listing.image-placeholder	listing	string		$html-doc		false
+listing.include	listing	object | object[]		$html-doc		false
+listing.max-description-length	listing	number		$html-doc		false
+listing.max-items	listing	number		$html-doc		false
+listing.page-size	listing	number		$html-doc		false
+listing.sort	listing	boolean | string | string[]		$html-doc		false
+listing.sort-ui	listing	boolean | string[]		$html-doc		false
+listing.table-hover	listing	boolean		$html-doc		false
+listing.table-striped	listing	boolean		$html-doc		false
+listing.template	listing	path		$html-doc		false
+listing.template-params	listing	object		$html-doc		false
+listing.type	listing	enum(default,table,grid,custom)		$html-doc		false
+listings	code	boolean		$pdf-all		false
+lof	toc	boolean		$pdf-all,typst	false	false
+log-file	hidden	path				true
+logo	dashboard	enum(false) | string | object | object		dashboard		false
+logo	options	path		beamer		false
+logo	reveal-content	enum(false) | string | object | object		revealjs		false
+logo	typst	enum(false) | string | object | object		typst		false
+logo.alt	dashboard	string		dashboard		false
+logo.alt	reveal-content	string		revealjs		false
+logo.alt	typst	string		typst		false
+logo.dark	dashboard	string | object		dashboard		false
+logo.dark	reveal-content	string | object		revealjs		false
+logo.dark	typst	string | object		typst		false
+logo.dark.alt	dashboard	string		dashboard		false
+logo.dark.alt	reveal-content	string		revealjs		false
+logo.dark.alt	typst	string		typst		false
+logo.dark.path	dashboard	path		dashboard		false
+logo.dark.path	reveal-content	path		revealjs		false
+logo.dark.path	typst	path		typst		false
+logo.light	dashboard	string | object		dashboard		false
+logo.light	reveal-content	string | object		revealjs		false
+logo.light	typst	string | object		typst		false
+logo.light.alt	dashboard	string		dashboard		false
+logo.light.alt	reveal-content	string		revealjs		false
+logo.light.alt	typst	string		typst		false
+logo.light.path	dashboard	path		dashboard		false
+logo.light.path	reveal-content	path		revealjs		false
+logo.light.path	typst	path		typst		false
+logo.path	dashboard	path		dashboard		false
+logo.path	reveal-content	path		revealjs		false
+logo.path	typst	path		typst		false
+loop	reveal-navigation	boolean		revealjs	false	false
+lot	toc	boolean		$pdf-all,typst	false	false
+mainfont	fonts	string		$html-doc,context,$pdf-all,typst		false
+mainfontoptions	fonts	string | string[]		$pdf-all		false
+margin	layout	number | object		revealjs,typst	0.1	false
+margin-bottom	layout	string		$html-files,context,$pdf-all		false
+margin-geometry	typst	object		typst		false
+margin-geometry.clearance	typst	string		typst		false
+margin-geometry.inner	typst	object		typst		false
+margin-geometry.inner.far	typst	string		typst		false
+margin-geometry.inner.separation	typst	string		typst		false
+margin-geometry.inner.width	typst	string		typst		false
+margin-geometry.outer	typst	object		typst		false
+margin-geometry.outer.far	typst	string		typst		false
+margin-geometry.outer.separation	typst	string		typst		false
+margin-geometry.outer.width	typst	string		typst		false
+margin-left	layout	string		$html-files,context,$pdf-all		false
+margin-right	layout	string		$html-files,context,$pdf-all		false
+margin-top	layout	string		$html-files,context,$pdf-all		false
+margin.bottom	layout	string		revealjs,typst		false
+margin.left	layout	string		revealjs,typst		false
+margin.right	layout	string		revealjs,typst		false
+margin.top	layout	string		revealjs,typst		false
+margin.x	layout	string		revealjs,typst		false
+margin.y	layout	string		revealjs,typst		false
+markdown-headings	options	enum(setext,atx)		$markdown-all,ipynb	atx	false
+mathfont	fonts	string		$pdf-all,typst		false
+mathfontoptions	fonts	string | string[]		$pdf-all		false
+max-scale	reveal-layout	number		revealjs	2	false
+max-width	layout	string		$html-files		false
+menu	reveal-tools	boolean | object		revealjs		false
+menu.numbers	reveal-tools	boolean		revealjs		false
+menu.side	reveal-tools	enum(left,right)		revealjs	left	false
+menu.use-text-content-for-missing-titles	reveal-tools	boolean		revealjs		false
+menu.width	reveal-tools	string		revealjs	normal	false
+merge-includes	hidden	boolean			true	true
+mermaid	mermaid	object		$html-files		false
+mermaid.theme	mermaid	enum(default,dark,forest,neutral)		$html-files		false
+metadata	hidden	object				true
+metadata-file	includes	path				true
+metadata-files	includes	path[]				false
+microtypeoptions	fonts	string | string[]		$pdf-all		false
+min-scale	reveal-layout	number		revealjs	0.2	false
+minimal	options	boolean		$html-doc	false	false
+mobile-view-distance	reveal-media	number		revealjs	2	false
+monobackgroundcolor	colors	string		html,html4,html5,slidy,slideous,s5,dzslides		false
+monofont	fonts	string		$html-doc,context,$pdf-all		false
+monofontoptions	fonts	string | string[]		$pdf-all		false
+mouse-wheel	reveal-navigation	boolean		revealjs	false	false
+multiplex	reveal-tools	boolean | object		revealjs		false
+multiplex.id	reveal-tools	string		revealjs		false
+multiplex.secret	reveal-tools	string		revealjs		false
+multiplex.url	reveal-tools	string		revealjs		false
+natbiboptions	references	string | string[]		$pdf-all		false
+nav-buttons	dashboard	string | object | (string | object)[]		dashboard		false
+nav-buttons.aria-label	dashboard	string		dashboard		false
+nav-buttons.href	dashboard	string		dashboard		false
+nav-buttons.icon	dashboard	string		dashboard		false
+nav-buttons.rel	dashboard	string		dashboard		false
+nav-buttons.target	dashboard	string		dashboard		false
+nav-buttons.text	dashboard	string		dashboard		false
+nav-buttons.title	dashboard	string		dashboard		false
+navigation	options	enum(empty,frame,vertical,horizontal)		beamer		false
+navigation-mode	reveal-navigation	enum(linear,vertical,grid)		revealjs	linear	false
+notebook-links	links	boolean | enum(inline,global)		$html-doc		false
+notebook-preview-options	links	object		$html-doc		false
+notebook-preview-options.back	links	boolean		$html-doc		false
+notebook-subarticles	links	boolean		$jats-all		false
+notebook-view	links	boolean | string | object | (string | object)[]		$html-doc		false
+notebook-view-style	links	enum(document,notebook)		$html-doc		true
+notebook-view.download-url	links	string		$html-doc		false
+notebook-view.notebook	links	string		$html-doc		false
+notebook-view.title	links	string | boolean		$html-doc		false
+notebook-view.url	links	string		$html-doc		false
+notes	attributes	string		$jats-all		false
+notes-after-punctuation	references	boolean		$pdf-all,docx		false
+number-depth	numbering	number		$html-all,$pdf-all,docx		false
+number-offset	numbering	number | number[]		$html-all	[0,0,0,0,0,0]	false
+number-sections	numbering	boolean			false	false
+ojs-engine	ojs	boolean		$html-files		false
+order	attributes	number				false
+orientation	dashboard	enum(rows,columns)		dashboard		false
+other-links	links	enum(false) | object[]		$html-doc		false
+other-links.href	links	string		$html-doc		false
+other-links.icon	links	string		$html-doc		false
+other-links.rel	links	string		$html-doc		false
+other-links.target	links	string		$html-doc		false
+other-links.text	links	string		$html-doc		false
+outertheme	options	string		beamer		false
+outerthemeoptions	options	string | string[]		beamer		false
+output-divs	hidden	boolean			true	true
+output-ext	render	string				false
+output-file	render	path | enum(null)			Input filename with output extension (e.g. .pdf, .html, etc.)	false
+output-location	reveal-content	enum(default,fragment,slide,column,column-fragment)		revealjs		false
+overview	reveal-tools	boolean		revealjs	true	false
+page-layout	layout	enum(article,full,custom)		$html-doc	article	false
+page-numbering	numbering	boolean | string		typst		false
+page-progression-direction	epub	enum(ltr,rtl)		$epub-all		false
+page-width	layout	number		docx,$odt-all		false
+pagenumbering	numbering	string | string[]		context		false
+pagestyle	layout	string		$pdf-all	plain	false
+pagetitle	metadata	string		$html-files		false
+papersize	layout	string		$pdf-all,typst		false
+parallax-background-horizontal	reveal-media	number		revealjs	200	false
+parallax-background-image	reveal-media	path		revealjs		false
+parallax-background-size	reveal-media	string		revealjs		false
+parallax-background-vertical	reveal-media	number		revealjs	50	false
+pause	reveal-navigation	boolean		revealjs	true	false
+pdf-engine	options	enum(pdflatex,lualatex,xelatex,latexmk,tectonic,wkhtmltopdf,weasyprint,pagedjs-cli,prince,context,pdfroff,typst)		$pdf-all,ms,context		false
+pdf-engine-opt	options	string		$pdf-all,ms,context		false
+pdf-engine-opts	options	string[]		$pdf-all,ms,context		false
+pdf-max-pages-per-slide	reveal-print	number		revealjs		false
+pdf-page-height-offset	reveal-print	number		revealjs	-1	false
+pdf-separate-fragments	reveal-print	boolean		revealjs	false	false
+pdf-standard	pdfa	enum(1.4,1.5,1.6,1.7,2.0,a-1b,a-2a,a-2b,a-2u,a-3a,a-3b,a-3u,a-4,a-4f,a-1a,a-4e,ua-1,ua-2,x-4,x-4p,x-5g,x-5n,x-5pg,x-6,x-6n,x-6p) | enum(1.4,1.5,1.6,1.7,2.0,a-1b,a-2a,a-2b,a-2u,a-3a,a-3b,a-3u,a-4,a-4f,a-1a,a-4e,ua-1,ua-2,x-4,x-4p,x-5g,x-5n,x-5pg,x-6,x-6n,x-6p)[]		$pdf-all,typst		false
+pdfa	pdfa	boolean | string		context		false
+pdfaiccprofile	pdfa	string | string[]		context		false
+pdfaintent	pdfa	string		context		false
+plotly-connected	render	boolean	jupyter		false	false
+pointsize	fonts	string		ms		false
+prefer-html	hidden	boolean		$markdown-all	false	true
+preload-iframes	reveal-media	enum(null,true,false)		revealjs	null	false
+preserve-tabs	text	boolean		!$pdf-all,!$office-all,!$odt-all,!$html-all,!$docbook-all	false	false
+preview-links	reveal-media	enum(auto) | boolean		revealjs	auto	false
+preview-mode	options	string		$jats-all,gfm		false
+progress	reveal-navigation	boolean		revealjs	true	false
+quarto-required	options	string				false
+reader	render	string			markdown	false
+reference-doc	options	path		$office-all,odt		false
+reference-location	footnotes	enum(block,section,margin,document)		$markdown-all,muse,$html-files,pdf,typst	document	false
+relation	epub	string		$epub-all		false
+repo-actions	website	boolean | enum(none,edit,source,issue) | enum(none,edit,source,issue)[]		$html-doc		false
+request-headers	hidden	string[][]				true
+resource-path	render	path[]			["."]	false
+resources	includes	string | string[]		$html-all		false
+respect-user-color-scheme	options	boolean		$html-doc	false	false
+respond-to-hash-changes	reveal-navigation	boolean		revealjs	true	false
+revealjs-url	library	path		revealjs		false
+rights	epub	string		$epub-all		false
+rtl	slides	boolean		revealjs	false	false
+s5-url	library	string		s5		false
+sansfont	fonts	string		$pdf-all		false
+sansfontoptions	fonts	string | string[]		$pdf-all		false
+scroll-view	reveal-tools	boolean | object		revealjs		false
+scroll-view.activate	reveal-tools	boolean		revealjs		false
+scroll-view.activation-width	reveal-tools	number		revealjs		false
+scroll-view.layout	reveal-tools	enum(compact,full)		revealjs	full	false
+scroll-view.progress	reveal-tools	boolean | enum(auto)		revealjs	auto	false
+scroll-view.snap	reveal-tools	enum(mandatory,proximity,false)		revealjs	mandatory	false
+scrollable	reveal-content	boolean		revealjs	false	false
+scrolling	dashboard	boolean		dashboard	false	false
+search	website	boolean		$html-doc	true	false
+secnumdepth	numbering	number		$pdf-all		true
+section	options	number		man		false
+section-divs	options	boolean		$html-doc	true	false
+section-numbering	numbering	string		typst		false
+section-titles	options	boolean		beamer	true	false
+self-contained	render	boolean		$html-files	false	true
+self-contained-math	render	boolean		$html-files	false	false
+shift-heading-level-by	numbering	number				false
+shortcodes	render	path[]				false
+shorthands	language	boolean		pdf,beamer	false	false
+show-notes	slides	boolean | enum(separate-page)		revealjs	false	false
+show-slide-number	slides	enum(all,print,speaker)		revealjs	all	false
+shuffle	reveal-navigation	boolean		revealjs	false	false
+slide-level	slides	number		pptx,beamer,$html-pres	2	false
+slide-number	slides	boolean | enum(h.v,h/v,c,c/t)		revealjs	false	false
+slide-tone	reveal-navigation	boolean		revealjs	false	false
+slideous-url	library	string		slideous		false
+slidy-url	library	string		slidy		false
+smaller	reveal-content	boolean		revealjs	false	false
+smooth-scroll	options	boolean		$html-doc	false	false
+split-level	formatting	number		$epub-all,chunkedhtml	1	false
+strip-comments	text	boolean		$markdown-all,textile,$html-files		false
+subject	metadata	string | object		$pdf-all,$office-all,odt,$epub-all		false
+subject.authority	metadata	string		$pdf-all,$office-all,odt,$epub-all		false
+subject.term	metadata	string		$pdf-all,$office-all,odt,$epub-all		false
+subject.text	metadata	string		$pdf-all,$office-all,odt,$epub-all		false
+subtitle	attributes	string		$pdf-all,$html-all,context,muse,odt,docx		false
+syntax-definition	code	path		$html-all,docx,ms,$pdf-all,typst		true
+syntax-definitions	code	path[]		$html-all,docx,ms,$pdf-all,typst		false
+syntax-highlighting	code	object | string		$html-all,docx,ms,$pdf-all,typst		false
+syntax-highlighting.dark	code	path		$html-all,docx,ms,$pdf-all,typst		false
+syntax-highlighting.light	code	path		$html-all,docx,ms,$pdf-all,typst		false
+tab-stop	text	number		!$pdf-all,!$office-all,!$odt-all,!$html-all,!$docbook-all		false
+table-of-contents	toc	boolean		!man,!$docbook-all,!$jats-all		false
+tabsets	options	boolean		$html-doc	true	false
+tags	attributes	string[]		$jats-all		false
+template	render	path				false
+template-partials	render	path | path[]				false
+thanks	attributes	string		$pdf-all,typst		false
+theme	options	string | string[] | object		$html-doc,revealjs,beamer,dashboard		false
+theme.dark	options	string | string[]		$html-doc,revealjs,beamer,dashboard		false
+theme.light	options	string | string[]		$html-doc,revealjs,beamer,dashboard		false
+themeoptions	options	string | string[]		beamer		false
+theorem-appearance	typst	enum(simple,fancy,clouds,rainbow)		typst	simple	false
+title	attributes	string				false
+title-block-banner	layout	string | boolean		$html-doc		false
+title-block-banner-color	layout	string		$html-doc		false
+title-block-categories	layout	boolean		$html-doc	true	false
+title-block-style	layout	enum(default,plain,manuscript,none)		$html-doc	default	false
+title-meta	metadata	string		$pdf-all		false
+title-prefix	metadata	string		$html-files		false
+title-slide-attributes	slides	object		revealjs		false
+title-slide-attributes.data-background-color	slides	string		revealjs		false
+title-slide-attributes.data-background-image	slides	string		revealjs		false
+title-slide-attributes.data-background-opacity	slides	string		revealjs		false
+title-slide-attributes.data-background-position	slides	string		revealjs		false
+title-slide-attributes.data-background-repeat	slides	string		revealjs		false
+title-slide-attributes.data-background-size	slides	string		revealjs		false
+title-slide-style	slides	enum(pandoc,default)		revealjs	default	false
+titlegraphic	options	path		beamer		false
+to	hidden	string			html	true
+toc	toc	boolean		!man,!$docbook-all,!$jats-all		false
+toc-depth	toc	number		!man,!$docbook-all,!$jats-all,!beamer		false
+toc-expand	toc	number | boolean		$html-doc	1	false
+toc-indent	toc	string		typst		false
+toc-location	toc	enum(body,left,right,left-body,right-body)		$html-doc	right	false
+toc-title	toc	string		$epub-all,$odt-all,$office-all,$pdf-all,$html-doc,revealjs		false
+toccolor	colors	string		$pdf-all		false
+top-level-division	numbering	enum(default,section,chapter,part)		$pdf-all,context,$docbook-all,tei		false
+touch	reveal-navigation	boolean		revealjs	true	false
+trace	hidden	boolean			false	false
+track-changes	hidden	enum(accept,reject,all)		docx	accept	true
+transition	reveal-transitions	enum(none,fade,slide,convex,concave,zoom)		revealjs	none	false
+transition-speed	reveal-transitions	enum(default,fast,slow)		revealjs	default	false
+type	epub	string		$epub-all		false
+urlcolor	colors	string		$pdf-all		false
+use-rsvg-convert	render	boolean		$pdf-all	true	false
+variables	hidden	object				true
+variant	options	string		$markdown-all		false
+verbosity	hidden	enum(ERROR,WARNING,INFO)			WARNING	true
+view-distance	reveal-media	number		revealjs	3	false
+whitespace	fonts	string		context		false
+width	reveal-layout	number | string		revealjs	1050	false
+wrap	text	enum(auto,none,preserve)		!$pdf-all,!$office-all,!$odt-all,!$html-all,!$docbook-all	auto	false
+writer	hidden	string			html	true
+zotero	editor	boolean | string | string[]				false

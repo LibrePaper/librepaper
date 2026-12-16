@@ -21,6 +21,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+// Bun rejects a flow list whose continuation lines are not indented further.
+function joinFlowLists(text) {
+  return text.replace(/enum: \[[^\]]*\]/g, (list) => list.replace(/\s*\n\s*/g, ' '));
+}
+
 const execFileAsync = promisify(execFile);
 const OUT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "names", "quarto");
 
@@ -96,7 +101,7 @@ const listOf = (v) => {
   if (isObj(v) && Array.isArray(v.schemas)) return v.schemas;
   return [v];
 };
-const readYaml = (file) => Bun.YAML.parse(readFileSync(file, "utf8")) ?? [];
+const readYaml = (file) => Bun.YAML.parse(joinFlowLists(readFileSync(file, "utf8"))) ?? [];
 const yamlFiles = (dir, prefix) =>
   readdirSync(dir)
     .filter((f) => f.startsWith(prefix) && f.endsWith(".yml"))
