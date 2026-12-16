@@ -3792,5 +3792,12 @@
   "pm_reset_blocked": "Appliquez ou abandonnez le brouillon avant de restaurer l’exemple.",
   "pm_resolve_source_first": "Appliquez ou abandonnez le brouillon avant de continuer.",
   "pm_reset_confirm": "Restaurer l’exemple fourni pour ce format ? Le brouillon local enregistré sera remplacé.",
-  "pm_reset_done": "Exemple restauré"
+  "pm_reset_done": "Exemple restauré",
+  "pm_search": "Rechercher dans le document",
+  "pm_search_placeholder": "Rechercher",
+  "pm_search_no_matches": "Aucun résultat",
+  "pm_vim_mode": "Mode Vim : {mode}",
+  "pm_vim_normal": "NORMAL",
+  "pm_vim_insert": "INSERTION",
+  "pm_vim_unsupported": "Commande Vim non prise en charge : {keys}"
 }

@@ -3777,5 +3777,12 @@
   "pm_reset_blocked": "サンプルを復元する前に、ソースの下書きを適用または破棄してください。",
   "pm_resolve_source_first": "続行する前に、ソースの下書きを適用または破棄してください。",
   "pm_reset_confirm": "この形式の組み込みサンプルを復元しますか？保存済みのローカル下書きは置き換えられます。",
-  "pm_reset_done": "サンプルを復元しました"
+  "pm_reset_done": "サンプルを復元しました",
+  "pm_search": "文書内を検索",
+  "pm_search_placeholder": "検索",
+  "pm_search_no_matches": "一致なし",
+  "pm_vim_mode": "Vim モード: {mode}",
+  "pm_vim_normal": "ノーマル",
+  "pm_vim_insert": "挿入",
+  "pm_vim_unsupported": "未対応の Vim コマンド: {keys}"
 }

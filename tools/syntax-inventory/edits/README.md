@@ -41,3 +41,16 @@ Every fixture also gets these checks without asking for them:
 - Definitions and settings (`\newcommand`, `#let`, `#set`, `\usepackage`) are not manuscript text. Put their markup in `hidden`. When they stand in the body as a block of their own, list them under `objects`.
 - Records with context `preamble` or `metadata` sit above the manuscript. Put their markup in `hidden` and leave out `type` and `objects`. The spec does not say whether titles and authors can be typed in place, so no fixture claims it.
 - Records with context `math` are wrapped in a display equation by the runner when they have no math delimiters of their own. Use `objects: ['$whole']`. If the example also holds prose, list its targets as usual.
+
+## Running
+
+```sh
+cd tools/pm
+bun run edits                              # rebuild fixtures.json and run every check
+EDITS_REPORT=/tmp/edits.md bun run edits   # also write a summary table
+EDITS_UPDATE=1 bun run edits               # accept today's failures as the known gaps
+```
+
+`tools/pm/edits-known-gaps.json` lists the checks the editor fails today and why. A check that fails and is not listed breaks the run. So does a listed check that now passes: remove it from the file, or run with `EDITS_UPDATE=1`. Read the diff of that file before committing it, since an update also accepts new failures.
+
+The checks drive the parser, position map and planner without a browser. Undo here means that reversing the planned source change restores the file. Undo through the shared session, keyboard gestures, selection and clipboard need the browser tests.

@@ -3792,5 +3792,12 @@
   "pm_reset_blocked": "Apply or discard the source draft before restoring the sample.",
   "pm_resolve_source_first": "Apply or discard the source draft before continuing.",
   "pm_reset_confirm": "Restore the built-in sample for this format? This replaces its saved local draft.",
-  "pm_reset_done": "Sample restored"
+  "pm_reset_done": "Sample restored",
+  "pm_search": "Find in document",
+  "pm_search_placeholder": "Find",
+  "pm_search_no_matches": "No matches",
+  "pm_vim_mode": "Vim: {mode}",
+  "pm_vim_normal": "NORMAL",
+  "pm_vim_insert": "INSERT",
+  "pm_vim_unsupported": "Unsupported Vim command: {keys}"
 }

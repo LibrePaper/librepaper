@@ -3792,5 +3792,12 @@
   "pm_reset_blocked": "Aplica o descarta el borrador antes de restaurar el ejemplo.",
   "pm_resolve_source_first": "Aplica o descarta el borrador antes de continuar.",
   "pm_reset_confirm": "¿Restaurar el ejemplo incluido para este formato? Se reemplazará el borrador local guardado.",
-  "pm_reset_done": "Ejemplo restaurado"
+  "pm_reset_done": "Ejemplo restaurado",
+  "pm_search": "Buscar en el documento",
+  "pm_search_placeholder": "Buscar",
+  "pm_search_no_matches": "Sin coincidencias",
+  "pm_vim_mode": "Modo Vim: {mode}",
+  "pm_vim_normal": "NORMAL",
+  "pm_vim_insert": "INSERTAR",
+  "pm_vim_unsupported": "Comando de Vim no compatible: {keys}"
 }

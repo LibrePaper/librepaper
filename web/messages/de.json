@@ -3792,5 +3792,12 @@
   "pm_reset_blocked": "Wende den Quelltextentwurf an oder verwirf ihn, bevor du das Beispiel wiederherstellst.",
   "pm_resolve_source_first": "Wende den Quelltextentwurf an oder verwirf ihn, bevor du fortfährst.",
   "pm_reset_confirm": "Das integrierte Beispiel für dieses Format wiederherstellen? Der gespeicherte lokale Entwurf wird ersetzt.",
-  "pm_reset_done": "Beispiel wiederhergestellt"
+  "pm_reset_done": "Beispiel wiederhergestellt",
+  "pm_search": "Im Dokument suchen",
+  "pm_search_placeholder": "Suchen",
+  "pm_search_no_matches": "Keine Treffer",
+  "pm_vim_mode": "Vim-Modus: {mode}",
+  "pm_vim_normal": "NORMAL",
+  "pm_vim_insert": "EINFÜGEN",
+  "pm_vim_unsupported": "Nicht unterstützter Vim-Befehl: {keys}"
 }

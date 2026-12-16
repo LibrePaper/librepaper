@@ -1,5 +1,6 @@
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
+import { checkParagraphs } from "../../../tools/pm/paragraph-browser-cases.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -50,6 +51,20 @@ Gamma.
   markdown: { format: "markdown", ext: "md", source: `Alpha <!-- inline note hidden from Visual --> beta.\n\n<!-- standalone note hidden from Visual -->\n\nGamma.` },
   quarto: { format: "quarto", ext: "qmd", source: `---\ntitle: Comment preservation\nformat: html\n---\n\nAlpha <!-- inline note hidden from Visual --> beta.\n\n<!-- standalone note hidden from Visual -->\n\nGamma.` },
 };
+const vimCases = {
+  latex: { format: "latex", ext: "tex", source: String.raw`\documentclass{article}
+\begin{document}
+\section{Navigation}
+Repeated same same same.
+The \textbf{targetword} remains bold.
+${"Visible-row navigation uses words long enough to wrap across the page. ".repeat(28)}
+\section{Ending}
+endingtoken
+\end{document}` },
+  typst: { format: "typst", ext: "typ", source: `= Navigation\n\nRepeated same same same.\n\nThe *targetword* remains bold.\n\n${"Visible-row navigation uses words long enough to wrap across the page. ".repeat(28)}\n\n= Ending\n\nendingtoken` },
+  markdown: { format: "markdown", ext: "md", source: `# Navigation\n\nRepeated same same same.\n\nThe **targetword** remains bold.\n\n${"Visible-row navigation uses words long enough to wrap across the page. ".repeat(28)}\n\n# Ending\n\nendingtoken` },
+  quarto: { format: "quarto", ext: "qmd", source: `---\ntitle: Vim navigation\n---\n\n# Navigation\n\nRepeated same same same.\n\nThe **targetword** remains bold.\n\n${"Visible-row navigation uses words long enough to wrap across the page. ".repeat(28)}\n\n# Ending\n\nendingtoken` },
+};
 const pageSource = [
   `import ${JSON.stringify(join(root, "web/src/styles/app.css"))};`,
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
@@ -59,13 +74,21 @@ const pageSource = [
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `const samples = ${JSON.stringify(samples)};`,
   `const commentCases = ${JSON.stringify(commentCases)};`,
+  `const vimCases = ${JSON.stringify(vimCases)};`,
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current;`,
-  `window.mountPaper = async (name, withComments=false) => { if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); } const spec=(withComments?commentCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true}}); await tick(); current={host,session,file,component}; return session.textOf(file).toString(); };`,
+  `window.mountPaper = async (name, withComments=false, keys="default", useVimCase=false) => { if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); } const spec=(withComments?commentCases:useVimCase?vimCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true}}); await tick(); current={host,session,file,component}; return session.textOf(file).toString(); };`,
+  `window.mountCustomPaper = async (format,source,keys="default") => {
+    const saved = samples[format];
+    samples[format] = { ...saved, source };
+    try { return await window.mountPaper(format,false,keys); }
+    finally { samples[format] = saved; }
+  };`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.switchSource = async visual => { current.component.$set({visual}); await tick(); };`,
+  `window.selectionRange = () => { const selection=document.querySelector(".pm-paper").pmEditor.state.selection; return [selection.from,selection.to]; };`,
   `window.caretAt = (needle, offset=0) => {
     const pm = document.querySelector(".pm-paper").pmEditor;
     let target;
@@ -77,6 +100,8 @@ const pageSource = [
     pm.focus();
     return true;
   };`,
+  `window.wordAtCaret = () => { const pm=document.querySelector(".pm-paper").pmEditor; const $head=pm.state.doc.resolve(pm.state.selection.head); const text=$head.parent.textContent; const offset=Math.min($head.parentOffset,Math.max(0,text.length-1)); return [...text.matchAll(/[\\p{L}\\p{N}_]+/gu)].find(match => match.index <= offset && offset < match.index+match[0].length)?.[0] ?? ""; };`,
+  `window.visibleRowAtCaret = () => { const pm=document.querySelector(".pm-paper").pmEditor; const selection=pm.state.selection; const parent=selection.$head.parent; const tops=new Set(); pm.state.doc.descendants((node,pos) => { if (!node.isText || pm.state.doc.resolve(pos).parent !== parent) return; for(let offset=0;offset<=node.nodeSize;offset++){ try { tops.add(Math.round(pm.coordsAtPos(pos+offset).top)); } catch {} } }); const sorted=[...tops].sort((a,b)=>a-b); const caret=Math.round(pm.coordsAtPos(selection.head).top); let best=0; for(let i=1;i<sorted.length;i++) if(Math.abs(sorted[i]-caret)<Math.abs(sorted[best]-caret)) best=i; return {row:best,top:caret,head:selection.head}; };`,
 ].join("\n");
 writeFileSync(entry, pageSource);
 
@@ -208,6 +233,84 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
     assert.equal(await page.evaluate(() => window.currentText()), afterLeftEdit, `${name} undo reverses only the adjacent text edit`);
     assert.match(await page.evaluate(() => window.currentText()), /(?:% inline note|\/\/ inline note|<!-- inline note)/);
   }
+  await page.setViewportSize({width: 720, height: 900});
+  for (const [name, spec] of Object.entries(vimCases)) {
+    await page.evaluate(name => window.mountPaper(name, false, "vim", true), name);
+    const editor = page.locator(".ProseMirror");
+    await editor.waitFor();
+
+    // Count visible wrapped rows, not source blocks: a count advances two
+    // rendered rows even though this fixture's prose is one source paragraph.
+    assert.equal(await page.evaluate(() => window.caretAt("Visible-row navigation")), true);
+    await page.keyboard.press("Escape");
+    const rowBefore = await page.evaluate(() => window.visibleRowAtCaret());
+    await page.keyboard.press("2");
+    await page.keyboard.press("j");
+    const rowAfter = await page.evaluate(() => window.visibleRowAtCaret());
+    assert.equal(rowAfter.row, rowBefore.row + 2, `${name} Vim 2j advances two visible wrapped rows`);
+    assert.equal(await page.evaluate(() => window.currentText()), spec.source, `${name} navigation leaves native source unchanged`);
+
+    assert.equal(await page.evaluate(() => window.caretAt("same")), true);
+    const firstSame = await page.evaluate(() => document.querySelector(".pm-paper").pmEditor.state.selection.head);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("w");
+    assert.equal(await page.evaluate(() => window.wordAtCaret()), "same", `${name} Vim word motion distinguishes repeated words`);
+    assert.equal(await page.evaluate(() => document.querySelector(".pm-paper").pmEditor.state.selection.head), firstSame + 5);
+
+    assert.equal(await page.evaluate(() => window.caretAt("targetword")), true);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("g");
+    await page.keyboard.press("g");
+    assert.equal(await page.evaluate(() => window.wordAtCaret()), "Navigation", `${name} gg reaches the first visible heading`);
+    await page.keyboard.press("Shift+G");
+    assert.equal(await page.evaluate(() => window.wordAtCaret()), "endingtoken", `${name} G reaches the final visible text`);
+
+    assert.equal(await page.evaluate(() => window.caretAt("targetword")), true);
+    await page.keyboard.press("Escape");
+    for (const key of ["c", "i", "w"]) await page.keyboard.press(key);
+    await page.keyboard.type("changedword");
+    await page.keyboard.press("Escape");
+    const changed = spec.source.replace("targetword", "changedword");
+    assert.equal(await page.evaluate(() => window.currentText()), changed, `${name} ciw edits only the selected word and preserves its mark`);
+    await page.keyboard.press("u");
+    assert.equal(await page.evaluate(() => window.currentText()), spec.source, `${name} Vim undo restores the exact source`);
+
+    // Search should count every occurrence and move among repeated words in
+    // document order, independently of Vim's normal-mode word motions.
+    await page.keyboard.press("Control+f");
+    const search = page.locator("[data-pm-search]");
+    await search.waitFor({state: "visible"});
+    await search.fill("same");
+    await page.waitForFunction(() => /3/.test(document.querySelector("[data-pm-search-status]")?.textContent || ""));
+    const firstMatch = await page.evaluate(() => window.selectionRange());
+    await page.locator("[data-pm-search-next]").click();
+    const secondMatch = await page.evaluate(() => window.selectionRange());
+    assert.notDeepEqual(secondMatch, firstMatch, `${name} search next selects the next repeated word`);
+    await page.locator("[data-pm-search-previous]").click();
+    assert.deepEqual(await page.evaluate(() => window.selectionRange()), firstMatch, `${name} search previous returns to the prior repeated word`);
+    assert.equal(await page.evaluate(() => window.currentText()), spec.source, `${name} search leaves native source unchanged`);
+  }
+
+  for (const [name, spec] of Object.entries(commentCases)) {
+    await page.evaluate(name => window.mountPaper(name, true), name);
+    const editor = page.locator(".ProseMirror");
+    await editor.waitFor();
+    await editor.click();
+    await page.keyboard.press("Control+f");
+    const search = page.locator("[data-pm-search]");
+    const status = page.locator("[data-pm-search-status]");
+    await search.waitFor({state: "visible"});
+    await search.fill("hidden from Visual");
+    await page.waitForFunction(() => /no matches/i.test(document.querySelector("[data-pm-search-status]")?.textContent || ""));
+    assert.match(await status.innerText(), /no matches/i, `${name} search excludes hidden native comments`);
+    await search.fill("Alpha");
+    await page.waitForFunction(() => {
+      const value = document.querySelector("[data-pm-search-status]")?.textContent || "";
+      return value.length > 0 && !/no matches/i.test(value);
+    });
+    assert.equal(await page.evaluate(() => window.currentText()), spec.source, `${name} search does not alter source`);
+  }
+  await checkParagraphs(page);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

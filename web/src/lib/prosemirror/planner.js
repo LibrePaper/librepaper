@@ -142,15 +142,33 @@ function splitParagraphPlan({ oldChanged, newChanged, source, format, map }) {
       blockType(oldChanged[0]) !== "paragraph" || newChanged.some(block => blockType(block) !== "paragraph")) return null;
   const oldText = textOf(oldChanged[0].node);
   const left = textOf(newChanged[0].node), right = textOf(newChanged[1].node);
-  if (oldText == null || left == null || right == null || oldText !== left + right) return null;
+  if (oldText == null || left == null || right == null) return null;
+  const endInsertion = oldText === left && left.length === oldText.length && right.length > 0;
+  const removed = oldText.slice(left.length, oldText.length - right.length);
+  if (!endInsertion && (!/^[ \t]*$/.test(removed) || oldText !== left + removed + right)) return null;
   const entry = mapBlockAt(map, oldChanged[0]);
   if (!entry) return null;
   const boundary = mapSource(map, oldChanged[0].from + 1 + left.length, 1);
   if (boundary == null || mapVisual(map, boundary, 1) !== oldChanged[0].from + 1 + left.length) return null;
-  if (source[boundary - 1] === "\n" || source[boundary] === "\n" || source[boundary - 1] === "\\" || source[boundary] === "\\") return null;
+  if (source[boundary - 1] === "\\" || source[boundary] === "\\") return null;
   if (format === "latex" && braceDepth(source.slice(entry.start, boundary)) !== 0) return null;
   const newline = nativeNewline(source);
-  return [{ from: boundary, to: boundary, expected: "", insert: newline + newline }];
+  const separator = source[boundary - 1] === "\n" || source[boundary] === "\n" ? newline : newline + newline;
+  const content = endInsertion ? serializeOneBlock(newChanged[1].node, format) : "";
+  if (endInsertion && !content) return null;
+  return [{ from: boundary, to: boundary + removed.length, expected: removed, insert: separator + content }];
+}
+function pendingParagraphPlan({ window, source, format, map, transactions }) {
+  if (!transactions.some(tr => tr.getMeta?.("pendingParagraph")) || window.oldChanged.length !== 0 ||
+      window.newChanged.length !== 1 || blockType(window.newChanged[0]) !== "paragraph" ||
+      window.prefix < 1 || window.prefix + window.suffix !== window.oldBlocks.length) return null;
+  const previous = window.oldBlocks[window.prefix - 1];
+  if (blockType(previous) !== "paragraph" || !mapBlockAt(map, previous)) return null;
+  const boundary = mapSource(map, previous.to - 1, -1);
+  if (boundary == null || mapVisual(map, boundary, -1) !== previous.to - 1 || source[boundary - 1] === "\\") return null;
+  const content = serializeOneBlock(window.newChanged[0].node, format).trimEnd();
+  if (!content) return null;
+  return [{ from: boundary, to: boundary, expected: "", insert: nativeNewline(source).repeat(2) + content }];
 }
 function braceDepth(source) {
   let depth = 0, slash = false, comment = false;
@@ -192,10 +210,12 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   const ends = before.doc.content.findDiffEnd(after.doc.content);
   if (!ends) return null;
   const diff = { from: diffStart, beforeTo: ends.a, afterTo: ends.b };
-  const inline = inlineTextPlan({ before, after, source, format, map, diff });
-  if (inline) return inline;
+  const pending = pendingParagraphPlan({ window, source, format, map, transactions });
+  if (pending) return pending;
   const split = splitParagraphPlan({ ...window, source, format, map });
   if (split) return split;
+  const inline = inlineTextPlan({ before, after, source, format, map, diff });
+  if (inline) return inline;
   const joined = joinParagraphPlan({ ...window, source, format, map });
   if (joined) return joined;
   const bounded = serializeOwnedBlocks({ ...window, source, format, map });

@@ -3792,5 +3792,12 @@
   "pm_reset_blocked": "Aplique ou descarte o rascunho antes de restaurar o exemplo.",
   "pm_resolve_source_first": "Aplique ou descarte o rascunho antes de continuar.",
   "pm_reset_confirm": "Restaurar o exemplo deste formato? O rascunho local salvo será substituído.",
-  "pm_reset_done": "Exemplo restaurado"
+  "pm_reset_done": "Exemplo restaurado",
+  "pm_search": "Localizar no documento",
+  "pm_search_placeholder": "Buscar",
+  "pm_search_no_matches": "Nenhum resultado",
+  "pm_vim_mode": "Modo Vim: {mode}",
+  "pm_vim_normal": "NORMAL",
+  "pm_vim_insert": "INSERIR",
+  "pm_vim_unsupported": "Comando Vim não compatível: {keys}"
 }
