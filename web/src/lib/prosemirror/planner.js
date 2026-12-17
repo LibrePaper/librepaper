@@ -1,4 +1,4 @@
-import { encodeTypstProse, decodeTypstProse } from "./typst-frontmatter.js";
+import { encodeTypstProse, decodeTypstProse, typstFrontmatter } from "./typst-frontmatter.js";
 import { terminateControlWords } from "./latex-control-word.js";
 import { guardLatexItems } from "./latex-item-text.js";
 import { guardLatexRows } from "./latex-row-guard.js";
@@ -321,8 +321,11 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
   ({ from: sourceFrom, to: sourceTo } = inner);
   expected = source.slice(sourceFrom, sourceTo);
   const metadataParent = inlineParent(after.doc, from);
+  const typstField = format === "typst" && metadataParent?.type.name === "metadata_field"
+    ? typstFrontmatter(metadataPrefix(source, format))[metadataParent.attrs.fieldIndex] : null;
+  const bracketTypst = metadataParent?.attrs.kind === "abstract" || typstField?.encoding === "prose";
   const quotedTypst = format === "typst" && (metadataParent?.type.name === "metadata_title" && findMetadataTitle(source, format)?.kind !== "typst-content" ||
-    (metadataParent?.type.name === "metadata_field" && metadataParent.attrs.kind !== "abstract"));
+    (metadataParent?.type.name === "metadata_field" && !bracketTypst));
   const proseTypst = format === "typst" && metadataParent && !quotedTypst && ["metadata_title", "metadata_field"].includes(metadataParent.type.name);
   // A nested Quarto value can spell one character with two, and is written again as a whole below.
   const escapedYaml = () => format === "quarto" && metadataParent?.type.name === "metadata_field" &&
@@ -342,7 +345,7 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
       if (next == null) return null;
       return [minimalChange(source, next)];
     }
-    if (metadataParent.attrs.kind === "abstract") {
+    if (bracketTypst) {
       if (format !== "typst" && /[\[\]#\r\n]/.test(newText)) return null;
       insert = format === "typst" ? encodeTypstProse(newText) : newText;
     } else {

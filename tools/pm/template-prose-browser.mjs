@@ -42,6 +42,52 @@ export async function checkTemplateProse(page) {
   assert.equal(await title.textContent(), "Rainfall and fields");
   assert.ok((await abstract.textContent()).endsWith("Second revised paragraph."));
 
+  // A second synthetic mount combines bracket authors, quoted index terms,
+  // and a caption-first table whose native style functions remain untouched.
+  let literalTable = String.raw`#show: paper.with(
+  title: [District report],
+  authors: ((name: [Alex \# One],),),
+  index-terms: ("Rain", "Fields"),
+)
+
+#figure(
+  caption: [District measurements],
+  placement: top,
+  table(
+    // Preserve this private styling note.
+    columns: (6em, auto),
+    align: (left, right),
+    stroke: (col, row) => if row >= 2 { (bottom: 1pt + red) },
+    fill: (col, row) => if calc.rem(row, 2) == 0 { gray },
+    table.header[Region][Count],
+    [North], [57.9],
+    [South], [108.2],
+  ),
+) <tab:districts>
+
+Following district body.
+`;
+  await mount("typst", literalTable);
+  for (const [needle, text, encoded] of [
+    ["Alex", " #", String.raw` \#`],
+    ["One", " revised", " revised"],
+    ["Rain", ' "wet"', String.raw` \"wet\"`],
+    ["Fields", " revised", " revised"],
+    ["District measurements", " revised", " revised"],
+    ["Region", " name", " name"],
+    ["North", " east", " east"],
+    ["Following district", " revised", " revised"],
+  ]) {
+    await insert(needle, text);
+    literalTable = literalTable.replace(needle, needle + encoded);
+    await sourceIs(literalTable);
+  }
+  assert.equal((await editor.textContent()).includes("private styling note"), false);
+  await page.waitForTimeout(1100);
+  await insert("108.2", "0");
+  await sourceIs(literalTable.replace("108.2", "108.20"));
+  await undo(literalTable);
+
   // A click in the second paragraph must not suppress the very next native
   // document-start key, even when the editor was previously unfocused.
   const navigation = "First paragraph stays.\n\nSecond paragraph stays.\n";

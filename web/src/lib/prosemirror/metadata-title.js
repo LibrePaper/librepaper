@@ -219,9 +219,12 @@ function typstTitle(source) {
 
 export function replaceTypstField(prefix, index, value) {
   const field = typstFrontmatter(prefix)[index];
-  if (!field || field.kind !== "abstract" && /[\r\n]/.test(value)) return null;
-  const encoded = field.kind === "abstract" ? encodeTypstProse(value) : encodeTypstString(value);
-  return prefix.slice(0, field.from) + encoded + prefix.slice(field.to);
+  if (!field || field.kind !== "abstract" && field.encoding !== "prose" && /[\r\n]/.test(value)) return null;
+  const change = minimalChange(field.value, value);
+  const from = field.from + (field.offsets?.[change.from] ?? change.from);
+  const to = field.from + (field.offsets?.[change.to] ?? change.to);
+  const encoded = field.kind === "abstract" || field.encoding === "prose" ? encodeTypstProse(change.insert) : encodeTypstString(change.insert);
+  return prefix.slice(0, from) + encoded + prefix.slice(to);
 }
 
 /** End the leading run of complete Typst setup declarations, if any. */

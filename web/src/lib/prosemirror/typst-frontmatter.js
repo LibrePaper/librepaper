@@ -48,12 +48,13 @@ export function typstFrontmatter(prefix) {
   if (end == null) return [];
   const args = splitTypstArgs(source, open + 1, end - 1);
   if (!args) return [];
+  /** @type {Array<{kind: string, encoding?: "prose", value: string, offsets: number[], from: number, to: number, fieldFrom: number, fieldTo: number}>} */
   const results = [];
   for (const arg of args) {
     const raw = source.slice(arg.from, arg.to);
-    const field = /^\s*(abstract|affiliation|keywords|authors)\s*:\s*/.exec(raw);
+    const field = /^\s*(abstract|affiliation|keywords|index-terms|authors)\s*:\s*/.exec(raw);
     if (!field) continue;
-    const kind = field[1] === "keywords" ? "keyword" : field[1];
+    const kind = ["keywords", "index-terms"].includes(field[1]) ? "keyword" : field[1];
     const valueStart = arg.from + field[0].length;
     const valueRaw = source.slice(valueStart, arg.to).trim();
     if (kind === "authors" && valueRaw.startsWith("(")) {
@@ -68,7 +69,14 @@ export function typstFrontmatter(prefix) {
         for (const item of splitTypstArgs(source, opening + 1, end - 1) || []) {
           const rawItem = source.slice(item.from, item.to);
           const literal = /^\s*(name|affiliation)\s*:\s*"((?:\\[\\"]|[^"\\\r\n])*)"\s*$/.exec(rawItem);
-          if (!literal) continue;
+          if (!literal) {
+            const bracket = /^\s*name\s*:\s*\[([\s\S]*)\]\s*$/.exec(rawItem);
+            if (!bracket) continue;
+            const from = item.from + rawItem.indexOf("[") + 1;
+            const decoded = decodeTypstProse(bracket[1], from);
+            if (decoded) results.push({ kind: "author", encoding: "prose", ...decoded, fieldFrom: item.from, fieldTo: item.to });
+            continue;
+          }
           const from = item.from + rawItem.indexOf('"') + 1;
           const decoded = decodeTypstString(literal[2], from);
           if (decoded) results.push({ kind: literal[1] === "name" ? "author" : "affiliation", ...decoded, fieldFrom: item.from, fieldTo: item.to });

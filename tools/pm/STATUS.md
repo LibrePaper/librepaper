@@ -85,6 +85,8 @@ With editable Quarto figure descriptions and Typst bracket titles and multiline 
 
 Allowing the caption before or after a literal Typst table and recognizing bounded row styles brought packages.typ to 3,001/3,059 (98.1%). The held-out apa.typ remained the worst at 2,921/3,603 (81.1%). Together they reached 5,922/6,662 (88.9%). The editor retains the styling functions in source without evaluating them.
 
+With literal author names in brackets and index terms in quoted tuples, packages.typ reached 3,053/3,059 (99.8%). The held-out apa.typ stayed at 2,921/3,603 (81.1%), the worst of the pair. Pooled Typst coverage was 5,974/6,662 (89.7%). The other three scores stayed unchanged. The Chromium template test covers punctuation in both forms, followed by changes in the caption, table header, body cells and following prose.
+
 The manifest records inclusive line windows and exclusions. Annotations include literal text inside custom LaTeX review commands, table labels, abstracts, captions and Quarto figure descriptions. Source comments are excluded. Some template-specific commands intentionally remain protected, and their annotated text counts as missed. The JSON report counts top-level ProseMirror blocks and non-text atoms throughout each full document. Failure lines are one-based, offsets and columns are zero-based UTF-16. Each probe starts from the original document.
 
 Run from the repository root with a fresh directory for the external inputs.
