@@ -48,6 +48,14 @@ The full Chromium editor suite passed. Chromium, Firefox and WebKit also passed 
 - On application revision `88d7ec38b`, the [two-editor test](concurrent-peer.mjs) passed in Chromium, Firefox and WebKit for all four formats. With `LIBREPAPER_PM_CONCURRENT_PEER=1`, the browser runner buffers updates in both directions until both writers have edited their own copies. Same-position and disjoint insertions converged in both native documents and both Visual views. Each writer could undo and redo independently.
 - In the [signed-in Chromium test](writing-simultaneous.mjs), two Visual writers inserted different words at the same offset while incoming document updates waited at each WebSocket. Both local documents and the server snapshot converged to one of the two legal orders. The first undo left the other writer’s word intact and the second restored the exact original file. All four formats passed. The [Chromium composition test](ime-browser-cases.mjs) also verified that recovery retained the completed Japanese text after deleting its anchor remotely, editing elsewhere and undoing that edit.
 
+### Typing with one active comment
+
+On the Markdown book workload, reusing an exact source snapshot for review marks reduced median main-thread work from 137.45 ms at `3ad3b8abb` to 10.5 ms at `f6ba5d6e9`. The 95th percentile fell from 156.5 to 15.5 ms. Median time to the second animation frame fell from 137.85 to 29.2 ms. The median still exceeds the 8 ms target.
+
+The [paired Chromium samples](benchmarks/f6ba5d6e9-comment.jsonl) use [startHost](comparison-host.mjs) with `{ comment: true }` on both revisions. Each trial used a new 1280 × 900 page, the Markdown `book-sized` source and [runTrial](comparison-trial.mjs) with ten warmup keys and twenty measured keys. Five pairs alternated execution order. The comment on “Stable” remained attached after undo and redo in every trial. Exact source checks passed and both sampled shifts were zero. This measures one comment on a plain manuscript. It does not cover dense tracked changes or multiple simultaneous collaborators.
+
+The full Chromium Visual suite, both Quarto result and stale-cell unit files, type checks and 3,600 ProseMirror tests including 40,000 seeded sequences passed on this application revision.
+
 ## Open gates
 
 - The [seeded planner run](planner.test.mjs) covers disjoint remote edits in ProseMirror history. The separate same-position tests above cover insertions. They do not establish convergence for arbitrary overlapping replacements.
