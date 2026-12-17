@@ -1,5 +1,7 @@
-import { Plugin, PluginKey, Selection, TextSelection } from "prosemirror-state";
+import { EditorState, Plugin, PluginKey, Selection, TextSelection } from "prosemirror-state";
+import { Mapping } from "prosemirror-transform";
 import { fitPastedBlocks, takesParagraphs } from "./container-split.js";
+import { applyProjectionUpdate, sameTextLayout } from "./context-reconcile.js";
 
 const pendingKey = new PluginKey("librepaper-pending-paragraph");
 const META = "pendingParagraph";
@@ -77,6 +79,75 @@ function cancelPending(view, pending) {
   tr.setMeta("addToHistory", false);
   view.dispatch(tr);
   return true;
+}
+/** Whether `applied` leaves the empty paragraph at `at` alone, or removes it as part of a larger change. */
+function leavesPending(applied, at, depth, doc) {
+  let touched = false, gone = false;
+  for (const map of applied.flatMap(tr => tr.mapping.maps)) {
+    if (gone) break;
+    map.forEach((from, to, newFrom, newTo) => {
+      if (from === at + 1 || to === at + 1 || from === at && to === at + 2 && newTo > newFrom) touched = true;
+    });
+    const moved = map.mapResult(at, 1);
+    gone = moved.deleted;
+    at = moved.pos;
+  }
+  return !touched && (gone || doc.resolve(at).depth === depth);
+}
+/**
+ * The source cannot hold every empty paragraph that Enter leaves behind. When
+ * the user edits elsewhere, take that Enter back and keep the edit: returns the
+ * state without the paragraph, and the edit as transactions on `committed`.
+ * Null when there is no such paragraph, or when the edit is its first text.
+ */
+export function withdrawPending(committed, pending, applied, state) {
+  const [created] = pending, meta = created?.getMeta(META);
+  if (pending.length !== 1 || meta?.action !== "create" || applied.some(tr => tr.getMeta(META)?.action === "cancel")) return null;
+  const undo = new Mapping(), transactions = [];
+  let doc = committed.doc, selection = state.selection.toJSON();
+  if (!sameTextLayout(state.doc, doc)) {
+    // An Enter that leaves a list has no `pos`; its caret is in the paragraph.
+    const at = meta.pos ?? created.selection.$from.before();
+    if (!leavesPending(applied, at, created.doc.resolve(at).depth, state.doc)) return null;
+    // Rebase the edit over the inverse of Enter. Each step's own inverse mirrors its new form.
+    const steps = applied.flatMap(tr => tr.steps);
+    for (const step of [...created.steps, ...steps].reverse()) undo.appendMap(step.getMap().invert());
+    let base = EditorState.create({ doc }), index = steps.length;
+    for (const edit of applied) {
+      const tr = base.tr;
+      for (const step of edit.steps) {
+        const mapped = step.map(undo.slice(index--));
+        if (!mapped || tr.maybeStep(mapped).failed) return null;
+        undo.appendMap(mapped.getMap(), index);
+      }
+      Object.assign(/** @type {any} */ (tr).meta, /** @type {any} */ (edit).meta);
+      transactions.push(tr);
+      base = base.apply(tr);
+    }
+    doc = base.doc;
+    selection = state.selection.map(doc, undo).toJSON();
+    transactions.at(-1).setSelection(Selection.fromJSON(doc, selection));
+  }
+  const tr = applyProjectionUpdate(state.tr, doc);
+  tr.setSelection(Selection.fromJSON(tr.doc, selection)).setMeta(META, { action: "cancel" }).setMeta("addToHistory", false);
+  // The edit can itself be an Enter elsewhere, whose own empty paragraph goes on.
+  const next = transactions.find(edit => edit.getMeta(META)?.action === "create" && Number.isInteger(edit.getMeta(META).pos));
+  const moved = next && { ...next.getMeta(META), pos: undo.map(next.getMeta(META).pos, 1), resumePos: undo.map(next.getMeta(META).resumePos, -1) };
+  next?.setMeta(META, moved);
+  tr.setMeta(pendingKey, moved ?? { action: "clear" });
+  return { state: state.apply(tr), transactions };
+}
+/** A cancelled composition ended the wait for the first text of Enter's paragraph. Wait again. */
+export const resumePending = (created, tr) => tr.setMeta(pendingKey, created.getMeta(pendingKey));
+/** A drag that moves text into Enter's empty paragraph, as two steps: its first text, then the cut elsewhere. */
+/** @param {readonly any[]} transactions */
+export function splitPendingDrop(transactions, tr) {
+  const [created] = transactions;
+  if (created?.getMeta(META)?.action !== "create" || tr.getMeta("uiEvent") !== "drop" || tr.steps.length !== 2) return null;
+  const [cut, put] = tr.steps, caret = created.selection.from, text = put.map(cut.getMap().invert());
+  if (!text || text.from > caret || text.to < caret) return null;
+  const rest = cut.map(text.getMap());
+  return rest && [text, rest];
 }
 function splitParagraph(view, block) {
   const { state } = view;
@@ -186,7 +257,7 @@ export function paragraphKeys({ format }) {
           if (unsupportedEnter(view.state.selection, format)) return true;
           const block = paragraphAt(view.state.selection);
           if (!block) return false;
-          if (block.depth === 1 && !block.node.content.size) return true;
+          if (!block.node.content.size && !block.node.attrs.listKind) return true;
           if (block.offset === 0 && block.node.content.size > 0) return startPending(view, format, block, true);
           if (block.offset === block.node.content.size) { startPending(view, format, block); return true; }
           if (view.state.selection.empty) return splitParagraph(view, block);

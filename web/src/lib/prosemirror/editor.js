@@ -20,7 +20,7 @@ import { typstRectFigure, parse, serialize, nodeSpecs, markSpecs } from "./core.
 import { typstFigureShape } from "./typst-figure-shape.js";
 import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
-import { paragraphKeys } from "./paragraphs.js";
+import { paragraphKeys, resumePending, splitPendingDrop, withdrawPending } from "./paragraphs.js";
 import { tableNavigationPlugin } from "./tables.js";
 import { htmlTablePlugin } from "./markdown-html-table.js";
 import { visualVim } from "./vim.js";
@@ -40,7 +40,7 @@ import { scanInlineCode } from "./inline-scanner.js";
 import { toggleStyle } from "./style-toggle.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
 import { transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
-import { blankParagraphPadding, exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "./blank-paragraphs.js";
+import { blankParagraphAt, blankParagraphPadding, exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "./blank-paragraphs.js";
 import { exposeCommittedTableSpaces } from "./table-spaces.js";
 import { exposeCommittedItemSpaces } from "./latex-item-text.js";
 import { refreshOriginal } from "./native.js";
@@ -1008,8 +1008,13 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   // The blank paragraph that Enter added joins the committed view once something other than its first text happens.
   const keepPendingBlank = (state, /** @type {readonly any[]} */ applied = [], after = state) => {
     if (!pendingBlankStays(pendingTransactions, applied, state.doc, after.doc)) return;
+    const { pos } = pendingTransactions[0].getMeta("pendingParagraph"), unkept = [committedState, pendingTransactions];
     committedState = state;
     pendingTransactions = [];
+    snapshots.clear();
+    if (blankParagraphAt(getSnapshot(draft).map, pos + 1)) return;
+    // The source has no place for it, so withdrawPending takes it out of the view.
+    [committedState, pendingTransactions] = unkept;
     snapshots.clear();
   };
   const initialSnapshot = getSnapshot(source);
@@ -1299,7 +1304,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   const finishComposition = () => {
     const session = composition.finish();
     if (!session || view.isDestroyed) return;
-    const state = view.state;
+    let state = view.state;
     const sourceChanged = session.latestSource !== session.source;
     const unsafe = compositionUnsafe;
     compositionUnsafe = false;
@@ -1314,7 +1319,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (sourceChanged) setSource(session.latestSource);
       return;
     }
-    const completedTransactions = compositionTransactions.slice();
+    let completedTransactions = compositionTransactions.slice();
     if (!plannerMode) {
       if (sourceChanged) {
         retainRejectedDraft(state, "composition-conflict");
@@ -1334,6 +1339,19 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         transactions: completedTransactions,
       });
       return;
+    }
+    if (pendingTransactions.length) {
+      // A cancelled composition leaves the document as Enter made it, so that Enter still waits for its text.
+      if (sameTextLayout(state.doc, pendingTransactions[0].doc)) {
+        compositionTransactions = [];
+        if (sourceChanged) setSource(session.latestSource);
+        else view.dispatch(resumePending(pendingTransactions[0], state.tr));
+        return;
+      }
+      const withdrawn = withdrawPending(session.state, pendingTransactions, completedTransactions, state);
+      completedTransactions = withdrawn?.transactions ?? [...pendingTransactions, ...completedTransactions];
+      pendingTransactions = [];
+      if (withdrawn) view.updateState(state = withdrawn.state);
     }
     let plan;
     try {
@@ -1400,8 +1418,16 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     state: initialState.reconfigure({ plugins: plugins() }),
     dispatchTransaction(tr) {
       const before = view.state;
+      const moved = plannerMode && !composition.active ? splitPendingDrop(pendingTransactions, tr) : null;
+      if (moved) {
+        view.dispatch(before.tr.step(moved[0]));
+        const cut = view.state.tr.step(moved[1]);
+        if (sameTextLayout(cut.doc, tr.doc)) cut.setSelection(Selection.fromJSON(cut.doc, tr.selection.toJSON()));
+        view.dispatch(cut);
+        return;
+      }
       const applied = before.applyTransaction(tr);
-      const state = applied.state;
+      let state = applied.state;
       view.updateState(state);
       const changed = applied.transactions.some(transaction => transaction.docChanged);
       if (changed && !updating) {
@@ -1427,7 +1453,12 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           return;
         }
         keepPendingBlank(before, applied.transactions, state);
-        pendingTransactions.push(...applied.transactions);
+        const withdrawn = withdrawPending(committedState, pendingTransactions, applied.transactions, state);
+        if (withdrawn) {
+          pendingTransactions = [];
+          view.updateState(state = withdrawn.state);
+        }
+        pendingTransactions.push(...(withdrawn ?? applied).transactions);
         if (tr.getMeta("pendingParagraph")?.action === "create") {
           notifySelection(view.state);
           return;
@@ -1531,7 +1562,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         }
         if (composition.active) finishComposition();
         keepPendingBlank(view.state);
-        compositionUnsafe = pendingTransactions.length > 0;
+        // finishComposition plans a lone Enter together with the composed text.
+        compositionUnsafe = pendingTransactions.length > 1 ||
+          pendingTransactions.length === 1 && pendingTransactions[0].getMeta("pendingParagraph")?.action !== "create";
         compositionTransactions = [];
         composition.begin(draft, compositionUnsafe ? view.state : committedState);
         return false;

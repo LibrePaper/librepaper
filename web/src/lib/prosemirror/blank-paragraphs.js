@@ -205,7 +205,7 @@ export function blankParagraphAt(map, pos) {
   }
   const entry = blocks[low];
   if (!entry || entry.from >= pos || typeof entry.node?.type?.name !== "string") return null;
-  let previous = blocks[low - 1]?.node, next = blocks[low + 1]?.node, nested = false;
+  let previous = blocks[low - 1]?.node, next = blocks[low + 1]?.node, nested = false, sibling = null;
   if (!isBlank(entry.node)) {
     if (!nests(entry.node)) return null;
     const $pos = entry.node.resolve(pos - entry.from - 1);
@@ -217,10 +217,12 @@ export function blankParagraphAt(map, pos) {
     previous = parent.maybeChild(index - 1);
     next = parent.maybeChild(index + 1);
     nested = true;
+    if (typeName(previous) === "paragraph") sibling = pos - previous.nodeSize;
+    else if (typeName(next) === "paragraph") sibling = pos + 2;
   } else if (entry.from + 1 !== pos) return null;
   const offset = map.toSource(pos, 1);
   if (!Number.isInteger(offset)) return null;
-  return { offset, previous: typeName(body(previous)), next: typeName(body(next)), nested };
+  return { offset, previous: typeName(body(previous)), next: typeName(body(next)), nested, sibling };
 }
 
 /** The newlines that `insert` still needs around it in the blank paragraph at `pos`. */
@@ -240,7 +242,13 @@ export function blankParagraphPadding(map, pos, source, format, insert = "") {
   const after = newlinesNeeded(blank.next, true, format, edge(tailGap.length < tail.length)) - newlines(tailGap) -
     newlines(blankEnd(insert));
   const newline = nativeNewline(source);
-  return { offset: blank.offset, before: newline.repeat(Math.max(0, before)), after: newline.repeat(Math.max(0, after)), spare: Math.max(0, -after) };
+  // Text that gets its own line in a container is indented like the paragraph beside it.
+  const ownLine = blank.nested && (before > 0 || headGap.endsWith("\n")), beside = ownLine && blank.sibling != null ? map.toSource(blank.sibling, 1) : null;
+  const indent = Number.isInteger(beside) && !newlines(blankStart(insert))
+    ? /^[ \t]*/.exec(source.slice(source.slice(0, beside).lastIndexOf("\n") + 1))[0] : "";
+  // A closing bracket that was on its own line stays there.
+  const closing = Number(blank.nested && !blank.next && before > 0 && headGap.endsWith("\n") && !tailGap);
+  return { offset: blank.offset, before: newline.repeat(Math.max(0, before)) + indent, after: newline.repeat(Math.max(closing, after)), spare: Math.max(0, -after) };
 }
 
 /** Add the missing blank lines to the splice that fills a blank paragraph. Lines that it already has stay single. */
@@ -291,14 +299,18 @@ export function onlyBlankParagraphsDiffer({ before, after, window, map }) {
  * Whether the blank paragraph that Enter added stays blank through `applied`.
  * The pending-paragraph planner owns it until then, with its first text or a
  * paste. After any other change it belongs to the committed view, like an emptied one.
+ * In a container that needs a block before it and a parent that `nests`; where
+ * this says no, withdrawPending takes the paragraph out of the view again.
  */
 export function pendingBlankStays(pending, applied, before, after) {
   const meta = pending[0]?.getMeta("pendingParagraph");
-  if (pending.length !== 1 || meta?.action !== "create" || !Number.isInteger(meta.pos) ||
-      pending[0].before.resolve(meta.pos).depth) return false;
+  if (pending.length !== 1 || meta?.action !== "create" || !Number.isInteger(meta.pos)) return false;
+  const $pos = pending[0].before.resolve(meta.pos), { depth, nodeBefore } = $pos;
+  if (depth && (!nodeBefore || /title$/.test(nodeBefore.attrs.command || ""))) return false;
+  for (let at = depth; at > 0; at--) if (!nests($pos.node(at))) return false;
   if (applied.some(transaction => transaction.getMeta("pendingParagraph")?.action === "cancel")) return false;
   const pos = applied.reduce((at, transaction) => transaction.mapping.map(at, 1), meta.pos);
-  return after.childCount < before.childCount || isEmpty(after.nodeAt(pos));
+  return (depth ? after.content.size < before.content.size : after.childCount < before.childCount) || isEmpty(after.nodeAt(pos));
 }
 
 /** Where a source offset goes: before and after any text inserted exactly there. */
