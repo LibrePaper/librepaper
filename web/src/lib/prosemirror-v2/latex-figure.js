@@ -29,10 +29,21 @@ function literalCaption(source, from, to, comments) {
   }
   return true;
 }
+/** The next offset that is neither blank nor inside a comment, or the limit. */
+function skipGap(source, at, limit, comments) {
+  while (at < limit) {
+    if (comments.has(at)) at = comments.get(at);
+    else if (/\s/.test(source[at])) at++;
+    else break;
+  }
+  return at;
+}
+const dimension = String.raw`(?:(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|ex)|(?:\d+(?:\.\d+)?|\.\d+)?\\(?:textwidth|linewidth|columnwidth|textheight))`;
+const literalSize = new RegExp(`^(?:!|${dimension})$`), graphicsSize = new RegExp(`^(?:width|height)\\s*=\\s*${dimension}$`);
 function simpleGraphicsOptions(text) {
   return text.split(",").every(part => {
     const value = part.trim();
-    return /^(?:width|height)\s*=\s*(?:(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|ex)|(?:\d+(?:\.\d+)?|\.\d+)?\\(?:textwidth|linewidth|columnwidth|textheight))$/.test(value) ||
+    return graphicsSize.test(value) ||
       /^scale\s*=\s*(?:\d+(?:\.\d+)?|\.\d+)$/.test(value) || /^keepaspectratio(?:\s*=\s*(?:true|false))?$/.test(value);
   });
 }
@@ -47,13 +58,7 @@ const tableCommand = /^\\(centering|tiny|scriptsize|footnotesize|small|normalsiz
 function scanFloat(source, env, comments, commands, bodyAt = null) {
   const limit = env.closeStart;
   let at = env.openEnd, body = null, caption = null;
-  const space = () => {
-    while (at < limit) {
-      if (comments.has(at)) at = comments.get(at);
-      else if (/\s/.test(source[at])) at++;
-      else break;
-    }
-  };
+  const space = () => { at = skipGap(source, at, limit, comments); };
   space();
   if (source[at] === "[") {
     const placement = group(source, at, limit, comments, "[", "]");
@@ -102,14 +107,29 @@ export function latexFigureCaption(source, env, comments = new Map()) {
   return float && { ...float.caption, image: { path: float.body.path, width: figureWidth({ format: "latex", graphicsOptions: float.body.options }) } };
 }
 
+function latexTableAt(source, at, limit, rowsOf) {
+  if (!/^\\begin\{tabular[*xy]?\}/.test(source.slice(at, limit))) return null;
+  const table = environmentAt(source, at, limit);
+  if (!table?.environment || /\\makecell(?![A-Za-z@])/.test(source.slice(at, table.end))) return null;
+  const rows = rowsOf(table);
+  return rows && { from: at, to: table.end, rows };
+}
+/** A \resizebox to literal sizes around one table. The range holds the whole wrapper, the rows only its cells. */
+export function latexResizedTable(source, at, limit, comments, rowsOf) {
+  const command = /^\\resizebox\*?(?![A-Za-z@])/.exec(source.slice(at, limit));
+  if (!command) return null;
+  let cursor = at + command[0].length, argument = null;
+  for (let index = 0; index < 3; index++) {
+    argument = group(source, skipGap(source, cursor, limit, comments), limit, comments);
+    if (!argument || index < 2 && !literalSize.test(source.slice(argument.from, argument.to).trim())) return null;
+    cursor = argument.end;
+  }
+  const table = latexTableAt(source, skipGap(source, argument.from, argument.to, comments), argument.to, rowsOf);
+  return table && skipGap(source, table.to, argument.to, comments) === argument.to ? { from: at, to: argument.end, rows: table.rows } : null;
+}
+
 /** The literal caption and the one table of a table float in source order, or null. */
-export function latexTableFloat(source, env, comments, rowsOf) {
-  const float = scanFloat(source, env, comments, tableCommand, (at, limit) => {
-    if (!/^\\begin\{tabular[*xy]?\}/.test(source.slice(at, limit))) return null;
-    const table = environmentAt(source, at, limit);
-    if (!table?.environment || /\\makecell(?![A-Za-z@])/.test(source.slice(at, table.end))) return null;
-    const rows = rowsOf(table);
-    return rows && { from: at, to: table.end, rows };
-  });
+export function latexTableFloat(source, env, comments, rowsOf, resizedAt) {
+  const float = scanFloat(source, env, comments, tableCommand, (at, limit) => latexTableAt(source, at, limit, rowsOf) ?? resizedAt(at, limit));
   return float && [float.caption, float.body].sort((a, b) => a.from - b.from);
 }

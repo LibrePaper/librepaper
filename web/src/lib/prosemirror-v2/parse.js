@@ -1,7 +1,7 @@
 import { typstLinkEnd, typstPlainUnderscore } from "./typst-links.js";
 import { styleMark, scriptMark } from "./styles.js";
 import { latexTableRows } from "./latex-table.js";
-import { latexFigureCaption, latexTableFloat } from "./latex-figure.js";
+import { latexFigureCaption, latexResizedTable, latexTableFloat } from "./latex-figure.js";
 import { TooDeep, typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
@@ -244,6 +244,7 @@ export function parseDocument(source, format) {
   const latexTable = (from, to, rows) => ({ kind: "table", from, to, children: rows.map(row =>
     ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(cell => ({ kind: "cell", from: cell.from, to: cell.to,
       inline: latexCell(cell) })) })) });
+  const resizedAt = (at, limit) => customTables || macros.has("\\resizebox") ? null : latexResizedTable(source, at, limit, comments, latexRows);
   function protectedEnd(from, lineEnd, limit) {
     const stack = []; let quoted = false;
     for (let at = from; at < limit; at++) {
@@ -491,7 +492,7 @@ export function parseDocument(source, format) {
           result.push(caption ? { kind: "container", role: "figure", image: caption.image, from: at, to: env.end,
             children: [{ ...prose(caption.from, caption.to), caption: true }] } : opaque(at, env.end));
         } else if (/^table\*?$/.test(env.environment)) {
-          const parts = customTables || ["\\caption", "\\label"].some(name => macros.has(name)) ? null : latexTableFloat(source, env, comments, latexRows);
+          const parts = customTables || ["\\caption", "\\label"].some(name => macros.has(name)) ? null : latexTableFloat(source, env, comments, latexRows, resizedAt);
           result.push(parts ? { kind: "container", role: "table-float", from: at, to: env.end, children: parts.map(part =>
             part.rows ? latexTable(part.from, part.to, part.rows) : { ...prose(part.from, part.to), caption: true }) } : opaque(at, env.end));
         } else if (/^(itemize|enumerate|description)$/.test(env.environment)) {
@@ -507,6 +508,8 @@ export function parseDocument(source, format) {
         else at = env.end;
         continue;
       }
+      const resized = format === "latex" && line.startsWith("\\resizebox") ? resizedAt(start, to) : null;
+      if (resized) { result.push(latexTable(at, resized.to, resized.rows)); at = resized.to; continue; }
       const typstText = format === "typst" ? typstTextBlockAt(source, start, to, comments) : null;
       if (typstText) {
         const children = typstText.parts.flatMap(part => {

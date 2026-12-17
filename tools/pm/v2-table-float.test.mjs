@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { planEdit, planParagraph } from "../../web/src/lib/prosemirror-v2/model.js";
 import { planHeading } from "../../web/src/lib/prosemirror-v2/headings.js";
 
 const parse = source => parseDocument(source, "latex");
@@ -115,7 +115,6 @@ test("anything outside the known float grammar keeps the whole float protected",
     `\\caption{Title}\n${tabular}\n${tabular}`,
     `\\caption{Title}\n\\begin{threeparttable}\n${tabular}\n\\end{threeparttable}`,
     `\\caption{Title}\n${tabular}\n\\begin{tablenotes}\n\\item Note\n\\end{tablenotes}`,
-    `\\caption{Title}\n\\resizebox{\\linewidth}{!}{%\n${tabular}%\n}`,
     `\\caption{Title}\n\\begin{minipage}{5cm}\n${tabular}\n\\end{minipage}`,
     `\\caption{Title}\n${tabular.replace("Secret", String.raw`\makecell{Secret\\Two}`)}`,
     `\\caption{Title}\n${tabular.replace("Secret", String.raw`\begin{minipage}{2cm}Secret\end{minipage}`)}`,
@@ -162,4 +161,117 @@ test("figures keep their own grammar", () => {
   assert.equal(block.image.width, "50%");
   assert.deepEqual(block.children.map(child => [child.kind, child.caption, child.inline.map(field => field.text)]), [["prose", true, ["Plot title"]]]);
   for (const body of [`\\small\n${image}\n\\caption{Title}`, `\\caption{Title}\n${tabular}`, `${image}\n\\caption{Title}\n${tabular}`]) assertProtected(figure(body));
+});
+
+const wide = String.raw`\begin{table}[htbp]
+  \centering
+  \caption{Wide table.}
+  \resizebox{\linewidth}{!}{% keep this note
+    \begin{tabular}{lr}
+      \toprule
+      Model & (1) \\
+      \midrule
+      Age & 0.03 \\
+      \bottomrule
+    \end{tabular}%
+  }
+\end{table}`;
+const wideShell = String.raw`\begin{table}[htbp]
+  \centering
+  \caption{<>}
+  \resizebox{\linewidth}{!}{% keep this note
+    \begin{tabular}{lr}
+      \toprule
+      <> & <> \\
+      \midrule
+      <> & <> \\
+      \bottomrule
+    \end{tabular}%
+  }
+\end{table}`;
+const scaled = String.raw`\resizebox{0.6\linewidth}{!}{\begin{tabular}{lc}
+Small & table \\
+\end{tabular}}`;
+const scaledShell = String.raw`\resizebox{0.6\linewidth}{!}{\begin{tabular}{lc}
+<> & <> \\
+\end{tabular}}`;
+/** Every native byte, with each editable field replaced by a mark. */
+function shell(source) {
+  let text = "", at = 0;
+  for (const field of parse(source).fields) {
+    assert.ok(field.from >= at, "fields overlap or are out of order");
+    text += source.slice(at, field.from) + "<>"; at = field.to;
+  }
+  return text + source.slice(at);
+}
+
+for (const newline of ["\n", "\r\n"]) test(`a resized table exposes only its caption and cells ${newline.length}`, () => {
+  const native = text => text.replaceAll("\n", newline), source = native(wide), alone = native(scaled);
+  const [float, ...rest] = parse(source).blocks, [title, grid] = float.children;
+  assert.equal(rest.length, 0);
+  assert.deepEqual([float.role, float.from, float.to], ["table-float", 0, source.length]);
+  assert.deepEqual([title.kind, title.caption, grid.kind], ["prose", true, "table"]);
+  // The table block owns the wrapper, from the command to its closing brace.
+  assert.equal(source.slice(grid.from, grid.to), source.slice(source.indexOf("\\resizebox"), source.lastIndexOf("}", source.indexOf("\\end{table}")) + 1));
+  assert.deepEqual(texts(source), ["Wide table.", "Model", "(1)", "Age", "0.03"]);
+  assert.equal(shell(source), native(wideShell));
+  const [block, ...others] = parse(alone).blocks;
+  assert.equal(others.length, 0);
+  assert.deepEqual([block.kind, block.from, block.to], ["table", 0, alone.length]);
+  assert.deepEqual(texts(alone), ["Small", "table"]);
+  assert.equal(shell(alone), native(scaledShell));
+});
+
+for (const newline of ["\n", "\r\n"]) test(`edits inside a resized table keep every other byte ${newline.length}`, () => {
+  const native = text => `Before.\n\n${text}\n\nAfter.`.replaceAll("\n", newline);
+  let source = change(native(wide), "Age", "Years");
+  assert.equal(source, native(wide.replace("Age", "Years")));
+  source = change(source, "Wide", "Broad & 5%");
+  assert.equal(source, native(wide.replace("Age", "Years").replace("Wide", String.raw`Broad \& 5\%`)));
+  source = change(native(scaled), "Small", "Tiny");
+  source = change(source, "table", "grid");
+  assert.equal(source, native(scaled.replace("Small & table", "Tiny & grid")));
+  assert.equal(change(source, "After", "Later"), native(scaled.replace("Small & table", "Tiny & grid")).replace("After", "Later"));
+});
+
+test("literal sizes, the star and comments around the arguments are accepted", () => {
+  for (const sizes of ["{!}{4cm}", "{10.5pt}{!}", String.raw`{\textwidth}{.5\textheight}`, String.raw`{ 0.9\columnwidth }{!}`, "{5cm}% note\n  {!}"])
+    for (const command of ["\\resizebox", "\\resizebox*"]) {
+      const body = `${command}${sizes}{\n% own line }\n${tabular}\n}`;
+      assert.deepEqual(texts(body), ["Secret", "1"], body);
+      assert.deepEqual(texts(table(`${body}\n\\caption{Title}`)), ["Secret", "1", "Title"], body);
+    }
+});
+
+test("any other wrapper stays one protected object, in a float and alone", () => {
+  const resized = (sizes, body) => `\\resizebox${sizes}{%\n${body}%\n}`, fit = "{\\linewidth}{!}";
+  for (const body of [
+    resized(String.raw`{\dimexpr\linewidth-1cm}{!}`, tabular),
+    resized(String.raw`{\mywidth}{!}`, tabular),
+    resized("{wide}{!}", tabular),
+    resized("{}{!}", tabular),
+    resized(fit, ""),
+    resized(fit, `${tabular}\n${tabular}`),
+    resized(fit, `${tabular} Loose text`),
+    resized(fit, `Loose text ${tabular}`),
+    resized(fit, `\\small ${tabular}`),
+    resized(fit, `${tabular}\\unknown{x}`),
+    resized(fit, tabular.replace("Secret", String.raw`\makecell{Secret\\Two}`)),
+    resized(fit, resized(fit, tabular)),
+    `\\scalebox{0.8}{${tabular}}`,
+  ]) {
+    assertProtected(table(`\\caption{Title}\n${body}`));
+    assertProtected(body);
+  }
+  assertProtected(table(`\\caption{Title}\n${resized(fit, tabular)}\n${tabular}`));
+  for (const definition of [String.raw`\renewcommand{\resizebox}[3]{#3}`, String.raw`\renewenvironment{tabular}[1]{Start}{Stop}`]) {
+    assertProtected(wide, `${definition}\n\n`);
+    assertProtected(scaled, `${definition}\n\n`);
+  }
+});
+
+test("Enter beside a resized float opens a paragraph outside it", () => {
+  const source = `Before.\n\n${wide}\n\nAfter.`, snapshot = parse(source), from = source.indexOf("\\begin{table}"), to = from + wide.length;
+  assert.equal(planParagraph(snapshot, { from, to, side: "after" })?.source, `Before.\n\n${wide}\n\n\n\nAfter.`);
+  assert.equal(planParagraph(snapshot, { from, to, side: "before" })?.source, `Before.\n\n\n\n${wide}\n\nAfter.`);
 });
