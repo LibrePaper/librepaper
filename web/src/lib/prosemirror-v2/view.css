@@ -1,0 +1,9 @@
+.pmv2-content { white-space: pre-wrap; overflow-wrap: anywhere; outline: none; line-height: 1.6; padding: 1.5rem; }
+.pmv2-content p { margin: .7em 0; }
+.pmv2-content [data-kind="item"] { padding-inline-start: 1.5rem; }
+.pmv2-content [data-kind="item"]::before { content: "•"; margin-inline-start: -1rem; margin-inline-end: .5rem; }
+.pmv2-content section { margin: 1rem 0; padding-inline-start: 1rem; border-inline-start: 2px solid #aaa; }
+.pmv2-content table { border-collapse: collapse; margin: 1rem 0; }
+.pmv2-content td { border: 1px solid #bbb; padding: .35rem .7rem; vertical-align: top; }
+.pmv2-opaque { font: .85em/1.5 monospace; background: #8881; white-space: pre-wrap; }
+.pmv2-content .ProseMirror-selectednode { outline: 2px solid Highlight; }

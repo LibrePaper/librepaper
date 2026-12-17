@@ -1,0 +1,214 @@
+import { Schema } from "prosemirror-model";
+import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorView } from "prosemirror-view";
+import { keymap } from "prosemirror-keymap";
+import { ReplaceStep } from "prosemirror-transform";
+import { m } from "../paraglide/messages.js";
+import { parseDocument } from "./parse.js";
+import { planEdit } from "./model.js";
+import "./view.css";
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const schema = new Schema({
+  nodes: {
+    doc: { content: "block+" },
+    paragraph: { group: "block", content: "inline*", attrs: { emptyId: { default: null }, kind: { default: "prose" } },
+      toDOM: node => ["p", { "data-kind": node.attrs.kind }, 0] },
+    heading: { group: "block", content: "inline*", attrs: { level: { default: 1 }, emptyId: { default: null } },
+      toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
+    container: { group: "block", content: "block+", toDOM: () => ["section", 0] },
+    table: { group: "block", content: "row+", toDOM: () => ["table", ["tbody", 0]] },
+    row: { content: "cell+", toDOM: () => ["tr", 0] },
+    cell: { content: "block+", toDOM: () => ["td", 0] },
+    opaque: { group: "block", atom: true, attrs: { text: { default: "" } },
+      toDOM: node => ["pre", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
+    inline_opaque: { group: "inline", inline: true, atom: true, attrs: { text: { default: "" } },
+      toDOM: node => ["span", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
+    text: { group: "inline" },
+  },
+  marks: {
+    owner: { attrs: { id: {} }, inclusive: false, toDOM: () => ["span", 0] },
+    strong: { toDOM: () => ["strong", 0] },
+    em: { toDOM: () => ["em", 0] },
+  },
+});
+
+function projection(snapshot) {
+  const inline = block => {
+    const fields = block.inline || snapshot.fields.filter(field => field.from >= block.from && field.to <= block.to);
+    const content = fields.flatMap(field => field.kind === "opaque"
+      ? [schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to) })]
+      : field.text ? [schema.text(field.text, [schema.marks.owner.create({ id: field.id }),
+        ...(field.marks || []).map(mark => schema.marks[mark]?.create()).filter(Boolean)])] : []);
+    return { content, emptyId: fields.length === 1 && fields[0].kind !== "opaque" && !fields[0].text ? fields[0].id : null };
+  };
+  const blocks = values => values.map(block => {
+    if (["prose", "heading", "item"].includes(block.kind)) {
+      const { content, emptyId } = inline(block);
+      return block.kind === "heading" ? schema.nodes.heading.create({ level: block.level || 1, emptyId }, content)
+        : schema.nodes.paragraph.create({ kind: block.kind, emptyId }, content);
+    }
+    if (block.kind === "opaque") return schema.nodes.opaque.create({ text: block.text ?? snapshot.source.slice(block.from, block.to) });
+    if (block.kind === "cell" && !block.children?.length) {
+      const { content, emptyId } = inline(block);
+      return schema.nodes.cell.create(null, schema.nodes.paragraph.create({ emptyId }, content));
+    }
+    const type = schema.nodes[block.kind] || schema.nodes.container;
+    const children = blocks(block.children || []);
+    return type.create(null, children.length ? children : [schema.nodes.paragraph.create()]);
+  });
+  const content = blocks(snapshot.blocks);
+  const doc = schema.nodes.doc.create(null, content.length ? content : [schema.nodes.paragraph.create()]);
+  const ranges = new Map();
+  doc.descendants((node, pos) => {
+    if (node.isText) {
+      const id = node.marks.find(mark => mark.type === schema.marks.owner)?.attrs.id;
+      if (id == null) return;
+      const previous = ranges.get(id);
+      ranges.set(id, { from: previous?.from ?? pos, to: pos + node.nodeSize });
+    } else if (node.isTextblock && node.attrs.emptyId != null) ranges.set(node.attrs.emptyId, { from: pos + 1, to: pos + 1 });
+  });
+  return { doc, ranges };
+}
+
+/**
+ * @typedef {Object} EditorOptions
+ * @property {string} [source]
+ * @property {"latex" | "typst" | "markdown" | "quarto"} [format]
+ * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string}) => boolean} [onChange]
+ * @property {() => boolean} [onUndo]
+ * @property {() => boolean} [onRedo]
+ * @property {(selection: {anchor: number | null, head: number | null, from: number | null, to: number | null}) => void} [onSelection]
+ */
+
+/**
+ * Native source is authoritative; the host accepts guarded plans and owns history.
+ * @param {HTMLElement & {pmV2?: {view: EditorView, getSnapshot: () => ReturnType<typeof parseDocument>}}} host
+ * @param {EditorOptions} options
+ */
+export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
+  onUndo = () => false, onRedo = () => false, onSelection = () => {} } = {}) {
+  let snapshot, ranges, view;
+  const fieldFor = (from, to = from) => snapshot.fields.find(field => {
+    const range = ranges.get(field.id);
+    return range && from >= range.from && to <= range.to;
+  });
+  const nativeAt = (pos, assoc = 1) => {
+    const candidates = snapshot.fields.filter(field => {
+      const range = ranges.get(field.id);
+      return range && pos >= range.from && pos <= range.to;
+    });
+    const field = assoc < 0 ? candidates.at(-1) : candidates[0];
+    return field ? field.from + pos - ranges.get(field.id).from : null;
+  };
+  const notify = () => onSelection({ anchor: nativeAt(view.state.selection.anchor), head: nativeAt(view.state.selection.head),
+    from: nativeAt(view.state.selection.from), to: nativeAt(view.state.selection.to) });
+  const selectionAt = (doc, offset) => {
+    let field = null, distance = Infinity;
+    for (const candidate of snapshot.fields) {
+      if (!ranges.has(candidate.id)) continue;
+      const gap = offset < candidate.from ? candidate.from - offset : offset > candidate.to ? offset - candidate.to : 0;
+      if (gap < distance) { field = candidate; distance = gap; }
+    }
+    if (!field) return TextSelection.atStart(doc);
+    const range = ranges.get(field.id);
+    let local = Math.min(field.text.length, Math.max(0, offset - field.from));
+    if (local > 0 && local < field.text.length && /[^\x20-\x7e]/.test(field.text)) {
+      const cluster = segmenter.segment(field.text).containing(local);
+      if (cluster && cluster.index < local) local = cluster.index + cluster.segment.length;
+    }
+    return TextSelection.create(doc, range.from + local);
+  };
+  function setSource(next, nextFormat = format, caret = null) {
+    const previous = view && nativeAt(view.state.selection.head);
+    source = next;
+    format = nextFormat;
+    snapshot = parseDocument(source, format);
+    const projected = projection(snapshot);
+    ranges = projected.ranges;
+    const state = EditorState.create({ schema, doc: projected.doc, plugins: plugins(),
+      selection: selectionAt(projected.doc, caret ?? previous ?? 0) });
+    if (view) { view.updateState(state); notify(); }
+    return state;
+  }
+  const guarded = plan => {
+    if (!plan || typeof plan.source !== "string" || !Array.isArray(plan.changes)) return false;
+    let written = source;
+    let end = source.length;
+    for (const change of [...plan.changes].sort((a, b) => b.from - a.from)) {
+      if (!Number.isInteger(change.from) || !Number.isInteger(change.to) || change.from < 0 || change.to < change.from ||
+          change.to > end || source.slice(change.from, change.to) !== change.expected || typeof change.insert !== "string") return false;
+      written = written.slice(0, change.from) + change.insert + written.slice(change.to);
+      end = change.from;
+    }
+    return written === plan.source;
+  };
+  const commit = plan => {
+    if (!guarded(plan)) return false;
+    const baseSource = source;
+    try { if (onChange({ ...plan, baseSource }) !== true) return false; }
+    catch { return false; }
+    setSource(plan.source, format, plan.caret);
+    return true;
+  };
+  const edit = op => commit(planEdit(snapshot, op));
+  const replace = (from, to, text) => {
+    const field = fieldFor(from, to);
+    if (!field) return false;
+    const range = ranges.get(field.id);
+    return edit({ kind: "replace", id: field.id, from: from - range.from, to: to - range.from, text });
+  };
+  const command = kind => {
+    const { from, to } = view.state.selection, field = fieldFor(from, to);
+    if (!field) return false;
+    const range = ranges.get(field.id);
+    return edit({ kind, id: field.id, from: from - range.from });
+  };
+  const toggleMark = mark => {
+    const { from, to } = view.state.selection, field = fieldFor(from, to);
+    if (!field || from === to) return false;
+    const range = ranges.get(field.id);
+    return edit({ kind: "mark", id: field.id, from: from - range.from, to: to - range.from, mark });
+  };
+  const plugins = () => [keymap({
+    "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
+    "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
+    Enter: () => { command("split"); return true; },
+    Backspace: () => {
+      const { from, to, $from } = view.state.selection;
+      if (from === to && $from.parentOffset === 0) { command("join"); return true; }
+      return false;
+    },
+  })];
+  const initial = setSource(source, format);
+  view = new EditorView(host, {
+    state: initial,
+    attributes: { class: "pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
+    handleTextInput(_view, from, to, text) { replace(from, to, text); return true; },
+    handlePaste(_view, event) {
+      const text = event.clipboardData?.getData("text/plain");
+      if (text == null) return false;
+      replace(view.state.selection.from, view.state.selection.to, text);
+      return true;
+    },
+    dispatchTransaction(transaction) {
+      if (!transaction.docChanged) { view.updateState(view.state.apply(transaction)); notify(); return; }
+      // Native browser deletion and composition produce ReplaceSteps. Refuse
+      // anything that does not prove one literal-field replacement.
+      if (transaction.steps.length === 1) {
+        const step = transaction.steps[0];
+        if (step instanceof ReplaceStep && step.slice.openStart === 0 && step.slice.openEnd === 0) {
+          let plain = true;
+          step.slice.content.forEach(node => { if (!node.isText) plain = false; });
+          if (plain) replace(step.from, step.to, step.slice.content.textBetween(0, step.slice.content.size));
+        }
+      }
+      // Reapply authoritative state after rejected DOM mutations as well.
+      view.updateState(view.state);
+    },
+  });
+  host.pmV2 = { view, getSnapshot: () => snapshot };
+  return { view, getSource: () => source, setSource, toggleMark, focus: () => view.focus(),
+    selectSource(offset) { view.dispatch(view.state.tr.setSelection(selectionAt(view.state.doc, offset))); view.focus(); },
+    destroy() { delete host.pmV2; view.destroy(); } };
+}

@@ -1,0 +1,122 @@
+import { escapeNativeText, paragraphStartEscape } from "../prosemirror/native.js";
+
+const formats = new Set(["latex", "typst", "markdown", "quarto"]);
+const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+const edge = (text, offset) => {
+  if (!Number.isInteger(offset) || offset < 0 || offset > text.length) return false;
+  if (offset === 0 || offset === text.length || !/[^\x20-\x7e]/.test(text)) return true;
+  if (!segmenter) return false;
+  for (const part of segmenter.segment(text)) if (part.index === offset) return true;
+  return false;
+};
+const validText = text => {
+  if (typeof text !== "string") return false;
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const low = text.charCodeAt(++index);
+      if (!(low >= 0xdc00 && low <= 0xdfff)) return false;
+    } else if (code >= 0xdc00 && code <= 0xdfff) return false;
+  }
+  return true;
+};
+function encode(text, format, source, from, to, kind) {
+  const lineStart = source.lastIndexOf("\n", from - 1) + 1, before = source.slice(lineStart, from);
+  let insert = escapeNativeText(text, format, before);
+  if (format === "typst") {
+    insert = insert.replace(/\/(?=[/*])/g, "\\/");
+    if (before.endsWith("/") && insert.startsWith("/")) insert = "\\" + insert;
+    if (insert.endsWith("/") && /[/*]/.test(source[to] || "")) insert = insert.slice(0, -1) + "\\/";
+  }
+  const lineBefore = before.slice(before.lastIndexOf("\n") + 1);
+  if (/^[A-Za-z]/.test(insert) && format === "latex" && /\\[A-Za-z@]+$/.test(lineBefore)) insert = "{}" + insert;
+  if (/^[\p{L}\p{N}_]/u.test(insert) && format === "typst") {
+    if (/#[A-Za-z_][\w.-]*$/.test(lineBefore)) insert = ";" + insert;
+    else if (/@[\w:.-]+$/.test(lineBefore)) insert = "\\" + insert;
+  }
+  let caret = from + insert.length;
+  if (kind === "prose") {
+    const start = lineStart, prefix = before;
+    const lineEnd = source.indexOf("\n", to), tail = source.slice(to, lineEnd < 0 ? source.length : lineEnd);
+    const line = prefix + insert + tail, guard = paragraphStartEscape(line, 0, format);
+    if (guard.insert) {
+      const length = prefix.length + insert.length;
+      insert = guard.insert + line.slice(guard.to, Math.max(length, guard.to));
+      to += Math.max(0, guard.to - length);
+      caret = start + length + (guard.to <= length ? 1 : 0);
+      from = start;
+    }
+  }
+  return { from, to, insert, caret };
+}
+function finish(source, from, to, insert, caret = from + insert.length) {
+  const change = { from, to, expected: source.slice(from, to), insert };
+  return { changes: [change], source: source.slice(0, from) + insert + source.slice(to), caret };
+}
+
+function contextOf(blocks, field) {
+  for (let index = 0; index < blocks.length; index++) {
+    const block = blocks[index];
+    if (block.inline?.some(item => item.id === field.id)) return { block, siblings: blocks, index };
+    const nested = block.children && contextOf(block.children, field);
+    if (nested) return nested;
+  }
+  return null;
+}
+function plainBlock(source, block, field) {
+  return block?.inline?.length === 1 && block.inline[0].id === field.id && !(field.marks || []).length &&
+    Number.isInteger(block.from) && Number.isInteger(block.to) && block.from <= field.from && block.to >= field.to &&
+    !source.slice(block.from, field.from).trim() && !source.slice(field.to, block.to).trim();
+}
+
+/** Apply a semantic operation to one immutable native-source snapshot. */
+export function planEdit(snapshot, op) {
+  if (!snapshot || typeof snapshot.source !== "string" || !formats.has(snapshot.format) || !op ||
+      !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.blocks)) return null;
+  const { source, format } = snapshot;
+  if (typeof op.id !== "string" || !/^f(?:0|[1-9]\d*)$/.test(op.id)) return null;
+  const field = snapshot.fields[Number(op.id.slice(1))];
+  if (!field || field.id !== op.id) return null;
+  const marks = field.marks || [];
+  if (!["prose", "heading", "cell", "item"].includes(field.kind) || !Number.isInteger(field.from) || !Number.isInteger(field.to) || field.from < 0 || field.to < field.from || field.to > source.length ||
+      !validText(field.text) || source.slice(field.from, field.to) !== field.text ||
+      !Array.isArray(marks) || marks.some(mark => mark !== "strong" && mark !== "em")) return null;
+  const localFrom = op.from, localTo = op.kind === "split" ? localFrom : op.to;
+  if (op.kind !== "join" && (!edge(field.text, localFrom) || !edge(field.text, localTo) || localTo < localFrom)) return null;
+  const from = field.from + localFrom, to = field.from + localTo;
+  if (op.kind === "replace") {
+    if (!validText(op.text) || /[\r\n]/.test(op.text)) return null;
+    const encoded = encode(op.text, format, source, from, to, field.kind);
+    return encoded ? finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret) : null;
+  }
+  if (op.kind === "mark") {
+    if (!["strong", "em"].includes(op.mark) || marks.includes(op.mark) || from === to) return null;
+    const text = source.slice(from, to);
+    if (text.trim() !== text || /[\r\n]/.test(text)) return null;
+    if (format === "typst" && /[\p{L}\p{N}]/u.test((field.text[localFrom - 1] || "") + (field.text[localTo] || ""))) return null;
+    const open = format === "latex" ? op.mark === "strong" ? "\\textbf{" : "\\emph{"
+      : op.mark === "strong" && format !== "typst" ? "**" : op.mark === "em" && format === "typst" ? "_" : "*";
+    const close = format === "latex" ? "}" : open;
+    return finish(source, from, to, open + text + close, from + open.length + text.length);
+  }
+  if (op.kind !== "split" && op.kind !== "join") return null;
+  const context = contextOf(snapshot.blocks, field);
+  if (!context || context.block.inline?.length !== 1 || context.block.inline[0].id !== field.id || marks.length) return null;
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  if (op.kind === "split") {
+    if (context.block.kind === "prose" && field.kind === "prose" && plainBlock(source, context.block, field)) return finish(source, from, from, newline.repeat(2));
+    if (context.block.kind !== "item" || field.kind !== "item" || typeof field.marker !== "string" || !field.marker) return null;
+    const markerFrom = field.from - field.marker.length;
+    const lineFrom = source.lastIndexOf("\n", markerFrom - 1) + 1;
+    const indent = source.slice(lineFrom, markerFrom);
+    if (markerFrom < context.block.from || /[\r\n]/.test(field.marker) || source.slice(markerFrom, field.from) !== field.marker ||
+        /[^ \t]/.test(indent + source.slice(context.block.from, markerFrom)) || source.slice(field.to, context.block.to).trim()) return null;
+    return finish(source, from, from, newline + indent + field.marker);
+  }
+  const previous = context.siblings[context.index - 1], other = previous?.inline?.[0];
+  if (context.block.kind !== "prose" || field.kind !== "prose" || !plainBlock(source, context.block, field) || previous?.kind !== "prose" || !other ||
+      !plainBlock(source, previous, other) || source.slice(other.from, other.to) !== other.text) return null;
+  const gap = source.slice(other.to, field.from);
+  if (gap.trim() || !/\r?\n[ \t]*\r?\n/.test(gap)) return null;
+  return finish(source, other.to, field.from, "");
+}
