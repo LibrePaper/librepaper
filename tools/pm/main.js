@@ -1,5 +1,6 @@
 import { m } from "../../web/src/lib/paraglide/messages.js";
 import { createEditor } from "../../web/src/lib/prosemirror/editor.js";
+import { createTrialHistory } from "./trial-history.js";
 import { samples } from "./samples.js";
 
 const $ = selector => document.querySelector(selector);
@@ -23,6 +24,7 @@ const inspectorDrafts = { ...saved.inspectorDrafts };
 const fileNames = { ...saved.fileNames };
 let format = saved.format === "typst" ? "typst" : "latex";
 let editor;
+let history;
 let toastTimer;
 let inspectorBase = "";
 let activeName = fileNames[format] ?? samples[format].name;
@@ -53,25 +55,46 @@ function updateName() {
   $("#source-title").textContent = activeName;
   document.title = `${activeName} · LibrePaper`;
 }
+function sourceChanged(next) {
+  drafts[format] = next;
+  if ($panel.hidden || $source.value === inspectorBase) {
+    inspectorBase = textareaText(next);
+    $source.value = inspectorBase;
+    inspectorDrafts[format] = next;
+    updateSourceDraftState();
+  }
+  setStatus(persist() ? m.pm_saved() : m.pm_local_draft());
+}
+function moveHistory(direction) {
+  if (!$panel.hidden && $source.value !== inspectorBase) return;
+  const restored = history.peek(direction);
+  if (!restored) return;
+  try {
+    editor.setSource(restored.source);
+    if (editor.getSource() !== restored.source) return;
+  } catch { return; }
+  history.move(direction);
+  editor.selectSource(restored.selection.anchor, restored.selection.head);
+  sourceChanged(restored.source);
+}
 function renderEditor() {
   editor?.destroy();
+  editor = null;
   $(".paper-scroll").scrollTop = 0;
   const source = sourceFor(format);
   drafts[format] = source;
+  history = createTrialHistory(source);
   editor = createEditor(editorHost, {
     source, format, labels,
-    onChange(next) {
-      drafts[format] = next;
-
-      if ($panel.hidden || $source.value === inspectorBase) {
-        inspectorBase = textareaText(next);
-        $source.value = inspectorBase;
-        inspectorDrafts[format] = next;
-        updateSourceDraftState();
-      }
-      setStatus(persist() ? m.pm_saved() : m.pm_local_draft());
+    onChange(plan) {
+      if (!history.commit(plan)) return false;
+      sourceChanged(plan.source);
+      return true;
     },
+    onUndo: () => moveHistory("undo"),
+    onRedo: () => moveHistory("redo"),
     onSelect(selection) {
+      history.selection(editor?.getSourceSelection());
       document.querySelectorAll(".format-toolbar [data-command]").forEach(button => {
         const selected = (button.dataset.command === "h1" && selection.level === 1) ||
           (button.dataset.command === "h2" && selection.level === 2) ||
@@ -200,7 +223,15 @@ $("#apply-source").addEventListener("click", () => {
   const current = currentSource();
   const next = current.includes("\r\n") ? $source.value.replace(/\r?\n/g, "\r\n") : $source.value;
   try {
+    if (inspectorBase !== textareaText(history.source)) { showToast(m.pm_source_outdated()); return; }
+    const plan = { baseSource: current, source: next, isolateUndo: true,
+      changes: [{ from: 0, to: current.length, expected: current, insert: next }] };
+    if (!history.canCommit(plan)) { showToast(m.pm_source_outdated()); return; }
     editor.setSource(next);
+    if (editor.getSource() !== next) { showToast(m.pm_source_invalid()); return; }
+    // Only a successfully installed source joins host history. setSource can
+    // defer during composition; its undefined return is not an acknowledgement.
+    if (!history.commit(plan)) { showToast(m.pm_source_outdated()); return; }
     drafts[format] = next;
     inspectorDrafts[format] = next;
     inspectorBase = textareaText(next);

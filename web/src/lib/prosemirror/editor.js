@@ -14,7 +14,6 @@ import { Schema } from "prosemirror-model";
 import { Mapping } from "prosemirror-transform";
 import { EditorState, NodeSelection, Selection, TextSelection, Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
-import { undo, redo, history, closeHistory } from "prosemirror-history";
 import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import { wrapInList, liftListItem, sinkListItem } from "prosemirror-schema-list";
@@ -42,7 +41,7 @@ import { visibleClipboardText } from "./clipboard.js";
 import { scanInlineCode } from "./inline-scanner.js";
 import { toggleStyle } from "./style-toggle.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
-import { fillsBlankList, transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, keptPlace, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
+import { fillsBlankList, transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, keptPlace, sameTextLayout } from "./context-reconcile.js";
 import { addsDocumentName } from "./quarto-metadata-nested.js";
 import { blankParagraphAt, blankParagraphPadding, exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "./blank-paragraphs.js";
 import { emptyDivDepth, placeEmptyDivs, touchesEmptyDiv } from "./empty-div.js";
@@ -906,6 +905,9 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
 }
 
 export function createEditor(host, { source, format, initialSourceSelection = null, onChange = (_plan) => false, onRejectedDraft = (_draft, _reason) => {}, onSelect = (_selection) => {}, onSearch = () => {}, onMode = (_mode) => {}, onUnsupported = (_keys) => {}, vim = false, labels = {}, project = null, onUndo = null, onRedo = null, review = null, quartoResults = null, resultsRevision = "" }) {
+  if (typeof onUndo !== "function" || typeof onRedo !== "function") {
+    throw new TypeError("createEditor requires host-provided onUndo and onRedo callbacks");
+  }
   const text = labelsFor(labels);
   const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
   const surface = document.createElement("div");
@@ -973,7 +975,6 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (!view.isDestroyed) updateReview(view, reviewSnapshot());
     });
   };
-  const plannerMode = typeof onUndo === "function";
   const previews = createPreviews(format, { project });
   let previewGeneration = 0;
   const displayed = new WeakMap();
@@ -1020,7 +1021,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   const exposeTrailingWhitespace = (node, inTable = false) => {
     const insideTable = inTable || ["table", "table_row", "table_cell"].includes(node.type);
     let changed = false;
-    if (plannerMode && !insideTable) {
+    if (!insideTable) {
       if (node.type === "paragraph" || (node.type === "heading" && format !== "latex")) {
         const trailing = String(node.attrs?.trailing ?? "");
         const visible = /^[ \t]+/.exec(trailing)?.[0] || "";
@@ -1040,10 +1041,10 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   const toDoc = (value, live = value === draft ? committedState?.doc : null) => {
     const json = parse(value, format);
     if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
-    if (plannerMode) exposeBlankParagraphs(json, live);
-    if (plannerMode && format === "quarto" && live) placeEmptyDivs(json, live);
-    if (plannerMode && format === "typst" && live) exposeCommittedUrls(json, live);
-    if (plannerMode && live) exposeCommittedTableSpaces(json, live);
+    exposeBlankParagraphs(json, live);
+    if (format === "quarto" && live) placeEmptyDivs(json, live);
+    if (format === "typst" && live) exposeCommittedUrls(json, live);
+    if (live) exposeCommittedTableSpaces(json, live);
     if (format === "latex" && live) exposeCommittedItemSpaces(json, live);
     exposeTrailingWhitespace(json);
     return schema.nodeFromJSON(json);
@@ -1106,8 +1107,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }
     return blockCommand(setBlockType(schema.nodes.heading, attrs))(state, dispatch, view);
   };
-  const undoCommand = onUndo ? (_state, _dispatch, _view) => { onUndo(); return true; } : undo;
-  const redoCommand = onRedo ? (_state, _dispatch, _view) => { onRedo(); return true; } : redo;
+  const undoCommand = () => { onUndo(); return true; };
+  const redoCommand = () => { onRedo(); return true; };
   const scriptMark = (type, name, delimiter) => toggleMark(type, format === "latex"
     ? { sourceOpen: "\\text" + type.name + "{", sourceClose: "}" }
     : format === "typst" ? { sourceOpen: "#" + name + "[", sourceClose: "]" }
@@ -1188,7 +1189,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   });
   // A refused key leaves nothing pending. A composition must not be cut off, so its name is saved and then leaves the view.
   const documentNamePlugin = new Plugin({ filterTransaction: tr => composition.active || !addsDocumentName(tr) });
-  const basePlugins = [landingPlugin, reviewPlugin, tableNavigationPlugin(), ...(["markdown", "quarto"].includes(format) ? [htmlTablePlugin()] : []), ...(format === "quarto" ? [documentNamePlugin] : []), ...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
+  const basePlugins = [landingPlugin, reviewPlugin, tableNavigationPlugin(), ...(["markdown", "quarto"].includes(format) ? [htmlTablePlugin()] : []), ...(format === "quarto" ? [documentNamePlugin] : []), paragraphKeys({format}), keymap({
     "Mod-z": undoCommand,
     "Mod-y": redoCommand,
     "Mod-Shift-z": redoCommand,
@@ -1215,7 +1216,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
               // A list that is not in the source yet becomes a blank paragraph at once. So does the only item of a conditional div.
               const { map } = getSnapshot(draft), inSource = !emptyDivDepth(pos) && !blankParagraphAt(map, state.selection.head);
               if (inSource) tr.setMeta("pendingParagraph", { action: "create", format });
-              const plan = inSource && plannerMode && dispatch && view && !pendingTransactions.length && !composition.active
+              const plan = inSource && dispatch && view && !pendingTransactions.length && !composition.active
                 ? leaveListPlan({ state, lifted: tr, source: draft, format, map, parse: toDoc }) : null;
               if (plan) {
                 dispatch(plan.removal);
@@ -1248,8 +1249,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   })];
   let vimEnabled = Boolean(vim);
   const vimPlugin = visualVim({
-    onUndo: onUndo || (() => undoCommand(view.state, view.dispatch, view)),
-    onRedo: onRedo || (() => redoCommand(view.state, view.dispatch, view)),
+    onUndo,
+    onRedo,
     onSearch, onMode, onUnsupported,
   });
   const plugins = () => [...(vimEnabled ? [vimPlugin] : []), ...basePlugins];
@@ -1379,6 +1380,43 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }) : 0;
   }
 
+  const submitNativePlan = (plan, baseSource, isolateUndo = false) => {
+    try { return onChange({ ...plan, baseSource, isolateUndo }) === true; }
+    catch { return false; }
+  };
+
+  // Ordinary input and completed, non-rebased composition share the same
+  // accepted-source transition. Rebased composition still restores its caret
+  // against the current remote source separately below.
+  const finishNativeCommit = ({ baseSource, plan, before, state, transactions, place, clearRecovery = false }) => {
+    const advancedSnapshot = snapshots.advancePlainWordEdit({
+      source: baseSource, plan, beforeDoc: before.doc, afterDoc: state.doc, format, transactions,
+    });
+    draft = plan.source;
+    if (clearRecovery) {
+      if (typeof recoverableDraft === "string") {
+        recoverableDraft = null;
+        try { onRejectedDraft(null, null); } catch { /* Commit already succeeded. */ }
+      } else {
+        staleDialogDraftFor(draft);
+        if (!recoverableDraft) {
+          try { onRejectedDraft(null, null); } catch { /* Commit already succeeded. */ }
+        }
+      }
+    }
+    committedState = view.state;
+    // Padding edits can keep native source unchanged while changing the view.
+    if (plan.source === baseSource) snapshots.clear();
+    pendingTransactions = [];
+    cellIntegration?.refresh();
+    refreshReview(Boolean(advancedSnapshot));
+    refreshPreviews(draft);
+    if (transactionChangesContextDefinition(transactions, format)) reconcileAfterCommit({
+      sourceForMap: baseSource, nextSource: plan.source, changes: plan.changes, transactions,
+    });
+    showEmptyRow(place);
+  };
+
   const finishComposition = () => {
     const session = composition.finish();
     if (!session || view.isDestroyed) return;
@@ -1398,26 +1436,6 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       return;
     }
     let completedTransactions = compositionTransactions.slice();
-    if (!plannerMode) {
-      if (sourceChanged) {
-        retainRejectedDraft(state, "composition-conflict");
-        setSource(session.latestSource);
-        return;
-      }
-      const baseSource = session.source;
-      const contextChanged = transactionChangesContextDefinition(completedTransactions, format);
-      draft = serialize(state.doc.toJSON(), format);
-      committedState = state;
-      const accepted = onChange(draft) !== false;
-      refreshPreviews(draft);
-      cellIntegration?.refresh();
-      refreshReview();
-      if (accepted && contextChanged) reconcileAfterCommit({
-        sourceForMap: baseSource, nextSource: draft, changes: sourceChangeBetween(baseSource, draft),
-        transactions: completedTransactions,
-      });
-      return;
-    }
     const emptied = dropEmptied(state, completedTransactions);
     state = emptied.state;
     if (emptied.transactions !== completedTransactions) completedTransactions = [...emptied.transactions];
@@ -1456,24 +1474,12 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       return;
     }
     if (!sourceChanged) {
-      let committed = false;
-      try { committed = onChange({ ...plan, baseSource: session.source }) === true; } catch { committed = false; }
-      if (!committed) {
+      if (!submitNativePlan(plan, session.source)) {
         retainRejectedDraft(state, "source-changed");
         return;
       }
-      const advancedSnapshot = snapshots.advancePlainWordEdit({ source: session.source, plan, beforeDoc: session.state.doc, afterDoc: state.doc, format, transactions: completedTransactions });
-      draft = plan.source;
-      committedState = view.state;
-      if (plan.source === session.source) snapshots.clear();
-      pendingTransactions = [];
-      cellIntegration?.refresh();
-      refreshReview(Boolean(advancedSnapshot));
-      refreshPreviews(draft);
-      if (transactionChangesContextDefinition(completedTransactions, format)) reconcileAfterCommit({
-        sourceForMap: session.source, nextSource: plan.source, changes: plan.changes, transactions: completedTransactions,
-      });
-      showEmptyRow(emptied.place);
+      finishNativeCommit({ baseSource: session.source, plan, before: session.state, state,
+        transactions: completedTransactions, place: emptied.place });
       return;
     }
     const rebased = rebaseCompositionChanges(plan.changes, session.mappings, session.latestSource, session.source);
@@ -1482,10 +1488,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       setSource(session.latestSource);
       return;
     }
-    const rebasedPlan = { changes: rebased.changes, source: rebased.source, baseSource: session.latestSource };
-    let committed = false;
-    try { committed = onChange(rebasedPlan) === true; } catch { committed = false; }
-    if (!committed) {
+    if (!submitNativePlan({ changes: rebased.changes, source: rebased.source }, session.latestSource)) {
       retainCompositionProposal(state, plan, session);
       setSource(session.latestSource);
       return;
@@ -1504,7 +1507,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     state: initialState.reconfigure({ plugins: plugins() }),
     dispatchTransaction(tr) {
       const before = view.state;
-      const moved = plannerMode && !composition.active && !addsDocumentName(tr) ? splitPendingDrop(pendingTransactions, tr) : null;
+      const moved = !composition.active && !addsDocumentName(tr) ? splitPendingDrop(pendingTransactions, tr) : null;
       if (moved) {
         view.dispatch(before.tr.step(moved[0]));
         const cut = view.state.tr.step(moved[1]);
@@ -1519,22 +1522,6 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (changed && !updating) {
         if (composition.active) {
           compositionTransactions.push(...applied.transactions);
-          if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(view.state);
-          return;
-        }
-        if (!plannerMode) {
-          const baseSource = draft;
-          const contextChanged = transactionChangesContextDefinition(applied.transactions, format);
-          draft = serialize(state.doc.toJSON(), format);
-          committedState = state;
-          const accepted = onChange(draft) !== false;
-          refreshPreviews(draft);
-          cellIntegration?.refresh();
-          refreshReview();
-          if (accepted && contextChanged) reconcileAfterCommit({
-            sourceForMap: baseSource, nextSource: draft,
-            changes: sourceChangeBetween(baseSource, draft), transactions: applied.transactions.slice(),
-          });
           if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(view.state);
           return;
         }
@@ -1577,36 +1564,11 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         } else if (plan.reason) {
           retainRejectedDraft(state, plan.reason, plan, baseSource);
         } else {
-          let committed = false;
-          try { committed = onChange({ ...plan, baseSource, isolateUndo: tr.getMeta("isolateUndo") }) === true; } catch { committed = false; }
-          if (committed !== true) {
+          if (!submitNativePlan(plan, baseSource, tr.getMeta("isolateUndo"))) {
             retainRejectedDraft(state, "source-changed");
           } else {
-            const advancedSnapshot = snapshots.advancePlainWordEdit({
-              source: baseSource, plan, beforeDoc: committedState.doc, afterDoc: state.doc, format, transactions: transactionsToCommit,
-            });
-            draft = plan.source;
-            if (typeof recoverableDraft === "string") {
-              recoverableDraft = null;
-              try { onRejectedDraft(null, null); } catch { /* Commit already succeeded. */ }
-            } else {
-              staleDialogDraftFor(draft);
-              if (!recoverableDraft) {
-                try { onRejectedDraft(null, null); } catch { /* Commit already succeeded. */ }
-              }
-            }
-            committedState = state;
-            // A space typed over fixed-width table padding leaves the source
-            // unchanged, but the cached document no longer matches the view.
-            if (plan.source === baseSource) snapshots.clear();
-            pendingTransactions = [];
-            cellIntegration?.refresh();
-            refreshReview(Boolean(advancedSnapshot));
-            refreshPreviews(draft);
-            if (transactionChangesContextDefinition(transactionsToCommit, format)) reconcileAfterCommit({
-              sourceForMap: baseSource, nextSource: plan.source, changes: plan.changes, transactions: transactionsToCommit,
-            });
-            showEmptyRow(emptied.place);
+            finishNativeCommit({ baseSource, plan, before: committedState, state,
+              transactions: transactionsToCommit, place: emptied.place, clearRecovery: true });
           }
         }
       } else if (!changed && !pendingTransactions.length && !updating) {
@@ -1702,9 +1664,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   // Commit a source change that regroups blocks, which no single document transaction describes.
   const replaceSource = (change, next) => {
     keepPendingBlank(view.state);
-    if (!plannerMode || view.composing || pendingTransactions.length) return false;
-    let committed = false;
-    try { committed = onChange({ changes: [change], source: next, baseSource: draft, isolateUndo: true }) === true; } catch { committed = false; }
+    if (view.composing || pendingTransactions.length) return false;
+    const committed = submitNativePlan({ changes: [change], source: next }, draft, true);
     if (committed) setSource(next, null, { sourceOffset: change.from });
     return committed;
   };
@@ -1752,7 +1713,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const oldSelection = selectionState.selection;
     const oldMap = getSnapshot(draft).map;
     const parsedSnapshot = resumed?.snapshot ?? parseNext();
-    const blank = resumed ? resumed.caret && { snapshot: parsedSnapshot, caret: resumed.caret } : !plannerMode || selectionOverride ? null : keepBlankParagraph({
+    const blank = resumed ? resumed.caret && { snapshot: parsedSnapshot, caret: resumed.caret } : selectionOverride ? null : keepBlankParagraph({
       snapshots, snapshot: parsedSnapshot, selection: oldSelection, map: oldMap, before: draft, after: next, changes: sourceChanges, format,
     });
     const nextSnapshot = blank?.snapshot ?? parsedSnapshot;
@@ -1785,9 +1746,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     if (scrollAnchor && sourceChanges?.mapPos) scrollAnchor.offset = sourceChanges.mapPos(scrollAnchor.offset, 1);
     const visualAnchor = blank?.caret ?? (sourceAnchor == null ? null : nextMap.toVisualCaret(sourceAnchor, anchorAssoc));
     const visualHead = blank?.caret ?? (sourceHead == null ? null : nextMap.toVisualCaret(sourceHead, headAssoc));
-    const tr = closeHistory(view.state.tr).replaceWith(0, oldDoc.content.size, doc.content);
+    const tr = view.state.tr.replaceWith(0, oldDoc.content.size, doc.content);
     for (const [key, value] of Object.entries(doc.attrs)) tr.setDocAttribute(key, value);
-    if (plannerMode) tr.setMeta("addToHistory", false);
+    tr.setMeta("addToHistory", false);
     if (visualAnchor != null && visualHead != null) {
       tr.setSelection(graphemeSelection(tr.doc, visualAnchor, visualHead, anchorAssoc, headAssoc));
     } else {
@@ -1797,7 +1758,6 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     try {
       draft = next;
       view.dispatch(tr);
-      view.dispatch(closeHistory(view.state.tr));
       committedState = view.state;
       pendingTransactions = [];
       refreshPreviews(draft);
@@ -1831,10 +1791,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         (map.spans || []).some(span => from > span.from && from < span.to)) return false;
     const change = { from, to: from, expected: "", insert: (blank?.before ?? "") + insertion + (blank?.after ?? "") };
     const next = draft.slice(0, from) + change.insert + draft.slice(from);
-    let committed = false;
-    try { committed = onChange({ changes: [change], source: next, baseSource: draft }) === true; }
-    catch { committed = false; }
-    if (!committed) return false;
+    if (!submitNativePlan({ changes: [change], source: next }, draft)) return false;
     setSource(next, null, { sourceOffset: from + (blank?.before.length ?? 0) + insertion.length });
     return true;
   };

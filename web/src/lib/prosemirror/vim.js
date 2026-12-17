@@ -1,6 +1,5 @@
 import { snapCaret, graphemeSegments } from "./caret-boundary.js";
 import { Plugin, NodeSelection, Selection, TextSelection } from "prosemirror-state";
-import { undo, redo } from "prosemirror-history";
 
 const isComposing = (view, event) => Boolean(event.isComposing || event.keyCode === 229 || view.composing);
 const isWord = value => /[\p{L}\p{N}_]/u.test(value || "");
@@ -261,10 +260,11 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported }) {
     view.dispatch(view.state.tr.setSelection(selection).setMeta("addToHistory", false).scrollIntoView());
     lastSelectionKey = selectionKey(view.state.selection);
   };
-  const invokeUndo = (view, redoMode = false) => {
+  const invokeUndo = (redoMode = false) => {
     const callback = redoMode ? onRedo : onUndo;
-    if (callback) { safeCall(callback); return true; }
-    return (redoMode ? redo : undo)(view.state, view.dispatch, view);
+    if (!callback) return false;
+    safeCall(callback);
+    return true;
   };
   const vertical = (view, direction, count, extend) => {
     let selection = view.state.selection;
@@ -322,7 +322,7 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported }) {
         const modified = event.ctrlKey || event.metaKey || event.altKey;
         if (modified) {
           if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "r" && !event.altKey) {
-            event.preventDefault(); pending = ""; countText = ""; preferredX = null; return invokeUndo(view, true);
+            event.preventDefault(); pending = ""; countText = ""; preferredX = null; return invokeUndo(true);
           }
           return false;
         }
@@ -388,7 +388,7 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported }) {
           case "c": pending = "c"; event.preventDefault(); return true;
           case "d": pending = "d"; event.preventDefault(); return true;
           case "p": preferredX = null; event.preventDefault(); if (!pasteRegister(view, register, view.state.doc.attrs.format)) unsupported("p"); return true;
-          case "u": preferredX = null; event.preventDefault(); return invokeUndo(view, false);
+          case "u": preferredX = null; event.preventDefault(); return invokeUndo();
           case "/": safeCall(onSearch); event.preventDefault(); return true;
           case "0": {
             const $head = view.state.selection.$head; setCaret(view, $head.start(), 1); event.preventDefault(); return true;
