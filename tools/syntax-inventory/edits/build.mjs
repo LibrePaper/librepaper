@@ -58,6 +58,9 @@ function latexDocument(rec, example) {
     };
   }
   const lead = `${head}\\begin{document}\n\n${BEFORE}\n\n`;
+  if (/\\end\{document\}/.test(example)) {
+    return { source: `${lead}${example}\n`, offset: lead.length, beside: 'before' };
+  }
   return { source: `${lead}${example}\n\n${AFTER}\n\n\\end{document}\n`, offset: lead.length, beside: true };
 }
 

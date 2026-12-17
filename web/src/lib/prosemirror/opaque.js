@@ -1,3 +1,5 @@
+import { scanTypstLiteralLayout } from "./typst-literal-layout.js";
+import { latexCodeBoundary } from "./latex-code-boundaries.js";
 import { parseLatexLayout } from "./latex-layout.js";
 import { scanTypstPlaceCalls } from "./typst-inline-objects.js";
 import { typstLiteralRect } from "./typst-rect.js";
@@ -12,7 +14,7 @@ import { latexEnvironmentDefinitionEnd } from "./latex-macros.js";
 import { scanSymbols } from "./symbols.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { scanStyleInline, typstLiteralBoxSpans } from "./styles.js";
-import { scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
+import { typstLiteralContextEnd, scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
 import { coverTypstBareUrls } from "./typst-inline-objects.js";
 import { findLinkCandidates } from "./links.js";
 import { parseLatexTableStructure } from "./latex-tables.js";
@@ -23,9 +25,9 @@ import { parseLatexFigureLayout } from "./latex-figure-layouts.js";
 // never mistaken for independent commands.
 const supportedLatexEnvironments = new Set([
   "figure", "figure*", "wrapfigure", "marginfigure", "equation", "equation*", "align", "align*", "otherlanguage",
-  "acknowledgments", "enumerate*", "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
+  "acknowledgments", "enumerate*", "gather", "gather*", "enumerate", "itemize", "compactitem", "inparaenum", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
   "frame", "algorithm", "appendices", "refsection",
-  "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "tblr", "center", "minipage", "flushleft", "flushright", "quote", "quotation", "multicols", "description", "spacing", "landscape", "verse", "tcolorbox",
+  "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "tblr", "center", "minipage", "flushleft", "flushright", "quote", "quotation", "multicols", "description", "spacing", "landscape", "verse", "tcolorbox", "mdframed", "fullwidth",
 
 ]);
 const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "par", "list", "enum", "terms", "stack", "table"]);
@@ -185,6 +187,7 @@ function isTypstUnsafe(line, containers = new Map(), quoteBlock = false) {
   for (const script of scanTypstScripts(line).reverse()) line = line.slice(0, script.from) + line.slice(script.to);
   // Literal box prose is editable inline, so it must not make the whole line unknown.
   for (const box of typstLiteralBoxSpans(line).reverse()) line = line.slice(0, box.from) + line.slice(box.to);
+  for (const span of scanTypstLiteralLayout(line).reverse()) line = line.slice(0, span.from) + line.slice(span.to);
   const known = new Set([...supportedTypstBlockCommands, ...(containers instanceof Map ? containers.keys() : containers)]);
   if (/^\s*#grid\s*\(/.test(line)) known.add("grid");
   // The table parser decides on rotated labels; an escaped dollar sign nearby must not hide the call here.
@@ -286,6 +289,15 @@ export function protect(source, format, { environments = new Map(), typstContain
       const quoteSetting = /^#set\s+quote\s*\(\s*block\s*:\s*(true|false)\s*\)$/.exec(text.trim());
       if (quoteSetting) typstQuoteBlock = quoteSetting[1] === "true";
     }
+    const codeEnd = latex && !inLatexBracketMath ? latexCodeBoundary(source, offsets[i]) : null;
+    if (codeEnd != null) {
+      const codeStart = offsets[i];
+      while (i + 1 < lines.length && offsets[i + 1] < codeEnd) i++;
+      append(true, source.slice(codeStart, codeEnd), true);
+      const remainder = source.slice(codeEnd, offsets[i] + lines[i].length);
+      if (remainder) append(false, remainder, true);
+      continue;
+    }
     const bracketDelimiters = latex ? latexBracketDelimiters(text) : [];
     if (latex && (inLatexBracketMath || bracketDelimiters.some(token => token.open))) {
       append(false, text);
@@ -310,6 +322,12 @@ export function protect(source, format, { environments = new Map(), typstContain
         continue;
       }
       // A call or scope with its own lines is one whole chunk, so its brackets never show as prose.
+      const literalEnd = typstLiteralContextEnd(source, lineStart);
+      if (literalEnd != null && !source.slice(literalEnd, source.indexOf("\n", literalEnd) < 0 ? source.length : source.indexOf("\n", literalEnd)).trim()) {
+        while (i + 1 < lines.length && offsets[i] + lines[i].length < literalEnd) text += lines[++i];
+        append(false, text, true);
+        continue;
+      }
       const call = typstContentCall(source, lineStart, typstContainers, typstFunctions);
       if (call) {
         while (i + 1 < lines.length && offsets[i] + lines[i].length < call.end) text += lines[++i];
@@ -324,8 +342,8 @@ export function protect(source, format, { environments = new Map(), typstContain
         continue;
       }
     }
-    if (latex && text.includes("\\begin{enumerate*}")) {
-      const start = offsets[i] + text.indexOf("\\begin{enumerate*}");
+    if (latex && /\\begin\{(?:enumerate\*|inparaenum)\}/.test(text)) {
+      const start = offsets[i] + /\\begin\{(?:enumerate\*|inparaenum)\}/.exec(text).index;
       const inlineRange = latexEnvironment(source, start);
       if (inlineRange) {
         while (i + 1 < lines.length && offsets[i + 1] < inlineRange.end) text += lines[++i];

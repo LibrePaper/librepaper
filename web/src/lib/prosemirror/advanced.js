@@ -3,7 +3,7 @@ import { balancedGroupEnd } from "./inline-scanner.js";
 import { fingerprint } from "./native.js";
 import { latexItemLabelOpen, latexItemSeparator } from "./latex-item-text.js";
 
-const listEnv = new Set(["itemize", "enumerate"]);
+const listEnv = new Set(["itemize", "enumerate", "compactitem", "inparaenum"]);
 
 function escaped(source, at) {
   let count = 0;
@@ -17,6 +17,11 @@ export function latexEnvironment(source, start = 0) {
   if (!open) return null;
   const stack = [open[1]];
   const openEnd = start + open[0].length;
+  // Code ends at its first own \end, whatever commands it shows.
+  if (latexCodeEnvironmentPattern.test(open[0])) {
+    const closeStart = source.indexOf(`\\end{${open[1]}}`, openEnd);
+    return closeStart < 0 ? null : { environment: open[1], start, openEnd, closeStart, end: closeStart + open[1].length + 6 };
+  }
   let at = openEnd;
   while (at < source.length) {
     if (source[at] === "%" && !escaped(source, at)) {
@@ -83,7 +88,7 @@ export function latexListParts(source) {
     const starts = values.filter(value => /^start\s*=\s*\d+$/.test(value));
     const resumes = values.filter(value => /^(?:resume|resume\*)$/.test(value));
     const alphaLabels = values.filter(alphaLabel);
-    const valid = env.environment === "enumerate"
+    const valid = ["enumerate", "inparaenum"].includes(env.environment)
       ? values.every(value => /^start\s*=\s*\d+$/.test(value) || /^(?:resume|resume\*)$/.test(value) || /^(?:nosep|noitemsep)$/.test(value) || alphaLabel(value)) && starts.length <= 1 && resumes.length <= 1 && alphaLabels.length <= 1 && !(starts.length && resumes.length) && !(alphaLabels.length && values.length > 1)
       : values.every(value => /^(?:nosep|noitemsep)$/.test(value));
     if (options && !valid) return null;
@@ -145,7 +150,7 @@ export function latexListParts(source) {
   const start = optionValues.map(value => /^start\s*=\s*(\d+)$/.exec(value)).find(Boolean)?.[1];
   return {
     ...env, items, options,
-    displayStart: start ? Number(start) : optionValues.some(value => /^(?:resume|resume\*)$/.test(value)) ? "resume" : env.environment === "enumerate" ? 1 : null,
+    displayStart: start ? Number(start) : optionValues.some(value => /^(?:resume|resume\*)$/.test(value)) ? "resume" : ["enumerate", "inparaenum"].includes(env.environment) ? 1 : null,
     compact: optionValues.some(value => /^(?:nosep|noitemsep)$/.test(value)),
     prefixStart: env.openEnd, prefixEnd: items[0].start,
   };
@@ -184,7 +189,7 @@ export function parseLatexList(source, { parseInline, parseBlocks, parseList, li
   if (!parts) return null;
   const depth = listState?.latexListDepth || 0;
   const counters = listState?.latexEnumerateCounters || (listState ? (listState.latexEnumerateCounters = []) : []);
-  const displayStart = parts.environment !== "enumerate" ? null
+  const displayStart = !(["enumerate", "inparaenum"].includes(parts.environment)) ? null
     : parts.displayStart === "resume" ? (counters[depth] || 0) + 1
       : parts.displayStart;
   if (listState) listState.latexListDepth = depth + 1;
@@ -209,9 +214,9 @@ export function parseLatexList(source, { parseInline, parseBlocks, parseList, li
   } finally {
     if (listState) listState.latexListDepth = depth;
   }
-  if (parts.environment === "enumerate" && listState) counters[depth] = displayStart + items.length - 1;
+  if (["enumerate", "inparaenum"].includes(parts.environment) && listState) counters[depth] = displayStart + items.length - 1;
   return {
-    type: parts.environment === "enumerate" ? "ordered_list" : "bullet_list",
+    type: ["enumerate", "inparaenum"].includes(parts.environment) ? "ordered_list" : "bullet_list",
     attrs: { raw: source, format: "latex", listOptions: parts.options, displayStart, compact: parts.compact }, content: items,
   };
 }
@@ -228,7 +233,7 @@ export function latexTheoremDeclarations(source) {
 }
 
 /** Literal code environments: their lines must stay source, never editable prose. */
-export const latexCodeEnvironmentPattern = /\\begin\{(?:verbatim\*?|lstlisting|minted|comment|tcblisting|Verbatim|filecontents\*?)\}/;
+export const latexCodeEnvironmentPattern = /\\begin\{(?:verbatim\*?|lstlisting\*?|minted|comment|tcblisting|Verbatim\*?|filecontents\*?)\}/;
 
 /** Parse a theorem-like LaTeX wrapper once its complete range is known. */
 export function parseLatexContainer(source, declarations, parseBlocks) {

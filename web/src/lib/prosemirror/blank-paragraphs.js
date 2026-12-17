@@ -1,6 +1,7 @@
 import { projectComments } from "./comments.js";
 import { sourceChangeBetween } from "./context-reconcile.js";
 import { blankEnd, blankStart, fingerprint, isBlankText, joinChangesAtSameStart, nativeNewline } from "./native.js";
+import { isAnyTypstList } from "./typst-lists.js";
 
 // The source has no text for a paragraph that the user emptied, so a fresh parse
 // has one block less than the view. The functions here give such a paragraph a
@@ -164,32 +165,50 @@ function showTrailingSpaces(heading, live) {
 
 const withoutBlanks = value => isBlankText(value) ? "" : value.slice(blankStart(value).length, value.length - blankEnd(value).length);
 
+/** The rows from `first` to `last` of a list container, as the parser reads them alone: without nesting they are a plain list. */
+function containerPart({ attrs, content, ...list }, first, last = content.length) {
+  const start = at => attrs.raw.lastIndexOf("\n", attrs.listRanges[at].from - 1) + 1, from = first && start(first);
+  const raw = attrs.raw.slice(from, last < content.length ? start(last) : undefined), rows = content.slice(first, last);
+  const ranges = attrs.listRanges.slice(first, last).map(range => ({ ...range, from: range.from - from, to: range.to - from }));
+  // The parser also shows a list that starts indented as a plain one.
+  const row = /^[ \t]/.test(raw) ? /^[ \t]*[-+][ \t]/ : /^[-+][ \t]/;
+  const plain = rows.every(({ type }) => type === "paragraph") && raw.split("\n").every(line => !line.trim() || row.test(line));
+  const half = plain ? { type: kindOf(raw), attrs: { format: attrs.format, raw }, content: rows.map(({ content: text }, index) => ({
+    type: "list_item", attrs: { format: attrs.format, raw: raw.slice(raw.lastIndexOf("\n", ranges[index].from - 1) + 1, ranges[index].from) }, content: [{ type: "paragraph", content: text }],
+  })) } : { ...list, content: rows, attrs: { ...attrs, raw, leading: /^\s*/.exec(raw)[0], trailing: /\s*$/.exec(raw)[0],
+    bodyStart: ranges[0].from, bodyEnd: ranges.at(-1).to, listRanges: ranges } };
+  half.attrs.original = fingerprint(half);
+  return half;
+}
+const kindOf = raw => /^\s*\+/.test(raw) ? "ordered_list" : "bullet_list";
 /** Typst reads lists with only blank lines between them as one list. Split it where the view has two. */
 function splitList(list, count) {
+  if (list.attrs.listRanges) return [containerPart(list, 0, count), containerPart(list, count)];
   let at = 0, item = 0;
   for (const row of list.attrs.raw.split(/(?<=\n)/)) {
     if (row.trim() && item++ === count) break;
     at += row.length;
   }
   const part = (raw, content, start) => {
-    const half = { ...list, attrs: { ...list.attrs, ...start, raw }, content };
+    const half = { ...list, type: kindOf(raw), attrs: { ...list.attrs, ...start, raw }, content };
     half.attrs.original = fingerprint(half);
     return half;
   };
   const { raw, displayStart } = list.attrs;
   return [part(raw.slice(0, at), list.content.slice(0, count)),
-    part(raw.slice(at), list.content.slice(count), list.type === "ordered_list" ? { displayStart: (displayStart || 1) + count } : {})];
+    part(raw.slice(at), list.content.slice(count), list.type === kindOf(raw.slice(at)) && list.type === "ordered_list" ? { displayStart: (displayStart || 1) + count } : {})];
 }
 /**
- * Whether only blanks separate the list at `index` from another list of its kind, where `items` are those of both.
+ * Whether only blanks separate the list at `index` from another list, where `items` are those that the parser joined.
  * An emptied list whose marker is still in the source is not a blank: it has an item without text.
  */
 function meetsList(live, index, items) {
-  const list = live.child(index), owns = (node, item) => !isEmpty(node) || !kids(kids(item)[0]).length;
-  if (!isList(list) || !owns(list, items[0])) return false;
+  const list = live.child(index), textOf = item => typeName(item) === "list_item" ? kids(item)[0] : item;
+  const owns = (node, item) => !isEmpty(node) || !kids(textOf(item)).length;
+  if (!isAnyTypstList(list) || !owns(list, items[0])) return false;
   while (++index < live.childCount) {
     const next = live.child(index);
-    if (next.type === list.type && owns(next, items[list.childCount])) return true;
+    if (isAnyTypstList(next) && owns(next, items[list.childCount])) return true;
     if (!isEmpty(next)) return false;
   }
   return false;
@@ -198,11 +217,25 @@ function meetsList(live, index, items) {
 function exposeChildren(node, live, format) {
   const parsed = node.content ||= [];
   const runs = [], pairs = [];
-  let before = null;
+  let before = null, joined = -1;
   live.forEach((child, _offset, index) => {
-    const at = pairs.length;
-    if (format === "typst" && node.type === "doc" && parsed[at]?.type === child.type.name && kids(parsed[at]).length > child.childCount && meetsList(live, index, kids(parsed[at]))) {
-      parsed.splice(at, 1, ...splitList(parsed[at], child.childCount));
+    // A list that reads back as part of the one before it.
+    if (index <= joined) {
+      before = child;
+      return;
+    }
+    const at = pairs.length, rows = format === "typst" && node.type === "doc" && isAnyTypstList(parsed[at]) ? kids(parsed[at]) : [];
+    for (let last = index, count = child.childCount; rows.length > count && meetsList(live, last, rows.slice(count - live.child(last).childCount));) {
+      const halves = splitList(parsed[at], count), list = live.child(last), next = live.child(last + 1), tail = list.attrs.raw ?? "";
+      // Without the blank between them, only a list that the button made stays apart from one of its kind.
+      // After a blank that the user removed, the source has more blank lines than the live list.
+      if (isEmpty(next) && (!isList(next) || isBlankText(next.attrs.raw ?? "")) || isList(next) && next.type === list.type &&
+          (isBlankText(tail) || newlines(blankEnd(halves[0].attrs.raw)) <= newlines(blankEnd(tail)))) {
+        parsed.splice(at, 1, ...halves);
+        break;
+      }
+      joined = ++last;
+      count += next.childCount;
     }
     const next = parsed[at];
     const block = node.type === "doc" ? textIn(child) : child;

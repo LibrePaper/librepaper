@@ -1,4 +1,7 @@
 
+import { encodeNestedMetadata } from "./quarto-metadata-nested.js";
+import { tableCaptionFields } from "./quarto-table-caption.js";
+
 function quotedValue(source, valueStart) {
   const quote = source[valueStart];
   if (quote !== "'" && quote !== '"') return null;
@@ -36,7 +39,7 @@ function parseListingHeader(line, lineOffset) {
   return found;
 }
 
-const editableOptionKeys = new Set(["fig-cap", "tbl-cap", "lst-cap", "fig-subcap", "code-summary", "filename", "title"]);
+const editableOptionKeys = new Set(["fig-cap", "tbl-cap", "lst-cap", "fig-subcap", "tbl-subcap", "code-summary", "filename", "title"]);
 const prefixes = ["#|", "//|", "%%|"];
 const rawLines = source => {
   const out = [];
@@ -104,6 +107,14 @@ export function quartoVisibleTextFields(raw) {
     const option = parseOptionPrefix(row.value);
     if (!option) break;
     if (!editableOptionKeys.has(option.key) || !uniqueOption(option.key)) continue;
+    if (option.key === "tbl-cap" || option.key === "tbl-subcap") {
+      const captions = tableCaptionFields(rows, index, option);
+      if (captions) {
+        fields.push(...captions.items.map(item => ({ ...item, kind: option.key })));
+        index = captions.next - 1;
+      }
+      continue;
+    }
     const offset = row.from + option.valueStart;
     if (["fig-cap", "fig-subcap"].includes(option.key) && option.value.startsWith("[")) {
       const list = quotedItems(option.value, offset, "[");
@@ -152,15 +163,22 @@ export function quartoVisibleTextFields(raw) {
   return fields;
 }
 
+/** The spelling of `value` inside the field's range, or null when the field cannot hold it. Table captions can hold escapes. */
+export function spellQuartoVisibleText(field, value) {
+  if (field.offsets) return encodeNestedMetadata(field, value);
+  return /[\\\r\n]/.test(value) || field.quote && value.includes(field.quote) ? null : value;
+}
+
 export function replaceQuartoVisibleText(raw, fields, values) {
   if (typeof raw !== "string" || !Array.isArray(fields) || !Array.isArray(values) || fields.length !== values.length) return null;
   let output = raw;
   for (let index = fields.length - 1; index >= 0; index--) {
     const field = fields[index], value = values[index];
     if (!Number.isInteger(field.from) || !Number.isInteger(field.to) || field.from < 0 || field.to < field.from ||
-        field.to > raw.length || raw.slice(field.from, field.to) !== field.value || typeof value !== "string" ||
-        /[\\\r\n]/.test(value) || field.quote && value.includes(field.quote)) return null;
-    output = output.slice(0, field.from) + value + output.slice(field.to);
+        field.to > raw.length || !field.offsets && raw.slice(field.from, field.to) !== field.value || typeof value !== "string") return null;
+    const spelled = spellQuartoVisibleText(field, value);
+    if (spelled == null) return null;
+    output = output.slice(0, field.from) + spelled + output.slice(field.to);
   }
   return output;
 }

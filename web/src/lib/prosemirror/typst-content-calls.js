@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { scanUnknownInline, balancedGroupEnd } from "./inline-scanner.js";
 import { coverTypstBareUrls } from "./typst-inline-objects.js";
 
 // Standard Typst functions keep their own handling, or stay objects. `enum`
@@ -279,4 +279,46 @@ export function parseTypstScope(source, { parseBlocks, withOriginal }) {
   const children = parseBlocks(source.slice(scope.bodyStart, scope.bodyEnd));
   const attrs = { environment: "scope", titleMode: "content-call", raw: source, format: "typst", bodyStart: scope.bodyStart, bodyEnd: scope.bodyEnd };
   return withOriginal({ type: "container", attrs, content: children.length ? children : [{ type: "paragraph", content: [] }] }, source, "typst");
+}
+
+/** Shared bounded range extraction for protection and prose projection. */
+function literalContextRange(source, at = 0) {
+  const head = /^[ \t]*#(context|ellipse)[ \t]*\[/.exec(source.slice(at));
+  if (!head) return null;
+  const open = at + head[0].length - 1;
+  const end = markupGroupEnd(source, open);
+  if (end == null) return null;
+  let from = open + 1;
+  if (head[1] === "ellipse") {
+    const setting = /^\s*#set[ \t]+align\(center\)[ \t]*(?:\r?\n)/.exec(source.slice(from));
+    if (setting) from += setting[0].length;
+  }
+  const body = source.slice(from, end - 1);
+  let scanned = body.replace(/\\./g, "xx");
+  if (/```|\/\/|\/\*|#\{|#(?:set|show|let|for|while|if|import|include|context)\b/.test(scanned)) return null;
+  const calls = scanUnknownInline(scanned, "typst", new Set());
+  for (const call of calls.reverse()) {
+    if (!/^#(?:here|target)\([\w \t.,:"'-]*\)(?:\.position\([\w \t.,:"'-]*\))?$/.test(call.value)) return null;
+    scanned = scanned.slice(0, call.from) + scanned.slice(call.to);
+  }
+  if (scanned.includes("#")) return null;
+  return { from, end, body };
+}
+
+/** Literal markup in context/ellipse; embedded programs remain native objects. */
+export function parseTypstLiteralContext(source, { parseInline, withOriginal }) {
+  const range = literalContextRange(source);
+  if (!range || source.slice(range.end).trim()) return null;
+  const { from, end, body } = range;
+  const leading = (body.trim() ? /^\s*/ : /^[ \t]*/).exec(body)[0];
+  const trailing = /\s*$/.exec(body.slice(leading.length))[0];
+  const content = parseInline(body.slice(leading.length, body.length - trailing.length));
+  return withOriginal({ type: "paragraph", attrs: {
+    leading: source.slice(0, from) + leading,
+    trailing: trailing + source.slice(end - 1),
+  }, content }, source, "typst");
+}
+
+export function typstLiteralContextEnd(source, at) {
+  return literalContextRange(source, at)?.end ?? null;
 }

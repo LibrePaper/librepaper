@@ -42,10 +42,11 @@ function splitArgs(source) {
 }
 
 /** Scan a Typst table.cell span wrapper, returning its exact inner source range. */
-export function scanTypstTableSpanCell(source, from, to) {
+export function scanTypstTableSpanCell(source, from, to, imported = false) {
   const raw = source.slice(from, to);
-  if (!/^\s*table\.cell\b/.test(raw)) return undefined;
-  const start = raw.search(/table\.cell\b/) + "table.cell".length;
+  const name = imported && /^\s*cell\s*\(/.test(raw) ? "cell" : "table.cell";
+  if (!(name === "cell" ? /^\s*cell\b/ : /^\s*table\.cell\b/).test(raw)) return undefined;
+  const start = raw.indexOf(name) + name.length;
   let at = start;
   while (/[ \t]/.test(raw[at] || "")) at++;
   if (raw[at] !== "(") return null;
@@ -57,6 +58,7 @@ export function scanTypstTableSpanCell(source, from, to) {
   const codeBody = /^rotate\s*\(/.test(values.at(-1)) ? values.pop() : null;
   let colspan = null, rowspan = null, fill = "", inset = "", stroke = "", alignment = "", alignSeen = false;
   for (const arg of values) {
+    if (/^breakable\s*:\s*(?:true|false)$/.test(arg)) continue;
     const match = /^(colspan|rowspan)\s*:\s*([1-9]\d*)$/.exec(arg);
     if (match) {
       const value = Number(match[2]);

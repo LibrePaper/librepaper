@@ -191,13 +191,18 @@ export function decodeMarkdownInline(value) {
   return result;
 }
 
+/** The first of 32 characters that no text holds. Each can stand for an object whose source is `atoms[n]`. */
+export const ATOM_PLACE = 0xfdd0;
+
 /** Map each decoded text boundary to its source offset, or return null if it does not match. */
-export function markdownTextSourceOffsets(source, value, from = 0, escapedSpaces = false, decodeEntities = false) {
+export function markdownTextSourceOffsets(source, value, from = 0, escapedSpaces = false, decodeEntities = false, atoms = []) {
   const offsets = [0];
   let cursor = from;
   for (const character of value) {
     const entity = decodeEntities && source[cursor] === "&" ? markdownEntityAt(source, cursor) : null;
-    if (entity?.value === character) cursor += entity.raw.length;
+    const atom = atoms[character.charCodeAt(0) - ATOM_PLACE];
+    if (atom && source.startsWith(atom, cursor)) cursor += atom.length;
+    else if (entity?.value === character) cursor += entity.raw.length;
     else if (character === " " && escapedSpaces && source[cursor] === "\\" && source[cursor + 1] === " ") cursor += 2;
     else if (character.length === 1 && markdownEscapable.has(character) &&
       source[cursor] === "\\" && source[cursor + 1] === character) cursor += 2;

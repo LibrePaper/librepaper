@@ -1,0 +1,112 @@
+- id: quarto.cell.fig-asp
+  objects: ['$whole']
+- id: quarto.cell.fig-format
+  objects: ['$whole']
+- id: quarto.cell.fig-link
+  objects: ['$whole']
+- id: quarto.cell.out-height
+  objects: ['$whole']
+- id: quarto.cell.dependson
+  objects: ['$whole']
+- id: quarto.cell.code-overflow
+  objects: ['$whole']
+- id: quarto.cell.lst-label
+  type: ['Printed output.']
+  objects: ['$whole']
+  note: The listing caption is literal prose; execution code and options belong to the cell source dialog.
+- id: quarto.cell.collapse
+  objects: ['$whole']
+- id: quarto.cell.comment
+  objects: ['$whole']
+- id: quarto.cell.output-location
+  objects: ['$whole']
+- id: quarto.cell.class-output
+  objects: ['$whole']
+- id: quarto.cell.child
+  objects: ['$whole']
+- id: quarto.cell.in-list
+  type: ['First step.', 'Second step.']
+  objects:
+    - |-
+      ```{r}
+         #| echo: false
+         1 + 1
+         ```
+  note: The nested executable cell is one source object; list prose remains directly editable.
+- id: quarto.cell.in-div
+  type: ['Margin plot.']
+  objects:
+    - |-
+      ```{r}
+      #| label: fig-margin-plot
+      #| fig-cap: "Margin plot."
+      plot(x)
+      ```
+  hidden: [':::', '.column-margin']
+- id: quarto.cell.option-after-blank-line
+  objects: ['$whole']
+- id: quarto.cell.inline-ojs
+  type: ['The count is', 'and the native form is']
+  objects: ['`{ojs} n`', '${n}']
+
+- id: quarto.metadata.date-modified
+  hidden: ['date-modified:', 'last-modified']
+- id: quarto.metadata.funding
+  type: ['The author received no specific funding for this work.']
+  hidden: ['funding:']
+- id: quarto.metadata.license
+  hidden: ['license:', 'CC BY 4.0']
+- id: quarto.metadata.citation
+  hidden: ['citation:', 'article-journal', 'ACM Transactions on Embedded Computing Systems', 'volume:', 'issue:', 'issued:', 'issn:', 'doi:']
+- id: quarto.metadata.knitr-options
+  hidden: ['execute:', 'knitr:', 'opts_chunk:', 'dpi:', 'opts_knit:', 'verbose:']
+- id: quarto.metadata.template-partials
+  hidden: ['format:', 'html:', 'template-partials:', 'before-body.html']
+- id: quarto.metadata.fontsize
+  hidden: ['format:', 'pdf:', 'fontsize:', '11pt']
+- id: quarto.metadata.mainfont
+  hidden: ['format:', 'pdf:', 'mainfont:', 'Libertinus Serif']
+- id: quarto.metadata.keep-tex
+  hidden: ['format:', 'pdf:', 'keep-tex:']
+- id: quarto.metadata.filters
+  hidden: ['filters:', 'shortcodes', 'custom-filter.lua']
+- id: quarto.metadata.shortcodes
+  hidden: ['shortcodes:', 'my-shortcodes.lua']
+- id: quarto.metadata.execute-dir
+  hidden: ['project:', 'execute-dir:']
+- id: quarto.metadata.brand
+  hidden: ['brand:', '_brand.yml']
+- id: quarto.metadata.project-type-manuscript
+  hidden: ['project:', 'type:', 'manuscript:', 'article:', 'index.qmd']
+- id: quarto.metadata.brand-file
+  hidden: ['color:', 'primary:', '#1f4e79', 'background:', '#ffffff', 'logo:', 'medium:', 'images/logo.png']
+- id: quarto.metadata.callout-icon-document
+  hidden: ['callout-icon:']
+- id: quarto.metadata.lightbox-document
+  hidden: ['lightbox:']
+- id: quarto.metadata.mermaid-theme
+  hidden: ['format:', 'html:', 'mermaid:', 'theme:', 'neutral']
+- id: quarto.metadata.embed-resources
+  hidden: ['format:', 'html:', 'embed-resources:']
+- id: quarto.metadata.include-before-after-body
+  hidden: ['format:', 'html:', 'include-before-body:', 'banner.html', 'include-after-body:', 'footer.html']
+- id: quarto.metadata.number-offset
+  hidden: ['number-sections:', 'number-offset:']
+- id: quarto.metadata.df-print
+  hidden: ['df-print:', 'paged']
+- id: quarto.metadata.fig-defaults
+  hidden: ['execute:', 'fig-width:', 'fig-height:', 'fig-format:', 'fig-dpi:']
+- id: quarto.metadata.highlight-style
+  hidden: ['format:', 'html:', 'highlight-style:', 'github']
+- id: quarto.metadata.title-block-style
+  type: ['Paper']
+  hidden: ['title:', 'title-block-style:', 'manuscript']
+- id: quarto.metadata.author-degrees
+  type: ['Jane Doe']
+  hidden: ['author:', 'name:', 'degrees:', 'PhD', 'MSc']
+- id: quarto.metadata.author-roles
+  type: ['Jane Doe']
+  hidden: ['author:', 'name:', 'role:', 'conceptualization:', 'lead', 'methodology:', 'supporting']
+- id: quarto.metadata.author-arbitrary-keys
+  type: ['Norah Jones']
+  hidden: ['author:', 'name:', 'corresponding:', 'custom-info:', 'custom value']

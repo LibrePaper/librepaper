@@ -23,7 +23,7 @@ export async function checkListSpaces(page) {
     assert.equal(await text(), empty.replace("Third", "Third?"));
     await page.locator(".pm-paper .ProseMirror li p").filter({ hasNotText: /\S/ }).click();
     await page.keyboard.press("Enter");
-    assert.equal(await text(), empty.replace("Third", "Third?"), `${format}: leaving an empty item does not rewrite source`);
+    assert.equal(await text(), "- One\n  \nThird?", `${format}: leaving a list removes only the final marker`);
     await page.keyboard.type("New");
     const written = "- One\n\nNew\n  \nThird?";
     assert.equal(await text(), written, `${format}: prose after list retains two spaces`);

@@ -1,7 +1,10 @@
 import { exposeBlankParagraphs, padBlankParagraph } from "./blank-paragraphs.js";
 import { parse } from "./core.js";
 import { terminateControlWords } from "./latex-control-word.js";
+import { extraExampleSize } from "./markdown-example-lists.js";
+import { sameButReferences } from "./markdown-references.js";
 import { applySourceChanges, escapeNativeText, escapeParagraphStart, nativeNewline, paragraphStartEscape } from "./native.js";
+import { withVideos } from "./quarto-plain-div.js";
 import { exposeCommittedUrls } from "./typst-urls.js";
 
 const declined = { reason: "paragraph-boundary-not-representable" };
@@ -36,7 +39,7 @@ function shape(node, sizes = true) {
     if (!sizes) return node.type.name;
     const last = node.lastChild;
     const hidden = last?.isText ? /[ \t]*$/.exec(last.text)[0].length : 0;
-    return `${node.type.name}:${node.content.size - hidden}`;
+    return `${node.type.name}:${node.content.size - hidden + extraExampleSize(node)}`;
   }
   const children = [];
   node.forEach(child => children.push(shape(child, sizes)));
@@ -143,8 +146,8 @@ export function fitPastedBlocks(slice, state, format) {
     if (visible) rows.push(row);
     return false;
   });
-  // Native objects have no text form to fall back to.
-  if (objects || count === 1 && isParagraph(first)) return slice;
+  // Native objects have no text form to fall back to. They would split the title of a LaTeX frame or box, so it takes only text.
+  if (objects ? $from.parent.attrs.command !== "frame-title" : count === 1 && isParagraph(first)) return slice;
   const breaks = takesParagraphs($from, $to, format);
   if (!rows.length) return breaks ? slice : state.doc.slice(0, 0);
   const contents = breaks ? rows : [rows.reduce((line, row) => {
@@ -249,7 +252,9 @@ export function paragraphBoundaryPlan({ before, after, source, format, map, wind
       if (format === "typst") exposeCommittedUrls(json, after.doc);
       const parsed = before.doc.type.schema.nodeFromJSON(json);
       return parsed.childCount === after.doc.childCount &&
-        window.newChanged.every(({ node }, index) => shape(node, sizes) === shape(parsed.child(window.prefix + index), sizes)) ? [change] : declined;
+        window.newChanged.every(({ node }, index) => shape(node, sizes) === shape(parsed.child(window.prefix + index), sizes) ||
+          sameButReferences(node, parsed.child(window.prefix + index)) ||
+          shape(withVideos(node, parsed.child(window.prefix + index)), sizes) === shape(parsed.child(window.prefix + index), sizes)) ? [change] : declined;
     } catch { return declined; }
   };
   const { paragraph } = before.doc.type.schema.nodes;

@@ -1,9 +1,10 @@
 import { EditorState, Plugin, PluginKey, Selection, TextSelection } from "prosemirror-state";
 import { Mapping } from "prosemirror-transform";
 import { isBlankText } from "./native.js";
+import { emptyDivDepth, holdsNothing } from "./empty-div.js";
 import { fitPastedBlocks, takesParagraphs } from "./container-split.js";
 import { applyProjectionUpdate, sameTextLayout } from "./context-reconcile.js";
-import { continuedLine, leavesRow, takesRowBeside } from "./typst-lists.js";
+import { continuedLine, isAnyTypstList, leavesRow, takesRowBeside } from "./typst-lists.js";
 
 const pendingKey = new PluginKey("librepaper-pending-paragraph");
 const META = "pendingParagraph";
@@ -134,7 +135,7 @@ export function withdrawPending(committed, pending, applied, state) {
     }
     doc = base.doc;
     selection = state.selection.map(doc, undo).toJSON();
-    transactions.at(-1).setSelection(Selection.fromJSON(doc, selection));
+    transactions.at(-1)?.setSelection(Selection.fromJSON(doc, selection));
   }
   const tr = applyProjectionUpdate(state.tr, doc);
   tr.setSelection(Selection.fromJSON(tr.doc, selection)).setMeta(META, { action: "cancel" }).setMeta("addToHistory", false);
@@ -147,6 +148,25 @@ export function withdrawPending(committed, pending, applied, state) {
 }
 /** A cancelled composition ended the wait for the first text of Enter's paragraph. Wait again. */
 export const resumePending = (created, tr) => tr.setMeta(pendingKey, created.getMeta(pendingKey));
+/** The state without Enter's paragraph once the user has put the selection elsewhere, where it stays. Null while the caret waits there. */
+export function leaveWaiting(committed, pending, state) {
+  const [created] = pending, { selection } = state;
+  if (pending.length !== 1 || created.getMeta(META)?.action !== "create" || selection.empty && selection.from === created.selection.from) return null;
+  const left = withdrawPending(committed, pending, [], state)?.state;
+  if (!left || selection.toJSON().type !== "text") return left ?? null;
+  // An end of a range in the paragraph itself moves back towards the other end.
+  const back = created.mapping.invert(), place = pos => left.doc.resolve(back.map(pos));
+  return left.apply(left.tr.setSelection(TextSelection.between(place(selection.anchor), place(selection.head))));
+}
+/** The state in which Enter waits again, when only spaces were typed or pasted in its paragraph: those are no text yet. */
+export function waitAgain(transactions, state) {
+  const [created, ...typed] = transactions;
+  const { $from } = state.selection, { parent } = $from;
+  if (created?.getMeta(META)?.action !== "create" || !typed.length || !parent.inlineContent ||
+      parent.textContent.trim() || parent.textContent.length !== parent.content.size) return null;
+  const tr = state.tr.delete($from.start(), $from.end());
+  return tr.doc.eq(created.doc) ? state.apply(resumePending(created, tr)) : null;
+}
 /** A drag that moves text into Enter's empty paragraph, as two steps: its first text, then the cut elsewhere. */
 /** @param {readonly any[]} transactions */
 export function splitPendingDrop(transactions, tr) {
@@ -212,6 +232,11 @@ function joinAt(view, current, direction) {
   const { parent, index, from, to } = current;
   const neighborIndex = direction < 0 ? index - 1 : index + 1;
   if (neighborIndex < 0 || neighborIndex >= parent.childCount) return false;
+  // An emptied paragraph between two Typst lists goes, and they read back as one list.
+  if (parent.type.name === "doc" && parent.attrs.format === "typst" && !current.current.content.size && [index - 1, index + 1].every(at => isAnyTypstList(parent.maybeChild(at)))) {
+    view.dispatch(setCaret(state.tr.delete(from, to), from, direction));
+    return true;
+  }
   const neighbor = parent.child(neighborIndex);
   if (neighbor.type.name !== "paragraph" || current.current.type.name !== "paragraph") return false;
   // The source of some rows cannot join, for instance one with hand-numbered rows below it.
@@ -237,12 +262,36 @@ function joinAt(view, current, direction) {
 /** An empty Markdown item, which a list command nests in the item above. The other formats have no source for that. */
 const isEmptyMarkdownItem = ({ doc, selection: { $from } }) => ["markdown", "quarto"].includes(doc.attrs.format) &&
   ["bullet_list", "ordered_list"].includes($from.node(1).type.name) && $from.node(-1).type.name === "list_item" && $from.index(-1) === 0;
+/** A command that makes other blocks. The title of a LaTeX frame or box is an argument, which can hold none, so it stays. */
+export const outsideTitle = command => (state, dispatch, view) => {
+  let title = false;
+  state.doc.nodesBetween(state.selection.from, state.selection.to, node => { title ||= node.attrs.command === "frame-title"; });
+  return !title && command(state, dispatch, view);
+};
 /** A list or heading command. A container has no source for an empty list or heading, so an empty paragraph there stays. */
 export const blockCommand = command => (state, dispatch, view) => {
   const { empty, $from } = state.selection;
+  if (empty && emptyDivDepth($from)) return false;
   if (empty && $from.depth > 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size && !isEmptyMarkdownItem(state)) return false;
-  return command(state, dispatch, view);
+  return outsideTitle(command)(state, dispatch, view);
 };
+
+/** Backspace or Delete in an empty conditional div, or in text right beside it, removes the div. The default key would lift its paragraph out instead. */
+function removeEmptyDiv(view, key) {
+  const { $from, empty } = view.state.selection, depth = empty ? emptyDivDepth($from) : 0, back = key === "Backspace";
+  if (!empty || $from.parentOffset !== (back ? 0 : $from.parent.content.size)) return false;
+  let from = depth ? $from.before(depth) : null;
+  // A blank paragraph beside the div has its own keys.
+  if (!depth && $from.parent.isTextblock && $from.parent.content.size) {
+    const $edge = view.state.doc.resolve(back ? $from.before() : $from.after()), beside = back ? $edge.nodeBefore : $edge.nodeAfter;
+    if (beside && holdsNothing(beside)) from = back ? $edge.pos - beside.nodeSize : $edge.pos;
+  }
+  if (from == null) return false;
+  const tr = view.state.tr.delete(from, from + view.state.doc.nodeAt(from).nodeSize);
+  if (depth) tr.setSelection(Selection.near(tr.doc.resolve(from), back ? -1 : 1));
+  view.dispatch(tr.setMeta("isolateUndo", true).scrollIntoView());
+  return true;
+}
 
 /** The end of the prose above a Typst list row that starts at `pos`. A figure's caption is not the item's own text. */
 function proseAbove(list, index, pos) {
@@ -352,8 +401,14 @@ export function paragraphKeys({ format }) {
       transformPasted(slice, view) {
         return view.dragging ? slice : fitPastedBlocks(slice, view.state, format);
       },
+      // Nothing is left of blocks that a title cannot hold, so its selected words stay.
+      handlePaste(view, _event, slice) {
+        const { $from, empty } = view.state.selection;
+        return !empty && !slice.size && $from.parent.attrs.command === "frame-title";
+      },
       handleKeyDown(view, event) {
         if (isComposing(view, event)) return false;
+        if ((event.key === "Backspace" || event.key === "Delete" && !event.shiftKey) && removeEmptyDiv(view, event.key)) return true;
         const pending = pendingKey.getState(view.state);
         if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
           const empty = emptyPending(view, pending);

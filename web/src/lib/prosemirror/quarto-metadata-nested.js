@@ -1,15 +1,21 @@
 // Literal prose in nested Quarto front matter: the slide footer, sidebar
-// sections, book parts and the book title. The scanner reads only block maps
-// and lists with single-line values. A tree with anything else has no fields.
+// sections, book parts, the book title and the text of manuscript code links. The
+// scanner reads only block maps and lists with single-line values. A tree with
+// anything else has no fields.
 const KINDS = [
   { kind: "footer", at: /^format\/revealjs\/footer$/ },
   { kind: "section", at: /^website\/sidebar(?:\/-)?(?:\/contents\/-)+\/section$/ },
   { kind: "part", at: /^book\/chapters\/-\/part$/ },
   { kind: "book-title", at: /^book\/title$/ },
+  // Quarto reads an entry without keys as a file or a service, so only the text of a link has a field.
+  { kind: "code-link", at: /^manuscript\/code-links\/-\/text$/, textOnly: true },
 ];
 
 const isPlain = value => value !== "" && value === value.trim() &&
   !/^[-?,|>{}[\]&*!'"%@`#~]|^(?:null|true|false)$|[ \t]#|:(?:[ \t]|$)/i.test(value);
+
+// Plain spellings that YAML 1.1 or 1.2 reads as a number, a date, a boolean or null.
+const isTyped = value => /^(?:~|null|true|false|yes|no|on|off|y|n|[-+]?\.(?:inf|nan)|0[xob][\da-f_]+|[-+]?\.?\d[\d_.:+-]*(?:e[-+]?\d+)?(?:[t \t][\d:.+z \t-]+)?)$/i.test(value);
 
 // Quarto reads a section or a part that names a document as a link to it, so the
 // scanner hides it, whatever its quotes.
@@ -30,7 +36,7 @@ export const addsDocumentName = tr => tr.docChanged && documentNames(tr.doc) > d
  * One single-line value as text, with the source offset of each position in it. An escape
  * takes two characters. Values with other escapes than \" and \\ or '' have none.
  */
-function readValue(rest, start) {
+export function readValue(rest, start) {
   const quoted = /^(?:"((?:[^"\\]|\\["\\])*)"|'((?:[^']|'')*)')[ \t]*(?:#.*)?$/.exec(rest);
   const quote = quoted ? rest[0] : "", raw = quoted ? quoted[1] ?? quoted[2] : rest.replace(/[ \t]+$/, "");
   if (!quoted && !isPlain(raw)) return null;
@@ -42,7 +48,7 @@ function readValue(rest, start) {
 
 /** The fields below the top-level key at `lines[index]`, in source order. */
 export function nestedMetadataFields(lines, index, offset) {
-  const root = /^(format|website|book):(?: +(?:#.*)?)?\r?\n$/.exec(lines[index])?.[1];
+  const root = /^(format|website|book|manuscript):(?: +(?:#.*)?)?\r?\n$/.exec(lines[index])?.[1];
   if (!root || lines.filter(line => line.startsWith(`${root}:`)).length > 1) return [];
   const fields = [];
   /** @type {any[]} */
@@ -75,10 +81,10 @@ export function nestedMetadataFields(lines, index, offset) {
     parent.keys.add(key);
     stack.push({ indent: column, path, keys: new Set(), leaf: !/^(?:#|$)/.test(rest) });
     if (/^[|>]/.test(rest)) blockIndent = column;
-    const kind = KINDS.find(({ at }) => at.test(path))?.kind;
+    const found = KINDS.find(({ at }) => at.test(path)), kind = found?.kind, textOnly = Boolean(found?.textOnly);
     const value = kind && readValue(rest, offset + line.length - rest.length);
-    if (value && !namesDocument(kind, value.value)) {
-      fields.push({ ...value, kind, nested: true, fieldFrom: offset, fieldTo: offset + lines[i].length, line: offset });
+    if (value && !namesDocument(kind, value.value) && !(textOnly && !value.quote && isTyped(value.value))) {
+      fields.push({ ...value, kind, textOnly, nested: true, fieldFrom: offset, fieldTo: offset + lines[i].length, line: offset });
     }
   }
   return fields;
@@ -88,7 +94,7 @@ export function nestedMetadataFields(lines, index, offset) {
 export function encodeNestedMetadata(field, value) {
   if (/[\r\n]/.test(value)) return null;
   if (field.quote === "'") return value.replaceAll("'", "''");
-  if (!field.quote && isPlain(value)) return value;
+  if (!field.quote && isPlain(value) && !(field.textOnly && isTyped(value))) return value;
   const escaped = value.replace(/["\\]/g, "\\$&");
   return field.quote ? escaped : `"${escaped}"`;
 }

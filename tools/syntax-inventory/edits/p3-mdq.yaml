@@ -1,0 +1,142 @@
+- id: markdown.reference-link-definition.angle-url
+  type: ['See', 'the report']
+  hidden: ['[report]:', '<https://example.org/my report.pdf>']
+
+- id: markdown.highlight.mark-span
+  type: ['Note that', 'this part', 'is highlighted.']
+  hidden: ['{.mark}']
+
+- id: markdown.highlight.double-equals
+  type: ['This', 'is highlighted', 'text.']
+  hidden: ['==']
+
+- id: markdown.wikilink.title-after-pipe
+  type: ['See', 'Pandoc home', 'for details.']
+  hidden: ['https://pandoc.org', '[[', ']]']
+
+- id: markdown.wikilink.title-before-pipe
+  type: ['See', 'Pandoc home', 'for details.']
+  hidden: ['https://pandoc.org', '[[', ']]']
+
+- id: markdown.list.item-with-block-quote
+  type: ['An item that quotes someone:', 'A quoted line inside the item.']
+  hidden: ['> ']
+
+- id: markdown.list.indented-marker
+  type: ['Indented by two spaces.', 'Second item with the same indent.']
+  hidden: ['- ']
+
+- id: markdown.line-block.indented
+  type: ['First line that is long enough', 'to continue with indentation', 'Last line']
+  hidden: ['| ']
+
+- id: markdown.line-break.hard-line-breaks
+  type: ['First line of a poem', 'second line with its own break', 'third line']
+
+- id: markdown.table.grid-alignment
+  type: ['Left', 'Right', 'a', 'b']
+  hidden: ['+:===============+===============:+']
+
+- id: quarto.conditional.unless-profile
+  type: ['Readers of the basic edition see this paragraph.']
+  hidden: [':::', 'unless-profile="advanced"']
+
+- id: quarto.typst.css-attribute
+  type: ['The', 'flagged estimate', 'differs from the others.']
+  hidden: ['{typst:text:fill="red"}']
+
+- id: quarto.revealjs.r-fit-text
+  type: ['Large text that fills the slide.']
+  hidden: [':::', '.r-fit-text']
+
+- id: quarto.layout.array-spacing
+  type: ['Content 1.', 'Content 2.', 'Full width below.']
+  hidden: [':::', 'layout="[[40,-20,40], [100]]"']
+
+- id: quarto.layout.valign
+  type: ['Tall content.', 'Short content.']
+  hidden: [':::', 'layout-ncol=2', 'layout-valign="bottom"']
+
+- id: quarto.layout.align
+  type: ['Left aligned.', 'Also left.']
+  hidden: [':::', 'layout-ncol=2', 'layout-align="left"']
+
+- id: quarto.page.column-body-outset-left
+  type: ['Extends to the left only.']
+  hidden: [':::', '.column-body-outset-left']
+
+- id: quarto.page.column-body-outset-right
+  type: ['Extends to the right only.']
+  hidden: [':::', '.column-body-outset-right']
+
+- id: quarto.page.column-page-left
+  type: ['Extends to the left page edge.']
+  hidden: [':::', '.column-page-left']
+
+- id: quarto.page.column-page-right
+  type: ['Extends to the right page edge.']
+  hidden: [':::', '.column-page-right']
+
+- id: quarto.page.column-page-inset-right
+  type: ['Inset page width, right side.']
+  hidden: [':::', '.column-page-inset-right']
+
+- id: quarto.page.column-screen-left
+  type: ['Full screen width on the left side.']
+  hidden: [':::', '.column-screen-left']
+
+- id: quarto.page.column-screen-right
+  type: ['Full screen width on the right side.']
+  hidden: [':::', '.column-screen-right']
+
+- id: quarto.page.column-screen-inset-left
+  type: ['Inset, extending left.']
+  hidden: [':::', '.column-screen-inset-left']
+
+- id: quarto.page.column-screen-inset-right
+  type: ['Inset, extending right.']
+  hidden: [':::', '.column-screen-inset-right']
+
+- id: quarto.raw.typst-inline
+  type: ['Set', 'here.']
+  objects: ['`#h(1em)`{=typst}']
+
+- id: quarto.shortcode.env-default
+  type: ['Mode:']
+  objects: ['{{< env MY_VAR default="not set" >}}']
+
+- id: quarto.shortcode.lipsum
+  objects: ['{{< lipsum 2 >}}']
+
+- id: quarto.shortcode.placeholder
+  objects: ['{{< placeholder 400 300 >}}']
+
+- id: quarto.shortcode.version
+  type: ['Built with Quarto', '.']
+  objects: ['{{< version >}}']
+
+- id: quarto.shortcode.contents
+  objects: ['{{< contents intro >}}']
+
+- id: quarto.shortcode.custom
+  objects: ['{{< my-shortcode "Hello" >}}']
+  note: Custom shortcode arguments are edited through the source dialog; expansion is compiler generated.
+
+- id: quarto.crossref.cnj
+  type: ['Hypothesis', 'Every even number above two is a sum of two primes.']
+  hidden: [':::', '#cnj-hypothesis', '## ']
+
+- id: quarto.crossref.rem
+  type: ['Remark', 'The bound is not tight.', 'See', 'for the caveat.']
+  objects: ['@rem-note']
+  hidden: [':::', '#rem-note', '## ']
+
+- id: quarto.crossref.sol
+  type: ['Solution', 'Substitute the values and simplify.', 'Compare with']
+  objects: ['@sol-exercise']
+  hidden: [':::', '#sol-exercise', '## ']
+
+- id: quarto.crossref.alg
+  type: ['Insertion sort', 'Repeatedly insert each item into the sorted prefix.', 'The method is given in']
+  objects: ['@alg-sort']
+  hidden: [':::', '#alg-sort', '## ']

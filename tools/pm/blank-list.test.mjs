@@ -4,13 +4,15 @@ import test from "node:test";
 import { Schema } from "prosemirror-model";
 import { setBlockType } from "prosemirror-commands";
 import { wrapInList, liftListItem } from "prosemirror-schema-list";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState, Selection, TextSelection } from "prosemirror-state";
+import { Mapping } from "prosemirror-transform";
 import { blankParagraphAt, exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "../../web/src/lib/prosemirror/blank-paragraphs.js";
-import { applyProjectionUpdate, sourceChangeBetween, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
+import { applyProjectionUpdate, fillsBlankList, keptPlace, mapSourceOffset, sameTextLayout, sourceChangeBetween, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
 import { markSpecs, nodeSpecs, parse } from "../../web/src/lib/prosemirror/core.js";
 import { splitItem } from "../../web/src/lib/prosemirror/latex-item-label.js";
 import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror/latex-item-text.js";
-import { blockCommand, paragraphKeys } from "../../web/src/lib/prosemirror/paragraphs.js";
+import { leaveListPlan } from "../../web/src/lib/prosemirror/leave-list.js";
+import { blockCommand, dropEmptiedRows, emptyRowAt, paragraphKeys, withdrawPending } from "../../web/src/lib/prosemirror/paragraphs.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { createSnapshotCache } from "../../web/src/lib/prosemirror/snapshot.js";
@@ -38,41 +40,56 @@ const each = (name, run) => {
 };
 const three = (second, first = "First", third = "Third") => `${first}\n\n${second}\n\n${third}`;
 
-/** The editor's state and steps, as in empty-paragraph.test.mjs. */
+/** The editor's state and steps, in the order of dispatchTransaction in editor.js. Nothing here drags text, so splitPendingDrop is left out. */
 class Session {
   constructor(source, format) {
     Object.assign(this, { source, format, committed: null, pending: [] });
     this.snapshots = createSnapshotCache({
-      parse: value => {
-        const json = parse(value, format), live = value === this.source ? this.committed?.doc : null;
-        exposeBlankParagraphs(json, live);
-        if (live && format === "latex") exposeCommittedItemSpaces(json, live);
-        return schema.nodeFromJSON(json);
-      },
+      parse: value => this.toDoc(value),
       map: (doc, value) => createPositionMap(doc, value, format),
     });
     this.keys = paragraphKeys({ format });
     this.state = EditorState.create({ schema, doc: this.snapshots.get(source).doc, plugins: [this.keys] });
     this.committed = this.state;
   }
+  toDoc(value, live = value === this.source ? this.committed?.doc : null) {
+    const json = parse(value, this.format);
+    exposeBlankParagraphs(json, live);
+    if (live && this.format === "latex") exposeCommittedItemSpaces(json, live);
+    return schema.nodeFromJSON(json);
+  }
   keepPending(state, applied = [], after = state) {
     if (!pendingBlankStays(this.pending, applied, state.doc, after.doc)) return;
-    this.committed = state;
-    this.pending = [];
+    const { pos } = this.pending[0].getMeta("pendingParagraph"), { committed, pending } = this;
+    Object.assign(this, { committed: state, pending: [] });
     this.snapshots.clear();
+    if (blankParagraphAt(this.snapshots.get(this.source).map, pos + 1)) return;
+    Object.assign(this, { committed, pending });
+    this.snapshots.clear();
+  }
+  /** Take the list rows that the edits emptied out of the view, as part of the same edit. */
+  dropEmptied(transactions) {
+    const emptied = this.format === "typst" ? dropEmptiedRows(this.state, transactions) : null;
+    if (!emptied) return { transactions, place: null };
+    const dropped = this.state.applyTransaction(emptied.tr);
+    this.state = dropped.state;
+    return { transactions: [...transactions, ...dropped.transactions], place: emptied.place };
   }
   dispatch(transaction) {
     const before = this.state;
-    const { state, transactions } = before.applyTransaction(transaction);
-    this.state = state;
-    if (!transactions.some(tr => tr.docChanged)) {
-      if (!this.pending.length) this.committed = state;
+    const applied = before.applyTransaction(transaction);
+    this.state = applied.state;
+    if (!applied.transactions.some(tr => tr.docChanged)) {
+      if (!this.pending.length) this.committed = this.state;
       return;
     }
-    this.keepPending(before, transactions, state);
-    this.pending.push(...transactions);
+    const emptied = this.dropEmptied(applied.transactions);
+    this.keepPending(before, emptied.transactions, this.state);
+    const withdrawn = withdrawPending(this.committed, this.pending, emptied.transactions, this.state);
+    if (withdrawn) Object.assign(this, { pending: [], state: withdrawn.state });
+    this.pending.push(...(withdrawn ?? emptied).transactions);
     if (transaction.getMeta("pendingParagraph")?.action === "create") return;
-    const { source, format, committed, pending } = this;
+    const { source, format, committed, pending, state } = this;
     const plan = planTransaction({ before: committed, after: state, source, format, map: this.snapshots.get(source).map, transactions: pending });
     assert.equal(plan.reason, undefined, `the planner declined an edit of ${JSON.stringify(source)}`);
     assert.equal(new Set(plan.changes.map(change => change.from)).size, plan.changes.length, "no two changes start at the same offset");
@@ -81,27 +98,53 @@ class Session {
     this.committed = state;
     this.pending = [];
     if (plan.source === source) this.snapshots.clear();
-    if (transactionChangesContextDefinition(pending, format)) this.refresh();
+    if (transactionChangesContextDefinition(pending, format)) this.refresh(source, plan.changes, pending);
+    const row = emptied.place && emptyRowAt(this.state, emptied.place);
+    if (row) this.dispatch(row);
   }
-  refresh() {
-    const { doc } = this.snapshots.get(this.source), { anchor, head } = this.state.selection;
-    assert.equal(doc.content.size, this.state.doc.content.size, "the refresh keeps every position");
-    const transaction = applyProjectionUpdate(this.state.tr, doc);
-    this.state = this.state.apply(transaction.setSelection(TextSelection.create(transaction.doc, anchor, head)));
+  /** reconcileAfterCommit in editor.js. */
+  refresh(oldSource, changes, transactions) {
+    const { format, source, state } = this, { doc, map: nextMap } = this.snapshots.get(source), { selection } = state;
+    const aligned = fillsBlankList(transactions) ? state.doc.content.size === doc.content.size
+      : (format === "latex" || !selection.$head.parent.content.size) && sameTextLayout(state.doc, doc);
+    const update = applyProjectionUpdate(state.tr, doc);
+    if (!update.docChanged) return;
+    const { map } = this.snapshots.get(oldSource), mapping = new Mapping();
+    for (const transaction of transactions) mapping.appendMapping(transaction.mapping);
+    const inverse = mapping.invert();
+    const place = (pos, assoc) => {
+      const kept = aligned ? pos : format === "typst" || format === "latex" ? keptPlace(state.doc, doc, pos, format) : null;
+      if (kept != null) return kept;
+      const old = map.toSource(inverse.map(pos, assoc), assoc), offset = Number.isInteger(old) ? mapSourceOffset(old, changes, assoc) : null;
+      return offset == null ? null : nextMap.toVisual(offset, assoc) ?? (source[offset - 1] === "\\" ? nextMap.toVisual(offset - 1, assoc) : null);
+    };
+    const anchorAssoc = selection.empty ? 1 : selection.anchor <= selection.head ? -1 : 1;
+    const headAssoc = selection.empty ? anchorAssoc : selection.head >= selection.anchor ? 1 : -1;
+    this.select(update, place(selection.anchor, anchorAssoc), place(selection.head, headAssoc), selection.from);
+    this.state = state.apply(update.setMeta("addToHistory", false));
     this.committed = this.state;
+  }
+  select(transaction, anchor, head, from) {
+    const { doc } = transaction;
+    transaction.setSelection(anchor != null && head != null ? TextSelection.between(doc.resolve(anchor), doc.resolve(head))
+      : Selection.near(doc.resolve(Math.min(from, doc.content.size))));
   }
   /** Undo, redo and remote edits replace the source. */
   setSource(next, stays = true) {
     this.keepPending(this.state);
     const { source, format, snapshots } = this, { selection } = this.committed;
     const changes = ChangeSet.of(sourceChangeBetween(source, next).map(({ from, to, insert }) => ({ from, to, insert })), source.length);
-    const kept = keepBlankParagraph({
-      snapshots, snapshot: snapshots.get(next), selection, map: snapshots.get(source).map, before: source, after: next, changes, format,
-    });
+    // The cache holds three sources. As in editor.js, the old map comes first, which can push the next source out.
+    const { map: oldMap } = snapshots.get(source), snapshot = snapshots.get(next);
+    const kept = keepBlankParagraph({ snapshots, snapshot, selection, map: oldMap, before: source, after: next, changes, format });
     if (stays) assert.equal(Boolean(kept), true, "the blank list stays");
-    const { doc } = kept?.snapshot ?? snapshots.get(next);
+    const old = oldMap.toSource(selection.head, 1), { doc, map } = kept?.snapshot ?? snapshot;
+    const caret = kept?.caret ?? (old == null ? null : map.toVisual(changes.mapPos(old, 1), 1));
     this.source = next;
-    this.state = EditorState.create({ schema, doc, plugins: [this.keys], selection: kept ? TextSelection.create(doc, kept.caret) : TextSelection.atStart(doc) });
+    this.state = EditorState.create({ schema, doc, plugins: [this.keys] });
+    const transaction = this.state.tr;
+    this.select(transaction, caret, caret, selection.from);
+    this.state = this.state.apply(transaction);
     this.committed = this.state;
     this.pending = [];
   }
@@ -121,12 +164,17 @@ class Session {
   }
   /** Enter in a list, as in editor.js. */
   enter() {
-    const item = schema.nodes.list_item, { map } = this.snapshots.get(this.source);
-    this.run((state, dispatch) => state.selection.$head.parent.content.size ? splitItem(item)(state, dispatch)
-      : liftListItem(item)(state, tr => {
-        if (!blankParagraphAt(map, state.selection.head)) tr.setMeta("pendingParagraph", { action: "create", format: this.format });
-        dispatch(tr);
-      }));
+    const item = schema.nodes.list_item, { state, source, format } = this, { map } = this.snapshots.get(source);
+    if (state.selection.$head.parent.content.size) return this.run(splitItem(item));
+    let lifted = null;
+    assert.equal(liftListItem(item)(state, tr => { lifted = tr; }), true);
+    const inSource = !blankParagraphAt(map, state.selection.head);
+    if (inSource) lifted.setMeta("pendingParagraph", { action: "create", format });
+    const plan = inSource && !this.pending.length
+      ? leaveListPlan({ state, lifted, source, format, map, parse: (value, live) => this.toDoc(value, live) }) : null;
+    this.dispatch(plan?.removal ?? lifted);
+    if (plan) assert.equal(this.source, plan.source);
+    if (plan) this.dispatch(plan.wait(this.state));
   }
   /** Real Vim keys; what Vim leaves alone goes to the paragraph keys. */
   press(...keys) {
@@ -270,6 +318,7 @@ each("a list made from a blank paragraph takes more items and can be left", ({ t
     session.caret(session.find("Two") + 3);
     session.enter();
     session.enter();
+    assert.equal(session.source, page(three(rows(["Ones", "Two"]), "First", "Third!")), "the empty item leaves the source at once");
     assert.equal(session.path, "paragraph");
     // A LaTeX paragraph can start right after \end{...}, where Enter has always put it.
     const left = text => page(three(`${rows(["Ones", "Two"])}${format === "latex" ? "\n" : "\n\n"}${text}`, "First", "Third!"));
@@ -314,6 +363,208 @@ test("a blank paragraph between two Typst lists takes text", () => {
   session.typeAfter("End", "!", () => page("", "End!"));
   session.caret(from);
   session.type("New", typed => page(typed, "End!"));
+});
+
+// The source cannot hold the blank paragraph, and without it Typst reads both lists as one.
+const readsAs = source => schema.nodeFromJSON(parse(source, "typst")).toString();
+for (const [first, second, gap = "\n\n"] of [
+  ["- a1", "+ b1"], ["+ a1", "- b1"], ["- a1", "- b1"], ["+ a1", "+ b1"], ["- a1", "+ b1", "\n"], ["- a1", "- b1", "\n"],
+  ["- a1", "+ b1\n  - b2"], ["- a1\n  - a2", "+ b1"], ["- a1", "- b1\n  - b2"], ["+ a1", "+ b1\n  + b2"], ["- a1\n  - a2", "- b1\n  - b2"],
+  ["+ a1", "2. b1"], ["- a1", "1. b1"], ["1. a1", "+ b1"],
+]) {
+  for (const [eol, end] of [["\n", "\n\nEnd"], ["\r\n", "\r\n\r\nEnd\r\n"], ["\n", ""], ["\n", "\n"]]) {
+    const body = (text, a1 = "a1", b1 = "b1") =>
+      [first.replace("a1", a1), text, second.replace("b1", b1)].join(gap).replaceAll("\n", eol) + end;
+    const open = () => {
+      const session = new Session(body("Second"), "typst"), from = session.find("Second");
+      session.caret(from);
+      session.dispatch(session.state.tr.delete(from, from + "Second".length));
+      assert.equal(session.source, body(""));
+      return [session, from];
+    };
+    /** The view is a fresh parse, the caret is in an item and its next text is saved there. */
+    const followsParse = session => {
+      const { source, state: { doc, selection: { $head } } } = session, text = $head.parent.textContent, at = $head.parentOffset;
+      assert.equal(doc.toString(), readsAs(source));
+      assert.match(text, /[ab][12]/);
+      session.type("z", () => source.replace(text, `${text.slice(0, at)}z${text.slice(at)}`));
+    };
+    const name = JSON.stringify([first, second].join(`${gap}Text${gap}`).replaceAll("\n", eol) + end);
+
+    test(`typst: the paragraph in ${name} can be emptied and filled`, () => {
+      const [session, place] = open(), kinds = () => session.state.doc.content.content.map(node => node.type.name).join(), shape = kinds();
+      const closed = value => value.replace("End", "End!");
+      // One edit later, the cache still has the source as the view showed it, so undo brings the blank paragraph back.
+      session.typeAfter("b1", "d", () => body("", "a1", "b1d"));
+      assert.equal(kinds(), shape);
+      session.setSource(body(""), false);
+      assert.equal(kinds(), shape);
+      session.typeAfter("a1", "c", () => body("", "a1c"));
+      session.typeAfter("b1", "d", () => body("", "a1c", "b1d"));
+      if (end.includes("End")) session.typeAfter("End", "!", () => closed(body("", "a1c", "b1d")));
+      assert.equal(kinds(), shape);
+      session.caret(place + 1);
+      session.type("New", typed => (end.includes("End") ? closed : String)(body(typed, "a1c", "b1d")));
+      assert.equal(session.state.doc.toString(), readsAs(session.source));
+
+      // Four edits later it is gone, and the source is parsed again without a view to follow.
+      const [later] = open();
+      later.typeAfter("a1", "c", () => body("", "a1c"));
+      later.typeAfter("b1", "d", () => body("", "a1c", "b1d"));
+      later.typeAfter("a1c", "e", () => body("", "a1ce", "b1d"));
+      later.typeAfter("b1d", "f", () => body("", "a1ce", "b1df"));
+      later.setSource(body(""), false);
+      followsParse(later);
+      later.setSource(body("", "a1", "Remote b1"), false);
+      assert.equal(later.state.doc.toString(), readsAs(later.source));
+      later.typeAfter("a1", "c", () => body("", "a1c", "Remote b1"));
+      later.typeAfter("Remote b1", "d", () => body("", "a1c", "Remote b1d"));
+      if (end.includes("End")) later.typeAfter("End", "!", () => closed(body("", "a1c", "Remote b1d")));
+
+      const [filled, blank] = open();
+      filled.type("New", typed => body(typed));
+      filled.typeAfter("b1", "d", () => body("New", "a1", "b1d"));
+      filled.typeAfter("a1", "c", () => body("New", "a1c", "b1d"));
+      assert.equal(filled.find("New"), blank + 1);
+      assert.equal(filled.state.doc.toString(), readsAs(filled.source));
+    });
+
+    test(`typst: the lists in ${name} read as one when the blank paragraph goes`, () => {
+      for (const key of ["Backspace", "Delete"]) {
+        const [session] = open(), last = /a\d(?!.*a\d)/s.exec(first)[0];
+        assert.equal(session.key(key), true);
+        assert.equal(session.source, body(""));
+        const { $head } = session.state.selection;
+        assert.equal(`${$head.parent.textContent} ${$head.parentOffset}`, key === "Backspace" ? `${last} 2` : "b1 0");
+        followsParse(session);
+        session.typeAfter(key === "Backspace" ? "b1" : "a1", "c", () => key === "Backspace"
+          ? body("", "a1", "b1c").replace(last, `${last}z`) : body("", "a1c", "zb1"));
+      }
+      // Undo of the new text, and a remote edit while the caret is in the blank paragraph.
+      const [undone] = open();
+      undone.type("New", typed => body(typed));
+      undone.setSource(body(""), false);
+      followsParse(undone);
+      const [remote] = open();
+      remote.setSource(body("", "Remote a1"), false);
+      followsParse(remote);
+    });
+  }
+}
+
+// Y is the paragraph between two lists that goes. X is another blank paragraph, which stays.
+for (const blocks of [
+  ["Intro", "X", "- a1", "Y", "- b1", "End"], ["Intro", "- a1", "Y", "- b1", "X", "End"], ["Intro", "X", "- a1", "Y", "+ b1", "End"],
+  ["Intro", "X", "- a1\n  - a2", "Y", "+ b1\n  - b2", "End"],
+  ["- c1", "X", "+ d1", "Mid", "- a1", "Y", "- b1", "End"], ["- a1", "Y", "- b1", "Mid", "- c1", "X", "- d1", "End"],
+  ["Intro", "- a1", "Y", "- b1", "X", "- c1", "End"], ["Intro", "- c1", "X", "- a1", "Y", "+ b1", "End"],
+]) {
+  const body = (x = "", y = "") => blocks.map(block => block === "X" ? x : block === "Y" ? y : block).join("\n\n");
+  const last = blocks.some(block => block.includes("a2")) ? "a2" : "a1";
+  const open = () => {
+    const session = new Session(body("X", "Y"), "typst");
+    for (const text of ["X", "Y"]) {
+      const from = session.find(text);
+      session.caret(from);
+      session.dispatch(session.state.tr.delete(from, from + 1));
+    }
+    assert.equal(session.source, body());
+    return session;
+  };
+  const caret = ({ state: { selection: { $head } } }) => `${$head.parent.textContent} ${$head.parentOffset}`;
+
+  for (const [key, place, typed] of [["Backspace", `${last} 2`, [last, `${last}z`]], ["Delete", "b1 0", ["b1", "zb1"]]]) {
+    test(`typst: ${key} in Y of ${JSON.stringify(blocks.join("\n\n"))} keeps the blank X and the caret`, () => {
+      const join = () => {
+        const session = open();
+        assert.equal(session.key(key), true);
+        assert.equal(session.source, body());
+        assert.equal(caret(session), place);
+        return session;
+      };
+      const session = join(), texts = [];
+      session.state.doc.descendants(node => { if (node.isTextblock) texts.push(node.textContent); });
+      const rows = blocks.filter(block => block !== "Y").flatMap(block => block === "X" ? [""] : block.split("\n").map(row => row.replace(/^ *[-+] /, "")));
+      assert.equal(texts.join("|"), rows.join("|"));
+      assert.equal(session.state.doc.childCount, blocks.length - 2, "only the two lists beside Y become one");
+      session.type("z", () => body().replace(...typed));
+      session.typeAfter("End", "!", () => body().replace(...typed).replace("End", "End!"));
+      let blank = null;
+      session.state.doc.forEach((node, pos) => { if (node.isTextblock && !node.content.size) blank = pos + 1; });
+      session.caret(blank);
+      session.type("New", text => body(text).replace(...typed).replace("End", "End!"));
+
+      const undone = join();
+      undone.type("z", () => body().replace(...typed));
+      undone.setSource(body(), false);
+      assert.equal(caret(undone), place);
+      undone.type("z", () => body().replace(...typed));
+
+      const remote = join(), next = body().replace("End", "Remote End");
+      remote.setSource(next, false);
+      assert.equal(remote.state.doc.toString(), readsAs(next));
+      assert.equal(caret(remote), place);
+      remote.type("z", () => next.replace(...typed));
+    });
+  }
+
+  test(`typst: undo and a remote edit at Y of ${JSON.stringify(blocks.join("\n\n"))} are followed`, () => {
+    for (const next of [body(), body().replace("End", "Remote End")]) {
+      const session = open();
+      if (next === body()) session.type("New", typed => body("", typed));
+      session.setSource(next, false);
+      assert.equal(session.state.doc.toString(), readsAs(next));
+      const { $head } = session.state.selection, text = $head.parent.textContent, at = $head.parentOffset;
+      assert.match(text, /^[ab]\d$/);
+      session.type("z", () => next.replace(text, `${text.slice(0, at)}z${text.slice(at)}`));
+    }
+  });
+}
+
+test("typst: a list with other than plain items below an emptied paragraph takes text and rows", () => {
+  for (const [list, last, row, next] of [["- a1\n  - a2", "a2", "\n  - ", "\n  - "], ["1. a1\n2. a2", "a2", "\n3. ", "\n4. "]]) for (const gap of ["\n\n", "\n"]) for (const eol of ["\n", "\r\n"]) {
+    const body = (text, rows = list, end = "End") => `Intro\n\n${text}${gap}${rows}\n\n${end}`.replaceAll("\n", eol);
+    const session = new Session(body("X"), "typst"), from = session.find("X");
+    session.caret(from);
+    session.dispatch(session.state.tr.delete(from, from + 1));
+    assert.equal(session.source, body(""));
+    session.typeAfter("a1", "c", () => body("", list.replace("a1", "a1c")));
+    const rows = text => `${list.replace("a1", "a1c")}${row}${text}`;
+    session.caret(session.find(last) + last.length);
+    assert.equal(session.key("Enter"), true);
+    session.type("New", typed => body("", rows(typed)));
+    session.typeAfter("End", "!", () => body("", rows("New"), "End!"));
+    session.caret(from);
+    session.type("Text", typed => body(typed, rows("New"), "End!"));
+    // The live list still has the blank lines that now belong to the text above it.
+    session.caret(session.find("New") + 3);
+    assert.equal(session.key("Enter"), true);
+    session.type("Two", typed => body("Text", `${rows("New")}${next}${typed}`, "End!"));
+    session.typeAfter("End!", "?", () => body("Text", `${rows("New")}${next}Two`, "End!?"));
+    assert.equal(session.state.doc.toString(), readsAs(session.source));
+  }
+});
+
+test("typst: an emptied list joins the list above it when the blank paragraph between them goes", () => {
+  const body = (y, b1, a1 = "a1", end = "End") => `- ${a1}\n\n${y}\n\n+ ${b1}\n\n${end}`;
+  for (const key of ["Backspace", "Delete"]) {
+    const session = new Session(body("Y", "b1"), "typst");
+    for (const text of ["b1", "Y"]) {
+      const from = session.find(text);
+      session.caret(from);
+      session.dispatch(session.state.tr.delete(from, from + text.length));
+    }
+    // The space after the marker stays, so the item is still in the source.
+    assert.equal(session.source, body("", ""));
+    assert.equal(session.key(key), true);
+    assert.equal(session.state.doc.toString(), readsAs(body("", "")));
+    let item = null;
+    session.state.doc.descendants((node, pos) => { if (node.isTextblock && !node.content.size) item = pos + 1; });
+    session.caret(item);
+    session.type("No", typed => body("", typed));
+    session.typeAfter("End", "!", () => body("", "No", "a1", "End!"));
+    session.typeAfter("a1", "c", () => body("", "No", "a1c", "End!"));
+  }
 });
 
 test("an empty paragraph in a container does not become a list or a heading", () => {
@@ -480,7 +731,7 @@ for (const format of ["markdown", "quarto"]) {
           assert.notEqual(empty, null, `${JSON.stringify(before)} has an empty item`);
           session.caret(empty);
           session.enter();
-          assert.equal(session.source, before);
+          assert.equal(session.source, lead === "\n- " ? before : write(`${left}${rest}Third`));
           assert.equal(session.path, lead === "\n- " ? "bullet_list list_item paragraph" : "paragraph");
           session.type("xy", typed => page(typed));
           session.typeAfter("Third", "!?", typed => page("xy", `Third${typed}`));

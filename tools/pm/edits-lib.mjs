@@ -1,3 +1,4 @@
+import { fixtureAdjacency } from "./fixture-adjacency.mjs";
 // Runs the edit fixtures (tools/syntax-inventory/edits/fixtures.json) through the planner.
 // The contract is tools/syntax-inventory/edits/README.md.
 import { isDeepStrictEqual } from "node:util";
@@ -106,6 +107,8 @@ function removedBlock(source, from, to, preserveParagraphs = false) {
 // Where a marker can be typed in an object's source and leave it well formed:
 // at the end of the second line, or before the closing delimiters of a single line.
 function markerOffset(text) {
+  // Rename the generated control sequence inside its delimiters.
+  if (text.startsWith("\\csname ") && text.endsWith("\\endcsname")) return text.lastIndexOf("\\endcsname");
   // Edit the scaled formula inside its math delimiters.
   if (text.startsWith("\\resizebox") && text.endsWith("$}")) return text.length - 2;
   // Edit inside the leading string, leaving a chained call syntactically intact.
@@ -252,7 +255,8 @@ function checksFor(f) {
   }
 
   if (f.beside) {
-    for (const word of ["Before", "After"]) {
+    for (const side of fixtureAdjacency(f.beside)) {
+      const word = side === "before" ? "Before" : "After";
       add(`${f.id} beside:${word.toLowerCase()}`, "beside", (ctx) => {
         const at = f.source.indexOf(`${word} stays.`);
         if (at < 0) fail("not-editable", `"${word} stays." is missing from the document`);

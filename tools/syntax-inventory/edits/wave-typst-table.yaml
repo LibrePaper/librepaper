@@ -19,7 +19,8 @@
   hidden: ['#table(', 'columns: (auto, 1fr, 4cm)']
 
 - id: typst.table.align-single
-  objects: ['$whole']
+  type: [Revenue, "1000", Costs, "500"]
+  hidden: ["#table(", "align: right"]
 
 - id: typst.table.align-function
   objects: ['$whole']

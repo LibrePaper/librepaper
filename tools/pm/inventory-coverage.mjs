@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { fixtureAdjacency } from "./fixture-adjacency.mjs";
 // Inventory parse, native round-trip and independent adjacent prose edits.
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -65,13 +66,13 @@ for (const { rec, file } of entries) {
       doc.check();
       roundtrip = serialize(doc.toJSON(), format) === source;
       doc.descendants(node => {
-        if (document.beside && node.type.name === "paragraph" && ["Before stays.", "After stays."].includes(node.textContent)) return false;
+        if (node.type.name === "paragraph" && fixtureAdjacency(document.beside).some(side => node.textContent === `${side === "before" ? "Before" : "After"} stays.`)) return false;
         projection.push(node.type.name);
       });
       const map = createPositionMap(doc, source, format);
       const state = EditorState.create({ schema, doc });
       for (const [marker, replacement, key] of [["Before stays.", "Before edited.", "before"], ["After stays.", "After edited.", "after"]]) {
-        if (!document.beside) continue;
+        if (!fixtureAdjacency(document.beside).includes(key)) continue;
         const at = key === "before" ? source.indexOf(marker) : source.lastIndexOf(marker);
         if (at < 0) continue;
         const from = map.toVisual(at, 1), to = map.toVisual(at + marker.length, -1);

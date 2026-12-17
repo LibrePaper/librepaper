@@ -167,7 +167,8 @@ function containerRange(block, raw, format) {
     const bodyEnd = block.attrs.bodyEnd;
     if (!Number.isInteger(bodyStart) || !Number.isInteger(bodyEnd) || bodyStart < 0 || bodyEnd < bodyStart || bodyEnd > raw.length) return null;
     const bounds = nativeDivBodyBounds(raw.slice(bodyStart, bodyEnd));
-    if (bounds.start >= bounds.end) return null;
+    // The one paragraph of an empty div owns the whole blank body.
+    if (bounds.start >= bounds.end) return [bodyStart, bodyEnd];
     return [bodyStart + bounds.start, bodyStart + bounds.end];
   }
   if (format === "latex") {
@@ -180,7 +181,7 @@ function containerRange(block, raw, format) {
     const leading = raw.match(/^\s*/)?.[0].length || 0;
     const range = latexEnvironment(raw, leading);
     if (!range || range.environment !== env || raw.slice(range.end).trim()) return null;
-    if (env === "frame" || env === "letter" || env === "tcolorbox") {
+    if (env === "frame" || block.attrs.frameTitle || env === "letter" || ["tcolorbox", "mdframed", "fullwidth"].includes(env)) {
       const bodyStart = block.attrs.bodyStart, bodyEnd = block.attrs.bodyEnd;
       return Number.isInteger(bodyStart) && Number.isInteger(bodyEnd) && bodyStart >= range.openEnd && bodyEnd === range.closeStart && bodyStart <= bodyEnd
         ? [bodyStart, bodyEnd] : null;
@@ -619,7 +620,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + range[1], rawStart + raw.length);
         return ok;
       }
-      if (format === "latex" && attrs.environment === "frame") {
+      if (format === "latex" && (attrs.environment === "frame" || attrs.frameTitle)) {
         const range = containerRange(block, raw, format);
         if (!range) return false;
         let childIndex = 0;
@@ -846,6 +847,8 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       hidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + sourceCursor + marker.length);
       const lineEnd = sourceCursor + row.replace(/[\r\n]+$/, "").length - (list.child(i).attrs.trailing || "").length;
       if (!mapInlineChildren(paragraph, paragraphPos, rawStart + sourceCursor + marker.length, rawStart + lineEnd)) return false;
+      const nativeLineEnd = sourceCursor + row.replace(/[\r\n]+$/, "").length;
+      if (nativeLineEnd > lineEnd) hidden(paragraphPos + paragraph.nodeSize - 1, rawStart + lineEnd, rawStart + nativeLineEnd);
       sourceCursor += row.length;
       itemPos += list.child(i).nodeSize;
       i++;
@@ -949,9 +952,9 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       const field = fields[index], paragraph = block.child(index);
       if (paragraph.type.name !== "paragraph" || paragraph.childCount > 1 ||
           paragraph.childCount === 1 && (!paragraph.firstChild.isText || paragraph.firstChild.marks.length) ||
-          paragraph.textContent !== field.value || raw.slice(field.from, field.to) !== field.value) return false;
+          paragraph.textContent !== field.value || !field.offsets && raw.slice(field.from, field.to) !== field.value) return false;
       if (field.from > cursor) sourceOnlyHidden(visual, rawStart + cursor, rawStart + field.from);
-      const ok = mapInlineChildren(paragraph, visual, rawStart + field.from, rawStart + field.to);
+      const ok = mapInlineChildren(paragraph, visual, rawStart + field.from, rawStart + field.to, field.offsets);
       if (!ok) return false;
       cursor = field.to;
       visual += paragraph.nodeSize;

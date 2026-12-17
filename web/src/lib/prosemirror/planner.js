@@ -4,6 +4,7 @@ import { guardLatexRows } from "./latex-row-guard.js";
 import { htmlCellChange, htmlTablesArePlain, htmlTablesAreUnchanged, insideHtmlTable } from "./markdown-html-table.js";
 import { LIST_TABLE_TRIM, cellHasComplexInline, changedListTableCells, fitFixedColumnCell, missingOuterPipes, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
+import { displayWidth } from "../pipe-tables.js";
 import { listTrail } from "./markdown-lists.js";
 import { structuralChanges } from "./structure.js";
 import { escapeProse, paragraphBoundaryPlan } from "./container-split.js";
@@ -14,13 +15,15 @@ import { inScript, isScriptEscape } from "./typst-script-escapes.js";
 import { applySourceChanges, escapeNativeText, joinChangesAtSameStart, minimalChange, nativeNewline, paragraphStartEscape } from "./native.js";
 import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
-import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
+import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields, spellQuartoVisibleText } from "./quarto-caption.js";
 import { projectComments } from "./comments.js";
 import { scanInlineCode, typstLinks } from "./inline-scanner.js";
 import { commandTakesNext } from "./command-follower.js";
 import { escapedCharacter, spellsText, visibleInlineText } from "./escaped-text.js";
 import { subfloatPanels } from "./latex-subfloat.js";
 import { blankHeadingPlan, blankParagraphAt, onlyBlankParagraphsDiffer, padBlankParagraph } from "./blank-paragraphs.js";
+import { emptyDivDeletion } from "./empty-div.js";
+import { proseAtomSource, removedAtomsAsText, styledAtomsAsText } from "./prose-atoms.js";
 
 const fail = reason => ({ reason });
 const hiddenCommentFailure = span => ({ reason: "transaction-crosses-hidden-comment", from: span.from, to: span.to });
@@ -116,7 +119,7 @@ const noAtoms = (doc, from, to) => {
 const activeMarks = (doc, from, to) => {
   let marks = null;
   doc.nodesBetween(from, to, node => {
-    if (!node.isText) return;
+    if (!node.isText && proseAtomSource(node) == null) return;
     if (marks == null) marks = node.marks;
     else if (marks.some(mark => !node.marks.some(other => mark.type === other.type && JSON.stringify(mark.attrs) === JSON.stringify(other.attrs))) ||
              node.marks.some(mark => !marks.some(other => mark.type === other.type && JSON.stringify(mark.attrs) === JSON.stringify(other.attrs)))) marks = [];
@@ -135,6 +138,8 @@ const markClose = (mark, format) => mark.attrs?.sourceClose || (format === "late
 const nativeOrder = marks => marks.map((mark, index) => ({ mark, order: mark.attrs?.sourceOrder ?? index }))
   .sort((a, b) => a.order - b.order).map(({ mark }) => mark);
 const FIXED_WIDTH_TABLE = /^markdown-(simple|multiline|grid)-table$/;
+const hasGridAlignment = table => table.attrs.environment === "markdown-grid-table" && /^\+[-=+]*:/m.test(table.attrs.raw);
+const inAlignedGrid = $pos => $pos.depth > 3 && hasGridAlignment($pos.node(-3));
 // Wrappers that only format their text. Others carry structure (CV fields, boxes, anchors) and stay when emptied.
 const FORMATTING_MARKS = new Set(["strong", "em", "em_nested", "link", "kbd", "code", "underline", "strike", "smallcaps",
   "overline", "highlight", "subscript", "superscript", "roman", "normal", "sans", "slanted", "upright", "medium", "latex_declaration_group"]);
@@ -514,6 +519,9 @@ function pendingParagraphPlan({ window, source, format, map, transactions }) {
   }
   if (window.prefix < 1) return null;
   const previous = window.oldBlocks[window.prefix - 1];
+  if (["ordered_list", "bullet_list"].includes(blockType(previous))) {
+    return afterListPlan({ owner: mapBlockAt(map, previous), oldList: previous.node, nextList: previous.node, paragraph: prose, source, format });
+  }
   if (blockType(previous) !== "paragraph" || !mapBlockAt(map, previous)) return null;
   let boundary = mapSource(map, previous.to - 1, -1);
   if (boundary == null || mapVisual(map, boundary, -1) !== previous.to - 1 || source[boundary - 1] === "\\") return null;
@@ -677,7 +685,8 @@ function markdownShortcutStepPlan({ before, after, source, format, map, transact
 function fixedWidthTableCellSplices(table, start, changes, source) {
   const grid = table.attrs.environment === "markdown-grid-table";
   const ranges = tableCellRanges(table);
-  return changes.map(change => {
+  // Letters composed at one place are fitted together.
+  return joinChangesAtSameStart(changes).map(change => {
     const cell = ranges.find(r => start + r.from <= change.from && change.to <= start + r.to);
     if (!cell || (!grid && cell.column === table.child(cell.row).childCount - 1)) return change;
     const from = Math.max(start + cell.from, source.lastIndexOf("\n", change.from - 1) + 1);
@@ -687,7 +696,12 @@ function fixedWidthTableCellSplices(table, start, changes, source) {
     if (change.to > to || /[\r\n]/.test(change.insert)) return null;
     const raw = source.slice(from, to);
     const replacement = source.slice(from, change.from) + change.insert + source.slice(change.to, to);
-    const fitted = grid ? fitPandocGridCellLine(raw, replacement, fitFixedColumnCell) : fitFixedColumnCell(raw, replacement);
+    // Where wide characters are lined up as Pandoc counts them, the row is shorter than the border and keeps its display width.
+    const row = /^.*/.exec(source.slice(source.lastIndexOf("\n", change.from - 1) + 1))[0].trimEnd();
+    const gap = hasGridAlignment(table) && row.length !== /^\+.*\+/m.exec(table.attrs.raw)[0].length
+      ? displayWidth(raw) - raw.length - displayWidth(replacement) + replacement.length : 0;
+    const room = " ".repeat(Math.max(gap, 0)) + raw.slice(Math.max(-gap, 0));
+    const fitted = grid ? fitPandocGridCellLine(room, replacement, fitFixedColumnCell) : fitFixedColumnCell(raw, replacement);
     return fitted == null ? null : minimalChange(raw, fitted, from);
   });
 }
@@ -701,15 +715,41 @@ function fitFixedWidthCell(changes, pos, source, map) {
   let depth = $pos?.depth ?? -1;
   while (depth >= 0 && !FIXED_WIDTH_TABLE.test($pos.node(depth).attrs.environment)) depth--;
   if (depth < 0) return changes;
-  const table = $pos.node(depth), start = source.lastIndexOf(table.attrs.raw, changes[0].from);
-  const fitted = start < 0 ? [null] : fixedWidthTableCellSplices(table, start, changes, source);
+  const table = $pos.node(depth), start = source.lastIndexOf(table.attrs.raw, mapSource(map, pos, 1) ?? changes[0].from);
+  // The serializer leaves out text that does not fit, and then no change is in the table.
+  const changed = changes.some(change => change.to > start && change.from < start + table.attrs.raw.length);
+  const fitted = start < 0 || !changed ? [null] : fixedWidthTableCellSplices(table, start, changes, source);
   return fitted.some(change => !change) ? null : fitted;
 }
+/** In a grid with alignment colons a row of another width is no table, so fit what any plan changed there, or refuse it all. */
+function fitAlignedGrids(changes, transactions, source, map) {
+  const maps = [];
+  for (const { steps, docs } of transactions) for (const [index, step] of steps.entries()) {
+    if (changes?.length && Number.isInteger(step.from) && inAlignedGrid(docs[index].resolve(step.from))) {
+      changes = fitFixedWidthCell(changes, new Mapping(maps).invert().map(step.from), source, map);
+    }
+    maps.push(step.getMap());
+  }
+  return changes;
+}
+/** Padding that a shorter cell gains is a change of its own. Otherwise the caret behind the edit maps past it, into the next cell. */
+function separatePadding(changes, transactions) {
+  const inCell = $pos => $pos.depth > 3 && FIXED_WIDTH_TABLE.test($pos.node(-3).attrs.environment);
+  if (!changes || !transactions.some(({ steps, docs }) => steps.some((step, index) =>
+    Number.isInteger(step.from) && inCell(docs[index].resolve(step.from))))) return changes;
+  return changes.flatMap(change => {
+    const text = change.insert.replace(/ +$/, ""), padding = change.insert.slice(text.length);
+    return change.expected && padding
+      ? [minimalChange(change.expected, text, change.from), { from: change.to, to: change.to, expected: "", insert: padding }] : [change];
+  });
+}
 
-function sourceChangesForDiff({ before, after, source, format, map, window, transactions }) {
+function sourceChangesForDiff({ before, after, source, format, map, window, transactions, cover = diff => diff }) {
   if (!htmlTablesArePlain(window.newChanged)) return null;
   const blankHeading = blankHeadingPlan({ window, map, source, format, serializeBlock: (node, attrs) => serializeNewBlock(node, attrs, format) });
   if (blankHeading) return blankHeading;
+  const emptyDiv = emptyDivDeletion({ before, source, map, transactions });
+  if (emptyDiv) return emptyDiv;
   const mathDisplay = mathDisplayPlan({ window, source, format, map });
   if (mathDisplay) return mathDisplay;
   const shortcut = markdownShortcutStepPlan({ before, after, source, format, map, transactions });
@@ -720,6 +760,8 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
         owner.sameMarkup(window.newChanged[0].node)) {
       return quartoCaptionAtomPlan({ ...window, source, map });
     }
+    const nested = owner.type.name === "container" ? nestedCellWindow({ before, after, source, map }) : null;
+    if (nested) return quartoCaptionAtomPlan({ ...nested, source, map });
   }
   const terminated = changes => format === "latex" ? terminateControlWords(changes, source, map) : changes;
   const exact = terminated(transactionSplices({ before, after, source, format, map, transactions }));
@@ -760,7 +802,13 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   if (pending) return pending;
   const split = splitParagraphPlan({ ...window, source, format, map });
   if (split) return split;
-  const inline = inlineTextPlan({ before, after, source, format, map, diff });
+  const inline = inlineTextPlan({ before, after, source, format, map, diff: cover(diff) });
+  const $at = before.doc.resolve(diff.from);
+  if (inline && $at.depth > 3 && FIXED_WIDTH_TABLE.test($at.node(-3).attrs.environment)) {
+    // Composed text is fitted as typed text is. Inside a container, text without room still widens the row.
+    const fitted = fitFixedWidthCell(inline, diff.from, source, map);
+    if (fitted || $at.depth === 4) return fitted;
+  }
   if (inline) return guardLatexItems(source, format, terminated(inline));
   const joined = joinParagraphPlan({ ...window, source, format, map });
   if (joined) return joined;
@@ -1123,7 +1171,7 @@ function transactionSplices({ before, after, source, format, map, transactions, 
       const baseFrom = inverse.map(step.from, 1), baseTo = inverse.map(step.to, -1);
       const oldMarks = activeMarks(currentDoc, step.from, step.to);
       const newMarks = activeMarks(tr.doc, step.from, step.to);
-      const oldText = currentDoc.textBetween(step.from, step.to, "\n", "\ufffc");
+      const oldText = currentDoc.textBetween(step.from, step.to, "\n", leaf => proseAtomSource(leaf) ?? "\ufffc");
       const change = markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText });
       if (!change) return null;
       changes.push(...change);
@@ -1247,7 +1295,7 @@ function serializeOwnedBlocks({ oldChanged, newChanged, source, format, map }) {
     const oldSource = source.slice(entry.start, entry.end);
     const beforeNative = serializeOneBlock(oldBlock.node, format);
     if (beforeNative !== oldSource) return null;
-    const afterNative = serializeOneBlock(newBlock.node, format);
+    const afterNative = serializeOneBlock(styledAtomsAsText(newBlock.node), format);
     if (afterNative === oldSource) continue;
     const change = minimalChange(oldSource, afterNative, entry.start);
     if (!change.expected && !change.insert) continue;
@@ -1263,10 +1311,35 @@ function flatCaption(node) {
   return text.isText && text.marks.length === 0 ? text.text : null;
 }
 
-function quartoCaptionAtomPlan({ oldChanged, newChanged, source, map }) {
+/** An edit of the captions of one cell in a container, with the source range of that cell. */
+function nestedCellWindow({ before, after, source, map }) {
+  const from = before.doc.content.findDiffStart(after.doc.content);
+  if (from == null) return null;
+  const $from = before.doc.resolve(from);
+  let depth = $from.depth;
+  while (depth > 1 && $from.node(depth).type.name !== "quarto_cell") depth--;
+  if (depth < 2) return null;
+  const node = $from.node(depth), pos = $from.before(depth), next = after.doc.nodeAt(pos);
+  if (!next || !node.sameMarkup(next) || before.doc.content.findDiffEnd(after.doc.content).a > pos + node.nodeSize) return null;
+  const raw = serializeOneBlock(node, "quarto"), [first] = quartoVisibleTextFields(raw);
+  const at = mapSource(map, pos + 2, 1), start = first && at != null ? at - first.from : -1;
+  if (start < 0 || !source.startsWith(raw, start)) return null;
+  return { oldChanged: [{ node }], newChanged: [{ node: next }], entry: { start, end: start + raw.length } };
+}
+
+/** The changed middle of a caption. The common end comes first, which keeps the caret right beside a repeated letter. */
+function captionChange(before, after, start) {
+  const old = [...before], next = [...after], shorter = Math.min(old.length, next.length);
+  let tail = 0, head = 0;
+  while (tail < shorter && old.at(-1 - tail) === next.at(-1 - tail)) tail++;
+  while (head < shorter - tail && old[head] === next[head]) head++;
+  const from = start + old.slice(0, head).join("").length, expected = old.slice(head, old.length - tail).join("");
+  return { from, to: from + expected.length, expected, insert: next.slice(head, next.length - tail).join("") };
+}
+
+function quartoCaptionAtomPlan({ oldChanged, newChanged, source, map, entry = mapBlockAt(map, oldChanged[0]) }) {
   const oldNode = oldChanged[0].node, newNode = newChanged[0].node;
   const raw = oldNode.type.name === "quarto_cell" ? serializeOneBlock(oldNode, "quarto") : oldNode.attrs.value;
-  const entry = mapBlockAt(map, oldChanged[0]);
   if (!entry || !Number.isInteger(entry.start) || !Number.isInteger(entry.end) || source.slice(entry.start, entry.end) !== raw) return null;
   if (oldNode.type.name === "quarto_cell") {
     const fields = quartoVisibleTextFields(raw);
@@ -1278,11 +1351,9 @@ function quartoCaptionAtomPlan({ oldChanged, newChanged, source, map }) {
     const changes = [];
     for (let index = 0; index < fields.length; index++) {
       if (newValues[index] === oldValues[index]) continue;
-      const field = fields[index];
-      const start = entry.start + field.from, end = entry.start + field.to;
-      if (source.slice(start, end) !== oldValues[index] || /[\\\r\n]/.test(newValues[index]) ||
-          field.quote && newValues[index].includes(field.quote)) return null;
-      changes.push({ from: start, to: end, expected: oldValues[index], insert: newValues[index] });
+      const field = fields[index], spelled = spellQuartoVisibleText(field, newValues[index]);
+      if (spelled == null) return null;
+      changes.push(captionChange(raw.slice(field.from, field.to), spelled, entry.start + field.from));
     }
     return changes;
   }
@@ -1309,27 +1380,36 @@ function listExitPlan({ oldChanged, newChanged, source, format, map }) {
       oldList.childCount < 2 || nextList.childCount !== oldList.childCount - 1 || textOf(paragraph) == null ||
       oldLast?.childCount !== 1 || oldLast.firstChild?.type.name !== "paragraph" || oldLast.firstChild.content.size !== 0 ||
       Array.from({ length: nextList.childCount }, (_, index) => oldList.child(index).eq(nextList.child(index))).some(equal => !equal)) return null;
-  const owner = mapBlockAt(map, oldChanged[0]);
+  return afterListPlan({ owner: mapBlockAt(map, oldChanged[0]), oldList, nextList, paragraph, source, format });
+}
+/** Write a list, as it was or without its empty last item, with a paragraph after it. */
+function afterListPlan({ owner, oldList, nextList, paragraph, source, format }) {
   if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return null;
   const oldSource = source.slice(owner.start, owner.end);
   if (serializeOneBlock(oldList, format) !== oldSource) return null;
   const newline = nativeNewline(source);
-  let projected;
+  let projected, terminal;
   if (format === "markdown" || format === "quarto") {
     const list = serializeOneBlock(nextList, format), listText = list.slice(0, list.length - listTrail(list, true).length);
     const paragraphText = serializeOneBlock(paragraph, format).replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "");
-    const terminal = listTrail(oldSource, true);
+    terminal = listTrail(oldSource, true);
     projected = `${listText}${newline}${newline}${paragraphText}${terminal}`;
   } else {
     projected = serialize({
       type: "doc",
       attrs: { prefix: "", suffix: "", source: newline, original: null, format },
-      content: newChanged.map(block => asJSON(block.node)),
+      content: [nextList, paragraph].map(asJSON),
     }, format);
-    const terminal = /(?:\r?\n)+$/.exec(oldSource)?.[0] || "";
+    terminal = /(?:\r?\n)+$/.exec(oldSource)?.[0] || "";
     if (terminal && !projected.endsWith(terminal)) projected += terminal;
   }
   if (typeof projected !== "string" || !projected) return null;
+  if (nextList === oldList) {
+    // Only an insertion, right after the last item, so that the caret maps to the end of the text.
+    const end = oldSource.length - terminal.length, at = owner.start + end;
+    return projected.startsWith(oldSource.slice(0, end))
+      ? [{ from: at, to: at, expected: "", insert: projected.slice(end, projected.length - terminal.length) }] : null;
+  }
   const change = minimalChange(oldSource, projected, owner.start);
   return change.expected || change.insert ? [change] : null;
 }
@@ -1443,6 +1523,10 @@ export function planTransaction({ before, after, source, format, map, transactio
   if (!new Set(["latex", "typst", "markdown", "quarto", "org"]).has(format)) return fail("unsupported-format");
   if (before.doc.eq(after.doc)) return { changes: [], source };
   if (transactions.some(tr => !tr || typeof tr.docChanged !== "boolean")) return fail("invalid-transaction-batch");
+  const shown = removedAtomsAsText({ before, source, format, map, transactions });
+  if (shown) ({ before, after, map, transactions } = shown);
+  // An atom replaced by the same source.
+  if (shown && before.doc.eq(after.doc)) return { changes: [], source };
   const window = commonWindow(before, after, transactions);
   // A moderncv description occupies a single braced argument.
   if (format === "latex" && window.newChanged.some(({ node }) => node.attrs?.environment === "cventry" &&
@@ -1450,8 +1534,9 @@ export function planTransaction({ before, after, source, format, map, transactio
   if (!window.oldChanged.length && !window.newChanged.length) return fail("unresolved-document-change");
   if (!window.oldChanged.every(block => mapBlockAt(map, block))) return fail("source-owner-not-in-snapshot");
   if (onlyBlankParagraphsDiffer({ before, after, window, map })) return { changes: [], source };
-  let changes = sourceChangesForDiff({ before, after, source, format, map, window, transactions });
+  let changes = sourceChangesForDiff({ before, after, source, format, map, window, transactions, cover: shown?.cover });
   if (changes?.reason) return changes;
+  if (format === "markdown" || format === "quarto") changes = separatePadding(fitAlignedGrids(changes, transactions, source, map), transactions);
   if (!changes?.length) {
     const diffFrom = before.doc.content.findDiffStart(after.doc.content);
     const diffEnds = diffFrom == null ? null : before.doc.content.findDiffEnd(after.doc.content);

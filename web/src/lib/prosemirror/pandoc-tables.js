@@ -16,7 +16,26 @@ const dashRuns = text => [...text.matchAll(/-{3,}/g)].map(match => ({ from: matc
 const isRule = text => /^[ \t-]+$/.test(text) && dashRuns(text).length > 0;
 const isFullRule = text => /^[ \t]*-{3,}[ \t]*$/.test(text);
 const isMultiColumnRule = text => isRule(text) && dashRuns(text).length >= 2;
-const isGridBorder = text => /^\+[=+\-]+\+$/.test(text);
+const isGridBorder = text => /^\+[=+:\-]+\+$/.test(text);
+
+/**
+ * The alignment of each grid column, and the border `rule` that gives it. Null when a colon stands
+ * where Pandoc reads none: only the first border and the `=` borders may have them. The first `=`
+ * border decides, or the first border in a table without one.
+ */
+function gridAlignments(lines) {
+  const borders = lines.map(line => line.text).filter(isGridBorder);
+  if (!borders.some(text => text.includes(":"))) return { rule: "", alignments: [] };
+  if (!borders.every((text, index) => (index ? /^\+(?:(?::?=+:?\+)+|[+-]+)$/ : /^\+(?::?-+:?\+)+$/).test(text))) return null;
+  const rule = borders.find((text, index) => index && text.includes("=")) || borders[0];
+  return { rule, alignments: rule.slice(1, -1).split("+").map(part =>
+    part.startsWith(":") ? part.endsWith(":") ? "center" : "left" : part.endsWith(":") ? "right" : "") };
+}
+
+// Pandoc finds columns by their position. A row with characters that may not be one column wide is only counted.
+const meetsGridRule = (text, rule) => isGridBorder(text)
+  ? text.replace(/[^+]/g, "-") === rule.replace(/[^+]/g, "-")
+  : /[^ -\u02ff]/.test(text) || [...rule].every((char, at) => char !== "+" || text[at] === "|");
 
 /** Preserve the actual horizontal rule suffix when a spanning cell is shortened. */
 export function fitPandocGridCellLine(raw, replacement, fitFallback) {
@@ -53,7 +72,7 @@ function cellFromSegments(source, lines, rangesByLine, column, format, parseInli
     const leading = /^[ \t]*/.exec(raw)[0];
     const trailing = /[ \t]*$/.exec(raw.slice(leading.length))[0];
     return helpers.cellNode(raw, from, to, format, parseInline, {
-      alignment: "", header,
+      alignment: firstRange.alignment || "", header,
       ...(leading ? { leading } : {}), ...(trailing ? { trailing } : {}),
     });
   }
@@ -79,7 +98,7 @@ function cellFromSegments(source, lines, rangesByLine, column, format, parseInli
   const firstLeading = segments[0].leading;
   const lastTrailing = segments.at(-1).trailing;
   return helpers.cellNode(raw, from, to, format, parseInline, {
-    alignment: "", header,
+    alignment: firstRange.alignment || "", header,
     leading: firstLeading, trailing: lastTrailing,
   }, { leading: firstLeading, trailing: lastTrailing, text: segments[0].visible, content });
 }
@@ -140,7 +159,7 @@ function buildGroupedRow(source, group, rangesFor, format, parseInline, header, 
     const leading = /^[ \t]*/.exec(raw)[0];
     const trailing = /[ \t]*$/.exec(raw.slice(leading.length))[0];
     return helpers.cellNode(raw, from, to, format, parseInline, {
-      alignment: "", header,
+      alignment: range.alignment || "", header,
       ...(leading ? { leading } : {}), ...(trailing ? { trailing } : {}),
     });
   });
@@ -211,13 +230,13 @@ function parseSimple(raw, format, parseInline, helpers) {
   });
 }
 
-function splitGridRow(line) {
+function splitGridRow(line, alignments = []) {
   if (!line.text.startsWith("|") || !line.text.endsWith("|")) return null;
   const ranges = [];
   let from = 1;
   for (let at = 1; at < line.text.length; at++) {
     if (line.text[at] !== "|") continue;
-    ranges.push({ from, to: at });
+    ranges.push({ from, to: at, alignment: alignments[ranges.length] });
     if (at === line.text.length - 1) break;
     from = at + 1;
   }
@@ -230,13 +249,15 @@ function parseGrid(raw, format, parseInline, helpers) {
   const last = lines.findLastIndex(line => line.text.trim());
   if (first < 0 || !isGridBorder(lines[first]?.text || "") || !isGridBorder(lines[last]?.text || "") ||
       lines.slice(0, first).some(line => line.text.trim())) return null;
+  const table = lines.slice(first, last + 1), aligned = gridAlignments(table);
+  if (!aligned || aligned.rule && !table.every(line => meetsGridRule(line.text, aligned.rule))) return null;
   const rows = [];
   const hasHeader = lines.slice(first + 1, last).some(line => isGridBorder(line.text) && line.text.includes("="));
-  let header = hasHeader, columns = null;
+  let header = hasHeader, columns = aligned.rule ? aligned.alignments.length : null;
   let physicalRows = [];
   const flushRows = () => {
     if (!physicalRows.length) return;
-    const rangesFor = line => splitGridRow(line);
+    const rangesFor = line => splitGridRow(line, aligned.alignments);
     for (const group of groupedRows(raw, physicalRows, rangesFor)) {
       rows.push(buildGroupedRow(raw, group, rangesFor, format, parseInline, header, helpers));
     }
@@ -271,6 +292,8 @@ function parseSpannedGrid(raw, format, parseInline, helpers) {
   const last = lines.findLastIndex(line => line.text.trim());
   if (first < 0 || !isGridBorder(lines[first]?.text || "") || !isGridBorder(lines[last]?.text || "") ||
       lines.slice(0, first).some(line => line.text.trim())) return null;
+  const table = lines.slice(first, last + 1), aligned = gridAlignments(table);
+  if (!aligned) return null;
   const width = lines[first].text.length;
   const boundaries = [...new Set(lines.slice(first, last + 1).flatMap(line => {
     if (isGridBorder(line.text)) return [...line.text.matchAll(/\+/g)].map(match => match.index);
@@ -281,12 +304,14 @@ function parseSpannedGrid(raw, format, parseInline, helpers) {
   }))].sort((a, b) => a - b);
   if (boundaries.length < 3 || boundaries[0] !== 0 || boundaries.at(-1) !== width - 1 ||
       lines.slice(first, last + 1).some(line => line.text.length !== width)) return null;
+  // Pandoc versions differ on an alignment that stands over several columns.
+  if (aligned.rule && boundaries.length !== aligned.alignments.length + 1) return null;
   const parsedRows = [];
   const firstColumnRule = line => {
     const segment = line.text.slice(boundaries[0] + 1, boundaries[1]);
     return /^[ \t=-]+$/.test(segment) && /[-=]/.test(segment);
   };
-  let header = true;
+  let header = !aligned.rule || table.slice(1, -1).some(line => isGridBorder(line.text) && line.text.includes("="));
   for (let lineIndex = first + 1; lineIndex < last; lineIndex++) {
     const line = lines[lineIndex];
     if (isGridBorder(line.text)) {
@@ -312,7 +337,7 @@ function parseSpannedGrid(raw, format, parseInline, helpers) {
       if (!ruleSegment) {
         lineHasContent ||= Boolean(segment.trim());
         cells.push({ column: start, span: boundaryIndex - start, from, to, raw: segment,
-          range: { from: boundaries[start] + 1, to: position } });
+          range: { from: boundaries[start] + 1, to: position, alignment: aligned.alignments[start] } });
       }
       start = boundaryIndex;
     }
@@ -321,7 +346,7 @@ function parseSpannedGrid(raw, format, parseInline, helpers) {
   if (!parsedRows.length) return null;
   const rows = [];
   const makeCells = (items, isHeader) => items.map(item => helpers.cellNode(item.raw, item.from, item.to, format, parseInline, {
-    header: isHeader, ...(item.span > 1 ? { colspan: item.span } : {}),
+    alignment: item.range.alignment || "", header: isHeader, ...(item.span > 1 ? { colspan: item.span } : {}),
   }));
   for (let rowIndex = 0; rowIndex < parsedRows.length; rowIndex++) {
     const current = parsedRows[rowIndex];

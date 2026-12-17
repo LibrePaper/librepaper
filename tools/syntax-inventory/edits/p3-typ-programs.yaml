@@ -1,0 +1,196 @@
+- id: typst.calc.floor-ceil
+  objects: ['#calc.floor(2.7)', '#calc.ceil(2.1)']
+  type: ['and']
+- id: typst.calc.trunc-function
+  objects: ['#calc.trunc(-2.7)', '#calc.trunc(2.7)']
+  type: ['and']
+- id: typst.calc.clamp-function
+  objects: ['#calc.clamp(15, 0, 10)', '#calc.clamp(-3, 0, 10)']
+  type: ['and']
+- id: typst.calc.rem-function
+  objects: ['#calc.rem(7, 3)', '#calc.rem(-7, 3)']
+  type: ['and']
+- id: typst.calc.euclid-division
+  objects: ['#calc.div-euclid(-7, 3)', '#calc.rem-euclid(-7, 3)', '#calc.quo(7, 2)']
+  type: [{text: 'and', nth: 1}, {text: 'and', nth: 2}]
+- id: typst.calc.root-function
+  objects: ['$whole']
+- id: typst.calc.log-function
+  objects: ['#calc.log(100, base: 10.0)', '#calc.ln(calc.exp(1.0))']
+  type: ['and']
+- id: typst.calc.exp-function
+  objects: ['#calc.exp(0.0)', '#calc.exp(1.0)']
+  type: ['and']
+- id: typst.calc.trig-functions
+  objects: ['#calc.sin(30deg)', '#calc.cos(60deg)']
+  type: ['and']
+- id: typst.calc.gcd-lcm
+  objects: ['#calc.gcd(12, 18)', '#calc.lcm(4, 6)']
+  type: ['and']
+- id: typst.calc.binom-fact-perm
+  objects: ['#calc.binom(5, 2)', '#calc.fact(4)', '#calc.perm(5, 2)']
+  type: ['and']
+- id: typst.calc.even-function
+  objects: ['#calc.even(4)', '#calc.even(5)']
+  type: ['and']
+- id: typst.calc.norm-function
+  objects: ['#calc.norm(3.0, 4.0)']
+- id: typst.calc.erf-fract-functions
+  objects: ['#calc.erf(0.0)', '#calc.fract(3.25)']
+  type: ['and']
+
+- id: typst.graphics.ellipse-content
+  type: ['Automatically sized', 'to fit the content.']
+  hidden: ['#ellipse[', '#set align(center)', ']']
+- id: typst.graphics.polygon-fill-rule
+  objects: ['$whole']
+- id: typst.graphics.curve-quad
+  objects: ['$whole']
+- id: typst.graphics.curve-relative
+  objects: ['$whole']
+- id: typst.graphics.curve-even-odd
+  objects: ['$whole']
+- id: typst.graphics.stroke-dash-array
+  objects: ['$whole']
+- id: typst.graphics.stroke-join-cap
+  objects: ['$whole']
+- id: typst.graphics.color-hsl
+  objects: ['$whole']
+- id: typst.graphics.gradient-conic
+  objects: ['$whole']
+- id: typst.graphics.gradient-sharp
+  objects: ['$whole']
+- id: typst.graphics.gradient-repeat
+  objects: ['$whole']
+- id: typst.graphics.tiling
+  objects:
+    - |-
+      #let pat = tiling(size: (30pt, 30pt), {
+        place(line(start: (0%, 0%), end: (100%, 100%)))
+        place(line(start: (0%, 100%), end: (100%, 0%)))
+      })
+    - '#rect(fill: pat, width: 100%, height: 60pt, stroke: 1pt)'
+  hidden: ['#let']
+- id: typst.graphics.tiling-text
+  objects:
+    - |-
+      #let pat = tiling(
+        size: (30pt, 30pt),
+        relative: "parent",
+        square(size: 30pt, fill: gradient.conic(..color.map.rainbow)),
+      )
+    - '#set text(fill: pat)'
+    - '#lorem(10)'
+  hidden: ['#let', '#set']
+- id: typst.graphics.chart-axis-placed-bars
+  objects:
+    - '#let values = (30, 80, 55, 95)'
+    - |-
+      #box(width: 200pt, height: 110pt)[
+        #line(start: (0pt, 100pt), end: (200pt, 100pt))
+        #for (i, v) in values.enumerate() {
+          place(
+            bottom + left,
+            dx: i * 45pt + 10pt,
+            rect(width: 25pt, height: v * 1pt, fill: navy),
+          )
+        }
+      ]
+  hidden: ['#let']
+- id: typst.graphics.cetz-canvas
+  objects:
+    - '#import "@preview/cetz:0.4.2": canvas, draw'
+    - |-
+      #canvas({
+        draw.line((0, 0), (2, 1))
+        draw.circle((1, 0.5), radius: 0.2)
+      })
+  hidden: ['#import']
+- id: typst.graphics.fletcher-diagram
+  objects:
+    - '#import "@preview/fletcher:0.5.8": diagram, node, edge'
+    - |-
+      #diagram(
+        node((0, 0), [Input]),
+        edge("->"),
+        node((1, 0), [Output]),
+      )
+  hidden: ['#import']
+  note: Diagram labels belong to the native drawing object.
+- id: typst.graphics.lilaq-plot
+  objects:
+    - '#import "@preview/lilaq:0.5.0" as lq'
+    - |-
+      #lq.diagram(
+        width: 8cm,
+        height: 5cm,
+        lq.plot((1, 2, 3), (2, 4, 9)),
+      )
+  hidden: ['#import']
+
+- id: typst.scripting.let-no-value
+  objects: ['#let empty', '#repr(empty)']
+  type: ['The value is']
+  hidden: ['#let']
+- id: typst.scripting.destructure-discard
+  objects: ['#let (_, y, _) = (1, 2, 3)', '#y']
+  type: ['The y coordinate is']
+  hidden: ['#let']
+- id: typst.scripting.swap-assignment
+  objects: ['$whole']
+- id: typst.scripting.for-bytes
+  objects: ['$whole']
+- id: typst.scripting.dictionary-insert
+  objects: ['#let dict = (name: "Typst")', '#dict.insert("city", "Berlin")', '#dict.city']
+  hidden: ['#let']
+- id: typst.scripting.dictionary-map
+  objects: ['$whole']
+- id: typst.scripting.eval-string
+  objects: ['#eval("1 + 1") \', '#eval("(1, 2, 3, 4)").len() \', '#eval("*Markup!*", mode: "markup")']
+- id: typst.scripting.assert
+  objects: ['#assert(1 + 1 == 2, message: "arithmetic works")', '#assert.eq(2 * 2, 4)']
+- id: typst.scripting.panic
+  objects: ['$whole']
+- id: typst.scripting.state-functional-update
+  objects: ['#let star = state("star", 0)', '#star.update(old => old + 3)', '#context star.get()']
+  type: ['Now']
+  hidden: ['#let']
+- id: typst.scripting.here-position
+  type: ['I am located at']
+  objects: ['#here().position()']
+  hidden: ['#context [', ']']
+- id: typst.scripting.target
+  type: ['Output target:']
+  objects: ['#target()']
+  hidden: ['#context [', ']']
+- id: typst.scripting.html-element
+  objects:
+    - |-
+      #let kbd(it) = context {
+        if target() == "html" {
+          html.elem("kbd", it)
+        } else {
+          box(inset: (x: 3pt), radius: 3pt, fill: luma(240), raw(it))
+        }
+      }
+    - '#kbd("F1")'
+  type: ['Press', 'for help.']
+  hidden: ['#let']
+- id: typst.scripting.plugin-load
+  objects: ['$whole']
+  hidden: ['#let']
+- id: typst.scripting.toml-bytes
+  objects:
+    - '#let cfg = toml(bytes("title = \"Notes\"\nyear = 2026"))'
+    - '#cfg.title, #cfg.year'
+  hidden: ['#let']
+- id: typst.scripting.datetime-construct
+  objects: ['#let d = datetime(year: 2026, month: 1, day: 15)', '#d.year()', '#d.display()']
+  hidden: ['#let']
+- id: typst.scripting.datetime-today
+  type: ['Printed on']
+  objects: ['#context datetime.today().display()']
+- id: typst.scripting.calc-powers
+  objects: ['#calc.pow(2, 10)', '#calc.sqrt(16)', '#calc.abs(-3)']
+- id: typst.scripting.calc-min-max-rem
+  objects: ['#calc.min(3, 7)', '#calc.max(3, 7)', '#calc.rem(7, 3)', '#calc.odd(5)']

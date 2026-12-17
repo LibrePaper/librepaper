@@ -74,7 +74,7 @@ export function quartoMetadata(source, { includeAuthor = true } = {}) {
   let offset = lines[0]?.length || 0;
   for (let i = 1; i < lines.length - 1; i++) {
     const line = lines[i].replace(/\r?\n$/, "");
-    const key = (includeAuthor ? /^(subtitle|date|abstract|keywords|doi|author)[ \t]*:[ \t]*/ : /^(subtitle|date|abstract|keywords|doi)[ \t]*:[ \t]*/).exec(line);
+    const key = (includeAuthor ? /^(subtitle|date|abstract|keywords|doi|funding|author)[ \t]*:[ \t]*/ : /^(subtitle|date|abstract|keywords|doi|funding)[ \t]*:[ \t]*/).exec(line);
     if (!key) {
       fields.push(...nestedMetadataFields(lines, i, offset));
       offset += lines[i].length;

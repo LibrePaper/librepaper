@@ -82,7 +82,7 @@ function typstCellStrokeCss(stroke) {
 }
 
 function safeTypstTableOption(value) {
-  if (/^gutter\s*:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)$/.test(value)) return true;
+  if (/^(?:gutter|column-gutter|row-gutter)\s*:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)$/.test(value)) return true;
   if (/^inset\s*:\s*\(\s*x\s*:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)\s*,\s*y\s*:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)\s*\)$/.test(value)) return true;
   if (/^stroke\s*:\s*\(\s*([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*\)\s*=>\s*if\s+\2\s*==\s*0\s*\{\s*\(bottom:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)\)\s*\}$/.test(value)) return true;
   const fill = /^fill\s*:\s*\((.*)\)$/.exec(value);
@@ -171,6 +171,14 @@ function parsePipeTable(raw, format, parseInline, base) {
 
 const mathEnvironment = /^\\(begin|end)\s*\{(?:[pbBvV]?matrix|smallmatrix|cases|array|aligned|gathered|split)\*?\}/;
 
+// Deliberately bounded header form: one literal centered column only.
+function nestedHeader(source) {
+  const match = /^\\begin\{tabular\}\{@\{\}c@\{\}\}((?:\\[%#&_$ {}]|\\\\|[^\\%&{}$#_])*)\\end\{tabular\}/.exec(source);
+  if (!match || /\\\\\s*\[/.test(match[1])) return null;
+  const opening = String.raw`\begin{tabular}{@{}c@{}}`;
+  return { length: match[0].length, opening: opening.length, body: match[1] };
+}
+
 /**
  * Whether a table body holds a construct the cells cannot show: an unescaped `%`,
  * a row end with a length, or an environment outside an inline formula. Inside
@@ -179,6 +187,8 @@ const mathEnvironment = /^\\(begin|end)\s*\{(?:[pbBvV]?matrix|smallmatrix|cases|
 function hasUnsupportedTexBody(body) {
   let depth = 0, math = false, environments = false;
   for (let i = 0; i < body.length; i++) {
+    const nested = body.startsWith("\\begin{tabular}", i) && nestedHeader(body.slice(i));
+    if (nested) { i += nested.length - 1; continue; }
     const char = body[i];
     if (char === "%") return true;
     if (char === "{") depth++;
@@ -215,10 +225,10 @@ function splitTexCells(source, start, end, tabularray = false) {
         at = afterSpace + "\\SetRow{font=\\bfseries}".length;
         continue;
       }
-      const rule = /^\\(?:hline|toprule|midrule|bottomrule|addlinespace|cline|cmidrule)\b/.exec(source.slice(afterSpace));
+      const rule = /^\\(?:hline|hdashline|toprule|midrule|bottomrule|addlinespace|cline|cmidrule)\b/.exec(source.slice(afterSpace));
       if (!rule) return afterSpace;
       at = afterSpace + rule[0].length;
-      if (rule[0] === "\\addlinespace" && source[at] === "[") {
+      if (["\\addlinespace", "\\hdashline"].includes(rule[0]) && source[at] === "[") {
         const optionEnd = balancedEnd(source, at, "[", "]");
         if (optionEnd == null || optionEnd > end) return afterSpace;
         at = optionEnd;
@@ -253,6 +263,8 @@ function splitTexCells(source, start, end, tabularray = false) {
     cells = []; rowStart = at; cellStart = at;
   };
   for (let i = start; i < end; i++) {
+    const nested = !escaped && source.startsWith("\\begin{tabular}", i) && nestedHeader(source.slice(i, end));
+    if (nested) { i += nested.length - 1; continue; }
     const char = source[i];
     if (escaped) { escaped = false; continue; }
     if (char === "\\") {
@@ -359,6 +371,16 @@ function parseLatexMultirow(raw) {
 }
 
 function parseLatexCellWrapper(raw, parseInline) {
+  const prefix = /^\s*/.exec(raw)[0].length;
+  const nested = nestedHeader(raw.slice(prefix));
+  if (nested && !raw.slice(prefix + nested.length).trim()) {
+    const from = prefix + nested.opening;
+    const { start, end } = trimRange(raw, from, from + nested.body.length);
+    const text = raw.slice(start, end);
+    const content = parseInline(text, "latex");
+    if (content.some(item => !["text", "hard_break"].includes(item.type) && escapedCharacter(item, "latex") == null)) return null;
+    return { leading: raw.slice(0, start), trailing: raw.slice(end), text, content };
+  }
   const leading = /^[ \t]*/.exec(raw)[0];
   let at = leading.length;
   const command = /^\\(makecell|thead)\b/.exec(raw.slice(at));
@@ -409,9 +431,23 @@ function parseLatexTable(raw, format, parseInline, base) {
     if (row.cells.length !== columnAlignments.length && row.cells.every(cell => !cell.raw.trim())) continue;
     const cells = [];
     let column = 0;
-    for (const range of row.cells) {
+    for (let cellIndex = 0; cellIndex < row.cells.length; cellIndex++) {
+      const range = row.cells[cellIndex];
+      const setCell = structure.environment === "tblr" && /^\s*\\SetCell\[c=([1-9]\d*)\]\{([lcr])\}([ \t]*)/.exec(range.raw);
+      let setSpan = null;
+      if (setCell) {
+        const colspan = Number(setCell[1]);
+        if (!Number.isSafeInteger(colspan) || colspan > columnAlignments.length) return null;
+        for (let offset = 1; offset < colspan; offset++) {
+          if (!row.cells[cellIndex + offset] || row.cells[cellIndex + offset].raw.trim()) return null;
+        }
+        const body = range.raw.slice(setCell[0].length);
+        const trailing = /\s*$/.exec(body)[0];
+        setSpan = { colspan, alignment: ({ l: "left", c: "center", r: "right" })[setCell[2]], mapping: { leading: setCell[0], text: body.slice(0, body.length - trailing.length), trailing } };
+        cellIndex += colspan - 1;
+      }
       const caption = longtable && /^\s*\\caption/.test(range.raw);
-      const multicolumn = caption ? longtableCaptionCell(range.raw, columnAlignments.length) : parseLatexMulticolumn(range.raw);
+      const multicolumn = setSpan || (caption ? longtableCaptionCell(range.raw, columnAlignments.length) : parseLatexMulticolumn(range.raw));
       if (caption && !multicolumn) return null;
       if (/^[ \t]*\\multicolumn\b/.test(range.raw) && !multicolumn) return null;
       const multirow = !multicolumn && parseLatexMultirow(range.raw);
@@ -420,13 +456,15 @@ function parseLatexTable(raw, format, parseInline, base) {
       if (column + span > columnAlignments.length) return null;
       const alignment = multicolumn?.alignment || columnAlignments[column];
       const wrapper = !multicolumn && !multirow ? parseLatexCellWrapper(range.raw, parseInline) : null;
+      if (/\\begin\{tabular\}/.test(range.raw) && !wrapper) return null;
       cells.push(cellNode(range.raw, range.from - base, range.to - base, format, parseInline, {
         alignment, header: Boolean(row.header), ...(multicolumn ? { colspan: multicolumn.colspan } : {}), ...(multirow ? { rowspan: multirow.rowspan } : {}),
         ...(multicolumn || multirow ? { leading: (multicolumn || multirow).mapping.leading, trailing: (multicolumn || multirow).mapping.trailing } : {}),
       }, (multicolumn || multirow)?.mapping || wrapper || (cells.length ? null : guardedLatexCell(range.raw))));
       column += span;
     }
-    if (column !== columnAlignments.length) return null;
+    // An omitted trailing tblr cell has no source range and must not be editable.
+    if (column !== columnAlignments.length && !(structure.environment === "tblr" && cells.some(cell => cell.attrs.colspan > 1))) return null;
     parsedRows.push(rowNode(row.raw, cells, row.header, false, row.footer ? { footer: true } : {}));
   }
   if (!parsedRows.length) return null;
@@ -605,6 +643,7 @@ function parseTypstGrid(raw, format, parseInline, base, callIndex) {
   const options = new Map();
   const cells = [];
   const lines = [];
+  const horizontalRules = [];
   for (const arg of args) {
     const trimmed = trimRange(raw, arg.from, arg.to);
     if (raw[trimmed.start] === "[") {
@@ -613,6 +652,8 @@ function parseTypstGrid(raw, format, parseInline, base, callIndex) {
       cells.push(cell);
       continue;
     }
+    if (/^grid\.hline\(\s*\)$/.test(raw.slice(trimmed.start, trimmed.end))) { horizontalRules.push(cells.length); continue; }
+    if (/^stroke\s*:\s*none$/.test(raw.slice(trimmed.start, trimmed.end))) continue;
     const vline = parseTypstGridVline(raw, trimmed.start, trimmed.end);
     if (vline) { lines.push(vline); continue; }
     const match = /^([A-Za-z][\w-]*)\s*:/.exec(raw.slice(trimmed.start, trimmed.end));
@@ -649,11 +690,15 @@ function parseTypstGrid(raw, format, parseInline, base, callIndex) {
   }
   const rows = [];
   for (let i = 0; i < cells.length; i += columns) rows.push(rowNode("", cells.slice(i, i + columns)));
+  for (const boundary of horizontalRules) {
+    if (!boundary || boundary % columns || boundary > cells.length) return null;
+    rows[boundary / columns - 1].attrs.ruleAfter = true;
+  }
   if (!applyTypstGridVlines(rows.map(row => row.content), columns, lines)) return null;
   return tableNode(raw, format, rows, { environment: "typst-grid", columns, align: alignment, callOpen: open, callClose: end });
 }
 
-function parseTypstTable(raw, format, parseInline, base) {
+function parseTypstTable(raw, format, parseInline, base, tableImports = false) {
   const call = /#?(table|grid)\s*\(/.exec(raw);
   if (!call || raw.slice(0, call.index).trim()) return null;
   if (call[1] === "grid") return parseTypstGrid(raw, format, parseInline, base, call.index);
@@ -681,7 +726,7 @@ function parseTypstTable(raw, format, parseInline, base) {
   const makeBracketCell = (from, to, header = false) => typstBracketCell(raw, from, to, format, parseInline, base, header);
   const makeBodyCell = (from, to, header = false) => {
     const trimmed = trimRange(raw, from, to);
-    const span = scanTypstTableSpanCell(raw, trimmed.start, trimmed.end);
+    const span = scanTypstTableSpanCell(raw, trimmed.start, trimmed.end, tableImports);
     if (span === undefined) return makeBracketCell(trimmed.start, trimmed.end, header);
     if (!span || header && (span.colspan != null || span.rowspan != null)) return null;
     const content = raw.slice(span.contentFrom, span.contentTo);
@@ -711,6 +756,7 @@ function parseTypstTable(raw, format, parseInline, base) {
       ruleBoundaries.set(rowIndex, width);
       continue;
     }
+    if (/^align\s*:\s*(?:left|center|right|auto)$/.test(value)) { alignment = Array(columns).fill(value.split(":")[1].trim()); continue; }
     if (/^align\s*:/.test(value)) {
       const match = /^align\s*:\s*\(([^()]*)\)$/.exec(value);
       if (!match) return null;
@@ -738,10 +784,11 @@ function parseTypstTable(raw, format, parseInline, base) {
       continue;
     }
 
-    if (value.startsWith("table.header")) {
+    const headerName = tableImports && /^header\s*\(/.test(value) ? "header" : "table.header";
+    if (value.startsWith(headerName)) {
       if (headerCells) return null;
       const found = [];
-      let at = trimmed.start + "table.header".length;
+      let at = trimmed.start + headerName.length;
       while (/[ \t\r\n]/.test(raw[at] || "")) at++;
       // Typst's function-call form (`table.header([A], [B])`) is common in
       // authored source; retain support for the adjacent-call form too.
@@ -865,14 +912,14 @@ function parseTypstTable(raw, format, parseInline, base) {
  *
  * @param {string} raw Native table source, including its boundary whitespace.
  * @param {string} format Source format.
- * @param {{parseInline?: (source: string, format: string) => any[], serializeInline?: (node: any, format: string) => string, bodyFrom?: number}} [options]
+ * @param {{parseInline?: (source: string, format: string) => any[], serializeInline?: (node: any, format: string) => string, bodyFrom?: number, tableImports?: boolean}} [options]
  *   Inline parser used for editable cell content. `serializeInline` is accepted
  *   by the matching serializer and is documented here to keep the shared table
  *   options contract consistent for core.js and markdown.js.
  *   `bodyFrom` limits a LaTeX longtable to the rows after that offset; the
  *   node's source and cell offsets then start there.
  */
-export function parseTable(raw, format, { parseInline = (text) => emptyInline(text), bodyFrom = 0 } = {}) {
+export function parseTable(raw, format, { parseInline = (text) => emptyInline(text), bodyFrom = 0, tableImports = false } = {}) {
   if (typeof raw !== "string" || !raw.trim()) return null;
   const leading = raw.match(/^\s*/)?.[0] || "";
   const trailing = raw.match(/\s*$/)?.[0] || "";
@@ -883,7 +930,7 @@ export function parseTable(raw, format, { parseInline = (text) => emptyInline(te
     result = parsePandocTable(raw, format, parseInline, helpers) || parsePipeTable(raw, format, parseInline, base);
   }
   else if (format === "latex") result = parseLatexTable(raw, format, parseInline, bodyFrom);
-  else if (format === "typst") result = parseTypstTable(raw, format, parseInline, 0);
+  else if (format === "typst") result = parseTypstTable(raw, format, parseInline, 0, tableImports);
   if (!result) return null;
   result.attrs.leading = leading;
   result.attrs.trailing = trailing;
@@ -902,7 +949,7 @@ export function cellHasComplexInline(cell) {
   // The visibleText placeholder still proves this cell needs bounded inline
   // serialization rather than the plain-text diff path.
   return nodeChildren(paragraph).some(child => typeName(child) !== "text" || child.marks?.length) ||
-    /\\(?:makecell|thead)\b/.test(paragraph.attrs?.leading || "") ||
+    /\\(?:(?:makecell|thead)\b|begin\{tabular\})/.test(paragraph.attrs?.leading || "") ||
     Boolean(cell.attrs?.visibleText?.includes("\ufffc"));
 }
 /**

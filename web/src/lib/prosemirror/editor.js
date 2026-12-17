@@ -20,7 +20,7 @@ import { typstRectFigure, parse, serialize, nodeSpecs, markSpecs } from "./core.
 import { typstFigureShape } from "./typst-figure-shape.js";
 import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
-import { blockCommand, dropEmptiedRows, emptyRowAt, paragraphKeys, resumePending, splitPendingDrop, withdrawPending } from "./paragraphs.js";
+import { blockCommand, dropEmptiedRows, emptyRowAt, leaveWaiting, outsideTitle, paragraphKeys, resumePending, splitPendingDrop, waitAgain, withdrawPending } from "./paragraphs.js";
 import { tableNavigationPlugin } from "./tables.js";
 import { htmlTablePlugin } from "./markdown-html-table.js";
 import { visualVim } from "./vim.js";
@@ -43,12 +43,14 @@ import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChang
 import { fillsBlankList, transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, keptPlace, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
 import { addsDocumentName } from "./quarto-metadata-nested.js";
 import { blankParagraphAt, blankParagraphPadding, exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "./blank-paragraphs.js";
+import { emptyDivDepth, placeEmptyDivs, touchesEmptyDiv } from "./empty-div.js";
 import { exposeCommittedTableSpaces } from "./table-spaces.js";
 import { exposeCommittedItemSpaces } from "./latex-item-text.js";
 import { exposeCommittedUrls } from "./typst-urls.js";
 import { refreshOriginal } from "./native.js";
 import { latexSourceSnapshot } from "./latex-item-spaces.js";
 import { splitItem } from "./latex-item-label.js";
+import { leaveListPlan, resumeAfterList } from "./leave-list.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -435,7 +437,7 @@ function containerNodeView({ node, view, getPos, label, cardLabel = "", actionLa
   dom.className = "pm-container";
   const title = document.createElement("input");
   title.className = "pm-container-title";
-  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "cventry", "tcolorbox", "table", "table*", "threeparttable", "longtable"].includes(node.attrs.environment);
+  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "cventry", "tcolorbox", "mdframed", "fullwidth", "table", "table*", "threeparttable", "longtable"].includes(node.attrs.environment);
   title.type = "text";
   title.value = String(node.attrs.title ?? "");
   let titleBaseRaw = node.attrs.raw;
@@ -497,7 +499,7 @@ function containerNodeView({ node, view, getPos, label, cardLabel = "", actionLa
     if (format === "quarto" && environment === "quarto-table" && Number.isInteger(current.attrs.layoutNcol) && current.attrs.layoutNcol > 1) {
       dom.dataset.layoutNcol = String(current.attrs.layoutNcol);
     } else delete dom.dataset.layoutNcol;
-    if (format === "latex" && ["cventry", "tcolorbox"].includes(environment)) kind.textContent = String(current.attrs.title || environment);
+    if (format === "latex" && ["cventry", "tcolorbox", "mdframed", "fullwidth"].includes(environment)) kind.textContent = String(current.attrs.title || environment);
     if (format === "quarto" && environment === "quarto-card") {
       // The card title is display-only: the header and the hidden input show it, never the raw environment name.
       const text = String(current.attrs.title || cardLabel);
@@ -508,7 +510,7 @@ function containerNodeView({ node, view, getPos, label, cardLabel = "", actionLa
     heading.hidden = layout || latexLayout;
     if ((layout || latexLayout) && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
     else if (!layout && !latexLayout && frameAction.parentNode === dom) heading.insertBefore(frameAction, kind);
-    title.hidden = sourceFrameTitle || ["none", "content-call", "latex-title-paragraph"].includes(current.attrs.titleMode) || latexLayout || layout && !quoteAttribution || latexAbstract || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
+    title.hidden = sourceFrameTitle || ["none", "content-call", "latex-title-paragraph", "tcb-theorem"].includes(current.attrs.titleMode) || latexLayout || layout && !quoteAttribution || latexAbstract || format === "quarto" || format === "typst" && environment === "block" && !current.attrs.title;
     dom.style.textAlign = "";
     dom.style.width = "";
     dom.style.padding = "";
@@ -628,11 +630,12 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
       }
       const original = String(currentNode.attrs[attr] ?? "");
       const value = original.includes("\r\n") ? input.value.replace(/\r?\n/g, "\r\n") : input.value;
-      let updated = { ...currentNode.attrs, [attr]: value };
+      let updated = { ...currentNode.attrs, [attr]: value }, captions = null;
       if (currentNode.type.name === "quarto_cell") {
         const parsed = parseQuartoCell(value, { cellIndex: currentNode.attrs.cellIndex, startLine: currentNode.attrs.startLine });
         if (!parsed) { input.setAttribute("aria-invalid", "true"); return; }
         updated = parsed.attrs;
+        captions = parsed.content.map(json => view.state.schema.nodeFromJSON(json));
       }
       if (currentNode.type.name === "literal") {
         const footnote = /^\[\^([^\]\r\n]+)\]$/.exec(value);
@@ -653,6 +656,8 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
           if (!footnoteDefinition(parsed) || serialize(parsedDoc.toJSON(), format) !== value) { input.setAttribute("aria-invalid", "true"); return; }
           tr.replaceWith(pos, pos + currentNode.nodeSize, parsed);
         } else tr.setNodeMarkup(pos, undefined, updated);
+        // The captions of a cell come from its new source, which the old ones would overwrite.
+        if (captions) tr.replaceWith(pos + 1, pos + currentNode.nodeSize - 1, captions);
         tr.setSelection(NodeSelection.create(tr.doc, pos));
       }
       if (active) active.committed = true;
@@ -834,6 +839,12 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
       transaction.setMeta("isolateUndo", true);
       if (active) active.committed = true;
       view.dispatch(transaction);
+      // The edit was refused, so the text stays here.
+      if (active && getSource() === baseSource) {
+        active.committed = false;
+        input.setAttribute("aria-invalid", "true");
+        return;
+      }
       close({ discard: true, restore: false });
       view.focus();
     };
@@ -1008,13 +1019,14 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     if (changed && format === "latex") refreshOriginal(node);
     return changed;
   };
-  const toDoc = value => {
+  const toDoc = (value, live = value === draft ? committedState?.doc : null) => {
     const json = parse(value, format);
     if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
-    if (plannerMode) exposeBlankParagraphs(json, value === draft ? committedState?.doc : null);
-    if (plannerMode && format === "typst" && value === draft && committedState) exposeCommittedUrls(json, committedState.doc);
-    if (plannerMode && value === draft && committedState) exposeCommittedTableSpaces(json, committedState.doc);
-    if (format === "latex" && value === draft && committedState) exposeCommittedItemSpaces(json, committedState.doc);
+    if (plannerMode) exposeBlankParagraphs(json, live);
+    if (plannerMode && format === "quarto" && live) placeEmptyDivs(json, live);
+    if (plannerMode && format === "typst" && live) exposeCommittedUrls(json, live);
+    if (plannerMode && live) exposeCommittedTableSpaces(json, live);
+    if (format === "latex" && live) exposeCommittedItemSpaces(json, live);
     exposeTrailingWhitespace(json);
     return schema.nodeFromJSON(json);
   };
@@ -1095,7 +1107,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     italic: toggleStyle(schema.marks.em, format, toggleMark(schema.marks.em)),
     superscript: scriptMark(schema.marks.superscript, "super", "^"),
     subscript: scriptMark(schema.marks.subscript, "sub", "~"),
-    paragraph: setBlockType(schema.nodes.paragraph),
+    paragraph: outsideTitle(setBlockType(schema.nodes.paragraph)),
     h1: heading(1),
     h2: heading(2),
     h3: heading(3),
@@ -1107,7 +1119,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     undo: undoCommand,
     redo: redoCommand,
     math: insertAtom("math_inline", "x"),
-    displayMath: insertAtom("math_display", "x"),
+    displayMath: outsideTitle(insertAtom("math_display", "x")),
     editMath: () => objectEditor.open(),
     selectBlock: (state, dispatch) => {
       const target = blockTarget(state.selection);
@@ -1179,8 +1191,18 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
                 const leading = /^[ \t]+(?=[+-][ \t])/.exec(marker)?.[0];
                 if (leading) tr.setNodeMarkup(pos.before(), undefined, { ...pos.parent.attrs, leading });
               }
-              // A list that is not in the source yet becomes a blank paragraph at once.
-              if (!blankParagraphAt(getSnapshot(draft).map, state.selection.head)) tr.setMeta("pendingParagraph", { action: "create", format });
+              // A list that is not in the source yet becomes a blank paragraph at once. So does the only item of a conditional div.
+              const { map } = getSnapshot(draft), inSource = !emptyDivDepth(pos) && !blankParagraphAt(map, state.selection.head);
+              if (inSource) tr.setMeta("pendingParagraph", { action: "create", format });
+              const plan = inSource && plannerMode && dispatch && view && !pendingTransactions.length && !composition.active
+                ? leaveListPlan({ state, lifted: tr, source: draft, format, map, parse: toDoc }) : null;
+              if (plan) {
+                dispatch(plan.removal);
+                if (draft === plan.source && !pendingTransactions.length) return view.dispatch(plan.wait(view.state));
+                // The host refused it: put the item back and leave the list in the view alone.
+                pendingTransactions = [];
+                view.updateState(state);
+              }
               dispatch?.(tr);
             }, view)) return true;
           }
@@ -1380,10 +1402,14 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     if (emptied.transactions !== completedTransactions) completedTransactions = [...emptied.transactions];
     if (pendingTransactions.length) {
       // A cancelled composition leaves the document as Enter made it, so that Enter still waits for its text.
-      if (sameTextLayout(state.doc, pendingTransactions[0].doc)) {
+      // So does one that gave only spaces after a list.
+      const waiting = typeof pendingTransactions[0].getMeta("pendingParagraph")?.leftFrom === "string" &&
+        waitAgain([...pendingTransactions, ...completedTransactions], state);
+      if (waiting || sameTextLayout(state.doc, pendingTransactions[0].doc)) {
         compositionTransactions = [];
+        if (waiting) view.updateState(waiting);
         if (sourceChanged) setSource(session.latestSource);
-        else view.dispatch(resumePending(pendingTransactions[0], state.tr));
+        else view.dispatch(resumePending(pendingTransactions[0], view.state.tr));
         return;
       }
       const withdrawn = withdrawPending(session.state, pendingTransactions, completedTransactions, state);
@@ -1506,14 +1532,28 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         }
         const baseSource = draft;
         const transactionsToCommit = pendingTransactions.slice();
+        const waiting = waitAgain(pendingTransactions, state), afterList = typeof pendingTransactions[0]?.getMeta("pendingParagraph")?.leftFrom === "string";
         let plan;
         try {
           const snapshot = getSnapshot(baseSource);
-          plan = planTransaction({ before: committedState, after: state, source: baseSource, format, map: snapshot.map, transactions: transactionsToCommit });
+          // Spaces after a list could read back as part of its last item.
+          plan = waiting && afterList ? { reason: "no-text-yet" }
+            : planTransaction({ before: committedState, after: state, source: baseSource, format, map: snapshot.map, transactions: transactionsToCommit });
         } catch {
           plan = { reason: "planner-failed" };
         }
-        if (plan.reason) {
+        if (plan.reason && waiting) {
+          const spaces = state.selection.$from.parent.textContent;
+          view.updateState(waiting);
+          pendingTransactions = [transactionsToCommit[0]];
+          // A blank paragraph between top-level blocks can hold them. Elsewhere Enter waits for the first letter.
+          if (!afterList && waiting.selection.$from.depth === 1) keepPendingBlank(waiting);
+          if (!pendingTransactions.length) return view.dispatch(view.state.tr.insertText(spaces));
+        } else if (plan.reason && transactionsToCommit.length === applied.transactions.length && touchesEmptyDiv(transactionsToCommit)) {
+          // The source cannot hold half an empty div, and a hidden comment in it has to stay. The edit does nothing.
+          pendingTransactions = [];
+          view.updateState(committedState);
+        } else if (plan.reason) {
           retainRejectedDraft(state, plan.reason, plan, baseSource);
         } else {
           let committed = false;
@@ -1664,13 +1704,22 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     staleDialogDraftFor(next);
     objectEditor.close({ stale: next !== draft, restore: false });
     frameEditor.close({ stale: next !== draft, restore: false });
-    keepPendingBlank(view.state);
+    const parseNext = () => format === "latex" ? latexSourceSnapshot(snapshots, draft, next, sourceChanges) : getSnapshot(next);
+    const left = leaveWaiting(committedState, pendingTransactions, view.state);
+    const resumed = !left && !selectionOverride && pendingTransactions.length ? resumeAfterList({
+      pending: pendingTransactions, map: getSnapshot(draft).map, parseNext, source: draft, next, changes: sourceChanges, format,
+    }) : null;
+    if (!resumed) keepPendingBlank(view.state);
+    if (left && pendingTransactions.length) {
+      view.updateState(committedState = left);
+      pendingTransactions = [];
+    }
     const oldDoc = view.state.doc;
     const selectionState = pendingTransactions.length ? committedState : view.state;
     const oldSelection = selectionState.selection;
     const oldMap = getSnapshot(draft).map;
-    const parsedSnapshot = format === "latex" ? latexSourceSnapshot(snapshots, draft, next, sourceChanges) : getSnapshot(next);
-    const blank = !plannerMode || selectionOverride ? null : keepBlankParagraph({
+    const parsedSnapshot = resumed?.snapshot ?? parseNext();
+    const blank = resumed ? resumed.caret && { snapshot: parsedSnapshot, caret: resumed.caret } : !plannerMode || selectionOverride ? null : keepBlankParagraph({
       snapshots, snapshot: parsedSnapshot, selection: oldSelection, map: oldMap, before: draft, after: next, changes: sourceChanges, format,
     });
     const nextSnapshot = blank?.snapshot ?? parsedSnapshot;
@@ -1724,6 +1773,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     } finally {
       updating = false;
     }
+    if (resumed?.wait) view.dispatch(resumed.wait(view.state));
     if (scrollRestoreFrame) cancelAnimationFrame(scrollRestoreFrame);
     scrollRestoreFrame = scrollAnchor && scrollPort?.isConnected ? requestAnimationFrame(() => {
       scrollRestoreFrame = 0;

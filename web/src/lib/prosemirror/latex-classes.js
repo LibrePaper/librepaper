@@ -272,7 +272,7 @@ export function parseLatexCvListItem(source, parseInline) {
 /** Find a simple run-in paragraph heading and its source wrapper. */
 export function scanLatexRuninHeading(source) {
   const leading = /^\s*/.exec(source)?.[0].length || 0;
-  const head = /^\\paragraph\*?[ \t]*/.exec(source.slice(leading));
+  const head = /^\\(?:paragraph|subparagraph)\*?[ \t]*/.exec(source.slice(leading));
   if (!head) return null;
   const open = leading + head[0].length;
   if (source[open] !== "{") return null;

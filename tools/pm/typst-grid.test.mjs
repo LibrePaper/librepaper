@@ -148,10 +148,10 @@ test("an unterminated grid call with a grid.vline falls back to source without t
   }
 });
 
-test("an unknown grid element or a grid.hline still falls back to source", () => {
+test("an unknown grid element or a computed grid.hline still falls back to source", () => {
   const declined = [
     `#grid(columns: 2, [Alpha], [Beta], grid.foo(x: 1), [Gamma], [Delta])`,
-    `#grid(columns: 2, [Alpha], [Beta], grid.hline(), [Gamma], [Delta])`,
+    `#grid(columns: 2, [Alpha], [Beta], grid.hline(y: n), [Gamma], [Delta])`,
   ];
   for (const source of declined) {
     const doc = docFor(source);

@@ -9,6 +9,7 @@ import { applyProjectionUpdate, sameTextLayout, sourceChangeBetween, transaction
 import { markSpecs, nodeSpecs, parse } from "../../web/src/lib/prosemirror/core.js";
 import { latexSourceSnapshot } from "../../web/src/lib/prosemirror/latex-item-spaces.js";
 import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror/latex-item-text.js";
+import { leaveListPlan } from "../../web/src/lib/prosemirror/leave-list.js";
 import { paragraphKeys, resumePending, splitPendingDrop, withdrawPending } from "../../web/src/lib/prosemirror/paragraphs.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
@@ -25,18 +26,19 @@ class Session {
   constructor(source, format) {
     Object.assign(this, { source, format, committed: null, pending: [] });
     this.snapshots = createSnapshotCache({
-      parse: value => {
-        const json = parse(value, format), live = value === this.source ? this.committed?.doc : null;
-        exposeBlankParagraphs(json, live);
-        if (live) exposeCommittedTableSpaces(json, live);
-        if (live && format === "latex") exposeCommittedItemSpaces(json, live);
-        return schema.nodeFromJSON(json);
-      },
+      parse: value => this.toDoc(value),
       map: (doc, value) => createPositionMap(doc, value, format),
     });
     this.keys = paragraphKeys({ format });
     this.state = EditorState.create({ schema, doc: this.snapshots.get(source).doc, plugins: [this.keys] });
     this.committed = this.state;
+  }
+  toDoc(value, live = value === this.source ? this.committed?.doc : null) {
+    const json = parse(value, this.format);
+    exposeBlankParagraphs(json, live);
+    if (live) exposeCommittedTableSpaces(json, live);
+    if (live && this.format === "latex") exposeCommittedItemSpaces(json, live);
+    return schema.nodeFromJSON(json);
   }
   keepPending(state, applied = [], after = state) {
     if (!pendingBlankStays(this.pending, applied, state.doc, after.doc)) return;
@@ -357,13 +359,19 @@ test("a paragraph that stays keeps CRLF line endings and indentation", () => {
   session.type("New", typed => source("Alpha", typed, "Omega!"));
 });
 
-// Enter in the empty last item, as the keymap in editor.js does it.
-function leaveList(session) {
-  const { source } = session;
+// Enter in the empty last item, as the keymap in editor.js does it: the item leaves the source at once.
+function leaveList(session, without) {
   session.caret(session.blanks[0]);
-  assert.equal(liftListItem(schema.nodes.list_item)(session.state, tr =>
-    session.dispatch(tr.setMeta("pendingParagraph", { action: "create", format: session.format }))), true);
-  assert.equal(session.source, source);
+  const { state, source, format } = session, { map } = session.snapshots.get(source);
+  let lifted = null;
+  assert.equal(liftListItem(schema.nodes.list_item)(state, tr => { lifted = tr.setMeta("pendingParagraph", { action: "create", format }); }), true);
+  const plan = leaveListPlan({ state, lifted, source, format, map, parse: (value, live) => session.toDoc(value, live) });
+  assert.equal(Boolean(plan), true);
+  session.dispatch(plan.removal);
+  assert.equal(session.source, without);
+  session.dispatch(plan.wait(session.state));
+  assert.equal(session.source, without);
+  assert.equal(session.state.selection.head, session.blanks[0]);
 }
 
 test("edits elsewhere are saved after Enter leaves a list and nothing is typed", () => {
@@ -379,11 +387,13 @@ test("edits elsewhere are saved after Enter leaves a list and nothing is typed",
       return count;
     };
     assert.equal(items(), 3);
-    leaveList(session);
+    const without = source.replace(/(?:- |\\item )\n(?=\n|\\end)/, "");
+    leaveList(session, without);
     assert.equal(items(), 2);
-    session.typeAfter("After stays.", "ab", typed => source.replace("After stays.", `After stays.${typed}`));
-    assert.equal(items(), 3, "the item that the source still has is back");
+    session.typeAfter("After stays.", "ab", typed => without.replace("After stays.", `After stays.${typed}`));
+    assert.equal(items(), 2, "the empty item does not come back");
+    assert.equal(session.blanks.length, 0);
     assert.equal(session.state.selection.head, session.find("After stays.ab") + "After stays.ab".length);
-    session.typeAfter("First", "!", () => source.replace("After stays.", "After stays.ab").replace("First", "First!"));
+    session.typeAfter("First", "!", () => without.replace("After stays.", "After stays.ab").replace("First", "First!"));
   }
 });

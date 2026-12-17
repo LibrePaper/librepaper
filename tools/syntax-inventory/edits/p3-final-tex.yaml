@@ -1,0 +1,187 @@
+- id: latex.beamer.beamerbutton
+  type: ['Show details']
+  hidden: ['\beamerbutton{']
+- id: latex.beamer.standout-frame
+  type: ['Questions?']
+  hidden: ['\begin{frame}', '[plain]', '\centering', '\Huge', '\end{frame}']
+- id: latex.figure.label-before-caption
+  type: ['Label set before the caption text.']
+  objects: ['$whole']
+- id: latex.figure.sidecap-scfigure
+  objects: ['$whole']
+  note: The side-caption placement wrapper remains an exact native figure object.
+- id: latex.figure.rotating-sidewaysfigure
+  objects: ['$whole']
+- id: latex.figure.alt-text-accsupp
+  objects: ['$whole']
+  note: Accessibility support commands and their scope stay with the native figure.
+- id: latex.figure.continuedfloat
+  objects:
+    - |-
+      \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.4\linewidth]{figure.png}
+        \caption{Results for the first sample.}
+      \end{figure}
+    - |-
+      \begin{figure}[htbp]
+        \ContinuedFloat
+        \centering
+        \includegraphics[width=0.4\linewidth]{figure.png}
+        \caption{Results for the second sample.}
+      \end{figure}
+  type: ['Results for the first sample.']
+- id: latex.figure.pdfpages-includepdf
+  objects: ['$whole']
+- id: latex.inline.soul-letterspacing
+  type: ['The', 'spaced', 'word is for a heading.']
+  hidden: ['\so{']
+- id: latex.inline.text-case
+  type: ['The section name is', 'methods', 'in the header.']
+  hidden: ['\MakeUppercase{']
+- id: latex.inline.accent-dot-below
+  type: ['The Vietnamese letter', 'has a dot below.']
+  objects: ['\d{a}']
+- id: latex.inline.accent-underbar
+  type: ['A line below the letter in', 'is set.']
+  objects: ['\b{a}']
+- id: latex.inline.accent-tie
+  type: ['The digraph', 'is joined.']
+  objects: ['\t{oo}']
+- id: latex.inline.italic-correction
+  type: ['Vol', 'and the next word are spaced.']
+  hidden: ['\itshape', '\/']
+- id: latex.inline.space-factor
+  type: ['The title ends in a capital letter', 'The next sentence follows.']
+  hidden: ['\@']
+- id: latex.inline.marginnote
+  type: ['The estimate is stable.']
+  objects: ['\marginnote{See Appendix A.}']
+- id: latex.layout.indent
+  type: ['Indented paragraph after a block.']
+  hidden: ['\indent']
+- id: latex.layout.enlargethispage
+  type: ['One more line fits on this page.']
+  objects: ['\enlargethispage{\baselineskip}']
+- id: latex.layout.sloppy
+  type: ['A long paragraph where the lines may be looser to avoid overfull lines.']
+  hidden: ['\sloppy', '\fussy']
+- id: latex.layout.fontspec-addfontfeatures
+  type: ['This is', 'blue text', 'in the paragraph.']
+  hidden: ['\addfontfeatures{Color=0000FF}']
+- id: latex.layout.penalty
+  type: ['The paragraph continues here.', 'The next words stay on this line.']
+  hidden: ['\penalty10000']
+- id: latex.layout.strut
+  type: ['Note']
+  hidden: ['\fbox{', '\strut']
+- id: latex.paragraphs-lists.columnbreak
+  type: ['First column text.', 'Second column text.']
+  hidden: ['\begin{multicols}{2}', '\columnbreak', '\end{multicols}']
+- id: latex.paragraphs-lists.compactitem
+  type: ['Rainfall.', 'Yield.']
+  hidden: ['\begin{compactitem}', '\item', '\end{compactitem}']
+- id: latex.paragraphs-lists.inparaenum
+  type: ['The model needs', 'rainfall,', 'temperature, and', 'soil moisture.']
+  hidden: ['\begin{inparaenum}', '\item', '\end{inparaenum}']
+- id: latex.paragraphs-lists.sloppy-fussy-samepage
+  type: ['A long line of text that may need looser spacing to fit.']
+  hidden: ['\sloppy', '\fussy']
+- id: latex.paragraphs-lists.enlargethispage
+  type: ['The text on this page is longer than usual.']
+  objects: ['\enlargethispage{2\baselineskip}']
+- id: latex.references.natbib-citenum
+  type: ['The model is cited as reference']
+  objects: ['\citenum{smith2020}']
+- id: latex.references.natbib-citetext
+  type: ['Rainfall matters']
+  objects: ['\citep{smith2020}', '\citetext{; see also \citealp{jones2019}}']
+- id: latex.references.biblatex-volcite
+  type: ['The argument is developed in']
+  objects: ['\volcite[p.~5]{2}{smith2020}']
+- id: latex.structure.subparagraph
+  type: ['Sensitivity.', 'Estimates are stable across bandwidths.']
+  hidden: ['\subparagraph{']
+- id: latex.structure.addtocontents
+  objects: ['\addtocontents{toc}{\protect\medskip}']
+  type: ['Introduction', 'Rainfall shapes harvests.']
+  hidden: ['\section{']
+- id: latex.structure.end-document-trailing-text
+  type: ['Final sentence of the paper.']
+  hidden: ['\end{document}', 'Notes typed after the end are ignored by LaTeX.']
+- id: latex.table.column-bottom-b
+  type: ['Notes on the sample that continue over several lines of text', '40', 'Short', '7']
+  hidden: ['\begin{tabular}', 'b{3cm}r', '\end{tabular}']
+- id: latex.table.column-bang-separator
+  type: ['Income', '53,000', 'Wealth', '210,000']
+  hidden: ['\begin{tabular}', 'l!{\quad}r', '\end{tabular}']
+- id: latex.table.tabulary
+  objects: ['$whole']
+- id: latex.table.booktabs-specialrule
+  type: ['Model', 'N', 'OLS', '1200']
+  hidden: ['\specialrule', '\bottomrule', '\begin{tabular}', '\end{tabular}']
+- id: latex.table.sidewaystable
+  objects: ['$whole']
+- id: latex.table.colortbl-columncolor
+  type: ['Variable', 'Coef.', 'Age', '0.03']
+  hidden: ['\columncolor{gray!10}', '\begin{tabular}', '\end{tabular}']
+- id: latex.table.rowcolors
+  objects: ['\rowcolors{2}{gray!15}{white}']
+  type: ['Model', 'N', 'OLS', '1200', 'Logit', '1180', 'Probit', '1190']
+  hidden: ['\hline', '\begin{tabular}', '\end{tabular}']
+- id: latex.table.diagbox
+  objects: ['\diagbox{Sex}{Age}']
+  type: ['Young', 'Old', 'Male', 'Female', '0.4', '0.7']
+  hidden: ['\hline', '\begin{tabular}', '\end{tabular}']
+- id: latex.table.hhline
+  type: ['Group', 'A', 'B', 'Pooled', '1', '2']
+  hidden: ['\hhline{-~-}', '\hline', '\begin{tabular}', '\end{tabular}']
+- id: latex.table.arydshln-dashed
+  type: ['Model', 'Coef.', 'OLS', '0.42', 'Logit', '0.37']
+  hidden: ['\hdashline', '\begin{tabular}', '\end{tabular}']
+- id: latex.table.tabbing
+  objects: ['$whole']
+  note: Native tab-stop programming and killed rows stay one exact source object.
+- id: latex.table.float-here
+  type: ['Descriptive statistics at the point of use.', 'Variable', 'Mean', 'Age', '42.1']
+  hidden: ['\begin{table}[H]', '\centering', '\caption{', '\label{tab:desc}', '\toprule', '\midrule', '\bottomrule', '\end{table}']
+- id: latex.table.tabularray-setcell
+  type: ['Pooled sample', 'Model', 'Coef.', 'SE', 'OLS', '0.42', '0.05']
+  hidden: ['\SetCell[c=2]{c}', '\begin{tblr}', '\end{tblr}']
+- id: latex.table.tabularray-spec-keys
+  objects: ['$whole']
+- id: latex.theorem.exercise-env
+  type: ['Show that', 'is irrational.']
+  objects: ['$\sqrt{2}$']
+  hidden: ['\begin{exercise}', '\end{exercise}']
+- id: latex.theorem.thmtools-restatable
+  objects:
+    - |-
+      \begin{restatable}{theorem}{mainthm}{Main result}
+        The inequality holds.
+      \end{restatable}
+    - '\ref{mainthm-thm}'
+  type: ['Recall']
+- id: latex.theorem.tcolorbox-theorem
+  type: ['Lower bound', 'Every chain has a minimal element.']
+  hidden: ['\begin{theorem}', '{lower}', '\end{theorem}']
+- id: latex.theorem.theoremstyle-in-body
+  objects: ['\theoremstyle{definition}', '\theoremstyle{plain}', '$n$', '$n-1$']
+  type: ['A tree is a connected graph without cycles.', 'Trees on', 'vertices have', 'edges.']
+  hidden: ['\begin{definition}', '\end{definition}', '\begin{theorem}', '\end{theorem}']
+- id: latex.theorem.proof-with-qed-symbol
+  type: ['Trivial.']
+  objects: ['\qedhere']
+  hidden: ['\begin{proof}', '\end{proof}']
+- id: latex.theorem.theorem-with-footnote-title
+  type: ['Key', 'lemma', 'The estimate holds for']
+  objects: ['$t \geq 0$']
+  hidden: ['\begin{theorem}', '\textbf{', '\emph{', '\end{theorem}']
+- id: latex.theorem.theorem-odd-positions
+  type: ['For all', 'the claim holds.', 'See']
+  objects: ['$x$', '\ref{thm:odd}']
+  hidden: ['\label{thm:odd}', 'dollar $ sign in the comment', 'trailing comment']
+- id: latex.theorem.dollar-in-theorem-text
+  type: ['The price of a unit is', 'and', 'is the price bound.']
+  objects: ['$p \ge \$1$']
+  hidden: ['\begin{theorem}', '\end{theorem}']

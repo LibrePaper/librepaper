@@ -1,6 +1,6 @@
 import { parseMarkdownHtmlTable } from "./markdown-html-table.js";
 import { normalizeReferenceLabel, parseLinkAt, parseReferenceDefinition, parseReferenceLinkAt } from "./links.js";
-import { decodeMarkdownInline, fingerprint, joinBlocks, markdownTextSourceOffsets, restoreParagraphStart } from "./native.js";
+import { ATOM_PLACE, decodeMarkdownInline, fingerprint, joinBlocks, markdownTextSourceOffsets, restoreParagraphStart } from "./native.js";
 import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./callouts.js";
 import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
@@ -14,6 +14,11 @@ import { parseMarkdownLineBlock } from "./markdown-line-block.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { listTrail, markdownListMarker, needsNestedRender, nextMarkdownListMarker, parseNestedList, renderNestedList, validMarkdownListRows } from "./markdown-lists.js";
 import { parseMarkdownDefinitionList, serializeMarkdownDefinitionList } from "./markdown-definition-list.js";
+import { exampleAt, exampleLabels } from "./markdown-example-lists.js";
+import { metadataBlockEnd } from "./markdown-metadata-block.js";
+import { isLatexDeclaration, latexLogoAt } from "./markdown-raw-latex.js";
+import { shortcodeEndLine } from "./quarto-shortcodes.js";
+import { parseWithHeadings, referenceAtomEnd } from "./markdown-references.js";
 // Lossless Markdown-family projection for the ProseMirror prototype. Anything
 // outside the small supported subset stays as an opaque native source block.
 const node = (type, attrs = {}, content) => ({
@@ -188,17 +193,17 @@ function inline(source, format, context = {}) {
     return items.filter(Boolean);
   };
   const inlineStyles = (plain) => {
-    const styled = /\[([^\[\]\n]+)\](\{[^{}\n]*\})|~~(\S(?:[^\n]*?\S)?)~~|\^((?:\\ |[^\s^])+?)\^|~((?:\\ |[^~\s])+?)~/g;
+    const styled = /\[([^\[\]\n]+)\](\{[^{}\n]*\})|~~(\S(?:[^\n]*?\S)?)~~|\^((?:\\ |[^\s^])+?)\^|~((?:\\ |[^~\s])+?)~|(?<!=)==([^=\s](?:[^=\r\n]*?[^=\s])?)==(?!=)/g;
     const items = [];
     let cursor = 0;
     for (const match of plain.matchAll(styled)) {
       const start = match.index;
       if (start > cursor) items.push(...inlineMarkup(plain.slice(cursor, start)));
-      const [, span, attributes, strike, sup, sub] = match;
-      const content = span ?? strike ?? sup ?? sub;
-      const open = span ? "[" : strike ? "~~" : sup ? "^" : "~";
+      const [, span, attributes, strike, sup, sub, highlight] = match;
+      const content = span ?? strike ?? sup ?? sub ?? highlight;
+      const open = span ? "[" : strike ? "~~" : sup ? "^" : highlight ? "==" : "~";
       const close = span ? `]${attributes}` : open;
-      let type = strike ? "strike" : sup ? "superscript" : "subscript";
+      let type = strike ? "strike" : sup ? "superscript" : highlight ? "highlight" : "subscript";
       if (span) {
         const classes = attributes.slice(1, -1).split(/\s+/);
         type = classes.includes(".strikeout") ? "strike" : classes.includes(".smallcaps") ? "smallcaps" : classes.includes(".underline") ? "underline" : "span";
@@ -259,6 +264,8 @@ function inline(source, format, context = {}) {
   };
   const protectedAt = (value, start) => {
     if (value[start] === "\\" && !escaped(value, start)) {
+      const logo = context.plainLatex ? null : latexLogoAt(value, start, inlineStyles);
+      if (logo) return logo;
       const command = /^\\textbf(?![A-Za-z@])[ \t]*\{/.exec(value.slice(start));
       if (command) {
         const open = start + command[0].length - 1;
@@ -270,12 +277,21 @@ function inline(source, format, context = {}) {
         }
       }
     }
+    if (format === "quarto" && value.startsWith("${", start) && !escaped(value, start)) {
+      // Literal identifier interpolation; larger expressions stay native source.
+      const interpolation = /^\$\{[A-Za-z_$][\w$]*\}/.exec(value.slice(start));
+      if (interpolation) return interpolation[0];
+    }
     // Markdown math owns its contents: backticks and @ signs there are not
     // code spans or citations. Leave it in the plain chunk for math parsing.
     if (value[start] === "$" && value[start + 1] !== "$") {
       const math = /^\$([^$\n]+)\$/.exec(value.slice(start));
       if (math) return { math: true, length: math[0].length };
     }
+    // Quarto shows an escaped shortcode as text. All its braces belong to it.
+    const escapedShortcode = value.startsWith("{{{<", start) && !escaped(value, start)
+      ? /^\{{3}<(?:(?!>\}\})[\s\S])*>\}{3}/.exec(value.slice(start)) : null;
+    if (escapedShortcode) return escapedShortcode[0];
     if (value.startsWith("{{<", start) || value.startsWith("{{%", start)) {
       const close = value.startsWith("{{<", start) ? ">}}" : "%}}";
       const end = value.indexOf(close, start + 3);
@@ -359,7 +375,7 @@ function inline(source, format, context = {}) {
       if (close >= 0 && !/[\r\n]/.test(source.slice(i, close))) {
         result.push(...inlineStyles(source.slice(plainStart, i)));
         const content = source.slice(i + nativeSpan[0].length, close);
-        const children = inline(content, format, context);
+        const children = inline(content, format, { ...context, plainLatex: true });
         if (children.length && !content.includes("<") && children.every(item => item.type === "text")) {
           const mark = { type: "span", attrs: { sourceOpen: nativeSpan[0], sourceClose: "</span>",
             sourceId: `markdown-span-${++spanSequence}`, attributes: nativeSpan[0].slice(5, -1) } };
@@ -480,6 +496,14 @@ function inline(source, format, context = {}) {
       plainStart = i;
       continue;
     }
+    // `plainLatex` marks a span, a link label or the title, where source atoms stay text.
+    const atomEnd = !context.plainLatex && (source[i] === "[" || source[i] === "!" && source[i + 1] === "[") && !escaped(source, i)
+      ? referenceAtomEnd(source, i, bracketEnd(source, source[i] === "!" ? i + 1 : i), context, value => inline(value, format, { ...context, plainLatex: true })) : -1;
+    if (atomEnd > 0) {
+      result.push(...inlineStyles(source.slice(plainStart, i)), rawInline(source.slice(i, atomEnd)));
+      i = plainStart = atomEnd;
+      continue;
+    }
     const link = source[i] === "[" && !escaped(source, i) && parseLinkAt(source, i, format);
     if (link) {
       result.push(...inlineStyles(source.slice(plainStart, i)));
@@ -488,7 +512,7 @@ function inline(source, format, context = {}) {
         sourceOpen: link.sourceOpen, sourceClose: link.sourceClose,
       } }] });
       else if (format === "markdown" || format === "quarto") {
-        const children = inline(link.text, format, context);
+        const children = inline(link.text, format, { ...context, plainLatex: true });
         if (!children.length || children.some(child => child.type !== "text" || child.marks?.some(mark => mark.type === "link"))) result.push(rawInline(source.slice(link.from, link.to)));
         else {
           const wrapper = { type: "link", attrs: {
@@ -509,7 +533,8 @@ function inline(source, format, context = {}) {
       plainStart = i;
       continue;
     }
-    const raw = protectedAt(source, i);
+    const example = source[i] === "(" && format !== "org" && !context.plainLatex && !escaped(source, i);
+    const raw = example && exampleAt(source, i, context.exampleLabels) || protectedAt(source, i);
     if (!raw) { i++; continue; }
     if (typeof raw !== "string") {
       i += raw.length;
@@ -659,6 +684,14 @@ function splitBlocks(source, format, blockKinds = null) {
         afterList = false;
         continue;
       }
+      const metadataEnd = !divFences.length && !math && trimmed.startsWith("---") ? metadataBlockEnd(lines, i) : -1;
+      if (metadataEnd >= 0) {
+        if (source.slice(start, lineStart).trim()) push(lineStart);
+        push(lines[metadataEnd].end, "metadata");
+        i = metadataEnd;
+        inList = afterList = inFootnoteContinuation = false;
+        continue;
+      }
     }
     const quoteLine = (format === "markdown" || format === "quarto") && /^ {0,3}>/.test(value);
     const lazyQuoteLine = inQuote && !quoteLine && Boolean(trimmed) &&
@@ -748,6 +781,10 @@ function splitBlocks(source, format, blockKinds = null) {
       continue;
     }
     if (inList && !/^[ \t]/.test(value)) { push(lineStart); inList = false; }
+    if (format === "quarto" && !inList && !inQuote) {
+      const parseTo = to => inline(source.slice(start, to), format);
+      for (let last; (last = shortcodeEndLine(lines, i, parseTo)) > i;) i = last;
+    }
   }
   if (start < source.length) push(source.length, inIndentedCode ? "indented-code" : "normal");
   // Leading blank lines are retained before the first block, trailing blank
@@ -799,7 +836,7 @@ function parseMarkdownListWithTable(body, format, context) {
 }
 
 function parseBlock(raw, format, context, blockKind = "normal") {
-  if (blockKind === "indented-code") return node("raw_block", { value: raw, format });
+  if (blockKind === "indented-code" || blockKind === "metadata") return node("raw_block", { value: raw, format });
   const lead = raw.match(/^\s*/)?.[0] || "";
   const trail = format === "markdown" || format === "quarto" ? listTrail(raw) : raw.match(/\s*$/)?.[0] || "";
   const body = raw.slice(lead.length, raw.length - trail.length || raw.length);
@@ -855,6 +892,9 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     return node("raw_block", { value: raw, format });
   }
   if ((format === "markdown" || format === "quarto") && /^\\newpage$/.test(body)) {
+    return node("raw_block", { value: raw, format });
+  }
+  if ((format === "markdown" || format === "quarto") && isLatexDeclaration(body)) {
     return node("raw_block", { value: raw, format });
   }
   if (format === "markdown") {
@@ -1008,15 +1048,16 @@ export function parseMarkdown(source, format = "markdown") {
       if (definition && !referenceDefinitions.has(key)) referenceDefinitions.set(key, definition);
     }
   }
-  const context = { cellIndex: 0, referenceDefinitions };
+  const context = { cellIndex: 0, referenceDefinitions,
+    exampleLabels: exampleLabels(rawBlocks.filter((_raw, index) => blockKinds[index] === "normal")) };
   const blocks = attachTableCaptions(
-    rawBlocks.map((raw, index) => parseBlock(raw, format, context, blockKinds[index])).filter(Boolean),
+    parseWithHeadings(rawBlocks, context, (raw, index) => parseBlock(raw, format, context, blockKinds[index])).filter(Boolean),
     format, context,
   );
   const title = findMetadataTitle(source, format);
   const visibleText = block => (block.content || []).map(item => item.type === "text" ? item.text : item.attrs?.value || "").join("");
   if (title?.value.trim() && !(blocks[0]?.type === "heading" && blocks[0].attrs.level === 1 && visibleText(blocks[0]).trim() === title.value.trim())) {
-    blocks.unshift(node("metadata_title", { format, originalValue: title.value }, inline(title.value, format, context)));
+    blocks.unshift(node("metadata_title", { format, originalValue: title.value }, inline(title.value, format, { ...context, plainLatex: true })));
   }
   if (format === "markdown" || format === "quarto") {
     for (const [fieldIndex, field] of (format === "quarto" ? quartoMetadata(source) : markdownMetadataFields(source)).entries()) {
@@ -1043,12 +1084,19 @@ function applyInlineMark(result, mark, format) {
   return `${strong ? "**" : "*"}${result}${strong ? "**" : "*"}`;
 }
 
+// Text nodes contain decoded prose. Encode wikilink separators here, once,
+// before either native-wrapper serialization path adds its delimiters.
+function nativeLabelText(value) {
+  return (value.marks || []).some(mark => mark.type === "link" && mark.attrs?.sourceOpen?.startsWith("[["))
+    ? value.text.replace(/[\\|\[\]]/g, char => "\\" + char) : value.text;
+}
+
 function inlineChildrenOut(values, format) {
   const orderedMarks = (values || []).some(value => value.type === "text" && (value.marks || []).some(mark =>
     mark.attrs?.sourceId != null || mark.attrs?.sourceOrder != null));
   if (!orderedMarks) return (values || []).map(value => {
     if (value.type !== "text") return inlineOut(value, format);
-    return (value.marks || []).reduce((result, mark) => applyInlineMark(result, mark, format), value.text);
+    return (value.marks || []).reduce((result, mark) => applyInlineMark(result, mark, format), nativeLabelText(value));
   }).join("");
   let result = "", active = [];
   const closeTo = count => { while (active.length > count) result += active.pop().close; };
@@ -1074,7 +1122,7 @@ function inlineChildrenOut(values, format) {
     if (value.type === "text") {
       if ((value.marks || []).some(mark => !mark.attrs?.sourceOpen && !["strong", "em", "em_nested"].includes(mark.type))) {
         closeTo(0);
-        let rendered = value.text;
+        let rendered = nativeLabelText(value);
         for (const mark of value.marks || []) rendered = applyInlineMark(rendered, mark, format);
         result += rendered;
         index++;
@@ -1088,7 +1136,7 @@ function inlineChildrenOut(values, format) {
         result += desired[mark].open;
         active.push(desired[mark]);
       }
-      result += value.text;
+      result += nativeLabelText(value);
       index++;
     } else {
       closeTo(0);
@@ -1121,9 +1169,18 @@ function preserveUnchangedInlineSource(value, format, rendered) {
   const from = leading.length, to = attrs.raw.length - trailing.length;
   if (to < from) return rendered;
   const raw = attrs.raw.slice(from, to);
-  const original = inlineChildrenOut(inline(raw, format), format);
-  const mapping = markdownTextSourceOffsets(raw, original, 0, false, true);
+  // This parse knows no headings or definitions, so the references that the block still holds tell it which ones are
+  // objects. An object whose source has escapes is one character here, so that they are not taken for those of text.
+  const kept = [...new Set((value.content || []).map(item => item.type === "raw_inline" ? item.attrs.value : ""))]
+    .filter(source => decodeMarkdownInline(source) !== source).slice(0, 32);
+  const out = items => inlineChildrenOut(items.map(item => {
+    const at = item.type === "raw_inline" ? kept.indexOf(item.attrs.value) : -1;
+    return at < 0 ? item : { ...item, attrs: { ...item.attrs, value: String.fromCharCode(ATOM_PLACE + at) } };
+  }), format);
+  const original = out(inline(raw, format, { kept }));
+  const mapping = markdownTextSourceOffsets(raw, original, 0, false, true, kept);
   if (!mapping || mapping.end !== raw.length) return rendered;
+  if (kept.length) rendered = out(value.content);
 
   let prefix = 0;
   while (prefix < original.length && prefix < rendered.length && original[prefix] === rendered[prefix]) prefix++;
@@ -1134,7 +1191,8 @@ function preserveUnchangedInlineSource(value, format, rendered) {
   let oldEnd = original.length - suffix, newEnd = rendered.length - suffix;
   while (oldEnd < original.length && mapping.offsets[oldEnd] == null) { oldEnd++; newEnd++; }
 
-  return raw.slice(0, mapping.offsets[prefix]) + rendered.slice(prefix, newEnd) +
+  return raw.slice(0, mapping.offsets[prefix]) +
+    rendered.slice(prefix, newEnd).replace(/[\ufdd0-\ufdef]/g, place => kept[place.charCodeAt(0) - ATOM_PLACE] ?? place) +
     raw.slice(mapping.offsets[oldEnd]);
 }
 
@@ -1201,7 +1259,7 @@ function renderBlock(value, format) {
       if (titleEnd < 0) return attrs.raw || "";
       const rawTitle = body.slice(0, titleEnd);
       const inline = inlineChildrenOut(children, format);
-      const preserved = preserveUnchangedInlineSource({ attrs: { raw: rawTitle } }, format, inline);
+      const preserved = preserveUnchangedInlineSource({ attrs: { raw: rawTitle }, content: children }, format, inline);
       rendered = `${preserved}${body.slice(titleEnd)}`;
     } else {
       const syntax = format === "org"
@@ -1211,7 +1269,7 @@ function renderBlock(value, format) {
       const separator = syntax?.[2] || " ";
       const inline = inlineChildrenOut(children, format);
       const rawBody = syntax ? body.slice(syntax[1].length + syntax[2].length, format === "org" ? undefined : body.length - (attrs.optional || "").length) : "";
-      const preserved = rawBody ? preserveUnchangedInlineSource({ attrs: { raw: rawBody } }, format, inline) : inline;
+      const preserved = rawBody ? preserveUnchangedInlineSource({ attrs: { raw: rawBody }, content: children }, format, inline) : inline;
       rendered = `${marker}${separator}${preserved}${format === "org" ? "" : (attrs.optional || "")}`;
     }
   }

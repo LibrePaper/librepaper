@@ -63,7 +63,7 @@ export function parseLatexColumnSpec(spec) {
     for (let at = 0; at < value.length;) {
       if (/[ \t\r\n]/.test(value[at])) { at++; continue; }
       const char = value[at];
-      if (char === "|" ) { at++; continue; }
+      if (char === "|" || char === ":") { at++; continue; }
       if (char === "@" || char === "!") {
         if (value[at + 1] !== "{") return false;
         const end = balancedGroupEnd(value, at + 1, "{", "}");
@@ -159,9 +159,9 @@ function tableEnvironment(source, start, limit) {
   if (!range || range.environment !== environment || range.end > limit) return null;
   if (environment === "tblr") {
     const body = source.slice(columns.to, range.closeStart);
-    // Only this literal row styling is vetted; cell spans and computed rules
+    // Only literal row styling and explicit horizontal spans are vetted. Computed rules
     // retain the native source representation.
-    if (/\\(?:SetColumn|SetCell|SetHline|SetVline)\b/.test(body) ||
+    if (/\\(?:SetColumn|SetCell(?!\[c=[1-9]\d*\]\{[lcr]\})|SetHline|SetVline)\b/.test(body) ||
         /\\SetRow\b/.test(body.replace(/\\SetRow\{font=\\bfseries\}/g, ""))) return null;
   }
   return { environment, start, openEnd: columns.to, bodyStart: columns.to, closeStart: range.closeStart, end: range.end, columnSpec: columns.value, columnAlignments, columnCount: columnAlignments.length };

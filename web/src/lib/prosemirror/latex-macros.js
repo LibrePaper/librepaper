@@ -146,3 +146,77 @@ export function latexCommandArgumentAtoms(source, declarations) {
   }
   return atoms;
 }
+
+/** Literal xparse d() m signatures only; replacement code is never evaluated. */
+export function latexDelimitedDeclarations(source) {
+  const names = new Set();
+  const declaration = /^[ \t]*\\NewDocumentCommand[ \t]*\{\\([A-Za-z@]+)\}[ \t]*\{[ \t]*d\(\)[ \t]+m[ \t]*\}[ \t]*\{/gm;
+  for (const match of source.matchAll(declaration)) {
+    const end = balancedGroupEnd(source, match.index + match[0].length - 1, "{", "}");
+    if (end != null) names.add(match[1]);
+  }
+  return names;
+}
+
+/** Keep the optional delimiter and required group together as one native object. */
+export function latexDelimitedCallAtoms(source, names) {
+  if (!names?.size) return [];
+  const atoms = [];
+  for (const match of source.matchAll(/\\([A-Za-z@]+)/g)) {
+    if (!names.has(match[1])) continue;
+    let slashes = 0;
+    for (let at = match.index - 1; at >= 0 && source[at] === "\\"; at--) slashes++;
+    if (slashes % 2) continue;
+    let at = match.index + match[0].length;
+    const gap = () => { while (/[ \t]/.test(source[at] || "\0")) at++; };
+    gap();
+    if (source[at] === "(") {
+      const end = balancedGroupEnd(source, at, "(", ")");
+      if (end == null) continue;
+      at = end;
+      gap();
+    }
+    if (source[at] !== "{") continue;
+    const end = balancedGroupEnd(source, at, "{", "}");
+    if (end == null || /[\r\n%]/.test(source.slice(match.index, end))) continue;
+    atoms.push({ from: match.index, to: end, value: source.slice(match.index, end) });
+  }
+  return atoms;
+}
+
+/** Only the literal xparse token signature t+ m is recognized, without expansion. */
+export function latexTokenDeclarations(source) {
+  const names = new Set();
+  const declaration = /^[ \t]*\\NewDocumentCommand[ \t]*\{\\([A-Za-z@]+)\}[ \t]*\{[ \t]*t\+[ \t]+m[ \t]*\}[ \t]*\{/gm;
+  for (const match of source.matchAll(declaration)) {
+    if (balancedGroupEnd(source, match.index + match[0].length - 1, "{", "}") != null) names.add(match[1]);
+  }
+  return names;
+}
+
+/** Bounded exotic syntax is one exact source object, never editable expansion text. */
+export function latexSpecialCallAtoms(source, tokens = new Set()) {
+  const atoms = [];
+  const escaped = from => {
+    let count = 0;
+    while (from > 0 && source[--from] === "\\") count++;
+    return count % 2 === 1;
+  };
+  const add = (from, to) => {
+    if (to != null && !/[\r\n%]/.test(source.slice(from, to))) atoms.push({ from, to, value: source.slice(from, to) });
+  };
+  for (const match of source.matchAll(/\\csname\b[ \t]*[A-Za-z0-9@ :.-]+\\endcsname\b/g)) {
+    if (!escaped(match.index)) add(match.index, match.index + match[0].length);
+  }
+  for (const match of source.matchAll(/\{\\global[ \t]*\\def[ \t]*\\[A-Za-z@]+[ \t]*\{/g)) {
+    if (escaped(match.index)) continue;
+    const bodyEnd = balancedGroupEnd(source, match.index + match[0].length - 1, "{", "}");
+    if (bodyEnd != null && source[bodyEnd] === "}") add(match.index, bodyEnd + 1);
+  }
+  for (const match of source.matchAll(/\\([A-Za-z@]+)(\+?)[ \t]*\{/g)) {
+    if (escaped(match.index) || !tokens.has(match[1])) continue;
+    const end = balancedGroupEnd(source, match.index + match[0].length - 1, "{", "}");
+    add(match.index, end);
+  }
+  return atoms.sort((left, right) => left.from - right.from);
+}

@@ -1,0 +1,154 @@
+- id: markdown.list.example-list
+  type: ['This is a good example.', 'This example is numbered sequentially.', 'As', 'illustrates, the examples continue.']
+  objects: [{text: '(@good)', nth: 2}]
+  hidden: ['(@)']
+
+- id: markdown.entity.numeric
+  type: ['A decimal', 'and a hex', 'dash.']
+  hidden: ['&#8212;', '&#x2014;']
+
+- id: markdown.emoji.shortcode
+  type: ['Ship it :rocket: and celebrate :tada:.']
+  note: The Markdown reader treats shortcodes as literal text with the emoji extension disabled.
+
+- id: markdown.metadata.yaml-link-citations
+  hidden: ['link-citations: true']
+
+- id: markdown.metadata.yaml-fontsize
+  hidden: ['fontsize: 11pt']
+
+- id: markdown.metadata.mid-document-block
+  type: ['First paragraph of the document.', 'Text after the metadata block.']
+  objects:
+    - |-
+      ---
+      title: Second section
+      ...
+  note: A later metadata program remains one native object rather than manuscript prose.
+
+- id: quarto.lightbox.group
+  type: ['First', 'Second']
+  objects: ['![First](a.png){.lightbox group="gallery"}', '![Second](b.png){.lightbox group="gallery"}']
+
+- id: quarto.diagram.mermaid-file
+  type: ['Process diagram loaded from disk.']
+  objects: ['$whole']
+  note: The file directive remains code; its literal caption is editable without executing the cell.
+
+- id: quarto.shortcode.video-options
+  objects: ['$whole']
+  note: A media shortcode stays one exact native object, including its options.
+
+- id: quarto.shortcode.escaped-raw-block
+  objects: ['$whole']
+
+- id: quarto.shortcode.in-link
+  type: ['See']
+  objects: ['[{{< var title >}}](https://example.org/{{< var slug >}})']
+  note: Generated link text and address have a single native owner.
+
+- id: quarto.shortcode.in-code
+  type: ['Inline:', 'and a block:']
+  objects:
+    - '`{{< meta title >}}`'
+    - |-
+      ```yaml
+      version: {{< var version >}}
+      ```
+
+- id: quarto.crossref.tbl-subcap-cell
+  type: ['Two tables.', 'Before', 'After']
+  objects: ['$whole']
+  note: Literal captions are editable while the executable cell stays intact as its source owner.
+
+- id: quarto.crossref.exr
+  type: ['Compute the mean', 'Use the data in']
+  objects: ['@tbl-data']
+  hidden: ['::: {#exr-problem}', '##']
+
+- id: quarto.crossref.callout-tip
+  type: ['A hint you can point to.', 'Read', 'first.']
+  objects: ['@tip-hint']
+  hidden: ['::: {#tip-hint .callout-tip}']
+
+- id: quarto.crossref.callout-warning
+  type: ['A warning you can point to.']
+  hidden: ['::: {#wrn-alert .callout-warning}']
+
+- id: quarto.crossref.callout-important
+  type: ['Key point.']
+  hidden: ['::: {#imp-key .callout-important}']
+
+- id: quarto.crossref.callout-caution
+  type: ['Danger point.']
+  hidden: ['::: {#cau-danger .callout-caution}']
+
+- id: quarto.crossref.custom-kind-use
+  type: ['Demo video.', 'See']
+  objects: ['<video src="demo.mp4"></video>', '@vid-demo']
+  hidden: ['::: {#vid-demo}']
+
+- id: quarto.crossref.option-chapters
+  hidden: ['crossref:', 'chapters: true']
+
+- id: quarto.crossref.cap-location-document
+  hidden: ['cap-location: margin']
+
+- id: quarto.crossref.fig-subcap-markdown
+  type: ['First plot', 'Second plot', 'Grid of plots.']
+  objects: ['![First plot](a.png){#fig-a}', '![Second plot](b.png){#fig-b}']
+  hidden: ['::: {#fig-grid layout-ncol=2}']
+
+- id: quarto.revealjs.auto-animate-document
+  hidden: ['format:', 'revealjs:', 'auto-animate: true', 'auto-animate-duration: 0.8', 'auto-animate-easing: ease-in-out']
+
+- id: quarto.revealjs.logo
+  hidden: ['format:', 'revealjs:', 'logo: logo.png']
+
+- id: quarto.revealjs.transition
+  hidden: ['transition: fade', 'transition-speed: fast', 'background-transition: fade']
+
+- id: quarto.revealjs.controls-progress
+  hidden: ['controls: true', 'progress: true']
+
+- id: quarto.revealjs.size
+  hidden: ['width: 1050', 'height: 700', 'min-scale: 0.2', 'max-scale: 2.0', 'center: true']
+
+- id: quarto.revealjs.chalkboard
+  hidden: ['chalkboard: true']
+
+- id: quarto.revealjs.overview-menu
+  hidden: ['overview: true', 'menu: true']
+
+- id: quarto.beamer.aspect-ratio
+  hidden: ['format:', 'beamer:', 'aspectratio: 169']
+
+- id: quarto.beamer.navigation
+  hidden: ['navigation: horizontal', 'section-titles: false']
+
+- id: quarto.website.search
+  hidden: ['website:', 'search: true']
+
+- id: quarto.manuscript.code-links
+  type: ['Repository']
+  hidden: ['project:', 'type: manuscript', 'manuscript:', 'code-links:', 'href: https://github.com/example/project', 'icon: github', 'meca-bundle: true']
+
+- id: quarto.revealjs.r-stack
+  objects: ['![](image1.png){.fragment width="450" height="300"}', '![](image2.png){.fragment width="450" height="300"}']
+  hidden: ['::: {.r-stack}']
+
+- id: quarto.revealjs.r-stretch
+  type: ['A full-height figure']
+  objects: ['![A full-height figure](figure.png){.r-stretch}']
+
+- id: quarto.revealjs.auto-animate-id
+  type: ['Step one', 'Step two']
+  objects:
+    - |-
+      ::: {data-id="box1" style="width: 200px; height: 150px;"}
+      :::
+    - |-
+      ::: {data-id="box1" auto-animate-delay="0.1" style="width: 300px; height: 150px;"}
+      :::
+  hidden: ['##', '{auto-animate=true}']
+  note: Empty animated boxes have no authored prose and keep their complete native owners.

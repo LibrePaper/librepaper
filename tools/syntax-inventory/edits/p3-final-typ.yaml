@@ -1,0 +1,174 @@
+- id: typst.text.fractions-argument
+  type: ['1/2 and 3/4', 'and plain 1/2.']
+  hidden: ['#text(', 'fractions: true', ']']
+- id: typst.text.slashed-zero-argument
+  type: [{text: '0O0', nth: 1}, {text: '0O0', nth: 2}, 'and a plain']
+  hidden: ['#text(', 'slashed-zero:']
+- id: typst.text.alternates-argument
+  type: ['Ag Rr Qq', 'and normal text.']
+  hidden: ['#text(', 'alternates: true']
+- id: typst.text.stylistic-set-argument
+  type: ['Stylistic set one', 'and', 'two sets']
+  hidden: ['#text(', 'stylistic-set:']
+- id: typst.text.top-edge-argument
+  type: ['Capitals', 'and', 'lower']
+  hidden: ['#text(', 'top-edge:']
+- id: typst.text.bottom-edge-argument
+  type: [{text: 'gjpqy', nth: 1}, {text: 'gjpqy', nth: 2}, 'and']
+  hidden: ['#box(', 'bottom-edge:', 'aqua.lighten']
+- id: typst.text.overhang-argument
+  objects: ['#set par(justify: true)']
+  type: ['Quoted text', 'starts the line here and runs on to the right edge of the column.']
+  hidden: ['#set', '#text(', 'overhang: false']
+- id: typst.text.cjk-latin-spacing-argument
+  type: ['中文 English 混合']
+  hidden: ['#text(', 'cjk-latin-spacing: auto']
+- id: typst.duration.hours-method
+  objects: ['$whole']
+- id: typst.sys.version-constant
+  type: ['Built with Typst']
+  objects: ['#repr(sys.version)']
+- id: typst.xml.function
+  objects: ['$whole']
+- id: typst.cbor.function
+  objects: ['$whole']
+- id: typst.color.oklab-function
+  type: ['Perceptual colour']
+  hidden: ['#text(', 'color.oklab']
+- id: typst.sym.ballot-family
+  type: ['Option', 'chosen, option', 'rejected, and', 'open.']
+  hidden: ["#sym."]
+- id: typst.sym.star-family
+  type: ['Rated', 'here.']
+  hidden: ["#sym."]
+- id: typst.sym.currency-symbols
+  type: ['Prices in', 'or the generic', 'here.']
+  hidden: ["#sym."]
+- id: typst.sym.note-symbols
+  type: ['An eighth note', 'a flat', 'and a natural', 'here.']
+  hidden: ["#sym."]
+- id: typst.pdf.attach-element
+  objects: ['$whole']
+- id: typst.pdf.artifact-element
+  objects: ['$whole']
+- id: typst.color.hsl-function
+  type: ['Green text']
+  hidden: ['#text(', 'color.hsl']
+- id: typst.underline.stroke-offset
+  type: ['Red line below the text']
+  hidden: ['#underline(', 'stroke: 1pt + red', 'offset: 3pt']
+- id: typst.sub-super.typographic
+  type: ['synth', 'and', 'font']
+  hidden: ['#sub(', '#super(', 'typographic:']
+- id: typst.smallcaps.all
+  type: ['Mixed Case Words', 'here.']
+  hidden: ['#smallcaps(', 'all: true']
+- id: typst.soft-hyphen.shorthand
+  type: ['Inter', 'national words break at the soft hyphen.']
+  hidden: ['-?']
+- id: typst.lorem.function
+  objects: ['$whole']
+- id: typst.layout.repeat-gap
+  objects: ['$whole']
+- id: typst.layout.block-breakable
+  type: ['A short unbroken paragraph.']
+  hidden: ['#block(', 'breakable: false', ']']
+- id: typst.layout.box-clip
+  type: ['Clipped text that is too long']
+  hidden: ['#box(', 'clip: true', ']']
+- id: typst.layout.grid-rule
+  type: ['A', 'B', 'C', 'D']
+  hidden: ['#grid(', 'grid.hline()', 'columns: 2']
+- id: typst.layout.place-scope-parent
+  objects:
+    - '#set page(height: 150pt, columns: 2)'
+    - |-
+      #place(
+        top + center,
+        scope: "parent",
+        float: true,
+        rect(width: 80%, fill: aqua),
+      )
+    - '#lorem(25)'
+  hidden: ['#set']
+- id: typst.layout.place-clearance
+  objects:
+    - '#set page(height: 150pt)'
+    - |-
+      #let note(where, body) = place(
+        center + where,
+        float: true,
+        clearance: 6pt,
+        rect(body),
+      )
+    - '#lorem(10)'
+    - '#lorem(40)'
+  type: ['Bottom note']
+  hidden: ['#set', '#let', '#note(bottom)[', ']']
+- id: typst.layout.place-flush
+  objects:
+    - '#set page(height: 160pt, width: 150pt)'
+    - '#lorem(15)'
+    - |-
+      #figure(
+        rect(width: 100%, height: 50pt),
+        placement: auto,
+        caption: [A rectangle],
+      )
+    - '#place.flush()'
+  type: ['A rectangle', 'This text appears after the figure.']
+  hidden: ['#set']
+- id: typst.layout.rotate-origin
+  objects: ['$whole']
+- id: typst.layout.scale-mirror
+  objects: ['#set align(center)']
+  type: ['This is mirrored.']
+  hidden: ['#set', '#scale(', 'reflow: true']
+- id: typst.layout.skew
+  type: ['This is some fake italic text.']
+  hidden: ['#skew(', 'ax: -12deg', ']']
+- id: typst.list.tight-option
+  type: ['First item', 'Second item']
+  hidden: ['#list(', 'tight: false', ']']
+- id: typst.terms.function-loop
+  objects: ['$whole']
+- id: typst.label.list-item
+  type: ['First point', 'Second point']
+  hidden: ['<point-one>', '- ']
+- id: typst.cite.form-full
+  objects: ['#cite(<smith2020>, form: "full")', '#bibliography("references.bib")']
+- id: typst.cite.form-hidden
+  objects: ['#cite(<jones2019>, form: none)', '#bibliography("references.bib")']
+  type: ['adds an entry without a mark.']
+- id: typst.figure.gap-option
+  objects: ['$whole']
+  type: ['Tight caption.']
+- id: typst.heading.bookmarked-option
+  type: ['Not in the PDF bookmarks', 'Text after it.', 'Bookmarked only']
+  hidden: ['#heading(', 'bookmarked:', 'outlined: false', ']']
+- id: typst.heading.label-inside-text
+  type: ['Conclusion', 'The last section.']
+  hidden: ['#label("end")', '= ']
+- id: typst.heading.label-on-next-line
+  type: ['Scope', 'The scope is narrow.', 'See']
+  objects: ['@scope']
+  hidden: ['<scope>', '= ']
+- id: typst.comment.nested-block
+  type: ['Visible text.', 'More visible text.']
+  hidden: ['outer note', 'inner note', 'still commented out', '/*', '*/']
+- id: typst.styling.numbering-custom-list
+  objects: ['$whole']
+- id: typst.table.column-gutter-row-gutter
+  type: ['A', 'B', 'C', 'D']
+  hidden: ['#table(', 'column-gutter:', 'row-gutter:', ']']
+- id: typst.table.cell-breakable
+  objects: ['#set page(height: 9em)', '#lorem(60)']
+  type: ['Notes']
+  hidden: ['#set', '#table(', 'table.cell(breakable: true)', ']']
+- id: typst.table.import-cell-header
+  objects: ['#import table: cell, header']
+  type: ['Trip', 'Plan', 'Start', 'Go']
+  hidden: ['#import', '#table(', 'header(', 'cell(align: right)', '*']
+- id: typst.table.nested
+  objects: ['$whole']
+  note: Nested tables retain the complete native table source until the nested structure is supported.

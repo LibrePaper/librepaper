@@ -1,0 +1,35 @@
+- id: latex.table.nested-tabular
+  type: ['Group', 'Mean', '(SD)', 'Men', '4.2', 'Women', '3.9']
+  hidden: ['\begin{tabular}{lc}', '\begin{tabular}{@{}c@{}}', '\end{tabular}', '\\', '\hline']
+
+- id: quarto.shortcode.escaped
+  type: ['To include a file, write', {text: '.', nth: 2}]
+  objects: ['{{{< include file.qmd >}}}']
+
+- id: latex.macro.newdocumentcommand-delimited-d
+  objects:
+    - '\NewDocumentCommand{\summary}{d() m}{\IfValueTF{#1}{#1: }{}#2}'
+    - '\summary(Table 2){The effect is robust.}'
+    - '\summary{No label is given here.}'
+
+- id: quarto.conditional.include-by-format
+  objects: ['{{< include _interactive.qmd >}}', '{{< include _static.qmd >}}']
+  hidden: ['::: {.content-visible when-format="html"}', '::: {.content-visible when-format="pdf"}', ':::']
+
+- id: markdown.raw-latex.logo
+  type: [Typeset with, and enjoy.]
+  objects: ['\LaTeX{}']
+
+- id: markdown.macro.newcommand
+  type: ['The real line is']
+  objects: ['\newcommand{\R}{\mathbb{R}}', '$\R$']
+  hidden: ['\newcommand{\R}{\mathbb{R}}']
+
+- id: markdown.link.implicit-heading
+  type: [{text: Results, nth: 1}, above.]
+  objects: ['[Results]']
+
+- id: markdown.image.reference
+  type: [The plot is, here.]
+  objects: ['![Alt text][fig]', '[fig]: figure.png']
+  hidden: ['![', '][fig]']

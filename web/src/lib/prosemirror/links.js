@@ -1,4 +1,5 @@
 import { balancedGroupEnd } from "./inline-scanner.js";
+import { isShortcodeLabel } from "./quarto-shortcodes.js";
 
 const plainLabel = (text, format) => {
   if (!text || /[\r\n]/.test(text)) return false;
@@ -7,6 +8,24 @@ const plainLabel = (text, format) => {
     : format === "latex" ? /[\\{}$%]/ : /[\\#*_$\[\]]/;
   return !forbidden.test(text);
 };
+
+function markdownWikiAt(source, start, format) {
+  if (!source.startsWith("[[", start) || source[start - 1] === "!" || source[start - 1] === "[") return null;
+  const match = /^\[\[((?:\\.|[^\\\[\]\r\n|])+)\|((?:\\.|[^\\\[\]\r\n|])+)\]\]/.exec(source.slice(start));
+  if (!match) return null;
+  const explicit = value => /^https?:\/\/[^\s<>]+$/.test(value);
+  const leftURL = explicit(match[1]), rightURL = explicit(match[2]);
+  if (leftURL === rightURL) return null;
+  const label = leftURL ? match[2] : match[1];
+  // The editor escapes punctuation typed into prose. Keep those escapes in
+  // source while accepting them on the next parse as part of this same label.
+  const decoded = label.replace(/\\([\\\[\]|])/g, "$1");
+  if (!plainLabel(label.replace(/\\[\\\[\]|]/g, "x"), format)) return null;
+  return { from: start, to: start + match[0].length, text: decoded,
+    destination: leftURL ? match[1] : match[2], title: "",
+    sourceOpen: leftURL ? "[[" + match[1] + "|" : "[[",
+    sourceClose: leftURL ? "]]" : "|" + match[2] + "]]", editable: true };
+}
 
 function markdownLinkAt(source, start, format) {
   if (source[start] !== "[" || source[start - 1] === "!") return null;
@@ -47,7 +66,7 @@ function markdownLinkAt(source, start, format) {
   return {
     from: start, to: end, text: label, destination, title,
     sourceOpen: "[", sourceClose: source.slice(labelEnd, end),
-    editable: plainLabel(label, format),
+    editable: plainLabel(label, format) && !isShortcodeLabel(label),
   };
 }
 
@@ -101,7 +120,7 @@ export function parseReferenceLinkAt(source, start, definitions) {
   return {
     from: start, to: end, text: label, destination: definition.destination,
     title: definition.title, sourceOpen: "[", sourceClose: source.slice(labelEnd, end),
-    editable: plainLabel(label, "markdown"), explicit,
+    editable: plainLabel(label, "markdown") && !isShortcodeLabel(label), explicit,
   };
 }
 
@@ -149,7 +168,7 @@ function typstLinkAt(source, start) {
 }
 
 export function parseLinkAt(source, start, format) {
-  if (format === "markdown" || format === "quarto") return markdownLinkAt(source, start, format);
+  if (format === "markdown" || format === "quarto") return markdownWikiAt(source, start, format) || markdownLinkAt(source, start, format);
   if (format === "latex") return latexHrefAt(source, start);
   if (format === "typst") return typstLinkAt(source, start);
   return null;

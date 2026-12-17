@@ -8,7 +8,15 @@ import { visibleInlineText } from "./escaped-text.js";
 import { escapeNativeText, escapeParagraphStart, isBlankText } from "./native.js";
 import { missingOuterPipes } from "./tables.js";
 import { markdownEntityAt } from "./markdown-inline-source.js";
+import { touchesExample } from "./markdown-example-lists.js";
+import { touchesMetadataBlock } from "./markdown-metadata-block.js";
+import { touchesRawLatex } from "./markdown-raw-latex.js";
+import { leavesShortcodeLink } from "./quarto-shortcodes.js";
+import { changesMarkdownReferences } from "./markdown-references.js";
+import { emptyDivDepth, holdsNothing } from "./empty-div.js";
 import { showsDocumentName } from "./quarto-metadata-nested.js";
+import { touchesVideo } from "./quarto-plain-div.js";
+import { isAnyTypstList } from "./typst-lists.js";
 const children = doc => {
   const out = [];
   doc?.forEach?.(node => out.push(node));
@@ -92,11 +100,21 @@ const leavesStarFirst = $pos => startsTexLine($pos) &&
   opensWithStar($pos.parent.textBetween($pos.parentOffset, $pos.parent.content.size, "", "\ufffc"));
 
 const declaration = (node, format) => {
+  if (format === "latex") {
+    let found = false;
+    const inspect = child => {
+      if (["raw_inline", "raw_block"].includes(child?.type?.name) &&
+          /^\s*\\NewDocumentCommand\b/.test(String(child.attrs?.value || ""))) found = true;
+    };
+    inspect(node);
+    node?.descendants?.(inspect);
+    if (found) return true;
+  }
   if (node?.type?.name === "paragraph") return /^\s*\[\^[^\]]+\]:/.test(node.attrs.leading || "");
   if (node?.type?.name !== "raw_block") return false;
   const raw = String(node.attrs?.value || "");
-  if (format === "typst") return /^\s*#let\b/.test(raw);
-  if (format === "latex") return /^\s*\\(?:newcommand|newenvironment|renewenvironment|provideenvironment|NewDocumentEnvironment|newtheorem)\b/.test(raw);
+  if (format === "typst") return /^\s*#(?:let|import)\b/.test(raw);
+  if (format === "latex") return /^\s*\\(?:newcommand|newenvironment|renewenvironment|provideenvironment|NewDocumentEnvironment|newtheorem|newtcbtheorem)\b/.test(raw);
   if (format === "markdown" || format === "quarto") return /^ {0,3}\[[^\]\r\n]+\]:[ \t]*\S/.test(raw);
   return false;
 };
@@ -121,6 +139,19 @@ function touchesMarkdownEntity(doc, from, to) {
     if (entity && at <= localTo && at + entity.raw.length >= localFrom) return true;
   }
   return false;
+}
+
+/**
+ * The parser shows style markers on both sides of an atom as text, as in `**a[^1]**`. Without the atom they can
+ * read as one style.
+ */
+function joinsStyleMarkers(doc, from, to) {
+  const $from = doc.resolve(from), $to = doc.resolve(to), { parent } = $from;
+  if (!parent.isTextblock || parent !== $to.parent) return false;
+  let atom = false;
+  doc.nodesBetween(from, to, node => { if (node.isInline && node.isAtom && !node.isText) atom = true; });
+  const marked = (start, end) => /[*_~^=]/.test(parent.textBetween(start, end, "", "\ufffc"));
+  return atom && marked(0, $from.parentOffset) && marked($to.parentOffset, parent.content.size);
 }
 
 /** Clearing the first or last cell of a row without outer pipes adds one, which the live row must own. */
@@ -191,9 +222,20 @@ export function samePlace(before, after, pos, format) {
     a.end() === b.end() && visibleInlineText(before, a.start(), a.end(), format) === visibleInlineText(after, b.start(), b.end(), format);
 }
 
+const textblocks = doc => {
+  const found = [];
+  doc.descendants((node, pos) => { if (node.isTextblock) found.push({ node, start: pos + 1 }); });
+  return found;
+};
 /** Where a caret stays when the parsed document shows the same text there, or null when it has to be mapped. */
 export function keptPlace(before, after, pos, format) {
   if (samePlace(before, after, pos, format)) return pos;
+  if (format === "typst" && before.content.size !== after.content.size) {
+    // Two lists that read back as one keep their rows in order, at another depth.
+    const rows = textblocks(before), next = textblocks(after), index = rows.findIndex(({ node, start }) => start <= pos && pos <= start + node.content.size);
+    if (index >= 0 && rows.length === next.length && rows.every(({ node }, at) => node.content.size === next[at].node.content.size &&
+        node.textContent === next[at].node.textContent)) return next[index].start + pos - rows[index].start;
+  }
   // The parser gives the spaces at the start of a Typst list row to the row's marker.
   const $pos = before.resolve(pos);
   if (format !== "typst" || $pos.depth < 2 || !$pos.parent.inlineContent || !isTypstList($pos.node(-1))) return null;
@@ -206,11 +248,17 @@ export function keptPlace(before, after, pos, format) {
     ? start + Math.max(0, $pos.parentOffset - blanks) : null;
 }
 
-/** Whether the edit fills a list that had no source, so that the live list needs the new source. Positions stay. */
+/**
+ * Whether the edit fills a list that had no source, an empty div, or the paragraph that waits after a list.
+ * The live node then needs the new source, such as the line ending it gets. Positions stay.
+ */
 export function fillsBlankList(transactions) {
   return (transactions || []).some(transaction => transaction.steps.some((step, index) => {
     if (!step.slice?.size || !Number.isInteger(step.from)) return false;
+    const pending = transaction.getMeta?.("pendingParagraph");
     const $from = transaction.docs[index].resolve(step.from), list = $from.depth ? $from.node(1) : null;
+    if (emptyDivDepth($from)) return true;
+    if (pending?.action === "create" && !pending.before && ["bullet_list", "ordered_list"].includes($from.nodeBefore?.type.name)) return true;
     // One item with one empty paragraph.
     return ["bullet_list", "ordered_list"].includes(list?.type.name) && list.content.size === 4 && isBlankText(list.attrs.raw ?? "");
   }));
@@ -247,10 +295,16 @@ export function transactionChangesContextDefinition(transactions, format) {
             $from.parent.content.content.some(node => node.isInline && node.isAtom && !node.isText) &&
             $from.depth === 1 && doc.maybeChild($from.index(0) - 1)?.type.name === "raw_block") return true;
       }
+      // Each test reads only the text near the edit. Another syntax adds its own here.
       if ((format === "markdown" || format === "quarto") && Number.isInteger(step.from) &&
-          (touchesMarkdownEntity(doc, step.from, step.to) ||
-           touchesMarkdownEntity(transaction.doc, transaction.mapping.slice(index).map(step.from, -1),
-             transaction.mapping.slice(index).map(step.to, 1)))) return true;
+          [touchesMarkdownEntity, touchesRawLatex, leavesShortcodeLink, touchesVideo, touchesExample].some(touches => touches(doc, step.from, step.to) ||
+            touches(transaction.doc, transaction.mapping.slice(index).map(step.from, -1),
+              transaction.mapping.slice(index).map(step.to, 1)))) return true;
+      if ((format === "markdown" || format === "quarto") && Number.isInteger(step.from) &&
+          touchesMetadataBlock(transaction.doc, transaction.mapping.slice(index).map(step.from, 1))) return true;
+      if ((format === "markdown" || format === "quarto") &&
+          changesMarkdownReferences(step, doc, transaction.docs[index + 1] ?? transaction.doc)) return true;
+      if ((format === "markdown" || format === "quarto") && step.slice && step.to > pos && joinsStyleMarkers(doc, pos, step.to)) return true;
       if (declaration(old, format)) return true;
       if (format === "typst" && changesTypstRotatedLabel(step, doc)) return true;
       if (format === "typst" && (typstListRowsChanged(transaction, index, doc, pos, step, old) ||
@@ -292,7 +346,9 @@ export function transactionChangesContextDefinition(transactions, format) {
       }
       // Removing a block may also transfer its separator to a preceding raw block.
       if (old?.isBlock && step.to === pos + old.nodeSize && !step.slice?.content?.size &&
-          (doc.resolve(pos).depth > 0 || doc.resolve(pos).nodeBefore?.type.name === "raw_block")) return true;
+          (doc.resolve(pos).depth > 0 || doc.resolve(pos).nodeBefore?.type.name === "raw_block" || holdsNothing(old) ||
+           // Two Typst lists with nothing between them read back as one.
+           format === "typst" && isAnyTypstList(doc.resolve(pos).nodeBefore) && isAnyTypstList(doc.nodeAt(step.to)))) return true;
       // Deleting a raw block changes who owns its surrounding whitespace.
       // Removing a styled atom can also leave an empty native wrapper.
       if (step.to > pos && (old?.type.name === "raw_block" ||

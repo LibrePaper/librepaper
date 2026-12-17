@@ -111,7 +111,8 @@ test("unknown Quarto divs remain native opaque source", () => {
   original.descendants(node => { raw ||= node.type.name === "raw_block"; });
   assert(raw);
   assert.equal(serialize(original.toJSON(), "quarto"), source);
-  const empty = doc('::: {.content-visible when-format="html"}\n\n:::\n');
+  // An empty conditional div is a container instead; see quarto-empty-div.test.mjs.
+  const empty = doc('::: {.panel-tabset}\n\n:::\n');
   let emptyRaw = false;
   empty.descendants(node => { emptyRaw ||= node.type.name === "raw_block"; });
   assert(emptyRaw);

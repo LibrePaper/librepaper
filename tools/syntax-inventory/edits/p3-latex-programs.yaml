@@ -1,0 +1,133 @@
+- id: latex.graphics.forest-tree
+  objects: ['$whole']
+- id: latex.graphics.mdframed
+  type: ['A framed paragraph of text that sets off a definition for the reader.']
+  hidden: ['\begin{mdframed}', '\end{mdframed}', 'linecolor=black']
+- id: latex.graphics.picture-environment
+  objects:
+    - '\setlength{\unitlength}{1mm}'
+    - |-
+      \begin{picture}(60,30)
+        \put(0,0){\line(1,0){50}}
+        \put(10,20){\circle{10}}
+        \put(30,5){\makebox(0,0){Label}}
+      \end{picture}
+  hidden: ['\setlength']
+- id: latex.graphics.picture-put-text
+  objects: ['$whole']
+- id: latex.graphics.tikz-plot-function
+  objects: ['$whole']
+- id: latex.graphics.tikz-arrows-meta
+  objects: ['$whole']
+- id: latex.graphics.includestandalone
+  objects: ['$whole']
+- id: latex.setup.nfss-font-selection
+  type: ['Bold roman text.']
+  hidden: ['\fontfamily{cmr}', '\fontseries{bx}', '\fontshape{n}', '\selectfont']
+- id: latex.setup.endnotes
+  type: ['First claim.', 'Second claim.']
+  objects: ['\endnote{Data from the 2019 wave.}', '\theendnotes']
+- id: latex.setup.elsarticle-note-references
+  type: ['Sampling Bias', 'Alex Morgan', 'Harbor Institute, Lisbon']
+  objects: ['\tnoteref{t1}', '\tnotetext[t1]{Funded by a grant.}', '\fnref{fn1}', '\fntext[fn1]{Visiting scholar.}']
+  hidden: ['\begin{frontmatter}', '\end{frontmatter}', '\title{', '\author[harbor]{', '\address[harbor]{']
+- id: latex.setup.space-and-skips
+  type: ['Word', 'word.', 'Next paragraph after a vertical skip.']
+  hidden: ['\hskip 2pt plus 1pt minus 1pt', '\par', '\vskip 6pt']
+- id: latex.setup.theenumi
+  objects: ['$whole']
+  note: The counter redefinition belongs to the native list program.
+- id: latex.setup.biblatex-citefield
+  objects: ['$whole']
+- id: latex.setup.array-rules
+  objects: ['\setlength{\arrayrulewidth}{1pt}']
+  type: [{text: 'a', nth: 5}, {text: 'b', nth: 3}]
+  hidden: ['\setlength', '\begin{tabular}', '\hline', '\end{tabular}']
+- id: latex.setup.text-currency-symbols
+  type: ['Price 5', 'and rate 3']
+  objects: ['\textcurrency{}', '\textperthousand{}']
+- id: latex.setup.pifont-ding
+  type: ['Accepted', 'and rejected']
+  objects: ['\ding{51}', '\ding{55}']
+- id: latex.setup.fontawesome-icons
+  type: ['Write to', 'or see', 'for the code.']
+  objects: ['\faEnvelope{}', '\faGithub{}']
+- id: latex.setup.glossaries-acronym-extras
+  objects: ['\setacronymstyle{long-short}', '\glsadd{ml}', {text: '\gls{ml}', nth: 1}, '\glsresetall', {text: '\gls{ml}', nth: 2}]
+  type: ['is used in the study.', 'appears again.']
+  hidden: ['\setacronymstyle']
+- id: latex.setup.uppercase-lowercase
+  type: ['Sample', 'and', 'NOTE']
+  hidden: ['\uppercase{', '\lowercase{', '}']
+- id: latex.setup.noexpand
+  objects: ['\edef\boldword{\noexpand\textbf{Key}}', {text: '\boldword', nth: 2}]
+- id: latex.setup.global-definition
+  objects: ['{\global\def\samplesize{n=40}}', '\samplesize{}']
+  type: ['The', 'result holds.']
+- id: latex.setup.futurelet
+  objects:
+    - '\def\checknext{\ifx\nextone\par Paragraph ends next.\else Text follows.\fi}'
+    - '\futurelet\nextone\checknext Some text here.'
+- id: latex.setup.xparse-expandable-and-declare
+  objects: ['\NewExpandableDocumentCommand{\twice}{m}{#1#1}', '\DeclareDocumentCommand{\tag}{m}{[#1]}', '\twice{ab} \tag{x}']
+- id: latex.setup.nomenclature
+  objects: ['\nomenclature{$c$}{Speed of light}', '\printnomenclature']
+- id: latex.setup.starred-references
+  type: ['Method', 'The method is in Section', 'and on page']
+  objects: ['\ref*{sec:method}', '\pageref*{sec:method}']
+  hidden: ['\section{', '\label{sec:method}']
+- id: latex.algorithm.algpseudocode-statex
+  objects: ['$whole']
+- id: latex.algorithm.algorithmic-classic
+  objects: ['$whole']
+- id: latex.algorithm.algorithm2e-comments
+  objects: ['$whole']
+- id: latex.macro.newdocumentcommand-token-t
+  objects: ['\NewDocumentCommand{\verbose}{t+ m}{\IfBooleanTF{#1}{#2 (verbose)}{#2}}', '\verbose{Short output}', '\verbose+{Long output}']
+- id: latex.macro.newdocumentcommand-processor
+  objects: ['\NewDocumentCommand{\tagname}{>{\TrimSpaces} m}{\texttt{[#1]}}', '\tagname{  sample-2019  }']
+- id: latex.macro.ifnum
+  objects: ['\newcount\rowcount', '\rowcount=3', '\ifnum\rowcount>2 Three or more rows.\else Fewer rows.\fi']
+- id: latex.macro.csname
+  objects: ['\expandafter\def\csname site-name\endcsname{Riverside Field Station}', {text: '\csname site-name\endcsname', nth: 2}]
+  type: ['Data come from the']
+- id: latex.macro.csdef
+  objects: ['\csdef{site-code}{RF-07}', '\csuse{site-code}']
+  type: ['The station code is']
+- id: latex.macro.expandafter
+  objects: ['\def\shortlabel{Study Two}', '\expandafter\def\expandafter\runhead\expandafter{\shortlabel}', {text: '\runhead', nth: 2}]
+  type: ['Running head:']
+- id: latex.macro.counter-style-fnsymbol
+  objects: ['\renewcommand{\thefootnote}{\fnsymbol{footnote}}', '\footnote{First note.}', '\footnote{Second note.}']
+  type: ['Text', 'and more']
+  hidden: ['\renewcommand']
+- id: latex.macro.length-settowidth
+  objects: ['\newlength{\namewidth}', '\settowidth{\namewidth}{Participant}']
+  type: ['Ana Ruiz']
+  hidden: ['\hspace*{\namewidth}']
+- id: latex.macro.whiledo
+  objects: ['\newcounter{row}', '\setcounter{row}{1}', '\whiledo{\value{row}<4}{Row \arabic{row}. \stepcounter{row}}']
+- id: latex.macro.multido
+  objects: ['$whole']
+- id: latex.macro.explsyntax-block
+  objects: ['$whole']
+- id: latex.macro.explsyntax-command-definition
+  objects:
+    - |-
+      \ExplSyntaxOn
+      \cs_new:Npn \emphtitle #1 { \textsc{#1} }
+      \ExplSyntaxOff
+    - '\emphtitle{Lake Erie}'
+  type: ['Results for']
+- id: latex.macro.catcode-change
+  objects: ['$whole']
+- id: latex.macro.ignorespaces
+  objects: ['\newenvironment{tight}{\ignorespaces}{\unskip}']
+  type: ['Keep this line tight.']
+  hidden: ['\begin{tight}', '\end{tight}']
+- id: latex.classes.tufte-fullwidth
+  type: ['A wide table or figure can go here.']
+  hidden: ['\begin{fullwidth}', '\end{fullwidth}']
+- id: latex.classes.ieeetran-parstart
+  type: ['W', {text: 'e', nth: 1}, 'study the bias of field estimators.']
+  hidden: ['\IEEEPARstart{', '}{']

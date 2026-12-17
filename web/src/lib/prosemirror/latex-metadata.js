@@ -143,7 +143,9 @@ export function parseLatexMetadataCommand(source, parseInline) {
   if (!parsed || source.slice(parsed.end).trim()) return null;
   const body = source.slice(parsed.valueFrom, parsed.valueTo);
   const allowedCommands = /\\(?:\\|and\b|inst\s*\{\d+\}|IEEEauthorblock[NA]\b|institution\b|city\b|country\b|sep\b)/g;
-  const residue = body.replace(allowedCommands, "");
+  // Elsevier note references are native inline objects inside literal fields.
+  const noteReferences = /\\(?:tnoteref|fnref|corref)\s*\{[^{}\\%\r\n]+\}/g;
+  const residue = body.replace(noteReferences, "").replace(allowedCommands, "");
   if (/\\|[{}%$]/.test(residue)) return null;
   return {
     type: "paragraph",

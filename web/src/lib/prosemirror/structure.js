@@ -4,6 +4,7 @@ import { serialize } from "./core.js";
 import { latexHeadingCommandForLevel, parseTypstHeading } from "./headings.js";
 import { blankEnd, blankStart, escapeNativeText, isBlankText, minimalChange, nativeNewline } from "./native.js";
 import { typstListEnd } from "./typst-lists.js";
+import { proseAtomSource } from "./prose-atoms.js";
 import { Slice } from "prosemirror-model";
 
 const nodeType = node => node?.type?.name || node?.type;
@@ -28,7 +29,7 @@ const crossesComment = (from, to, spans) => spans.some(span => {
 });
 const hasAtom = (doc, from, to) => {
   let atom = false;
-  doc.nodesBetween(from, to, node => { if (node.isAtom && !node.isText) atom = true; });
+  doc.nodesBetween(from, to, node => { if (node.isAtom && !node.isText && proseAtomSource(node) == null) atom = true; });
   return atom;
 };
 const simpleInlineText = node => {
@@ -38,7 +39,8 @@ const simpleInlineText = node => {
     if (child.isText) {
       if (child.marks?.length) safe = false;
       text += child.text;
-    } else if (child.isInline) safe = false;
+    } else if (proseAtomSource(child) != null && !child.marks.length) text += child.attrs.value;
+    else if (child.isInline) safe = false;
   });
   return safe ? text : null;
 };
@@ -355,12 +357,12 @@ function typstListRows({ source, format, map, window }) {
       old.attrs.environment !== next.attrs.environment || old.childCount === next.childCount) return fail();
   const owner = entryAt(map, window.oldChanged[0]);
   if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return fail();
-  // Text typed after the list can leave the live list with other trailing blanks than the source.
-  const body = value => value.slice(0, typstListEnd(value));
-  const native = body(writeTypst(old));
-  if (body(source.slice(owner.start, owner.end)) !== native) return fail();
+  // Text typed before or after the list can leave the live list with other blank lines around it than the source.
+  const lead = value => /^(?:[ \t]*\r?\n)*/.exec(value)[0].length, body = value => value.slice(lead(value), typstListEnd(value));
+  const native = body(writeTypst(old)), own = source.slice(owner.start, owner.end);
+  if (body(own) !== native) return fail();
   const rows = next.content.content.map(row => nodeType(row) === "paragraph" && row.attrs.raw == null ? newProse(row) : row);
-  const change = minimalChange(native, body(writeTypst(next.type.create(next.attrs, rows))), owner.start);
+  const change = minimalChange(native, body(writeTypst(next.type.create(next.attrs, rows))), owner.start + lead(own));
   return change.expected || change.insert ? oneSplice(change.from, change.to, change.expected, change.insert, map.spans || []) : fail();
 }
 

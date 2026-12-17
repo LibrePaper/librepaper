@@ -9,6 +9,8 @@ function squareGroups(source, from, to) {
   for (let at = from; at < to;) {
     while (/[\s,]/.test(source[at] || "")) at++;
     if (at >= to) break;
+    const tight = /^tight\s*:\s*(?:true|false)\s*,/.exec(source.slice(at, to));
+    if (tight && groups.length === 0) { at += tight[0].length; continue; }
     let start = at;
     if (source.startsWith("list.item", at)) {
       at += "list.item".length;
@@ -322,6 +324,13 @@ export function parseTypstList(source, { parseInline, withOriginal }) {
       ? node("raw_block", { value: raw, format: "typst" })
       : displayMath ? node("math_display", { value: displayMath[1].trim(), originalValue: displayMath[1].trim(), raw, format: "typst" })
       : node("paragraph", { raw, format: "typst", listMarker: range.marker || "", listLevel: range.level ?? null, listKind: range.kind === "term" ? "term" : kind }, parseInline(raw));
+    if (child.type === "paragraph") {
+      const label = /([ \t]+<[A-Za-z_][\w:.-]*>)[ \t]*$/.exec(raw);
+      if (label) {
+        child.attrs.trailing = raw.slice(label.index);
+        child.content = parseInline(raw.slice(0, label.index));
+      }
+    }
     return child;
   });
   if (content.some(child => !child)) return null;
@@ -338,17 +347,23 @@ export function parseTypstList(source, { parseInline, withOriginal }) {
   }, content);
 }
 
-export function looksLikeTypstList(source) {
+/** `below` says that a blank line ends the source above, so that a line ending in front does not start a container's body. */
+export function looksLikeTypstList(source, below = false) {
   const leading = source.match(/^\s*/)?.[0] || "";
   const content = source.slice(leading.length);
   // Blank lines may lead a list that joinTypstListFigures put back together; no other list chunk holds a figure line.
   const joinedList = /\n$/.test(leading) && /^[ \t]+#figure\s*\(/m.test(content);
-  if (leading && !joinedList && !/^#(?:list|enum|terms)\b/.test(content)) return false;
+  // An emptied paragraph above a list leaves blank lines in front of it. A container's body starts with one line ending.
+  const apart = (below ? /\n$/ : /\n[ \t]*\r?\n$/).test(leading);
+  if (leading && !joinedList && !apart && !/^#(?:list|enum|terms)\b/.test(content)) return false;
   return /^(?:#(?:list|enum|terms)\b|(?:[-+]\s+|\d+\.\s+|\/\s+))/.test(content);
 }
 
 /** An empty row that stands in for a dropped one, or its first text. `leading` is the source between it and the row above. */
 const continuesItem = child => child.type === "paragraph" && child.attrs?.raw == null && child.attrs?.listKind === "list" && /\n/.test(child.attrs.leading || "");
+
+/** A Typst list in either form: plain list nodes, or the container for nested rows, numbers and other content. */
+export const isAnyTypstList = node => ["bullet_list", "ordered_list"].includes(node?.type?.name ?? node?.type) || Boolean(node?.attrs?.environment?.startsWith("typst-list-"));
 
 /** Pair each source range with its child, or null for a removed row, plus the paragraphs added before and after it. */
 function alignRows(raw, ranges, children) {

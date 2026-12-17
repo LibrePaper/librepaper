@@ -370,12 +370,14 @@ test("seeded edit sequences plan, reparse, undo and redo around syntax and inter
       const occurrence = choose() % (variant === 1 ? 4 : 3);
       const target = textAt(state.doc, targetWord, occurrence);
       const at = choose() % targetWord.length;
-      const originalChar = targetWord[at];
-      let replacement = String.fromCharCode(97 + choose() % 26);
-      if (replacement === originalChar) replacement = replacement === "z" ? "y" : String.fromCharCode(replacement.charCodeAt(0) + 1);
+      const removedLength = 1 + choose() % Math.min(4, targetWord.length - at);
+      const originalText = targetWord.slice(at, at + removedLength);
+      const replacementLength = choose() % 7;
+      let replacement = Array.from({length: replacementLength}, () => String.fromCharCode(97 + choose() % 26)).join("");
+      if (replacement === originalText) replacement += "x";
       const localSourceAt = nthIndex(initialSource, targetWord, occurrence) + at;
-      const expectedLocal = initialSource.slice(0, localSourceAt) + replacement + initialSource.slice(localSourceAt + 1);
-      const firstResult = runPlan(source, format, current => current.tr.insertText(replacement, target.from + at, target.from + at + 1), state);
+      const expectedLocal = initialSource.slice(0, localSourceAt) + replacement + initialSource.slice(localSourceAt + removedLength);
+      const firstResult = runPlan(source, format, current => current.tr.insertText(replacement, target.from + at, target.from + at + removedLength), state);
       assert.equal(typeof firstResult.result.reason, "undefined", `${format} sequence ${index} local edit rejected`);
       source = firstResult.result.source;
       assert.equal(source, expectedLocal, `${format} sequence ${index} local source`);
@@ -388,9 +390,14 @@ test("seeded edit sequences plan, reparse, undo and redo around syntax and inter
 
       const remoteBefore = Boolean(choose() & 1);
       const anchor = textAt(state.doc, remoteBefore ? "Lead." : "Tail.");
-      const remoteAt = (remoteBefore ? initialSource.indexOf("Lead.") : initialSource.lastIndexOf("Tail.")) + (remoteBefore ? "Lead." : "Tail.").length;
-      const expectedRemote = source.slice(0, remoteAt) + "!" + source.slice(remoteAt);
-      const remoteTr = state.tr.insertText("!", anchor.to).setMeta("addToHistory", false);
+      const anchorText = remoteBefore ? "Lead." : "Tail.";
+      // Locate the authored anchor independently in the source for each stage:
+      // a length-changing local edit shifts the trailing anchor only.
+      const anchorEnd = value => (remoteBefore ? value.indexOf(anchorText) : value.lastIndexOf(anchorText)) + anchorText.length;
+      const remoteText = "!".repeat(1 + choose() % 7);
+      const remoteAt = anchorEnd(expectedLocal);
+      const expectedRemote = expectedLocal.slice(0, remoteAt) + remoteText + expectedLocal.slice(remoteAt);
+      const remoteTr = state.tr.insertText(remoteText, anchor.to).setMeta("addToHistory", false);
       const remoteAfter = state.apply(remoteTr);
       const remoteMap = createPositionMap(docFor(source, format), source, format);
       const remotePlan = planTransaction({before: state, after: remoteAfter, source, format, map: remoteMap, transactions: [remoteTr]});
@@ -409,10 +416,11 @@ test("seeded edit sequences plan, reparse, undo and redo around syntax and inter
       const undoPlan = planTransaction({before: state, after: undoAfter, source, format, map: undoMap, transactions: [undone]});
       assert.equal(typeof undoPlan.reason, "undefined", `${format} sequence ${index} undo rejected`);
       source = undoPlan.source;
-      const expectedUndo = initialSource.slice(0, remoteAt) + "!" + initialSource.slice(remoteAt);
+      const undoRemoteAt = anchorEnd(initialSource);
+      const expectedUndo = initialSource.slice(0, undoRemoteAt) + remoteText + initialSource.slice(undoRemoteAt);
       assert.equal(source, expectedUndo, `${format} sequence ${index} independent undo result`);
       state = undoAfter;
-      assert(source.includes(remoteBefore ? "Lead.!" : "Tail.!"), `${format} sequence ${index} undo preserves interleaving`);
+      assert(source.includes(anchorText + remoteText), `${format} sequence ${index} undo preserves interleaving`);
       const undoFresh = docFor(source, format);
       assert.equal(serialize(undoFresh.toJSON(), format), source, `${format} sequence ${index} undo fresh parse`);
       assert.deepEqual(semanticTree(state.doc), semanticTree(undoFresh), `${format} sequence ${index} live/fresh semantic tree after undo`);
@@ -424,7 +432,8 @@ test("seeded edit sequences plan, reparse, undo and redo around syntax and inter
       const redoPlan = planTransaction({before: state, after: redoAfter, source, format, map: redoMap, transactions: [redone]});
       assert.equal(typeof redoPlan.reason, "undefined", `${format} sequence ${index} redo rejected`);
       source = redoPlan.source;
-      const expectedRedo = expectedLocal.slice(0, remoteAt) + "!" + expectedLocal.slice(remoteAt);
+      const redoRemoteAt = anchorEnd(expectedLocal);
+      const expectedRedo = expectedLocal.slice(0, redoRemoteAt) + remoteText + expectedLocal.slice(redoRemoteAt);
       assert.equal(source, expectedRedo, `${format} sequence ${index} independent redo result`);
       state = redoAfter;
       const redoFresh = docFor(source, format);

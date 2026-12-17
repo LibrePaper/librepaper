@@ -115,10 +115,10 @@ export function parseLatexLayout(source, parseInline) {
   if (description) return description;
 
   const leading = source.match(/^\s*/)?.[0].length || 0;
-  const range = latexEnvironment(source, leading) ?? (source.includes("\\begin{enumerate*}") ? latexEnvironment(source, source.indexOf("\\begin{enumerate*}")) : null);
+  const range = latexEnvironment(source, leading) ?? ( /\\begin\{(?:enumerate\*|inparaenum)\}/.exec(source) ? latexEnvironment(source, /\\begin\{(?:enumerate\*|inparaenum)\}/.exec(source).index) : null);
   // Inline enumitem lists retain their native separators in layout gaps. Only
   // literal items and the bounded alphabetic label option are editable here.
-  if (range && !source.slice(range.end).trim() && range.environment === "enumerate*") {
+  if (range && !source.slice(range.end).trim() && ["enumerate*", "inparaenum"].includes(range.environment)) {
     const body = source.slice(range.openEnd, range.closeStart);
     const opening = /^\s*(?:\[label=\(\\alph\*\)\]\s*)?/.exec(body)[0];
     const text = body.slice(opening.length);

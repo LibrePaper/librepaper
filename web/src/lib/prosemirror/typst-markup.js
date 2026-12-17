@@ -4,7 +4,7 @@ const inside = (ranges, at) => ranges.some(([from, to]) => from <= at && at < to
 
 /** Native Typst punctuation and Unicode escape spellings rendered as symbols. */
 export function scanTypstMarkup(source, blocked = []) {
-  if (!/(?:--|\.\.\.|~|\\u\{)/.test(source)) return [];
+  if (!/(?:--|-\?|\.\.\.|~|\\u\{)/.test(source)) return [];
   const out = [];
   const functions = [];
   for (let at = 0; at < source.length; at++) {
@@ -33,6 +33,7 @@ export function scanTypstMarkup(source, blocked = []) {
     }
     if (source[at] === "\\" && source[at + 1] === "u") { at += 2; continue; }
     if (source.startsWith("...", at)) { out.push({ from: at, to: at + 3, raw: "...", value: "…" }); at += 3; continue; }
+    if (source.startsWith("-?", at)) { out.push({ from: at, to: at + 2, raw: "-?", value: "\u00ad" }); at += 2; continue; }
     if (source[at] === "-") {
       let end = at + 1; while (source[end] === "-") end++;
       const count = end - at;

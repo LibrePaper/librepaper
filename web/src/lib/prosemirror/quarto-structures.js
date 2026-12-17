@@ -1,16 +1,21 @@
 import { fingerprint, joinBlocks, nativeNewline } from "./native.js";
 import { nativeDivBodyBounds } from "./markdown-native-div.js";
+import { emptyDivParagraph, fillEmptyDiv, isEmptyDiv } from "./empty-div.js";
+import { isPlainLabel, videosAsObjects } from "./quarto-plain-div.js";
 
-const DIV_LABELS = /^(?:thm|lem|cor|prp|def|exm|rem|cnj|proof|fig|tbl)-[\w:.-]+$/i;
+const DIV_LABELS = /^(?:thm|lem|cor|prp|def|exm|exr|rem|cnj|proof|sol|alg|fig|tbl)-[\w:.-]+$/i;
 const DIV_CLASSES = new Set([
   "panel-tabset", "columns", "column", "content-hidden", "content-visible",
   "column-margin", "column-body", "column-body-outset", "column-page",
   "column-page-inset", "column-screen", "column-screen-inset", "column-screen-inset-shaded", "notes",
   "incremental", "nonincremental", "fragment", "proof", "callout-note", "callout-tip",
   "callout-important", "callout-warning", "callout-caution",
-  "landscape",
+  "landscape", "r-fit-text", "r-stack",
+  "column-body-outset-left", "column-body-outset-right",
+  "column-page-left", "column-page-right", "column-page-inset-left", "column-page-inset-right",
+  "column-screen-left", "column-screen-right", "column-screen-inset-left", "column-screen-inset-right",
 ]);
-const DIV_ATTRIBUTES = new Set(["layout-ncol", "layout-nrow", "layout-align", "layout"]);
+const DIV_ATTRIBUTES = new Set(["layout-ncol", "layout-nrow", "layout-align", "layout-valign", "layout"]);
 // The tokenizer also yields broken tokens such as `title="x`, so a card checks each one.
 const CARD_TOKEN = /^(?:\.[A-Za-z_-][\w-]*|#[A-Za-z][\w:.-]*|[A-Za-z][\w-]*=(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s"'=]+))$/;
 const REVEAL_FRAGMENT_EFFECTS = new Set(["fade-out", "highlight-red", "fade-up"]);
@@ -115,10 +120,11 @@ function opening(line) {
   const labeled = ids.length === 1 && DIV_LABELS.test(ids[0]) && tokens.every(token =>
     token === `#${ids[0]}` || /^[\w-]+(?:=(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s]+))?$/.test(token));
   const card = classes.includes("card") && ids.length <= 1 && tokens.every(token => CARD_TOKEN.test(token));
-  if (!conditional && !knownClass && !fragmentEffect && !labeled && !layout && !card) return null;
+  const plain = !labeled && isPlainLabel(tokens);
+  if (!conditional && !knownClass && !fragmentEffect && !labeled && !layout && !card && !plain) return null;
   const prefix = ids[0]?.split("-")[0].toLowerCase();
   const kind = card ? "card" : fragmentEffect ? "fragment" : conditional ? classes[0] : prefix === "fig" ? "figure" : prefix === "tbl" ? "table" :
-    labeled ? "theorem" : layout ? "layout" : classes[0];
+    labeled ? "theorem" : layout ? "layout" : plain ? "div" : classes[0];
   const columns = /(?:^|\s)layout-ncol=(?:"([1-8])"|'([1-8])'|([1-8]))(?:\s|$)/.exec(attrs);
   return {
     fence: match[2], kind, label: ids[0] || "", attrs,
@@ -151,15 +157,29 @@ function parseLayoutArray(value) {
   } catch { return null; }
 }
 
+// Weighted widths and negative spacing are native compiler layout instructions.
+// Accept them for editable prose; the simple equal-cell preview keeps its own subset.
+function percentageLayoutArray(value) {
+  try {
+    const array = JSON.parse(value);
+    return Array.isArray(array) && array.length > 0 && array.length <= 4 &&
+      array.every(row => Array.isArray(row) && row.length > 0 && row.length <= 4 &&
+        row.every(width => typeof width === "number" && Number.isFinite(width) && width !== 0) &&
+        row.some(width => width > 0) && row.reduce((sum, width) => sum + Math.abs(width), 0) === 100);
+  } catch { return false; }
+}
+
 function validLayoutValues(values) {
   const ncol = values.get("layout-ncol");
   const nrow = values.get("layout-nrow");
   const align = values.get("layout-align");
   const array = values.get("layout");
+  const valign = values.get("layout-valign");
   if (ncol !== undefined && !/^[1-8]$/.test(ncol)) return false;
   if (nrow !== undefined && !/^[1-8]$/.test(nrow)) return false;
   if (align !== undefined && !/^(?:left|center|right|default)$/.test(align)) return false;
-  if (array !== undefined && !parseLayoutArray(array)) return false;
+  if (valign !== undefined && !/^(?:top|center|bottom)$/.test(valign)) return false;
+  if (array !== undefined && !parseLayoutArray(array) && !percentageLayoutArray(array)) return false;
   return true;
 }
 
@@ -192,8 +212,9 @@ export function parseQuartoDiv(raw, parseBody) {
   const body = raw.slice(bodyStart, bodyEnd);
   const bounds = nativeDivBodyBounds(body);
   const inner = body.slice(bounds.start, bounds.end);
-  if (!inner.trim()) return null;
-  const content = inner ? parseBody(inner) : [];
+  if (!inner.trim() && !isEmptyDiv(`quarto-${head.kind}`, body)) return null;
+  const parsed = inner ? parseBody(inner) : [emptyDivParagraph(body)];
+  const content = head.kind === "div" ? videosAsObjects(parsed) : parsed;
   const value = {
     type: "container",
     attrs: {
@@ -227,6 +248,7 @@ export function serializeQuartoDiv(value, renderBlock) {
   const bodyStart = linesList[first].end;
   const bodyEnd = linesList[last].start;
   const originalBody = raw.slice(bodyStart, bodyEnd);
+  if (!originalBody.trim()) return raw.slice(0, bodyStart) + fillEmptyDiv(originalBody, value.content || [], renderBlock, nativeNewline(raw)) + raw.slice(bodyEnd);
   const { leading, trailing } = nativeDivBodyBounds(originalBody);
   const rendered = value.content?.length
     ? joinBlocks((child, format) => renderBlock(child, format), value.content, "quarto", nativeNewline(raw)).replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "")

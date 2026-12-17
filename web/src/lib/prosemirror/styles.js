@@ -1,3 +1,5 @@
+import { scanTypstLiteralLayout } from "./typst-literal-layout.js";
+import { markupGroupEnd } from "./typst-content-calls.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
 
 const safeLength = value => /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%)$/.test(value);
@@ -214,7 +216,7 @@ export function scanStyleInline(source, format, context = {}) {
   const found = [];
   if (format === "latex") {
     // Each argument owns its original delimiters, so edits retain native spelling.
-    for (const match of source.matchAll(/\\(added|deleted|lettrine|epigraph)(?![A-Za-z@])[ \t]*/g)) {
+    for (const match of source.matchAll(/\\(added|deleted|lettrine|epigraph|IEEEPARstart|uppercase|lowercase|beamerbutton|so|MakeUppercase)(?![A-Za-z@])[ \t]*/g)) {
       if (escapedAt(source, match.index)) continue;
       let cursor = match.index + match[0].length;
       if (source[cursor] === "[") {
@@ -223,7 +225,7 @@ export function scanStyleInline(source, format, context = {}) {
         cursor = end;
         while (/[ \t]/.test(source[cursor] || "")) cursor++;
       }
-      const args = [], count = ["lettrine", "epigraph"].includes(match[1]) ? 2 : 1;
+      const args = [], count = ["lettrine", "epigraph", "IEEEPARstart"].includes(match[1]) ? 2 : 1;
       for (let n = 0; n < count; n++) {
         if (source[cursor] !== "{") break;
         const end = balancedGroupEnd(source, cursor, "{", "}");
@@ -239,7 +241,7 @@ export function scanStyleInline(source, format, context = {}) {
           textWrapper: true,
           type: match[1] === "deleted" ? "strike" : match[1] === "added" ? "underline" : "normal",
           open: source.slice(from, arg.open + 1), close: "}",
-          ...(["epigraph", "lettrine"].includes(match[1]) ? { variant: `${match[1]}-${n ? "author" : "text"}` } : {}) });
+          ...(["epigraph", "lettrine", "IEEEPARstart"].includes(match[1]) ? { variant: `${match[1]}-${n ? "author" : "text"}` } : {}) });
       }
     }
     const boxes = /\\(fbox|framebox|colorbox|fcolorbox|scalebox|raisebox|parbox)(?![A-Za-z@])[ \t]*/g;
@@ -309,6 +311,8 @@ export function scanStyleInline(source, format, context = {}) {
           content = source.slice(visibleFrom, contentEnd);
         }
       }
+      const strut = /^\\strut(?![A-Za-z@])[ \t]*/.exec(content);
+      if (strut) { visibleFrom += strut[0].length; content = source.slice(visibleFrom, contentEnd); }
       if (!content.trim() || /[{}]/.test(content)) continue;
       let safeBody = true;
       for (let i = 0; i < content.length; i++) {
@@ -489,6 +493,7 @@ export function scanStyleInline(source, format, context = {}) {
         type: "text_style", open: source.slice(match.index, cursor + 1), close: "]", args });
     }
   }
+  found.push(...scanTypstLiteralLayout(source));
   const re = /#(underline|strike|smallcaps|highlight|super|sub|text|box)\b/g;
   for (const match of source.matchAll(re)) {
     if (match[1] === "box" && escapedAt(source, match.index)) continue;
@@ -503,7 +508,7 @@ export function scanStyleInline(source, format, context = {}) {
       while (/[ \t]/.test(source[cursor] || "\0")) cursor++;
     }
     if (source[cursor] !== "[") continue;
-    const end = balancedGroupEnd(source, cursor, "[", "]");
+    const end = markupGroupEnd(source, cursor);
     if (end == null || /[\r\n]/.test(source.slice(match[1] === "text" ? cursor : match.index, end))) continue;
     if (match[1] === "box") {
       const content = source.slice(cursor + 1, end - 1);
