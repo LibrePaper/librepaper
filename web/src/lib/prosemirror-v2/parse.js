@@ -442,7 +442,7 @@ export function parseDocument(source, format) {
       if ((format === "markdown" || format === "quarto") && at === 0 && line === "---") {
         const close = /^---[ \t]*$/gm; close.lastIndex = lineEnd;
         const found = close.exec(source), finish = found ? found.index + found[0].length : to;
-        const metadata = found && yamlFrontMatter(source, found.index);
+        const metadata = found && yamlFrontMatter(source, found.index, format);
         result.push(metadata ? { kind: "container", role: "front-matter", from: at, to: finish, children: metadata.map(block => block.yaml
           ? { kind: block.kind, from: block.from, to: block.to, level: 1, inline: yamlInline(block) } : opaque(block.from, block.to)) } : opaque(at, finish));
         at = finish; continue;
