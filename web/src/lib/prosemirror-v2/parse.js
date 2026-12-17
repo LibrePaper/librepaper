@@ -97,6 +97,7 @@ export function parseDocument(source, format) {
       result.push(field);
     };
     let at = from, plain = from;
+    const closers = new Set(); // Typst: the `]` that close brackets read as text.
     const specials = "$`\\" + (format === "latex" ? "{}%&#^~" : format === "typst" ? "#@[]{}" : "[]<>@{}");
     const emit = token => {
       literal(plain, at);
@@ -155,6 +156,12 @@ export function parseDocument(source, format) {
         if (code) return { to: code };
         const argument = latexTextArgument(source, at, to, macros, textGroupEnd);
         if (argument) return { ...argument, hidden: argument.bodyFrom == null };
+      }
+      if (format === "typst" && (char === "[" || char === "]")) {
+        // Balanced brackets are text. Only a bracket that closes one stays an object, and `[a](b)` stays one.
+        if (closers.delete(at)) return null;
+        const end = char === "[" ? endGroup(at) : null;
+        if (end != null && end <= to && source[end] !== "(") { closers.add(end - 1); return null; }
       }
       const command = format === "typst" && char === "#" ? /^#(strong|emph|super|sub)\[/.exec(source.slice(at, to)) : null;
       let delimiter = format === "latex" ? null : char === "*" && markdown && source[at + 1] === "*" ? "**"
@@ -585,22 +592,25 @@ export function parseDocument(source, format) {
           result.push({ ...prose(body, format === "latex" ? finish - 1 : lineEnd, "heading", { level }), from: at, to: lineEnd, ...extents }); at = lineEnd; continue;
         }
       }
-      if (format === "typst" && !line.startsWith("#")) {
+      // A line that starts with a link or text call holding its body is a paragraph, not an object.
+      const bodied = format === "typst" && /^#[A-Za-z_][\w-]*[([]/.test(line) && typstTokenAt(source, start, to, comments)?.bodyFrom != null;
+      if (format === "typst" && (bodied || !line.startsWith("#"))) {
         let finish = lineEnd;
-        for (let scan = start; scan < lineEnd; scan++) {
+        for (let scan = start; scan < finish; scan++) {
           if (comments.has(scan)) { scan = comments.get(scan) - 1; continue; }
-          const link = linkEnd(scan, lineEnd);
+          const link = linkEnd(scan, finish);
           if (link) { scan = link - 1; continue; }
           if (source[scan] === "\\") { scan++; continue; }
           if (source[scan] === "`") {
-            const marker = /^`+/.exec(source.slice(scan, lineEnd))[0];
+            const marker = /^`+/.exec(source.slice(scan, finish))[0];
             const end = source.indexOf(marker, scan + marker.length);
-            if (end < 0 || end >= lineEnd) break;
+            if (end < 0 || end >= finish) break;
             scan = end + marker.length - 1; continue;
           }
           if (source[scan] === "#" || source[scan] === "$") {
             const token = typstTokenAt(source, scan, to, comments);
-            if (token && token.to > finish) finish = token.to;
+            // The rest of a body's last line belongs to the paragraph, and may start the next call.
+            if (token && token.to > finish) finish = token.bodyFrom == null ? token.to : Math.min(to, source.indexOf("\n", token.to - 1) + 1 || to);
             if (token) scan = token.to - 1;
           }
         }
@@ -614,7 +624,7 @@ export function parseDocument(source, format) {
       }
       const item = format === "latex" ? null : (format === "typst" ? /^(?:[-+] |\d+[.)] |\/ +)/ : /^(?:[-+] |\d+[.)] )/).exec(source.slice(start, lineEnd));
       if (item) result.push({ ...prose(start + item[0].length, lineEnd, "item", { marker: item[0] }), from: at, to: lineEnd });
-      else if ((format === "markdown" || format === "quarto") && /^<\/?[A-Za-z][\w:-]*(?:\s|>)/.test(line) || format === "latex" && /^\\/.test(line) && !escapeAt(source, start, format) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) && !/^#(?:strong|emph)\[/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
+      else if ((format === "markdown" || format === "quarto") && /^<\/?[A-Za-z][\w:-]*(?:\s|>)/.test(line) || format === "latex" && /^\\/.test(line) && !escapeAt(source, start, format) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) && !bodied && !/^#(?:strong|emph)\[/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
         const finish = protectedEnd(start, lineEnd, to);
         result.push(opaque(at, finish)); at = finish; continue;
       }

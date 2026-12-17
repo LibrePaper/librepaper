@@ -2,7 +2,7 @@ import { balancedGroupEnd, typstLinks } from "../prosemirror/inline-scanner.js";
 
 const closers = { "(": ")", "[": "]", "{": "}", "$": "$" };
 // These embed an expression whose end brackets alone do not show.
-const statement = /(?:let|set|show|if|for|while|context|import|include|return|break|continue)(?![\p{L}\p{N}_-])/uy;
+export const statement = /(?:let|set|show|if|for|while|context|import|include|return|break|continue)(?![\p{L}\p{N}_-])/uy;
 const identifier = /[\p{L}_][\p{L}\p{N}_-]*/uy;
 const label = /<[\p{L}_][\w:.-]*>/uy;
 const track = /^(?:auto|(?:\d+(?:\.\d+)?|\.\d+)(?:fr|pt|mm|cm|in|em|%))$/;

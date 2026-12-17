@@ -1,5 +1,5 @@
 import { coverTypstLinks } from "../prosemirror/inline-scanner.js";
-import { typstScanner, typstTableAt } from "./typsttable.js";
+import { statement, typstScanner, typstTableAt } from "./typsttable.js";
 import { styleMark } from "./styles.js";
 import { typstStringRuns } from "./typst-string.js";
 import { figureWidth } from "../prosemirror/figure-width.js";
@@ -62,12 +62,24 @@ export function typstTokenAt(source, from, limit, comments = new Map()) {
     return { kind: "opaque", to };
   }
   if (char === "#") {
-    if (rest.startsWith("#link(")) {
-      const call = groupEnd(source, from + 5, limit, comments);
-      const target = call == null ? "" : source.slice(from + 6, call - 1).trim();
-      if ((label.test(target) || /^"[^"\\\r\n]*"$/.test(target)) && call < limit && source[call] === "[") {
-        const end = groupEnd(source, call, limit, comments);
-        if (end != null && source[end - 1] === "]") return { kind: "prose", bodyFrom: call + 1, bodyTo: end - 1, to: labelEnd(source, end, limit) };
+    // A link, or a known text call, whose one trailing `[body]` ends the expression: arguments stay protected.
+    const word = /^#([A-Za-z_][\w-]*)/.exec(rest)?.[1], open = from + 1 + (word?.length ?? 0);
+    statement.lastIndex = from + 1;
+    if (word !== "context" && statement.test(source)) { // Control flow and definitions are code, never text.
+      const end = typstScanner(source, limit, comments).tokenEnd(from, "[") ?? limit;
+      return { kind: "opaque", to: end < limit && source[end] === ";" ? end + 1 : end };
+    }
+    if (word === "link" || bodyCalls.has(word)) {
+      const args = source[open] === "(" ? groupEnd(source, open, limit, comments) : null, at = args ?? open;
+      const target = args == null ? "" : source.slice(open + 1, args - 1).trim();
+      const ready = word === "link" ? args != null && (label.test(target) || /^"[^"\\\r\n]*"$/.test(target)) : source[open] !== "(" || args != null;
+      const end = ready && at < limit && source[at] === "[" ? groupEnd(source, at, limit, comments) : null;
+      const chained = end != null && end < limit && (pairs[source[end]] || source[end] === "." && name.test(source[end + 1] || ""));
+      // A blank line, or a list or heading marker at a line start, would make the body more than prose.
+      const words = end != null && (at + 2 === end && word !== "box" || hasText(source, at + 1, end - 1, comments));
+      if (words && !chained && !/\n[ \t]*\r?\n|(?:^|\n)[ \t]*(?:[-+] |=+ |\/ |\d+[.)] )/.test(source.slice(at + 1, end - 1))) {
+        const stop = end < limit && source[end] === ";" ? end + 1 : end;
+        return { kind: "prose", bodyFrom: at + 1, bodyTo: end - 1, to: labelEnd(source, stop, limit) };
       }
     }
     let to;
@@ -92,6 +104,17 @@ export function typstTokenAt(source, from, limit, comments = new Map()) {
   return null;
 }
 
+/** Whether a body holds words, or a nested call that has some, not only other expressions and white space. */
+function hasText(source, from, to, comments) {
+  for (let at = from; at < to; at++) {
+    if (comments.has(at)) { at = comments.get(at) - 1; continue; }
+    const token = source[at] === "#" ? typstTokenAt(source, at, to, comments) : null;
+    if (token?.bodyFrom != null) return true; // Its own check has passed already.
+    if (token) at = token.to - 1;
+    else if (/\S/.test(source[at])) return true;
+  }
+  return false;
+}
 function textArguments(source, from, to, comments) {
   const ranges = [], { tokenEnd } = typstScanner(source, to, comments); let start = from;
   for (let at = from; at < to; at = tokenEnd(at, "(")) {
@@ -117,6 +140,8 @@ function literalTextParts(source, from, to, comments, kind = "prose") {
   return null;
 }
 const textCalls = new Set(["align", "block", "quote", "text", "pad", "move", "rotate", "scale", "skew", "underline", "overline", "strike", "highlight", "smallcaps", "emph", "strong", "super", "sub", "upper", "lower", "place", "rect", "ellipse", "circle", "square"]);
+// A box is inline content; at a line start it would become a block, so only the inline scanner knows it.
+const bodyCalls = new Set([...textCalls, "box"]);
 
 /** Literal text-bearing fields of known Typst calls; all other arguments stay native. */
 export function typstTextBlockAt(source, from, limit, comments = new Map()) {

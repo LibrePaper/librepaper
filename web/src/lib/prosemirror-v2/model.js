@@ -247,6 +247,12 @@ function guardMathEdit({ source, format, fields, blocks }, plan, field) {
   if (alone && sameDollars(local.blocks, parseDocument(next, format).blocks)) return plan;
   return sameDollars(blocks, parseDocument(plan.source, format).blocks) ? plan : null;
 }
+/** Brackets balance in Typst markup: a plan may not remove, or wrap, half of a pair. Escapes do not count. */
+function splitsBrackets(source, plan) {
+  let depth = 0;
+  for (const bracket of source.slice(plan.changes[0].from, plan.changes.at(-1).to).replace(/\\./gs, "").replace(/[^[\]]/g, "")) if ((depth += bracket === "[" ? 1 : -1) < 0) return true;
+  return depth !== 0;
+}
 /** Apply a semantic operation to one immutable native-source snapshot. */
 export function planEdit(snapshot, op) {
   const gap = op && ownedField(snapshot, op.id)?.field;
@@ -258,7 +264,8 @@ export function planEdit(snapshot, op) {
   }
   const plan = planChange(snapshot, op);
   const field = plan && snapshot.fields[Number(op.id.slice(1))];
-  if (plan && snapshot.format === "typst" && spelling(field) !== "typst-string" && movesTypstMarkup(snapshot.source, plan)) return null;
+  if (plan && snapshot.format === "typst" && spelling(field) !== "typst-string" &&
+      (movesTypstMarkup(snapshot.source, plan) || splitsBrackets(snapshot.source, plan))) return null;
   if (plan && (snapshot.format === "markdown" || snapshot.format === "quarto") && !keepsSpans(snapshot.source, field, plan)) return null;
   return plan && guardMathEdit(snapshot, guardLinkEdit(field, plan), field);
 }
