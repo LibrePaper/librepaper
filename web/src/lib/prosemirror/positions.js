@@ -23,6 +23,17 @@ const isText = node => node.isText || node.type?.name === "text";
 const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 const positionMapInternals = new WeakMap();
 
+const indexed = key => /^(?:0|[1-9]\d*)$/.test(String(key));
+function shiftedArray(source, shift) {
+  return new Proxy(source, {
+    get(target, key, receiver) {
+      const value = Reflect.get(target, key, receiver);
+      if (!indexed(key)) return value;
+      return shift(value, Number(key));
+    },
+  });
+}
+
 function makePositionMap(data) {
   const { visualPoints, sourcePoints, textIntervals, blocks, failedVisualAt, failedSourceAt } = data;
   const lowerBound = (items, key, value) => {
@@ -1150,37 +1161,55 @@ export function advancePlainMap(baseMap, blockIndex, newParagraph, change) {
   const sourceDelta = change.insert.length - change.expected.length;
   if (visualDelta !== sourceDelta) return null;
   const oldVisualEnd = interval.visualEnd, oldSourceEnd = interval.sourceEnd;
-  const nextVisualEnd = oldVisualEnd + visualDelta, nextSourceEnd = oldSourceEnd + sourceDelta;
-  const visualPoints = state.visualPoints.map(point => {
-    if (point.visual >= oldVisualEnd && point.source >= oldSourceEnd) return { ...point, visual: point.visual + visualDelta, source: point.source + sourceDelta };
-    return point;
-  });
-  const sourcePoints = state.sourcePoints.map(point => {
-    if (point.visual >= oldVisualEnd && point.source >= oldSourceEnd) return { ...point, visual: point.visual + visualDelta, source: point.source + sourceDelta };
-    return point;
-  });
-  const textIntervals = state.textIntervals.map((item, index) => {
-    if (index === intervalIndex) return { ...item, visualEnd: nextVisualEnd, sourceEnd: nextSourceEnd, boundaries: null };
-    if (item.visualStart >= oldVisualEnd && item.sourceStart >= oldSourceEnd) return {
-      ...item, visualStart: item.visualStart + visualDelta, visualEnd: item.visualEnd + visualDelta,
-      sourceStart: item.sourceStart + sourceDelta, sourceEnd: item.sourceEnd + sourceDelta,
+  // Repeated edits within one plain paragraph share the same immutable backing
+  // arrays. Keep one cumulative suffix shift instead of copying every map entry
+  // after each keystroke. A different edited block materializes the view once,
+  // bounding the representation to a single shift and preventing chains.
+  const reusable = state.lazySuffix?.blockIndex === blockIndex && state.lazySuffix.intervalIndex === intervalIndex;
+  const base = reusable ? state.lazySuffix.base : state.lazySuffix ? {
+    visualPoints: Array.from(state.visualPoints), sourcePoints: Array.from(state.sourcePoints),
+    textIntervals: Array.from(state.textIntervals), blocks: Array.from(state.blocks),
+  } : {
+    visualPoints: state.visualPoints, sourcePoints: state.sourcePoints,
+    textIntervals: state.textIntervals, blocks: state.blocks,
+  };
+  const previous = reusable ? state.lazySuffix : null;
+  const totalVisual = (previous?.visualDelta ?? 0) + visualDelta;
+  const totalSource = (previous?.sourceDelta ?? 0) + sourceDelta;
+  const visualThreshold = previous?.visualThreshold ?? oldVisualEnd;
+  const sourceThreshold = previous?.sourceThreshold ?? oldSourceEnd;
+  const suffix = {
+    base, blockIndex, intervalIndex, visualThreshold, sourceThreshold,
+    visualDelta: totalVisual, sourceDelta: totalSource,
+  };
+  const visualPoints = shiftedArray(base.visualPoints, point =>
+    point && point.visual >= visualThreshold && point.source >= sourceThreshold
+      ? { ...point, visual: point.visual + totalVisual, source: point.source + totalSource } : point);
+  const sourcePoints = shiftedArray(base.sourcePoints, point =>
+    point && point.visual >= visualThreshold && point.source >= sourceThreshold
+      ? { ...point, visual: point.visual + totalVisual, source: point.source + totalSource } : point);
+  const textIntervals = shiftedArray(base.textIntervals, (item, index) => {
+    if (!item) return item;
+    if (index === intervalIndex) return { ...item, visualEnd: item.visualEnd + totalVisual, sourceEnd: item.sourceEnd + totalSource, boundaries: null };
+    if (item.visualStart >= visualThreshold && item.sourceStart >= sourceThreshold) return {
+      ...item, visualStart: item.visualStart + totalVisual, visualEnd: item.visualEnd + totalVisual,
+      sourceStart: item.sourceStart + totalSource, sourceEnd: item.sourceEnd + totalSource,
     };
     return item;
   });
-  const updatedBlocks = state.blocks.map((block, index) => {
-    if (index === blockIndex) {
-      return { ...block, to: block.to + visualDelta, end: block.end + sourceDelta, node: newParagraph };
-    }
+  const blocks = shiftedArray(base.blocks, (block, index) => {
+    if (!block) return block;
+    if (index === blockIndex) return { ...block, to: block.to + totalVisual, end: block.end + totalSource, node: newParagraph };
     if (index > blockIndex) return {
-      ...block, from: block.from + visualDelta, to: block.to + visualDelta,
-      start: block.start == null ? null : block.start + sourceDelta,
-      end: block.end == null ? null : block.end + sourceDelta,
+      ...block, from: block.from + totalVisual, to: block.to + totalVisual,
+      start: block.start == null ? null : block.start + totalSource,
+      end: block.end == null ? null : block.end + totalSource,
     };
     return block;
   });
   const nextData = {
-    format: state.format, visualPoints, sourcePoints, textIntervals, blocks: updatedBlocks,
-    failedVisualAt: null, failedSourceAt: null, sorted: true,
+    format: state.format, visualPoints, sourcePoints, textIntervals, blocks,
+    failedVisualAt: null, failedSourceAt: null, sorted: true, lazySuffix: suffix,
   };
   const nextMap = makePositionMap(nextData);
   positionMapInternals.set(nextMap, nextData);

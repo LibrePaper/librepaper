@@ -1394,7 +1394,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         retainRejectedDraft(state, "source-changed");
         return;
       }
-      snapshots.advancePlainWordEdit({ source: session.source, plan, beforeDoc: session.state.doc, afterDoc: state.doc, format });
+      snapshots.advancePlainWordEdit({ source: session.source, plan, beforeDoc: session.state.doc, afterDoc: state.doc, format, transactions: completedTransactions });
       draft = plan.source;
       committedState = view.state;
       if (plan.source === session.source) snapshots.clear();
@@ -1498,7 +1498,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
             retainRejectedDraft(state, "source-changed");
           } else {
             snapshots.advancePlainWordEdit({
-              source: baseSource, plan, beforeDoc: committedState.doc, afterDoc: state.doc, format,
+              source: baseSource, plan, beforeDoc: committedState.doc, afterDoc: state.doc, format, transactions: transactionsToCommit,
             });
             draft = plan.source;
             if (typeof recoverableDraft === "string") {

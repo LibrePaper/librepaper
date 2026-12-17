@@ -12,6 +12,26 @@ const plainText = paragraph => {
   return value;
 };
 
+// Use a single real transaction step to locate the touched top-level child
+// without recursively diffing both complete documents. Identity proves the
+// supplied documents are exactly the step's before/after pair.
+const replaceStepWindow = (transactions, beforeDoc, afterDoc) => {
+  if (!Array.isArray(transactions) || transactions.length !== 1 || !beforeDoc || !afterDoc) return null;
+  const transaction = transactions[0];
+  if (transaction.before !== beforeDoc || transaction.doc !== afterDoc || transaction.steps?.length !== 1) return null;
+  const step = transaction.steps[0];
+  if (step?.jsonID !== "replace" || !Number.isInteger(step.from) || !Number.isInteger(step.to) ||
+      step.to < step.from || !step.slice || step.slice.openStart !== 0 || step.slice.openEnd !== 0) return null;
+  const oldEndPos = Math.max(step.from, step.to - 1);
+  const newEndPos = Math.max(step.from, step.from + step.slice.size - 1);
+  if (oldEndPos > beforeDoc.content.size || newEndPos > afterDoc.content.size) return null;
+  const oldStart = beforeDoc.childAfter(step.from), newStart = afterDoc.childAfter(step.from);
+  const oldEnd = beforeDoc.childAfter(oldEndPos), newEnd = afterDoc.childAfter(newEndPos);
+  if (oldStart.index !== newStart.index || oldStart.index !== oldEnd.index || oldStart.index !== newEnd.index ||
+      !oldStart.node || !newStart.node) return null;
+  return { start: oldStart, end: oldEnd, newStart, newEnd };
+};
+
 /** Memoizes the authoritative PM document and its native/visual position map. */
 export function createSnapshotCache({ parse, map }) {
   const snapshots = new Map();
@@ -34,18 +54,26 @@ export function createSnapshotCache({ parse, map }) {
    * Advance the cache without reparsing a single plain prose edit.
    * Every condition is conservative; callers can simply fall back to get().
    */
-  const advancePlainWordEdit = ({ source, plan, beforeDoc, afterDoc, format }) => {
+  const advancePlainWordEdit = ({ source, plan, beforeDoc, afterDoc, format, transactions = null }) => {
     const base = get(source);
     // The same source can be shown with or without a blank paragraph. Keep only what the view shows.
     if (plan?.source !== source && afterDoc && snapshots.get(plan?.source)?.doc.content.size !== afterDoc.content.size) snapshots.delete(plan?.source);
     if (!plan || typeof plan.source !== "string" || plan.changes?.length !== 1 ||
         !beforeDoc || !afterDoc || beforeDoc.childCount !== afterDoc.childCount) return null;
-    const start = beforeDoc.content.findDiffStart(afterDoc.content);
-    const end = beforeDoc.content.findDiffEnd(afterDoc.content);
-    if (start == null || !end || beforeDoc.childCount !== base.doc.childCount) return null;
-    const oldStart = beforeDoc.childAfter(start), newStart = afterDoc.childAfter(start);
-    const oldEnd = beforeDoc.childAfter(Math.max(start, end.a - 1));
-    const newEnd = afterDoc.childAfter(Math.max(start, end.b - 1));
+    let window = replaceStepWindow(transactions, beforeDoc, afterDoc);
+    if (!window) {
+      const start = beforeDoc.content.findDiffStart(afterDoc.content);
+      const end = beforeDoc.content.findDiffEnd(afterDoc.content);
+      if (start == null || !end) return null;
+      window = {
+        start: beforeDoc.childAfter(start),
+        end: beforeDoc.childAfter(Math.max(start, end.a - 1)),
+        newStart: afterDoc.childAfter(start),
+        newEnd: afterDoc.childAfter(Math.max(start, end.b - 1)),
+      };
+    }
+    if (beforeDoc.childCount !== base.doc.childCount) return null;
+    const { start: oldStart, end: oldEnd, newStart, newEnd } = window;
     if (oldStart.index !== newStart.index || oldStart.index !== oldEnd.index || oldStart.index !== newEnd.index || !oldStart.node || !newStart.node) return null;
     const changedIndex = oldStart.index;
     const baseBlock = base.doc.child(changedIndex), oldBlock = oldStart.node, newBlock = newStart.node;
