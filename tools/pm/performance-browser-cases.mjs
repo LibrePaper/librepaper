@@ -104,35 +104,23 @@ async function installCapture(page) {
     const pm = document.querySelector(".pm-paper")?.pmEditor;
     if (!pm) throw new Error("No mounted ProseMirror editor");
     window.__pmPerfCapture?.stop?.();
-    const samples = { syncMs: [], inputToPaintMs: [], keyTaskMs: [], pendingInputAt: null };
-    let taskTimingActive = false;
-    let keyTaskPending = 0;
+    const samples = { syncMs: [], inputToPaintMs: [], keyCycleMs: [], pendingInputAt: null };
+    let keyTimingActive = false;
     const pendingKeyDown = [];
-    const keyTaskWaiters = [];
-    const channel = new MessageChannel();
-    const settleKeyTaskWaiters = () => {
-      if (keyTaskPending || pendingKeyDown.length) return;
-      for (const resolve of keyTaskWaiters.splice(0)) resolve();
-    };
-    channel.port1.onmessage = event => {
-      samples.keyTaskMs.push(performance.now() - event.data);
-      keyTaskPending--;
-      settleKeyTaskWaiters();
-    };
     const keydown = event => {
-      if (!taskTimingActive || event.key.length !== 1 || event.altKey || event.ctrlKey || event.metaKey) return;
-      pendingKeyDown.push(performance.now());
+      if (!keyTimingActive || event.key.length !== 1 || event.altKey || event.ctrlKey || event.metaKey) return;
+      pendingKeyDown.push({ key: event.key, at: performance.now() });
     };
-    const input = event => {
-      if (!taskTimingActive || !/^insertText/.test(event.inputType || "")) return;
-      const started = pendingKeyDown.shift();
-      if (started == null) return;
-      keyTaskPending++;
-      channel.port2.postMessage(started);
+    const keyup = event => {
+      if (!keyTimingActive || event.key.length !== 1 || event.altKey || event.ctrlKey || event.metaKey) return;
+      const index = pendingKeyDown.findIndex(pending => pending.key === event.key);
+      if (index < 0) return;
+      const [{ at }] = pendingKeyDown.splice(index, 1);
+      samples.keyCycleMs.push(performance.now() - at);
     };
     const beforeInput = () => { samples.pendingInputAt = performance.now(); };
     document.addEventListener("keydown", keydown, true);
-    document.addEventListener("input", input, true);
+    document.addEventListener("keyup", keyup, true);
     document.addEventListener("beforeinput", beforeInput, true);
     const dispatch = pm.dispatch.bind(pm);
     pm.dispatch = transaction => {
@@ -148,24 +136,19 @@ async function installCapture(page) {
       return value;
     };
     window.__pmPerfCapture = {
-      reset() { samples.syncMs.length = 0; samples.inputToPaintMs.length = 0; samples.keyTaskMs.length = 0; samples.pendingInputAt = null; },
-      beginKeyTask() { taskTimingActive = true; pendingKeyDown.length = 0; },
-      flushKeyTask() {
-        if (pendingKeyDown.length) throw new Error("Missing input event after keydown");
-        if (!keyTaskPending) return Promise.resolve();
-        return new Promise(resolve => keyTaskWaiters.push(resolve));
+      reset() { samples.syncMs.length = 0; samples.inputToPaintMs.length = 0; samples.keyCycleMs.length = 0; samples.pendingInputAt = null; },
+      beginKeyTiming() { keyTimingActive = true; pendingKeyDown.length = 0; },
+      endKeyTiming() {
+        keyTimingActive = false;
+        if (pendingKeyDown.length) throw new Error(`Missing keyup for ${pendingKeyDown.length} printable keydown event(s)`);
       },
-      endKeyTask() { taskTimingActive = false; pendingKeyDown.length = 0; settleKeyTaskWaiters(); },
-      read() { return { syncMs: [...samples.syncMs], inputToPaintMs: [...samples.inputToPaintMs], keyTaskMs: [...samples.keyTaskMs] }; },
+      read() { return { syncMs: [...samples.syncMs], inputToPaintMs: [...samples.inputToPaintMs], keyCycleMs: [...samples.keyCycleMs] }; },
       stop() {
-        taskTimingActive = false;
+        keyTimingActive = false;
         document.removeEventListener("keydown", keydown, true);
-        document.removeEventListener("input", input, true);
+        document.removeEventListener("keyup", keyup, true);
         document.removeEventListener("beforeinput", beforeInput, true);
         pm.dispatch = dispatch;
-        channel.port1.close();
-        channel.port2.close();
-        settleKeyTaskWaiters();
       },
     };
   });
@@ -254,7 +237,7 @@ export async function checkPerformance(page, {
   }, corpus);
   console.log(`PM_PERF_META ${JSON.stringify(metadata)}`);
   const report = { benchmark: "prosemirror-section-8", startedAt: new Date().toISOString(), targets: { syncMedianMs: 8, syncP95Ms: 16, inputToPaintP95Ms: 50 },
-    keyTaskLatencyUpperBound: "keydown capture through input handling and a following MessageChannel task; includes event-loop queue delay and is not pure handler time or paint latency",
+    keydownToKeyupLatencyUpperBound: "matched printable keydown-to-keyup duration during synthetic delay:0 typing; includes browser/Playwright event-cycle delay and synchronous input handling, but is not framework-only time or paint latency",
     records: [] };
   for (const { format, workload, source, sourceSha256 } of corpus) {
     const record = { format, workload, sourceChars: source.length, sourceSha256, status: "ok", warmTrials: [], paste: null, remoteBurst: null, layout: null };
@@ -281,7 +264,7 @@ export async function checkPerformance(page, {
 
       phase = "warm-typing";
       await bounded(async () => {
-        const sync = [], paint = [], keyTask = [];
+        const sync = [], paint = [], keyCycle = [];
         for (let trial = 0; trial < warmTrials; trial++) {
           await bounded(() => page.evaluate(() => window.__pmPerfCapture.reset()), "warm-reset");
           const began = performance.now();
@@ -294,21 +277,20 @@ export async function checkPerformance(page, {
           }), "warm-selection");
           if (!ready) throw new Error("Warm typing target is not editable");
           if (trial === 0) await startLayoutProbe(page);
-          await bounded(() => page.evaluate(() => window.__pmPerfCapture.beginKeyTask()), "key-task-start");
+          await bounded(() => page.evaluate(() => window.__pmPerfCapture.beginKeyTiming()), "key-timing-start");
           await bounded(() => page.keyboard.type("x".repeat(keystrokesPerTrial), { delay: 0 }), "warm-key-input", 30000);
-          await bounded(() => page.evaluate(() => window.__pmPerfCapture.flushKeyTask()), "key-task-drain");
-          await bounded(() => page.evaluate(() => window.__pmPerfCapture.endKeyTask()), "key-task-stop");
+          await bounded(() => page.evaluate(() => window.__pmPerfCapture.endKeyTiming()), "key-timing-stop");
           await bounded(() => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))), "warm-paint");
           const elapsedMs = performance.now() - began;
           const metrics = await page.evaluate(() => window.__pmPerfCapture.read());
-          if ([metrics.syncMs, metrics.inputToPaintMs, metrics.keyTaskMs].some(series => series.length !== keystrokesPerTrial)) {
-            throw new Error("Warm typing needs one dispatch, paint and key-task sample per keystroke");
+          if ([metrics.syncMs, metrics.inputToPaintMs, metrics.keyCycleMs].some(series => series.length !== keystrokesPerTrial)) {
+            throw new Error("Warm typing needs one dispatch, paint and keydown-to-keyup sample per keystroke");
           }
           sync.push(...metrics.syncMs);
           paint.push(...metrics.inputToPaintMs);
-          keyTask.push(...metrics.keyTaskMs);
+          keyCycle.push(...metrics.keyCycleMs);
           record.warmTrials.push({ trial: trial + 1, wallMs: Number(elapsedMs.toFixed(3)), transactions: metrics.syncMs.length,
-            sync: summarize(metrics.syncMs), inputToPaint: summarize(metrics.inputToPaintMs), keyTaskLatencyUpperBound: summarize(metrics.keyTaskMs) });
+            sync: summarize(metrics.syncMs), inputToPaint: summarize(metrics.inputToPaintMs), keydownToKeyupLatencyUpperBound: summarize(metrics.keyCycleMs) });
           if (trial === 0) {
             await bounded(() => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 350))))), "layout-frames");
             record.layout = await stopLayoutProbe(page);
@@ -319,7 +301,7 @@ export async function checkPerformance(page, {
         if (afterWarm !== expectedWarm) throw new Error("Warm typing changed unexpected native source");
         if (!sync.length || !paint.length) throw new Error("Warm typing produced no synchronous transaction or input-to-paint timings");
         record.warmAggregate = { synchronousTransactionMs: summarize(sync), inputToPaintApproximationMs: summarize(paint),
-          keyTaskLatencyUpperBoundMs: summarize(keyTask), memoryAfterTyping: await memory(page) };
+          keydownToKeyupLatencyUpperBoundMs: summarize(keyCycle), memoryAfterTyping: await memory(page) };
       }, phase);
 
       phase = "large-paste";
