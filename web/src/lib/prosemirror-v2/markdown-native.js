@@ -1,13 +1,20 @@
+import { styleMark, scriptMark } from "./styles.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { markdownEntityAt } from "../prosemirror/markdown-inline-source.js";
 import { latexEnvironment } from "../prosemirror/advanced.js";
+import { captionEscape } from "./cells.js";
 
 const lineAt = (source, at, limit) => {
   const next = source.indexOf("\n", at), to = next < 0 ? limit : Math.min(limit, next + 1);
   return { to, text: source.slice(at, to).replace(/\r?\n$/, "") };
 };
+/** End of a Markdown bracket group on one line; a quote inside it is plain text. */
+export function bracketEnd(source, at, limit = lineAt(source, at, source.length).to) {
+  const end = balancedGroupEnd(source.slice(at, limit).replaceAll('"', " "), 0, "[", "]");
+  return end == null ? null : at + end;
+}
 const group = (source, at, limit, open, close) => {
-  const end = balancedGroupEnd(source, at, open, close);
+  const end = open === "[" ? bracketEnd(source, at, limit) : balancedGroupEnd(source, at, open, close);
   return end != null && end <= limit ? end : null;
 };
 // Destination whitespace is allowed only before a properly delimited title.
@@ -77,6 +84,26 @@ function imageOrLink(source, at, limit) {
   return end == null ? null : { to: end, image, generated, bodyFrom: open + 1, bodyTo: labelEnd - 1 };
 }
 
+/** End of the math that a dollar opens under Pandoc's rules, or null for text. `quote` is a cell caption's YAML quote. */
+export function markdownMathEnd(source, at, limit, quote, kind) {
+  // Prose is projected line by line, but math may close on a later line of its paragraph.
+  if ((kind === "prose" || kind === "item") && !lineAt(source, limit, source.length).text.trim()) limit = source.length;
+  const stop = kind === "item" ? /\r?\n[ \t>]*(?:\r?(?:\n|$)|(?:[-+*]|\(?(?:\d+|[A-Za-z]|#)[.)])[ \t])/g : /\r?\n[ \t>]*\r?(?:\n|$)/g;
+  stop.lastIndex = at + 1;
+  limit = Math.min(limit, stop.exec(source)?.index ?? limit);
+  const display = source.startsWith("$$", at) ? source.indexOf("$$", at + 3) : -1;
+  if (display >= 0 && display + 2 <= limit) return display + 2;
+  if (/\s/.test(source[at + 1] || " ")) return null;
+  for (let end = at + 1; end < limit; end++) {
+    const escape = quote && captionEscape(source, end, quote);
+    if (escape) end = escape.to - 1;
+    else if (source[end] === "\\") end = (source.startsWith("\\text{", end) && group(source, end + 5, limit, "{", "}") || end + 2) - 1;
+    else if (source[end + 1] === "$" && /\s/.test(source[end])) return null;
+    else if (source[end] === "$" && end > at + 1) return /\d/.test(source[end + 1] || "") ? null : end + 1;
+  }
+  return null;
+}
+
 /** Native inline objects and literal labels; no document parser or editor types. */
 export function markdownInlineAt(source, at, limit) {
   const rest = source.slice(at, limit);
@@ -98,11 +125,15 @@ export function markdownInlineAt(source, at, limit) {
   }
   for (const token of ["***", "__", "~~", "==", "^", "~"]) {
     if (!source.startsWith(token, at) || source[at - 1] === token[0] || source[at + token.length] === token[0] || /\s/.test(source[at + token.length] || " ")) continue;
+    const script = scriptMark(styleMark("markdown", token));
     let end = at + token.length;
     while ((end = source.indexOf(token, end)) >= 0 && end < limit) {
-      if (source[end - 1] !== "\\" && !/\s/.test(source[end - 1]) && source[end + token.length] !== token[0]) return {
-        to: end + token.length, bodyFrom: at + token.length, bodyTo: end, mark: token === "__" ? "strong" : null,
-      };
+      if (source[end - 1] !== "\\" && (script || !/\s/.test(source[end - 1])) && source[end + token.length] !== token[0]) {
+        if (script && !/^(?:\\ |\\[^\s]|[^\s\\])*$/.test(source.slice(at + token.length, end))) return { to: end + token.length };
+        return {
+        to: end + token.length, bodyFrom: at + token.length, bodyTo: end, mark: styleMark("markdown", token),
+        };
+      }
       end += token.length;
     }
   }
@@ -114,8 +145,8 @@ export function markdownInlineAt(source, at, limit) {
 }
 
 const listMarker = /^(?:[-+*]|(?:\(?)(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+|#)[.)])[ \t]+/;
-export const markdownTableDivider = text => text.trim().replace(/^\|/, "").replace(/\|$/, "").split("|")
-  .every(cell => /^[ \t]*:?-{3,}:?[ \t]*$/.test(cell));
+export const markdownTableDivider = text => text.includes("|") && text.trim().replace(/^\|/, "").replace(/\|$/, "").split("|")
+  .every(cell => /^[ \t]*:?-+:?[ \t]*$/.test(cell));
 function followedByTable(source, at, limit) {
   let line = lineAt(source, at, limit);
   while (at < limit && !line.text.trim()) { at = line.to; line = lineAt(source, at, limit); }

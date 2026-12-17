@@ -1,4 +1,5 @@
 import { escapeAt } from "./escapes.js";
+import { environmentAt } from "./latexenv.js";
 import { figureWidth } from "../prosemirror/figure-width.js";
 
 function group(source, from, limit, comments, open = "{", close = "}") {
@@ -36,11 +37,16 @@ function simpleGraphicsOptions(text) {
   });
 }
 
-/** One image and one literal caption; unknown figure programs remain opaque. */
-export function latexFigureCaption(source, env, comments = new Map()) {
-  if (!/^figure\*?$/.test(env.environment)) return null;
+const figureCommand = /^\\(centering|includegraphics|caption|label)(?![A-Za-z@])/;
+const tableCommand = /^\\(centering|tiny|scriptsize|footnotesize|small|normalsize|large|caption|label)(?![A-Za-z@])/;
+
+/**
+ * One body item and one literal caption among the known commands of a float.
+ * The body is the image, or what bodyAt finds where no known command starts.
+ */
+function scanFloat(source, env, comments, commands, bodyAt = null) {
   const limit = env.closeStart;
-  let at = env.openEnd, image = null, caption = null;
+  let at = env.openEnd, body = null, caption = null;
   const space = () => {
     while (at < limit) {
       if (comments.has(at)) at = comments.get(at);
@@ -56,12 +62,18 @@ export function latexFigureCaption(source, env, comments = new Map()) {
   }
   for (;;) {
     space();
-    if (at === limit) return image && caption ? { ...caption, image: { path: image.path, width: figureWidth({ format: "latex", graphicsOptions: image.options }) } } : null;
-    const command = /^\\(centering|includegraphics|caption|label)(?![A-Za-z@])/.exec(source.slice(at, limit));
-    if (!command) return null;
+    if (at === limit) return body && caption ? { caption, body } : null;
+    const command = commands.exec(source.slice(at, limit));
+    if (!command) {
+      if (body || !bodyAt) return null;
+      body = bodyAt(at, limit);
+      if (!body) return null;
+      at = body.to;
+      continue;
+    }
     at += command[0].length;
     space();
-    if (command[1] === "centering") continue;
+    if (!["includegraphics", "caption", "label"].includes(command[1])) continue;
     let optional = null;
     if (source[at] === "[" && ["includegraphics", "caption"].includes(command[1])) {
       optional = group(source, at, limit, comments, "[", "]");
@@ -71,9 +83,9 @@ export function latexFigureCaption(source, env, comments = new Map()) {
     const argument = group(source, at, limit, comments);
     if (!argument) return null;
     if (command[1] === "includegraphics") {
-      if (image || !source.slice(argument.from, argument.to).trim() || /[{}\\%\r\n]/.test(source.slice(argument.from, argument.to)) ||
+      if (body || !source.slice(argument.from, argument.to).trim() || /[{}\\%\r\n]/.test(source.slice(argument.from, argument.to)) ||
           optional && !simpleGraphicsOptions(source.slice(optional.from, optional.to))) return null;
-      image = { path: source.slice(argument.from, argument.to).trim(), options: optional ? source.slice(optional.from, optional.to) : "" };
+      body = { path: source.slice(argument.from, argument.to).trim(), options: optional ? source.slice(optional.from, optional.to) : "" };
     } else if (command[1] === "caption") {
       if (caption || !literalCaption(source, argument.from, argument.to, comments) ||
           optional && !literalCaption(source, optional.from, optional.to, comments)) return null;
@@ -81,4 +93,23 @@ export function latexFigureCaption(source, env, comments = new Map()) {
     } else if (/[{}\\\r\n]/.test(source.slice(argument.from, argument.to))) return null;
     at = argument.end;
   }
+}
+
+/** One image and one literal caption; unknown figure programs remain opaque. */
+export function latexFigureCaption(source, env, comments = new Map()) {
+  if (!/^figure\*?$/.test(env.environment)) return null;
+  const float = scanFloat(source, env, comments, figureCommand);
+  return float && { ...float.caption, image: { path: float.body.path, width: figureWidth({ format: "latex", graphicsOptions: float.body.options }) } };
+}
+
+/** The literal caption and the one table of a table float in source order, or null. */
+export function latexTableFloat(source, env, comments, rowsOf) {
+  const float = scanFloat(source, env, comments, tableCommand, (at, limit) => {
+    if (!/^\\begin\{tabular[*xy]?\}/.test(source.slice(at, limit))) return null;
+    const table = environmentAt(source, at, limit);
+    if (!table?.environment || /\\makecell(?![A-Za-z@])/.test(source.slice(at, table.end))) return null;
+    const rows = rowsOf(table);
+    return rows && { from: at, to: table.end, rows };
+  });
+  return float && [float.caption, float.body].sort((a, b) => a.from - b.from);
 }

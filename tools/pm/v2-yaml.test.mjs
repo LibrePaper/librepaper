@@ -28,10 +28,12 @@ const real = [
   ["markdown.metadata.yaml-comment", ["Draft", "Jane Doe"]],
   ["markdown.metadata.yaml-author-list", ["Jane Doe", "John Roe"]],
   ["markdown.metadata.yaml-abstract", ["This paper studies the effect of things", "on the things that matter."]],
-  ["markdown.metadata.yaml-multiline-string", ["A long title that is folded", "over two source lines"]],
-  ["quarto.metadata.subtitle", ["Quarterly Report"]],
+  ["markdown.metadata.yaml-multiline-string", ["A long title that is folded", "over two source lines", "A literal subtitle", "with a kept line break"]],
+  ["quarto.metadata.subtitle", ["Quarterly Report", "Q3 results"]],
   ["quarto.metadata.abstract", ["Research Paper", "This is the abstract.", "It can span multiple lines."]],
   ["quarto.metadata.author-string", ["Jane Doe"]],
+  ["quarto.metadata.author-list", ["Jane Doe", "John Smith"]],
+  ["quarto.metadata.author-detail", ["Jane Doe"]],
   ["quarto.metadata.format-html", ["Notes"]],
   ["quarto.cell.params-metadata", ["Report"]],
 ];
@@ -123,9 +125,40 @@ test("split, join, marks, multiline paste and heading changes refuse", () => {
     for (const level of [0, 1, 2]) assert.equal(planHeading(snapshot, { anchor: from + 1, head: from + 1 }, level), null);
   }
 });
+test("literal nested author forms keep names editable and control values protected", () => {
+  const entries = [
+    ["author:\n  - name: Jane\n    email: j@example.com", ["Jane"]],
+    ["author:\n  name: Jane", ["Jane"]],
+    ["author:\n  - Jane\n  - name: John", ["Jane", "John"]],
+  ];
+  for (const format of ["markdown", "quarto"]) for (const newline of ["\n", "\r\n"]) {
+    for (const [entry, names] of entries) {
+      const source = front(`title: Old\n${entry}\ntoc: true`, newline);
+      const fields = metadata(parseDocument(source, format));
+      assert.deepEqual(fields.map(field => field.text), ["Old", ...names]);
+      for (const name of names) {
+        const edited = edit(source, name, "Changed", format);
+        assert.equal(edited.source, source.replace(name, "Changed"));
+        assert.equal(edit(edited.source, "Changed", "Revised", format).source, source.replace(name, "Revised"));
+      }
+      for (const protectedText of ["j@example.com", "toc: true"]) {
+        const at = source.indexOf(protectedText);
+        if (at >= 0) assert.equal(fields.some(field => field.from < at + protectedText.length && field.to > at), false, protectedText);
+      }
+    }
+    const source = fixture("quarto.metadata.author-detail").replaceAll("\n", newline);
+    const fields = metadata(parseDocument(source, format));
+    for (const protectedText of ["jane@example.com", "https://janedoe.com", "0000-0000-0000-0000"]) {
+      const at = source.indexOf(protectedText);
+      assert.ok(at >= 0);
+      assert.equal(fields.some(field => field.from < at + protectedText.length && field.to > at), false, protectedText);
+    }
+    assert.equal(edit(source, "Jane Doe", "Alex Doe", format).source, source.replace("Jane Doe", "Alex Doe"));
+  }
+});
 test("unsupported title, author and abstract entries stay reachable objects", () => {
-  for (const entry of ["author:\n  - name: Jane\n    email: j@example.com", "author:\n  name: Jane", "author: [Jane, John]", "author: &a Jane", "author: *a",
-    "author: !x Jane", 'author: "J\\u00e9"', "author: Jane\n  Doe", "author:\n  - Jane\n  - name: John", "author:", "author: 2020", 'author: "Jane\n  Doe"']) {
+  for (const entry of ["author: [Jane, John]", "author: &a Jane", "author: *a",
+    "author: !x Jane", 'author: "J\\u00e9"', "author: Jane\n  Doe", "author:", "author: 2020", 'author: "Jane\n  Doe"']) {
     const source = front(`title: Old\n${entry}\ntoc: true`), snapshot = parseDocument(source, "quarto");
     assert.deepEqual(metadata(snapshot).map(field => field.text), ["Old"]);
     const object = snapshot.blocks[0].children[1];
@@ -136,7 +169,7 @@ test("unsupported title, author and abstract entries stay reachable objects", ()
 test("malformed, ambiguous or unsupported front matter stays one object", () => {
   for (const body of ["title: A\ntitle: B", "title: A\ntoc: 1\ntoc: 2", "title: A\nnot a key", "title: A\n...", "title: A\n\ttoc: true", "toc: [a,\ntitle: A",
     'toc: "a\ntitle: A', "\ntitle: A", "? a\ntitle: A", "toc: true", "title: [A]", "title:"]) protectedWhole(front(body));
-  for (const id of ["quarto.metadata.author-list", "quarto.metadata.author-detail", "markdown.metadata.yaml-bibliography"]) protectedWhole(fixture(id));
+  for (const id of ["markdown.metadata.yaml-bibliography"]) protectedWhole(fixture(id));
   protectedWhole("---\ntitle: A\n\nBody");
   for (const format of ["latex", "typst"]) assert.equal(metadata(parseDocument(front("title: A"), format)).length, 0);
 });

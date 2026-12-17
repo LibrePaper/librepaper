@@ -1,16 +1,18 @@
+import { typstLinkEnd, typstPlainUnderscore } from "./typst-links.js";
+import { styleMark, scriptMark } from "./styles.js";
 import { latexTableRows } from "./latex-table.js";
-import { latexFigureCaption } from "./latex-figure.js";
+import { latexFigureCaption, latexTableFloat } from "./latex-figure.js";
 import { typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
 import { yamlFrontMatter } from "./yaml.js";
 import { latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock } from "./latex.js";
-import { markdownInlineAt, markdownBlockAt, markdownTableDivider } from "./markdown-native.js";
-import { typstTokenAt, typstTextBlockAt } from "./typst.js";
+import { bracketEnd, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider } from "./markdown-native.js";
+import { groupEnd as typstGroupEnd, typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
 import { fixedTableAt } from "./fixed.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
-import { environmentAt, inlineCodeEnd, proseChildren, proseEnvironments } from "./latexenv.js";
+import { environmentAt, inlineCodeEnd, listItems, proseChildren, proseEnvironments } from "./latexenv.js";
 import { projectComments } from "../prosemirror/comments.js";
 
 const formats = new Set(["latex", "typst", "markdown", "quarto"]);
@@ -22,7 +24,7 @@ const columns = text => { let width = 0; for (const char of text) width += char 
 export function parseDocument(source, format) {
   if (typeof source !== "string" || !formats.has(format)) throw new TypeError("Unsupported native document");
   const fields = [], comments = new Map(projectComments(source, format).spans.map(span => [span.from, span.to]));
-  const macros = new Map();
+  const macros = new Map(), markdown = format === "markdown" || format === "quarto";
   const textGroupEnd = at => markedGroupEnd(at, source.length);
   if (format === "latex") for (const match of source.matchAll(/\\(?:newcommand|renewcommand|providecommand|(?:New|Renew|Provide)DocumentCommand)(?![A-Za-z@])/g)) {
     if ([...comments].some(([from, to]) => from <= match.index && match.index < to)) continue;
@@ -31,13 +33,16 @@ export function parseDocument(source, format) {
   }
 
   const environments = format === "latex" ? proseEnvironments(source, comments) : null;
+  const customTables = format === "latex" && /\\(?:(?:re)?newenvironment|(?:New|Renew|Provide|Declare)DocumentEnvironment)\*?\s*\{(?:table|tabular[xy]?)\*?\}/.test(source);
   const opaque = (from, to) => {
     let text = "", cursor = from;
     for (const [start, end] of comments) if (start < to && end > from) { text += source.slice(cursor, Math.max(cursor, start)); cursor = Math.max(cursor, Math.min(to, end)); }
     return { kind: "opaque", from, to, text: text + source.slice(cursor, to) };
   };
   let captionQuote = ""; // Set only while projecting a quoted cell caption.
-  const endGroup = at => groups[source[at]] ? balancedGroupEnd(source, at, source[at], groups[source[at]]) : null;
+  let mathTo = 0;
+  const endGroup = at => markdown && source[at] === "[" ? bracketEnd(source, at) : format === "typst" && source[at] === "[" ? typstGroupEnd(source, at, source.length, comments) : groups[source[at]] ? balancedGroupEnd(source, at, source[at], groups[source[at]]) : null;
+  const linkEnd = (at, limit) => format === "typst" ? typstLinkEnd(source, at, limit) : null;
   const trim = (from, to) => {
     while (from < to && /\s/.test(source[from])) from++;
     while (to > from && /\s/.test(source[to - 1])) to--;
@@ -54,19 +59,22 @@ export function parseDocument(source, format) {
     }
     return null;
   }
-  function closingMarker(from, to, token) {
+  function closingMarker(from, to, token, kind) {
     for (let at = from; at < to; at++) {
       if (comments.has(at)) { at = comments.get(at) - 1; continue; }
+      const link = linkEnd(at, to);
+      if (link) { at = link - 1; continue; }
       const escaped = captionQuote && captionEscape(source, at, captionQuote);
       if (escaped) { at = escaped.to - 1; continue; }
       if (source[at] === "\\") { at++; continue; }
       if (source[at] === "`" || source[at] === "$") {
-        const end = source.indexOf(source[at], at + 1);
-        if (end < 0 || end >= to) return -1;
-        at = end; continue;
+        const math = markdown && source[at] === "$", end = math ? markdownMathEnd(source, at, to, captionQuote, kind) : source.indexOf(source[at], at + 1) + 1;
+        if (math && end == null) continue;
+        if (!end || end > to) return -1;
+        at = end - 1; continue;
       }
       if (source.startsWith(token, at) && source[at - 1] !== token[0] && source[at + token.length] !== token[0] &&
-          !(token === "_" && /[\p{L}\p{N}]/u.test(source[at + token.length] || ""))) return at;
+          !(token === "_" && (format === "typst" ? typstPlainUnderscore(source, at) : /[\p{L}\p{N}]/u.test(source[at + token.length] || "")))) return at;
     }
     return -1;
   }
@@ -89,7 +97,6 @@ export function parseDocument(source, format) {
       result.push(field);
     };
     let at = from, plain = from;
-    const markdown = format === "markdown" || format === "quarto";
     const specials = "$`\\" + (format === "latex" ? "{}%&#^~" : format === "typst" ? "#@[]{}" : "[]<>@{}");
     const emit = token => {
       literal(plain, at);
@@ -97,9 +104,11 @@ export function parseDocument(source, format) {
       else if (token.bodyFrom != null) {
         const mark = token.mark;
         const nextMarks = mark && !marks.includes(mark) ? [...marks, mark] : marks;
-        const nextWrappers = mark ? [...wrappers, { mark, from: at, to: token.to, bodyFrom: token.bodyFrom, bodyTo: token.bodyTo }] : wrappers;
+        const extent = { from: at, to: token.to, bodyFrom: token.bodyFrom, bodyTo: token.bodyTo };
+        const nextWrappers = mark ? [...wrappers, { mark, ...extent }] : wrappers;
         for (const child of inline(token.bodyFrom, token.bodyTo, kind, nextMarks, marker, nextWrappers)) {
           if (token.image === false) child.link = { from: at, to: token.to, labelFrom: token.bodyFrom, labelTo: token.bodyTo };
+          else if (!mark) (child.calls ??= []).push(extent); // Known only to clipboard.js.
           result.push(child);
         }
       } else if (!token.hidden && token.kind !== "hidden") {
@@ -112,17 +121,25 @@ export function parseDocument(source, format) {
     };
     /** @returns {any} */
     function scan() {
+      if (at < mathTo) return { to: Math.min(to, mathTo) };
       const char = source[at], comment = comments.get(at);
       if (comment != null) return { to: Math.min(to, comment), hidden: true };
+      if (markdown && char === "$") {
+        const end = markdownMathEnd(source, at, to, captionQuote, kind);
+        if (end != null) { mathTo = end; return { to: Math.min(to, end) }; }
+        const expression = source[at + 1] === "{" ? endGroup(at + 1) : null; // `${...}` in Observable text.
+        return expression != null && expression <= to ? { to: expression } : null;
+      }
       if (format === "latex" && char === "\\" && (source[at + 1] === "(" || source[at + 1] === "[")) {
         const end = mathEnd(at + 2, to, source[at + 1] === "[" ? "\\]" : "\\)");
         if (end != null) return { to: end };
       }
       if (format === "typst" && ("$<#@-.~\\:\n".includes(char) || at === 0 || source[at - 1] === "\n") &&
-          !source.startsWith("#strong[", at) && !source.startsWith("#emph[", at)) {
+          !/^#(?:strong|emph|super|sub)\[/.test(source.slice(at, at + 8))) {
         const token = typstTokenAt(source, at, to, comments);
         if (token) return token;
       }
+      if (markdown && char === "\\" && source[at + 1] === " " && marks.some(scriptMark)) return { to: at + 2, value: " " };
       if (captionQuote || char === "\\") {
         const escaped = captionQuote ? captionEscape(source, at, captionQuote) : escapeAt(source, at, format);
         if (escaped && escaped.to <= to) return escaped;
@@ -137,17 +154,17 @@ export function parseDocument(source, format) {
         const argument = latexTextArgument(source, at, to, macros, textGroupEnd);
         if (argument) return { ...argument, hidden: argument.bodyFrom == null };
       }
-      const command = format === "typst" && char === "#" ? /^#(strong|emph)\[/.exec(source.slice(at, to)) : null;
+      const command = format === "typst" && char === "#" ? /^#(strong|emph|super|sub)\[/.exec(source.slice(at, to)) : null;
       let delimiter = format === "latex" ? null : char === "*" && markdown && source[at + 1] === "*" ? "**"
         : char === "*" || char === "_" ? char : null;
       if (delimiter && (source[at - 1] === delimiter[0] || source[at + delimiter.length] === delimiter[0] ||
-          /\s/.test(source[at + delimiter.length] || " ") || delimiter === "_" && /[\p{L}\p{N}]/u.test(source[at - 1] || ""))) delimiter = null;
+          /\s/.test(source[at + delimiter.length] || " ") || delimiter === "_" &&
+          (format === "typst" ? typstPlainUnderscore(source, at) : /[\p{L}\p{N}]/u.test(source[at - 1] || "")))) delimiter = null;
       const open = command ? at + command[0].length - 1 : null;
-      const close = command ? markedGroupEnd(open, to) : delimiter ? closingMarker(at + delimiter.length, to, delimiter) : -1;
+      const close = command ? typstGroupEnd(source, open, to, comments) : delimiter ? closingMarker(at + delimiter.length, to, delimiter, kind) : -1;
       if (command && close != null && close <= to || delimiter && close > at + delimiter.length && close < to && !/\s/.test(source[close - 1])) {
         return { to: command ? close : close + delimiter.length, bodyFrom: command ? open + 1 : at + delimiter.length,
-          bodyTo: command ? close - 1 : close, mark: command ? command[1] === "strong" ? "strong" : "em"
-            : delimiter === "**" || format === "typst" && delimiter === "*" ? "strong" : "em" };
+          bodyTo: command ? close - 1 : close, mark: styleMark(format, command ? "#" + command[1] + "[" : delimiter) };
       }
       if (format === "latex" && "\\`'-".includes(char)) {
         const end = latexOpaqueEnd(source, at, to, macros);
@@ -174,6 +191,8 @@ export function parseDocument(source, format) {
       return { to: end };
     }
     while (at < to) {
+      const link = linkEnd(at, to);
+      if (link) { at = link; continue; }
       const token = scan();
       if (token) emit(token);
       else at++;
@@ -208,13 +227,23 @@ export function parseDocument(source, format) {
     const parts = []; let start = from;
     for (let at = from; at < to; at++) {
       if (comments.has(at)) { at = comments.get(at) - 1; continue; }
-      if (groups[source[at]]) { const end = endGroup(at); if (end == null || end > to) return null; at = end - 1; }
+      // Only braces group in a LaTeX table: "[" and "(" are ordinary characters of a cell.
+      if (groups[source[at]] && (format !== "latex" || source[at] === "{")) { const end = endGroup(at); if (end == null || end > to) return null; at = end - 1; }
       else if (source.startsWith(token, at)) { parts.push([start, at]); at += token.length - 1; start = at + 1; }
       else if (source[at] === "\\") at++;
     }
     parts.push([start, to]);
     return parts;
   }
+  function latexCell({ bodyFrom, bodyTo, bracket }) {
+    const content = inline(bodyFrom, bodyTo, "cell"), first = content[0];
+    if (bracket && first?.id && first.from === bodyFrom) first.bracket = bracket;
+    return content;
+  }
+  const latexRows = env => latexTableRows(source, env, { split, endGroup, comments });
+  const latexTable = (from, to, rows) => ({ kind: "table", from, to, children: rows.map(row =>
+    ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(cell => ({ kind: "cell", from: cell.from, to: cell.to,
+      inline: latexCell(cell) })) })) });
   function protectedEnd(from, lineEnd, limit) {
     const stack = []; let quoted = false;
     for (let at = from; at < limit; at++) {
@@ -227,6 +256,8 @@ export function parseDocument(source, format) {
       if (char === "\\") { at++; continue; }
       if (format === "typst" && char === '"') { quoted = !quoted; continue; }
       if (quoted) continue;
+      const body = format === "typst" && char === "[" ? typstGroupEnd(source, at, limit, comments) : null;
+      if (body != null) { at = body - 1; continue; }
       if (groups[char]) stack.push(groups[char]);
       else if (/[})\]]/.test(char) && (stack.length ? stack.pop() !== char : format !== "markdown" && format !== "quarto")) return limit;
       if (char === "\n" && !stack.length) return at + 1;
@@ -294,7 +325,13 @@ export function parseDocument(source, format) {
     const close = format === "typst" ? null : mathEnd(opened, limit, source.slice(start, opened));
     return close == null ? { to: inside, contentTo: inside } : { to: equationEnd(close, to) ?? close, contentTo: close };
   }
-  function blocks(from, to) {
+  /** `body` marks a LaTeX document body, where blank lines make paragraphs as at top level. */
+  function typstTableBlock(table, from) {
+    return !table.rows ? opaque(from, table.to) : { kind: "table", from, to: table.to, children: table.rows.map(row =>
+      ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(({ from, to, body, kind }) => ({ kind: "cell", from, to,
+        ...(kind === "list" ? { children: blocks(...body) } : { inline: kind === "code" ? [opaque(...body)] : inline(...body, "cell") }) })) })) };
+  }
+  function blocks(from, to, body = false) {
     /** @type {any[]} */
     const result = []; let at = from;
     const topLevel = from === 0 && to === source.length;
@@ -304,8 +341,8 @@ export function parseDocument(source, format) {
       const newline = source.indexOf("\n", at), lineEnd = newline < 0 ? to : Math.min(to, newline + 1);
       const [start, end] = trim(at, lineEnd), line = source.slice(start, end);
       // Many blocks end before their last line does. The rest of that line is not a blank line.
-      if (!line && at > from && source[at - 1] !== "\n") { at = lineEnd; continue; }
-      if (!line && topLevel && !/[ \t]/.test(source.slice(at, lineEnd))) {
+      if (!line && (body || at > from) && source[at - 1] !== "\n") { at = lineEnd; continue; }
+      if (!line && (topLevel || body) && !/[ \t]/.test(source.slice(at, lineEnd))) {
         const blank = [];
         while (at < to) {
           const next = source.indexOf("\n", at), finish = next < 0 ? to : Math.min(to, next + 1);
@@ -314,13 +351,13 @@ export function parseDocument(source, format) {
         }
         const leading = result.length === 0 && trim(0, blank[0])[0] === blank[0]; // Only whitespace before the blank lines: the start of the document.
         for (let index = leading ? 0 : 1; index < blank.length; index += 2) result.push(prose(blank[index], blank[index]));
-        if (at === to) result.push(prose(to, to));
+        if (at === to && topLevel) result.push(prose(to, to));
         continue;
       }
       // A comment alone on its line is widened to the line start, which is before any indentation.
       const hiddenEnd = comments.get(at) ?? comments.get(start);
       if (!line || hiddenEnd >= end) {
-        if (!line && lineEnd === to && /[ \t]/.test(source.slice(at, lineEnd))) result.push(prose(at, lineEnd));
+        if (!line && !body && lineEnd === to && /[ \t]/.test(source.slice(at, lineEnd))) result.push(prose(at, lineEnd));
         at = Math.max(lineEnd, hiddenEnd || 0); continue;
       }
       if (format === "typst" && source[start] === "$" && /\s/.test(source[start + 1] || "")) {
@@ -364,12 +401,13 @@ export function parseDocument(source, format) {
         const captions = format === "quarto" && closed ? cellCaptions(source, at, finish) : [];
         if (captions.length) {
           const children = []; let cursor = start;
-          for (const { from, to, quote } of captions) {
+          for (const caption of captions) {
+            const { from, to } = caption, quote = "quote" in caption ? caption.quote : "";
             captionQuote = quote;
-            const content = inline(from, to, "cell");
+            const content = "yaml" in caption ? scalarInline(caption.parts, { kind: "cell", yaml: caption.yaml }) : inline(from, to, "cell");
             captionQuote = "";
-            for (const field of content) if (field.id) field.caption = quote;
-            children.push(opaque(cursor, from), { kind: "prose", caption: quote, from, to, inline: content });
+            for (const field of content) if (field.id) field.caption = quote || true;
+            children.push(opaque(cursor, from), { kind: "prose", caption: quote || true, from, to, inline: content });
             cursor = to;
           }
           children.push(opaque(cursor, finish));
@@ -386,7 +424,7 @@ export function parseDocument(source, format) {
         const close = /^---[ \t]*$/gm; close.lastIndex = lineEnd;
         const found = close.exec(source), finish = found ? found.index + found[0].length : to;
         const metadata = found && yamlFrontMatter(source, found.index);
-        result.push(metadata ? { kind: "container", from: at, to: finish, children: metadata.map(block => block.yaml
+        result.push(metadata ? { kind: "container", role: "front-matter", from: at, to: finish, children: metadata.map(block => block.yaml
           ? { kind: block.kind, from: block.from, to: block.to, level: 1, inline: yamlInline(block) } : opaque(block.from, block.to)) } : opaque(at, finish));
         at = finish; continue;
       }
@@ -423,9 +461,7 @@ export function parseDocument(source, format) {
       }
       const typstTable = format === "typst" ? typstTableAt(source, start, to, comments) : null;
       if (typstTable) {
-        result.push(!typstTable.rows ? opaque(at, typstTable.to) : { kind: "table", from: at, to: typstTable.to, children: typstTable.rows.map(row =>
-          ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(({ from, to, body, kind }) => ({ kind: "cell", from, to,
-            ...(kind === "list" ? { children: blocks(...body) } : { inline: kind === "code" ? [opaque(...body)] : inline(...body, "cell") }) })) })) });
+        result.push(typstTableBlock(typstTable, at));
         at = typstTable.to; continue;
       }
       if (format === "latex") {
@@ -447,22 +483,24 @@ export function parseDocument(source, format) {
         let body = env.openEnd;
         if (source[body] === "[") body = endGroup(body) ?? env.closeStart;
         if (environments.has(env.environment)) {
-          const children = proseChildren(source, env, { fields, comments, environments, blocks, prose });
+          const children = proseChildren(source, env, { fields, comments, environments, blocks: (a, b) => blocks(a, b, env.environment === "document"), prose, inline, closeGroup: textGroupEnd });
           result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));
         } else if (/^figure\*?$/.test(env.environment)) {
           const caption = ["\\includegraphics", "\\caption", "\\label"].some(name => macros.has(name)) ? null : latexFigureCaption(source, env, comments);
           result.push(caption ? { kind: "container", role: "figure", image: caption.image, from: at, to: env.end,
             children: [{ ...prose(caption.from, caption.to), caption: true }] } : opaque(at, env.end));
-        } else if (/^(itemize|enumerate)$/.test(env.environment)) {
-          const items = [...source.slice(body, env.closeStart).matchAll(/\\item(?![A-Za-z@])[ \t]*/g)];
-          if (!items.length || source.slice(body, body + items[0].index).trim()) result.push(opaque(at, env.end));
-          else result.push({ kind: "container", from: at, to: env.end, children: items.map((item, index) =>
-            ({ ...prose(body + item.index + item[0].length, body + (items[index + 1]?.index ?? env.closeStart - body), "item", { marker: item[0] }), from: body + item.index })) });
+        } else if (/^table\*?$/.test(env.environment)) {
+          const parts = customTables || ["\\caption", "\\label"].some(name => macros.has(name)) ? null : latexTableFloat(source, env, comments, latexRows);
+          result.push(parts ? { kind: "container", role: "table-float", from: at, to: env.end, children: parts.map(part =>
+            part.rows ? latexTable(part.from, part.to, part.rows) : { ...prose(part.from, part.to), caption: true }) } : opaque(at, env.end));
+        } else if (/^(itemize|enumerate|description)$/.test(env.environment)) {
+          const mark = fields.length;
+          const children = listItems(source, body, env.closeStart, environments, prose, env.environment === "description");
+          if (!children) fields.length = mark;
+          result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));
         } else {
-          const rows = latexTableRows(source, env, { split, endGroup, comments });
-          result.push(!rows ? opaque(at, env.end) : { kind: "table", from: at, to: env.end, children: rows.map(row =>
-            ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(cell => ({ kind: "cell", from: cell.from, to: cell.to,
-              inline: inline(cell.bodyFrom, cell.bodyTo, "cell") })) })) });
+          const rows = latexRows(env);
+          result.push(rows ? latexTable(at, env.end, rows) : opaque(at, env.end));
         }
         if (env.environment === "document" && env.end < to) { if (source.slice(env.end, to).trim()) result.push(opaque(env.end, to)); at = to; }
         else at = env.end;
@@ -471,6 +509,7 @@ export function parseDocument(source, format) {
       const typstText = format === "typst" ? typstTextBlockAt(source, start, to, comments) : null;
       if (typstText) {
         const children = typstText.parts.flatMap(part => {
+          if (part.table) return [typstTableBlock(part.table, part.from)];
           if (part.blocks && part.kind !== "heading") {
             const body = blocks(part.from, part.to);
             return body.length ? body : [prose(part.from, part.to)];
@@ -478,7 +517,8 @@ export function parseDocument(source, format) {
           const content = part.codec ? scalarInline(typstStringRuns(source, part.from, part.to), { kind: part.kind, codec: part.codec }) : inline(part.from, part.to, part.kind, part.mark ? [part.mark] : [], undefined, part.wrapper ? [part.wrapper] : []);
           return [{ kind: part.kind, from: part.from, to: part.to, ...(part.kind === "heading" ? { level: 1 } : {}), inline: content }];
         });
-        result.push({ kind: "container", role: typstText.role, image: typstText.image, from: at, to: typstText.to, children });
+        const calls = typstText.parts.filter(part => !part.mark).map(part => ({ from: start, to: typstText.to, bodyFrom: part.from, bodyTo: part.to }));
+        result.push({ kind: "container", role: typstText.role, image: typstText.image, from: at, to: typstText.to, children, calls });
         at = typstText.to; continue;
       }
       if (format === "typst" && /^#(?:block|quote)\b/.test(line)) {
@@ -521,6 +561,8 @@ export function parseDocument(source, format) {
         let finish = lineEnd;
         for (let scan = start; scan < lineEnd; scan++) {
           if (comments.has(scan)) { scan = comments.get(scan) - 1; continue; }
+          const link = linkEnd(scan, lineEnd);
+          if (link) { scan = link - 1; continue; }
           if (source[scan] === "\\") { scan++; continue; }
           if (source[scan] === "`") {
             const marker = /^`+/.exec(source.slice(scan, lineEnd))[0];
@@ -551,7 +593,9 @@ export function parseDocument(source, format) {
       else result.push(prose(format === "typst" && continuation ? start : at, lineEnd));
       at = lineEnd;
     }
-    if (!topLevel && /(?:\r?\n)[ \t]*(?:\r?\n)$/.test(source.slice(from, to)) && result.at(-1)?.to < to) result.push(prose(to, to));
+    // Nothing but comments or blank lines: one place to type, whose plan first adds the newlines it needs.
+    if ((topLevel || body) && !result.length) { result.push(prose(to, to)); result[0].inline[0].gap = true; }
+    if (!topLevel && !body && /(?:\r?\n)[ \t]*(?:\r?\n)$/.test(source.slice(from, to)) && result.at(-1)?.to < to) result.push(prose(to, to));
     return result;
   }
   return { source, format, blocks: source.length ? blocks(0, source.length) : [prose(0, 0)], fields };

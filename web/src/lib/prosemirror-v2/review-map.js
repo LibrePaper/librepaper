@@ -42,19 +42,60 @@ export function reviewMap(snapshot, ranges, objects, doc) {
     if (/[^\x20-\x7e]/.test(entry.text) && segmenter.segment(entry.text).containing(local)?.index !== local) return null;
     return entry.start + local;
   };
+  const lower = offset => {
+    let low = 0, high = entries.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (entries[middle].from < offset) low = middle + 1; else high = middle;
+    }
+    return low;
+  };
+  const whole = (entry, offset, side) => {
+    if (entry.kind !== "text") return side < 0 ? entry.from : entry.to;
+    const part = /[^\x20-\x7e]/.test(entry.text) ? segmenter.segment(entry.text).containing(offset - entry.from) : null;
+    return !part || part.index === offset - entry.from ? offset : entry.from + part.index + (side < 0 ? 0 : part.segment.length);
+  };
   return {
+    /** Visible extent of a native range: hidden ends shrink inward; a partly covered object, escape or cluster counts whole. */
+    fit(from, to) {
+      let first = lower(from), last = lower(to) - 1;
+      while (first > 0 && entries[first - 1].to > from) first--;
+      while (first <= last && entries[first].kind === "hidden") first++;
+      while (first <= last && entries[last].kind === "hidden") last--;
+      if (first > last) return null;
+      const start = entries[first], end = entries[last];
+      return { from: whole(start, Math.max(from, start.from), -1), to: whole(end, Math.min(to, end.to), 1) };
+    },
+    blocks(from, to) {
+      const range = this.fit(from, to);
+      return range ? entries.slice(lower(range.from), lower(range.to)).filter(entry => entry.kind === "block") : [];
+    },
     toVisual(offset, assoc = 1) {
       if (!integer(offset) || offset < 0 || offset > source.length) return null;
-      let low = 0, high = entries.length;
-      while (low < high) {
-        const middle = (low + high) >>> 1;
-        if (entries[middle].from < offset) low = middle + 1;
-        else high = middle;
-      }
+      const low = lower(offset);
       const left = entries[low - 1], right = entries[low];
       const candidates = assoc < 0 ? [left, right] : [right, left];
       for (const entry of candidates) if (entry && offset >= entry.from && offset <= entry.to) return mapped(entry, offset, assoc);
       return null;
     },
   };
+}
+
+/** Comments and author spans cut to what is visible; a wholly hidden one draws nothing, as in V1. */
+export function fitReview({ comments, authors }, map) {
+  const fit = items => (items || []).map(item => ({ ...item, ...(map().fit(item.from, item.to) ?? { from: null, to: null }) }));
+  return { comments: fit(comments), authors: authors?.spans ? { ...authors, spans: fit(authors.spans) } : authors };
+}
+
+/** Author spans are recomputed only after a typing pause, so carry them through one source edit. */
+export function shiftAuthors(authors, before, after) {
+  if (!authors?.spans?.length) return authors;
+  const limit = Math.min(before.length, after.length), delta = after.length - before.length;
+  let start = 0, tail = 0;
+  while (start < limit && before[start] === after[start]) start++;
+  while (tail < limit - start && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+  const end = before.length - tail;
+  return { ...authors, spans: authors.spans.map(span => ({ ...span,
+    from: span.from <= start && span.from < end ? span.from : Math.max(span.from, end) + delta,
+    to: span.to >= end && span.to > start ? span.to + delta : Math.min(span.to, start) })) };
 }

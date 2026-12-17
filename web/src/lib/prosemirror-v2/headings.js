@@ -22,7 +22,7 @@ export function planHeading(snapshot, selection, level) {
   if (!snapshot || typeof snapshot.source !== "string" || !selection || !Number.isInteger(selection.anchor) || !Number.isInteger(selection.head) ||
       !Number.isInteger(level) || level < 0 || level > maxHeadingLevel(snapshot.format)) return null;
   const { source, format } = snapshot, block = ownerAt(snapshot.blocks, selection);
-  if (!block || !block.inline?.length || block.inline.some(field => field.yaml || field.codec) || block.caption || !["latex", "typst", "markdown", "quarto"].includes(format)) return null;
+  if (!block || !block.inline?.length || block.inline.some(field => field.yaml || field.codec || field.gap) || block.caption || !["latex", "typst", "markdown", "quarto"].includes(format)) return null;
   const raw = source.slice(block.from, block.to), lead = /^[ \t]*/.exec(raw)[0].length;
   const end = raw.length - /[ \t\r\n]*$/.exec(raw)[0].length;
   let bodyFrom = lead, bodyTo = end, prefix = "", close = "";

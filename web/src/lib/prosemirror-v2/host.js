@@ -35,10 +35,12 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   };
   if (initialSourceSelection) editor.selectSource(initialSourceSelection.anchor, initialSourceSelection.head, false);
   const initial = editor.getSourceSelection();
-  onSelect?.({ ...initial, ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
+  onSelect?.({ ...initial, from: initial && Math.min(initial.anchor, initial.head), to: initial && Math.max(initial.anchor, initial.head), ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
   return {
     view: editor.view, focus: editor.focus, setReview: editor.setReview, setVim: editor.setVim, destroy() { editor.destroy(); nativeMath?.destroy(); }, getSource: editor.getSource,
     getSourceSelection: editor.getSourceSelection, selectSource: editor.selectSource, setSource: sync,
+    find: editor.find,
+    getSelectedSource: editor.getSelectedSource,
     command(name) {
       if (name === "undo") return onUndo() === true;
       if (name === "redo") return onRedo() === true;
@@ -47,7 +49,8 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
         if (accepted) editor.focus();
         return accepted;
       }
-      if (name === "bold" || name === "italic") return editor.toggleMark(name === "bold" ? "strong" : "em");
+      const mark = { bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" }[name];
+      if (mark) return editor.toggleMark(mark);
       return false;
     },
   };

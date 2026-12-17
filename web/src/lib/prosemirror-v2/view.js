@@ -1,18 +1,19 @@
 import { createReviewPlugin, updateReview } from "../prosemirror/review.js";
-import { reviewMap } from "./review-map.js";
+import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
 import { visualVim } from "../prosemirror/vim.js";
 import { schema, projection, visibleText } from "./projection.js";
-import { EditorState, TextSelection } from "prosemirror-state";
-import { EditorView } from "prosemirror-view";
+import { EditorState, Plugin, NodeSelection, TextSelection } from "prosemirror-state";
+import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { keymap } from "prosemirror-keymap";
 import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument } from "./parse.js";
-import { planEdit, planSpan } from "./model.js";
+import { planEdit, planParagraph, planSpan } from "./model.js";
 import { sourceRange } from "./clipboard.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
-import { figureNodeView } from "./figure.js";
+import { createSearch } from "./search.js";
+import { figureNodeView, sourceNodeView } from "./figure.js";
 import { loadTypst } from "../prosemirror/engines.js";
 import "./view.css";
 
@@ -51,7 +52,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean} [onChange]
  * @property {() => boolean} [onUndo]
  * @property {() => boolean} [onRedo]
- * @property {object} [review]
+ * @property {any} [review]
  * @property {boolean} [vim]
  * @property {(mode: string) => void} [onMode]
  * @property {(keys: string) => void} [onUnsupported]
@@ -70,36 +71,69 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   onUndo = () => false, onRedo = () => false, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
   let snapshot, ranges, objects, view, overlay, renderContext = "";
   let reviewData = review, reviewSource = source, reviewDoc, mappedReview;
+  let hostAuthors = review?.authors;
   // Only current projection coordinates reach the shared presentation plugin.
   // A source change withholds old host ranges until setReview supplies fresh ones.
-  const reviewState = () => reviewSource === source && reviewData ? { ...reviewData, source, format } : null;
+  const reviewState = () => reviewSource === source && reviewData
+    ? { ...reviewData, ...fitReview(reviewData, () => lookupReview().map), source, format } : null;
   const lookupReview = () => ({ source, format, doc: reviewDoc,
     map: mappedReview ??= reviewMap(snapshot, ranges, objects, reviewDoc) });
+  // The shared plugin draws inline marks only; a comment over a protected block marks the block itself.
+  const blockMarks = new Plugin({ props: { decorations: state => DecorationSet.create(state.doc,
+    (reviewSource === source && !reviewData?.clean && reviewData?.comments || []).flatMap(comment =>
+      lookupReview().map.blocks(comment.from, comment.to).map(({ start, end }) => Decoration.node(start, end, {
+        class: `pm-review-comment${comment.highlight ? " pm-review-highlight" : ""}${comment.selected ? " pm-review-selected" : ""}`,
+        "data-review-comment": String(comment.id), style: /^#[0-9a-f]{6}$/i.test(comment.color) ? `--pm-review-color: ${comment.color}` : undefined })))) } });
   /** @type {Set<() => void>} */
   const objectRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
   const renderNative = renderTypst ?? nativeMath?.render;
-  const fieldFor = (from, to = from) => snapshot.fields.find(field => {
-    const range = ranges.get(field.id);
-    return range && from >= range.from && to <= range.to;
-  });
-  const nativeAt = (pos, assoc = 1) => {
-    const candidates = snapshot.fields.filter(field => {
-      const range = ranges.get(field.id);
-      return range && pos >= range.from && pos <= range.to;
-    });
-    const field = assoc < 0 ? candidates.at(-1) : candidates[0];
-    return field ? field.from + nativeLocal(field, pos - ranges.get(field.id).from) : null;
-  };
-  const notify = () => onSelection({ anchor: nativeAt(view.state.selection.anchor), head: nativeAt(view.state.selection.head),
-    from: nativeAt(view.state.selection.from), to: nativeAt(view.state.selection.to) });
-  const selectionAt = (doc, offset) => {
-    let field = null, distance = Infinity;
-    for (const candidate of snapshot.fields) {
-      if (!ranges.has(candidate.id)) continue;
-      const gap = offset < candidate.from ? candidate.from - offset : offset > candidate.to ? offset - candidate.to : 0;
-      if (gap < distance) { field = candidate; distance = gap; }
+  let nativeFields = [];
+  // Parsed literal fields are disjoint and ordered in each coordinate space.
+  // Inclusive endpoints intentionally keep the original first/last tie rules.
+  const lowerBound = (entries, offset, key, after = false) => {
+    let low = 0, high = entries.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      const value = key(entries[middle]);
+      if (value < offset || after && value === offset) low = middle + 1;
+      else high = middle;
     }
+    return low;
+  };
+  const visualOwner = (from, to = from, assoc = 1) => {
+    let index;
+    if (assoc < 0) {
+      index = lowerBound(nativeFields, from, entry => entry.range.from, true) - 1;
+    } else index = lowerBound(nativeFields, to, entry => entry.range.to);
+    const entry = nativeFields[index];
+    return entry && entry.range.from <= from && entry.range.to >= to ? entry : null;
+  };
+  const fieldFor = (from, to = from) => visualOwner(from, to)?.field;
+  const nativeAt = (pos, assoc = 1) => {
+    const entry = visualOwner(pos, pos, assoc);
+    return entry ? entry.field.from + nativeLocal(entry.field, pos - entry.range.from) : null;
+  };
+  // A selection edge belongs to what it covers: a whole object, never a hidden delimiter outside it.
+  const edgeAt = (pos, side) => {
+    const $pos = view.state.doc.resolve(pos), owner = objects.get((side > 0 ? $pos.nodeAfter : $pos.nodeBefore)?.attrs.owner);
+    return owner ? side > 0 ? owner.from : owner.to : nativeAt(pos, -side);
+  };
+  const notify = () => {
+    const range = getSourceSelection() ?? { anchor: null, head: null };
+    onSelection({ ...range, from: range.anchor < range.head ? range.anchor : range.head, to: range.anchor < range.head ? range.head : range.anchor });
+  };
+  const selectionAt = (doc, offset) => {
+    const index = lowerBound(nativeFields, offset, entry => entry.field.to);
+    let entry = nativeFields[index];
+    if (!entry || offset < entry.field.from) {
+      const previous = nativeFields[index - 1];
+      if (previous && (!entry || offset - previous.field.to <= entry.field.from - offset)) {
+        // Equal-distance and repeated empty-field ties choose the first owner.
+        entry = nativeFields[lowerBound(nativeFields, previous.field.to, item => item.field.to)];
+      }
+    }
+    const field = entry?.field;
     if (!field) return TextSelection.atStart(doc);
     const range = ranges.get(field.id);
     const text = visibleText(field);
@@ -111,11 +145,18 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return TextSelection.create(doc, range.from + local);
   };
   const getSourceSelection = () => {
-    const anchor = nativeAt(view.state.selection.anchor), head = nativeAt(view.state.selection.head);
-    return Number.isInteger(anchor) && Number.isInteger(head) ? { anchor, head } : null;
+    const { anchor, head, from, to, empty } = view.state.selection;
+    const start = empty ? nativeAt(from) : edgeAt(from, 1), end = empty ? start : edgeAt(to, -1);
+    if (!Number.isInteger(start) || !Number.isInteger(end)) return null;
+    return anchor <= head ? { anchor: start, head: end } : { anchor: end, head: start };
   };
   const selectionFor = (doc, value) => {
     if (value && typeof value === "object") {
+      const from = Math.min(value.anchor, value.head), to = Math.max(value.anchor, value.head);
+      const { map } = lookupReview(), range = from < to && map.fit(from, to);
+      const start = range ? map.toVisual(range.from, 1) : null, end = range ? map.toVisual(range.to, -1) : null;
+      if (start != null && end != null) return value.anchor < value.head ? TextSelection.between(doc.resolve(start), doc.resolve(end))
+        : TextSelection.between(doc.resolve(end), doc.resolve(start));
       const anchor = selectionAt(doc, value.anchor).anchor, head = selectionAt(doc, value.head).head;
       return TextSelection.between(doc.resolve(anchor), doc.resolve(head));
     }
@@ -135,11 +176,17 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const previous = view && getSourceSelection();
     overlay?.sourceChanged(next);
     if (next !== source || nextFormat !== format) reviewSource = null;
+    if (next !== source && reviewData?.authors) reviewData = { ...reviewData, authors: shiftAuthors(reviewData.authors, source, next) };
     source = next;
     format = nextFormat;
     snapshot = parseDocument(source, format);
     const projected = projection(snapshot);
     ranges = projected.ranges;
+    nativeFields = [];
+    for (const field of snapshot.fields) {
+      const range = ranges.get(field.id);
+      if (range) nativeFields.push({ field, range });
+    }
     objects = projected.objects;
     reviewDoc = projected.doc;
     mappedReview = null;
@@ -205,6 +252,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const range = pieces && sourceRange(snapshot, pieces);
     return range && source.slice(range.from, range.to);
   };
+  // The same text Ctrl+C would copy, or null when nothing is selected or it cannot be copied whole.
+  const getSelectedSource = () => {
+    const { from, to } = view.state.selection;
+    return from === to ? null : selectedSource(from, to) || null;
+  };
   // A handled event never reaches ProseMirror's HTML serializer. A refused one
   // sets no data, which leaves both the source and the system clipboard alone.
   const writeClipboard = (event, cut) => {
@@ -240,7 +292,17 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const range = objects.get(id);
     return range ? overlay.open(range.from, range.to) : false;
   };
-  const opaqueView = node => {
+  // Only a block selected in the editor; a focused object button keeps its own keys.
+  const addParagraph = side => {
+    const { selection } = view.state;
+    const owner = selection instanceof NodeSelection && selection.node.isBlock && objects.get(selection.node.attrs.owner);
+    if (!owner) return false;
+    const plan = planParagraph(snapshot, { ...owner, side });
+    if (plan?.changes.length) commit(plan, true);
+    else if (plan) view.dispatch(view.state.tr.setSelection(selectionFor(view.state.doc, plan.caret)));
+    return true;
+  };
+  const opaqueView = (node, _view, getPos) => {
     const dom = document.createElement(node.type === schema.nodes.opaque ? "pre" : "span");
     dom.className = "pmv2-opaque";
     dom.textContent = node.attrs.text;
@@ -248,8 +310,13 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     dom.tabIndex = 0;
     dom.setAttribute("role", "button");
     dom.setAttribute("aria-label", m.pm_edit_source());
-    const open = () => openObject(node.attrs.owner);
-    dom.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); open(); });
+    const open = () => {
+      // Closing the source then returns to this block, not to an unrelated caret.
+      const pos = node.isBlock ? getPos() : null;
+      if (pos != null) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+      openObject(node.attrs.owner);
+    };
+    dom.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); if (dom.dataset.reviewComment) reviewData?.onComment?.(dom.dataset.reviewComment); open(); });
     dom.addEventListener("keydown", event => {
       if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.stopPropagation(); open(); }
     });
@@ -282,20 +349,23 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   let vimEnabled = Boolean(vim);
   const makeVim = () => visualVim({ onUndo, onRedo, onMode, onUnsupported, onSearch });
   let vimPlugin;
-  const plugins = () => [createReviewPlugin(reviewState(), lookupReview), ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
+  const plugins = () => [createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
-    Enter: () => { command("split"); return true; },
+    "Mod-f": () => { onSearch(); return true; },
+    Enter: () => { if (!addParagraph("after")) command("split"); return true; },
+    "Shift-Enter": () => addParagraph("before"),
     Backspace: () => {
       const { from, to, $from } = view.state.selection;
       if (from === to && $from.parentOffset === 0) { command("join"); return true; }
       return false;
     },
   })];
+  const sourceView = node => sourceNodeView(node, openObject);
   const initial = setSource(source, format);
   view = new EditorView(host, {
     state: initial,
-    nodeViews: { opaque: opaqueView, inline_opaque: opaqueView,
+    nodeViews: { opaque: opaqueView, inline_opaque: opaqueView, container: sourceView, table: sourceView,
       figure: node => figureNodeView(node, { resolveImage, openSource: openObject }) },
     attributes: { class: "pm-content pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
     handleTextInput(_view, from, to, text, defaultTr) {
@@ -333,7 +403,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
             while (start && (!boundary(before, start) || !boundary(after, start))) start--;
             while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
             while (end && (!boundary(before, before.length - end) || !boundary(after, after.length - end))) end--;
-            replace(step.from + start, step.to - end, after.slice(start, after.length - end), transaction);
+            if (replace(step.from + start, step.to - end, after.slice(start, after.length - end), transaction)) return;
           }
         }
       }
@@ -343,8 +413,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
   return { view, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
+    getSelectedSource,
+    find: createSearch(view),
     setReview(next = {}) {
-      reviewData = next;
+      // The same authors object still holds offsets from before the latest edits.
+      reviewData = next.authors && next.authors === hostAuthors ? { ...next, authors: reviewData.authors } : next;
+      hostAuthors = next.authors;
       reviewSource = source;
       updateReview(view, reviewState());
     },
@@ -358,6 +432,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     selectSource(anchor, head = anchor, focus = true) {
       if (!Number.isInteger(anchor) || !Number.isInteger(head)) return false;
       view.dispatch(view.state.tr.setSelection(selectionFor(view.state.doc, { anchor, head })));
+      const scroller = view.dom.closest(".pm-app-scroll");
+      if (scroller) {
+        const { top, bottom } = scroller.getBoundingClientRect(), caret = view.coordsAtPos(view.state.selection.head);
+        if (caret.top < top + 24 || caret.bottom > bottom - 24) scroller.scrollTop += (caret.top + caret.bottom - top - bottom) / 2;
+      }
       if (focus) view.focus();
       return true;
     },

@@ -1,3 +1,6 @@
+import { coverTypstLinks } from "../prosemirror/inline-scanner.js";
+import { typstScanner, typstTableAt } from "./typsttable.js";
+import { styleMark } from "./styles.js";
 import { typstStringRuns } from "./typst-string.js";
 import { figureWidth } from "../prosemirror/figure-width.js";
 const pairs = { "(": ")", "[": "]", "{": "}" };
@@ -5,23 +8,9 @@ const name = /^[\p{L}_][\p{L}\p{N}_-]*/u;
 const label = /^<[\p{L}\p{N}_][\p{L}\p{N}_.:-]*>/u;
 const shorthand = [["---", "—"], ["--", "–"], ["...", "…"], ["-?", "\u00ad"], ["~", "\u00a0"]];
 
-/** Bounded mixed groups, with code strings and already-proven comment spans. */
-function groupEnd(source, from, limit, comments) {
-  if (from >= limit || !pairs[source[from]]) return null;
-  const stack = [pairs[source[from]]];
-  let quoted = false;
-  for (let at = from + 1; at < limit; at++) {
-    if (source[at] === "\\") { at++; continue; }
-    if (quoted) { if (source[at] === '"') quoted = false; continue; }
-    if (comments.has(at)) { at = comments.get(at) - 1; continue; }
-    if (source[at] === '"' && stack.at(-1) !== "]") { quoted = true; continue; }
-    if (pairs[source[at]]) stack.push(pairs[source[at]]);
-    else if (/[)\]}]/.test(source[at])) {
-      if (stack.pop() !== source[at]) return null;
-      if (!stack.length) return at + 1;
-    }
-  }
-  return null;
+/** End of the `(`, `[` or `{` group at `from`, or null when it is malformed or runs past `limit`. */
+export function groupEnd(source, from, limit, comments) {
+  return from < limit && pairs[source[from]] ? typstScanner(source, limit, comments).groupEnd(from) : null;
 }
 function labelEnd(source, from, limit) {
   const gap = /^[ \t]*(?:\r?\n[ \t]*)?/.exec(source.slice(from, limit))[0].length;
@@ -93,7 +82,7 @@ export function typstTokenAt(source, from, limit, comments = new Map()) {
     return { kind: "opaque", to: labelEnd(source, to, limit), contentTo: to };
   }
   if (char === "\\" && /^[ \t]*(?:\r?\n|$)/.test(rest.slice(1))) return { kind: "hidden", to: from + 1 };
-  if (char === ":" && /^[ \t]*\/[^:\r\n]*$/.test(source.slice(source.lastIndexOf("\n", from - 1) + 1, from))) {
+  if (char === ":" && /^[ \t]*\/[^:\r\n]*$/.test(coverTypstLinks(source.slice(source.lastIndexOf("\n", from - 1) + 1, from)))) {
     return { kind: "hidden", to: from + 1 };
   }
   if (char === "\n" || from === 0 || source[from - 1] === "\n") {
@@ -104,15 +93,10 @@ export function typstTokenAt(source, from, limit, comments = new Map()) {
 }
 
 function textArguments(source, from, to, comments) {
-  const ranges = []; let start = from;
-  for (let at = from; at < to; at++) {
-    if (comments.has(at)) { at = comments.get(at) - 1; continue; }
-    if (source[at] === '"') {
-      for (at++; at < to; at++) { if (source[at] === "\\") at++; else if (source[at] === '"') break; }
-      if (at >= to) return null;
-    } else if (pairs[source[at]]) {
-      const end = groupEnd(source, at, to, comments); if (end == null) return null; at = end - 1;
-    } else if (source[at] === ",") { ranges.push([start, at]); start = at + 1; }
+  const ranges = [], { tokenEnd } = typstScanner(source, to, comments); let start = from;
+  for (let at = from; at < to; at = tokenEnd(at, "(")) {
+    if (at == null) return null;
+    if (source[at] === "," && !comments.has(at)) { ranges.push([start, at]); start = at + 1; }
   }
   if (source.slice(start, to).trim()) ranges.push([start, to]);
   return ranges.map(([from, to]) => {
@@ -132,7 +116,7 @@ function literalTextParts(source, from, to, comments, kind = "prose") {
   }
   return null;
 }
-const textCalls = new Set(["align", "block", "quote", "text", "pad", "move", "rotate", "scale", "skew", "underline", "overline", "strike", "highlight", "smallcaps", "emph", "strong", "upper", "lower", "place", "rect", "ellipse", "circle", "square"]);
+const textCalls = new Set(["align", "block", "quote", "text", "pad", "move", "rotate", "scale", "skew", "underline", "overline", "strike", "highlight", "smallcaps", "emph", "strong", "super", "sub", "upper", "lower", "place", "rect", "ellipse", "circle", "square"]);
 
 /** Literal text-bearing fields of known Typst calls; all other arguments stay native. */
 export function typstTextBlockAt(source, from, limit, comments = new Map()) {
@@ -163,13 +147,25 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
       const literal = literalTextParts(source, a + key[0].length, b, comments, kind);
       if (literal) parts.push(...literal);
     }
-    if (call[1] === "figure") image = typstFigureImage(source, args, comments);
+    if (call[1] === "figure") {
+      image = typstFigureImage(source, args, comments);
+      const positional = args.filter(([a, b]) => !/^[A-Za-z_][\w-]*\s*:/.test(source.slice(a, b)));
+      if (positional.length === 1) {
+        const [a, b] = positional[0];
+        if (source[a] === "[" && groupEnd(source, a, b, comments) === b) parts.push({ from: a + 1, to: b - 1, kind: "prose", blocks: true });
+        else {
+          const table = typstTableAt(source, a, b, comments, true);
+          if (table?.to === b) parts.push({ from: a, to: b, table });
+        }
+      }
+      parts.sort((a, b) => a.from - b.from);
+    }
   } else {
     while (/[ \t\r\n]/.test(source[at] || "")) at++;
     if (source[at] === "[") {
       const end = groupEnd(source, at, limit, comments);
       if (end == null) return null;
-      const mark = call[1] === "strong" ? "strong" : call[1] === "emph" ? "em" : null;
+      const mark = styleMark("typst", "#" + call[1] + "[");
       parts.push({ from: at + 1, to: end - 1, kind: "prose", blocks: !mark,
         ...(mark ? { mark, wrapper: { mark, from, to: end, bodyFrom: at + 1, bodyTo: end - 1 } } : {}) }); at = end;
     } else if (call[1] === "text" && args.length) {

@@ -1,8 +1,10 @@
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { latexCodeEnvironmentPattern, latexEnvironment } from "../prosemirror/advanced.js";
+import { overlayEnd } from "./latex.js";
 
 // Argument shapes: "m" is a mandatory {...}, "o" an optional [...] that TeX also
 // finds after a line end, "a" an optional [...] only when it touches what precedes it.
+// "d" is an optional Beamer overlay <...>. "t" is a mandatory title {...}, "T" an optional one.
 const theorems = ["theorem", "lemma", "proof", "proposition", "corollary", "definition", "remark", "example", "claim", "conjecture", "assumption"];
 const shapes = new Map(/** @type {[string, string][]} */ ([
   ...["center", "flushleft", "flushright", "verse", "landscape", "fullwidth", "acknowledgments", "appendices", "frontmatter", "keyword", "IEEEkeywords"].map(name => [name, ""]),
@@ -12,14 +14,22 @@ const shapes = new Map(/** @type {[string, string][]} */ ([
   ["minipage", "ooom"], ["multicols", "moo"], ["multicols*", "moo"],
   ["letter", "m"], ["spacing", "m"], ["otherlanguage", "om"], ["adjustwidth", "mm"], ["adjustwidth*", "mm"],
 ]));
+// Only in Beamer, where most arguments may have an overlay on either side.
+const beamerShapes = new Map(/** @type {[string, string][]} */ ([
+  ["frame", "dooTT"], ["frame*", "dooTT"], ["columns", "do"], ["column", "domd"], ["beamercolorbox", "om"], ["overlayarea", "mm"],
+  ...["block", "alertblock", "exampleblock"].map(name => [name, "dtd"]),
+  ...["actionenv", "onlyenv", "uncoverenv", "visibleenv", "invisibleenv", "verse"].map(name => [name, "d"]),
+  ...["quote", "quotation", "abstract"].map(name => [name, "da"]),
+]));
+const beamerClass = /^\s*(?:(?:ctex)?beamer|beamerarticle)\s*$/;
 // These were containers before this module and stay so, whatever they hold.
 const established = new Set(["theorem", "lemma", "proof", "quote", "quotation", "abstract", "document"]);
 const fixedMeaning = new Set([...established, "ltgexample", "LTXexample"]);
-const lists = new Set(["itemize", "enumerate"]);
+const lists = new Set(["itemize", "enumerate", "description"]);
 
 const inlineCode = /\\(?:verb\*?|lstinline\*?(?:\[[^\]\n]*\])?|mintinline(?:\[[^\]\n]*\])?\{[^{}\n]*\})(?:\{[^{}\n]*\}|([^\sA-Za-z*{[])[^\n]*?\1)/;
 const inlineCodeAt = new RegExp(inlineCode.source, "y"), inlineCodes = new RegExp(inlineCode.source, "g");
-const redefinition = /\\(?:lst)?(?:re)?(?:new|New|Renew|Provide|Declare|Define)[A-Za-z]*(?:nvironment|tcolorbox|tcblisting|tcbtheorem|theoremenv)\*?\s*(?:\[[^\]]*\]\s*)?\{([^{}]+)\}/g;
+const redefinition = /\\(?:lst)?(?:re)?(?:new|New|Renew|Provide|Declare|Define)[A-Za-z]*(?:nvironment|tcolorbox|tcblisting|tcbtheorem|theoremenv)\*?(?:<>)?\s*(?:\[[^\]]*\]\s*)?\{([^{}]+)\}/g;
 const hidden = (comments, at) => [...comments].some(([from, to]) => from <= at && at < to);
 
 /** End of the \verb, \lstinline or \mintinline call at an offset, or null. */
@@ -36,8 +46,7 @@ function gapEnd(source, at) {
   return at + gap.exec(source)[0].length;
 }
 
-function argumentEnd(source, from) {
-  if (source[from] === "{") return balancedGroupEnd(source, from, "{", "}");
+function bracketEnd(source, from) {
   let depth = 0;
   for (let at = from; at < source.length; at++) {
     if (source[at] === "\\") at++;
@@ -53,8 +62,9 @@ function argumentEnd(source, from) {
 
 /** Prose environments of one document, by name, with their argument shapes. */
 export function proseEnvironments(source, comments) {
-  const known = new Map(shapes);
-  const token = new RegExp(`${inlineCode.source}|\\\\begin\\{([^{}]+)\\}|\\\\(newtheorem\\*?|declaretheorem)(?![A-Za-z@*])`, "g");
+  const known = new Map(shapes), declared = new Set();
+  let beamer = false, classed = false, framed = false;
+  const token = new RegExp(`${inlineCode.source}|\\\\begin\\{([^{}]+)\\}|\\\\(newtheorem\\*?|declaretheorem)(?![A-Za-z@*])|\\\\(documentclass|usepackage)\\s*(?:\\[[^\\]]*\\]\\s*)?\\{([^{}]+)\\}`, "g");
   for (let match; (match = token.exec(source));) {
     if (hidden(comments, match.index)) continue;
     if (match[2] && latexCodeEnvironmentPattern.test(match[0])) {
@@ -62,13 +72,21 @@ export function proseEnvironments(source, comments) {
       if (close < 0) break;
       token.lastIndex = close;
     }
+    framed ||= match[2] === "frame"; classed ||= match[4] === "documentclass";
+    if (match[5]?.split(",").some(name => beamerClass.test(name))) beamer = true;
     if (!match[3]) continue;
     let at = gapEnd(source, token.lastIndex);
-    if (match[3] === "declaretheorem" && source[at] === "[") at = gapEnd(source, argumentEnd(source, at) ?? at);
+    if (match[3] === "declaretheorem" && source[at] === "[") at = gapEnd(source, bracketEnd(source, at) ?? at);
     const names = /\{([^{}\\#]+)\}/y;
     names.lastIndex = at;
     for (const name of names.exec(source)?.[1].split(",") || [])
-      if (!latexCodeEnvironmentPattern.test(`\\begin{${name.trim()}}`)) known.set(name.trim(), "o");
+      if (!latexCodeEnvironmentPattern.test(`\\begin{${name.trim()}}`)) declared.add(name.trim());
+  }
+  for (const name of declared) known.set(name, "o");
+  // A file without a class is a part of some document. A frame in it can only be Beamer's.
+  if (beamer || framed && !classed) {
+    for (const [name, shape] of beamerShapes) known.set(name, shape);
+    for (const name of [...theorems, ...declared]) known.set(name, "dod");
   }
   // A document that gives a name its own meaning may have made it a code environment.
   for (const match of source.matchAll(redefinition)) if (!fixedMeaning.has(match[1])) known.delete(match[1]);
@@ -96,19 +114,57 @@ function shownInCode(source, at) {
     .some(match => from + match.index < at && at < from + match.index + match[0].length);
 }
 
-/** Where the body starts, and the last offset at which TeX would still read a "[" as an argument. */
-function bodyOf(source, env, shape) {
-  let body = env.openEnd, bracketTo = -1;
+/** Where the body starts, its titles, and the openers that TeX would still read as an argument, up to an offset. */
+function bodyOf(source, env, shape, closeGroup) {
+  const titles = [];
+  let body = env.openEnd, openers = [];
   for (const kind of shape) {
     const at = kind === "a" ? body : gapEnd(source, body);
-    if (source[at] === (kind === "m" ? "{" : "[")) {
-      const end = argumentEnd(source, at);
-      if (end == null || end > env.closeStart) return null;
-      body = end; bracketTo = -1;
-    } else if (kind === "m") return null;
-    else bracketTo = at;
+    const open = kind === "d" ? "<" : kind === "o" || kind === "a" ? "[" : "{";
+    if (source[at] !== open) {
+      if (kind === "m" || kind === "t") return null;
+      // A typed "{" is escaped, so it needs no guard.
+      if (open !== "{") openers.push([open, at]);
+      continue;
+    }
+    const end = open === "{" ? closeGroup(at) : open === "<" ? overlayEnd(source, at) : bracketEnd(source, at);
+    if (end == null || end > env.closeStart) return null;
+    if (kind === "t" || kind === "T") titles.push({ from: at + 1, to: end - 1 });
+    body = end; openers = [];
   }
-  return { body, bracketTo };
+  return { body, titles, openers };
+}
+function guard(field, openers) {
+  const held = field?.id ? openers.filter(([open, at]) => field.from <= at && !field.text.trimStart().startsWith(open)) : [];
+  if (held.length) field.bracket = held.map(([open]) => open).join("");
+}
+
+/** Items of a list, or null. In Beamer the overlay of an item belongs to its protected marker. */
+export function listItems(source, from, to, environments, prose, labels = false) {
+  const beamer = environments.has("frame");
+  const items = [...source.slice(from, to).matchAll(beamer ? /\\item(?![A-Za-z@])[ \t]*(?:<[^<>\r\n]*>[ \t]*)?/g : /\\item(?![A-Za-z@])[ \t]*/g)];
+  if (!items.length || source.slice(from, from + items[0].index).trim()) return null;
+  const children = items.map((item, index) => {
+    let body = from + item.index + item[0].length;
+    const at = gapEnd(source, body), limit = from + (items[index + 1]?.index ?? to - from);
+    let label = null;
+    if (labels && source[at] === "[") {
+      const end = bracketEnd(source, at);
+      if (end == null || end > limit) return null;
+      label = { kind: "opaque", from: at, to: end, text: source.slice(at, end) };
+      body = end;
+      while (/[ \t]/.test(source[body] || "")) body++;
+    }
+    const block = { ...prose(body, limit, "item", { marker: source.slice(from + item.index, body) }), from: from + item.index };
+    guard(block.inline[0], beamer ? [["[", at], ["<", at]] : [["[", body]]);
+    if (label) {
+      // A new description item needs a new label, not a copy of this one.
+      for (const field of block.inline) delete field.marker;
+      block.inline.unshift(label);
+    }
+    return block;
+  });
+  return children.every(Boolean) ? children : null;
 }
 
 /** Does a field lie inside an environment that must stay protected, such as code opened in mid-line? */
@@ -116,30 +172,35 @@ function exposesProtected(source, from, to, { fields, mark, comments, environmen
   for (const match of source.slice(from, to).matchAll(/\\begin\{([^{}]+)\}/g)) {
     const name = match[1], start = from + match.index;
     if (environments.has(name) || lists.has(name) || hidden(comments, start)) continue;
-    const { end } = environmentAt(source, start, to) ?? { end: to };
-    if (fields.slice(mark).some(field => field.from < end && field.to > start && !(name === "tabular" && field.kind === "cell"))) return true;
+    // A float that starts its line was read as a block, which exposes only its caption and cells.
+    // Environments inside it are still checked here.
+    if (/^(?:figure|table)\*?$/.test(name) && !source.slice(source.lastIndexOf("\n", start - 1) + 1, start).trim()) continue;
+    const { end } = environmentAt(source, start, to) ?? { end: to }, table = /^(?:tabular[*xy]?|longtable)$/.test(name);
+    if (fields.slice(mark).some(field => field.from < end && field.to > start && !(table && field.kind === "cell"))) return true;
   }
   return false;
 }
 
 /** Children of a prose environment, or null when it must stay one protected object. */
-export function proseChildren(source, env, { fields, comments, environments, blocks, prose }) {
-  const opened = bodyOf(source, env, environments.get(env.environment));
+export function proseChildren(source, env, { fields, comments, environments, blocks, prose, inline, closeGroup }) {
+  const opened = bodyOf(source, env, environments.get(env.environment), closeGroup);
   if (!opened) return null;
-  const { body, bracketTo } = opened, mark = fields.length;
-  const children = blocks(body, env.closeStart);
+  const { body, titles, openers } = opened, mark = fields.length, text = source.slice(body, env.closeStart);
+  const heads = titles.map(({ from, to }) => ({ kind: "metadata", from, to, inline: inline(from, to, "cell") }));
+  // The indentation of \end is not a blank paragraph.
+  const indent = established.has(env.environment) ? 0 : /\n([ \t]*)$/.exec(text)?.[1].length || 0;
+  const first = fields.length, children = blocks(body, env.closeStart - indent);
   if (!established.has(env.environment)) {
-    const text = source.slice(body, env.closeStart);
     if (!children.length && !text.trim()) {
       const line = body + (/^[ \t]*\r?\n/.exec(text)?.[0].length || 0);
       children.push(prose(line, line));
     }
     // Without prose, as around a lone image or formula, one object reads better.
-    if (text.trim() && !fields.slice(mark).some(field => field.text.trim()) || exposesProtected(source, body, env.closeStart, { fields, mark, comments, environments })) {
+    if (text.trim() && !fields.slice(mark).some(field => field.text.trim()) || exposesProtected(source, env.openEnd, env.closeStart, { fields, mark, comments, environments })) {
       fields.length = mark;
       return null;
     }
   }
-  if (fields[mark]?.from <= bracketTo) fields[mark].bracket = true;
-  return children;
+  guard(fields[first], openers);
+  return [...heads, ...children];
 }

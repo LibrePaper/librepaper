@@ -1,3 +1,7 @@
+import { checkV2Annotations } from "../../../tools/pm/v2-annotations-browser.mjs";
+import { checkV2Search } from "../../../tools/pm/v2-search-browser.mjs";
+import { checkV2CopySource } from "../../../tools/pm/v2-copy-source-browser.mjs";
+import { checkV2Styles } from "../../../tools/pm/v2-styles-browser.mjs";
 import { checkV2PeerReview } from "../../../tools/pm/v2-peer-review-browser.mjs";
 import { checkV2Review } from "../../../tools/pm/v2-review-browser.mjs";
 import { checkV2Vim } from "../../../tools/pm/v2-vim-browser.mjs";
@@ -332,7 +336,7 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page); }
+    if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Annotations(page); await checkV2Styles(page); await checkV2Search(page); await checkV2CopySource(page); await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page); }
     else if (process.env.LIBREPAPER_PM_CONCURRENT_PEER === "1") await checkConcurrentPeer(page);
     else if (process.env.LIBREPAPER_PM_MATH_LAYOUT === "1") await checkMathLayout(page);
     else if (process.env.LIBREPAPER_PM_PROOFING === "1") await checkProofing(page);

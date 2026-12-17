@@ -1,4 +1,4 @@
-const inlineItems = blocks => blocks.flatMap(block => [...(block.inline || []), ...inlineItems(block.children || [])]);
+const ownedItems = blocks => blocks.flatMap(block => [block, ...(block.inline || []), ...ownedItems(block.children || [])]);
 
 /**
  * The one contiguous native range behind a visual selection, or null.
@@ -8,6 +8,8 @@ const inlineItems = blocks => blocks.flatMap(block => [...(block.inline || []), 
  * whole body, or crosses either delimiter, grows to the whole wrapper, so no
  * lone delimiter is ever copied. A link grows the same way, except that its
  * whole label is still only text: just crossing a label edge takes the link.
+ * So does every other construct without a mark, such as \textsc{...}: the editor
+ * shows its body as plain text, and cutting the whole body deletes only that.
  * Hidden source inside the range is included.
  * @param {{source: string, fields: any[], blocks: any[]}} snapshot
  * @param {{id?: string, from: number, to: number}[]} pieces
@@ -26,13 +28,13 @@ export function sourceRange({ source, fields, blocks }, pieces) {
     to = end;
   }
   if (from < 0) return null;
-  const wrappers = inlineItems(blocks).flatMap(({ wrappers = [], link }) => link
-    ? [...wrappers, { from: link.from, to: link.to, bodyFrom: link.labelFrom, bodyTo: link.labelTo, label: true }] : wrappers);
+  const wrappers = ownedItems(blocks).flatMap(({ wrappers = [], calls = [], link }) => [...wrappers, ...calls,
+    ...(link ? [{ from: link.from, to: link.to, bodyFrom: link.labelFrom, bodyTo: link.labelTo }] : [])]);
   for (let grown = true; grown;) {
     grown = false;
     for (const wrapper of wrappers) {
       if (to <= wrapper.from || from >= wrapper.to || from <= wrapper.from && to >= wrapper.to) continue;
-      if (from >= wrapper.bodyFrom && to <= wrapper.bodyTo && (wrapper.label || from > wrapper.bodyFrom || to < wrapper.bodyTo)) continue;
+      if (from >= wrapper.bodyFrom && to <= wrapper.bodyTo && (!wrapper.mark || from > wrapper.bodyFrom || to < wrapper.bodyTo)) continue;
       from = Math.min(from, wrapper.from);
       to = Math.max(to, wrapper.to);
       grown = true;

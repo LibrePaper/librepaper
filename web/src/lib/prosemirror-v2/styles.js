@@ -1,0 +1,14 @@
+// Native spellings shared by parsing and guarded mark insertion.
+const definitions = {
+  latex: { strong: ["\\textbf{", "}"], em: ["\\emph{", "}"], superscript: ["\\textsuperscript{", "}"], subscript: ["\\textsubscript{", "}"] },
+  typst: { strong: ["*", "*"], em: ["_", "_"], superscript: ["#super[", "]"], subscript: ["#sub[", "]"] },
+  markdown: { strong: ["**", "**"], em: ["*", "*"], superscript: ["^", "^"], subscript: ["~", "~"] },
+};
+export const styleMarks = ["strong", "em", "superscript", "subscript"];
+export const scriptMark = mark => mark === "superscript" || mark === "subscript";
+export const styleDelimiter = (format, mark) => definitions[format === "quarto" ? "markdown" : format]?.[mark] ?? null;
+export function styleMark(format, open) {
+  if (format === "latex" && open === "\\textit{" || format === "typst" && open === "#emph[" || (format === "markdown" || format === "quarto") && open === "_") return "em";
+  if (format === "typst" && open === "#strong[" || (format === "markdown" || format === "quarto") && open === "__") return "strong";
+  return styleMarks.find(mark => styleDelimiter(format, mark)?.[0] === open) ?? null;
+}

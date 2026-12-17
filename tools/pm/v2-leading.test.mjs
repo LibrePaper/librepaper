@@ -7,7 +7,8 @@ import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
 // exactly as they do after an ordinary line (see v2-gaps.test.mjs). Only blank lines before
 // any content (the very start of the document) make an empty first paragraph.
 const gaps = [[1, 0], [2, 0], [3, 1], [4, 1], [5, 2]];
-const ends = [[0, 0], [1, 0], [2, 1], [3, 2]];
+// A comment-only file always offers one insertion point.
+const ends = [[0, 1], [1, 1], [2, 1], [3, 2]];
 const hidden = { latex: "% note", typst: "// note", markdown: "<!-- note -->", quarto: "<!-- note -->" };
 const multi = { latex: "% note\n% more", typst: "/* note\nmore */", markdown: "<!--\nnote\n-->", quarto: "<!--\nnote\n-->" };
 const protectedBlock = { latex: "\\[x^2\\]", typst: "$ x^2 $", markdown: "$$x^2$$", quarto: "$$x^2$$" };

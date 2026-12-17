@@ -1,8 +1,15 @@
-const editable = new Set(["title", "author", "abstract"]);
+// Keys whose values are prose or names for a reader. Values that a program interprets, such as
+// identifiers, addresses on a network, dates and settings, stay out, and so does any unknown key.
+const editable = new Set(["title", "subtitle", "author", "authors", "affiliations", "abstract", "description", "keywords", "funding"]);
+const readable = new Set(["name", "given", "family", "literal", "dropping-particle", "non-dropping-particle",
+  "affiliation", "affiliations", "department", "address", "city", "state", "region", "country", "statement"]);
+const keyed = /^([A-Za-z_][\w. -]*?) *:(?= |$)/;
 const control = /[\x00-\x1f\x7f-\x9f\u2028\u2029\ufeff\ufffe\uffff]/;
 // Plain spellings that YAML 1.1 or 1.2 readers turn into something other than text.
 const resolved = /^(?:~|null|true|false|yes|no|on|off|y|n|=|[-+]?\.(?:inf|nan)|[-+.]?\d[\d_.,:e+\-tz ]*|[-+]?0[xob][\da-f_]+)$/i;
 
+/** Whether trimmed native bytes read as one plain scalar of any type. */
+const plain = value => value !== "" && !/^[-?:,[\]{}#&*!|>'"%@`]/.test(value) && !/: |:$| #/.test(value);
 /** Whether native bytes are one literal value of this style, without other escapes. */
 function literal(style, text) {
   if (control.test(text)) return false;
@@ -11,7 +18,7 @@ function literal(style, text) {
   if (style === "block") return /^[^ ]/.test(text);
   // Edge spaces are separators that YAML drops; keeping them lets a word be typed after one.
   const value = text.replace(/^ +| +$/g, "");
-  return value !== "" && !/^[-?:,[\]{}#&*!|>'"%@`]/.test(value) && !/: |:$| #/.test(value) && !resolved.test(value);
+  return plain(value) && !resolved.test(value);
 }
 function parts(source, { from, to, style }) {
   const result = [], escapes = style === "double" ? /\\(["\\])/g : /'(')/g;
@@ -36,6 +43,55 @@ function scalar(source, from, to) {
   const comment = text.indexOf(" #");
   return /^ ./.test(text) && comment !== 0 ? { from: from + 1, to: comment < 0 ? to : from + comment, style: "plain" } : null;
 }
+/**
+ * The scalars that a nested block holds under readable keys only, or null when
+ * any line, readable or not, is more than a key, a dash and a one-line scalar.
+ */
+function nested(source, lines) {
+  /** @type {{indent: number, keys: Set<string> | null, open: boolean}[]} Open mappings, and sequences without keys. */
+  const stack = [{ indent: 0, keys: new Set(), open: true }];
+  const found = [];
+  /** @type {boolean | null} Whether the value still expected is readable; null when none is expected. */
+  let next = true;
+  for (const line of lines) {
+    const { text } = line;
+    if (control.test(text)) return null;
+    let column = text.search(/[^ ]/), body = -1;
+    while (column < text.length) {
+      const rest = text.slice(column), key = keyed.exec(rest), dash = /^-(?: +|$)/.exec(rest);
+      if (!key && !dash) break;
+      let top = stack[stack.length - 1];
+      // A sequence may share its parent key's indentation, so a key there ends it.
+      while (top.indent > column || top.indent === column && key && !top.keys) {
+        stack.pop();
+        next = null;
+        top = stack[stack.length - 1];
+      }
+      if (top.indent < column || dash && top.keys) {
+        if (next == null) return null;
+        top = { indent: column, keys: key ? new Set() : null, open: next };
+        stack.push(top);
+      }
+      if (key) {
+        if (!top.keys || top.keys.has(key[1])) return null;
+        top.keys.add(key[1]);
+        next = top.open && readable.has(key[1]);
+        body = column + key[0].length;
+        break;
+      }
+      next = top.open;
+      body = column + 1;
+      column += dash?.[0].length ?? 0;
+    }
+    if (body < 0) return null;
+    if (!text.slice(body).trim()) continue;
+    const yaml = scalar(source, line.from + body, line.to);
+    if (!yaml || yaml.style === "plain" && !plain(source.slice(yaml.from, yaml.to).trim())) return null;
+    if (next) found.push({ block: line, yaml });
+    next = null;
+  }
+  return found.length ? found : null;
+}
 /** Each editable line of one entry, or null when any part is not a proven literal. */
 function values(source, entry) {
   const head = source.slice(entry.body, entry.headTo), lines = entry.lines.filter(line => line.text.trim());
@@ -45,12 +101,13 @@ function values(source, entry) {
     const indent = lines[0].text.search(/[^ ]/);
     if (entry.lines.some(line => line.text.trim() ? line.text.search(/[^ ]/) !== indent : line.text.length > indent)) return null;
     found = lines.map(line => ({ block: line, yaml: { from: line.from + indent, to: line.to, style: "block" } }));
-  } else if (!head.trim()) {
-    const indent = lines[0].text.indexOf("-");
-    if (lines.some(line => !/^ *-(?= )/.test(line.text) || line.text.indexOf("-") !== indent)) return null;
-    found = lines.map(line => ({ block: line, yaml: scalar(source, line.from + indent + 1, line.to) }));
-  }
+  } else if (!head.trim()) found = nested(source, lines);
   return found?.every(({ yaml }) => yaml && literal(yaml.style, source.slice(yaml.from, yaml.to))) ? found : null;
+}
+/** Literal scalar slices shared with cell option prose; no YAML evaluation. */
+export function yamlLiteral(source, from, to, style = null) {
+  const yaml = style ? { from, to, style } : scalar(source, from, to);
+  return yaml && literal(yaml.style, source.slice(yaml.from, yaml.to)) ? { yaml, parts: parts(source, yaml) } : null;
 }
 /** A hidden quoted or flow value must close, or it could own the lines after it. */
 function closed(value) {
@@ -61,7 +118,7 @@ function closed(value) {
 }
 
 /**
- * Literal title, author and abstract lines in leading front matter whose
+ * Literal lines of the editable entries in leading front matter whose
  * closing `---` starts at `close`. Null keeps the whole block one object.
  */
 export function yamlFrontMatter(source, close) {
@@ -72,7 +129,7 @@ export function yamlFrontMatter(source, close) {
     const newline = source.indexOf("\n", at);
     if (newline < 0 || newline >= close) return null;
     const to = newline > at && source[newline - 1] === "\r" ? newline - 1 : newline, text = source.slice(at, to);
-    const key = /^([A-Za-z_][\w. -]*?) *:(?= |$)/.exec(text);
+    const key = keyed.exec(text);
     if (key) {
       if (seen.has(key[1])) return null;
       seen.add(key[1]);
@@ -100,7 +157,7 @@ export function encodeYamlEdit(source, { yaml }, from, to, text) {
   const insert = yaml.style === "double" ? text.replace(/["\\]/g, "\\$&") : yaml.style === "single" ? text.replace(/'/g, "''") : text;
   const value = source.slice(yaml.from, from) + insert + source.slice(to, yaml.to);
   if (literal(yaml.style, value)) return { from, to, insert, caret: from + insert.length };
-  if (yaml.style !== "plain" || control.test(value)) return null;
+  if (yaml.noQuote || yaml.style !== "plain" || control.test(value)) return null;
   // Promote the whole scalar, leaving the key, separators and inline comment untouched.
   const quote = text => text.replace(/["\\]/g, "\\$&");
   return { from: yaml.from, to: yaml.to, insert: '"' + quote(value) + '"',

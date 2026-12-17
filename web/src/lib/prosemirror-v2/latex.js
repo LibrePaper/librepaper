@@ -1,11 +1,18 @@
+import { styleMark } from "./styles.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { latexEnvironment } from "../prosemirror/advanced.js";
 
 const space = (source, at) => { while (/\s/.test(source[at] || "")) at++; return at; };
 const group = (source, at) => balancedGroupEnd(source, at, source[at], source[at] === "[" ? "]" : "}");
+/** End of a Beamer overlay specification such as <2-> at an offset, or null. */
+export function overlayEnd(source, at) {
+  const overlay = /<[^<>\r\n]*>/y;
+  overlay.lastIndex = at;
+  return overlay.test(source) ? overlay.lastIndex : null;
+}
 /** Bounded declaration ownership; definitions are never executed. */
 export function latexDeclaration(source, at) {
-  const match = /^\\(newenvironment|renewenvironment|(?:New|Renew|Provide)DocumentEnvironment|newcommand|renewcommand|providecommand|(?:New|Renew|Provide)DocumentCommand)\*?(?![A-Za-z@])/.exec(source.slice(at));
+  const match = /^\\(newenvironment|renewenvironment|(?:New|Renew|Provide)DocumentEnvironment|newcommand|renewcommand|providecommand|(?:New|Renew|Provide)DocumentCommand)\*?(?![A-Za-z@])(?:<>)?/.exec(source.slice(at));
   if (!match) return null;
   let cursor = space(source, at + match[0].length), name;
   if (source[cursor] === "{") {
@@ -83,7 +90,8 @@ export function latexOpaqueEnd(source, at, limit, macros) {
   return cursor;
 }
 
-const textCommands = new Set(["textbf", "emph", "textit", "textsc", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsl", "underline", "enquote", "textsuperscript", "textsubscript"]);
+const textCommands = new Set(["textbf", "emph", "textit", "textsc", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsl", "underline", "enquote", "textsuperscript", "textsubscript", "alert", "beamerbutton"]);
+const linkCommands = new Set(["href", "hyperlink"]);
 /** Known textual arguments, not macro expansion: options and link targets stay native. */
 export function latexTextArgument(source, at, limit, macros, closeGroup = null) {
   const command = /^\\([A-Za-z@]+)(\*?)/.exec(source.slice(at, limit));
@@ -91,13 +99,15 @@ export function latexTextArgument(source, at, limit, macros, closeGroup = null) 
   const name = command[1];
   let cursor = at + command[0].length;
   if (name === "noindent") return { to: cursor, bodyFrom: null, bodyTo: null, mark: null };
-  if (!textCommands.has(name) && name !== "href") return null;
+  if (!textCommands.has(name) && !linkCommands.has(name)) return null;
   cursor = space(source, cursor);
+  const overlay = overlayEnd(source, cursor);
+  if (overlay != null) cursor = space(source, overlay);
   if (source[cursor] === "[") {
     const end = closeGroup ? closeGroup(cursor) : group(source, cursor); if (end == null || end > limit) return null;
     cursor = space(source, end);
   }
-  if (name === "href") {
+  if (linkCommands.has(name)) {
     if (source[cursor] !== "{") return null;
     const end = closeGroup ? closeGroup(cursor) : group(source, cursor); if (end == null || end > limit) return null;
     cursor = space(source, end);
@@ -106,18 +116,21 @@ export function latexTextArgument(source, at, limit, macros, closeGroup = null) 
   const end = closeGroup ? closeGroup(cursor) : group(source, cursor);
   if (end == null || end > limit) return null;
   return { to: end, bodyFrom: cursor + 1, bodyTo: end - 1,
-    mark: name === "textbf" ? "strong" : name === "emph" || name === "textit" ? "em" : null };
+    mark: overlay != null ? null : styleMark("latex", "\\" + name + "{") };
 }
 export function latexInlineStart(source, at, limit, macros, closeGroup = null) {
   const argument = latexTextArgument(source, at, limit, macros, closeGroup);
   if (argument) return argument.to;
+  // A citation is an inline object even when it begins its prose paragraph.
+  if (/^\\(?:cite|citet|citep|citeauthor|citeyear|autocite|parencite|textcite)\*?(?![A-Za-z@])/.test(source.slice(at, limit)) &&
+      !macros.has(/^\\[A-Za-z@]+/.exec(source.slice(at, limit))?.[0])) return latexOpaqueEnd(source, at, limit, macros);
   return /^\\(?:verb|Verb|lstinline)\*?(?![A-Za-z@])/.test(source.slice(at, limit)) ? latexOpaqueEnd(source, at, limit, macros) : null;
 }
 
 // Only literal argument positions are projected. Optional labels, short titles,
 // variable names and class-specific control arguments remain native.
 const frontArguments = new Map(/** @type {[string, string][]} */ ([
-  ...["title", "subtitle", "author", "affiliation", "affil", "institute", "keywords", "subject", "dedicatory", "thanks", "authornote", "cortext", "titlerunning", "authorrunning", "date", "opening", "closing", "encl", "cc", "frametitle", "framesubtitle", "cvlistitem"].map(name => [name, "t"]),
+  ...["title", "subtitle", "author", "affiliation", "affil", "institute", "keywords", "subject", "dedicatory", "thanks", "authornote", "cortext", "titlerunning", "authorrunning", "date", "opening", "closing", "encl", "cc", "frametitle", "framesubtitle", "note", "cvlistitem"].map(name => [name, "t"]),
   ["address", "t"], ["name", "tt"], ["cvitem", "tt"], ["cvitemwithcomment", "ttt"], ["cventry", "tttttt"],
   ["setkomavar", "mt"],
   ...["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph", "addsec", "addchap"].map(name => [name, "t"]),
@@ -141,6 +154,7 @@ export function latexFrontBlock(source, at, limit, macros, closeGroup) {
     return { from: from + 1, to: end - 1 };
   };
   cursor = space(source, cursor);
+  if (source[cursor] === "<") cursor = space(source, overlayEnd(source, cursor) ?? cursor);
   if (source[cursor] === "[" && !next()) return null;
   for (const kind of shape) {
     cursor = space(source, cursor);

@@ -19,6 +19,9 @@ const standalone = {
   span: ["v2-span-browser.mjs", "checkV2Span"],
   stable: ["v2-stable-browser.mjs", "checkV2Stable"],
   fieldless: ["v2-fieldless-browser.mjs", "checkV2Fieldless"],
+  split: ["v2-split-browser.mjs", "checkV2Split"],
+  around: ["v2-around-browser.mjs", "checkV2Around"],
+  access: ["v2-source-access-browser.mjs", "checkV2SourceAccess"],
 };
 export const standaloneCases = Object.freeze(Object.keys(standalone));
 

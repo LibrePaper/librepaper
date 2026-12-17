@@ -1,3 +1,4 @@
+import { yamlLiteral } from "./yaml.js";
 import { escapeAt } from "./escapes.js";
 
 const prefixes = new Map([["mermaid", "%%|"], ["dot", "//|"], ["ojs", "//|"]]);
@@ -22,7 +23,34 @@ export function cellCaptions(source, from, to) {
     }
     at += raw.length + 1;
   }
-  return captions;
+  return [...captions, ...cellAltLines(source, lines, prefix, from)].sort((a, b) => a.from - b.from);
+}
+
+// Literal fig-alt block/list lines. All ranges refer to the original cell.
+function cellAltLines(source, lines, prefix, from) {
+  const rows = []; let offset = from;
+  for (const raw of lines) { rows.push({ from: offset + prefix.length, text: raw.replace(/\r$/, "").slice(prefix.length), prefixed: raw.startsWith(prefix) }); offset += raw.length + 1; }
+  const result = [];
+  for (let index = 1; index < rows.length && rows[index].prefixed; index++) {
+    const header = /^ fig-alt: *(?:([|>][-+]?) *(?:#.*)?)?$/.exec(rows[index].text);
+    if (!header) continue;
+    const found = []; let valid = true;
+    while (index + 1 < rows.length && rows[index + 1].prefixed && /^ {3}/.test(rows[index + 1].text)) {
+      const row = rows[++index], block = Boolean(header[1]);
+      const lead = block ? /^ {3}(?=\S)/.exec(row.text) : /^(?: {3}- | {5})(?=\S)/.exec(row.text);
+      if (!lead) { valid = false; continue; }
+      const start = row.from + lead[0].length, end = row.from + row.text.length;
+      const value = yamlLiteral(source, block ? start : start - 1, end, block ? "block" : null);
+      if (!value) { valid = false; continue; }
+      // A plain list line can continue onto the next line. Quoting just one
+      // line would change that structure, so unsafe replacements are refused.
+      if (!block && value.yaml.style === "plain") value.yaml.noQuote = true;
+      if (!block && value.yaml.style !== "plain" && /^ {5}/.test(rows[index + 1]?.text || "")) valid = false;
+      found.push({ from: value.yaml.from, to: value.yaml.to, ...value });
+    }
+    if (valid) result.push(...found);
+  }
+  return result;
 }
 
 /** One escape inside a recognized caption: YAML quoting around Markdown escapes. */

@@ -10,16 +10,12 @@ const list = /^(?:[ \t]*[-+] (?:\\[^\r\n]|\/(?![/*])|[^\\/$`#[\]\r\n])*(?:\r?\n|
 const endOf = (pattern, text, at) => { pattern.lastIndex = at; return pattern.test(text) ? pattern.lastIndex : null; };
 
 /**
- * A `#table(...)` or `#grid(...)` call starting at `start`, or null when there is none or its end is unsure.
- * `rows` is null when the layout is computed. A cell is `text`, a `list` of one-line items, or protected `code`.
- * `comments` maps the start of each native comment to its end.
+ * Ends of Typst tokens and groups. Parentheses and braces hold code. Brackets hold markup, where only brackets,
+ * escapes, comments, links, raw text, math and `#` expressions count, and all other characters are text.
+ * `strict` refuses statements and comments that the projection missed.
  */
-export function typstTableAt(source, start, limit, comments) {
-  const head = /^#(table|grid)(?=\()/.exec(source.slice(start, start + 7));
-  if (!head) return null;
-  const family = head[1];
-  // Set when the inline projection would find other ends than this scanner does.
-  let unclear = false;
+export function typstScanner(source, limit, comments, strict = false) {
+  const scan = { unclear: false, tokenEnd, groupEnd }; // Unclear: the inline projection would find other ends.
 
   /** End of the token at `at` inside a `(`, `{`, `[` or `$` group, or null. */
   function tokenEnd(at, mode) {
@@ -29,7 +25,9 @@ export function typstTableAt(source, start, limit, comments) {
       const line = source.indexOf("\n", at);
       return at + typstLinks(source.slice(at, line < 0 ? limit : line))[0].to;
     }
-    if (source.startsWith("//", at) || source.startsWith("/*", at)) return null;
+    if (strict && (source.startsWith("//", at) || source.startsWith("/*", at))) return null;
+    // The comment projection misses a comment after a lone quote mark, but the comment still hides brackets.
+    if (source.startsWith("//", at)) return endOf(/.*/y, source, at);
     if (!code && char === "\\") return at + 2;
     if (mode !== "[" && char === '"') {
       for (let end = at + 1; end < limit; end++) {
@@ -40,20 +38,20 @@ export function typstTableAt(source, start, limit, comments) {
     }
     if (mode !== "$" && char === "`") {
       const ticks = endOf(/`+/y, source, at) - at;
-      if (ticks > 1) unclear = true;
+      if (ticks > 1) scan.unclear = true;
       if (ticks === 2) return at + 2;
       const close = source.indexOf("`".repeat(ticks), at + ticks);
       return close < 0 ? null : close + ticks;
     }
     if (mode !== "$" && char === "$") {
       const end = groupEnd(at);
-      if (end != null && source.indexOf("$", at + 1) !== end - 1) unclear = true;
+      if (end != null && source.indexOf("$", at + 1) !== end - 1) scan.unclear = true;
       return end;
     }
     if (code) return /[)\]}#]/.test(char) ? null : closers[char] ? groupEnd(at) : at + 1;
-    if (char === "#") return expressionEnd(at + 1);
+    if (char === "#") return expressionEnd(at + 1, closers[mode]);
     if (mode === "[" && char === "[") return nestedEnd(at);
-    if (mode === "[" && char === "<" && endOf(label, source, at)) unclear = true;
+    if (mode === "[" && char === "<" && endOf(label, source, at)) scan.unclear = true;
     return at + 1;
   }
   function groupEnd(from) {
@@ -64,15 +62,16 @@ export function typstTableAt(source, start, limit, comments) {
     return null;
   }
   function nestedEnd(at) {
-    const end = groupEnd(at), rough = balancedGroupEnd(source, at, source[at], closers[source[at]]);
-    if (rough != null && rough < end) unclear = true;
+    const end = groupEnd(at), rough = strict && balancedGroupEnd(source, at, source[at], closers[source[at]]);
+    if (rough && rough < end) scan.unclear = true;
     return end;
   }
   /** End of the embedded expression after a `#` in content or math. */
-  function expressionEnd(from) {
-    if (endOf(statement, source, from)) return null;
+  function expressionEnd(from, close) {
+    const keyword = endOf(statement, source, from);
+    if (keyword) return strict ? null : statementEnd(keyword, source.slice(from, keyword), close);
     let at = endOf(identifier, source, from);
-    if (!at || !/^[A-Za-z_][\w-]*$/.test(source.slice(from, at))) unclear = true;
+    if (!at || !/^[A-Za-z_][\w-]*$/.test(source.slice(from, at))) scan.unclear = true;
     at ??= /[([{"$]/.test(source[from] || "") ? tokenEnd(from, "(") : from;
     while (at != null && at < limit) {
       const member = source[at] === "." ? endOf(identifier, source, at + 1) : null;
@@ -82,6 +81,34 @@ export function typstTableAt(source, start, limit, comments) {
     }
     return at;
   }
+  /** A context's expression, a conditional or loop with its bodies, or code up to a `;` or the end of its line. */
+  function statementEnd(at, word, close) {
+    if (word === "context") return expressionEnd(endOf(/\s*/uy, source, at), close);
+    const bodies = /^(?:if|for|while)$/.test(word);
+    while (at != null && at < limit && source[at] !== close && !/[;\n]/.test(source[at])) {
+      const body = bodies && /[[{]/.test(source[at]);
+      at = tokenEnd(at, "(");
+      if (!body || at == null) continue;
+      const next = endOf(/\s*else(?![\p{L}\p{N}_-])/uy, source, at);
+      if (!next) break;
+      at = next;
+    }
+    return at;
+  }
+  return scan;
+}
+
+/**
+ * A `#table(...)` or `#grid(...)` call starting at `start`, or null when there is none or its end is unsure.
+ * `rows` is null when the layout is computed. A cell is `text`, a `list` of one-line items, or protected `code`.
+ * `comments` maps the start of each native comment to its end.
+ * `code` accepts the hashless spelling only inside an already owned code argument.
+ */
+export function typstTableAt(source, start, limit, comments, code = false) {
+  const head = (code ? /^(table|grid)(?=\()/ : /^#(table|grid)(?=\()/).exec(source.slice(start, start + 7));
+  if (!head) return null;
+  const family = head[1];
+  const scan = typstScanner(source, limit, comments, true), { tokenEnd, groupEnd } = scan;
   /** Trimmed ranges between the commas of a `(` group. An empty place is null. */
   function split(open) {
     const parts = [];
@@ -135,7 +162,7 @@ export function typstTableAt(source, start, limit, comments) {
     const lead = /^\s*\n[ \t]*(?![\s/])/.exec(inside)?.[0].length ?? 0;
     const tail = /(?:\r?\n[ \t]*)+$/.exec(inside.slice(lead))?.[0].length ?? 0;
     const body = [from + 1 + lead, to - 1 - tail];
-    return { from, to, body, kind: unclear ? "code" : list.test(source.slice(...body)) ? "list" : "text" };
+    return { from, to, body, kind: scan.unclear ? "code" : list.test(source.slice(...body)) ? "list" : "text" };
   }
   /** Cells in source order, or null when one may take other than one place. */
   function layout(args, nested) {
@@ -168,7 +195,7 @@ export function typstTableAt(source, start, limit, comments) {
         cells.push(...group.cells);
         continue;
       }
-      unclear = false;
+      scan.unclear = false;
       if (text[0] === "[" && groupEnd(from) === to) { cells.push(literalCell(from, to)); continue; }
       // A spread, an array, or an element imported from `table`.
       if (/^(?:\.\.|\(|(?:cell|header|footer|hline|vline)(?![\w-]))/.test(text)) return null;

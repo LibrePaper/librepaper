@@ -1,4 +1,5 @@
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
+import { bracketEnd } from "./markdown-native.js";
 import { dirname, resolvePath } from "../completion/paths.js";
 import { m } from "../paraglide/messages.js";
 
@@ -11,7 +12,7 @@ export function safeImagePath(path) {
 export function imageInfo(source) {
   const raw = source.trim();
   if (!raw.startsWith("![")) return null;
-  const captionEnd = balancedGroupEnd(raw, 1, "[", "]");
+  const captionEnd = bracketEnd(raw, 1, raw.length);
   if (captionEnd == null || raw[captionEnd] !== "(") return null;
   const end = balancedGroupEnd(raw, captionEnd, "(", ")");
   if (end == null) return null;
@@ -37,11 +38,8 @@ export function figureAsset(project, path) {
   return current?.assetUrl?.(resolved) ?? null;
 }
 
-/** A real contentDOM keeps the authored caption editable. */
-export function figureNodeView(node, { resolveImage, openSource }) {
-  let current = node, revision = 0, destroyed = false, lastPath = null;
-  const dom = document.createElement("figure");
-  dom.className = "pmv2-figure";
+/** The pencil that opens a block's complete source. It is not content: ProseMirror sees none of its events or changes. */
+function sourcePencil(contentDOM, open) {
   const pencil = document.createElement("button");
   pencil.type = "button";
   pencil.className = "pmv2-figure-source";
@@ -50,7 +48,30 @@ export function figureNodeView(node, { resolveImage, openSource }) {
   pencil.title = m.pm_edit_source();
   pencil.setAttribute("aria-label", m.pm_edit_source());
   pencil.addEventListener("mousedown", event => event.preventDefault());
-  pencil.addEventListener("click", event => { event.preventDefault(); openSource(current.attrs.owner); });
+  pencil.addEventListener("click", event => { event.preventDefault(); open(); });
+  return { pencil,
+    stopEvent: event => event.target instanceof Node && pencil.contains(event.target),
+    ignoreMutation: mutation => mutation.type !== "selection" && !contentDOM.contains(mutation.target) };
+}
+
+/** A container or table that opens its own source. Without one, null keeps the plain schema rendering. */
+export function sourceNodeView(node, openSource) {
+  if (node.attrs.source == null) return null;
+  const table = node.type.name === "table", dom = document.createElement(table ? "div" : "section");
+  const contentDOM = document.createElement(table ? "tbody" : "div");
+  const { pencil, ...view } = sourcePencil(contentDOM, () => openSource(node.attrs.source));
+  dom.className = "pmv2-sourced";
+  dom.append(pencil, table ? document.createElement("table") : contentDOM);
+  if (table) dom.lastElementChild.append(contentDOM);
+  return { dom, contentDOM, ...view,
+    update(next) { if (next.attrs.source == null) return false; node = next; return true; } };
+}
+
+/** A real contentDOM keeps the authored caption editable. */
+export function figureNodeView(node, { resolveImage, openSource }) {
+  let current = node, revision = 0, destroyed = false, lastPath = null;
+  const dom = document.createElement("figure");
+  dom.className = "pmv2-figure";
   const image = document.createElement("img");
   image.contentEditable = "false";
   image.alt = "";
@@ -59,6 +80,7 @@ export function figureNodeView(node, { resolveImage, openSource }) {
   missing.className = "pmv2-figure-missing";
   missing.contentEditable = "false";
   const contentDOM = document.createElement("figcaption");
+  const { pencil, ...view } = sourcePencil(contentDOM, () => openSource(current.attrs.owner));
   dom.append(pencil, image, missing, contentDOM);
   const refresh = () => {
     const info = current.attrs.image ?? imageInfo(current.attrs.raw);
@@ -83,10 +105,8 @@ export function figureNodeView(node, { resolveImage, openSource }) {
     }).catch(() => { /* The missing-asset message remains readable. */ });
   };
   refresh();
-  return { dom, contentDOM,
+  return { dom, contentDOM, ...view,
     update(next) { if (next.type !== current.type) return false; current = next; refresh(); return true; },
-    stopEvent(event) { return event.target instanceof Node && pencil.contains(event.target); },
-    ignoreMutation(mutation) { return mutation.type !== "selection" && !contentDOM.contains(mutation.target); },
     destroy() { destroyed = true; revision++; image.onload = image.onerror = null; image.removeAttribute("src"); },
   };
 }

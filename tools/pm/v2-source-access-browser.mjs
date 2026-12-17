@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+
+const tabular = String.raw`\begin{tabular}{lr}
+  \toprule
+  Age & 0.03 \\
+  \bottomrule
+\end{tabular}`;
+const float = String.raw`\begin{table}[htbp]
+  \centering
+  \caption{Regression estimates.}
+  \label{tab:kept}
+  ${tabular}
+\end{table}`;
+const front = `---
+title: "Old title"
+author:
+  - name: Jane Doe
+    email: jane@example.com
+date: 2024-01-15
+format: html
+---`;
+const pipe = "| Age | Size |\n|---|---|\n| c | d |", typst = "#table(\n  columns: 2,\n  [Age], [Size],\n)";
+// Block, a visible word in it, its first visible text, and a hidden value with its replacement.
+const cases = [
+  ["latex", float, "Age", "Regression", "tab:kept", "tab:new"],
+  ["latex", float.replaceAll("\n", "\r\n"), "estimates", "Regression", "[htbp]", "[t]"],
+  ["markdown", front, "Old", "Old", "jane@example.com", "doe@example.org"],
+  ["quarto", front, "Jane", "Old", "2024-01-15", "2025-02-16"],
+  ["latex", tabular, "Age", "Age", "{lr}", "{ll}"],
+  ["typst", typst, "Age", "Age", "columns: 2", "columns: (1fr, 2fr)"],
+  ["markdown", pipe, "Age", "Age", "|---|---|", "|:--|--:|"],
+];
+
+/** Standalone tools/pm/v2.html, already loaded by the browser harness. */
+export async function checkV2SourceAccess(page) {
+  await page.waitForFunction(() => Boolean(window.pmV2Demo));
+  const modifier = await page.evaluate(() => /Mac/.test(navigator.platform) ? "Meta" : "Control");
+  const pencil = page.locator(".pmv2-sourced > .pmv2-figure-source");
+  const dialog = page.locator(".pmv2-source-overlay"), input = dialog.locator("textarea");
+  const mount = (format, source) => page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
+  const select = offset => page.evaluate(value => window.pmV2Demo.editor.selectSource(value), offset);
+  const press = key => page.keyboard.press(key);
+  const sourceIs = async (expected, label) => {
+    await page.waitForFunction(value => window.pmV2Demo.source === value, expected)
+      .catch(() => { /* The assertion below shows the difference. */ });
+    assert.equal(await page.evaluate(() => window.pmV2Demo.source), expected, label);
+  };
+  const opened = async (expected, label) => {
+    await dialog.waitFor({ state: "visible" });
+    assert.equal(await input.inputValue(), expected.replaceAll("\r\n", "\n"), label);
+  };
+  const finish = async action => {
+    await dialog.locator(`[data-pmv2-object="${action}"]`).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate(() => document.activeElement === window.pmV2Demo.editor.view.dom), true, `${action}: focus returns to the text`);
+  };
+
+  for (const [format, block, word, first, hidden, next] of cases) {
+    const label = `${format} ${block.slice(0, 16).trim()}`, newline = block.includes("\r\n") ? "\r\n" : "\n";
+    // Front matter only exists at the start of a document.
+    const wrap = text => `${block === front ? "" : `Before.${newline}${newline}`}${text}${newline}${newline}After.`;
+    await mount(format, wrap(block));
+    assert.equal(await page.locator(".pmv2-figure-source").count(), 1, `${label}: one pencil`);
+    assert.equal(await pencil.count(), 1, `${label}: the pencil belongs to the block`);
+
+    // Nothing before the first character is content.
+    await select(wrap(block).indexOf(first));
+    await press("Backspace");
+    await sourceIs(wrap(block), `${label}: Backspace at the first character changes nothing`);
+    assert.equal(await pencil.count(), 1, `${label}: Backspace keeps the pencil`);
+
+    await pencil.evaluate(element => { window.v2Pencil = element; });
+    await select(wrap(block).indexOf(word) + word.length);
+    await page.keyboard.type("XY");
+    const typed = block.replace(word, word + "XY");
+    await sourceIs(wrap(typed), `${label}: typing in the block`);
+    assert.equal(await pencil.evaluate(element => element === window.v2Pencil), true, `${label}: typing updates the block in place`);
+    await pencil.click();
+    await opened(typed, `${label}: the current source after typing`);
+    await finish("cancel");
+    await page.keyboard.type("Z");
+    const again = typed.replace("XY", "XYZ");
+    await sourceIs(wrap(again), `${label}: the caret survives closing the source`);
+
+    await pencil.click();
+    await opened(again, `${label}: opened again`);
+    await input.fill(again.replaceAll("\r\n", "\n").replace(hidden, next));
+    await finish("apply");
+    const edited = again.replace(hidden, next);
+    await sourceIs(wrap(edited), `${label}: only the hidden value changes`);
+    assert.equal(await pencil.count(), 1, `${label}: the block stays editable`);
+
+    for (const key of ["Enter", "Space"]) {
+      await select(0);
+      for (let count = 0; count < 20; count++) {
+        await press("Tab");
+        if (await pencil.evaluate(element => element === document.activeElement)) break;
+      }
+      assert.equal(await pencil.evaluate(element => element === document.activeElement), true, `${label}: Tab reaches the pencil`);
+      await press(key);
+      await opened(edited, `${label}: ${key} opens the source`);
+      await finish("cancel");
+      await sourceIs(wrap(edited), `${label}: ${key} adds nothing`);
+    }
+
+    // Deleting the whole block is one undo step.
+    await pencil.click();
+    await opened(edited, `${label}: before deleting`);
+    await finish("delete");
+    await sourceIs(wrap(""), `${label}: delete removes the whole block`);
+    assert.equal(await pencil.count(), 0, `${label}: no pencil without the block`);
+    await press(`${modifier}+z`);
+    await sourceIs(wrap(edited), `${label}: undo brings the block back`);
+    assert.equal(await pencil.count(), 1, `${label}: undo brings the pencil back`);
+  }
+
+  // Source that no longer closes becomes one protected object, and nothing is lost.
+  for (const [format, block, broken] of [["quarto", front, front.slice(0, -4)], ["latex", float, float.slice(0, -"\n\\end{table}".length)]]) {
+    const source = `${block}\n\nAfter.`, damaged = `${broken}\n\nAfter.`;
+    await mount(format, source);
+    await pencil.click();
+    await opened(block, `${format}: before breaking`);
+    await input.fill(broken);
+    await finish("apply");
+    await sourceIs(damaged, `${format}: broken source is saved as typed`);
+    assert.equal(await pencil.count(), 0, `${format}: no pencil on a protected object`);
+    await page.locator(".pmv2-opaque").click();
+    await opened(damaged, `${format}: the protected object opens everything it holds`);
+    await finish("cancel");
+    await press(`${modifier}+z`);
+    await sourceIs(source, `${format}: undo repairs the block`);
+    assert.equal(await pencil.count(), 1, `${format}: the pencil is back`);
+  }
+}

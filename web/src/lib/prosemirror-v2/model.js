@@ -1,9 +1,13 @@
+import { parseDocument } from "./parse.js";
+import { styleMarks, styleDelimiter, scriptMark } from "./styles.js";
 import { markdownInlineAt } from "./markdown-native.js";
+import { projectComments } from "../prosemirror/comments.js";
 import { encodeTypstString } from "./typst-string.js";
 import { encodeCaptionEdit } from "./cells.js";
 import { encodeYamlEdit } from "./yaml.js";
 import { fitFixedEdit } from "./fixed.js";
 import { guardLinkEdit } from "./links.js";
+import { movesTypstMarkup, typstLinkTest } from "./typst-links.js";
 import { escapeNativeText, paragraphStartEscape } from "../prosemirror/native.js";
 
 const formats = new Set(["latex", "typst", "markdown", "quarto"]);
@@ -28,19 +32,21 @@ const validText = text => {
 };
 function encode(text, format, source, from, to, kind, preserveMarker = true) {
   const lineStart = source.lastIndexOf("\n", from - 1) + 1, before = source.slice(lineStart, from);
+  const lineEnd = source.indexOf("\n", to), tail = source.slice(to, lineEnd < 0 ? source.length : lineEnd);
   let insert = escapeNativeText(text, format, before);
+  if (format === "markdown" || format === "quarto") insert = insert.replaceAll("$", () => "\\$");
+  const linked = format === "typst" ? typstLinkTest(before + insert + tail) : null;
   if ((format === "markdown" || format === "quarto") && insert.endsWith("!") && source[to] === "[" &&
       markdownInlineAt(source, to, source.length)?.bodyFrom != null) insert = insert.slice(0, -1) + "\\!";
   if (format === "typst") {
-    insert = insert.replace(/\/(?=[/*])/g, "\\/").replace(/`/g, "\\`");
-    if (before.endsWith("/") && insert.startsWith("/")) insert = "\\" + insert;
-    if (insert.endsWith("/") && /[/*]/.test(source[to] || "")) insert = insert.slice(0, -1) + "\\/";
+    insert = insert.replace(/[/`]/g, (char, at) => linked(before.length + at) || char === "/" &&
+      !/[/*]/.test(insert[at + 1] ?? tail[0] ?? "") && !(at === 0 && before.endsWith("/")) ? char : `\\${char}`);
   }
   const lineBefore = before.slice(before.lastIndexOf("\n") + 1);
   if (/^[A-Za-z]/.test(insert) && format === "latex" && /\\[A-Za-z@]+$/.test(lineBefore)) insert = "{}" + insert;
   if (/^[\p{L}\p{N}_]/u.test(insert) && format === "typst") {
     const sigil = /#[A-Za-z_][\w.-]*$|@[\w:.-]+$/.exec(lineBefore);
-    if (sigil) {
+    if (sigil && !linked(sigil.index)) {
       let at = sigil.index;
       while (at && lineBefore[at - 1] === "\\") at--;
       if ((sigil.index - at) % 2 === 0) insert = (sigil[0][0] === "#" ? ";" : "\\") + insert;
@@ -49,7 +55,6 @@ function encode(text, format, source, from, to, kind, preserveMarker = true) {
   let caret = from + insert.length;
   if (kind === "prose") {
     const start = lineStart, prefix = before;
-    const lineEnd = source.indexOf("\n", to), tail = source.slice(to, lineEnd < 0 ? source.length : lineEnd);
     const line = prefix + insert + tail, guard = paragraphStartEscape(line, 0, format);
     const original = source.slice(start, lineEnd < 0 ? source.length : lineEnd);
     const prior = preserveMarker ? paragraphStartEscape(original, 0, format) : null;
@@ -90,7 +95,7 @@ function wrappersFor(field, source) {
   if (!Array.isArray(wrappers) || wrappers.length && field.source !== source) return null;
   let outer = { bodyFrom: 0, bodyTo: source.length };
   for (const wrapper of wrappers) {
-    if (!["strong", "em"].includes(wrapper.mark) ||
+    if (!styleMarks.includes(wrapper.mark) ||
         ![wrapper.from, wrapper.to, wrapper.bodyFrom, wrapper.bodyTo].every(Number.isInteger) ||
         wrapper.from < outer.bodyFrom || wrapper.to > outer.bodyTo || wrapper.from >= wrapper.bodyFrom ||
         wrapper.bodyFrom > field.from || wrapper.bodyTo < field.to || wrapper.bodyTo >= wrapper.to) return null;
@@ -137,11 +142,82 @@ function plainBlock(source, block, field) {
     !source.slice(block.from, field.from).trim() && !source.slice(field.to, block.to).trim();
 }
 
+// Structural prose edits splice native boundaries; inline objects are never rebuilt.
+function proseBounds(source, block) {
+  if (block?.kind !== "prose" || block.caption || !block.inline?.length) return null;
+  let from = Infinity, to = -1;
+  for (const item of block.inline) {
+    if (item.fixed || item.caption || item.yaml || item.codec) return null;
+    const outer = item.link || item.wrappers?.[0] || item;
+    from = Math.min(from, outer.from);
+    to = Math.max(to, outer.to);
+  }
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < block.from || to > block.to ||
+      source.slice(block.from, from).trim() || source.slice(to, block.to).trim()) return null;
+  return { from, to };
+}
+function proseStructure(snapshot, op, field, wrappers, context) {
+  const { source, format } = snapshot;
+  if (field.kind !== "prose" || field.link ||
+      context.ancestors.some(owner => owner.kind !== "container" || owner.role)) return null;
+  const bounds = proseBounds(source, context.block);
+  if (!bounds) return null;
+  if (op.kind === "split") {
+    let at = field.from + op.from, close = "", open = "";
+    for (let index = wrappers.length - 1; index >= 0; index--) {
+      const wrapper = wrappers[index];
+      if (at === wrapper.bodyFrom) at = wrapper.from;
+      else if (at === wrapper.bodyTo) at = wrapper.to;
+      else if (at > wrapper.bodyFrom && at < wrapper.bodyTo) {
+        if (/\s/.test(source[at - 1] || "") || /\s/.test(source[at] || "")) return null;
+        close += source.slice(wrapper.bodyTo, wrapper.to);
+        open = source.slice(wrapper.from, wrapper.bodyFrom) + open;
+      } else return null;
+    }
+    // A new plain paragraph must not reinterpret its suffix as block syntax.
+    if (!open && paragraphStartEscape(source.slice(at, bounds.to), 0, format).insert) return null;
+    const separator = (source.includes("\r\n") ? "\r\n" : "\n").repeat(2);
+    if (source.startsWith("\\end{document}", at)) return finish(source, at, at, separator.repeat(2), at + separator.length);
+    return finish(source, at, at, close + separator + open);
+  }
+  // Join is only requested at the first editable position of this paragraph.
+  if (context.block.inline[0] !== field) return null;
+  const previous = context.siblings[context.index - 1], before = proseBounds(source, previous);
+  if (!before) return null;
+  const gap = source.slice(before.to, bounds.from);
+  if (gap.trim() || !/\r?\n[ \t]*\r?\n/.test(gap)) return null;
+  // Do not fuse delimiter tokens, commands or scripting sigils at the seam.
+  const left = source.slice(before.from, before.to), right = source.slice(bounds.from, bounds.to);
+  if (/[\\*_`~#@]$/.test(left) || /^[*_`~]/.test(right) ||
+      format === "latex" && /\\[A-Za-z@]+$/.test(left)) return null;
+  return finish(source, before.to, bounds.from, "");
+}
+
+const dollarObjects = blocks => blocks.flatMap(block => block.kind === "opaque" ? block.text?.includes("$") ? [block.text] : []
+  : dollarObjects([...(block.inline || []), ...(block.children || [])]));
+/** Refuse a Markdown edit that turns text into math, or math into text. Only edits near a bare dollar can, so others skip the parse. */
+function guardMathEdit({ source, format, fields, blocks }, plan) {
+  if (!plan || format !== "markdown" && format !== "quarto") return plan;
+  const from = plan.changes[0].from, to = plan.changes.at(-1).to, blank = ["\n\n", "\n\r\n"];
+  const start = Math.max(...blank.map(gap => source.slice(0, Math.max(0, from - 2)).lastIndexOf(gap)));
+  const end = Math.min(...blank.map(gap => source.indexOf(gap, to)).map(at => at < 0 ? source.length : at));
+  if (source[from - 1] !== "$" && !plan.changes.some(change => change.insert.includes("$")) && !fields.some(field =>
+    field.value == null && field.from <= end && field.to >= start && field.text.includes("$"))) return plan;
+  return dollarObjects(blocks).join("\0") === dollarObjects(parseDocument(plan.source, format).blocks).join("\0") ? plan : null;
+}
 /** Apply a semantic operation to one immutable native-source snapshot. */
 export function planEdit(snapshot, op) {
+  const gap = op && ownedField(snapshot, op.id)?.field;
+  if (gap?.gap) {
+    const opened = (op.kind === "split" || op.kind === "replace" && op.text) && openParagraph(snapshot, gap.from);
+    const typed = opened && planEdit(opened.fresh, { ...op, id: opened.field.id });
+    return typed ? finish(snapshot.source, gap.from, gap.from,
+      typed.source.slice(gap.from, typed.source.length - snapshot.source.length + gap.from), typed.caret) : null;
+  }
   const plan = planChange(snapshot, op);
   const field = plan && snapshot.fields[Number(op.id.slice(1))];
-  return plan && field.link ? guardLinkEdit(field, plan) : plan;
+  if (plan && snapshot.format === "typst" && !field.codec && movesTypstMarkup(snapshot.source, plan)) return null;
+  return plan && guardMathEdit(snapshot, field.link ? guardLinkEdit(field, plan) : plan);
 }
 function ownedField(snapshot, id) {
   if (!snapshot || typeof snapshot.source !== "string" || !formats.has(snapshot.format) ||
@@ -153,7 +229,7 @@ function ownedField(snapshot, id) {
   const marks = field.marks || [];
   if (!["prose", "heading", "cell", "item"].includes(field.kind) || !Number.isInteger(field.from) || !Number.isInteger(field.to) || field.from < 0 || field.to < field.from || field.to > source.length ||
       !validText(field.text) || source.slice(field.from, field.to) !== field.text ||
-      !Array.isArray(marks) || marks.some(mark => mark !== "strong" && mark !== "em")) return null;
+      !Array.isArray(marks) || marks.some(mark => !styleMarks.includes(mark))) return null;
   if (field.source != null && field.source !== source) return null;
   const wrappers = wrappersFor(field, source);
   if (!wrappers || marks.some(mark => !wrappers.some(wrapper => wrapper.mark === mark)) && wrappers.length) return null;
@@ -173,9 +249,9 @@ function planChange(snapshot, op) {
   if (field.codec && (field.codec !== "typst-string" || format !== "typst")) return null;
   const from = field.from + localFrom, to = field.from + localTo;
   if (op.kind === "replace") {
-    if (!validText(op.text)) return null;
-    // At the start of some LaTeX environments, TeX would read this "[" as an argument.
-    if (field.bracket && /^\s*\[/.test(field.text.slice(0, localFrom) + op.text + field.text.slice(localTo))) return null;
+    if (!validText(op.text) || (format === "markdown" || format === "quarto") && marks.some(scriptMark) && /[^\S ]/.test(op.text)) return null;
+    // At the start of some LaTeX environments and items, TeX would read this "[" or "<" as an argument.
+    if (field.bracket?.includes((field.text.slice(0, localFrom) + op.text + field.text.slice(localTo)).trimStart()[0])) return null;
     if (/[\r\n]/.test(op.text)) return paste(snapshot, field, from, to, op.text);
     if (field.yaml || field.codec === "typst-string") {
       const insert = field.yaml ? null : encodeTypstString(op.text);
@@ -198,34 +274,46 @@ function planChange(snapshot, op) {
           format === "typst" && /#[A-Za-z_][\w.-]*$/.test(before) && /^[\p{L}\p{N}_[(]/u.test(source.slice(end))) return null;
       return finish(source, start, end, "");
     }
+    // Emptying the guarded field must not move a following "[" to the start either.
+    if (field.bracket && !op.text && localFrom === 0 && localTo === field.text.length && /^\s*\[/.test(source.slice(to))) return null;
     let encoded = encode(op.text, format, source, from, to, field.kind);
+    if (encoded && (format === "markdown" || format === "quarto") && marks.some(scriptMark)) {
+      const insert = encoded.insert.replace(/ /g, "\\ ");
+      encoded.caret += insert.length - encoded.insert.length;
+      encoded.insert = insert;
+    }
     if (encoded && field.fixed) encoded = fitFixedEdit(source, field, encoded);
     if (encoded && field.caption) encoded = encodeCaptionEdit(field.caption, encoded);
     return encoded ? finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret) : null;
   }
   if (field.fixed || field.caption || field.yaml) return null;
   if (op.kind === "mark") {
-    if (!["strong", "em"].includes(op.mark)) return null;
+    if (!styleMarks.includes(op.mark)) return null;
     if (marks.includes(op.mark)) return localFrom === 0 && localTo === field.text.length
       ? removeMarks(source, field, wrappers, op.mark) : null;
     if (from === to) return null;
     const text = source.slice(from, to);
     if (text.trim() !== text || /[\r\n]/.test(text)) return null;
-    if (format === "typst" && /[\p{L}\p{N}]/u.test((field.text[localFrom - 1] || "") + (field.text[localTo] || ""))) return null;
-    const open = format === "latex" ? op.mark === "strong" ? "\\textbf{" : "\\emph{"
-      : op.mark === "strong" && format !== "typst" ? "**" : op.mark === "em" && format === "typst" ? "_" : "*";
-    const close = format === "latex" ? "}" : open;
+    if (format === "typst" && !scriptMark(op.mark) && /[\p{L}\p{N}]/u.test((field.text[localFrom - 1] || "") + (field.text[localTo] || ""))) return null;
+    if (scriptMark(op.mark) && (marks.some(scriptMark) || (format === "markdown" || format === "quarto") && /\s/.test(text))) return null;
+    const [open, close] = styleDelimiter(format, op.mark);
+    if (format === "typst") {
+      const before = source.slice(source.lastIndexOf("\n", from - 1) + 1, from), linked = typstLinkTest(before + open + text + close);
+      if (linked(before.length) || linked(before.length + open.length + text.length)) return null;
+    }
     // Insert only the delimiters, so text a peer types inside stays inside.
     return { changes: [{ from, to: from, expected: "", insert: open }, { from: to, to, expected: "", insert: close }],
       source: source.slice(0, from) + open + text + close + source.slice(to), caret: from + open.length + text.length };
   }
   if (op.kind !== "split" && op.kind !== "join") return null;
   const context = contextOf(snapshot.blocks, field);
-  if (!context || context.block.inline?.length !== 1 || context.block.inline[0].id !== field.id || marks.length) return null;
+  if (!context) return null;
+  if (context.block.kind === "prose") return proseStructure(snapshot, op, field, wrappers, context);
+  if (context.block.inline?.length !== 1 || context.block.inline[0].id !== field.id || marks.length) return null;
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
   if (op.kind === "split") {
-    if (context.block.kind === "prose" && field.kind === "prose" && plainBlock(source, context.block, field)) return finish(source, from, from, newline.repeat(2));
-    if (context.block.kind !== "item" || field.kind !== "item" || typeof field.marker !== "string" || !field.marker) return null;
+    if (context.block.kind !== "item" || field.kind !== "item" || typeof field.marker !== "string" || !field.marker ||
+        field.bracket?.includes(field.text.slice(localFrom).trimStart()[0])) return null;
     const markerFrom = field.from - field.marker.length;
     const lineFrom = source.lastIndexOf("\n", markerFrom - 1) + 1;
     const indent = source.slice(lineFrom, markerFrom);
@@ -233,12 +321,7 @@ function planChange(snapshot, op) {
         /[^ \t]/.test(indent + source.slice(context.block.from, markerFrom)) || source.slice(field.to, context.block.to).trim()) return null;
     return finish(source, from, from, newline + indent + field.marker);
   }
-  const previous = context.siblings[context.index - 1], other = previous?.inline?.[0];
-  if (context.block.kind !== "prose" || field.kind !== "prose" || !plainBlock(source, context.block, field) || previous?.kind !== "prose" || !other ||
-      !plainBlock(source, previous, other) || source.slice(other.from, other.to) !== other.text) return null;
-  const gap = source.slice(other.to, field.from);
-  if (gap.trim() || !/\r?\n[ \t]*\r?\n/.test(gap)) return null;
-  return finish(source, other.to, field.from, "");
+  return null;
 }
 
 /** Replace one proven contiguous literal span; offsets in pieces are native-local. */
@@ -276,4 +359,48 @@ export function planSpan(snapshot, op) {
   fields[Number(first.id.slice(1))] = combined;
   return planEdit({ ...snapshot, fields }, { kind: "replace", id: first.id, from: pieces[0].from,
     to: last.from + pieces.at(-1).to - first.from, text });
+}
+
+/** Newlines for one empty paragraph at a line start or the end of the file: two before it and two after, less those already before. */
+function openParagraph({ source, format }, at) {
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const present = /(?:\r?\n)*$/.exec(source.slice(Math.max(0, at - 4), at))[0].replaceAll("\r", "").length;
+  const lead = newline.repeat(at ? Math.max(0, 2 - present) : 0), caret = at + lead.length;
+  const plan = finish(source, at, at, lead + (at < source.length ? newline.repeat(2) : ""), caret);
+  const fresh = parseDocument(plan.source, format);
+  const field = fresh.fields.find(item => item.kind === "prose" && item.from === caret && item.to === caret && !item.gap);
+  return field ? { plan, fresh, field } : null;
+}
+
+/** One empty paragraph beside a protected block at top level or directly in a LaTeX document body. */
+export function planParagraph(snapshot, { from, to, side }) {
+  const { source, format, blocks } = snapshot, after = side === "after";
+  const document = format === "latex" && blocks.find(item => /\\begin\{document\}/.test(source.slice(item.from, item.to)));
+  const siblings = document ? document.children || [] : blocks;
+  const index = siblings.findIndex(item => item.from <= from && to <= item.to), block = siblings[index];
+  // Figures and captioned cells are one object; other containers would need their own syntax inside.
+  if (!block || block.kind !== "opaque" && block.role !== "figure" && !block.children?.some(child => child.caption)) return null;
+  const neighbor = siblings[index + (after ? 1 : -1)];
+  if (neighbor?.kind === "prose" && neighbor.from === neighbor.to) return { changes: [], source, caret: neighbor.from };
+  const lineFrom = source.lastIndexOf("\n", block.from - 1) + 1, lead = source.slice(lineFrom, block.from + 1);
+  const inItem = item => item?.kind === "item" || item?.role === "item-continuation";
+  const previous = siblings.slice(0, index).filter(item => item.from < item.to).at(-1);
+  // Inside a list item or quote, or before front matter, plain newlines would change the structure.
+  if (inItem(block) || inItem(previous) && /^[ \t]/.test(lead) || /^\s*>/.test(source.slice(block.from, block.to)) ||
+      !after && (lead.slice(0, -1).trim() || !block.from && /^---[ \t]*\r?\n/.test(source))) return null;
+  let at = after ? block.to : lineFrom;
+  if (after) {
+    const comments = projectComments(source, format).spans;
+    while (at < source.length && source[at - 1] !== "\n") {
+      const comment = comments.find(span => span.from <= at && at < span.to);
+      if (!comment && !/\s/.test(source[at])) return null;
+      at = comment ? comment.to : at + 1;
+    }
+    // A Typst label on a later line still names this block.
+    const label = format === "typst" && /^\s*<[\p{L}\p{N}_][\p{L}\p{N}_.:-]*>[ \t]*(?:\r?\n|$)/u.exec(source.slice(at));
+    at += label ? label[0].length : 0;
+    at += /^(?:\r?\n)*/.exec(source.slice(at))[0].length;
+  }
+  const opened = openParagraph(snapshot, at), context = opened && contextOf(opened.fresh.blocks, opened.field);
+  return context?.siblings.length === siblings.length + 1 && context.index === index + (after ? 1 : 0) ? opened.plan : null;
 }

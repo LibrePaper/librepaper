@@ -15,7 +15,7 @@
   let v2Active = $state(false);
   let restartEditor;
   function wantsV2() {
-    const reviewing = review?.annotating || review?.comments?.length || review?.orphans?.length || review?.changes?.orphans?.length;
+    const reviewing = review?.orphans?.length || review?.changes?.orphans?.length;
     return typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
       !reviewing && !recoveryDraft;
   }
@@ -109,7 +109,6 @@
   }
 
   export async function openSearch() {
-    if (v2Active) return false;
     searchOpen = true;
     await tick();
     searchInput?.focus();
@@ -119,6 +118,7 @@
   function closeSearch() {
     searchOpen = false;
     searchResult = null;
+    editor?.find?.("");
     editor?.focus();
   }
 
@@ -127,11 +127,17 @@
     onRecovery(fileId, null);
   }
 
-  async function copyNativeSource() {
+  // V2 answers with the text Ctrl+C copies, or null when it cannot copy complete native source.
+  function nativeSourceText() {
+    if (editor?.getSelectedSource) return editor.getSelectedSource();
     const range = editor?.getSourceSelection();
-    if (!range || !Number.isInteger(range.anchor) || !Number.isInteger(range.head) || range.anchor === range.head || !target?.state?.doc?.sliceString) return;
-    const from = Math.min(range.anchor, range.head), to = Math.max(range.anchor, range.head);
-    const value = target.state.doc.sliceString(from, to);
+    if (!range || !Number.isInteger(range.anchor) || !Number.isInteger(range.head) || range.anchor === range.head || !target?.state?.doc?.sliceString) return null;
+    return target.state.doc.sliceString(Math.min(range.anchor, range.head), Math.max(range.anchor, range.head));
+  }
+
+  async function copyNativeSource() {
+    const value = nativeSourceText();
+    if (!value) { if (editor?.getSelectedSource) nativeCopyFailed = true; return; }
     nativeCopyFailed = false;
     try {
       if (typeof navigator?.clipboard?.writeText === "function") {
@@ -179,7 +185,8 @@
   }
 
   function search(direction = 1, restart = false) {
-    searchResult = searchQuery ? editor?.find?.(searchQuery, direction, restart) ?? { current: 0, total: 0 } : null;
+    const found = editor?.find?.(searchQuery, direction, restart);
+    searchResult = searchQuery ? found ?? { current: 0, total: 0 } : null;
   }
 
   $effect(() => { const enabled = keys === "vim"; editor?.setVim?.(enabled); });
@@ -326,7 +333,7 @@
       </select>
     </label>
     {#each toolbar as [command, label, icon]}
-      <button type="button" disabled={v2Active && !["undo", "redo", "bold", "italic"].includes(command)} title={label} aria-label={label} onclick={() => editor?.command(command)}>
+      <button type="button" disabled={v2Active && !["undo", "redo", "bold", "italic", "superscript", "subscript"].includes(command)} title={label} aria-label={label} onclick={() => editor?.command(command)}>
         {#if command === "bold"}<strong>{icon}</strong>
         {:else if command === "italic"}<em>{icon}</em>
         {:else}{icon}{/if}

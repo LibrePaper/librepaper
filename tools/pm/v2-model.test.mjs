@@ -47,7 +47,9 @@ for (const format of formats) {
     expectEdit(snapshot, { kind: "join", id: field(snapshot, "beta.").id }, "Alphabeta.\n");
     expectEdit(snapshot, { kind: "split", id: field(snapshot, "Alpha").id, from: 2 }, "Al\n\npha\n\nbeta.\n");
     const marked = parseDocument(format === "latex" ? String.raw`\textbf{Alpha}` : format === "typst" ? "*Alpha*" : "**Alpha**", format);
-    assert.equal(planEdit(marked, { kind: "split", id: marked.fields[0].id, from: 2 }), null);
+    const open = format === "latex" ? "\\textbf{" : format === "typst" ? "*" : "**";
+    const close = format === "latex" ? "}" : open;
+    expectEdit(marked, { kind: "split", id: marked.fields[0].id, from: 2 }, `${open}Al${close}\n\n${open}pha${close}`);
   });
   test(`${format}: marks wrap exactly the selected literal bytes`, () => {
     const snapshot = parseDocument("Alpha beta.\n", format), owner = snapshot.fields[0];
