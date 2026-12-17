@@ -23,13 +23,13 @@ const schema = new Schema({
       toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
     container: { group: "block", content: "block+", toDOM: () => ["section", 0] },
     figure: { group: "block", content: "block+", isolating: true,
-      attrs: { from: {}, to: {}, raw: {}, image: { default: null } }, toDOM: () => ["figure", { class: "pmv2-figure" }, ["figcaption", 0]] },
+      attrs: { owner: {}, raw: {}, image: { default: null } }, toDOM: () => ["figure", { class: "pmv2-figure" }, ["figcaption", 0]] },
     table: { group: "block", content: "row+", toDOM: () => ["table", ["tbody", 0]] },
     row: { content: "cell+", toDOM: () => ["tr", 0] },
     cell: { content: "block+", toDOM: () => ["td", 0] },
-    opaque: { group: "block", atom: true, attrs: { text: { default: "" }, from: { default: null }, to: { default: null } },
+    opaque: { group: "block", atom: true, attrs: { text: { default: "" }, owner: { default: null } },
       toDOM: node => ["pre", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
-    inline_opaque: { group: "inline", inline: true, atom: true, attrs: { text: { default: "" }, from: { default: null }, to: { default: null } },
+    inline_opaque: { group: "inline", inline: true, atom: true, attrs: { text: { default: "" }, owner: { default: null } },
       toDOM: node => ["span", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
     text: { group: "inline" },
   },
@@ -48,11 +48,18 @@ const visualLocal = (field, offset) => field.value == null ? offset
   : offset <= 0 ? 0 : visibleText(field).length;
 
 function projection(snapshot) {
-  const context = [];
+  const context = [], objects = new Map();
+  // Nodes carry only this ordinal, in document order. Their native range stays
+  // outside the document, so an earlier edit leaves later objects equal.
+  const own = ({ from, to }) => {
+    const id = `o${objects.size}`;
+    objects.set(id, { from, to });
+    return id;
+  };
   const inline = block => {
     const fields = block.inline || snapshot.fields.filter(field => field.from >= block.from && field.to <= block.to);
     const content = fields.flatMap(field => field.kind === "opaque"
-      ? [schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), from: field.from, to: field.to })]
+      ? [schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), owner: own(field) })]
       : visibleText(field) ? [schema.text(visibleText(field), [schema.marks.owner.create({ id: field.id }),
         ...(field.marks || []).map(mark => schema.marks[mark]?.create()).filter(Boolean)])] : []);
     return { content, emptyId: fields.length === 1 && fields[0].kind !== "opaque" && !visibleText(fields[0]) ? fields[0].id : null };
@@ -66,13 +73,13 @@ function projection(snapshot) {
     if (block.kind === "opaque") {
       const text = block.text ?? snapshot.source.slice(block.from, block.to);
       if (snapshot.format === "typst" && /^\s*#(?:set|let|show|import|include)\b/.test(text)) context.push(text);
-      return schema.nodes.opaque.create({ text, from: block.from, to: block.to });
+      return schema.nodes.opaque.create({ text, owner: own(block) });
     }
     if (block.kind === "cell" && !block.children?.length) {
       const { content, emptyId } = inline(block);
       return schema.nodes.cell.create(null, schema.nodes.paragraph.create({ emptyId }, content));
     }
-    if (block.role === "figure") return schema.nodes.figure.create({ from: block.from, to: block.to,
+    if (block.role === "figure") return schema.nodes.figure.create({ owner: own(block),
       raw: snapshot.source.slice(block.from, block.to), image: block.image }, blocks(block.children || []));
     const type = schema.nodes[block.kind] || schema.nodes.container;
     const children = blocks(block.children || []);
@@ -89,7 +96,7 @@ function projection(snapshot) {
       ranges.set(id, { from: previous?.from ?? pos, to: pos + node.nodeSize });
     } else if (node.isTextblock && node.attrs.emptyId != null) ranges.set(node.attrs.emptyId, { from: pos + 1, to: pos + 1 });
   });
-  return { doc, ranges, context: context.join("\0") };
+  return { doc, ranges, objects, context: context.join("\0") };
 }
 
 /** Lazily own the same native Typst compiler used by V1 previews. */
@@ -132,7 +139,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
   onUndo = () => false, onRedo = () => false, onSelection = () => {}, renderTypst, resolveImage } = {}) {
-  let snapshot, ranges, view, overlay, renderContext = "";
+  let snapshot, ranges, objects, view, overlay, renderContext = "";
   /** @type {Set<() => void>} */
   const objectRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
@@ -197,6 +204,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     snapshot = parseDocument(source, format);
     const projected = projection(snapshot);
     ranges = projected.ranges;
+    objects = projected.objects;
     const contextChanged = renderContext !== projected.context;
     renderContext = projected.context;
     const state = EditorState.create({ schema, doc: projected.doc, plugins: plugins(),
@@ -243,7 +251,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         const id = node.marks.find(mark => mark.type === schema.marks.owner)?.attrs.id;
         const field = snapshot.fields.find(item => item.id === id), start = ranges.get(id).from;
         pieces.push({ id, from: nativeLocal(field, Math.max(from, pos) - start), to: nativeLocal(field, Math.min(to, pos + node.nodeSize) - start) });
-      } else if (node.isAtom) pieces.push({ from: node.attrs.from, to: node.attrs.to });
+      } else if (node.isAtom) pieces.push({ ...objects.get(node.attrs.owner) }); // No range refuses the copy.
     });
     const range = sourceRange(snapshot, pieces);
     return range && source.slice(range.from, range.to);
@@ -278,6 +286,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         caret: owner.from + text.length }, true);
     },
   });
+  // An equal node keeps its view without update(), so look the range up when used.
+  const openObject = id => {
+    const range = objects.get(id);
+    return range ? overlay.open(range.from, range.to) : false;
+  };
   const opaqueView = node => {
     const dom = document.createElement(node.type === schema.nodes.opaque ? "pre" : "span");
     dom.className = "pmv2-opaque";
@@ -286,7 +299,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     dom.tabIndex = 0;
     dom.setAttribute("role", "button");
     dom.setAttribute("aria-label", m.pm_edit_source());
-    const open = () => overlay.open(node.attrs.from, node.attrs.to);
+    const open = () => openObject(node.attrs.owner);
     dom.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); open(); });
     dom.addEventListener("keydown", event => {
       if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.stopPropagation(); open(); }
@@ -309,7 +322,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       dom,
       update(next) {
         if (next.type !== node.type) return false;
-        node = next; // Overlay ownership follows the current native offsets.
+        node = next; // The owner id may have shifted.
         refresh();
         return true;
       },
@@ -331,7 +344,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   view = new EditorView(host, {
     state: initial,
     nodeViews: { opaque: opaqueView, inline_opaque: opaqueView,
-      figure: node => figureNodeView(node, { resolveImage, openSource: (from, to) => overlay.open(from, to) }) },
+      figure: node => figureNodeView(node, { resolveImage, openSource: openObject }) },
     attributes: { class: "pm-content pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
     handleTextInput(_view, from, to, text, defaultTr) {
       // IME updates may replace the entire DOM text node; its native default

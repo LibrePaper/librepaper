@@ -50,7 +50,7 @@ export function figureNodeView(node, { resolveImage, openSource }) {
   pencil.title = m.pm_edit_source();
   pencil.setAttribute("aria-label", m.pm_edit_source());
   pencil.addEventListener("mousedown", event => event.preventDefault());
-  pencil.addEventListener("click", event => { event.preventDefault(); openSource(current.attrs.from, current.attrs.to); });
+  pencil.addEventListener("click", event => { event.preventDefault(); openSource(current.attrs.owner); });
   const image = document.createElement("img");
   image.contentEditable = "false";
   image.alt = "";
