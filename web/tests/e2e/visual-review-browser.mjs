@@ -15,6 +15,7 @@ import { checkWriting } from "../../../tools/pm/writing-session.mjs";
 import { checkReaderComments } from "../../../tools/pm/reader-comments.mjs";
 import { checkMobile } from "../../../tools/pm/reader-mobile.mjs";
 import { checkIncluded } from "../../../tools/pm/reader-include.mjs";
+import { checkRemoteReviewAnchor } from "../../../tools/pm/review-gap-browser.mjs";
 import { checkReaderSync } from "../../../tools/pm/reader-sync.mjs";
 import { checkLinked, linkedSource } from "../../../tools/pm/reader-linked.mjs";
 import { checkReaderReview } from "../../../tools/pm/reader-review.mjs";
@@ -162,7 +163,8 @@ try {
     const editorUrl = await share(document.slug, "editor");
     await page.goto(new URL(`/docs/${document.slug}`, deployment.browserBase).href);
     await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
-    await checkReaderSync(page, format);
+    await checkReaderSync(page, format, async () =>
+      Object.values(await snapshot(document.slug)).find(text => text.includes("The first paragraph.")));
     const edited = await checkReaderReview(page, format);
     await until(`${format} edit persisted`, async () =>
       Object.values(await snapshot(document.slug)).some(text => text.includes(edited)), 60000);
@@ -173,6 +175,7 @@ try {
     await peer.goto(editorUrl);
     await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
     await checkReaderPeer(page, peer, format);
+    await checkRemoteReviewAnchor(page, peer, format);
     const suggestion = await deployment.publish({ title: `Visual suggestion ${format}`, source_format: format, source: sourceFor(format, {structured: true}) });
     const suggestUrl = await share(suggestion.slug, "suggest");
     await page.goto(new URL(`/docs/${suggestion.slug}`, deployment.browserBase).href);
