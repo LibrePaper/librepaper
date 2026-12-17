@@ -22453,6 +22453,35 @@
     "beside": true
   },
   {
+    "id": "markdown.table.html",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n<table>\n<tr>\n<td>Raw</td>\n<td>cell</td>\n</tr>\n</table>\n\nAfter stays.\n",
+    "example": "<table>\n<tr>\n<td>Raw</td>\n<td>cell</td>\n</tr>\n</table>",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Raw",
+        "at": 32
+      },
+      {
+        "text": "cell",
+        "at": 45
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "<table>",
+      "<tr>",
+      "<td>",
+      "</td>",
+      "</tr>",
+      "</table>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.frame-option-plain",
     "format": "latex",
     "context": "block",

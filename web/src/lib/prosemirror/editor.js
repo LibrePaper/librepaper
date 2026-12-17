@@ -22,6 +22,7 @@ import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
 import { paragraphKeys } from "./paragraphs.js";
 import { tableNavigationPlugin } from "./tables.js";
+import { htmlTablePlugin } from "./markdown-html-table.js";
 import { visualVim } from "./vim.js";
 import { figureWidth } from "./figure-width.js";
 import { resolvePath } from "../completion/paths.js";
@@ -1097,7 +1098,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
     props: { decorations: state => landingKey.getState(state) },
   });
-  const basePlugins = [landingPlugin, reviewPlugin, tableNavigationPlugin(), ...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
+  const basePlugins = [landingPlugin, reviewPlugin, tableNavigationPlugin(), ...(["markdown", "quarto"].includes(format) ? [htmlTablePlugin()] : []), ...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
     "Mod-z": undoCommand,
     "Mod-y": redoCommand,
     "Mod-Shift-z": redoCommand,

@@ -1,3 +1,4 @@
+import { htmlCellChange, htmlTablesArePlain, htmlTablesAreUnchanged, insideHtmlTable } from "./markdown-html-table.js";
 import { fitFixedColumnCell, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
 import { structuralChanges } from "./structure.js";
@@ -148,6 +149,8 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
   if (!range) return null;
   const { from: sourceFrom, to: sourceTo } = range;
   const expected = source.slice(sourceFrom, sourceTo);
+  const html = htmlCellChange(before.doc, from, source, range, oldText, newText);
+  if (html !== undefined) return html && [html];
   if (oldText === newText) {
     const replacement = wrapperChange({ source, from: sourceFrom, to: sourceTo,
       oldMarks: activeMarks(before.doc, from, beforeTo), newMarks: activeMarks(after.doc, from, afterTo),
@@ -395,6 +398,7 @@ function fixedWidthTableCellSplices(table, start, changes, source) {
 }
 
 function sourceChangesForDiff({ before, after, source, format, map, window, transactions }) {
+  if (!htmlTablesArePlain(window.newChanged)) return null;
   const mathDisplay = mathDisplayPlan({ window, source, format, map });
   if (mathDisplay) return mathDisplay;
   const shortcut = markdownShortcutStepPlan({ before, after, source, format, map, transactions });
@@ -429,6 +433,9 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
     // downstream planners still validate ownership and native spelling.
     if (step?.jsonID === "replace" && step.slice?.openStart === 0 && step.slice.openEnd === 0) {
       diff = { from: step.from, beforeTo: step.to, afterTo: step.from + step.slice.size };
+    } else if (insideHtmlTable(before.doc, diffStart)) {
+      const overlap = diffStart - Math.min(ends.a, ends.b);
+      diff = { from: diffStart, beforeTo: ends.a + overlap, afterTo: ends.b + overlap };
     }
   }
   const removedAtom = styledAtomDeletePlan({ before, after, source, format, map, diff });
@@ -447,6 +454,7 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   if (figureChange) return figureChange;
   const listExit = listExitPlan({ ...window, source, format, map });
   if (listExit) return listExit;
+  if (!htmlTablesAreUnchanged(window)) return null;
   const bounded = serializeOwnedBlocks({ ...window, source, format, map });
   if (bounded?.length) return bounded;
   return null;
@@ -644,11 +652,14 @@ function transactionSplices({ before, after, source, format, map, transactions }
       const oldText = currentDoc.textBetween(step.from, step.to, "\n", "\ufffc");
       const newText = step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc");
       const expected = source.slice(range.from, range.to);
-      if (expected !== oldText || oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
+      const html = htmlCellChange(currentDoc, step.from, source, range, oldText, newText);
+      // A batch in a cell is planned as one net change, so its pieces are checked together.
+      if (html === null || html && transactions.length > 1 || !html && expected !== oldText || oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
       const oldMarks = activeMarks(currentDoc, step.from, step.to);
       const newMarks = activeMarks(tr.doc, step.from, step.from + insertedSize);
       let insert;
-      if (oldText === newText) {
+      if (html) changes.push(html);
+      else if (oldText === newText) {
         const change = markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText });
         if (change) changes.push(...change);
       } else {
@@ -664,7 +675,7 @@ function transactionSplices({ before, after, source, format, map, transactions }
         if (uncovered.length) insert = uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("");
         changes.push({ from: spliceFrom, to: range.to, expected: expectedSplice, insert });
       }
-    } else if ((stepName === "addMark" || stepName === "removeMark") && step.mark) {
+    } else if ((stepName === "addMark" || stepName === "removeMark") && step.mark && !insideHtmlTable(currentDoc, step.from)) {
       const baseFrom = inverse.map(step.from, 1), baseTo = inverse.map(step.to, -1);
       const oldMarks = activeMarks(currentDoc, step.from, step.to);
       const newMarks = activeMarks(tr.doc, step.from, step.to);

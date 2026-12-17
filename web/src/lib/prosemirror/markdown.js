@@ -1,3 +1,4 @@
+import { parseMarkdownHtmlTable } from "./markdown-html-table.js";
 import { normalizeReferenceLabel, parseLinkAt, parseReferenceDefinition, parseReferenceLinkAt } from "./links.js";
 import { decodeMarkdownEscapes, fingerprint, joinBlocks, markdownTextSourceOffsets } from "./native.js";
 import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./callouts.js";
@@ -869,6 +870,8 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     return node("raw_block", { value: raw, format });
   }
   if (format === "markdown" || format === "quarto") {
+    const htmlTable = parseMarkdownHtmlTable(raw, format);
+    if (htmlTable) return htmlTable;
     const table = parseTable(raw, format, { parseInline: text => inline(text, format, context) });
     if (table) return table;
     const lineBlock = parseMarkdownLineBlock(body, format, text => inline(text, format, context));

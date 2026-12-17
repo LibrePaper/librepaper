@@ -1,3 +1,4 @@
+import { serializeHtmlTable } from "./markdown-html-table.js";
 import { longtableCaptionCell, longtableCellInline, parseLongtableRows } from "./latex-longtable.js";
 import { Plugin } from "prosemirror-state";
 import { TextSelection } from "prosemirror-state";
@@ -905,6 +906,7 @@ export function serializeTable(table, format = table.attrs?.format, options = {}
   const source = table.attrs?.raw;
   if (typeof source !== "string" || !["latex", "typst", "markdown", "quarto"].includes(format)) return null;
   if (table.attrs?.original && fingerprint(table.toJSON ? table.toJSON() : table) === table.attrs.original) return source;
+  if (table.attrs?.environment === "markdown-html-table") return serializeHtmlTable(table);
   const edits = [];
   const rows = nodeChildren(table);
   for (const range of tableCellRanges(table).sort((a, b) => a.from - b.from || a.to - b.to)) {

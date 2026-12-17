@@ -1,6 +1,7 @@
 import { figureNoteRange, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { markdownMetadataFields, quartoMetadata } from "./quarto-metadata.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
+import { htmlTextSourceOffsets } from "./markdown-html-table.js";
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
 import { projectComments } from "./comments.js";
 import { latexEnvironment, latexListParts } from "./advanced.js";
@@ -328,6 +329,8 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
           !((format === "markdown" || format === "quarto") && child.text.includes("\\"));
         const mappedText = matchedDirectly
           ? { end: sourceCursor + child.text.length, offsets: null }
+          : typeof metadataOffsets === "function"
+            ? metadataOffsets(source, child.text, sourceCursor)
           : metadataOffsets && metadataOffsets.length === child.text.length + 1
             ? { end: sourceCursor + metadataOffsets.at(-1), offsets: metadataOffsets }
           : format === "markdown" || format === "quarto"
@@ -849,7 +852,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       // Cell delimiters map inward without extending an inline atom’s native range.
       sourceOnlyHidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + from + leading.length);
       if (!mapInlineChildren(paragraph, paragraphPos, rawStart + from + leading.length,
-        rawStart + to - trailing.length)) return false;
+        rawStart + to - trailing.length, table.attrs.environment === "markdown-html-table" ? htmlTextSourceOffsets : null)) return false;
       sourceOnlyHidden(paragraphPos + paragraph.nodeSize - 1, rawStart + to - trailing.length, rawStart + to);
       sourceCursor = to;
     }

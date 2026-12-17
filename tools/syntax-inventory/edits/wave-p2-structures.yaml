@@ -21,3 +21,7 @@
 - id: latex.table.longtable
   type: ["Full list of respondents by wave.", {text: Wave, nth: 1}, {text: Respondents, nth: 1}, {text: Dropped, nth: 1}, continued, {text: Wave, nth: 2}, {text: Respondents, nth: 2}, {text: Dropped, nth: 2}, "Continued on next page", "1200", "14", "1187", "9"]
   hidden: ['\begin{longtable}{lrr}', '\caption{', '}\label{tab:long}\\', '\hline', '&', '\\', '\endfirsthead', '\multicolumn', '\endhead', '\endfoot', '\endlastfoot', '\end{longtable}']
+
+- id: markdown.table.html
+  type: [Raw, cell]
+  hidden: ['<table>', '<tr>', '<td>', '</td>', '</tr>', '</table>']
