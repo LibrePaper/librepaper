@@ -1,7 +1,7 @@
 /* Real-browser typing benchmark for the standalone V2 page (tools/pm/v2.html).
  *
  * Usage, from the repository root:
- *   node tools/pm/v2-bench.mjs [--json] [--formats latex,typst,markdown,quarto]
+ *   node tools/pm/v2-bench.mjs [--profile] [--json] [--formats latex,typst,markdown,quarto]
  *     [--sizes 10000,50000,200000] [--repeats 1] [--session-ops 300]
  * Prerequisites: `bun install` in tools/pm (vite, playwright-core) and a
  * Chromium binary on PATH or in CHROMIUM. The dev server uses PM_V2_BENCH_PORT
@@ -24,6 +24,7 @@
  * Percentiles use the nearest-rank rule: for n sorted samples, p(q) is the
  * element at index ceil(q * n) - 1. Latencies are rounded to 0.1 ms.
  */
+import { timingPlugin, installTiming, phaseStats } from "./v2-profile.mjs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +36,7 @@ const repo = resolve(here, "../..");
 const argv = process.argv.slice(2);
 const option = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const JSON_OUTPUT = argv.includes("--json");
+const PROFILE = argv.includes("--profile");
 const FORMATS = option("--formats", "latex,typst,markdown,quarto").split(",");
 const SIZES = option("--sizes", "10000,50000,200000").split(",").map(Number);
 const REPEATS = Number(option("--repeats", "1"));
@@ -125,6 +127,11 @@ async function keystroke(page, m, label, keys, op) {
     while (at < actual.length && actual[at] === m.source[at]) at += 1;
     throw new Error(`${m.where}: ${label}: source differs from expected at offset ${at}: expected ${JSON.stringify(m.source.slice(at, at + 40))}, got ${JSON.stringify(actual.slice(at, at + 40))}`);
   }
+  if (PROFILE) {
+    const phases = await page.evaluate(() => window.__v2Timing.last);
+    if (!phases) throw new Error(`${m.where}: ${label}: missing phase timings`);
+    (m.phaseSamples ??= []).push(phases);
+  }
   return ms;
 }
 
@@ -159,13 +166,14 @@ async function typing(page, format, size, doc) {
   const cells = [];
   for (const [position, n] of [["start", 1], ["middle", middle], ["end", doc.paragraphs]]) {
     const samples = [];
+    m.phaseSamples = [];
     for (let repeat = 0; repeat < REPEATS; repeat += 1) {
       await select(page, m, anchor(m.source, `Paragraph ${n} opens`));
       for (const char of `alpha ${special}beta`) {
         samples.push(await keystroke(page, m, `type ${JSON.stringify(char)} at ${position}`, char, { insert: char === special ? `\\${char}` : char }));
       }
     }
-    cells.push({ position, ...stats(samples) });
+    cells.push({ position, ...stats(samples), ...(PROFILE ? { phases: phaseStats(m.phaseSamples, stats) } : {}) });
   }
   return cells;
 }
@@ -201,6 +209,7 @@ async function session(page, format, size, doc, modifier) {
   }
   const third = Math.floor(samples.length / 3);
   return {
+    ...(PROFILE ? { phases: { all: phaseStats(m.phaseSamples, stats), early: phaseStats(m.phaseSamples.slice(0, third), stats), late: phaseStats(m.phaseSamples.slice(samples.length - third), stats) } } : {}),
     operations: samples.length,
     all: stats(samples),
     early: stats(samples.slice(0, third)),
@@ -215,9 +224,10 @@ function installProbe() {
   window.addEventListener("keydown", event => {
     if (["Shift", "Control", "Meta", "Alt"].includes(event.key)) return;
     const start = performance.now();
+    window.__v2Timing?.begin();
     window.__bench.inflight = new Promise(resolve => requestAnimationFrame(() => {
       const channel = new MessageChannel();
-      channel.port1.onmessage = () => { channel.port1.close(); resolve(performance.now() - start); };
+      channel.port1.onmessage = () => { channel.port1.close(); window.__v2Timing?.end(); resolve(performance.now() - start); };
       channel.port2.postMessage(null);
     }));
   }, true);
@@ -249,6 +259,7 @@ async function main() {
   let failure = null;
   try {
     server = await createServer({
+      plugins: PROFILE ? [timingPlugin()] : [],
       configFile: join(here, "vite.config.js"), root: here, logLevel: "error",
       server: { host: "127.0.0.1", port: PORT, strictPort: true, watch: null, hmr: false, fs: { allow: [repo] } },
     });
@@ -258,6 +269,7 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page.setDefaultTimeout(120000);
     page.on("pageerror", error => pageErrors.push(error.message));
+    if (PROFILE) await page.addInitScript(installTiming);
     await page.addInitScript(installProbe);
     await page.goto(`http://127.0.0.1:${PORT}/v2.html`);
     await page.waitForFunction(() => Boolean(window.pmV2Demo));
@@ -267,7 +279,7 @@ async function main() {
     const modifier = await page.evaluate(() => (/Mac/.test(navigator.platform) ? "Meta" : "Control"));
     results = {
       browser: { name: "chromium", version: browser.version(), modifier },
-      settings: { formats: FORMATS, sizes: SIZES, repeats: REPEATS, sessionOperations: SESSION_OPS, percentiles: "nearest-rank", port: PORT },
+      settings: { formats: FORMATS, sizes: SIZES, repeats: REPEATS, sessionOperations: SESSION_OPS, percentiles: "nearest-rank", port: PORT, profile: PROFILE, ...(PROFILE ? { phaseMethod: "Exclusive synchronous call-site timings, instrumented benchmark only; excludes uninstrumented model/host work and browser layout/paint outside updateState. Instrumentation adds overhead; compare uninstrumented latency separately." } : {}) },
       documents: [],
       typing: [],
       session: [],
@@ -298,7 +310,14 @@ async function main() {
     return;
   }
   if (JSON_OUTPUT) process.stdout.write(`${JSON.stringify(results)}\n`);
-  else printTable(results);
+  else {
+    printTable(results);
+    if (PROFILE) {
+      console.log("\nInstrumented exclusive phase times (ms); instrumentation overhead is included.");
+      for (const row of results.typing) console.log(JSON.stringify({ format: row.format, size: row.size, position: row.position, phases: row.phases }));
+      for (const row of results.session) console.log(JSON.stringify({ format: row.format, size: row.size, sessionPhases: row.phases }));
+    }
+  }
 }
 
 await main();
