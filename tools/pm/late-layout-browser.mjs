@@ -79,6 +79,35 @@ async function compiler(page) {
     await finishProbe(page,source,'Typst compiler');
   } finally {release();await stopProbe(page);await page.unroute(pattern,handler);}
 }
+async function latexCompiler(page, mirror) {
+  assert.ok(mirror, 'LaTeX late compilation requires a private MIRROR');
+  const base = new URL(mirror);
+  assert.ok(['localhost','127.0.0.1'].includes(base.hostname), 'LaTeX mirror must be loopback');
+  await page.evaluate(url => window.configureLateLayoutLatex(url), mirror);
+  const source = wrap('latex', `\\finding{The estimate remains stable.}\n\n${filler}\n\n${anchor}\n\n${filler}`)
+    .replace('\\begin{document}', '\\newcommand{\\finding}[1]{\\textbf{Main finding.} #1 ' + 'Additional explanatory text. '.repeat(24) + '}\n\\begin{document}');
+  let release, arrive;
+  const gate = new Promise(resolve => {release=resolve;}), arrival = new Promise(resolve => {arrive=resolve;});
+  const url = new URL('release.json', mirror).href;
+  const handler = async route => {
+    const response = await route.fetch();
+    assert.equal(response.ok(), true, 'real private compiler release exists');
+    arrive();
+    await gate;
+    await route.fulfill({response});
+  };
+  await page.route(url, handler);
+  try {
+    await mount(page, 'latex', source);
+    await waitArrival(arrival, 'LaTeX compiler release');
+    assert.equal(await page.locator('.pm-raw-rendered').count(), 0, 'LaTeX result is still gated');
+    await startProbe(page, '.pm-raw');
+    release();
+    await page.locator('.pm-raw-rendered').first().waitFor({state:'visible',timeout:60000});
+    await finishProbe(page, source, 'LaTeX compiler');
+  } finally {release();await stopProbe(page);await page.unroute(url,handler);}
+}
+
 async function images(page) {
   const figures={latex:'\\begin{figure}\n\\includegraphics[width=.6\\linewidth]{late.svg}\n\\caption{Delayed figure.}\n\\end{figure}',typst:'#figure(image("late.svg", width: 60%), caption: [Delayed figure.])',markdown:'![Delayed figure.](late.svg){width=60%}',quarto:'![Delayed figure.](late.svg){width=60%}'};
   for(const [format,figure] of Object.entries(figures)) {
@@ -125,8 +154,8 @@ async function fonts(page) {
 }
 
 /** Compiler runs first on a cold page. Filter with LIBREPAPER_PM_LATE_LAYOUT_CASES. */
-export async function checkLateLayout(page) {
-  const selected=(process.env.LIBREPAPER_PM_LATE_LAYOUT_CASES||'compiler,images,fonts').split(',');
-  assert.ok(selected.length&&new Set(selected).size===selected.length&&selected.every(name=>['compiler','images','fonts'].includes(name)),'valid late-layout case selection');
-  for(const [name,run] of [['compiler',compiler],['images',images],['fonts',fonts]])if(selected.includes(name))await run(page);
+export async function checkLateLayout(page, {latexMirror} = {}) {
+  const selected=(process.env.LIBREPAPER_PM_LATE_LAYOUT_CASES||(latexMirror ? 'compiler,latex,images,fonts' : 'compiler,images,fonts')).split(',');
+  assert.ok(selected.length&&new Set(selected).size===selected.length&&selected.every(name=>['compiler','latex','images','fonts'].includes(name)),'valid late-layout case selection');
+  for(const [name,run] of [['compiler',compiler],['latex', page => latexCompiler(page,latexMirror)],['images',images],['fonts',fonts]])if(selected.includes(name))await run(page);
 }

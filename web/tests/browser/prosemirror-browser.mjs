@@ -1,3 +1,4 @@
+import { ephemeralMirror } from "../helpers/ephemeral-mirror.mjs";
 import { checkLateLayout } from "../../../tools/pm/late-layout-browser.mjs";
 import { checkTemplateProse } from "../../../tools/pm/template-prose-browser.mjs";
 import { checkOrca } from "../../../tools/pm/orca-browser.mjs";
@@ -155,6 +156,7 @@ const pageSource = [
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
   `import { LoroDoc } from "loro-crdt";`,
+  `import * as trialLatex from ${JSON.stringify(join(root, "web/src/lib/latex.js"))}; window.configureLateLayoutLatex = url => trialLatex.at(url);`,
   `import { listChanges, reject, accept } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
   `import { createPositionMap } from ${JSON.stringify(join(root, "web/src/lib/prosemirror/positions.js"))};`,
@@ -251,8 +253,9 @@ const pageSource = [
 ].join("\n");
 writeFileSync(entry, pageSource);
 
-let server, browser, desktopTrial;
+let server, browser, desktopTrial, lateLayoutMirror;
 try {
+  if (process.env.LIBREPAPER_PM_LATE_LAYOUT === "1" && process.env.MIRROR) lateLayoutMirror = await ephemeralMirror(process.env.MIRROR);
   await build({
     configFile: false, root: join(root, "web"),
     define: { __KATEX__: JSON.stringify("/katex/") }, resolve: { alias: loroAlias },
@@ -298,7 +301,7 @@ try {
       headless: !nativeX11,
       ...(nativeX11 ? { args: ["--ozone-platform=x11", "--gtk-version=3", ...(orca ? ["--force-renderer-accessibility"] : [])] } : {}),
     });
-    const page = await browser.newPage();
+    const page = await browser.newPage({ ignoreHTTPSErrors: Boolean(lateLayoutMirror) });
     page.setDefaultTimeout(15000);
     const errors = [];
     page.on("pageerror", error => { console.error(error); errors.push(error.message); });
@@ -307,7 +310,7 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (process.env.LIBREPAPER_PM_LATE_LAYOUT === "1") await checkLateLayout(page);
+    if (process.env.LIBREPAPER_PM_LATE_LAYOUT === "1") await checkLateLayout(page, {latexMirror: lateLayoutMirror?.latexUrl});
     else if (process.env.LIBREPAPER_PM_TEMPLATE_PROSE === "1") await checkTemplateProse(page);
     else if (orca) await checkOrca(page);
     else if (process.env.LIBREPAPER_PM_SESSION_DRAFTS === "1") await checkSessionDraftRecovery(page);
@@ -409,6 +412,11 @@ try {
     assert.deepEqual(errors, []);
   }
 } finally {
+  if (lateLayoutMirror) {
+    lateLayoutMirror.server.closeAllConnections();
+    await new Promise(resolve => lateLayoutMirror.server.close(resolve));
+    rmSync(lateLayoutMirror.tls, {recursive:true,force:true});
+  }
   await desktopTrial?.close();
   await browser?.close();
   if (server) await new Promise(resolve => server.close(resolve));
