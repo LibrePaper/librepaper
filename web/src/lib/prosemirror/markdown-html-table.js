@@ -284,7 +284,17 @@ export function htmlCellChange(doc, pos, source, { from, to }, oldText, newText)
   const marker = line ? blockMarker.exec(lead + insert + after)?.[0].length : 0;
   if (marker > lead.length) {
     const at = Math.min(marker - lead.length, insert.length) - 1;
-    if (at < 0) return null;
+    if (at < 0) {
+      // Deleting text immediately before an existing Markdown block marker
+      // can expose that marker at the start of a cell line (for example,
+      // `a- b` -> `- b`). Extend the splice over just the first marker byte.
+      const exposed = after[0];
+      if (insert || !/[\-+*#>0-9]/.test(exposed || "") || to >= source.length) return null;
+      const expandedTo = to + exposed.length;
+      insert = `&#${exposed.charCodeAt(0)};`;
+      if (decodeEntities(insert) !== exposed || !right.startsWith(exposed)) return null;
+      return { from, to: expandedTo, expected: source.slice(from, expandedTo), insert };
+    }
     insert = `${insert.slice(0, at)}&#${insert.charCodeAt(at)};${insert.slice(at + 1)}`;
     if (decodeEntities(insert) !== newText) return null;
   }

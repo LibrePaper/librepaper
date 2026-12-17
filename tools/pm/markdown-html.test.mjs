@@ -369,7 +369,8 @@ test("block markers typed on a cell's own line are written as exact references",
     }
   }
   const deletion = live(lines("a- b"));
-  deletion.declines((tr, at) => tr.delete(at("a- b").from, at("a- b").from + 1));
+  deletion.commits((tr, at) => tr.delete(at("a- b").from, at("a- b").from + 1));
+  assert.equal(deletion.source, lines("&#45; b"));
   const sameLine = live(plain);
   sameLine.commits((tr, at) => tr.insertText("# ", at("Raw").from));
   assert.equal(sameLine.source, plain.replace("Raw", "# Raw"));
@@ -531,6 +532,20 @@ test("a space typed into an empty cell keeps the document and its source aligned
   editor.commits(tr => tr.insertText("x", 5));
   editor.append("After", "!");
   assert.equal(editor.source, source.replace("<td></td>", "<td>&#32;x</td>").replace("After", "After!"));
+});
+
+test("deleting text before a block marker in an HTML cell quotes the exposed marker", () => {
+  for (const [marker, reference] of [["-", "&#45;"], ["+", "&#43;"], ["*", "&#42;"], ["1.", "&#49;"]]) {
+    const source = `<table>\n<tr>\n<td>\na${marker} b\n</td>\n</tr>\n</table>\n`;
+    const editor = live(source);
+    editor.replace("a", "");
+    const quoted = source.replace(`a${marker} b`, `${reference}${marker.slice(1)} b`);
+    assert.equal(editor.source, quoted, `the original ${marker} stays literal at line start`);
+    assert.equal(editor.doc.textContent, `${marker} b`);
+    editor.append(`${marker} b`, "x");
+    assert.equal(editor.source, quoted.replace(`${reference}${marker.slice(1)} b`, `${reference}${marker.slice(1)} bx`));
+    editor.matchesParse();
+  }
 });
 
 test("a pipe table beside a literal HTML table keeps Markdown escaping", () => {
