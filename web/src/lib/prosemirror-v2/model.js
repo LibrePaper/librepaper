@@ -54,6 +54,43 @@ function finish(source, from, to, insert, caret = from + insert.length) {
   return { changes: [change], source: source.slice(0, from) + insert + source.slice(to), caret };
 }
 
+function wrappersFor(field, source) {
+  const wrappers = field.wrappers || [];
+  if (!Array.isArray(wrappers) || wrappers.length && field.source !== source) return null;
+  let outer = { bodyFrom: 0, bodyTo: source.length };
+  for (const wrapper of wrappers) {
+    if (!["strong", "em"].includes(wrapper.mark) ||
+        ![wrapper.from, wrapper.to, wrapper.bodyFrom, wrapper.bodyTo].every(Number.isInteger) ||
+        wrapper.from < outer.bodyFrom || wrapper.to > outer.bodyTo || wrapper.from >= wrapper.bodyFrom ||
+        wrapper.bodyFrom > field.from || wrapper.bodyTo < field.to || wrapper.bodyTo >= wrapper.to) return null;
+    outer = wrapper;
+  }
+  return wrappers;
+}
+function removeMarks(source, field, wrappers, mark) {
+  let from = field.from, to = field.to;
+  const changes = [];
+  for (let index = wrappers.length - 1; index >= 0; index--) {
+    const wrapper = wrappers[index];
+    if (wrapper.mark === mark) {
+      if (wrapper.bodyFrom !== from || wrapper.bodyTo !== to) return null;
+      changes.push({ from: wrapper.from, to: wrapper.bodyFrom, expected: source.slice(wrapper.from, wrapper.bodyFrom), insert: "" },
+        { from: wrapper.bodyTo, to: wrapper.to, expected: source.slice(wrapper.bodyTo, wrapper.to), insert: "" });
+    }
+    if (wrapper.bodyFrom === from && wrapper.bodyTo === to) { from = wrapper.from; to = wrapper.to; }
+  }
+  if (!changes.length) return null;
+  changes.sort((a, b) => a.from - b.from);
+  let result = "", cursor = 0, caret = field.to;
+  for (const change of changes) {
+    if (change.from < cursor) return null;
+    result += source.slice(cursor, change.from);
+    cursor = change.to;
+    if (change.to <= field.to) caret -= change.to - change.from;
+  }
+  return { changes, source: result + source.slice(cursor), caret };
+}
+
 function contextOf(blocks, field) {
   for (let index = 0; index < blocks.length; index++) {
     const block = blocks[index];
@@ -81,16 +118,36 @@ export function planEdit(snapshot, op) {
   if (!["prose", "heading", "cell", "item"].includes(field.kind) || !Number.isInteger(field.from) || !Number.isInteger(field.to) || field.from < 0 || field.to < field.from || field.to > source.length ||
       !validText(field.text) || source.slice(field.from, field.to) !== field.text ||
       !Array.isArray(marks) || marks.some(mark => mark !== "strong" && mark !== "em")) return null;
+  if (field.source != null && field.source !== source) return null;
+  const wrappers = wrappersFor(field, source);
+  if (!wrappers || marks.some(mark => !wrappers.some(wrapper => wrapper.mark === mark)) && wrappers.length) return null;
   const localFrom = op.from, localTo = op.kind === "split" ? localFrom : op.to;
   if (op.kind !== "join" && (!edge(field.text, localFrom) || !edge(field.text, localTo) || localTo < localFrom)) return null;
   const from = field.from + localFrom, to = field.from + localTo;
   if (op.kind === "replace") {
     if (!validText(op.text) || /[\r\n]/.test(op.text)) return null;
+    if (!op.text && localFrom === 0 && localTo === field.text.length && marks.length) {
+      if (!wrappers.length) return null;
+      let start = from, end = to;
+      for (let index = wrappers.length - 1; index >= 0; index--) {
+        const wrapper = wrappers[index];
+        if (wrapper.bodyFrom !== start || wrapper.bodyTo !== end) break;
+        start = wrapper.from;
+        end = wrapper.to;
+      }
+      const before = source.slice(source.lastIndexOf("\n", start - 1) + 1, start);
+      if (format === "latex" && /\\[A-Za-z@]+\s*$/.test(before) ||
+          format === "typst" && /#[A-Za-z_][\w.-]*$/.test(before) && /^[\p{L}\p{N}_[(]/u.test(source.slice(end))) return null;
+      return finish(source, start, end, "");
+    }
     const encoded = encode(op.text, format, source, from, to, field.kind);
     return encoded ? finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret) : null;
   }
   if (op.kind === "mark") {
-    if (!["strong", "em"].includes(op.mark) || marks.includes(op.mark) || from === to) return null;
+    if (!["strong", "em"].includes(op.mark)) return null;
+    if (marks.includes(op.mark)) return localFrom === 0 && localTo === field.text.length
+      ? removeMarks(source, field, wrappers, op.mark) : null;
+    if (from === to) return null;
     const text = source.slice(from, to);
     if (text.trim() !== text || /[\r\n]/.test(text)) return null;
     if (format === "typst" && /[\p{L}\p{N}]/u.test((field.text[localFrom - 1] || "") + (field.text[localTo] || ""))) return null;

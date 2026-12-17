@@ -75,7 +75,7 @@ function projection(snapshot) {
  * @typedef {Object} EditorOptions
  * @property {string} [source]
  * @property {"latex" | "typst" | "markdown" | "quarto"} [format]
- * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string}) => boolean} [onChange]
+ * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean} [onChange]
  * @property {() => boolean} [onUndo]
  * @property {() => boolean} [onRedo]
  * @property {(selection: {anchor: number | null, head: number | null, from: number | null, to: number | null}) => void} [onSelection]
@@ -119,15 +119,26 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     return TextSelection.create(doc, range.from + local);
   };
+  const getSourceSelection = () => {
+    const anchor = nativeAt(view.state.selection.anchor), head = nativeAt(view.state.selection.head);
+    return Number.isInteger(anchor) && Number.isInteger(head) ? { anchor, head } : null;
+  };
+  const selectionFor = (doc, value) => {
+    if (value && typeof value === "object") {
+      const anchor = selectionAt(doc, value.anchor).anchor, head = selectionAt(doc, value.head).head;
+      return TextSelection.between(doc.resolve(anchor), doc.resolve(head));
+    }
+    return selectionAt(doc, value ?? 0);
+  };
   function setSource(next, nextFormat = format, caret = null) {
-    const previous = view && nativeAt(view.state.selection.head);
+    const previous = view && getSourceSelection();
     source = next;
     format = nextFormat;
     snapshot = parseDocument(source, format);
     const projected = projection(snapshot);
     ranges = projected.ranges;
     const state = EditorState.create({ schema, doc: projected.doc, plugins: plugins(),
-      selection: selectionAt(projected.doc, caret ?? previous ?? 0) });
+      selection: selectionFor(projected.doc, caret ?? previous ?? 0) });
     if (view) { view.updateState(state); notify(); }
     return state;
   }
@@ -143,15 +154,15 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     return written === plan.source;
   };
-  const commit = plan => {
+  const commit = (plan, isolateUndo = false) => {
     if (!guarded(plan)) return false;
     const baseSource = source;
-    try { if (onChange({ ...plan, baseSource }) !== true) return false; }
+    try { if (onChange({ ...plan, baseSource, isolateUndo }) !== true) return false; }
     catch { return false; }
     setSource(plan.source, format, plan.caret);
     return true;
   };
-  const edit = op => commit(planEdit(snapshot, op));
+  const edit = op => commit(planEdit(snapshot, op), op.kind !== "replace");
   const replace = (from, to, text) => {
     const field = fieldFor(from, to);
     if (!field) return false;
@@ -183,7 +194,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const initial = setSource(source, format);
   view = new EditorView(host, {
     state: initial,
-    attributes: { class: "pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
+    attributes: { class: "pm-content pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
     handleTextInput(_view, from, to, text) { replace(from, to, text); return true; },
     handlePaste(_view, event) {
       const text = event.clipboardData?.getData("text/plain");
@@ -208,7 +219,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
-  return { view, getSource: () => source, setSource, toggleMark, focus: () => view.focus(),
-    selectSource(offset) { view.dispatch(view.state.tr.setSelection(selectionAt(view.state.doc, offset))); view.focus(); },
+  return { view, getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
+    selectSource(anchor, head = anchor, focus = true) {
+      if (!Number.isInteger(anchor) || !Number.isInteger(head)) return false;
+      view.dispatch(view.state.tr.setSelection(selectionFor(view.state.doc, { anchor, head })));
+      if (focus) view.focus();
+      return true;
+    },
     destroy() { delete host.pmV2; view.destroy(); } };
 }

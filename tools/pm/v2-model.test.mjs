@@ -105,3 +105,78 @@ test("a literal word after a TeX logo keeps the native command terminated", () =
   const source = String.raw`Text \LaTeX.`, snapshot = parseDocument(source, "latex"), owner = field(snapshot, ".");
   expectEdit(snapshot, { kind: "replace", id: owner.id, from: 0, to: 1, text: "X" }, String.raw`Text \LaTeX{}X`);
 });
+
+const styledCell = {
+  latex: String.raw`\textit{Same}`,
+  typst: "#emph[Same]",
+  markdown: "_Same_",
+  quarto: "*Same*",
+};
+function tableSource(format, style) {
+  if (format === "latex") return `\\begin{tabular}{ll}\n${style}&${style}\\\\\nOther&Value\\\\\n\\end{tabular}\n`;
+  if (format === "typst") return `#table(columns: 2, [${style}], [${style}], [Other], [Value])\n`;
+  return `|${style}|${style}|\n|---|---|\n|Other|Value|\n`;
+}
+for (const format of formats) {
+  test(`${format}: toggling the second repeated cell preserves the first native wrapper and next edit`, () => {
+    const style = styledCell[format], source = tableSource(format, style), snapshot = parseDocument(source, format);
+    const repeated = snapshot.fields.filter(item => item.kind === "cell" && item.text === "Same");
+    assert.equal(repeated.length, 2);
+    const at = source.indexOf(style, source.indexOf(style) + style.length);
+    const expected = source.slice(0, at) + "Same" + source.slice(at + style.length);
+    expectEdit(snapshot, { kind: "mark", id: repeated[1].id, from: 0, to: 4, mark: "em" }, expected);
+    const fresh = parseDocument(expected, format), next = fresh.fields.filter(item => item.kind === "cell" && item.text === "Same")[1];
+    assert.deepEqual(next.marks, []);
+    expectEdit(fresh, { kind: "replace", id: next.id, from: 0, to: 4, text: "Next" }, expected.slice(0, at) + "Next" + expected.slice(at + 4));
+  });
+  test(`${format}: deleting a complete styled cell leaves table bytes and subsequent editing exact`, () => {
+    const style = styledCell[format], source = tableSource(format, style), snapshot = parseDocument(source, format);
+    const target = snapshot.fields.filter(item => item.kind === "cell" && item.text === "Same")[1];
+    const at = source.indexOf(style, source.indexOf(style) + style.length), expected = source.slice(0, at) + source.slice(at + style.length);
+    expectEdit(snapshot, { kind: "replace", id: target.id, from: 0, to: 4, text: "" }, expected);
+    const fresh = parseDocument(expected, format), other = field(fresh, "Other");
+    expectEdit(fresh, { kind: "replace", id: other.id, from: 0, to: 5, text: "Later" }, expected.replace("Other", "Later"));
+  });
+  test(`${format}: nested style toggle preserves other native style and container source`, () => {
+    const nested = format === "latex" ? String.raw`\textbf{\textit{Same}}` : format === "typst" ? "#strong[#emph[Same]]" : "**_Same_**";
+    const inner = format === "latex" ? String.raw`\textit{Same}` : format === "typst" ? "#emph[Same]" : "_Same_";
+    const source = format === "latex" ? `\\begin{proof}\n${nested}\n\nOther.\n\\end{proof}\n`
+      : format === "typst" ? `#block[\n${nested}\n\nOther.\n]\n` : `::: {.box}\n${nested}\n\nOther.\n:::\n`;
+    const snapshot = parseDocument(source, format), target = field(snapshot, "Same"), expected = source.replace(nested, inner);
+    assert.deepEqual(target.marks, ["strong", "em"]);
+    expectEdit(snapshot, { kind: "mark", id: target.id, from: 0, to: 4, mark: "strong" }, expected);
+    const fresh = parseDocument(expected, format), next = field(fresh, "Same");
+    assert.deepEqual(next.marks, ["em"]);
+    expectEdit(fresh, { kind: "replace", id: next.id, from: 0, to: 4, text: "Next" }, expected.replace("Same", "Next"));
+    expectEdit(snapshot, { kind: "replace", id: target.id, from: 0, to: 4, text: "" }, source.replace(nested, ""));
+  });
+  test(`${format}: partial toggles and stale wrapper source are refused`, () => {
+    const source = styledCell[format] + " Other.", snapshot = parseDocument(source, format), target = field(snapshot, "Same");
+    assert.equal(planEdit(snapshot, { kind: "mark", id: target.id, from: 0, to: 2, mark: "em" }), null);
+    assert.equal(planEdit({ ...snapshot, source: "X" + source.slice(1) }, { kind: "mark", id: target.id, from: 0, to: 4, mark: "em" }), null);
+  });
+}
+for (const [format, source] of [["latex", String.raw`Before \textit{} after.`], ["typst", "Before #emph[] after."]]) {
+  test(`${format}: a proven empty named wrapper can be toggled off or removed`, () => {
+    const snapshot = parseDocument(source, format), target = snapshot.fields.find(item => item.text === "" && item.marks.includes("em"));
+    assert.equal(Boolean(target), true);
+    expectEdit(snapshot, { kind: "mark", id: target.id, from: 0, to: 0, mark: "em" }, "Before  after.");
+    expectEdit(snapshot, { kind: "replace", id: target.id, from: 0, to: 0, text: "" }, "Before  after.");
+  });
+}
+
+for (const format of formats) {
+  test(`${format}: wrapper edits keep comments and decline a mark spanning sibling runs`, () => {
+    const comment = format === "latex" ? "% retained\n" : format === "typst" ? "// retained\n" : "<!-- retained -->\n";
+    const style = styledCell[format], source = comment + style + "\n\nOther.\n", snapshot = parseDocument(source, format);
+    const target = field(snapshot, "Same"), expected = source.replace(style, "Same");
+    expectEdit(snapshot, { kind: "mark", id: target.id, from: 0, to: 4, mark: "em" }, expected);
+    const fresh = parseDocument(expected, format), other = field(fresh, "Other.");
+    expectEdit(fresh, { kind: "replace", id: other.id, from: 0, to: 5, text: "Later" }, expected.replace("Other", "Later"));
+    const outer = format === "latex" ? `\\textbf{Left ${style} right}` : format === "typst" ? `#strong[Left ${style} right]` : `**Left ${style} right**`;
+    const mixed = parseDocument(outer, format), inner = field(mixed, "Same");
+    assert.equal(planEdit(mixed, { kind: "mark", id: inner.id, from: 0, to: 4, mark: "strong" }), null);
+    expectEdit(mixed, { kind: "mark", id: inner.id, from: 0, to: 4, mark: "em" }, outer.replace(style, "Same"));
+    expectEdit(mixed, { kind: "replace", id: inner.id, from: 0, to: 4, text: "" }, outer.replace(style, ""));
+  });
+}

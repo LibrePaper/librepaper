@@ -12,6 +12,21 @@
   let { target, format, spellcheck = false, project, sourcePath = null, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false } = $props();
   let host = $state(null);
   let editor;
+  let v2Active = $state(false);
+  let restartEditor;
+  function wantsV2() {
+    const changes = review?.changes, authors = review?.authors;
+    const reviewing = review?.tracked || review?.annotating || review?.clean || review?.selectedChange ||
+      review?.comments?.length || review?.gaps?.length || review?.orphans?.length ||
+      (authors instanceof Map ? authors.size : authors && Object.keys(authors).length) ||
+      (Array.isArray(changes) ? changes.length : changes?.changes?.length || changes?.gaps?.length || changes?.orphans?.length);
+    return typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
+      !reviewing && !recoveryDraft && keys !== "vim";
+  }
+  $effect(() => {
+    const wanted = wantsV2(), active = v2Active;
+    if (restartEditor && wanted !== active) restartEditor();
+  });
   let pendingSourceSelection = null;
   let applying = false;
   // CodeMirror Text is immutable. Keep only the currently observed document,
@@ -98,6 +113,7 @@
   }
 
   export async function openSearch() {
+    if (v2Active) return false;
     searchOpen = true;
     await tick();
     searchInput?.focus();
@@ -111,7 +127,7 @@
   }
 
   function discardRecovery() {
-    editor?.discardDraft(recoveryDraft);
+    editor?.discardDraft?.(recoveryDraft);
     onRecovery(fileId, null);
   }
 
@@ -160,20 +176,20 @@
   }
 
   function chooseCitation(key) {
-    if (editor?.insertCitation(key)) {
+    if (editor?.insertCitation?.(key)) {
       citationFailed = false;
       closeCitationPicker();
     } else citationFailed = true;
   }
 
   function search(direction = 1, restart = false) {
-    searchResult = searchQuery ? editor?.find(searchQuery, direction, restart) ?? { current: 0, total: 0 } : null;
+    searchResult = searchQuery ? editor?.find?.(searchQuery, direction, restart) ?? { current: 0, total: 0 } : null;
   }
 
-  $effect(() => { editor?.setVim(keys === "vim"); });
+  $effect(() => { editor?.setVim?.(keys === "vim"); });
   $effect(() => {
     const data = review ? { ...review, comments: review.comments, authors: review.authors, changes: review.changes, gaps: review.gaps } : {};
-    editor?.setReview(data);
+    editor?.setReview?.(data);
   });
   function currentQuartoResults() {
     const main = (sourcePath ?? project?.()?.main) || "main.qmd";
@@ -182,7 +198,7 @@
   $effect(() => {
     void quartoResults;
     void resultsRevision;
-    editor?.setQuartoResults(currentQuartoResults(), resultsRevision);
+    editor?.setQuartoResults?.(currentQuartoResults(), resultsRevision);
   });
 
   export function formatSelection(id) {
@@ -231,9 +247,13 @@
   }
 
   onMount(() => {
-    let disposed = false;
+    let disposed = false, generation = 0, restarting = false;
     async function start() {
-      const { createEditor } = await import("../lib/prosemirror/editor.js");
+      const token = ++generation, useV2 = wantsV2();
+      const createEditor = useV2 ? (await import("../lib/prosemirror-v2/host.js")).createAppEditor
+        : (await import("../lib/prosemirror/editor.js")).createEditor;
+      if (token !== generation) return;
+      if (useV2 !== wantsV2()) { void start(); return; }
       if (disposed || !host || !target) return;
       const currentSource = sourceString(target.state.doc);
       comparisonSource = currentSource;
@@ -241,12 +261,18 @@
         onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
       }
       const selection = target.state.selection.main;
+      v2Active = useV2;
+      searchOpen = false;
       editor = createEditor(host, {
         source: currentSource, format, project, vim: keys === "vim",
         quartoResults: currentQuartoResults(), resultsRevision,
         review,
         initialSourceSelection: { anchor: selection.anchor, head: selection.head, anchorAssoc: selection.assoc ?? 1, headAssoc: selection.assoc ?? 1 },
-        labels, onChange: fromVisual,
+        labels, onChange: plan => {
+          const accepted = fromVisual(plan);
+          if (useV2 && !accepted) queueMicrotask(() => { if (!disposed && target) syncDocument(target.state.doc); });
+          return accepted;
+        },
         onSearch: () => { void openSearch(); },
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
@@ -270,9 +296,19 @@
       }
       updateNativeCopyAvailability();
     }
+    restartEditor = () => {
+      if (disposed || restarting) return;
+      restarting = true;
+      const selection = editor?.getSourceSelection();
+      if (selection) pendingSourceSelection = { ...selection, focus: false, flash: false };
+      editor?.destroy();
+      editor = null;
+      void start().finally(() => { restarting = false; });
+    };
     void start();
     return () => {
       disposed = true;
+      restartEditor = null;
       const selection = editor?.getSourceSelection();
       if (selection && target && activeFile() === fileId && sourceString(target.state.doc) === editor.getSource()) target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
       editor?.destroy();
@@ -286,7 +322,7 @@
 <div class="pm-app-pane" spellcheck={spellcheck ? "true" : "false"}>
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
     <label class="pm-heading-control">
-      <select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => editor?.command(event.currentTarget.value)}>
+      <select disabled={v2Active} aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => editor?.command(event.currentTarget.value)}>
         <option value="paragraph">{m.pm_paragraph()}</option>
         <option value="h1">{m.pm_heading1()}</option><option value="h2">{m.pm_heading2()}</option>
         <option value="h3">{m.pm_heading3()}</option><option value="h4">{m.pm_heading4()}</option>
@@ -294,7 +330,7 @@
       </select>
     </label>
     {#each toolbar as [command, label, icon]}
-      <button type="button" title={label} aria-label={label} onclick={() => editor?.command(command)}>
+      <button type="button" disabled={v2Active && !["undo", "redo", "bold", "italic"].includes(command)} title={label} aria-label={label} onclick={() => editor?.command(command)}>
         {#if command === "bold"}<strong>{icon}</strong>
         {:else if command === "italic"}<em>{icon}</em>
         {:else}{icon}{/if}
@@ -303,7 +339,7 @@
     <button type="button" data-pm-copy-native-source disabled={!canCopyNativeSource} title={m.pm_copy_native_source()} aria-label={m.pm_copy_native_source()} onclick={copyNativeSource}>
       ⧉
     </button>
-    <button type="button" data-pm-insert-citation title={m.pm_insert_citation()} aria-label={m.pm_insert_citation()} onclick={() => void openCitationPicker()}>
+    <button type="button" data-pm-insert-citation disabled={v2Active} title={m.pm_insert_citation()} aria-label={m.pm_insert_citation()} onclick={() => void openCitationPicker()}>
       <Icon name="quote" size="18" />
     </button>
     {#if nativeCopyFailed}<span role="status">{m.pm_copy_native_failed()}</span>{/if}

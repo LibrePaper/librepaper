@@ -21,12 +21,38 @@ export function parseDocument(source, format) {
     while (to > from && /\s/.test(source[to - 1])) to--;
     return [from, to];
   };
-  function inline(from, to, kind, marks = [], marker) {
+  function markedGroupEnd(from, limit) {
+    const open = source[from], close = groups[open];
+    let depth = 0;
+    for (let at = from; at < limit; at++) {
+      if (comments.has(at)) { at = comments.get(at) - 1; continue; }
+      if (source[at] === "\\") { at++; continue; }
+      if (source[at] === open) depth++;
+      else if (source[at] === close && --depth === 0) return at + 1;
+    }
+    return null;
+  }
+  function closingMarker(from, to, token) {
+    for (let at = from; at < to; at++) {
+      if (comments.has(at)) { at = comments.get(at) - 1; continue; }
+      if (source[at] === "\\") { at++; continue; }
+      if (source[at] === "`" || source[at] === "$") {
+        const end = source.indexOf(source[at], at + 1);
+        if (end < 0 || end >= to) return -1;
+        at = end; continue;
+      }
+      if (source.startsWith(token, at) && source[at - 1] !== token[0] && source[at + token.length] !== token[0] &&
+          !(token === "_" && /[\p{L}\p{N}]/u.test(source[at + token.length] || ""))) return at;
+    }
+    return -1;
+  }
+  function inline(from, to, kind, marks = [], marker, wrappers = []) {
     const result = [];
     const literal = (start, end, empty = false) => {
       if (start === end && !empty) return;
-      const field = { id: `f${fields.length}`, from: start, to: end, text: source.slice(start, end), marks: [...marks], kind,
+      const field = { id: `f${fields.length}`, from: start, to: end, text: source.slice(start, end), marks: [...marks], wrappers: [...wrappers], kind,
         ...(marker ? { marker } : {}) };
+      Object.defineProperty(field, "source", { value: source });
       fields.push(field);
       result.push(field);
     };
@@ -36,17 +62,20 @@ export function parseDocument(source, format) {
       const rest = source.slice(at, to);
       const command = format === "latex" ? /^\\(textbf|emph|textit)\{/.exec(rest)
         : format === "typst" ? /^#(strong|emph)\[/.exec(rest) : null;
-      const delimiter = format === "latex" ? null : rest.startsWith("**") && format !== "typst" ? "**"
+      let delimiter = format === "latex" ? null : rest.startsWith("**") && format !== "typst" ? "**"
         : rest[0] === "*" || rest[0] === "_" ? rest[0] : null;
+      if (delimiter && (source[at - 1] === delimiter[0] || source[at + delimiter.length] === delimiter[0] ||
+          /\s/.test(source[at + delimiter.length] || " ") || delimiter === "_" && /[\p{L}\p{N}]/u.test(source[at - 1] || ""))) delimiter = null;
       const open = command ? at + command[0].length - 1 : null;
-      const close = command ? endGroup(open) : delimiter ? source.indexOf(delimiter, at + delimiter.length) : -1;
-      if (command && close != null && close <= to || delimiter && close > at + delimiter.length && close < to) {
+      const close = command ? markedGroupEnd(open, to) : delimiter ? closingMarker(at + delimiter.length, to, delimiter) : -1;
+      if (command && close != null && close <= to || delimiter && close > at + delimiter.length && close < to && !/\s/.test(source[close - 1])) {
         const bodyFrom = command ? open + 1 : at + delimiter.length;
         const bodyTo = command ? close - 1 : close;
         const mark = command ? /^(textbf|strong)$/.test(command[1]) ? "strong" : "em"
           : delimiter === "**" || format === "typst" && delimiter === "*" ? "strong" : "em";
         literal(plain, at);
-        result.push(...inline(bodyFrom, bodyTo, kind, marks.includes(mark) ? marks : [...marks, mark], marker));
+        const wrapper = { mark, from: at, to: command ? close : close + delimiter.length, bodyFrom, bodyTo };
+        result.push(...inline(bodyFrom, bodyTo, kind, marks.includes(mark) ? marks : [...marks, mark], marker, [...wrappers, wrapper]));
         at = command ? close : close + delimiter.length;
         plain = at;
         continue;
@@ -221,7 +250,7 @@ export function parseDocument(source, format) {
       }
       const item = format === "latex" ? null : /^(?:[-+] |\d+[.)] )/.exec(source.slice(start, lineEnd));
       if (item) result.push({ ...prose(start + item[0].length, lineEnd, "item", { marker: item[0] }), from: at, to: lineEnd });
-      else if ((format === "markdown" || format === "quarto") && /<[^>]*>/.test(line) || format === "latex" && /^\\/.test(line) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
+      else if ((format === "markdown" || format === "quarto") && /<[^>]*>/.test(line) || format === "latex" && /^\\/.test(line) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) && !/^#(?:strong|emph)\[/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
         const finish = protectedEnd(start, lineEnd, to);
         result.push(opaque(at, finish)); at = finish; continue;
       }
