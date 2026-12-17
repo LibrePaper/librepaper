@@ -29,8 +29,9 @@ export const schema = new Schema({
   },
   marks: {
     option_end: { toDOM: () => ["span", { class: "pmv2-option-end" }, 0] },
-    strong: { toDOM: () => ["strong", 0] },
-    em: { toDOM: () => ["em", 0] },
+    strong: { parseDOM: [{ tag: "strong" }, { tag: "b", getAttrs: node => node.style.fontWeight !== "normal" && null },
+      { style: "font-weight", getAttrs: value => /^(?:bold(?:er)?|[5-9]\d{2,})$/.test(value) && null }], toDOM: () => ["strong", 0] },
+    em: { parseDOM: [{ tag: "em" }, { tag: "i" }, { style: "font-style=italic" }], toDOM: () => ["em", 0] },
     superscript: { toDOM: () => ["sup", 0] },
     subscript: { toDOM: () => ["sub", 0] },
   },

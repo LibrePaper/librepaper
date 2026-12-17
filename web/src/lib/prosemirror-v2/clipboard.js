@@ -1,3 +1,4 @@
+import { styleDelimiter } from "./styles.js";
 import { parseDocument } from "./parse.js";
 import { planEdit } from "./model.js";
 import { nativeField } from "./field-spelling.js";
@@ -129,4 +130,53 @@ export function createRichClipboard() {
       return { source, changes: [{ from: start, to: end, expected: snapshot.source.slice(start, end), insert: saved.native }], caret: start + saved.native.length };
     },
   };
+}
+
+
+/** Guarded external strong/em runs, confined to one ordinary native field. */
+export function planStyledPaste(snapshot, field, from, to, runs) {
+  if (!field || !snapshot.fields.includes(field) || !nativeField(field) || !["prose", "cell"].includes(field.kind) ||
+      field.value != null || field.extents.length || field.marks.length || !Array.isArray(runs) || !runs.length) return null;
+  const normalized = [];
+  const append = (items, text, marks) => {
+    const key = marks.join(","), previous = items.at(-1);
+    if (previous?.key === key) previous.text += text;
+    else if (text) items.push({ text, marks, key });
+  };
+  for (const run of runs) {
+    if (typeof run?.text !== "string" || /[\r\n]/.test(run.text) || !Array.isArray(run.marks) ||
+        run.marks.some(mark => !["strong", "em"].includes(mark))) return null;
+    append(normalized, run.text, ["strong", "em"].filter(mark => run.marks.includes(mark)));
+  }
+  if (!normalized.length) return null;
+  const text = normalized.map(run => run.text).join(""), start = field.from + from, end = field.from + to;
+  const plain = planEdit(snapshot, { kind: "replace", id: field.id, from, to, text });
+  const change = plain?.changes[0];
+  if (!change || plain.changes.length !== 1 || change.from !== start || change.to !== end) return null;
+  const segments = /[^\x20-\x7e]/.test(text) ? new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text) : null;
+  let escaped = "", insert = "", visible = 0;
+  for (const run of normalized) {
+    if (visible && segments && segments.containing(visible)?.index !== visible || run.marks.length && run.text.trim() !== run.text) return null;
+    let spelling = run.text;
+    if (change.insert !== text) {
+      const part = planEdit(snapshot, { kind: "replace", id: field.id, from, to, text: run.text })?.changes[0];
+      if (!part || part.from !== start || part.to !== end) return null;
+      spelling = part.insert;
+    }
+    escaped += spelling;
+    const delimiters = run.marks.map(mark => styleDelimiter(snapshot.format, mark));
+    insert += delimiters.map(pair => pair[0]).join("") + spelling + delimiters.reverse().map(pair => pair[1]).join("");
+    visible += run.text.length;
+  }
+  // Per-run escaping must agree with the contextual whole-text native edit.
+  if (escaped !== change.insert) return null;
+  const source = snapshot.source.slice(0, start) + insert + snapshot.source.slice(end), limit = start + insert.length;
+  const fresh = parseDocument(source, snapshot.format), actual = [];
+  for (const item of fresh.fields) if (item.from < limit && item.to > start) {
+    if (item.extents.some(extent => extent.from < start || extent.to > limit)) return null;
+    if (item.value != null && (item.from < start || item.to > limit)) return null;
+    append(actual, item.value ?? item.text.slice(Math.max(start, item.from) - item.from, Math.min(limit, item.to) - item.from), item.marks);
+  }
+  if (JSON.stringify(actual) !== JSON.stringify(normalized)) return null;
+  return { source, changes: [{ from: start, to: end, expected: change.expected, insert }], caret: limit };
 }

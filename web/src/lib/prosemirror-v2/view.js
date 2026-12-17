@@ -10,7 +10,7 @@ import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument } from "./parse.js";
 import { planEdit, planParagraph, planSpan, planParagraphSpan } from "./model.js";
-import { sourceRange, createRichClipboard, richClipboardType } from "./clipboard.js";
+import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste } from "./clipboard.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { createSearch } from "./search.js";
@@ -426,11 +426,23 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       copy: (_view, event) => writeClipboard(event, false),
       cut: (_view, event) => writeClipboard(event, true),
     },
-    handlePaste(_view, event) {
-      const text = event.clipboardData?.getData("text/plain");
-      if (text == null) return false;
+    handlePaste(_view, event, slice) {
+      const data = event.clipboardData, text = data?.getData("text/plain");
+      // An image or an empty clipboard is not a request to delete a selection.
+      if (!text) return true;
       const { from, to } = view.state.selection, field = fieldFor(from, to), range = field && ranges.get(field.id);
-      const plan = field && richClipboard.paste(snapshot, field, nativeLocal(field, from - range.from), nativeLocal(field, to - range.from), text, event.clipboardData.getData(richClipboardType));
+      const localFrom = field && nativeLocal(field, from - range.from), localTo = field && nativeLocal(field, to - range.from);
+      let plan = field && richClipboard.paste(snapshot, field, localFrom, localTo, text, data.getData(richClipboardType));
+      if (!plan && field && data.getData("text/html") && slice?.content) {
+        const body = slice.content.childCount === 1 && slice.content.firstChild.type === schema.nodes.paragraph ? slice.content.firstChild.content : slice.content;
+        const runs = []; let valid = true, marked = false;
+        body.forEach(node => {
+          const marks = node.marks.map(mark => mark.type.name);
+          if (!node.isText || marks.some(mark => mark !== "strong" && mark !== "em")) valid = false;
+          else { runs.push({ text: node.text, marks }); marked ||= marks.length > 0; }
+        });
+        if (valid && marked && runs.map(run => run.text).join("") === text) plan = planStyledPaste(snapshot, field, localFrom, localTo, runs);
+      }
       if (plan) commit(plan, true);
       else replace(from, to, text);
       return true;

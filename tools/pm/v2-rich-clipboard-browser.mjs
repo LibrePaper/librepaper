@@ -49,4 +49,61 @@ export async function checkV2RichClipboard(page) {
   });
   await sourceIs("Destination: External");
   assert.equal(await page.locator(".pmv2-content strong, .pmv2-content script").count(), 0);
+  const html = "<p>plain <strong>bold</strong> and <em>emphasis</em> tail</p>", plain = "plain bold and emphasis tail";
+  const writeExternal = () => page.evaluate(async ({ html, plain }) => navigator.clipboard.write([new ClipboardItem({
+    "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([plain], { type: "text/plain" }),
+  })]), { html, plain });
+  const canonical = { latex: ["\\textbf{", "}", "\\emph{", "}"], typst: ["*", "*", "_", "_"],
+    markdown: ["**", "**", "*", "*"], quarto: ["**", "**", "*", "*"] };
+  for (const [format, [bo, bc, eo, ec]] of Object.entries(canonical)) {
+    const native = `plain ${bo}bold${bc} and ${eo}emphasis${ec} tail`;
+    const destinations = [
+      ["ordinary prose", "Before  after.\n\nFollowing.", "Before ".length],
+      ["empty paragraph", "\n\nFollowing.", 0],
+      ...(["markdown", "quarto"].includes(format) ? [["pipe cell", "| Cell | Other |\n| --- | --- |\n| left | right |\n\nFollowing.", null]] : []),
+    ];
+    for (const [name, source, offset] of destinations) {
+      const at = offset ?? source.indexOf("left") + 2;
+      await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
+      assert.equal(await select(at), true);
+      await writeExternal();
+      await page.keyboard.press(`${modifier}+v`);
+      const pasted = source.slice(0, at) + native + source.slice(at);
+      await sourceIs(pasted);
+      assert.deepEqual(await page.locator(".pmv2-content strong").allTextContents(), ["bold"], `${format} ${name}: HTML strong survives`);
+      assert.deepEqual(await page.locator(".pmv2-content em").allTextContents(), ["emphasis"], `${format} ${name}: HTML em survives`);
+      await page.keyboard.type("X");
+      const typed = source.slice(0, at) + native + "X" + source.slice(at);
+      await sourceIs(typed);
+      assert.deepEqual(await page.locator(".pmv2-content em").allTextContents(), ["emphasis"], "next key remains outside pasted emphasis");
+      await page.keyboard.press(`${modifier}+z`);
+      await sourceIs(pasted);
+      await page.keyboard.press(`${modifier}+z`);
+      await sourceIs(source);
+      await page.keyboard.press(`${modifier}+Shift+z`);
+      await sourceIs(pasted);
+      await page.keyboard.press(`${modifier}+Shift+z`);
+      await sourceIs(typed);
+      await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source: typed });
+      await sourceIs(typed);
+      assert.deepEqual(await page.locator(".pmv2-content strong").allTextContents(), ["bold"]);
+      assert.deepEqual(await page.locator(".pmv2-content em").allTextContents(), ["emphasis"]);
+      const following = typed.indexOf("Following") + 9;
+      await select(following);
+      await page.keyboard.type("Y");
+      await sourceIs(typed.slice(0, following) + "Y" + typed.slice(following));
+    }
+    const source = "Keep words.\n\nFollowing.";
+    await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
+    await select(0, 4);
+    // Deliberately absent text/plain: an HTML object is not an empty-text deletion.
+    await page.evaluate(() => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/html", '<img src="https://example.invalid/object.png" alt="Object">');
+      document.querySelector(".pmv2-content").dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+    });
+    await sourceIs(source);
+    assert.equal(await page.locator(".pmv2-content").textContent(), "Keep words.Following.");
+  }
+
 }
