@@ -1,3 +1,4 @@
+import { textWrappers, sameTextWrapper } from "./wrappers.js";
 import { figureNoteRange, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { markdownMetadataFields, quartoMetadata } from "./quarto-metadata.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
@@ -324,16 +325,6 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     sourcePoints.push({ source: start, visual, association: -1 });
     if (end !== start) sourcePoints.push({ source: end, visual, association: 1 });
   };
-  const textWrappers = textNode => (textNode.marks || []).map((mark, index) => ({
-    type: mark.type.name,
-    open: mark.attrs?.sourceOpen || (format === "latex" ? mark.type.name === "strong" ? "\\textbf{" : "\\emph{" : mark.type.name === "strong" ? "*" : "_"),
-    close: mark.attrs?.sourceClose || (format === "latex" ? "}" : mark.type.name === "strong" ? "*" : "_"),
-    id: mark.attrs?.sourceId ?? null,
-    order: mark.attrs?.sourceOrder ?? index,
-  })).sort((a, b) => a.order - b.order);
-  const sameWrapper = (a, b) => a.id != null || b.id != null
-    ? a.id != null && a.id === b.id
-    : a.type === b.type && a.open === b.open && a.close === b.close;
   const atomSource = item => {
     const attrs = item.attrs;
     if (attrs.raw != null) return attrs.raw;
@@ -354,7 +345,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     };
     const transition = (desired, atVisual) => {
       let common = 0;
-      while (common < active.length && common < desired.length && sameWrapper(active[common], desired[common])) common++;
+      while (common < active.length && common < desired.length && sameTextWrapper(active[common], desired[common])) common++;
       for (let i = active.length - 1; i >= common; i--) if (!hiddenToken(atVisual, active[i].close)) return false;
       active = active.slice(0, common);
       for (let i = common; i < desired.length; i++) {
@@ -367,7 +358,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       const child = parent.child(index);
       if (isText(child)) {
         const beforeWrappers = sourceCursor;
-        if (!transition(textWrappers(child), visual)) return false;
+        if (!transition(textWrappers(child, format), visual)) return false;
         const matchedDirectly = !metadataOffsets && source.startsWith(child.text, sourceCursor) &&
           !((format === "markdown" || format === "quarto") && child.text.includes("\\"));
         const mappedText = matchedDirectly
@@ -378,7 +369,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
             ? { end: sourceCursor + metadataOffsets.at(-1), offsets: metadataOffsets }
           : format === "markdown" || format === "quarto"
             ? markdownTextSourceOffsets(source, child.text, sourceCursor,
-              textWrappers(child).some(wrapper => wrapper.open === "~" || wrapper.open === "^"), true)
+              textWrappers(child, format).some(wrapper => wrapper.open === "~" || wrapper.open === "^"), true)
             : null;
         if (!mappedText) return false;
         const textStart = sourceCursor;
@@ -396,7 +387,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         sourceCursor = mappedText.end;
         hidden(visual + child.text.length, sourceCursor, sourceCursor);
       } else if (child.isInline) {
-        if (!transition(textWrappers(child), visual)) return false;
+        if (!transition(textWrappers(child, format), visual)) return false;
         const raw = atomSource(child);
         if (raw == null || !source.startsWith(raw, sourceCursor)) return false;
         // The atom's own edges win over the wrapper tokens that share its visual position.

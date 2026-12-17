@@ -107,7 +107,7 @@ export const styleMarkSpecs = {
   superscript: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["sup", 0] },
   span: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, attributes: { default: "" } }, toDOM: () => ["span", { class: "pm-span" }, 0] },
   roman: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-roman" }, 0] },
-  normal: { attrs: { variant: { default: null }, sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: mark => ["span", { class: "pm-normal", ...(mark.attrs.variant?.startsWith("epigraph-") ? { style: mark.attrs.variant === "epigraph-author" ? "display:block;text-align:end" : "display:block" } : {}) }, 0] },
+  normal: { attrs: { emptyPolicy: { default: null }, variant: { default: null }, sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: mark => ["span", { class: "pm-normal", ...(mark.attrs.variant?.startsWith("epigraph-") ? { style: mark.attrs.variant === "epigraph-author" ? "display:block;text-align:end" : "display:block" } : {}) }, 0] },
   sans: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-sans" }, 0] },
   slanted: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-slanted" }, 0] },
   upright: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-upright" }, 0] },
@@ -123,7 +123,7 @@ export const styleMarkSpecs = {
     },
   },
   text_style: {
-    attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, args: { default: "" } },
+    attrs: { emptyPolicy: { default: null }, sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, args: { default: "" } },
     toDOM(mark) {
       const style = safeTextStyle(mark.attrs.args);
       const authorNote = isAuthorNote(mark);
@@ -243,6 +243,7 @@ export function scanStyleInline(source, format, context = {}) {
         const arg = args[n], from = n ? args[n - 1].end : match.index;
         found.push({ from, to: arg.end, contentFrom: arg.open + 1, contentTo: arg.end - 1,
           textWrapper: true,
+          ...(["epigraph", "lettrine"].includes(match[1]) ? { emptyPolicy: "keep" } : {}),
           type: match[1] === "deleted" ? "strike" : match[1] === "added" ? "underline" : "normal",
           open: source.slice(from, arg.open + 1), close: "}",
           ...(["epigraph", "lettrine", "IEEEPARstart"].includes(match[1]) ? { variant: `${match[1]}-${n ? "author" : "text"}` } : {}) });

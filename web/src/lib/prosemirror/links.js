@@ -143,6 +143,7 @@ function latexHrefAt(source, start) {
     destination: source.slice(targetStart + 1, targetEnd - 1), title: "",
     sourceOpen: source.slice(start, textStart + 1), sourceClose: "}",
     editable: plainLabel(label, "latex"),
+    ...(command[1] === "hypertarget" ? { emptyPolicy: "keep" } : {}),
   };
 }
 

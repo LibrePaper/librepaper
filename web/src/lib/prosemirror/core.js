@@ -1,3 +1,4 @@
+import { textWrappers, sameTextWrapper } from "./wrappers.js";
 import { latexAuthorNoteOverrides } from "./latex-author-notes.js";
 import { latexItemGuard } from "./latex-item-text.js";
 import { markdownOrderedListAttributes } from "./markdown-lists.js";
@@ -93,7 +94,7 @@ export const markSpecs = {
   strong: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, parseDOM: [{ tag: "strong" }, { tag: "b" }, { tag: "span.pm-strong" }], toDOM: () => ["strong", 0] },
   em: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, parseDOM: [{ tag: "em" }, { tag: "i" }, { tag: "span.pm-em" }], toDOM: () => ["em", 0] },
   em_nested: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["em", 0] },
-  link: { attrs: { destination: { default: "" }, title: { default: "" }, sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: mark => ["span", { class: "pm-link", "data-destination": mark.attrs.destination, title: mark.attrs.title || undefined }, 0] },
+  link: { attrs: { emptyPolicy: { default: null }, destination: { default: "" }, title: { default: "" }, sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: mark => ["span", { class: "pm-link", "data-destination": mark.attrs.destination, title: mark.attrs.title || undefined }, 0] },
   kbd: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["kbd", 0] },
   code: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["code", 0] },
   citation_locator: { attrs: { sourceOpen: { default: "[" }, sourceClose: { default: "]" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["span", { class: "pm-citation-locator" }, 0] },
@@ -319,7 +320,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
     }
     if ("destination" in candidate) {
       const { destination, title, sourceOpen, sourceClose } = candidate;
-      if (candidate.editable) out.push({ type: "text", text: candidate.text, marks: [{ type: "link", attrs: { destination, title, sourceOpen, sourceClose } }] });
+      if (candidate.editable) out.push({ type: "text", text: candidate.text, marks: [{ type: "link", attrs: { destination, title, sourceOpen, sourceClose, ...(candidate.emptyPolicy ? { emptyPolicy: candidate.emptyPolicy } : {}) } }] });
       else if (fmt === "latex" && /^\\href(?![A-Za-z@])/.test(candidate.value)) {
         const inner = literalLatexLinkLabel(candidate.text) ? parseInline(candidate.text, fmt, context, markState) : [];
         const safe = inner.length && inner.every(item =>
@@ -392,6 +393,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
           ...("args" in candidate ? { args: candidate.args } : {}),
           ...("color" in candidate ? { color: candidate.color } : {}),
           ...("variant" in candidate ? { variant: candidate.variant } : {}),
+          ...(candidate.emptyPolicy ? { emptyPolicy: candidate.emptyPolicy } : {}),
           ...(["box", "latex_box", "underline", "strike", "normal", "text_style", "enquote", "typst_quote", "overline", "typst_upper", "typst_lower", "typst_strong_delta", "beamer_overlay"].includes(candidate.type) ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
           ...(typeof candidate === "object" && "delta" in candidate && candidate.delta != null ? { delta: candidate.delta } : {}),
         };
@@ -1173,19 +1175,6 @@ export function parse(source, format = "latex") {
 }
 
 function plain(n) { return n.type === "text" ? n.text : n.type === "literal" ? n.attrs.value : (n.content || []).map(plain).join(""); }
-function textWrappers(n, fmt) {
-  return (n.marks || []).map((mark, index) => ({
-    type: mark.type,
-    open: mark.attrs?.sourceOpen || (fmt === "latex" ? mark.type === "strong" ? "\\textbf{" : "\\emph{" : mark.type === "strong" ? "*" : "_"),
-    close: mark.attrs?.sourceClose || (fmt === "latex" ? "}" : mark.type === "strong" ? "*" : "_"),
-    id: mark.attrs?.sourceId ?? null,
-    order: mark.attrs?.sourceOrder ?? index,
-  })).sort((a, b) => a.order - b.order);
-}
-function sameTextWrapper(a, b) {
-  return a.id != null || b.id != null ? a.id != null && a.id === b.id
-    : a.type === b.type && a.open === b.open && a.close === b.close;
-}
 function typstInlineBoundary(previous, next, fmt) {
   if (fmt !== "typst" || !previous || next?.type !== "text" || !/^[\p{L}\p{N}_]/u.test(next.text || "") ||
       previous?.marks?.length || next.marks?.length) return "";

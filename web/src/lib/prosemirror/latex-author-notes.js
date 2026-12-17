@@ -40,7 +40,7 @@ export function scanLatexAuthorNotes(source, overrides = new Set()) {
     if (/[\\{}%$#&_~^\r\n]/.test(body.replace(/\\(?:textbackslash|textasciitilde|textasciicircum)\{\}/g, "").replace(/\\[%$&_#{}]/g, ""))) continue;
     found.push({ from: match.index, to: end, contentFrom: at + 1, contentTo: end - 1,
       open: source.slice(match.index, at + 1), close: "}", textWrapper: true,
-      type: "text_style", args: "style:italic", authorNote: true });
+      type: "text_style", args: "style:italic", authorNote: true, emptyPolicy: "remove" });
   }
   return found;
 }

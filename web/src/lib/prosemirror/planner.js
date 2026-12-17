@@ -1,4 +1,4 @@
-import { isAuthorNote } from "./latex-author-notes.js";
+import { formattingKind, formattingMark, removesEmptyWrapper } from "./wrappers.js";
 import { encodeTypstProse, decodeTypstProse, typstFrontmatter } from "./typst-frontmatter.js";
 import { terminateControlWords } from "./latex-control-word.js";
 import { guardLatexItems } from "./latex-item-text.js";
@@ -142,10 +142,6 @@ const nativeOrder = marks => marks.map((mark, index) => ({ mark, order: mark.att
 const FIXED_WIDTH_TABLE = /^markdown-(simple|multiline|grid)-table$/;
 const hasGridAlignment = table => table.attrs.environment === "markdown-grid-table" && /^\+[-=+]*:/m.test(table.attrs.raw);
 const inAlignedGrid = $pos => $pos.depth > 3 && hasGridAlignment($pos.node(-3));
-// Wrappers that only format their text. Others carry structure (CV fields, boxes, anchors) and stay when emptied.
-const FORMATTING_MARKS = new Set(["strong", "em", "em_nested", "link", "kbd", "code", "underline", "strike", "smallcaps",
-  "overline", "highlight", "subscript", "superscript", "roman", "normal", "sans", "slanted", "upright", "medium", "latex_declaration_group"]);
-const formattingMark = mark => FORMATTING_MARKS.has(mark.type.name) || isAuthorNote(mark);
 /**
  * Widen a deletion over the delimiters of every formatting wrapper it empties.
  * Returns null when such a wrapper's delimiters do not touch the deleted source.
@@ -153,9 +149,7 @@ const formattingMark = mark => FORMATTING_MARKS.has(mark.type.name) || isAuthorN
  */
 function emptiedWrapperRange({ doc, from, to, source, range, format, marks = activeMarks(doc, from, to) }) {
   const neighbours = [doc.resolve(from).nodeBefore, doc.resolve(to).nodeAfter].filter(Boolean);
-  const emptied = marks.filter(mark => formattingMark(mark) &&
-    !/^(?:epigraph|lettrine)-/.test(mark.attrs.variant || "") &&
-    !mark.attrs.sourceOpen?.startsWith("\\hypertarget") && !neighbours.some(node => mark.isInSet(node.marks)));
+  const emptied = marks.filter(mark => removesEmptyWrapper(mark) && !neighbours.some(node => mark.isInSet(node.marks)));
   if (emptied.length && commandTakesNext(doc, from, to, format)) return range;
   let { from: start, to: end } = range;
   while (emptied.length) {
@@ -981,7 +975,7 @@ function styledRunsChange({ before, after, tr, step, range, source, format, map,
     return nodeBefore && nodeAfter ? nativeOrder(nodeBefore.marks.filter(mark => mark.isInSet(nodeAfter.marks))) : [];
   };
   const left = around(from), right = around(to), has = (marks, mark) => marks.some(other => other.type === mark.type);
-  if ([...left, ...right].some(mark => !FORMATTING_MARKS.has(mark.type.name))) return null;
+  if ([...left, ...right].some(mark => !formattingKind(mark))) return null;
   let shared = 0;
   while (left[shared] && right[shared]?.eq(left[shared]) && runs.every(run => has(run.marks, left[shared]))) shared++;
   const kept = left.slice(0, shared);
