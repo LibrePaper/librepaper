@@ -38,12 +38,12 @@ export function pasteText(snapshot, field, text) {
  */
 export function sourceRange({ source, fields, blocks, format }, pieces) {
   let from = -1, to = 0, previousStart = 0, previousEnd = 0, previousPiece, cellOwners;
-  const items = ownedItems(blocks), inverted = new Set(), byId = new Map();
-  for (const field of fields) if (!byId.has(field.id)) byId.set(field.id, field);
+  const inverted = new Set(), byId = pieces.length > 1 ? new Map() : null;
+  if (byId) for (const field of fields) if (!byId.has(field.id)) byId.set(field.id, field);
   const cellOwner = piece => {
     if (!cellOwners) {
       cellOwners = new Map();
-      if (format === "markdown" || format === "quarto") for (const table of items.filter(item => item.kind === "table")) {
+      if (format === "markdown" || format === "quarto") for (const table of ownedItems(blocks).filter(item => item.kind === "table")) {
         const cells = (table.children || []).flatMap(row => row.children || []);
         if (!cells.some(cell => cell.rowspan > 1 || cell.colspan > 1)) continue;
         for (const cell of cells) for (const field of ownedItems([cell])) if (field.id && field.fixed) cellOwners.set(field.id, { table, cell });
@@ -52,7 +52,7 @@ export function sourceRange({ source, fields, blocks, format }, pieces) {
     return piece?.id && cellOwners.get(piece.id);
   };
   for (const piece of pieces) {
-    const field = piece.id == null ? { from: 0, to: source.length } : byId.get(piece.id);
+    const field = piece.id == null ? { from: 0, to: source.length } : byId ? byId.get(piece.id) : fields.find(field => field.id === piece.id);
     if (!field || !Number.isInteger(piece.from) || !Number.isInteger(piece.to)) return null;
     const start = field.from + piece.from, end = field.from + piece.to;
     if (start < field.from || end <= start || end > field.to) return null;
@@ -68,6 +68,7 @@ export function sourceRange({ source, fields, blocks, format }, pieces) {
     previousStart = start; previousEnd = end; previousPiece = piece;
   }
   if (from < 0) return null;
+  const items = ownedItems(blocks.filter(block => !(block.from >= to || block.to <= from)));
   const extents = items.flatMap(item => item.extents || []);
   const containers = items.filter(item => item.kind === "table" || item.role === "figure" || item.role === "table-float" || format === "latex" && item.kind === "container" &&
     item.children?.length && item.children.every(child => child.kind === "item"));
@@ -113,11 +114,12 @@ const signature = (snapshot, from, to) => snapshot.fields.filter(field => field.
 export function createRichClipboard() {
   let saved;
   return {
-    copy(snapshot, pieces, text) {
+    copy(snapshot, pieces, text, range = undefined) {
       saved = null;
       if (!Array.isArray(pieces) || !pieces.length) return null;
-      const range = sourceRange(snapshot, pieces), first = pieces?.[0]?.id && snapshot.fields.find(field => field.id === pieces[0].id);
-      if (!range || first?.kind !== "prose" || !nativeField(first) || first.extents.some(extent => !["strong", "em"].includes(extent.mark)) || snapshot.source.slice(range.from, range.to) !== text) return null;
+      if (range === undefined) range = sourceRange(snapshot, pieces);
+      const first = pieces[0]?.id && snapshot.fields.find(field => field.id === pieces[0].id);
+      if (!range || !Number.isInteger(range.from) || !Number.isInteger(range.to) || range.from < 0 || range.to <= range.from || range.to > snapshot.source.length || first?.kind !== "prose" || !nativeField(first) || first.extents.some(extent => !["strong", "em"].includes(extent.mark)) || snapshot.source.slice(range.from, range.to) !== text) return null;
       // Structural native copies never enter the inline-rich reparse path.
       if (paragraphs(snapshot.blocks).some(block => block.kind === "table" && block.from < range.to && block.to > range.from)) return null;
       const enclosing = (first?.extents || []).filter(extent => extent.mark && range.from >= extent.bodyFrom && range.to <= extent.bodyTo);

@@ -362,9 +362,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const selectedPieces = (from, to) => {
     const pieces = [];
-    for (const field of snapshot.fields) {
-      const range = ranges.get(field.id);
-      if (!range || range.from === range.to || range.to <= from || range.from >= to) continue;
+    for (let index = lowerBound(visualFields, from, entry => entry.range.to, true); index < visualFields.length && visualFields[index].range.from < to; index++) {
+      const { field, range } = visualFields[index];
+      if (range.from === range.to) continue;
       pieces.push({ at: range.from, piece: { id: field.id,
         from: nativeLocal(field, Math.max(from, range.from) - range.from),
         to: nativeLocal(field, Math.min(to, range.to) - range.from) } });
@@ -376,12 +376,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const selectedSource = pieces => {
     const range = pieces && sourceRange(snapshot, pieces);
-    return range && source.slice(range.from, range.to);
+    return range && { range, text: source.slice(range.from, range.to) };
   };
   // The same text Ctrl+C would copy, or null when nothing is selected or it cannot be copied whole.
   const getSelectedSource = () => {
     const { from, to } = view.state.selection;
-    return from === to ? null : selectedSource(selectedPieces(from, to)) || null;
+    return from === to ? null : selectedSource(selectedPieces(from, to))?.text || null;
   };
   // A handled event never reaches ProseMirror's HTML serializer. A refused one
   // sets no data, which leaves both the source and the system clipboard alone.
@@ -390,9 +390,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const { from, to } = view.state.selection;
     if (from === to) return false;
     event.preventDefault();
-    const data = event.clipboardData, pieces = data && selectedPieces(from, to), text = data && selectedSource(pieces);
+    const data = event.clipboardData, pieces = data && selectedPieces(from, to), selected = data && selectedSource(pieces), text = selected?.text;
     const candidate = createRichClipboard();
-    const token = text && candidate.copy(snapshot, pieces, text);
+    const token = text && candidate.copy(snapshot, pieces, text, selected.range);
     if (text && (!cut || replace(from, to, "", null, true))) {
       richClipboard = candidate;
       data.setData("text/plain", text);
