@@ -3,7 +3,7 @@ import { markdownMetadataFields, quartoMetadata } from "./quarto-metadata.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
 import { htmlTextSourceOffsets } from "./markdown-html-table.js";
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
-import { projectComments } from "./comments.js";
+import { projectComments, advanceCommentProjection } from "./comments.js";
 import { latexEnvironment, latexListParts } from "./advanced.js";
 import { parseQuartoCallout } from "./callouts.js";
 import { parseLatexHeading, parseTypstHeading } from "./headings.js";
@@ -22,6 +22,7 @@ const sizeOf = node => node.nodeSize;
 const isText = node => node.isText || node.type?.name === "text";
 const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 const positionMapInternals = new WeakMap();
+const projectedMapInternals = new WeakMap();
 
 const indexed = key => /^(?:0|[1-9]\d*)$/.test(String(key));
 function shiftedArray(source, shift) {
@@ -1073,7 +1074,13 @@ export function createPositionMap(doc, source, format = doc.attrs?.format || "la
   const spans = Array.isArray(projection.spans) ? projection.spans : [];
   if (!spans.length) return createLiteralPositionMap(doc, nativeSource, format);
   const projectedMap = createLiteralPositionMap(doc, projection.text, format);
-  const blocks = projectedMap.blocks.map(block => {
+  return wrapProjectedMap(projectedMap, projection);
+}
+
+function wrapProjectedMap(projectedMap, projection) {
+  const spans = projection.spans;
+  const blocks = shiftedArray(projectedMap.blocks, block => {
+    if (!block) return block;
     const projectedStart = block.start;
     const projectedEnd = block.end;
     const start = Number.isInteger(projectedStart) ? projection.toNative(projectedStart, 1) : null;
@@ -1087,7 +1094,7 @@ export function createPositionMap(doc, source, format = doc.attrs?.format || "la
       end: safeRange ? end : null,
     };
   });
-  return {
+  const wrapped = {
     blocks,
     spans,
     toSource(pos, assoc = 1) {
@@ -1109,6 +1116,8 @@ export function createPositionMap(doc, source, format = doc.attrs?.format || "la
       return projectedMap.toVisual(projectedOffset, assoc);
     },
   };
+  projectedMapInternals.set(wrapped, { projectedMap, projection });
+  return wrapped;
 }
 
 const plainAlphabet = /^(?:[A-Za-z0-9 ,.!?:]|(?<=[A-Za-z0-9])-(?=[A-Za-z0-9]))+$/;
@@ -1197,7 +1206,7 @@ export function styledWordEdit(oldParagraph, nextParagraph, change, sourceStart,
     const local = change.from - start;
     if (old.text !== next.text) {
       if (found || !mark || local <= 0 || local >= old.text.length ||
-          !/[A-Za-z]/.test(old.text[local - 1]) || !/[A-Za-z]/.test(old.text[local]) ||
+          !/[A-Za-z]/.test(old.text[local - 1]) || !/[A-Za-z ]/.test(old.text[local]) ||
           old.text.slice(0, local) + change.insert + old.text.slice(local) !== next.text) return null;
       found = { oldText: old.text, nextText: next.text, sourceTextStart: start, visualOffset: visible };
     }
@@ -1219,7 +1228,23 @@ function plainParagraphText(paragraph) {
  * Advance a literal source map after a verified plain edit or an interior
  * word insertion in a bold or italic run. All other structures and mappings conservatively return null.
  */
-export function advancePlainMap(baseMap, blockIndex, newParagraph, change) {
+export function advancePlainMap(baseMap, blockIndex, newParagraph, change, nextSource = null) {
+  const projected = projectedMapInternals.get(baseMap);
+  if (projected) {
+    if (!change || !Number.isInteger(blockIndex) || blockIndex < 0) return null;
+    const entry = baseMap.blocks[blockIndex];
+    if (!entry || !Number.isInteger(entry.start) || !Number.isInteger(entry.end) ||
+        projected.projection.spans.some(span => span.from <= entry.end && span.to >= entry.start)) return null;
+    // Prove the literal edit with the inner map before advancing projection
+    // coordinates. This also excludes leading/trailing whitespace changes.
+    const at = projected.projection.toProjected(change.from);
+    const projectedChange = { ...change, from: at, to: projected.projection.toProjected(change.to) };
+    const advanced = advancePlainMap(projected.projectedMap, blockIndex, newParagraph, projectedChange);
+    if (!advanced) return null;
+    const projection = advanceCommentProjection(projected.projection, change, nextSource);
+    return projection ? wrapProjectedMap(advanced, projection) : null;
+  }
+
   const state = baseMap && positionMapInternals.get(baseMap);
   if (!state || baseMap.spans?.length || state.failedVisualAt != null || state.failedSourceAt != null ||
       !Number.isInteger(blockIndex) || blockIndex < 0 || blockIndex >= state.blocks.length ||

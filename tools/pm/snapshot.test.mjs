@@ -449,8 +449,8 @@ Tail paragraph.
         liveDoc = after.doc;
       }
       assert.equal(parses, 1, `${format}/${variant}: repeated identical insertions never reparse`);
-      assert.equal(maps, variant === "plain" ? 1 : repetitions + 1,
-        `${format}/${variant}: only comment projection requires rebuilding the position map`);
+      assert.equal(maps, 1,
+        `${format}/${variant}: untouched comment spans and literal offsets advance without rebuilding the position map`);
       assert.equal(source.slice(sourceOffset, sourceOffset + repetitions + 5), "x".repeat(repetitions + 5));
       assert.ok(source.includes("Sibling"), `${format}/${variant}: later source blocks stay in place`);
       if (variant === "plain") {
@@ -576,3 +576,56 @@ for(const format of ['latex','typst','markdown','quarto'])test(`${format}: final
   assert.equal(serialize(next.doc.toJSON(),format),edit.nextSource);
   assertEquivalentMaps(next.doc,edit.nextSource,format,next.map);
 });
+
+for (const format of ['latex','typst','markdown','quarto']) {
+  for (const style of ['plain','bold','italic']) for (const count of [1,2]) for (const eol of ['\n','\r\n']) {
+    test(`${format}/${style}: ${count} untouched comment paragraphs, ${eol.length === 2 ? 'CRLF' : 'LF'} incremental mapping`,()=>{
+      const styled = word => style === 'plain' ? word
+        : format === 'latex' ? `\\${style === 'bold' ? 'textbf' : 'emph'}{${word}}`
+          : format === 'typst' ? `${style === 'bold' ? '*' : '_'}${word}${style === 'bold' ? '*' : '_'}`
+            : `${style === 'bold' ? '**' : '*'}${word}${style === 'bold' ? '**' : '*'}`;
+      const middle = Array.from({length:count},(_,index)=> {
+        const comment = format === 'latex' ? `% hidden note ${index+1}\nContinued middle prose.`
+          : format === 'typst' ? `// hidden note ${index+1}\nContinued middle prose.`
+            : `<!-- hidden note ${index+1} --> continued middle prose.`;
+        return `Middle context ${index+1}. ${comment}`;
+      }).join('\n\n');
+      const body=`Earlier ${styled('Beforeword')} remains.\n\n${middle}\n\nLater ${styled('Afterword')} remains.\n\nFinal untouched suffix.`;
+      let source=(format === 'latex' ? `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n` : body+'\n').replaceAll('\n',eol);
+      let parses=0,maps=0;
+      const cache=createSnapshotCache({parse:value=>{parses++;return docFor(value,format);},map:(doc,value)=>{maps++;return createPositionMap(doc,value,format);}});
+      let live=cache.get(source).doc;
+      assert.equal(cache.get(source).map.spans.length >= count,true,'actual hidden comments are present');
+      const words={before:'Beforeword',after:'Afterword'};
+      const initialSuffix=JSON.stringify(live.lastChild.toJSON());
+      // Repeated edits on each side followed by alternation exercise shifts
+      // of both native and projected offsets around untouched hidden spans.
+      for(const [index,side] of ['before','before','after','after','before','after'].entries()) {
+        const word=words[side],letter=String.fromCharCode(97+index);
+        const offset=source.indexOf(word)+4;
+        const base=cache.get(source);
+        const before=EditorState.create({schema,doc:live});
+        const transaction=before.tr.insertText(letter,base.map.toVisual(offset,1));
+        const after=before.apply(transaction);
+        const expected=source.slice(0,offset)+letter+source.slice(offset);
+        const plan={source:expected,changes:[{from:offset,to:offset,expected:'',insert:letter}]};
+        const next=cache.advancePlainWordEdit({source,plan,beforeDoc:before.doc,afterDoc:after.doc,format,transactions:[transaction]});
+        assert.equal(Boolean(next),true,`${side} edit ${index} advances`);
+        assert.equal(parses,1,'no full parse through cache');
+        assert.equal(maps,1,'no full map through cache');
+        const fresh=docFor(expected,format);
+        assert.equal(JSON.stringify(snapshotComparableJSON(next.doc)),JSON.stringify(snapshotComparableJSON(fresh)),'all projected attributes/content match fresh parsing');
+        assert.equal(serialize(next.doc.toJSON(),format),expected,'native comment spelling and CRLF remain exact');
+        assertEquivalentMaps(next.doc,expected,format,next.map);
+        const freshMap=createPositionMap(fresh,expected,format);
+        assert.equal(JSON.stringify(next.map.spans),JSON.stringify(freshMap.spans),'native/projected hidden comment spans match');
+        for(let native=0;native<=expected.length;native++)for(const assoc of [-1,1]) {
+          assert.equal(next.map.toVisualCaret(native,assoc),freshMap.toVisualCaret(native,assoc),`caret native offset ${native}/${assoc}`);
+        }
+        assert.equal(JSON.stringify(next.doc.lastChild.toJSON()),initialSuffix,'untouched suffix attributes remain exact');
+        words[side]=word.slice(0,4)+letter+word.slice(4);
+        source=expected;live=after.doc;
+      }
+    });
+  }
+}

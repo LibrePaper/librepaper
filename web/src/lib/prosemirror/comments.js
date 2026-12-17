@@ -137,14 +137,16 @@ function scanTypst(source) {
 
 function scanMarkdown(source) {
   const spans = [], lines = source.match(/[^\n]*\n|[^\n]+$/g) || [];
-  let offset = 0, fence = null, ticks = 0, inIndentedCode = false, blankBefore = true;
+  let offset = 0, fence = null, ticks = 0, inIndentedCode = false, blankBefore = true, consumedUntil = 0;
   const frontmatter = /^---[ \t]*\r?\n[\s\S]*?^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(source);
   const protectedUntil = frontmatter?.index === 0 ? frontmatter[0].length : 0;
   for (const line of lines) {
     if (offset < protectedUntil) { offset += line.length; continue; }
-    const blank = !line.trim();
-    const indented = /^(?: {4,}|\t)/.test(line) && !blank;
-    const marker = new RegExp("^\\s*(" + TICK + "{3,}|~{3,})").exec(line)?.[1];
+    const resume = Math.max(0, consumedUntil - offset);
+    if (resume >= line.length) { offset += line.length; continue; }
+    const blank = !line.slice(resume).trim();
+    const indented = !resume && /^(?: {4,}|\t)/.test(line) && !blank;
+    const marker = !resume && new RegExp("^\\s*(" + TICK + "{3,}|~{3,})").exec(line)?.[1];
     if (fence) {
       if (marker?.[0] === fence[0] && marker.length >= fence.length) fence = null;
       offset += line.length;
@@ -159,7 +161,7 @@ function scanMarkdown(source) {
     }
     inIndentedCode = false;
     blankBefore = blank;
-    let i = 0;
+    let i = resume;
     while (i < line.length) {
       if (line[i] === "\\") { i += 2; continue; }
       if (line.charCodeAt(i) === 96) {
@@ -173,7 +175,8 @@ function scanMarkdown(source) {
         const from = offset + i, close = source.indexOf("-->", from + 4);
         if (close < 0) { spans.push({ from, to: source.length }); return spans; }
         spans.push({ from, to: close + 3 });
-        i = close + 3 - offset;
+        consumedUntil = close + 3;
+        i = consumedUntil - offset;
         continue;
       }
       i++;
@@ -244,6 +247,10 @@ export function projectComments(source, format) {
     sourceAt = span.to;
   }
   text += source.slice(sourceAt);
+  return commentProjection(source, format, text, projectedSpans);
+}
+
+function commentProjection(source, format, text, projectedSpans) {
   const removedBefore = [0];
   for (const span of projectedSpans) removedBefore.push(removedBefore.at(-1) + span.to - span.from);
   const lowerBound = (list, key, value) => {
@@ -275,6 +282,23 @@ export function projectComments(source, format) {
     return offset - removedBefore[index];
   };
   return { text, toNative, toProjected, spans: projectedSpans, source, format };
+}
+
+/** Advance a projection for a delimiter-free insertion proved literal by its map. */
+export function advanceCommentProjection(projection, change, nextSource) {
+  if (!projection || !change || typeof nextSource !== "string" || !Number.isInteger(change.from) || change.from < 1 || change.from >= projection.source.length || change.from !== change.to ||
+      change.expected !== "" || !/^[A-Za-z0-9 ,.!?:]+$/.test(change.insert) ||
+      projection.spans.some(span => change.from >= span.from && change.from <= span.to)) return null;
+  if (nextSource.length !== projection.source.length + change.insert.length) return null;
+  const at = projection.toProjected(change.from), delta = change.insert.length;
+  if (!Number.isInteger(at) || projection.toNative(at, -1) !== change.from || projection.toNative(at, 1) !== change.from) return null;
+  // Fresh arrays and closures reference only the current projection, never a
+  // linked series of prior generations. Comment contents and removal lengths
+  // are unchanged because no delimiters or line boundaries were edited.
+  const spans = projection.spans.map(span => span.from > change.from
+    ? { ...span, from: span.from + delta, to: span.to + delta, at: span.at + delta } : { ...span });
+  const text = projection.text.slice(0, at) + change.insert + projection.text.slice(at);
+  return commentProjection(nextSource, projection.format, text, spans);
 }
 
 function graphemeBoundary(text, offset) {

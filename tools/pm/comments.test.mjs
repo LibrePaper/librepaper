@@ -61,3 +61,28 @@ test("core parse and serialization project comments without changing native sour
   text.text = text.text.replace("Alpha", "Omega");
   assert.equal(serialize(doc, "latex"), source.replace("Alpha", "Omega"));
 });
+
+for (const format of ["markdown", "quarto"]) {
+  for (const newline of ["\n", "\r\n"]) {
+    test(`${format}: multiline comment contents never open fences or inline code (${JSON.stringify(newline)})`, () => {
+      for (const inside of ["~~~", "```", "`", "``", "    indented code", "` <!-- nested-looking marker"]) {
+        const source = `Before.\n\n<!-- start\n${inside}\nend -->\n\nHello <!-- secret --> end.`.replaceAll("\n", newline);
+        const projection = projectComments(source, format);
+        assert.equal(projection.spans.length, 2);
+        assert.equal(projection.text.includes("secret"), false);
+        assert.equal(projection.text.includes("start"), false);
+        assert.equal(serialize(parse(source, format), format), source);
+      }
+    });
+    test(`${format}: closing-line suffix resumes code and comment scanning (${JSON.stringify(newline)})`, () => {
+      const source = "Before <!-- start\n~~~ `\nend --> `<!-- literal -->` <!-- hidden --> after.\n\n~~~\n<!-- fenced literal -->\n~~~\n\nTail <!-- final secret -->.".replaceAll("\n", newline);
+      const projection = projectComments(source, format);
+      assert.equal(projection.spans.length, 3);
+      assert.equal(projection.text.includes("`<!-- literal -->`"), true);
+      assert.equal(projection.text.includes("<!-- fenced literal -->"), true);
+      assert.equal(projection.text.includes("hidden"), false);
+      assert.equal(projection.text.includes("final secret"), false);
+      assert.equal(serialize(parse(source, format), format), source);
+    });
+  }
+}

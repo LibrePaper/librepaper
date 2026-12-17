@@ -119,7 +119,7 @@ export function createSnapshotCache({ parse, map }) {
     paragraph = baseBlock.type.create({ ...paragraph.attrs, original: fingerprint(paragraph.toJSON()) }, paragraph.content, paragraph.marks);
     const content = base.doc.content.replaceChild(changedIndex, paragraph);
     const doc = base.doc.type.create({ ...base.doc.attrs, source: plan.source, original: null }, content);
-    const fastMap = advancePlainMap(base.map, changedIndex, paragraph, change);
+    const fastMap = advancePlainMap(base.map, changedIndex, paragraph, change, plan.source);
     if (marked && !fastMap) return null;
     const nextMap = fastMap ?? map(doc, plan.source);
     return remember({ source: plan.source, doc, map: nextMap });
