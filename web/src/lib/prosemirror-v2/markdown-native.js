@@ -131,13 +131,16 @@ export function markdownMathEnd(source, at, limit, quote, kind) {
   return null;
 }
 
+export const markdownWordBeforeAt = (source, at) => /[\p{L}\p{N}_@]$/u.test(source.slice(Math.max(0, at - 2), at));
+const citationCharacter = /^[\p{L}\p{N}_:.+-]$/u;
 /** A bare key owns internal dots/qualifiers, but not terminal punctuation. */
 export function markdownCitationEnd(source, at, limit = source.length) {
-  if (at + 1 >= limit || source[at] !== "@" || /[\w@\\]/.test(source[at - 1] || "") || !/[\w:.]/.test(source[at + 1] || "")) return null;
-  let end = at + 2;
-  while (end < limit && /[\w:.+-]/.test(source[end])) end++;
+  if (at + 1 >= limit || source[at] !== "@" || source[at - 1] === "\\" || markdownWordBeforeAt(source, at)) return null;
+  const key = /^[\p{L}\p{N}_:.][\p{L}\p{N}_:.+-]*/u.exec(source.slice(at + 1, limit));
+  if (!key) return null;
+  let end = at + 1 + key[0].length;
   while (end > at + 1 && /[.:]/.test(source[end - 1])) end--;
-  return end > at + 1 ? end : null;
+  return end > at + 1 && end <= limit ? end : null;
 }
 /** Prose beside a bare citation may not extend or shorten its protected key. */
 export function keepsCitationKey(source, field, plan) {
@@ -149,8 +152,13 @@ export function keepsCitationKey(source, field, plan) {
     if (end == null) continue; // An email or already literal @ is not a citation.
     if (markdownCitationEnd(plan.source, change.to + shift) !== end + shift) return false;
   }
-  let at = field.from - 1;
-  while (at >= 0 && /[\w:.+-]/.test(source[at])) at--;
+  let at = field.from;
+  while (at > 0) {
+    const low = source.charCodeAt(at - 1), start = Math.max(0, at - (low >= 0xdc00 && low <= 0xdfff ? 2 : 1));
+    if (!citationCharacter.test(source.slice(start, at))) break;
+    at = start;
+  }
+  at--;
   if (source[at] !== "@" || markdownCitationEnd(source, at, field.from) !== field.from) return true;
   return markdownCitationEnd(plan.source, at, plan.source.length) === field.from;
 }

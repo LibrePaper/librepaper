@@ -66,3 +66,48 @@ for (const format of ["markdown", "quarto"]) {
     assert.equal(edit(email, name, name + 4, "jo")?.source, "Mail jo@example.org for details.");
   });
 }
+
+for (const format of ["markdown", "quarto"]) {
+  const objects = blocks => blocks.flatMap(block => [
+    ...(block.inline || []).filter(item => item.kind === "opaque").map(item => item.text),
+    ...objects(block.children || []),
+  ]);
+  test(`${format}: Unicode bare citation keys stay whole through nearby edits`, () => {
+    for (const key of ["Müller2020", "张2020", "𐐀smith3", "smith漢"]) {
+      const citation = "@" + key, source = `Read ${citation} now.`, snapshot = parseDocument(source, format);
+      assert.deepEqual(objects(snapshot.blocks), [citation], `whole UTF16 key ${key}`);
+      assert.equal(snapshot.fields.some(field => field.text.includes(key)), false);
+      const start = source.indexOf("@"), end = start + citation.length;
+      for (const text of ["é", "𐐀"]) for (const at of [start, end]) {
+        const field = snapshot.fields.find(field => field.from <= at && field.to >= at);
+        assert.ok(field, `${key}: literal seam owner at ${at}`);
+        assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: at - field.from, to: at - field.from, text }), null,
+          `${key}: ${text} cannot absorb a citation seam`);
+      }
+      const first = snapshot.fields.find(field => field.text.startsWith("Read"));
+      assert.ok(first);
+      const plan = planEdit(snapshot, { kind: "replace", id: first.id, from: 0, to: 4, text: "See" });
+      assert.ok(plan);
+      assert.deepEqual(plan.changes, [{ from: 0, to: 4, expected: "Read", insert: "See" }]);
+      assert.equal(plan.source, `See ${citation} now.`);
+      const fresh = parseDocument(plan.source, format), after = fresh.fields.find(field => field.text.includes("now"));
+      assert.deepEqual(objects(fresh.blocks), [citation]);
+      assert.ok(after);
+      const at = after.text.indexOf("now"), next = planEdit(fresh, { kind: "replace", id: after.id, from: at, to: at + 3, text: "later" });
+      assert.equal(next?.source, `See ${citation} later.`);
+      assert.deepEqual(objects(parseDocument(next.source, format).blocks), [citation]);
+    }
+  });
+  test(`${format}: Unicode letters immediately before at-sign keep ordinary text literal`, () => {
+    for (const text of ["é@smith", "𐐀@smith"]) {
+      const source = `Read ${text} now.`, snapshot = parseDocument(source, format);
+      assert.deepEqual(objects(snapshot.blocks), []);
+      assert.equal(snapshot.fields.map(field => field.value ?? field.text).join(""), source);
+      const at = source.indexOf("@"), field = snapshot.fields.find(field => field.from <= at && field.to >= at);
+      assert.ok(field);
+      const plan = planEdit(snapshot, { kind: "replace", id: field.id, from: at - field.from, to: at - field.from, text: "X" });
+      assert.equal(plan?.source, source.replace("@", "X@"));
+      assert.deepEqual(objects(parseDocument(plan.source, format).blocks), []);
+    }
+  });
+}

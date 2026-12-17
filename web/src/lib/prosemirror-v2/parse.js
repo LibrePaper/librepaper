@@ -8,7 +8,7 @@ import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
 import { yamlFrontMatter } from "./yaml.js";
 import { latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock } from "./latex.js";
-import { bracketEnd, markdownCodeEnd, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider } from "./markdown-native.js";
+import { bracketEnd, markdownCodeEnd, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider, markdownWordBeforeAt } from "./markdown-native.js";
 import { groupEnd as typstGroupEnd, typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
 import { fixedTableAt } from "./fixed.js";
@@ -203,7 +203,7 @@ export function parseDocument(source, format) {
         const escaped = captionQuote ? captionEscape(source, at, captionQuote) : escapeAt(source, at, format);
         if (escaped && escaped.to <= to) return escaped;
       }
-      if (markdown && char === "@" && /[\w@]/.test(source[at - 1] || "")) return null;
+      if (markdown && char === "@" && markdownWordBeforeAt(source, at)) return null;
       if (markdown && "![]^(@{`&-_~=*<".includes(char)) {
         const native = markdownInlineAt(source, at, to);
         if (native) return native;
