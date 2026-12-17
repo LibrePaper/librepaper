@@ -495,7 +495,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         let visual = pmPos + 1, sourceCursor = 0;
         for (let index = 0; index < attrs.sourceRanges.length; index++) {
           const range = attrs.sourceRanges[index], child = block.child(index);
-          if (child.type.name !== "paragraph" || !Array.isArray(range) || range.length !== 2 ||
+          if (!["paragraph", "heading"].includes(child.type.name) || !Array.isArray(range) || range.length !== 2 ||
               !Number.isInteger(range[0]) || !Number.isInteger(range[1]) || range[0] < sourceCursor ||
               range[1] < range[0] || range[1] > raw.length || raw.slice(range[0], range[1]) !== rawOf(child)) return false;
           if (range[0] > sourceCursor) sourceOnlyHidden(visual, rawStart + sourceCursor, rawStart + range[0]);

@@ -1,6 +1,7 @@
 import { balancedGroupEnd } from "./inline-scanner.js";
 import { latexEnvironment } from "./advanced.js";
 import { fingerprint } from "./native.js";
+import { parseLatexHeading } from "./headings.js";
 
 const trimRange = (source, from, to) => {
   let start = from, end = to;
@@ -12,13 +13,46 @@ const trimRange = (source, from, to) => {
 
 const safeProse = source => !/\\(?:begin|includegraphics|input|include|write18|verb|lstinline)\b|\\(?:includegraphics|input)\s*\{/.test(source);
 
-function paragraph(source, from, to, parseInline) {
+function paragraph(source, from, to, parseInline, parseHeading = false) {
   const [start, end] = trimRange(source, from, to);
   const raw = source.slice(start, end);
-  const content = parseInline(raw) || [];
-  const node = { type: "paragraph", attrs: { raw, format: "latex", leading: "", trailing: "", original: "" }, content };
+  const heading = parseHeading ? parseLatexHeading(raw) : null;
+  const attrs = heading ? {
+    raw, format: "latex", level: heading.level, command: heading.command,
+    optional: heading.shortTitle, shortTitle: heading.shortTitle, label: heading.label,
+    ...(heading.bookLike ? { bookLike: true } : {}), original: "",
+  } : { raw, format: "latex", leading: "", trailing: "", original: "" };
+  const visible = heading ? raw.slice(heading.titleStart, heading.titleEnd) : raw;
+  const node = { type: heading ? "heading" : "paragraph", attrs, content: parseInline(visible) || [] };
   node.attrs.original = fingerprint(node);
   return { node, range: [start, end] };
+}
+
+function paragraphs(source, from, to, parseInline, parseHeadings = false) {
+  const ranges = [];
+  const body = source.slice(from, to);
+  if (parseHeadings) {
+    const blankPrefix = /^(?:[ \t]*\r?\n)+/.exec(body)?.[0].length || 0;
+    const lineStart = from + blankPrefix;
+    const lineEnd = source.indexOf("\n", lineStart);
+    if (lineEnd >= 0 && lineEnd < to) {
+      const first = paragraph(source, lineStart, lineEnd, parseInline, true);
+      if (first.node.type === "heading") {
+        ranges.push(first);
+        return [...ranges, ...paragraphs(source, lineEnd + 1, to, parseInline)];
+      }
+    }
+  }
+  const separator = /\r?\n[ \t]*\r?\n+/g;
+  let cursor = 0;
+  for (const match of body.matchAll(separator)) {
+    const item = paragraph(source, from + cursor, from + match.index, parseInline, parseHeadings);
+    if (item.node.attrs.raw.trim()) ranges.push(item);
+    cursor = match.index + match[0].length;
+  }
+  const last = paragraph(source, from + cursor, to, parseInline, parseHeadings);
+  if (last.node.attrs.raw.trim()) ranges.push(last);
+  return ranges;
 }
 
 function layout(source, environment, ranges, content) {
@@ -82,16 +116,21 @@ export function parseLatexLayout(source, parseInline) {
 
   const leading = source.match(/^\s*/)?.[0].length || 0;
   const range = latexEnvironment(source, leading);
-  if (range && source.slice(range.end).trim() === "" && ["center", "flushleft", "quote", "multicols"].includes(range.environment)) {
+  if (range && source.slice(range.end).trim() === "" && ["center", "flushleft", "flushright", "quote", "quotation", "multicols", "spacing", "landscape", "verse"].includes(range.environment)) {
     let bodyStart = range.openEnd;
     if (range.environment === "multicols") {
       const columns = /^\{\s*2\s*\}/.exec(source.slice(bodyStart));
       if (!columns) return null;
       bodyStart += columns[0].length;
     }
-    const body = paragraph(source, bodyStart, range.closeStart, parseInline);
-    if (!body.node.attrs.raw || !safeProse(body.node.attrs.raw)) return null;
-    return layout(source, range.environment, [body.range], [body.node]);
+    if (range.environment === "spacing") {
+      const factor = /^\{(?:\d+(?:\.\d+)?|\.\d+)\}/.exec(source.slice(bodyStart, range.closeStart));
+      if (!factor) return null;
+      bodyStart += factor[0].length;
+    }
+    const body = paragraphs(source, bodyStart, range.closeStart, parseInline, range.environment === "landscape");
+    if (!body.length || body.some(item => !item.node.attrs.raw || !safeProse(item.node.attrs.raw))) return null;
+    return layout(source, range.environment, body.map(item => item.range), body.map(item => item.node));
   }
 
   const centering = /^\s*\{\\centering\b/.exec(source);

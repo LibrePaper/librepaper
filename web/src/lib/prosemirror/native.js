@@ -31,7 +31,7 @@ export function joinBlocks(renderBlock, nodes, fmt, newline = "\n") {
       const adjacentFootnotes = (fmt === "markdown" || fmt === "quarto") &&
         footnoteDefinition(prev) && footnoteDefinition(nodes[i]);
       const latexMetadataParagraph = node => node.type === "paragraph" &&
-        /^\s*\\(?:title|author|date|keywords|address|affiliation|institute|curraddr|email|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(node.attrs.leading || "");
+        /^\s*\\(?:title|author|date|keywords|address|affiliation|affil|institute|curraddr|email|ead|cortext|authornote|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(node.attrs.leading || "");
       const adjacentLatexMetadata = fmt === "latex" && prev.attrs?.raw != null && nodes[i].attrs?.raw != null &&
         (latexMetadataParagraph(prev) || latexMetadataParagraph(nodes[i]));
       const inlineMathBoundary = fmt === "typst" &&

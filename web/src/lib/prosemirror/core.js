@@ -629,9 +629,9 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       const heading = /^[ \t]*=+[ \t]+[^\r\n]*\r?\n$/.test(last) ? parseTypstHeading(last) : null;
       if (heading && !heading.label) { chunks[chunks.length - 1] += line; continue; }
     }
-    const metadataLine = fmt === "latex" && /^\\(?:title|author|date|keywords|address|affiliation|institute|curraddr|email|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(t);
+    const metadataLine = fmt === "latex" && /^\\(?:title|author|date|keywords|address|affiliation|affil|institute|curraddr|email|ead|cortext|authornote|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(t);
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|pad|rect|square|circle)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
@@ -646,7 +646,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     if (fmt === "latex") {
       if (!env) {
         const m = /^\\begin\{([^}]+)\}/.exec(t);
-        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
+        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
       }
       if (env) {
         depth += line.split(`\\begin{${env}}`).length - 1;
@@ -1048,7 +1048,7 @@ function renderBlock(n, fmt) {
   if (n.type === "container") {
     if (fmt === "typst" && a.environment?.startsWith("typst-list-")) return serializeTypstList(n, renderBlock);
     if (fmt === "latex" && typeof a.raw === "string" && Array.isArray(a.sourceRanges)) {
-      if (children.length !== a.sourceRanges.length || children.some(child => child.type !== "paragraph")) return a.raw;
+      if (children.length !== a.sourceRanges.length || children.some(child => !["paragraph", "heading"].includes(child.type))) return a.raw;
       let result = a.raw;
       for (let index = children.length - 1; index >= 0; index--) {
         const [from, to] = a.sourceRanges[index] || [];

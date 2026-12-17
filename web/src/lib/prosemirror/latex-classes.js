@@ -44,7 +44,7 @@ export function parseLatexFrontmatter(source, parseBlocks, parseInline) {
   const titles = [...source.slice(range.openEnd, range.closeStart).matchAll(/\\title\b\s*/g)];
   if (titles.length === 0) {
     const content = parseBlocks(source.slice(range.openEnd, range.closeStart));
-    if (!content.length || !content.some(node => node.attrs?.raw?.startsWith("\\author") || node.attrs?.raw?.startsWith("\\address"))) return opaque();
+    if (!content.length || !content.some(node => node.attrs?.raw?.trimStart().startsWith("\\author") || node.attrs?.raw?.trimStart().startsWith("\\address"))) return opaque();
     return { type: "container", attrs: { environment: "frontmatter", raw: source, format: "latex", bodyStart: range.openEnd, bodyEnd: range.closeStart }, content };
   }
   if (titles.length !== 1) return opaque();
@@ -54,7 +54,11 @@ export function parseLatexFrontmatter(source, parseBlocks, parseInline) {
   const titleEnd = balancedGroupEnd(source, open, "{", "}");
   if (titleEnd == null || titleEnd > range.closeStart) return opaque();
   const abstractStart = source.indexOf("\\begin{abstract}", titleEnd);
-  if (abstractStart < 0 || abstractStart >= range.closeStart) return opaque();
+  if (abstractStart < 0 || abstractStart >= range.closeStart) {
+    const content = parseBlocks(source.slice(range.openEnd, range.closeStart));
+    if (!content.length) return opaque();
+    return { type: "container", attrs: { environment: "frontmatter", raw: source, format: "latex", bodyStart: range.openEnd, bodyEnd: range.closeStart }, content };
+  }
   const abstractRange = latexEnvironment(source, abstractStart);
   if (!abstractRange || abstractRange.environment !== "abstract" || abstractRange.end > range.closeStart) return opaque();
 
@@ -249,7 +253,7 @@ export function scanLatexSidenotes(source) {
 /** Literal class metadata commands commonly placed in the document body. */
 export function parseLatexBodyClassField(source, parseInline) {
   const leading = source.match(/^\s*/)?.[0] || "";
-  const command = /^\\(keywords|author|affiliation|address|institute|title|email)\b/.exec(source.slice(leading.length));
+  const command = /^\\(keywords|author|affiliation|affil|address|institute|title|email|ead|cortext|authornote)\b/.exec(source.slice(leading.length));
   if (!command) return null;
   let at = leading.length + command[0].length;
   if (source[at] === "[") {

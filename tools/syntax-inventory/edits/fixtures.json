@@ -23823,6 +23823,27 @@
     "beside": true
   },
   {
+    "id": "latex.layout.spacing-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{setspace}\n\\begin{document}\n\nBefore stays.\n\n\\begin{spacing}{1.5}\nQuoted passage with one and a half spacing.\n\\end{spacing}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{spacing}{1.5}\nQuoted passage with one and a half spacing.\n\\end{spacing}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Quoted passage with one and a half spacing.",
+        "at": 100
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{spacing}{1.5}",
+      "\\end{spacing}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.layout.linespread",
     "format": "latex",
     "context": "block",
@@ -23909,6 +23930,32 @@
       "\\begin{multicols}{2}",
       "\\columnbreak",
       "\\end{multicols}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.landscape",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{pdflscape}\n\\begin{document}\n\nBefore stays.\n\n\\begin{landscape}\n  \\section{Wide results table}\n  Long table content goes here.\n\\end{landscape}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{landscape}\n  \\section{Wide results table}\n  Long table content goes here.\n\\end{landscape}",
+    "offset": 80,
+    "type": [
+      {
+        "text": "Wide results table",
+        "at": 109
+      },
+      {
+        "text": "Long table content goes here.",
+        "at": 131
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{landscape}",
+      "\\section{",
+      "\\end{landscape}"
     ],
     "note": null,
     "beside": true
@@ -24339,6 +24386,38 @@
     "beside": true
   },
   {
+    "id": "latex.classes.elsarticle-cortext",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{elsarticle}\n\\begin{document}\n\nBefore stays.\n\n\\begin{frontmatter}\n\\author[harbor]{Alex Morgan}\n\\cortext[cor1]{Corresponding author}\n\\ead[cor1]{alex@example.org}\n\\end{frontmatter}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frontmatter}\n\\author[harbor]{Alex Morgan}\n\\cortext[cor1]{Corresponding author}\n\\ead[cor1]{alex@example.org}\n\\end{frontmatter}",
+    "offset": 60,
+    "type": [
+      {
+        "text": "Alex Morgan",
+        "at": 96
+      },
+      {
+        "text": "Corresponding author",
+        "at": 124
+      },
+      {
+        "text": "alex@example.org",
+        "at": 157
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frontmatter}",
+      "\\author[harbor]{",
+      "\\cortext[cor1]{",
+      "\\ead[cor1]{",
+      "\\end{frontmatter}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.classes.llncs-running-heads",
     "format": "latex",
     "context": "preamble",
@@ -24484,6 +24563,78 @@
     "hidden": [
       "\\quad",
       "\\qquad"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.flushright-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{flushright}\nWritten in March 2026\n\\end{flushright}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{flushright}\nWritten in March 2026\n\\end{flushright}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Written in March 2026",
+        "at": 76
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{flushright}",
+      "\\end{flushright}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.quotation-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nSmith writes:\n\\begin{quotation}\nRainfall is the main driver of yield in this region.\n\\end{quotation}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Smith writes:\n\\begin{quotation}\nRainfall is the main driver of yield in this region.\n\\end{quotation}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Smith writes:",
+        "at": 57
+      },
+      {
+        "text": "Rainfall is the main driver of yield in this region.",
+        "at": 89
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{quotation}",
+      "\\end{quotation}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.verse-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{verse}\nRain falls on the field\\\\\nand the maize grows tall.\n\\end{verse}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{verse}\nRain falls on the field\\\\\nand the maize grows tall.\n\\end{verse}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Rain falls on the field",
+        "at": 71
+      },
+      {
+        "text": "and the maize grows tall.",
+        "at": 97
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{verse}",
+      "\\\\",
+      "\\end{verse}"
     ],
     "note": null,
     "beside": true
@@ -26257,6 +26408,191 @@
     "hidden": [
       "\\author[1]{",
       "\\author[2]{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.authblk-affil",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{authblk}\n\\title{Rainfall and Crop Yield}\n\\begin{document}\n\nBefore stays.\n\n\\author[1]{Jane Doe}\n\\author[2]{John Roe}\n\\affil[1]{Department of Economics, Example University}\n\\affil[2]{Institute for Climate, Other University}\n\\maketitle\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\author[1]{Jane Doe}\n\\author[2]{John Roe}\n\\affil[1]{Department of Economics, Example University}\n\\affil[2]{Institute for Climate, Other University}\n\\maketitle",
+    "offset": 110,
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 121
+      },
+      {
+        "text": "John Roe",
+        "at": 142
+      },
+      {
+        "text": "Department of Economics, Example University",
+        "at": 162
+      },
+      {
+        "text": "Institute for Climate, Other University",
+        "at": 217
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\maketitle",
+        "at": 258
+      }
+    ],
+    "hidden": [
+      "\\author[1]{",
+      "\\author[2]{",
+      "\\affil[1]{",
+      "\\affil[2]{",
+      "}",
+      "1",
+      "2"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.elsarticle-ead",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{elsarticle}\n\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\ead{jane@example.org}\n\\end{frontmatter}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\ead{jane@example.org}\n\\end{frontmatter}",
+    "offset": 27,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 54
+      },
+      {
+        "text": "Jane Doe",
+        "at": 87
+      },
+      {
+        "text": "jane@example.org",
+        "at": 102
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frontmatter}",
+      "\\title{",
+      "\\author{",
+      "\\ead{",
+      "}",
+      "\\end{frontmatter}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.elsarticle-cortext",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{elsarticle}\n\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author[cor1]{Jane Doe}\n\\cortext[cor1]{Corresponding author}\n\\ead{jane@example.org}\n\\end{frontmatter}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{frontmatter}\n\\title{Rainfall and Crop Yield}\n\\author[cor1]{Jane Doe}\n\\cortext[cor1]{Corresponding author}\n\\ead{jane@example.org}\n\\end{frontmatter}",
+    "offset": 27,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 54
+      },
+      {
+        "text": "Jane Doe",
+        "at": 93
+      },
+      {
+        "text": "Corresponding author",
+        "at": 118
+      },
+      {
+        "text": "jane@example.org",
+        "at": 145
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{frontmatter}",
+      "\\title{",
+      "\\author[cor1]{",
+      "\\cortext[cor1]{",
+      "\\ead{",
+      "}",
+      "\\end{frontmatter}",
+      "cor1"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.acmart-authornote",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{acmart}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\authornote{Corresponding author.}\n\\maketitle\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\authornote{Corresponding author.}\n\\maketitle",
+    "offset": 23,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 30
+      },
+      {
+        "text": "Jane Doe",
+        "at": 63
+      },
+      {
+        "text": "Corresponding author.",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\maketitle",
+      "\\title{",
+      "\\author{",
+      "\\authornote{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.revtex-affiliation",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{revtex4-2}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\affiliation{Department of Economics, Example University}\n\\email{jane@example.org}\n\\date{\\today}\n\\maketitle\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\affiliation{Department of Economics, Example University}\n\\email{jane@example.org}\n\\date{\\today}\n\\maketitle",
+    "offset": 26,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 33
+      },
+      {
+        "text": "Jane Doe",
+        "at": 66
+      },
+      {
+        "text": "Department of Economics, Example University",
+        "at": 89
+      },
+      {
+        "text": "jane@example.org",
+        "at": 141
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\date{\\today}",
+      "\\maketitle",
+      "\\title{",
+      "\\author{",
+      "\\affiliation{",
+      "\\email{",
       "}"
     ],
     "note": null,

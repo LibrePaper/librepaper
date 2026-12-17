@@ -113,6 +113,27 @@
   objects: ['\maketitle']
   hidden: ['\author[1]{', '\author[2]{', '}']
 
+- id: latex.structure.authblk-affil
+  type: ['Jane Doe', 'John Roe', 'Department of Economics, Example University', 'Institute for Climate, Other University']
+  objects: ['\maketitle']
+  hidden: ['\author[1]{', '\author[2]{', '\affil[1]{', '\affil[2]{', '}', '1', '2']
+
+- id: latex.structure.elsarticle-ead
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'jane@example.org']
+  hidden: ['\begin{frontmatter}', '\title{', '\author{', '\ead{', '}', '\end{frontmatter}']
+
+- id: latex.structure.elsarticle-cortext
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'Corresponding author', 'jane@example.org']
+  hidden: ['\begin{frontmatter}', '\title{', '\author[cor1]{', '\cortext[cor1]{', '\ead{', '}', '\end{frontmatter}', 'cor1']
+
+- id: latex.structure.acmart-authornote
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'Corresponding author.']
+  hidden: ['\maketitle', '\title{', '\author{', '\authornote{', '}']
+
+- id: latex.structure.revtex-affiliation
+  type: ['Rainfall and Crop Yield', 'Jane Doe', 'Department of Economics, Example University', 'jane@example.org']
+  hidden: ['\date{\today}', '\maketitle', '\title{', '\author{', '\affiliation{', '\email{', '}']
+
 - id: latex.structure.front-main-back-matter
   type: ['Preface', 'The preface is unnumbered.', 'Introduction', 'Rainfall shapes harvests.', 'Index of notation']
   hidden: ['\frontmatter', '\mainmatter', '\backmatter', '\chapter*{', '\chapter{', '}']

@@ -4,7 +4,7 @@ import { latexMetadataCommands } from "./metadata-title.js";
 
 const commandSet = new Set([
   "title", "author", "date", "keywords", "address", "affiliation", "institute", "curraddr", "email",
-  "IEEEauthorblockN", "IEEEauthorblockA", "institution", "city", "country",
+  "IEEEauthorblockN", "IEEEauthorblockA", "institution", "city", "country", "affil", "ead", "cortext", "authornote",
 ]);
 
 function argument(source, at, optional = false) {
@@ -108,7 +108,7 @@ export function parseLatexMetadataCommand(source, parseInline) {
   const leading = /^\s*/.exec(source)?.[0].length || 0;
   const head = /^\\([A-Za-z@]+)(?![A-Za-z@])[ \t]*/.exec(source.slice(leading));
   if (!head || !commandSet.has(head[1])) return null;
-  const optional = ["author", "address"].includes(head[1]);
+  const optional = ["author", "address", "affil", "cortext"].includes(head[1]);
   const parsed = argument(source, leading + head[0].length, optional);
   if (!parsed || source.slice(parsed.end).trim()) return null;
   const body = source.slice(parsed.valueFrom, parsed.valueTo);

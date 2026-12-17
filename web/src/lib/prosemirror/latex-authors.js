@@ -48,12 +48,13 @@ export function findLatexMetadataAuthors(prefix) {
 /** Literal class metadata fields whose visible values are ordinary text. */
 export function findLatexClassFields(prefix) {
   const source = String(prefix ?? ""), result = [], topCommands = [];
-  const commands = new Set(["phone", "email", "homepage", "address", "affiliation", "institute", "keywords", "curraddr"]);
+  const commands = new Set(["phone", "email", "ead", "homepage", "address", "affiliation", "affil", "institute", "keywords", "curraddr", "cortext", "authornote"]);
   for (const name of commands) {
     if (!source.includes("\\" + name)) continue;
     for (const match of latexMetadataCommands(source, name)) topCommands.push({ ...match, 1: name });
   }
   for (const match of topCommands) {
+    const kind = ({ ead: "email", affil: "affiliation", cortext: "author-note", authornote: "author-note" })[match[1]] || match[1];
     let at = match.index + match[0].length;
     if (source[at] === "[") { const optionEnd = balancedGroupEnd(source, at, "[", "]"); if (optionEnd == null) continue; at = optionEnd; }
     while (/[ \t]/.test(source[at] || "")) at++;
@@ -69,17 +70,17 @@ export function findLatexClassFields(prefix) {
         for (const sep of raw.matchAll(separators)) {
           const segment = raw.slice(cursor, sep.index), value = segment.trim();
           const leading = segment.length - segment.trimStart().length;
-          if (!/[\\{}%$]/.test(value)) result.push({ kind: match[1], value, from: valueFrom + cursor + leading,
+          if (!/[\\{}%$]/.test(value)) result.push({ kind, value, from: valueFrom + cursor + leading,
             to: valueFrom + cursor + leading + value.length, fieldFrom: valueFrom + cursor, fieldTo: valueFrom + sep.index, command: match[1], argument: arg });
           cursor = sep.index + sep[0].length;
         }
         const segment = raw.slice(cursor), value = segment.trim(), leading = segment.length - segment.trimStart().length;
-        if (!/[\\{}%$]/.test(value)) result.push({ kind: match[1], value, from: valueFrom + cursor + leading,
+        if (!/[\\{}%$]/.test(value)) result.push({ kind, value, from: valueFrom + cursor + leading,
           to: valueFrom + cursor + leading + value.length, fieldFrom: valueFrom + cursor, fieldTo: valueTo, command: match[1], argument: arg });
       } else if (!/[\\{}%$]/.test(raw)) {
         const leading = raw.length - raw.trimStart().length;
         const value = raw.trim();
-        result.push({ kind: match[1], value, from: valueFrom + leading, to: valueFrom + leading + value.length,
+        result.push({ kind, value, from: valueFrom + leading, to: valueFrom + leading + value.length,
           fieldFrom: valueFrom, fieldTo: valueTo, command: match[1], argument: arg });
       }
       at = end; arg++;
