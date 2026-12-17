@@ -183,6 +183,20 @@ export function listItems(source, from, to, environments, prose, labels = /** @t
   return children.every(Boolean) ? children : null;
 }
 
+export const embeddedBodySafe = text => !/\\(?:begin|end|if[A-Za-z@]*|else|fi)(?![A-Za-z@])/.test(text);
+
+/** Literal, standalone Markdown environment body, without configurable options. */
+export function markdownBody(source, env, start) {
+  if (env.environment !== "markdown" || source.slice(source.lastIndexOf("\n", start - 1) + 1, start).trim() ||
+      /\\(?:(?:re)?newenvironment|(?:New|Renew|Provide|Declare)DocumentEnvironment)\*?\s*\{markdown\}|\\(?:def|gdef|edef|xdef|let)\s*\\(?:end)?markdown(?![A-Za-z@])/.test(source)) return null;
+  const opening = /^[ \t]*\r?\n/.exec(source.slice(env.openEnd));
+  const to = source.lastIndexOf("\n", env.closeStart - 1) + 1;
+  if (!opening || source.slice(to, env.closeStart).trim() || !/^[ \t]*(?:\r?\n|$)/.test(source.slice(env.end))) return null;
+  const from = env.openEnd + opening[0].length;
+  if (from > to || !embeddedBodySafe(source.slice(from, to))) return null;
+  return { from, to };
+}
+
 /** Does a field lie inside an environment that must stay protected, such as code opened in mid-line? */
 function exposesProtected(source, from, to, { fields, mark, comments, environments }) {
   for (const match of source.slice(from, to).matchAll(/\\begin\{([^{}]+)\}/g)) {
@@ -191,8 +205,10 @@ function exposesProtected(source, from, to, { fields, mark, comments, environmen
     // A float that starts its line was read as a block, which exposes only its caption and cells.
     // Environments inside it are still checked here.
     if (/^(?:figure|table|threeparttable|tablenotes|algorithm)\*?$/.test(name) && !source.slice(source.lastIndexOf("\n", start - 1) + 1, start).trim()) continue;
-    const { end } = environmentAt(source, start, to) ?? { end: to }, table = /^(?:tabular[*xy]?|longtable)$/.test(name);
-    if (fields.slice(mark).some(field => field.from < end && field.to > start && !(table && field.kind === "cell"))) return true;
+    const env = environmentAt(source, start, to), end = env?.end ?? to, table = /^(?:tabular[*xy]?|longtable)$/.test(name);
+    const region = env?.environment === "markdown" ? markdownBody(source, env, start) : null;
+    if (fields.slice(mark).some(field => field.from < end && field.to > start && !(table && field.kind === "cell") &&
+        !(region && field.codec === "embedded" && field.region?.from === region.from && field.from >= region.from && field.to <= region.to))) return true;
   }
   return false;
 }

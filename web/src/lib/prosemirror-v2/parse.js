@@ -13,7 +13,7 @@ import { groupEnd as typstGroupEnd, typstTokenAt, typstTextBlockAt } from "./typ
 import { escapeAt } from "./escapes.js";
 import { fixedTableAt } from "./fixed.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
-import { environmentAt, inlineCodeEnd, listItems, proseChildren, proseEnvironments } from "./latexenv.js";
+import { environmentAt, markdownBody, inlineCodeEnd, listItems, proseChildren, proseEnvironments } from "./latexenv.js";
 import { projectComments } from "../prosemirror/comments.js";
 
 const formats = new Set(["latex", "typst", "markdown", "quarto"]);
@@ -45,6 +45,27 @@ export function parseDocument(source, format) {
   }
 
   const environments = format === "latex" ? proseEnvironments(source, comments) : null;
+  function embedded(body) {
+    const inner = parseDocument(source.slice(body.from, body.to), "markdown"), lifted = new WeakMap();
+    const lift = value => {
+      if (!value || typeof value !== "object") return value;
+      if (lifted.has(value)) return lifted.get(value);
+      const copy = Array.isArray(value) ? [] : {};
+      lifted.set(value, copy);
+      for (const [key, item] of Object.entries(value)) copy[key] =
+        /^(?:from|to|bodyFrom|bodyTo|textFrom|textTo|headTo)$/.test(key) && Number.isInteger(item) ? item + body.from : lift(item);
+      return copy;
+    };
+    for (const field of inner.fields) {
+      const copy = lift(field);
+      copy.id = `f${fields.length}`;
+      copy.codec = "embedded";
+      Object.defineProperty(copy, "source", { value: source });
+      Object.defineProperty(copy, "region", { value: { snapshot: inner, from: body.from, id: field.id } });
+      fields.push(copy);
+    }
+    return lift(inner.blocks);
+  }
   const customTables = format === "latex" && /\\(?:(?:re)?newenvironment|(?:New|Renew|Provide|Declare)DocumentEnvironment)\*?\s*\{(?:table|tabular[xy]?|threeparttable|tablenotes)\*?\}/.test(source);
   const opaque = (from, to) => {
     let text = "", cursor = from;
@@ -546,7 +567,10 @@ export function parseDocument(source, format) {
         }
         let body = env.openEnd;
         if (source[body] === "[") body = endGroup(body) ?? env.closeStart;
-        if (environments.get(env.environment) === "list") {
+        if (env.environment === "markdown") {
+          const region = !macros.has("\\markdown") && !macros.has("\\endmarkdown") && markdownBody(source, env, start);
+          result.push(region ? { kind: "container", role: "embedded", from: at, to: env.end, children: embedded(region) } : opaque(at, env.end));
+        } else if (environments.get(env.environment) === "list") {
           const mark = fields.length;
           const children = listItems(source, body, env.closeStart, environments, prose, /(?:description|desc)$/.test(env.environment));
           if (!children) fields.length = mark;

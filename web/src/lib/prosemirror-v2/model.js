@@ -1,3 +1,4 @@
+import { embeddedBodySafe } from "./latexenv.js";
 import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
 import { spelling } from "./field-spelling.js";
@@ -327,9 +328,27 @@ function splitItemMarker(source, format, context, field) {
   return current[1] + (number + 1) + current[3] + current[4];
 }
 
+function embeddedEdit(snapshot, field, op) {
+  const region = field.region, inner = region?.snapshot;
+  if (snapshot.format !== "latex" || inner?.format !== "markdown" || !Number.isInteger(region.from) || region.from < 0 ||
+      typeof inner.source !== "string" || snapshot.source.slice(region.from, region.from + inner.source.length) !== inner.source) return null;
+  if (!(op.kind === "replace" && typeof op.text === "string" && !/[\r\n]/.test(op.text) ||
+      op.kind === "mark" && ["strong", "em"].includes(op.mark))) return null;
+  const original = ownedField(inner, region.id)?.field;
+  if (!original || original.codec === "embedded" || field.from !== region.from + original.from || field.to !== region.from + original.to ||
+      field.text !== original.text || field.value !== original.value || field.marks.length !== original.marks.length || field.marks.some((mark, index) => mark !== original.marks[index])) return null;
+  const plan = planEdit(inner, { ...op, id: region.id });
+  if (!plan || !Number.isInteger(plan.caret) || !embeddedBodySafe(plan.source) || plan.changes.some(change =>
+      !Number.isInteger(change.from) || !Number.isInteger(change.to) || change.from < 0 || change.to < change.from || change.to > inner.source.length ||
+      inner.source.slice(change.from, change.to) !== change.expected || /[\r\n]/.test(change.expected + change.insert))) return null;
+  return { changes: plan.changes.map(change => ({ ...change, from: region.from + change.from, to: region.from + change.to })),
+    source: snapshot.source.slice(0, region.from) + plan.source + snapshot.source.slice(region.from + inner.source.length), caret: region.from + plan.caret };
+}
+
 /** Apply a semantic operation to one immutable native-source snapshot. */
 export function planEdit(snapshot, op) {
   const gap = op && ownedField(snapshot, op.id)?.field;
+  if (gap?.codec === "embedded") return embeddedEdit(snapshot, gap, op);
   if (gap?.gap) {
     const opened = (op.kind === "split" || op.kind === "replace" && op.text) && openParagraph(snapshot, gap.from);
     const typed = opened && planEdit(opened.fresh, { ...op, id: opened.field.id });
@@ -367,6 +386,7 @@ function planChange(snapshot, op) {
   const owned = ownedField(snapshot, op.id);
   if (!owned) return null;
   const { source, format } = snapshot, { field, marks, wrappers } = owned;
+  if (field.codec === "embedded") return null;
   if (op.kind === "join" && op.side === "next") {
     const context = contextOf(snapshot.blocks, field), next = context?.siblings[context.index + 1];
     if (op.from !== field.text.length || context?.block.inline.at(-1) !== field || !continuesLine(snapshot, context.block, next || {})) return null;

@@ -22,6 +22,7 @@ format: html
 const pipe = "| Age | Size |\n|---|---|\n| c | d |", typst = "#table(\n  columns: 2,\n  [Age], [Size],\n)";
 // Block, a visible word in it, its first visible text, and a hidden value with its replacement.
 const cases = [
+  ["latex", "\\begin{markdown}\nPlain [Link](https://old.example/path) words.\n\\end{markdown}", "words", "Plain", "https://old.example/path", "https://new.example/route"],
   ["latex", float, "Age", "Regression", "tab:kept", "tab:new"],
   ["latex", float.replaceAll("\n", "\r\n"), "estimates", "Regression", "[htbp]", "[t]"],
   ["markdown", front, "Old", "Old", "jane@example.com", "doe@example.org"],

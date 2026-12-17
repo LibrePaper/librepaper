@@ -100,7 +100,7 @@ export function projection(snapshot) {
       } else {
         const type = schema.nodes[block.kind] || schema.nodes.container;
         // Only the outermost block opens its source, without the line break that ends a pipe table.
-        const sourced = !inside && (block.kind === "table" || block.role === "table-float" || block.role === "front-matter" || block.role === "listing");
+        const sourced = !inside && (block.kind === "table" || block.role === "table-float" || block.role === "front-matter" || block.role === "listing" || block.role === "embedded");
         const source = sourced ? own({ from: block.from, to: block.from + snapshot.source.slice(block.from, block.to).trimEnd().length }) : null;
         const children = blocks(block.children || [], pos + 1, inside || sourced, block.ordered === true);
         node = type.create(sourced ? { source } : block.kind === "cell" ? block : null, children.length ? children : [schema.nodes.paragraph.create()]);
