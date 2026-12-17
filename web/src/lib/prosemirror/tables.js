@@ -5,6 +5,7 @@ import { Plugin } from "prosemirror-state";
 import { TextSelection } from "prosemirror-state";
 import { escapeNativeText, fingerprint, markdownTextSourceOffsets, minimalChange } from "./native.js";
 import { layoutTypstSpanCells, scanTypstTableSpanCell } from "./typst-table-spans.js";
+import { typstRotatedLabel, typstRotatePresentation } from "./typst-rotate-cells.js";
 import { fitPandocGridCellLine, parsePandocTable } from "./pandoc-tables.js";
 import { parseLatexColumnSpec, parseLatexTableStructure } from "./latex-tables.js";
 import { applyTypstGridVlines, parseTypstGridVline } from "./typst-grid-lines.js";
@@ -479,7 +480,13 @@ export function splitTypstArgs(source, from, to) {
 /** One-line `[...]` cell between trimmed bounds, or null. */
 function typstBracketCell(raw, from, to, format, parseInline, base, header = false) {
   const trimmed = trimRange(raw, from, to);
-  if (raw[trimmed.start] !== "[" || balancedEnd(raw, trimmed.start, "[", "]") !== trimmed.end) return null;
+  if (raw[trimmed.start] !== "[") {
+    // A code-mode `rotate(...)[...]` is the only other cell with a literal body.
+    const content = raw.slice(trimmed.start, trimmed.end);
+    const rotated = typstRotatedLabel(content, true, parseInline, format);
+    return rotated && cellNode(content, trimmed.start - base, trimmed.end - base, format, parseInline, { alignment: "", header, ...rotated.attrs }, rotated.mapping);
+  }
+  if (balancedEnd(raw, trimmed.start, "[", "]") !== trimmed.end) return null;
   const innerFrom = trimmed.start + 1, innerTo = trimmed.end - 1;
   const multiline = raw.slice(innerFrom, innerTo);
   if (multiline.includes("\n")) {
@@ -487,7 +494,8 @@ function typstBracketCell(raw, from, to, format, parseInline, base, header = fal
     if (cell) return cell;
     return null;
   }
-  return cellNode(raw.slice(innerFrom, innerTo), innerFrom - base, innerTo - base, format, parseInline, { alignment: "", header });
+  const rotated = typstRotatedLabel(multiline, false, parseInline, format);
+  return cellNode(raw.slice(innerFrom, innerTo), innerFrom - base, innerTo - base, format, parseInline, { alignment: "", header, ...rotated?.attrs }, rotated?.mapping);
 }
 
 // A conservative editable projection for literal bullet lists inside a table
@@ -658,20 +666,24 @@ function parseTypstTable(raw, format, parseInline, base) {
   let outerTopRule = "", outerBottomRule = "", footerCells = null;
   let alignment = null;
   const makeBracketCell = (from, to, header = false) => typstBracketCell(raw, from, to, format, parseInline, base, header);
-  const makeBodyCell = (from, to) => {
+  const makeBodyCell = (from, to, header = false) => {
     const trimmed = trimRange(raw, from, to);
     const span = scanTypstTableSpanCell(raw, trimmed.start, trimmed.end);
-    if (span === undefined) return makeBracketCell(trimmed.start, trimmed.end);
-    if (!span) return null;
-    return cellNode(raw.slice(span.contentFrom, span.contentTo), span.contentFrom - base, span.contentTo - base, format, parseInline, {
-      alignment: "", header: false,
+    if (span === undefined) return makeBracketCell(trimmed.start, trimmed.end, header);
+    if (!span || header && (span.colspan != null || span.rowspan != null)) return null;
+    const content = raw.slice(span.contentFrom, span.contentTo);
+    const rotated = typstRotatedLabel(content, span.code, parseInline, format);
+    if (span.code && !rotated) return null;
+    return cellNode(content, span.contentFrom - base, span.contentTo - base, format, parseInline, {
+      alignment: "", header,
       ...(span.colspan != null ? { colspan: span.colspan } : {}),
       ...(span.rowspan != null ? { rowspan: span.rowspan } : {}),
       ...(span.fill ? { fill: span.fill } : {}),
       ...(span.inset ? { inset: span.inset } : {}),
       ...(span.stroke ? { stroke: span.stroke } : {}),
       ...(span.alignment ? { alignment: span.alignment } : {}),
-    });
+      ...rotated?.attrs,
+    }, rotated?.mapping);
   };
   for (const arg of args.slice(1)) {
     const trimmed = trimRange(raw, arg.from, arg.to);
@@ -732,7 +744,7 @@ function parseTypstTable(raw, format, parseInline, base) {
           if (callEnd !== trimmed.end) return null;
           for (const argument of headerArgs) {
             const cellRange = trimRange(raw, argument.from, argument.to);
-            const cell = makeBracketCell(cellRange.start, cellRange.end, true);
+            const cell = makeBodyCell(cellRange.start, cellRange.end, true);
             if (!cell) return null;
             found.push(cell);
           }
@@ -802,7 +814,7 @@ function parseTypstTable(raw, format, parseInline, base) {
   if (cells.length === 0) return null;
   if (headerCells && headerCells.length !== columns) return null;
   if (alignment && headerCells) {
-    for (const [index, cell] of headerCells.entries()) cell.attrs.alignment = alignment[index];
+    for (const [index, cell] of headerCells.entries()) cell.attrs.alignment ||= alignment[index];
   }
   const bodyRows = layoutTypstSpanCells(cells, columns, alignment);
   if (!bodyRows) return null;
@@ -1213,6 +1225,8 @@ export const tableNodeSpecs = {
     content: "paragraph",
     attrs: {
       raw: { default: "" }, format: { default: null }, sourceFrom: { default: null }, sourceTo: { default: null },
+      rotate: { default: null },
+      rotateReflow: { default: null },
       alignment: { default: "" }, leading: { default: "" }, trailing: { default: "" }, header: { default: false }, original: { default: null },
       visibleText: { default: "" },
       colspan: { default: null }, rowspan: { default: null }, coveredByRowspan: { default: null },
@@ -1231,6 +1245,12 @@ export const tableNodeSpecs = {
         ...(node.attrs.ruleLeft ? [`border-left: ${node.attrs.ruleLeft} solid currentColor`] : []),
         ...(node.attrs.ruleRight ? [`border-right: ${node.attrs.ruleRight} solid currentColor`] : []),
       ].join("; ") } : {}),
-    }, 0],
+    }, node.attrs.rotate ? (() => {
+      const presentation = typstRotatePresentation(node.attrs.rotate, node.attrs.rotateReflow);
+      return ["div", {
+        class: `pm-typst-rotate${presentation ? " pm-typst-rotate-vertical" : ""}`,
+        ...(presentation ? { "data-reverse": presentation.reverse ? "true" : "false" } : { style: `display:inline-block;transform:rotate(${node.attrs.rotate})` }),
+      }, 0];
+    })() : 0],
   },
 };

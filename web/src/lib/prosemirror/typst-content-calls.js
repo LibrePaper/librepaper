@@ -83,7 +83,7 @@ export function isTypstEmptyBoxAtom(source) {
 }
 
 // Content brackets are markup, so quotes are text here and do not hide a bracket.
-function markupGroupEnd(source, start) {
+export function markupGroupEnd(source, start) {
   let depth = 0;
   for (let at = start; at < source.length; at++) {
     if (source[at] === "\\") { at++; continue; }

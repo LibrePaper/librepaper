@@ -1,3 +1,4 @@
+import { changesTypstRotatedLabel } from "./typst-rotate-cells.js";
 import { isTypstEmptyBoxAtom } from "./typst-content-calls.js";
 import { changesTypstScript } from "./typst-script-escapes.js";
 import { commandTakesNext } from "./command-follower.js";
@@ -165,6 +166,7 @@ export function transactionChangesContextDefinition(transactions, format) {
            touchesMarkdownEntity(transaction.doc, transaction.mapping.slice(index).map(step.from, -1),
              transaction.mapping.slice(index).map(step.to, 1)))) return true;
       if (declaration(old, format)) return true;
+      if (format === "typst" && changesTypstRotatedLabel(step, doc)) return true;
       if ((format === "latex" || format === "typst") && restylesInlineAtom(step, doc)) return true;
       if (format === "latex" && locksLatexEscape(transaction.docs[index + 1] ?? transaction.doc, pos, step.slice ? pos + step.slice.size : step.to)) return true;
       // A break beside a Markdown dash run can turn it from text into one symbol, or back.

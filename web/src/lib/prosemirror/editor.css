@@ -292,6 +292,12 @@ on top of the outer frame's pencil. */
   background: var(--color-subtle);
 }
 .pm-paper .pm-content .pm-math { white-space: nowrap; }
+.pm-paper .pm-content .pm-typst-rotate { display: inline-block; }
+.pm-paper .pm-content .pm-typst-rotate-vertical {
+  text-orientation: sideways;
+  writing-mode: vertical-rl;
+}
+.pm-paper .pm-content .pm-typst-rotate-vertical[data-reverse="true"] { transform: rotate(180deg); }
 .pm-paper .pm-content .pm-display-math { display: block; margin: 1.1rem 0; padding: .5rem; }
 .pm-paper .pm-content .pm-display-math-frame,
 .pm-paper .pm-content .pm-raw-frame { position: relative; min-width: 0; }

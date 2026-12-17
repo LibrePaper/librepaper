@@ -173,6 +173,8 @@ function isTypstUnsafe(line, containers = new Map(), quoteBlock = false) {
   for (const box of typstLiteralBoxSpans(line).reverse()) line = line.slice(0, box.from) + line.slice(box.to);
   const known = new Set([...supportedTypstBlockCommands, ...(containers instanceof Map ? containers.keys() : containers)]);
   if (/^\s*#grid\s*\(/.test(line)) known.add("grid");
+  // The table parser decides on rotated labels; an escaped dollar sign nearby must not hide the call here.
+  if (/^\s*#(?:table|figure\(\s*table)\s*\(/.test(line)) known.add("rotate");
   if (parseTypstHeadingCall(line)) known.add("heading");
   if (blockQuote || inlineQuote) known.add("quote");
   const unknown = [...line.matchAll(/(?<!\\)#([A-Za-z_][\w-]*)\b/g)].some(m => !known.has(m[1]));

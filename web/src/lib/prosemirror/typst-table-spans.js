@@ -53,7 +53,9 @@ export function scanTypstTableSpanCell(source, from, to) {
   if (argsEnd == null) return null;
   const values = splitArgs(raw.slice(at + 1, argsEnd - 1));
   if (!values?.length) return null;
-  let colspan = null, rowspan = null, fill = "", inset = "", stroke = "", alignment = "";
+  // Code mode: a trailing positional `rotate(...)[body]` is the cell content itself.
+  const codeBody = /^rotate\s*\(/.test(values.at(-1)) ? values.pop() : null;
+  let colspan = null, rowspan = null, fill = "", inset = "", stroke = "", alignment = "", alignSeen = false;
   for (const arg of values) {
     const match = /^(colspan|rowspan)\s*:\s*([1-9]\d*)$/.exec(arg);
     if (match) {
@@ -74,18 +76,49 @@ export function scanTypstTableSpanCell(source, from, to) {
     if (insetArg && !inset) { inset = insetArg[1]; continue; }
     const strokeArg = /^stroke\s*:\s*\((top|right|bottom|left)\s*:\s*((?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px))\s*\+\s*(black|white|red|blue|green|gray|grey)\)$/.exec(arg);
     if (strokeArg && !stroke) { stroke = `(${strokeArg[1]}: ${strokeArg[2]} + ${strokeArg[3]})`; continue; }
-    const alignArg = /^align\s*:\s*(left|center|right)$/.exec(arg);
-    if (alignArg && !alignment) { alignment = alignArg[1]; continue; }
+    // One `align` option: a single value, or one horizontal and one vertical value in either order.
+    // The cell keeps the horizontal part; a vertical value alone leaves the column default.
+    const alignArg = /^align\s*:\s*(\w+)(?:\s*\+\s*(\w+))?$/.exec(arg);
+    if (alignArg) {
+      if (alignSeen) return null;
+      alignSeen = true;
+      const axes = { left: "h", center: "h", right: "h", top: "v", horizon: "v", bottom: "v" };
+      const parts = [alignArg[1], alignArg[2]].filter(Boolean);
+      if (!parts.every(part => Object.hasOwn(axes, part))) return null;
+      if (parts.length === 2 && axes[parts[0]] === axes[parts[1]]) return null;
+      const horizontal = parts.find(part => axes[part] === "h");
+      alignment = horizontal ?? "";
+      continue;
+    }
     return null;
   }
-  at = argsEnd;
-  while (/[ \t\r\n]/.test(raw[at] || "")) at++;
-  if (raw[at] !== "[") return null;
-  const bodyEnd = balancedEnd(raw, at, "[", "]");
-  if (bodyEnd == null || raw.slice(bodyEnd).trim()) return null;
+  let contentFrom, contentTo;
+  if (codeBody != null) {
+    if (raw.slice(argsEnd).trim()) return null;
+    // Whitespace, then at most one trailing comma (dropped by splitArgs), then whitespace.
+    let codeTo = argsEnd - 1;
+    while (/\s/.test(raw[codeTo - 1] || "")) codeTo--;
+    if (raw[codeTo - 1] === ",") {
+      codeTo--;
+      while (/\s/.test(raw[codeTo - 1] || "")) codeTo--;
+    }
+    const codeFrom = codeTo - codeBody.length;
+    if (raw.slice(codeFrom, codeTo) !== codeBody) return null;
+    contentFrom = from + codeFrom;
+    contentTo = from + codeTo;
+  } else {
+    at = argsEnd;
+    while (/[ \t\r\n]/.test(raw[at] || "")) at++;
+    if (raw[at] !== "[") return null;
+    const bodyEnd = balancedEnd(raw, at, "[", "]");
+    if (bodyEnd == null || raw.slice(bodyEnd).trim()) return null;
+    contentFrom = from + at + 1;
+    contentTo = from + bodyEnd - 1;
+  }
   return {
-    contentFrom: from + at + 1,
-    contentTo: from + bodyEnd - 1,
+    contentFrom,
+    contentTo,
+    code: codeBody != null,
     colspan,
     rowspan,
     fill,
