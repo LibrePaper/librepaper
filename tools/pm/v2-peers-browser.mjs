@@ -228,6 +228,41 @@ async function checkFormat(page, format) {
     } finally { await cdp?.detach(); }
   });
 
+  // Pending formatting belongs to the caret, even while another author edits.
+  const pendingSource = (r = "", s = "", word = "", tail = "") => build({
+    alpha: `Alpha${r} plain.`, beta: `Beta${s}`, gamma: `Gamma ${word}${tail} tail.`,
+  });
+  await withPeers(async () => {
+    const boldButton = page.locator('[data-peer="left"] .pm-app-toolbar').getByRole("button", { name: "Bold", exact: true });
+    await caret("left", "Gamma  tail.", 6);
+    await page.keyboard.press("Control+b");
+    assert.equal(await boldButton.getAttribute("aria-pressed"), "true");
+    await expectBoth(pendingSource(), "pending Bold writes no source");
+    await caret("right", "Alpha", 5);
+    await page.keyboard.type("R");
+    await expectBoth(pendingSource("R"), "remote earlier edit preserves pending caret");
+    assert.equal(await boldButton.getAttribute("aria-pressed"), "true", "remote edit preserves pending Bold");
+    await focus("left");
+    await page.keyboard.insertText("target");
+    const styled = bold("target");
+    await expectBoth(pendingSource("R", "", styled), "pending Bold formats the unique target");
+    await page.keyboard.press("Control+b");
+    assert.equal(await boldButton.getAttribute("aria-pressed"), "false");
+    await caret("right", "Beta", 4);
+    await page.keyboard.type("S");
+    await expectBoth(pendingSource("R", "S", styled), "second unrelated remote edit");
+    assert.equal(await boldButton.getAttribute("aria-pressed"), "false", "remote edit preserves explicit plain mode");
+    await focus("left");
+    await page.keyboard.type(".");
+    await expectBoth(pendingSource("R", "S", styled, "."), "following punctuation stays outside Bold");
+    const left = [pendingSource("R", "S", styled, "."), pendingSource("R", "S", styled), pendingSource("R", "S")];
+    await undo("left", left, "styled insertion and plain punctuation beside remote edits");
+    await redo("left", left, "styled insertion and plain punctuation beside remote edits");
+    const right = [pendingSource("R", "S", styled, "."), pendingSource("R", "", styled, "."), pendingSource("", "", styled, ".")];
+    await undo("right", right, "remote edits preserve the other author's styled prose");
+    await redo("right", right, "remote edits preserve the other author's styled prose");
+  }, pendingSource());
+
   // Connected editing, then each author's own history.
   await withPeers(async () => {
     const at = (l, m, r, s) => build({ alpha: `Alpha${l} target.${s}`, beta: `Beta${m}`, gamma: `Gamma${r} target.` });

@@ -227,7 +227,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     return TextSelection.between(doc.resolve(transaction.selection.anchor), doc.resolve(transaction.selection.head));
   };
-  function setSource(next, nextFormat = format, caret = null, transaction = null) {
+  function setSource(next, nextFormat = format, caret = null, transaction = null, preserveMarks = false) {
+    const pending = preserveMarks && caret && typeof caret === "object" && nextFormat === format && view && !view.composing && view.state.storedMarks &&
+      view.state.selection instanceof TextSelection && view.state.selection.empty &&
+      typingStyleField(fieldFor(view.state.selection.from)) ? view.state : null;
     clearLanding();
     if (nextFormat !== format) nativeVimRegister = null;
     const previous = view && getSourceSelection();
@@ -258,8 +261,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     mappedReview = null;
     const contextChanged = renderContext !== projected.context;
     renderContext = projected.context;
-    const state = EditorState.create({ schema, doc: projected.doc, plugins: plugins(),
-      selection: transactionSelection(projected.doc, transaction) ?? selectionFor(projected.doc, caret ?? previous ?? 0) });
+    const selection = transactionSelection(projected.doc, transaction) ?? selectionFor(projected.doc, caret ?? previous ?? 0);
+    const storedMarks = pending && selection instanceof TextSelection && selection.empty &&
+      pending.selection.$from.parentOffset === selection.$from.parentOffset && pending.selection.$from.parent.eq(selection.$from.parent) &&
+      typingStyleField(fieldFor(selection.from)) ? pending.storedMarks : null;
+    const state = EditorState.create({ schema, doc: projected.doc, plugins: plugins(), selection, storedMarks });
     if (view) {
       view.updateState(state);
       if (contextChanged) for (const refresh of objectRefreshers) refresh();

@@ -68,6 +68,30 @@ export async function checkV2Styles(page) {
       await caret("Start", 2);
       assert.equal(await button.getAttribute("aria-pressed"), "false", `${format}: caret movement clears pending ${label}`);
       await sourceIs(expected);
+      await page.evaluate(() => window.switchSource(false));
+      await page.locator(".cm-content").first().waitFor({ state: "visible" });
+      assert.equal(await page.locator(".cm-content").first().textContent(), expected,
+        `${format}: Source mode retains exact ${label} spelling`);
+      await page.evaluate(() => window.switchSource(true));
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await sourceIs(expected);
+      const tag = label === "Bold" ? "strong" : "em";
+      const markedWords = () => page.locator(`.pmv2-content ${tag}`).allTextContents();
+      assert.equal((await markedWords()).join(" ").replace(/\s+/g, " "), "Word two");
+      // A selected toolbar mark is an isolated native history operation; the
+      // earlier typing burst may be grouped differently by Loro.
+      await selectWord("plain");
+      await button.click();
+      const marked = expected.replace(" plain ", ` ${open}plain${close} `);
+      await sourceIs(marked);
+      assert.equal((await markedWords()).join(" ").replace(/\s+/g, " "), "Word two plain");
+      await page.locator(".pmv2-content").focus();
+      await page.keyboard.press("Control+z");
+      await sourceIs(expected);
+      assert.equal((await markedWords()).join(" ").replace(/\s+/g, " "), "Word two");
+      await page.keyboard.press("Control+Shift+z");
+      await sourceIs(marked);
+      assert.equal((await markedWords()).join(" ").replace(/\s+/g, " "), "Word two plain");
     }
 
     for (const [command, label, typst, latex, markdown, tag] of [

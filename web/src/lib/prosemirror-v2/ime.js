@@ -12,8 +12,8 @@ function boundedChange(before, after, bounds) {
 export function createImeHost({ source, format, editor, accept, reject, mapSelection }) {
   const buffer = createCompositionBuffer();
   let authoritative = source, timer = null, stopped = false, pendingReview, origin = null, bounds = null, provisional = [];
-  const reconcile = (next, selection) => {
-    editor().setSource(next, format, selection ?? 0);
+  const reconcile = (next, selection, preserveMarks = false) => {
+    editor().setSource(next, format, selection ?? 0, null, preserveMarks);
     if (pendingReview !== undefined) {
       if (pendingReview.source === next) editor().setReview(pendingReview.data);
       pendingReview = undefined;
@@ -79,7 +79,7 @@ export function createImeHost({ source, format, editor, accept, reject, mapSelec
     sync(next, changes) {
       authoritative = next;
       if (buffer.deferSource(next, changes)) return;
-      reconcile(next, mapSelection(editor().getSource(), next, editor().getSourceSelection(), changes));
+      reconcile(next, mapSelection(editor().getSource(), next, editor().getSourceSelection(), changes), true);
     },
     setReview(next) { if (buffer.active) pendingReview = { source: authoritative, data: next }; else editor().setReview(next); },
     attach(host) {
