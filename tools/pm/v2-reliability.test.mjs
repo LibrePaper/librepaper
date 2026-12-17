@@ -39,7 +39,7 @@ for (const [format, spec] of Object.entries(specs)) {
       const build = () => `${parts[0]}${spec.open}${parts[1]}${spec.close} ${spec.math} ${spec.object}${parts[2]}${newline}${newline}${spec.comment}${newline}${newline}${parts[3]}`;
       const initial = build(), history = [];
       let source = initial;
-      for (let step = 0; step < 24; step++) {
+      for (let step = 0; step < 280; step++) {
         const label = `${format} seed=${seed} step=${step} source=${JSON.stringify(source)}`;
         const snapshot = parseDocument(source, format), index = step % parts.length, old = parts[index];
         inspect(snapshot, parts, spec, label);
@@ -47,9 +47,18 @@ for (const [format, spec] of Object.entries(specs)) {
         assert.equal(Boolean(field), true, label);
         // Repeatedly touch the literal seams immediately after protected owners,
         // as well as styled text and the independent following paragraph.
-        const local = index === 2 && step % 8 === 2 ? 0 : 1 + pick(old.length - 2);
-        const remove = step % 3 === 0 ? 0 : 1;
-        const text = step % 3 === 1 ? "" : String.fromCharCode(97 + pick(26)) + (step % 5 === 0 ? "q" : "");
+        let local, remove, text;
+        if (step < 24) {
+          local = index === 2 && step % 8 === 2 ? 0 : 1 + pick(old.length - 2);
+          remove = step % 3 === 0 ? 0 : 1;
+          text = step % 3 === 1 ? "" : String.fromCharCode(97 + pick(26)) + (step % 5 === 0 ? "q" : "");
+        } else {
+          const characters = [...old], point = 1 + pick(characters.length - 2);
+          local = characters.slice(0, point).join("").length;
+          remove = characters.length <= 10 || step % 3 === 0 ? 0 : characters[point].length;
+          text = remove && step % 3 === 1 ? "" : ["é", "漢", "😀", "λ"][pick(4)];
+        }
+        assert.equal(source.indexOf(old, native + 1), -1, "edit owner remains unique");
         const from = native + local, to = from + remove;
         const operation = { kind: "replace", id: field.id, from: from - field.from, to: to - field.from, text };
         const stale = source.slice(0, native) + "!" + source.slice(native + 1);

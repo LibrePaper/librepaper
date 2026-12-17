@@ -397,6 +397,35 @@ async function checkFormat(page, format) {
     await redo("right", right, "a burst split by remote updates");
   });
 
+  // Sustained author-local histories survive repeated delivery pauses.
+  await withPeers(async () => {
+    const leftLetters = "abcdefgh", rightLetters = "ABCDEFGH";
+    const at = (left, right) => build({ alpha: `Alpha${left} target.`, gamma: `Gamma${right} target.` });
+    let left = "", right = "";
+    for (let round = 0; round < leftLetters.length; round++) {
+      const buffered = round === 2 || round === 5, previousLeft = left, previousRight = right;
+      if (buffered) await delay();
+      await caret("left", "Alpha", 5 + left.length);
+      await page.keyboard.type(leftLetters[round]);
+      left += leftLetters[round];
+      if (!buffered) await expectBoth(at(left, right), `sustained round ${round + 1}: left insertion`);
+      await caret("right", "Gamma", 5 + right.length);
+      await page.keyboard.type(rightLetters[round]);
+      right += rightLetters[round];
+      if (buffered) {
+        await expectSides(at(left, previousRight), at(previousLeft, right), `sustained round ${round + 1}: independent buffered edits`);
+        await reconnect();
+      }
+      await expectBoth(at(left, right), `sustained round ${round + 1}: exact native, visible panes and hidden bytes`);
+    }
+    const prefixes = text => Array.from({ length: text.length + 1 }, (_, index) => text.slice(0, text.length - index));
+    await undo("left", prefixes(left).map(value => at(value, right)), "all sustained left edits while preserving right edits");
+    await undo("right", prefixes(right).map(value => at("", value)), "all sustained right edits");
+    await redo("left", prefixes(left).map(value => at(value, "")), "only sustained left edits");
+    await redo("right", prefixes(right).map(value => at(left, value)), "only sustained right edits");
+    await expectBoth(at(left, right), "sustained session restored independently by both authors");
+  });
+
   // A paragraph split is one isolated undo item beside concurrent typing.
   await withPeers(async () => {
     const at = (alpha, r) => build({ alpha, beta: `Beta${r}` });
