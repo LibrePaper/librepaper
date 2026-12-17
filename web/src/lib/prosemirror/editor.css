@@ -425,9 +425,18 @@ on top of the outer frame's pencil. */
 .pm-paper .pm-content .pm-document-abstract { margin: 1.25rem 0 .75rem; font-size: 1.0625rem; }
 .pm-paper .pm-content .pm-document-keyword { display: inline-block; margin: 0 .65em .35em 0; font: .875rem/1.5 var(--lp-sans); color: var(--pm-muted); }
 .pm-paper .pm-content math { font: 1.05em var(--lp-math); }
-.pm-paper .pm-content .pm-display-math math { display: block math; text-align: center; }
+.pm-paper .pm-content .pm-display-math math { display: block math; overflow-wrap: normal; min-width: min-content; text-align: center; }
 .pm-paper .pm-content em em { font-style: normal; }
-.pm-paper .pm-content .pm-display-math { overflow-x: auto; }
+/* Bound equation-subtree invalidation to its existing scrollable box. Keep
+   the outer frame and its selection outline/action outside containment. */
+.pm-paper .pm-content .pm-display-math {
+  overflow-x: auto;
+  contain: paint;
+}
+.pm-paper .pm-content .pm-display-math:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
 .pm-paper .pm-content .pm-citation { color: var(--color-brand); font-size: .9em; background: var(--color-subtle); padding-inline: .25em; }
 .pm-paper .pm-content .pm-footnote-reference { font-size: .72em; vertical-align: super; line-height: 0; }
 .pm-paper .pm-content .pm-footnote-definition { position: relative; padding-inline-start: 1.8rem; }
