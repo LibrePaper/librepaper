@@ -247,13 +247,6 @@ export function parseDocument(source, format) {
     ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(cell => ({ kind: "cell", from: cell.from, to: cell.to,
       inline: latexCell(cell) })) })) });
   const resizedAt = (at, limit) => customTables || macros.has("\\resizebox") ? null : latexResizedTable(source, at, limit, comments, latexRows);
-  function protectedEnd(from, lineEnd, limit) {
-    const stack = []; let quoted = false;
-    for (let at = from; at < limit; at++) {
-      if (comments.has(at) && !quoted) {
-        const end = Math.min(limit, comments.get(at));
-        if (!stack.length && source.slice(at, end).includes("\n")) return end;
-        at = end - 1; continue;
   /** A table float whose editable parts are its caption, cells and notes, or one protected object. */
   const floatBlock = (at, env, parts) => {
     const mark = fields.length;
@@ -263,6 +256,13 @@ export function parseDocument(source, format) {
     fields.length = mark;
     return opaque(at, env.end);
   };
+  function protectedEnd(from, lineEnd, limit) {
+    const stack = []; let quoted = false;
+    for (let at = from; at < limit; at++) {
+      if (comments.has(at) && !quoted) {
+        const end = Math.min(limit, comments.get(at));
+        if (!stack.length && source.slice(at, end).includes("\n")) return end;
+        at = end - 1; continue;
       }
       const char = source[at];
       if (char === "\\") { at++; continue; }
