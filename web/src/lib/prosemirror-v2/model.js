@@ -581,10 +581,17 @@ export function planMove(snapshot, { id, from, to, targetId, at }) {
   return { source, changes, caret: place + text.length - (end <= place ? text.length : 0) };
 }
 
+// An unclosed LaTeX document has no proven body, even if later text parsed as prose.
+function bodyBlocks({ format, blocks }) {
+  const document = format === "latex" && blocks.find(block => block.documentBody != null);
+  return document ? document.children || [] : blocks;
+}
+
 /** Replace across owned top-level plain paragraphs; native gaps must be whitespace. */
 export function planParagraphSpan(snapshot, { from, to, text }) {
-  if (!snapshot || !Number.isInteger(from) || !Number.isInteger(to) || from >= to || !validText(text) || /[\r\n]/.test(text)) return null;
-  const { source, blocks } = snapshot;
+  if (!snapshot || !Number.isInteger(from) || !Number.isInteger(to) || from >= to || !validText(text)) return null;
+  const { source } = snapshot;
+  const blocks = bodyBlocks(snapshot);
   const contains = (block, at) => block.inline?.length === 1 && block.inline[0].from <= at && block.inline[0].to >= at;
   const first = blocks.findIndex(block => contains(block, from)), last = blocks.findIndex(block => contains(block, to));
   if (first < 0 || last <= first) return null;
@@ -599,11 +606,17 @@ export function planParagraphSpan(snapshot, { from, to, text }) {
   const begin = blocks[first].inline[0], end = blocks[last].inline[0];
   const field = { ...begin, to: end.to, text: source.slice(begin.from, end.to), source };
   const fields = snapshot.fields.slice(); fields[Number(begin.id.slice(1))] = field;
-  const plan = planEdit({ ...snapshot, fields }, { kind: "replace", id: begin.id, from: from - begin.from, to: to - begin.from, text });
+  const multiline = /[\r\n]/.test(text);
+  const owners = multiline ? [{ ...blocks[first], to: blocks[last].to, inline: [field] }] : snapshot.blocks;
+  const plan = planEdit({ ...snapshot, fields, blocks: owners }, { kind: "replace", id: begin.id, from: from - begin.from, to: to - begin.from, text });
   if (!plan) return null;
   const body = plan.source.slice(begin.from, end.to + plan.source.length - source.length), fresh = parseDocument(body, snapshot.format);
-  return fresh.blocks.length === 1 && fresh.blocks[0].kind === "prose" && fresh.fields.length === 1 &&
+  if (!multiline) return fresh.blocks.length === 1 && fresh.blocks[0].kind === "prose" && fresh.fields.length === 1 &&
     fresh.fields[0].text === body && fresh.fields[0].value == null && !fresh.fields[0].marks.length && spelling(fresh.fields[0]) === "native" ? plan : null;
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const expected = source.slice(begin.from, from) + text.replace(/\r\n?|\n/g, newline) + source.slice(to, end.to);
+  return body === expected && !fresh.commentSpans.length && fresh.blocks.every(block => block.kind === "prose" && block.inline?.length &&
+    block.inline.every(field => field.id && field.value == null && !field.marks.length && !field.extents.length && spelling(field) === "native")) ? plan : null;
 }
 
 /** Newlines for one empty paragraph at a line start or the end of the file: two before it and two after, less those already before. */
@@ -619,9 +632,8 @@ function openParagraph({ source, format }, at) {
 
 /** One empty paragraph beside a protected block at top level or directly in a LaTeX document body. */
 export function planParagraph(snapshot, { from, to, side }) {
-  const { source, format, blocks } = snapshot, after = side === "after";
-  const document = format === "latex" && blocks.find(item => item.documentBody != null);
-  const siblings = document ? document.children || [] : blocks;
+  const { source, format } = snapshot, after = side === "after";
+  const siblings = bodyBlocks(snapshot);
   const index = siblings.findIndex(item => item.from <= from && to <= item.to), block = siblings[index];
   // Figures and captioned cells are one object; other containers would need their own syntax inside.
   if (!block || block.kind !== "opaque" && block.role !== "figure" && !block.children?.some(child => child.caption)) return null;
