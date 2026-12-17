@@ -177,11 +177,10 @@ try {
     });
     await requireV2(page, peer);
     console.log(format, "peer writing passed");
-    if (!v2Review) {
-      if (nativeWriting) await checkWriting(page, deployment, format, snapshot);
-      await checkReaderComments(page, deployment, format);
-      console.log(format, "hidden comments passed");
-    }
+    if (!v2Review && nativeWriting) await checkWriting(page, deployment, format, snapshot);
+    await checkReaderComments(page, deployment, format, v2Review, reviewUrl);
+    await requireV2(page);
+    console.log(format, "hidden comments passed");
     if (nativeWriting) {
       await checkIncluded(page, deployment, format, v2Review);
       await requireV2(page);

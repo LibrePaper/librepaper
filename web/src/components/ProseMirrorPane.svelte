@@ -18,7 +18,7 @@
     return typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
       (!recoveryDraft || recoveryDraft.engine === "v2" && (
         recoveryDraft.kind === "object" && typeof recoveryDraft.draft === "string" ||
-        recoveryDraft.kind === "composition" && typeof recoveryDraft.source === "string"));
+        ["composition", "hidden-comment"].includes(recoveryDraft.kind) && typeof recoveryDraft.source === "string"));
   }
   $effect(() => {
     const wanted = wantsV2(), active = v2Active;

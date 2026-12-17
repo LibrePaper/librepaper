@@ -9,7 +9,7 @@ import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { keymap } from "prosemirror-keymap";
 import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
-import { parseDocument } from "./parse.js";
+import { parseDocument, commentIndex } from "./parse.js";
 import { planEdit, planParagraph, planSpan, planParagraphSpan } from "./model.js";
 import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste, pasteText } from "./clipboard.js";
 import { createSourceOverlay } from "./overlay.js";
@@ -284,6 +284,18 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const edit = op => commit(planEdit(snapshot, op), op.kind !== "replace");
   const replace = (from, to, text, transaction = null, isolateUndo = false) => {
+    if (from < to && snapshot.commentSpans?.length) {
+      const start = edgeAt(from, 1), end = edgeAt(to, -1), spans = snapshot.commentSpans;
+      if (Number.isInteger(start) && Number.isInteger(end) && start < end) {
+        const span = spans[commentIndex(spans, start, end)];
+        if (span) {
+          if (!retainedDraft && onRejectedDraft) retainDraft({ engine: "v2", kind: "hidden-comment", source: text,
+            from: span.from, to: span.to, baseSource: source,
+            reason: "transaction-crosses-hidden-comment" }, "transaction-crosses-hidden-comment");
+          return false;
+        }
+      }
+    }
     const field = fieldFor(from, to);
     if (!field) {
       if (!view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to))) {
