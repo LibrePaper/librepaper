@@ -173,3 +173,44 @@ test("Typst title and author metadata map escaped quotes and backslashes", () =>
   assert.equal(author.value, 'Ada "A" Writer');
   assert.equal(wrapper.slice(author.from, author.to), 'Ada \\\"A\\\" Writer');
 });
+
+for (const [format, quote] of [["markdown", '"'], ["quarto", "'"]]) {
+  test(`${format}: title mark step and subsequent typing preserve quoted CRLF metadata`, () => {
+    const source = `---\r\ntitle: ${quote}Quarterly Report${quote} # retained title comment\r\nsubtitle: Unchanged subtitle\r\nauthor: Ada\r\n---\r\n\r\nQuarterly Report remains in the body.\r\n`;
+    const doc = docFor(source, format);
+    let from = null;
+    doc.descendants((node, position, parent) => {
+      if (node.isText && parent.type.name === "metadata_title") from = position + node.text.indexOf("Report");
+    });
+    assert.equal(Number.isInteger(from), true);
+    const before = EditorState.create({ schema, doc });
+    const transaction = before.tr.addMark(from, from + "Report".length, schema.marks.strong.create());
+    const plan = planTransaction({ before, after: before.apply(transaction), source, format,
+      map: createPositionMap(doc, source, format), transactions: [transaction] });
+    const native = source.indexOf("Report");
+    assert.equal(plan.reason, undefined);
+    assert.deepEqual(plan.changes, [{ from: native, to: native + 6, expected: "Report", insert: "**Report**" }]);
+    const expected = source.slice(0, native) + "**Report**" + source.slice(native + 6);
+    assert.equal(plan.source, expected, "only the selected title spelling changes");
+    const fresh = docFor(expected, format);
+    assert.equal(serialize(fresh.toJSON(), format), expected);
+    let caret = null;
+    fresh.descendants((node, position, parent) => {
+      if (node.isText && parent.type.name === "metadata_title" && node.text === "Report") {
+        assert.equal(node.marks.some(mark => mark.type.name === "strong"), true);
+        caret = position + 3;
+      }
+    });
+    assert.equal(Number.isInteger(caret), true);
+    const nextBefore = EditorState.create({ schema, doc: fresh });
+    const typed = nextBefore.tr.insertText("X", caret);
+    const next = planTransaction({ before: nextBefore, after: nextBefore.apply(typed), source: expected, format,
+      map: createPositionMap(fresh, expected, format), transactions: [typed] });
+    const insertion = expected.indexOf("Report") + 3;
+    assert.equal(next.reason, undefined);
+    assert.deepEqual(next.changes, [{ from: insertion, to: insertion, expected: "", insert: "X" }]);
+    const final = expected.slice(0, insertion) + "X" + expected.slice(insertion);
+    assert.equal(next.source, final, "typing retains quotes, comments, sibling fields, body and CRLF");
+    assert.equal(serialize(docFor(final, format).toJSON(), format), final);
+  });
+}

@@ -1,6 +1,5 @@
 import { formattingKind, formattingMark, removesEmptyWrapper, markOpen, markClose, nativeOrder, wrapUncoveredText } from "./wrappers.js";
-import { replaceField, metadataFieldsFor, replaceNativeText } from "./source-edit.js";
-import { replaceMetadataTitle } from "./metadata-title.js";
+import { replaceField, replaceTitle, replaceNativeText } from "./source-edit.js";
 import { inlineChildrenOut } from "./markdown.js";
 import { terminateControlWords } from "./latex-control-word.js";
 import { guardLatexItems } from "./latex-item-text.js";
@@ -13,11 +12,11 @@ import { displayWidth } from "../pipe-tables.js";
 import { listTrail } from "./markdown-lists.js";
 import { structuralChanges } from "./structure.js";
 import { escapeProse, paragraphBoundaryPlan } from "./container-split.js";
-import { parse, serialize, renderInlineChildren } from "./core.js";
+import { parse, serializeBlock, renderInlineChildren } from "./core.js";
 import { Mapping } from "prosemirror-transform";
 import { Slice } from "prosemirror-model";
 import { inScript, isScriptEscape } from "./typst-script-escapes.js";
-import { applySourceChanges, escapeNativeText, joinChangesAtSameStart, minimalChange, nativeNewline, paragraphStartEscape } from "./native.js";
+import { joinBlocks, applySourceChanges, escapeNativeText, joinChangesAtSameStart, minimalChange, nativeNewline, paragraphStartEscape } from "./native.js";
 import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields, spellQuartoVisibleText } from "./quarto-caption.js";
 import { projectComments } from "./comments.js";
 import { scanInlineCode, typstLinks } from "./inline-scanner.js";
@@ -785,6 +784,15 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
     if (fitted || $at.depth === 4) return fitted;
   }
   if (inline) return guardLatexItems(source, format, terminated(inline));
+  if (window.oldChanged.some(block => block.node.type.name === "metadata_title")) {
+    if (!["markdown", "quarto"].includes(format) || window.oldChanged.length !== 1 || window.newChanged.length !== 1 ||
+        window.newChanged[0].node.type.name !== "metadata_title") return null;
+    try {
+      const value = inlineChildrenOut(asJSON(window.newChanged[0].node).content || [], format);
+      const change = replaceTitle({ source, format, value });
+      return change ? change.expected === change.insert ? [] : [change] : null;
+    } catch { return null; }
+  }
   const joined = joinParagraphPlan({ ...window, source, format, map });
   if (joined) return joined;
   const boundary = paragraphBoundaryPlan({ before, after, source, format, map, window, transactions, markOpen, markClose, braceDepth, serializeOneBlock });
@@ -1089,7 +1097,7 @@ function transactionSplices({ before, after, source, format, map, transactions, 
 }
 
 function serializeOneBlock(node, format) {
-  return serialize({ type: "doc", attrs: { prefix: "", suffix: "", source: null, original: null, format }, content: [asJSON(node)] }, format);
+  return serializeBlock(asJSON(node), format);
 }
 /**
  * Delete a range with the wrappers it empties, but leave one of them, empty, where a command would take the text after it.
@@ -1169,25 +1177,10 @@ function escapeTypedSource({ newChanged, after, format, transactions }) {
 }
 function serializeOwnedBlocks({ oldChanged, newChanged, source, format, map }) {
   if (!oldChanged.length || oldChanged.length !== newChanged.length) return null;
-  if (oldChanged.some(block => block.node.type?.name === "metadata_title")) {
-    if (!["markdown", "quarto"].includes(format) || oldChanged.length !== 1 || newChanged.length !== 1 || newChanged[0].node.type?.name !== "metadata_title") return null;
-    const info = metadataFieldsFor(source, format)("metadata_title");
-    if (!info) return null;
-    try {
-      const value = inlineChildrenOut(asJSON(newChanged[0].node).content || [], format);
-      const next = replaceMetadataTitle(source, format, value, info.value);
-      if (typeof next !== "string") return null;
-      if (next === source) return [];
-      const change = minimalChange(source, next);
-      if (change.from < info.from || change.to > info.to) return null;
-      return [change];
-    } catch {
-      return null;
-    }
-  }
   const changes = [];
   for (let i = 0; i < oldChanged.length; i++) {
     const oldBlock = oldChanged[i], newBlock = newChanged[i];
+    if ([oldBlock.node.type.name, newBlock.node.type.name].some(type => type === "metadata_title" || type === "metadata_field")) return null;
     if (!sameNodeType(oldBlock.node, newBlock.node)) return null;
     const entry = mapBlockAt(map, oldBlock);
     if (!entry || !Number.isInteger(entry.start) || !Number.isInteger(entry.end) || entry.start < 0 || entry.end < entry.start || entry.end > source.length) return null;
@@ -1294,11 +1287,7 @@ function afterListPlan({ owner, oldList, nextList, paragraph, source, format }) 
     terminal = listTrail(oldSource, true);
     projected = `${listText}${newline}${newline}${paragraphText}${terminal}`;
   } else {
-    projected = serialize({
-      type: "doc",
-      attrs: { prefix: "", suffix: "", source: newline, original: null, format },
-      content: [nextList, paragraph].map(asJSON),
-    }, format);
+    projected = joinBlocks(serializeBlock, [nextList, paragraph].map(asJSON), format, newline);
     terminal = /(?:\r?\n)+$/.exec(oldSource)?.[0] || "";
     if (terminal && !projected.endsWith(terminal)) projected += terminal;
   }

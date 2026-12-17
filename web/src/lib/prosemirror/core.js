@@ -13,7 +13,7 @@ import { parseTypstGridCells, parseTypstStackHorizontal, parseTypstTitleBlock, p
 import { parseTypstGeometry } from "./typst-geometry.js";
 import { findLinkCandidates, literalLatexLinkLabel } from "./links.js";
 import { fingerprint, joinBlocks, restoreParagraphStart, rewriteSourceRanges, replaceSourceRange } from "./native.js";
-import { parseMarkdown, parseMarkdownInlineOwnership, serializeMarkdown } from "./markdown.js";
+import { parseMarkdown, parseMarkdownInlineOwnership, serializeMarkdown, renderMarkdownBlock } from "./markdown.js";
 import { protect } from "./opaque.js";
 import { balancedGroupEnd, coverTypstLinks, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { projectComments, restoreComments } from "./comments.js";
@@ -1264,8 +1264,8 @@ function renderBlock(n, fmt) {
   const a = n.attrs || {};
   const children = n.content || [];
   if (n.type === "metadata_title" || n.type === "metadata_field") return "";
-  const text = renderInlineChildren(children, fmt);
   if (a.raw && a.original === fingerprint(n)) return a.raw;
+  const text = n.type === "heading" || n.type === "paragraph" ? renderInlineChildren(children, fmt) : "";
   // Keep the exact native wrapper, including short titles, stars and labels.
   if (n.type === "heading" && a.raw) {
     if (fmt === "latex") return serializeLatexHeading(a.raw, text, a.command, Boolean(a.bookLike)) ?? a.raw;
@@ -1582,6 +1582,12 @@ function renderBlock(n, fmt) {
   }
   return children.map(x => renderBlock(x, fmt)).join("\n\n");
 }
+/** Metadata requires its document prefix and cannot be serialized as a block. */
+export function serializeBlock(node, format = "latex") {
+  if (node.type === "metadata_title" || node.type === "metadata_field") throw new Error("Metadata is not a standalone block");
+  return ["markdown", "quarto", "org"].includes(format) ? renderMarkdownBlock(node, format) : renderBlock(node, format);
+}
+
 export function serialize(doc, format = "latex") {
   const a = doc.attrs || {};
   if (a.source != null && a.original && a.original === fingerprint(doc)) return a.source;

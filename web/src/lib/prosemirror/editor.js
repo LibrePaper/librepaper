@@ -17,7 +17,7 @@ import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import { wrapInList, liftListItem, sinkListItem } from "prosemirror-schema-list";
-import { typstRectFigure, parse, serialize, nodeSpecs, markSpecs } from "./core.js";
+import { typstRectFigure, parse, serialize, serializeBlock, nodeSpecs, markSpecs } from "./core.js";
 import { typstFigureShape } from "./typst-figure-shape.js";
 import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
@@ -699,7 +699,7 @@ function makeObjectEditor(view, labels, { getSource, dialogs }) {
     const attr = node.type.name === "quarto_cell" || node.type.name === "literal" || footnoteDefinition(node) ? "raw" : expressionAttr(node.attrs) ?? ("key" in node.attrs ? "key" : null);
     if (!attr) return false;
     const nativeValue = footnoteDefinition(node)
-      ? serialize({ type: "doc", content: [node.toJSON()] }, node.attrs.format)
+      ? serializeBlock(node.toJSON(), node.attrs.format)
       : node.type.name === "quarto_cell" ? renderQuartoCell(node) : node.attrs[attr] ?? "";
     const initialValue = String(nativeValue).replace(/\r\n?/g, "\n");
     const owner = recovered?.owner || { pos, type: node.type.name, attr, value: node.attrs[attr], raw: node.attrs.raw ?? null };

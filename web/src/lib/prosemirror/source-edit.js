@@ -1,5 +1,5 @@
 import { encodeTypstProse, decodeTypstProse, typstFrontmatter } from "./typst-frontmatter.js";
-import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metadata-title.js";
+import { encodeMetadataTitle, findMetadataTitle, metadataPrefix, replaceMetadataTitle } from "./metadata-title.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { findLatexMetadataFields } from "./latex-metadata.js";
 import { spellsText } from "./escaped-text.js";
@@ -59,6 +59,18 @@ export function replaceField({ source, format, field, from, to, oldText, text, v
   return insert == null ? null : { from, to, expected, insert };
 }
 
+
+/** Whole-title fallback for styled content that cannot be edited as one literal range. */
+export function replaceTitle({ source, format, value }) {
+  if (typeof source !== "string" || typeof value !== "string" || !["markdown", "quarto"].includes(format)) return null;
+  const info = metadataFieldsFor(source, format)("metadata_title");
+  if (!info) return null;
+  const next = replaceMetadataTitle(source, format, value, info.value);
+  if (next == null) return null;
+  if (next === source) return { from: info.from, to: info.from, expected: "", insert: "" };
+  const change = minimalChange(source, next);
+  return change.from < info.from || change.to > info.to ? null : change;
+}
 
 /** Execute an already-owned native range; editor adapters do not walk again. */
 export function replaceNativeText({ source, format, from, to, text, expected = null, marks = [], covered = [], prefix = "", removePrevious = 0 }) {

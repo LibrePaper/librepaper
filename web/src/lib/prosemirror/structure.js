@@ -1,6 +1,6 @@
 import { blankParagraphPadding } from "./blank-paragraphs.js";
 import { escapeProse } from "./container-split.js";
-import { serialize } from "./core.js";
+import { serializeBlock } from "./core.js";
 import { latexHeadingCommandForLevel, parseTypstHeading } from "./headings.js";
 import { blankEnd, blankStart, escapeNativeText, isBlankText, minimalChange, nativeNewline } from "./native.js";
 import { typstListEnd } from "./typst-lists.js";
@@ -230,7 +230,8 @@ function vimPaste({ before, after, source, map, transactions }) {
   const target = entryAt(map, oldBlocks[targetIndex]);
   if (target?.end == null || target.start == null) return null;
   const { format } = before.doc.attrs, newline = nativeNewline(source);
-  const payload = serialize({type:"doc", content:[inserted.toJSON()]}, format).trim();
+  if (["metadata_title", "metadata_field"].includes(nodeType(inserted))) return null;
+  const payload = serializeBlock(inserted.toJSON(), format).trim();
   if (!payload) return null;
   const blank = blankParagraphPadding(map, oldBlocks[targetIndex].from + 1, source, format);
   if (blank) return oneSplice(blank.offset, blank.offset, "", blank.before + payload + blank.after, map.spans || []);
@@ -331,7 +332,7 @@ function crossParagraphReplacement({ before, after, source, format, map, transac
 }
 
 const isTypstList = node => Boolean(node?.attrs.environment?.startsWith("typst-list-"));
-const writeTypst = node => serialize({ type: "doc", attrs: { prefix: "", suffix: "", source: null, original: null, format: "typst" }, content: [node.toJSON()] }, "typst");
+const writeTypst = node => serializeBlock(node.toJSON(), "typst");
 /** A paragraph that the source does not hold yet, with its typed text escaped. */
 const newProse = node => node.type.create(node.attrs, escapeProse(node.content.content, "typst", true));
 

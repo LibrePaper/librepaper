@@ -1316,6 +1316,8 @@ function renderBlock(value, format) {
   return `${attrs.leading ?? attrs.raw?.match(/^\s*/)?.[0] ?? ""}${rendered}${trailing}`;
 }
 
+export { renderBlock as renderMarkdownBlock };
+
 export function serializeMarkdown(doc, format = doc.attrs?.format || "markdown") {
   if (!["markdown", "quarto", "org"].includes(format)) throw new Error(`Unsupported format ${format}`);
   const attrs = doc.attrs || {};
