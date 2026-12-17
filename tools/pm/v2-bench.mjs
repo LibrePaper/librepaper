@@ -1,3 +1,4 @@
+import { buildDocument } from "./v2-workload.mjs";
 /* Real-browser typing benchmark for the standalone V2 page (tools/pm/v2.html).
  *
  * Usage, from the repository root:
@@ -48,36 +49,6 @@ const SPECIAL = { latex: "%", typst: "#", markdown: "*", quarto: "*" };
 
 for (const format of FORMATS) if (!SPECIAL[format]) throw new Error(`unknown format ${format}`);
 for (const value of [REPEATS, SESSION_OPS, ...SIZES]) if (!Number.isInteger(value) || value < 1) throw new Error("sizes, repeats and session ops must be positive integers");
-
-/// One unit per index: a heading, a rich prose paragraph with inline math and
-/// bold, a plain paragraph (the only place Enter splits, since V2 splits only
-/// single-field plain paragraphs), a list and a table. Each paragraph starts with
-/// a unique marker that the script finds again after each edit, so no offsets
-/// are stored.
-function unit(format, n) {
-  const bold = format === "latex" ? `\\textbf{bold ${n}}` : format === "typst" ? `*bold ${n}*` : `**bold ${n}**`;
-  const heading = format === "latex" ? `\\section{Section ${n}}` : format === "typst" ? `= Section ${n}` : `## Section ${n}`;
-  const prose = `Paragraph ${n} opens here with prose, math $x_${n}^2 + y$ and ${bold} text that keeps going.`;
-  const plain = `Plain ${n} stays here as ordinary text.`;
-  const list = format === "latex" ? `\\begin{itemize}\n\\item First item ${n}\n\\item Second item ${n}\n\\end{itemize}` : `- First item ${n}\n- Second item ${n}`;
-  const table = format === "latex" ? `\\begin{tabular}{lr}\nGroup & Mean \\\\\nA${n} & 1.0 \\\\\n\\end{tabular}`
-    : format === "typst" ? `#table(columns: 2, [Group], [Mean], [A${n}], [1.0])`
-      : `| Group | Mean |\n| --- | ---: |\n| A${n} | 1.0 |`;
-  return [heading, prose, plain, list, table].join("\n\n");
-}
-
-/// A document of at least `bytes` characters (ASCII, so bytes too).
-function buildDocument(format, bytes) {
-  const head = format === "latex" ? "\\documentclass{article}\n\\begin{document}\n" : format === "quarto" ? '---\ntitle: "Typing bench"\n---\n\n' : "";
-  const foot = format === "latex" ? "\n\\end{document}\n" : "\n";
-  let body = "";
-  let paragraphs = 0;
-  while (head.length + body.length + foot.length < bytes) {
-    paragraphs += 1;
-    body += (paragraphs > 1 ? "\n\n" : "") + unit(format, paragraphs);
-  }
-  return { source: head + body + foot, paragraphs };
-}
 
 /// Offset just after a paragraph's marker text, found in the current source.
 function anchor(source, marker) {

@@ -1,3 +1,4 @@
+import { buildDocument, workloadTargets } from "./v2-workload.mjs";
 import assert from "node:assert/strict";
 
 const stats = values => {
@@ -6,6 +7,13 @@ const stats = values => {
   return { count: sorted.length, p50: percentile(0.5), p95: percentile(0.95) };
 };
 function documentFor(format) {
+  if (process.env.LIBREPAPER_PM_V2_DENSE === "1") {
+    const bytes = Number(process.env.LIBREPAPER_PM_V2_BYTES || 102400);
+    assert.equal(Number.isInteger(bytes) && bytes > 0, true, "LIBREPAPER_PM_V2_BYTES must be a positive integer");
+    const doc = buildDocument(format, bytes);
+    assert.equal(doc.paragraphs > 0, true, "Dense workload needs at least one unit");
+    return { ...doc, units: doc.paragraphs, ...workloadTargets(doc) };
+  }
   const open = format === "latex" ? "\\documentclass{article}\n\\begin{document}\n\n" : "";
   const close = format === "latex" ? "\n\\end{document}\n" : "\n";
   let source = open, units = 0;
@@ -29,13 +37,16 @@ export async function checkV2AppBench(page) {
     assert.equal(await page.locator(".pmv2-content").count(), 1);
   };
   try {
-    for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    const formats = ["latex", "typst", "markdown", "quarto"];
+    const requested = process.env.LIBREPAPER_PM_V2_FORMAT;
+    assert.equal(!requested || formats.includes(requested), true, "LIBREPAPER_PM_V2_FORMAT must name one supported format");
+    for (const format of requested ? [requested] : formats) {
       const doc = documentFor(format);
       for (const kind of ["plain-interior", "rich-marker"]) {
         await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: doc.source });
         await page.locator(".pmv2-content").waitFor({ state: "visible" });
         await page.waitForFunction(count => document.querySelectorAll(".pmv2-rendered-math").length === count, doc.formulas, { timeout: 300000 });
-        const marker = kind === "plain-interior" ? `Plain ${doc.middle} stays here as ordinary` : `Paragraph ${doc.middle} opens`;
+        const marker = doc.markers?.[kind] ?? (kind === "plain-interior" ? `Plain ${doc.middle} stays here as ordinary` : `Paragraph ${doc.middle} opens`);
         const offset = kind === "plain-interior" ? marker.length - 4 : marker.length;
         const point = await page.evaluate(async ({ marker, offset }) => {
           await document.fonts.ready;
@@ -103,10 +114,10 @@ export async function checkV2AppBench(page) {
             if (probe) { window.removeEventListener("keydown", probe.listener, true); probe.view.setProps({ handleTextInput: probe.original }); delete window.__v2AppBench; }
           });
         }
-        results.push({ format, kind, characters: doc.source.length, frame: stats(frame), inputHandler: stats(handler) });
+        results.push({ format, kind, ...(doc.markers ? { workload: "dense-shared", units: doc.units, formulas: doc.formulas } : {}), characters: doc.source.length, frame: stats(frame), inputHandler: stats(handler) });
       }
     }
   } finally { await page.evaluate(url => history.replaceState(null, "", url), originalUrl); }
-  console.log(JSON.stringify({ v2AppBench: results, method: "Real app Loro/CodeMirror host; 30 checked ASCII keys after warmup. Frame: capture keydown to RAF+task. Input handler: synchronous V2 handleTextInput including guarded source/host commit and projection, excluding earlier browser events and later layout/paint. Correctness reads outside timing; input instrumentation adds overhead. Nearest-rank percentiles; synthetic mostly-prose ASCII documents." }));
+  console.log(JSON.stringify({ v2AppBench: results, method: (process.env.LIBREPAPER_PM_V2_DENSE === "1" ? "Shared dense standalone workload. " : "") + "Real app Loro/CodeMirror host; 30 checked ASCII keys after warmup. Frame: capture keydown to RAF+task. Input handler: synchronous V2 handleTextInput including guarded source/host commit and projection, excluding earlier browser events and later layout/paint. Correctness reads outside timing; input instrumentation adds overhead. Nearest-rank percentiles; synthetic mostly-prose ASCII documents." }));
   return results;
 }
