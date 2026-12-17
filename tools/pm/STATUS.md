@@ -81,7 +81,7 @@ node tools/pm/performance-report.mjs /path/to/saved-browser-log
 
 ## Local Chromium measurements
 
-On the integration worktree based on `b4863320a`, Chromium 157 on Linux (Ryzen AI 7 PRO 450) passed all 24 format and workload combinations across five trials each. The highest dispatch median was 5.0 ms and the highest dispatch p95 was 7.8 ms. The highest p95 to the second animation frame was 35.6 ms. Sampled scroll and paragraph movement stayed at 0 CSS pixels. These measurements cover the uncommitted syntax expansion, before the final Markdown list and metadata changes.
+On the clean application revision `d44af0c53`, Chromium 157 on Linux (Ryzen AI 7 PRO 450) passed all 24 format and workload combinations across five trials each. The highest dispatch median was 5.1 ms and the highest dispatch p95 was 8.5 ms. The highest p95 to the second animation frame was 39.4 ms. Sampled scroll and paragraph movement stayed at 0 CSS pixels. Both default and interaction browser suites passed, including Japanese input via the Chromium debugging protocol in plain and aligned grid tables, styled footnote removal and undo, and source-dialog edits to Quarto captions and Markdown metadata.
 
 [Dispatch results](dispatch-results.csv) include all 24 format and workload pairs per revision, recorded on an AMD Ryzen AI 7 PRO 450 with headless Chromium 157.0.8103.78. Each pair received five trials of 20 identical letter insertions at a fixed word boundary. This intentionally exercises repeated characters. The synthetic 1,531-line fixture differs from the historical manuscript that timed out. These local runs leave the reference-machine comparison open.
 
