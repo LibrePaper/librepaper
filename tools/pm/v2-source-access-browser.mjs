@@ -143,6 +143,42 @@ export async function checkV2SourceAccess(page) {
     assert.equal(await notes.allTextContents().then(text => text.join("")), noteText, `${format}: later text stays outside the note`);
   }
 
+  // planSpan's hidden-source refusal: visible endpoints straddle an inline comment.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  for (const [format, comment] of [["latex", "% hidden\n"], ["typst", "/* hidden */"], ["markdown", "<!-- hidden -->"], ["quarto", "<!-- hidden -->"]]) {
+    for (const action of ["typing", "paste"]) {
+      const source = `Alpha ${comment}Beta.\n\nFollowing.`;
+      await mount(format, source);
+      await page.evaluate(({ from, to }) => window.pmV2Demo.editor.selectSource(from, to), { from: 2, to: source.indexOf("Beta") + 2 });
+      const geometry = () => page.evaluate(() => {
+        const view = window.pmV2Demo.editor.view;
+        const paragraph = [...view.dom.querySelectorAll("p")].find(node => node.textContent === "Following.");
+        const rect = paragraph.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, scrollX, scrollY, focus: document.activeElement === view.dom };
+      });
+      const before = await geometry();
+      assert.equal(before.focus, true, `${format}: ${action} begins in the editor`);
+      if (action === "typing") await page.keyboard.type("X");
+      else {
+        await page.evaluate(() => navigator.clipboard.writeText("replacement"));
+        await press(`${modifier}+v`);
+      }
+      const status = page.locator(".pmv2-edit-status");
+      await status.waitFor({ state: "visible" });
+      assert.equal(await status.getAttribute("role"), "status", `${format}: ${action} refusal is announced politely`);
+      assert.equal(Boolean((await status.textContent()).trim()), true, `${format}: ${action} refusal has localized feedback`);
+      await sourceIs(source, `${format}: ${action} cannot cross hidden source`);
+      const after = await geometry();
+      assert.equal(after.focus, true, `${format}: ${action} refusal retains editor focus`);
+      for (const key of ["x", "y", "scrollX", "scrollY"]) assert.ok(Math.abs(after[key] - before[key]) <= 1, `${format}: ${action} refusal preserves ${key}`);
+      const later = source.indexOf("Following") + 9;
+      await select(later);
+      await page.keyboard.type("Z");
+      await sourceIs(source.slice(0, later) + "Z" + source.slice(later), `${format}: accepted edit follows refusal`);
+      assert.equal(await status.evaluateAll(nodes => nodes.every(node => !node.textContent.trim() || node.hidden)), true, `${format}: accepted typing clears refusal feedback`);
+    }
+  }
+
   // Source that no longer closes becomes one protected object, and nothing is lost.
   for (const [format, block, broken] of [["quarto", front, front.slice(0, -4)], ["latex", float, float.slice(0, -"\n\\end{table}".length)]]) {
     const source = `${block}\n\nAfter.`, damaged = `${broken}\n\nAfter.`;

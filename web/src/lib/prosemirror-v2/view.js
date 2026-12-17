@@ -74,6 +74,24 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
   onUndo = () => false, onRedo = () => false, onRejectedDraft = () => {}, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
   let snapshot, ranges, objects, view, overlay, renderContext = "";
+  const editStatus = document.createElement("div");
+  editStatus.className = "pmv2-edit-status";
+  editStatus.setAttribute("role", "status");
+  editStatus.setAttribute("aria-live", "polite");
+  editStatus.setAttribute("aria-atomic", "true");
+  host.append(editStatus);
+  let statusTimer = null;
+  const clearEditStatus = () => {
+    if (statusTimer == null) return;
+    clearTimeout(statusTimer);
+    statusTimer = null;
+    editStatus.textContent = "";
+  };
+  const refusedEdit = () => {
+    if (statusTimer != null) return;
+    editStatus.textContent = m.pm_edit_not_applied();
+    statusTimer = setTimeout(clearEditStatus, 5000);
+  };
   let nativeVimRegister = null;
   let retainedDraft = recoveryDraft;
   const retainDraft = (record, reason) => { retainedDraft = record; try { onRejectedDraft(record, reason); } catch { /* Keep the local copy. */ } };
@@ -250,6 +268,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     try { if (onChange({ ...plan, baseSource, isolateUndo }) !== true) return false; }
     catch { return false; }
     setSource(plan.source, format, plan.caret, transaction);
+    clearEditStatus();
     return true;
   };
   const edit = op => commit(planEdit(snapshot, op), op.kind !== "replace");
@@ -422,7 +441,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       // IME updates may replace the entire DOM text node; its native default
       // transaction carries the caret inside that replacement.
       if (from !== to && typeof defaultTr === "function") view.dispatch(defaultTr());
-      else replace(from, to, text);
+      else if (!replace(from, to, text)) refusedEdit();
       return true;
     },
     handleDOMEvents: {
@@ -435,8 +454,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (!text) return true;
       const { from, to } = view.state.selection, field = fieldFor(from, to), range = field && ranges.get(field.id);
       const normalized = pasteText(snapshot, field, text);
-      if (normalized == null) return true;
-      if (normalized !== text) { replace(from, to, normalized, null, true); return true; }
+      if (normalized == null) { refusedEdit(); return true; }
+      if (normalized !== text) { if (!replace(from, to, normalized, null, true)) refusedEdit(); return true; }
       const localFrom = field && nativeLocal(field, from - range.from), localTo = field && nativeLocal(field, to - range.from);
       let plan = field && richClipboard.paste(snapshot, field, localFrom, localTo, text, data.getData(richClipboardType));
       if (!plan && field && data.getData("text/html") && slice?.content) {
@@ -458,8 +477,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         const plain = text.replace(/\r\n/g, "\n");
         if (valid && marked && (texts.join("\n") === plain || texts.join("\n\n") === plain)) plan = planStyledPaste(snapshot, field, localFrom, localTo, runs);
       }
-      if (plan) commit(plan, true);
-      else replace(from, to, text);
+      if (!(plan ? commit(plan, true) : replace(from, to, text))) refusedEdit();
       return true;
     },
     dispatchTransaction(transaction) {
@@ -501,6 +519,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       }
       // Reapply authoritative state after rejected DOM mutations as well.
       view.updateState(view.state);
+      refusedEdit();
     },
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
@@ -542,5 +561,5 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (focus) view.focus();
       return true;
     },
-    destroy() { overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
+    destroy() { clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
 }

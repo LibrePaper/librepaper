@@ -1,4 +1,5 @@
 {
+  "pm_edit_not_applied": "This edit wasn’t applied. Try editing the source.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "This edit crosses a hidden comment. Your source is unchanged. Open Source mode to edit around the comment.",
   "pm_edit_in_source": "Edit in Source mode",
