@@ -123,6 +123,14 @@ CONF
           sleep .1
         done
         ((attempt < 100)) || { echo "Private AT-SPI registry unavailable." >&2; exit 1; }
+        # Polling a block-buffered log can miss the last utterance until the
+        # next keyboard event. Only change logging in this disposable profile.
+        mkdir -p "$XDG_DATA_HOME/orca"
+        cat > "$XDG_DATA_HOME/orca/orca-customizations.py" <<PYTHON
+from orca import debug
+if hasattr(debug.debugFile, "reconfigure"):
+    debug.debugFile.reconfigure(line_buffering=True)
+PYTHON
         orca --debug-file="$LIBREPAPER_PM_ORCA_LOG" &
         reader_pid=$!
         children+=("$reader_pid")

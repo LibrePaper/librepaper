@@ -87,7 +87,7 @@ The Linux Chromium 157 trial used IBus 1.5.33 and Anthy 1.5.17. In each of the f
 
 Two early attempts timed out waiting for a Quarto commit. One trace ended before any composition-end event. With 90 ms spacing for the native keys and an explicit wait for trusted composing input, three consecutive runs passed in all four formats. The cause of the missed event has not been isolated.
 
-The Chromium accessibility check in [reading-order.mjs](reading-order.mjs) inspects inline and display equations in the accessibility tree. Each keeps its localized action name and exposes its expression as a description without source comments. The test also checks heading order and a single caption. A screen reader still needs to verify how these expressions are announced.
+The Chromium accessibility check in [reading-order.mjs](reading-order.mjs) inspects inline and display equations in the accessibility tree. Each keeps its localized action name and exposes its expression as a description without source comments. The test also checks heading order and a single caption. The Linux speech check below covers simple addition. Complex notation and interactive editing still need evaluation.
 
 ## Linux desktop and screen-reader trials
 
@@ -95,7 +95,8 @@ The three X11 launchers share a temporary display, home and D-Bus setup. Each in
 
 - Run `tools/pm/desktop-linux-x11.sh` with the debug Tauri and CLI binaries built, or set `LIBREPAPER_PM_DESKTOP_BIN` and `LIBREPAPER_BIN` to the executables. The real Linux Tauri shell loads the editor harness from a loopback server. In LaTeX, Typst, Markdown and Quarto a trusted native keystroke beside a hidden comment preserved headings, adjacent bold text, exact source and focus. Undo restored the source. The first trial exposed a rejected edit immediately before a LaTeX comment followed by bold text. [Regression tests](comment-mark-edge.test.mjs) cover plain and styled insertion at that boundary.
 - Run `tools/pm/orca-x11.sh` with Chromium, Orca, gdbus, at-spi2-registryd, speech-dispatcher and sd_dummy on PATH. The accessibility bus service must be discoverable through XDG_DATA_DIRS. Orca 50.3 with Chromium 157 delivered three paragraphs in order in all four formats with Ctrl+Home and Ctrl+Down. Its speech log contained no hidden comment text and traversal preserved the source. Speech Dispatcher uses a dummy output module. This checks the words Orca requests, without assessing audio quality.
-- Plain Down sometimes reached the last paragraph without Orca announcing it. The debug log showed a caret event for that paragraph that Orca ignored because it considered the focus document different. The cause remains open. These short trials do not establish usability over a writing session or screen-reader handling of equations, tables and dialogs.
+- Run `LIBREPAPER_PM_ORCA_MATH=1 tools/pm/orca-x11.sh` to include native Tab navigation to inline and display math. In LaTeX, Typst, Markdown and Quarto, Orca announced “Edit equation”, “button” and the expressions `x + 7` and `z + 9`. The hidden comment inside the display formula stayed silent. The check compares the source before and after each focus change. One subsequent run with several other tests active missed the Quarto display readout even though the formula received focus. The harness now pauses between Tab presses, flushes the private speech log line by line and checks the complete expression, including the operator. Paragraph checks use a separate response window per key so a focus announcement before Ctrl+Home cannot stand in for the next paragraph. Rapid traversal remains unverified.
+- Plain Down sometimes reached the last paragraph without Orca announcing it. The debug log showed a caret event for that paragraph that Orca ignored because it considered the focus document different. The cause remains open. These short trials do not establish usability over a writing session or screen-reader handling of complex equations, tables and dialogs.
 
 ## Local Chromium measurements
 
@@ -191,6 +192,27 @@ A Chromium run with 240 edits per format passed exact source and history checks.
 - A local long-session run on `98b6c1954` completed 360 edits in each format, with exact source checks and full undo and redo. Dispatch p95 ranged from 3.4 to 4.9 ms and approximate input-to-paint p95 from 34.3 to 34.6 ms. DOM counts stayed constant within each format. Heap samples do not establish a memory bound. The run reported a dirty working tree while the benchmark log was being added.
 
 - The [signed-in trial scenario](../../web/tests/e2e/visual-trial-browser.mjs) passed with Markdown and Typst allowed. Both required explicit opt-in and supported switching back to Source, undo and reopening. LaTeX and Quarto stayed in Source with the switch hidden.
+
+### Extended automated history run
+
+At revision `93bcc3e6b`, Chromium 157.0.8103.78 on Linux x86-64 (Ryzen AI 7 PRO 450) typed 1,000 separate tokens per format into 1,531-paragraph chapters. Each format passed exact source checks after each edit, every twelfth edit's undo and redo, full undo and full redo. All 87 live DOM samples per format had the same element count within that format. Some other trials ran concurrently, so these timings describe this run only.
+
+| Format | Dispatch median / p95 (ms) | Second-frame p95 (ms) | Sampled peak JS heap (MiB) |
+|---|---:|---:|---:|
+| LaTeX | 2.1 / 5.2 | 34.7 | 188.4 |
+| Typst | 2.7 / 7.0 | 35.3 | 187.9 |
+| Markdown | 1.4 / 4.4 | 35.3 | 201.2 |
+| Quarto | 1.5 / 4.5 | 35.2 | 205.1 |
+
+Dispatch samples include history operations. Occasional second-frame samples exceeded 100 ms. These generated sessions exercise the editor under load. The blinded author trials remain open.
+
+### Closing an editor and changing sessions
+
+Use `LIBREPAPER_PM_LONG_SESSION=1 LIBREPAPER_PM_LONG_SESSION_RETAINED_MEMORY=1 node web/tests/browser/prosemirror-browser.mjs` for the separate Chromium retention check. This mode pauses outside timed phases, requests two garbage collections per sample and uses a new debugger session per sample so the inspector can release its references. It records aggregate heap and DOM counts, then uses a weak reference to check whether a paragraph from the old editor is still alive three seconds after mounting another paper.
+
+In a six-edit LaTeX reproduction, the closed chapter remained reachable through the Loro undo manager's callbacks. Chromium reported 3,154 detached nodes after switching papers. Releasing the manager on editor teardown reduced that count to one. With 48 edits, full undo and full redo in each of the four formats, the sampled paragraph was collected and Chromium reported one detached node in each case. This checks component teardown. Switching between files in an open project intentionally retains per-file state.
+
+The [session-switch check](session-drafts-browser.mjs) failed before recovery drafts were scoped to the owning document. It passed in Chromium, Firefox and WebKit with the fix. The same editor opens a second document copied from the first, with the same file ID. Both drafts survive independently, including a draft reported during teardown. Discarding one leaves the other intact. Use `LIBREPAPER_PM_SESSION_DRAFTS=1 node web/tests/browser/prosemirror-browser.mjs` for this case alone.
 
 For a repeatable long editing session across all four formats, use `LIBREPAPER_PM_LONG_SESSION=1`. Each format mounts a 1,531-paragraph chapter with one unique edit target per paragraph, makes 48 edits, checks exact native text after every edit, periodically checks undo/redo, then undoes and redoes the complete session. The report includes phase timings, dispatch and input-to-paint samples, heap samples when the browser exposes them, DOM node counts, and ProseMirror history depths when available. Set `LIBREPAPER_PM_LONG_SESSION_FORMATS` to a comma-separated format subset or `LIBREPAPER_PM_LONG_SESSION_OPERATIONS` to change the edit count. The fixture grows to provide at least 1,531 distinct paragraph targets. This is an opt-in diagnostic; heap availability varies by browser.
 

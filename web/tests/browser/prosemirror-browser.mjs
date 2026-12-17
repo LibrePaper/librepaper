@@ -46,6 +46,7 @@ import { checkThreepart } from "../../../tools/pm/threepart-browser.mjs";
 import { checkSubfloat } from "../../../tools/pm/subfloat-browser.mjs";
 import { checkTableSpaces } from "../../../tools/pm/table-space-browser.mjs";
 import { checkGridEditing } from "../../../tools/pm/grid-browser-cases.mjs";
+import { checkSessionDraftRecovery } from "../../../tools/pm/session-drafts-browser.mjs";
 import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browser-cases.mjs";
 import { checkListEnter } from "../../../tools/pm/list-enter-browser-cases.mjs";
 import { checkHiddenComments } from "../../../tools/pm/hidden-comments-browser.mjs";
@@ -175,6 +176,27 @@ const pageSource = [
   `window.addTestFile = (path,text) => current.session.addText(path,text);
   window.showTestFile = async (id,format) => { current.file=id; current.format=format; current.component.$set({file:id,format}); await tick(); };`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
+  `window.prepareCopiedSession = () => {
+    const first = current.session;
+    const second = joinSession({send:()=>{},mayEdit:true});
+    second.doc.import(first.doc.export({mode:"snapshot"}));
+    window.draftSessions = {first,second,file:current.file,component:current.component};
+    return current.file;
+  };
+  window.selectCopiedSession = async which => {
+    const pair = window.draftSessions;
+    if (!pair || pair.component !== current.component) throw Error("The mounted Editor changed");
+    current.session = pair[which];
+    current.component.$set({session:current.session,file:pair.file});
+    await tick();
+  };
+  window.disposeCopiedSession = async () => {
+    const pair = window.draftSessions;
+    if (!pair) return;
+    await window.selectCopiedSession("first");
+    pair.second.leave();
+    delete window.draftSessions;
+  };`,
   `window.nativePositionAt = (x,y) => { const pm=document.querySelector(".pm-paper").pmEditor; const point=pm.posAtCoords({left:x,top:y}); const map=createPositionMap(pm.state.doc,window.currentText(),current.format); return point ? map.toSource(point.pos,1) : null; }; window.coordsAtNative = offset => { const pm=document.querySelector(".pm-paper").pmEditor; const map=createPositionMap(pm.state.doc,window.currentText(),current.format); const pos=map.toVisual(offset,1); return pos == null ? null : pm.coordsAtPos(pos); };`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.remoteDelete = (from, to) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).delete(from,to-from); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
@@ -284,6 +306,7 @@ try {
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
     if (orca) await checkOrca(page);
+    else if (process.env.LIBREPAPER_PM_SESSION_DRAFTS === "1") await checkSessionDraftRecovery(page);
     else if (nativeIme) await checkNativeIme(page);
     else if (process.env.LIBREPAPER_PM_HELDOUT_ONLY === "1") {
       await runHeldoutCases(page);
@@ -583,6 +606,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkFigureGallery(page);
   await checkTypstFigureShapes(page);
   await checkDialogDraftRecovery(page);
+  await checkSessionDraftRecovery(page);
   await checkPortableComposition(page);
   if (engineName === "chromium") await checkImeComposition(page);
   else console.log(engineName, "CDP composition test requires Chromium");

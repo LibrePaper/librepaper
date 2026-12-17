@@ -1055,7 +1055,19 @@
   /** @type {any} */
   let pmTarget = $state.raw(null);
   let pmPane = $state.raw(null);
-  let pmRecoveryByFile = $state({});
+  const pmRecoveryByDocument = new WeakMap();
+  let pmRecoveryRevision = $state(0);
+  const pmRecoveryByFile = $derived.by(() => {
+    void pmRecoveryRevision;
+    return pmTarget?.owner ? pmRecoveryByDocument.get(pmTarget.owner) ?? {} : {};
+  });
+  function makePMTarget(owner, id, targetView, path) {
+    return { owner, id, view: targetView, path,
+      // Teardown may report a draft after the next document became active.
+      // Bind ownership when creating the pane, not when receiving its callback.
+      onRecovery: (fileId, recovery) => updatePMRecovery(owner, fileId, recovery),
+    };
+  }
   const pmReview = $derived({
     comments: pmReviewComments,
     authors: pmReviewAuthors,
@@ -1072,12 +1084,14 @@
       else localCleanView = Boolean(value);
     },
   });
-  function updatePMRecovery(id, recovery) {
-    if (!id) return;
-    const next = { ...pmRecoveryByFile };
+  function updatePMRecovery(owner, id, recovery) {
+    if (!owner || !id) return;
+    const next = { ...pmRecoveryByDocument.get(owner) };
     if (recovery) next[id] = recovery;
     else delete next[id];
-    pmRecoveryByFile = next;
+    if (Object.keys(next).length) pmRecoveryByDocument.set(owner, next);
+    else pmRecoveryByDocument.delete(owner);
+    pmRecoveryRevision++;
   }
   const useProseMirror = $derived(visual && editable && pmTarget && ["latex", "typst", "markdown", "quarto", "org"].includes(documentFormat(pmTarget.path)));
   let view = null;
@@ -2316,7 +2330,7 @@
     reportFormat(view);
     syncSearch(view);
     showing = id;
-    pmTarget = { id, view, path: pathOfDoc(session.doc, id) };
+    pmTarget = makePMTarget(document_, id, view, pathOfDoc(document_, id));
     syncSourceLanguage(view, id);
     announced = "";
     // A file this browser has open is where its caret is, which is what the
@@ -2371,7 +2385,7 @@
         parent: host,
       });
       if (showing) {
-        pmTarget = { id: showing, view, path: pathOfDoc(session.doc, showing) };
+        pmTarget = makePMTarget(session.doc, showing, view, pathOfDoc(session.doc, showing));
         syncSourceLanguage(view, showing);
       }
       untrack(() => viewCallbacks.set(view, { onsave, onquit }));
@@ -2432,6 +2446,12 @@
         cancelAnimationFrame(formatFrame);
         formatFrame = 0;
         view?.destroy();
+        // Plugin destruction first removes document subscriptions and finishes
+        // Vim's merge-boundary cleanup. The manager owns WASM callbacks that
+        // capture the binding's UndoPluginValue (and its EditorView), so merely
+        // dropping the JS reference leaves the closed editor rooted in WASM.
+        // It is shared across this lifecycle's files and is freed only here.
+        undoManager?.free();
         insertTargets.clear();
         // Cached states embed their UndoManager. Reset both caches together;
         // retaining one while clearing the other makes menu availability and
@@ -2560,8 +2580,8 @@
 </script>
 
 {#if useProseMirror && pmTarget}
-  {#key pmTarget.id}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={updatePMRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} />
+  {#key pmTarget}
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>
@@ -2572,7 +2592,7 @@
       : pmRecoveryByFile[pmTarget.id].kind === "composition" ? m.pm_composition_conflict()
       : pmRecoveryByFile[pmTarget.id].reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid()}</summary>
     <textarea readonly aria-label={m.pm_source()} value={pmRecoveryByFile[pmTarget.id].draft ?? pmRecoveryByFile[pmTarget.id].source} style="display:block;width:100%;max-height:10rem;margin-top:.45rem;padding:.4rem;resize:vertical;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:.8rem/1.4 ui-monospace,monospace"></textarea>
-    <button type="button" onclick={() => updatePMRecovery(pmTarget.id, null)}>{m.pm_discard()}</button>
+    <button type="button" onclick={() => updatePMRecovery(pmTarget.owner, pmTarget.id, null)}>{m.pm_discard()}</button>
   </details>
 {/if}
 

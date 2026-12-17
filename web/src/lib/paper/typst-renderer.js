@@ -57,6 +57,7 @@ const FRAME_MARK_HTML = '<div id="lp-frame-mark"></div>';
  *   unframe: (html: string, prefix: string) => string,
  *   mathCss: string,
  *   setProject: (project: PaperProject) => void,
+ *   destroy: () => void,
  *   prepare: (project: PaperProject, preamble: string, onUpdate?: () => void) => Promise<boolean>,
  * }} TypstPaperRenderer
  */
@@ -217,7 +218,9 @@ export async function createTypstPaperRenderer(bytes, { fetchNeeds = fetchPackag
   let preparedKey = "";
   /** @type {Promise<boolean> | null} */
   let preparing = null;
-  let again = false;
+  let destroyed = false;
+  /** @type {{ project: PaperProject, preamble: string, onUpdate: () => void, promise: Promise<boolean>, resolve: (changed: boolean) => void } | null} */
+  let queued = null;
 
   /**
    * Figures the sources name that are not project files: those of the last
@@ -256,14 +259,18 @@ export async function createTypstPaperRenderer(bytes, { fetchNeeds = fetchPackag
 
   async function run(/** @type {PaperProject} */ project, /** @type {string} */ preamble, /** @type {() => void} */ onUpdate) {
     let changed = false;
+    if (destroyed) return false;
     // Assets: fetched once per path and version, as bytes.
     const mainText = project.texts?.[project.main] ?? "";
     for (const path of wantedAssets(preamble + "\n" + mainText)) {
+      if (destroyed) return false;
       const version = assetVersions[path];
       try {
         const url = await project.assetUrl?.(path);
+        if (destroyed) return false;
         if (!url) continue;
         const body = await fetchBytes(url);
+        if (destroyed) return false;
         if (!body) continue;
         if (assetVersions[path] !== version) continue;
         assetBytes.set(path, { version, bytes: body });
@@ -272,12 +279,14 @@ export async function createTypstPaperRenderer(bytes, { fetchNeeds = fetchPackag
         // An asset that cannot be fetched leaves its block showing source.
       }
     }
+    if (destroyed) return false;
     if (standIn(project)) changed = true;
     if (changed) bump();
     // Packages: the preamble alone, compiled until nothing more is wanted.
     // The packages a document names are in its preamble, so this runs once
     // per preamble, not once per block.
     for (let round = 0; round < ROUNDS && preamble.trim(); round++) {
+      if (destroyed) return false;
       compilePage(preamble);
       const needs = needsOf(wasm);
       if (!needs || !needs.packages.length) break;
@@ -288,11 +297,12 @@ export async function createTypstPaperRenderer(bytes, { fetchNeeds = fetchPackag
       } catch {
         arrived = false;
       }
+      if (destroyed) return false;
       if (!arrived && fetched.size === before) break;
       changed = true;
       bump();
     }
-    if (changed) onUpdate();
+    if (changed && !destroyed) onUpdate();
     return changed;
   }
 
@@ -305,29 +315,44 @@ export async function createTypstPaperRenderer(bytes, { fetchNeeds = fetchPackag
    * @param {() => void} [onUpdate]
    */
   function prepare(project, preamble, onUpdate = () => {}) {
+    if (destroyed) return Promise.resolve(false);
+    if (preparing) {
+      // All waiters share one result. Release superseded project snapshots
+      // instead of retaining one closure and its assets per keystroke.
+      if (queued) {
+        Object.assign(queued, { project, preamble, onUpdate });
+      } else {
+        let settle;
+        const promise = new Promise(resolve => { settle = resolve; });
+        queued = { project, preamble, onUpdate, promise, resolve: settle };
+      }
+      return queued.promise;
+    }
     setProject(project);
     const key = [main, preamble, JSON.stringify(assetVersions), String(textsRev), hashText(project.texts?.[main] ?? ""), resultsIdentity(project.resultsFiles?.() ?? null)].join("\0");
     if (key === preparedKey) return Promise.resolve(false);
-    if (preparing) {
-      again = true;
-      return preparing;
-    }
     preparedKey = key;
-    preparing = run(project, preamble, onUpdate)
-      .catch(() => false)
-      .finally(() => {
-        preparing = null;
-        if (again) {
-          again = false;
-          preparedKey = "";
-          prepare(project, preamble, onUpdate);
-        }
-      });
-    return preparing;
+    preparing = run(project, preamble, onUpdate).catch(() => false);
+    return preparing.finally(() => {
+      preparing = null;
+      const next = queued;
+      queued = null;
+      if (next) {
+        if (destroyed) next.resolve(false);
+        else prepare(next.project, next.preamble, next.onUpdate).then(next.resolve, () => next.resolve(false));
+      }
+    });
+  }
+
+  function destroy() {
+    destroyed = true;
+    queued?.resolve(false);
+    queued = null;
+    cache.clear();
   }
 
   const mathCss = styleOf(compilePage("$x$"));
-  return { render, renderVersion: () => revision, frame, unframe, mathCss, setProject, prepare };
+  return { render, renderVersion: () => revision, frame, unframe, mathCss, setProject, prepare, destroy };
 }
 
 /** FNV-1a over a string, as hex. @param {string} text */

@@ -149,6 +149,7 @@ async function installCapture(page) {
         document.removeEventListener("keyup", keyup, true);
         document.removeEventListener("beforeinput", beforeInput, true);
         pm.dispatch = dispatch;
+        delete window.__pmPerfCapture;
       },
     };
   });
@@ -216,6 +217,37 @@ async function sampleSessionRetention(page, operation) {
     return { operation, heap: performance.memory?.usedJSHeapSize ?? null, domNodes: document.querySelectorAll("*").length,
       history: history ? { undo: history.done.eventCount, redo: history.undone.eventCount } : null };
   }, operation);
+}
+
+/** Explicit post-GC diagnostics, kept separate from passive performance samples. */
+async function sampleRetained(page, stage) {
+  // The inspector retains the nodes it reports for the life of its session.
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0)))));
+    await cdp.send("HeapProfiler.collectGarbage");
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 0)));
+    await cdp.send("HeapProfiler.collectGarbage");
+    const heap = await cdp.send("Runtime.getHeapUsage");
+    const dom = await cdp.send("Memory.getDOMCounters");
+    let detached;
+    try {
+      // Aggregate immediately: never include DOM names, attributes or text in reports.
+      const { detachedNodes } = await cdp.send("DOM.getDetachedDomNodes");
+      const count = node => 1 + (node.children || []).reduce((total, child) => total + count(child), 0);
+      detached = { supported: true, trees: detachedNodes.length,
+        treeNodes: detachedNodes.reduce((total, item) => total + count(item.treeNode), 0),
+        retainedNodeIds: detachedNodes.reduce((total, item) => total + item.retainedNodeIds.length, 0) };
+    } catch {
+      detached = { supported: false };
+    }
+    return { stage, gc: "two-explicit-collections", heapUsedBytes: heap.usedSize, heapTotalBytes: heap.totalSize,
+      ...(heap.embedderHeapUsedSize != null ? { embedderHeapUsedBytes: heap.embedderHeapUsedSize } : {}),
+      ...(heap.backingStorageSize != null ? { backingStorageBytes: heap.backingStorageSize } : {}),
+      documents: dom.documents, domNodes: dom.nodes, jsEventListeners: dom.jsEventListeners, detached };
+  } finally {
+    await cdp.detach();
+  }
 }
 
 /** Run the section 8 performance corpus in the existing browser entry harness. */
@@ -362,6 +394,7 @@ export async function checkPerformance(page, {
  * fidelity, and observable history/heap retention on a long document.
  */
 export async function checkLongSession(page, {
+  retainedMemory = false,
   formats = FORMATS,
   operations = 48,
   timeoutMs = 120000,
@@ -375,7 +408,7 @@ export async function checkLongSession(page, {
     return { format, source, sourceSha256: sourceDigest(source) };
   });
   const metadata = await runMetadata(page, "prosemirror-long-session", {
-    formats, operations, effectiveParagraphs: Math.max(1531, operations), timeoutMs,
+    formats, operations, effectiveParagraphs: Math.max(1531, operations), timeoutMs, retainedMemory,
   }, corpus.map(record => ({ ...record, workload: "long-chapter-paragraphs" })));
   console.log(`PM_PERF_META ${JSON.stringify(metadata)}`);
   const report = { benchmark: "prosemirror-long-session", startedAt: new Date().toISOString(), operations, workload: "long-chapter-paragraphs", records: [] };
@@ -383,6 +416,7 @@ export async function checkLongSession(page, {
     const record = { format, sourceChars: source.length, sourceSha256, status: "ok", phases: {}, history: [], retention: [] };
     report.records.push(record);
     let phase = "mount", operation = null;
+    if (retainedMemory) record.retainedMemory = { method: "Chromium CDP after settling and explicit GC; outside timed phases", samples: [] };
     const bounded = (promise, phase) => timed(Promise.resolve().then(() => promise), timeoutMs, `${format}/${phase}`);
     const currentSource = () => bounded(page.evaluate(() => window.currentText()), `${phase}-read-source`);
     const mismatchDetails = (wanted, actual, context) => {
@@ -406,6 +440,9 @@ export async function checkLongSession(page, {
         }
       }, { format, source }), "mount");
       record.phases.mountMs = Number((performance.now() - mountStart).toFixed(3));
+      if (retainedMemory) {
+        record.retainedMemory.samples.push(await sampleRetained(page, "after-mount"));
+      }
       await installCapture(page);
       await startMemoryProbe(page);
       record.retention.push(await sampleSessionRetention(page, 0));
@@ -472,6 +509,7 @@ export async function checkLongSession(page, {
       operation = operations;
       await assertSource(fullSnapshots.at(-1), "after repeated edits");
 
+      if (retainedMemory) record.retainedMemory.samples.push(await sampleRetained(page, "after-all-edits"));
       const undoStarted = performance.now();
       let currentChars = cumulativeChars.at(-1);
       while (currentChars > 0) {
@@ -493,6 +531,7 @@ export async function checkLongSession(page, {
       const afterUndo = await sampleSessionRetention(page, "all-undone");
       record.retention.push(afterUndo);
 
+      if (retainedMemory) record.retainedMemory.samples.push(await sampleRetained(page, "after-full-undo"));
       const redoStarted = performance.now();
       currentChars = 0;
       while (currentChars < cumulativeChars.at(-1)) {
@@ -516,12 +555,30 @@ export async function checkLongSession(page, {
       await assertSource(expected, "after complete redo");
       const afterRedo = await sampleSessionRetention(page, "all-redone");
       record.retention.push(afterRedo);
+      if (retainedMemory) record.retainedMemory.samples.push(await sampleRetained(page, "after-full-redo"));
       const captured = await page.evaluate(() => window.__pmPerfCapture.read());
       if (!captured.syncMs.length || !captured.inputToPaintMs.length) throw new Error("dispatch capture returned no sync or input-to-paint samples");
       record.phases.dispatchSync = summarize(captured.syncMs);
       record.phases.inputToPaint = summarize(captured.inputToPaintMs);
       record.peakHeapBytes = await page.evaluate(() => window.__pmMemoryProbe?.stop() ?? null);
       await page.evaluate(() => window.__pmPerfCapture.stop());
+      if (retainedMemory) {
+        phase = "retained-memory-disposal";
+        await page.evaluate(() => {
+          window.__previousChapter = new WeakRef(document.querySelector(".pm-content p"));
+          return window.mountCustomPaper("markdown", "Small unrelated paper.");
+        });
+        record.retainedMemory.samples.push(await sampleRetained(page, "after-switch-to-small-paper"));
+        await page.waitForTimeout(3000);
+        record.retainedMemory.samples.push(await sampleRetained(page, "after-switch-idle"));
+        record.retainedMemory.chapterReleased = await page.evaluate(() => !window.__previousChapter.deref());
+        const harnessUrl = page.url();
+        await page.goto("about:blank");
+        record.retainedMemory.samples.push(await sampleRetained(page, "after-document-disposal"));
+        await page.goto(harnessUrl);
+        await page.waitForFunction(() => typeof window.mountCustomPaper === "function");
+        if (!record.retainedMemory.chapterReleased) throw new Error("A closed chapter paragraph survived idle and forced collection");
+      }
     } catch (error) {
       record.status = "failed";
       record.failedPhase = phase;
@@ -567,6 +624,6 @@ export function longSessionFilters(env = process.env) {
   const requestedOperations = env.LIBREPAPER_PM_LONG_SESSION_OPERATIONS;
   const operations = requestedOperations == null || requestedOperations === "" ? 48 : Number(requestedOperations);
   if (!Number.isSafeInteger(operations) || operations < 1) throw new Error("LIBREPAPER_PM_LONG_SESSION_OPERATIONS must be a positive integer");
-  return { formats, operations,
+  return { formats, operations, retainedMemory: env.LIBREPAPER_PM_LONG_SESSION_RETAINED_MEMORY === "1",
     timeoutMs: Math.max(1000, Number(env.LIBREPAPER_PM_PERF_TIMEOUT_MS) || 120000) };
 }

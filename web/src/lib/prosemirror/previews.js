@@ -21,6 +21,13 @@ export function createPreviews(format, {project = null} = {}) {
   let revision = 0;
   let destroyed = false;
   let typstPromise;
+  /** @type {import("../paper/typst-renderer.js").TypstPaperRenderer | null} */
+  let ownedTypst = null;
+  const getTypst = () => typstPromise ||= loadTypst(project).then(renderer => {
+    if (destroyed) renderer.destroy();
+    else ownedTypst = renderer;
+    return renderer;
+  });
   let timer;
   const latex = format === "latex"
     ? createLatexPaperRenderer({ compile: tree => compileLatex(tree, project) })
@@ -126,8 +133,7 @@ export function createPreviews(format, {project = null} = {}) {
           whole: wholeJob,
         }, publish);
       } else if (format === "typst") {
-        typstPromise ||= loadTypst(project);
-        const typstRenderer = await typstPromise;
+        const typstRenderer = await getTypst();
         if (!active()) return;
         const directives = parsed.attrs?.prefix || "";
         const files = project?.() ?? { main: "main.typ", texts: { "main.typ": source }, assets: {} };
@@ -161,9 +167,8 @@ export function createPreviews(format, {project = null} = {}) {
 
   return {
     typstRenderer() {
-      if (format !== "typst") return Promise.resolve(null);
-      typstPromise ||= loadTypst(project).catch(() => null);
-      return typstPromise;
+      if (destroyed || format !== "typst") return Promise.resolve(null);
+      return getTypst().catch(() => null);
     },
     prepare(source, expected, onUpdate) {
       if (format !== "latex" && format !== "typst") return;
@@ -176,6 +181,10 @@ export function createPreviews(format, {project = null} = {}) {
       destroyed = true;
       revision++;
       latex?.clear();
+      // Each preview owns the renderer returned by loadTypst.
+      ownedTypst?.destroy();
+      ownedTypst = null;
+      typstPromise = null;
     },
   };
 }

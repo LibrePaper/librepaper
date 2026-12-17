@@ -39,6 +39,7 @@ export async function checkOrca(page) {
       return [...buffer.toString("utf8").matchAll(/SPEECH OUTPUT: '([^\n]*?)' \{/g)].map(match => match[1]).join("\n");
     } finally { await handle.close(); }
   };
+  if (process.env.LIBREPAPER_PM_ORCA_MATH === "1") await checkOrcaMath(page, keys, speechSince, logPath);
   for (const [format, words] of Object.entries(phrases)) {
     const source = sources(format, words);
     await page.evaluate(([format, source]) => window.mountCustomPaper(format, source), [format, source]);
@@ -46,31 +47,69 @@ export async function checkOrca(page) {
     await editor.waitFor({ state: "visible" });
     await page.bringToFront();
     const offset = (await fs.stat(logPath)).size;
-    await editor.locator("p").filter({ hasText: words[0] }).click();
-    // All reading commands go through X11, rather than a synthesized DOM event
-    // or a browser accessibility snapshot. Read each paragraph in focus mode.
-    await keys("ctrl+Home");
-    for (let i = 1; i < words.length; i++) {
-      await keys("ctrl+Down");
-    }
-    const deadline = Date.now() + 15000;
-    let spoken = "";
-    while (Date.now() < deadline) {
-      spoken = await speechSince(offset);
-      if (words.every(word => normalize(spoken).includes(normalize(word)))) break;
-      await page.waitForTimeout(200);
+    // Start in the middle so Home must move the caret. Focus announcements
+    // from mounting the document are separate from each navigation response.
+    await editor.locator("p").filter({ hasText: words[1] }).click();
+    await page.waitForTimeout(500);
+    for (const [index, word] of words.entries()) {
+      const start = (await fs.stat(logPath)).size;
+      await keys(index === 0 ? "ctrl+Home" : "ctrl+Down");
+      const deadline = Date.now() + 5000;
+      let response = await speechSince(start);
+      while (!normalize(response).includes(normalize(word)) && Date.now() < deadline) {
+        await page.waitForTimeout(100);
+        response = await speechSince(start);
+      }
+      assert(normalize(response).includes(normalize(word)), `${format}: expected "${word}" after navigation, heard "${response}"`);
     }
     await keys("Control_L");
-    spoken = await speechSince(offset);
+    const spoken = await speechSince(offset);
     const normalized = normalize(spoken);
     console.log(format, "Orca speech", spoken.slice(-600));
-    let previous = -1;
-    for (const word of words) {
-      const at = normalized.indexOf(normalize(word));
-      assert(at > previous, `${format}: Orca speaks '${word}' in manuscript order`);
-      previous = at;
-    }
     assert.equal(normalized.includes(normalize(hidden)), false, `${format}: Orca does not utter source commentary`);
     assert.equal(await page.evaluate(() => window.currentText()), source, `${format}: native screen-reader traversal preserves source`);
+  }
+}
+
+/** Additional opt-in: real Orca readout of keyboard-focused equation actions. */
+async function checkOrcaMath(page, keys, readSpeech, logPath) {
+  const focusByTab = async selector => {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      // Let Orca process the preceding control before moving focus again.
+      await page.waitForTimeout(500);
+      await keys("Tab");
+      if (await page.evaluate(value => document.activeElement?.matches(value), selector)) return;
+    }
+    assert.fail(`native Tab did not reach ${selector}`);
+  };
+  for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    const comment = format === "typst" ? "//" : "%";
+    const expression = `z + ${comment} ${hidden}\n9`;
+    const display = format === "latex" ? `\\[${expression}\\]` : format === "typst" ? `$\n${expression}\n$` : `$$\n${expression}\n$$`;
+    const body = `Before formula $x + 7$ after formula.\n\n${display}\n\nFollowing prose.\n`;
+    const source = format === "latex" ? `\\documentclass{article}\n\\begin{document}\n${body}\\end{document}\n` : body;
+    await page.evaluate(([format, source]) => window.mountCustomPaper(format, source), [format, source]);
+    const editor = page.locator(".pm-paper .ProseMirror");
+    await editor.waitFor({ state: "visible" });
+    await page.bringToFront();
+    await editor.locator("p").filter({ hasText: /^Before formula/ }).click({ position: {x: 10, y: 10} });
+    await keys("ctrl+Home");
+    for (const [selector, operand, number] of [[".pm-math", "x", "7"], [".pm-display-math", "z", "9"]]) {
+      const offset = (await fs.stat(logPath)).size;
+      await focusByTab(selector);
+      const expression = new RegExp(`\\b${operand}\\s*(?:\\+|plus)\\s*(?:${number}|${number === "7" ? "seven" : "nine"})\\b`, "i");
+      let spoken = "";
+      const deadline = Date.now() + 15000;
+      while (Date.now() < deadline) {
+        spoken = await readSpeech(offset);
+        if (expression.test(spoken)) break;
+        await page.waitForTimeout(200);
+      }
+      console.log(format, selector, "Orca speech", spoken.slice(-300));
+      assert.match(spoken, expression, `${format}: Orca speaks the focused ${selector} expression`);
+      assert.equal(normalize(spoken).includes(normalize(hidden)), false, `${format}: math readout omits hidden source commentary`);
+      assert.equal(await page.evaluate(() => window.currentText()), source, `${format}: native equation focus does not write source`);
+      await keys("Control_L");
+    }
   }
 }
