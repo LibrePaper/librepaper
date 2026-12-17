@@ -4,9 +4,10 @@ import { htmlCellChange, htmlTablesArePlain, htmlTablesAreUnchanged, insideHtmlT
 import { LIST_TABLE_TRIM, changedListTableCells, fitFixedColumnCell, missingOuterPipes, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
 import { structuralChanges } from "./structure.js";
+import { paragraphBoundaryPlan } from "./container-split.js";
 import { serialize } from "./core.js";
 import { Mapping } from "prosemirror-transform";
-import { applySourceChanges, escapeNativeText, joinChangesAtSameStart, minimalChange, nativeNewline } from "./native.js";
+import { applySourceChanges, escapeNativeText, joinChangesAtSameStart, minimalChange, nativeNewline, paragraphStartEscape } from "./native.js";
 import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
@@ -219,11 +220,8 @@ function wrapperChange({ source, from, to, oldMarks, newMarks, text, format }) {
 function inlineTextPlan({ before, after, source, format, map, diff }) {
   const { from, beforeTo, afterTo } = diff;
   if (inlineParent(before.doc, from) !== inlineParent(before.doc, beforeTo) ||
-      !inlineParent(after.doc, from) || !inlineParent(after.doc, afterTo) ||
+      !inlineParent(after.doc, from) || inlineParent(after.doc, from) !== inlineParent(after.doc, afterTo) ||
       !noAtoms(before.doc, from, beforeTo) || !noAtoms(after.doc, from, afterTo)) return null;
-  // Splitting a list item needs a new \item, which the list serializer writes.
-  if (format === "latex" && inlineParent(after.doc, from) !== inlineParent(after.doc, afterTo) &&
-      after.doc.resolve(from).node(-1)?.type.name === "list_item") return null;
   const oldText = before.doc.textBetween(from, beforeTo, "\n", "\ufffc");
   const newText = after.doc.textBetween(from, afterTo, "\n", "\ufffc");
   if (oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
@@ -298,6 +296,9 @@ function mapBlockAt(map, block) {
 function splitParagraphPlan({ oldChanged, newChanged, source, format, map }) {
   if (oldChanged.length !== 1 || newChanged.length !== 2 ||
       blockType(oldChanged[0]) !== "paragraph" || newChanged.some(block => blockType(block) !== "paragraph")) return null;
+  // A break inside a wrapper has to close and reopen it; paragraphBoundaryPlan does that.
+  const rightMarks = newChanged[1].node.firstChild?.marks || [];
+  if (newChanged[0].node.lastChild?.marks.some(mark => mark.isInSet(rightMarks))) return null;
   const oldText = textOf(oldChanged[0].node);
   const left = textOf(newChanged[0].node), right = textOf(newChanged[1].node);
   if (oldText == null || left == null || right == null) return null;
@@ -314,7 +315,11 @@ function splitParagraphPlan({ oldChanged, newChanged, source, format, map }) {
   const separator = source[boundary - 1] === "\n" || source[boundary] === "\n" ? newline : newline + newline;
   const content = endInsertion ? serializeOneBlock(newChanged[1].node, format) : "";
   if (endInsertion && !content) return null;
-  return [{ from: boundary, to: boundary + removed.length, expected: removed, insert: separator + content }];
+  const to = boundary + removed.length;
+  // The right half must not start a list or another block.
+  const lead = !endInsertion && !rightMarks.length
+    ? paragraphStartEscape(source, to, format) : { to, insert: content };
+  return [{ from: boundary, to: lead.to, expected: removed + source.slice(to, lead.to), insert: separator + lead.insert }];
 }
 function pendingParagraphPlan({ window, source, format, map, transactions }) {
   const pending = transactions.map(tr => tr.getMeta?.("pendingParagraph")).find(Boolean);
@@ -497,6 +502,20 @@ function fixedWidthTableCellSplices(table, start, changes, source) {
     return fitted == null ? null : minimalChange(raw, fitted, from);
   });
 }
+/**
+ * Fit a splice at `pos` to its fixed-width table cell, also in a table inside a container.
+ * The cell ranges come from the fresh parse, since those of the live table can be out of date.
+ */
+function fitFixedWidthCell(changes, pos, source, map) {
+  const block = map.blocks.find(entry => entry.from < pos && pos < entry.to);
+  const $pos = block?.node.resolve(pos - block.from - 1);
+  let depth = $pos?.depth ?? -1;
+  while (depth >= 0 && !FIXED_WIDTH_TABLE.test($pos.node(depth).attrs.environment)) depth--;
+  if (depth < 0) return changes;
+  const table = $pos.node(depth), start = source.lastIndexOf(table.attrs.raw, changes[0].from);
+  const fitted = start < 0 ? [null] : fixedWidthTableCellSplices(table, start, changes, source);
+  return fitted.some(change => !change) ? null : fitted;
+}
 
 function sourceChangesForDiff({ before, after, source, format, map, window, transactions }) {
   if (!htmlTablesArePlain(window.newChanged)) return null;
@@ -550,6 +569,8 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   if (inline) return guardLatexItems(source, format, terminated(inline));
   const joined = joinParagraphPlan({ ...window, source, format, map });
   if (joined) return joined;
+  const boundary = paragraphBoundaryPlan({ before, after, source, format, map, window, transactions, markOpen, markClose, braceDepth, serializeOneBlock });
+  if (boundary) return Array.isArray(boundary) ? fitFixedWidthCell(boundary, diff.from, source, map) : boundary;
   const structural = structuralChanges({ before, after, source, format, map, transactions });
   if (structural) return guardLatexItems(source, format, terminated(structural));
   const figureChange = latexFigureLayoutPlan({ source, format, map, window });
@@ -557,6 +578,7 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   const listExit = listExitPlan({ ...window, source, format, map });
   if (listExit) return listExit;
   if (!htmlTablesAreUnchanged(window)) return null;
+  if (losesParagraphs(window)) return null;
   const bounded = serializeOwnedBlocks({ ...window, source, format, map });
   if (bounded?.length) return bounded;
   return null;
@@ -824,6 +846,26 @@ function transactionSplices({ before, after, source, format, map, transactions }
 
 function serializeOneBlock(node, format) {
   return serialize({ type: "doc", attrs: { prefix: "", suffix: "", source: null, original: null, format }, content: [asJSON(node)] }, format);
+}
+/** The serializers drop paragraphs added to a figure and join those added to a list item. A replaced figure has its own source. */
+function losesParagraphs({ oldChanged, newChanged }) {
+  const count = blocks => {
+    const figures = [];
+    let extra = 0, items = 0;
+    const visit = node => {
+      if (node.type.name === "figure") figures.push(node);
+      if (node.type.name !== "list_item") return;
+      items++;
+      extra--;
+      node.forEach(child => { if (child.type.name === "paragraph") extra++; });
+    };
+    for (const { node } of blocks) { visit(node); node.descendants(visit); }
+    return { figures, extra, items };
+  };
+  const before = count(oldChanged), after = count(newChanged);
+  return before.figures.length === after.figures.length && before.figures.some((figure, index) =>
+    figure.childCount !== after.figures[index].childCount && figure.attrs.raw === after.figures[index].attrs.raw) ||
+    after.items >= before.items && after.extra > before.extra;
 }
 function serializeOwnedBlocks({ oldChanged, newChanged, source, format, map }) {
   if (!oldChanged.length || oldChanged.length !== newChanged.length) return null;

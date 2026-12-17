@@ -1,4 +1,5 @@
 import { Plugin, PluginKey, Selection, TextSelection } from "prosemirror-state";
+import { fitPastedBlocks, takesParagraphs } from "./container-split.js";
 
 const pendingKey = new PluginKey("librepaper-pending-paragraph");
 const META = "pendingParagraph";
@@ -37,17 +38,23 @@ function emptyPending(view, pending) {
   const node = view.state.doc.nodeAt(pending.pos);
   return node?.type.name === "paragraph" && node.content.size === 0 ? node : null;
 }
-function startPending(view, format, block) {
+function startPending(view, format, block, before = false) {
   const state = view.state;
-  const paragraph = state.schema.nodes.paragraph.create({ format });
-  const at = block.to;
-  const pending = { action: "create", format, from: at, pos: at, resumePos: at - 1 };
+  // Inside a container the new paragraph takes the native indentation of its neighbour.
+  // A list row's indentation belongs to its marker instead.
+  const { leading, listKind } = block.node.attrs;
+  const indented = block.depth > 1 && !listKind && /^\s*$/.test(leading);
+  const paragraph = state.schema.nodes.paragraph.create({ format, ...(indented ? { leading } : {}) });
+  const at = before ? block.from : block.to;
+  const pending = { action: "create", ...(before ? { before: true } : {}), format, from: at, pos: at,
+    resumePos: at + (before ? 1 : -1) };
   const tr = state.tr.insert(at, paragraph);
   tr.setSelection(TextSelection.create(tr.doc, at + 1));
   tr.setMeta(META, pending);
   tr.setMeta(pendingKey, pending);
   tr.setMeta("addToHistory", false);
   view.dispatch(tr);
+  return true;
 }
 function cancelPending(view, pending) {
   const node = emptyPending(view, pending);
@@ -60,27 +67,14 @@ function cancelPending(view, pending) {
   view.dispatch(tr);
   return true;
 }
-function startPendingBefore(view, format, block) {
-  const state = view.state;
-  const paragraph = state.schema.nodes.paragraph.create({ format });
-  const at = block.from;
-  const pending = { action: "create", before: true, format, from: at, pos: at, resumePos: at + 1 };
-  const tr = state.tr.insert(at, paragraph);
-  tr.setSelection(TextSelection.create(tr.doc, at + 1));
-  tr.setMeta(META, pending);
-  tr.setMeta(pendingKey, pending);
-  tr.setMeta("addToHistory", false);
-  view.dispatch(tr);
-  return true;
-}
 function splitParagraph(view, block) {
   const { state } = view;
   const text = block.node.textBetween(0, block.node.content.size, "", "\ufffc");
   const offset = block.offset;
   const left = text.slice(0, offset);
   const right = text.slice(offset);
-  const leftSpace = /[ \t]+$/.exec(left)?.[0] || "";
-  const rightSpace = /^[ \t]+/.exec(right)?.[0] || "";
+  const leftSpace = /[ \t\r\n]+$/.exec(left)?.[0] || "";
+  const rightSpace = /^[ \t\r\n]+/.exec(right)?.[0] || "";
   const selectionPos = state.selection.from;
   let splitPos = selectionPos;
   const tr = state.tr;
@@ -161,6 +155,17 @@ export function paragraphKeys({ format }) {
       return newState.tr.setMeta(META, commit).setMeta(pendingKey, { action: "clear" }).setMeta("addToHistory", false);
     },
     props: {
+      // Each remaining line becomes a paragraph. Blank lines, when there are any,
+      // mark the paragraphs, so the other line endings are only hard wrapping.
+      transformPastedText(text, _plain, view) {
+        if (!view.state.selection.$from.parent.inlineContent || !/[\r\n]/.test(text)) return text;
+        const lines = text.split(/\r\n?|\n/).map(line => line.trim()).join("\n").replace(/^\n+|\n+$/g, "");
+        if (!lines.includes("\n\n")) return lines || text;
+        return lines.split(/\n{2,}|\n(?=(?:[-+*•]|\d+[.)])\s)/).map(part => part.replaceAll("\n", " ")).join("\n");
+      },
+      transformPasted(slice, view) {
+        return view.dragging ? slice : fitPastedBlocks(slice, view.state, format);
+      },
       handleKeyDown(view, event) {
         if (isComposing(view, event)) return false;
         const pending = pendingKey.getState(view.state);
@@ -169,7 +174,10 @@ export function paragraphKeys({ format }) {
           if (empty && view.state.selection.empty && view.state.selection.from === pending.pos + 1) return true;
           const block = paragraphAt(view.state.selection);
           if (!block) return false;
-          if (block.depth === 1 && block.offset === 0 && block.node.content.size > 0) return startPendingBefore(view, format, block);
+          if (block.offset === 0 && block.node.content.size > 0) {
+            if (!takesParagraphs(view.state.selection.$from, view.state.selection.$to, format)) return false;
+            return startPending(view, format, block, true);
+          }
           if (block.offset === block.node.content.size) { startPending(view, format, block); return true; }
           if (view.state.selection.empty) return splitParagraph(view, block);
           return false;

@@ -91,7 +91,7 @@ export function scanInlineCode(source, format) {
       spans.push({ from: at, to: close + size, value, visible: source.slice(at + size, close), code: true });
       at = close + size;
     }
-    for (const match of source.matchAll(/\\([\\{}#*_$@\[\]])/g)) {
+    for (const match of source.matchAll(/\\([\\{}#*_$@\[\]\-+/=.])/g)) {
       if (spans.some(span => span.from <= match.index && match.index < span.to)) continue;
       spans.push({ from: match.index, to: match.index + match[0].length, value: match[0], visible: match[1], code: false });
     }

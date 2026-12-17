@@ -1,4 +1,4 @@
-import { fingerprint } from "./native.js";
+import { fingerprint, restoreParagraphStart } from "./native.js";
 
 const QUOTED_LIST_ROW = /^([ \t]*)([-+*]|\d+[.)])([ \t]+)(.*)$/;
 
@@ -139,7 +139,14 @@ export function parseBlockquote(raw, format, parseInline, trailing = "") {
           const list = listBlock(group.slice(index, end));
           if (list) { content.push(list); index = end; continue; }
         }
-        content.push(paragraph(line)); index++; continue;
+        // A bare marker line after prose is the paragraph break, not a paragraph.
+        const previous = content.at(-1);
+        if (previous?.type === "paragraph" && !line.text.trim()) {
+          const separator = quoteSource.slice(line.from, line.to);
+          previous.attrs.raw += separator;
+          previous.attrs.trailing += separator;
+        } else content.push(paragraph(line));
+        index++; continue;
       }
       const start = index;
       while (index < group.length && group[index].depth > level) index++;
@@ -164,17 +171,18 @@ export function parseBlockquote(raw, format, parseInline, trailing = "") {
 export function serializeBlockquote(block, renderInline, renderBlock = null) {
   const attrs = block.attrs || {};
   const children = block.content || [];
+  const prose = paragraph => restoreParagraphStart(paragraph, renderInline(paragraph.content || []), "markdown");
   const rendered = children.map(child => {
     if (child.type === "blockquote") return serializeBlockquote(child, renderInline, renderBlock);
     if (child.type === "ordered_list" || child.type === "bullet_list") {
       const renderList = list => (list.content || []).map(item => {
         const itemChildren = item.content || [];
         const paragraph = itemChildren[0]?.type === "paragraph" ? itemChildren[0] : null;
-        const text = paragraph ? renderInline(paragraph.content || []) : "";
+        const text = paragraph ? prose(paragraph) : "";
         const marker = item.attrs?.raw || "- ";
         const continuation = itemChildren.slice(paragraph ? 1 : 0).map(nested => {
           if (nested.type === "ordered_list" || nested.type === "bullet_list") return renderList(nested);
-          if (nested.type === "paragraph") return `${marker}${renderInline(nested.content || [])}${item.attrs?.trailing || ""}`;
+          if (nested.type === "paragraph") return `${marker}${prose(nested)}${item.attrs?.trailing || ""}`;
           return renderBlock ? renderBlock(nested) : "";
         }).join("");
         return `${marker}${text}${item.attrs?.trailing || ""}${continuation}`;
@@ -185,7 +193,7 @@ export function serializeBlockquote(block, renderInline, renderBlock = null) {
     const paragraph = child;
     const paragraphAttrs = paragraph.attrs || {};
     if (paragraphAttrs.raw && paragraphAttrs.original === fingerprint(paragraph)) return paragraphAttrs.raw;
-    return `${paragraphAttrs.leading || ""}${renderInline(paragraph.content || [])}${paragraphAttrs.trailing || ""}`;
+    return `${paragraphAttrs.leading || ""}${prose(paragraph)}${paragraphAttrs.trailing || ""}`;
   });
   const trailing = attrs.trailing || "";
   const originalBody = (attrs.raw || "").slice(0, (attrs.raw || "").length - trailing.length);

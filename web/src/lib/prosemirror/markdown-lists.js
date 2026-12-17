@@ -1,4 +1,4 @@
-import { fingerprint } from "./native.js";
+import { fingerprint, restoreParagraphStart } from "./native.js";
 // Nested Markdown and Quarto lists. A row is a child of the previous item when
 // its indent column lies between that item's content column and three columns
 // past it; a row is a sibling when its indent equals an open level's indent.
@@ -192,7 +192,8 @@ const make = (type, attrs, content) => ({ type, attrs, content });
 
 function listNode(tree, body, format, inlineOf) {
   const content = tree.items.map(item => {
-    const children = [make("paragraph", {}, inlineOf(body.slice(item.textStart, item.textEnd)))];
+    const raw = body.slice(item.textStart, item.textEnd);
+    const children = [make("paragraph", { raw }, inlineOf(raw))];
     if (item.child) {
       const nested = listNode(item.child, body, format, inlineOf);
       nested.attrs.raw = body.slice(item.child.start, item.child.end);
@@ -251,7 +252,7 @@ function listLines(list, options, parentColumn) {
     const prefix = keep ? info.prefix : " ".repeat(column) + (ordered ? `${++number}${key}` : key) + spacing;
     const children = item.content || [];
     const paragraph = children[0]?.type === "paragraph" ? children[0] : null;
-    lines.push(prefix + (paragraph ? inline(paragraph.content || []) : ""));
+    lines.push(prefix + (paragraph ? restoreParagraphStart(paragraph, inline(paragraph.content || []), format) : ""));
     for (const child of children.slice(paragraph ? 1 : 0)) {
       if (LIST_TYPES.includes(child.type)) lines.push(...listLines(child, options, columnWidth(prefix)));
       else lines.push(...renderBlock(child).split(/\r?\n/));

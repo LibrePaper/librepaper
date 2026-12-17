@@ -110,14 +110,51 @@ export function escapeNativeText(value, format) {
   return [...value].map(char => escapes[char] ?? char).join("");
 }
 
+/**
+ * Escape a marker that would turn already escaped paragraph text into a list, a heading or another block.
+ * Dashes before a word stay: `-- text` is an en dash. A Markdown line of three or more is a rule.
+ */
+export function escapeParagraphStart(value, format) {
+  if (format === "markdown" || format === "quarto") return value
+    .replace(/^(?=[-+*:~](?:\s|$)|#{1,6}(?:\s|$)|>|:::|~~~|([-*_])(?:[ \t]*\1){2,}[ \t]*(?:\r?\n|$))/, "\\")
+    .replace(/^(\(?\d+)([.)])(?=\s|$)/, "$1\\$2");
+  if (format === "typst") return value
+    .replace(/^(?=[-+/](?:\s|$)|\/\/|=+(?:\s|$))/, "\\")
+    .replace(/^(\d+)\.(?=\s|$)/, "$1\\.");
+  return value;
+}
+
+/** The escape that prose at `at` needs to start a paragraph: replace source up to `to` with `insert`. */
+export function paragraphStartEscape(source, at, format) {
+  const line = /^.*/.exec(source.slice(at))[0];
+  const escaped = escapeParagraphStart(line, format);
+  if (escaped === line) return { to: at, insert: "" };
+  let shared = 0;
+  while (escaped[shared] === line[shared]) shared++;
+  return { to: at + shared, insert: escaped.slice(0, shared + 1) };
+}
+
+/** Restore the escape that a serialized paragraph's text lost. A start that its source spells without one stays as it is. */
+export function restoreParagraphStart(paragraph, text, format) {
+  const { raw, leading } = paragraph.attrs || {};
+  const first = paragraph.content?.[0];
+  // Typst keeps its escapes as objects, so prose without source has none to restore.
+  if (typeof raw !== "string" && format === "typst" || first?.type !== "text" || first.marks?.length) return text;
+  const own = (raw || "").slice((leading || "").length).trimStart();
+  // Only punctuation can be escaped; before a letter the backslash belonged to a command.
+  if ((format === "markdown" || format === "quarto") && /^[!-/:-@[-`{-~]/.test(text) && own.startsWith(`\\${text.slice(0, 2)}`)) return `\\${text}`;
+  const marker = /^\(?\d*\S?[\s\S]?/.exec(text)[0];
+  return own.startsWith(marker) ? text : escapeParagraphStart(text, format);
+}
+
 // Keep this aligned with the Markdown-family characters escapeNativeText
-// writes for ordinary prose; do not reinterpret unrelated CommonMark syntax.
-const markdownEscapable = new Set('\\`*_{}[]<>#|');
+// and escapeParagraphStart write for ordinary prose; do not reinterpret
+// unrelated CommonMark syntax.
+const markdownEscapable = new Set('\\`*_{}[]<>#|-+.():~');
 
 /** Decode Markdown backslash escapes in prose without normalizing native source. */
 export function decodeMarkdownEscapes(value) {
-  if (!/[\\][\\`*_{}\[\]<>#|]/.test(value)) return value;
-  return value.replace(/\\([\\`*_{}\[\]<>#|])/g, "$1");
+  return value.replace(/\\([\\`*_{}\[\]<>#|\-+.():~])/g, "$1");
 }
 
 /** Map each decoded text boundary to its source offset, or return null if it does not match. */

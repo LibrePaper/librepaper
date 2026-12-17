@@ -1228,8 +1228,11 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const sourceAnchor = toNative(selection.anchor, anchorAssoc);
     const sourceHead = toNative(selection.head, headAssoc);
     const nextMap = snapshot.map;
-    const visualAnchor = aligned ? selection.anchor : sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc);
-    const visualHead = aligned ? selection.head : sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc);
+    // A break can leave the caret between a new escape's backslash and its character, which is no visual position.
+    const toVisual = (offset, assoc) => offset == null ? null : nextMap.toVisual(offset, assoc) ??
+      (nextSource[offset - 1] === "\\" ? nextMap.toVisual(offset - 1, assoc) : null);
+    const visualAnchor = aligned ? selection.anchor : toVisual(sourceAnchor, anchorAssoc);
+    const visualHead = aligned ? selection.head : toVisual(sourceHead, headAssoc);
 
     const scrollPort = view.dom.closest(".pm-app-scroll");
     let scrollAnchor = null;

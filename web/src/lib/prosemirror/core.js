@@ -8,7 +8,7 @@ import { parseTypstTheoremFigure } from "./typst-theorem-figure.js";
 import { parseTypstGridCells, parseTypstStackHorizontal, parseTypstTitleBlock, parseTypstSubfiguresGrid } from "./typst-grid-structures.js";
 import { parseTypstGeometry } from "./typst-geometry.js";
 import { findLinkCandidates } from "./links.js";
-import { fingerprint, joinBlocks } from "./native.js";
+import { fingerprint, joinBlocks, restoreParagraphStart } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
 import { balancedGroupEnd, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
@@ -474,11 +474,13 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     const contentNode = parseTypstContentCall(s, contentHelpers) || parseTypstScope(s, contentHelpers);
     if (contentNode) return contentNode;
   }
-  if (fmt === "latex" && /^\s*\{\s*\\(?:renewcommand|setlength)\b/.test(s) && /\\begin\{tabular/.test(s) ||
+  const resizebox = fmt === "latex" && /^\s*\\resizebox\b/.test(s);
+  if (resizebox || fmt === "latex" && /^\s*\{\s*\\(?:renewcommand|setlength)\b/.test(s) && /\\begin\{tabular/.test(s) ||
       /^\s*\\begin\{(?:tabular|tabular\*|tabularx|longtable)\}/.test(s) || fmt === "typst" && /^\s*#(?:table|grid)\s*\(/.test(s)) {
     const table = parseTable(s, fmt, { parseInline: value => parseInline(value, fmt, context) });
     if (table) return table;
-    return node("raw_block", { value: s, format: fmt });
+    // A resized image, formula or text is not a table and stays with the branches below.
+    if (!resizebox) return node("raw_block", { value: s, format: fmt });
   }
   if (fmt === "typst" && /^[+-]\s/.test(trim)) {
     const lines = s.split(/\r?\n/);
@@ -1148,7 +1150,10 @@ function renderBlock(n, fmt) {
     if (fmt === "typst") return serializeTypstHeading(a.raw, text, a.level, a.levelOffset) ?? a.raw;
   }
   if (n.type === "heading") return `${a.leading || ""}${fmt === "latex" ? `\\${a.command || latexHeadingCommandForLevel(a.level, Boolean(a.bookLike))}${a.optional ? `[${a.optional}]` : ""}{${text}}` : `${"=".repeat(a.level)} ${text}`}${a.trailing || ""}`;
-  if (n.type === "paragraph") return `${a.leading || ""}${fmt === "latex" ? controlWordGap(a.leading || "", text) : ""}${text}${a.trailing || ""}`;
+  if (n.type === "paragraph") {
+    const prose = restoreParagraphStart(n, text, fmt);
+    return `${a.leading || ""}${fmt === "latex" ? controlWordGap(a.leading || "", prose) : ""}${prose}${a.trailing || ""}`;
+  }
   if (n.type === "container") {
     if (fmt === "typst" && a.environment?.startsWith("typst-list-")) return serializeTypstList(n, renderBlock);
     if (fmt === "latex" && typeof a.raw === "string" && Array.isArray(a.sourceRanges)) {

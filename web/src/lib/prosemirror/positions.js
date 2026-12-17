@@ -418,9 +418,10 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       } else if (child.type.name === "paragraph") {
         const range = inlineRange(child, childRaw, format);
         if (!range) return false;
-        hidden(visual + 1, at, at + range[0]);
+        // The prose edge owns the caret, so typing there stays inside the quote marker.
+        sourceOnlyHidden(visual + 1, at, at + range[0]);
         if (!mapInlineChildren(child, visual, at + range[0], at + range[1])) return false;
-        hidden(visual + child.nodeSize - 1, at + range[1], at + childRaw.length);
+        sourceOnlyHidden(visual + child.nodeSize - 1, at + range[1], at + childRaw.length);
       } else if (child.type.name === "raw_block") {
         sourceOnlyHidden(visual, at, at + childRaw.length);
       } else if (child.type.name === "ordered_list" || child.type.name === "bullet_list") {

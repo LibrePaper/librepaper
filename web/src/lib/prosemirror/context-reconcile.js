@@ -101,12 +101,17 @@ function addsOuterPipe(doc, pos) {
 export function transactionChangesContextDefinition(transactions, format) {
   if (transactionChangesLatexListStructure(transactions, format)) return true;
   for (const transaction of transactions || []) {
+    // Pasted text can read back as symbols, links or other inline objects.
+    if (transaction.getMeta?.("paste") && transaction.steps.length) return true;
     for (const [index, step] of transaction.steps.entries()) {
       const pos = Number.isInteger(step.from) ? step.from : step.pos;
       if (!Number.isInteger(pos)) continue;
       const doc = transaction.docs[index];
       const old = doc.nodeAt(pos);
       if (declaration(old, format)) return true;
+      // A break beside a Markdown dash run can turn it from text into one symbol, or back.
+      if ((format === "markdown" || format === "quarto") && step.slice?.openStart && step.slice.openEnd &&
+          doc.resolve(pos).parent.content.content.some(node => (node.isText ? node.text : node.attrs.raw || "").includes("--"))) return true;
       if (step.to > pos && addsOuterPipe(transaction.docs[index + 1] ?? transaction.doc, pos)) return true;
       // The source gained a terminator after the command, which the atom owns.
       if (format === "latex" && followsControlWordAtom(transaction.docs[index + 1] ?? transaction.doc, pos)) return true;

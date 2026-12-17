@@ -1,6 +1,6 @@
 import { parseMarkdownHtmlTable } from "./markdown-html-table.js";
 import { normalizeReferenceLabel, parseLinkAt, parseReferenceDefinition, parseReferenceLinkAt } from "./links.js";
-import { decodeMarkdownEscapes, fingerprint, joinBlocks, markdownTextSourceOffsets } from "./native.js";
+import { decodeMarkdownEscapes, fingerprint, joinBlocks, markdownTextSourceOffsets, restoreParagraphStart } from "./native.js";
 import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./callouts.js";
 import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
@@ -1133,6 +1133,10 @@ function preserveUnchangedInlineSource(value, format, rendered) {
     raw.slice(mapping.offsets[oldEnd]);
 }
 
+function paragraphOut(paragraph, format) {
+  return restoreParagraphStart(paragraph, preserveUnchangedInlineSource(paragraph, format, inlineChildrenOut(paragraph.content || [], format)), format);
+}
+
 function renderBlock(value, format) {
   const attrs = value.attrs || {};
   if (value.type === "math_display" && attrs.raw && attrs.originalValue != null) {
@@ -1151,9 +1155,7 @@ function renderBlock(value, format) {
   }
   if (attrs.raw && attrs.original === fingerprint(value)) return attrs.raw;
   if (value.type === "container" && attrs.environment === "markdown-description-list") {
-    return serializeMarkdownDefinitionList(value, format, paragraph => preserveUnchangedInlineSource(
-      paragraph, format, inlineChildrenOut(paragraph.content || [], format),
-    ));
+    return serializeMarkdownDefinitionList(value, format, paragraph => paragraphOut(paragraph, format));
   }
   if (value.type === "container" && attrs.environment?.startsWith("callout-")) {
     return serializeQuartoCallout(value, { renderInline: child => inlineOut(child, format), renderBlock });
@@ -1208,7 +1210,7 @@ function renderBlock(value, format) {
       rendered = `${marker}${separator}${preserved}${format === "org" ? "" : (attrs.optional || "")}`;
     }
   }
-  else if (value.type === "paragraph") rendered = preserveUnchangedInlineSource(value, format, inlineChildrenOut(children, format));
+  else if (value.type === "paragraph") rendered = paragraphOut(value, format);
   else if (value.type === "figure") {
     const caption = inlineChildrenOut(children[0]?.content || [], format);
     rendered = `![${caption}](${attrs.src}${attrs.options || ""})${attrs.graphicsOptions || ""}`;
@@ -1220,8 +1222,7 @@ function renderBlock(value, format) {
     rendered = children.map(item => {
       const marker = item.attrs?.raw || "- ";
       const first = item.content?.[0];
-      const inline = inlineChildrenOut(first?.content || [], format);
-      let row = marker + (first ? preserveUnchangedInlineSource(first, format, inline) : "");
+      let row = marker + (first ? paragraphOut(first, format) : "");
       for (const block of (item.content || []).slice(1)) {
         row += (item.attrs?.blockSeparator || newline) + renderBlock(block, format);
       }
@@ -1241,10 +1242,7 @@ function renderBlock(value, format) {
       const marker = index < nativeMarkers.length ? item.attrs?.raw || nativeMarkers[index]
         : value.type === "ordered_list" ? nextMarkdownListMarker(markers) : markers.at(-1) || "- ";
       markers.push(marker);
-      const body = (item.content || []).map(block => {
-        const inline = inlineChildrenOut(block.content || [], format);
-        return preserveUnchangedInlineSource(block, format, inline);
-      }).join("\n");
+      const body = (item.content || []).map(block => paragraphOut(block, format)).join("\n");
       return `${marker}${body}${item.attrs?.trailing || ""}`;
     }).join(attrs.raw?.includes("\r\n") ? "\r\n" : "\n");
   } else rendered = children.map(child => renderBlock(child, format)).join("\n\n");
