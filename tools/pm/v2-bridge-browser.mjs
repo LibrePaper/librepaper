@@ -50,9 +50,7 @@ export async function checkV2Bridge(page) {
     await sourceIs(continued);
     await page.keyboard.press("Control+z");
     await sourceIs(remote);
-    // Unsupported toolbar commands are visibly disabled, rather than applied
-    // through an unimplemented V2 compatibility method.
-    assert.equal(await page.locator("[data-pm-insert-citation]").isDisabled(), true);
+    assert.equal(await page.locator("[data-pm-insert-citation]").isDisabled(), false);
     const headingMenu = page.locator(".pm-heading-control select");
     assert.equal(await headingMenu.isDisabled(), false);
     assert.equal(await headingMenu.locator('option[value="h4"]').count(), format === "latex" ? 0 : 1);

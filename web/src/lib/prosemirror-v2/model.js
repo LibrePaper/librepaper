@@ -196,15 +196,26 @@ function proseStructure(snapshot, op, field, wrappers, context) {
 
 const dollarObjects = blocks => blocks.flatMap(block => block.kind === "opaque" ? block.text?.includes("$") ? [block.text] : []
   : dollarObjects([...(block.inline || []), ...(block.children || [])]));
-/** Refuse a Markdown edit that turns text into math, or math into text. Only edits near a bare dollar can, so others skip the parse. */
-function guardMathEdit({ source, format, fields, blocks }, plan) {
+const sameDollars = (before, after) => dollarObjects(before).join("\0") === dollarObjects(after).join("\0");
+/** Refuse a Markdown edit that turns text into math, or math into text. Math stops at a blank line, so the edited paragraph is enough. */
+function guardMathEdit({ source, format, fields, blocks }, plan, field) {
   if (!plan || format !== "markdown" && format !== "quarto") return plan;
-  const from = plan.changes[0].from, to = plan.changes.at(-1).to, blank = ["\n\n", "\n\r\n"];
-  const start = Math.max(...blank.map(gap => source.slice(0, Math.max(0, from - 2)).lastIndexOf(gap)));
-  const end = Math.min(...blank.map(gap => source.indexOf(gap, to)).map(at => at < 0 ? source.length : at));
-  if (source[from - 1] !== "$" && !plan.changes.some(change => change.insert.includes("$")) && !fields.some(field =>
-    field.value == null && field.from <= end && field.to >= start && field.text.includes("$"))) return plan;
-  return dollarObjects(blocks).join("\0") === dollarObjects(parseDocument(plan.source, format).blocks).join("\0") ? plan : null;
+  const from = plan.changes[0].from, to = plan.changes.at(-1).to, blank = /\n[ \t]*\r?\n/g;
+  const lineStart = at => at && source.lastIndexOf("\n", at - 1) + 1;
+  let start = lineStart(from);
+  while (start && source.slice(lineStart(start - 1), start).trim()) start = lineStart(start - 1);
+  blank.lastIndex = to;
+  const end = (blank.exec(source)?.index ?? source.length) + 1;
+  const old = source.slice(start, end), next = plan.source.slice(start, end + plan.source.length - source.length);
+  if (!old.includes("$") && !next.includes("$")) return plan;
+  // The paragraph can stand alone only if it reads as the same text fields there as in the document.
+  const local = parseDocument(old, format), first = Number(field.id.slice(1)) - local.fields.findIndex(item => item.from + start === field.from);
+  const alone = !(fields[first - 1]?.to > start) && !(fields[first + local.fields.length]?.from < end) && local.fields.every((item, index) => {
+    const own = fields[first + index];
+    return own && own.from === item.from + start && own.to === item.to + start && own.kind === item.kind;
+  });
+  if (alone && sameDollars(local.blocks, parseDocument(next, format).blocks)) return plan;
+  return sameDollars(blocks, parseDocument(plan.source, format).blocks) ? plan : null;
 }
 /** Apply a semantic operation to one immutable native-source snapshot. */
 export function planEdit(snapshot, op) {
@@ -218,7 +229,7 @@ export function planEdit(snapshot, op) {
   const plan = planChange(snapshot, op);
   const field = plan && snapshot.fields[Number(op.id.slice(1))];
   if (plan && snapshot.format === "typst" && !field.codec && movesTypstMarkup(snapshot.source, plan)) return null;
-  return plan && guardMathEdit(snapshot, field.link ? guardLinkEdit(field, plan) : plan);
+  return plan && guardMathEdit(snapshot, field.link ? guardLinkEdit(field, plan) : plan, field);
 }
 function ownedField(snapshot, id) {
   if (!snapshot || typeof snapshot.source !== "string" || !formats.has(snapshot.format) ||

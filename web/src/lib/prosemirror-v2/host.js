@@ -1,3 +1,5 @@
+import { planList } from "./lists.js";
+import { planCitation } from "./citations.js";
 import { figureAsset } from "./figure.js";
 import { planHeading, headingState, maxHeadingLevel } from "./headings.js";
 import { createEditor, createNativeMathRenderer } from "./view.js";
@@ -39,11 +41,23 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   return {
     view: editor.view, focus: editor.focus, setReview: editor.setReview, setVim: editor.setVim, destroy() { editor.destroy(); nativeMath?.destroy(); }, getSource: editor.getSource,
     getSourceSelection: editor.getSourceSelection, selectSource: editor.selectSource, setSource: sync,
+    insertCitation(key, target = { source: editor.getSource(), selection: editor.getSourceSelection() }) {
+      if (editor.view.composing || !target) return false;
+      const accepted = editor.applyPlan(planCitation(editor.getSnapshot(), target.selection, key, target.source));
+      if (accepted) editor.focus();
+      return accepted;
+    },
     find: editor.find,
     getSelectedSource: editor.getSelectedSource,
     command(name) {
+      if (name === "displayMath") return editor.insertDisplayMath();
       if (name === "undo") return onUndo() === true;
       if (name === "redo") return onRedo() === true;
+      if (name === "bullet" || name === "ordered") {
+        const accepted = editor.applyPlan(planList(editor.getSnapshot(), editor.getSourceSelection(), name));
+        if (accepted) editor.focus();
+        return accepted;
+      }
       if (name === "paragraph" || /^h[1-6]$/.test(name)) {
         const accepted = editor.applyPlan(planHeading(editor.getSnapshot(), editor.getSourceSelection(), name === "paragraph" ? 0 : Number(name.slice(1))));
         if (accepted) editor.focus();

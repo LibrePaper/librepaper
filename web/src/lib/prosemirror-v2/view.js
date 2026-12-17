@@ -1,3 +1,4 @@
+import { planDisplayMath } from "./display.js";
 import { createReviewPlugin, updateReview } from "../prosemirror/review.js";
 import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
 import { visualVim } from "../prosemirror/vim.js";
@@ -414,6 +415,16 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   host.pmV2 = { view, getSnapshot: () => snapshot };
   return { view, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
     getSelectedSource,
+    insertDisplayMath() {
+      const plan = planDisplayMath(snapshot, getSourceSelection());
+      if (!plan || !commit(plan, true)) return false;
+      if (overlay.open(plan.object.from, plan.object.to)) {
+        const input = host.querySelector(".pmv2-object-source");
+        const at = plan.source.slice(plan.object.from, plan.object.from + plan.placeholder).replace(/\r\n/g, "\n").length;
+        if (input instanceof HTMLTextAreaElement) input.setSelectionRange(at, at + 1);
+      }
+      return true;
+    },
     find: createSearch(view),
     setReview(next = {}) {
       // The same authors object still holds offsets from before the latest edits.

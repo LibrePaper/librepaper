@@ -49,6 +49,7 @@
   let canCopyNativeSource = $state(false);
   let nativeCopyFailed = $state(false);
   let citationDialog;
+  let citationTarget = null;
   let citationInput = $state(null);
   let citationOpen = $state(false);
   let citationQuery = $state("");
@@ -163,6 +164,7 @@
   }
 
   async function openCitationPicker() {
+    citationTarget = { source: editor?.getSource(), selection: editor?.getSourceSelection() };
     citationQuery = "";
     citationFailed = false;
     citationOpen = true;
@@ -173,12 +175,13 @@
 
   function closeCitationPicker() {
     citationOpen = false;
+    citationTarget = null;
     if (citationDialog?.open) citationDialog.close();
     editor?.focus();
   }
 
   function chooseCitation(key) {
-    if (editor?.insertCitation?.(key)) {
+    if (editor?.insertCitation?.(key, citationTarget)) {
       citationFailed = false;
       closeCitationPicker();
     } else citationFailed = true;
@@ -333,7 +336,7 @@
       </select>
     </label>
     {#each toolbar as [command, label, icon]}
-      <button type="button" disabled={v2Active && !["undo", "redo", "bold", "italic", "superscript", "subscript"].includes(command)} title={label} aria-label={label} onclick={() => editor?.command(command)}>
+      <button type="button" title={label} aria-label={label} onclick={() => editor?.command(command)}>
         {#if command === "bold"}<strong>{icon}</strong>
         {:else if command === "italic"}<em>{icon}</em>
         {:else}{icon}{/if}
@@ -342,7 +345,7 @@
     <button type="button" data-pm-copy-native-source disabled={!canCopyNativeSource} title={m.pm_copy_native_source()} aria-label={m.pm_copy_native_source()} onclick={copyNativeSource}>
       ⧉
     </button>
-    <button type="button" data-pm-insert-citation disabled={v2Active} title={m.pm_insert_citation()} aria-label={m.pm_insert_citation()} onclick={() => void openCitationPicker()}>
+    <button type="button" data-pm-insert-citation title={m.pm_insert_citation()} aria-label={m.pm_insert_citation()} onclick={() => void openCitationPicker()}>
       <Icon name="quote" size="18" />
     </button>
     {#if nativeCopyFailed}<span role="status">{m.pm_copy_native_failed()}</span>{/if}

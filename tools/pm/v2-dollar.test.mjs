@@ -167,3 +167,58 @@ test("LaTeX and Typst dollars are unchanged", () => {
   }
   assert.deepEqual(math(parseDocument("Cost $5 here.", "latex")), ["$5 here."]);
 });
+
+/** The same edit, and whether the guard had to read the blocks of the whole document. */
+function watchedEdit(source, format, from, to, text) {
+  const snapshot = parseDocument(source, format), field = snapshot.fields.find(item => item.from <= from && to <= item.to);
+  assert.ok(field, `editable text at ${from} in ${source}`);
+  let whole = false;
+  const blocks = new Proxy(snapshot.blocks, { get: (target, key) => { if (/^\d+$/.test(String(key))) whole = true; return target[key]; } });
+  const plan = planEdit({ ...snapshot, blocks }, { kind: "replace", id: field.id, from: from - field.from, to: to - field.from, text });
+  return { source: plan?.source ?? null, whole };
+}
+
+for (const newline of ["\n", "\r\n"]) {
+  test(`an edited paragraph is compared alone (${newline.length})`, () => {
+    for (const text of ["Costs $5 and $x$ now", "Costs $5 and\n\n6 now\n\nor 7$ more", "Costs $5 and\n \n6 now\n\t\nor 7$ more",
+      "# Costs $5 now\n", "> Costs $5 now\n", "- one\n- costs $5 now\n", "| A | B |\n|---|---|\n| $5 now | 6$ |\n", "![Costs $5 now](a.png)\n",
+      "```\na $x\n\nb $y\n```\n\nCosts $5 now\n"]) {
+      const source = text.replaceAll("\n", newline), at = source.indexOf("now");
+      for (const format of ["markdown", "quarto"]) for (const [typed, spelled] of [["x", "x"], ["$", "\\$"]]) {
+        assert.deepEqual(watchedEdit(source, format, at, at, typed), { source: source.slice(0, at) + spelled + source.slice(at), whole: false }, text);
+      }
+    }
+  });
+
+  test(`a paragraph that reads differently alone is compared in its document (${newline.length})`, () => {
+    for (const lead of ["```\nx <- 1\n\ny <- $z\n```\n", "~~~\nx <- 1\n\ny <- $z\n~~~\n", "<!-- a\n\nb $c --> ", "- one\n\n    "]) {
+      const source = (lead + "Costs US$y and $ten\n").replaceAll("\n", newline), at = source.indexOf("Costs"), gap = source.indexOf(" $ten");
+      for (const format of ["markdown", "quarto"]) {
+        assert.deepEqual(watchedEdit(source, format, at, at, "x"), { source: source.slice(0, at) + "x" + source.slice(at), whole: true }, lead);
+        assert.deepEqual(watchedEdit(source, format, gap, gap + 1, ""), { source: null, whole: true }, lead);
+      }
+    }
+  });
+
+  test(`joins and splits compare both paragraphs (${newline.length})`, () => {
+    const run = (text, op) => {
+      const snapshot = parseDocument(text.replaceAll("\n", newline), "markdown");
+      return planEdit(snapshot, { ...op, id: snapshot.fields[op.field].id })?.source ?? null;
+    };
+    for (const gap of ["\n\n", "\n \n"]) {
+      assert.equal(run(`Cost $5${gap}and more.`, { kind: "join", field: 1 }), "Cost $5and more.");
+      assert.equal(run(`Cost $5${gap}and 6$ too.`, { kind: "join", field: 1 }), null);
+    }
+    assert.equal(run("Cost $5 and more\n", { kind: "split", field: 0, from: 8 }), "Cost $5 \n\nand more\n".replaceAll("\n", newline));
+    assert.equal(run("- Cost $5 and more\n", { kind: "split", field: 0, from: 8 }), "- Cost $5 \n- and more\n".replaceAll("\n", newline));
+  });
+}
+
+test("captions, metadata and padded cells are compared alone", () => {
+  for (const source of [cell('"', "Costs $5 now"), "---\ntitle: Costs $5 now\n---\n\nText.\n"]) {
+    const at = source.indexOf("now");
+    assert.deepEqual(watchedEdit(source, "quarto", at, at, "x"), { source: source.replace("now", "xnow"), whole: false });
+  }
+  const table = "+----------+----+\n| $5 now   | c  |\n+----------+----+\n", at = table.indexOf("now");
+  assert.deepEqual(watchedEdit(table, "markdown", at, at, "x"), { source: table.replace("now   ", "xnow  "), whole: false });
+});
