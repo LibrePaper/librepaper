@@ -1,7 +1,9 @@
 import { blankParagraphPadding } from "./blank-paragraphs.js";
+import { escapeProse } from "./container-split.js";
 import { serialize } from "./core.js";
 import { latexHeadingCommandForLevel, parseTypstHeading } from "./headings.js";
-import { blankStart, escapeNativeText, isBlankText, nativeNewline } from "./native.js";
+import { blankStart, escapeNativeText, isBlankText, minimalChange, nativeNewline } from "./native.js";
+import { typstListEnd } from "./typst-lists.js";
 import { Slice } from "prosemirror-model";
 
 const nodeType = node => node?.type?.name || node?.type;
@@ -326,6 +328,42 @@ function crossParagraphReplacement({ before, after, source, format, map, transac
   return [{ from, to, expected, insert }];
 }
 
+const isTypstList = node => Boolean(node?.attrs.environment?.startsWith("typst-list-"));
+const writeTypst = node => serialize({ type: "doc", attrs: { prefix: "", suffix: "", source: null, original: null, format: "typst" }, content: [node.toJSON()] }, "typst");
+/** A paragraph that the source does not hold yet, with its typed text escaped. */
+const newProse = node => node.type.create(node.attrs, escapeProse(node.content.content, "typst", true));
+
+/** The paragraphs typed or pasted after leaving a Typst list, separated from it by a blank line. */
+function paragraphsAfterTypstList({ source, format, map, transactions, previous, window }) {
+  if (format !== "typst" || window.oldChanged.length || !window.newChanged.length || window.newChanged.some(({ node }) => nodeType(node) !== "paragraph") ||
+      !isTypstList(previous?.node) || !transactions.some(tr => tr.getMeta?.("pendingParagraph"))) return fail();
+  const owner = entryAt(map, previous);
+  if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return fail();
+  const newline = nativeNewline(source);
+  const content = window.newChanged.map(({ node }) => writeTypst(newProse(node)).trim()).filter(Boolean).join(newline.repeat(2));
+  if (!content) return fail();
+  const at = owner.start + typstListEnd(source.slice(owner.start, owner.end));
+  const rest = source.slice(at);
+  const closing = rest.trim() && !/^[ \t]*\r?\n[ \t]*\r?\n/.test(rest) ? newline : "";
+  return oneSplice(at, at, "", newline.repeat(2) + content + closing, map.spans || []);
+}
+
+/** Rows added to, split in or removed from one Typst list. */
+function typstListRows({ source, format, map, window }) {
+  const old = window.oldChanged[0]?.node, next = window.newChanged[0]?.node;
+  if (format !== "typst" || window.oldChanged.length !== 1 || window.newChanged.length !== 1 || !isTypstList(old) ||
+      old.attrs.environment !== next.attrs.environment || old.childCount === next.childCount) return fail();
+  const owner = entryAt(map, window.oldChanged[0]);
+  if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return fail();
+  // Text typed after the list can leave the live list with other trailing blanks than the source.
+  const body = value => value.slice(0, typstListEnd(value));
+  const native = body(writeTypst(old));
+  if (body(source.slice(owner.start, owner.end)) !== native) return fail();
+  const rows = next.content.content.map(row => nodeType(row) === "paragraph" && row.attrs.raw == null ? newProse(row) : row);
+  const change = minimalChange(native, body(writeTypst(next.type.create(next.attrs, rows))), owner.start);
+  return change.expected || change.insert ? oneSplice(change.from, change.to, change.expected, change.insert, map.spans || []) : fail();
+}
+
 /** Return guarded source splices for supported structural ProseMirror edits. */
 export function structuralChanges({ before, after, source, format, map, transactions = [] }) {
   if (!before?.doc || !after?.doc || typeof source !== "string" || !map?.toSource || !Array.isArray(map.blocks)) return null;
@@ -347,6 +385,10 @@ export function structuralChanges({ before, after, source, format, map, transact
     oldChanged: oldBlocks.slice(prefix, oldBlocks.length - suffix),
     newChanged: newBlocks.slice(prefix, newBlocks.length - suffix),
   };
+  const afterList = paragraphsAfterTypstList({ source, format, map, transactions, previous: oldBlocks[prefix - 1], window });
+  if (afterList) return afterList;
+  const rows = typstListRows({ source, format, map, window });
+  if (rows) return rows;
   const conversion = paragraphHeading({ before, after, source, format, map, window });
   if (conversion) return conversion;
   return crossParagraphReplacement({ before, after, source, format, map, transactions });

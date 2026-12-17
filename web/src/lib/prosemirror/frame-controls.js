@@ -80,6 +80,37 @@ export function restoreEditorContext(view, context) {
   return true;
 }
 
+/**
+ * The exact source range of a Typst figure inside another block. `map.blocks` lists top-level blocks only,
+ * but a nested figure's two edges are mapped positions.
+ */
+export function nestedFigureOwner({ doc, map }, source, pos, nodeSize = null) {
+  if (!Number.isInteger(pos) || pos < 0 || pos >= doc.content.size || doc.resolve(pos).depth === 0) return null;
+  const node = doc.nodeAt(pos);
+  if (node?.type.name !== "figure" || node.attrs.format !== "typst" || nodeSize != null && node.nodeSize !== nodeSize) return null;
+  const start = map.toSource(pos, -1), end = map.toSource(pos + node.nodeSize, 1);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start >= end) return null;
+  // Comments are absent from the parsed source, so only a figure without one can be compared directly.
+  const commented = (map.spans || []).some(span => span.from < end && span.to > start);
+  if (!commented && source.slice(start, end) !== node.attrs.raw) return null;
+  return { from: pos, to: pos + node.nodeSize, start, end, node };
+}
+
+/** Whether the parsed document shows the figure at this range as a block of its own or inside a list. */
+export function hasFigureAt(snapshot, source, start, end) {
+  const exact = (from, to) => Number.isInteger(from) && Number.isInteger(to) &&
+    from <= start && to >= end && source.slice(from, to).trim() === source.slice(start, end);
+  if (snapshot.map.blocks.some(block => exact(block.start, block.end))) return true;
+  let found = false;
+  snapshot.doc.descendants((node, pos) => {
+    if (found || node.type.name !== "figure") return !found;
+    const owner = nestedFigureOwner(snapshot, source, pos);
+    found = Boolean(owner && exact(owner.start, owner.end));
+    return false;
+  });
+  return found;
+}
+
 /** Replace only the title argument of a proven Typst title/body wrapper. */
 export function replaceTypstContainerTitle(raw, attrs, title) {
   if (["typst-template", "typst-figure-supplement", "typst-quote-attribution", "typst-quote-label"].includes(attrs.titleMode) && Number.isInteger(attrs.titleFrom) && Number.isInteger(attrs.titleTo) &&

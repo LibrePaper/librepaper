@@ -509,7 +509,9 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + noteRange.to, rawStart + raw.length);
         return ok;
       }
-      sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + range[1], rawStart + raw.length);
+      // An empty caption starts and ends at one offset, which must stay the caption's own caret position.
+      if (range[0] === range[1]) sourcePoints.push({ source: rawStart + raw.length, visual: pmPos + block.nodeSize - 1, association: 1 });
+      else sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + range[1], rawStart + raw.length);
       return ok;
     }
     if (type === "container") {

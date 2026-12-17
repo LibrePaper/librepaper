@@ -1,4 +1,6 @@
 import { balancedGroupEnd } from "./inline-scanner.js";
+import { blankEnd } from "./native.js";
+import { parseTypstCaptionFigure } from "./typst-figure.js";
 
 const node = (type, attrs = {}, content) => ({ type, ...(Object.keys(attrs).length ? { attrs } : {}), ...(content ? { content } : {}) });
 
@@ -107,13 +109,15 @@ function enumArguments(source, from, to) {
   return items;
 }
 
-function markupItems(source, kind) {
+function markupItems(source, kind, active = false) {
   const lines = source.match(/[^\n]*(?:\n|$)/g)?.filter(Boolean) || [];
   const rows = [];
-  let offset = 0, active = false;
+  let offset = 0, skipTo = 0;
   const orderedCounts = new Map();
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
+    // Lines of a multi-line figure were consumed by its row.
+    if (offset < skipTo) { offset += line.length; continue; }
     const fence = /^[ \t]*(`{3,}|~{3,})/.exec(line);
     if (active && fence) {
       const closeIndex = lines.findIndex((candidate, candidateIndex) => candidateIndex > index && new RegExp(`^[ \\t]*${fence[1][0]}{${fence[1].length},}[ \\t]*(?:\\r?\\n)?$`).test(candidate));
@@ -145,9 +149,22 @@ function markupItems(source, kind) {
           orderedCounts.set(level, number);
           marker = `${number}.`;
         }
-        rows.push({ from: offset + content, to: offset + line.length - (item[4]?.length || 0), kind: "paragraph", marker, level });
+        // The marker pattern can take an empty item's line ending with it.
+        const end = line.replace(/\r?\n$/, "").length;
+        rows.push({ from: offset + Math.min(content, end), to: offset + end, kind: "paragraph", marker, level });
       }
       active = true;
+    } else if (/^[ \t]+#figure\s*\(/.test(line)) {
+      // An indented figure continues the item above it. Its call may span lines, so one row covers them all.
+      if (!active || kind === "terms") return null;
+      const start = offset + line.search(/\S/);
+      const close = balancedGroupEnd(source, offset + line.indexOf("("), "(", ")");
+      if (close == null) return null;
+      const lineEnd = source.indexOf("\n", close) < 0 ? source.length : source.indexOf("\n", close);
+      const tail = source.slice(close, lineEnd).replace(/\r$/, "");
+      if (!/^[ \t]*(?:<[^<>\s]+>)?[ \t]*$/.test(tail)) return null;
+      rows.push({ from: start, to: close + tail.trimEnd().length, kind: "figure" });
+      skipTo = lineEnd + 1;
     } else if (active && (/^[ \t]+\S/.test(line) || !line.trim())) {
       if (line.trim()) rows.push({ from: offset + line.search(/\S/), to: offset + line.replace(/\r?\n$/, "").length, kind: "paragraph", marker: "", level: Math.max(1, Math.floor((line.length - line.trimStart().length) / 2)) });
     } else if (line.trim()) return null;
@@ -156,11 +173,48 @@ function markupItems(source, kind) {
   return rows.length ? rows : null;
 }
 
+/** Where a markup list ends. Spaces on its last line belong to the row, or to the marker of a row without text. */
+export function typstListEnd(source) {
+  const end = source.length - blankEnd(source).length;
+  return end + /^[ \t]*/.exec(source.slice(end))[0].length;
+}
+
+const nestedFigure = /^(?:[ \t]*\r?\n)*[ \t]+#figure\s*\(/;
+
+// The position map finds a caption by this exact spelling.
+const listFigure = (raw, parseInline) => /caption:\s*\[/.test(raw) ? parseTypstCaptionFigure(raw, parseInline) : null;
+
+function acceptsRows(chunk, active) {
+  const rows = markupItems(chunk.slice(0, typstListEnd(chunk)), "list", active);
+  return Boolean(rows?.every(row => row.kind !== "figure" || listFigure(chunk.slice(row.from, row.to), () => [])));
+}
+
+/**
+ * Rejoin a markup list that was split at an indented figure. Only chunks that the list parser accepts are
+ * joined, so every other figure and list keeps its own block.
+ */
+export function joinTypstListFigures(chunks) {
+  const joined = [];
+  for (let index = 0; index < chunks.length; index++) {
+    let chunk = chunks[index];
+    const marker = /^(?:[ \t]*\r?\n)*([-+]|\d+\.)[ \t]/.exec(chunk)?.[1];
+    if (marker && nestedFigure.test(chunks[index + 1] || "") && acceptsRows(chunk, false)) {
+      const continues = next => {
+        if (nestedFigure.test(next)) return true;
+        const item = /^(?:[ \t]*\r?\n)*([ \t]*)([-+]|\d+\.)[ \t]/.exec(next);
+        return Boolean(item && (item[1] || (item[2] === "-") === (marker === "-")));
+      };
+      while (index + 1 < chunks.length && continues(chunks[index + 1]) && acceptsRows(chunks[index + 1], true)) chunk += chunks[++index];
+    }
+    joined.push(chunk);
+  }
+  return joined;
+}
+
 /** Parse Typst list-like syntax into editable prose with its native delimiters retained. */
-export function parseTypstList(source, { parseInline }) {
+export function parseTypstList(source, { parseInline, withOriginal }) {
   const leading = source.match(/^\s*/)?.[0].length || 0;
-  const tail = source.match(/\s*$/)?.[0].length || 0;
-  const trimmedEnd = source.length - tail;
+  const trimmedEnd = source[leading] === "#" ? source.trimEnd().length : typstListEnd(source);
   const body = source.slice(leading, trimmedEnd);
   let kind, ranges;
   const call = /^#(list|enum|terms)\s*\(/.exec(body);
@@ -184,6 +238,9 @@ export function parseTypstList(source, { parseInline }) {
     kind = /^\s*\//.test(source) ? "terms" : "list";
     ranges = markupItems(source.slice(leading, trimmedEnd), kind)?.map(range => ({ ...range, from: range.from + leading, to: range.to + leading }));
     if (!ranges) return null;
+    // Display math ends at its dollar sign.
+    const last = ranges.at(-1), math = /^(\$\s+[\s\S]*?\s+\$)[ \t]+$/.exec(source.slice(last.from, last.to));
+    if (math && last.kind !== "code") last.to = last.from + math[1].length;
     // Preserve the established ProseMirror list projection for ordinary flat
     // bullet/ordered markup lists.
     const rows = source.slice(leading, trimmedEnd).split(/\r?\n/).filter(line => line.trim());
@@ -192,6 +249,10 @@ export function parseTypstList(source, { parseInline }) {
 
   const content = ranges.map(range => {
     const raw = source.slice(range.from, range.to);
+    if (range.kind === "figure") {
+      const figure = listFigure(raw, parseInline);
+      return figure && withOriginal(figure, raw, "typst");
+    }
     const displayMath = range.kind !== "code" && /^\$\s+([\s\S]*?)\s+\$$/.exec(raw);
     const child = range.kind === "code"
       ? node("raw_block", { value: raw, format: "typst" })
@@ -199,9 +260,10 @@ export function parseTypstList(source, { parseInline }) {
       : node("paragraph", { raw, format: "typst", listMarker: range.marker || "", listLevel: range.level ?? null, listKind: range.kind === "term" ? "term" : kind }, parseInline(raw));
     return child;
   });
+  if (content.some(child => !child)) return null;
   const bodyStart = Math.min(...ranges.map(range => range.from));
   const bodyEnd = Math.max(...ranges.map(range => range.to));
-  const listRanges = ranges.map(range => ({ from: range.from, to: range.to, kind: range.kind || "paragraph" }));
+  const listRanges = ranges.map(range => ({ from: range.from, to: range.to, kind: range.kind || "paragraph", level: range.level ?? null, marker: range.marker || "" }));
   return node("container", {
     environment: `typst-list-${kind}`,
     raw: source,
@@ -215,22 +277,133 @@ export function parseTypstList(source, { parseInline }) {
 export function looksLikeTypstList(source) {
   const leading = source.match(/^\s*/)?.[0] || "";
   const content = source.slice(leading.length);
-  if (leading && !/^#(?:list|enum|terms)\b/.test(content)) return false;
+  // Blank lines may lead a list that joinTypstListFigures put back together; no other list chunk holds a figure line.
+  const joinedList = /\n$/.test(leading) && /^[ \t]+#figure\s*\(/m.test(content);
+  if (leading && !joinedList && !/^#(?:list|enum|terms)\b/.test(content)) return false;
   return /^(?:#(?:list|enum|terms)\b|(?:[-+]\s+|\d+\.\s+|\/\s+))/.test(content);
 }
 
+/** Pair each source range with its child, or null for a removed row, plus the paragraphs added before and after it. */
+function alignRows(raw, ranges, children) {
+  const rows = [];
+  let before = [];
+  const push = child => { rows.push({ child, before, after: [] }); before = []; };
+  for (const child of children) {
+    const at = rows.length, range = ranges[at];
+    const native = child.attrs?.raw ?? child.attrs?.value ?? null;
+    const owns = item => Boolean(item) && native === raw.slice(item.from, item.to) &&
+      (child.type !== "paragraph" || (child.attrs?.listLevel ?? null) === item.level && (child.attrs?.listMarker || "") === item.marker);
+    if (owns(range)) { push(child); continue; }
+    // Enter at the start of an item adds a row like it, which the row above may not match.
+    const sibling = item => Boolean(item?.marker) && (child.attrs?.listLevel ?? null) === item.level &&
+      /\d/.test(item.marker) === /\d/.test(child.attrs?.listMarker || "");
+    if (child.type === "paragraph" && native == null && sibling(range) && !sibling(ranges[at - 1])) { before.push(child); continue; }
+    // Enter copies the split row's attributes; a row typed after Enter has no source yet.
+    if (at && child.type === "paragraph" && (native == null || owns(ranges[at - 1]))) { rows[at - 1].after.push(child); continue; }
+    const later = ranges.findIndex((item, index) => index > at && owns(item));
+    if (later > at) {
+      while (rows.length < later) push(null);
+      push(child);
+      continue;
+    }
+    // An object replaced from its dialog carries its new source.
+    const replaced = range && child.type !== "paragraph" && (children.length === ranges.length ||
+      child.type === "figure" && range.kind === "figure" || child.type === "raw_block" && range.kind === "code");
+    if (!replaced) return null;
+    push(child);
+  }
+  while (rows.length < ranges.length) push(null);
+  return rows[0]?.child && rows.every(row => row.child || !row.before.length) ? rows : null;
+}
+
+/** The indentation and marker in front of a range. */
+const linePrefix = (raw, { from }) => raw.slice(raw.lastIndexOf("\n", from - 1) + 1, from);
+
+/** Whether a row numbered by hand has another one after it in the same list, which a change would have to renumber. */
+function numberedAfter(raw, ranges, index, gone = _at => false) {
+  const width = /^[ \t]*/.exec(linePrefix(raw, ranges[index]))[0].length;
+  for (let at = index + 1; at < ranges.length; at++) {
+    const [, indent, number] = /^([ \t]*)(\d+\.)?/.exec(linePrefix(raw, ranges[at]));
+    if (indent.length < width) return false;
+    if (indent.length === width && number && !gone(at)) return true;
+  }
+  return false;
+}
+
+/** Remove the whole lines of one row, or null when the row shares its lines or the rows below would need new numbers. */
+function removeRow(result, raw, ranges, index, gone) {
+  const { from, to } = ranges[index];
+  const prefix = linePrefix(raw, ranges[index]), lineFrom = from - prefix.length;
+  if (!/^[ \t]*(?:(?:[-+]|\d+\.)[ \t]+)?$/.test(prefix) || /\d/.test(prefix) && numberedAfter(raw, ranges, index, gone)) return null;
+  const newline = result.indexOf("\n", to);
+  if (result.slice(to, newline < 0 ? result.length : newline).trim()) return null;
+  // The last line has no line ending of its own, so the one before it goes.
+  return newline < 0 ? result.slice(0, lineFrom).replace(/\r?\n$/, "") : result.slice(0, lineFrom) + result.slice(newline + 1);
+}
+
+/** The indentation and marker of the item that owns a range, or null when no item can follow it without renumbering. */
+function itemPrefix(raw, ranges, index) {
+  let indent = Infinity;
+  for (let at = index; at >= 0; at--) {
+    const prefix = linePrefix(raw, ranges[at]);
+    const width = /^[ \t]*/.exec(prefix)[0].length;
+    if (width >= indent) continue;
+    if (/^[ \t]*[-+][ \t]+$/.test(prefix)) return prefix;
+    if (/^[ \t]*\d+\.[ \t]+$/.test(prefix)) return numberedAfter(raw, ranges, at) ? null : prefix;
+    if (prefix.length !== width) return null;
+    indent = width;
+  }
+  return null;
+}
+
+/** The source range of a live row. An empty row that Enter just added has none. */
+function rangeIndex(list, index) {
+  let at = 0;
+  for (let i = 0; i < index; i++) if (list.child(i).type.name !== "paragraph" || list.child(i).attrs.raw != null) at++;
+  return list.attrs.listRanges?.[at] ? at : -1;
+}
+/** Whether a new row before or after this one can be saved without renumbering the rows below it. */
+export function takesRowBeside(list, index, before = false) {
+  const at = rangeIndex(list, index), prefix = at < 0 ? null : itemPrefix(list.attrs.raw, list.attrs.listRanges, at);
+  return prefix != null && !(before && /\d/.test(prefix));
+}
+/** Whether this row can join the one above it without renumbering the rows below it. */
+export function leavesRow(list, index) {
+  const at = rangeIndex(list, index);
+  return at >= 0 && removeRow(list.attrs.raw, list.attrs.raw, list.attrs.listRanges, at) != null;
+}
+
+/**
+ * Write the live rows into the list's source. An edited list that cannot be written throws: its `raw` is
+ * the last parsed source, so returning that would undo earlier edits.
+ */
 export function serializeTypstList(block, renderBlock) {
+  const refuse = () => { throw new Error("Cannot safely update Typst list rows"); };
   const raw = block.attrs?.raw;
   const ranges = block.attrs?.listRanges;
-  const children = block.content || [];
-  if (typeof raw !== "string" || !Array.isArray(ranges) || ranges.length !== children.length) return raw;
+  if (typeof raw !== "string" || !Array.isArray(ranges) ||
+      ranges.some(({ from, to }) => !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > raw.length)) refuse();
+  const rows = alignRows(raw, ranges, block.content || []);
+  if (!rows) return refuse();
+  const newline = raw.includes("\r\n") ? "\r\n" : "\n";
   let result = raw;
   for (let index = ranges.length - 1; index >= 0; index--) {
-    const { from, to } = ranges[index];
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > raw.length) return raw;
-    const child = children[index];
-    const replacement = renderBlock(child, "typst");
-    result = result.slice(0, from) + replacement + result.slice(to);
+    const { child, before, after } = rows[index];
+    if (!child) {
+      result = removeRow(result, raw, ranges, index, at => !rows[at].child) ?? refuse();
+      continue;
+    }
+    let replacement = renderBlock(child, "typst");
+    // A new row without text has nothing to save yet.
+    const write = added => added.filter(item => item.content?.length).map(item => renderBlock(item, "typst"));
+    const above = write(before), below = write(after);
+    if (above.length || below.length) {
+      const prefix = itemPrefix(raw, ranges, index);
+      if (prefix == null || above.length && /\d/.test(prefix) || [...above, ...below].some(item => /[\r\n]/.test(item))) refuse();
+      const numbered = step => prefix.replace(/\d+/, number => String(Number(number) + step));
+      replacement = above.map(item => item + newline + prefix).join("") + replacement + below.map((item, step) => newline + numbered(step + 1) + item).join("");
+    }
+    result = result.slice(0, ranges[index].from) + replacement + result.slice(ranges[index].to);
   }
   return result;
 }

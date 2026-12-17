@@ -4,7 +4,8 @@ import { changesTypstScript } from "./typst-script-escapes.js";
 import { commandTakesNext } from "./command-follower.js";
 import { followsControlWordAtom } from "./latex-control-word.js";
 import { opensWithStar, startsTexLine } from "./latex-row-guard.js";
-import { escapeNativeText } from "./native.js";
+import { visibleInlineText } from "./escaped-text.js";
+import { escapeNativeText, escapeParagraphStart } from "./native.js";
 import { missingOuterPipes } from "./tables.js";
 import { markdownEntityAt } from "./markdown-inline-source.js";
 const children = doc => {
@@ -153,6 +154,57 @@ function locksLatexEscape(doc, from, to) {
   return found;
 }
 
+/** New, joined or replaced rows change the markers and source ranges of a Typst list. */
+function typstListRowsChanged(transaction, index, doc, pos, step, old) {
+  const resolved = doc.resolve(pos);
+  for (let depth = resolved.depth; depth > 0; depth--) {
+    const list = resolved.node(depth);
+    if (!list.attrs.environment?.startsWith?.("typst-list-")) continue;
+    if (old?.type.name === "figure" && step.to === pos + old.nodeSize) return true;
+    const start = transaction.mapping.slice(index).map(resolved.before(depth), 1);
+    return transaction.doc.nodeAt(start)?.childCount !== list.childCount;
+  }
+  return false;
+}
+
+const isTypstList = node => Boolean(node?.attrs.environment?.startsWith?.("typst-list-"));
+/**
+ * Text typed in a Typst list that is saved with an escape. A later row change is planned against the source
+ * that the live list spells, so the live list must show the escape too.
+ */
+function escapesInTypstList(step, doc) {
+  if (step.jsonID !== "replace" || !step.slice) return false;
+  const $at = doc.resolve(step.from), { parent, depth } = $at;
+  if (!parent.inlineContent || !Array.from({ length: depth }, (_, at) => $at.node(at)).some(isTypstList)) return false;
+  if (step.slice.content.content.some(node => node.isText && escapeNativeText(node.text, "typst") !== node.text)) return true;
+  // Also a marker that the edit completed at the start of a row, and a space there, which the parser gives to the row's own marker.
+  const first = parent.firstChild;
+  return isTypstList($at.node(-1)) && Boolean(first?.isText) && (/^[ \t]/.test(first.text) || escapeParagraphStart(first.text, "typst") !== first.text);
+}
+
+/** Whether a position has the same visible text around it in both documents, so a caret can stay there. */
+export function samePlace(before, after, pos, format) {
+  if (before.content.size !== after.content.size || pos < 0 || pos > after.content.size) return false;
+  const a = before.resolve(pos), b = after.resolve(pos);
+  return a.depth === b.depth && a.parentOffset === b.parentOffset && a.parent.type.name === b.parent.type.name &&
+    a.end() === b.end() && visibleInlineText(before, a.start(), a.end(), format) === visibleInlineText(after, b.start(), b.end(), format);
+}
+
+/** Where a caret stays when the parsed document shows the same text there, or null when it has to be mapped. */
+export function keptPlace(before, after, pos, format) {
+  if (samePlace(before, after, pos, format)) return pos;
+  // The parser gives the spaces at the start of a Typst list row to the row's marker.
+  const $pos = before.resolve(pos);
+  if (format !== "typst" || $pos.depth < 2 || !$pos.parent.inlineContent || !isTypstList($pos.node(-1))) return null;
+  const start = $pos.start(), first = $pos.parent.firstChild;
+  const blanks = first?.isText ? /^[ \t]*/.exec(first.text)[0].length : 0;
+  if (!blanks || before.content.size - after.content.size !== blanks || start > after.content.size) return null;
+  const $start = after.resolve(start);
+  return $start.depth === $pos.depth && $start.parent.type === $pos.parent.type && $start.parentOffset === 0 &&
+    visibleInlineText(before, start + blanks, $pos.end(), format) === visibleInlineText(after, start, $start.end(), format)
+    ? start + Math.max(0, $pos.parentOffset - blanks) : null;
+}
+
 /** Check only transaction-touched nodes, avoiding a document walk per keystroke. */
 export function transactionChangesContextDefinition(transactions, format) {
   if (transactionChangesLatexListStructure(transactions, format)) return true;
@@ -174,6 +226,8 @@ export function transactionChangesContextDefinition(transactions, format) {
              transaction.mapping.slice(index).map(step.to, 1)))) return true;
       if (declaration(old, format)) return true;
       if (format === "typst" && changesTypstRotatedLabel(step, doc)) return true;
+      if (format === "typst" && (typstListRowsChanged(transaction, index, doc, pos, step, old) ||
+          escapesInTypstList(step, transaction.docs[index + 1] ?? transaction.doc))) return true;
       if ((format === "latex" || format === "typst") && restylesInlineAtom(step, doc)) return true;
       if (format === "latex" && locksLatexEscape(transaction.docs[index + 1] ?? transaction.doc, pos, step.slice ? pos + step.slice.size : step.to)) return true;
       // A break beside a Markdown dash run can turn it from text into one symbol, or back.

@@ -2,6 +2,7 @@ import { EditorState, Plugin, PluginKey, Selection, TextSelection } from "prosem
 import { Mapping } from "prosemirror-transform";
 import { fitPastedBlocks, takesParagraphs } from "./container-split.js";
 import { applyProjectionUpdate, sameTextLayout } from "./context-reconcile.js";
+import { leavesRow, takesRowBeside } from "./typst-lists.js";
 
 const pendingKey = new PluginKey("librepaper-pending-paragraph");
 const META = "pendingParagraph";
@@ -46,6 +47,7 @@ function setCaret(tr, pos, bias = 1) {
   catch { tr.setSelection(Selection.atStart(tr.doc)); }
   return tr;
 }
+const isTypstList = node => Boolean(node?.attrs.environment?.startsWith("typst-list-"));
 function emptyPending(view, pending) {
   if (!pending || !Number.isInteger(pending.pos)) return null;
   const node = view.state.doc.nodeAt(pending.pos);
@@ -55,9 +57,12 @@ function startPending(view, format, block, before = false) {
   const state = view.state;
   // Inside a container the new paragraph takes the native indentation of its neighbour.
   // A list row's indentation belongs to its marker instead.
-  const { leading, listKind } = block.node.attrs;
+  const { leading, listKind, listLevel, listMarker } = block.node.attrs;
   const indented = block.depth > 1 && !listKind && /^\s*$/.test(leading);
-  const paragraph = state.schema.nodes.paragraph.create({ format, ...(indented ? { leading } : {}) });
+  // A new Typst list row shows its marker at once; the reparse after typing renumbers the rest.
+  const row = format === "typst" && listKind
+    ? { listKind, listLevel, listMarker: before ? listMarker : listMarker.replace(/^\d+/, number => String(Number(number) + 1)) } : {};
+  const paragraph = state.schema.nodes.paragraph.create({ format, ...(indented ? { leading } : {}), ...row });
   const at = before ? block.from : block.to;
   const pending = { action: "create", ...(before ? { before: true } : {}), format, from: at, pos: at,
     resumePos: at + (before ? 1 : -1) };
@@ -149,6 +154,16 @@ export function splitPendingDrop(transactions, tr) {
   const rest = cut.map(text.getMap());
   return rest && [text, rest];
 }
+/** A second Enter on an empty last row leaves a top-level Typst list for a paragraph after it. */
+function leaveTypstList(view, format, pending) {
+  const $row = view.state.doc.resolve(pending.pos);
+  if ($row.depth !== 1 || !isTypstList($row.parent) || $row.index() !== $row.parent.childCount - 1) return;
+  const from = $row.before();
+  // The row goes first, so that the paragraph is an ordinary pending one that stays when the user edits elsewhere.
+  if (!cancelPending(view, pending)) return;
+  const node = view.state.doc.nodeAt(from);
+  if (isTypstList(node)) startPending(view, format, { node, from, to: from + node.nodeSize, depth: 1 });
+}
 function splitParagraph(view, block) {
   const { state } = view;
   const text = block.node.textBetween(0, block.node.content.size, "", "\ufffc");
@@ -193,6 +208,8 @@ function joinAt(view, current, direction) {
   if (neighborIndex < 0 || neighborIndex >= parent.childCount) return false;
   const neighbor = parent.child(neighborIndex);
   if (neighbor.type.name !== "paragraph" || current.current.type.name !== "paragraph") return false;
+  // The source of some rows cannot join, for instance one with hand-numbered rows below it.
+  if (isTypstList(parent) && !leavesRow(parent, Math.max(index, neighborIndex))) return true;
   const left = direction < 0 ? neighbor : current.current;
   const right = direction < 0 ? current.current : neighbor;
   const leftLast = [...left.textContent].at(-1) || "";
@@ -253,12 +270,16 @@ export function paragraphKeys({ format }) {
         const pending = pendingKey.getState(view.state);
         if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
           const empty = emptyPending(view, pending);
-          if (empty && view.state.selection.empty && view.state.selection.from === pending.pos + 1) return true;
+          if (empty && view.state.selection.empty && view.state.selection.from === pending.pos + 1) { leaveTypstList(view, format, pending); return true; }
           if (unsupportedEnter(view.state.selection, format)) return true;
           const block = paragraphAt(view.state.selection);
           if (!block) return false;
           if (!block.node.content.size && !block.node.attrs.listKind) return true;
-          if (block.offset === 0 && block.node.content.size > 0) return startPending(view, format, block, true);
+          const atStart = block.offset === 0 && block.node.content.size > 0;
+          const { $from } = view.state.selection, list = $from.depth > 1 ? $from.node(-1) : null;
+          // The source cannot take a new row here, so neither does the view.
+          if (isTypstList(list) && !takesRowBeside(list, $from.index(-1), atStart)) return true;
+          if (atStart) return startPending(view, format, block, true);
           if (block.offset === block.node.content.size) { startPending(view, format, block); return true; }
           if (view.state.selection.empty) return splitParagraph(view, block);
           return false;

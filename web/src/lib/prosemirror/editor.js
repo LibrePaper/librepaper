@@ -31,7 +31,8 @@ import { createPreviews } from "./previews.js";
 import { createReviewPlugin, updateReview } from "./review.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { createQuartoCellIntegration } from "./cell-integration.js";
-import { captureEditorContext, createFrameAction, replaceTypstContainerTitle, restoreEditorContext } from "./frame-controls.js";
+import { isCompleteTypstFigure } from "./typst-figure.js";
+import { captureEditorContext, createFrameAction, hasFigureAt, nestedFigureOwner, replaceTypstContainerTitle, restoreEditorContext } from "./frame-controls.js";
 import { latexHeadingCommandForLevel } from "./headings.js";
 import { nativeCitation } from "./citations.js";
 import { createSnapshotCache } from "./snapshot.js";
@@ -39,7 +40,7 @@ import { visibleClipboardText } from "./clipboard.js";
 import { scanInlineCode } from "./inline-scanner.js";
 import { toggleStyle } from "./style-toggle.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
-import { transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
+import { transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, keptPlace, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
 import { blankParagraphAt, blankParagraphPadding, exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "./blank-paragraphs.js";
 import { exposeCommittedTableSpaces } from "./table-spaces.js";
 import { exposeCommittedItemSpaces } from "./latex-item-text.js";
@@ -722,7 +723,7 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
   return { open, close, resume };
 }
 
-function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, onDraft }) {
+function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, onDraft, replaceSource }) {
   let active = null;
   const close = ({ discard = false, stale = false, restore = true } = {}) => {
     if (!active) return false;
@@ -752,8 +753,9 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
     const source = getSource();
     const originalNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
     if (!originalNode || !["figure", "container", "table"].includes(originalNode.type.name)) return false;
-    const map = getSnapshot(source).map;
-    const owner = map.blocks.find(block => block.from === pos && block.node.type === originalNode.type && block.node.nodeSize === originalNode.nodeSize);
+    const snapshot = getSnapshot(source);
+    const owner = snapshot.map.blocks.find(block => block.from === pos && block.node.type === originalNode.type && block.node.nodeSize === originalNode.nodeSize)
+      ?? (originalNode.type.name === "figure" ? nestedFigureOwner(snapshot, source, pos, originalNode.nodeSize) : null);
     if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end) || owner.start > owner.end) return false;
     const original = source.slice(owner.start, owner.end);
     const normalizedOriginal = original.replace(/\r\n?/g, "\n");
@@ -804,11 +806,24 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
       const newline = /\r\n|\r|\n/.exec(original)?.[0] || "\n";
       const replacement = newline === "\n" ? input.value : input.value.replace(/\r\n?/g, "\n").replace(/\n/g, newline);
       const nextSource = source.slice(0, owner.start) + replacement + source.slice(owner.end);
-      let nextDoc;
-      try { nextDoc = getSnapshot(nextSource).doc; } catch { input.setAttribute("aria-invalid", "true"); return; }
-      const nextMap = getSnapshot(nextSource).map;
-      const nextOwner = nextMap.blocks.find(block => block.from === pos && block.start === owner.start && block.node.type.name === originalNode.type.name);
-      if (!nextOwner || nextOwner.end !== owner.start + replacement.length) {
+      let nextSnapshot;
+      try { nextSnapshot = getSnapshot(nextSource); } catch { input.setAttribute("aria-invalid", "true"); return; }
+      const nextOwner = nextSnapshot.map.blocks.find(block => block.from === pos && block.start === owner.start && block.node.type.name === originalNode.type.name)
+        ?? (originalNode.type.name === "figure" ? nestedFigureOwner(nextSnapshot, nextSource, pos) : null);
+      if (!nextOwner || nextOwner.start !== owner.start || nextOwner.end !== owner.start + replacement.length) {
+        // A figure can join or leave its list when its options change, so the blocks around it change too.
+        const figure = replacement.trim();
+        const figureFrom = owner.start + replacement.indexOf(figure);
+        if (format === "typst" && isCompleteTypstFigure(original.trim()) && isCompleteTypstFigure(figure) &&
+            hasFigureAt(nextSnapshot, nextSource, figureFrom, figureFrom + figure.length)) {
+          if (active) active.committed = true;
+          if (replaceSource({ from: owner.start, to: owner.end, expected: original, insert: replacement }, nextSource)) {
+            close({ discard: true, restore: false });
+            view.focus();
+            return;
+          }
+          if (active) active.committed = false;
+        }
         input.setAttribute("aria-invalid", "true");
         return;
       }
@@ -1196,7 +1211,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }
     try { recoverableDraft = serialize(state.doc.toJSON(), format); }
     catch {
-      try { recoverableDraft = JSON.stringify(state.doc.toJSON()); }
+      try { recoverableDraft = visibleClipboardText(state.doc, format); }
       catch { recoverableDraft = String(state.doc.textBetween(0, state.doc.content.size, "\n", "\ufffc")); }
     }
     try { onRejectedDraft(recoverableDraft, reason); } catch { /* Keep the draft even if a host callback fails. */ }
@@ -1246,8 +1261,10 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     // A break can leave the caret between a new escape's backslash and its character, which is no visual position.
     const toVisual = (offset, assoc) => offset == null ? null : nextMap.toVisual(offset, assoc) ??
       (nextSource[offset - 1] === "\\" ? nextMap.toVisual(offset - 1, assoc) : null);
-    const visualAnchor = aligned ? selection.anchor : toVisual(sourceAnchor, anchorAssoc);
-    const visualHead = aligned ? selection.head : toVisual(sourceHead, headAssoc);
+    // The splice for a new Typst list row can sit beside the typed text, so an unchanged place wins over the mapped offset.
+    const kept = pos => aligned ? pos : format === "typst" ? keptPlace(currentState.doc, snapshot.doc, pos, format) : null;
+    const visualAnchor = kept(selection.anchor) ?? toVisual(sourceAnchor, anchorAssoc);
+    const visualHead = kept(selection.head) ?? toVisual(sourceHead, headAssoc);
 
     const scrollPort = view.dom.closest(".pm-app-scroll");
     let scrollAnchor = null;
@@ -1584,10 +1601,19 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   // that native location into view without focusing or changing document text.
   if (initialSourceSelection) keepPositionVisible(view, view.state.selection.head);
 
+  // Commit a source change that regroups blocks, which no single document transaction describes.
+  const replaceSource = (change, next) => {
+    keepPendingBlank(view.state);
+    if (!plannerMode || view.composing || pendingTransactions.length) return false;
+    let committed = false;
+    try { committed = onChange({ changes: [change], source: next, baseSource: draft, isolateUndo: true }) === true; } catch { committed = false; }
+    if (committed) setSource(next, null, { sourceOffset: change.from });
+    return committed;
+  };
   const objectControls = makeObjectEditor(view, text, { getSource: () => draft, onDraft: retainDialogDraft });
   objectEditor.open = objectControls.open;
   objectEditor.close = objectControls.close;
-  const frameControls = makeFrameSourceEditor(view, text, { getSource: () => draft, getSnapshot, format, onDraft: retainDialogDraft });
+  const frameControls = makeFrameSourceEditor(view, text, { getSource: () => draft, getSnapshot, format, onDraft: retainDialogDraft, replaceSource });
   frameEditor.open = frameControls.open;
   frameEditor.close = frameControls.close;
   function notifySelection(state) {

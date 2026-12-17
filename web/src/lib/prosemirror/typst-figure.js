@@ -20,6 +20,13 @@ function hasComment(source) {
   return false;
 }
 
+/** Whether the text is exactly one closed figure call with an optional label. */
+export function isCompleteTypstFigure(source) {
+  const head = /^#figure\s*\(/.exec(source);
+  const close = head && balancedGroupEnd(source, head[0].length - 1, "(", ")");
+  return close != null && /^[ \t]*(?:<[^<>\s]+>)?$/.test(source.slice(close));
+}
+
 /** Project a bounded image, raw-code or simple placed shape figure with editable caption prose. */
 export function parseTypstCaptionFigure(source, parseInline) {
   const head = /^\s*#figure\s*\(/.exec(source);
@@ -36,7 +43,7 @@ export function parseTypstCaptionFigure(source, parseInline) {
     const text = source.slice(part.from, part.to);
     const captionArg = /^caption\s*:\s*\[/.exec(text);
     if (captionArg) {
-      if (caption) return null;
+      if (caption !== null) return null;
       const captionOpen = part.from + captionArg[0].lastIndexOf("[");
       const end = balancedGroupEnd(source, captionOpen, "[", "]");
       if (end !== part.to || /\n[ \t\r]*\n/.test(source.slice(captionOpen + 1, end - 1))) return null;
@@ -73,11 +80,11 @@ export function parseTypstCaptionFigure(source, parseInline) {
     const bodyEnd = balancedGroupEnd(source, bodyOpen, "(", ")");
     if (bodyEnd !== part.to) return null;
     if (text.startsWith("rect") && !/^rect\(\s*width\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em|%)(?:\s*,\s*height\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em|%))?\s*\)$/.test(text)) return null;
-    if (text.startsWith("image") && !/^image\(\s*"[^"\r\n]+"(?:\s*,\s*width\s*:\s*\d+(?:\.\d+)?%?)?\s*\)$/.test(text)) return null;
+    if (text.startsWith("image") && !/^image\(\s*"[^"\r\n]+"(?:\s*,\s*width\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em|%)?)?\s*\)$/.test(text)) return null;
     if (text.startsWith("circle") && !/^circle\(\s*radius\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em)\s*\)$/.test(text)) return null;
     body = text;
   }
-  if (!caption || !body) return null;
+  if (caption === null || !body) return null;
   const label = /^\s*<([^<>\s]+)>\s*$/.exec(source.slice(close))?.[1] || "";
   const imageSource = /image\(\s*"([^"\r\n]+)"/.exec(source)?.[1] || "";
   return {

@@ -85,8 +85,7 @@ test("Enter still passes through for list items and supported non-LaTeX headings
   assert.equal(typstBullet.handled, false, "Typst bullet item split remains available to the editor keymap");
   assert.equal(typstBullet.dispatched, false);
   const typstTerm = pressEnter("/ Alpha beta: one\n/ X: two", "typst", "Alpha beta", 5);
-  assert.equal(typstTerm.handled, true, "Typst term paragraph split remains available");
-  assert.equal(typstTerm.dispatched, true);
+  assert.deepEqual(typstTerm, { handled: true, dispatched: false, unchanged: true }, "a Typst term row has no source for a split");
   const selected = pressEnterRange("First paragraph.\n\nSecond paragraph.", "markdown", "First", "Second paragraph.");
   assert.deepEqual(selected, { handled: false, dispatched: false, unchanged: true }, "cross-paragraph selection remains available to base keymap");
 });

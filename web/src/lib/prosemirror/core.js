@@ -35,7 +35,7 @@ import { parseLatexFigureLayout } from "./latex-figure-layouts.js";
 import { scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords, scanTypstMultilineMethodChains } from "./typst-inline-objects.js";
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexCvItem, parseLatexCvItemWithComment, parseLatexCvListItem, parseLatexFrontmatter, parseLatexLetter, scanLatexRuninHeading, scanLatexSidenotes } from "./latex-classes.js";
 import { parseTypstContentCall, parseTypstScope, scanContentCall, scanTypstInlineObjects, typstFunctionDeclarations } from "./typst-content-calls.js";
-import { looksLikeTypstList, parseTypstList, serializeTypstList } from "./typst-lists.js";
+import { joinTypstListFigures, looksLikeTypstList, parseTypstList, serializeTypstList } from "./typst-lists.js";
 import { parseLatexBeamerOrAlgorithm } from "./latex-beamer.js";
 import { parseLatexInlineTitleContainer } from "./latex-theorem.js";
 import { parseLatexLayout } from "./latex-layout.js";
@@ -438,7 +438,7 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
   }
   if (fmt === "typst") {
     if (looksLikeTypstList(s)) {
-      const list = parseTypstList(s, { parseInline: value => parseInline(value, fmt, context) });
+      const list = parseTypstList(s, { parseInline: value => parseInline(value, fmt, context), withOriginal });
       if (list) return withOriginal(list, s, fmt);
     }
     const geometry = parseTypstGeometry(s, value => paragraphs(value, fmt, context), withOriginal);
@@ -756,7 +756,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
   }
   if (pending.trim()) push();
   else if (pending && chunks.length) chunks[chunks.length - 1] += pending;
-  return chunks;
+  return fmt === "typst" ? joinTypstListFigures(chunks) : chunks;
 }
 
 function typstDisplayRanges(source) {
