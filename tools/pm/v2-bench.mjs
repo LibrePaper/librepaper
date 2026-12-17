@@ -250,7 +250,7 @@ async function main() {
   try {
     server = await createServer({
       configFile: join(here, "vite.config.js"), root: here, logLevel: "error",
-      server: { host: "127.0.0.1", port: PORT, strictPort: true, fs: { allow: [repo] } },
+      server: { host: "127.0.0.1", port: PORT, strictPort: true, watch: null, hmr: false, fs: { allow: [repo] } },
     });
     await server.listen();
     const executable = process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim();
