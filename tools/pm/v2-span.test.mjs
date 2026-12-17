@@ -40,11 +40,47 @@ for (const [format, spelling] of Object.entries(syntax)) {
       assert.equal(snapshot.source, source, "planning never mutates its original snapshot");
     });
   }
-  test(`${format}: spans refuse hidden source, atoms, structural owners and differing wrappers`, () => {
+  for (const mark of ["strong", "em"]) {
+    const open = format === "latex" ? `\\${mark === "strong" ? "textbf" : "emph"}{`
+      : mark === "strong" ? format === "typst" ? "*" : "**" : "_";
+    const close = format === "latex" ? "}" : open, wrap = text => open + text + close;
+    test(`${format}: plain Alpha plus complete ${mark} Beta replaces exactly`, () => {
+      const source = `Alpha ${wrap("Beta")}`, snapshot = parseDocument(source, format);
+      const plan = planSpan(snapshot, { pieces: pieces(snapshot, 0, source.indexOf("Beta") + 4), text: "Changed" });
+      assert.deepEqual(plan?.changes, [{ from: 0, to: source.length, expected: source, insert: "Changed" }]);
+      assert.equal(plan?.source, "Changed");
+      assert.equal(plan?.caret, 7);
+    });
+    for (const edge of ["left", "right", "middle"]) for (const text of ["Changed", ""]) test(`${format}: complete ${mark} at ${edge} of mixed span ${text ? "replaces" : "deletes"}`, () => {
+      const styled = wrap("Beta"), source = `Before Alpha ${styled} Gamma after.\n\nTail stays.`;
+      const snapshot = parseDocument(source, format), body = source.indexOf("Beta");
+      const from = edge === "left" ? body : source.indexOf("Alpha"), to = edge === "right" ? body + 4 : source.indexOf("Gamma") + 5;
+      const nativeFrom = edge === "left" ? source.indexOf(styled) : from, nativeTo = edge === "right" ? source.indexOf(styled) + styled.length : to;
+      const plan = planSpan(snapshot, { pieces: pieces(snapshot, from, to), text });
+      assert.deepEqual(plan?.changes, [{ from: nativeFrom, to: nativeTo, expected: source.slice(nativeFrom, nativeTo), insert: text }]);
+      const expected = source.slice(0, nativeFrom) + text + source.slice(nativeTo);
+      assert.equal(plan?.source, expected);
+      assert.equal(plan?.caret, nativeFrom + text.length);
+      const fresh = parseDocument(expected, format);
+      assert.equal(fresh.fields.map(field => field.value ?? field.text).join(""), expected.replaceAll("\n\n", ""));
+      assert.equal(fresh.fields.every(field => field.marks.length === 0), true);
+    });
+    test(`${format}: partial or interrupted ${mark} spans stay protected`, () => {
+      const source = `Alpha ${wrap("Beta")} Gamma`, snapshot = parseDocument(source, format), body = source.indexOf("Beta");
+      for (const [from, to] of [[body + 1, source.length], [0, body + 3]])
+        assert.equal(planSpan(snapshot, { pieces: pieces(snapshot, from, to), text: "Changed" }), null);
+      const atom = format === "latex" ? String.raw`\unknown{kept}` : "$x$";
+      for (const inner of [`Beta ${atom} Tail`, `Beta ${spelling.escape} Tail`]) {
+        const native = `Alpha ${wrap(inner)} Gamma`, parsed = parseDocument(native, format), selected = pieces(parsed, 0, native.length);
+        const proposal = inner.includes(atom) ? selected : selected.filter(piece => parsed.fields.find(field => field.id === piece.id).value == null);
+        assert.equal(planSpan(parsed, { pieces: proposal, text: "Changed" }), null, "opaque or skipped inner ownership is refused");
+      }
+    });
+  }
+  test(`${format}: spans refuse hidden source, atoms and structural owners`, () => {
     const comment = format === "latex" ? "% hidden\n" : format === "typst" ? "/* hidden */" : "<!-- hidden -->";
-    const bold = text => format === "latex" ? `\\textbf{${text}}` : format === "typst" ? `*${text}*` : `**${text}**`;
     const atom = format === "latex" ? String.raw`\unknown{kept}` : "`kept`";
-    for (const source of [`Alpha ${comment}Beta`, `Alpha ${atom} Beta`, `Alpha\n\nBeta`, `Alpha ${bold("Beta")}`]) {
+    for (const source of [`Alpha ${comment}Beta`, `Alpha ${atom} Beta`, `Alpha\n\nBeta`]) {
       const snapshot = parseDocument(source, format);
       const from = source.indexOf("Alpha"), to = source.indexOf("Beta") + 4;
       assert.equal(planSpan(snapshot, { pieces: pieces(snapshot, from, to), text: "Changed" }), null);

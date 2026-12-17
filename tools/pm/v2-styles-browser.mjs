@@ -27,8 +27,8 @@ export async function checkV2Styles(page) {
     assert.ok(point);
     await page.mouse.click(point.x, point.y);
   };
-  const selectWord = async word => {
-    await caret(word);
+  const selectWord = async (word, fragment = word) => {
+    await caret(fragment);
     for (let index = 0; index < word.length; index++) await page.keyboard.press("Shift+ArrowRight");
     await page.waitForFunction(word => { const {doc,selection} = document.querySelector(".pm-paper").pmV2.view.state;return doc.textBetween(selection.from,selection.to) === word; },word,{timeout:2500});
     assert.equal(await page.evaluate(() => {
@@ -38,6 +38,20 @@ export async function checkV2Styles(page) {
   };
   const toolbar = page.locator(".pm-app-toolbar");
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    {
+      const strong = format === "latex" ? "\\textbf{sky}" : format === "typst" ? "*sky*" : "**sky**";
+      const source = `Start blue ${strong} later.`;
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await selectWord("blue sky", "blue");
+      await page.keyboard.type("R");
+      await sourceIs("Start R later.");
+      await page.keyboard.press("Control+z");
+      await sourceIs(source);
+      await page.keyboard.press("Control+Shift+z");
+      await sourceIs("Start R later.");
+    }
+
     for (const [label, shortcut, tex, typ, md] of [["Bold", "Control+b", "\\textbf{", "*", "**"], ["Italic", null, "\\emph{", "_", "*"]]) {
       const source = "Start  later.";
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });

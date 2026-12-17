@@ -96,6 +96,57 @@ export async function checkV2Clipboard(page) {
       await sourceIs(source, `${label}, then undo`);
     }
 
+    // A complete wrapper with adjacent prose is one safe native replacement.
+    const mixed = `beta ${bold}`, mixedRange = span("beta", "bold words");
+    const assertCaret = async (at, prefix) => {
+      assert.equal((await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection())).head, at);
+      assert.deepEqual(await page.evaluate(() => {
+        const selection = getSelection(), paragraph = document.querySelector(".pmv2-content p");
+        const before = document.createRange();
+        before.selectNodeContents(paragraph);
+        before.setEnd(selection.anchorNode, selection.anchorOffset);
+        return { collapsed: selection.isCollapsed, before: before.toString() };
+      }), { collapsed: true, before: prefix }, `${format}: native and visible caret agree`);
+    };
+    await mount(format, source);
+    assert.equal(await select(...mixedRange), true);
+    await page.keyboard.type("R");
+    const replaced = source.replace(mixed, "R");
+    await sourceIs(replaced, `${format}: replace plain text and whole bold`);
+    assert.equal(await page.locator(".pmv2-content strong").count(), 0);
+    await assertCaret(source.indexOf("beta") + 1, "Alpha R");
+    await page.keyboard.type("x");
+    await sourceIs(replaced.replace("Alpha R", "Alpha Rx"), `${format}: next key follows replacement`);
+    await assertCaret(source.indexOf("beta") + 2, "Alpha Rx");
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(replaced, `${format}: undo next key`);
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(source, `${format}: undo restores exact mixed native wrapper`);
+    assert.equal(await page.locator(".pmv2-content strong").textContent(), "bold words");
+
+    await mount(format, source);
+    await seed();
+    assert.equal(await select(...mixedRange), true);
+    await press("x", "cut", `${format}: cut plain text plus full bold`);
+    await clipboardIs(mixed, `${format}: complete mixed native clipboard`);
+    await sourceIs(source.replace(mixed, ""), `${format}: cut complete mixed owner`);
+    await assertCaret(source.indexOf("beta"), "Alpha ");
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(source, `${format}: undo complete mixed cut`);
+    assert.equal(await page.locator(".pmv2-content strong").textContent(), "bold words");
+
+    await mount(format, source);
+    await page.evaluate(() => navigator.clipboard.writeText("Pasted"));
+    assert.equal(await select(...mixedRange), true);
+    await page.keyboard.press(`${modifier}+v`);
+    const pasted = source.replace(mixed, "Pasted");
+    await page.waitForFunction(value => window.pmV2Demo.source === value, pasted);
+    await sourceIs(pasted, `${format}: plain paste replaces complete mixed owner`);
+    await assertCaret(source.indexOf("beta") + 6, "Alpha Pasted");
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(source, `${format}: undo plain mixed paste`);
+    assert.equal(await page.locator(".pmv2-content strong").textContent(), "bold words");
+
     const visible = await page.locator(".pmv2-content").textContent();
     for (const [name, range] of [["opaque object", span(object)], ["across a bold delimiter", span("beta", "bold")],
       ["several blocks", span("end", "Gamma")]]) {

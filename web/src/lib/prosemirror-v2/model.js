@@ -498,6 +498,7 @@ export function planSpan(snapshot, op) {
   const { pieces, text } = op;
   if (!Array.isArray(pieces) || pieces.length < 2 || !validText(text) || /[\r\n]/.test(text)) return null;
   let first, last, parent, firstWrappers, firstMarks, previousEnd = null;
+  const selected = []; let mixed = false;
   const wrapperKeys = ["mark", "from", "to", "bodyFrom", "bodyTo"];
   for (const piece of pieces) {
     if (!piece) return null;
@@ -510,23 +511,45 @@ export function planSpan(snapshot, op) {
     if (!context || !["prose", "item", "cell"].includes(context.block.kind) || context.block.caption ||
         !context.block.inline.includes(field) || context.ancestors.some(owner => owner.role === "template" || owner.role === "metadata")) return null;
     if (!first) { first = field; parent = context.block; firstWrappers = wrappers; firstMarks = marks; }
-    else if (context.block !== parent || field.kind !== first.kind ||
-      marks.length !== firstMarks.length || marks.some((mark, index) => mark !== firstMarks[index]) ||
-      wrappers.length !== firstWrappers.length || wrappers.some((wrapper, index) =>
-        wrapperKeys.some(key => wrapper[key] !== firstWrappers[index][key]))) return null;
+    else {
+      if (context.block !== parent || field.kind !== first.kind) return null;
+      if (marks.length !== firstMarks.length || marks.some((mark, index) => mark !== firstMarks[index]) ||
+          wrappers.length !== firstWrappers.length || wrappers.some((wrapper, index) =>
+            wrapperKeys.some(key => wrapper[key] !== firstWrappers[index][key]))) mixed = true;
+    }
     const from = field.from + piece.from, to = field.from + piece.to;
-    if (previousEnd != null && from !== previousEnd) return null;
+    if (previousEnd != null && from < previousEnd) return null;
+    if (previousEnd != null && from !== previousEnd) mixed = true;
+    selected.push({ field, from, to, wrappers });
     previousEnd = to;
     last = field;
   }
-  // The proven range is one native field for the existing codec and guards;
-  // no new decoding, escaping or structural replacement path is introduced.
-  const combined = { ...first, to: last.to, text: snapshot.source.slice(first.from, last.to), source: snapshot.source };
+  let from = first.from, to = last.to, start = pieces[0].from, end = last.from + pieces.at(-1).to - first.from;
+  if (mixed) {
+    if (parent.kind !== "prose" || !snapshot.blocks.includes(parent)) return null;
+    let previous = null;
+    for (const item of selected) {
+      if ((item.field.extents || []).length !== item.wrappers.length || item.wrappers.some(wrapper => !["strong", "em"].includes(wrapper.mark))) return null;
+      let begin = item.from, finish = item.to;
+      for (let index = item.wrappers.length - 1; index >= 0; index--) {
+        const wrapper = item.wrappers[index];
+        if (begin === wrapper.bodyFrom) begin = wrapper.from;
+        if (finish === wrapper.bodyTo) finish = wrapper.to;
+      }
+      if (previous == null) from = begin;
+      else if (begin !== previous) return null;
+      previous = to = finish;
+    }
+    if (selected.some(item => item.wrappers.some(wrapper => wrapper.from < from || wrapper.to > to))) return null;
+    start = 0; end = to - from;
+  }
+  // Reuse the native codec and guards for the proven contiguous range.
+  const combined = { ...first, from, to, text: snapshot.source.slice(from, to), source: snapshot.source,
+    ...(mixed ? { marks: [], extents: [] } : {}) };
   delete combined.value;
   const fields = snapshot.fields.slice();
   fields[Number(first.id.slice(1))] = combined;
-  return planEdit({ ...snapshot, fields }, { kind: "replace", id: first.id, from: pieces[0].from,
-    to: last.from + pieces.at(-1).to - first.from, text });
+  return planEdit({ ...snapshot, fields }, { kind: "replace", id: first.id, from: start, to: end, text });
 }
 
 /** Replace across owned top-level plain paragraphs; native gaps must be whitespace. */
