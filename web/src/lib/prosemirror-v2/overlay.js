@@ -73,7 +73,7 @@ export function createSourceOverlay({ host, readSource, replace, onClose, onDraf
   const remove = button(m.common_delete(), "delete", () => submit(""));
   button(m.pm_cancel(), "cancel", close);
   dialog.append(heading, input, status, actions);
-  dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
+  dialog.addEventListener("cancel", event => { event.preventDefault(); retain(); close(); });
   host.append(dialog);
   function sourceChanged(next) {
     if (!owner || committing) return;
