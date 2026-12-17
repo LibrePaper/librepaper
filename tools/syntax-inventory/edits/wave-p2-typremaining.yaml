@@ -171,3 +171,11 @@
 - id: typst.quote.block-set-rule
   type: ['Everything that is visible is a shadow of something else.']
   hidden: ['#set quote(block: true)', '#quote(attribution: [Plato])[', ']']
+
+- id: typst.enum.item-number
+  type: ['First step', 'Fifth step', 'Tenth step']
+  hidden: ['#enum(', 'enum.item(1)[', '],', 'enum.item(5)[', 'enum.item(10)[', ')']
+
+- id: typst.enum.start-option
+  type: [Skipping, Ahead]
+  hidden: ['#enum(', 'start: 3,', ',']

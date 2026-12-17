@@ -18372,6 +18372,87 @@
     "beside": true
   },
   {
+    "id": "markdown.raw-attribute.inline-html",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nInsert the marker `<mark>x</mark>`{=html} here.\n\nAfter stays.\n",
+    "example": "Insert the marker `<mark>x</mark>`{=html} here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Insert the marker",
+        "at": 15
+      },
+      {
+        "text": "here.",
+        "at": 57
+      }
+    ],
+    "objects": [
+      {
+        "text": "`<mark>x</mark>`{=html}",
+        "at": 33
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-attribute.inline-latex",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nAdd a gap `\\hspace{1em}`{=latex} between words.\n\nAfter stays.\n",
+    "example": "Add a gap `\\hspace{1em}`{=latex} between words.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Add a gap",
+        "at": 15
+      },
+      {
+        "text": "between words.",
+        "at": 48
+      }
+    ],
+    "objects": [
+      {
+        "text": "`\\hspace{1em}`{=latex}",
+        "at": 25
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-attribute.inline-typst",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nInsert a Typst function `#emph[note]`{=typst} into the line.\n\nAfter stays.\n",
+    "example": "Insert a Typst function `#emph[note]`{=typst} into the line.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Insert a Typst function",
+        "at": 15
+      },
+      {
+        "text": "into the line.",
+        "at": 61
+      }
+    ],
+    "objects": [
+      {
+        "text": "`#emph[note]`{=typst}",
+        "at": 39
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.citation.braced-key",
     "format": "markdown",
     "context": "inline",
@@ -21891,6 +21972,33 @@
       {
         "text": "{{< brand logo medium light >}}",
         "at": 70
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.raw.latex-inline",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\nLine one.`\\newline{}`{=latex} Line two.\n\nAfter stays.\n",
+    "example": "Line one.`\\newline{}`{=latex} Line two.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Line one.",
+        "at": 15
+      },
+      {
+        "text": "Line two.",
+        "at": 45
+      }
+    ],
+    "objects": [
+      {
+        "text": "`\\newline{}`{=latex}",
+        "at": 24
       }
     ],
     "hidden": [],
@@ -33093,6 +33201,65 @@
       "#set quote(block: true)",
       "#quote(attribution: [Plato])[",
       "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.enum.item-number",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#enum(\n  enum.item(1)[First step],\n  enum.item(5)[Fifth step],\n  enum.item(10)[Tenth step],\n)\n\nAfter stays.\n",
+    "example": "#enum(\n  enum.item(1)[First step],\n  enum.item(5)[Fifth step],\n  enum.item(10)[Tenth step],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First step",
+        "at": 37
+      },
+      {
+        "text": "Fifth step",
+        "at": 65
+      },
+      {
+        "text": "Tenth step",
+        "at": 94
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#enum(",
+      "enum.item(1)[",
+      "],",
+      "enum.item(5)[",
+      "enum.item(10)[",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.enum.start-option",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#enum(\n  start: 3,\n  [Skipping],\n  [Ahead],\n)\n\nAfter stays.\n",
+    "example": "#enum(\n  start: 3,\n  [Skipping],\n  [Ahead],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Skipping",
+        "at": 37
+      },
+      {
+        "text": "Ahead",
+        "at": 51
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#enum(",
+      "start: 3,",
+      ","
     ],
     "note": null,
     "beside": true

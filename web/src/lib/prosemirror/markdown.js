@@ -286,7 +286,11 @@ function inline(source, format, context = {}) {
         if (!escaped(value, at) && value[at - 1] !== "`") {
           let after = at + fence.length;
           while (value[after] === "`") after++;
-          if (after - at === fence.length) return value.slice(start, after);
+          if (after - at === fence.length) {
+            const rawFormat = (format === "markdown" || format === "quarto")
+              ? /^\{=[A-Za-z][\w-]*\}/.exec(value.slice(after))?.[0] : null;
+            return value.slice(start, after + (rawFormat?.length || 0));
+          }
         }
         at += fence.length;
       }

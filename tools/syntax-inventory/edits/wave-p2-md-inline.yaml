@@ -39,3 +39,15 @@
 - id: markdown.span.native
   type: ["native span", "inside a sentence."]
   hidden: ['<span class="note">', "</span>"]
+
+- id: markdown.raw-attribute.inline-html
+  type: ["Insert the marker", "here."]
+  objects: ['`<mark>x</mark>`{=html}']
+
+- id: markdown.raw-attribute.inline-latex
+  type: ["Add a gap", "between words."]
+  objects: ["`\\hspace{1em}`{=latex}"]
+
+- id: markdown.raw-attribute.inline-typst
+  type: ["Insert a Typst function", "into the line."]
+  objects: ['`#emph[note]`{=typst}']

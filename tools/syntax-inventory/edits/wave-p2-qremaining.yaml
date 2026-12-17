@@ -137,3 +137,7 @@
 - id: quarto.shortcode.brand
   type: ['Accent color:', 'Logo:']
   objects: ['{{< brand color primary light >}}', '{{< brand logo medium light >}}']
+
+- id: quarto.raw.latex-inline
+  type: [Line one., Line two.]
+  objects: ['`\newline{}`{=latex}']

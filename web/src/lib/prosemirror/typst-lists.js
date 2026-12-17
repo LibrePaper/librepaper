@@ -21,6 +21,67 @@ function squareGroups(source, from, to) {
   return groups.length ? groups : null;
 }
 
+function enumArguments(source, from, to) {
+  const parts = [];
+  let start = from, square = 0, paren = 0, brace = 0, quote = false, escaped = false;
+  for (let at = from; at < to; at++) {
+    const char = source[at];
+    if (escaped) { escaped = false; continue; }
+    if (char === "\\") { escaped = true; continue; }
+    if (char === '"') { quote = !quote; continue; }
+    if (quote) continue;
+    if (char === "[") square++;
+    else if (char === "]") square--;
+    else if (char === "(") paren++;
+    else if (char === ")") paren--;
+    else if (char === "{") brace++;
+    else if (char === "}") brace--;
+    else if (char === "," && square === 0 && paren === 0 && brace === 0) {
+      parts.push({ from: start, to: at });
+      start = at + 1;
+    }
+    if (square < 0 || paren < 0 || brace < 0) return null;
+  }
+  if (quote || square || paren || brace) return null;
+  if (source.slice(start, to).trim()) parts.push({ from: start, to });
+  let startNumber = 1;
+  const items = [];
+  for (const part of parts) {
+    let left = part.from;
+    while (/\s/.test(source[left] || "")) left++;
+    let right = part.to;
+    while (right > left && /\s/.test(source[right - 1])) right--;
+    const value = source.slice(left, right);
+    if (!value) continue;
+    const option = /^start\s*:\s*(\d+)$/.exec(value);
+    if (option) {
+      startNumber = Number(option[1]);
+      if (!Number.isSafeInteger(startNumber) || startNumber < 1) return null;
+      continue;
+    }
+    let cursor = left, number = null;
+    const item = /^enum\.item\s*\(\s*(\d+)\s*\)\s*/.exec(value);
+    if (item) {
+      number = Number(item[1]);
+      if (!Number.isSafeInteger(number) || number < 1) return null;
+      cursor += item[0].length;
+    }
+    while (/\s/.test(source[cursor] || "")) cursor++;
+    if (source[cursor] !== "[") return null;
+    const end = balancedGroupEnd(source, cursor, "[", "]");
+    if (end == null || source.slice(end, right).trim()) return null;
+    items.push({ from: cursor + 1, to: end - 1, number, marker: "" });
+  }
+  if (!items.length) return null;
+  let next = startNumber;
+  for (const item of items) {
+    if (item.number != null) next = item.number;
+    item.marker = `${next}.`;
+    next++;
+  }
+  return items;
+}
+
 function markupItems(source, kind) {
   const lines = source.match(/[^\n]*(?:\n|$)/g)?.filter(Boolean) || [];
   const rows = [];
@@ -83,9 +144,11 @@ export function parseTypstList(source, { parseInline }) {
     const close = balancedGroupEnd(source, open, "(", ")");
     if (close !== trimmedEnd) return null;
     kind = call[1];
-    ranges = squareGroups(source, open + 1, close - 1);
+    ranges = kind === "enum"
+      ? enumArguments(source, open + 1, close - 1)
+      : squareGroups(source, open + 1, close - 1);
     if (!ranges) return null;
-    ranges = ranges.map((range, index) => ({ ...range, marker: kind === "enum" ? `${index + 1}.` : "•" }));
+    ranges = ranges.map((range, index) => ({ ...range, marker: kind === "enum" ? range.marker : "•" }));
   } else if (/^#enum\s*\[/.test(body)) {
     kind = "enum";
     const start = leading + body.indexOf("[");
