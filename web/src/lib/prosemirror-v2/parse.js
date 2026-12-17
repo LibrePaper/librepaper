@@ -612,7 +612,7 @@ export function parseDocument(source, format) {
           const children = listItems(source, body, env.closeStart, environments, prose, /(?:description|desc)$/.test(env.environment));
           if (!children) fields.length = mark;
           const ordered = body === env.openEnd && /^(?:enumerate|compactenum|inparaenum|asparaenum)$/.test(env.environment);
-          result.push(children ? { kind: "container", from: at, to: env.end, children, ...(ordered ? { ordered: true } : {}) } : opaque(at, env.end));
+          result.push(children ? { kind: "container", list: true, from: at, to: env.end, children, ...(ordered ? { ordered: true } : {}) } : opaque(at, env.end));
         } else if (environments.has(env.environment)) {
           const children = proseChildren(source, env, { fields, comments, environments, blocks: (a, b) => blocks(a, b, env.environment === "document"), prose, inline, closeGroup: textGroupEnd });
           result.push(children ? { kind: "container", from: at, to: env.end, children, ...(env.environment === "document" ? { documentBody: true } : {}) } : opaque(at, env.end));

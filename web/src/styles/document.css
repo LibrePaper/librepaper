@@ -26,7 +26,7 @@ img,video{max-width:100%;height:auto}img{background:var(--lp-img-background)}
 /* blocks */
 blockquote{margin:1.5rem 0;padding:.1rem 0 .1rem 1.1rem;border-left:3px solid var(--lp-rule);color:color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper));font-style:normal}
 blockquote>:last-child{margin-bottom:0}blockquote :is(footer,cite){font:normal .85rem var(--lp-sans);color:var(--lp-muted)}
-ul,ol{padding-left:1.4rem}li::marker{color:var(--lp-muted)}li+li{margin-top:.25rem}li>p{margin-bottom:.4rem}li>:is(ul,ol){margin:.25rem 0}
+ul,ol{padding-left:var(--lp-list-indent)}li::marker{color:var(--lp-muted)}li+li{margin-top:var(--lp-list-gap)}li>p{margin-bottom:.4rem}li>:is(ul,ol){margin:.25rem 0}
 li:has(>input[type=checkbox]){list-style:none}li>input[type=checkbox]{accent-color:var(--lp-accent);margin:0 .45em 0 -1.4rem;vertical-align:-.1em}
 /* task items: one outlined box per state, hung in the list gutter beside the first line, whether the item is tight or holds paragraphs */
 li.task{list-style:none;position:relative}
@@ -79,12 +79,12 @@ figcaption{font:var(--lp-caption-font);color:color-mix(in srgb,var(--lp-ink) 78%
 .figure-grid{display:grid;grid-template-columns:repeat(var(--lp-cols,2),1fr);gap:1rem;align-items:start}
 .figure-grid>figcaption{grid-column:1/-1}.subfigure{margin:0}
 figure.table{text-align:left;overflow-x:auto}figure.table figcaption{margin:0 0 .5rem}
-table{border-collapse:collapse;font-size:.9rem;font-variant-numeric:lining-nums tabular-nums;border-top:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper));border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper))}
-table:not([class*=ltx_]){display:block;width:max-content;max-width:100%;overflow-x:auto;line-height:1.4;font-family:var(--lp-sans)}
+table{border-collapse:collapse;font-size:var(--lp-table-size);font-variant-numeric:lining-nums tabular-nums;border-top:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper));border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper))}
+table:not([class*=ltx_]){display:block;width:max-content;max-width:100%;overflow-x:auto;line-height:var(--lp-table-leading);font-family:var(--lp-sans)}
 table:not([class*=ltx_]):has(>colgroup){display:table;width:100%}
 table:not([class*=ltx_]) tbody tr+tr>:is(td,th){border-top:1px solid var(--lp-rule)}
 figure.table table,figure.table+table{margin-bottom:.5rem}
-th,td{padding:.5rem .75rem;text-align:left;vertical-align:baseline;border:0;background:none;text-wrap:wrap;overflow-wrap:break-word;hyphens:auto}
+th,td{padding:var(--lp-table-padding);text-align:left;vertical-align:baseline;border:0;background:none;text-wrap:wrap;overflow-wrap:break-word;hyphens:auto}
 th{font-family:var(--lp-sans);font-weight:600;color:var(--lp-ink)}thead th{vertical-align:bottom;text-wrap:balance;font-size:.82rem;color:var(--lp-muted)}
 :is(th,td):first-child{padding-left:0}:is(th,td):last-child{padding-right:0}
 thead th,tr:first-child>th{border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}

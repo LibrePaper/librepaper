@@ -6,7 +6,7 @@ const css = ["../../web/src/styles/document-headings.css", "../../web/src/styles
 
 /** Real app V2 typography against an isolated page using the actual document styles. */
 export async function checkV2Preview(page) {
-  const oldURL = page.url();
+  const oldURL = page.url(), oldViewport = page.viewportSize();
   await page.evaluate(() => {
     const url = new URL(location.href);
     url.searchParams.set("visual", "v2");
@@ -83,8 +83,47 @@ export async function checkV2Preview(page) {
         await page.locator('iframe[data-pmv2-style-probe="true"]').evaluate(element => element.remove());
       }
     }
+    for (const width of [1100, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      for (const format of ["latex", "typst", "markdown", "quarto"]) {
+        const text = "List words remain readable when this ordinary sentence wraps onto several lines.";
+        const source = format === "latex" ? `\\begin{enumerate}\n\\item ${text}\n\\item ${text}\n\\end{enumerate}\n\n\\begin{itemize}\n\\item ${text}\n\\end{itemize}\n\n\\begin{tabular}{ll}A & B \\\\ \\end{tabular}`
+          : format === "typst" ? `+ ${text}\n+ ${text}\n\n- ${text}\n\n#table(columns: 2, [A], [B])`
+            : `1. ${text}\n1. ${text}\n\n- ${text}\n\n| A | B |\n|---|---|\n| C | D |`;
+        await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format, source });
+        const editor = page.locator(".pmv2-content");
+        await editor.waitFor({ state: "visible" });
+        const geometry = await editor.locator('[data-kind="item"]').evaluateAll(items => items.map(item => {
+          const text = document.createTreeWalker(item, NodeFilter.SHOW_TEXT).nextNode(), range = document.createRange();
+          range.selectNodeContents(text);
+          const rects = [...range.getClientRects()], box = item.getBoundingClientRect(), marker = getComputedStyle(item, "::before");
+          return { marker: marker.content, gap: rects[0].left - (box.left + parseFloat(marker.left) + parseFloat(marker.width)),
+            width: box.width - parseFloat(getComputedStyle(item).paddingInlineStart),
+            aligned: rects.every(rect => Math.abs(rect.left - rects[0].left) <= 1) };
+        }));
+        assert.equal(geometry.length, 3, `${format}/${width}: all list items render`);
+        for (const item of geometry) {
+          assert.ok(item.marker && !["none", "normal", '""'].includes(item.marker));
+          assert.ok(item.gap >= 3, `${format}/${width}: marker and text are separated`);
+          assert.ok(item.width >= 64, `${format}/${width}: list text has readable width`);
+          assert.equal(item.aligned, true, `${format}/${width}: wrapped lines align with list text`);
+        }
+        const pencil = editor.locator(".pmv2-figure-source").first();
+        await pencil.scrollIntoViewIfNeeded();
+        assert.equal(await pencil.evaluate(button => {
+          const box = button.getBoundingClientRect(), scroll = button.closest(".pm-app-scroll").getBoundingClientRect();
+          return box.width > 0 && box.left >= Math.max(0, scroll.left) - 1 && box.right <= Math.min(innerWidth, scroll.right) + 1;
+        }), true, `${format}/${width}: source pencil is not horizontally clipped`);
+        assert.equal(await page.evaluate(() => {
+          const scroll = document.querySelector(".pm-app-scroll");
+          return document.documentElement.scrollWidth <= innerWidth + 1 && scroll.scrollWidth <= scroll.clientWidth + 1;
+        }), true, `${format}/${width}: no horizontal page overflow`);
+        assert.equal(await page.evaluate(() => window.currentText()), source, `${format}/${width}: layout preserves exact source`);
+      }
+    }
     assert.equal(failures.length, 0, `V2 document typography differs:\n${failures.join("\n")}`);
   } finally {
+    if (oldViewport) await page.setViewportSize(oldViewport);
     await page.evaluate(url => history.replaceState(null, "", url), oldURL);
   }
 }

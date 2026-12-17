@@ -11,6 +11,8 @@
   --lp-h4-size:1.05rem; --lp-h4-before:1.5rem; --lp-h4-after:.4rem;
   --lp-h56-size:1rem; --lp-h56-before:1.2rem; --lp-h56-after:.3rem;
   --lp-heading-weight:650; --lp-heading-leading:1.2; --lp-heading-spacing:-.017em;
+  --lp-list-indent:1.4rem; --lp-list-gap:.25rem;
+  --lp-table-size:.9rem; --lp-table-leading:1.4; --lp-table-padding:.5rem .75rem;
   --lp-caption-font:.9rem/1.5 var(--lp-sans);
   --lp-img-pad:.25rem; --lp-img-filter:none; --lp-img-background:white;
   --lp-title-weight:700; --lp-title-leading:1.08; --lp-title-spacing:-.028em;

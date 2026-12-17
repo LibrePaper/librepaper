@@ -1,13 +1,20 @@
 .pmv2-content { white-space: pre-wrap; overflow-wrap: anywhere; outline: none; line-height: 1.6; padding: 1.5rem; }
+.pm-app-page .pm-paper .pm-content.pmv2-content { padding: 0; }
 .pmv2-content p { margin: .7em 0; }
 /* The source lines of one paragraph. */
 .pm-content.pmv2-content p[data-continues] { margin-block-start: 0; }
 .pm-content.pmv2-content p[data-continued] { margin-block-end: 0; }
-.pmv2-content [data-kind="item"] { position: relative; padding-inline-start: calc(var(--pmv2-list-indent, 0ch) + var(--pmv2-marker-width, 2ch) + .5em); }
-.pmv2-content [data-kind="item"]::before { content: attr(data-marker); position: absolute; inset-inline-start: var(--pmv2-list-indent, 0ch); inline-size: var(--pmv2-marker-width, 2ch); text-align: end; }
-.pmv2-content section:not(.pmv2-document-body) { margin: 1rem 0; padding-inline-start: 1rem; border-inline-start: 2px solid var(--color-border, GrayText); }
-.pmv2-content table { border-collapse: collapse; margin: 1rem 0; }
-.pmv2-content td { border: 1px solid var(--color-border, GrayText); padding: .35rem .7rem; vertical-align: top; }
+.pm-content.pmv2-content [data-kind="item"] { --pmv2-list-padding: max(var(--lp-list-indent), calc(var(--pmv2-marker-width, 2ch) + .4rem)); position: relative; padding-inline-start: calc(var(--pmv2-list-indent, 0ch) + var(--pmv2-list-padding)); margin-block: 0; }
+.pmv2-content [data-kind="item"]::before { content: attr(data-marker); position: absolute; inset-inline-start: var(--pmv2-list-indent, 0ch); inline-size: calc(var(--pmv2-list-padding) - .4rem); text-align: end; }
+.pm-content.pmv2-content [data-kind="item"] + [data-kind="item"] { margin-block-start: var(--lp-list-gap); }
+.pm-content.pmv2-content [data-kind="item"] + p:not([data-kind="item"], [data-continues]) { margin-block-start: 1em; }
+.pmv2-content section:not(.pmv2-document-body, .pmv2-list) { margin: 1rem 0; padding-inline-start: 1rem; border-inline-start: 2px solid var(--color-border, GrayText); }
+.pmv2-content .pmv2-list { margin-block: 0 1em; }
+.pm-content.pmv2-content table { border-collapse: collapse; margin: 0 0 1em; border-block: 1px solid var(--pm-ink, CanvasText); font: var(--lp-table-size)/var(--lp-table-leading) var(--lp-sans, sans-serif); font-variant-numeric: lining-nums tabular-nums; }
+.pm-content.pmv2-content td { border: 0; padding: var(--lp-table-padding); vertical-align: baseline; text-align: start; background: none; }
+.pm-content.pmv2-content td > p { margin: 0; }
+.pm-content.pmv2-content tr + tr > td { border-block-start: 1px solid var(--pm-rule, var(--color-border, GrayText)); }
+.pm-content.pmv2-content tr:hover > td { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pm-accent, Highlight) 28%, transparent); }
 .pmv2-opaque { font: .85em/1.5 monospace; background: color-mix(in srgb, var(--color-text, CanvasText) 5%, transparent); white-space: pre-wrap; }
 /* The separator between the lines of a \makecell stays visible, faintly, and ends its line. */
 td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none; white-space: nowrap; }
@@ -35,7 +42,7 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 .pmv2-figure > img { display: block; max-width: 100%; height: auto; margin: 0 auto .6rem; }
 .pmv2-figure > img[hidden] { display: none; }
 .pmv2-sourced { position: relative; min-width: 0; max-width: 100%; }
-.pmv2-sourced > table { display: block; max-width: 100%; overflow-x: auto; }
+.pmv2-sourced > table { display: block; width: max-content; max-width: 100%; overflow-x: auto; }
 .pmv2-figure-source { position: absolute; inset-inline-start: -1.6rem; top: 0; width: 1.5rem; min-height: 1.5rem; padding: .1rem; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .pmv2-figure-source:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
 .pmv2-figure figcaption { min-height: 1.5em; font: var(--lp-caption-font); text-align: left; }
@@ -83,6 +90,7 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 
 @media (pointer: coarse) {
   #v2-visual .pmv2-content { padding-inline-start: 44px; }
+  .pm-app-page .pm-paper .pm-content.pmv2-content { padding-inline-start: 4px; }
   .pmv2-sourced, .pmv2-figure { min-height: 44px; }
   .pmv2-figure-source { inset-inline-start: -44px; width: 44px; height: 44px; padding: 10px; box-sizing: border-box; }
   .pmv2-object-source { font-size: max(16px, .9rem); }

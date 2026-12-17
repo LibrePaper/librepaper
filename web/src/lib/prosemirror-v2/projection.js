@@ -2,7 +2,7 @@ import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
 import { Schema } from "prosemirror-model";
 
-const roleClasses = { title: "pm-document-title pmv2-document-title", subtitle: "pmv2-document-subtitle", section: "pmv2-quarto-section" };
+const roleClasses = { title: "pm-document-title pmv2-document-title", subtitle: "pmv2-document-subtitle", section: "pmv2-quarto-section", document: "pmv2-document-body", list: "pmv2-list" };
 const roleAttrs = role => role ? { class: roleClasses[role] } : {};
 
 export const schema = new Schema({
@@ -18,7 +18,7 @@ export const schema = new Schema({
     heading: { group: "block", content: "inline*", attrs: { level: { default: 1 }, role: { default: null } },
       toDOM: ({ attrs }) => [`h${Math.max(1, Math.min(6, attrs.level))}`, roleAttrs(attrs.role), 0] },
     // `source` only says what the pencil opens. `owner` marks one whole object for copying, review and Enter.
-    container: { group: "block", content: "block+", attrs: { source: { default: null }, role: { default: null } }, toDOM: ({ attrs }) => ["section", attrs.role === "document" ? { class: "pmv2-document-body" } : {}, 0] },
+    container: { group: "block", content: "block+", attrs: { source: { default: null }, role: { default: null } }, toDOM: ({ attrs }) => ["section", roleAttrs(attrs.role), 0] },
     figure: { group: "block", content: "block+", isolating: true,
       attrs: { owner: {}, raw: {}, image: { default: null } }, toDOM: () => ["figure", { class: "pmv2-figure" }, ["figcaption", 0]] },
     table: { group: "block", content: "row+", attrs: { source: { default: null } }, toDOM: () => ["table", ["tbody", 0]] },
@@ -125,7 +125,8 @@ export function projection(snapshot) {
         const sourced = !inside && (block.kind === "table" || block.role === "table-float" || block.role === "front-matter" || block.role === "listing" || block.role === "embedded");
         const source = sourced ? own({ from: block.from, to: block.from + snapshot.source.slice(block.from, block.to).trimEnd().length }) : null;
         const children = blocks(block.children || [], pos + 1, inside || sourced, block.ordered === true);
-        node = type.create(sourced ? { source } : block.documentBody === true ? { role: "document" } : block.kind === "cell" ? cellAttrs(block) : null, children.length ? children : [schema.nodes.paragraph.create()]);
+
+        node = type.create(sourced ? { source } : block.documentBody === true ? { role: "document" } : block.list ? { role: "list" } : block.kind === "cell" ? cellAttrs(block) : null, children.length ? children : [schema.nodes.paragraph.create()]);
       }
       pos += node.nodeSize;
       last = node;
