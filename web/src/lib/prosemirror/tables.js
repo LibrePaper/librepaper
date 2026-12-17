@@ -1159,6 +1159,15 @@ export function tableNavigationPlugin() {
     if (event.isComposing || event.keyCode === 229 || view.composing) return false;
     const current = findCell(view.state.selection.$head);
     if (!current) return false;
+    if ((event.key === "Home" || event.key === "End") && !event.altKey && !event.ctrlKey && !event.metaKey &&
+        current.node.attrs.rotateReflow === true && typstRotatePresentation(current.node.attrs.rotate, current.node.attrs.rotateReflow)) {
+      const selection = view.state.selection;
+      const edge = event.key === "Home" ? selection.$head.start() : selection.$head.end();
+      const anchor = event.shiftKey ? selection.anchor : edge;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, anchor, edge)).scrollIntoView());
+      event.preventDefault();
+      return true;
+    }
     if (event.key === "Enter") {
       event.preventDefault();
       return true;
