@@ -27,11 +27,16 @@ export function walkInline(content, source, start, end, format, sink, metadataOf
   const transition = desired => {
     let common = 0;
     while (common < active.length && common < desired.length && sameTextWrapper(active[common], desired[common])) common++;
-    for (let i = active.length - 1; i >= common; i--) if (!hiddenToken(active[i].close)) return false;
+    for (let i = active.length - 1; i >= common; i--) {
+      const wrapper = active[i];
+      if (!hiddenToken(wrapper.close)) return false;
+      sink.wrapper?.(wrapper.visualFrom, visual, wrapper.nativeFrom, cursor, wrapper.open, wrapper.close);
+    }
     active = active.slice(0, common);
     for (let i = common; i < desired.length; i++) {
+      const nativeFrom = cursor;
       if (!hiddenToken(desired[i].open)) return false;
-      active.push(desired[i]);
+      active.push({ ...desired[i], nativeFrom, visualFrom: visual });
     }
     return true;
   };

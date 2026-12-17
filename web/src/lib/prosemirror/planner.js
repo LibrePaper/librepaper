@@ -148,18 +148,21 @@ const inAlignedGrid = $pos => $pos.depth > 3 && hasGridAlignment($pos.node(-3));
  * Returns null when such a wrapper's delimiters do not touch the deleted source.
  * The wrapper stays where a command before it would take the text after it.
  */
-function emptiedWrapperRange({ doc, from, to, source, range, format, marks = activeMarks(doc, from, to) }) {
+function emptiedWrapperRange({ doc, from, to, source, range, format, map, baseFrom = from, baseTo = to, marks = activeMarks(doc, from, to) }) {
   const neighbours = [doc.resolve(from).nodeBefore, doc.resolve(to).nodeAfter].filter(Boolean);
   const emptied = marks.filter(mark => removesEmptyWrapper(mark) && !neighbours.some(node => mark.isInSet(node.marks)));
   if (emptied.length && commandTakesNext(doc, from, to, format)) return range;
   let { from: start, to: end } = range;
+  let wrapper = emptied.length ? map?.wrapperAt?.(baseFrom, baseTo) : null;
   while (emptied.length) {
-    const index = emptied.findIndex(mark => source.endsWith(markOpen(mark, format), start) &&
-      source.startsWith(markClose(mark, format), end));
+    if (!wrapper || wrapper.from + wrapper.open.length !== start || wrapper.to - wrapper.close.length !== end ||
+        source.slice(wrapper.from, start) !== wrapper.open || source.slice(end, wrapper.to) !== wrapper.close) return null;
+    const index = emptied.findIndex(mark => markOpen(mark, format) === wrapper.open && markClose(mark, format) === wrapper.close);
     if (index < 0) return null;
-    const [mark] = emptied.splice(index, 1);
-    start -= markOpen(mark, format).length;
-    end += markClose(mark, format).length;
+    emptied.splice(index, 1);
+    start = wrapper.from;
+    end = wrapper.to;
+    wrapper = wrapper.parent;
   }
   return { from: start, to: end };
 }
@@ -299,10 +302,10 @@ function wrapUncoveredText(insert, marks, covered, format) {
     ? uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("")
     : insert;
 }
-function nativeTextSplice({ doc, nextDoc, from, to, range, edge, text, marks, source, format, useCoveredRange = false, batch = false }) {
+function nativeTextSplice({ doc, nextDoc, from, to, range, edge, text, marks, source, format, map, baseFrom = from, baseTo = to, useCoveredRange = false, batch = false }) {
   let pipes = [];
   if (!text) {
-    const widened = emptiedWrapperRange({ doc, from, to, source, range, format });
+    const widened = emptiedWrapperRange({ doc, from, to, source, range, format, map, baseFrom, baseTo });
     const cleared = clearedCellPipes({ doc, from, to, source, range: widened || range });
     // Earlier deletions can hold the rest of a wrapper or cell; plan the net change instead.
     if (batch && (!widened || !cleared)) return null;
@@ -410,7 +413,7 @@ function replaceTextPlan({ before, after, source, format, map, doc = before.doc,
     return markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText }) || [];
   }
   const change = nativeTextSplice({ doc, nextDoc, from, to, range, edge, text: newText, marks: newMarks,
-    source, format, useCoveredRange: !!step, batch });
+    source, format, map, baseFrom, baseTo, useCoveredRange: !!step, batch });
   return change ? step ? [...change.pipes, change.splice] : [change.splice, ...change.pipes] : null;
 }
 
@@ -618,7 +621,7 @@ function styledAtomDeletePlan({ before, after, source, format, map, diff }) {
   if (expected !== (atom.attrs.raw ?? atom.attrs.value)) return null;
   const range = { from: sourceFrom, to: sourceTo };
   const widened = escapedCharacter(atom, format) == null ? null
-    : emptiedWrapperRange({ doc: before.doc, from, to: beforeTo, source, range, format, marks: atom.marks });
+    : emptiedWrapperRange({ doc: before.doc, from, to: beforeTo, source, range, format, map, marks: atom.marks });
   if (!widened || widened.from === sourceFrom) return [{ ...range, expected, insert: "" }];
   const boundary = typstInlineBoundaryChange(after.doc, from, "", format, source, widened.from);
   const start = widened.from - boundary.removePrevious;

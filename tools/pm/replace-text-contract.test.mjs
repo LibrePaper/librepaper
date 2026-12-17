@@ -4,6 +4,7 @@ import { Schema } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { parse, serialize, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
+import { createSnapshotCache } from "../../web/src/lib/prosemirror/snapshot.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
@@ -100,6 +101,94 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
           const finalSnapshot = snapshot(final, format);
           assert.equal(finalSnapshot.map.toSource(finalSnapshot.map.toVisualCaret(caret + 1, 1), 1), caret + 1);
         }
+      });
+    }
+  }
+}
+
+const wrapperSpellings = {
+  latex: { outer: [String.raw`\textbf{`, "}"], inner: [String.raw`\emph{`, "}"] },
+  typst: { outer: ["*", "*"], inner: ["_", "_"] },
+  markdown: { outer: ["**", "**"], inner: ["_", "_"] },
+  quarto: { outer: ["**", "**"], inner: ["_", "_"] },
+};
+function expectedWrapper(at, format, nested) {
+  const { outer, inner } = wrapperSpellings[format];
+  const parent = { from: at, to: at + outer[0].length + prose.length + outer[1].length +
+    (nested ? inner[0].length + inner[1].length : 0), open: outer[0], close: outer[1], parent: null };
+  return nested ? { from: at + outer[0].length, to: parent.to - outer[1].length,
+    open: inner[0], close: inner[1], parent } : parent;
+}
+function wrapperFixture(format, nested, eol) {
+  const { outer, inner } = wrapperSpellings[format];
+  const wrapped = outer[0] + (nested ? inner[0] : "") + prose + (nested ? inner[1] : "") + outer[1];
+  const source = `Earlier Beforeword remains.\n\nMiddle context. ${comments[format]}\nContinued middle prose.\n\n${wrapped}\n\n${wrapped}\n\nAfter stays.\n`.replaceAll("\n", eol);
+  return { source, wrapped, at: source.lastIndexOf(wrapped) };
+}
+function secondProse(doc) {
+  const positions = [];
+  doc.descendants((node, position) => {
+    if (node.isText && node.text === prose) positions.push(position);
+  });
+  assert.equal(positions.length, 2, "two independently repeated marked runs exist");
+  return positions[1];
+}
+function assertWrapper(map, from, at, format, nested) {
+  assert.deepEqual(map.wrapperAt(from, from + prose.length), expectedWrapper(at, format, nested));
+  assert.equal(map.wrapperAt(from + 1, from + prose.length), null, "partial visual extent has no exact wrapper");
+  assert.equal(map.wrapperAt(from, from + prose.length - 1), null);
+  assert.equal(map.wrapperAt(from, from), null, "collapsed selection does not own a nonempty wrapper");
+}
+
+for (const format of ["latex", "typst", "markdown", "quarto"]) {
+  for (const nested of [false, true]) {
+    for (const eol of ["\n", "\r\n"]) {
+      test(`${format}: entire repeated ${nested ? "nested" : "single"} wrapper deletion ${eol.length === 2 ? "CRLF" : "LF"}`, () => {
+        const { source, wrapped, at } = wrapperFixture(format, nested, eol);
+        const { doc, map } = snapshot(source, format);
+        const from = secondProse(doc);
+        assertWrapper(map, from, at, format, nested);
+        const before = EditorState.create({ schema, doc, selection: TextSelection.create(doc, from, from + prose.length) });
+        const transaction = before.tr.deleteSelection();
+        const after = before.apply(transaction);
+        const expected = source.slice(0, at) + source.slice(at + wrapped.length);
+        for (const transactions of [[transaction], []]) {
+          const plan = planTransaction({ before, after, source, format, map, transactions });
+          assertPlan(plan, source, expected);
+          const fresh = snapshot(expected, format);
+          assert.equal(fresh.doc.textContent.includes(prose), true, "first repeated run survives");
+          assert.equal(expected.includes(comments[format]), true, "hidden comment survives");
+        }
+      });
+
+      test(`${format}: shifted map retains ${nested ? "nested" : "single"} wrapper ancestry ${eol.length === 2 ? "CRLF" : "LF"}`, () => {
+        const { source, at } = wrapperFixture(format, nested, eol);
+        let parses = 0, maps = 0;
+        const cache = createSnapshotCache({
+          parse(value) { parses++; return schema.nodeFromJSON(parse(value, format)); },
+          map(doc, value) { maps++; return createPositionMap(doc, value, format); },
+        });
+        const base = cache.get(source);
+        const originalFrom = secondProse(base.doc);
+        assertWrapper(base.map, originalFrom, at, format, nested);
+        const before = EditorState.create({ schema, doc: base.doc });
+        const native = source.indexOf("Beforeword") + 4;
+        const position = base.map.toVisual(native, 1);
+        assert.equal(Number.isInteger(position), true);
+        const transaction = before.tr.insertText("x", position);
+        const after = before.apply(transaction);
+        const nextSource = source.slice(0, native) + "x" + source.slice(native);
+        const plan = { source: nextSource, changes: [{ from: native, to: native, expected: "", insert: "x" }] };
+        const advanced = cache.advancePlainWordEdit({ source, plan, beforeDoc: before.doc, afterDoc: after.doc,
+          format, transactions: [transaction] });
+        assert.equal(advanced !== null, true, "prefix typing must exercise incremental mapping");
+        assert.equal(parses, 1);
+        assert.equal(maps, 1);
+        assertWrapper(advanced.map, originalFrom + 1, at + 1, format, nested);
+        const fresh = snapshot(nextSource, format);
+        assert.deepEqual(advanced.map.wrapperAt(originalFrom + 1, originalFrom + 1 + prose.length),
+          fresh.map.wrapperAt(originalFrom + 1, originalFrom + 1 + prose.length));
+        assert.equal(JSON.stringify(advanced.map.spans), JSON.stringify(fresh.map.spans), "hidden comment spans shift exactly");
       });
     }
   }
