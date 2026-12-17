@@ -9,7 +9,7 @@ import { latexEnvironmentDefinitionEnd } from "./latex-macros.js";
 import { scanSymbols } from "./symbols.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { scanStyleInline, typstLiteralBoxSpans } from "./styles.js";
-import { scanContentCall, scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
+import { scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
 import { findLinkCandidates } from "./links.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
@@ -306,18 +306,19 @@ export function protect(source, format, { environments = new Map(), typstContain
         return (code.match(latex ? /\{/g : /[({\[]/g)?.length || 0) -
           (code.match(latex ? /\}/g : /[)}\]]/g)?.length || 0);
       };
-      const recoveringQuote = !latex && /^\s*#quote(?![\w-])[ \t]*\(/.test(text) && !scanContentCall(source, offsets[i] + text.search(/\S/));
       let depth = balance(text);
+      const start = i;
+      let firstBlank = -1;
       while (depth > 0 && i + 1 < lines.length) {
-        if (recoveringQuote && !lines[i + 1].trim()) {
-          text += lines[++i];
-          break;
-        }
-        const more = lines[++i];
-        text += more;
-        depth += balance(more);
+        const line = lines[++i];
+        if (firstBlank < 0 && !line.trim()) firstBlank = i;
+        depth += balance(line);
       }
-      append(depth !== 0 || (latex ? isLatexUnsafe(text) : isTypstUnsafe(text, typstContainers)), text);
+      // A valid argument can contain paragraphs. Only recover at a blank
+      // line once we know the expression never closes.
+      if (depth > 0 && firstBlank >= 0) i = firstBlank;
+      if (i > start) text = source.slice(offsets[start], offsets[i] + lines[i].length);
+      append(depth !== 0 || (latex ? isLatexUnsafe(text) : isTypstUnsafe(text, typstContainers)), text, firstBlank >= 0);
     } else append(false, text);
   }
   return chunks;

@@ -317,7 +317,7 @@ test("seeded edit sequences plan, reparse, undo and redo around syntax and inter
     for (let index = 0; index < sequenceCount; index++) {
       const suffix = (random() >>> 0).toString(36).slice(0, 5);
       const targetWord = `Echo-${suffix}`;
-      const variant = choose() % 4;
+      const variant = choose() % 5;
       const prefix = format === "latex" ? String.raw`\begin{document}`
         : format === "quarto" ? `---\ntitle: Fuzz ${suffix}\n---`
           : "";
@@ -345,11 +345,12 @@ test("seeded edit sequences plan, reparse, undo and redo around syntax and inter
           : format === "typst" ? "// keep this comment" : "<!-- keep this comment -->";
         body = `${comment}\n\nLead. ${paragraph}\nNested ${targetWord}. Tail.`;
       } else {
-        // A malformed sibling stays opaque while the neighboring prose remains editable.
+        // Exercise prose before and after an unfinished expression.
         const malformed = format === "latex" ? String.raw`\unknown{unfinished`
           : format === "typst" ? "#unknown(unfinished"
             : "[unfinished link";
-        body = `Lead. ${paragraph}\nNested ${targetWord}. Tail.\n\n${malformed}`;
+        const prose = `Lead. ${paragraph}\nNested ${targetWord}. Tail.`;
+        body = variant === 3 ? `${prose}\n\n${malformed}` : `${malformed}\n\n${prose}`;
       }
       const initialSource = wrapBody(body);
       let source = initialSource;
