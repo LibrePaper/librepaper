@@ -14,7 +14,7 @@ const cases = [
 for (const format of ["markdown", "quarto"]) for (const [name, body] of cases) for (const newline of ["\n", "\r\n"]) {
   test(`${format}: ${name} exact padding and consecutive edits (${newline.length})`, () => {
     let source = ("Before.\n\n" + body + "\n\nAfter.").replaceAll("\n", newline);
-    for (const [before, after] of [["Alpha", "Zebra"], ["Zebra", "ZebraX"], ["ZebraX", "Z"]]) {
+    for (const [before, after] of [["Alpha", "é"], ["é", "éclair"], ["éclair", "Zebra"], ["Zebra", "ZebraX"], ["ZebraX", "Z"]]) {
       const snapshot = parseDocument(source, format), field = snapshot.fields.find(field => field.text === before);
       assert.equal(Boolean(field?.fixed), true);
       const tail = /^ */.exec(source.slice(field.to))[0];
@@ -64,7 +64,7 @@ test("ordinary rules do not absorb following prose", () => {
 });
 test("unsupported new glyphs and pipes refuse without destroying the table", () => {
   const source = "+------+\n| Name |\n+------+", snapshot = parseDocument(source, "markdown"), field = snapshot.fields.find(field => field.text === "Name");
-  for (const text of ["é", "|", "😀"]) assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: 4, text }), null);
+  for (const text of ["|", "😀", "界", "e\u0301"]) assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: 4, text }), null);
   assert.equal(snapshot.source, source);
   assert.equal(parseDocument(source, "markdown").fields.some(field => field.text === "Name"), true);
 });
@@ -80,3 +80,19 @@ test("a cleared fixed cell can be filled again", () => {
   const refilled = planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: 0, text: "New" });
   assert.equal(refilled.source, source.replace("|        |", "| New    |"));
 });
+
+
+for (const word of ["-89.2 °C", "1961-1990"]) {
+  for (const shift of [0, 1]) test(`ordinary plus beside a hyphen remains editable grid text ${word}/${shift}`, () => {
+    const source = `+------------------+\n| ${word.padEnd(16)} |\n+------------------+`;
+    const snapshot = parseDocument(source, "markdown"), field = snapshot.fields.find(item => item.text === word);
+    assert.equal(Boolean(field), true);
+    const at = word.indexOf("-") + shift;
+    const plan = planEdit(snapshot, { kind: "replace", id: field.id, from: at, to: at, text: "+" });
+    const changed = word.slice(0, at) + "+" + word.slice(at);
+    assert.equal(plan?.source, source.replace(`${word.padEnd(16)} `, changed.padEnd(17)));
+    const fresh = parseDocument(plan.source, "markdown"), updated = fresh.fields.find(item => item.text === changed);
+    assert.equal(Boolean(updated), true);
+    assert.equal(planEdit(fresh, { kind: "replace", id: updated.id, from: at + 1, to: at + 1, text: "x" }) !== null, true);
+  });
+}

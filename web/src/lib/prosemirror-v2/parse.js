@@ -479,12 +479,21 @@ export function parseDocument(source, format) {
         const fixed = fixedTableAt(source, at, to);
         if (fixed) {
           if (fixed.opaque) result.push(opaque(at, fixed.to));
-          else result.push({ kind: "table", from: at, to: fixed.to, children: fixed.rows.map(row => ({ kind: "row", from: row.from, to: row.to,
-            children: row.cells.map(cell => {
-              const content = inline(cell.textFrom, cell.textTo, "cell");
-              for (const field of content) if (field.id) field.fixed = cell.fixed;
-              return { kind: "cell", from: cell.from, to: cell.to, inline: content };
-            }) })) });
+          else {
+            // A rowspan's later lines interleave with neighbouring cells in native source.
+            const pieces = fixed.rows.flatMap(row => row.cells.flatMap(cell => cell.lines || [cell]));
+            const contents = new Map();
+            for (const piece of pieces.sort((a, b) => a.textFrom - b.textFrom)) {
+              const content = inline(piece.textFrom, piece.textTo, "cell");
+              for (const field of content) if (field.id) field.fixed = piece.fixed;
+              contents.set(piece, content);
+            }
+            result.push({ kind: "table", from: at, to: fixed.to, children: fixed.rows.map(row => ({ kind: "row", from: row.from, to: row.to,
+              children: row.cells.map(cell => ({ kind: "cell", from: cell.from, to: cell.to,
+                ...(cell.attrs?.colspan ? { colspan: cell.attrs.colspan } : {}), ...(cell.attrs?.rowspan ? { rowspan: cell.attrs.rowspan } : {}),
+                ...(cell.lines?.length > 1 ? { children: cell.lines.map(piece => ({ kind: "prose", from: piece.textFrom, to: piece.textTo, inline: contents.get(piece) })) }
+                  : { inline: contents.get(cell.lines?.[0] || cell) }) })) })) });
+          }
           at = fixed.to; continue;
         }
       }

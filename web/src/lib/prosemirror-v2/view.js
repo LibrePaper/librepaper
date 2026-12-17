@@ -93,8 +93,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const objectRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
   const renderNative = renderTypst ?? nativeMath?.render;
-  let nativeFields = [];
-  // Parsed literal fields are disjoint and ordered in each coordinate space.
+  let nativeFields = [], visualFields = [];
+  // Native order and visual order can differ inside spanning grid cells.
   // Inclusive endpoints intentionally keep the original first/last tie rules.
   const lowerBound = (entries, offset, key, after = false) => {
     let low = 0, high = entries.length;
@@ -109,9 +109,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const visualOwner = (from, to = from, assoc = 1) => {
     let index;
     if (assoc < 0) {
-      index = lowerBound(nativeFields, from, entry => entry.range.from, true) - 1;
-    } else index = lowerBound(nativeFields, to, entry => entry.range.to);
-    const entry = nativeFields[index];
+      index = lowerBound(visualFields, from, entry => entry.range.from, true) - 1;
+    } else index = lowerBound(visualFields, to, entry => entry.range.to);
+    const entry = visualFields[index];
     return entry && entry.range.from <= from && entry.range.to >= to ? entry : null;
   };
   const fieldFor = (from, to = from) => visualOwner(from, to)?.field;
@@ -192,10 +192,15 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const projected = projection(snapshot);
     ranges = projected.ranges;
     nativeFields = [];
+    let inverted = false;
     for (const field of snapshot.fields) {
       const range = ranges.get(field.id);
-      if (range) nativeFields.push({ field, range });
+      if (range) {
+        if (nativeFields.at(-1)?.range.from > range.from) inverted = true;
+        nativeFields.push({ field, range });
+      }
     }
+    visualFields = inverted ? nativeFields.slice().sort((a, b) => a.range.from - b.range.from) : nativeFields;
     objects = projected.objects;
     reviewDoc = projected.doc;
     mappedReview = null;

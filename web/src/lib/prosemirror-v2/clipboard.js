@@ -38,6 +38,14 @@ export function sourceRange({ source, fields, blocks, format }, pieces) {
   const items = ownedItems(blocks), extents = items.flatMap(item => item.extents || []);
   const containers = items.filter(item => item.kind === "table" || format === "latex" && item.kind === "container" &&
     item.children?.length && item.children.every(child => child.kind === "item"));
+  const holdsCell = cell => {
+    if (cell.kind !== "cell" || from < cell.from || to > cell.to) return false;
+    const lines = cell.children || [cell];
+    // Fixed-width multiline cells have disjoint native line pieces, with
+    // other columns and rule syntax between them. Only one line copies bare.
+    return !lines.some(line => line.inline?.some(field => field.fixed)) ||
+      lines.some(line => line.inline?.some(field => field.fixed && from >= field.fixed.from && to <= field.fixed.to));
+  };
   const holds = ({ mark, bodyFrom, bodyTo }) => from >= bodyFrom && to <= bodyTo && (!mark || from > bodyFrom || to < bodyTo);
   for (let grown = true; grown;) {
     grown = false;
@@ -46,7 +54,7 @@ export function sourceRange({ source, fields, blocks, format }, pieces) {
       const end = owner.to - (lineEnd ? source[owner.to - 2] === "\r" ? 2 : 1 : 0);
       if (to <= owner.from || from >= end || from <= owner.from && to >= end ||
           owner.children?.some(child => owner.kind === "table"
-            ? child.children?.some(cell => cell.kind === "cell" && from >= cell.from && to <= cell.to)
+            ? child.children?.some(holdsCell)
             : from >= child.from && to <= child.to)) continue;
       from = Math.min(from, owner.from);
       to = Math.max(to, end);

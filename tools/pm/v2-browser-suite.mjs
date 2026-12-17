@@ -27,6 +27,7 @@ const standalone = {
   access: ["v2-source-access-browser.mjs", "checkV2SourceAccess"],
   makecell: ["v2-makecell-browser.mjs", "checkV2Makecell"],
   ownership: ["v2-ownership-browser.mjs", "checkV2Ownership"],
+  gridspans: ["v2-grid-spans-browser.mjs", "checkV2GridSpans"],
 };
 export const standaloneCases = Object.freeze(Object.keys(standalone));
 
