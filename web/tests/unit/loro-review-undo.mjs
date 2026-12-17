@@ -7,12 +7,12 @@ import { UndoPluginValue } from "../../vendor/loro-codemirror/undo.ts";
 import { CHANGES, PRUNE_ORIGIN, listChanges, trackedSplice } from "../../src/lib/track-changes.js";
 
 const me = { who: "writer", author: "Writer" };
-function setup(files = { "main.md": "Alpha old phrase.\n\nFollowing." }) {
+function setup(files = { "main.md": "Alpha old phrase.\n\nFollowing." }, ownsVisualCaret = () => false) {
   const doc = new LoroDoc();
   doc.setPeerId(1);
   for (const [file, source] of Object.entries(files)) doc.getMap("files").setContainer(file, new LoroText()).insert(0, source);
   doc.commit();
-  const manager = reviewUndoManager(doc, new UndoManager(doc, { mergeInterval: 100000, excludeOriginPrefixes: [PRUNE_ORIGIN] }));
+  const manager = reviewUndoManager(doc, new UndoManager(doc, { mergeInterval: 100000, excludeOriginPrefixes: [PRUNE_ORIGIN] }), ownsVisualCaret);
   let active = Object.keys(files)[0];
   const text = () => doc.getMap("files").get(active);
   const view = {
@@ -136,4 +136,25 @@ test("cached file views share one facade for their document manager", () => {
   const doc = new LoroDoc(), manager = new UndoManager(doc, {});
   try { assert.equal(reviewUndoManager(doc, manager), reviewUndoManager(doc, manager)); }
   finally { manager.free(); }
+});
+
+test("V2 history does not schedule an old CM caret over an immediate Source selection", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let visual = true;
+  const { manager, plugin, view, text, local } = setup(undefined, () => visual);
+  try {
+    local("main.md", 5, 5, "X");
+    const edited = text().toString();
+    for (const action of ["undo", "redo"]) {
+      visual = true;
+      manager[action]();
+      visual = false;
+      view.dispatch({ selection: { anchor: 7 } });
+      t.mock.timers.tick(1);
+      await Promise.resolve();
+      assert.equal(view.state.selection.main.anchor, 7, `${action}: explicit Source selection wins`);
+    }
+    assert.equal(text().toString(), edited);
+    assert.equal(view.state.doc.toString(), edited);
+  } finally { plugin.destroy(); manager.free(); }
 });

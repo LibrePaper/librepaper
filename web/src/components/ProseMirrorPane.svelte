@@ -97,6 +97,7 @@
   ];
 
   export function focus() { editor?.focus(); }
+  export function isV2Active() { return v2Active && Boolean(editor); }
 
   export function getSourceSelection() {
     const range = editor?.getSourceSelection();

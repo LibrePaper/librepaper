@@ -1,3 +1,6 @@
+import { checkWriting } from "../../../tools/pm/v2-writing-browser.mjs";
+import { checkStructure } from "../../../tools/pm/v2-writing-structure.mjs";
+import { checkWritingPeers } from "../../../tools/pm/v2-writing-peers.mjs";
 import { checkV2Outputs } from "../../../tools/pm/v2-outputs-browser.mjs";
 import { checkV2Touch } from "../../../tools/pm/v2-touch-browser.mjs";
 import { checkV2Display } from "../../../tools/pm/v2-display-browser.mjs";
@@ -345,7 +348,10 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (process.env.LIBREPAPER_PM_V2_BENCH === "1") await checkV2AppBench(page);
+    if (process.env.LIBREPAPER_PM_V2_WRITING) {
+      const root = process.env.LIBREPAPER_PM_V2_WRITING;
+      await checkWriting(page, root); await checkStructure(page, root); await checkWritingPeers(page, root);
+    } else if (process.env.LIBREPAPER_PM_V2_BENCH === "1") await checkV2AppBench(page);
     else if (nativeIme) await checkNativeIme(page);
     else if (orca) await checkOrca(page);
     else if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Outputs(page); await checkV2Recovery(page); await checkV2Preview(page); await checkV2Lists(page); await checkV2Citation(page); await checkV2Display(page); await checkV2Annotations(page); await checkV2Styles(page); await checkV2Search(page); await checkV2CopySource(page); await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page);

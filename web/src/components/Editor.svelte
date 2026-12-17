@@ -1913,7 +1913,7 @@
 
     const tracking = trackChanges(id);
     const reviewHistory = typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2";
-    const historyManager = reviewHistory ? reviewUndoManager(bound, manager) : manager;
+    const historyManager = reviewHistory ? reviewUndoManager(bound, manager, () => useProseMirror && pmPane?.isV2Active()) : manager;
     return EditorState.create({
       doc: text.toString(),
       extensions: [

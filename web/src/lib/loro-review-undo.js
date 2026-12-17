@@ -8,7 +8,7 @@ const equalBytes = (a, b) => a instanceof Uint8Array && b instanceof Uint8Array 
 /** V2 trial facade: retain the binding's selection/sync implementation, adding
  * review anchors to its transformed history cursors. No real-manager patch.
  */
-export function reviewUndoManager(doc, manager) {
+export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false) {
   if (adapters.has(manager)) return adapters.get(manager);
   let captured = [];
   const capture = () => {
@@ -72,7 +72,9 @@ export function reviewUndoManager(doc, manager) {
     setOnPop(listener) {
       manager.setOnPop((isUndo, item, range) => {
         const metadata = item.value;
-        listener?.(isUndo, { value: metadata?.selection ?? null, cursors: item.cursors.slice(0, metadata?.count ?? 0) }, range);
+        // The binding restores these cursors on a timer. Visual already owns the caret
+        // and may have handed it back to Source by the time that timer runs.
+        listener?.(isUndo, { value: metadata?.selection ?? null, cursors: ownsVisualCaret() ? [] : item.cursors.slice(0, metadata?.count ?? 0) }, range);
         if (isUndo || !metadata?.review?.length) return;
         // Leave the manager's callback before writing excluded maintenance ops.
         queueMicrotask(() => {
